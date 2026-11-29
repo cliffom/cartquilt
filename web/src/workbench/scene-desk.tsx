@@ -1,10 +1,11 @@
 import { useRef, useState, type Ref } from "react";
 import { ArrowLeft, Eraser, Paintbrush, Redo2, Save, Undo2 } from "lucide-react";
 import { isKeyOf, terrainKinds, type TerrainKind } from "../blockout-model.js";
-import type { Workspace } from "../model.js";
+import type { Scene, Workspace } from "../model.js";
 import type { Stroke } from "./blockout-renderer.js";
 import { SceneViewport } from "./scene-viewport.js";
-import { saveSceneBlockout } from "./world-service.js";
+import { SceneImage } from "./world-map.js";
+import { BlockoutConflict, saveSceneBlockout } from "./world-service.js";
 
 export function SceneDesk({
   workspace,
@@ -28,6 +29,9 @@ export function SceneDesk({
   const [erase, setErase] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
+  const [conflict, setConflict] = useState<Scene>();
+  const activeStroke = useRef(false);
+  const saveAfterStroke = useRef(false);
   const inFlight = useRef(false);
 
   function commit({ cells, brush }: Stroke) {
@@ -40,25 +44,39 @@ export function SceneDesk({
     }
   }
   function history(direction: "undo" | "redo") {
-    if (inFlight.current) return;
+    if (inFlight.current || activeStroke.current) return;
     doc.restoreBlockoutDraft(direction);
     setError("");
     changed();
   }
   async function save() {
-    if (inFlight.current || !doc.blockoutDirty) return;
+    if (inFlight.current) return;
+    if (activeStroke.current) {
+      saveAfterStroke.current = true;
+      return;
+    }
+    if (!doc.hasBlockoutChanges) return;
     inFlight.current = true;
     setSaving(true);
     setError("");
+    setConflict(undefined);
     try {
       await saveSceneBlockout(workspace, sceneId);
       setSaved(true);
       changed();
     } catch (err) {
       setError(`Could not save blockout. ${(err as Error).message}`);
+      if (err instanceof BlockoutConflict) setConflict(err.saved);
     } finally {
       inFlight.current = false;
       setSaving(false);
+    }
+  }
+  function strokeActive(active: boolean) {
+    activeStroke.current = active;
+    if (!active && saveAfterStroke.current) {
+      saveAfterStroke.current = false;
+      void save();
     }
   }
   return (
@@ -107,7 +125,7 @@ export function SceneDesk({
           type="button"
           className="world-primary"
           onClick={save}
-          disabled={saving || !doc.blockoutDirty}
+          disabled={saving || !doc.hasBlockoutChanges}
           title="Save (Ctrl/⌘+S)"
         >
           <Save size={14} />
@@ -157,20 +175,47 @@ export function SceneDesk({
         brush={erase ? "erase" : terrain}
         disabled={saving}
         commit={commit}
+        onStrokeActive={strokeActive}
       />
       <div className="scene-feedback">
-        <span role="status" className={doc.blockoutDirty ? "scene-draft" : undefined}>
+        <span role="status" className={doc.hasBlockoutChanges ? "scene-draft" : undefined}>
           {saving
             ? "Saving blockout…"
             : doc.blockoutDirty
               ? "Unsaved blockout"
-              : saved
-                ? "Blockout saved"
-                : "Blockout up to date"}
+              : doc.unconfirmedBlockout
+                ? "Save outcome unconfirmed"
+                : saved
+                  ? "Blockout saved"
+                  : "Blockout up to date"}
         </span>
         <span id="blockout-keys">Arrow keys select a tile. Enter applies the brush.</span>
         {error && <p role="alert">{error}</p>}
+        {conflict && (
+          <details className="blockout-comparison">
+            <summary>Review latest blockout</summary>
+            <div className="blockout-comparison-grid">
+              <BlockoutComparison label="Latest saved blockout" scene={conflict} />
+              <BlockoutComparison label="Your blockout draft" scene={doc.scene} />
+            </div>
+          </details>
+        )}
       </div>
     </div>
+  );
+}
+
+function BlockoutComparison({ label, scene }: { label: string; scene: Scene }) {
+  return (
+    <figure>
+      <figcaption>{label}</figcaption>
+      <SceneImage
+        scene={{ ...scene, art: "", tileLayers: [], actors: [], entrances: [], exits: [] }}
+      />
+      <div>
+        {scene.blockout.terrain.length} terrain regions · {scene.blockout.elements.length} markers
+        and guides
+      </div>
+    </figure>
   );
 }

@@ -21,6 +21,7 @@ export function SceneViewport({
   brush,
   disabled,
   commit,
+  onStrokeActive,
 }: {
   scene: Scene;
   artwork: Scene;
@@ -28,6 +29,7 @@ export function SceneViewport({
   brush: TerrainBrush;
   disabled: boolean;
   commit: (stroke: Stroke) => void;
+  onStrokeActive: (active: boolean) => void;
 }) {
   const scroll = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -101,6 +103,7 @@ export function SceneViewport({
   function cancel() {
     if (!gesture.current) return;
     gesture.current = null;
+    onStrokeActive(false);
     redraw((n) => n + 1);
   }
   function changeZoom(value: number) {
@@ -193,6 +196,7 @@ export function SceneViewport({
                 cells: new Set([target]),
               };
               e.currentTarget.setPointerCapture(e.pointerId);
+              onStrokeActive(true);
               redraw((n) => n + 1);
             }}
             onPointerMove={(e) => {
@@ -210,8 +214,8 @@ export function SceneViewport({
               if (active?.pointer !== e.pointerId) return;
               const target = index(e);
               if (target !== undefined) extend(active, target);
+              commit(active);
               cancel();
-              if (!disabled) commit(active);
             }}
             onPointerCancel={cancel}
             onLostPointerCapture={cancel}

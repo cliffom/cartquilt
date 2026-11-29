@@ -74,7 +74,7 @@ export function WorldWorkbench() {
   const [revealScene, setRevealScene] = useState<string>();
   const [status, setStatus] = useState("");
   const [savingScene, setSavingScene] = useState(false);
-  const hasDraft = w && [...w.documents.values()].some((doc) => doc.blockoutDirty);
+  const hasDraft = w && [...w.documents.values()].some((doc) => doc.hasBlockoutChanges);
   const sceneHeading = useRef<HTMLHeadingElement>(null);
   const mapArea = useRef<HTMLDivElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);

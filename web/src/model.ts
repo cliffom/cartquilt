@@ -12,6 +12,7 @@ import {
   isKeyOf,
   maxBlockoutEntries,
   movementProfiles,
+  sameBlockout,
   terrainKinds,
   type Blockout,
 } from "./blockout-model.js";
@@ -259,6 +260,7 @@ export class SceneDocument {
   private future: SceneHistory[] = [];
   private group?: symbol;
   private restoringBlockout = false;
+  unconfirmedBlockout?: Blockout;
   constructor(scene: Scene) {
     this.saved = structuredClone(scene);
     this.scene = structuredClone(scene);
@@ -379,10 +381,15 @@ export class SceneDocument {
     };
   }
   get blockoutDirty() {
-    return (
-      this.scene.blockout !== this.baseline.blockout &&
-      JSON.stringify(this.scene.blockout) !== JSON.stringify(this.baseline.blockout)
-    );
+    return !sameBlockout(this.scene.blockout, this.saved.blockout);
+  }
+  get hasBlockoutChanges() {
+    return this.blockoutDirty || !!this.unconfirmedBlockout;
+  }
+  refreshBlockoutScene(saved: Scene, preserveBaseline: boolean) {
+    const blockout = this.scene.blockout;
+    this.saved = preserveBaseline ? { ...saved, blockout: this.saved.blockout } : saved;
+    this.scene = { ...saved, blockout };
   }
   paintBlockout(stroke: ReadonlySet<number>, brush: TerrainBrush) {
     const { blockout, width, height } = this.scene;
@@ -648,6 +655,52 @@ export class Workspace {
         if (this.objects.get(target) === edit.actorId) this.objects.delete(target);
       }
     }
+    this.saved = next;
+  }
+  blockoutSceneIn(next: Snapshot, id: string) {
+    if (next.project.id !== this.saved.project.id) throw Error("The open project changed.");
+    const scene = next.project.scenes.find((scene) => scene.id === id);
+    const before = this.documentFor(id).baseline;
+    if (!scene || scene.width !== before.width || scene.height !== before.height) {
+      throw Error(
+        `The saved scene “${before.name}” was removed or resized. Your draft is still here.`,
+      );
+    }
+    return scene;
+  }
+  refreshBlockoutSnapshot(next: Snapshot, target: string) {
+    this.blockoutSceneIn(next, target);
+    for (const [id, document] of this.documents) {
+      if (document.hasBlockoutChanges) this.blockoutSceneIn(next, id);
+    }
+
+    const documents = new Map<string, SceneDocument>();
+    const positions = new Map<string, Point>();
+    for (const scene of next.project.scenes) {
+      const document = this.documents.get(scene.id);
+      const sameSize =
+        scene.width === document?.baseline.width && scene.height === document?.baseline.height;
+      if (
+        document &&
+        sameSize &&
+        (scene.id === target ||
+          document.hasBlockoutChanges ||
+          sameBlockout(document.baseline.blockout, scene.blockout))
+      ) {
+        // Another open draft still needs to reconcile against the layer it was based on.
+        document.refreshBlockoutScene(scene, scene.id !== target && document.hasBlockoutChanges);
+        documents.set(scene.id, document);
+      } else documents.set(scene.id, new SceneDocument(scene));
+      positions.set(scene.id, { ...scene.world });
+    }
+    for (const id of this.documents.keys()) {
+      if (!documents.has(id)) {
+        this.retainedSceneCameras.delete(id);
+        this.objects.delete(id);
+      }
+    }
+    this.documents = documents;
+    this.positions = positions;
     this.saved = next;
   }
   documentFor(id: string | undefined) {
