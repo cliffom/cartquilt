@@ -20,7 +20,7 @@ Prototype one river crossing with a collidable crate. Test moving the crate, cha
 
 **Accepted direction · Interaction design · 2026-11-26 · M3/M6.** Use the blockout as the base authoring layer for top-down and platformer scenes. Terrain and platforms supply playable geometry. Visual layers supply background, terrain art, and foreground detail. Objects and connections have their own editing controls. Draw order and layer visibility control presentation. Gameplay changes come from edits to geometry, object footprints, or explicit collision overrides.
 
-**Proposed implementation.** Bind platform artwork to the stable ID of its blockout shape, so one move updates both the rendered placement and the collision footprint. Keep derived collision and authored overrides distinguishable in the editor. Use the [scene-layer checks](../../ROADMAP.md#scene-layers) to verify these behaviors before settling the layer schema and Tiled mappings.
+**Proposed implementation.** Bind platform artwork to the stable ID of its blockout shape, so one move updates both the rendered placement and the collision footprint. Keep derived collision and authored overrides distinguishable in the editor. Use the [scene-layer checks](../archive/ROADMAP-poc.md#scene-layers) to verify these behaviors before settling the layer schema and Tiled mappings.
 
 ### D04 · Repo-backed plugin delivery
 
@@ -32,7 +32,7 @@ Prototype one river crossing with a collidable crate. Test moving the crate, cha
 
 **Accepted direction · Architecture · 2026-11-26 · M2/M3/M6.** A world contains one or more scenes and derives its connections from scene exits that reference destination scenes and entrances by stable ID. Each scene owns the layout and gameplay data needed to play its blockout. The project owns a shared asset catalog. Scenes reference tilesets, sprites, and animations by stable ID and own their individual placements and bindings. Verify this by following an exit between two playable blockouts, then binding the same asset in both scenes and previewing a shared asset update in each.
 
-**Proposed implementation.** Use a common scene document and select movement behavior per scene. Top-down movement needs planar speed and footprint tests. The platformer also needs gravity, jump impulse, grounded state, and directional contact handling. Keep shared world references, art bindings, and timing capture independent of these profiles. Exercise both profiles before designing an extension API for additional modes. The first proof is the paired [playable slice](../../ROADMAP.md#the-first-playable-slice).
+**Proposed implementation.** Use a common scene document and select movement behavior per scene. Top-down movement needs planar speed and footprint tests. The platformer also needs gravity, jump impulse, grounded state, and directional contact handling. Keep shared world references, art bindings, and timing capture independent of these profiles. Exercise both profiles before designing an extension API for additional modes. The first proof is the paired [playable slice](../archive/ROADMAP-poc.md#the-first-playable-slice).
 
 ### D06 · Tiled scene interchange
 
@@ -42,7 +42,7 @@ Prototype one river crossing with a collidable crate. Test moving the crate, cha
 
 **Implemented export subset.** Export the saved scene as a ZIP with a `.tmj`, an external image-collection `.tsj` when artwork needs it, and relative PNG dependencies. Export the backdrop as an image layer, actors as tile objects, and blockout and connections as object layers. Store Cartquilt IDs, movement profile, destination references, and source revision as custom properties. Native project saves remain authoritative for the catalog, world graph, and revision checks.
 
-Bring supported reimport changes through the proposal and revision checks in D02. Verify reimport without edits, an art-only edit, and a geometry edit across the top-down and platformer fixtures before releasing import. Use the [roadmap checks](../../ROADMAP.md#tiled-compatibility) to verify replay timing, collision, and reference integrity. Expand the format subset when representative external maps establish what creators need.
+Bring supported reimport changes through the proposal and revision checks in D02. Verify reimport without edits, an art-only edit, and a geometry edit across the top-down and platformer fixtures before releasing import. Use the [roadmap checks](../archive/ROADMAP-poc.md#tiled-compatibility) to verify replay timing, collision, and reference integrity. Expand the format subset when representative external maps establish what creators need.
 
 ### D07 · Create an empty local project
 
@@ -116,7 +116,7 @@ All layers share the scene origin, 8×8-pixel cells, camera, and tile selection.
 
 ### D17 · React workbench and independent editor core
 
-**Accepted direction · 2026-11-28 · R0/R1.** Adopt React with TypeScript and Vite for the workbench, Zustand for UI subscriptions, and evaluate Canvas 2D as the initial dedicated renderer. Preserve Go authority and framework-independent document, commands and simulation. Migrate vertical slices rather than mechanically porting DOM code. D15 describes the legacy layout; the [UX specification](../design/UX.md) supersedes its inspector-first presentation while retaining shared-grid and visibility semantics. D02 remains proposed; unified operations will be delivered incrementally. Verify with existing behavioral tests, visual review and renderer benchmarks.
+**Accepted direction · 2026-11-28 · R0/R1.** Adopt React with TypeScript and Vite for the workbench, Zustand for UI subscriptions, and adopt Canvas 2D as the initial dedicated renderer, subject to benchmark validation. Preserve Go authority and framework-independent document, commands and simulation. Migrate vertical slices rather than mechanically porting DOM code. D15 describes the legacy layout; the [UX specification](../design/UX.md) supersedes its inspector-first presentation while retaining shared-grid and visibility semantics. D02 remains proposed; unified operations will be delivered incrementally. Verify with existing behavioral tests, visual review and renderer benchmarks.
 
 ### D18 · Geometry and effective collision
 

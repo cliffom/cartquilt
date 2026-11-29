@@ -1,6 +1,6 @@
 # Cartquilt in Codex
 
-Cartquilt can create and open local projects, create scenes, and preview and save editable blockouts. M4 adds connected world authoring and playable review. [Milestones and prerequisites](../ROADMAP.md)
+Cartquilt can create and open local projects, create scenes, and preview and save editable blockouts. Connected world authoring and playable review remain future integration work across R2–R6; the existing tools remain supported. [Current roadmap](../ROADMAP.md) · [Historical POC milestones](archive/ROADMAP-poc.md)
 
 ## Create a project
 
@@ -16,7 +16,7 @@ Try **“Use @cartquilt-blockout to lay out Willow Bank as a top-down scene. Put
 
 `create_scene` adds a scene when needed. `preview_blockout` checks an ordered edit batch against the saved revision and returns candidate terrain and elements. `apply_blockout` saves that batch atomically if the revision still matches. Open the project in Cartquilt to inspect the saved result. [Bundled skill](../plugins/cartquilt/skills/cartquilt-blockout/SKILL.md)
 
-## M4 authoring demonstration
+## Future connected-world authoring demonstration
 
 > Use @cartquilt to build a world and 4 scenes for a game about a courier bringing a lost pattern home.
 
@@ -24,7 +24,7 @@ Try **“Use @cartquilt-blockout to lay out Willow Bank as a top-down scene. Put
 2. Propose four named scenes: Willow Bank, Dye Garden, Loom Yard, and Weaver’s Loft. Give each a purpose, a distinct silhouette, an entrance, and a reachable destination. Allocate stable IDs once for the batch so doors can refer to scenes created in the same proposal.
 3. Return a world-map preview and a playable placeholder blockout for each scene in its chosen movement profile. Walk the riverbank and jump across the loft. Report marker-to-marker traversal times before proposing finished tiles. Offer the collision view alongside the artwork. Show a summary of additions, changed objects, and validation errors. The creator can move a gate or widen a path before accepting.
 4. On acceptance, validate and apply the reviewed batch to its base revision. Reject an unresolved entrance or obstructed required route with its scene and coordinates. A failed commit leaves the prior project intact. Retrying the accepted proposal must not duplicate scenes.
-5. Reopen the saved project in the browser. Confirm four scenes, their entrances, and the same collision masks. Click a world connection to open its source trigger. Repeat with an unsaved Courier move in a browser tab and confirm it remains recoverable. Play through their entrances in browser preview. Once M5 lands, repeat on the compiled target.
+5. Reopen the saved project in the browser. Confirm four scenes, their entrances, and the same collision masks. Click a world connection to open its source trigger. Repeat with an unsaved Courier move in a browser tab and confirm it remains recoverable. Play through their entrances in browser preview. If a target build adapter is delivered in R7, repeat on the compiled target.
 
 ## Package and installation target
 
@@ -45,7 +45,7 @@ Before publishing, validate the catalog, manifest, relative paths, skill discove
 | Inspect | Select a project, inspect capabilities, read its revision, enumerate scenes/assets, resolve an ID and its references. | Read-only inspection of Threadvale returns the same Courier and coordinates as the Inspector. |
 | Propose and preview | Submit a typed batch, validate bounds and references, render candidate world/scene/collision views, revise or discard it. | Browser and MCP render the same candidate geometry. Discard leaves the saved revision intact. |
 | Apply and reconcile | Accept a specific proposal, recheck its revision, commit atomically, and report affected IDs and the new revision. | A stale proposal fails with a comparison. A dirty browser tab retains its local copy and history until the creator reconciles it. |
-| Build and diagnose | Build an explicit revision and map limits, build errors, and runtime traces to authorable objects. | The same saved project yields the same diagnostics through either surface. Ship with M5–M8 as capabilities become available. |
+| Build and diagnose | Build an explicit revision and map limits, build errors, and runtime traces to authorable objects. | The same saved project yields the same diagnostics through either surface. Expand with R7 as capabilities become available. |
 
 ## Skills to bundle
 
@@ -57,6 +57,6 @@ Each skill should describe when to use it, which project inputs it needs, what t
 | Build a connected world | Translate a game brief into scene purposes, placement, entrances, and exits. Coordinate the four-scene proposal and check all references. |
 | Generate and revise a blockout | Convert a scene description into terrain, landmarks, routes, and footprints. Return a playable rough scene and a labeled map. Revise one region, then compare a recorded walk or jump. |
 | Review collision and traversal | Trace a required route, identify the object blocking it, preview an overlay, and propose a scoped repair. |
-| Author assets and animation | Generate tiles for accepted terrain, preview collision over the rendered scene, then generate sprites and a frame atlas. Inspect frame bounds, scrub animation timing, and preview a walk or jump on its actor. Expand to fonts, UI, music, and sound as M6 tools ship. |
-| Script and debug interactions | Attach dialogue and a variable condition to a gate, exercise both branches, and report the source event. Ship with M7. |
+| Author assets and animation | Generate tiles for accepted terrain, preview collision over the rendered scene, then generate sprites and a frame atlas. Inspect frame bounds, scrub animation timing, and preview a walk or jump on its actor. Asset authoring belongs to R4–R6; broader media production is deferred. |
+| Script and debug interactions | Attach dialogue and a variable condition to a gate, exercise both branches, and report the source event. Deferred; reconsider only for a demonstrated engine integration need. |
 | Build and playtest | Run the selected revision, capture the failing scene and hardware budget, and return a reproducible playthrough. Grow with the runtime milestones. |

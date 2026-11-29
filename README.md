@@ -132,4 +132,4 @@ Run `npm run lint` for Go vet, Biome’s recommended lint rules, and strict Type
 
 Run `npm test` to build the TypeScript client and check the Go service, the project data exchanged with the browser, and scene undo/redo. The [engineering guide](AGENTS.md) describes how the service, scene documents, and workspace share responsibility.
 
-Saving edits to disk, building playable output, and authoring through a revision-aware Codex plugin are planned. Follow the [milestone roadmap](ROADMAP.md), [plugin delivery plan](docs/codex-plugin.md), and [decision log](docs/decisions/README.md) for the next deliverables and how to verify them.
+The current application is the proof-of-concept baseline. The next phase focuses on a React workbench, consistent editing transactions, geometry-first authoring and GBC diagnostics. See the [product vision](VISION.md), [target architecture](ARCHITECTURE.md), [UX specification](docs/design/UX.md), [roadmap](ROADMAP.md), [plugin delivery plan](docs/codex-plugin.md), and [decision log](docs/decisions/README.md).

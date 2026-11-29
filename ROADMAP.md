@@ -19,9 +19,13 @@ See [vision](VISION.md), [architecture](ARCHITECTURE.md), [UX specification](doc
 | R6 Playable scenes | Restore top-down preview and add platformer preview, replay and entry selection | Lockkeeper’s Crossing and original platformer fixture pass traversal, timing and replay checks; no changes to saved data during preview |
 | R7 Hardware and integration | GBC viewport and resource diagnostics, engine adapters and optional ROM build/playtest | Diagnose scrolling scene limits and export a playable fixture to a selected engine; distinguish preview and target behavior |
 
+## R1 implementation boundary
+
+Expose the React workbench through an opt-in preview entry point while the existing editor remains the default. Use fixture data through a replaceable project-service interface; no project writes, parallel persisted schema or duplicated production API. Demonstrate working selection, navigation, overlays and resizing; clearly identify simulated or unavailable actions. Use the existing project sample assets or original fixtures. Keep all existing behavioral checks running. Promote migrated workflows only after their real-service acceptance checks pass.
+
 ## Cross-cutting work
 
-Introduce unified operations, history and persistence across R2–R5, beginning with a two-writer actor edit conflict test. Reuse project validation and existing revision checks. Preserve working drafts and operation ordering. Maintain legacy project decoding and update Go, TypeScript and contract tests together. MCP remains usable during the migration; extend its proposals only through shared operation semantics.
+Introduce unified operations, history and persistence across R2–R5, beginning in R2 with a two-writer actor edit conflict test. Reuse project validation and existing revision checks. Preserve working drafts and operation ordering. Maintain legacy project decoding and update Go, TypeScript and contract tests together. MCP remains usable during the migration; extend its proposals only through shared operation semantics. R2–R6 retain the connected-world proposal and conflict/reconciliation acceptance scenario in the [plugin delivery plan](docs/codex-plugin.md).
 
 Keep the proof-of-concept application available until migrated slices meet behavioral acceptance. Maintain Go, model and browser checks; update test selectors without losing coverage. Link implementing PRs and test evidence before marking milestones complete. Review actual browser interactions, keyboard workflows and visuals alongside tests.
 
