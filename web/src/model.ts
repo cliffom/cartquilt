@@ -269,7 +269,7 @@ export class SceneDocument {
     return this.saved;
   }
   acceptSceneMetadata(saved: Scene, acceptBlockout = true) {
-    const keepDraft = !acceptBlockout && this.blockoutDirty;
+    const keepDraft = !acceptBlockout && this.hasBlockoutChanges;
     const update = (scene: Scene, blockout = saved.blockout) => ({
       ...scene,
       name: saved.name,
@@ -280,7 +280,7 @@ export class SceneDocument {
       blockout,
       tileLayers: saved.tileLayers,
     });
-    this.saved = update(this.saved);
+    this.saved = update(this.saved, keepDraft ? this.saved.blockout : saved.blockout);
     this.scene = update(this.scene, keepDraft ? this.scene.blockout : saved.blockout);
   }
   acceptPlacedActor(actor: Actor, index: number, position?: Point) {
@@ -515,6 +515,8 @@ export class Workspace {
   objects = new Map<string, string>();
   positions = new Map<string, Point>();
   documents = new Map<string, SceneDocument>();
+  detachedBlockouts = new Map<number, SceneDocument>();
+  private nextDetachedBlockout = 0;
   camera: Camera = { x: 0, y: 0, zoom: 1 };
   private retainedSceneCameras = new Map<string, Camera>();
   private sceneCamera: Camera = { ...fittedSceneCamera };
@@ -668,11 +670,9 @@ export class Workspace {
     }
     return scene;
   }
-  refreshBlockoutSnapshot(next: Snapshot, target: string) {
-    this.blockoutSceneIn(next, target);
-    for (const [id, document] of this.documents) {
-      if (document.hasBlockoutChanges) this.blockoutSceneIn(next, id);
-    }
+  refreshBlockoutSnapshot(next: Snapshot, target?: string) {
+    if (next.project.id !== this.saved.project.id) throw Error("The open project changed.");
+    if (target) this.blockoutSceneIn(next, target);
 
     const documents = new Map<string, SceneDocument>();
     const positions = new Map<string, Point>();
@@ -693,15 +693,29 @@ export class Workspace {
       } else documents.set(scene.id, new SceneDocument(scene));
       positions.set(scene.id, { ...scene.world });
     }
-    for (const id of this.documents.keys()) {
-      if (!documents.has(id)) {
+    for (const [id, document] of this.documents) {
+      const replacement = documents.get(id);
+      if (replacement === document) continue;
+      if (document.hasBlockoutChanges) {
+        this.detachedBlockouts.set(this.nextDetachedBlockout++, document);
+      }
+      this.objects.delete(id);
+      if (
+        replacement?.scene.width !== document.scene.width ||
+        replacement.scene.height !== document.scene.height
+      ) {
         this.retainedSceneCameras.delete(id);
-        this.objects.delete(id);
       }
     }
     this.documents = documents;
     this.positions = positions;
     this.saved = next;
+    if (!this.selected || !documents.has(this.selected)) {
+      this.selected = next.project.scenes[0]?.id;
+      this.desk = "world";
+    } else if (this.desk === "scene" && !this.retainedSceneCameras.has(this.selected)) {
+      this.openScene(this.selected, true);
+    }
   }
   documentFor(id: string | undefined) {
     const document = id && this.documents.get(id);
