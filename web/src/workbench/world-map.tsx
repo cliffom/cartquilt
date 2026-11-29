@@ -57,15 +57,25 @@ export function SceneImage({ scene }: { scene: Scene }) {
 
 const cardWidth = 184,
   cardHeight = 138;
+function revealOffset(start: number, end: number, viewStart: number, viewEnd: number) {
+  // Center an oversized card. Otherwise move only the edge that is clipped.
+  if (end - start > viewEnd - viewStart) return (viewStart + viewEnd - start - end) / 2;
+  if (start < viewStart) return viewStart - start;
+  return Math.min(0, viewEnd - end);
+}
 type Drag = { pointer: number; start: Point; origin: Point; scene?: string };
 export function WorldMap({
   w,
   select,
+  revealScene,
+  onRevealed,
   open,
   move,
 }: {
   w: Workspace;
   select: (id: string) => void;
+  revealScene?: string;
+  onRevealed: () => void;
   open: (id: string) => void;
   move: (scene: string, point: Point) => void;
 }) {
@@ -95,6 +105,21 @@ export function WorldMap({
   useLayoutEffect(() => {
     fitOnMount.current();
   }, []);
+  useLayoutEffect(() => {
+    if (!revealScene || !map.current) return;
+    const card = map.current.querySelector<HTMLButtonElement>(
+      `[data-scene="${CSS.escape(revealScene)}"]`,
+    );
+    if (card) {
+      const viewport = map.current.getBoundingClientRect();
+      const bounds = card.getBoundingClientRect();
+      camera.x += revealOffset(bounds.left, bounds.right, viewport.left, viewport.right);
+      camera.y += revealOffset(bounds.top, bounds.bottom, viewport.top, viewport.bottom);
+      card.focus({ preventScroll: true });
+      redraw((n) => n + 1);
+    }
+    onRevealed();
+  }, [revealScene, onRevealed, camera]);
   function zoom(factor: number) {
     if (!map.current) return;
     const x = map.current.clientWidth / 2,

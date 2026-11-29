@@ -1,19 +1,19 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { Point, Scene, Workspace } from "../model.js";
+import type { Exit, Point, Scene, Workspace } from "../model.js";
 import { gbcViewportTiles, maxSceneTilesPerAxis, pixelsPerTile } from "../project-constants.js";
 import { loadWorld, RevisionConflict, saveWorldEdit, type WorldEdit } from "./world-service.js";
 
 export type EditTarget = {
   kind: WorldEdit["action"];
-  sceneId?: string;
+  sceneId: string;
   objectId?: string;
   point?: Point;
 };
-function savedFields(w: Workspace, target: EditTarget) {
+function savedFields(w: Workspace, target: EditTarget): Partial<Exit> | undefined {
   const scene = w.snapshot.project.scenes.find((s) => s.id === target.sceneId);
   switch (target.kind) {
     case "create":
-      return { name: "", ...gbcViewportTiles };
+      return scene && { name: scene.name, width: scene.width, height: scene.height };
     case "rename":
       return { name: scene?.name };
     case "position":
@@ -25,6 +25,9 @@ function savedFields(w: Workspace, target: EditTarget) {
     case "artwork":
       return scene?.actors.find((p) => p.id === target.objectId);
   }
+}
+function formValues(form: HTMLFormElement) {
+  return JSON.stringify([...new FormData(form)]);
 }
 function destinations(scenes: Scene[], sceneId?: string) {
   return scenes
@@ -53,13 +56,15 @@ export function EditDialog({
     [error, setError] = useState(""),
     [conflict, setConflict] = useState(false),
     [review, setReview] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  const initialValues = useRef("");
+  const [dirty, setDirty] = useState(!!target.point);
   const scene = w.snapshot.project.scenes.find((s) => s.id === target.sceneId);
+  const alreadyCreated = target.kind === "create" && !!scene;
   const stored = savedFields(w, target);
   const missing = (target.kind !== "create" && !scene) || (!!target.objectId && !stored);
   const options = destinations(w.snapshot.project.scenes, target.sceneId);
-  const initial = scene?.exits.find(
-    (p) => p.id === target.objectId && target.kind === "exit",
-  )?.destination;
+  const initial = stored?.destination;
   const [destination, setDestination] = useState(
     initial ? `${initial.sceneId}/${initial.entranceId}` : (options[0]?.value ?? ""),
   );
@@ -72,11 +77,22 @@ export function EditDialog({
     exit: target.objectId ? "Edit exit" : "Add exit",
   }[target.kind];
   useEffect(() => {
+    if (form.current) initialValues.current = formValues(form.current);
     dialog.current?.showModal();
   }, []);
+  useEffect(() => {
+    if (!dirty && !busy) return;
+    function guard(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      event.returnValue = "";
+    }
+    window.addEventListener("beforeunload", guard);
+    return () => window.removeEventListener("beforeunload", guard);
+  }, [dirty, busy]);
+
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (saving.current || conflict || missing) return;
+    if (saving.current || conflict || missing || alreadyCreated) return;
     const data = new FormData(e.currentTarget),
       n = (key: string) => Number(data.get(key));
     const name = String(data.get("name") ?? ""),
@@ -85,7 +101,13 @@ export function EditDialog({
     let edit: WorldEdit;
     switch (target.kind) {
       case "create":
-        edit = { action: "create", name, width: n("width"), height: n("height") };
+        edit = {
+          action: "create",
+          sceneId: target.sceneId,
+          name,
+          width: n("width"),
+          height: n("height"),
+        };
         break;
       case "rename":
         edit = { action: "rename", name };
@@ -149,7 +171,7 @@ export function EditDialog({
     }
   }
   const actor = scene?.actors.find((p) => p.id === target.objectId);
-  const point = target.point ?? (stored && "x" in stored ? stored : { x: 0, y: 0 });
+  const point = target.point ?? { x: stored?.x ?? 0, y: stored?.y ?? 0 };
   const numeric = (label: string, key: string, value: number, min?: number, max?: number) => (
     <label>
       {label}
@@ -166,17 +188,19 @@ export function EditDialog({
         if (!saving.current) close();
       }}
     >
-      <form onSubmit={submit}>
+      <form
+        ref={form}
+        onSubmit={submit}
+        onChange={(e) => {
+          setDirty(!!target.point || formValues(e.currentTarget) !== initialValues.current);
+        }}
+      >
         <h2>{title}</h2>
         <fieldset disabled={busy}>
           {target.kind !== "position" && target.kind !== "artwork" && (
             <label>
               Name
-              <input
-                required
-                name="name"
-                defaultValue={stored && "name" in stored ? stored.name : ""}
-              />
+              <input required name="name" defaultValue={stored?.name ?? ""} />
             </label>
           )}
           {target.kind !== "create" && target.kind !== "rename" && (
@@ -212,14 +236,14 @@ export function EditDialog({
               {numeric(
                 "Width (tiles)",
                 "width",
-                stored && "width" in stored ? stored.width : 1,
+                stored?.width ?? (target.kind === "create" ? gbcViewportTiles.width : 1),
                 1,
                 target.kind === "create" ? maxSceneTilesPerAxis : scene?.width,
               )}
               {numeric(
                 "Height (tiles)",
                 "height",
-                stored && "height" in stored ? stored.height : 1,
+                stored?.height ?? (target.kind === "create" ? gbcViewportTiles.height : 1),
                 1,
                 target.kind === "create" ? maxSceneTilesPerAxis : scene?.height,
               )}
@@ -228,7 +252,12 @@ export function EditDialog({
           {target.kind === "exit" && (
             <label>
               Destination entrance
-              <select required value={destination} onChange={(e) => setDestination(e.target.value)}>
+              <select
+                required
+                name="destination"
+                value={destination}
+                onChange={(e) => setDestination(e.target.value)}
+              >
                 <option value="">Choose an entrance</option>
                 {options.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -241,7 +270,7 @@ export function EditDialog({
         </fieldset>
         {review && (
           <section className="world-comparison">
-            <strong>Latest saved values</strong>
+            <strong>{alreadyCreated ? "Scene already saved" : "Latest saved values"}</strong>
             <p>
               {missing
                 ? "This scene or object was removed."
@@ -253,7 +282,9 @@ export function EditDialog({
                       .map(([k, v]) =>
                         k === "destination"
                           ? "Destination " +
-                            options.find((o) => o.value === `${v.sceneId}/${v.entranceId}`)?.label
+                            options.find(
+                              (o) => o.value === `${initial?.sceneId}/${initial?.entranceId}`,
+                            )?.label
                           : `${k} ${v}`,
                       )
                       .join(" · ")
@@ -271,6 +302,11 @@ export function EditDialog({
               Review latest
             </button>
           )}
+          {alreadyCreated && (
+            <button type="button" onClick={() => close(true)}>
+              Show saved scene
+            </button>
+          )}
           <button
             className="world-primary"
             type="submit"
@@ -278,6 +314,7 @@ export function EditDialog({
               busy ||
               conflict ||
               missing ||
+              alreadyCreated ||
               (target.kind === "exit" && !options.some((o) => o.value === destination))
             }
           >

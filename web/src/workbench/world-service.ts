@@ -8,7 +8,7 @@ export async function loadWorld() {
 }
 
 export type WorldEdit =
-  | { action: "create"; name: string; width: number; height: number }
+  | { action: "create"; sceneId: string; name: string; width: number; height: number }
   | { action: "rename"; name: string }
   | { action: "position"; world: Point }
   | { action: "entrance"; entrance: Entrance }
@@ -44,12 +44,18 @@ export async function saveWorldEdit(w: Workspace, sceneId: string | undefined, e
   const next = decode(result);
   if (create) {
     if (
-      !next.project.scenes
-        .slice(w.snapshot.project.scenes.length)
-        .some((s) => s.id === result.sceneId)
+      result.sceneId !== edit.sceneId ||
+      !next.project.scenes.some((s) => s.id === result.sceneId)
     )
       throw Error("Could not identify the saved scene. Reopen this project.");
-    w.acceptSceneAdditions(next);
+    try {
+      w.acceptSceneAdditions(next);
+    } catch {
+      // A replay can include another writer's changes alongside our saved scene.
+      throw new RevisionConflict(
+        "This scene was saved alongside other project changes. Choose Review latest to see the saved scene.",
+      );
+    }
     w.selected = result.sceneId;
   } else if (sceneId) {
     const kind = action === "entrance" || action === "exit" ? "connection" : action;

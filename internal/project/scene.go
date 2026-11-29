@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/gofrs/flock"
@@ -18,6 +19,7 @@ var (
 )
 
 type AddSceneInput struct {
+	SceneID      string `json:"sceneId,omitempty" jsonschema:"Optional unique scene ID. Reuse the same ID when retrying a creation."`
 	BaseRevision string `json:"baseRevision"`
 	Name         string `json:"name"`
 	Width        int    `json:"width"`
@@ -36,15 +38,40 @@ func AddScene(path string, input AddSceneInput) (SceneResult, error) {
 		return SceneResult{}, fmt.Errorf("%w: enter a scene name and dimensions from %d to %d tiles", ErrInvalidInput, minSceneTiles, maxSceneTiles)
 	}
 
-	return writeScenes(path, input.BaseRevision, func(current Project, entries []json.RawMessage) ([]json.RawMessage, string, error) {
+	// Older clients omit the ID. A caller that supplies one can safely replay a create
+	// when the manifest was committed but the response did not reach the caller.
+	id := input.SceneID
+	if id == "" {
+		id = newObjectID("scene")
+	} else if !idPattern.MatchString(id) {
+		return SceneResult{}, fmt.Errorf("%w: invalid scene ID", ErrInvalidInput)
+	}
+	find := func(scene Scene) bool { return scene.ID == id }
+	result, err := writeScenes(path, input.BaseRevision, func(current Project, entries []json.RawMessage) ([]json.RawMessage, string, error) {
+		if slices.ContainsFunc(current.Scenes, find) {
+			return nil, "", ErrStaleRevision
+		}
 		scene := Scene{
-			ID:   newObjectID("scene"),
+			ID:   id,
 			Name: name, Width: input.Width, Height: input.Height,
 			World: nextScenePosition(current), Actors: []Actor{},
 		}
 		entry, err := json.Marshal(scene)
 		return append(entries, entry), scene.ID, err
 	})
+	if input.SceneID != "" && errors.Is(err, ErrStaleRevision) {
+		current, loadErr := Load(path)
+		if loadErr != nil {
+			return SceneResult{}, loadErr
+		}
+		if i := slices.IndexFunc(current.Project.Scenes, find); i >= 0 {
+			scene := current.Project.Scenes[i]
+			if scene.Name == name && scene.Width == input.Width && scene.Height == input.Height {
+				return SceneResult{Snapshot: current, SceneID: id}, nil
+			}
+		}
+	}
+	return result, err
 }
 
 func nextScenePosition(current Project) Point {

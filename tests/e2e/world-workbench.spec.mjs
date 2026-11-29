@@ -109,6 +109,14 @@ test("two writers moving the same actor retain the losing draft for explicit rec
   await save(first);
   await second.getByRole("button", { name: "Save" }).click();
   await expect(second.getByRole("alert")).toContainText("Another writer saved");
+  const navigation = other.waitForEvent("dialog");
+  await other.evaluate(() => {
+    window.setTimeout(() => location.reload(), 0);
+  });
+  const warning = await navigation;
+  expect(warning.type()).toBe("beforeunload");
+  await warning.dismiss();
+  await expect(second.getByLabel("X (pixels)")).toHaveValue("48");
   const actorX = async () => (await snapshot(page)).project.scenes[0].actors[0].x;
   expect(await actorX()).toBe(24);
   await second.getByRole("button", { name: "Review latest" }).click();
@@ -117,4 +125,75 @@ test("two writers moving the same actor retain the losing draft for explicit rec
   expect(await actorX()).toBe(24);
   await save(second);
   expect(await actorX()).toBe(48);
+});
+
+async function loseCreateResponse(page) {
+  await page.route(
+    "**/api/project/scenes",
+    async (route) => {
+      const saved = await route.fetch();
+      await expect(saved).toBeOK();
+      await route.abort("connectionreset");
+    },
+    { times: 1 },
+  );
+}
+
+test("recovers a committed create after a lost response and reveals the saved card at the same zoom", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await openWorld(page, workspace);
+  const zoom = page.locator(".world-toolbar span").first();
+  const scale = await zoom.textContent();
+  const before = await snapshot(page);
+  await loseCreateResponse(page);
+  await page.getByRole("button", { name: "New scene" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Name", { exact: true }).fill("Forest gate");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  const committed = await snapshot(page);
+  expect(committed.project.scenes).toHaveLength(before.project.scenes.length + 1);
+  await save(dialog);
+  const map = page.getByLabel("World map canvas");
+  const card = map.getByRole("button", { name: "Forest gate" });
+  await expect(card).toBeFocused();
+  await expect(card).toHaveAttribute("aria-pressed", "true");
+  await expect(zoom).toHaveText(scale);
+  const bounds = await map.boundingBox(),
+    tile = await card.boundingBox();
+  expect(tile.x).toBeGreaterThanOrEqual(bounds.x - 1);
+  expect(tile.y).toBeGreaterThanOrEqual(bounds.y - 1);
+  expect(tile.x + tile.width).toBeLessThanOrEqual(bounds.x + bounds.width + 1);
+  expect(tile.y + tile.height).toBeLessThanOrEqual(bounds.y + bounds.height + 1);
+  expect(await snapshot(page)).toEqual(committed);
+});
+
+test("compares a revised draft with the scene saved before its response was lost", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace);
+  await loseCreateResponse(page);
+  await page.getByRole("button", { name: "New scene" }).click();
+  const dialog = page.getByRole("dialog"),
+    name = dialog.getByLabel("Name", { exact: true });
+  await name.fill("Forest gate");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  const committed = await snapshot(page);
+  await name.fill("Revised gate");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await dialog.getByRole("button", { name: "Review latest" }).click();
+  await expect(dialog.getByText("Scene already saved")).toBeVisible();
+  await expect(dialog.locator(".world-comparison")).toContainText("Forest gate");
+  await expect(name).toHaveValue("Revised gate");
+  await expect(dialog.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await dialog.getByRole("button", { name: "Show saved scene" }).click();
+  await expect(
+    page.getByLabel("World map canvas").getByRole("button", { name: "Forest gate" }),
+  ).toBeFocused();
+  expect(await snapshot(page)).toEqual(committed);
 });

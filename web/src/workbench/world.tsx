@@ -70,6 +70,7 @@ export function WorldWorkbench() {
     [error, setError] = useState("");
   const [target, setTarget] = useState<EditTarget>(),
     [, draw] = useState(0);
+  const [revealScene, setRevealScene] = useState<string>();
   const [status, setStatus] = useState("");
   const sceneHeading = useRef<HTMLHeadingElement>(null);
   const mapArea = useRef<HTMLDivElement>(null);
@@ -101,6 +102,12 @@ export function WorldWorkbench() {
   function close(saved = false) {
     setTarget(undefined);
     if (saved) setStatus("Changes saved");
+    if (saved && w && target?.kind === "create") {
+      w.selected = target.sceneId;
+      w.desk = "world";
+      setRevealScene(target.sceneId);
+      return;
+    }
     requestAnimationFrame(() => returnFocus.current?.focus({ preventScroll: true }));
   }
   const scenes = w?.snapshot.project.scenes ?? [];
@@ -139,7 +146,7 @@ export function WorldWorkbench() {
     setWorld(next);
   }
   function editCurrent(kind: EditTarget["kind"], objectId?: string) {
-    edit({ kind, sceneId: scene?.id, objectId });
+    if (scene) edit({ kind, sceneId: scene.id, objectId });
   }
   return (
     <div className="workbench real-world">
@@ -185,7 +192,11 @@ export function WorldWorkbench() {
           <main className="world-layout">
             <aside className="world-sidebar">
               <h2>Scenes</h2>
-              <button type="button" className="world-add" onClick={() => edit({ kind: "create" })}>
+              <button
+                type="button"
+                className="world-add"
+                onClick={() => edit({ kind: "create", sceneId: `scene-${crypto.randomUUID()}` })}
+              >
                 <Plus size={14} />
                 New scene
               </button>
@@ -207,6 +218,8 @@ export function WorldWorkbench() {
                   w={w}
                   open={open}
                   select={select}
+                  revealScene={revealScene}
+                  onRevealed={() => setRevealScene(undefined)}
                   move={(sceneId, point) => edit({ kind: "position", sceneId, point })}
                 />
               </div>
