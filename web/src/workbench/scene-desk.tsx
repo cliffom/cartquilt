@@ -15,6 +15,7 @@ export function SceneDesk({
   saving,
   setSaving,
   changed,
+  onDraftDetached,
 }: {
   workspace: Workspace;
   sceneId: string;
@@ -23,6 +24,7 @@ export function SceneDesk({
   saving: boolean;
   setSaving: (saving: boolean) => void;
   changed: () => void;
+  onDraftDetached: () => void;
 }) {
   const doc = workspace.documentFor(sceneId);
   const [terrain, setTerrain] = useState<TerrainKind>("blocked");
@@ -61,9 +63,12 @@ export function SceneDesk({
     setError("");
     setConflict(undefined);
     try {
-      await saveSceneBlockout(workspace, sceneId);
-      setSaved(true);
-      changed();
+      const outcome = await saveSceneBlockout(workspace, sceneId);
+      if (outcome === "detached") onDraftDetached();
+      else {
+        setSaved(true);
+        changed();
+      }
     } catch (err) {
       setError(`Could not save blockout. ${(err as Error).message}`);
       if (err instanceof BlockoutConflict) setConflict(err.saved);

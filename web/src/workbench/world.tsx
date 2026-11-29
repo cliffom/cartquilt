@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type Ref } from "react";
 import { Plus } from "lucide-react";
 import { connectionLabel, sceneConnections } from "../connections.js";
 import type { SceneDocument, Workspace } from "../model.js";
@@ -79,6 +79,7 @@ export function WorldWorkbench() {
     (w.detachedBlockouts.size > 0 ||
       [...w.documents.values()].some((doc) => doc.hasBlockoutChanges));
   const sceneHeading = useRef<HTMLHeadingElement>(null);
+  const draftHeading = useRef<HTMLHeadingElement>(null);
   const mapArea = useRef<HTMLDivElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
   useEffect(() => {
@@ -232,7 +233,7 @@ export function WorldWorkbench() {
                 </button>
               ))}
               {w.detachedBlockouts.size > 0 && (
-                <DetachedBlockouts workspace={w} changed={changed} />
+                <DetachedBlockouts workspace={w} changed={changed} heading={draftHeading} />
               )}
             </aside>
             <section className="world-center">
@@ -256,6 +257,10 @@ export function WorldWorkbench() {
                   saving={savingScene}
                   setSaving={setSavingScene}
                   changed={changed}
+                  onDraftDetached={() => {
+                    changed();
+                    requestAnimationFrame(() => draftHeading.current?.focus());
+                  }}
                 />
               )}
             </section>
@@ -372,7 +377,15 @@ export function WorldWorkbench() {
   );
 }
 
-function DetachedBlockouts({ workspace, changed }: { workspace: Workspace; changed: () => void }) {
+function DetachedBlockouts({
+  workspace,
+  changed,
+  heading,
+}: {
+  workspace: Workspace;
+  changed: () => void;
+  heading: Ref<HTMLHeadingElement>;
+}) {
   function download({ scene, unconfirmedBlockout }: SceneDocument) {
     const { id, name, width, height, blockout } = scene;
     const data = {
@@ -382,7 +395,7 @@ function DetachedBlockouts({ workspace, changed }: { workspace: Workspace; chang
       width,
       height,
       blockout,
-      unconfirmedBlockout,
+      unconfirmedBlockout: unconfirmedBlockout?.blockout,
     };
     const url = URL.createObjectURL(
       new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
@@ -400,7 +413,9 @@ function DetachedBlockouts({ workspace, changed }: { workspace: Workspace; chang
   }
   return (
     <section className="detached-blockouts" aria-label="Detached blockout drafts">
-      <h3>Detached drafts</h3>
+      <h3 ref={heading} tabIndex={-1}>
+        Detached drafts
+      </h3>
       <p>These scenes were removed or resized on disk.</p>
       {[...workspace.detachedBlockouts].map(([id, document]) => (
         <div key={id}>

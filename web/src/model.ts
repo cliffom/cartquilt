@@ -15,6 +15,7 @@ import {
   sameBlockout,
   terrainKinds,
   type Blockout,
+  type BlockoutSubmission,
 } from "./blockout-model.js";
 import {
   maxSceneTilesPerAxis,
@@ -260,7 +261,7 @@ export class SceneDocument {
   private future: SceneHistory[] = [];
   private group?: symbol;
   private restoringBlockout = false;
-  unconfirmedBlockout?: Blockout;
+  unconfirmedBlockout?: BlockoutSubmission;
   constructor(scene: Scene) {
     this.saved = structuredClone(scene);
     this.scene = structuredClone(scene);
@@ -663,16 +664,10 @@ export class Workspace {
     if (next.project.id !== this.saved.project.id) throw Error("The open project changed.");
     const scene = next.project.scenes.find((scene) => scene.id === id);
     const before = this.documentFor(id).baseline;
-    if (!scene || scene.width !== before.width || scene.height !== before.height) {
-      throw Error(
-        `The saved scene “${before.name}” was removed or resized. Your draft is still here.`,
-      );
-    }
-    return scene;
+    if (scene?.width === before.width && scene.height === before.height) return scene;
   }
   refreshBlockoutSnapshot(next: Snapshot, target?: string) {
     if (next.project.id !== this.saved.project.id) throw Error("The open project changed.");
-    if (target) this.blockoutSceneIn(next, target);
 
     const documents = new Map<string, SceneDocument>();
     const positions = new Map<string, Point>();

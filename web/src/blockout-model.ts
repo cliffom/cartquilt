@@ -50,6 +50,8 @@ export function isKeyOf<T extends object>(values: T, key: unknown): key is keyof
   return typeof key === "string" && Object.hasOwn(values, key);
 }
 
+export type BlockoutSubmission = { baseRevision: string; blockout: Blockout };
+
 export function sameBlockout(a: Blockout, b: Blockout) {
   return a === b || JSON.stringify(a) === JSON.stringify(b);
 }

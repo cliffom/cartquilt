@@ -1,6 +1,7 @@
 package editor
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -46,5 +47,61 @@ func TestSnapshotResponse(t *testing.T) {
 		if rec.Code != tc.status {
 			t.Errorf("%s %s: got %d", tc.method, tc.path, rec.Code)
 		}
+	}
+}
+
+func TestBlockoutRestoreAdvancesRevisionWithoutChangingTerrain(t *testing.T) {
+	saved, err := project.Create(project.CreateInput{Name: "Threadvale", Path: filepath.Join(t.TempDir(), "threadvale")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	scene, err := project.AddScene(saved.Path, project.AddSceneInput{
+		BaseRevision: saved.Revision, SceneID: "willow-bank", Name: "Willow Bank", Width: 20, Height: 14,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := New(&saved, fstest.MapFS{})
+	put := func(input project.RestoreBlockoutInput) *httptest.ResponseRecorder {
+		t.Helper()
+		data, err := json.Marshal(input)
+		if err != nil {
+			t.Fatal(err)
+		}
+		request := httptest.NewRequest(http.MethodPut, "http://127.0.0.1/api/project/scenes/willow-bank/blockout", bytes.NewReader(data))
+		request.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, request)
+		return rec
+	}
+	snapshot := func(rec *httptest.ResponseRecorder) project.Snapshot {
+		t.Helper()
+		var result project.Snapshot
+		if rec.Code != http.StatusOK {
+			t.Fatalf("restore status %d: %s", rec.Code, rec.Body)
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &result); err != nil {
+			t.Fatal(err)
+		}
+		return result
+	}
+
+	layer := &project.Blockout{Profile: project.DefaultMovementProfile}
+	seeded := snapshot(put(project.RestoreBlockoutInput{BaseRevision: scene.Revision, Blockout: layer}))
+	legacy := snapshot(put(project.RestoreBlockoutInput{BaseRevision: seeded.Revision, Blockout: layer}))
+	if legacy.Revision != seeded.Revision {
+		t.Fatal("legacy restore changed an identical saved revision")
+	}
+	fenced := snapshot(put(project.RestoreBlockoutInput{
+		BaseRevision: legacy.Revision, Blockout: layer, AdvanceRevision: true,
+	}))
+	if fenced.Revision == legacy.Revision || len(fenced.Project.Scenes[0].Blockout.Terrain) != 0 {
+		t.Fatalf("expected only the revision to change: %+v", fenced)
+	}
+	delayed := put(project.RestoreBlockoutInput{
+		BaseRevision: legacy.Revision, Blockout: layer, AdvanceRevision: true,
+	})
+	if delayed.Code != http.StatusConflict || delayed.Header().Get("Cartquilt-Conflict") != "stale-revision" {
+		t.Fatalf("previous revision can still write: %d, %s", delayed.Code, delayed.Body)
 	}
 }

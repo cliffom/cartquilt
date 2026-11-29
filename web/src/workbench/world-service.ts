@@ -1,4 +1,4 @@
-import { sameBlockout } from "../blockout-model.js";
+import { sameBlockout, type BlockoutSubmission } from "../blockout-model.js";
 import {
   decode,
   Workspace,
@@ -90,18 +90,24 @@ export async function saveSceneBlockout(w: Workspace, sceneId: string) {
   const doc = w.documentFor(sceneId);
   function reconcile(latest: Snapshot) {
     const saved = w.blockoutSceneIn(latest, sceneId);
+    if (!saved) {
+      w.refreshBlockoutSnapshot(latest);
+      return false;
+    }
+
     const { blockout } = saved;
+    const submitted = doc.unconfirmedBlockout?.blockout;
     if (
       !sameBlockout(blockout, doc.baseline.blockout) &&
       !sameBlockout(blockout, doc.scene.blockout) &&
-      !(doc.unconfirmedBlockout && sameBlockout(blockout, doc.unconfirmedBlockout))
+      !(submitted && sameBlockout(blockout, submitted))
     ) {
       throw new BlockoutConflict(saved);
     }
     if (latest.revision !== w.snapshot.revision || !sameBlockout(blockout, doc.baseline.blockout)) {
       w.refreshBlockoutSnapshot(latest, sceneId);
     }
-    doc.unconfirmedBlockout = undefined;
+    return true;
   }
 
   async function latestSnapshot() {
@@ -110,33 +116,54 @@ export async function saveSceneBlockout(w: Workspace, sceneId: string) {
     return latest.snapshot;
   }
 
-  // Resolve the previous request before interpreting a newer draft or undo against its baseline.
-  reconcile(doc.unconfirmedBlockout ? await latestSnapshot() : w.snapshot);
-  for (let attempt = 0; attempt < 2 && doc.blockoutDirty; attempt++) {
-    const { blockout } = doc.scene;
-    doc.unconfirmedBlockout = blockout;
-    const response = await fetch(`./api/project/scenes/${encodeURIComponent(sceneId)}/blockout`, {
+  function submit(submission: BlockoutSubmission) {
+    return fetch(`./api/project/scenes/${encodeURIComponent(sceneId)}/blockout`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ baseRevision: w.snapshot.revision, blockout }),
+      body: JSON.stringify({ ...submission, advanceRevision: true }),
     });
-    if (response.headers.get("Cartquilt-Conflict") === "stale-revision") {
+  }
+
+  let latest = doc.unconfirmedBlockout ? await latestSnapshot() : w.snapshot;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (!reconcile(latest)) return "detached";
+    const pending = doc.unconfirmedBlockout;
+    // A GET at the original revision cannot tell whether the earlier PUT is still on its way.
+    // Replay that submission at the same revision before saving a newer draft or undo.
+    const replay = pending?.baseRevision === latest.revision ? pending : undefined;
+    const needsFence = pending && !sameBlockout(pending.blockout, doc.scene.blockout);
+    if (!replay && !doc.blockoutDirty && !needsFence) {
       doc.unconfirmedBlockout = undefined;
-      reconcile(await latestSnapshot());
+      return "saved";
+    }
+    const submission = replay ?? { baseRevision: latest.revision, blockout: doc.scene.blockout };
+    doc.unconfirmedBlockout = submission;
+    const response = await submit(submission);
+    if (response.headers.get("Cartquilt-Conflict") === "stale-revision") {
+      doc.unconfirmedBlockout = pending;
+      latest = await latestSnapshot();
       continue;
     }
     if (!response.ok) {
-      if (response.status < 500) doc.unconfirmedBlockout = undefined;
+      if (response.status < 500) doc.unconfirmedBlockout = pending;
       throw Error((await response.text()).trim());
     }
+
     const next = decode(await response.json());
-    if (!sameBlockout(w.blockoutSceneIn(next, sceneId).blockout, blockout)) {
+    const stored = w.blockoutSceneIn(next, sceneId);
+    if (
+      !stored ||
+      !sameBlockout(stored.blockout, submission.blockout) ||
+      next.revision === submission.baseRevision
+    ) {
       throw Error(
-        "The service returned a different blockout. Save again to check the stored revision.",
+        "The service could not confirm the blockout save. Save again to check the stored revision.",
       );
     }
-    w.acceptSceneAction(next, sceneId, "blockout");
+    w.refreshBlockoutSnapshot(next, sceneId);
     doc.unconfirmedBlockout = undefined;
+    if (!doc.blockoutDirty) return "saved";
+    latest = next;
   }
-  if (doc.blockoutDirty) throw Error("The project changed again. Save again to retry.");
+  throw Error("The project changed again. Save again to retry.");
 }

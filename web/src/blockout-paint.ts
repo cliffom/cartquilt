@@ -45,8 +45,7 @@ function compactArea(
   return runs;
 }
 
-// Merge full-edge neighbors only when at least one rectangle came from this stroke.
-function mergeTerrain(runs: TerrainRun[], vertical: boolean) {
+function mergeTerrain(runs: TerrainRun[], vertical: boolean, all = false) {
   const start = vertical ? "y" : "x";
   const length = vertical ? "height" : "width";
   const edges = new Map<string, TerrainRun[]>();
@@ -65,7 +64,7 @@ function mergeTerrain(runs: TerrainRun[], vertical: boolean) {
     for (const run of group) {
       if (
         previous &&
-        (previous.changed || run.changed) &&
+        (all || previous.changed || run.changed) &&
         previous.region[start] + previous.region[length] === run.region[start]
       ) {
         previous.region = {
@@ -131,9 +130,14 @@ export function paintBlockout(
     for (const run of compactArea(bounds, brush, painted)) runs.push(run);
   }
 
-  const terrain = mergeTerrain(mergeTerrain(runs, false), true).map(({ region }) => region);
-  if (terrain.length > maxBlockoutEntries) {
-    throw Error(`A blockout supports up to ${maxBlockoutEntries} terrain regions.`);
+  // Leave untouched rectangles alone unless the region cap requires more compaction.
+  let compacted = mergeTerrain(mergeTerrain(runs, false), true);
+  while (compacted.length > maxBlockoutEntries) {
+    const merged = mergeTerrain(mergeTerrain(compacted, false, true), true, true);
+    if (merged.length === compacted.length) {
+      throw Error(`A blockout supports up to ${maxBlockoutEntries} terrain regions.`);
+    }
+    compacted = merged;
   }
-  return { ...blockout, terrain };
+  return { ...blockout, terrain: compacted.map(({ region }) => region) };
 }
