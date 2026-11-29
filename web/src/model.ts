@@ -1,3 +1,4 @@
+import { paintBlockout, type TerrainBrush } from "./blockout-paint.js";
 import {
   type ArtworkEdit,
   type ArtworkHistoryEdit,
@@ -246,6 +247,7 @@ export type HistoryDirection = "undo" | "redo";
 type SceneHistory =
   | { actors: Actor[] }
   | { blockout: Blockout | undefined }
+  | { blockoutDraft: Blockout }
   | { artwork: ArtworkHistoryEdit | undefined; reverseActorMove?: ActorMoveEdit };
 
 type ActorMoveEdit = Extract<ArtworkMove, { op: "move-actor" }>;
@@ -264,19 +266,20 @@ export class SceneDocument {
   get baseline() {
     return this.saved;
   }
-  acceptSceneMetadata(saved: Scene) {
-    const update = (scene: Scene) => ({
+  acceptSceneMetadata(saved: Scene, acceptBlockout = true) {
+    const keepDraft = !acceptBlockout && this.blockoutDirty;
+    const update = (scene: Scene, blockout = saved.blockout) => ({
       ...scene,
       name: saved.name,
       color: saved.color,
       world: saved.world,
       entrances: saved.entrances,
       exits: saved.exits,
-      blockout: saved.blockout,
+      blockout,
       tileLayers: saved.tileLayers,
     });
     this.saved = update(this.saved);
-    this.scene = update(this.scene);
+    this.scene = update(this.scene, keepDraft ? this.scene.blockout : saved.blockout);
   }
   acceptPlacedActor(actor: Actor, index: number, position?: Point) {
     const insert = (actors: Actor[], value: Actor) => [
@@ -375,6 +378,32 @@ export class SceneDocument {
       }
     };
   }
+  get blockoutDirty() {
+    return (
+      this.scene.blockout !== this.baseline.blockout &&
+      JSON.stringify(this.scene.blockout) !== JSON.stringify(this.baseline.blockout)
+    );
+  }
+  paintBlockout(stroke: ReadonlySet<number>, brush: TerrainBrush) {
+    const { blockout, width, height } = this.scene;
+    const next = paintBlockout(blockout, width, height, stroke, brush);
+    if (next === blockout) return;
+    this.past.push({ blockoutDraft: blockout });
+    this.future = [];
+    this.group = undefined;
+    this.scene = { ...this.scene, blockout: next };
+    this.trimBlockoutHistory();
+  }
+  hasBlockoutDraftHistory(direction: HistoryDirection) {
+    const entry = this.stack(direction).at(-1);
+    return !!entry && "blockoutDraft" in entry;
+  }
+  restoreBlockoutDraft(direction: HistoryDirection) {
+    const entry = this.stack(direction).at(-1);
+    if (!entry || !("blockoutDraft" in entry)) return;
+    this.advanceHistory(direction, { blockoutDraft: this.scene.blockout });
+    this.scene = { ...this.scene, blockout: entry.blockoutDraft };
+  }
   get dirty() {
     return JSON.stringify(this.scene) !== JSON.stringify(this.baseline);
   }
@@ -430,7 +459,10 @@ export class SceneDocument {
     let blockoutSteps = 0;
     for (let i = this.past.length - 1; i >= 0; i--) {
       const entry = this.past[i];
-      if ("blockout" in entry && entry.blockout && ++blockoutSteps > maxBlockoutUndoSteps) {
+      if (
+        ("blockoutDraft" in entry || ("blockout" in entry && entry.blockout)) &&
+        ++blockoutSteps > maxBlockoutUndoSteps
+      ) {
         this.past.splice(i, 1);
         return;
       }
@@ -477,6 +509,7 @@ export class Workspace {
   positions = new Map<string, Point>();
   documents = new Map<string, SceneDocument>();
   camera: Camera = { x: 0, y: 0, zoom: 1 };
+  private retainedSceneCameras = new Map<string, Camera>();
   private sceneCamera: Camera = { ...fittedSceneCamera };
   constructor(private saved: Snapshot) {
     const snapshot = this.saved;
@@ -492,10 +525,17 @@ export class Workspace {
   get viewportCamera() {
     return this.desk === "scene" ? this.sceneCamera : this.camera;
   }
-  openScene(id: string) {
+  openScene(id: string, retainCamera = false) {
     this.documentFor(id);
     this.selected = id;
-    this.resetSceneCamera();
+    if (retainCamera) {
+      let camera = this.retainedSceneCameras.get(id);
+      if (!camera) {
+        camera = { x: 0, y: 0, zoom: 0 };
+        this.retainedSceneCameras.set(id, camera);
+      }
+      this.sceneCamera = camera;
+    } else this.resetSceneCamera();
     this.desk = "scene";
   }
   resetSceneCamera() {
@@ -589,6 +629,7 @@ export class Workspace {
 
     if (action === "delete") {
       this.documents.delete(target);
+      this.retainedSceneCameras.delete(target);
       this.positions.delete(target);
       this.objects.delete(target);
       if (this.selected === target) {
@@ -597,7 +638,7 @@ export class Workspace {
       }
     } else if (updated) {
       const document = this.documentFor(target);
-      document.acceptSceneMetadata(updated);
+      document.acceptSceneMetadata(updated, action === "blockout");
       if (addedActor) document.acceptPlacedActor(addedActor, updated.actors.length - 1);
       if (restoredActor && edit?.op === "restore-actor")
         document.acceptPlacedActor(restoredActor, edit.actorIndex, edit.position);

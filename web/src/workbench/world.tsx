@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { connectionLabel, sceneConnections } from "../connections.js";
 import type { Workspace } from "../model.js";
 import { accessProject } from "../project-access.js";
 import { EditDialog, type EditTarget } from "./world-edit.js";
-import { WorldMap, SceneImage } from "./world-map.js";
+import { WorldMap } from "./world-map.js";
+import { SceneDesk } from "./scene-desk.js";
 import { loadWorld } from "./world-service.js";
 import "./world.css";
 
@@ -72,6 +73,8 @@ export function WorldWorkbench() {
     [, draw] = useState(0);
   const [revealScene, setRevealScene] = useState<string>();
   const [status, setStatus] = useState("");
+  const [savingScene, setSavingScene] = useState(false);
+  const hasDraft = w && [...w.documents.values()].some((doc) => doc.blockoutDirty);
   const sceneHeading = useRef<HTMLHeadingElement>(null);
   const mapArea = useRef<HTMLDivElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
@@ -94,7 +97,20 @@ export function WorldWorkbench() {
       active = false;
     };
   }, []);
+  useEffect(() => {
+    if (!hasDraft) return;
+    function warn(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      event.returnValue = "";
+    }
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [hasDraft]);
+  function changed() {
+    draw((n) => n + 1);
+  }
   function edit(t: EditTarget) {
+    if (savingScene) return;
     returnFocus.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setTarget(t);
@@ -115,20 +131,20 @@ export function WorldWorkbench() {
   function select(id: string) {
     if (w) {
       w.selected = id;
-      draw((n) => n + 1);
+      changed();
     }
   }
   function open(id: string) {
-    if (w) {
-      w.openScene(id);
-      draw((n) => n + 1);
+    if (w && !savingScene) {
+      w.openScene(id, true);
+      changed();
       requestAnimationFrame(() => sceneHeading.current?.focus());
     }
   }
   function back() {
-    if (w) {
+    if (w && !savingScene) {
       w.desk = "world";
-      draw((n) => n + 1);
+      changed();
       requestAnimationFrame(() =>
         mapArea.current
           ?.querySelector<HTMLButtonElement>('.map-card[aria-pressed="true"]')
@@ -138,10 +154,12 @@ export function WorldWorkbench() {
   }
   function refresh(next: Workspace) {
     if (!w) return;
+    if (hasDraft)
+      throw Error("Save or undo the pending blockout changes before refreshing the project.");
     next.camera = { ...w.camera };
     if (w.selected && next.documents.has(w.selected)) {
-      next.selected = w.selected;
-      next.desk = w.desk;
+      if (w.desk === "scene") next.openScene(w.selected, true);
+      else next.selected = w.selected;
     }
     setWorld(next);
   }
@@ -173,13 +191,18 @@ export function WorldWorkbench() {
         <>
           <div className="workspace-bar">
             <nav aria-label="Workspaces">
-              <button type="button" aria-pressed={w.desk === "world"} onClick={back}>
+              <button
+                type="button"
+                aria-pressed={w.desk === "world"}
+                disabled={savingScene}
+                onClick={back}
+              >
                 World
               </button>
               <button
                 type="button"
                 aria-pressed={w.desk === "scene"}
-                disabled={!scene}
+                disabled={!scene || savingScene}
                 onClick={() => scene && open(scene.id)}
               >
                 Scene
@@ -190,7 +213,7 @@ export function WorldWorkbench() {
             </span>
           </div>
           <main className="world-layout">
-            <aside className="world-sidebar">
+            <aside className="world-sidebar" inert={savingScene}>
               <h2>Scenes</h2>
               <button
                 type="button"
@@ -224,21 +247,19 @@ export function WorldWorkbench() {
                 />
               </div>
               {scene && w.desk === "scene" && (
-                <div className="world-detail">
-                  <div className="world-toolbar">
-                    <button type="button" onClick={back}>
-                      <ArrowLeft size={14} />
-                      World map
-                    </button>
-                    <h2 ref={sceneHeading} tabIndex={-1}>
-                      {scene.name}
-                    </h2>
-                  </div>
-                  <SceneImage scene={scene} />
-                </div>
+                <SceneDesk
+                  key={scene.id}
+                  workspace={w}
+                  sceneId={scene.id}
+                  heading={sceneHeading}
+                  back={back}
+                  saving={savingScene}
+                  setSaving={setSavingScene}
+                  changed={changed}
+                />
               )}
             </section>
-            <aside className="world-inspector" aria-label="World inspector">
+            <aside className="world-inspector" aria-label="World inspector" inert={savingScene}>
               {scene && (
                 <>
                   <h2>{scene.name}</h2>
@@ -337,7 +358,11 @@ export function WorldWorkbench() {
             </aside>
           </main>
           <footer>
-            <span role="status">{status || "Project open"}</span>
+            <span role="status">
+              {hasDraft && w.desk === "world"
+                ? "Unsaved blockout changes"
+                : status || "Project open"}
+            </span>
             <span>{scenes.length} scenes</span>
           </footer>
           {target && <EditDialog w={w} target={target} close={close} refresh={refresh} />}

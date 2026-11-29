@@ -122,6 +122,12 @@ All layers share the scene origin, 8×8-pixel cells, camera, and tile selection.
 
 **Accepted direction · 2026-11-28 · R5.** Evolve the existing blockout as authored geometry; derive collision from terrain, physical footprints and sparse overrides. No second independent full map. Establish movement-profile rules and shared fixtures before extending simulation. Preserve v1 compatibility and artwork independence. See [architecture](../../ARCHITECTURE.md).
 
+### D19 · Explicit saves for workbench blockout drafts
+
+**Implemented for review · Architecture and interaction · 2026-11-29 · R3 first slice.** The workbench draws provisional brush cells immediately in a viewport-sized Canvas 2D layer over the scene artwork. Pointer release commits one local terrain transaction to SceneDocument. Undo and redo operate on complete strokes, including after save. Workspace keeps World and Scene camera state independently.
+
+Save blockout submits the current layer and project revision to the existing blockout restore route. Go validates the layer and commits it with the same revision and manifest write path used by legacy and MCP blockout edits. SceneDocument advances its baseline after a validated response. Failed saves retain the draft and undo history. A retry can recognize a committed layer after a lost response by checking the saved layer and the remaining project data.
+
 ### Historical decisions due before dependent work (POC milestone references)
 
 | Before | Decide | Evidence needed |

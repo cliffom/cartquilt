@@ -70,3 +70,30 @@ export async function saveWorldEdit(w: Workspace, sceneId: string | undefined, e
       w.positions.set(sceneId, { ...w.documentFor(sceneId).scene.world });
   }
 }
+
+export async function saveSceneBlockout(w: Workspace, sceneId: string) {
+  const { blockout } = w.documentFor(sceneId).scene;
+  const response = await fetch(`./api/project/scenes/${encodeURIComponent(sceneId)}/blockout`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ baseRevision: w.snapshot.revision, blockout }),
+  });
+  if (response.headers.get("Cartquilt-Conflict") === "stale-revision") {
+    // A retry can encounter the revision produced by its own lost response.
+    const latest = await loadWorld();
+    const saved = latest?.snapshot.project.scenes.find((scene) => scene.id === sceneId);
+    if (latest && JSON.stringify(saved?.blockout) === JSON.stringify(blockout)) {
+      try {
+        w.acceptSceneAction(latest.snapshot, sceneId, "blockout");
+        return;
+      } catch {
+        // Other project data changed as well. Keep the current draft.
+      }
+    }
+    throw new RevisionConflict(
+      "Another writer saved this project. Your blockout draft is still here.",
+    );
+  }
+  if (!response.ok) throw Error((await response.text()).trim());
+  w.acceptSceneAction(decode(await response.json()), sceneId, "blockout");
+}

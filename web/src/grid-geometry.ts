@@ -47,3 +47,19 @@ export function isMultiTile(area: TileArea) {
 export function containsTile(area: TileArea, x: number, y: number) {
   return x >= area.x && x < area.x + area.width && y >= area.y && y < area.y + area.height;
 }
+
+export function traceTiles(
+  width: number,
+  from: number,
+  to: number,
+  visit: (index: number) => void,
+) {
+  const x = from % width;
+  const y = Math.floor(from / width);
+  const dx = (to % width) - x;
+  const dy = Math.floor(to / width) - y;
+  const steps = Math.max(Math.abs(dx), Math.abs(dy), 1);
+  for (let step = 0; step <= steps; step++) {
+    visit(Math.round(y + (dy * step) / steps) * width + Math.round(x + (dx * step) / steps));
+  }
+}

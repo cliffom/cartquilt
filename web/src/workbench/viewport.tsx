@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { traceTiles } from "../grid-geometry.js";
 import type { PreviewScene } from "./fixture.js";
 import { useWorkbench, currentPaint } from "./store.js";
 import { paintCells, flood, type Paint } from "./commands.js";
@@ -122,13 +123,7 @@ export function Viewport({ scene, fitRequest }: { scene: PreviewScene; fitReques
         )
           g.cells.add(y * scene.width + x);
     } else {
-      const x = g.last % scene.width,
-        y = Math.floor(g.last / scene.width),
-        dx = (i % scene.width) - x,
-        dy = Math.floor(i / scene.width) - y,
-        n = Math.max(Math.abs(dx), Math.abs(dy), 1);
-      for (let k = 0; k <= n; k++)
-        g.cells.add(Math.round(y + (dy * k) / n) * scene.width + Math.round(x + (dx * k) / n));
+      traceTiles(scene.width, g.last, i, (index) => g.cells.add(index));
     }
     g.last = i;
     setDraft([...g.cells]);

@@ -32,8 +32,7 @@
 .map-card strong, .map-card small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .map-empty { text-align: center; margin: 64px 12px; color: var(--muted); }
 .world-image-frame { container-type: size; display: grid; place-items: center; min-height: 0; overflow: hidden; background: #192027; }
-.world-detail > .world-image-frame { flex: 1; margin: 16px; }
-.world-image { display: block; position: relative; background: #37444b; overflow: hidden; pointer-events: none; }
+.world-image { width: var(--artwork-width); display: block; position: relative; background: #37444b; overflow: hidden; pointer-events: none; }
 .world-image img, .world-image .artwork-tile { image-rendering: pixelated; }
 .world-image .background { width: 100%; height: 100%; display: block; position: relative; }
 .world-image :is(.artwork-tiles,.artwork-layer,.blockout-layer) { position: absolute; inset: 0; }
@@ -62,3 +61,49 @@
   .world-toolbar h2 { width: 100%; }
 }
 fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+
+.scene-desk .world-toolbar { flex-shrink: 0; }
+.scene-desk .world-toolbar h2 { min-width: 0; overflow-wrap: anywhere; }
+.scene-terrain { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.scene-brush select {
+  max-width: 100%;
+  background: var(--canvas);
+  padding: 4px 6px;
+  color: inherit;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+.scene-coordinates { margin-inline-start: auto; color: var(--muted); }
+.blockout-viewport {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  margin: 12px;
+  background: var(--canvas);
+  scrollbar-color: #59616c var(--canvas);
+}
+.blockout-plane { position: relative; background: #37444b; }
+.blockout-plane > .world-image-frame { position: absolute; inset: 0; }
+.blockout-plane .world-image { width: 100%; height: 100%; }
+.blockout-plane .background { opacity: 0.75; }
+.blockout-plane canvas {
+  position: sticky;
+  top: 0;
+  left: 0;
+  display: block;
+  cursor: crosshair;
+  touch-action: none;
+  image-rendering: pixelated;
+}
+.blockout-plane canvas:focus-visible { outline-offset: -2px; }
+.scene-feedback {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  flex-shrink: 0;
+  gap: 5px 12px;
+  padding: 6px 12px 10px;
+  color: var(--muted);
+}
+.scene-feedback p { flex-basis: 100%; margin: 0; color: #f3b39f; }
+.scene-draft { color: var(--draft); }
