@@ -45,6 +45,37 @@ func TestSceneCreationAllowsOneWriterPerRevision(t *testing.T) {
 	}
 }
 
+func TestSceneCreationRetryPreservesIdentityAndRevision(t *testing.T) {
+	saved, err := Create(CreateInput{Name: "Forest", Path: filepath.Join(t.TempDir(), "world")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := AddSceneInput{BaseRevision: saved.Revision, SceneID: "scene-forest-gate", Name: "Gate", Width: 20, Height: 18}
+	first, err := AddScene(saved.Path, input)
+	if err != nil || first.SceneID != input.SceneID {
+		t.Fatalf("first create: %+v, %v", first, err)
+	}
+	for _, revision := range []string{saved.Revision, first.Revision} {
+		input.BaseRevision = revision
+		replay, err := AddScene(saved.Path, input)
+		if err != nil || !reflect.DeepEqual(replay, first) {
+			t.Fatalf("replay: %+v, %v", replay, err)
+		}
+	}
+	input.Name = "Different scene"
+	if _, err := AddScene(saved.Path, input); !errors.Is(err, ErrStaleRevision) {
+		t.Fatalf("reused identity with different fields: %v", err)
+	}
+	input.SceneID = "../bad"
+	if _, err := AddScene(saved.Path, input); !errors.Is(err, ErrInvalidInput) {
+		t.Fatalf("invalid identity: %v", err)
+	}
+	current, err := Load(saved.Path)
+	if err != nil || current.Revision != first.Revision || len(current.Project.Scenes) != 1 {
+		t.Fatalf("unexpected saved project: %+v, %v", current, err)
+	}
+}
+
 func TestSceneDimensionBoundaries(t *testing.T) {
 	saved, err := Create(CreateInput{Name: "Bounds", Path: filepath.Join(t.TempDir(), "world")})
 	if err != nil {

@@ -136,4 +136,13 @@ The current application is the proof-of-concept baseline. The next phase focuses
 
 ### React workbench preview (R1)
 
-After `npm start`, open <http://127.0.0.1:4173/workbench.html> to explore the opt-in React workbench. The default editor remains unchanged. The preview uses original in-memory fixture scenes and the bundled Courier sprite; changes are lost on reload and never write project files. World links and hardware values are illustrative, and the Play action opens a visual preview rather than running the simulator. Use the legacy editor for real projects and playable blockouts.
+After `npm start`, open <http://127.0.0.1:4173/workbench.html> to explore the opt-in React workbench. The default editor remains unchanged. The preview uses original in-memory fixture scenes and the bundled Courier sprite; changes are lost on reload and never write project files. World links and hardware values are illustrative, and the Play action opens a visual preview rather than running the simulator. Use the default editor for scene painting and playable blockouts.
+
+
+### World workspace (R2)
+
+Open **World workbench** from a project's menu, or go to <http://127.0.0.1:4173/workbench.html?world> after `npm start`. Open a project folder or create a new project. The World workspace reads and saves through the local Go service.
+
+Select a scene card to inspect its entrances and exits. Drag a card or choose **Move scene** to set its world position, then save. Add an entrance in the destination scene before creating an exit in the source. Choose a connection to inspect its source trigger. Double-click a card or choose **Open scene** to see the scene and its actors. **World map** returns to the same camera and selection. With a card focused, the arrow keys pan the map.
+
+If another writer has saved since the workspace loaded, **Review latest** shows the saved values alongside your draft. Save again to apply your decision, or cancel to keep the saved version.

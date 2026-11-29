@@ -1,3 +1,4 @@
+@import "./blockout-preview.css";
 :root {
   color-scheme: dark;
   --canvas: #181b18;
@@ -1737,72 +1738,6 @@ footer {
 #canvas.moving-artwork,
 #canvas.moving-artwork button {
   cursor: grabbing;
-}
-.blockout-terrain,
-.blockout-marker,
-.blockout-guide {
-  position: absolute;
-  overflow: hidden;
-}
-.blockout-terrain {
-  border: 1px solid color-mix(in srgb, var(--terrain) 70%, transparent);
-  background: color-mix(in srgb, var(--terrain) 35%, transparent);
-}
-:is(.blockout-terrain, .blockout-brush-swatch)[data-terrain="walkable"] {
-  --terrain: #8cbf82;
-}
-:is(.blockout-terrain, .blockout-brush-swatch)[data-terrain="blocked"] {
-  --terrain: #df8077;
-}
-.blockout-terrain[data-terrain="blocked"] {
-  background-image: repeating-linear-gradient(135deg, transparent 0 4px, #df807780 4px 6px);
-}
-:is(.blockout-terrain, .blockout-brush-swatch)[data-terrain="one-way"] {
-  --terrain: #d3bf75;
-}
-.blockout-terrain[data-terrain="one-way"] {
-  border-top: 3px solid var(--terrain);
-}
-:is(.blockout-terrain, .blockout-brush-swatch)[data-terrain="water"] {
-  --terrain: #6da9c7;
-}
-:is(.blockout-terrain, .blockout-brush-swatch)[data-terrain="pit"] {
-  --terrain: #8b76ad;
-}
-:is(.blockout-terrain, .blockout-brush-swatch)[data-terrain="hazard"] {
-  --terrain: #e0915c;
-}
-.blockout-terrain[data-terrain="hazard"] {
-  background-image: repeating-linear-gradient(45deg, transparent 0 4px, #e0915c90 4px 6px);
-}
-:is(.blockout-terrain, .blockout-brush-swatch)[data-terrain="climb"] {
-  --terrain: #c68cc6;
-}
-.blockout-marker {
-  display: grid;
-  place-items: center;
-  background: var(--canvas);
-  border: 1px solid var(--accent);
-  color: var(--accent);
-}
-.blockout-guide {
-  border: 1px dashed var(--draft);
-  color: var(--draft);
-}
-.blockout-guide[data-element="camera"] {
-  border: 2px dotted var(--draft);
-}
-.blockout-symbol {
-  display: block;
-  overflow: hidden;
-  font: 700 10px/1 var(--mono);
-  text-align: center;
-}
-.blockout-guide .blockout-symbol {
-  width: max-content;
-  max-width: 100%;
-  padding: 2px;
-  background: var(--canvas);
 }
 
 #play-scene { color: var(--accent); }

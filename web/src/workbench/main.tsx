@@ -212,6 +212,9 @@ function App() {
         </div>
         <div className="project-name">Threadvale</div>
         <span className="preview-badge">R1 · FIXTURE PREVIEW</span>
+        <a className="legacy" href="./workbench.html?world">
+          Open world workspace
+        </a>
         <a className="legacy" href="/">
           <ArrowLeft size={14} /> Legacy editor
         </a>
@@ -631,4 +634,10 @@ function App() {
   );
 }
 const root = document.getElementById("workbench-root");
-if (root) createRoot(root).render(<App />);
+if (root) {
+  const app = createRoot(root);
+  if (new URLSearchParams(location.search).has("world")) {
+    document.title = "Cartquilt · World workspace";
+    void import("./world.js").then(({ WorldWorkbench }) => app.render(<WorldWorkbench />));
+  } else app.render(<App />);
+}

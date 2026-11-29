@@ -1,3 +1,4 @@
+import { accessProject, recentProjects, saveRecentProjects } from "./project-access.js";
 import "./editor.css";
 import { artworkImage, isArtworkReference } from "./artwork-model.js";
 import { setupArtworkMove } from "./artwork-move.js";
@@ -24,8 +25,6 @@ import { setupSceneLayers } from "./scene-layers.js";
 import { gbcSpriteLimits, sceneMetrics } from "./scene-metrics.js";
 
 const launcherPreference = "cartquilt.showLauncher";
-const recentProjectsKey = "cartquilt.recentProjects";
-const recentProjectLimit = 8;
 const serviceHealthTimeoutMs = 3_000;
 const serviceHealthIntervalMs = 15_000;
 const downloadURLLifetimeMs = 30_000;
@@ -48,50 +47,6 @@ const worldMap = {
   fitPaddingPx: 18,
   keyboardSceneMovePx: 8,
 } as const;
-
-type RecentProject = { name: string; path: string };
-
-function recentProjects(): RecentProject[] {
-  try {
-    const saved: unknown = JSON.parse(localStorage.getItem(recentProjectsKey) ?? "[]");
-    return Array.isArray(saved)
-      ? saved
-          .filter((entry) => typeof entry?.name === "string" && typeof entry?.path === "string")
-          .slice(0, recentProjectLimit)
-      : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveRecentProjects(projects: RecentProject[]): boolean {
-  try {
-    localStorage.setItem(recentProjectsKey, JSON.stringify(projects.slice(0, recentProjectLimit)));
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-async function accessProject(path: string, name?: string) {
-  const response = await fetch(name === undefined ? "/api/project-open" : "/api/projects", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(name === undefined ? { path } : { path, name }),
-  });
-  if (!response.ok) throw Error((await response.text()).trim());
-  const url = response.headers.get("Location");
-  if (!url)
-    throw Error("Cartquilt did not return a project URL. Choose Open project to try again.");
-  const saved = await response.json();
-  const { project } = decode(saved);
-  if (typeof saved.path === "string" && saved.path) {
-    const entry = { name: project.name, path: saved.path };
-    const recent = [entry, ...recentProjects().filter((item) => item.path !== entry.path)];
-    saveRecentProjects(recent);
-  }
-  return { url, name: project.name };
-}
 
 function img(file: string, cls = "") {
   const node = el("img", cls);

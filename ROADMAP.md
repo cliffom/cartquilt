@@ -19,6 +19,12 @@ See [vision](VISION.md), [architecture](ARCHITECTURE.md), [UX specification](doc
 | R6 Playable scenes | Restore top-down preview and add platformer preview, replay and entry selection | Lockkeeper’s Crossing and original platformer fixture pass traversal, timing and replay checks; no changes to saved data during preview |
 | R7 Hardware and integration | GBC viewport and resource diagnostics, engine adapters and optional ROM build/playtest | Diagnose scrolling scene limits and export a playable fixture to a selected engine; distinguish preview and target behavior |
 
+## Milestone evidence
+
+- R0 product definition was accepted in [PR #3](https://github.com/cliffom/cartquilt/pull/3).
+- R1 fixture workbench was accepted in [PR #4](https://github.com/cliffom/cartquilt/pull/4). [Go, TypeScript and browser checks](https://github.com/cliffom/cartquilt/actions/runs/46240175459)
+- R2 implementation evidence is in `tests/e2e/world-workbench.spec.mjs`. It exercises project creation and reopening, retained world navigation, saved connections and a two-writer actor conflict through the Go service.
+
 ## R1 implementation boundary
 
 Expose the React workbench through an opt-in preview entry point while the existing editor remains the default. Use fixture data through a replaceable project-service interface; no project writes, parallel persisted schema or duplicated production API. Demonstrate working selection, navigation, overlays and resizing; clearly identify simulated or unavailable actions. Use the existing project sample assets or original fixtures. Keep all existing behavioral checks running. Promote migrated workflows only after their real-service acceptance checks pass.
