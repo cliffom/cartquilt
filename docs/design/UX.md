@@ -1,0 +1,46 @@
+# Cartquilt UX specification
+
+## Workbench
+
+A compact, restrained creative application with original Cartquilt branding. Prioritize game artwork and direct manipulation over decorative chrome. Use shared spacing, color, typography, focus, icon and state tokens; tooltips name actions and shortcuts. Start with resizable panels, not a full docking framework.
+
+| Workspace | Primary job |
+| --- | --- |
+| World | Navigate, arrange and connect scenes; inspect progression and thumbnails |
+| Scene | Compose tiles, geometry, actors and gameplay regions |
+| Assets | Import, search and manage tilesets, sprites, palettes and reusable brushes |
+| Playtest | Start, pause, restart and return to the same editing context |
+
+Playtest is directly accessible from Scene; it may be modal initially.
+
+## Scene layout
+
+- Global shell: project menu, World/Scene/Assets navigation, scene identity, Play action.
+- Left: project navigator and persistent layer list with selection, visibility, locking and reorder where applicable.
+- Viewport toolbar: select/move, paint, erase, rectangle, fill, sample, stamp, pan and zoom. Expose only supported actions; unimplemented tools must not masquerade as functional.
+- Context bar: active target, brush, size, snapping, grid and applicable transforms.
+- Central viewport: pixel-crisp scene, hover preview, selection, optional grid, collision and GBC viewport overlays.
+- Asset palette: persistent, searchable tiles/sprites/materials/stamps with selection feedback.
+- Right: contextual inspector and collapsible hardware diagnostics.
+- Status bar: scene dimensions, cursor coordinates, zoom, save/conflict state and target.
+
+## Editing semantics
+
+Separate editing target (tiles, geometry, actors, connections) from visualization (artwork, blockout, collision, guides). Visibility changes never alter gameplay. Geometry brushes cover semantic terrain; collision inspection identifies the source of a blocker and permits explicit overrides. Actor movement uses pixel coordinates with optional grid snapping. Provide predictable selection, brush previews, cancel, sample and undo behavior. One gesture is one transaction. Preserve camera and selection when switching scenes and returning from play.
+
+Suggested shortcuts: V select, B brush, E erase, R rectangle, G fill, I sample, H pan, F fit; standard undo/redo. Avoid intercepting text inputs and leave keyboard equivalents for every essential pointer action.
+
+## Quality and acceptance
+
+- Immediate local brush feedback without waiting for HTTP.
+- Crisp unsmoothed artwork at integer zoom; pointer-to-tile mapping stays consistent.
+- Save failures and conflicts visibly retain drafts; no silent data loss.
+- Common tools are discoverable with a visible active target/brush; labeled icons and shortcuts.
+- Maintain meaningful focus, keyboard navigation, accessible object lists and readable contrast.
+- Panels adapt to smaller screens without obscuring the only way to edit.
+- Benchmark large scrolling scenes and verify interaction, not just static screenshots.
+- GBC diagnostics are contextual, actionable and honest about estimation assumptions.
+
+## First interactive prototype
+
+Build the actual React shell with local fixture data and reusable components. Demonstrate World/Scene/Assets navigation, layer visibility, brush selection, tile and actor selection, inspector changes, panel resizing, collision overlay and play entry. Use original or existing authorized fixture art. Clearly label simulated actions and illustrative metrics. Review screenshots and real interactions at a representative desktop viewport (1440 × 900) and a narrower viewport (1024 × 768); verify keyboard focus and panel overflow. Use an opt-in preview entry point with fixture-only changes, leaving the existing editor as default. Hardware values are explicitly labeled estimates or illustrative; unavailable tools are disabled or omitted. Migrate each approved workflow to the Go service as a vertical slice; do not build a throwaway second application.
