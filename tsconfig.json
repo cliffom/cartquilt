@@ -6,11 +6,20 @@
     "target": "ES2022",
     "module": "ES2022",
     "moduleResolution": "Bundler",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
     "rootDir": "web/src",
-    "types": ["vite/client"],
+    "types": [
+      "vite/client"
+    ],
     "outDir": ".local/test-js",
-    "noEmitOnError": true
+    "noEmitOnError": true,
+    "jsx": "react-jsx"
   },
-  "include": ["web/src"]
+  "include": [
+    "web/src"
+  ]
 }
