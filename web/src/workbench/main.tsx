@@ -1,5 +1,5 @@
 import { createRoot } from "react-dom/client";
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -16,6 +16,10 @@ import {
   MousePointer2,
   PanelLeft,
   Play,
+  PaintBucket,
+  Pipette,
+  Maximize,
+  Monitor,
   Redo2,
   Search,
   Square,
@@ -30,16 +34,27 @@ import {
 } from "lucide-react";
 import { useWorkbench, type Tool, type Layer, type Workspace } from "./store.js";
 import { materials, type PreviewScene, type Material } from "./fixture.js";
+import { Viewport } from "./viewport.js";
 import { drawScene, tile } from "./renderer.js";
 import "./workbench.css";
 const spriteUrl = "/starter/courier.png";
-const toolIcons = { Select: MousePointer2, Brush, Erase: Eraser, Rectangle: Square, Pan: Hand };
+const toolIcons = {
+  Select: MousePointer2,
+  Brush,
+  Erase: Eraser,
+  Rectangle: Square,
+  Fill: PaintBucket,
+  Sample: Pipette,
+  Pan: Hand,
+};
 const shortcuts: Record<string, Tool> = {
   v: "Select",
   b: "Brush",
   e: "Erase",
   r: "Rectangle",
   h: "Pan",
+  g: "Fill",
+  i: "Sample",
 };
 function IconButton({
   label,
@@ -103,167 +118,6 @@ function Swatch({ material }: { material: Material }) {
   }, [material]);
   return <canvas ref={ref} width={8} height={8} />;
 }
-function Viewport({ scene }: { scene: PreviewScene }) {
-  const canvas = useRef<HTMLCanvasElement>(null),
-    scroll = useRef<HTMLDivElement>(null),
-    sprite = useRef<HTMLImageElement>(null),
-    gesture = useRef<{
-      start: number;
-      last: number;
-      cells: Set<number>;
-      pan?: { x: number; y: number; left: number; top: number };
-    } | null>(null);
-  const [draft, setDraft] = useState<number[]>([]);
-  const [loaded, setLoaded] = useState(false);
-  const s = useWorkbench();
-  useEffect(() => {
-    const img = new Image();
-    img.onload = () => setLoaded(true);
-    img.src = spriteUrl;
-    sprite.current = img;
-    return () => {
-      img.onload = null;
-    };
-  }, []);
-  useEffect(() => {
-    if (canvas.current)
-      drawScene(
-        canvas.current,
-        scene,
-        {
-          art: s.art,
-          collision: s.collision,
-          actors: s.actors,
-          grid: s.grid,
-          selected: s.selected,
-          draft,
-        },
-        loaded ? (sprite.current ?? undefined) : undefined,
-      );
-  }, [scene, s.art, s.collision, s.actors, s.grid, s.selected, draft, loaded]);
-  function index(e: PointerEvent<HTMLCanvasElement>) {
-    const r = e.currentTarget.getBoundingClientRect();
-    const x = Math.max(
-        0,
-        Math.min(scene.width - 1, Math.floor(((e.clientX - r.left) / r.width) * scene.width)),
-      ),
-      y = Math.max(
-        0,
-        Math.min(scene.height - 1, Math.floor(((e.clientY - r.top) / r.height) * scene.height)),
-      );
-    return y * scene.width + x;
-  }
-  function extend(i: number) {
-    const g = gesture.current;
-    if (!g) return;
-    if (s.tool === "Rectangle") {
-      g.cells.clear();
-      for (
-        let y = Math.min(Math.floor(g.start / scene.width), Math.floor(i / scene.width));
-        y <= Math.max(Math.floor(g.start / scene.width), Math.floor(i / scene.width));
-        y++
-      )
-        for (
-          let x = Math.min(g.start % scene.width, i % scene.width);
-          x <= Math.max(g.start % scene.width, i % scene.width);
-          x++
-        )
-          g.cells.add(y * scene.width + x);
-    } else {
-      const x = g.last % scene.width,
-        y = Math.floor(g.last / scene.width),
-        dx = (i % scene.width) - x,
-        dy = Math.floor(i / scene.width) - y,
-        n = Math.max(Math.abs(dx), Math.abs(dy), 1);
-      for (let k = 0; k <= n; k++)
-        g.cells.add(Math.round(y + (dy * k) / n) * scene.width + Math.round(x + (dx * k) / n));
-    }
-    g.last = i;
-    setDraft([...g.cells]);
-  }
-  return (
-    <div className="viewport" ref={scroll}>
-      <div className="scene-surface" style={{ width: scene.width * 8 * 2 * s.zoom }}>
-        <div className="scene-label">
-          {scene.name}{" "}
-          <span>
-            {scene.width} × {scene.height} tiles
-          </span>
-        </div>
-        <canvas
-          ref={canvas}
-          aria-label="Scene canvas"
-          tabIndex={0}
-          onKeyDown={(e) => {
-            const moves: Record<string, number> = {
-              ArrowLeft: -1,
-              ArrowRight: 1,
-              ArrowUp: -scene.width,
-              ArrowDown: scene.width,
-            };
-            if (e.key in moves) {
-              e.preventDefault();
-              s.update({
-                selected: Math.max(0, Math.min(scene.cells.length - 1, s.selected + moves[e.key])),
-              });
-            }
-            if (e.key === "Enter" && ["Brush", "Erase", "Rectangle"].includes(s.tool)) {
-              e.preventDefault();
-              s.paint([s.selected]);
-            }
-          }}
-          onPointerDown={(e) => {
-            if (e.button !== 0) return;
-            const i = index(e);
-            s.update({ selected: i });
-            if (s.tool === "Select" || s.layer === "Actors") {
-              const actor = scene.actors.find(
-                (a) =>
-                  i % scene.width >= a.x &&
-                  i % scene.width < a.x + 2 &&
-                  Math.floor(i / scene.width) >= a.y &&
-                  Math.floor(i / scene.width) < a.y + 2,
-              );
-              s.update({ actorId: actor?.id ?? null });
-              return;
-            }
-            e.currentTarget.setPointerCapture(e.pointerId);
-            gesture.current = { start: i, last: i, cells: new Set([i]) };
-            if (s.tool === "Pan" && scroll.current)
-              gesture.current.pan = {
-                x: e.clientX,
-                y: e.clientY,
-                left: scroll.current.scrollLeft,
-                top: scroll.current.scrollTop,
-              };
-            else extend(i);
-          }}
-          onPointerMove={(e) => {
-            const g = gesture.current;
-            if (!g) return;
-            if (g.pan && scroll.current) {
-              scroll.current.scrollLeft = g.pan.left + g.pan.x - e.clientX;
-              scroll.current.scrollTop = g.pan.top + g.pan.y - e.clientY;
-            } else extend(index(e));
-          }}
-          onPointerUp={() => {
-            const g = gesture.current;
-            gesture.current = null;
-            setDraft([]);
-            if (g && !g.pan) s.paint([...g.cells]);
-          }}
-          onPointerCancel={() => {
-            gesture.current = null;
-            setDraft([]);
-          }}
-        />
-        <div className="scene-ruler">
-          0 <span>{scene.width * 8} px</span>
-        </div>
-      </div>
-    </div>
-  );
-}
 function PlayPreview({ scene, close }: { scene: PreviewScene; close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -296,6 +150,7 @@ function App() {
   const [right, setRight] = useState(() => (window.innerWidth < 1100 ? 200 : 260));
   const [play, setPlay] = useState(false);
   const [palette, setPalette] = useState("Tiles");
+  const [fitRequest, setFitRequest] = useState(0);
   const actor = scene.actors.find((a) => a.id === s.actorId);
   function open(id: string) {
     s.update({ workspace: "Scene", sceneId: id, actorId: null, selected: 0 });
@@ -310,7 +165,11 @@ function App() {
         else s.undo();
         return;
       }
-      if (shortcuts[e.key.toLowerCase()]) s.update({ tool: shortcuts[e.key.toLowerCase()] });
+      if (e.key.toLowerCase() === "f" && s.workspace === "Scene") setFitRequest((v) => v + 1);
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && shortcuts[e.key.toLowerCase()]) {
+        const tool = shortcuts[e.key.toLowerCase()];
+        if (s.layer !== "Actors" || tool === "Select" || tool === "Pan") s.update({ tool });
+      }
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
@@ -351,9 +210,7 @@ function App() {
           <img src="/cartquilt-32.png" alt="" />
           cartquilt<span>WORKBENCH</span>
         </div>
-        <div className="project-name">
-          Threadvale <ChevronDown size={13} />
-        </div>
+        <div className="project-name">Threadvale</div>
         <span className="preview-badge">R1 · FIXTURE PREVIEW</span>
         <a className="legacy" href="/">
           <ArrowLeft size={14} /> Legacy editor
@@ -435,6 +292,7 @@ function App() {
                   <button
                     type="button"
                     className="layer-name"
+                    aria-pressed={s.layer === l}
                     onClick={() => {
                       s.update({
                         layer: l,
@@ -442,6 +300,11 @@ function App() {
                         actorId: null,
                       });
                       if (l === "Geometry") s.update({ collision: true });
+                      if (l === "Artwork") s.update({ art: true });
+                      if (l === "Actors") s.update({ actors: true });
+                      setPalette(
+                        l === "Geometry" ? "Materials" : l === "Actors" ? "Sprites" : "Tiles",
+                      );
                     }}
                   >
                     <Box size={15} />
@@ -491,6 +354,16 @@ function App() {
                   <Scan size={16} />
                 </IconButton>
                 <IconButton
+                  label="GBC viewport (160 × 144)"
+                  active={s.gbcFrame}
+                  onClick={() => s.update({ gbcFrame: !s.gbcFrame })}
+                >
+                  <Monitor size={16} />
+                </IconButton>
+                <IconButton label="Fit scene (F)" onClick={() => setFitRequest((v) => v + 1)}>
+                  <Maximize size={16} />
+                </IconButton>
+                <IconButton
                   label="Zoom out"
                   onClick={() => s.update({ zoom: Math.max(0.5, s.zoom - 0.5) })}
                 >
@@ -513,6 +386,7 @@ function App() {
                         key={t}
                         label={t}
                         active={s.tool === t}
+                        disabled={s.layer === "Actors" && t !== "Select" && t !== "Pan"}
                         onClick={() => s.update({ tool: t })}
                       >
                         <Icon size={19} />
@@ -520,7 +394,7 @@ function App() {
                     );
                   })}
                 </fieldset>
-                <Viewport scene={scene} />
+                <Viewport key={scene.id} scene={scene} fitRequest={fitRequest} />
               </div>
             </>
           ) : s.workspace === "World" ? (
@@ -554,6 +428,8 @@ function App() {
                     onClick={() => {
                       s.update({
                         material: m,
+                        art: true,
+                        actorId: null,
                         workspace: "Scene",
                         layer: "Artwork",
                         tool: "Brush",
@@ -596,10 +472,16 @@ function App() {
                       key={m}
                       title={m}
                       aria-label={`Tile ${m}`}
-                      aria-pressed={s.material === m}
-                      className={s.material === m ? "chosen" : ""}
+                      aria-pressed={s.layer === "Artwork" && s.material === m}
+                      className={s.layer === "Artwork" && s.material === m ? "chosen" : ""}
                       onClick={() =>
-                        s.update({ material: m, layer: "Artwork", tool: "Brush", actorId: null })
+                        s.update({
+                          material: m,
+                          layer: "Artwork",
+                          tool: "Brush",
+                          actorId: null,
+                          art: true,
+                        })
                       }
                     >
                       <Swatch material={m} />
@@ -611,7 +493,9 @@ function App() {
                       <button
                         type="button"
                         key={a.id}
-                        onClick={() => s.update({ actorId: a.id, layer: "Actors", tool: "Select" })}
+                        onClick={() =>
+                          s.update({ actorId: a.id, layer: "Actors", tool: "Select", actors: true })
+                        }
                       >
                         <img src={spriteUrl} alt="" />
                         <span>{a.name}</span>
@@ -621,14 +505,14 @@ function App() {
                       <button
                         type="button"
                         key={m}
-                        aria-pressed={
-                          s.layer === "Geometry" && s.tool === (m === "Solid" ? "Brush" : "Erase")
-                        }
+                        aria-pressed={s.layer === "Geometry" && s.solid === (m === "Solid")}
                         onClick={() =>
                           s.update({
                             layer: "Geometry",
                             collision: true,
-                            tool: m === "Solid" ? "Brush" : "Erase",
+                            tool: "Brush",
+                            solid: m === "Solid",
+                            actorId: null,
                           })
                         }
                       >
@@ -651,16 +535,28 @@ function App() {
                     X (tiles)
                     <input
                       type="number"
+                      min={0}
+                      max={scene.width - 2}
+                      step={1}
                       value={actor.x}
-                      onChange={(e) => s.moveActor(actor.id, Number(e.target.value), actor.y)}
+                      onChange={(e) => {
+                        if (e.target.value !== "")
+                          s.moveActor(actor.id, e.target.valueAsNumber, actor.y);
+                      }}
                     />
                   </label>
                   <label>
                     Y (tiles)
                     <input
                       type="number"
+                      min={0}
+                      max={scene.height - 2}
+                      step={1}
                       value={actor.y}
-                      onChange={(e) => s.moveActor(actor.id, actor.x, Number(e.target.value))}
+                      onChange={(e) => {
+                        if (e.target.value !== "")
+                          s.moveActor(actor.id, actor.x, e.target.valueAsNumber);
+                      }}
                     />
                   </label>
                 </>
@@ -674,7 +570,7 @@ function App() {
                     <dt>Brush</dt>
                     <dd>
                       {s.layer === "Geometry"
-                        ? s.tool === "Erase"
+                        ? s.tool === "Erase" || !s.solid
                           ? "Passable"
                           : "Solid"
                         : s.material}
@@ -728,7 +624,7 @@ function App() {
         <span>
           {scene.width} × {scene.height} tiles · 8 px grid
         </span>
-        <span>GBC preview</span>
+        <span>{s.gbcFrame ? "GBC viewport · 160 × 144 px" : "GBC preview"}</span>
       </footer>
       {play && <PlayPreview scene={scene} close={() => setPlay(false)} />}
     </div>

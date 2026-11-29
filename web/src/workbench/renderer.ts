@@ -24,12 +24,14 @@ export function drawScene(
     actors: boolean;
     grid: boolean;
     selected?: number;
-    draft?: number[];
+    hover?: number;
+    gbcFrame?: boolean;
+    actorId?: string | null;
   },
   sprite?: HTMLImageElement,
 ) {
-  canvas.width = scene.width * 8;
-  canvas.height = scene.height * 8;
+  if (canvas.width !== scene.width * 8) canvas.width = scene.width * 8;
+  if (canvas.height !== scene.height * 8) canvas.height = scene.height * 8;
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   ctx.imageSmoothingEnabled = false;
@@ -55,7 +57,7 @@ export function drawScene(
     const x = (i % scene.width) * 8,
       y = Math.floor(i / scene.width) * 8;
     if (options.art && c.art !== "empty") tile(ctx, c.art, x, y);
-    if (!options.art && c.solid) {
+    if (!options.art && options.collision && c.solid) {
       ctx.fillStyle = "#6b7880";
       ctx.fillRect(x, y, 8, 8);
     }
@@ -95,10 +97,28 @@ export function drawScene(
       ctx.stroke();
     }
   }
+  if (options.gbcFrame) {
+    ctx.strokeStyle = "#e4f0ee";
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 3]);
+    const x = Math.max(
+      0,
+      Math.min(canvas.width - 160, ((options.selected ?? 0) % scene.width) * 8 - 80),
+    );
+    ctx.strokeRect(x + 0.5, 0.5, Math.min(159, canvas.width - 1), Math.min(143, canvas.height - 1));
+    ctx.setLineDash([]);
+  }
+  if (options.actorId && options.actors) {
+    const a = scene.actors.find((a) => a.id === options.actorId);
+    if (a) {
+      ctx.strokeStyle = "#d9f0ee";
+      ctx.strokeRect(a.x * 8 + 0.5, a.y * 8 + 0.5, 15, 15);
+    }
+  }
   ctx.strokeStyle = "#f6e6a0";
   ctx.lineWidth = 1;
   for (const i of [
-    ...(options.draft ?? []),
+    ...(options.hover === undefined ? [] : [options.hover]),
     ...(options.selected === undefined ? [] : [options.selected]),
   ])
     ctx.strokeRect((i % scene.width) * 8 + 0.5, Math.floor(i / scene.width) * 8 + 0.5, 7, 7);
