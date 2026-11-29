@@ -8,3 +8,6 @@
 - Use shared CSS tokens and nearest-neighbor artwork. Preserve keyboard equivalents, visible focus, field-level feedback, and text draft indicators. Keep branding outside scene artwork.
 - Use original examples and project terminology. Run `npm run format` after editing Go or TypeScript, then `npm run check` before handing off a change. Exercise desk navigation in a browser when changing interaction or layout.
 - Track milestone evidence in [ROADMAP.md](ROADMAP.md). Record consequential architecture, interaction, and distribution choices in the [decision log](docs/decisions/README.md), distinguishing proposals from accepted decisions.
+
+- Follow [VISION.md](VISION.md), [ARCHITECTURE.md](ARCHITECTURE.md), and [docs/design/UX.md](docs/design/UX.md) during the React migration. React owns presentation; editor commands, collision and simulation remain framework-independent. Zustand is not a competing document store. Preserve current behavior and project compatibility as each vertical slice lands.
+- For UI changes verify actual interaction, keyboard focus, pixel rendering and desktop/narrow layouts in a browser. Keep local brush feedback independent of network latency; use the same validated transaction semantics for browser and MCP.

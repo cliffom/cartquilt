@@ -110,7 +110,19 @@ All layers share the scene origin, 8×8-pixel cells, camera, and tile selection.
 
 **Implemented · Top-down preview.** Run one scene in a modal so play input stays separate from editing and undo history. The placeholder player has an 8×8-pixel footprint and moves one pixel per simulation tick at 60 ticks per second, along the most recently pressed direction still held. The full footprint must stay within scene bounds and clear of blocked cells. Unpainted and other terrain are passable for this first profile. Require a passable authored player spawn. Start elapsed simulation time on the first movement input and pause on focus loss or an interrupted frame loop. Restart resets position and time.
 
-### Decisions due before dependent work
+### D16 · Product evolution checkpoint
+
+**Accepted direction · 2026-11-28 · R0.** The playable top-down preview at `1aafe99` closes the proof-of-concept phase. Focus on engine-independent, geometry-first GBC scene authoring rather than broad competitor parity. Preserve the existing service, schema, tests and preview; the former roadmap remains historical evidence. See [vision](../../VISION.md).
+
+### D17 · React workbench and independent editor core
+
+**Accepted direction · 2026-11-28 · R0/R1.** Adopt React with TypeScript and Vite for the workbench, Zustand for UI subscriptions, and evaluate Canvas 2D as the initial dedicated renderer. Preserve Go authority and framework-independent document, commands and simulation. Migrate vertical slices rather than mechanically porting DOM code. D15 describes the legacy layout; the [UX specification](../design/UX.md) supersedes its inspector-first presentation while retaining shared-grid and visibility semantics. D02 remains proposed; unified operations will be delivered incrementally. Verify with existing behavioral tests, visual review and renderer benchmarks.
+
+### D18 · Geometry and effective collision
+
+**Accepted direction · 2026-11-28 · R5.** Evolve the existing blockout as authored geometry; derive collision from terrain, physical footprints and sparse overrides. No second independent full map. Establish movement-profile rules and shared fixtures before extending simulation. Preserve v1 compatibility and artwork independence. See [architecture](../../ARCHITECTURE.md).
+
+### Historical decisions due before dependent work (POC milestone references)
 
 | Before | Decide | Evidence needed |
 | --- | --- | --- |
