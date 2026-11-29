@@ -82,32 +82,49 @@ async function prepare(page, origin, engine) {
   );
 }
 
-async function move(page, engine, offsets) {
+async function move(page, engine, offsets, countRedraws = false) {
   return page.evaluate(
-    async ({ legacy, offsets }) => {
+    async ({ legacy, offsets, countRedraws }) => {
       const surface = document.querySelector(legacy ? "#canvas.scene" : ".blockout-viewport");
       const plane = surface.querySelector(legacy ? "#plane" : ".blockout-plane");
       const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
       const frames = [];
-      for (const { x, y } of offsets) {
+      const redrawOffsets = [];
+      const ctx = countRedraws ? plane.querySelector("canvas").getContext("2d") : null;
+      const clearRect = ctx?.clearRect;
+      if (ctx) {
+        ctx.clearRect = function (x, y, width, height) {
+          clearRect.call(this, x, y, width, height);
+          if (x === 0 && y === 0 && width === this.canvas.width && height === this.canvas.height) {
+            const offset = [surface.scrollLeft, surface.scrollTop];
+            // The renderer draws synchronously after its full clear.
+            queueMicrotask(() => redrawOffsets.push(offset));
+          }
+        };
+      }
+      try {
+        for (const { x, y } of offsets) {
+          frames.push(await nextFrame());
+          // The legacy camera pans by changing the plane's transform. The workbench handles
+          // scroll changes through its regular scroll listener and Canvas 2D redraw.
+          if (legacy) plane.style.transform = `translate(${-x}px, ${-y}px) scale(1)`;
+          else surface.scrollTo(x, y);
+        }
         frames.push(await nextFrame());
-        // The legacy camera pans by changing the plane's transform. The workbench handles
-        // scroll changes through its regular scroll listener and Canvas 2D redraw.
-        if (legacy) plane.style.transform = `translate(${-x}px, ${-y}px) scale(1)`;
-        else surface.scrollTo(x, y);
+        const transform = new DOMMatrix(getComputedStyle(plane).transform);
+        const last = offsets.at(-1);
+        if (
+          (legacy && (transform.e !== -last.x || transform.f !== -last.y)) ||
+          (!legacy && (surface.scrollLeft !== last.x || surface.scrollTop !== last.y))
+        ) {
+          throw Error("The scene did not reach the benchmark's target camera offset.");
+        }
+        return { frames: frames.slice(1).map((time, i) => time - frames[i]), redrawOffsets };
+      } finally {
+        if (ctx) delete ctx.clearRect;
       }
-      frames.push(await nextFrame());
-      const transform = new DOMMatrix(getComputedStyle(plane).transform);
-      const last = offsets.at(-1);
-      if (
-        (legacy && (transform.e !== -last.x || transform.f !== -last.y)) ||
-        (!legacy && (surface.scrollLeft !== last.x || surface.scrollTop !== last.y))
-      ) {
-        throw Error("The scene did not reach the benchmark's target camera offset.");
-      }
-      return frames.slice(1).map((time, i) => time - frames[i]);
     },
-    { legacy: engine === "DOM", offsets },
+    { legacy: engine === "DOM", offsets, countRedraws },
   );
 }
 
@@ -124,9 +141,21 @@ async function measure(browser, origin, engine) {
     await move(page, engine, path.slice(1, 46));
     await move(page, engine, [path[0], path[0], path[0]]);
     const before = await read();
-    const frames = await move(page, engine, path.slice(1));
+    const requestedOffsets = path.slice(1);
+    const { frames, redrawOffsets } = await move(
+      page,
+      engine,
+      requestedOffsets,
+      engine === "Canvas",
+    );
     const after = await read();
+    const requested = new Set(requestedOffsets.map(({ x, y }) => `${x}/${y}`));
+    const matchedRedraws = redrawOffsets
+      .map(([x, y]) => `${x}/${y}`)
+      .filter((key) => requested.has(key));
     if (engine === "Canvas") {
+      if (!matchedRedraws.length)
+        throw Error("No Canvas redraws at the requested offsets were observed.");
       const drawn = await page.getByLabel("Blockout canvas").evaluate((canvas) => {
         // At the final offset these pixel centers land in the gap and start of the next region.
         const ctx = canvas.getContext("2d");
@@ -149,6 +178,8 @@ async function measure(browser, origin, engine) {
     return {
       sceneElements,
       frames,
+      canvasRedraws: engine === "Canvas" ? matchedRedraws.length : null,
+      canvasOffsetsRedrawn: engine === "Canvas" ? new Set(matchedRedraws).size : null,
       taskMs: time("TaskDuration"),
       scriptMs: time("ScriptDuration"),
       layoutStyleMs: time("LayoutDuration") + time("RecalcStyleDuration"),
@@ -214,12 +245,22 @@ try {
         viewport,
         scene: { ...scene, regions: terrain.length },
         repetitions,
-        updatesPerRun: path.length - 1,
+        requestedUpdatesPerRun: path.length - 1,
         results: Object.fromEntries(
           engines.map((engine) => {
             const runs = samples[engine].map(
-              ({ sceneElements, frames, taskMs, scriptMs, layoutStyleMs }) => ({
+              ({
                 sceneElements,
+                frames,
+                canvasRedraws,
+                canvasOffsetsRedrawn,
+                taskMs,
+                scriptMs,
+                layoutStyleMs,
+              }) => ({
+                sceneElements,
+                canvasRedraws,
+                canvasOffsetsRedrawn,
                 frameP50Ms: round(percentile(frames, 0.5)),
                 frameP95Ms: round(percentile(frames, 0.95)),
                 framesOver25Ms: frames.filter((ms) => ms > 25).length,
