@@ -133,3 +133,7 @@ Run `npm run lint` for Go vet, Biome’s recommended lint rules, and strict Type
 Run `npm test` to build the TypeScript client and check the Go service, the project data exchanged with the browser, and scene undo/redo. The [engineering guide](AGENTS.md) describes how the service, scene documents, and workspace share responsibility.
 
 The current application is the proof-of-concept baseline. The next phase focuses on a React workbench, consistent editing transactions, geometry-first authoring and GBC diagnostics. See the [product vision](VISION.md), [target architecture](ARCHITECTURE.md), [UX specification](docs/design/UX.md), [roadmap](ROADMAP.md), [plugin delivery plan](docs/codex-plugin.md), and [decision log](docs/decisions/README.md).
+
+### React workbench preview (R1)
+
+After `npm start`, open <http://127.0.0.1:4173/workbench.html> to explore the opt-in React workbench. The default editor remains unchanged. The preview uses original in-memory fixture scenes and the bundled Courier sprite; changes are lost on reload and never write project files. World links and hardware values are illustrative, and the Play action opens a visual preview rather than running the simulator. Use the legacy editor for real projects and playable blockouts.
