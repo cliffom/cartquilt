@@ -1,0 +1,254 @@
+import { useLayoutEffect, useRef, useState, type PointerEvent } from "react";
+import { artworkImage, isArtworkReference } from "../artwork-model.js";
+import { drawTileLayers } from "../artwork.js";
+import { drawBlockout } from "../blockout.js";
+import { connectionLabel, drawConnectionMarkers, sceneConnections } from "../connections.js";
+import type { Point, Scene, Workspace } from "../model.js";
+import { pixelsPerTile } from "../project-constants.js";
+
+export function SceneImage({ scene }: { scene: Scene }) {
+  const image = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const art = image.current;
+    if (!art) return;
+    // The shared preview painters own only the children of this node.
+    art.replaceChildren();
+    if (scene.art) {
+      const bg = new Image();
+      bg.alt = "";
+      bg.className = "background";
+      bg.src = `./assets/${scene.art}`;
+      art.append(bg);
+    }
+    drawBlockout(art, scene);
+    drawTileLayers(art, scene, true);
+    for (const actor of scene.actors) {
+      const img = new Image();
+      img.alt = "";
+      img.className = "world-sprite";
+      img.src = isArtworkReference("sprite", actor.sprite)
+        ? artworkImage("sprite", actor.sprite)
+        : `./assets/${actor.sprite}`;
+      const w = scene.width * pixelsPerTile,
+        h = scene.height * pixelsPerTile;
+      Object.assign(img.style, {
+        left: `${(100 * actor.x) / w}%`,
+        top: `${(100 * actor.y) / h}%`,
+        width: `${(100 * actor.width) / w}%`,
+        height: `${(100 * actor.height) / h}%`,
+      });
+      art.append(img);
+    }
+    drawConnectionMarkers(art, scene);
+  }, [scene]);
+  return (
+    <span className="world-image-frame">
+      <span
+        className="world-image"
+        ref={image}
+        style={{
+          aspectRatio: scene.width / scene.height,
+          width: `min(100cqw, ${(100 * scene.width) / scene.height}cqh)`,
+        }}
+      />
+    </span>
+  );
+}
+
+const cardWidth = 184,
+  cardHeight = 138;
+type Drag = { pointer: number; start: Point; origin: Point; scene?: string };
+export function WorldMap({
+  w,
+  select,
+  open,
+  move,
+}: {
+  w: Workspace;
+  select: (id: string) => void;
+  open: (id: string) => void;
+  move: (scene: string, point: Point) => void;
+}) {
+  const map = useRef<HTMLFieldSetElement>(null);
+  const drag = useRef<Drag | undefined>(undefined);
+  const [ghost, setGhost] = useState<{ id: string; point: Point }>();
+  const [, redraw] = useState(0);
+  const { scenes } = w.snapshot.project;
+  const camera = w.camera;
+  function fit() {
+    if (!map.current || !scenes.length) return;
+    const left = Math.min(...scenes.map((s) => s.world.x)),
+      top = Math.min(...scenes.map((s) => s.world.y));
+    const width = Math.max(...scenes.map((s) => s.world.x)) - left + cardWidth;
+    const height = Math.max(...scenes.map((s) => s.world.y)) - top + cardHeight;
+    const { clientWidth, clientHeight } = map.current;
+    camera.zoom = Math.max(
+      0.000001,
+      Math.min(1.25, (clientWidth - 32) / width, (clientHeight - 32) / height),
+    );
+    camera.x = (clientWidth - width * camera.zoom) / 2 - left * camera.zoom;
+    camera.y = (clientHeight - height * camera.zoom) / 2 - top * camera.zoom;
+    redraw((n) => n + 1);
+  }
+  // The map stays mounted while viewing a scene, preserving camera and keyboard focus target.
+  const fitOnMount = useRef(fit);
+  useLayoutEffect(() => {
+    fitOnMount.current();
+  }, []);
+  function zoom(factor: number) {
+    if (!map.current) return;
+    const x = map.current.clientWidth / 2,
+      y = map.current.clientHeight / 2;
+    const scale = Math.max(0.025, Math.min(4, camera.zoom * factor));
+    camera.x = x - ((x - camera.x) * scale) / camera.zoom;
+    camera.y = y - ((y - camera.y) * scale) / camera.zoom;
+    camera.zoom = scale;
+    redraw((n) => n + 1);
+  }
+  function point(id: string) {
+    return ghost?.id === id ? ghost.point : w.positionFor(id);
+  }
+  function moved(e: PointerEvent<HTMLFieldSetElement>, g: Drag) {
+    const dx = e.clientX - g.start.x,
+      dy = e.clientY - g.start.y;
+    if (g.scene)
+      return {
+        x: Math.round(g.origin.x + dx / camera.zoom),
+        y: Math.round(g.origin.y + dy / camera.zoom),
+      };
+    return { x: g.origin.x + dx, y: g.origin.y + dy };
+  }
+  function end() {
+    drag.current = undefined;
+    setGhost(undefined);
+  }
+  return (
+    <div className="world-map-pane">
+      <div className="world-toolbar">
+        <h2>World map</h2>
+        <button type="button" onClick={() => zoom(0.8)} aria-label="Zoom out">
+          −
+        </button>
+        <span>{Math.round(camera.zoom * 100)}%</span>
+        <button type="button" onClick={() => zoom(1.25)} aria-label="Zoom in">
+          +
+        </button>
+        <button type="button" onClick={fit}>
+          Fit world
+        </button>
+      </div>
+      <fieldset
+        ref={map}
+        className="real-world-map"
+        aria-label="World map canvas"
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            end();
+            return;
+          }
+          const steps: Record<string, Point> = {
+            ArrowUp: { x: 0, y: 32 },
+            ArrowDown: { x: 0, y: -32 },
+            ArrowLeft: { x: 32, y: 0 },
+            ArrowRight: { x: -32, y: 0 },
+          };
+          const step = steps[e.key];
+          if (step) {
+            e.preventDefault();
+            camera.x += step.x;
+            camera.y += step.y;
+            redraw((n) => n + 1);
+          }
+        }}
+        onPointerDown={(e) => {
+          if (e.button !== 0 || drag.current) return;
+          const card = (e.target as Element).closest<HTMLButtonElement>("[data-scene]");
+          const id = card?.dataset.scene;
+          if (id) select(id);
+          drag.current = {
+            pointer: e.pointerId,
+            scene: id,
+            start: { x: e.clientX, y: e.clientY },
+            origin: { ...(id ? w.positionFor(id) : camera) },
+          };
+          // Capture on the card to preserve native click and double-click delivery.
+          (card ?? e.currentTarget).setPointerCapture(e.pointerId);
+        }}
+        onPointerMove={(e) => {
+          const g = drag.current;
+          if (!g || g.pointer !== e.pointerId) return;
+          const p = moved(e, g);
+          if (g.scene) setGhost({ id: g.scene, point: p });
+          else {
+            Object.assign(camera, p);
+            redraw((n) => n + 1);
+          }
+        }}
+        onPointerUp={(e) => {
+          const g = drag.current;
+          if (!g || g.pointer !== e.pointerId) return;
+          end();
+          if (g.scene && Math.hypot(e.clientX - g.start.x, e.clientY - g.start.y) > 4)
+            move(g.scene, moved(e, g));
+        }}
+        onPointerCancel={end}
+        onLostPointerCapture={end}
+      >
+        <div
+          className="world-plane"
+          style={{ transform: `translate(${camera.x}px,${camera.y}px) scale(${camera.zoom})` }}
+        >
+          {sceneConnections(w.snapshot.project).map((link) => {
+            const from = point(link.source.id),
+              to = point(link.target.id),
+              dx = to.x - from.x,
+              dy = to.y - from.y;
+            return (
+              <span
+                className="map-line"
+                aria-hidden="true"
+                key={`${link.source.id}/${link.exit.id}`}
+                title={connectionLabel(link)}
+                style={{
+                  left: from.x + cardWidth / 2,
+                  top: from.y + cardHeight / 2,
+                  width: Math.hypot(dx, dy),
+                  transform: `rotate(${Math.atan2(dy, dx)}rad)`,
+                }}
+              />
+            );
+          })}
+          {scenes.map((scene) => {
+            const p = point(scene.id);
+            return (
+              <button
+                type="button"
+                className="map-card"
+                data-scene={scene.id}
+                key={scene.id}
+                aria-label={scene.name}
+                aria-pressed={w.selected === scene.id}
+                onClick={() => select(scene.id)}
+                onDoubleClick={() => open(scene.id)}
+                style={{
+                  left: p.x,
+                  top: p.y,
+                  width: cardWidth,
+                  height: cardHeight,
+                  borderTopColor: scene.color,
+                }}
+              >
+                <SceneImage scene={scene} />
+                <strong>{scene.name}</strong>
+                <small>
+                  {scene.width} × {scene.height} tiles
+                </small>
+              </button>
+            );
+          })}
+        </div>
+        {!scenes.length && <p className="map-empty">Create the first scene to start this world.</p>}
+      </fieldset>
+    </div>
+  );
+}

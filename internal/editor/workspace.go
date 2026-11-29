@@ -71,7 +71,7 @@ func New(initial *project.Saved, web fs.FS) http.Handler {
 		slug := r.PathValue("slug")
 		handler, ok := projects.Load(slug)
 		if !ok {
-			if r.URL.Path == "/projects/"+slug+"/" {
+			if r.URL.Path == "/projects/"+slug+"/" || r.URL.Path == "/projects/"+slug+"/workbench.html" {
 				http.StripPrefix("/projects/"+slug, editorFiles).ServeHTTP(w, r)
 				return
 			}

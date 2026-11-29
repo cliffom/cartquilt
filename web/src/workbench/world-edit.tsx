@@ -1,0 +1,290 @@
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import type { Point, Scene, Workspace } from "../model.js";
+import { gbcViewportTiles, maxSceneTilesPerAxis, pixelsPerTile } from "../project-constants.js";
+import { loadWorld, RevisionConflict, saveWorldEdit, type WorldEdit } from "./world-service.js";
+
+export type EditTarget = {
+  kind: WorldEdit["action"];
+  sceneId?: string;
+  objectId?: string;
+  point?: Point;
+};
+function savedFields(w: Workspace, target: EditTarget) {
+  const scene = w.snapshot.project.scenes.find((s) => s.id === target.sceneId);
+  switch (target.kind) {
+    case "create":
+      return { name: "", ...gbcViewportTiles };
+    case "rename":
+      return { name: scene?.name };
+    case "position":
+      return scene?.world;
+    case "entrance":
+      return scene?.entrances.find((p) => p.id === target.objectId);
+    case "exit":
+      return scene?.exits.find((p) => p.id === target.objectId);
+    case "artwork":
+      return scene?.actors.find((p) => p.id === target.objectId);
+  }
+}
+function destinations(scenes: Scene[], sceneId?: string) {
+  return scenes
+    .filter((s) => s.id !== sceneId)
+    .flatMap((s) =>
+      s.entrances.map((entry) => ({
+        value: `${s.id}/${entry.id}`,
+        label: `${s.name} · ${entry.name}`,
+      })),
+    );
+}
+export function EditDialog({
+  w,
+  target,
+  close,
+  refresh,
+}: {
+  w: Workspace;
+  target: EditTarget;
+  close: (saved?: boolean) => void;
+  refresh: (w: Workspace) => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const saving = useRef(false);
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState(""),
+    [conflict, setConflict] = useState(false),
+    [review, setReview] = useState(false);
+  const scene = w.snapshot.project.scenes.find((s) => s.id === target.sceneId);
+  const stored = savedFields(w, target);
+  const missing = (target.kind !== "create" && !scene) || (!!target.objectId && !stored);
+  const options = destinations(w.snapshot.project.scenes, target.sceneId);
+  const initial = scene?.exits.find(
+    (p) => p.id === target.objectId && target.kind === "exit",
+  )?.destination;
+  const [destination, setDestination] = useState(
+    initial ? `${initial.sceneId}/${initial.entranceId}` : (options[0]?.value ?? ""),
+  );
+  const title = {
+    create: "New scene",
+    rename: "Rename scene",
+    position: "Move scene",
+    artwork: "Move actor",
+    entrance: target.objectId ? "Edit entrance" : "Add entrance",
+    exit: target.objectId ? "Edit exit" : "Add exit",
+  }[target.kind];
+  useEffect(() => {
+    dialog.current?.showModal();
+  }, []);
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (saving.current || conflict || missing) return;
+    const data = new FormData(e.currentTarget),
+      n = (key: string) => Number(data.get(key));
+    const name = String(data.get("name") ?? ""),
+      id = target.objectId ?? "";
+    const position = { x: n("x"), y: n("y") };
+    let edit: WorldEdit;
+    switch (target.kind) {
+      case "create":
+        edit = { action: "create", name, width: n("width"), height: n("height") };
+        break;
+      case "rename":
+        edit = { action: "rename", name };
+        break;
+      case "position":
+        edit = { action: "position", world: position };
+        break;
+      case "artwork":
+        edit = { action: "artwork", artwork: { op: "move-actor", actorId: id, position } };
+        break;
+      case "entrance":
+        edit = { action: "entrance", entrance: { id, name, ...position } };
+        break;
+      case "exit": {
+        const [sceneId, entranceId] = destination.split("/");
+        edit = {
+          action: "exit",
+          exit: {
+            id,
+            name,
+            ...position,
+            width: n("width"),
+            height: n("height"),
+            destination: { sceneId, entranceId },
+          },
+        };
+        break;
+      }
+    }
+    saving.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      await saveWorldEdit(w, target.sceneId, edit);
+      close(true);
+    } catch (err) {
+      setError((err as Error).message);
+      setConflict(err instanceof RevisionConflict);
+    } finally {
+      saving.current = false;
+      setBusy(false);
+    }
+  }
+  async function compare() {
+    if (saving.current) return;
+    saving.current = true;
+    setBusy(true);
+    try {
+      const next = await loadWorld();
+      if (!next || next.snapshot.project.id !== w.snapshot.project.id)
+        throw Error("Reopen this project to continue.");
+      refresh(next);
+      setReview(true);
+      setConflict(false);
+      setError("");
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      saving.current = false;
+      setBusy(false);
+    }
+  }
+  const actor = scene?.actors.find((p) => p.id === target.objectId);
+  const point = target.point ?? (stored && "x" in stored ? stored : { x: 0, y: 0 });
+  const numeric = (label: string, key: string, value: number, min?: number, max?: number) => (
+    <label>
+      {label}
+      <input type="number" name={key} defaultValue={value} min={min} max={max} step={1} required />
+    </label>
+  );
+  return (
+    <dialog
+      className="modal world-dialog"
+      ref={dialog}
+      aria-label={title}
+      onCancel={(e) => {
+        e.preventDefault();
+        if (!saving.current) close();
+      }}
+    >
+      <form onSubmit={submit}>
+        <h2>{title}</h2>
+        <fieldset disabled={busy}>
+          {target.kind !== "position" && target.kind !== "artwork" && (
+            <label>
+              Name
+              <input
+                required
+                name="name"
+                defaultValue={stored && "name" in stored ? stored.name : ""}
+              />
+            </label>
+          )}
+          {target.kind !== "create" && target.kind !== "rename" && (
+            <div className="world-fields">
+              {(["x", "y"] as const).map((axis) => {
+                const size = axis === "x" ? "width" : "height";
+                const limit = scene?.[size] ?? 1;
+                return (
+                  <div key={axis}>
+                    {numeric(
+                      axis.toUpperCase() +
+                        (target.kind === "artwork"
+                          ? " (pixels)"
+                          : target.kind === "position"
+                            ? " (world)"
+                            : " (tiles)"),
+                      axis,
+                      point[axis],
+                      target.kind === "position" ? undefined : 0,
+                      target.kind === "position"
+                        ? undefined
+                        : target.kind === "artwork"
+                          ? limit * pixelsPerTile - (actor?.[size] ?? 1)
+                          : limit - 1,
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {(target.kind === "create" || target.kind === "exit") && (
+            <div className="world-fields">
+              {numeric(
+                "Width (tiles)",
+                "width",
+                stored && "width" in stored ? stored.width : 1,
+                1,
+                target.kind === "create" ? maxSceneTilesPerAxis : scene?.width,
+              )}
+              {numeric(
+                "Height (tiles)",
+                "height",
+                stored && "height" in stored ? stored.height : 1,
+                1,
+                target.kind === "create" ? maxSceneTilesPerAxis : scene?.height,
+              )}
+            </div>
+          )}
+          {target.kind === "exit" && (
+            <label>
+              Destination entrance
+              <select required value={destination} onChange={(e) => setDestination(e.target.value)}>
+                <option value="">Choose an entrance</option>
+                {options.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </fieldset>
+        {review && (
+          <section className="world-comparison">
+            <strong>Latest saved values</strong>
+            <p>
+              {missing
+                ? "This scene or object was removed."
+                : stored
+                  ? Object.entries(stored)
+                      .filter(([k]) =>
+                        ["name", "x", "y", "width", "height", "destination"].includes(k),
+                      )
+                      .map(([k, v]) =>
+                        k === "destination"
+                          ? "Destination " +
+                            options.find((o) => o.value === `${v.sceneId}/${v.entranceId}`)?.label
+                          : `${k} ${v}`,
+                      )
+                      .join(" · ")
+                  : "New item"}
+            </p>
+          </section>
+        )}
+        {error && <p role="alert">{error}</p>}
+        <div className="world-actions">
+          <button type="button" onClick={() => close()} disabled={busy}>
+            Cancel
+          </button>
+          {conflict && (
+            <button type="button" onClick={() => void compare()} disabled={busy}>
+              Review latest
+            </button>
+          )}
+          <button
+            className="world-primary"
+            type="submit"
+            disabled={
+              busy ||
+              conflict ||
+              missing ||
+              (target.kind === "exit" && !options.some((o) => o.value === destination))
+            }
+          >
+            {busy ? "Working…" : "Save"}
+          </button>
+        </div>
+      </form>
+    </dialog>
+  );
+}
