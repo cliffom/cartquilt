@@ -1,0 +1,228 @@
+import { useLayoutEffect, useRef, useState, type PointerEvent } from "react";
+import type { TerrainBrush } from "../blockout-paint.js";
+import { traceTiles } from "../grid-geometry.js";
+import type { Point, Scene } from "../model.js";
+import { pixelsPerTile } from "../project-constants.js";
+import { drawBlockoutViewport, type Stroke } from "./blockout-renderer.js";
+import { SceneImage } from "./world-map.js";
+
+const offsets: Record<string, Point> = {
+  ArrowLeft: { x: -1, y: 0 },
+  ArrowRight: { x: 1, y: 0 },
+  ArrowUp: { x: 0, y: -1 },
+  ArrowDown: { x: 0, y: 1 },
+};
+type Gesture = Stroke & { pointer: number; last: number };
+export type StrokeState = "active" | "committed" | "canceled";
+
+export function SceneViewport({
+  scene,
+  artwork,
+  camera,
+  brush,
+  disabled,
+  commit,
+  onStrokeStateChange,
+}: {
+  scene: Scene;
+  artwork: Scene;
+  camera: Point & { zoom: number };
+  brush: TerrainBrush;
+  disabled: boolean;
+  commit: (stroke: Stroke) => boolean;
+  onStrokeStateChange: (state: StrokeState) => void;
+}) {
+  const scroll = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const gesture = useRef<Gesture | null>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const [hover, setHover] = useState<number>();
+  const [selected, setSelected] = useState(0);
+  const [, redraw] = useState(0);
+  const fit = Math.max(
+    1,
+    Math.min(
+      8,
+      Math.floor(size.width / (scene.width * pixelsPerTile)),
+      Math.floor(size.height / (scene.height * pixelsPerTile)),
+    ),
+  );
+  const zoom = camera.zoom || fit;
+  const tile = pixelsPerTile * zoom;
+  const width = scene.width * tile;
+  const height = scene.height * tile;
+
+  useLayoutEffect(() => {
+    const view = scroll.current;
+    if (!view) return;
+    function resize() {
+      if (view) setSize({ width: view.clientWidth, height: view.clientHeight });
+    }
+    const observer = new ResizeObserver(resize);
+    observer.observe(view);
+    resize();
+    return () => observer.disconnect();
+  }, []);
+
+  useLayoutEffect(() => {
+    const view = scroll.current;
+    if (view && size.width && size.height) view.scrollTo(camera.x, camera.y);
+  }, [camera, size.width, size.height]);
+
+  useLayoutEffect(() => {
+    const node = canvas.current,
+      view = scroll.current;
+    if (node && view) {
+      drawBlockoutViewport(
+        node,
+        scene,
+        { x: view.scrollLeft, y: view.scrollTop },
+        zoom,
+        selected,
+        hover,
+        gesture.current ?? undefined,
+      );
+    }
+  });
+
+  function index(e: PointerEvent<HTMLCanvasElement>) {
+    const view = scroll.current;
+    if (!view) return;
+    const bounds = view.getBoundingClientRect();
+    const localX = e.clientX - bounds.left;
+    const localY = e.clientY - bounds.top;
+    if (localX < 0 || localY < 0 || localX >= view.clientWidth || localY >= view.clientHeight)
+      return;
+    const x = Math.floor((localX + view.scrollLeft) / tile);
+    const y = Math.floor((localY + view.scrollTop) / tile);
+    if (x >= 0 && x < scene.width && y >= 0 && y < scene.height) return y * scene.width + x;
+  }
+  function extend(active: Gesture, target: number) {
+    traceTiles(scene.width, active.last, target, (cell) => active.cells.add(cell));
+    active.last = target;
+  }
+  function finishStroke(state: "committed" | "canceled") {
+    if (!gesture.current) return;
+    gesture.current = null;
+    onStrokeStateChange(state);
+    redraw((n) => n + 1);
+  }
+  const cancel = () => finishStroke("canceled");
+  function changeZoom(value: number) {
+    if (gesture.current) return;
+    camera.zoom = value;
+    if (!value) scroll.current?.scrollTo(0, 0);
+    setHover(undefined);
+    redraw((n) => n + 1);
+  }
+  function moveSelection(delta: Point) {
+    const x = Math.max(0, Math.min(scene.width - 1, (selected % scene.width) + delta.x));
+    const y = Math.max(0, Math.min(scene.height - 1, Math.floor(selected / scene.width) + delta.y));
+    setSelected(y * scene.width + x);
+    const view = scroll.current;
+    if (!view) return;
+    const left = x * tile,
+      top = y * tile;
+    view.scrollTo(
+      Math.min(left, Math.max(view.scrollLeft, left + tile - view.clientWidth)),
+      Math.min(top, Math.max(view.scrollTop, top + tile - view.clientHeight)),
+    );
+  }
+  return (
+    <>
+      <div className="world-toolbar scene-zoom">
+        <button
+          type="button"
+          aria-label="Zoom out"
+          onClick={() => changeZoom(zoom - 1)}
+          disabled={zoom === 1}
+        >
+          −
+        </button>
+        <span>{zoom * 100}%</span>
+        <button
+          type="button"
+          aria-label="Zoom in"
+          onClick={() => changeZoom(zoom + 1)}
+          disabled={zoom === 8}
+        >
+          +
+        </button>
+        <button type="button" onClick={() => changeZoom(0)}>
+          Fit scene
+        </button>
+        <span className="scene-coordinates">
+          Tile {(hover ?? selected) % scene.width}, {Math.floor((hover ?? selected) / scene.width)}
+        </span>
+      </div>
+      <div
+        className="blockout-viewport"
+        ref={scroll}
+        onScroll={(e) => {
+          camera.x = e.currentTarget.scrollLeft;
+          camera.y = e.currentTarget.scrollTop;
+          setHover(undefined);
+          redraw((n) => n + 1);
+        }}
+      >
+        <div className="blockout-plane" style={{ width, height }}>
+          <SceneImage scene={artwork} showTerrain={false} />
+          <canvas
+            ref={canvas}
+            width={Math.min(width, size.width)}
+            height={Math.min(height, size.height)}
+            aria-label="Blockout canvas"
+            aria-describedby="blockout-keys"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") cancel();
+              if (gesture.current) return;
+              const delta = offsets[e.key];
+              if (delta) {
+                e.preventDefault();
+                moveSelection(delta);
+              } else if (e.key === "Enter" && !disabled) {
+                e.preventDefault();
+                commit({ cells: new Set([selected]), brush });
+              }
+            }}
+            onPointerDown={(e) => {
+              if (e.button !== 0 || disabled || gesture.current) return;
+              const target = index(e);
+              if (target === undefined) return;
+              setSelected(target);
+              gesture.current = {
+                pointer: e.pointerId,
+                last: target,
+                brush,
+                cells: new Set([target]),
+              };
+              e.currentTarget.setPointerCapture(e.pointerId);
+              onStrokeStateChange("active");
+              redraw((n) => n + 1);
+            }}
+            onPointerMove={(e) => {
+              const target = index(e);
+              setHover(target);
+              const active = gesture.current;
+              if (active?.pointer !== e.pointerId || target === undefined || target === active.last)
+                return;
+              extend(active, target);
+              redraw((n) => n + 1);
+            }}
+            onPointerLeave={() => setHover(undefined)}
+            onPointerUp={(e) => {
+              const active = gesture.current;
+              if (active?.pointer !== e.pointerId) return;
+              const target = index(e);
+              if (target !== undefined) extend(active, target);
+              finishStroke(commit(active) ? "committed" : "canceled");
+            }}
+            onPointerCancel={cancel}
+            onLostPointerCapture={cancel}
+          />
+        </div>
+      </div>
+    </>
+  );
+}

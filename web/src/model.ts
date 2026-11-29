@@ -1,3 +1,4 @@
+import { paintBlockout, type TerrainBrush } from "./blockout-paint.js";
 import {
   type ArtworkEdit,
   type ArtworkHistoryEdit,
@@ -11,8 +12,10 @@ import {
   isKeyOf,
   maxBlockoutEntries,
   movementProfiles,
+  sameBlockout,
   terrainKinds,
   type Blockout,
+  type BlockoutSubmission,
 } from "./blockout-model.js";
 import {
   maxSceneTilesPerAxis,
@@ -246,6 +249,7 @@ export type HistoryDirection = "undo" | "redo";
 type SceneHistory =
   | { actors: Actor[] }
   | { blockout: Blockout | undefined }
+  | { blockoutDraft: Blockout }
   | { artwork: ArtworkHistoryEdit | undefined; reverseActorMove?: ActorMoveEdit };
 
 type ActorMoveEdit = Extract<ArtworkMove, { op: "move-actor" }>;
@@ -257,6 +261,7 @@ export class SceneDocument {
   private future: SceneHistory[] = [];
   private group?: symbol;
   private restoringBlockout = false;
+  unconfirmedBlockout?: BlockoutSubmission;
   constructor(scene: Scene) {
     this.saved = structuredClone(scene);
     this.scene = structuredClone(scene);
@@ -264,19 +269,20 @@ export class SceneDocument {
   get baseline() {
     return this.saved;
   }
-  acceptSceneMetadata(saved: Scene) {
-    const update = (scene: Scene) => ({
+  acceptSceneMetadata(saved: Scene, acceptBlockout = true) {
+    const keepDraft = !acceptBlockout && this.hasBlockoutChanges;
+    const update = (scene: Scene, blockout = saved.blockout) => ({
       ...scene,
       name: saved.name,
       color: saved.color,
       world: saved.world,
       entrances: saved.entrances,
       exits: saved.exits,
-      blockout: saved.blockout,
+      blockout,
       tileLayers: saved.tileLayers,
     });
-    this.saved = update(this.saved);
-    this.scene = update(this.scene);
+    this.saved = update(this.saved, keepDraft ? this.saved.blockout : saved.blockout);
+    this.scene = update(this.scene, keepDraft ? this.scene.blockout : saved.blockout);
   }
   acceptPlacedActor(actor: Actor, index: number, position?: Point) {
     const insert = (actors: Actor[], value: Actor) => [
@@ -375,6 +381,37 @@ export class SceneDocument {
       }
     };
   }
+  get blockoutDirty() {
+    return !sameBlockout(this.scene.blockout, this.saved.blockout);
+  }
+  get hasBlockoutChanges() {
+    return this.blockoutDirty || !!this.unconfirmedBlockout;
+  }
+  refreshBlockoutScene(saved: Scene, preserveBaseline: boolean) {
+    const blockout = this.scene.blockout;
+    this.saved = preserveBaseline ? { ...saved, blockout: this.saved.blockout } : saved;
+    this.scene = { ...saved, blockout };
+  }
+  paintBlockout(stroke: ReadonlySet<number>, brush: TerrainBrush) {
+    const { blockout, width, height } = this.scene;
+    const next = paintBlockout(blockout, width, height, stroke, brush);
+    if (next === blockout) return;
+    this.past.push({ blockoutDraft: blockout });
+    this.future = [];
+    this.group = undefined;
+    this.scene = { ...this.scene, blockout: next };
+    this.trimBlockoutHistory();
+  }
+  hasBlockoutDraftHistory(direction: HistoryDirection) {
+    const entry = this.stack(direction).at(-1);
+    return !!entry && "blockoutDraft" in entry;
+  }
+  restoreBlockoutDraft(direction: HistoryDirection) {
+    const entry = this.stack(direction).at(-1);
+    if (!entry || !("blockoutDraft" in entry)) return;
+    this.advanceHistory(direction, { blockoutDraft: this.scene.blockout });
+    this.scene = { ...this.scene, blockout: entry.blockoutDraft };
+  }
   get dirty() {
     return JSON.stringify(this.scene) !== JSON.stringify(this.baseline);
   }
@@ -430,7 +467,10 @@ export class SceneDocument {
     let blockoutSteps = 0;
     for (let i = this.past.length - 1; i >= 0; i--) {
       const entry = this.past[i];
-      if ("blockout" in entry && entry.blockout && ++blockoutSteps > maxBlockoutUndoSteps) {
+      if (
+        ("blockoutDraft" in entry || ("blockout" in entry && entry.blockout)) &&
+        ++blockoutSteps > maxBlockoutUndoSteps
+      ) {
         this.past.splice(i, 1);
         return;
       }
@@ -476,7 +516,10 @@ export class Workspace {
   objects = new Map<string, string>();
   positions = new Map<string, Point>();
   documents = new Map<string, SceneDocument>();
+  detachedBlockouts = new Map<number, SceneDocument>();
+  private nextDetachedBlockout = 0;
   camera: Camera = { x: 0, y: 0, zoom: 1 };
+  private retainedSceneCameras = new Map<string, Camera>();
   private sceneCamera: Camera = { ...fittedSceneCamera };
   constructor(private saved: Snapshot) {
     const snapshot = this.saved;
@@ -492,10 +535,17 @@ export class Workspace {
   get viewportCamera() {
     return this.desk === "scene" ? this.sceneCamera : this.camera;
   }
-  openScene(id: string) {
+  openScene(id: string, retainCamera = false) {
     this.documentFor(id);
     this.selected = id;
-    this.resetSceneCamera();
+    if (retainCamera) {
+      let camera = this.retainedSceneCameras.get(id);
+      if (!camera) {
+        camera = { x: 0, y: 0, zoom: 0 };
+        this.retainedSceneCameras.set(id, camera);
+      }
+      this.sceneCamera = camera;
+    } else this.resetSceneCamera();
     this.desk = "scene";
   }
   resetSceneCamera() {
@@ -589,6 +639,7 @@ export class Workspace {
 
     if (action === "delete") {
       this.documents.delete(target);
+      this.retainedSceneCameras.delete(target);
       this.positions.delete(target);
       this.objects.delete(target);
       if (this.selected === target) {
@@ -597,7 +648,7 @@ export class Workspace {
       }
     } else if (updated) {
       const document = this.documentFor(target);
-      document.acceptSceneMetadata(updated);
+      document.acceptSceneMetadata(updated, action === "blockout");
       if (addedActor) document.acceptPlacedActor(addedActor, updated.actors.length - 1);
       if (restoredActor && edit?.op === "restore-actor")
         document.acceptPlacedActor(restoredActor, edit.actorIndex, edit.position);
@@ -608,6 +659,58 @@ export class Workspace {
       }
     }
     this.saved = next;
+  }
+  blockoutSceneIn(next: Snapshot, id: string) {
+    if (next.project.id !== this.saved.project.id) throw Error("The open project changed.");
+    const scene = next.project.scenes.find((scene) => scene.id === id);
+    const before = this.documentFor(id).baseline;
+    if (scene?.width === before.width && scene.height === before.height) return scene;
+  }
+  refreshBlockoutSnapshot(next: Snapshot, target?: string) {
+    if (next.project.id !== this.saved.project.id) throw Error("The open project changed.");
+
+    const documents = new Map<string, SceneDocument>();
+    const positions = new Map<string, Point>();
+    for (const scene of next.project.scenes) {
+      const document = this.documents.get(scene.id);
+      const sameSize =
+        scene.width === document?.baseline.width && scene.height === document?.baseline.height;
+      if (
+        document &&
+        sameSize &&
+        (scene.id === target ||
+          document.hasBlockoutChanges ||
+          sameBlockout(document.baseline.blockout, scene.blockout))
+      ) {
+        // Another open draft still needs to reconcile against the layer it was based on.
+        document.refreshBlockoutScene(scene, scene.id !== target && document.hasBlockoutChanges);
+        documents.set(scene.id, document);
+      } else documents.set(scene.id, new SceneDocument(scene));
+      positions.set(scene.id, { ...scene.world });
+    }
+    for (const [id, document] of this.documents) {
+      const replacement = documents.get(id);
+      if (replacement === document) continue;
+      if (document.hasBlockoutChanges) {
+        this.detachedBlockouts.set(this.nextDetachedBlockout++, document);
+      }
+      this.objects.delete(id);
+      if (
+        replacement?.scene.width !== document.scene.width ||
+        replacement.scene.height !== document.scene.height
+      ) {
+        this.retainedSceneCameras.delete(id);
+      }
+    }
+    this.documents = documents;
+    this.positions = positions;
+    this.saved = next;
+    if (!this.selected || !documents.has(this.selected)) {
+      this.selected = next.project.scenes[0]?.id;
+      this.desk = "world";
+    } else if (this.desk === "scene" && !this.retainedSceneCameras.has(this.selected)) {
+      this.openScene(this.selected, true);
+    }
   }
   documentFor(id: string | undefined) {
     const document = id && this.documents.get(id);

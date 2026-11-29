@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type PointerEvent } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { artworkImage, isArtworkReference } from "../artwork-model.js";
 import { drawTileLayers } from "../artwork.js";
 import { drawBlockout } from "../blockout.js";
@@ -6,7 +6,7 @@ import { connectionLabel, drawConnectionMarkers, sceneConnections } from "../con
 import type { Point, Scene, Workspace } from "../model.js";
 import { pixelsPerTile } from "../project-constants.js";
 
-export function SceneImage({ scene }: { scene: Scene }) {
+export function SceneImage({ scene, showTerrain = true }: { scene: Scene; showTerrain?: boolean }) {
   const image = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const art = image.current;
@@ -20,7 +20,10 @@ export function SceneImage({ scene }: { scene: Scene }) {
       bg.src = `./assets/${scene.art}`;
       art.append(bg);
     }
-    drawBlockout(art, scene);
+    drawBlockout(
+      art,
+      showTerrain ? scene : { ...scene, blockout: { ...scene.blockout, terrain: [] } },
+    );
     drawTileLayers(art, scene, true);
     for (const actor of scene.actors) {
       const img = new Image();
@@ -40,16 +43,18 @@ export function SceneImage({ scene }: { scene: Scene }) {
       art.append(img);
     }
     drawConnectionMarkers(art, scene);
-  }, [scene]);
+  }, [scene, showTerrain]);
   return (
     <span className="world-image-frame">
       <span
         className="world-image"
         ref={image}
-        style={{
-          aspectRatio: scene.width / scene.height,
-          width: `min(100cqw, ${(100 * scene.width) / scene.height}cqh)`,
-        }}
+        style={
+          {
+            aspectRatio: scene.width / scene.height,
+            "--artwork-width": `min(100cqw, ${(100 * scene.width) / scene.height}cqh)`,
+          } as CSSProperties
+        }
       />
     </span>
   );

@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, Plus } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent, type Ref } from "react";
+import { Plus } from "lucide-react";
 import { connectionLabel, sceneConnections } from "../connections.js";
-import type { Workspace } from "../model.js";
+import type { SceneDocument, Workspace } from "../model.js";
 import { accessProject } from "../project-access.js";
 import { EditDialog, type EditTarget } from "./world-edit.js";
-import { WorldMap, SceneImage } from "./world-map.js";
+import { WorldMap } from "./world-map.js";
+import { SceneDesk } from "./scene-desk.js";
 import { loadWorld } from "./world-service.js";
 import "./world.css";
 
@@ -72,7 +73,13 @@ export function WorldWorkbench() {
     [, draw] = useState(0);
   const [revealScene, setRevealScene] = useState<string>();
   const [status, setStatus] = useState("");
+  const [savingScene, setSavingScene] = useState(false);
+  const hasDraft =
+    w &&
+    (w.detachedBlockouts.size > 0 ||
+      [...w.documents.values()].some((doc) => doc.hasBlockoutChanges));
   const sceneHeading = useRef<HTMLHeadingElement>(null);
+  const draftHeading = useRef<HTMLHeadingElement>(null);
   const mapArea = useRef<HTMLDivElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
   useEffect(() => {
@@ -94,7 +101,20 @@ export function WorldWorkbench() {
       active = false;
     };
   }, []);
+  useEffect(() => {
+    if (!hasDraft) return;
+    function warn(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      event.returnValue = "";
+    }
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [hasDraft]);
+  function changed() {
+    draw((n) => n + 1);
+  }
   function edit(t: EditTarget) {
+    if (savingScene) return;
     returnFocus.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setTarget(t);
@@ -115,20 +135,20 @@ export function WorldWorkbench() {
   function select(id: string) {
     if (w) {
       w.selected = id;
-      draw((n) => n + 1);
+      changed();
     }
   }
   function open(id: string) {
-    if (w) {
-      w.openScene(id);
-      draw((n) => n + 1);
+    if (w && !savingScene) {
+      w.openScene(id, true);
+      changed();
       requestAnimationFrame(() => sceneHeading.current?.focus());
     }
   }
   function back() {
-    if (w) {
+    if (w && !savingScene) {
       w.desk = "world";
-      draw((n) => n + 1);
+      changed();
       requestAnimationFrame(() =>
         mapArea.current
           ?.querySelector<HTMLButtonElement>('.map-card[aria-pressed="true"]')
@@ -138,12 +158,8 @@ export function WorldWorkbench() {
   }
   function refresh(next: Workspace) {
     if (!w) return;
-    next.camera = { ...w.camera };
-    if (w.selected && next.documents.has(w.selected)) {
-      next.selected = w.selected;
-      next.desk = w.desk;
-    }
-    setWorld(next);
+    w.refreshBlockoutSnapshot(next.snapshot);
+    changed();
   }
   function editCurrent(kind: EditTarget["kind"], objectId?: string) {
     if (scene) edit({ kind, sceneId: scene.id, objectId });
@@ -173,13 +189,18 @@ export function WorldWorkbench() {
         <>
           <div className="workspace-bar">
             <nav aria-label="Workspaces">
-              <button type="button" aria-pressed={w.desk === "world"} onClick={back}>
+              <button
+                type="button"
+                aria-pressed={w.desk === "world"}
+                disabled={savingScene}
+                onClick={back}
+              >
                 World
               </button>
               <button
                 type="button"
                 aria-pressed={w.desk === "scene"}
-                disabled={!scene}
+                disabled={!scene || savingScene}
                 onClick={() => scene && open(scene.id)}
               >
                 Scene
@@ -190,7 +211,7 @@ export function WorldWorkbench() {
             </span>
           </div>
           <main className="world-layout">
-            <aside className="world-sidebar">
+            <aside className="world-sidebar" inert={savingScene}>
               <h2>Scenes</h2>
               <button
                 type="button"
@@ -211,6 +232,9 @@ export function WorldWorkbench() {
                   {s.name}
                 </button>
               ))}
+              {w.detachedBlockouts.size > 0 && (
+                <DetachedBlockouts workspace={w} changed={changed} heading={draftHeading} />
+              )}
             </aside>
             <section className="world-center">
               <div className="world-map-holder" ref={mapArea} hidden={w.desk !== "world"}>
@@ -224,21 +248,23 @@ export function WorldWorkbench() {
                 />
               </div>
               {scene && w.desk === "scene" && (
-                <div className="world-detail">
-                  <div className="world-toolbar">
-                    <button type="button" onClick={back}>
-                      <ArrowLeft size={14} />
-                      World map
-                    </button>
-                    <h2 ref={sceneHeading} tabIndex={-1}>
-                      {scene.name}
-                    </h2>
-                  </div>
-                  <SceneImage scene={scene} />
-                </div>
+                <SceneDesk
+                  key={`${scene.id}/${scene.width}/${scene.height}`}
+                  workspace={w}
+                  sceneId={scene.id}
+                  heading={sceneHeading}
+                  back={back}
+                  saving={savingScene}
+                  setSaving={setSavingScene}
+                  changed={changed}
+                  onDraftDetached={() => {
+                    changed();
+                    requestAnimationFrame(() => draftHeading.current?.focus());
+                  }}
+                />
               )}
             </section>
-            <aside className="world-inspector" aria-label="World inspector">
+            <aside className="world-inspector" aria-label="World inspector" inert={savingScene}>
               {scene && (
                 <>
                   <h2>{scene.name}</h2>
@@ -337,12 +363,81 @@ export function WorldWorkbench() {
             </aside>
           </main>
           <footer>
-            <span role="status">{status || "Project open"}</span>
+            <span role="status">
+              {hasDraft && w.desk === "world"
+                ? "Unsaved blockout changes"
+                : status || "Project open"}
+            </span>
             <span>{scenes.length} scenes</span>
           </footer>
           {target && <EditDialog w={w} target={target} close={close} refresh={refresh} />}
         </>
       )}
     </div>
+  );
+}
+
+function DetachedBlockouts({
+  workspace,
+  changed,
+  heading,
+}: {
+  workspace: Workspace;
+  changed: () => void;
+  heading: Ref<HTMLHeadingElement>;
+}) {
+  function download({ scene, unconfirmedBlockout }: SceneDocument) {
+    const { id, name, width, height, blockout } = scene;
+    const data = {
+      projectId: workspace.snapshot.project.id,
+      sceneId: id,
+      name,
+      width,
+      height,
+      blockout,
+      unconfirmedBlockout: unconfirmedBlockout?.blockout,
+    };
+    const url = URL.createObjectURL(
+      new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${id}-blockout-draft.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  }
+  function discard(id: number, document: SceneDocument) {
+    if (!window.confirm(`Discard the local blockout draft for “${document.scene.name}”?`)) return;
+    workspace.detachedBlockouts.delete(id);
+    changed();
+  }
+  return (
+    <section className="detached-blockouts" aria-label="Detached blockout drafts">
+      <h3 ref={heading} tabIndex={-1}>
+        Detached drafts
+      </h3>
+      <p>These scenes were removed or resized on disk.</p>
+      {[...workspace.detachedBlockouts].map(([id, document]) => (
+        <div key={id}>
+          <strong>{document.scene.name}</strong>
+          <div className="world-actions">
+            <button
+              type="button"
+              onClick={() => download(document)}
+              aria-label={`Download ${document.scene.name} blockout draft`}
+            >
+              Download
+            </button>
+            <button
+              type="button"
+              onClick={() => discard(id, document)}
+              aria-label={`Discard ${document.scene.name} blockout draft`}
+            >
+              Discard
+            </button>
+          </div>
+        </div>
+      ))}
+    </section>
   );
 }

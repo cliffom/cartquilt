@@ -279,27 +279,28 @@ func PreviewBlockout(path, sceneID, revision string, edits []BlockoutEdit) (Bloc
 }
 
 func applyBlockout(path, sceneID, revision string, edits []BlockoutEdit) (SceneResult, error) {
-	return writeBlockout(path, sceneID, revision, func(scene Scene) (Blockout, error) {
+	return writeBlockout(path, sceneID, revision, false, func(scene Scene) (Blockout, error) {
 		return changedBlockout(scene, edits)
 	})
 }
 
 type RestoreBlockoutInput struct {
-	BaseRevision string    `json:"baseRevision"`
-	Blockout     *Blockout `json:"blockout"`
+	BaseRevision    string    `json:"baseRevision"`
+	Blockout        *Blockout `json:"blockout"`
+	AdvanceRevision bool      `json:"advanceRevision,omitempty"`
 }
 
 func RestoreBlockout(path, sceneID string, input RestoreBlockoutInput) (SceneResult, error) {
 	if !idPattern.MatchString(sceneID) || input.BaseRevision == "" || input.Blockout == nil {
 		return SceneResult{}, blockoutError("a scene ID, current revision, and blockout are required")
 	}
-	return writeBlockout(path, sceneID, input.BaseRevision, func(scene Scene) (Blockout, error) {
+	return writeBlockout(path, sceneID, input.BaseRevision, input.AdvanceRevision, func(scene Scene) (Blockout, error) {
 		layer := *input.Blockout
 		return layer, validateBlockout(scene, layer)
 	})
 }
 
-func writeBlockout(path, sceneID, revision string, update func(Scene) (Blockout, error)) (SceneResult, error) {
+func writeBlockout(path, sceneID, revision string, advanceRevision bool, update func(Scene) (Blockout, error)) (SceneResult, error) {
 	return writeScenes(path, revision, func(current Project, entries []json.RawMessage) ([]json.RawMessage, string, error) {
 		for index, scene := range current.Scenes {
 			if scene.ID != sceneID {
@@ -316,6 +317,13 @@ func writeBlockout(path, sceneID, revision string, update func(Scene) (Blockout,
 			fields["blockout"], err = json.Marshal(layer)
 			if err != nil {
 				return nil, "", err
+			}
+			if advanceRevision {
+				// Restoring earlier terrain must not revive a revision that a delayed request can still use.
+				fields["blockoutWriteID"], err = json.Marshal(newObjectID("blockout-write"))
+				if err != nil {
+					return nil, "", err
+				}
 			}
 			entries[index], err = json.Marshal(fields)
 			return entries, sceneID, err

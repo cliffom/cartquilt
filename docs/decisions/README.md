@@ -122,6 +122,12 @@ All layers share the scene origin, 8×8-pixel cells, camera, and tile selection.
 
 **Accepted direction · 2026-11-28 · R5.** Evolve the existing blockout as authored geometry; derive collision from terrain, physical footprints and sparse overrides. No second independent full map. Establish movement-profile rules and shared fixtures before extending simulation. Preserve v1 compatibility and artwork independence. See [architecture](../../ARCHITECTURE.md).
 
+### D19 · Explicit saves for workbench blockout drafts
+
+**Implemented for review · Architecture and interaction · 2026-11-29 · R3 first slice.** The workbench draws provisional brush cells immediately in a viewport-sized Canvas 2D layer over the scene artwork. Pointer release commits one local terrain transaction to SceneDocument. Undo and redo operate on complete strokes, including after save. Workspace keeps World and Scene camera state independently.
+
+Save blockout submits the current layer and project revision to the existing blockout restore route. Go validates the layer and commits it with the same revision and manifest write path used by legacy and MCP blockout edits. SceneDocument advances its baseline after a validated response. Failed saves retain the draft and undo history. An unconfirmed submission stays pending through Undo. If its original revision is still current, the workbench replays the original write before saving the latest draft. Workbench saves request a fresh revision even when the restored terrain matches earlier bytes, so a delayed request cannot reuse that earlier revision. A revision change can be retried against the latest project when the target's saved blockout matches the draft's baseline or its unconfirmed submission. A changed target blockout is shown alongside the draft for comparison. Metadata saves preserve the baseline used to compare a pending blockout. A draft whose scene was removed or resized remains available as a JSON download, including when Save first discovers the scene change. Compatible scenes continue to save. Save shortcuts during a drag wait for the gesture to commit. A rejected or canceled stroke cancels the queued save, and any rejection stays visible. A stroke splits only the terrain rectangles it touches and can merge full-edge neighbors of the changed rectangles. If this exceeds the region cap, full-edge compaction can also join untouched rectangles without changing their tiles.
+
 ### Historical decisions due before dependent work (POC milestone references)
 
 | Before | Decide | Evidence needed |
