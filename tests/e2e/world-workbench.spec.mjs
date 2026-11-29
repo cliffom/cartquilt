@@ -802,3 +802,66 @@ test("compacts fragmented terrain losslessly when a new stroke exceeds the regio
   await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
   expect(await savedBlockout()).toEqual(blockout);
 });
+
+test("cancels a queued save when the active stroke exceeds the region cap", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace);
+  const width = 128,
+    height = 65;
+  const terrain = [];
+  for (let y = 0; y < height - 1; y++) {
+    for (let x = y % 2; x < width; x += 2) {
+      if (x !== 0 || y !== 0) terrain.push({ kind: "blocked", x, y, width: 1, height: 1 });
+    }
+  }
+  expect(terrain).toHaveLength(4095);
+  await seedBlockoutScene(page, {
+    id: "checker-yard",
+    name: "Checker Yard",
+    width,
+    height,
+    blockout: { profile: "top-down", terrain },
+  });
+  const before = await snapshot(page);
+  await page.getByLabel("Terrain").selectOption("water");
+  const viewport = page.locator(".blockout-viewport");
+  await viewport.evaluate((view) => {
+    view.scrollTop = view.scrollHeight;
+  });
+  await expect.poll(() => viewport.evaluate((view) => view.scrollTop)).toBeGreaterThan(0);
+
+  const accepted = await tilePoint(page, 0, 64, width);
+  await page.mouse.click(accepted.x, accepted.y);
+  const saveBlockout = page.getByRole("button", { name: "Save blockout" });
+  await expect(saveBlockout).toBeEnabled();
+
+  const requests = [];
+  page.on("request", (request) => {
+    if (request.method() === "PUT" && request.url().endsWith("/checker-yard/blockout")) {
+      requests.push(request.postDataJSON());
+    }
+  });
+  const rejected = await tilePoint(page, 2, 64, width);
+  await page.mouse.move(rejected.x, rejected.y);
+  await page.mouse.down();
+  await page.getByLabel("Blockout canvas").press("Control+s");
+  expect(requests).toHaveLength(0);
+  await page.mouse.up();
+
+  await expect(page.getByRole("alert")).toHaveText(
+    "A blockout supports up to 4096 terrain regions.",
+  );
+  await expect(page.getByText("Unsaved blockout", { exact: true })).toBeVisible();
+  await expect(saveBlockout).toBeEnabled();
+  expect(await snapshot(page)).toEqual(before);
+  expect(requests).toHaveLength(0);
+
+  await saveBlockout.click();
+  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  expect(requests).toHaveLength(1);
+  expect(
+    (await snapshot(page)).project.scenes.find(({ id }) => id === "checker-yard").blockout.terrain,
+  ).toEqual([...terrain, { kind: "water", x: 0, y: 64, width: 1, height: 1 }]);
+});

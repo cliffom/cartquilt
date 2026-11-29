@@ -13,6 +13,7 @@ const offsets: Record<string, Point> = {
   ArrowDown: { x: 0, y: 1 },
 };
 type Gesture = Stroke & { pointer: number; last: number };
+export type StrokeState = "active" | "committed" | "canceled";
 
 export function SceneViewport({
   scene,
@@ -21,15 +22,15 @@ export function SceneViewport({
   brush,
   disabled,
   commit,
-  onStrokeActive,
+  onStrokeStateChange,
 }: {
   scene: Scene;
   artwork: Scene;
   camera: Point & { zoom: number };
   brush: TerrainBrush;
   disabled: boolean;
-  commit: (stroke: Stroke) => void;
-  onStrokeActive: (active: boolean) => void;
+  commit: (stroke: Stroke) => boolean;
+  onStrokeStateChange: (state: StrokeState) => void;
 }) {
   const scroll = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -100,12 +101,13 @@ export function SceneViewport({
     traceTiles(scene.width, active.last, target, (cell) => active.cells.add(cell));
     active.last = target;
   }
-  function cancel() {
+  function finishStroke(state: "committed" | "canceled") {
     if (!gesture.current) return;
     gesture.current = null;
-    onStrokeActive(false);
+    onStrokeStateChange(state);
     redraw((n) => n + 1);
   }
+  const cancel = () => finishStroke("canceled");
   function changeZoom(value: number) {
     if (gesture.current) return;
     camera.zoom = value;
@@ -196,7 +198,7 @@ export function SceneViewport({
                 cells: new Set([target]),
               };
               e.currentTarget.setPointerCapture(e.pointerId);
-              onStrokeActive(true);
+              onStrokeStateChange("active");
               redraw((n) => n + 1);
             }}
             onPointerMove={(e) => {
@@ -214,8 +216,7 @@ export function SceneViewport({
               if (active?.pointer !== e.pointerId) return;
               const target = index(e);
               if (target !== undefined) extend(active, target);
-              commit(active);
-              cancel();
+              finishStroke(commit(active) ? "committed" : "canceled");
             }}
             onPointerCancel={cancel}
             onLostPointerCapture={cancel}

@@ -3,7 +3,7 @@ import { ArrowLeft, Eraser, Paintbrush, Redo2, Save, Undo2 } from "lucide-react"
 import { isKeyOf, terrainKinds, type TerrainKind } from "../blockout-model.js";
 import type { Scene, Workspace } from "../model.js";
 import type { Stroke } from "./blockout-renderer.js";
-import { SceneViewport } from "./scene-viewport.js";
+import { SceneViewport, type StrokeState } from "./scene-viewport.js";
 import { SceneImage } from "./world-map.js";
 import { BlockoutConflict, saveSceneBlockout } from "./world-service.js";
 
@@ -37,12 +37,14 @@ export function SceneDesk({
   const inFlight = useRef(false);
 
   function commit({ cells, brush }: Stroke) {
-    if (inFlight.current) return;
+    if (inFlight.current) return false;
     try {
       doc.paintBlockout(cells, brush);
       changed();
+      return true;
     } catch (err) {
       setError((err as Error).message);
+      return false;
     }
   }
   function history(direction: "undo" | "redo") {
@@ -77,12 +79,11 @@ export function SceneDesk({
       setSaving(false);
     }
   }
-  function strokeActive(active: boolean) {
-    activeStroke.current = active;
-    if (!active && saveAfterStroke.current) {
-      saveAfterStroke.current = false;
-      void save();
-    }
+  function strokeStateChanged(state: StrokeState) {
+    activeStroke.current = state === "active";
+    if (activeStroke.current || !saveAfterStroke.current) return;
+    saveAfterStroke.current = false;
+    if (state === "committed") void save();
   }
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: Desk shortcuts are delegated from its focusable controls.
@@ -180,7 +181,7 @@ export function SceneDesk({
         brush={erase ? "erase" : terrain}
         disabled={saving}
         commit={commit}
-        onStrokeActive={strokeActive}
+        onStrokeStateChange={strokeStateChanged}
       />
       <div className="scene-feedback">
         <span role="status" className={doc.hasBlockoutChanges ? "scene-draft" : undefined}>
