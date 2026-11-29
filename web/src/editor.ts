@@ -2,6 +2,7 @@ import "./editor.css";
 import { artworkImage, isArtworkReference } from "./artwork-model.js";
 import { setupArtworkMove } from "./artwork-move.js";
 import { drawTileLayers, setupArtwork } from "./artwork.js";
+import { setupPlayPreview } from "./play-preview.js";
 import { drawBlockout, setupBlockout } from "./blockout.js";
 import {
   connectionLabel,
@@ -670,6 +671,11 @@ async function start() {
     },
   });
   const sceneToolbar = get("scene-toolbar");
+  const preview = setupPlayPreview();
+  const playTool = get<HTMLButtonElement>("play-scene");
+  playTool.onclick = () => {
+    if (sceneMode() && !blockout.busy) preview(w.active.baseline);
+  };
   const entranceTool = get<HTMLButtonElement>("place-entrance");
   const exitTool = get<HTMLButtonElement>("place-exit");
   const undoTool = get<HTMLButtonElement>("undo-scene");
@@ -939,6 +945,7 @@ async function start() {
     if (!sceneMode()) return;
     pressed(entranceTool, connections.placement === "entrance");
     pressed(exitTool, connections.placement === "exit");
+    playTool.disabled = blockout.busy;
     const saving = blockout.busy || artworkTools.busy;
     undoTool.disabled = saving || !w.active.canUndo;
     redoTool.disabled = saving || !w.active.canRedo;

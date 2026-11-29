@@ -726,6 +726,7 @@ footer {
   background: transparent;
   text-align: left;
 }
+#play-preview,
 #new-project-dialog,
 #new-scene-dialog,
 #connection-dialog,
@@ -739,6 +740,7 @@ footer {
   border: 1px solid var(--border);
   border-radius: 6px;
 }
+#play-preview::backdrop,
 #new-project-dialog::backdrop,
 #new-scene-dialog::backdrop,
 #connection-dialog::backdrop,
@@ -1802,3 +1804,52 @@ footer {
   padding: 2px;
   background: var(--canvas);
 }
+
+#play-scene { color: var(--accent); }
+#play-preview { width: min(520px, calc(100% - 28px)); }
+.play-heading, #play-controls:not([hidden]) {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.play-heading { justify-content: space-between; }
+.play-heading h2 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
+.play-heading button { flex: none; }
+#play-viewport {
+  position: relative;
+  overflow: hidden;
+  margin: 12px auto;
+  width: min(100%, 65vh);
+  aspect-ratio: 20 / 18;
+  background: var(--bar);
+  border: 1px solid var(--border);
+}
+#play-world {
+  position: absolute;
+  background-color: var(--canvas);
+  background-image: linear-gradient(to right, var(--border) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--border) 1px, transparent 1px);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+#play-player {
+  position: absolute;
+  background: var(--accent);
+  border: 2px solid var(--canvas);
+  box-shadow: inset 0 0 0 1px var(--text);
+}
+#play-player::after {
+  content: "";
+  position: absolute;
+  inset: 25% 20% 50%;
+  border-inline: 2px solid var(--canvas);
+}
+#play-paused {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 3px 7px;
+  background: var(--bar);
+  color: var(--text);
+}
+#play-time { margin-inline-end: auto; font: 14px var(--mono); }
+#play-message { margin: 12px 0 0; color: var(--muted); font-size: 13px; }

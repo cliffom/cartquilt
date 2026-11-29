@@ -226,6 +226,7 @@
             </button>
           </div>
           <div id="scene-toolbar" class="scene-toolbar" role="group" aria-label="Scene tools" hidden>
+            <button id="play-scene" type="button" aria-haspopup="dialog" title="Play blockout"><span aria-hidden="true">▶</span> Play</button>
             <div class="scene-tool-group" role="group" aria-label="History">
               <button id="undo-scene" class="scene-icon-button" type="button" aria-label="Undo" title="Undo" disabled>
                 <svg class="icon" aria-hidden="true"><use href="#icon-undo" /></svg>
@@ -368,6 +369,22 @@
         </details>
       </aside>
     </main>
+    <dialog id="play-preview" aria-labelledby="play-title" aria-describedby="play-message">
+      <div class="play-heading">
+        <h2 id="play-title">Blockout preview</h2>
+        <button id="play-close" type="button">Back to editor</button>
+      </div>
+      <div id="play-viewport" tabindex="0" role="group" aria-label="Playable blockout" aria-describedby="play-message">
+        <div id="play-world"><span id="play-player" role="img" aria-label="Player"></span></div>
+        <span id="play-paused" hidden>Paused</span>
+      </div>
+      <div id="play-controls">
+        <span id="play-time" role="timer" aria-label="Elapsed simulation time"></span>
+        <button id="play-pause" type="button">Pause</button>
+        <button id="play-restart" type="button">Restart</button>
+      </div>
+      <p id="play-message"></p>
+    </dialog>
     <dialog id="asset-picker" aria-labelledby="asset-picker-title">
       <h2 id="asset-picker-title">Asset library</h2>
       <div id="asset-browser">

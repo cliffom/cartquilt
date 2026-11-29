@@ -71,7 +71,15 @@ Scenes open centered at 100%, which fits the full scene in the canvas. Scroll to
 
 Use **Erase terrain** to clear terrain inside an area. **Erase markers and guides** removes the whole marker or guide when any part of it crosses the area. The **Markers and guides** list lets you remove one by name. Edits save immediately, including changes made with the scene toolbar’s **Undo** and **Redo** controls. The editor keeps up to 50 saved blockout edits per scene in the current tab’s undo history. If a save fails, the warning names the affected scene and stays visible until dismissed or the project is reopened. The eye beside **Blockout** toggles its visibility on the scene canvas.
 
-For agent-assisted authoring, use the bundled [Cartquilt blockout skill](docs/codex-plugin.md#author-a-blockout). This first pass saves layout and planning data for later playtesting.
+For agent-assisted authoring, use the bundled [Cartquilt blockout skill](docs/codex-plugin.md#author-a-blockout). The same saved blockout drives the scene preview.
+
+### Play a top-down blockout
+
+To try a finished blockout, open the [Lockkeeper’s Crossing example](examples/lockkeepers-crossing/), double-click **Sluice Walk**, and choose **Play**. From the west landing, pass below the first wall and above the second to reach the east gate.
+
+In **Blockout**, choose **Player spawn** and click the starting cell. Paint **Blocked / solid ground** wherever the player should stop, then click **Play** in the scene toolbar. Use the arrow keys or WASD. The player occupies one 8×8-pixel tile and moves in four directions at 60 pixels per second. The scene edges and blocked terrain stop movement. Unpainted cells and other terrain kinds are passable in this preview.
+
+The timer starts on the first movement input. **Pause** freezes the run so you can read the time, and **Restart** returns to the spawn with the timer at zero. Use **Back to editor** or **Esc** to adjust the layout and try again. The preview uses its own placeholder player and reads saved geometry even when the Blockout layer is hidden.
 
 ## Paint a room and place the Courier
 

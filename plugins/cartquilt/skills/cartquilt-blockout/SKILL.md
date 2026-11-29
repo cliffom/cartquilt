@@ -14,4 +14,4 @@ Pass the chosen path, `sceneId`, `baseRevision`, and ordered `edits` to `preview
 - `place` creates a named or unlabeled element. Supply its saved `id` to update it. Placing another player spawn moves the existing spawn. Omit `label` to keep an existing name, or send an empty string to clear it. Player spawn, checkpoint, stage exit, enemy, boss entrance, reward, discoverable, and note use one tile. Patrol, flying approach, detour, boss arena, section, and camera accept rectangles. Use the tool's kind identifiers.
 - `remove` removes a single element by ID. `erase-elements` removes whole elements intersecting an area. Use `profile` with `top-down` or `platformer` to change the movement profile.
 
-The preview describes authored geometry. Traversal timing, collision simulation, and playable builds are separate milestones.
+The MCP preview describes authored geometry. To test traversal in a saved top-down scene, open it in the editor and choose **Play**. The run starts at the player spawn and checks blocked terrain and scene bounds.

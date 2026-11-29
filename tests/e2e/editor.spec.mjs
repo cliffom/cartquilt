@@ -321,7 +321,11 @@ test("switches editing layers on one grid and controls visibility independently"
   await expect(overlays.getByRole("button", { name: "Connections", exact: true })).toBeVisible();
   await expect(target).toHaveText("Editing artwork");
   await expect(control("Artwork")).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("group", { name: "Scene tools" }).getByRole("button")).toHaveCount(2);
+  const sceneTools = page.getByRole("group", { name: "Scene tools" });
+  await expect(sceneTools.getByRole("button", { name: "Play", exact: true })).toBeVisible();
+  await expect(sceneTools.getByRole("group", { name: "History" }).getByRole("button")).toHaveCount(
+    2,
+  );
   await page.getByRole("button", { name: "Zoom in" }).click();
   const gridBounds = await canvas.locator(".art").boundingBox();
   await useLayerControl(page, "Blockout");
@@ -1022,4 +1026,79 @@ test("selects, drags, and nudges placed artwork without changing nearby tiles", 
   await card.dblclick();
   await expect(sprite).toHaveAttribute("style", /left: 60%;/);
   await expect.poll(cells).toEqual(["2,4", "3,3", "3,4", "5,3", "7,3"]);
+});
+
+test("plays a saved top-down blockout without artwork or editor changes", async ({
+  page,
+  workspace,
+}) => {
+  await openExample(page, workspace);
+  await page.getByRole("button", { name: "New scene" }).click();
+  const create = page.getByRole("dialog", { name: "New scene" });
+  await create.getByLabel("Scene name").fill("Traversal room");
+  await create.getByLabel("Height in tiles").fill(String(exampleGrid.rows));
+  await create.getByRole("button", { name: "Create scene" }).click();
+  await page
+    .getByLabel("World map canvas")
+    .getByRole("button", { name: "Traversal room", exact: true })
+    .dblclick();
+  const canvas = page.getByLabel("Traversal room scene canvas");
+  const play = page.getByRole("button", { name: "Play", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Traversal room · Blockout preview" });
+  const player = dialog.getByRole("img", { name: "Player" });
+  const timer = dialog.getByRole("timer");
+  const brush = page.getByRole("combobox", { name: "Brush", exact: true });
+  await play.click();
+  await expect(dialog).toContainText("Player spawn brush");
+  await dialog.getByRole("button", { name: "Back to editor" }).click();
+
+  await brush.selectOption("player-spawn");
+  await page.mouse.click(...(await tileCenter(canvas, 1, 3)));
+  await expect(canvas.locator('[data-element="player-spawn"]')).toHaveCount(1);
+  await brush.selectOption("blocked");
+  await page.mouse.click(...(await tileCenter(canvas, 3, 3)));
+  await expect(canvas.locator('[data-terrain="blocked"]')).toHaveCount(1);
+  await useLayerControl(page, "Show blockout");
+  await expect(canvas.locator(".blockout-layer")).toHaveCount(0);
+  const url = new URL("./api/project", page.url()).href;
+  const before = await (await page.request.get(url)).json();
+  await page.clock.install();
+  await play.click();
+  await expect(dialog.locator('[data-terrain="blocked"]')).toHaveCount(1);
+  await expect(player).toHaveAttribute("style", /left: 5%;/);
+  await expect(timer).toHaveText("0.00 s");
+  await page.keyboard.down("ArrowRight");
+  await page.clock.runFor(500);
+  await page.keyboard.up("ArrowRight");
+  await expect(player).toHaveAttribute("style", /left: 10%;/);
+  await dialog.getByRole("button", { name: "Pause", exact: true }).click();
+  const elapsed = await timer.textContent();
+  expect(parseFloat(elapsed)).toBeGreaterThan(0);
+  await page.clock.runFor(200);
+  await expect(timer).toHaveText(elapsed);
+  await dialog.getByRole("button", { name: "Resume", exact: true }).click();
+  await page.keyboard.down("w");
+  await page.clock.runFor(180);
+  await page.keyboard.up("w");
+  await page.keyboard.down("d");
+  await page.clock.runFor(250);
+  await page.keyboard.up("d");
+  expect(await player.evaluate((node) => parseFloat(node.style.left))).toBeGreaterThan(15);
+  await dialog.getByRole("button", { name: "Restart" }).click();
+  await expect(timer).toHaveText("0.00 s");
+  await expect(player).toHaveAttribute("style", /left: 5%;/);
+  // Losing focus before the first tick must still leave a started run resumable.
+  await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 1000));
+  await page.keyboard.press("d");
+  await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+  await expect(timer).toHaveText("0.00 s");
+  await dialog.getByRole("button", { name: "Resume", exact: true }).click();
+  await page.clock.runFor(100);
+  expect(parseFloat(await timer.textContent())).toBeGreaterThan(0);
+  await expect(player).toHaveAttribute("style", /left: 5%;/);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(play).toBeFocused();
+  await expect(canvas.locator(".blockout-layer")).toHaveCount(0);
+  expect(await (await page.request.get(url)).json()).toEqual(before);
 });

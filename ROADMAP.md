@@ -2,7 +2,7 @@
 
 **Product goal:** describe a scene, play a rough version to tune traversal and timing, then generate tiles and sprites for the layout you choose to keep. The blockout and finished scene share geometry, entrances, and collision. Top-down 2D and platformer scenes are the first two movement profiles.
 
-**Next foundation:** save one Courier move and detect a conflicting save. **First product test:** use the slice below to decide whether this authoring loop is worth expanding. The playable blockout, generation tools, and asset workflows are planned.
+**Next foundation:** save one Courier move and detect a conflicting save. **First product test:** use the slice below to decide whether this authoring loop is worth expanding. The scene editor supports a single-scene top-down playtest. Platformer traversal and recorded runs remain planned.
 
 ## Worlds, scenes, and assets
 
@@ -56,7 +56,7 @@ The comparison baseline is the published 4.3.2 release, reviewed 2026-11-26. Car
 | Collision and gameplay modes | Planned | M3, M5, M8. Compare authored collision with player and actor behavior on target. Exercise directional edges, ladders, and movement rules in the applicable scene types. |
 | Visual assets and audio | Partial. Paint the bundled room tiles on saved layers and place the Courier. | M6. Complete the asset workflows below and verify their output in a running scene. |
 | Event authoring and debugging | Planned | M5–M7. Map each event family to a fixture, including scene/actor/trigger lifecycles, input, movement, camera, dialogue, variables, math, timers, audio, persistence, and script calls. Record expected state and observe it in the debugger. |
-| Playtest and export | Planned | M3 browser playtest, M5 target runtime, M8 export. Launch at a selected scene without moving the saved player start. Export and replay the ROM and web build, including touch controls. |
+| Playtest and export | Top-down browser preview implemented | M3 platformer playtest and replay, M5 target runtime, M8 export. Launch at a selected scene without moving the saved player start. Export and replay the ROM and web build, including touch controls. |
 | Project reuse and extensions | Planned | M7–M8. Exercise prefab overrides, script parameters, template migration, and an original custom event end to end. |
 | Additional device and export profiles | Scope open | M8 decision. Assess monochrome fallback, border-equipped hardware, and device-specific export independently. Record supported, deferred, or excluded with rationale and a device fixture for each supported profile. |
 
@@ -77,7 +77,7 @@ Track generated visual blockouts, the repo-backed Codex marketplace, and revisio
 
 The first authoring slice saves terrain paint and erasure, marker and guide placement, and movement profiles. The editor's tile selection and the MCP preview/apply workflow share the same saved scene layer. Keep M3 open until traversal, collision inspection, and Tiled export pass both fixtures.
 
-The placement demo uses an editable room and doorway to establish the scene art layer and reusable asset references ahead of traversal preview. Use that same room for the first top-down preview so the play test can compare the authored blockout with the composed artwork. [Scene artwork layers](docs/decisions/README.md#d14--scene-artwork-layers)
+The placement demo uses an editable room and doorway to establish the scene art layer and reusable asset references. Use that room to compare a blockout run with the composed artwork when rendered playtesting is available. [Scene artwork layers](docs/decisions/README.md#d14--scene-artwork-layers)
 
 Use “a riverbank with a single bridge, a gate to the east, and room for the Courier” as the fixture. Turn the description into proposed grid dimensions, terrain regions, landmarks, actor footprints, walkable routes, and named entrances. Render a labeled top-down plan with a legend and tile coordinates. Let the creator widen the bridge, move the gate, and regenerate a selected region while preserving edits elsewhere. Replacing placeholder art must preserve trigger IDs, entrances, and collision.
 
@@ -85,7 +85,7 @@ Provide a **Collision** layer with paint, erase, undo, and visibility controls. 
 
 ### Scene layers
 
-Implemented in the scene editor: select Artwork or Blockout under Scene layers, or Connections under Overlays. Each has an independent visibility toggle on the shared grid. The next top-down preview should start at the player spawn and produce the same route and timing with artwork visible or hidden. [Scene editing decision](docs/decisions/README.md#d15--scene-editing-on-a-shared-grid)
+Implemented in the scene editor: select Artwork or Blockout under Scene layers, or Connections under Overlays. Each has an independent visibility toggle on the shared grid. Play starts a read-only top-down run at the saved player spawn. Fixed-step movement, blocked cells, scene bounds, a timer, and restart support traversal checks before art. Platformer movement, scene transitions, and replay remain open. [Scene editing decision](docs/decisions/README.md#d15--scene-editing-on-a-shared-grid)
 
 | Layer or view | What the creator edits |
 | --- | --- |

@@ -1,0 +1,50 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { startTopDown, ticksPerSecond } from "../.local/test-js/top-down.js";
+
+function room() {
+  return {
+    width: 6,
+    height: 4,
+    blockout: {
+      profile: "top-down",
+      elements: [{ kind: "player-spawn", x: 1, y: 1, width: 1, height: 1 }],
+      terrain: [{ kind: "blocked", x: 3, y: 1, width: 1, height: 2 }],
+    },
+  };
+}
+function steps(run, direction, count) {
+  for (let i = 0; i < count; i++) run.step(direction);
+}
+test("top-down run starts at the authored spawn and times a route around solid terrain", () => {
+  const scene = room();
+  const original = structuredClone(scene);
+  const run = startTopDown(scene);
+  assert.deepEqual(run.player, { x: 8, y: 8 });
+  steps(run, "right", 12);
+  assert.deepEqual(run.player, { x: 16, y: 8 });
+  steps(run, "up", 7);
+  run.step("right");
+  assert.deepEqual(run.player, { x: 16, y: 1 }); // Lower edge still touches the blocked row.
+  run.step("up");
+  steps(run, "right", 24);
+  assert.deepEqual(run.player, { x: 40, y: 0 });
+  steps(run, "down", 30);
+  steps(run, "left", 50);
+  assert.deepEqual(run.player, { x: 0, y: 24 });
+  assert.equal(run.seconds, 125 / ticksPerSecond);
+  run.restart();
+  assert.deepEqual(run.player, { x: 8, y: 8 });
+  assert.equal(run.seconds, 0);
+  assert.deepEqual(scene, original);
+});
+test("preview requires a top-down scene and a passable player spawn", () => {
+  const scene = room();
+  scene.blockout.profile = "platformer";
+  assert.throws(() => startTopDown(scene), /top-down/i);
+  scene.blockout.profile = "top-down";
+  scene.blockout.elements[0].x = 3;
+  assert.throws(() => startTopDown(scene), /blocked tile/);
+  scene.blockout.elements.length = 0;
+  assert.throws(() => startTopDown(scene), /Player spawn/);
+});

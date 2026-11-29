@@ -5,3 +5,4 @@ web/dist/
 /.local/
 /cartquilt
 /cartquilt.exe
+/examples/*/.project.json.lock
