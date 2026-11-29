@@ -24,7 +24,30 @@ See [vision](VISION.md), [architecture](ARCHITECTURE.md), [UX specification](doc
 - R0 product definition was accepted in [PR #3](https://github.com/cliffom/cartquilt/pull/3).
 - R1 fixture workbench was accepted in [PR #4](https://github.com/cliffom/cartquilt/pull/4). [Go, TypeScript and browser checks](https://github.com/cliffom/cartquilt/actions/runs/46240175459)
 - R2 implementation evidence is in `tests/e2e/world-workbench.spec.mjs`. It exercises project creation and reopening, retained world navigation, saved connections and a two-writer actor conflict through the Go service.
-- R3 first-slice evidence is in `tests/e2e/world-workbench.spec.mjs`. Threadvale covers blockout strokes at desktop and narrow sizes, painting after scrolling, whole-stroke undo and redo, save failure and retry, undo after a lost response and rejection of a delayed write, unrelated revision changes, metadata saves with a conflicting draft, recovery when saving a deleted scene’s draft, editing dense terrain and lossless compaction at the region limit, saving during a stroke and canceling a queued save when the stroke is rejected, reopening saved geometry, and retained World navigation. The DOM and Canvas benchmark remains an R3 exit criterion.
+- R3 first-slice evidence is in `tests/e2e/world-workbench.spec.mjs`. Threadvale covers blockout strokes at desktop and narrow sizes, painting after scrolling, whole-stroke undo and redo, save failure and retry, undo after a lost response and rejection of a delayed write, unrelated revision changes, metadata saves with a conflicting draft, recovery when saving a deleted scene’s draft, editing dense terrain and lossless compaction at the region limit, saving during a stroke and canceling a queued save when the stroke is rejected, reopening saved geometry, and retained World navigation. The scrolling benchmark below records the renderer comparison.
+
+### R3 scrolling renderer benchmark
+
+Measured the legacy DOM scene and Canvas workbench from `1f9aab1` using the same generated **Scrolling Yard** project and the production Go loader. The scene is 384 × 192 tiles (3,072 × 1,536 px) with 3,072 terrain rectangles. It contains terrain and the tile grid only. Run `npm run benchmark:renderers` from the repository root with Playwright Chromium installed to generate the fixture and print each sample.
+
+The run used headless Chromium 156.0.8078.4 (Playwright 1.64.1) on an Apple M4 Max running macOS 27.2.1. Both editors used a 640 × 480 scene viewport at 1× (device pixel ratio 1) in a 1440 × 900 browser window. After 45 warm-up updates, each measured run requested 180 camera updates from (96, 64) to (2,256, 784), advancing 12 px horizontally and 4 px vertically per animation frame. The harness alternated renderer order and opened a fresh page for each of five runs per renderer. It updates the legacy plane transform directly and uses the workbench's native scrolling and redraw path. The final camera position and Canvas terrain pixels are checked each run. The harness counts synchronous Canvas redraws at requested offsets within the frame-sampling interval and reports how many distinct requested offsets were redrawn.
+
+This compares the two shipped views with their current styling. The legacy DOM uses CSS borders and hatching for blocked and hazard terrain. Canvas renders those regions with flat fills. The timings capture both the rendering paths and these styling differences.
+
+| Metric (median of five runs) | Legacy DOM | Canvas workbench |
+| --- | ---: | ---: |
+| Requested camera updates per run | 180 | 180 |
+| Completed Canvas redraws at requested offsets | — | 179 |
+| Distinct requested offsets redrawn by Canvas | — | 179 |
+| Scene DOM descendants | 3,076 | 3 |
+| Frame callback interval p50 | 16.7 ms | 16.7 ms |
+| Frame callback interval p95 | 16.7 ms | 16.8 ms |
+| Callback intervals over 25 ms | 0 | 0 |
+| Main-thread task time per run | 352.06 ms | 217.02 ms |
+| JavaScript time per run | 0.64 ms | 104.74 ms |
+| Layout and style recalculation time per run | 9.89 ms | 0.00 ms |
+
+Canvas redrew 179 of 180 requested offsets in each of the five runs. On this path, Canvas used 38% less median main-thread task time and spent more time in JavaScript. Main-thread task time ranged from 334.35–372.13 ms for DOM and 196.42–222.35 ms for Canvas. All ten runs had zero callback intervals over 25 ms. The Chromium task-time counter includes script and layout/style time. Callback intervals measure browser scheduling cadence. The benchmark covers steady-state geometry scrolling. GPU and compositor work, input-to-display latency, startup, editing, and artwork-heavy scenes are outside its scope.
 
 ## R1 implementation boundary
 
