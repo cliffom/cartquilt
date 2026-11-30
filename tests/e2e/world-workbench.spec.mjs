@@ -3637,6 +3637,58 @@ test("deletes the selected artwork layer and restores its ID, tiles, and order i
   await expect.poll(() => artworkLayerPixel(page)).toEqual(wall);
 });
 
+test("saves undo of a deleted layer with a missing PNG without accepting new missing cells", async ({
+  page,
+  workspace,
+}) => {
+  const ground = {
+    id: "ground",
+    name: "Ground",
+    tiles: [{ tile: "wall", x: 2, y: 2, width: 1, height: 1 }],
+  };
+  const missingCell = { tile: "tile:missing.png", x: 2, y: 2, width: 1, height: 1 };
+  const decor = { id: "decor", name: "Decor", hidden: true, tiles: [missingCell] };
+  // Older projects can retain a tile reference after its PNG disappears.
+  const starting = await seedArtworkLayerControls(page, workspace, [ground, decor]);
+  const original = starting.project.scenes[0];
+  const pick = page.getByLabel("Artwork layer");
+  const saveArtwork = page.getByRole("button", { name: "Save artwork", exact: true });
+  const savedStatus = page.getByText("Artwork saved", { exact: true });
+
+  await pick.selectOption(decor.id);
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Delete layer", exact: true }).click();
+  await saveArtwork.click();
+  await expect(savedStatus).toBeVisible();
+  const deleted = await snapshot(page);
+  expect(deleted.project.scenes[0]).toEqual({ ...original, tileLayers: [ground] });
+
+  // The deleted layer only authorizes the saved cell, even if a request expands its region.
+  const rejected = await page.request.put(
+    new URL("./api/project/scenes/willow-bank/artwork", page.url()).href,
+    {
+      data: {
+        baseRevision: deleted.revision,
+        advanceRevision: true,
+        layers: [ground, { ...decor, tiles: [{ ...missingCell, width: 2 }] }],
+      },
+    },
+  );
+  expect(rejected.status()).toBe(400);
+  expect(await rejected.text()).toContain("the artwork file is unavailable");
+  expect(await snapshot(page)).toEqual(deleted);
+
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(pick).toHaveValue(decor.id);
+  await expect(pick.locator("option:checked")).toHaveText("Decor (hidden)");
+  await saveArtwork.click();
+  await expect(savedStatus).toBeVisible();
+  await page.reload();
+  await openWillowArtwork(page, "wall");
+  await expect(pick.locator(`option[value="${decor.id}"]`)).toHaveText("Decor (hidden)");
+  expect((await snapshot(page)).project.scenes).toEqual(starting.project.scenes);
+});
+
 async function openWillowArtwork(page, tile) {
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
   await page.getByRole("button", { name: "Artwork", exact: true }).click();

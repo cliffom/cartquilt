@@ -93,6 +93,7 @@ func ApplySceneAction(path, id string, input SceneActionInput) (SceneResult, err
 		case "duplicate":
 			delete(fields, "actorHistoryReceipts")
 			delete(fields, actorRemovalReceiptsKey)
+			delete(fields, deletedTileLayerTilesKey)
 			if raw := fields["actors"]; len(raw) > 0 {
 				var actors []json.RawMessage
 				if err := json.Unmarshal(raw, &actors); err != nil {
