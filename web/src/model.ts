@@ -1,6 +1,7 @@
 import { paintRegions } from "./tile-paint.js";
 import { paintBlockout, type TerrainBrush } from "./blockout-paint.js";
-import { containsTile } from "./grid-geometry.js";
+import { containsTile, type TileArea } from "./grid-geometry.js";
+import { moveTileRegions } from "./tile-move.js";
 import {
   type ArtworkEdit,
   type ArtworkHistoryEdit,
@@ -584,6 +585,20 @@ export class SceneDocument {
       );
     }
   }
+  previewTileMove(layerId: string, area: TileArea, destination: Point) {
+    const layer = this.scene.tileLayers.find((entry) => entry.id === layerId);
+    if (!layer || layer.hidden) throw Error("Select a visible tile layer.");
+    const tiles = moveTileRegions(layer.tiles, this.scene, area, destination);
+    return tiles === layer.tiles
+      ? this.scene.tileLayers
+      : this.scene.tileLayers.map((entry) => (entry === layer ? { ...layer, tiles } : entry));
+  }
+  moveTiles(layerId: string, area: TileArea, destination: Point) {
+    const layers = this.previewTileMove(layerId, area, destination);
+    if (layers === this.scene.tileLayers) return false;
+    this.changeTileLayers(layers);
+    return true;
+  }
   private changeTileLayers(tileLayers: TileLayer[]) {
     this.branchHistory();
     this.recordHistory({ tileLayerDraft: this.scene.tileLayers });
@@ -745,6 +760,7 @@ export class Workspace {
   positions = new Map<string, Point>();
   documents = new Map<string, SceneDocument>();
   tileLayerSelections = new Map<string, string>();
+  tileAreaSelections = new Map<string, { layerId: string; area: TileArea }>();
   detachedBlockouts = new Map<number, SceneDocument>();
   private nextDetachedBlockout = 0;
   camera: Camera = { x: 0, y: 0, zoom: 1 };
@@ -879,6 +895,7 @@ export class Workspace {
       this.positions.delete(target);
       this.objects.delete(target);
       this.tileLayerSelections.delete(target);
+      this.tileAreaSelections.delete(target);
       if (this.selected === target) {
         this.selected = next.project.scenes[0]?.id;
         this.desk = "world";
@@ -930,6 +947,7 @@ export class Workspace {
       }
       this.objects.delete(id);
       this.tileLayerSelections.delete(id);
+      this.tileAreaSelections.delete(id);
       if (
         replacement?.scene.width !== document.scene.width ||
         replacement.scene.height !== document.scene.height

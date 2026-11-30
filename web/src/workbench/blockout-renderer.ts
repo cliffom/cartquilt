@@ -1,5 +1,6 @@
 import type { TerrainKind } from "../blockout-model.js";
 import type { TerrainBrush } from "../blockout-paint.js";
+import type { TileArea } from "../grid-geometry.js";
 import type { Point, Scene, SceneLayer } from "../model.js";
 import { pixelsPerTile } from "../project-constants.js";
 
@@ -28,6 +29,7 @@ export function drawSceneViewport(
   images: ReadonlyMap<string, HTMLImageElement>,
   hover?: number,
   stroke?: Stroke,
+  selection?: { area: TileArea; blocked: boolean },
 ) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
@@ -128,5 +130,17 @@ export function drawSceneViewport(
   if (hover !== undefined && !stroke) {
     ctx.strokeStyle = "#e7fbff";
     ctx.strokeRect(xAt(hover) + 0.5, yAt(hover) + 0.5, tile - 1, tile - 1);
+  }
+  if (selection) {
+    const { x, y, width, height } = selection.area;
+    ctx.strokeStyle = selection.blocked ? terrainColors.blocked : "#f6e6a0";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(
+      x * tile - offset.x + 1,
+      y * tile - offset.y + 1,
+      width * tile - 2,
+      height * tile - 2,
+    );
+    ctx.lineWidth = 1;
   }
 }

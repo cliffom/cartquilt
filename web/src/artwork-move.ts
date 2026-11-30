@@ -5,12 +5,12 @@ import {
   containsTile,
   footprintSize,
   intersection,
-  overlappingTiles,
   tileArea,
   type TileArea,
 } from "./grid-geometry.js";
 import type { Actor, Point, Scene, Workspace } from "./model.js";
 import { pixelsPerTile } from "./project-constants.js";
+import { tileMoveBlocked } from "./tile-move.js";
 
 const dragThreshold = 3;
 const arrowSteps: Record<string, Point> = {
@@ -101,14 +101,11 @@ export function setupArtworkMove(
     if (target.kind !== "tile") return false;
     const original = target.selection.area;
     const dest = { ...original, ...position };
-    const shared = intersection(original, dest);
     const layer = actions.layer(scene);
     return (
       !layer ||
       layer.id !== target.selection.layerId ||
-      layer.tiles.some(
-        (tile) => overlappingTiles(tile, dest) > (shared ? overlappingTiles(tile, shared) : 0),
-      )
+      tileMoveBlocked(layer.tiles, original, dest)
     );
   }
   async function commit(scene: Scene, target: Target, position: Point) {

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { artworkImage, type ArtworkAsset } from "../artwork-model.js";
-import { traceTiles } from "../grid-geometry.js";
+import { containsTile, tileArea, traceTiles, type TileArea } from "../grid-geometry.js";
 import type { Point, Scene, SceneLayer } from "../model.js";
 import { pixelsPerTile } from "../project-constants.js";
 import { drawSceneViewport, type SceneBrush, type Stroke } from "./blockout-renderer.js";
@@ -12,7 +12,11 @@ const offsets: Record<string, Point> = {
   ArrowUp: { x: 0, y: -1 },
   ArrowDown: { x: 0, y: 1 },
 };
-type Gesture = Stroke & { pointer: number; last: number };
+type Gesture = { pointer: number; last: number } & (
+  | ({ kind: "stroke" } & Stroke)
+  | { kind: "select"; start: number }
+  | { kind: "move"; start: number; area: TileArea }
+);
 export type StrokeState = "active" | "committed" | "canceled";
 
 export function SceneViewport({
@@ -26,6 +30,7 @@ export function SceneViewport({
   onStrokeStateChange,
   placeSprite,
   sampleTile,
+  tileMove,
   spritePreview,
 }: {
   scene: Scene;
@@ -38,6 +43,13 @@ export function SceneViewport({
   onStrokeStateChange: (state: StrokeState) => void;
   placeSprite?: (point: Point) => void;
   sampleTile?: (point: Point) => void;
+  tileMove?: {
+    layerId: string;
+    selection?: TileArea;
+    select: (area?: TileArea) => void;
+    preview: (area: TileArea, destination: Point) => Scene["tileLayers"];
+    commit: (area: TileArea, destination: Point) => boolean;
+  };
   spritePreview?: { asset: ArtworkAsset; point: Point };
 }) {
   const scroll = useRef<HTMLDivElement>(null);
@@ -46,6 +58,9 @@ export function SceneViewport({
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [hover, setHover] = useState<number>();
   const [selected, setSelected] = useState(0);
+  const [selectionAnchor, setSelectionAnchor] = useState<{ layerId: string; cell: number }>();
+  const selectedArea = tileMove?.selection;
+  const anchor = selectionAnchor?.layerId === tileMove?.layerId ? selectionAnchor?.cell : undefined;
   const [, redraw] = useState(0);
   const images = useRef(new Map<string, HTMLImageElement>());
   const selectedTile = brush?.target === "tileLayers" ? brush.tile : undefined;
@@ -97,16 +112,32 @@ export function SceneViewport({
     const node = canvas.current,
       view = scroll.current;
     if (node && view) {
+      const active = gesture.current;
+      let preview = scene;
+      let area = anchor === undefined ? selectedArea : tileArea(point(anchor), point(selected));
+      let blocked = false;
+      if (active?.kind === "select") area = tileArea(point(active.start), point(active.last));
+      if (active?.kind === "move" && tileMove) {
+        area = { ...active.area, ...moveDestination(active, active.last) };
+        if (active.last !== active.start) {
+          try {
+            preview = { ...scene, tileLayers: tileMove.preview(active.area, area) };
+          } catch {
+            blocked = true;
+          }
+        }
+      }
       drawSceneViewport(
         node,
-        scene,
+        preview,
         { x: view.scrollLeft, y: view.scrollTop },
         zoom,
         selected,
         target,
         images.current,
         hover,
-        gesture.current ?? undefined,
+        active?.kind === "stroke" ? active : undefined,
+        area ? { area, blocked } : undefined,
       );
     }
   });
@@ -123,13 +154,31 @@ export function SceneViewport({
     const y = Math.floor((localY + view.scrollTop) / tile);
     if (x >= 0 && x < scene.width && y >= 0 && y < scene.height) return y * scene.width + x;
   }
+  function point(cell: number): Point {
+    return { x: cell % scene.width, y: Math.floor(cell / scene.width) };
+  }
+  function moveDestination(active: Extract<Gesture, { kind: "move" }>, cell: number): Point {
+    const start = point(active.start);
+    const end = point(cell);
+    return { x: active.area.x + end.x - start.x, y: active.area.y + end.y - start.y };
+  }
+  function selectArea(area: TileArea) {
+    setSelectionAnchor(undefined);
+    tileMove?.select(area);
+  }
+  function moveArea(area: TileArea, destination: Point) {
+    if (!tileMove?.commit(area, destination)) return false;
+    selectArea({ ...area, ...destination });
+    return true;
+  }
   function extend(active: Gesture, target: number) {
-    traceTiles(scene.width, active.last, target, (cell) => active.cells.add(cell));
+    if (active.kind === "stroke")
+      traceTiles(scene.width, active.last, target, (cell) => active.cells.add(cell));
     active.last = target;
   }
   const activateTile = placeSprite ?? sampleTile;
   function activate(cell: number) {
-    activateTile?.({ x: cell % scene.width, y: Math.floor(cell / scene.width) });
+    activateTile?.(point(cell));
   }
   function finishStroke(state: "committed" | "canceled") {
     if (!gesture.current) return;
@@ -211,12 +260,34 @@ export function SceneViewport({
             aria-describedby="blockout-keys"
             tabIndex={0}
             onKeyDown={(e) => {
-              if (e.key === "Escape") cancel();
+              if (e.key === "Escape") {
+                if (gesture.current) cancel();
+                else if (tileMove) {
+                  setSelectionAnchor(undefined);
+                  tileMove.select(undefined);
+                }
+                return;
+              }
               if (gesture.current) return;
               const delta = offsets[e.key];
               if (delta) {
+                if (tileMove && (e.altKey || e.ctrlKey || e.metaKey)) return;
                 e.preventDefault();
-                moveSelection(delta);
+                if (selectedArea && e.shiftKey && !disabled) {
+                  if (
+                    moveArea(selectedArea, {
+                      x: selectedArea.x + delta.x,
+                      y: selectedArea.y + delta.y,
+                    })
+                  )
+                    moveSelection(delta);
+                } else moveSelection(delta);
+              } else if (e.key === "Enter" && tileMove && !disabled) {
+                e.preventDefault();
+                if (anchor === undefined) {
+                  setSelectionAnchor({ layerId: tileMove.layerId, cell: selected });
+                  tileMove.select(undefined);
+                } else selectArea(tileArea(point(anchor), point(selected)));
               } else if (e.key === "Enter" && !disabled && (brush || activateTile)) {
                 e.preventDefault();
                 if (brush) commit({ cells: new Set([selected]), brush });
@@ -228,13 +299,17 @@ export function SceneViewport({
               const target = index(e);
               if (target === undefined) return;
               setSelected(target);
-              if (!brush) return;
-              gesture.current = {
-                pointer: e.pointerId,
-                last: target,
-                brush,
-                cells: new Set([target]),
-              };
+              const pointer = { pointer: e.pointerId, last: target };
+              if (tileMove) {
+                setSelectionAnchor(undefined);
+                const { x, y } = point(target);
+                gesture.current =
+                  selectedArea && containsTile(selectedArea, x, y)
+                    ? { ...pointer, kind: "move", start: target, area: selectedArea }
+                    : { ...pointer, kind: "select", start: target };
+              } else if (brush) {
+                gesture.current = { ...pointer, kind: "stroke", brush, cells: new Set([target]) };
+              } else return;
               e.currentTarget.setPointerCapture(e.pointerId);
               onStrokeStateChange("active");
               redraw((n) => n + 1);
@@ -254,7 +329,16 @@ export function SceneViewport({
               if (active?.pointer !== e.pointerId) return;
               const target = index(e);
               if (target !== undefined) extend(active, target);
-              finishStroke(commit(active) ? "committed" : "canceled");
+              if (active.kind === "select") {
+                if (target !== undefined) selectArea(tileArea(point(active.start), point(target)));
+                finishStroke("canceled");
+              } else if (active.kind === "move") {
+                const moved =
+                  target !== undefined &&
+                  target !== active.start &&
+                  moveArea(active.area, moveDestination(active, target));
+                finishStroke(moved ? "committed" : "canceled");
+              } else finishStroke(commit(active) ? "committed" : "canceled");
             }}
             onPointerCancel={cancel}
             onLostPointerCapture={cancel}
