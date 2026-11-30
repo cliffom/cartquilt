@@ -358,6 +358,8 @@ export class SceneDocument {
     if (this.artworkHistory(direction) !== edit) return false;
     this.stack(direction).pop();
     this.pendingActorHistory.delete(edit);
+    if (edit.op === "remove-actor" && this.pendingActorRemovals.get(edit.actorId) === edit)
+      this.pendingActorRemovals.delete(edit.actorId);
     this.group = undefined;
     return true;
   }
@@ -373,10 +375,14 @@ export class SceneDocument {
     this.pendingActorHistory.delete(edit);
     return true;
   }
-  beginActorHistoryWrite(edit: ActorHistoryEdit, write: Omit<ActorHistoryWrite, "order">) {
+  beginActorHistoryWrite(
+    edit: ActorHistoryEdit,
+    write: Omit<ActorHistoryWrite, "order">,
+    reserveUndo: boolean,
+  ) {
     const pending = { ...write, order: this.nextHistoryOrder++ };
     this.pendingActorHistory.set(edit, pending);
-    if (edit.op === "place-sprite") this.recordHistory({ artwork: edit }, pending.order);
+    if (reserveUndo) this.recordHistory({ artwork: edit }, pending.order);
     return pending;
   }
   pendingSpritePlacement(match: (edit: SpritePlacement) => boolean) {
@@ -385,18 +391,20 @@ export class SceneDocument {
         return entry.artwork;
     }
   }
-  finishSpritePlacement(edit: SpritePlacement, inverse?: ActorHistoryEdit) {
+  finishPendingActorEdit(edit: ActorHistoryEdit, inverse?: ActorHistoryEdit) {
+    this.pendingActorHistory.delete(edit);
+    if (edit.op === "remove-actor" && this.pendingActorRemovals.get(edit.actorId) === edit)
+      this.pendingActorRemovals.delete(edit.actorId);
     const index = this.past.findIndex((entry) => "artwork" in entry && entry.artwork === edit);
     const entry = this.past[index];
     if (!entry || !("artwork" in entry)) return;
     if (inverse) {
       entry.artwork = inverse;
-      // Branch from the placement's position once it is known to have committed.
+      // Branch from the original position once the write is known to have committed.
       this.branchHistory(entry.order);
     } else {
       this.past.splice(index, 1);
     }
-    this.pendingActorHistory.delete(edit);
   }
   acceptInspectorActorMove(before: Actor, after: Actor) {
     for (const entry of [...this.past, ...this.future]) {

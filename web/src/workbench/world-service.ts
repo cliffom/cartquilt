@@ -32,7 +32,14 @@ export type WorldEdit =
 
 export class RevisionConflict extends Error {}
 export class ActorHistoryConflict extends Error {}
-class RejectedWorldWrite extends Error {}
+class RejectedWorldWrite extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
 
 export type ArtworkImportSource =
   | { kind: "tiles" | "sprite" }
@@ -99,7 +106,7 @@ export async function importSceneArtwork(w: Workspace, request: ArtworkImportReq
         );
       }
       const message = (await response.text()).trim();
-      if (response.status < 500) throw new RejectedWorldWrite(message);
+      if (response.status < 500) throw new RejectedWorldWrite(message, response.status);
       throw Error(message);
     }
     const result = await response.json();
@@ -138,7 +145,7 @@ async function writeWorldEdit(path: string, body: object, method = "POST") {
     );
   if (!response.ok) {
     const message = (await response.text()).trim();
-    if (response.status < 500) throw new RejectedWorldWrite(message);
+    if (response.status < 500) throw new RejectedWorldWrite(message, response.status);
     throw Error(message);
   }
   return response.json();
@@ -201,24 +208,25 @@ export async function removeSceneActor(w: Workspace, sceneId: string, actor: Act
     actorId: actor.id,
     expectedActor: actor,
   };
+  doc.pendingActorRemovals.set(actor.id, edit);
+  let recovering = doc.pendingActorHistory.has(edit);
   for (let attempt = 0; ; attempt++) {
     try {
-      await saveSceneActorEdit(w, sceneId, edit);
-      doc.pendingActorRemovals.delete(actor.id);
+      const outcome = await saveSceneActorEdit(w, sceneId, edit);
+      if (outcome === "removal-canceled") return removeSceneActor(w, sceneId, actor);
       return;
     } catch (err) {
       if (
         err instanceof RevisionConflict ||
-        err instanceof RejectedWorldWrite ||
-        err instanceof ActorHistoryConflict
+        (err instanceof RejectedWorldWrite && (!recovering || err.status !== 409)) ||
+        err instanceof ActorHistoryConflict ||
+        !doc.pendingActorHistory.has(edit)
       ) {
-        doc.pendingActorHistory.delete(edit);
-        doc.pendingActorRemovals.delete(actor.id);
+        doc.finishPendingActorEdit(edit);
         throw err;
       }
-      if (!doc.pendingActorHistory.has(edit)) throw err;
-      doc.pendingActorRemovals.set(actor.id, edit);
       if (attempt > 0) throw err;
+      recovering = true;
       // Replay the same removal receipt when Go may have committed before the response was lost.
     }
   }
@@ -229,7 +237,7 @@ export async function saveSceneActorEdit(
   sceneId: string,
   edit: ActorHistoryEdit,
   direction?: HistoryDirection,
-): Promise<"saved" | "placement-changed"> {
+): Promise<"saved" | "placement-changed" | "removal-canceled"> {
   const doc = w.documentFor(sceneId);
   if (edit.op === "place-sprite") {
     const actorId = edit.actorId;
@@ -242,10 +250,13 @@ export async function saveSceneActorEdit(
     }
   }
   const pending = doc.pendingActorHistory.get(edit);
+  const inspectorRemoval =
+    edit.op === "remove-actor" && doc.pendingActorRemovals.get(edit.actorId) === edit;
+  const cancelRemoval = direction === "undo" && inspectorRemoval;
   const branchedRedo =
     direction === "undo" && edit.op === "restore-actor" && doc.isBranchedActorRedo(edit);
   const cancelPlacement = direction === "undo" && edit.op === "place-sprite";
-  const resolvePending = branchedRedo || cancelPlacement;
+  const resolvePending = branchedRedo || cancelPlacement || cancelRemoval;
   const initialPlacement = edit.op === "place-sprite" && !pending;
   let actorIndex = pending?.actorIndex;
   if (!pending && edit.op === "remove-actor" && edit.expectedActor) {
@@ -276,12 +287,16 @@ export async function saveSceneActorEdit(
   const capture = pending?.captureInverse ?? doc.captureArtworkInverse(submittedEdit, true);
   const write =
     pending ??
-    doc.beginActorHistoryWrite(edit, {
-      baseRevision,
-      id: `history-${crypto.randomUUID()}`,
-      actorIndex,
-      captureInverse: capture,
-    });
+    doc.beginActorHistoryWrite(
+      edit,
+      {
+        baseRevision,
+        id: `history-${crypto.randomUUID()}`,
+        actorIndex,
+        captureInverse: capture,
+      },
+      edit.op === "place-sprite" || inspectorRemoval,
+    );
   const historyWriteId = write.id;
   let result: Record<string, unknown>;
   try {
@@ -303,6 +318,7 @@ export async function saveSceneActorEdit(
         action: "artwork",
         artwork: { ...actor, historyWriteId },
         ...(cancelPlacement ? { cancelPendingPlacement: true } : {}),
+        ...(cancelRemoval ? { cancelPendingRemoval: true } : {}),
       });
     }
   } catch (err) {
@@ -318,13 +334,20 @@ export async function saveSceneActorEdit(
         !resolvePending &&
         initialPlacement &&
         (err instanceof RevisionConflict || err instanceof RejectedWorldWrite);
-      if (rejected || retryPlacement) doc.finishSpritePlacement(edit);
+      if (rejected || retryPlacement) doc.finishPendingActorEdit(edit);
       if (retryPlacement) return saveSceneActorEdit(w, sceneId, edit);
     } else if (!resolvePending && err instanceof RevisionConflict)
       doc.pendingActorHistory.delete(edit);
     throw err;
   }
   const next = decode(result);
+  if (result.actorHistoryCanceled === true && inspectorRemoval) {
+    if (!w.compatibleSceneIn(next, sceneId))
+      throw Error("This scene was removed or resized on disk.");
+    w.refreshSceneSnapshot(next);
+    doc.finishPendingActorEdit(edit);
+    return cancelRemoval ? "saved" : "removal-canceled";
+  }
   if (edit.op === "remove-actor" && typeof result.removedActor !== "string") {
     throw Error("The service could not confirm the removed actor record.");
   }
@@ -338,7 +361,7 @@ export async function saveSceneActorEdit(
         "An actor with this ID is saved without a matching write receipt. Its saved record was kept.",
       );
     if (edit.op === "place-sprite") {
-      doc.finishSpritePlacement(edit);
+      doc.finishPendingActorEdit(edit);
       if (!cancelPlacement) return saveSceneActorEdit(w, sceneId, edit);
     } else {
       doc.skipActorHistory(direction ?? "redo", edit);
@@ -372,7 +395,7 @@ export async function saveSceneActorEdit(
     const actor = recoveredActor ?? doc.baseline.actors.find(({ id }) => id === actorId);
     if (!actor) throw Error("The service could not confirm the placed actor.");
     const inverse: ActorHistoryEdit = { op: "remove-actor", actorId, expectedActor: actor };
-    doc.finishSpritePlacement(edit, inverse);
+    doc.finishPendingActorEdit(edit, inverse);
     return cancelPlacement ? saveSceneActorEdit(w, sceneId, inverse, "undo") : "saved";
   }
   if (branchedRedo && edit.op === "restore-actor" && recoveredActor) {
@@ -384,7 +407,6 @@ export async function saveSceneActorEdit(
     if (doc.replaceBranchedActorRedo(edit, inverse))
       return saveSceneActorEdit(w, sceneId, inverse, "undo");
   }
-  doc.pendingActorHistory.delete(edit);
   let inverse = recoveredActor
     ? { op: "remove-actor" as const, actorId: recoveredActor.id, expectedActor: recoveredActor }
     : capture(typeof result.removedActor === "string" ? result.removedActor : undefined);
@@ -397,6 +419,12 @@ export async function saveSceneActorEdit(
   } else if (inverse?.op === "restore-actor" && edit.op === "remove-actor") {
     inverse = { ...inverse, expectedActor: edit.expectedActor };
   }
+  if (inspectorRemoval) {
+    if (inverse?.op !== "restore-actor") throw Error("Could not recover the removed actor record.");
+    doc.finishPendingActorEdit(edit, inverse);
+    return cancelRemoval ? saveSceneActorEdit(w, sceneId, inverse, "undo") : "saved";
+  }
+  doc.pendingActorHistory.delete(edit);
   if (direction) doc.acceptArtworkHistory(direction, inverse, write.order, edit);
   else doc.beginArtworkEdit()(inverse);
   return "saved";

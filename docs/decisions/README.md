@@ -148,7 +148,7 @@ A new edit normally clears redo history. A submitted sprite redo keeps its chron
 
 Redo uses the original neighboring actor IDs to restore relative draw order after a scene refresh. When neither neighbor is available and the scene has other actors, or when both neighbors survive in reverse order, the workbench leaves the saved scene in place and surfaces a history conflict. Retries of an already-submitted Redo reuse its original numeric insertion index.
 
-**Implemented for review · R4 actor removal slice.** Confirm **Remove actor** in the Scene inspector to save a removal through the existing Go actor operation. One Undo restores the serialized actor record between its original neighbors, and Redo saves the removal again. Recovery from a lost response uses the same write ID and removed record.
+**Implemented for review · R4 actor removal slice.** Confirm **Remove actor** in the Scene inspector to save a removal through the existing Go actor operation. One Undo restores the serialized actor record between its original neighbors, and Redo saves the removal again. An unconfirmed removal stays in its original history position after the inspector closes. Undo reuses the write ID to recover a committed removal or records a cancellation so a delayed request leaves the actor in place.
 
 ### D22 · Import PNG artwork without saving the scene
 
