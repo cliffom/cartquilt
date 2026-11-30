@@ -567,6 +567,24 @@ export class SceneDocument {
       { id: layerId, name: name.trim(), hidden: false, tiles: [] },
     ]);
   }
+  reorderTileLayer({
+    layerId,
+    adjacentLayerId,
+    above,
+  }: Extract<ArtworkEdit, { op: "reorder-layer" }>) {
+    const layers = this.scene.tileLayers;
+    const index = layers.findIndex((layer) => layer.id === layerId);
+    const neighbor = layers.findIndex((layer) => layer.id === adjacentLayerId);
+    if (index < 0) throw Error("The tile layer no longer exists.");
+    if (neighbor < 0 || neighbor === index) throw Error("Choose another layer in this scene.");
+    const destination = neighbor - (index < neighbor ? 1 : 0) + (above ? 1 : 0);
+    if (destination === index) return false;
+    const reordered = layers.slice();
+    const [moving] = reordered.splice(index, 1);
+    reordered.splice(destination, 0, moving);
+    this.changeTileLayers(reordered);
+    return true;
+  }
   sampleTile(layerId: string, { x, y }: Point) {
     const layer = this.scene.tileLayers.find((layer) => layer.id === layerId);
     if (layer && !layer.hidden) {
