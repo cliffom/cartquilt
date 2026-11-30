@@ -33,10 +33,12 @@ export type ArtworkEdit =
   | { op: "restore-actor"; actorRecord: string; actorIndex: number; position?: Point };
 
 export type ArtworkMove = Extract<ArtworkEdit, { op: "move-tiles" | "move-actor" }>;
+export type ActorHistoryEdit = Extract<ArtworkEdit, { op: "remove-actor" | "restore-actor" }> & {
+  expectedActor?: Actor;
+};
 export type ArtworkHistoryEdit =
   | ArtworkMove
-  | (Extract<ArtworkEdit, { op: "remove-actor" }> & { expectedActor?: Actor })
-  | Extract<ArtworkEdit, { op: "restore-actor" }>
+  | ActorHistoryEdit
   | { op: "restore-layers"; layers: TileLayer[] };
 
 export function isArtworkReference(kind: ArtworkKind, value: unknown): value is string {

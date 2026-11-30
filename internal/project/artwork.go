@@ -1,8 +1,11 @@
 package project
 
 import (
+	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 )
@@ -38,6 +41,7 @@ type ArtworkEdit struct {
 	Name            string    `json:"name,omitempty"`
 	ActorRecord     string    `json:"actorRecord,omitempty"`
 	ActorIndex      *int      `json:"actorIndex,omitempty"`
+	HistoryWriteID  string    `json:"historyWriteId,omitempty"`
 	restoreLayers   []TileLayer
 	advanceRevision bool
 }
@@ -362,7 +366,64 @@ func spriteFits(scene Scene, pos Point, width, height int) bool {
 		pos.X <= scene.Width*pixelsPerTile-width && pos.Y <= scene.Height*pixelsPerTile-height
 }
 
+// Keep recent receipts in the scene so a retried history write can recover its
+// exact inverse after a disconnect, even if a different scene edit saved since.
+const actorHistoryReceiptLimit = 32
+
+type actorHistoryReceipt struct {
+	ID           string `json:"id"`
+	Operation    string `json:"operation"`
+	RemovedActor string `json:"removedActor,omitempty"`
+}
+
+func replayActorHistory(path, sceneID, writeID, operation string) (SceneResult, bool, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return SceneResult{}, false, err
+	}
+	var manifest struct {
+		Scenes []struct {
+			ID       string                `json:"id"`
+			Receipts []actorHistoryReceipt `json:"actorHistoryReceipts"`
+		} `json:"scenes"`
+	}
+	if err := json.Unmarshal(data, &manifest); err != nil {
+		return SceneResult{}, false, err
+	}
+	for _, scene := range manifest.Scenes {
+		if scene.ID != sceneID {
+			continue
+		}
+		for _, receipt := range scene.Receipts {
+			if receipt.ID == writeID {
+				if receipt.Operation != operation {
+					return SceneResult{}, true, artworkError("this actor history write ID was used for another operation")
+				}
+				current, err := decodeSnapshot(data)
+				return SceneResult{Snapshot: current, SceneID: sceneID, RemovedActor: receipt.RemovedActor, ActorHistoryReplayed: true}, true, err
+			}
+		}
+		break
+	}
+	return SceneResult{}, false, nil
+}
+
 func applyArtwork(path, id, revision string, edit ArtworkEdit) (SceneResult, error) {
+	var operation string
+	if edit.HistoryWriteID != "" {
+		if (edit.Op != "remove-actor" && edit.Op != "restore-actor") ||
+			len(edit.HistoryWriteID) > 64 || !idPattern.MatchString(edit.HistoryWriteID) {
+			return SceneResult{}, artworkError("provide a valid actor history write ID")
+		}
+		data, err := json.Marshal(edit)
+		if err != nil {
+			return SceneResult{}, err
+		}
+		operation = fmt.Sprintf("%x", sha256.Sum256(data))
+		if result, found, err := replayActorHistory(path, id, edit.HistoryWriteID, operation); found || err != nil {
+			return result, err
+		}
+	}
 	var removedActor string
 	result, err := writeScenes(path, revision, func(current Project, entries []json.RawMessage) ([]json.RawMessage, string, error) {
 		index := slices.IndexFunc(current.Scenes, func(scene Scene) bool { return scene.ID == id })
@@ -400,10 +461,27 @@ func applyArtwork(path, id, revision string, edit ArtworkEdit) (SceneResult, err
 				fields["artworkWriteID"], _ = json.Marshal(newObjectID("artwork-write"))
 			}
 		}
+		if edit.HistoryWriteID != "" {
+			var receipts []actorHistoryReceipt
+			if raw := fields["actorHistoryReceipts"]; len(raw) > 0 {
+				if err := json.Unmarshal(raw, &receipts); err != nil {
+					return nil, "", err
+				}
+			}
+			receipts = append(receipts, actorHistoryReceipt{edit.HistoryWriteID, operation, removedActor})
+			receipts = receipts[max(0, len(receipts)-actorHistoryReceiptLimit):]
+			fields["actorHistoryReceipts"], _ = json.Marshal(receipts)
+		}
 		entry, err := json.Marshal(fields)
 		entries[index] = entry
 		return entries, id, err
 	})
+	if edit.HistoryWriteID != "" && errors.Is(err, ErrStaleRevision) {
+		// The first request may have committed between the receipt read and the write.
+		if replay, found, replayErr := replayActorHistory(path, id, edit.HistoryWriteID, operation); found || replayErr != nil {
+			return replay, replayErr
+		}
+	}
 	result.RemovedActor = removedActor
 	return result, err
 }

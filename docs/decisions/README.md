@@ -134,6 +134,10 @@ Save blockout submits the current layer and project revision to the existing blo
 
 Artwork saves write the existing tile layer representation through the revision-checked artwork restore endpoint. Blockout and artwork have independent draft baselines, and saving one preserves the other's working draft. Workbench artwork saves request a fresh revision so a delayed write cannot revive after Undo and Save. The saved blockout and actor records are outside the artwork write. An unavailable tile can retain its existing cells on the same layer. New cells require an available asset. An artwork save conflict keeps the working draft and displays it alongside the latest saved artwork. A shared layer selector isolates the same layer in both previews so an opaque upper layer cannot hide the changes under review.
 
+### D21 · Recover saved sprite history in the workbench
+
+**Implemented for review · Architecture and interaction · 2026-11-29 · R4.** Assign a stable write ID to each sprite undo or redo attempt. Go stores the most recent 32 receipts per scene in the same manifest write as the actor change. A retry uses the original revision and write ID. If Go already applied it, the receipt returns the exact removed actor record and the latest scene without another write. Otherwise the revision check still applies. The workbench advances its history after checking that the recorded effect is still present. Confirmed inspector moves in the same workbench update the matching placement undo entry, and redo restores the actor at its last saved position.
+
 ### Historical decisions due before dependent work (POC milestone references)
 
 | Before | Decide | Evidence needed |

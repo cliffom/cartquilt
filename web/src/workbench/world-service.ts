@@ -1,4 +1,4 @@
-import type { ArtworkEdit, ArtworkHistoryEdit } from "../artwork-model.js";
+import type { ActorHistoryEdit, ArtworkEdit } from "../artwork-model.js";
 import {
   decode,
   sameSceneLayer,
@@ -85,6 +85,9 @@ export async function saveWorldEdit(w: Workspace, sceneId: string | undefined, e
     w.selected = result.sceneId;
   } else if (sceneId) {
     const kind = action === "entrance" || action === "exit" ? "connection" : action;
+    const document = w.documentFor(sceneId);
+    const actorId = edit.action === "artwork" ? edit.artwork.actorId : undefined;
+    const previousActor = document.baseline.actors.find(({ id }) => id === actorId);
     w.acceptSceneAction(
       next,
       sceneId,
@@ -92,13 +95,15 @@ export async function saveWorldEdit(w: Workspace, sceneId: string | undefined, e
       edit.action === "artwork" ? edit.artwork : undefined,
       true,
     );
-    if (edit.action === "position")
-      w.positions.set(sceneId, { ...w.documentFor(sceneId).scene.world });
+    if (previousActor) {
+      const savedActor = document.baseline.actors.find(({ id }) => id === actorId);
+      if (savedActor) document.acceptInspectorActorMove(previousActor, savedActor);
+    }
+    if (edit.action === "position") w.positions.set(sceneId, { ...document.scene.world });
   }
 }
 
 type SpritePlacement = Extract<ArtworkEdit, { op: "place-sprite" }> & { actorId: string };
-type ActorHistoryEdit = Extract<ArtworkHistoryEdit, { op: "remove-actor" | "restore-actor" }>;
 
 export async function saveSceneActorEdit(
   w: Workspace,
@@ -120,20 +125,68 @@ export async function saveSceneActorEdit(
       return "saved";
     }
   }
-  if (edit.op === "remove-actor" && edit.expectedActor) {
+  const pending = edit.op === "place-sprite" ? undefined : doc.pendingActorHistory.get(edit);
+  if (!pending && edit.op === "remove-actor" && edit.expectedActor) {
     const actor = doc.baseline.actors.find(({ id }) => id === edit.actorId);
     if (JSON.stringify(actor) !== JSON.stringify(edit.expectedActor))
       throw Error("This actor changed since placement. Its saved record was kept.");
   }
-  const baseRevision = w.snapshot.revision;
   const path = `./api/project/scenes/${encodeURIComponent(sceneId)}`;
-  const capture = doc.captureArtworkInverse(edit);
-  const artwork = edit.op === "remove-actor" ? { op: edit.op, actorId: edit.actorId } : edit;
-  const result =
-    edit.op === "restore-actor"
-      ? await writeWorldEdit(`${path}/artwork`, { baseRevision, actor: edit }, "PUT")
-      : await writeWorldEdit(`${path}/actions`, { baseRevision, action: "artwork", artwork });
-  w.acceptSceneAction(decode(result), sceneId, "artwork", edit);
+  const baseRevision = pending?.baseRevision ?? w.snapshot.revision;
+  const capture = pending?.captureInverse ?? doc.captureArtworkInverse(edit);
+  let result: Record<string, unknown>;
+  if (edit.op === "place-sprite") {
+    result = await writeWorldEdit(`${path}/actions`, {
+      baseRevision,
+      action: "artwork",
+      artwork: edit,
+    });
+  } else {
+    const historyWriteId = pending?.id ?? `history-${crypto.randomUUID()}`;
+    doc.pendingActorHistory.set(edit, {
+      baseRevision,
+      id: historyWriteId,
+      captureInverse: capture,
+    });
+    try {
+      if (edit.op === "remove-actor") {
+        const artwork = { op: edit.op, actorId: edit.actorId, historyWriteId };
+        result = await writeWorldEdit(`${path}/actions`, {
+          baseRevision,
+          action: "artwork",
+          artwork,
+        });
+      } else {
+        const { expectedActor, ...actor } = edit;
+        result = await writeWorldEdit(
+          `${path}/artwork`,
+          { baseRevision, actor: { ...actor, historyWriteId } },
+          "PUT",
+        );
+      }
+    } catch (err) {
+      if (err instanceof RevisionConflict) doc.pendingActorHistory.delete(edit);
+      throw err;
+    }
+  }
+  const next = decode(result);
+  if (result.actorHistoryReplayed === true && edit.op !== "place-sprite") {
+    const scene = w.compatibleSceneIn(next, sceneId);
+    if (!scene) throw Error("This scene was removed or resized on disk.");
+    const actorId = edit.op === "remove-actor" ? edit.actorId : edit.expectedActor?.id;
+    const savedActor = scene.actors.find(({ id }) => id === actorId);
+    if (
+      edit.op === "remove-actor"
+        ? savedActor !== undefined
+        : !savedActor || JSON.stringify(savedActor) !== JSON.stringify(edit.expectedActor)
+    )
+      throw Error("The saved actor changed after the history write. Its saved record was kept.");
+    w.refreshSceneSnapshot(next);
+    if (edit.op === "remove-actor" && w.objects.get(sceneId) === actorId) w.objects.delete(sceneId);
+  } else {
+    w.acceptSceneAction(next, sceneId, "artwork", edit);
+  }
+  if (edit.op !== "place-sprite") doc.pendingActorHistory.delete(edit);
   let inverse = capture(typeof result.removedActor === "string" ? result.removedActor : undefined);
   if (inverse?.op === "remove-actor") {
     const actorId = inverse.actorId;
@@ -141,6 +194,8 @@ export async function saveSceneActorEdit(
       ...inverse,
       expectedActor: doc.baseline.actors.find(({ id }) => id === actorId),
     };
+  } else if (inverse?.op === "restore-actor" && edit.op === "remove-actor") {
+    inverse = { ...inverse, expectedActor: edit.expectedActor };
   }
   if (direction) doc.acceptArtworkHistory(direction, inverse);
   else doc.beginArtworkEdit()(inverse);

@@ -1138,6 +1138,98 @@ test("recovers a saved sprite without duplicating it after the response is lost"
   expect(undone).toEqual({ ...afterBlockout.project.scenes[0], actors: [actors[0]] });
 });
 
+for (const direction of ["undo", "redo"]) {
+  test(`recovers sprite ${direction} after Go commits and the response is lost`, async ({
+    page,
+    workspace,
+  }) => {
+    const { actions, save } = await previewWillowSprite(page, workspace);
+    const initial = (await snapshot(page)).project.scenes[0];
+    await save.click();
+    await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+    const placed = (await snapshot(page)).project.scenes[0].actors[1];
+    const undo = page.getByRole("button", { name: "Undo", exact: true });
+    const redo = page.getByRole("button", { name: "Redo", exact: true });
+    const actor = page.locator(`.blockout-viewport [data-actor="${placed.id}"]`);
+    const isUndo = direction === "undo";
+    if (!isUndo) {
+      await undo.click();
+      await expect(redo).toBeEnabled();
+    }
+    const endpoint = isUndo ? actions : actions.replace(/actions$/, "artwork");
+    let firstWrite;
+    await page.route(
+      endpoint,
+      async (route) => {
+        firstWrite = route.request().postDataJSON();
+        await expect(await route.fetch()).toBeOK();
+        await route.abort("connectionreset");
+      },
+      { times: 1 },
+    );
+    const retry = isUndo ? undo : redo;
+    const opposite = isUndo ? redo : undo;
+    await retry.click();
+    await expect(page.getByRole("alert")).toContainText(`Could not ${direction}`);
+    const written = await snapshot(page);
+    expect(written.project.scenes[0]).toEqual({
+      ...initial,
+      actors: isUndo ? initial.actors : [...initial.actors, placed],
+    });
+    await expect(
+      await page.request.post(actions, {
+        data: { baseRevision: written.revision, action: "rename", name: "River Bank" },
+      }),
+    ).toBeOK();
+    const newer = await snapshot(page);
+    await page.getByRole("button", { name: "Review latest", exact: true }).click();
+    await expect(
+      page.locator(".scene-desk").getByRole("heading", { name: "River Bank" }),
+    ).toBeVisible();
+    const resent = page.waitForRequest((request) => request.url() === endpoint);
+    await retry.click();
+    expect((await resent).postDataJSON()).toEqual(firstWrite);
+    await expect(opposite).toBeEnabled();
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    expect(await snapshot(page)).toEqual(newer);
+
+    await opposite.click();
+    await expect(actor).toHaveCount(isUndo ? 1 : 0);
+    const final = (await snapshot(page)).project.scenes[0];
+    expect(final).toEqual({
+      ...initial,
+      name: "River Bank",
+      actors: isUndo ? [...initial.actors, placed] : initial.actors,
+    });
+  });
+}
+
+test("undo and redo preserve the last saved position after a same-tab inspector move", async ({
+  page,
+  workspace,
+}) => {
+  const { save: saveSprite } = await previewWillowSprite(page, workspace);
+  const initial = (await snapshot(page)).project.scenes[0];
+  await saveSprite.click();
+  await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+  const placed = (await snapshot(page)).project.scenes[0].actors[1];
+  await page.getByRole("button", { name: /Courier.*16, 24/ }).click();
+  const inspector = page.getByRole("dialog");
+  await inspector.getByLabel("X (pixels)").fill("32");
+  await save(inspector);
+
+  const actor = page.locator(`.blockout-viewport [data-actor="${placed.id}"]`);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(actor).toHaveCount(0);
+  expect((await snapshot(page)).project.scenes[0]).toEqual(initial);
+  await page.getByRole("button", { name: "Redo", exact: true }).click();
+  await expect(actor).toHaveCount(1);
+  expect((await snapshot(page)).project.scenes[0]).toEqual({
+    ...initial,
+    actors: [...initial.actors, { ...placed, x: 32 }],
+  });
+});
+
 test("sprite undo preserves an actor moved by another writer after a blockout refresh", async ({
   page,
   workspace,

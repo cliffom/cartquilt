@@ -91,6 +91,50 @@ func TestArtworkPersistsLayersAndPlacedCourier(t *testing.T) {
 	}
 }
 
+func TestActorHistoryCanReplaySpentRevisions(t *testing.T) {
+	created, err := Create(CreateInput{Name: "Room", Path: filepath.Join(t.TempDir(), "room")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	room, err := AddScene(created.Path, AddSceneInput{BaseRevision: created.Revision, Name: "Room", Width: 6, Height: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	apply := func(revision string, edit ArtworkEdit) (SceneResult, error) {
+		return ApplySceneAction(created.Path, room.SceneID, SceneActionInput{BaseRevision: revision, Action: "artwork", Artwork: &edit})
+	}
+	placed, err := apply(room.Revision, ArtworkEdit{Op: "place-sprite", Sprite: starterCourier, Area: &TileArea{Point{2, 2}, 1, 1}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	actor := placed.Project.Scenes[0].Actors[0]
+	remove := ArtworkEdit{Op: "remove-actor", ActorID: actor.ID, HistoryWriteID: "history-remove"}
+	removed, err := apply(placed.Revision, remove)
+	if err != nil || removed.RemovedActor == "" || removed.ActorHistoryReplayed {
+		t.Fatalf("remove receipt: %+v, %v", removed, err)
+	}
+	index := 0
+	restore := ArtworkEdit{Op: "restore-actor", ActorRecord: removed.RemovedActor, ActorIndex: &index, HistoryWriteID: "history-restore"}
+	restoreInput := RestoreArtworkInput{BaseRevision: removed.Revision, Actor: &restore}
+	restored, err := RestoreArtwork(created.Path, room.SceneID, restoreInput)
+	if err != nil || restored.ActorHistoryReplayed || restored.Revision == placed.Revision {
+		t.Fatalf("restore must advance the revision: %+v, %v", restored, err)
+	}
+	replayed, err := apply(placed.Revision, remove)
+	if err != nil || !replayed.ActorHistoryReplayed || replayed.Revision != restored.Revision ||
+		replayed.RemovedActor != removed.RemovedActor || !slices.Equal(replayed.Project.Scenes[0].Actors, []Actor{actor}) {
+		t.Fatalf("delayed undo must replay its receipt without removing the restored actor: %+v, %v", replayed, err)
+	}
+	replayed, err = RestoreArtwork(created.Path, room.SceneID, restoreInput)
+	if err != nil || !replayed.ActorHistoryReplayed || replayed.Revision != restored.Revision {
+		t.Fatalf("replaying redo must not write again: %+v, %v", replayed, err)
+	}
+	remove.ActorID = "another-actor"
+	if _, err := apply(restored.Revision, remove); !errors.Is(err, ErrInvalidInput) {
+		t.Fatalf("reusing a history write ID for a different command: %v", err)
+	}
+}
+
 func TestArtworkMoveKeepsOtherRegionsAndRejectsOverlap(t *testing.T) {
 	original := PaintedTile{Tile: "floor", TileArea: TileArea{Point{1, 1}, 2, 1}}
 	wall := PaintedTile{Tile: "wall", TileArea: TileArea{Point{4, 1}, 1, 1}}

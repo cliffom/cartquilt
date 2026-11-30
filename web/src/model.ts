@@ -4,6 +4,7 @@ import {
   type ArtworkEdit,
   type ArtworkHistoryEdit,
   type ArtworkMove,
+  type ActorHistoryEdit,
   isArtworkReference,
   type TileLayer,
 } from "./artwork-model.js";
@@ -256,6 +257,11 @@ export function sameSceneLayer(a: Scene[SceneLayer], b: Scene[SceneLayer]) {
 }
 
 export type HistoryDirection = "undo" | "redo";
+type ActorHistoryWrite = {
+  baseRevision: string;
+  id: string;
+  captureInverse: (removedActor?: string) => ArtworkHistoryEdit | undefined;
+};
 type SceneHistory =
   | { actors: Actor[] }
   | { blockout: Blockout | undefined }
@@ -273,6 +279,7 @@ export class SceneDocument {
   private group?: symbol;
   private restoringBlockout = false;
   pendingLayers: Partial<Record<SceneLayer, LayerSubmission>> = {};
+  pendingActorHistory = new WeakMap<ActorHistoryEdit, ActorHistoryWrite>();
   constructor(scene: Scene) {
     this.saved = structuredClone(scene);
     this.scene = structuredClone(scene);
@@ -321,6 +328,17 @@ export class SceneDocument {
   artworkHistory(direction: HistoryDirection) {
     const entry = this.stack(direction).at(-1);
     return entry && "artwork" in entry ? entry.artwork : undefined;
+  }
+  acceptInspectorActorMove(before: Actor, after: Actor) {
+    for (const entry of this.past) {
+      if (!("artwork" in entry) || entry.artwork?.op !== "remove-actor") continue;
+      if (
+        entry.artwork.expectedActor === before ||
+        JSON.stringify(entry.artwork.expectedActor) === JSON.stringify(before)
+      ) {
+        entry.artwork.expectedActor = after;
+      }
+    }
   }
   beginArtworkEdit() {
     const entry: SceneHistory = { artwork: undefined };

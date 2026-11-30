@@ -28,7 +28,7 @@ See [vision](VISION.md), [architecture](ARCHITECTURE.md), [UX specification](doc
 
 - R4 first-slice evidence is in `tests/e2e/world-workbench.spec.mjs`. The real-project Canvas workbench selects a project-local PNG and an existing artwork layer, previews a five-cell stroke at desktop and narrow sizes, undoes it in one step, and saves and reopens it through Go. The tests check the selected layer, the saved blockout, and the existing actor IDs. They also cover saving a corrected draft when a tile asset disappears after an unconfirmed write, including both arrival orders for the delayed write. Conflict tests cover isolating a covered artwork layer in both previews and keeping the comparison inside the scene pane at 390 px with duplicate layer names.
 
-- The R4 sprite-placement slice uses the existing project asset library and Go actor operation. The service-backed browser test places a project-local sprite on a zoomed and scrolled scene, undoes and redoes the placement, then places a new actor and reopens the project. It verifies saved coordinates and actor IDs and compares all pre-existing scene data against the baseline.
+- The R4 sprite-placement slice uses the existing project asset library and Go actor operation. Service-backed browser tests cover zoomed and scrolled placement, saved coordinates and actor IDs, and preservation of existing scene data after reopening. They also cover lost placement, undo, and redo responses, stale saves with a retained preview, and placement undo after local and concurrent inspector moves.
 
 ### R3 scrolling renderer benchmark
 
