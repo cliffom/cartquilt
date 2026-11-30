@@ -1,4 +1,4 @@
-import { cp, mkdir, readFile, rm } from "node:fs/promises";
+import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import { unzipSync } from "fflate";
@@ -1079,6 +1079,126 @@ test("places a project sprite on a zoomed and scrolled scene and undoes just tha
   await expect(page.getByRole("button", { name: /scout.*\(104, 56\) px/i })).toBeVisible();
   expect(await readScene()).toEqual({ ...before, actors: [...before.actors, second] });
 });
+
+for (const loseResponse of [false, true]) {
+  test(`removes a saved actor and restores its original record and draw order${loseResponse ? " after a lost response" : ""}`, async ({
+    page,
+    workspace,
+  }) => {
+    await openWorld(page, workspace);
+    const endpoint = new URL("./api/project/scenes/willow-bank/", page.url()).href;
+    const blockout = {
+      profile: "top-down",
+      terrain: [{ kind: "blocked", x: 7, y: 5, width: 3, height: 2 }],
+      elements: [{ id: "player-start", kind: "player-spawn", x: 1, y: 2, width: 1, height: 1 }],
+    };
+    const geometry = await page.request.put(`${endpoint}blockout`, {
+      data: { baseRevision: (await snapshot(page)).revision, blockout },
+    });
+    await expect(geometry).toBeOK();
+    await expect(
+      await page.request.put(`${endpoint}artwork`, {
+        data: {
+          baseRevision: (await geometry.json()).revision,
+          layers: [
+            {
+              id: "ground",
+              name: "Ground",
+              tiles: [{ tile: "floor", x: 2, y: 3, width: 2, height: 1 }],
+            },
+          ],
+        },
+      }),
+    ).toBeOK();
+
+    const manifestPath = join(workspace.folder, "threadvale", "project.json");
+    const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
+    const scene = manifest.scenes.find(({ id }) => id === "willow-bank");
+    const [courier] = scene.actors;
+    const ordinal = "9007199254740993";
+    const custom = { notes: "Keep the original properties", flags: ["visible", "courier"] };
+    scene.actors = [
+      { ...courier, id: "behind", name: "Behind", x: courier.x - 8 },
+      { ...courier, custom, customOrdinal: ordinal },
+      { ...courier, id: "front", name: "Front", x: courier.x + 8 },
+    ];
+    await writeFile(manifestPath, JSON.stringify(manifest).replace(`"${ordinal}"`, ordinal));
+    const sceneIn = ({ project }) => project.scenes.find(({ id }) => id === "willow-bank");
+    await page.reload();
+    const before = sceneIn(await snapshot(page));
+    await page.getByRole("button", { name: "Open scene", exact: true }).click();
+    const heading = page
+      .locator(".scene-desk")
+      .getByRole("heading", { name: "Willow Bank", exact: true });
+    const inspector = page.getByRole("complementary", { name: "World inspector" });
+    const actorButton = inspector.getByRole("button", { name: /^Courier/ });
+    const sprites = page.locator(".scene-desk .world-sprite");
+    const actorImage = sprites.and(page.locator('[data-actor="courier"]'));
+    const order = () => sprites.evaluateAll((images) => images.map((image) => image.dataset.actor));
+    await expect(actorImage).toBeVisible();
+    expect(await order()).toEqual(["behind", "courier", "front"]);
+
+    const writeIds = [];
+    if (loseResponse) {
+      page.on("request", (request) => {
+        if (request.url() !== `${endpoint}actions` || request.method() !== "POST") return;
+        const { artwork } = request.postDataJSON();
+        if (artwork.op === "remove-actor") writeIds.push(artwork.historyWriteId);
+      });
+      await page.route(
+        `${endpoint}actions`,
+        async (route) => {
+          await expect(await route.fetch()).toBeOK();
+          await route.abort("connectionreset");
+        },
+        { times: 1 },
+      );
+    } else await page.setViewportSize({ width: 390, height: 844 });
+
+    await actorButton.click();
+    const dialog = page.getByRole("dialog", { name: "Move actor" });
+    const remove = dialog.getByRole("button", { name: "Remove actor", exact: true });
+    await expect(remove).toBeVisible();
+    page.once("dialog", (prompt) => prompt.accept());
+    await remove.press("Enter");
+    await expect(dialog).toBeHidden();
+    await expect(heading).toBeFocused();
+    await expect(actorButton).toHaveCount(0);
+    await expect(actorImage).toHaveCount(0);
+    expect(await order()).toEqual(["behind", "front"]);
+    if (loseResponse) {
+      expect(writeIds).toHaveLength(2);
+      expect(writeIds[0]).toBeTruthy();
+      expect(writeIds[1]).toBe(writeIds[0]);
+    }
+    const without = { ...before, actors: before.actors.filter(({ id }) => id !== "courier") };
+    expect(sceneIn(await snapshot(page))).toEqual(without);
+
+    const undo = page.getByRole("button", { name: "Undo", exact: true });
+    await undo.click();
+    await expect(actorButton).toBeVisible();
+    await expect(actorImage).toBeVisible();
+    await actorImage.evaluate((image) => image.decode());
+    expect(await order()).toEqual(["behind", "courier", "front"]);
+    await expect(undo).toBeDisabled();
+    expect(sceneIn(await snapshot(page))).toEqual(before);
+    const restored = await readFile(manifestPath, "utf8");
+    const restoredActor = JSON.parse(restored).scenes[0].actors[1];
+    expect(restoredActor).toMatchObject({ ...courier, custom });
+    expect(restored).toMatch(/"customOrdinal":\s*9007199254740993/);
+
+    await page.getByRole("button", { name: "Redo", exact: true }).click();
+    await expect(actorButton).toHaveCount(0);
+    await expect(actorImage).toHaveCount(0);
+    expect(sceneIn(await snapshot(page))).toEqual(without);
+    await page.reload();
+    await page.getByRole("button", { name: "Open scene", exact: true }).click();
+    await expect(actorButton).toHaveCount(0);
+    await expect(actorImage).toHaveCount(0);
+    expect(await order()).toEqual(["behind", "front"]);
+    expect(sceneIn(await snapshot(page))).toEqual(without);
+  });
+}
 
 async function previewWillowSprite(page, workspace) {
   await openWorld(page, workspace);

@@ -304,6 +304,7 @@ export class SceneDocument {
   private restoringBlockout = false;
   pendingLayers: Partial<Record<SceneLayer, LayerSubmission>> = {};
   pendingActorHistory = new WeakMap<ActorHistoryEdit, ActorHistoryWrite>();
+  pendingActorRemovals = new Map<string, Extract<ActorHistoryEdit, { op: "remove-actor" }>>();
   constructor(scene: Scene) {
     this.saved = structuredClone(scene);
     this.scene = structuredClone(scene);

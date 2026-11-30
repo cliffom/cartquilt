@@ -127,7 +127,10 @@ export function WorldWorkbench() {
       setRevealScene(target.sceneId);
       return;
     }
-    requestAnimationFrame(() => returnFocus.current?.focus({ preventScroll: true }));
+    requestAnimationFrame(() => {
+      const focus = returnFocus.current?.isConnected ? returnFocus.current : sceneHeading.current;
+      focus?.focus({ preventScroll: true });
+    });
   }
   const scenes = w?.snapshot.project.scenes ?? [];
   const scene = scenes.find((s) => s.id === w?.selected);

@@ -194,6 +194,36 @@ export async function saveWorldEdit(w: Workspace, sceneId: string | undefined, e
   }
 }
 
+export async function removeSceneActor(w: Workspace, sceneId: string, actor: Actor) {
+  const doc = w.documentFor(sceneId);
+  const edit = doc.pendingActorRemovals.get(actor.id) ?? {
+    op: "remove-actor" as const,
+    actorId: actor.id,
+    expectedActor: actor,
+  };
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await saveSceneActorEdit(w, sceneId, edit);
+      doc.pendingActorRemovals.delete(actor.id);
+      return;
+    } catch (err) {
+      if (
+        err instanceof RevisionConflict ||
+        err instanceof RejectedWorldWrite ||
+        err instanceof ActorHistoryConflict
+      ) {
+        doc.pendingActorHistory.delete(edit);
+        doc.pendingActorRemovals.delete(actor.id);
+        throw err;
+      }
+      if (!doc.pendingActorHistory.has(edit)) throw err;
+      doc.pendingActorRemovals.set(actor.id, edit);
+      if (attempt > 0) throw err;
+      // Replay the same removal receipt when Go may have committed before the response was lost.
+    }
+  }
+}
+
 export async function saveSceneActorEdit(
   w: Workspace,
   sceneId: string,
@@ -295,6 +325,9 @@ export async function saveSceneActorEdit(
     throw err;
   }
   const next = decode(result);
+  if (edit.op === "remove-actor" && typeof result.removedActor !== "string") {
+    throw Error("The service could not confirm the removed actor record.");
+  }
   if (result.actorHistoryCanceled === true && edit.op !== "remove-actor") {
     const scene = w.compatibleSceneIn(next, sceneId);
     if (!scene) throw Error("This scene was removed or resized on disk.");
