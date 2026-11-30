@@ -107,11 +107,15 @@ export async function saveSceneLayer<K extends SceneLayer>(
     }
 
     const value = saved[layer];
-    const submitted = doc.pendingLayers[layer]?.value;
+    const pending = doc.pendingLayers[layer];
+    const matchesSubmission =
+      pending &&
+      (sameSceneLayer(value, pending.value) ||
+        pending.earlierValues?.some((earlier) => sameSceneLayer(value, earlier)));
     if (
       !sameSceneLayer(value, doc.baseline[layer]) &&
       !sameSceneLayer(value, doc.scene[layer]) &&
-      !(submitted && sameSceneLayer(value, submitted))
+      !matchesSubmission
     ) {
       throw new SceneLayerConflict(saved, layer);
     }
@@ -154,9 +158,28 @@ export async function saveSceneLayer<K extends SceneLayer>(
       doc.pendingLayers[layer] = undefined;
       return "saved";
     }
-    const submission = replay ?? { baseRevision: latest.revision, value: doc.scene[layer] };
+    let submission: LayerSubmission = replay ?? {
+      baseRevision: latest.revision,
+      value: doc.scene[layer],
+    };
     doc.pendingLayers[layer] = submission;
-    const response = await submit(submission);
+    let response = await submit(submission);
+    if (layer === "tileLayers" && replay && needsFence && response.status === 400) {
+      // The tile may have disappeared since the original PUT. Save the corrected draft
+      // at the same revision so either write can win, but both cannot commit.
+      const value = doc.scene[layer];
+      submission = {
+        baseRevision: replay.baseRevision,
+        value,
+        earlierValues: [
+          ...(replay.earlierValues ?? []).filter((earlier) => !sameSceneLayer(earlier, value)),
+          replay.value,
+        ],
+      };
+      // If the outcome is unknown, reconciliation needs to recognize either payload.
+      doc.pendingLayers[layer] = submission;
+      response = await submit(submission);
+    }
     if (response.headers.get("Cartquilt-Conflict") === "stale-revision") {
       doc.pendingLayers[layer] = pending;
       latest = await latestSnapshot();

@@ -245,7 +245,11 @@ export function decode(value: unknown): Snapshot {
 
 export type MoveActor = { type: "moveActor"; actor: string; axis: keyof Point; value: number };
 export type SceneLayer = "blockout" | "tileLayers";
-export type LayerSubmission = { baseRevision: string; value: Scene[SceneLayer] };
+export type LayerSubmission = {
+  baseRevision: string;
+  value: Scene[SceneLayer];
+  earlierValues?: Scene[SceneLayer][];
+};
 
 export function sameSceneLayer(a: Scene[SceneLayer], b: Scene[SceneLayer]) {
   return a === b || JSON.stringify(a) === JSON.stringify(b);

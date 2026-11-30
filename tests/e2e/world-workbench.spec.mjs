@@ -1026,6 +1026,95 @@ test("rejects new cells for a removed tile and retains the existing references",
   ]);
 });
 
+for (const originalArrivesFirst of [false, true]) {
+  test(`saves corrected artwork after a rejected retry when the delayed write ${originalArrivesFirst ? "wins the race" : "arrives after the save"}`, async ({
+    page,
+    workspace,
+  }) => {
+    await openWorld(page, workspace);
+    const tiles = join(workspace.folder, "threadvale", "assets", "tiles");
+    await mkdir(tiles, { recursive: true });
+    const path = join(tiles, "mosaic.png");
+    const source = fileURLToPath(new URL("../../web/static/starter/floor.png", import.meta.url));
+    await cp(source, path);
+
+    const endpoint = new URL("./api/project/scenes/willow-bank/artwork", page.url()).href;
+    const layer = { id: "ground", name: "Ground", tiles: [] };
+    await expect(
+      await page.request.put(endpoint, {
+        data: { baseRevision: (await snapshot(page)).revision, layers: [layer] },
+      }),
+    ).toBeOK();
+    const before = await snapshot(page);
+    await page.reload();
+    await openWillowArtwork(page, "tile:mosaic.png");
+    await stroke(page, 3, 3, 5, 3);
+    await page.mouse.up();
+
+    let delayed;
+    await page.route(
+      endpoint,
+      async (route) => {
+        delayed = route.request().postDataJSON();
+        await route.abort("connectionreset");
+      },
+      { times: 1 },
+    );
+    const saveArtwork = page.getByRole("button", { name: "Save artwork" });
+    await saveArtwork.click();
+    await expect(page.getByRole("alert")).toContainText("Could not save artwork");
+    expect(delayed.baseRevision).toBe(before.revision);
+    expect(await snapshot(page)).toEqual(before);
+
+    await rm(path);
+    await page.getByLabel("Artwork canvas").press("Control+z");
+    await expect(page.getByText("Save outcome unconfirmed")).toBeVisible();
+    await page.getByLabel("Project tile").selectOption("wall");
+    await stroke(page, 3, 3, 5, 3);
+    await page.mouse.up();
+
+    if (originalArrivesFirst) {
+      await page.route(endpoint, async (route) => {
+        const submission = route.request().postDataJSON();
+        if (submission.layers[0].tiles[0].tile !== "wall") {
+          await route.fallback();
+          return;
+        }
+        // The old request becomes valid again and wins before the corrected request arrives.
+        await cp(source, path);
+        await expect(await page.request.put(endpoint, { data: delayed })).toBeOK();
+        await route.abort("connectionreset");
+      });
+    }
+
+    const rejected = page.waitForResponse(
+      (response) => response.url() === endpoint && response.status() === 400,
+    );
+    await saveArtwork.click();
+    expect(await (await rejected).text()).toContain("the artwork file is unavailable");
+    if (originalArrivesFirst) {
+      await expect(page.getByRole("alert")).toContainText("Could not save artwork");
+      expect((await snapshot(page)).project.scenes[0].tileLayers).toEqual([
+        { ...layer, tiles: [{ tile: "tile:mosaic.png", x: 3, y: 3, width: 3, height: 1 }] },
+      ]);
+      await page.unroute(endpoint);
+      await saveArtwork.click();
+    }
+    await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+    const saved = await snapshot(page);
+    expect(saved.revision).not.toBe(before.revision);
+    expect(saved.project.scenes[0].tileLayers).toEqual([
+      { ...layer, tiles: [{ tile: "wall", x: 3, y: 3, width: 3, height: 1 }] },
+    ]);
+
+    if (!originalArrivesFirst) await cp(source, path);
+    const late = await page.request.put(endpoint, { data: delayed });
+    expect(late.status()).toBe(409);
+    expect(late.headers()["cartquilt-conflict"]).toBe("stale-revision");
+    expect(await snapshot(page)).toEqual(saved);
+  });
+}
+
 test("shows saved and draft artwork separately after a conflict without writing either", async ({
   page,
   context,
