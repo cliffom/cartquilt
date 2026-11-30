@@ -2724,6 +2724,162 @@ test("samples and erases only the active artwork layer across undo, redo, and re
   ).toBe(true);
 });
 
+test("moves selected tiles across their source and protects unrelated artwork on the same layer", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openWorld(page, workspace);
+  const endpoint = new URL("./api/project/scenes/willow-bank/", page.url()).href;
+  const geometry = await page.request.put(`${endpoint}blockout`, {
+    data: {
+      baseRevision: (await snapshot(page)).revision,
+      blockout: {
+        profile: "top-down",
+        terrain: [{ kind: "blocked", x: 7, y: 5, width: 3, height: 2 }],
+        elements: [{ id: "player-start", kind: "player-spawn", x: 1, y: 2, width: 1, height: 1 }],
+      },
+    },
+  });
+  await expect(geometry).toBeOK();
+  const cell = (tile, x) => ({ tile, x, y: 3, width: 1, height: 1 });
+  const ground = { id: "ground", name: "Ground", tiles: [{ ...cell("floor", 2), width: 4 }] };
+  const details = {
+    id: "details",
+    name: "Details",
+    tiles: [cell("wall", 2), cell("rug", 3), cell("doorway", 5)],
+  };
+  await expect(
+    await page.request.put(`${endpoint}artwork`, {
+      data: { baseRevision: (await geometry.json()).revision, layers: [ground, details] },
+    }),
+  ).toBeOK();
+  const starting = await snapshot(page);
+  const original = starting.project.scenes[0];
+  await page.reload();
+  await openWillowArtwork(page, "wall");
+  await page.getByLabel("Artwork layer").selectOption("details");
+  const canvas = page.getByLabel("Artwork canvas");
+  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  const saveArtwork = page.getByRole("button", { name: "Save artwork", exact: true });
+  const tool = page.getByRole("button", { name: "Select and move", exact: true });
+  const pixels = await page.evaluate(async () => {
+    const ctx = document.createElement("canvas").getContext("2d");
+    const colors = [];
+    for (const tile of ["floor", "wall", "rug", "doorway"]) {
+      const image = new Image();
+      image.src = `/starter/${tile}.png`;
+      await image.decode();
+      ctx.clearRect(0, 0, 8, 8);
+      ctx.drawImage(image, 0, 0);
+      colors.push(Array.from(ctx.getImageData(4, 4, 1, 1).data));
+    }
+    return colors;
+  });
+  const [floor, wall, rug, doorway] = pixels;
+  expect(new Set(pixels.map((pixel) => pixel.join(","))).size).toBe(4);
+  const before = [wall, rug, floor, doorway];
+  const moved = [floor, wall, rug, doorway];
+  const readRowAt = (y) =>
+    canvas.evaluate((node, row) => {
+      const plane = node.parentElement;
+      const viewport = plane.parentElement;
+      const size = plane.offsetWidth / 20;
+      const ctx = node.getContext("2d");
+      return Array.from({ length: 4 }, (_, index) =>
+        Array.from(
+          ctx.getImageData(
+            (index + 2.5) * size - viewport.scrollLeft,
+            (row + 0.5) * size - viewport.scrollTop,
+            1,
+            1,
+          ).data,
+        ),
+      );
+    }, y);
+  const readRow = () => readRowAt(3);
+  await expect.poll(readRow).toEqual(before);
+  await tool.click();
+  await expect(tool).toHaveAttribute("aria-pressed", "true");
+  await stroke(page, 2, 3, 3, 3);
+  await page.mouse.up();
+  await expect(undo).toBeDisabled();
+
+  await page.getByRole("button", { name: "World map", exact: true }).click();
+  await openWillowArtwork(page, "wall");
+  await tool.click();
+
+  await stroke(page, 2, 3, 4, 3);
+  await page.mouse.up();
+  await expect(page.getByRole("alert")).toContainText("overlaps another tile region on this layer");
+  await expect.poll(readRow).toEqual(before);
+  await expect(undo).toBeDisabled();
+  await expect(saveArtwork).toBeDisabled();
+
+  await stroke(page, 2, 3, 3, 3);
+  await expect.poll(readRow).toEqual(moved);
+  await expect(undo).toBeDisabled();
+  await page.mouse.up();
+  await expect(undo).toBeEnabled();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await canvas.press("Control+z");
+  await expect.poll(readRow).toEqual(before);
+  await expect(undo).toBeDisabled();
+  await expect(saveArtwork).toBeDisabled();
+  await canvas.press("Control+Shift+z");
+  await expect.poll(readRow).toEqual(moved);
+  expect(await snapshot(page)).toEqual(starting);
+  await saveArtwork.click();
+  await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+
+  await page.reload();
+  await openWillowArtwork(page, "wall");
+  await expect.poll(readRow).toEqual(moved);
+  const reopened = (await snapshot(page)).project.scenes[0];
+  expect(reopened.tileLayers).toEqual([
+    original.tileLayers[0],
+    { ...original.tileLayers[1], tiles: [cell("wall", 3), cell("rug", 4), cell("doorway", 5)] },
+  ]);
+  expect(reopened.blockout).toEqual(original.blockout);
+  expect(reopened.actors).toEqual(original.actors);
+
+  await canvas.press("v");
+  await expect(tool).toHaveAttribute("aria-pressed", "true");
+  const start = await tilePoint(page, 3, 3);
+  await page.mouse.click(start.x, start.y);
+  await expect(canvas).toBeFocused();
+  await canvas.press("Enter");
+  await canvas.press("ArrowRight");
+  await canvas.press("Enter");
+  await canvas.press("Shift+ArrowLeft");
+  await expect.poll(readRow).toEqual(before);
+  await canvas.press("Control+z");
+  await expect.poll(readRow).toEqual(moved);
+  await expect(saveArtwork).toBeDisabled();
+
+  // The selection must follow Undo back to the two tiles on columns 3 and 4.
+  await canvas.press("Shift+ArrowDown");
+  await expect.poll(readRow).toEqual([floor, floor, floor, doorway]);
+  await expect.poll(async () => (await readRowAt(4)).slice(1, 3)).toEqual([wall, rug]);
+  await canvas.press("Control+z");
+  await expect.poll(readRow).toEqual(moved);
+  await canvas.press("Control+Shift+z");
+  await expect.poll(readRow).toEqual([floor, floor, floor, doorway]);
+  // Redo must move the selection down again too, so both tiles can return together.
+  await canvas.press("Shift+ArrowUp");
+  await expect.poll(readRow).toEqual(moved);
+  await expect(saveArtwork).toBeDisabled();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(tool).toBeVisible();
+  expect(
+    await tool.evaluate(
+      (button) =>
+        button.getBoundingClientRect().right <=
+        button.closest(".scene-desk").getBoundingClientRect().right,
+    ),
+  ).toBe(true);
+});
+
 async function openWillowArtwork(page, tile) {
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
   await page.getByRole("button", { name: "Artwork", exact: true }).click();

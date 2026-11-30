@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { decode, SceneDocument, Workspace } from "../.local/test-js/model.js";
 import { sceneMetrics } from "../.local/test-js/scene-metrics.js";
+import { moveTileRegions } from "../.local/test-js/tile-move.js";
 
 const temp = mkdtempSync(join(tmpdir(), "cartquilt-contract-"));
 let response;
@@ -18,6 +19,21 @@ try {
 } finally {
   rmSync(temp, { recursive: true, force: true });
 }
+
+test("moving part of a tile region retains every cell outside the selection", () => {
+  const tile = (x, y, width, height) => ({ tile: "wall", x, y, width, height });
+  const tiles = [tile(1, 1, 4, 4)];
+  const scene = { width: 10, height: 8 };
+  const selection = { x: 2, y: 2, width: 2, height: 2 };
+  assert.equal(moveTileRegions(tiles, scene, selection, selection), tiles);
+  assert.deepEqual(moveTileRegions(tiles, scene, selection, { x: 7, y: 2 }), [
+    tile(1, 1, 4, 1),
+    tile(1, 4, 4, 1),
+    tile(1, 2, 1, 2),
+    tile(4, 2, 1, 2),
+    tile(7, 2, 2, 2),
+  ]);
+});
 
 test("queued artwork edits retain their submission order and failures leave history intact", () => {
   const doc = new SceneDocument(decode(response).project.scenes[0]);
