@@ -1,4 +1,4 @@
-import { cp, mkdir, readFile } from "node:fs/promises";
+import { cp, mkdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "./fixtures.mjs";
@@ -973,4 +973,102 @@ test("paints and undoes a project tile stroke without changing saved blockout or
   await expect.poll(readStroke).toEqual(painted);
   await expect(saveArtwork).toBeDisabled();
   expect(await snapshot(page)).toEqual(saved);
+});
+
+async function openWillowArtwork(page, tile) {
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  await page.getByRole("button", { name: "Artwork", exact: true }).click();
+  await page.getByLabel("Project tile").selectOption(tile);
+  await page.locator(".scene-tile-swatch").evaluate((image) => image.decode());
+}
+
+test("rejects new cells for a removed tile and retains the existing references", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace);
+  const tiles = join(workspace.folder, "threadvale", "assets", "tiles");
+  await mkdir(tiles, { recursive: true });
+  const path = join(tiles, "mosaic.png");
+  await cp(fileURLToPath(new URL("../../web/static/starter/floor.png", import.meta.url)), path);
+
+  const endpoint = new URL("./api/project/scenes/willow-bank/artwork", page.url()).href;
+  const oldTile = { tile: "tile:mosaic.png", x: 2, y: 3, width: 1, height: 1 };
+  const layer = { id: "ground", name: "Ground", tiles: [oldTile] };
+  await expect(
+    await page.request.put(endpoint, {
+      data: { baseRevision: (await snapshot(page)).revision, layers: [layer] },
+    }),
+  ).toBeOK();
+  const before = await snapshot(page);
+  await page.reload();
+  await openWillowArtwork(page, oldTile.tile);
+  await rm(path);
+
+  await stroke(page, 3, 3, 5, 3);
+  await page.mouse.up();
+  const saveArtwork = page.getByRole("button", { name: "Save artwork" });
+  await saveArtwork.click();
+  await expect(page.getByRole("alert")).toContainText("the artwork file is unavailable");
+  await expect(page.getByText("Unsaved artwork", { exact: true })).toBeVisible();
+  await expect(saveArtwork).toBeEnabled();
+  expect(await snapshot(page)).toEqual(before);
+
+  await page.getByLabel("Artwork canvas").press("Control+z");
+  await expect(saveArtwork).toBeDisabled();
+  await page.getByLabel("Project tile").selectOption("wall");
+  await stroke(page, 3, 3, 5, 3);
+  await page.mouse.up();
+  await saveArtwork.click();
+  await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+  expect((await snapshot(page)).project.scenes[0].tileLayers).toEqual([
+    { ...layer, tiles: [oldTile, { tile: "wall", x: 3, y: 3, width: 3, height: 1 }] },
+  ]);
+});
+
+test("shows saved and draft artwork separately after a conflict without writing either", async ({
+  page,
+  context,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await openWorld(page, workspace);
+  const endpoint = new URL("./api/project/scenes/willow-bank/artwork", page.url()).href;
+  const layer = { id: "ground", name: "Ground", tiles: [] };
+  await expect(
+    await page.request.put(endpoint, {
+      data: { baseRevision: (await snapshot(page)).revision, layers: [layer] },
+    }),
+  ).toBeOK();
+  await page.reload();
+  const other = await context.newPage();
+  await other.goto(page.url());
+
+  await openWillowArtwork(page, "floor");
+  await stroke(page, 2, 3, 4, 3);
+  await page.mouse.up();
+  await openWillowArtwork(other, "wall");
+  await stroke(other, 6, 3, 8, 3);
+  await other.mouse.up();
+  await other.getByRole("button", { name: "Save artwork" }).click();
+  await expect(other.getByText("Artwork saved", { exact: true })).toBeVisible();
+  const external = await snapshot(other);
+
+  const saveArtwork = page.getByRole("button", { name: "Save artwork" });
+  await saveArtwork.click();
+  await expect(page.getByRole("alert")).toContainText("Another writer saved this artwork.");
+  const compare = page.getByText("Review latest artwork", { exact: true });
+  await compare.focus();
+  await expect(compare).toBeFocused();
+  await compare.press("Enter");
+  const latest = page.locator("figure").filter({ hasText: "Latest saved artwork" });
+  const draft = page.locator("figure").filter({ hasText: "Your artwork draft" });
+  await expect(latest.locator("[data-tile=wall]")).toHaveAttribute("style", /left: 30%/);
+  await expect(draft.locator("[data-tile=floor]")).toHaveAttribute("style", /left: 10%/);
+  await expect(latest.locator("[data-tile=floor]")).toHaveCount(0);
+  await expect(draft.locator("[data-tile=wall]")).toHaveCount(0);
+  await expect(latest.getByRole("listitem")).toHaveText("Ground");
+  await expect(draft.getByRole("listitem")).toHaveText("Ground");
+  await expect(page.getByText("Unsaved artwork", { exact: true })).toBeVisible();
+  expect(await snapshot(page)).toEqual(external);
 });

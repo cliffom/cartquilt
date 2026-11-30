@@ -171,3 +171,47 @@ func TestWorkbenchArtworkRestoreResolvesNewTilesAndAdvancesRevision(t *testing.T
 		t.Fatalf("old artwork revision can still write: %v", err)
 	}
 }
+
+func TestMissingTileMayRetainOnlyItsPreviouslySavedCells(t *testing.T) {
+	created, err := Create(CreateInput{Name: "Room", Path: filepath.Join(t.TempDir(), "room")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	room, err := AddScene(created.Path, AddSceneInput{BaseRevision: created.Revision, Name: "Room", Width: 6, Height: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	missing := func(x, width int) PaintedTile {
+		return PaintedTile{Tile: "tile:missing.png", TileArea: TileArea{Point{x, 1}, width, 1}}
+	}
+	layer := func(id string, tiles ...PaintedTile) TileLayer {
+		return TileLayer{ID: id, Name: id, Tiles: tiles}
+	}
+	seeded, err := RestoreArtwork(created.Path, room.SceneID, RestoreArtworkInput{
+		BaseRevision: room.Revision,
+		Layers:       []TileLayer{layer("ground", missing(1, 1), missing(2, 2))},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, candidate := range []TileLayer{
+		layer("ground", missing(1, 4)),
+		layer("ground", missing(2, 3)),
+		layer("details", missing(1, 3)),
+	} {
+		_, err := RestoreArtwork(created.Path, room.SceneID, RestoreArtworkInput{
+			BaseRevision: seeded.Revision, AdvanceRevision: true, Layers: []TileLayer{candidate},
+		})
+		if !errors.Is(err, ErrInvalidInput) {
+			t.Fatalf("new coverage for missing tile on %q: %v", candidate.ID, err)
+		}
+	}
+	updated, err := RestoreArtwork(created.Path, room.SceneID, RestoreArtworkInput{
+		BaseRevision: seeded.Revision, AdvanceRevision: true,
+		Layers: []TileLayer{layer("ground", missing(1, 3))},
+	})
+	if err != nil || !slices.Equal(updated.Project.Scenes[0].TileLayers[0].Tiles, []PaintedTile{missing(1, 3)}) {
+		t.Fatalf("compacting unchanged missing tile coverage: %+v, %v", updated, err)
+	}
+}

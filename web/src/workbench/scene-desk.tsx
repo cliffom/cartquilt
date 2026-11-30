@@ -313,12 +313,20 @@ export function SceneDesk({
         </span>
         <span id="blockout-keys">Arrow keys select a tile. Enter applies the brush.</span>
         {error && <p role="alert">{error}</p>}
-        {conflict?.target === "blockout" && (
-          <details className="blockout-comparison">
-            <summary>Review latest blockout</summary>
-            <div className="blockout-comparison-grid">
-              <BlockoutComparison label="Latest saved blockout" scene={conflict.scene} />
-              <BlockoutComparison label="Your blockout draft" scene={doc.scene} />
+        {conflict?.target === target && (
+          <details className="scene-comparison">
+            <summary>Review latest {label}</summary>
+            <div className="scene-comparison-grid">
+              <SceneLayerComparison
+                label={`Latest saved ${label}`}
+                scene={conflict.scene}
+                target={target}
+              />
+              <SceneLayerComparison
+                label={`Your ${label} draft`}
+                scene={doc.scene}
+                target={target}
+              />
             </div>
           </details>
         )}
@@ -327,17 +335,47 @@ export function SceneDesk({
   );
 }
 
-function BlockoutComparison({ label, scene }: { label: string; scene: Scene }) {
+function SceneLayerComparison({
+  label,
+  scene,
+  target,
+}: {
+  label: string;
+  scene: Scene;
+  target: SceneLayer;
+}) {
+  const blockout = target === "blockout";
   return (
     <figure>
       <figcaption>{label}</figcaption>
       <SceneImage
-        scene={{ ...scene, art: "", tileLayers: [], actors: [], entrances: [], exits: [] }}
+        scene={{
+          ...scene,
+          art: "",
+          blockout: blockout ? scene.blockout : { ...scene.blockout, terrain: [], elements: [] },
+          tileLayers: blockout ? [] : scene.tileLayers,
+          actors: [],
+          entrances: [],
+          exits: [],
+        }}
       />
-      <div>
-        {scene.blockout.terrain.length} terrain regions · {scene.blockout.elements.length} markers
-        and guides
-      </div>
+      {blockout ? (
+        <div>
+          {scene.blockout.terrain.length} terrain regions · {scene.blockout.elements.length} markers
+          and guides
+        </div>
+      ) : scene.tileLayers.length ? (
+        <ul className="scene-comparison-layers" aria-label="Artwork layers">
+          {scene.tileLayers.map((layer) => (
+            <li key={layer.id}>
+              {layer.name}
+              {layer.hidden ? " (hidden)" : ""}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div>No artwork layers</div>
+      )}
     </figure>
   );
 }

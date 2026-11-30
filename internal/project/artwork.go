@@ -126,32 +126,73 @@ func moveSelectedTiles(scene Scene, layer TileLayer, edit ArtworkEdit) ([]Painte
 	return result, nil
 }
 
+// A missing asset can remain in its saved cells on the same layer. New coverage requires a live asset.
+func validateNewTileCoverage(path string, current Project, scene Scene, layers []TileLayer) error {
+	previous := make(map[string][]PaintedTile, len(scene.TileLayers))
+	for _, layer := range scene.TileLayers {
+		previous[layer.ID] = layer.Tiles
+	}
+	resolved := make(map[string]error)
+	for _, layer := range layers {
+		regions := previous[layer.ID]
+		unchanged := make(map[PaintedTile]bool, len(regions))
+		for _, region := range regions {
+			unchanged[region] = true
+		}
+		var previousCells []string
+		for _, region := range layer.Tiles {
+			if unchanged[region] {
+				continue
+			}
+			err, checked := resolved[region.Tile]
+			if !checked {
+				_, err = resolveArtworkAsset(path, current, "tile", region.Tile)
+				resolved[region.Tile] = err
+			}
+			if err == nil {
+				continue
+			}
+			if len(regions) == 0 {
+				return err
+			}
+			if previousCells == nil {
+				previousCells = make([]string, scene.Width*scene.Height)
+				for _, saved := range regions {
+					for y := saved.Y; y < saved.Y+saved.Height; y++ {
+						for x := saved.X; x < saved.X+saved.Width; x++ {
+							previousCells[y*scene.Width+x] = saved.Tile
+						}
+					}
+				}
+			}
+			for y := region.Y; y < region.Y+region.Height; y++ {
+				for x := region.X; x < region.X+region.Width; x++ {
+					if previousCells[y*scene.Width+x] != region.Tile {
+						return err
+					}
+				}
+			}
+		}
+	}
+	return nil
+}
+
 func editTileLayers(path string, current Project, scene Scene, edit ArtworkEdit) ([]TileLayer, error) {
 	if edit.Op == "restore-layers" {
 		if edit.restoreLayers == nil {
 			return nil, artworkError("provide the tile layers to restore")
 		}
+		candidate := scene
+		candidate.TileLayers = edit.restoreLayers
+		if err := validateTileLayers(candidate); err != nil {
+			return nil, err
+		}
 		if edit.advanceRevision {
-			// Existing references can survive an unavailable asset. Resolve each newly used tile.
-			known := make(map[string]bool)
-			for _, layer := range scene.TileLayers {
-				for _, region := range layer.Tiles {
-					known[region.Tile] = true
-				}
-			}
-			for _, layer := range edit.restoreLayers {
-				for _, region := range layer.Tiles {
-					if !known[region.Tile] {
-						if _, err := resolveArtworkAsset(path, current, "tile", region.Tile); err != nil {
-							return nil, err
-						}
-						known[region.Tile] = true
-					}
-				}
+			if err := validateNewTileCoverage(path, current, scene, candidate.TileLayers); err != nil {
+				return nil, err
 			}
 		}
-		scene.TileLayers = edit.restoreLayers
-		return scene.TileLayers, validateTileLayers(scene)
+		return candidate.TileLayers, nil
 	}
 	layers := scene.TileLayers
 	if edit.Op == "add-layer" {

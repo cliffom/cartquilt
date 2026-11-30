@@ -132,7 +132,7 @@ Save blockout submits the current layer and project revision to the existing blo
 
 **Implemented for review · Architecture and interaction · 2026-11-29 · R4 first slice.** The Scene desk can switch between Blockout and Artwork. In Artwork, choose a tile from the project catalog and a visible layer. The viewport previews the stroke in layer order at integer zoom, with transparent tile pixels showing the underlying scene. One completed stroke adds one entry to the shared SceneDocument history.
 
-Artwork saves write the existing tile layer representation through the revision-checked artwork restore endpoint. Blockout and artwork have independent draft baselines, and saving one preserves the other's working draft. Workbench artwork saves request a fresh revision so a delayed write cannot revive after Undo and Save. The saved blockout and actor records are outside the artwork write.
+Artwork saves write the existing tile layer representation through the revision-checked artwork restore endpoint. Blockout and artwork have independent draft baselines, and saving one preserves the other's working draft. Workbench artwork saves request a fresh revision so a delayed write cannot revive after Undo and Save. The saved blockout and actor records are outside the artwork write. An unavailable tile can retain its existing cells on the same layer. New cells require an available asset. An artwork save conflict keeps the working draft and displays it alongside the latest saved artwork.
 
 ### Historical decisions due before dependent work (POC milestone references)
 
