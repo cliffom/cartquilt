@@ -5,6 +5,7 @@ import {
   type ArtworkHistoryEdit,
   type ArtworkMove,
   type ActorHistoryEdit,
+  type SpritePlacement,
   isArtworkReference,
   type TileLayer,
 } from "./artwork-model.js";
@@ -35,6 +36,17 @@ export type Actor = Point & {
   width: number;
   height: number;
 };
+export function matchesSpritePlacement(actor: Actor | undefined, edit: SpritePlacement) {
+  return (
+    !!actor &&
+    actor.id === edit.actorId &&
+    (edit.expectedActor
+      ? JSON.stringify(actor) === JSON.stringify(edit.expectedActor)
+      : actor.sprite === edit.sprite &&
+        actor.x === edit.area.x * pixelsPerTile &&
+        actor.y === edit.area.y * pixelsPerTile)
+  );
+}
 export type Entrance = Point & { id: string; name: string };
 export type Exit = Entrance & {
   width: number;
@@ -358,12 +370,37 @@ export class SceneDocument {
   beginActorHistoryWrite(edit: ActorHistoryEdit, write: Omit<ActorHistoryWrite, "order">) {
     const pending = { ...write, order: this.nextHistoryOrder++ };
     this.pendingActorHistory.set(edit, pending);
+    if (edit.op === "place-sprite") this.recordHistory({ artwork: edit }, pending.order);
     return pending;
+  }
+  pendingSpritePlacement(match: (edit: SpritePlacement) => boolean) {
+    for (const entry of this.past) {
+      if ("artwork" in entry && entry.artwork?.op === "place-sprite" && match(entry.artwork))
+        return entry.artwork;
+    }
+  }
+  finishSpritePlacement(
+    edit: SpritePlacement,
+    outcome: "unconfirmed" | "rejected" | ActorHistoryEdit,
+    branch: boolean,
+  ) {
+    if (branch && outcome !== "rejected") this.branchHistory();
+    if (outcome === "unconfirmed") return;
+    const index = this.past.findIndex((entry) => "artwork" in entry && entry.artwork === edit);
+    const entry = this.past[index];
+    if (!entry || !("artwork" in entry)) return;
+    if (outcome === "rejected") this.past.splice(index, 1);
+    else entry.artwork = outcome;
+    this.pendingActorHistory.delete(edit);
   }
   acceptInspectorActorMove(before: Actor, after: Actor) {
     for (const entry of [...this.past, ...this.future]) {
       if (!("artwork" in entry)) continue;
       const edit = entry.artwork;
+      if (edit?.op === "place-sprite") {
+        if (matchesSpritePlacement(before, edit)) edit.expectedActor = after;
+        continue;
+      }
       if (
         edit?.op !== "remove-actor" &&
         !(edit?.op === "restore-actor" && this.pendingActorHistory.has(edit))

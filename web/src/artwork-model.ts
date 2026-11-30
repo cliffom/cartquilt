@@ -33,9 +33,13 @@ export type ArtworkEdit =
   | { op: "restore-actor"; actorRecord: string; actorIndex: number; position?: Point };
 
 export type ArtworkMove = Extract<ArtworkEdit, { op: "move-tiles" | "move-actor" }>;
-export type ActorHistoryEdit = Extract<ArtworkEdit, { op: "remove-actor" | "restore-actor" }> & {
+export type SpritePlacement = Extract<ArtworkEdit, { op: "place-sprite" }> & {
+  actorId: string;
   expectedActor?: Actor;
 };
+export type ActorHistoryEdit =
+  | SpritePlacement
+  | (Extract<ArtworkEdit, { op: "remove-actor" | "restore-actor" }> & { expectedActor?: Actor });
 export type ArtworkHistoryEdit =
   | ArtworkMove
   | ActorHistoryEdit

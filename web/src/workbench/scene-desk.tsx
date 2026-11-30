@@ -125,10 +125,16 @@ export function SceneDesk({
       return;
     }
     setError("");
+    const pending = doc.pendingSpritePlacement(
+      ({ sprite: id, area }) => id === sprite.id && area.x === point.x && area.y === point.y,
+    );
     setPlacement((current) =>
       current?.point.x === point.x && current.point.y === point.y
         ? current
-        : { point, actorId: `actor-${crypto.randomUUID().replaceAll("-", "")}` },
+        : {
+            point,
+            actorId: pending?.actorId ?? `actor-${crypto.randomUUID().replaceAll("-", "")}`,
+          },
     );
   }
   function cancelPlacement() {
@@ -148,7 +154,8 @@ export function SceneDesk({
     try {
       const outcome = await saveSceneActorEdit(workspace, sceneId, edit, direction);
       setSaved("sprites");
-      if (edit.op === "place-sprite") setPlacement(undefined);
+      if (edit.op === "place-sprite")
+        setPlacement((current) => (current?.actorId === edit.actorId ? undefined : current));
       if (outcome === "placement-changed")
         setError("This sprite was saved and then changed on disk. Its saved actor was kept.");
       setReviewActorSave(false);
@@ -156,7 +163,13 @@ export function SceneDesk({
     } catch (err) {
       setError(`Could not ${direction ?? "save sprite"}. ${(err as Error).message}`);
       setReviewActorSave(err instanceof RevisionConflict || err instanceof TypeError);
-      if (err instanceof ActorHistoryConflict && direction && edit.op !== "place-sprite") {
+      if (
+        edit.op === "place-sprite" &&
+        direction === "undo" &&
+        !doc.pendingSpritePlacement(({ actorId }) => actorId === edit.actorId)
+      )
+        setPlacement((current) => (current?.actorId === edit.actorId ? undefined : current));
+      if (err instanceof ActorHistoryConflict && direction) {
         setBlockedHistory({ direction, edit });
         changed();
       }
@@ -169,6 +182,8 @@ export function SceneDesk({
     if (inFlight.current || activeStroke.current || !doc.skipActorHistory(direction, edit)) return;
     setBlockedHistory(undefined);
     setError("");
+    if (edit.op === "place-sprite")
+      setPlacement((current) => (current?.actorId === edit.actorId ? undefined : current));
     changed();
     requestAnimationFrame(() => {
       const toolbar = historyToolbar.current;
@@ -196,12 +211,21 @@ export function SceneDesk({
   }
   function history(direction: HistoryDirection) {
     if (inFlight.current || activeStroke.current) return;
-    if (target === "sprites" && spritePreview) {
+    if (
+      target === "sprites" &&
+      spritePreview &&
+      (direction === "redo" ||
+        !doc.pendingSpritePlacement(({ actorId }) => actorId === spritePreview.actorId))
+    ) {
       if (direction === "undo") cancelPlacement();
       return;
     }
     const edit = doc.artworkHistory(direction);
-    if (edit?.op === "remove-actor" || edit?.op === "restore-actor") {
+    if (
+      edit?.op === "remove-actor" ||
+      edit?.op === "restore-actor" ||
+      edit?.op === "place-sprite"
+    ) {
       void changeActor(edit, direction);
       return;
     }
