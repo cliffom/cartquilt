@@ -1,6 +1,7 @@
 import { cp, mkdir, readFile, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
+import { unzipSync } from "fflate";
 import { expect, test } from "./fixtures.mjs";
 
 async function openWorld(page, workspace) {
@@ -1950,6 +1951,163 @@ test("reviews latest after a stale sprite save and keeps the preview available t
     ...renamed.project.scenes[0],
     actors: [...renamed.project.scenes[0].actors, actor],
   });
+});
+
+test("exports the last saved workbench scene to a Tiled ZIP and keeps the current draft", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace);
+  const sceneId = "willow-bank";
+  const endpoint = new URL(`./api/project/scenes/${sceneId}/`, page.url()).href;
+  const blockout = {
+    profile: "top-down",
+    terrain: [{ kind: "blocked", x: 7, y: 5, width: 3, height: 2 }],
+    elements: [{ id: "player-start", kind: "player-spawn", x: 1, y: 2, width: 1, height: 1 }],
+  };
+  await expect(
+    await page.request.put(`${endpoint}blockout`, {
+      data: { baseRevision: (await snapshot(page)).revision, blockout },
+    }),
+  ).toBeOK();
+  await page.reload();
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  const artwork = page.getByRole("button", { name: "Artwork", exact: true });
+  const saveArtwork = page.getByRole("button", { name: "Save artwork", exact: true });
+  const tile = page.getByLabel("Project tile");
+  async function clickTile(x, y) {
+    const point = await tilePoint(page, x, y);
+    await page.mouse.click(point.x, point.y);
+  }
+  await artwork.click();
+  await page.getByRole("button", { name: "Add artwork layer", exact: true }).click();
+  await tile.selectOption("floor");
+  await clickTile(2, 3);
+  await saveArtwork.click();
+  await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Sprites", exact: true }).click();
+  await page.getByLabel("Project sprite").selectOption("starter:courier");
+  await clickTile(6, 5);
+  await page.getByRole("button", { name: "Save sprite", exact: true }).click();
+  await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+  const saved = await snapshot(page);
+  const scene = saved.project.scenes.find(({ id }) => id === sceneId);
+  const [layer] = scene.tileLayers;
+  const actor = scene.actors.find(({ sprite }) => sprite === "starter:courier");
+  expect(layer.tiles).toEqual([{ tile: "floor", x: 2, y: 3, width: 1, height: 1 }]);
+  expect(actor).toMatchObject({ x: 48, y: 40, width: 12, height: 16 });
+
+  await artwork.click();
+  await tile.selectOption("rug");
+  await clickTile(4, 3);
+  const unsaved = page.getByText("Unsaved artwork", { exact: true });
+  await expect(unsaved).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const exportButton = page.getByRole("button", { name: "Export scene to Tiled", exact: true });
+  await expect(exportButton).toHaveAccessibleDescription("Uses the last saved scene.");
+  await expect(exportButton).toBeVisible();
+  expect(
+    await exportButton.evaluate((button) => {
+      const { right, left } = button.getBoundingClientRect();
+      const pane = button.closest(".scene-desk").getBoundingClientRect();
+      return left >= pane.left && right <= pane.right;
+    }),
+  ).toBe(true);
+
+  const sceneURL = page.url();
+  await page.route(
+    `${endpoint}tiled`,
+    (route) => route.fulfill({ status: 503, body: "Export temporarily unavailable." }),
+    { times: 1 },
+  );
+  await exportButton.press("Enter");
+  await expect(page.getByRole("alert")).toHaveText(
+    "Could not export to Tiled. Export temporarily unavailable.",
+  );
+  await expect(exportButton).toBeFocused();
+  await expect(unsaved).toBeVisible();
+  await expect(page).toHaveURL(sceneURL);
+
+  const downloading = page.waitForEvent("download");
+  await exportButton.press("Enter");
+  const download = await downloading;
+  expect(download.suggestedFilename()).toBe("willow-bank-tiled.zip");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(exportButton).toBeFocused();
+  const archive = unzipSync(await readFile(await download.path()));
+  const readEntry = (path) => {
+    expect(archive[path], `${path} should exist in the export`).toBeDefined();
+    return Buffer.from(archive[path]);
+  };
+  const readJSON = (path) => JSON.parse(readEntry(path).toString("utf8"));
+  const checkImage = (path) => {
+    expect(readEntry(path).subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+  };
+  const property = (record, name) => record.properties?.find((item) => item.name === name)?.value;
+  const map = readJSON("willow-bank.tmj");
+  expect(map).toMatchObject({ type: "map", width: 20, height: 14, tilewidth: 8, tileheight: 8 });
+  expect(property(map, "cartquiltSceneId")).toBe(sceneId);
+  expect(property(map, "cartquiltRevision")).toBe(saved.revision);
+  const assetsByGid = new Map();
+  expect(map.tilesets).toHaveLength(1);
+  for (const { firstgid, source } of map.tilesets) {
+    const tileset = readJSON(source);
+    expect(tileset.type).toBe("tileset");
+    for (const asset of tileset.tiles) {
+      checkImage(posix.join(posix.dirname(source), asset.image));
+      assetsByGid.set(firstgid + asset.id, property(asset, "cartquiltAssetId"));
+    }
+  }
+  for (const layer of map.layers.filter(({ type }) => type === "imagelayer"))
+    checkImage(layer.image);
+
+  const painted = map.layers.find((item) => property(item, "cartquiltLayerId") === layer.id);
+  expect(painted).toMatchObject({ name: "Artwork", type: "tilelayer", width: 20, height: 14 });
+  expect(assetsByGid.get(painted.data[3 * map.width + 2])).toBe("floor");
+  expect(painted.data.filter(Boolean)).toHaveLength(1);
+  expect(painted.data[3 * map.width + 4]).toBe(0);
+  const geometry = map.layers.find(({ name }) => name === "Blockout");
+  expect(geometry.objects).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        type: "terrain",
+        name: "blocked",
+        x: 56,
+        y: 40,
+        width: 24,
+        height: 16,
+      }),
+      expect.objectContaining({ type: "blockout", x: 8, y: 16, width: 8, height: 8 }),
+    ]),
+  );
+  expect(
+    property(
+      geometry.objects.find(({ type }) => type === "blockout"),
+      "cartquiltId",
+    ),
+  ).toBe("player-start");
+  const actors = map.layers.find(({ name }) => name === "Actors");
+  const exportedActor = actors.objects.find((item) => property(item, "cartquiltId") === actor.id);
+  expect(exportedActor).toMatchObject({ type: "actor", x: 48, y: 40, width: 12, height: 16 });
+  expect(assetsByGid.get(exportedActor.gid)).toBe("starter:courier");
+  expect(actors.objects.map((item) => property(item, "cartquiltId"))).toEqual(
+    scene.actors.map(({ id }) => id),
+  );
+
+  await expect(page).toHaveURL(sceneURL);
+  await expect(unsaved).toBeVisible();
+  expect(await snapshot(page)).toEqual(saved);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(saveArtwork).toBeDisabled();
+  await page.getByRole("button", { name: "Redo", exact: true }).click();
+  await expect(unsaved).toBeVisible();
+  await saveArtwork.click();
+  await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+  const updated = (await snapshot(page)).project.scenes.find(({ id }) => id === sceneId);
+  expect(updated.tileLayers).toEqual([
+    { ...layer, tiles: [...layer.tiles, { tile: "rug", x: 4, y: 3, width: 1, height: 1 }] },
+  ]);
 });
 
 async function openWillowArtwork(page, tile) {
