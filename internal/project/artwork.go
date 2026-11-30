@@ -134,14 +134,17 @@ func moveSelectedTiles(scene Scene, layer TileLayer, edit ArtworkEdit) ([]Painte
 }
 
 // A missing asset can remain in its saved cells on the same layer. New coverage requires a live asset.
-func validateNewTileCoverage(path string, current Project, scene Scene, layers []TileLayer) error {
+func validateNewTileCoverage(path string, current Project, scene Scene, layers []TileLayer, deletedTiles map[string][]PaintedTile) error {
 	previous := make(map[string][]PaintedTile, len(scene.TileLayers))
 	for _, layer := range scene.TileLayers {
 		previous[layer.ID] = layer.Tiles
 	}
 	resolved := make(map[string]error)
 	for _, layer := range layers {
-		regions := previous[layer.ID]
+		regions, live := previous[layer.ID]
+		if !live {
+			regions = deletedTiles[layer.ID]
+		}
 		unchanged := make(map[PaintedTile]bool, len(regions))
 		for _, region := range regions {
 			unchanged[region] = true
@@ -165,6 +168,9 @@ func validateNewTileCoverage(path string, current Project, scene Scene, layers [
 			if previousCells == nil {
 				previousCells = make([]string, scene.Width*scene.Height)
 				for _, saved := range regions {
+					if !saved.inBounds(scene) {
+						continue
+					}
 					for y := saved.Y; y < saved.Y+saved.Height; y++ {
 						for x := saved.X; x < saved.X+saved.Width; x++ {
 							previousCells[y*scene.Width+x] = saved.Tile
@@ -194,14 +200,9 @@ func editTileLayers(path string, current Project, scene Scene, edit ArtworkEdit)
 		if err := validateTileLayers(candidate); err != nil {
 			return nil, err
 		}
-		if edit.advanceRevision {
-			if err := validateNewTileCoverage(path, current, scene, candidate.TileLayers); err != nil {
-				return nil, err
-			}
-		}
 		return candidate.TileLayers, nil
 	}
-	layers := scene.TileLayers
+	layers := slices.Clone(scene.TileLayers)
 	if edit.Op == "add-layer" {
 		name := strings.TrimSpace(edit.Name)
 		if name == "" {
@@ -391,6 +392,29 @@ type actorHistoryReceipt struct {
 
 const actorInsertionReceiptKey = "actorInsertionReceipt"
 const actorRemovalReceiptsKey = "actorRemovalReceipts"
+const deletedTileLayerTilesKey = "deletedTileLayerTiles"
+
+// Keep only the last saved coverage of a layer while its ID is absent. Restoring
+// that coverage may reuse missing assets, but new cells still need a live asset.
+func recordDeletedTileLayers(fields map[string]json.RawMessage, before, after []TileLayer, deleted map[string][]PaintedTile) error {
+	live := make(map[string]bool, len(after))
+	for _, layer := range after {
+		live[layer.ID] = true
+		delete(deleted, layer.ID)
+	}
+	for _, layer := range before {
+		if !live[layer.ID] && len(layer.Tiles) > 0 {
+			deleted[layer.ID] = layer.Tiles
+		}
+	}
+	if len(deleted) == 0 {
+		delete(fields, deletedTileLayerTilesKey)
+		return nil
+	}
+	var err error
+	fields[deletedTileLayerTilesKey], err = json.Marshal(deleted)
+	return err
+}
 
 var ErrActorRemovalChanged = errors.New("A different removal is in effect for this actor. The saved scene was kept.")
 
@@ -580,6 +604,23 @@ func applyArtwork(path, id, revision string, edit ArtworkEdit) (SceneResult, err
 		default:
 			layers, err := editTileLayers(path, current, scene, edit)
 			if err != nil {
+				return nil, "", err
+			}
+			var deletedTiles map[string][]PaintedTile
+			if raw := fields[deletedTileLayerTilesKey]; len(raw) > 0 {
+				if err := json.Unmarshal(raw, &deletedTiles); err != nil {
+					return nil, "", err
+				}
+			}
+			if deletedTiles == nil {
+				deletedTiles = make(map[string][]PaintedTile)
+			}
+			if edit.advanceRevision {
+				if err := validateNewTileCoverage(path, current, scene, layers, deletedTiles); err != nil {
+					return nil, "", err
+				}
+			}
+			if err := recordDeletedTileLayers(fields, scene.TileLayers, layers, deletedTiles); err != nil {
 				return nil, "", err
 			}
 			fields["tileLayers"], _ = json.Marshal(layers)

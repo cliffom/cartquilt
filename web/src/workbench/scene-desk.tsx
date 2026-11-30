@@ -5,11 +5,14 @@ import {
   ArrowUp,
   Download,
   Eraser,
+  Eye,
+  EyeOff,
   Move,
   Paintbrush,
   Pipette,
   Redo2,
   Save,
+  Trash2,
   Undo2,
 } from "lucide-react";
 import {
@@ -91,19 +94,22 @@ export function SceneDesk({
   const spritePreview = sprite && placement ? { asset: sprite, ...placement } : undefined;
   const label = target === "blockout" ? "blockout" : target === "sprites" ? "sprite" : "artwork";
   const selectedLayer = workspace.tileLayerSelections.get(sceneId);
+  const layers = doc.scene.tileLayers;
   const layer =
-    doc.scene.tileLayers.find((item) => item.id === selectedLayer && !item.hidden) ??
-    doc.scene.tileLayers.filter((item) => !item.hidden).at(-1);
-  const layerIndex = layer ? doc.scene.tileLayers.indexOf(layer) : -1;
-  const layerAbove = layer && doc.scene.tileLayers[layerIndex + 1];
-  const layerBelow = layer && doc.scene.tileLayers[layerIndex - 1];
+    layers.find((item) => item.id === selectedLayer) ??
+    layers.filter((item) => !item.hidden).at(-1) ??
+    layers.at(-1);
+  const editableLayer = layer?.hidden ? undefined : layer;
+  const layerIndex = layer ? layers.indexOf(layer) : -1;
+  const layerAbove = layer && layers[layerIndex + 1];
+  const layerBelow = layer && layers[layerIndex - 1];
   const brush =
     target === "blockout"
       ? { target, terrain: erase ? ("erase" as const) : terrain }
       : target === "tileLayers" &&
-          layer &&
+          editableLayer &&
           (artworkTool === "erase" || (artworkTool === "paint" && tile))
-        ? { target, layerId: layer.id, tile: artworkTool === "erase" ? undefined : tile }
+        ? { target, layerId: editableLayer.id, tile: artworkTool === "erase" ? undefined : tile }
         : undefined;
   const activeStroke = useRef(false);
   const saveAfterStroke = useRef(false);
@@ -126,8 +132,8 @@ export function SceneDesk({
 
   const tileAssets = [...library.values()].filter((asset) => asset.kind === "tile");
   const spriteAssets = [...library.values()].filter((asset) => asset.kind === "sprite");
-  const sampling = target === "tileLayers" && artworkTool === "sample" && !!layer;
-  const moving = target === "tileLayers" && artworkTool === "move" && layer;
+  const sampling = target === "tileLayers" && artworkTool === "sample" && !!editableLayer;
+  const moving = target === "tileLayers" && artworkTool === "move" && editableLayer;
   const areaSelection = workspace.tileAreaSelections.get(sceneId);
 
   function chooseArtworkTool(tool: ArtworkTool) {
@@ -137,8 +143,8 @@ export function SceneDesk({
   }
 
   function sampleTile(point: Point) {
-    if (inFlight.current || activeStroke.current || !layer) return;
-    const id = doc.sampleTile(layer.id, point);
+    if (inFlight.current || activeStroke.current || !editableLayer) return;
+    const id = doc.sampleTile(editableLayer.id, point);
     if (!id) {
       setSampleFeedback("There’s no tile on the active layer at this cell.");
       return;
@@ -206,6 +212,16 @@ export function SceneDesk({
       setError("");
       changed();
     }
+  }
+
+  function editLayer(op: "toggle-layer" | "remove-layer") {
+    if (saving || inFlight.current || activeStroke.current || !layer) return;
+    if (op === "remove-layer" && !window.confirm(`Delete the “${layer.name}” tile layer?`)) return;
+    workspace.tileLayerSelections.set(sceneId, layer.id);
+    doc.editTileLayer({ op, layerId: layer.id });
+    setError("");
+    setSampleFeedback("");
+    changed();
   }
 
   function commit({ cells, brush }: Stroke) {
@@ -414,7 +430,7 @@ export function SceneDesk({
           cancelPlacement();
         } else if (!e.metaKey && !e.ctrlKey && !e.altKey) {
           if (target === "blockout" && (key === "b" || key === "e")) setErase(key === "e");
-          if (target === "tileLayers" && layer) {
+          if (target === "tileLayers" && editableLayer) {
             if (key === "b") chooseArtworkTool("paint");
             if (key === "e") chooseArtworkTool("erase");
             if (key === "i") chooseArtworkTool("sample");
@@ -584,7 +600,7 @@ export function SceneDesk({
           <button
             type="button"
             aria-pressed={artworkTool === "paint"}
-            disabled={saving || !layer}
+            disabled={saving || !editableLayer}
             onClick={() => chooseArtworkTool("paint")}
             title="Brush (B)"
           >
@@ -594,7 +610,7 @@ export function SceneDesk({
           <button
             type="button"
             aria-pressed={artworkTool === "erase"}
-            disabled={saving || !layer}
+            disabled={saving || !editableLayer}
             onClick={() => chooseArtworkTool("erase")}
             title="Erase (E)"
           >
@@ -604,7 +620,7 @@ export function SceneDesk({
           <button
             type="button"
             aria-pressed={artworkTool === "sample"}
-            disabled={saving || !layer}
+            disabled={saving || !editableLayer}
             onClick={() => chooseArtworkTool("sample")}
             title="Sample tile (I)"
           >
@@ -614,7 +630,7 @@ export function SceneDesk({
           <button
             type="button"
             aria-pressed={artworkTool === "move"}
-            disabled={saving || !layer}
+            disabled={saving || !editableLayer}
             onClick={() => chooseArtworkTool("move")}
             title="Select and move (V)"
           >
@@ -634,10 +650,11 @@ export function SceneDesk({
                 changed();
               }}
             >
-              {!layer && <option value="">No visible layer</option>}
-              {doc.scene.tileLayers.map((item) => (
-                <option key={item.id} value={item.id} disabled={item.hidden}>
+              {!layer && <option value="">No artwork layers</option>}
+              {layers.map((item) => (
+                <option key={item.id} value={item.id}>
                   {item.name}
+                  {item.hidden ? " (hidden)" : ""}
                 </option>
               ))}
             </select>
@@ -658,6 +675,22 @@ export function SceneDesk({
             >
               <ArrowDown size={14} />
               Lower layer
+            </button>
+            <button
+              type="button"
+              aria-disabled={saving || !layer}
+              onClick={() => editLayer("toggle-layer")}
+            >
+              {layer?.hidden ? <Eye size={14} /> : <EyeOff size={14} />}
+              {layer?.hidden ? "Show layer" : "Hide layer"}
+            </button>
+            <button
+              type="button"
+              aria-disabled={saving || !layer}
+              onClick={() => editLayer("remove-layer")}
+            >
+              <Trash2 size={14} />
+              Delete layer
             </button>
           </div>
           <button type="button" disabled={saving} onClick={addLayer}>
@@ -785,11 +818,13 @@ export function SceneDesk({
         <span id="blockout-keys">
           {target === "sprites"
             ? "Click or use arrow keys and Enter to preview a position."
-            : moving
-              ? "Drag to select, then drag inside to move. Use Enter to mark corners and Shift + arrows to move."
-              : sampling
-                ? "Click or use arrow keys and Enter to sample from the active layer."
-                : "Arrow keys select a tile. Enter applies the brush."}
+            : target === "tileLayers" && layer?.hidden
+              ? "Show the active layer to edit its tiles."
+              : moving
+                ? "Drag to select, then drag inside to move. Use Enter to mark corners and Shift + arrows to move."
+                : sampling
+                  ? "Click or use arrow keys and Enter to sample from the active layer."
+                  : "Arrow keys select a tile. Enter applies the brush."}
         </span>
         {target === "tileLayers" && <span aria-live="polite">{sampleFeedback}</span>}
         {error && <p role="alert">{error}</p>}

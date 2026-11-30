@@ -2636,8 +2636,17 @@ test("imports a GBC Atlas over an unsaved stroke and reopens its placed tile and
   const spritePicker = page.getByLabel("Project sprite");
   await sprites.click();
   await spritePicker.selectOption(sprite.id);
-  const place = await tilePoint(page, 6, 5);
-  await page.mouse.click(place.x, place.y);
+  // Keep fit zoom from changing while the sprite toolbar and viewport settle.
+  await page.getByRole("button", { name: "Zoom out", exact: true }).click();
+  const spriteCanvas = page.getByLabel("Sprite canvas");
+  const position = await spriteCanvas.evaluate((node) => {
+    const plane = node.parentElement;
+    const view = plane.parentElement;
+    const tileSize = plane.offsetWidth / 20;
+    return { x: 6.5 * tileSize - view.scrollLeft, y: 5.5 * tileSize - view.scrollTop };
+  });
+  await spriteCanvas.click({ position });
+  await expect(page.getByText("Sprite preview at (48, 40) px", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Save sprite", exact: true }).click();
   await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
   const saved = savedScene(await snapshot(page));
@@ -3427,6 +3436,266 @@ test("raises and lowers the active artwork layer without changing its selection 
         button.closest(".scene-desk").getBoundingClientRect().right,
     ),
   ).toBe(true);
+});
+
+async function seedArtworkLayerControls(page, workspace, layers) {
+  await openWorld(page, workspace);
+  const starting = await snapshot(page);
+  const endpoint = new URL("./api/project/scenes/willow-bank/", page.url()).href;
+  const terrain = await page.request.put(`${endpoint}blockout`, {
+    data: {
+      baseRevision: starting.revision,
+      blockout: {
+        profile: "top-down",
+        terrain: [{ kind: "blocked", x: 2, y: 2, width: 1, height: 1 }],
+        elements: [],
+      },
+    },
+  });
+  await expect(terrain).toBeOK();
+  await expect(
+    await page.request.put(`${endpoint}artwork`, {
+      data: { baseRevision: (await terrain.json()).revision, layers },
+    }),
+  ).toBeOK();
+  await page.reload();
+  await openWillowArtwork(page, "wall");
+  return snapshot(page);
+}
+
+function artworkLayerPixel(page) {
+  return page.getByLabel("Artwork canvas").evaluate((canvas) => {
+    const plane = canvas.parentElement;
+    const viewport = plane.parentElement;
+    const tileSize = plane.offsetWidth / 20;
+    const { data } = canvas
+      .getContext("2d")
+      .getImageData(
+        2.5 * tileSize - viewport.scrollLeft,
+        2.5 * tileSize - viewport.scrollTop,
+        1,
+        1,
+      );
+    return Array.from(data);
+  });
+}
+
+function starterLayerPixel(page, tile) {
+  return page.evaluate(async (id) => {
+    const image = new Image();
+    image.src = `/starter/${id}.png`;
+    await image.decode();
+    const context = document.createElement("canvas").getContext("2d");
+    context.drawImage(image, 0, 0);
+    return Array.from(context.getImageData(4, 4, 1, 1).data);
+  }, tile);
+}
+
+test("shows a saved hidden layer and undoes visibility without changing its artwork", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const decor = {
+    id: "decor",
+    name: "Decor",
+    hidden: true,
+    tiles: [{ tile: "rug", x: 2, y: 2, width: 1, height: 1 }],
+  };
+  const starting = await seedArtworkLayerControls(page, workspace, [decor]);
+  const original = starting.project.scenes[0];
+  const rug = await starterLayerPixel(page, "rug");
+  const pick = page.getByLabel("Artwork layer");
+  const sample = page.getByRole("button", { name: "Sample tile", exact: true });
+  const show = page.getByRole("button", { name: "Show layer", exact: true });
+  const hide = page.getByRole("button", { name: "Hide layer", exact: true });
+  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  const redo = page.getByRole("button", { name: "Redo", exact: true });
+  const saveArtwork = page.getByRole("button", { name: "Save artwork", exact: true });
+  await expect(pick).toHaveValue(decor.id);
+  await expect(pick.locator("option:checked")).toHaveText("Decor (hidden)");
+  await expect(sample).toBeDisabled();
+  expect(
+    await show.evaluate((button) => {
+      const bounds = button.getBoundingClientRect();
+      const pane = button.closest(".scene-desk").getBoundingClientRect();
+      return bounds.left >= pane.left && bounds.right <= pane.right;
+    }),
+  ).toBe(true);
+  const covered = await artworkLayerPixel(page);
+  expect(covered).not.toEqual(rug);
+  await show.press("Enter");
+  await expect(hide).toBeFocused();
+  await expect(sample).toBeEnabled();
+  await expect.poll(() => artworkLayerPixel(page)).toEqual(rug);
+  await undo.click();
+  await expect(pick).toHaveValue(decor.id);
+  await expect(sample).toBeDisabled();
+  await expect.poll(() => artworkLayerPixel(page)).toEqual(covered);
+  await expect(undo).toBeDisabled();
+  await expect(saveArtwork).toBeDisabled();
+  await redo.click();
+  await expect(pick).toHaveValue(decor.id);
+  await expect.poll(() => artworkLayerPixel(page)).toEqual(rug);
+  expect(await snapshot(page)).toEqual(starting);
+  await saveArtwork.click();
+  await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+  const { hidden, ...visible } = decor;
+  const revealed = await snapshot(page);
+  expect(revealed.project.scenes).toEqual([
+    { ...original, tileLayers: [visible] },
+    ...starting.project.scenes.slice(1),
+  ]);
+
+  await hide.click();
+  await expect.poll(() => artworkLayerPixel(page)).toEqual(covered);
+  await undo.click();
+  await expect.poll(() => artworkLayerPixel(page)).toEqual(rug);
+  await expect(saveArtwork).toBeDisabled();
+  await redo.click();
+  await page.route(
+    "**/api/project/scenes/willow-bank/artwork",
+    (route) => route.fulfill({ status: 503, body: "Service temporarily unavailable" }),
+    { times: 1 },
+  );
+  await saveArtwork.click();
+  await expect(page.getByRole("alert")).toContainText("Service temporarily unavailable");
+  await expect(pick).toHaveValue(decor.id);
+  await expect(undo).toBeEnabled();
+  expect(await snapshot(page)).toEqual(revealed);
+  await saveArtwork.click();
+  await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "World map", exact: true }).click();
+  await expect(
+    page.getByLabel("World map canvas").getByRole("button", { name: "Willow Bank" }),
+  ).toBeFocused();
+  await page.reload();
+  await openWillowArtwork(page, "wall");
+  await expect(pick).toHaveValue(decor.id);
+  await expect(show).toBeEnabled();
+  await expect.poll(() => artworkLayerPixel(page)).toEqual(covered);
+  expect((await snapshot(page)).project.scenes).toEqual(starting.project.scenes);
+});
+
+test("deletes the selected artwork layer and restores its ID, tiles, and order in one undo", async ({
+  page,
+  workspace,
+}) => {
+  const ground = {
+    id: "ground",
+    name: "Artwork",
+    tiles: [{ tile: "wall", x: 2, y: 2, width: 1, height: 1 }],
+  };
+  const decor = {
+    id: "decor",
+    name: "Artwork",
+    tiles: [{ tile: "rug", x: 2, y: 2, width: 1, height: 1 }],
+  };
+  const starting = await seedArtworkLayerControls(page, workspace, [ground, decor]);
+  const original = starting.project.scenes[0];
+  const rug = await starterLayerPixel(page, "rug");
+  const wall = await starterLayerPixel(page, "wall");
+  const pick = page.getByLabel("Artwork layer");
+  const remove = page.getByRole("button", { name: "Delete layer", exact: true });
+  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  const redo = page.getByRole("button", { name: "Redo", exact: true });
+  const saveArtwork = page.getByRole("button", { name: "Save artwork", exact: true });
+  await expect(pick).toHaveValue(decor.id);
+  await expect.poll(() => artworkLayerPixel(page)).toEqual(rug);
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await remove.press("Enter");
+  await expect(pick.locator("option")).toHaveCount(2);
+  await expect(undo).toBeDisabled();
+  await expect(saveArtwork).toBeDisabled();
+
+  page.once("dialog", (dialog) => dialog.accept());
+  await remove.press("Enter");
+  await expect(remove).toBeFocused();
+  await expect(pick).toHaveValue(ground.id);
+  await expect(pick.locator("option")).toHaveCount(1);
+  await expect.poll(() => artworkLayerPixel(page)).toEqual(wall);
+  expect(await snapshot(page)).toEqual(starting);
+  await undo.click();
+  await expect(pick).toHaveValue(decor.id);
+  await expect(pick.locator("option")).toHaveCount(2);
+  await expect.poll(() => artworkLayerPixel(page)).toEqual(rug);
+  await expect(undo).toBeDisabled();
+  await expect(saveArtwork).toBeDisabled();
+  await redo.click();
+  await saveArtwork.click();
+  await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+  await page.reload();
+  await openWillowArtwork(page, "wall");
+  await expect(pick).toHaveValue(ground.id);
+  await expect(pick.locator("option")).toHaveCount(1);
+  await expect.poll(() => artworkLayerPixel(page)).toEqual(wall);
+  expect((await snapshot(page)).project.scenes).toEqual([
+    { ...original, tileLayers: [ground] },
+    ...starting.project.scenes.slice(1),
+  ]);
+
+  page.once("dialog", (dialog) => dialog.accept());
+  await remove.press("Enter");
+  await expect(pick).toBeDisabled();
+  await expect(remove).toBeFocused();
+  await saveArtwork.click();
+  await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+  expect((await snapshot(page)).project.scenes[0].tileLayers ?? []).toEqual([]);
+  await undo.click();
+  await expect(pick).toHaveValue(ground.id);
+  await expect.poll(() => artworkLayerPixel(page)).toEqual(wall);
+});
+
+test("saves undo of a deleted layer with a missing PNG without accepting new missing cells", async ({
+  page,
+  workspace,
+}) => {
+  const ground = {
+    id: "ground",
+    name: "Ground",
+    tiles: [{ tile: "wall", x: 2, y: 2, width: 1, height: 1 }],
+  };
+  const missingCell = { tile: "tile:missing.png", x: 2, y: 2, width: 1, height: 1 };
+  const decor = { id: "decor", name: "Decor", hidden: true, tiles: [missingCell] };
+  // Older projects can retain a tile reference after its PNG disappears.
+  const starting = await seedArtworkLayerControls(page, workspace, [ground, decor]);
+  const original = starting.project.scenes[0];
+  const pick = page.getByLabel("Artwork layer");
+  const saveArtwork = page.getByRole("button", { name: "Save artwork", exact: true });
+  const savedStatus = page.getByText("Artwork saved", { exact: true });
+
+  await pick.selectOption(decor.id);
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Delete layer", exact: true }).click();
+  await saveArtwork.click();
+  await expect(savedStatus).toBeVisible();
+  const deleted = await snapshot(page);
+  expect(deleted.project.scenes[0]).toEqual({ ...original, tileLayers: [ground] });
+
+  // The deleted layer only authorizes the saved cell, even if a request expands its region.
+  const rejected = await page.request.put(
+    new URL("./api/project/scenes/willow-bank/artwork", page.url()).href,
+    {
+      data: {
+        baseRevision: deleted.revision,
+        advanceRevision: true,
+        layers: [ground, { ...decor, tiles: [{ ...missingCell, width: 2 }] }],
+      },
+    },
+  );
+  expect(rejected.status()).toBe(400);
+  expect(await rejected.text()).toContain("the artwork file is unavailable");
+  expect(await snapshot(page)).toEqual(deleted);
+
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(pick).toHaveValue(decor.id);
+  await expect(pick.locator("option:checked")).toHaveText("Decor (hidden)");
+  await saveArtwork.click();
+  await expect(savedStatus).toBeVisible();
+  await page.reload();
+  await openWillowArtwork(page, "wall");
+  await expect(pick.locator(`option[value="${decor.id}"]`)).toHaveText("Decor (hidden)");
+  expect((await snapshot(page)).project.scenes).toEqual(starting.project.scenes);
 });
 
 async function openWillowArtwork(page, tile) {

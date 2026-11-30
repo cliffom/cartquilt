@@ -60,6 +60,8 @@
   .world-inspector { padding: 8px; }
   .world-toolbar { gap: 4px; padding: 5px; }
   .world-toolbar h2 { width: 100%; }
+  .scene-desk { overflow-y: auto; }
+  .scene-desk .blockout-viewport { min-height: 160px; }
 }
 fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; }
 

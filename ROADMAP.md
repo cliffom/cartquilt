@@ -44,6 +44,8 @@ See [vision](VISION.md), [architecture](ARCHITECTURE.md), [UX specification](doc
 
 - The R4 actor removal slice removes a saved actor from the Scene inspector through the existing Go operation. Service-backed browser tests check canvas and inspector removal, whole-operation undo and redo, restoration of the original record and draw order, and reopening with other actors, artwork, and blockout intact. They also cover a lost removal response.
 
+- The R4 layer controls slice lets the workbench reveal saved hidden artwork and delete a layer. Service-backed browser tests cover Canvas pixels at 390 px, one-step undo and redo, save retry, and reopening with the original blockout, actors, and unrelated layers intact.
+
 ### R3 scrolling renderer benchmark
 
 Measured the legacy DOM scene and Canvas workbench from `1f9aab1` using the same generated **Scrolling Yard** project and the production Go loader. The scene is 384 × 192 tiles (3,072 × 1,536 px) with 3,072 terrain rectangles. It contains terrain and the tile grid only. Run `npm run benchmark:renderers` from the repository root with Playwright Chromium installed to generate the fixture and print each sample.
