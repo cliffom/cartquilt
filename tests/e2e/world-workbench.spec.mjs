@@ -2780,8 +2780,8 @@ test("moves selected tiles across their source and protects unrelated artwork on
   expect(new Set(pixels.map((pixel) => pixel.join(","))).size).toBe(4);
   const before = [wall, rug, floor, doorway];
   const moved = [floor, wall, rug, doorway];
-  const readRow = () =>
-    canvas.evaluate((node) => {
+  const readRowAt = (y) =>
+    canvas.evaluate((node, row) => {
       const plane = node.parentElement;
       const viewport = plane.parentElement;
       const size = plane.offsetWidth / 20;
@@ -2790,13 +2790,14 @@ test("moves selected tiles across their source and protects unrelated artwork on
         Array.from(
           ctx.getImageData(
             (index + 2.5) * size - viewport.scrollLeft,
-            3.5 * size - viewport.scrollTop,
+            (row + 0.5) * size - viewport.scrollTop,
             1,
             1,
           ).data,
         ),
       );
-    });
+    }, y);
+  const readRow = () => readRowAt(3);
   await expect.poll(readRow).toEqual(before);
   await tool.click();
   await expect(tool).toHaveAttribute("aria-pressed", "true");
@@ -2853,6 +2854,20 @@ test("moves selected tiles across their source and protects unrelated artwork on
   await canvas.press("Shift+ArrowLeft");
   await expect.poll(readRow).toEqual(before);
   await canvas.press("Control+z");
+  await expect.poll(readRow).toEqual(moved);
+  await expect(saveArtwork).toBeDisabled();
+
+  // The selection must follow Undo back to the two tiles on columns 3 and 4.
+  await canvas.press("Shift+ArrowDown");
+  await expect.poll(readRow).toEqual([floor, floor, floor, doorway]);
+  await expect.poll(async () => (await readRowAt(4)).slice(1, 3)).toEqual([wall, rug]);
+  await canvas.press("Control+z");
+  await expect.poll(readRow).toEqual(moved);
+  await canvas.press("Control+Shift+z");
+  await expect.poll(readRow).toEqual([floor, floor, floor, doorway]);
+  // Redo must move the selection down again too, so both tiles can return together.
+  await canvas.press("Shift+ArrowUp");
+  await expect.poll(readRow).toEqual(moved);
   await expect(saveArtwork).toBeDisabled();
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(tool).toBeVisible();

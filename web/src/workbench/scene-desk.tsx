@@ -309,7 +309,7 @@ export function SceneDesk({
       void changeActor(edit, direction);
       return;
     }
-    doc.restoreDraft(direction);
+    workspace.restoreSceneDraft(sceneId, direction);
     setError("");
     setBlockedHistory(undefined);
     changed();

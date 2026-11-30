@@ -136,7 +136,7 @@ Artwork saves write the existing tile layer representation through the revision-
 
 **Implemented for review · R4 artwork correction slice.** Sampling reads the active layer's working copy and makes the sampled tile the current brush. An erase gesture suppresses only its cells on the active layer in the Canvas preview and commits through the same SceneDocument history and revision-checked save as painting.
 
-**Implemented for review · R4 tile movement slice.** Select a rectangle on the active layer, then drag inside it to move the painted cells together. The Canvas preview and SceneDocument commit use the same move rules. A destination can overlap the source, and unrelated artwork on that layer blocks the drop. A successful move adds one history entry and persists through the existing artwork save.
+**Implemented for review · R4 tile movement slice.** Select a rectangle on the active layer, then drag inside it to move the painted cells together. The Canvas preview and SceneDocument commit use the same move rules. A destination can overlap the source, and unrelated artwork on that layer blocks the drop. A successful move adds one history entry and persists through the existing artwork save. Undo and redo translate the selection with the moved tiles when it still covers the affected area on that layer.
 
 ### D21 · Recover saved sprite history in the workbench
 

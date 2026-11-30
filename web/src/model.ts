@@ -272,6 +272,7 @@ export function sameSceneLayer(a: Scene[SceneLayer], b: Scene[SceneLayer]) {
 }
 
 export type HistoryDirection = "undo" | "redo";
+type TileMoveHistory = { layerId: string; from: TileArea; to: TileArea };
 type ActorHistoryWrite = {
   baseRevision: string;
   id: string;
@@ -283,7 +284,7 @@ type HistoryChange =
   | { actors: Actor[] }
   | { blockout: Blockout | undefined }
   | { blockoutDraft: Blockout }
-  | { tileLayerDraft: TileLayer[] }
+  | { tileLayerDraft: TileLayer[]; tileMove?: TileMoveHistory }
   | {
       artwork: ArtworkHistoryEdit | undefined;
       reverseActorMove?: ActorMoveEdit;
@@ -596,12 +597,16 @@ export class SceneDocument {
   moveTiles(layerId: string, area: TileArea, destination: Point) {
     const layers = this.previewTileMove(layerId, area, destination);
     if (layers === this.scene.tileLayers) return false;
-    this.changeTileLayers(layers);
+    this.changeTileLayers(layers, {
+      layerId,
+      from: { ...area, x: destination.x, y: destination.y },
+      to: area,
+    });
     return true;
   }
-  private changeTileLayers(tileLayers: TileLayer[]) {
+  private changeTileLayers(tileLayers: TileLayer[], tileMove?: TileMoveHistory) {
     this.branchHistory();
-    this.recordHistory({ tileLayerDraft: this.scene.tileLayers });
+    this.recordHistory({ tileLayerDraft: this.scene.tileLayers, tileMove });
     this.group = undefined;
     this.scene = { ...this.scene, tileLayers };
   }
@@ -626,8 +631,13 @@ export class SceneDocument {
       this.advanceHistory(direction, { blockoutDraft: this.scene.blockout });
       this.scene = { ...this.scene, blockout: entry.blockoutDraft };
     } else if ("tileLayerDraft" in entry) {
-      this.advanceHistory(direction, { tileLayerDraft: this.scene.tileLayers });
+      const { tileMove } = entry;
+      this.advanceHistory(direction, {
+        tileLayerDraft: this.scene.tileLayers,
+        tileMove: tileMove && { layerId: tileMove.layerId, from: tileMove.to, to: tileMove.from },
+      });
       this.scene = { ...this.scene, tileLayers: entry.tileLayerDraft };
+      return tileMove;
     }
   }
   get dirty() {
@@ -969,6 +979,21 @@ export class Workspace {
     const document = id && this.documents.get(id);
     if (!document) throw Error(`Unknown scene: ${id}`);
     return document;
+  }
+  restoreSceneDraft(id: string, direction: HistoryDirection) {
+    const move = this.documentFor(id).restoreDraft(direction);
+    const selection = this.tileAreaSelections.get(id);
+    if (!move || selection?.layerId !== move.layerId) return;
+    const { area } = selection;
+    const { from, to, layerId } = move;
+    if (
+      area.x === from.x &&
+      area.y === from.y &&
+      area.width === from.width &&
+      area.height === from.height
+    ) {
+      this.tileAreaSelections.set(id, { layerId, area: to });
+    }
   }
   positionFor(id: string | undefined) {
     const position = id && this.positions.get(id);
