@@ -1,8 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { artworkImage, type ArtworkAsset } from "../artwork-model.js";
+import { terrainKinds } from "../blockout-model.js";
 import { containsTile, tileArea, traceTiles, type TileArea } from "../grid-geometry.js";
 import type { Point, Scene, SceneLayer } from "../model.js";
 import { pixelsPerTile } from "../project-constants.js";
+import { resolveTopDownTerrainCollision, topDownTerrainBlocker } from "../terrain-collision.js";
 import { drawSceneViewport, type SceneBrush, type Stroke } from "./blockout-renderer.js";
 import { SceneImage } from "./world-map.js";
 
@@ -58,12 +60,34 @@ export function SceneViewport({
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [hover, setHover] = useState<number>();
   const [selected, setSelected] = useState(0);
+  const [showCollision, setShowCollision] = useState(false);
   const [selectionAnchor, setSelectionAnchor] = useState<{ layerId: string; cell: number }>();
   const selectedArea = tileMove?.selection;
   const anchor = selectionAnchor?.layerId === tileMove?.layerId ? selectionAnchor?.cell : undefined;
   const [, redraw] = useState(0);
   const images = useRef(new Map<string, HTMLImageElement>());
   const elements = scene.blockout.elements;
+  const { terrain, profile } = scene.blockout;
+  const { width: columns, height: rows } = scene;
+  const collisionEnabled = showCollision && profile === "top-down";
+  const draftCollision = useMemo(
+    () => (collisionEnabled ? resolveTopDownTerrainCollision(columns, rows, terrain) : undefined),
+    [collisionEnabled, columns, rows, terrain],
+  );
+  const collisionAt =
+    draftCollision &&
+    ((x: number, y: number) => {
+      const active = gesture.current;
+      if (
+        active?.kind === "stroke" &&
+        active.brush.target === "blockout" &&
+        active.cells.has(y * columns + x)
+      ) {
+        const tool = active.brush.terrain;
+        return topDownTerrainBlocker(tool === "erase" ? undefined : tool);
+      }
+      return draftCollision(x, y);
+    });
   const overlay = useMemo(
     () => ({ ...artwork, blockout: { ...artwork.blockout, elements } }),
     [artwork, elements],
@@ -143,6 +167,7 @@ export function SceneViewport({
         hover,
         active?.kind === "stroke" ? active : undefined,
         area ? { area, blocked } : undefined,
+        collisionAt,
       );
     }
   });
@@ -203,6 +228,7 @@ export function SceneViewport({
     const x = Math.max(0, Math.min(scene.width - 1, (selected % scene.width) + delta.x));
     const y = Math.max(0, Math.min(scene.height - 1, Math.floor(selected / scene.width) + delta.y));
     setSelected(y * scene.width + x);
+    setHover(undefined);
     const view = scroll.current;
     if (!view) return;
     const left = x * tile,
@@ -212,6 +238,9 @@ export function SceneViewport({
       Math.min(top, Math.max(view.scrollTop, top + tile - view.clientHeight)),
     );
   }
+  const inspected = point(hover ?? selected);
+  const coordinates = `Tile ${inspected.x}, ${inspected.y}`;
+  const blocker = collisionAt?.(inspected.x, inspected.y);
   return (
     <>
       <div className="world-toolbar scene-zoom">
@@ -235,9 +264,32 @@ export function SceneViewport({
         <button type="button" onClick={() => changeZoom(0)}>
           Fit scene
         </button>
-        <span className="scene-coordinates">
-          Tile {(hover ?? selected) % scene.width}, {Math.floor((hover ?? selected) / scene.width)}
-        </span>
+        <button
+          type="button"
+          aria-pressed={collisionEnabled}
+          disabled={profile !== "top-down"}
+          title={
+            profile === "top-down"
+              ? "Show top-down terrain blockers"
+              : "Available for top-down scenes"
+          }
+          onClick={() => setShowCollision((visible) => !visible)}
+        >
+          Collision overlay
+        </button>
+        {collisionEnabled ? (
+          <>
+            <output aria-label="Terrain collision" className="scene-coordinates">
+              {coordinates} ·{" "}
+              {blocker
+                ? `Blocked · Terrain · ${terrainKinds[blocker]}`
+                : "Open · No terrain blocker"}
+            </output>
+            <small id="collision-inspect-help">Hover or use arrow keys to inspect.</small>
+          </>
+        ) : (
+          <span className="scene-coordinates">{coordinates}</span>
+        )}
       </div>
       <div
         className="blockout-viewport"
@@ -262,7 +314,9 @@ export function SceneViewport({
                   ? "Blockout canvas"
                   : "Artwork canvas"
             }
-            aria-describedby="blockout-keys"
+            aria-describedby={
+              collisionEnabled ? "blockout-keys collision-inspect-help" : "blockout-keys"
+            }
             tabIndex={0}
             onKeyDown={(e) => {
               if (e.key === "Escape") {

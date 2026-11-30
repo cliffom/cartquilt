@@ -3,6 +3,7 @@ import type { TerrainBrush } from "../blockout-paint.js";
 import type { TileArea } from "../grid-geometry.js";
 import type { Point, Scene, SceneLayer } from "../model.js";
 import { pixelsPerTile } from "../project-constants.js";
+import type { TerrainCollision } from "../terrain-collision.js";
 
 const terrainColors: Record<TerrainKind, string> = {
   walkable: "#8cbf82",
@@ -30,6 +31,7 @@ export function drawSceneViewport(
   hover?: number,
   stroke?: Stroke,
   selection?: { area: TileArea; blocked: boolean },
+  collisionAt?: TerrainCollision,
 ) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
@@ -119,6 +121,25 @@ export function drawSceneViewport(
     }
   }
   if (target === "tileLayers") drawTiles();
+  if (collisionAt) {
+    const firstColumn = Math.floor(offset.x / tile);
+    const firstRow = Math.floor(offset.y / tile);
+    const endColumn = Math.min(scene.width, Math.ceil((offset.x + width) / tile));
+    const endRow = Math.min(scene.height, Math.ceil((offset.y + height) / tile));
+    const inset = Math.max(1, Math.floor(tile / 8));
+    const interior = tile - 2 * inset;
+    ctx.fillStyle = "#ffc85760";
+    ctx.strokeStyle = "#ffc857";
+    for (let row = firstRow; row < endRow; row++) {
+      for (let column = firstColumn; column < endColumn; column++) {
+        if (!collisionAt(column, row)) continue;
+        const x = column * tile - offset.x + inset;
+        const y = row * tile - offset.y + inset;
+        ctx.fillRect(x, y, interior, interior);
+        ctx.strokeRect(x + 0.5, y + 0.5, interior - 1, interior - 1);
+      }
+    }
+  }
   ctx.fillStyle = "#151c26a6";
   for (let x = (tile - (offset.x % tile)) % tile; x < width; x += tile)
     ctx.fillRect(x, 0, 1, height);
