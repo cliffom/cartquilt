@@ -1,4 +1,33 @@
-import { expect, test } from "./fixtures.mjs";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { expect, test as base } from "@playwright/test";
+import { createServer } from "vite";
+
+const test = base.extend({
+  fixtureURL: [
+    // biome-ignore lint/correctness/noEmptyPattern: Playwright requires a destructured fixture parameter.
+    async ({}, use) => {
+      const cacheDir = await mkdtemp(join(tmpdir(), "cartquilt-fixture-vite-"));
+      const root = fileURLToPath(new URL("../../web/", import.meta.url));
+      const server = await createServer({
+        root,
+        configFile: join(root, "vite.config.mjs"),
+        cacheDir,
+        server: { port: 0 },
+      });
+      try {
+        await server.listen();
+        await use(new URL("fixture.html", server.resolvedUrls.local[0]).href);
+      } finally {
+        await server.close();
+        await rm(cacheDir, { recursive: true, force: true });
+      }
+    },
+    { scope: "worker" },
+  ],
+});
 
 for (const viewport of [
   { width: 1440, height: 900 },
@@ -6,10 +35,10 @@ for (const viewport of [
 ]) {
   test(`opt-in workbench supports authoring at ${viewport.width}×${viewport.height}`, async ({
     page,
-    workspace,
+    fixtureURL,
   }) => {
     await page.setViewportSize(viewport);
-    await page.goto(`${workspace.origin}/workbench.html`);
+    await page.goto(fixtureURL);
     await expect(page.getByText("Fixture-only · no project writes")).toBeVisible();
     const canvas = page.getByLabel("Scene canvas");
     await expect(canvas).toBeVisible();
@@ -60,10 +89,10 @@ for (const viewport of [
 
 test("geometry editing, sampling and canceled gestures preserve independent artwork", async ({
   page,
-  workspace,
+  fixtureURL,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(`${workspace.origin}/workbench.html`);
+  await page.goto(fixtureURL);
   const canvas = page.getByLabel("Scene canvas");
   await expect(canvas).toBeVisible();
   const field = (name) =>

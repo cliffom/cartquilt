@@ -10,7 +10,7 @@ import {
 } from "./world-service.js";
 
 export type EditTarget = {
-  kind: WorldEdit["action"];
+  kind: Exclude<WorldEdit["action"], "remove-entrance" | "remove-exit">;
   sceneId: string;
   objectId?: string;
   point?: Point;
@@ -21,6 +21,7 @@ function savedFields(w: Workspace, target: EditTarget): Partial<Exit> | undefine
     case "create":
       return scene && { name: scene.name, width: scene.width, height: scene.height };
     case "rename":
+    case "delete":
       return { name: scene?.name };
     case "position":
       return scene?.world;
@@ -77,6 +78,7 @@ export function EditDialog({
   const title = {
     create: "New scene",
     rename: "Rename scene",
+    delete: "Delete scene",
     position: "Move scene",
     artwork: "Move actor",
     entrance: target.objectId ? "Edit entrance" : "Add entrance",
@@ -106,6 +108,9 @@ export function EditDialog({
     const position = { x: n("x"), y: n("y") };
     let edit: WorldEdit;
     switch (target.kind) {
+      case "delete":
+        edit = { action: "delete" };
+        break;
       case "create":
         edit = {
           action: "create",
@@ -154,6 +159,22 @@ export function EditDialog({
     )
       return;
     await write(() => removeSceneActor(w, target.sceneId, actor));
+  }
+  function removeConnection() {
+    const id = target.objectId;
+    const kind = target.kind;
+    if (!id || !stored || saving.current || conflict || (kind !== "entrance" && kind !== "exit"))
+      return;
+    if (!window.confirm(`Remove ${kind} “${stored.name}”?`)) return;
+    void write(() =>
+      saveWorldEdit(
+        w,
+        target.sceneId,
+        kind === "entrance"
+          ? { action: "remove-entrance", entrance: { id } }
+          : { action: "remove-exit", exit: { id } },
+      ),
+    );
   }
   async function write(save: () => Promise<unknown>) {
     saving.current = true;
@@ -216,13 +237,19 @@ export function EditDialog({
       >
         <h2>{title}</h2>
         <fieldset disabled={busy}>
-          {target.kind !== "position" && target.kind !== "artwork" && (
+          {target.kind === "delete" && (
+            <p>
+              Delete “{scene?.name}”? Its saved contents and any draft for this scene will be
+              removed.
+            </p>
+          )}
+          {target.kind !== "position" && target.kind !== "artwork" && target.kind !== "delete" && (
             <label>
               Name
               <input required name="name" defaultValue={stored?.name ?? ""} />
             </label>
           )}
-          {target.kind !== "create" && target.kind !== "rename" && (
+          {target.kind !== "create" && target.kind !== "rename" && target.kind !== "delete" && (
             <div className="world-fields">
               {(["x", "y"] as const).map((axis) => {
                 const size = axis === "x" ? "width" : "height";
@@ -318,6 +345,11 @@ export function EditDialog({
               Remove actor
             </button>
           )}
+          {stored && target.objectId && (target.kind === "entrance" || target.kind === "exit") && (
+            <button type="button" onClick={removeConnection} disabled={busy || conflict}>
+              Remove {target.kind}
+            </button>
+          )}
           <button type="button" onClick={() => close()} disabled={busy}>
             Cancel
           </button>
@@ -342,7 +374,7 @@ export function EditDialog({
               (target.kind === "exit" && !options.some((o) => o.value === destination))
             }
           >
-            {busy ? "Working…" : "Save"}
+            {busy ? "Working…" : target.kind === "delete" ? "Delete scene" : "Save"}
           </button>
         </div>
       </form>

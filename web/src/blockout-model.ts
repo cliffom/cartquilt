@@ -46,6 +46,8 @@ export type BlockoutEdit =
   | { op: "remove"; id: string }
   | { op: "profile"; profile: MovementProfile };
 
+export type BlockoutElementEdit = Extract<BlockoutEdit, { op: "place" | "remove" | "profile" }>;
+
 export function isKeyOf<T extends object>(values: T, key: unknown): key is keyof T {
   return typeof key === "string" && Object.hasOwn(values, key);
 }

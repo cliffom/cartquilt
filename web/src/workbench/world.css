@@ -2,6 +2,10 @@
 
 .real-world { --canvas: #1c2429; --draft: #dec085; --mono: ui-monospace, monospace; }
 .real-world .project-name { flex: 1; }
+.project-switch { color: var(--muted); white-space: nowrap; }
+.project-recents { list-style: none; display: grid; gap: 4px; padding: 0; }
+.project-recents li { display: flex; gap: 4px; }
+.project-recents li > button:first-child { flex: 1; text-align: left; overflow-wrap: anywhere; }
 .real-world h1, .real-world h2, .real-world h3 { margin: 0; }
 .real-world h2 { font-size: 16px; }
 .real-world h3 { margin: 22px 0 8px; font-size: 13px; }
@@ -71,6 +75,7 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 .scene-export { color: var(--muted); }
 :is(.scene-export, .scene-layer-order) button[aria-disabled="true"] { opacity: 0.6; cursor: default; }
 .scene-brush select,
+.blockout-controls select,
 .scene-comparison-controls select {
   min-inline-size: 0;
   max-inline-size: 100%;
@@ -80,6 +85,10 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   border: 1px solid var(--border);
   border-radius: 4px;
 }
+.blockout-elements { min-inline-size: 0; }
+.blockout-elements summary { cursor: pointer; }
+.blockout-elements ul { max-height: 96px; overflow: auto; margin: 4px 0; padding-inline-start: 16px; }
+.blockout-elements li button { text-align: left; overflow-wrap: anywhere; }
 .scene-coordinates { margin-inline-start: auto; color: var(--muted); }
 .blockout-viewport {
   flex: 1;

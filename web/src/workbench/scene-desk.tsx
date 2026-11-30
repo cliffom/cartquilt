@@ -28,6 +28,7 @@ import type { HistoryDirection, Point, Scene, SceneLayer, Workspace } from "../m
 import { pixelsPerTile } from "../project-constants.js";
 import { downloadTiledScene } from "../tiled-export.js";
 import { ArtworkImport } from "./artwork-import.js";
+import { BlockoutElements } from "./blockout-elements.js";
 import type { Stroke } from "./blockout-renderer.js";
 import { SceneViewport, type StrokeState } from "./scene-viewport.js";
 import { SceneImage } from "./world-map.js";
@@ -420,7 +421,12 @@ export function SceneDesk({
     <div
       className="world-detail scene-desk"
       onKeyDown={(e) => {
-        if (importOpen || e.target instanceof HTMLSelectElement) return;
+        if (
+          importOpen ||
+          e.target instanceof HTMLSelectElement ||
+          (e.target instanceof HTMLElement && e.target.closest("dialog"))
+        )
+          return;
         const key = e.key.toLowerCase();
         if ((e.metaKey || e.ctrlKey) && (key === "s" || key === "z" || key === "y")) {
           e.preventDefault();
@@ -760,6 +766,19 @@ export function SceneDesk({
           )}
           {assetError && <span role="alert">{assetError}</span>}
         </div>
+      )}
+      {target === "blockout" && (
+        <BlockoutElements
+          scene={doc.scene}
+          disabled={saving}
+          edit={(operation) => {
+            if (inFlight.current || activeStroke.current) return false;
+            doc.editBlockoutElement(operation);
+            setError("");
+            changed();
+            return true;
+          }}
+        />
       )}
       <SceneViewport
         scene={doc.scene}

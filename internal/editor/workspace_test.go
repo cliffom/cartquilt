@@ -95,6 +95,38 @@ func TestFolderPickerRejectsExternalRequests(t *testing.T) {
 	}
 }
 
+func TestWorkbenchEntryRoutes(t *testing.T) {
+	handler := New(nil, fstest.MapFS{
+		"index.html": &fstest.MapFile{Data: []byte("<title>Cartquilt editor</title>")},
+	})
+	for _, path := range []string{"/", "/projects/reopen-from-picker/"} {
+		out := httptest.NewRecorder()
+		handler.ServeHTTP(out, httptest.NewRequest("GET", path, nil))
+		if out.Code != http.StatusOK || !strings.Contains(out.Body.String(), "Cartquilt editor") {
+			t.Errorf("GET %s: %d %s", path, out.Code, out.Body)
+		}
+	}
+	for path, to := range map[string]string{
+		"/workbench.html?world&open":                               "/?open",
+		"/work%62ench.html?world":                                  "/",
+		"/projects/reopen-from-picker/workbench.html":              "/projects/reopen-from-picker/",
+		"/projects/reopen-from-picker/work%62ench.html?world&open": "/projects/reopen-from-picker/?open",
+	} {
+		out := httptest.NewRecorder()
+		handler.ServeHTTP(out, httptest.NewRequest("GET", path, nil))
+		if out.Code != http.StatusTemporaryRedirect || out.Header().Get("Location") != to {
+			t.Errorf("GET %s: %d Location %q", path, out.Code, out.Header().Get("Location"))
+		}
+	}
+	for _, path := range []string{"/fixture.html", "/projects/reopen-from-picker/api/project"} {
+		out := httptest.NewRecorder()
+		handler.ServeHTTP(out, httptest.NewRequest("GET", path, nil))
+		if out.Code != http.StatusNotFound {
+			t.Errorf("GET %s: %d, want 404", path, out.Code)
+		}
+	}
+}
+
 func TestOpenSavedProjectAcrossSessions(t *testing.T) {
 	created, err := project.Create(project.CreateInput{Name: "Loom Draft", Path: filepath.Join(t.TempDir(), "Loom Draft")})
 	if err != nil {

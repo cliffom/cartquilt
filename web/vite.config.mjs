@@ -1,4 +1,3 @@
-import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 
 const servicePort = process.env.CARTQUILT_SERVICE_PORT ?? "4173";
@@ -10,10 +9,7 @@ export default defineConfig({
       name: "project-workbench-entry",
       configureServer(server) {
         server.middlewares.use((request, _response, next) => {
-          request.url = request.url?.replace(
-            /^\/projects\/[a-z0-9-]+\/workbench\.html(?=\?|$)/,
-            "/workbench.html",
-          );
+          request.url = request.url?.replace(/^\/projects\/[a-z0-9-]+\/(?=\?|$)/, "/");
           next();
         });
       },
@@ -23,12 +19,6 @@ export default defineConfig({
   build: {
     // The Go editor already uses /assets for project artwork.
     assetsDir: "bundles",
-    rollupOptions: {
-      input: {
-        editor: fileURLToPath(new URL("./index.html", import.meta.url)),
-        workbench: fileURLToPath(new URL("./workbench.html", import.meta.url)),
-      },
-    },
   },
   server: {
     host: "127.0.0.1",

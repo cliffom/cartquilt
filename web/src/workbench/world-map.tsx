@@ -165,7 +165,7 @@ export function WorldMap({
   return (
     <div className="world-map-pane">
       <div className="world-toolbar">
-        <h2>World map</h2>
+        <h2 tabIndex={-1}>World map</h2>
         <button type="button" onClick={() => zoom(0.8)} aria-label="Zoom out">
           −
         </button>
@@ -201,8 +201,12 @@ export function WorldMap({
           }
         }}
         onPointerDown={(e) => {
-          if (e.button !== 0 || drag.current) return;
-          const card = (e.target as Element).closest<HTMLButtonElement>("[data-scene]");
+          if ((e.button !== 0 && e.button !== 1) || drag.current) return;
+          if (e.button === 1) e.preventDefault();
+          const card =
+            e.button === 0
+              ? (e.target as Element).closest<HTMLButtonElement>("[data-scene]")
+              : null;
           const id = card?.dataset.scene;
           if (id) select(id);
           drag.current = {

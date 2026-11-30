@@ -40,10 +40,6 @@ export function overlappingTiles(a: TileArea, b: TileArea) {
   return width * height;
 }
 
-export function isMultiTile(area: TileArea) {
-  return area.width > 1 || area.height > 1;
-}
-
 export function containsTile(area: TileArea, x: number, y: number) {
   return x >= area.x && x < area.x + area.width && y >= area.y && y < area.y + area.height;
 }
