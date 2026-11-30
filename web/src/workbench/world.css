@@ -110,6 +110,7 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 
 .scene-comparison { flex-basis: 100%; }
 .scene-comparison summary { cursor: pointer; width: fit-content; }
+.scene-comparison-controls { margin-block: 6px; }
 .scene-comparison-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .scene-comparison figure { min-width: 0; margin: 6px 0 0; }
 .scene-comparison figcaption { margin-bottom: 4px; color: #d8dce4; }

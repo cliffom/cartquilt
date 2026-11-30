@@ -1072,3 +1072,79 @@ test("shows saved and draft artwork separately after a conflict without writing 
   await expect(page.getByText("Unsaved artwork", { exact: true })).toBeVisible();
   expect(await snapshot(page)).toEqual(external);
 });
+
+test("isolates a conflicted lower artwork layer in both previews under an opaque upper layer", async ({
+  page,
+  context,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await openWorld(page, workspace);
+  const endpoint = new URL("./api/project/scenes/willow-bank/artwork", page.url()).href;
+  const layer = { id: "ground", name: "Ground", tiles: [] };
+  const cover = {
+    id: "cover",
+    name: "Cover",
+    tiles: [{ tile: "floor", x: 2, y: 3, width: 3, height: 1 }],
+  };
+  await expect(
+    await page.request.put(endpoint, {
+      data: { baseRevision: (await snapshot(page)).revision, layers: [layer, cover] },
+    }),
+  ).toBeOK();
+  const opaque = await page.evaluate(async () => {
+    const tile = new Image();
+    tile.src = "/starter/floor.png";
+    await tile.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 8;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(tile, 0, 0);
+    return ctx
+      .getImageData(0, 0, 8, 8)
+      .data.every((value, index) => index % 4 !== 3 || value === 255);
+  });
+  expect(opaque).toBe(true);
+
+  await page.reload();
+  const other = await context.newPage();
+  await other.goto(page.url());
+  for (const [tab, tile] of [
+    [page, "rug"],
+    [other, "wall"],
+  ]) {
+    await openWillowArtwork(tab, tile);
+    await tab.getByLabel("Artwork layer").selectOption("ground");
+    await stroke(tab, 2, 3, 4, 3);
+    await tab.mouse.up();
+  }
+  await other.getByRole("button", { name: "Save artwork" }).click();
+  await expect(other.getByText("Artwork saved", { exact: true })).toBeVisible();
+  const external = await snapshot(other);
+
+  await page.getByRole("button", { name: "Save artwork" }).click();
+  await expect(page.getByRole("alert")).toContainText("Another writer saved this artwork.");
+  await page.getByText("Review latest artwork", { exact: true }).press("Enter");
+  const latest = page.locator("figure").filter({ hasText: "Latest saved artwork" });
+  const draft = page.locator("figure").filter({ hasText: "Your artwork draft" });
+  const selector = page.getByRole("combobox", { name: "Compare artwork layer" });
+  await expect(selector).toHaveValue("");
+  await expect(latest.locator("[data-tile=floor]")).toBeVisible();
+  await expect(draft.locator("[data-tile=floor]")).toBeVisible();
+
+  await selector.selectOption("ground");
+  await expect(latest.locator("[data-tile=floor]")).toHaveCount(0);
+  await expect(draft.locator("[data-tile=floor]")).toHaveCount(0);
+  await expect(latest.locator("[data-tile=wall]")).toBeVisible();
+  await expect(draft.locator("[data-tile=rug]")).toBeVisible();
+  await expect(latest.getByRole("listitem")).toHaveText("Ground");
+  await expect(draft.getByRole("listitem")).toHaveText("Ground");
+
+  await selector.selectOption("cover");
+  await expect(latest.locator("[data-tile=floor]")).toBeVisible();
+  await expect(draft.locator("[data-tile=floor]")).toBeVisible();
+  await expect(latest.locator("[data-tile=wall]")).toHaveCount(0);
+  await expect(draft.locator("[data-tile=rug]")).toHaveCount(0);
+  await expect(page.getByText("Unsaved artwork", { exact: true })).toBeVisible();
+  expect(await snapshot(page)).toEqual(external);
+});

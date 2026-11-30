@@ -314,24 +314,68 @@ export function SceneDesk({
         <span id="blockout-keys">Arrow keys select a tile. Enter applies the brush.</span>
         {error && <p role="alert">{error}</p>}
         {conflict?.target === target && (
-          <details className="scene-comparison">
-            <summary>Review latest {label}</summary>
-            <div className="scene-comparison-grid">
-              <SceneLayerComparison
-                label={`Latest saved ${label}`}
-                scene={conflict.scene}
-                target={target}
-              />
-              <SceneLayerComparison
-                label={`Your ${label} draft`}
-                scene={doc.scene}
-                target={target}
-              />
-            </div>
-          </details>
+          <SceneConflictComparison saved={conflict.scene} draft={doc.scene} target={target} />
         )}
       </div>
     </div>
+  );
+}
+
+function SceneConflictComparison({
+  saved,
+  draft,
+  target,
+}: {
+  saved: Scene;
+  draft: Scene;
+  target: SceneLayer;
+}) {
+  const [layerId, setLayerId] = useState("");
+  const artwork = target === "tileLayers";
+  const label = artwork ? "artwork" : "blockout";
+  const layers = new Map<string, string>();
+  if (artwork) {
+    for (const layer of [...saved.tileLayers, ...draft.tileLayers])
+      layers.set(layer.id, layer.name);
+  }
+  const nameCounts = new Map<string, number>();
+  for (const name of layers.values()) nameCounts.set(name, (nameCounts.get(name) ?? 0) + 1);
+  const selectedLayer = layers.has(layerId) ? layerId : "";
+  return (
+    <details className="scene-comparison">
+      <summary>Review latest {label}</summary>
+      {artwork && layers.size > 0 && (
+        <div className="scene-terrain scene-comparison-controls">
+          <label htmlFor="compare-artwork-layer">Compare artwork layer</label>
+          <select
+            id="compare-artwork-layer"
+            value={selectedLayer}
+            onChange={(event) => setLayerId(event.currentTarget.value)}
+          >
+            <option value="">All visible layers</option>
+            {[...layers].map(([id, name]) => (
+              <option key={id} value={id}>
+                {nameCounts.get(name) === 1 ? name : `${name} (${id})`}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+      <div className="scene-comparison-grid">
+        <SceneLayerComparison
+          label={`Latest saved ${label}`}
+          scene={saved}
+          target={target}
+          layerId={selectedLayer}
+        />
+        <SceneLayerComparison
+          label={`Your ${label} draft`}
+          scene={draft}
+          target={target}
+          layerId={selectedLayer}
+        />
+      </div>
+    </details>
   );
 }
 
@@ -339,12 +383,17 @@ function SceneLayerComparison({
   label,
   scene,
   target,
+  layerId,
 }: {
   label: string;
   scene: Scene;
   target: SceneLayer;
+  layerId: string;
 }) {
   const blockout = target === "blockout";
+  const layers = layerId
+    ? scene.tileLayers.filter((layer) => layer.id === layerId)
+    : scene.tileLayers;
   return (
     <figure>
       <figcaption>{label}</figcaption>
@@ -353,7 +402,11 @@ function SceneLayerComparison({
           ...scene,
           art: "",
           blockout: blockout ? scene.blockout : { ...scene.blockout, terrain: [], elements: [] },
-          tileLayers: blockout ? [] : scene.tileLayers,
+          tileLayers: blockout
+            ? []
+            : layerId
+              ? layers.map((layer) => ({ ...layer, hidden: false }))
+              : layers,
           actors: [],
           entrances: [],
           exits: [],
@@ -364,9 +417,9 @@ function SceneLayerComparison({
           {scene.blockout.terrain.length} terrain regions · {scene.blockout.elements.length} markers
           and guides
         </div>
-      ) : scene.tileLayers.length ? (
+      ) : layers.length ? (
         <ul className="scene-comparison-layers" aria-label="Artwork layers">
-          {scene.tileLayers.map((layer) => (
+          {layers.map((layer) => (
             <li key={layer.id}>
               {layer.name}
               {layer.hidden ? " (hidden)" : ""}
@@ -374,7 +427,7 @@ function SceneLayerComparison({
           ))}
         </ul>
       ) : (
-        <div>No artwork layers</div>
+        <div>{layerId ? "Layer absent" : "No artwork layers"}</div>
       )}
     </figure>
   );
