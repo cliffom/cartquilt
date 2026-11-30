@@ -201,8 +201,12 @@ export function WorldMap({
           }
         }}
         onPointerDown={(e) => {
-          if (e.button !== 0 || drag.current) return;
-          const card = (e.target as Element).closest<HTMLButtonElement>("[data-scene]");
+          if ((e.button !== 0 && e.button !== 1) || drag.current) return;
+          if (e.button === 1) e.preventDefault();
+          const card =
+            e.button === 0
+              ? (e.target as Element).closest<HTMLButtonElement>("[data-scene]")
+              : null;
           const id = card?.dataset.scene;
           if (id) select(id);
           drag.current = {

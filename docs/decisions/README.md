@@ -176,3 +176,9 @@ The workbench assigns the catalog entry ID before upload. If the result is uncer
 | M4 release | Local runtime discovery, supported hosts, binary packaging and update policy | Install into a fresh profile without a source checkout and diagnose a missing or incompatible runtime. |
 | M5 runtime | Compiler/backend, runtime license, build inputs, emulator integration | Build a minimal original two-room ROM, compare collision and transitions, measure output size and frame time. |
 | M8 scope | Additional target profiles and extension API stability | Run a representative game per proposed profile and upgrade one original extension. |
+
+### D23 · Promote the Canvas workbench
+
+**Implemented for review · R4 exit.** The real-project workbench serves the launcher and project editor at the existing project routes. Recent projects retain the browser storage used by the previous launcher. The Go service still owns project opening, scoped asset and API routes, and Tiled export. Earlier workbench bookmarks redirect to the corresponding editor routes.
+
+The fixture app has a Vite-only entry. The production build contains the real-project editor. The old DOM UI and its browser-specific orchestration retire after the R4 exit audit. Shared thumbnail drawing, editing operations, and the top-down simulator remain available in the codebase. R6 restores interactive playtest in the workbench.

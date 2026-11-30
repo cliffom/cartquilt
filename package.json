@@ -11,7 +11,6 @@
     "test:go": "go test ./...",
     "test:ts": "tsc && node --test tests/*.test.mjs",
     "test:e2e": "npm run build && go build -o .local/cartquilt-e2e.exe ./cmd/cartquilt && playwright test --config tests/playwright.config.mjs",
-    "benchmark:renderers": "npm run build && node scripts/benchmark-renderers.mjs",
     "format": "gofmt -w cmd internal && biome format --write",
     "format:check": "node scripts/check-go-format.mjs && biome format",
     "lint": "go vet ./... && biome lint --error-on-warnings && tsc --noEmit",

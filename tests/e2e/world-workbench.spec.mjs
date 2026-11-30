@@ -9,7 +9,7 @@ async function openWorld(page, workspace) {
   await cp(fileURLToPath(new URL("../../examples/threadvale", import.meta.url)), path, {
     recursive: true,
   });
-  await page.goto(`${workspace.origin}/workbench.html?world`);
+  await page.goto(`${workspace.origin}/`);
   await page.getByLabel("Project folder or JSON file").fill(path);
   await page.getByRole("button", { name: "Open project", exact: true }).click();
   await expect(page.getByRole("heading", { name: "World map", exact: true })).toBeVisible();
@@ -22,12 +22,138 @@ async function save(dialog) {
   await expect(dialog).toBeHidden();
 }
 
+test("composes a layered room, reopens the bookmarked project, and exports through the promoted editor", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openWorld(page, workspace);
+  const bookmark = `${workspace.origin}/projects/threadvale/`;
+  await expect(page).toHaveURL(bookmark);
+  expect((await page.request.get(`${workspace.origin}/fixture.html`)).status()).toBe(404);
+  const map = page.getByLabel("World map canvas");
+  const willow = map.getByRole("button", { name: "Willow Bank", exact: true });
+  const open = page.getByRole("button", { name: "Open scene", exact: true });
+  await willow.click();
+  await page.getByRole("button", { name: "Zoom out", exact: true }).click();
+  const camera = await map.locator(".world-plane").getAttribute("style");
+  const original = await snapshot(page);
+
+  await open.click();
+  await expect(page.locator(".scene-desk h2")).toBeFocused();
+  await page.getByRole("button", { name: "Zoom out", exact: true }).click();
+  await stroke(page, 2, 2, 5, 2);
+  await page.mouse.up();
+  await page.getByRole("button", { name: "Save blockout", exact: true }).click();
+  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  const geometry = (await snapshot(page)).project.scenes[0].blockout;
+  expect(geometry.terrain).toEqual([{ kind: "blocked", x: 2, y: 2, width: 4, height: 1 }]);
+
+  await page.getByRole("button", { name: "Artwork", exact: true }).click();
+  const addLayer = page.getByRole("button", { name: "Add artwork layer", exact: true });
+  const saveArtwork = page.getByRole("button", { name: "Save artwork", exact: true });
+  const tile = page.getByLabel("Project tile");
+  await addLayer.click();
+  await tile.selectOption("floor");
+  await stroke(page, 2, 2, 5, 2);
+  await page.mouse.up();
+  await addLayer.click();
+  await saveArtwork.click();
+  await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+  const floor = await starterLayerPixel(page, "floor");
+  const rug = await starterLayerPixel(page, "rug");
+  await expect.poll(() => artworkLayerPixel(page)).toEqual(floor);
+  await tile.selectOption("rug");
+  await stroke(page, 2, 2, 5, 2);
+  await page.mouse.up();
+  await expect.poll(() => artworkLayerPixel(page)).toEqual(rug);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(saveArtwork).toBeDisabled();
+  await expect.poll(() => artworkLayerPixel(page)).toEqual(floor);
+  const decor = await tilePoint(page, 2, 2);
+  await page.mouse.click(decor.x, decor.y);
+  await saveArtwork.click();
+  await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Sprites", exact: true }).click();
+  await page.getByLabel("Project sprite").selectOption("starter:courier");
+  const sprite = await tilePoint(page, 6, 5);
+  await page.mouse.click(sprite.x, sprite.y);
+  await expect(page.getByText("Sprite preview at (48, 40) px", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Save sprite", exact: true }).click();
+  await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+  const saved = await snapshot(page);
+  const [room] = saved.project.scenes;
+  const [ground, upper] = room.tileLayers;
+  expect(room.tileLayers).toHaveLength(2);
+  expect(ground.tiles).toEqual([{ tile: "floor", x: 2, y: 2, width: 4, height: 1 }]);
+  expect(upper.tiles).toEqual([{ tile: "rug", x: 2, y: 2, width: 1, height: 1 }]);
+  expect(room.blockout).toEqual(geometry);
+  expect(room.actors.slice(0, -1)).toEqual(original.project.scenes[0].actors);
+  const placed = room.actors.at(-1);
+  expect(placed).toMatchObject({ x: 48, y: 40, sprite: "starter:courier" });
+  expect(room.actors.map(({ id }) => id).filter((id) => id === placed.id)).toHaveLength(1);
+  expect(saved.project.scenes.slice(1)).toEqual(original.project.scenes.slice(1));
+
+  await page.getByRole("button", { name: "World map", exact: true }).click();
+  await expect(willow).toBeFocused();
+  await expect(willow).toHaveAttribute("aria-pressed", "true");
+  await expect(map.locator(".world-plane")).toHaveAttribute("style", camera);
+
+  await page.goto(bookmark);
+  await expect(willow).toBeVisible();
+  await page.goto(`${bookmark}workbench.html?world`);
+  await expect(page).toHaveURL(bookmark);
+  await open.click();
+  await page.getByRole("button", { name: "Artwork", exact: true }).click();
+  await expect.poll(() => artworkLayerPixel(page)).toEqual(rug);
+  expect(await snapshot(page)).toEqual(saved);
+  const downloading = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export scene to Tiled", exact: true }).click();
+  const archive = unzipSync(await readFile(await (await downloading).path()));
+  const readEntry = (path) => JSON.parse(Buffer.from(archive[path]).toString("utf8"));
+  const tiled = readEntry("willow-bank.tmj");
+  const property = (entry, name) => entry.properties?.find((item) => item.name === name)?.value;
+  expect(property(tiled, "cartquiltRevision")).toBe(saved.revision);
+  const cell = 2 * tiled.width + 2;
+  const artwork = tiled.layers.filter((layer) => property(layer, "cartquiltLayerId"));
+  expect(artwork.map((layer) => property(layer, "cartquiltLayerId"))).toEqual([
+    ground.id,
+    upper.id,
+  ]);
+  const assets = new Map();
+  for (const { firstgid, source } of tiled.tilesets) {
+    for (const asset of readEntry(source).tiles) {
+      expect(archive[posix.join(posix.dirname(source), asset.image)]).toBeDefined();
+      assets.set(firstgid + asset.id, property(asset, "cartquiltAssetId"));
+    }
+  }
+  expect(artwork.map((layer) => assets.get(layer.data[cell]))).toEqual(["floor", "rug"]);
+  const actors = tiled.layers.find(({ name }) => name === "Actors").objects;
+  expect(actors.map((actor) => property(actor, "cartquiltId"))).toEqual(
+    room.actors.map(({ id }) => id),
+  );
+  expect(actors.at(-1)).toMatchObject({ x: 48, y: 40 });
+  const blockout = tiled.layers.find(({ name }) => name === "Blockout").objects;
+  expect(blockout).toEqual([
+    expect.objectContaining({
+      type: "terrain",
+      name: "blocked",
+      x: 16,
+      y: 16,
+      width: 32,
+      height: 8,
+    }),
+  ]);
+});
+
 test("creates a saved project and first scene from the workbench", async ({ page, workspace }) => {
-  await page.goto(`${workspace.origin}/workbench.html?world`);
+  await page.goto(`${workspace.origin}/`);
   await page.getByRole("button", { name: "Create new project" }).click();
   await page.getByLabel("Project name").fill("Forest Path");
   await page.getByLabel("New project folder").fill(join(workspace.folder, "forest"));
   await page.getByRole("button", { name: "Create project", exact: true }).click();
+  await expect(page).toHaveURL(`${workspace.origin}/projects/forest-path/`);
   await page.getByRole("button", { name: "New scene" }).click();
   const dialog = page.getByRole("dialog", { name: "New scene" });
   await dialog.getByLabel("Name", { exact: true }).fill("Forest entryway");
@@ -36,6 +162,56 @@ test("creates a saved project and first scene from the workbench", async ({ page
   await expect(
     page.getByLabel("World map canvas").getByRole("button", { name: "Forest entryway" }),
   ).toBeVisible();
+  await page.getByRole("link", { name: "Switch project" }).click();
+  const recent = page.getByRole("region", { name: "Recent projects" });
+  await recent.getByRole("button", { name: "Forest Path", exact: true }).click();
+  await expect(page).toHaveURL(`${workspace.origin}/projects/forest-path/`);
+  await expect(
+    page.getByRole("button", { name: "Forest entryway", exact: true }).first(),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Switch project" }).click();
+  await recent
+    .getByRole("button", { name: "Remove Forest Path from recent projects" })
+    .press("Enter");
+  await expect(recent).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Open project", exact: true })).toBeFocused();
+});
+
+test("middle-drag pans over a card without saving its world position", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace);
+  const map = page.getByLabel("World map canvas");
+  const plane = map.locator(".world-plane");
+  const willow = map.getByRole("button", { name: "Willow Bank", exact: true });
+  const loom = map.getByRole("button", { name: "Loom Yard", exact: true });
+  await willow.click();
+  const before = await snapshot(page);
+  const transform = await plane.getAttribute("style");
+  const card = await loom.boundingBox();
+  await page.mouse.move(card.x + card.width / 2, card.y + card.height / 2);
+  await page.mouse.down({ button: "middle" });
+  await page.mouse.move(card.x + card.width / 2 - 30, card.y + card.height / 2 + 40);
+  await page.mouse.up({ button: "middle" });
+  await expect(plane).not.toHaveAttribute("style", transform);
+  await expect(willow).toHaveAttribute("aria-pressed", "true");
+  expect(await snapshot(page)).toEqual(before);
+  const position = await willow.boundingBox();
+  await page.mouse.move(position.x + position.width / 2, position.y + position.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(
+    position.x + position.width / 2 + 48,
+    position.y + position.height / 2 + 24,
+  );
+  await page.mouse.up();
+  const move = page.getByRole("dialog", { name: "Move scene" });
+  await expect(move.getByLabel("X (world)")).toHaveValue("38");
+  await expect(move.getByLabel("Y (world)")).toHaveValue("19");
+  await save(move);
+  await expect
+    .poll(async () => (await snapshot(page)).project.scenes[0].world)
+    .not.toEqual(before.project.scenes[0].world);
 });
 
 test("arranges real scenes and reopens named connections by stable ID", async ({
@@ -66,9 +242,12 @@ test("arranges real scenes and reopens named connections by stable ID", async ({
   await willow.click();
   await page.getByRole("button", { name: "Add exit", exact: true }).click();
   await dialog.getByLabel("Name", { exact: true }).fill("To the mill");
+  await dialog.getByLabel("Width (tiles)", { exact: true }).fill("2");
+  await dialog.getByLabel("Height (tiles)", { exact: true }).fill("2");
   await save(dialog);
   const before = await snapshot(page);
   const exit = before.project.scenes.find((s) => s.id === "willow-bank").exits[0];
+  expect(exit).toMatchObject({ width: 2, height: 2 });
   await page
     .getByRole("button", { name: "Willow Bank · To the mill → Loom Yard · West door" })
     .click();
@@ -331,6 +510,16 @@ test("paints and undoes an entire real stroke, retains a failed save, and reopen
   await expect.poll(() => blockoutPixel(page, 4, 2)).toBe(0);
   await canvas.press("Control+z");
   await expect(saveBlockout).toBeDisabled();
+  await page.getByRole("button", { name: "Redo", exact: true }).click();
+  await saveBlockout.click();
+  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: "Open scene" }).click();
+  await expect.poll(() => blockoutPixel(page, 2, 5)).toBeGreaterThan(0);
+  await expect.poll(() => blockoutPixel(page, 4, 2)).toBe(0);
+  expect((await snapshot(page)).project.scenes[0].blockout.terrain).toEqual([
+    { kind: "water", x: 2, y: 4, width: 1, height: 3 },
+  ]);
 });
 
 test("keeps a blockout draft when another writer saves a different stroke", async ({

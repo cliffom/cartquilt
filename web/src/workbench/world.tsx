@@ -1,70 +1,14 @@
-import { useEffect, useRef, useState, type FormEvent, type Ref } from "react";
+import { useEffect, useRef, useState, type Ref } from "react";
 import { Plus } from "lucide-react";
 import { connectionLabel, sceneConnections } from "../connections.js";
 import type { SceneDocument, Workspace } from "../model.js";
-import { accessProject } from "../project-access.js";
+import { ProjectPicker } from "./project-picker.js";
 import { EditDialog, type EditTarget } from "./world-edit.js";
 import { WorldMap } from "./world-map.js";
 import { SceneDesk } from "./scene-desk.js";
 import { loadWorld } from "./world-service.js";
 import "./world.css";
 
-function ProjectPicker({ error: loadError }: { error: string }) {
-  const [create, setCreate] = useState(false),
-    [error, setError] = useState(loadError),
-    [busy, setBusy] = useState(false);
-  async function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (busy) return;
-    const data = new FormData(e.currentTarget);
-    setBusy(true);
-    setError("");
-    try {
-      const project = await accessProject(
-        String(data.get("path")).trim(),
-        create ? String(data.get("name")).trim() : undefined,
-      );
-      location.assign(`${project.url}workbench.html?world`);
-    } catch (err) {
-      setError((err as Error).message);
-      setBusy(false);
-    }
-  }
-  return (
-    <main className="world-picker">
-      <form onSubmit={submit} className="world-dialog">
-        <h1>{create ? "Create project" : "Open project"}</h1>
-        <fieldset disabled={busy}>
-          {create && (
-            <label>
-              Project name
-              <input name="name" required />
-            </label>
-          )}
-          <label>
-            {create ? "New project folder" : "Project folder or JSON file"}
-            <input name="path" required spellCheck={false} placeholder="/path/to/project" />
-          </label>
-          <div className="world-actions">
-            <button
-              type="button"
-              onClick={() => {
-                setCreate(!create);
-                setError("");
-              }}
-            >
-              {create ? "Open existing project" : "Create new project"}
-            </button>
-            <button type="submit" className="world-primary">
-              {create ? "Create project" : "Open project"}
-            </button>
-          </div>
-        </fieldset>
-        {error && <p role="alert">{error}</p>}
-      </form>
-    </main>
-  );
-}
 export function WorldWorkbench() {
   const [w, setWorld] = useState<Workspace>(),
     [loading, setLoading] = useState(true),
@@ -98,7 +42,10 @@ export function WorldWorkbench() {
       try {
         if (!new URLSearchParams(location.search).has("open")) {
           const world = await loadWorld();
-          if (active) setWorld(world);
+          if (active) {
+            setWorld(world);
+            if (world) document.title = `${world.snapshot.project.name} · Cartquilt`;
+          }
         }
       } catch (err) {
         if (active) setError((err as Error).message);
@@ -183,13 +130,10 @@ export function WorldWorkbench() {
         </div>
         <strong className="project-name">{w?.snapshot.project.name}</strong>
         {w && (
-          <a className="legacy" href="/workbench.html?world&open">
+          <a className="project-switch" href="/?open">
             Switch project
           </a>
         )}
-        <a className="legacy" href="./">
-          Legacy editor
-        </a>
       </header>
       {loading ? (
         <p role="status">Opening workspace…</p>

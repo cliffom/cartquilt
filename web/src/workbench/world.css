@@ -2,6 +2,10 @@
 
 .real-world { --canvas: #1c2429; --draft: #dec085; --mono: ui-monospace, monospace; }
 .real-world .project-name { flex: 1; }
+.project-switch { color: var(--muted); white-space: nowrap; }
+.project-recents { list-style: none; display: grid; gap: 4px; padding: 0; }
+.project-recents li { display: flex; gap: 4px; }
+.project-recents li > button:first-child { flex: 1; text-align: left; overflow-wrap: anywhere; }
 .real-world h1, .real-world h2, .real-world h3 { margin: 0; }
 .real-world h2 { font-size: 16px; }
 .real-world h3 { margin: 22px 0 8px; font-size: 13px; }

@@ -71,7 +71,7 @@ func New(initial *project.Saved, web fs.FS) http.Handler {
 		slug := r.PathValue("slug")
 		handler, ok := projects.Load(slug)
 		if !ok {
-			if r.URL.Path == "/projects/"+slug+"/" || r.URL.Path == "/projects/"+slug+"/workbench.html" {
+			if r.URL.Path == "/projects/"+slug+"/" {
 				http.StripPrefix("/projects/"+slug, editorFiles).ServeHTTP(w, r)
 				return
 			}
@@ -80,6 +80,15 @@ func New(initial *project.Saved, web fs.FS) http.Handler {
 		}
 		http.StripPrefix("/projects/"+slug, handler.(sessionProject).handler).ServeHTTP(w, r)
 	}
+	redirectWorkbench := func(w http.ResponseWriter, r *http.Request) {
+		target := strings.TrimSuffix(r.URL.EscapedPath(), "workbench.html")
+		if r.URL.Query().Has("open") {
+			target += "?open"
+		}
+		http.Redirect(w, r, target, http.StatusTemporaryRedirect)
+	}
+	mux.HandleFunc("GET /workbench.html", redirectWorkbench)
+	mux.HandleFunc("GET /projects/{slug}/workbench.html", redirectWorkbench)
 	mux.HandleFunc("GET /projects/{slug}/", serveOpenedProject)
 	mux.HandleFunc("POST /projects/{slug}/api/project/scenes", serveOpenedProject)
 	mux.HandleFunc("POST /projects/{slug}/api/artwork-assets/import", serveOpenedProject)

@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { cp, mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -39,12 +39,3 @@ export const test = base.extend({
 });
 
 export { expect };
-
-export async function openExample(page, { origin, folder, request }) {
-  const path = join(folder, "threadvale");
-  await cp(join(root, "examples", "threadvale"), path, { recursive: true });
-  const response = await request.post(`${origin}/api/project-open`, { data: { path } });
-  await expect(response).toBeOK();
-  await page.goto(new URL(response.headers().location, origin).href);
-  await expect(page.getByRole("heading", { name: "World map" })).toBeVisible();
-}

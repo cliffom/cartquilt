@@ -1,7 +1,6 @@
 import { createRoot } from "react-dom/client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  ArrowLeft,
   ArrowRight,
   Box,
   Brush,
@@ -132,10 +131,7 @@ function PlayPreview({ scene, close }: { scene: PreviewScene; close: () => void 
         </IconButton>
       </header>
       <Thumbnail scene={scene} />
-      <p>
-        Geometry and artwork preview only. The existing playable top-down simulator remains
-        available in the legacy editor. React playtest integration is planned for R6.
-      </p>
+      <p>This preview shows fixture geometry and artwork. Interactive playtest returns in R6.</p>
       <button type="button" onClick={() => dialog.current?.close()}>
         Back to workbench
       </button>
@@ -212,12 +208,6 @@ function App() {
         </div>
         <div className="project-name">Threadvale</div>
         <span className="preview-badge">R1 · FIXTURE PREVIEW</span>
-        <a className="legacy" href="./workbench.html?world">
-          Open world workspace
-        </a>
-        <a className="legacy" href="/">
-          <ArrowLeft size={14} /> Legacy editor
-        </a>
       </header>
       <div className="workspace-bar">
         <nav aria-label="Workspaces">
@@ -634,10 +624,4 @@ function App() {
   );
 }
 const root = document.getElementById("workbench-root");
-if (root) {
-  const app = createRoot(root);
-  if (new URLSearchParams(location.search).has("world")) {
-    document.title = "Cartquilt · World workspace";
-    void import("./world.js").then(({ WorldWorkbench }) => app.render(<WorldWorkbench />));
-  } else app.render(<App />);
-}
+if (root) createRoot(root).render(<App />);

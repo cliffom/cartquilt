@@ -14,9 +14,9 @@ See [vision](VISION.md), [architecture](ARCHITECTURE.md), [UX specification](doc
 | R1 React workbench | React + Vite shell, tokens, accessible components, UI subscriptions, interactive fixture-based prototype | World/Scene/Assets navigation, selectable tools/layers, inspector, overlays and resize; browser review at two sizes |
 | R2 World workspace | Connect real Go project lifecycle, scene cards and named connections | Existing projects open, world edits persist, transitions retain stable IDs, camera/selection survive navigation |
 | R3 Scene workbench | Shared viewport, Canvas 2D renderer, selection, tools and transaction path | Zoom-aligned painting/selection, local previews, one gesture/undo, failed save retains draft; benchmark DOM baseline and Canvas on same fixture |
-| R4 Artwork and assets | Restore imports, tile painting, sprites, sampling, erase, move and layer ordering; add stamps and stable replacement incrementally | Compose and reopen a layered room, preserve actor IDs and unrelated edits; export to Tiled |
+| R4 Artwork and assets | Restore imports, tile painting, sprites, sampling, erase, move, layer ordering, visibility and deletion; add stamps and stable replacement incrementally | Compose and reopen a layered room, preserve actor IDs and unrelated edits; export to Tiled |
 | R5 Geometry and collision | Semantic geometry, shared collision resolver, object footprints, overrides and diagnostics | Inspect and identify blockers, paint override, move object, revise terrain; art changes preserve effective collision |
-| R6 Playable scenes | Restore top-down preview and add platformer preview, replay and entry selection | Lockkeeper’s Crossing and original platformer fixture pass traversal, timing and replay checks; no changes to saved data during preview |
+| R6 Playable scenes | Restore top-down preview and add platformer preview, replay and entry selection | Restore interactive top-down playtest in the workbench. Lockkeeper’s Crossing and an original platformer fixture pass traversal, timing and replay checks without changing saved data. |
 | R7 Hardware and integration | GBC viewport and resource diagnostics, engine adapters and optional ROM build/playtest | Diagnose scrolling scene limits and export a playable fixture to a selected engine; distinguish preview and target behavior |
 
 ## Milestone evidence
@@ -46,13 +46,16 @@ See [vision](VISION.md), [architecture](ARCHITECTURE.md), [UX specification](doc
 
 - The R4 layer controls slice lets the workbench reveal saved hidden artwork and delete a layer. Service-backed browser tests cover Canvas pixels at 390 px, one-step undo and redo, save retry, and reopening with the original blockout, actors, and unrelated layers intact.
 
+- The R4 exit audit at `849afe2` passed all 87 browser tests. Service-backed coverage spans project opening and creation, layered tile editing and import, actor placement and removal, draft recovery and a saved Tiled export. It verifies that blockout, actor IDs, and other authored data survive saving and reopening.
+- The cutover serves the real-project workbench at `/` and existing `/projects/{slug}/` URLs. The promoted-route browser test opens Threadvale, saves a blockout, paints two artwork layers, undoes a complete stroke, places a sprite, returns to the same World camera and selection, reopens the bookmark, and validates the Tiled map and referenced assets. Fixture preview remains available in Vite development. Interactive playtest returns in R6.
+
 ### R3 scrolling renderer benchmark
 
-Measured the legacy DOM scene and Canvas workbench from `1f9aab1` using the same generated **Scrolling Yard** project and the production Go loader. The scene is 384 × 192 tiles (3,072 × 1,536 px) with 3,072 terrain rectangles. It contains terrain and the tile grid only. Run `npm run benchmark:renderers` from the repository root with Playwright Chromium installed to generate the fixture and print each sample.
+Measured the legacy DOM scene and Canvas workbench from `1f9aab1` using the same generated **Scrolling Yard** project and the production Go loader. The scene is 384 × 192 tiles (3,072 × 1,536 px) with 3,072 terrain rectangles. It contains terrain and the tile grid only. To reproduce the archived comparison, run `npm run benchmark:renderers` at [6021913](https://github.com/cliffom/cartquilt/commit/6021913) with Playwright Chromium installed.
 
 The run used headless Chromium 156.0.8078.4 (Playwright 1.64.1) on an Apple M4 Max running macOS 27.2.1. Both editors used a 640 × 480 scene viewport at 1× (device pixel ratio 1) in a 1440 × 900 browser window. After 45 warm-up updates, each measured run requested 180 camera updates from (96, 64) to (2,256, 784), advancing 12 px horizontally and 4 px vertically per animation frame. The harness alternated renderer order and opened a fresh page for each of five runs per renderer. It updates the legacy plane transform directly and uses the workbench's native scrolling and redraw path. The final camera position and Canvas terrain pixels are checked each run. The harness counts synchronous Canvas redraws at requested offsets within the frame-sampling interval and reports how many distinct requested offsets were redrawn.
 
-This compares the two shipped views with their current styling. The legacy DOM uses CSS borders and hatching for blocked and hazard terrain. Canvas renders those regions with flat fills. The timings capture both the rendering paths and these styling differences.
+The comparison uses both editors’ styling at the benchmark revision. The legacy DOM uses CSS borders and hatching for blocked and hazard terrain. Canvas renders those regions with flat fills. The timings capture both the rendering paths and these styling differences.
 
 | Metric (median of five runs) | Legacy DOM | Canvas workbench |
 | --- | ---: | ---: |
@@ -69,7 +72,7 @@ This compares the two shipped views with their current styling. The legacy DOM u
 
 Canvas redrew 179 of 180 requested offsets in each of the five runs. On this path, Canvas used 38% less median main-thread task time and spent more time in JavaScript. Main-thread task time ranged from 334.35–372.13 ms for DOM and 196.42–222.35 ms for Canvas. All ten runs had zero callback intervals over 25 ms. The Chromium task-time counter includes script and layout/style time. Callback intervals measure browser scheduling cadence. The benchmark covers steady-state geometry scrolling. GPU and compositor work, input-to-display latency, startup, editing, and artwork-heavy scenes are outside its scope.
 
-## R1 implementation boundary
+## R1 implementation boundary (historical)
 
 Expose the React workbench through an opt-in preview entry point while the existing editor remains the default. Use fixture data through a replaceable project-service interface; no project writes, parallel persisted schema or duplicated production API. Demonstrate working selection, navigation, overlays and resizing; clearly identify simulated or unavailable actions. Use the existing project sample assets or original fixtures. Keep all existing behavioral checks running. Promote migrated workflows only after their real-service acceptance checks pass.
 
@@ -77,7 +80,7 @@ Expose the React workbench through an opt-in preview entry point while the exist
 
 Introduce unified operations, history and persistence across R2–R5, beginning in R2 with a two-writer actor edit conflict test. Reuse project validation and existing revision checks. Preserve working drafts and operation ordering. Maintain legacy project decoding and update Go, TypeScript and contract tests together. MCP remains usable during the migration; extend its proposals only through shared operation semantics. R2–R6 retain the connected-world proposal and conflict/reconciliation acceptance scenario in the [plugin delivery plan](docs/codex-plugin.md).
 
-Keep the proof-of-concept application available until migrated slices meet behavioral acceptance. Maintain Go, model and browser checks; update test selectors without losing coverage. Link implementing PRs and test evidence before marking milestones complete. Review actual browser interactions, keyboard workflows and visuals alongside tests.
+The proof-of-concept editor remained available until the R4 exit audit passed. Maintain Go, model, and browser checks for the supported workflows. Link implementing PRs and test evidence before marking milestones complete. Review actual browser interactions, keyboard workflows and visuals alongside tests.
 
 ## Release acceptance
 
