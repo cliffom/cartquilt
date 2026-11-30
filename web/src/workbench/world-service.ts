@@ -127,7 +127,7 @@ export async function saveSceneActorEdit(
       return "saved";
     }
   }
-  const pending = edit.op === "place-sprite" ? undefined : doc.pendingActorHistory.get(edit);
+  let pending = edit.op === "place-sprite" ? undefined : doc.pendingActorHistory.get(edit);
   const branchedRedo =
     direction === "undo" && edit.op === "restore-actor" && doc.isBranchedActorRedo(edit);
   if (!pending && edit.op === "remove-actor" && edit.expectedActor) {
@@ -161,13 +161,12 @@ export async function saveSceneActorEdit(
       artwork: edit,
     });
   } else {
-    const historyWriteId = pending?.id ?? `history-${crypto.randomUUID()}`;
-    if (!pending)
-      doc.pendingActorHistory.set(edit, {
-        baseRevision,
-        id: historyWriteId,
-        captureInverse: capture,
-      });
+    pending ??= doc.beginActorHistoryWrite(edit, {
+      baseRevision,
+      id: `history-${crypto.randomUUID()}`,
+      captureInverse: capture,
+    });
+    const historyWriteId = pending.id;
     try {
       if (edit.op === "remove-actor") {
         const artwork = { op: edit.op, actorId: edit.actorId, historyWriteId };
@@ -247,7 +246,7 @@ export async function saveSceneActorEdit(
   } else if (inverse?.op === "restore-actor" && edit.op === "remove-actor") {
     inverse = { ...inverse, expectedActor: edit.expectedActor };
   }
-  if (direction) doc.acceptArtworkHistory(direction, inverse);
+  if (direction) doc.acceptArtworkHistory(direction, inverse, pending?.order);
   else doc.beginArtworkEdit()(inverse);
   return "saved";
 }

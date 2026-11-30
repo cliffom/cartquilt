@@ -1296,6 +1296,103 @@ async function loseSpriteRedoResponse(page, actions) {
   return redo;
 }
 
+for (const scenario of [
+  "both responses lost",
+  "later response confirmed",
+  "earlier response recovered last",
+]) {
+  test(`preserves sprite redo commit order with ${scenario}`, async ({ page, workspace }) => {
+    const { actions, save } = await previewWillowSprite(page, workspace);
+    await save.click();
+    await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+    const canvas = page.getByLabel("Sprite canvas");
+    await canvas.press("ArrowRight");
+    await canvas.press("Enter");
+    await expect(page.getByText("Sprite preview at (24, 24) px")).toBeVisible();
+    await save.click();
+    await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+    const [original, first, second] = (await snapshot(page)).project.scenes[0].actors;
+
+    await loseSpriteRedoResponse(page, actions);
+    await page.getByRole("button", { name: "Review latest", exact: true }).click();
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    const undo = page.getByRole("button", { name: "Undo", exact: true });
+    if (scenario === "both responses lost") {
+      await loseSpriteRedoResponse(page, actions);
+    } else {
+      await undo.click();
+      const redo = page.getByRole("button", { name: "Redo", exact: true });
+      await expect(redo).toBeEnabled();
+      await redo.click();
+      await expect(undo).toBeEnabled();
+      if (scenario === "earlier response recovered last") {
+        await redo.click();
+        await expect(undo).toBeEnabled();
+        await expect(redo).toBeDisabled();
+      }
+    }
+    expect((await snapshot(page)).project.scenes[0].actors).toEqual([original, first, second]);
+    await saveWillowBlockoutStroke(page);
+    const afterStroke = (await snapshot(page)).project.scenes[0];
+    await undo.click();
+    await expect(page.getByText("Unsaved blockout", { exact: true })).toBeVisible();
+    const actor = (id) => page.locator(`.blockout-viewport [data-actor="${id}"]`);
+    await undo.click();
+    await expect(actor(first.id)).toHaveCount(0);
+    expect((await snapshot(page)).project.scenes[0]).toEqual({
+      ...afterStroke,
+      actors: [original, second],
+    });
+    await undo.click();
+    await expect(actor(second.id)).toHaveCount(0);
+    expect((await snapshot(page)).project.scenes[0]).toEqual({
+      ...afterStroke,
+      actors: [original],
+    });
+  });
+}
+
+for (const branched of [true, false]) {
+  test(`keeps a same-tab inspector move undoable before recovering a ${branched ? "branched redo" : "pending redo"}`, async ({
+    page,
+    workspace,
+  }) => {
+    const { actions, save: saveSprite } = await previewWillowSprite(page, workspace);
+    await saveSprite.click();
+    await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+    const [original, placed] = (await snapshot(page)).project.scenes[0].actors;
+    const redo = await loseSpriteRedoResponse(page, actions);
+    if (branched) await saveWillowBlockoutStroke(page);
+    else {
+      await page.getByRole("button", { name: "Review latest", exact: true }).click();
+      await expect(page.getByRole("alert")).toHaveCount(0);
+    }
+    await page.getByRole("button", { name: /Courier.*16, 24/ }).click();
+    const inspector = page.getByRole("dialog");
+    await inspector.getByLabel("X (pixels)").fill("32");
+    await save(inspector);
+    const moved = (await snapshot(page)).project.scenes[0];
+    expect(moved.actors).toEqual([original, { ...placed, x: 32 }]);
+
+    const undo = page.getByRole("button", { name: "Undo", exact: true });
+    if (branched) {
+      await undo.click();
+      await expect(page.getByText("Unsaved blockout", { exact: true })).toBeVisible();
+    } else {
+      await redo.click();
+      await expect(undo).toBeEnabled();
+    }
+    expect((await snapshot(page)).project.scenes[0]).toEqual(moved);
+    const actor = page.locator(`.blockout-viewport [data-actor="${placed.id}"]`);
+    await undo.click();
+    await expect(actor).toHaveCount(0);
+    expect((await snapshot(page)).project.scenes[0]).toEqual({ ...moved, actors: [original] });
+    await redo.click();
+    await expect(actor).toBeVisible();
+    expect((await snapshot(page)).project.scenes[0]).toEqual(moved);
+  });
+}
+
 async function writeActorFromAnotherClient(page, actions, artwork) {
   const baseRevision = (await snapshot(page)).revision;
   await expect(

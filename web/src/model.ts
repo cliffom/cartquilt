@@ -260,9 +260,10 @@ export type HistoryDirection = "undo" | "redo";
 type ActorHistoryWrite = {
   baseRevision: string;
   id: string;
+  order: number;
   captureInverse: (removedActor?: string) => ArtworkHistoryEdit | undefined;
 };
-type SceneHistory =
+type HistoryChange =
   | { actors: Actor[] }
   | { blockout: Blockout | undefined }
   | { blockoutDraft: Blockout }
@@ -272,6 +273,7 @@ type SceneHistory =
       reverseActorMove?: ActorMoveEdit;
       branchedRedo?: boolean;
     };
+type SceneHistory = HistoryChange & { order: number };
 
 type ActorMoveEdit = Extract<ArtworkMove, { op: "move-actor" }>;
 
@@ -280,6 +282,7 @@ export class SceneDocument {
   scene: Scene;
   private past: SceneHistory[] = [];
   private future: SceneHistory[] = [];
+  private nextHistoryOrder = 0;
   private group?: symbol;
   private restoringBlockout = false;
   pendingLayers: Partial<Record<SceneLayer, LayerSubmission>> = {};
@@ -352,41 +355,52 @@ export class SceneDocument {
     this.pendingActorHistory.delete(edit);
     return true;
   }
+  beginActorHistoryWrite(edit: ActorHistoryEdit, write: Omit<ActorHistoryWrite, "order">) {
+    const pending = { ...write, order: this.nextHistoryOrder++ };
+    this.pendingActorHistory.set(edit, pending);
+    return pending;
+  }
   acceptInspectorActorMove(before: Actor, after: Actor) {
-    for (const entry of this.past) {
-      if (!("artwork" in entry) || entry.artwork?.op !== "remove-actor") continue;
+    for (const entry of [...this.past, ...this.future]) {
+      if (!("artwork" in entry)) continue;
+      const edit = entry.artwork;
       if (
-        entry.artwork.expectedActor === before ||
-        JSON.stringify(entry.artwork.expectedActor) === JSON.stringify(before)
-      ) {
-        entry.artwork.expectedActor = after;
-      }
+        edit?.op !== "remove-actor" &&
+        !(edit?.op === "restore-actor" && this.pendingActorHistory.has(edit))
+      )
+        continue;
+      if (JSON.stringify(edit.expectedActor) === JSON.stringify(before)) edit.expectedActor = after;
     }
   }
   beginArtworkEdit() {
-    const entry: SceneHistory = { artwork: undefined };
-    this.past.push(entry);
+    const entry: Extract<SceneHistory, { artwork: unknown }> = this.recordHistory({
+      artwork: undefined,
+    });
     this.group = undefined;
     return (inverse?: ArtworkHistoryEdit, forwardActorMove?: ActorMoveEdit) => {
       if (inverse) {
         entry.artwork = inverse;
         entry.reverseActorMove = forwardActorMove;
-        this.branchHistory(this.past.indexOf(entry));
+        this.branchHistory();
       } else {
         this.past.splice(this.past.indexOf(entry), 1);
       }
     };
   }
-  acceptArtworkHistory(direction: HistoryDirection, inverse?: ArtworkHistoryEdit) {
+  acceptArtworkHistory(direction: HistoryDirection, inverse?: ArtworkHistoryEdit, order?: number) {
     const entry = this.stack(direction).at(-1);
     if (!entry || !("artwork" in entry) || !entry.artwork) return;
     const reverse = entry.reverseActorMove ?? inverse;
     if (!reverse) return;
-    this.advanceHistory(direction, {
-      artwork: reverse,
-      reverseActorMove:
-        entry.reverseActorMove && entry.artwork.op === "move-actor" ? entry.artwork : undefined,
-    });
+    this.advanceHistory(
+      direction,
+      {
+        artwork: reverse,
+        reverseActorMove:
+          entry.reverseActorMove && entry.artwork.op === "move-actor" ? entry.artwork : undefined,
+      },
+      order,
+    );
   }
   captureArtworkInverse(edit: ArtworkEdit | ArtworkHistoryEdit) {
     const before = this.saved;
@@ -498,7 +512,7 @@ export class SceneDocument {
   }
   private changeTileLayers(tileLayers: TileLayer[]) {
     this.branchHistory();
-    this.past.push({ tileLayerDraft: this.scene.tileLayers });
+    this.recordHistory({ tileLayerDraft: this.scene.tileLayers });
     this.group = undefined;
     this.scene = { ...this.scene, tileLayers };
   }
@@ -507,7 +521,7 @@ export class SceneDocument {
     const next = paintBlockout(blockout, width, height, stroke, brush);
     if (next === blockout) return;
     this.branchHistory();
-    this.past.push({ blockoutDraft: blockout });
+    this.recordHistory({ blockoutDraft: blockout });
     this.group = undefined;
     this.scene = { ...this.scene, blockout: next };
     this.trimBlockoutHistory();
@@ -546,7 +560,7 @@ export class SceneDocument {
       throw Error(`Enter a whole number from 0 to ${max}.`);
     if (actor[op.axis] === op.value) return;
     this.branchHistory();
-    if (!group || this.group !== group) this.past.push({ actors: this.scene.actors });
+    if (!group || this.group !== group) this.recordHistory({ actors: this.scene.actors });
     this.group = group;
     this.scene = {
       ...this.scene,
@@ -562,22 +576,27 @@ export class SceneDocument {
   private stack(direction: HistoryDirection) {
     return direction === "undo" ? this.past : this.future;
   }
-  private branchHistory(index = this.past.length) {
-    // A submitted redo may already have committed. Keep its place below the new edit.
-    for (let i = this.future.length - 1; i >= 0; i--) {
-      const entry = this.future[i];
-      if (
-        "artwork" in entry &&
-        entry.artwork?.op === "restore-actor" &&
-        this.pendingActorHistory.has(entry.artwork)
-      )
-        this.past.splice(index++, 0, { artwork: entry.artwork, branchedRedo: true });
+  private recordHistory<T extends HistoryChange>(change: T, order = this.nextHistoryOrder++) {
+    const entry = { ...change, order };
+    let index = this.past.length;
+    while (index > 0 && this.past[index - 1].order > order) index--;
+    this.past.splice(index, 0, entry);
+    return entry;
+  }
+  private branchHistory() {
+    // Revision-checked redos keep their submission order even when their responses are lost.
+    for (const entry of this.future) {
+      if (!("artwork" in entry) || entry.artwork?.op !== "restore-actor") continue;
+      const pending = this.pendingActorHistory.get(entry.artwork);
+      if (pending)
+        this.recordHistory({ artwork: entry.artwork, branchedRedo: true }, pending.order);
     }
     this.future = [];
   }
-  private advanceHistory(direction: HistoryDirection, current: SceneHistory) {
+  private advanceHistory(direction: HistoryDirection, current: HistoryChange, order?: number) {
     this.stack(direction).pop();
-    this.stack(direction === "undo" ? "redo" : "undo").push(current);
+    if (direction === "redo") this.recordHistory(current, order);
+    else this.future.push({ ...current, order: this.nextHistoryOrder++ });
     this.group = undefined;
   }
   private restoreActors(direction: HistoryDirection) {
@@ -605,13 +624,14 @@ export class SceneDocument {
     }
   }
   beginBlockoutEdit() {
-    const entry: SceneHistory = { blockout: undefined };
-    this.past.push(entry);
+    const entry: Extract<SceneHistory, { blockout: unknown }> = this.recordHistory({
+      blockout: undefined,
+    });
     this.group = undefined;
     return (previous?: Blockout) => {
       if (previous && JSON.stringify(previous) !== JSON.stringify(this.baseline.blockout)) {
         entry.blockout = previous;
-        this.branchHistory(this.past.indexOf(entry));
+        this.branchHistory();
         this.trimBlockoutHistory();
       } else {
         this.past.splice(this.past.indexOf(entry), 1);
