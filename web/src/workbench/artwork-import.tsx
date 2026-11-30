@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import type { ArtworkImportRequest } from "./world-service.js";
 
 export function ArtworkImport({
   initialKind,
@@ -6,10 +7,11 @@ export function ArtworkImport({
   dismiss,
 }: {
   initialKind: "tiles" | "sprite";
-  upload: (kind: "tiles" | "sprite", png: File) => Promise<void>;
+  upload: (request: ArtworkImportRequest) => Promise<void>;
   dismiss: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const requestId = useRef<string>(undefined);
   const [kind, setKind] = useState(initialKind);
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState("");
@@ -28,10 +30,13 @@ export function ArtworkImport({
     if (importing) return;
     const png = new FormData(event.currentTarget).get("png");
     if (!(png instanceof File) || !png.name) return;
+    const retry = requestId.current !== undefined;
+    requestId.current ??= `import-${crypto.randomUUID().replaceAll("-", "")}`;
+    const id = requestId.current;
     setImporting(true);
     setError("");
     try {
-      await upload(kind, png);
+      await upload({ id, kind, png, retry });
       close();
     } catch (err) {
       setError((err as Error).message);
@@ -57,9 +62,10 @@ export function ArtworkImport({
             <select
               value={kind}
               aria-describedby="scene-import-guidance"
-              onChange={(event) =>
-                setKind(event.currentTarget.value === "sprite" ? "sprite" : "tiles")
-              }
+              onChange={(event) => {
+                requestId.current = undefined;
+                setKind(event.currentTarget.value === "sprite" ? "sprite" : "tiles");
+              }}
             >
               <option value="tiles">PNG tilesheet</option>
               <option value="sprite">Single sprite PNG</option>
@@ -72,7 +78,15 @@ export function ArtworkImport({
           </span>
           <label>
             PNG image
-            <input type="file" name="png" accept="image/png,.png" required />
+            <input
+              type="file"
+              name="png"
+              accept="image/png,.png"
+              required
+              onChange={() => {
+                requestId.current = undefined;
+              }}
+            />
           </label>
         </fieldset>
         <p role="status">{importing ? "Importing artwork…" : ""}</p>

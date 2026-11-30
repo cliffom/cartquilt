@@ -2078,6 +2078,21 @@ test("imports a tilesheet and sprite over an unsaved artwork stroke", async ({
   const saved = sceneIn(await snapshot(page));
   await page.reload();
   await openWillowArtwork(page, importedTile.id);
+  await page.getByRole("button", { name: "Sprites", exact: true }).click();
+  await spriteSelect.selectOption(importedSprite.id);
+  const placedImage = page.locator(
+    `.scene-desk .world-sprite[data-actor="${saved.actors.at(-1).id}"]`,
+  );
+  await expect(placedImage).toHaveAttribute(
+    "src",
+    `./api/artwork-assets/sprite/${importedSprite.id.slice("sprite:".length)}`,
+  );
+  expect(
+    await placedImage.evaluate(async (image) => {
+      await image.decode();
+      return [image.naturalWidth, image.naturalHeight];
+    }),
+  ).toEqual([12, 16]);
   const reopened = sceneIn(await snapshot(page));
   expect(reopened).toEqual(saved);
   expect(reopened.tileLayers).toEqual([
@@ -2097,6 +2112,110 @@ test("imports a tilesheet and sprite over an unsaved artwork stroke", async ({
   });
   expect(original.actors.map(({ id }) => id)).not.toContain(reopened.actors.at(-1).id);
 });
+
+for (const failedStatusCheck of [false, true]) {
+  test(`recovers a committed import without reuploading${failedStatusCheck ? " after a failed status check" : ""}`, async ({
+    page,
+    workspace,
+  }) => {
+    await openWorld(page, workspace);
+    const projectUrl = new URL("./api/project", page.url()).href;
+    const endpoint = new URL("./api/artwork-assets/import", page.url()).href;
+    const artworkUrl = new URL("./api/project/scenes/willow-bank/artwork", page.url()).href;
+    const before = await snapshot(page);
+    await expect(
+      await page.request.put(artworkUrl, {
+        data: {
+          baseRevision: before.revision,
+          layers: [{ id: "ground", name: "Ground", tiles: [] }],
+        },
+      }),
+    ).toBeOK();
+    await page.reload();
+    await openWillowArtwork(page, "floor");
+    await stroke(page, 2, 3, 5, 3);
+    await page.mouse.up();
+    const unsaved = page.getByText("Unsaved artwork", { exact: true });
+    await expect(unsaved).toBeVisible();
+
+    const sheet = fileURLToPath(new URL("../fixtures/atlas/room.png", import.meta.url));
+    let uploads = 0;
+    let assetId;
+    page.on("request", (request) => {
+      if (request.url() === endpoint && request.method() === "POST") uploads++;
+    });
+    await page.route(
+      endpoint,
+      async (route) => {
+        const request = route.request();
+        // Chromium's intercepted multipart body can omit file bytes. Keep the submitted
+        // fields and use the same fixture for the real Go write before dropping the response.
+        const data = await new Response(request.postDataBuffer(), {
+          headers: { "Content-Type": request.headers()["content-type"] },
+        }).formData();
+        const png = await readFile(sheet);
+        const saved = await page.request.post(endpoint, {
+          multipart: {
+            baseRevision: data.get("baseRevision"),
+            importId: data.get("importId"),
+            kind: data.get("kind"),
+            png: { name: "room.png", mimeType: "image/png", buffer: png },
+          },
+        });
+        expect(saved.status(), await saved.text()).toBe(201);
+        const result = await saved.json();
+        assetId = result.project.artworkImports.at(-1).assets[0].id;
+        const second = await page.request.post(endpoint, {
+          multipart: {
+            baseRevision: result.revision,
+            kind: "tiles",
+            png: { name: "Other sheet.png", mimeType: "image/png", buffer: png },
+          },
+        });
+        expect(second.status()).toBe(201);
+        if (failedStatusCheck) {
+          await page.route(projectUrl, (check) => check.fulfill({ status: 503 }), { times: 1 });
+        }
+        await route.abort();
+      },
+      { times: 1 },
+    );
+
+    await page.getByRole("button", { name: "Import PNG artwork", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Import PNG artwork" });
+    const submit = dialog.getByRole("button", { name: "Import", exact: true });
+    await dialog.getByLabel("PNG image").setInputFiles(sheet);
+    await submit.click();
+    if (failedStatusCheck) {
+      await expect(dialog.getByRole("alert")).toContainText("Try again to check its status");
+      await submit.click();
+    }
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText("Imported 4 tiles.", { exact: true })).toBeVisible();
+    expect(uploads).toBe(1);
+    const tileSelect = page.getByLabel("Project tile");
+    await expect(
+      tileSelect.getByRole("option", { name: "room (1, 1)", exact: true }),
+    ).toHaveAttribute("value", assetId);
+    const after = await snapshot(page);
+    expect(after.project.artworkImports).toHaveLength(
+      (before.project.artworkImports?.length ?? 0) + 2,
+    );
+    await expect(unsaved).toBeVisible();
+    const canvas = page.getByLabel("Artwork canvas");
+    const saveArtwork = page.getByRole("button", { name: "Save artwork", exact: true });
+    await canvas.press("Control+z");
+    await expect(saveArtwork).toBeDisabled();
+    await canvas.press("Control+Shift+z");
+    await expect(unsaved).toBeVisible();
+    const writing = page.waitForRequest(
+      (request) => request.url() === artworkUrl && request.method() === "PUT",
+    );
+    await saveArtwork.click();
+    expect((await writing).postDataJSON().baseRevision).toBe(after.revision);
+    await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+  });
+}
 
 test("exports the last saved workbench scene to a Tiled ZIP and keeps the current draft", async ({
   page,

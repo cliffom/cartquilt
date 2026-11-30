@@ -22,6 +22,7 @@ const (
 
 var pngDigest = regexp.MustCompile("^[a-f0-9]{64}$")
 var importedArtworkID = regexp.MustCompile(fmt.Sprintf("^asset-[a-f0-9]{%d}$", 2*objectIDBytes))
+var artworkImportID = regexp.MustCompile(fmt.Sprintf("^import-[a-f0-9]{%d}$", 2*objectIDBytes))
 
 type ArtworkImport struct {
 	ID     string            `json:"id"`
@@ -39,6 +40,7 @@ type ImportedArtwork struct {
 
 type ImportArtworkInput struct {
 	BaseRevision string
+	ImportID     string
 	Kind         string
 	PNGName      string
 	PNG          []byte
@@ -157,6 +159,12 @@ func writeArtworkBlobs(path string, blobs map[string][]byte) error {
 }
 
 func ImportArtwork(path string, input ImportArtworkInput) (Snapshot, error) {
+	importID := input.ImportID
+	if importID == "" {
+		importID = newObjectID("import")
+	} else if !artworkImportID.MatchString(importID) {
+		return Snapshot{}, artworkError("invalid artwork import ID")
+	}
 	config, err := png.DecodeConfig(bytes.NewReader(input.PNG))
 	if err != nil || config.Width < 1 || config.Height < 1 ||
 		config.Width > maxSceneTiles*pixelsPerTile || config.Height > maxSceneTiles*pixelsPerTile ||
@@ -172,7 +180,7 @@ func ImportArtwork(path string, input ImportArtworkInput) (Snapshot, error) {
 		name = "Artwork"
 	}
 	var cuts []artworkCut
-	pack := ArtworkImport{ID: newObjectID("import"), Name: name, Source: artworkDigest(input.PNG)}
+	pack := ArtworkImport{ID: importID, Name: name, Source: artworkDigest(input.PNG)}
 	switch input.Kind {
 	case "tiles":
 		if config.Width%pixelsPerTile != 0 || config.Height%pixelsPerTile != 0 ||

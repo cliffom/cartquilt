@@ -23,6 +23,7 @@ import {
   SceneLayerConflict,
   saveSceneActorEdit,
   saveSceneLayer,
+  type ArtworkImportRequest,
 } from "./world-service.js";
 
 type SceneTarget = SceneLayer | "sprites";
@@ -105,14 +106,14 @@ export function SceneDesk({
   const tileAssets = [...library.values()].filter((asset) => asset.kind === "tile");
   const spriteAssets = [...library.values()].filter((asset) => asset.kind === "sprite");
 
-  async function importArtwork(kind: "tiles" | "sprite", png: File) {
+  async function importArtwork(request: ArtworkImportRequest) {
     inFlight.current = true;
     setSaving(true);
     try {
-      const imported = await importSceneArtwork(workspace, kind, png);
+      const imported = await importSceneArtwork(workspace, request);
       setImportedAssets((current) => [...current, ...imported]);
       setImportStatus(
-        `Imported ${imported.length} ${kind === "sprite" ? "sprite" : imported.length === 1 ? "tile" : "tiles"}.`,
+        `Imported ${imported.length} ${request.kind === "sprite" ? "sprite" : imported.length === 1 ? "tile" : "tiles"}.`,
       );
       changed();
     } finally {

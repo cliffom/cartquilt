@@ -34,32 +34,81 @@ export class RevisionConflict extends Error {}
 export class ActorHistoryConflict extends Error {}
 class RejectedWorldWrite extends Error {}
 
-export async function importSceneArtwork(w: Workspace, kind: "tiles" | "sprite", png: File) {
-  const baseRevision = w.snapshot.revision;
-  const data = new FormData();
-  data.set("baseRevision", baseRevision);
-  data.set("kind", kind);
-  data.set("png", png);
-  const response = await fetch("./api/artwork-assets/import", { method: "POST", body: data });
-  if (!response.ok) throw Error((await response.text()).trim());
+export type ArtworkImportRequest = {
+  id: string;
+  kind: "tiles" | "sprite";
+  png: File;
+  retry: boolean;
+};
 
-  try {
-    const result = await response.json();
-    const next = decode(result);
-    // The Go transaction appends one import to the revision-checked manifest.
-    const pack = result.project.artworkImports.at(-1);
+export async function importSceneArtwork(
+  w: Workspace,
+  { id, kind, png, retry }: ArtworkImportRequest,
+) {
+  function importedAssets(result: {
+    project: { artworkImports?: { id: string; assets: unknown[] }[] };
+  }) {
+    const pack = result.project.artworkImports?.find((entry) => entry.id === id);
+    if (!pack) return;
     const assets = decodeArtworkAssets(pack.assets);
     const validAssets =
       kind === "sprite"
         ? assets.length === 1 && assets[0].kind === "sprite"
         : assets.length > 0 && assets.every((asset) => asset.kind === "tile");
-    if (!validAssets || assets.length !== pack.assets.length || next.revision === baseRevision) {
+    if (!validAssets || assets.length !== pack.assets.length) {
       throw Error("Could not confirm the imported assets.");
     }
+    return assets;
+  }
+
+  async function checkImport() {
+    try {
+      const response = await fetch("./api/project", { cache: "no-store" });
+      if (!response.ok) throw Error();
+      const result = await response.json();
+      const next = decode(result);
+      if (next.project.id !== w.snapshot.project.id) throw Error();
+      const assets = importedAssets(result);
+      if (assets) w.refreshSceneSnapshot(next);
+      return assets;
+    } catch {
+      throw Error("Could not check whether the import was saved. Try again to check its status.");
+    }
+  }
+
+  if (retry) {
+    const recovered = await checkImport();
+    if (recovered) return recovered;
+  }
+
+  const data = new FormData();
+  data.set("baseRevision", w.snapshot.revision);
+  data.set("importId", id);
+  data.set("kind", kind);
+  data.set("png", png);
+  try {
+    const response = await fetch("./api/artwork-assets/import", { method: "POST", body: data });
+    if (!response.ok) {
+      const message = (await response.text()).trim();
+      if (
+        response.status < 500 &&
+        response.headers.get("Cartquilt-Conflict") !== "stale-revision"
+      ) {
+        throw new RejectedWorldWrite(message);
+      }
+      throw Error(message);
+    }
+    const result = await response.json();
+    const next = decode(result);
+    const assets = importedAssets(result);
+    if (!assets) throw Error("Could not confirm the imported assets.");
     w.acceptArtworkImport(next);
     return assets;
-  } catch {
-    throw Error("The service reported a successful import, but its response could not be applied.");
+  } catch (error) {
+    if (error instanceof RejectedWorldWrite) throw error;
+    const recovered = await checkImport();
+    if (recovered) return recovered;
+    throw error;
   }
 }
 

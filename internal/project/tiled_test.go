@@ -26,9 +26,14 @@ func TestImportsAndExportsTiledScene(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	plain, err := ImportArtwork(created.Path, ImportArtworkInput{BaseRevision: created.Revision, Kind: "tiles", PNGName: "plain.png", PNG: data})
-	if err != nil || len(plain.Project.ArtworkImports) != 1 || len(plain.Project.ArtworkImports[0].Assets) != 4 {
+	plainInput := ImportArtworkInput{BaseRevision: created.Revision, ImportID: "import-" + strings.Repeat("1", 32), Kind: "tiles", PNGName: "plain.png", PNG: data}
+	plain, err := ImportArtwork(created.Path, plainInput)
+	if err != nil || len(plain.Project.ArtworkImports) != 1 || plain.Project.ArtworkImports[0].ID != plainInput.ImportID || len(plain.Project.ArtworkImports[0].Assets) != 4 {
 		t.Fatalf("unexpected PNG import: %+v, %v", plain, err)
+	}
+	plainInput.BaseRevision = plain.Revision
+	if _, err := ImportArtwork(created.Path, plainInput); !errors.Is(err, ErrInvalidInput) {
+		t.Fatalf("duplicate import ID: %v", err)
 	}
 	atlasInput := ImportArtworkInput{BaseRevision: created.Revision, Kind: "gbc-atlas", PNGName: "room.png", PNG: data, Manifest: metadata}
 	if _, err := ImportArtwork(created.Path, atlasInput); !errors.Is(err, ErrStaleRevision) {
