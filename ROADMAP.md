@@ -32,6 +32,8 @@ See [vision](VISION.md), [architecture](ARCHITECTURE.md), [UX specification](doc
 
 - The R4 Tiled export slice downloads the last saved scene from the real-project workbench and leaves working drafts in place. The service-backed browser test opens the ZIP and checks the map revision, artwork tile, blockout coordinates, actor ID and position, and referenced tileset and PNG entries.
 
+- The R4 PNG import slice makes 8×8 tilesheets and single-sprite PNGs available from the real-project Scene desk. The service-backed browser test imports both over an unsaved stroke, checks undo and redo, then uses the imported assets and reopens the scene. GBC Atlas import remains a separate R4 slice before the legacy editor cutover.
+
 ### R3 scrolling renderer benchmark
 
 Measured the legacy DOM scene and Canvas workbench from `1f9aab1` using the same generated **Scrolling Yard** project and the production Go loader. The scene is 384 × 192 tiles (3,072 × 1,536 px) with 3,072 terrain rectangles. It contains terrain and the tile grid only. Run `npm run benchmark:renderers` from the repository root with Playwright Chromium installed to generate the fixture and print each sample.

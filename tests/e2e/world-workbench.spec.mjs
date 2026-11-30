@@ -1953,6 +1953,151 @@ test("reviews latest after a stale sprite save and keeps the preview available t
   });
 });
 
+test("imports a tilesheet and sprite over an unsaved artwork stroke", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openWorld(page, workspace);
+  const endpoint = new URL("./api/project/scenes/willow-bank/", page.url()).href;
+  const blockout = {
+    profile: "top-down",
+    terrain: [{ kind: "blocked", x: 7, y: 5, width: 3, height: 2 }],
+    elements: [{ id: "player-start", kind: "player-spawn", x: 1, y: 2, width: 1, height: 1 }],
+  };
+  const geometry = await page.request.put(`${endpoint}blockout`, {
+    data: { baseRevision: (await snapshot(page)).revision, blockout },
+  });
+  await expect(geometry).toBeOK();
+  await expect(
+    await page.request.put(`${endpoint}artwork`, {
+      data: {
+        baseRevision: (await geometry.json()).revision,
+        layers: [{ id: "ground", name: "Ground", tiles: [] }],
+      },
+    }),
+  ).toBeOK();
+  await page.reload();
+  const sceneIn = ({ project }) => project.scenes.find(({ id }) => id === "willow-bank");
+  const before = await snapshot(page);
+  const original = sceneIn(before);
+  expect(original.actors.length).toBeGreaterThan(0);
+  await openWillowArtwork(page, "floor");
+  await stroke(page, 2, 3, 5, 3);
+  await page.mouse.up();
+  const unsaved = page.getByText("Unsaved artwork", { exact: true });
+  await expect(unsaved).toBeVisible();
+
+  const importButton = page.getByRole("button", { name: "Import PNG artwork", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Import PNG artwork" });
+  const format = dialog.getByLabel("Import format");
+  const png = dialog.getByLabel("PNG image");
+  const submit = dialog.getByRole("button", { name: "Import", exact: true });
+  const sheet = fileURLToPath(new URL("../fixtures/atlas/room.png", import.meta.url));
+  const sprite = {
+    name: "Test courier.png",
+    mimeType: "image/png",
+    buffer: await readFile(new URL("../../web/static/starter/courier.png", import.meta.url)),
+  };
+  await page.setViewportSize({ width: 390, height: 844 });
+  await importButton.press("Enter");
+  await expect(format).toBeFocused();
+  expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+  await format.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(importButton).toBeFocused();
+  await importButton.press("Enter");
+  await expect(format).toHaveValue("tiles");
+  await png.setInputFiles(sprite);
+  await submit.click();
+  await expect(dialog.getByRole("alert")).toContainText("complete 8×8 tiles");
+  expect(await snapshot(page)).toEqual(before);
+  await png.setInputFiles(sheet);
+  await submit.click();
+  await expect(dialog).toBeHidden();
+  await expect(importButton).toBeFocused();
+  await expect(page.getByText("Imported 4 tiles.", { exact: true })).toBeVisible();
+  await expect(unsaved).toBeVisible();
+  const afterSheet = await snapshot(page);
+  expect(afterSheet.revision).not.toBe(before.revision);
+  expect(sceneIn(afterSheet)).toEqual(original);
+  const tiles = afterSheet.project.artworkImports.at(-1).assets;
+  expect(tiles).toHaveLength(4);
+  const importedTile = tiles.find(({ name }) => name === "room (2, 1)");
+  expect(importedTile).toMatchObject({ kind: "tile", width: 8, height: 8 });
+  expect(importedTile.image).not.toBe(tiles[0].image);
+  const tileSelect = page.getByLabel("Project tile");
+  await expect(
+    tileSelect.getByRole("option", { name: importedTile.name, exact: true }),
+  ).toHaveAttribute("value", importedTile.id);
+
+  await importButton.press("Enter");
+  await format.selectOption("sprite");
+  await png.setInputFiles(sprite);
+  await submit.click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("Imported 1 sprite.", { exact: true })).toBeVisible();
+  await expect(unsaved).toBeVisible();
+  const afterSprite = await snapshot(page);
+  expect(afterSprite.revision).not.toBe(afterSheet.revision);
+  expect(afterSprite.project.artworkImports).toHaveLength(
+    afterSheet.project.artworkImports.length + 1,
+  );
+  expect(sceneIn(afterSprite)).toEqual(original);
+  const [importedSprite] = afterSprite.project.artworkImports.at(-1).assets;
+  expect(importedSprite).toMatchObject({ kind: "sprite", width: 12, height: 16 });
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const saveArtwork = page.getByRole("button", { name: "Save artwork", exact: true });
+  const canvas = page.getByLabel("Artwork canvas");
+  await canvas.press("Control+z");
+  await expect(saveArtwork).toBeDisabled();
+  await canvas.press("Control+Shift+z");
+  await expect(unsaved).toBeVisible();
+  await canvas.press("Control+z");
+  await expect(saveArtwork).toBeDisabled();
+  await tileSelect.selectOption(importedTile.id);
+  const swatch = page.locator(".scene-tile-swatch");
+  await expect(swatch).toHaveCSS("image-rendering", "pixelated");
+  await expect.poll(() => swatch.evaluate((image) => image.naturalWidth)).toBe(8);
+  const paintPoint = await tilePoint(page, 4, 6);
+  await page.mouse.click(paintPoint.x, paintPoint.y);
+  await saveArtwork.click();
+  await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Sprites", exact: true }).click();
+  const spriteSelect = page.getByLabel("Project sprite");
+  await expect(
+    spriteSelect.getByRole("option", { name: "Test courier", exact: true }),
+  ).toHaveAttribute("value", importedSprite.id);
+  await spriteSelect.selectOption(importedSprite.id);
+  const placement = await tilePoint(page, 6, 5);
+  await page.mouse.click(placement.x, placement.y);
+  await page.getByRole("button", { name: "Save sprite", exact: true }).click();
+  await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+  const saved = sceneIn(await snapshot(page));
+  await page.reload();
+  await openWillowArtwork(page, importedTile.id);
+  const reopened = sceneIn(await snapshot(page));
+  expect(reopened).toEqual(saved);
+  expect(reopened.tileLayers).toEqual([
+    {
+      ...original.tileLayers[0],
+      tiles: [{ tile: importedTile.id, x: 4, y: 6, width: 1, height: 1 }],
+    },
+  ]);
+  expect(reopened.blockout).toEqual(original.blockout);
+  expect(reopened.actors.slice(0, -1)).toEqual(original.actors);
+  expect(reopened.actors.at(-1)).toMatchObject({
+    sprite: importedSprite.id,
+    x: 48,
+    y: 40,
+    width: 12,
+    height: 16,
+  });
+  expect(original.actors.map(({ id }) => id)).not.toContain(reopened.actors.at(-1).id);
+});
+
 test("exports the last saved workbench scene to a Tiled ZIP and keeps the current draft", async ({
   page,
   workspace,

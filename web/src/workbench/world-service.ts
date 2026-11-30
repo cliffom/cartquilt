@@ -1,4 +1,4 @@
-import type { ActorHistoryEdit } from "../artwork-model.js";
+import { decodeArtworkAssets, type ActorHistoryEdit } from "../artwork-model.js";
 import {
   decode,
   matchesSpritePlacement,
@@ -33,6 +33,35 @@ export type WorldEdit =
 export class RevisionConflict extends Error {}
 export class ActorHistoryConflict extends Error {}
 class RejectedWorldWrite extends Error {}
+
+export async function importSceneArtwork(w: Workspace, kind: "tiles" | "sprite", png: File) {
+  const baseRevision = w.snapshot.revision;
+  const data = new FormData();
+  data.set("baseRevision", baseRevision);
+  data.set("kind", kind);
+  data.set("png", png);
+  const response = await fetch("./api/artwork-assets/import", { method: "POST", body: data });
+  if (!response.ok) throw Error((await response.text()).trim());
+
+  try {
+    const result = await response.json();
+    const next = decode(result);
+    // The Go transaction appends one import to the revision-checked manifest.
+    const pack = result.project.artworkImports.at(-1);
+    const assets = decodeArtworkAssets(pack.assets);
+    const validAssets =
+      kind === "sprite"
+        ? assets.length === 1 && assets[0].kind === "sprite"
+        : assets.length > 0 && assets.every((asset) => asset.kind === "tile");
+    if (!validAssets || assets.length !== pack.assets.length || next.revision === baseRevision) {
+      throw Error("Could not confirm the imported assets.");
+    }
+    w.acceptArtworkImport(next);
+    return assets;
+  } catch {
+    throw Error("The service reported a successful import, but its response could not be applied.");
+  }
+}
 
 export async function reviewLatestScene(w: Workspace, sceneId: string) {
   const latest = await loadWorld();

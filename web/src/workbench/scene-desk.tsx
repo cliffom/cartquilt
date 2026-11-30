@@ -11,11 +11,13 @@ import { isKeyOf, terrainKinds, type TerrainKind } from "../blockout-model.js";
 import type { HistoryDirection, Point, Scene, SceneLayer, Workspace } from "../model.js";
 import { pixelsPerTile } from "../project-constants.js";
 import { downloadTiledScene } from "../tiled-export.js";
+import { ArtworkImport } from "./artwork-import.js";
 import type { Stroke } from "./blockout-renderer.js";
 import { SceneViewport, type StrokeState } from "./scene-viewport.js";
 import { SceneImage } from "./world-map.js";
 import {
   ActorHistoryConflict,
+  importSceneArtwork,
   reviewLatestScene,
   RevisionConflict,
   SceneLayerConflict,
@@ -54,6 +56,9 @@ export function SceneDesk({
   const [saved, setSaved] = useState<SceneTarget>();
   const [conflict, setConflict] = useState<{ scene: Scene; target: SceneLayer }>();
   const [assets, setAssets] = useState<ArtworkAsset[]>();
+  const [importedAssets, setImportedAssets] = useState<ArtworkAsset[]>([]);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importStatus, setImportStatus] = useState("");
   const [assetError, setAssetError] = useState("");
   const [tile, setTile] = useState("");
   const [spriteId, setSpriteId] = useState("");
@@ -63,7 +68,9 @@ export function SceneDesk({
     direction: HistoryDirection;
     edit: ActorHistoryEdit;
   }>();
-  const sprite = assets?.find((asset) => asset.kind === "sprite" && asset.id === spriteId);
+  const library = new Map(assets?.map((asset) => [asset.id, asset]));
+  for (const asset of importedAssets) library.set(asset.id, asset);
+  const sprite = library.get(spriteId);
   const spritePreview = sprite && placement ? { asset: sprite, ...placement } : undefined;
   const label = target === "blockout" ? "blockout" : target === "sprites" ? "sprite" : "artwork";
   const selectedLayer = workspace.tileLayerSelections.get(sceneId);
@@ -95,8 +102,24 @@ export function SceneDesk({
     return () => controller.abort();
   }, [target, assets]);
 
-  const tileAssets = assets?.filter((asset) => asset.kind === "tile");
-  const spriteAssets = assets?.filter((asset) => asset.kind === "sprite");
+  const tileAssets = [...library.values()].filter((asset) => asset.kind === "tile");
+  const spriteAssets = [...library.values()].filter((asset) => asset.kind === "sprite");
+
+  async function importArtwork(kind: "tiles" | "sprite", png: File) {
+    inFlight.current = true;
+    setSaving(true);
+    try {
+      const imported = await importSceneArtwork(workspace, kind, png);
+      setImportedAssets((current) => [...current, ...imported]);
+      setImportStatus(
+        `Imported ${imported.length} ${kind === "sprite" ? "sprite" : imported.length === 1 ? "tile" : "tiles"}.`,
+      );
+      changed();
+    } finally {
+      inFlight.current = false;
+      setSaving(false);
+    }
+  }
 
   function addLayer() {
     if (inFlight.current || activeStroke.current) return;
@@ -298,7 +321,7 @@ export function SceneDesk({
     <div
       className="world-detail scene-desk"
       onKeyDown={(e) => {
-        if (e.target instanceof HTMLSelectElement) return;
+        if (importOpen || e.target instanceof HTMLSelectElement) return;
         const key = e.key.toLowerCase();
         if ((e.metaKey || e.ctrlKey) && (key === "s" || key === "z" || key === "y")) {
           e.preventDefault();
@@ -412,7 +435,26 @@ export function SceneDesk({
         >
           Sprites
         </button>
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          aria-disabled={saving}
+          onClick={() => {
+            if (saving || activeStroke.current || inFlight.current) return;
+            setImportStatus("");
+            setImportOpen(true);
+          }}
+        >
+          Import PNG artwork
+        </button>
       </fieldset>
+      {importOpen && (
+        <ArtworkImport
+          initialKind={target === "sprites" ? "sprite" : "tiles"}
+          upload={importArtwork}
+          dismiss={() => setImportOpen(false)}
+        />
+      )}
       {target === "blockout" ? (
         <div className="world-toolbar scene-brush">
           <button
@@ -483,13 +525,17 @@ export function SceneDesk({
             <select
               id="scene-project-tile"
               value={tile}
-              disabled={saving || !tileAssets?.length}
+              disabled={saving || !tileAssets.length}
               onChange={(event) => setTile(event.currentTarget.value)}
             >
               <option value="">
-                {assetError ? "Tiles unavailable" : assets ? "Choose tile" : "Loading tiles…"}
+                {tileAssets.length || assets
+                  ? "Choose tile"
+                  : assetError
+                    ? "Tiles unavailable"
+                    : "Loading tiles…"}
               </option>
-              {tileAssets?.map((asset) => (
+              {tileAssets.map((asset) => (
                 <option key={asset.id} value={asset.id}>
                   {asset.name}
                 </option>
@@ -506,16 +552,20 @@ export function SceneDesk({
             <select
               id="scene-project-sprite"
               value={spriteId}
-              disabled={saving || !spriteAssets?.length}
+              disabled={saving || !spriteAssets.length}
               onChange={(event) => {
                 setSpriteId(event.currentTarget.value);
                 cancelPlacement();
               }}
             >
               <option value="">
-                {assetError ? "Sprites unavailable" : assets ? "Choose sprite" : "Loading sprites…"}
+                {spriteAssets.length || assets
+                  ? "Choose sprite"
+                  : assetError
+                    ? "Sprites unavailable"
+                    : "Loading sprites…"}
               </option>
-              {spriteAssets?.map((asset) => (
+              {spriteAssets.map((asset) => (
                 <option key={asset.id} value={asset.id}>
                   {asset.name}
                 </option>
@@ -543,6 +593,7 @@ export function SceneDesk({
         spritePreview={target === "sprites" ? spritePreview : undefined}
       />
       <div className="scene-feedback">
+        {importStatus && <span role="status">{importStatus}</span>}
         <span
           role="status"
           className={
