@@ -252,9 +252,9 @@ export async function saveSceneActorEdit(
   const pending = doc.pendingActorHistory.get(edit);
   const inspectorRemoval =
     edit.op === "remove-actor" && doc.pendingActorRemovals.get(edit.actorId) === edit;
-  const cancelRemoval = direction === "undo" && inspectorRemoval;
-  const branchedRedo =
-    direction === "undo" && edit.op === "restore-actor" && doc.isBranchedActorRedo(edit);
+  const branchedRedo = direction === "undo" && doc.isBranchedActorRedo(edit);
+  const cancelRemoval =
+    direction === "undo" && edit.op === "remove-actor" && (inspectorRemoval || branchedRedo);
   const cancelPlacement = direction === "undo" && edit.op === "place-sprite";
   const resolvePending = branchedRedo || cancelPlacement || cancelRemoval;
   const initialPlacement = edit.op === "place-sprite" && !pending;
@@ -341,11 +341,12 @@ export async function saveSceneActorEdit(
     throw err;
   }
   const next = decode(result);
-  if (result.actorHistoryCanceled === true && inspectorRemoval) {
+  if (result.actorHistoryCanceled === true && (inspectorRemoval || cancelRemoval)) {
     if (!w.compatibleSceneIn(next, sceneId))
       throw Error("This scene was removed or resized on disk.");
     w.refreshSceneSnapshot(next);
-    doc.finishPendingActorEdit(edit);
+    if (inspectorRemoval) doc.finishPendingActorEdit(edit);
+    else doc.skipActorHistory("undo", edit);
     return cancelRemoval ? "saved" : "removal-canceled";
   }
   if (edit.op === "remove-actor" && typeof result.removedActor !== "string") {
@@ -419,9 +420,11 @@ export async function saveSceneActorEdit(
   } else if (inverse?.op === "restore-actor" && edit.op === "remove-actor") {
     inverse = { ...inverse, expectedActor: edit.expectedActor };
   }
-  if (inspectorRemoval) {
+  if (inspectorRemoval || cancelRemoval) {
     if (inverse?.op !== "restore-actor") throw Error("Could not recover the removed actor record.");
-    doc.finishPendingActorEdit(edit, inverse);
+    if (inspectorRemoval) doc.finishPendingActorEdit(edit, inverse);
+    else if (!doc.replaceBranchedActorRedo(edit, inverse))
+      throw Error("The removal history changed.");
     return cancelRemoval ? saveSceneActorEdit(w, sceneId, inverse, "undo") : "saved";
   }
   doc.pendingActorHistory.delete(edit);

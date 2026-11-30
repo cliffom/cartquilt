@@ -1284,6 +1284,92 @@ for (const committed of [true, false]) {
   });
 }
 
+for (const committed of [true, false]) {
+  test(`a new stroke keeps a removal redo undoable after its response is lost (${committed ? "committed" : "delayed"})`, async ({
+    page,
+    workspace,
+  }) => {
+    await openWorld(page, workspace);
+    const actions = new URL("./api/project/scenes/willow-bank/actions", page.url()).href;
+    const original = (await snapshot(page)).project.scenes[0];
+    await page.getByRole("button", { name: "Open scene", exact: true }).click();
+    const actor = page
+      .getByRole("complementary", { name: "World inspector" })
+      .getByRole("button", { name: /^Courier/ });
+    const image = page.locator('.scene-desk .world-sprite[data-actor="courier"]');
+    const undo = page.getByRole("button", { name: "Undo", exact: true });
+    const redo = page.getByRole("button", { name: "Redo", exact: true });
+    await actor.click();
+    page.once("dialog", (prompt) => prompt.accept());
+    await page.getByRole("button", { name: "Remove actor", exact: true }).press("Enter");
+    await expect(actor).toHaveCount(0);
+    await undo.click();
+    await expect(actor).toBeVisible();
+
+    let submission;
+    await page.route(
+      actions,
+      async (route) => {
+        submission = route.request().postDataJSON();
+        expect(submission.artwork.op).toBe("remove-actor");
+        if (committed) await expect(await route.fetch()).toBeOK();
+        await route.abort("connectionreset");
+      },
+      { times: 1 },
+    );
+    await redo.click();
+    await expect(page.getByRole("alert")).toContainText("Could not redo");
+    expect((await snapshot(page)).project.scenes[0].actors).toEqual(
+      committed ? [] : original.actors,
+    );
+
+    await saveWillowBlockoutStroke(page);
+    const afterStroke = (await snapshot(page)).project.scenes[0];
+    if (committed) await expect(actor).toHaveCount(0);
+    await undo.click();
+    await expect(page.getByText("Unsaved blockout", { exact: true })).toBeVisible();
+    expect((await snapshot(page)).project.scenes[0]).toEqual(afterStroke);
+    await expect(undo).toBeEnabled();
+
+    const resolving = page.waitForResponse(
+      (response) =>
+        response.url() === actions &&
+        response.request().postDataJSON().cancelPendingRemoval === true,
+    );
+    await undo.click();
+    const receipt = await resolving;
+    expect(receipt.request().postDataJSON().artwork.historyWriteId).toBe(
+      submission.artwork.historyWriteId,
+    );
+    expect(receipt.ok()).toBe(true);
+    expect(await receipt.json()).toMatchObject(
+      committed ? { actorHistoryReplayed: true } : { actorHistoryCanceled: true },
+    );
+    await expect(actor).toBeVisible();
+    await expect(image).toBeVisible();
+    await expect(undo).toBeDisabled();
+    await expect(page.getByText("Unsaved blockout", { exact: true })).toBeVisible();
+    expect((await snapshot(page)).project.scenes[0]).toEqual({
+      ...afterStroke,
+      actors: original.actors,
+    });
+
+    if (!committed) {
+      const late = await page.request.post(actions, { data: submission });
+      await expect(late).toBeOK();
+      expect(await late.json()).toMatchObject({ actorHistoryCanceled: true });
+      expect((await snapshot(page)).project.scenes[0]).toEqual(afterStroke);
+    }
+    await redo.click();
+    if (committed) {
+      await expect(actor).toHaveCount(0);
+      await expect(image).toHaveCount(0);
+    } else
+      await expect(page.getByRole("button", { name: "Save blockout", exact: true })).toBeDisabled();
+    expect((await snapshot(page)).project.scenes[0]).toEqual(afterStroke);
+  });
+}
+
 async function previewWillowSprite(page, workspace) {
   await openWorld(page, workspace);
   await page.getByRole("button", { name: "Open scene" }).click();

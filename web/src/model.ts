@@ -714,7 +714,10 @@ export class SceneDocument {
     this.future = this.future.filter((entry) => {
       if (entry.order >= before) return true;
       const redo =
-        "artwork" in entry && entry.artwork?.op === "restore-actor" ? entry.artwork : undefined;
+        "artwork" in entry &&
+        (entry.artwork?.op === "restore-actor" || entry.artwork?.op === "remove-actor")
+          ? entry.artwork
+          : undefined;
       const pending = redo && this.pendingActorHistory.get(redo);
       if (redo && pending) this.recordHistory({ artwork: redo, branchedRedo: true }, pending.order);
       return false;
