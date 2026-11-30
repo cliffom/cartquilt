@@ -2636,8 +2636,17 @@ test("imports a GBC Atlas over an unsaved stroke and reopens its placed tile and
   const spritePicker = page.getByLabel("Project sprite");
   await sprites.click();
   await spritePicker.selectOption(sprite.id);
-  const place = await tilePoint(page, 6, 5);
-  await page.mouse.click(place.x, place.y);
+  // Keep fit zoom from changing while the sprite toolbar and viewport settle.
+  await page.getByRole("button", { name: "Zoom out", exact: true }).click();
+  const spriteCanvas = page.getByLabel("Sprite canvas");
+  const position = await spriteCanvas.evaluate((node) => {
+    const plane = node.parentElement;
+    const view = plane.parentElement;
+    const tileSize = plane.offsetWidth / 20;
+    return { x: 6.5 * tileSize - view.scrollLeft, y: 5.5 * tileSize - view.scrollTop };
+  });
+  await spriteCanvas.click({ position });
+  await expect(page.getByText("Sprite preview at (48, 40) px", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Save sprite", exact: true }).click();
   await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
   const saved = savedScene(await snapshot(page));
