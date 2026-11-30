@@ -772,6 +772,12 @@ export class Workspace {
   resetSceneCamera() {
     this.sceneCamera = { ...fittedSceneCamera };
   }
+  acceptArtworkImport(next: Snapshot) {
+    if (JSON.stringify(next.project) !== JSON.stringify(this.saved.project)) {
+      throw Error("Saved scene data changed. Review those changes before importing again.");
+    }
+    this.saved = next;
+  }
   acceptSceneAdditions(next: Snapshot) {
     const current = this.saved.project;
     const scenes = next.project.scenes;

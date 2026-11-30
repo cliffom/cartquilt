@@ -44,6 +44,7 @@
 .world-dialog fieldset { margin: 14px 0; border: 0; padding: 0; min-width: 0; display: grid; gap: 12px; }
 .world-dialog label { display: grid; gap: 5px; }
 .world-dialog input, .world-dialog select { width: 100%; padding: 7px 8px; border: 1px solid #63717b; background: #1b2128; border-radius: 3px; }
+.world-dialog input[type="file"] { min-width: 0; }
 .world-dialog :is(select,button):focus-visible { outline: 2px solid var(--accent); }
 .world-dialog .world-actions { justify-content: flex-end; }
 .world-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }

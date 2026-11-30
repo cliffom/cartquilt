@@ -76,7 +76,11 @@ func projectRoutes(path string, files http.Handler, web fs.FS) http.Handler {
 			return
 		}
 		defer r.MultipartForm.RemoveAll()
-		input := project.ImportArtworkInput{BaseRevision: r.PostForm.Get("baseRevision"), Kind: r.PostForm.Get("kind")}
+		input := project.ImportArtworkInput{
+			BaseRevision: r.PostForm.Get("baseRevision"),
+			ImportID:     r.PostForm.Get("importId"),
+			Kind:         r.PostForm.Get("kind"),
+		}
 		file, header, err := r.FormFile("png")
 		if err != nil {
 			http.Error(w, "Choose a PNG to import.", http.StatusBadRequest)

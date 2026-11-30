@@ -68,7 +68,10 @@ export function artworkImage(kind: ArtworkKind, id: string) {
 export async function loadArtworkAssets(signal?: AbortSignal): Promise<ArtworkAsset[]> {
   const response = await fetch("./api/artwork-assets", { signal });
   if (!response.ok) throw Error("Could not load the asset library.");
-  const data = await response.json();
+  return decodeArtworkAssets(await response.json());
+}
+
+export function decodeArtworkAssets(data: unknown): ArtworkAsset[] {
   if (!Array.isArray(data)) throw Error("Invalid asset library.");
   return data.filter(
     (entry): entry is ArtworkAsset =>
