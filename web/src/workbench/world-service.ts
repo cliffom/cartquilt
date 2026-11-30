@@ -342,9 +342,12 @@ export async function saveSceneActorEdit(
   }
   const next = decode(result);
   if (result.actorHistoryCanceled === true && (inspectorRemoval || cancelRemoval)) {
-    if (!w.compatibleSceneIn(next, sceneId))
-      throw Error("This scene was removed or resized on disk.");
+    const scene = w.compatibleSceneIn(next, sceneId);
+    if (!scene) throw Error("This scene was removed or resized on disk.");
     w.refreshSceneSnapshot(next);
+    if (edit.op === "remove-actor" && !scene.actors.some(({ id }) => id === edit.actorId)) {
+      throw new ActorHistoryConflict("The actor is absent and its removal receipt is unavailable.");
+    }
     if (inspectorRemoval) doc.finishPendingActorEdit(edit);
     else doc.skipActorHistory("undo", edit);
     return cancelRemoval ? "saved" : "removal-canceled";

@@ -150,6 +150,8 @@ Redo uses the original neighboring actor IDs to restore relative draw order afte
 
 **Implemented for review · R4 actor removal slice.** Confirm **Remove actor** in the Scene inspector to save a removal through the existing Go actor operation. One Undo restores the serialized actor record between its original neighbors, and Redo saves the removal again. An unconfirmed removal stays in its original history position after the inspector closes or a new edit branches a pending Redo. Undo reuses the write ID to recover a committed removal or records a cancellation so a delayed request leaves the actor in place.
 
+Go keeps the last tracked removal and its opaque actor record for each absent actor, alongside the bounded recent receipt log. Reinserting that actor ID retires the removal receipt. Scene duplication starts without removal receipts. If a removal cannot be verified and the actor is absent, the workbench keeps the history entry and reports a conflict.
+
 ### D22 · Import PNG artwork without saving the scene
 
 **Implemented for review · Architecture and interaction · R4.** Import 8×8 PNG tilesheets and single-sprite PNGs from the Scene desk through the existing revision-checked catalog endpoint. Adopt the returned revision once the saved scene data matches the workspace baseline. Insert the returned asset metadata into the current pickers immediately. Import leaves the scene's working copy and history in place.

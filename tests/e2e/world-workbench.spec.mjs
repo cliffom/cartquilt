@@ -1284,18 +1284,20 @@ for (const committed of [true, false]) {
   });
 }
 
-for (const committed of [true, false]) {
-  test(`a new stroke keeps a removal redo undoable after its response is lost (${committed ? "committed" : "delayed"})`, async ({
+for (const scenario of ["committed", "delayed", "receipt rollover"]) {
+  test(`a new stroke keeps a removal redo undoable after its response is lost (${scenario})`, async ({
     page,
     workspace,
   }) => {
+    const committed = scenario !== "delayed";
     await openWorld(page, workspace);
     const actions = new URL("./api/project/scenes/willow-bank/actions", page.url()).href;
     const original = (await snapshot(page)).project.scenes[0];
+    const [courier] = original.actors;
     await page.getByRole("button", { name: "Open scene", exact: true }).click();
     const actor = page
       .getByRole("complementary", { name: "World inspector" })
-      .getByRole("button", { name: /^Courier/ });
+      .getByRole("button", { name: `Courier (${courier.x}, ${courier.y}) px`, exact: true });
     const image = page.locator('.scene-desk .world-sprite[data-actor="courier"]');
     const undo = page.getByRole("button", { name: "Undo", exact: true });
     const redo = page.getByRole("button", { name: "Redo", exact: true });
@@ -1322,6 +1324,33 @@ for (const committed of [true, false]) {
     expect((await snapshot(page)).project.scenes[0].actors).toEqual(
       committed ? [] : original.actors,
     );
+
+    if (scenario === "receipt rollover") {
+      let latest = await snapshot(page);
+      for (let index = 0; index < 32; index++) {
+        const response = await page.request.post(actions, {
+          data: {
+            baseRevision: latest.revision,
+            action: "artwork",
+            artwork: {
+              op: "place-sprite",
+              actorId: `actor-removal-rollover-${index}`,
+              historyWriteId: `history-removal-rollover-${index}`,
+              sprite: "starter:courier",
+              area: { x: 4, y: 4, width: 1, height: 1 },
+            },
+          },
+        });
+        await expect(response).toBeOK();
+        latest = await response.json();
+      }
+      const manifest = JSON.parse(
+        await readFile(join(workspace.folder, "threadvale", "project.json"), "utf8"),
+      );
+      const recent = manifest.scenes[0].actorHistoryReceipts;
+      expect(recent).toHaveLength(32);
+      expect(recent.map(({ id }) => id)).not.toContain(submission.artwork.historyWriteId);
+    }
 
     await saveWillowBlockoutStroke(page);
     const afterStroke = (await snapshot(page)).project.scenes[0];
@@ -1351,8 +1380,14 @@ for (const committed of [true, false]) {
     await expect(page.getByText("Unsaved blockout", { exact: true })).toBeVisible();
     expect((await snapshot(page)).project.scenes[0]).toEqual({
       ...afterStroke,
-      actors: original.actors,
+      actors: committed ? [...original.actors, ...afterStroke.actors] : original.actors,
     });
+    if (scenario === "receipt rollover") {
+      const restored = JSON.parse(
+        await readFile(join(workspace.folder, "threadvale", "project.json"), "utf8"),
+      );
+      expect(restored.scenes[0].actorRemovalReceipts?.courier).toBeUndefined();
+    }
 
     if (!committed) {
       const late = await page.request.post(actions, { data: submission });
