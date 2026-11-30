@@ -1,5 +1,6 @@
 import { paintRegions } from "./tile-paint.js";
 import { paintBlockout, type TerrainBrush } from "./blockout-paint.js";
+import { containsTile } from "./grid-geometry.js";
 import {
   type ArtworkEdit,
   type ArtworkHistoryEdit,
@@ -564,11 +565,18 @@ export class SceneDocument {
       { id: layerId, name: name.trim(), hidden: false, tiles: [] },
     ]);
   }
-  paintTiles(layerId: string, tile: string, stroke: ReadonlySet<number>) {
+  sampleTile(layerId: string, { x, y }: Point) {
+    const layer = this.scene.tileLayers.find((layer) => layer.id === layerId);
+    if (layer && !layer.hidden) {
+      return layer.tiles.find((tile) => containsTile(tile, x, y))?.tile;
+    }
+  }
+  paintTiles(layerId: string, tile: string | undefined, stroke: ReadonlySet<number>) {
     const { tileLayers, width, height } = this.scene;
     const layer = tileLayers.find((layer) => layer.id === layerId);
     if (!layer || layer.hidden) throw Error("Select a visible tile layer.");
-    if (!isArtworkReference("tile", tile)) throw Error("Choose a project tile.");
+    if (tile !== undefined && !isArtworkReference("tile", tile))
+      throw Error("Choose a project tile.");
     const tiles = paintRegions(layer.tiles, "tile", width, height, stroke, tile);
     if (tiles !== layer.tiles) {
       this.changeTileLayers(

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type Ref } from "react";
-import { ArrowLeft, Download, Eraser, Paintbrush, Redo2, Save, Undo2 } from "lucide-react";
+import { ArrowLeft, Download, Eraser, Paintbrush, Pipette, Redo2, Save, Undo2 } from "lucide-react";
 import {
   artworkImage,
   loadArtworkAssets,
@@ -27,6 +27,7 @@ import {
 } from "./world-service.js";
 
 type SceneTarget = SceneLayer | "sprites";
+type ArtworkTool = "paint" | "erase" | "sample";
 
 export function SceneDesk({
   workspace,
@@ -50,6 +51,8 @@ export function SceneDesk({
   const doc = workspace.documentFor(sceneId);
   const [terrain, setTerrain] = useState<TerrainKind>("blocked");
   const [erase, setErase] = useState(false);
+  const [artworkTool, setArtworkTool] = useState<ArtworkTool>("paint");
+  const [sampleFeedback, setSampleFeedback] = useState("");
   const [error, setError] = useState("");
   const [exportError, setExportError] = useState("");
   const [exporting, setExporting] = useState(false);
@@ -81,8 +84,10 @@ export function SceneDesk({
   const brush =
     target === "blockout"
       ? { target, terrain: erase ? ("erase" as const) : terrain }
-      : target === "tileLayers" && layer && tile
-        ? { target, layerId: layer.id, tile }
+      : target === "tileLayers" &&
+          layer &&
+          (artworkTool === "erase" || (artworkTool === "paint" && tile))
+        ? { target, layerId: layer.id, tile: artworkTool === "erase" ? undefined : tile }
         : undefined;
   const activeStroke = useRef(false);
   const saveAfterStroke = useRef(false);
@@ -105,6 +110,25 @@ export function SceneDesk({
 
   const tileAssets = [...library.values()].filter((asset) => asset.kind === "tile");
   const spriteAssets = [...library.values()].filter((asset) => asset.kind === "sprite");
+  const sampling = target === "tileLayers" && artworkTool === "sample" && !!layer;
+
+  function chooseArtworkTool(tool: ArtworkTool) {
+    if (inFlight.current || activeStroke.current) return;
+    setArtworkTool(tool);
+    setSampleFeedback("");
+  }
+
+  function sampleTile(point: Point) {
+    if (inFlight.current || activeStroke.current || !layer) return;
+    const id = doc.sampleTile(layer.id, point);
+    if (!id) {
+      setSampleFeedback("There’s no tile on the active layer at this cell.");
+      return;
+    }
+    setTile(id);
+    setArtworkTool("paint");
+    setSampleFeedback(`Sampled ${library.get(id)?.name ?? id}.`);
+  }
 
   async function importArtwork(request: ArtworkImportRequest) {
     inFlight.current = true;
@@ -333,14 +357,13 @@ export function SceneDesk({
           else history(key === "y" || e.shiftKey ? "redo" : "undo");
         } else if (key === "escape" && target === "sprites") {
           cancelPlacement();
-        } else if (
-          target === "blockout" &&
-          !e.metaKey &&
-          !e.ctrlKey &&
-          !e.altKey &&
-          (key === "b" || key === "e")
-        ) {
-          setErase(key === "e");
+        } else if (!e.metaKey && !e.ctrlKey && !e.altKey) {
+          if (target === "blockout" && (key === "b" || key === "e")) setErase(key === "e");
+          if (target === "tileLayers" && layer) {
+            if (key === "b") chooseArtworkTool("paint");
+            if (key === "e") chooseArtworkTool("erase");
+            if (key === "i") chooseArtworkTool("sample");
+          }
         }
       }}
     >
@@ -502,6 +525,36 @@ export function SceneDesk({
         </div>
       ) : target === "tileLayers" ? (
         <div className="world-toolbar scene-brush">
+          <button
+            type="button"
+            aria-pressed={artworkTool === "paint"}
+            disabled={saving || !layer}
+            onClick={() => chooseArtworkTool("paint")}
+            title="Brush (B)"
+          >
+            <Paintbrush size={14} />
+            Brush
+          </button>
+          <button
+            type="button"
+            aria-pressed={artworkTool === "erase"}
+            disabled={saving || !layer}
+            onClick={() => chooseArtworkTool("erase")}
+            title="Erase (E)"
+          >
+            <Eraser size={14} />
+            Erase
+          </button>
+          <button
+            type="button"
+            aria-pressed={artworkTool === "sample"}
+            disabled={saving || !layer}
+            onClick={() => chooseArtworkTool("sample")}
+            title="Sample tile (I)"
+          >
+            <Pipette size={14} />
+            Sample tile
+          </button>
           <div className="scene-terrain">
             <label htmlFor="scene-artwork-layer">Artwork layer</label>
             <select
@@ -509,7 +562,9 @@ export function SceneDesk({
               value={layer?.id ?? ""}
               disabled={saving || !layer}
               onChange={(event) => {
+                if (activeStroke.current) return;
                 workspace.tileLayerSelections.set(sceneId, event.currentTarget.value);
+                setSampleFeedback("");
                 changed();
               }}
             >
@@ -529,8 +584,12 @@ export function SceneDesk({
             <select
               id="scene-project-tile"
               value={tile}
-              disabled={saving || !tileAssets.length}
-              onChange={(event) => setTile(event.currentTarget.value)}
+              disabled={saving || (!tile && !tileAssets.length)}
+              onChange={(event) => {
+                if (activeStroke.current) return;
+                setTile(event.currentTarget.value);
+                chooseArtworkTool("paint");
+              }}
             >
               <option value="">
                 {tileAssets.length || assets
@@ -539,6 +598,7 @@ export function SceneDesk({
                     ? "Tiles unavailable"
                     : "Loading tiles…"}
               </option>
+              {tile && !library.has(tile) && <option value={tile}>{tile}</option>}
               {tileAssets.map((asset) => (
                 <option key={asset.id} value={asset.id}>
                   {asset.name}
@@ -594,6 +654,7 @@ export function SceneDesk({
         commit={commit}
         onStrokeStateChange={strokeStateChanged}
         placeSprite={target === "sprites" ? selectSpritePosition : undefined}
+        sampleTile={sampling ? sampleTile : undefined}
         spritePreview={target === "sprites" ? spritePreview : undefined}
       />
       <div className="scene-feedback">
@@ -625,8 +686,11 @@ export function SceneDesk({
         <span id="blockout-keys">
           {target === "sprites"
             ? "Click or use arrow keys and Enter to preview a position."
-            : "Arrow keys select a tile. Enter applies the brush."}
+            : sampling
+              ? "Click or use arrow keys and Enter to sample from the active layer."
+              : "Arrow keys select a tile. Enter applies the brush."}
         </span>
+        {target === "tileLayers" && <span aria-live="polite">{sampleFeedback}</span>}
         {error && <p role="alert">{error}</p>}
         {exportError && <p role="alert">{exportError}</p>}
         {error && reviewActorSave && (

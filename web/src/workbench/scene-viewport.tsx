@@ -25,6 +25,7 @@ export function SceneViewport({
   commit,
   onStrokeStateChange,
   placeSprite,
+  sampleTile,
   spritePreview,
 }: {
   scene: Scene;
@@ -36,6 +37,7 @@ export function SceneViewport({
   commit: (stroke: Stroke) => boolean;
   onStrokeStateChange: (state: StrokeState) => void;
   placeSprite?: (point: Point) => void;
+  sampleTile?: (point: Point) => void;
   spritePreview?: { asset: ArtworkAsset; point: Point };
 }) {
   const scroll = useRef<HTMLDivElement>(null);
@@ -125,8 +127,9 @@ export function SceneViewport({
     traceTiles(scene.width, active.last, target, (cell) => active.cells.add(cell));
     active.last = target;
   }
-  function place(cell: number) {
-    placeSprite?.({ x: cell % scene.width, y: Math.floor(cell / scene.width) });
+  const activateTile = placeSprite ?? sampleTile;
+  function activate(cell: number) {
+    activateTile?.({ x: cell % scene.width, y: Math.floor(cell / scene.width) });
   }
   function finishStroke(state: "committed" | "canceled") {
     if (!gesture.current) return;
@@ -214,10 +217,10 @@ export function SceneViewport({
               if (delta) {
                 e.preventDefault();
                 moveSelection(delta);
-              } else if (e.key === "Enter" && !disabled && (brush || placeSprite)) {
+              } else if (e.key === "Enter" && !disabled && (brush || activateTile)) {
                 e.preventDefault();
                 if (brush) commit({ cells: new Set([selected]), brush });
-                else place(selected);
+                else activate(selected);
               }
             }}
             onPointerDown={(e) => {
@@ -256,9 +259,9 @@ export function SceneViewport({
             onPointerCancel={cancel}
             onLostPointerCapture={cancel}
             onClick={(e) => {
-              if (disabled || !placeSprite) return;
+              if (disabled || !activateTile) return;
               const cell = index(e);
-              if (cell !== undefined) place(cell);
+              if (cell !== undefined) activate(cell);
             }}
           />
           {(artwork.actors.length > 0 ||

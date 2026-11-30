@@ -15,7 +15,7 @@ const terrainColors: Record<TerrainKind, string> = {
 
 export type SceneBrush =
   | { target: "blockout"; terrain: TerrainBrush }
-  | { target: "tileLayers"; layerId: string; tile: string };
+  | { target: "tileLayers"; layerId: string; tile: string | undefined };
 export type Stroke = { cells: Set<number>; brush: SceneBrush };
 
 export function drawSceneViewport(
@@ -65,7 +65,7 @@ export function drawSceneViewport(
           }
         }
       }
-      if (preview && artworkBrush) {
+      if (preview && artworkBrush?.tile !== undefined) {
         const image = images.get(artworkBrush.tile);
         for (const index of preview) {
           const x = xAt(index),
