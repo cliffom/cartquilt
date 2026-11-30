@@ -68,47 +68,52 @@ export async function importSceneArtwork(
       const result = await response.json();
       const next = decode(result);
       if (next.project.id !== w.snapshot.project.id) throw Error();
-      const assets = importedAssets(result);
-      if (assets) w.refreshSceneSnapshot(next);
-      return assets;
+      return { snapshot: next, assets: importedAssets(result) };
     } catch {
       throw Error("Could not check whether the import was saved. Try again to check its status.");
     }
   }
 
+  let baseRevision = w.snapshot.revision;
   if (retry) {
-    const recovered = await checkImport();
-    if (recovered) return recovered;
+    const { snapshot, assets } = await checkImport();
+    if (assets) {
+      w.refreshSceneSnapshot(snapshot);
+      return assets;
+    }
+    baseRevision = snapshot.revision;
   }
 
   const data = new FormData();
-  data.set("baseRevision", w.snapshot.revision);
+  data.set("baseRevision", baseRevision);
   data.set("importId", id);
   data.set("kind", kind);
   data.set("png", png);
   try {
     const response = await fetch("./api/artwork-assets/import", { method: "POST", body: data });
     if (!response.ok) {
-      const message = (await response.text()).trim();
-      if (
-        response.status < 500 &&
-        response.headers.get("Cartquilt-Conflict") !== "stale-revision"
-      ) {
-        throw new RejectedWorldWrite(message);
+      if (response.headers.get("Cartquilt-Conflict") === "stale-revision") {
+        throw new RevisionConflict(
+          "The project changed on disk. Try Import again to use the latest revision.",
+        );
       }
+      const message = (await response.text()).trim();
+      if (response.status < 500) throw new RejectedWorldWrite(message);
       throw Error(message);
     }
     const result = await response.json();
     const next = decode(result);
     const assets = importedAssets(result);
     if (!assets) throw Error("Could not confirm the imported assets.");
-    w.acceptArtworkImport(next);
+    if (baseRevision === w.snapshot.revision) w.acceptArtworkImport(next);
+    else w.refreshSceneSnapshot(next);
     return assets;
   } catch (error) {
     if (error instanceof RejectedWorldWrite) throw error;
-    const recovered = await checkImport();
-    if (recovered) return recovered;
-    throw error;
+    const { snapshot, assets } = await checkImport();
+    if (!assets) throw error;
+    w.refreshSceneSnapshot(snapshot);
+    return assets;
   }
 }
 

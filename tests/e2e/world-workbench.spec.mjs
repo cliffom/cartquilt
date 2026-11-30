@@ -2217,6 +2217,86 @@ for (const failedStatusCheck of [false, true]) {
   });
 }
 
+test("retries a stale PNG import after another tab saves and preserves the artwork stroke", async ({
+  page,
+  context,
+  workspace,
+}) => {
+  await openWorld(page, workspace);
+  const artworkUrl = new URL("./api/project/scenes/willow-bank/artwork", page.url()).href;
+  const importUrl = new URL("./api/artwork-assets/import", page.url()).href;
+  const layer = { id: "ground", name: "Ground", tiles: [] };
+  await expect(
+    await page.request.put(artworkUrl, {
+      data: { baseRevision: (await snapshot(page)).revision, layers: [layer] },
+    }),
+  ).toBeOK();
+  await page.reload();
+  const before = await snapshot(page);
+  const other = await context.newPage();
+  await other.goto(page.url());
+  await openWillowArtwork(page, "floor");
+  await stroke(page, 2, 3, 5, 3);
+  await page.mouse.up();
+  const unsaved = page.getByText("Unsaved artwork", { exact: true });
+  await expect(unsaved).toBeVisible();
+
+  await other.getByRole("button", { name: "Open scene", exact: true }).click();
+  await saveWillowBlockoutStroke(other);
+  const external = await snapshot(other);
+  expect(external.revision).not.toBe(before.revision);
+  expect(external.project.scenes[0].blockout).not.toEqual(before.project.scenes[0].blockout);
+
+  await page.getByRole("button", { name: "Import PNG artwork", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Import PNG artwork" });
+  const submit = dialog.getByRole("button", { name: "Import", exact: true });
+  await dialog
+    .getByLabel("PNG image")
+    .setInputFiles(fileURLToPath(new URL("../fixtures/atlas/room.png", import.meta.url)));
+  const rejected = page.waitForResponse((response) => response.url() === importUrl);
+  await submit.click();
+  expect((await rejected).status()).toBe(409);
+  await expect(dialog.getByRole("alert")).toContainText("The project changed on disk");
+  expect(await snapshot(page)).toEqual(external);
+
+  const retried = page.waitForResponse((response) => response.url() === importUrl);
+  await submit.click();
+  const response = await retried;
+  expect(response.status()).toBe(201);
+  const committed = await response.json();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("Imported 4 tiles.", { exact: true })).toBeVisible();
+  expect(committed.project.artworkImports).toHaveLength(
+    (external.project.artworkImports?.length ?? 0) + 1,
+  );
+  expect(committed.project.scenes).toEqual(external.project.scenes);
+  const [tile] = committed.project.artworkImports.at(-1).assets;
+  await page.getByLabel("Project tile").selectOption(tile.id);
+  await expect(unsaved).toBeVisible();
+
+  const canvas = page.getByLabel("Artwork canvas");
+  const saveArtwork = page.getByRole("button", { name: "Save artwork", exact: true });
+  await canvas.press("Control+z");
+  await expect(saveArtwork).toBeDisabled();
+  await canvas.press("Control+Shift+z");
+  await expect(unsaved).toBeVisible();
+  const writing = page.waitForRequest(
+    (request) => request.url() === artworkUrl && request.method() === "PUT",
+  );
+  await saveArtwork.click();
+  expect((await writing).postDataJSON().baseRevision).toBe(committed.revision);
+  await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+  expect((await snapshot(page)).project.scenes[0]).toEqual({
+    ...external.project.scenes[0],
+    tileLayers: [
+      {
+        ...external.project.scenes[0].tileLayers[0],
+        tiles: [{ tile: "floor", x: 2, y: 3, width: 4, height: 1 }],
+      },
+    ],
+  });
+});
+
 test("exports the last saved workbench scene to a Tiled ZIP and keeps the current draft", async ({
   page,
   workspace,

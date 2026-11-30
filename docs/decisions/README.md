@@ -146,7 +146,7 @@ Redo uses the original neighboring actor IDs to restore relative draw order afte
 
 **Implemented for review · Architecture and interaction · R4.** Import 8×8 PNG tilesheets and single-sprite PNGs from the Scene desk through the existing revision-checked catalog endpoint. Adopt the returned revision once the saved scene data matches the workspace baseline. Insert the returned asset metadata into the current pickers immediately. Import leaves the scene's working copy and history in place.
 
-The workbench assigns the catalog entry ID before upload. If the result is uncertain, it reads the saved project and checks for that ID before uploading again. The catalog enforces unique IDs, so overlapping requests for the same import can commit at most once. Recovery applies the saved project through the workspace's draft-preserving refresh.
+The workbench assigns the catalog entry ID before upload. If the result is uncertain, it reads the saved project and checks for that ID before uploading again. The catalog enforces unique IDs, so overlapping requests for the same import can commit at most once. If no receipt exists, retry uses the latest revision with the same ID. The workspace applies a confirmed import or recovery through its draft-preserving refresh when another writer has advanced the project.
 
 ### Historical decisions due before dependent work (POC milestone references)
 
