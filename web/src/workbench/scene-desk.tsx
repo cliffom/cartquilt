@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState, type Ref } from "react";
 import { ArrowLeft, Eraser, Paintbrush, Redo2, Save, Undo2 } from "lucide-react";
-import { artworkImage, loadArtworkAssets, type ArtworkAsset } from "../artwork-model.js";
+import {
+  artworkImage,
+  loadArtworkAssets,
+  type ActorHistoryEdit,
+  type ArtworkAsset,
+} from "../artwork-model.js";
 import { fitsScene } from "../artwork-preview.js";
 import { isKeyOf, terrainKinds, type TerrainKind } from "../blockout-model.js";
 import type { HistoryDirection, Point, Scene, SceneLayer, Workspace } from "../model.js";
@@ -9,6 +14,7 @@ import type { Stroke } from "./blockout-renderer.js";
 import { SceneViewport, type StrokeState } from "./scene-viewport.js";
 import { SceneImage } from "./world-map.js";
 import {
+  ActorHistoryConflict,
   reviewLatestScene,
   RevisionConflict,
   SceneLayerConflict,
@@ -50,6 +56,10 @@ export function SceneDesk({
   const [spriteId, setSpriteId] = useState("");
   const [placement, setPlacement] = useState<{ point: Point; actorId: string }>();
   const [reviewActorSave, setReviewActorSave] = useState(false);
+  const [blockedHistory, setBlockedHistory] = useState<{
+    direction: HistoryDirection;
+    edit: ActorHistoryEdit;
+  }>();
   const sprite = assets?.find((asset) => asset.kind === "sprite" && asset.id === spriteId);
   const spritePreview = sprite && placement ? { asset: sprite, ...placement } : undefined;
   const label = target === "blockout" ? "blockout" : target === "sprites" ? "sprite" : "artwork";
@@ -66,6 +76,7 @@ export function SceneDesk({
   const activeStroke = useRef(false);
   const saveAfterStroke = useRef(false);
   const inFlight = useRef(false);
+  const historyToolbar = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (target === "blockout" || assets) return;
@@ -133,6 +144,7 @@ export function SceneDesk({
     inFlight.current = true;
     setSaving(true);
     setError("");
+    setBlockedHistory(undefined);
     try {
       const outcome = await saveSceneActorEdit(workspace, sceneId, edit, direction);
       setSaved("sprites");
@@ -144,10 +156,27 @@ export function SceneDesk({
     } catch (err) {
       setError(`Could not ${direction ?? "save sprite"}. ${(err as Error).message}`);
       setReviewActorSave(err instanceof RevisionConflict || err instanceof TypeError);
+      if (err instanceof ActorHistoryConflict && direction && edit.op !== "place-sprite") {
+        setBlockedHistory({ direction, edit });
+        changed();
+      }
     } finally {
       inFlight.current = false;
       setSaving(false);
     }
+  }
+  function skipHistory(direction: HistoryDirection, edit: ActorHistoryEdit) {
+    if (inFlight.current || activeStroke.current || !doc.skipActorHistory(direction, edit)) return;
+    setBlockedHistory(undefined);
+    setError("");
+    changed();
+    requestAnimationFrame(() => {
+      const toolbar = historyToolbar.current;
+      const next = toolbar?.querySelector<HTMLButtonElement>(
+        `button[data-history="${direction}"]:not(:disabled)`,
+      );
+      (next ?? toolbar?.querySelector<HTMLButtonElement>("button:not(:disabled)"))?.focus();
+    });
   }
   async function reviewSavedActors() {
     if (inFlight.current || activeStroke.current) return;
@@ -178,6 +207,7 @@ export function SceneDesk({
     }
     doc.restoreDraft(direction);
     setError("");
+    setBlockedHistory(undefined);
     changed();
   }
   async function save() {
@@ -202,6 +232,7 @@ export function SceneDesk({
     setError("");
     setConflict(undefined);
     setReviewActorSave(false);
+    setBlockedHistory(undefined);
     try {
       const outcome = await saveSceneLayer(workspace, sceneId, target);
       if (outcome === "detached") onDraftDetached();
@@ -247,7 +278,7 @@ export function SceneDesk({
         }
       }}
     >
-      <div className="world-toolbar">
+      <div className="world-toolbar" ref={historyToolbar}>
         <button type="button" onClick={back} disabled={saving}>
           <ArrowLeft size={14} />
           World map
@@ -257,6 +288,7 @@ export function SceneDesk({
         </h2>
         <button
           type="button"
+          data-history="undo"
           onClick={() => history("undo")}
           disabled={
             saving ||
@@ -271,6 +303,7 @@ export function SceneDesk({
         </button>
         <button
           type="button"
+          data-history="redo"
           onClick={() => history("redo")}
           disabled={
             saving ||
@@ -492,6 +525,17 @@ export function SceneDesk({
             Review latest
           </button>
         )}
+        {error &&
+          blockedHistory &&
+          doc.artworkHistory(blockedHistory.direction) === blockedHistory.edit && (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => skipHistory(blockedHistory.direction, blockedHistory.edit)}
+            >
+              Skip history entry
+            </button>
+          )}
         {conflict?.target === target && (
           <SceneConflictComparison saved={conflict.scene} draft={doc.scene} target={target} />
         )}

@@ -329,6 +329,13 @@ export class SceneDocument {
     const entry = this.stack(direction).at(-1);
     return entry && "artwork" in entry ? entry.artwork : undefined;
   }
+  skipActorHistory(direction: HistoryDirection, edit: ActorHistoryEdit) {
+    if (this.artworkHistory(direction) !== edit) return false;
+    this.stack(direction).pop();
+    this.pendingActorHistory.delete(edit);
+    this.group = undefined;
+    return true;
+  }
   acceptInspectorActorMove(before: Actor, after: Actor) {
     for (const entry of this.past) {
       if (!("artwork" in entry) || entry.artwork?.op !== "remove-actor") continue;
