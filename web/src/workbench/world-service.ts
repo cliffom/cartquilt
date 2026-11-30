@@ -34,28 +34,28 @@ export class RevisionConflict extends Error {}
 export class ActorHistoryConflict extends Error {}
 class RejectedWorldWrite extends Error {}
 
-export type ArtworkImportRequest = {
+export type ArtworkImportSource =
+  | { kind: "tiles" | "sprite" }
+  | { kind: "gbc-atlas"; manifest: File };
+
+export type ArtworkImportRequest = ArtworkImportSource & {
   id: string;
-  kind: "tiles" | "sprite";
   png: File;
   retry: boolean;
 };
 
-export async function importSceneArtwork(
-  w: Workspace,
-  { id, kind, png, retry }: ArtworkImportRequest,
-) {
+export async function importSceneArtwork(w: Workspace, request: ArtworkImportRequest) {
+  const { id, kind, png, retry } = request;
   function importedAssets(result: {
     project: { artworkImports?: { id: string; assets: unknown[] }[] };
   }) {
     const pack = result.project.artworkImports?.find((entry) => entry.id === id);
     if (!pack) return;
     const assets = decodeArtworkAssets(pack.assets);
-    const validAssets =
-      kind === "sprite"
-        ? assets.length === 1 && assets[0].kind === "sprite"
-        : assets.length > 0 && assets.every((asset) => asset.kind === "tile");
-    if (!validAssets || assets.length !== pack.assets.length) {
+    const wrongKind =
+      (kind === "sprite" && (assets.length !== 1 || assets[0]?.kind !== "sprite")) ||
+      (kind === "tiles" && assets.some((asset) => asset.kind !== "tile"));
+    if (!assets.length || assets.length !== pack.assets.length || wrongKind) {
       throw Error("Could not confirm the imported assets.");
     }
     return assets;
@@ -89,6 +89,7 @@ export async function importSceneArtwork(
   data.set("importId", id);
   data.set("kind", kind);
   data.set("png", png);
+  if (request.kind === "gbc-atlas") data.set("manifest", request.manifest);
   try {
     const response = await fetch("./api/artwork-assets/import", { method: "POST", body: data });
     if (!response.ok) {

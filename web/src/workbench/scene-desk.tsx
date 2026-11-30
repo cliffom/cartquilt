@@ -112,9 +112,12 @@ export function SceneDesk({
     try {
       const imported = await importSceneArtwork(workspace, request);
       setImportedAssets((current) => [...current, ...imported]);
-      setImportStatus(
-        `Imported ${imported.length} ${request.kind === "sprite" ? "sprite" : imported.length === 1 ? "tile" : "tiles"}.`,
-      );
+      const tiles = imported.filter((asset) => asset.kind === "tile").length;
+      const sprites = imported.length - tiles;
+      const counts = [];
+      if (tiles) counts.push(`${tiles} ${tiles === 1 ? "tile" : "tiles"}`);
+      if (sprites) counts.push(`${sprites} ${sprites === 1 ? "sprite" : "sprites"}`);
+      setImportStatus(`Imported ${counts.join(" and ")}.`);
       changed();
     } finally {
       inFlight.current = false;
