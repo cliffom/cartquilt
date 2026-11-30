@@ -152,6 +152,8 @@ Redo uses the original neighboring actor IDs to restore relative draw order afte
 
 Go keeps the last tracked removal and its opaque actor record for each absent actor, alongside the bounded recent receipt log. Reinserting that actor ID retires the removal receipt. Scene duplication starts without removal receipts. If a removal cannot be verified and the actor is absent, the workbench keeps the history entry and reports a conflict.
 
+The workbench includes the removal’s write ID when restoring an actor. Go checks the ID and opaque record against the active removal under the revision lock. A retry can still read a historical receipt, while Undo preserves a later writer’s removal of the same actor ID.
+
 ### D22 · Import PNG artwork without saving the scene
 
 **Implemented for review · Architecture and interaction · R4.** Import 8×8 PNG tilesheets and single-sprite PNGs from the Scene desk through the existing revision-checked catalog endpoint. Adopt the returned revision once the saved scene data matches the workspace baseline. Insert the returned asset metadata into the current pickers immediately. Import leaves the scene's working copy and history in place.

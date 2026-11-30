@@ -1405,6 +1405,106 @@ for (const scenario of ["committed", "delayed", "receipt rollover"]) {
   });
 }
 
+for (const lostResponses of [false, true]) {
+  test(`undo leaves a newer writer's removal of the same actor ID intact (${lostResponses ? "unconfirmed" : "confirmed"})`, async ({
+    page,
+    workspace,
+  }) => {
+    await openWorld(page, workspace);
+    const endpoint = new URL("./api/project/scenes/willow-bank/", page.url()).href;
+    const actions = `${endpoint}actions`;
+    const artwork = `${endpoint}artwork`;
+    await page.getByRole("button", { name: "Open scene", exact: true }).click();
+    const actor = page
+      .getByRole("complementary", { name: "World inspector" })
+      .getByRole("button", { name: /^Courier/ });
+    const image = page.locator('.scene-desk .world-sprite[data-actor="courier"]');
+    const undo = page.getByRole("button", { name: "Undo", exact: true });
+    let removed;
+    let removalId;
+    if (lostResponses) {
+      await page.route(
+        actions,
+        async (route) => {
+          if (!removed) {
+            removalId = route.request().postDataJSON().artwork.historyWriteId;
+            const response = await route.fetch();
+            await expect(response).toBeOK();
+            removed = await response.json();
+          }
+          await route.abort("connectionreset");
+        },
+        { times: 2 },
+      );
+    }
+    await actor.click();
+    const dialog = page.getByRole("dialog", { name: "Move actor" });
+    const removing = lostResponses
+      ? undefined
+      : page.waitForResponse((response) => response.url() === actions);
+    page.once("dialog", (prompt) => prompt.accept());
+    await dialog.getByRole("button", { name: "Remove actor", exact: true }).press("Enter");
+    if (!removing) {
+      await expect(dialog.getByRole("alert")).toContainText("Failed to fetch");
+      await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    } else {
+      const response = await removing;
+      expect(response.ok()).toBe(true);
+      removalId = response.request().postDataJSON().artwork.historyWriteId;
+      removed = await response.json();
+      await expect(dialog).toBeHidden();
+    }
+
+    // A second writer restores and removes the same ID without changing its public actor fields.
+    const restored = await page.request.put(artwork, {
+      data: {
+        baseRevision: removed.revision,
+        actor: {
+          op: "restore-actor",
+          actorRecord: removed.removedActor,
+          actorIndex: 0,
+          historyWriteId: "another-writer-restore",
+        },
+      },
+    });
+    await expect(restored).toBeOK();
+    await expect(
+      await page.request.post(actions, {
+        data: {
+          baseRevision: (await restored.json()).revision,
+          action: "artwork",
+          artwork: {
+            op: "remove-actor",
+            actorId: "courier",
+            historyWriteId: "another-writer-remove",
+          },
+        },
+      }),
+    ).toBeOK();
+
+    await saveWillowBlockoutStroke(page);
+    const beforeUndo = await snapshot(page);
+    await expect(actor).toHaveCount(0);
+    await undo.click();
+    await expect(page.getByText("Unsaved blockout", { exact: true })).toBeVisible();
+    const reversing = page.waitForResponse(
+      (response) => response.url() === artwork && response.request().method() === "PUT",
+    );
+    await undo.click();
+    const rejected = await reversing;
+    expect(rejected.status()).toBe(409);
+    expect(rejected.request().postDataJSON().actor.removalWriteId).toBe(removalId);
+    expect(rejected.headers()["cartquilt-conflict"]).toBe("actor-removal-changed");
+    await expect(page.getByRole("alert")).toContainText("A different removal is in effect");
+    await page.getByRole("button", { name: "Skip history entry" }).click();
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await expect(actor).toHaveCount(0);
+    await expect(image).toHaveCount(0);
+    await expect(page.getByText("Unsaved blockout", { exact: true })).toBeVisible();
+    expect(await snapshot(page)).toEqual(beforeUndo);
+  });
+}
+
 async function previewWillowSprite(page, workspace) {
   await openWorld(page, workspace);
   await page.getByRole("button", { name: "Open scene" }).click();

@@ -39,6 +39,7 @@ export type SpritePlacement = Extract<ArtworkEdit, { op: "place-sprite" }> & {
 };
 export type ActorRestoreHistory = Extract<ArtworkEdit, { op: "restore-actor" }> & {
   expectedActor?: Actor;
+  removalWriteId?: string;
   neighbors?: { previous?: string; next?: string };
 };
 export type ActorHistoryEdit =

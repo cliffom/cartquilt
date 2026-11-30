@@ -42,6 +42,7 @@ type ArtworkEdit struct {
 	ActorRecord        string    `json:"actorRecord,omitempty"`
 	ActorIndex         *int      `json:"actorIndex,omitempty"`
 	HistoryWriteID     string    `json:"historyWriteId,omitempty"`
+	RemovalWriteID     string    `json:"removalWriteId,omitempty"`
 	restoreLayers      []TileLayer
 	advanceRevision    bool
 	cancelPendingWrite bool
@@ -391,6 +392,8 @@ type actorHistoryReceipt struct {
 const actorInsertionReceiptKey = "actorInsertionReceipt"
 const actorRemovalReceiptsKey = "actorRemovalReceipts"
 
+var ErrActorRemovalChanged = errors.New("A different removal is in effect for this actor. The saved scene was kept.")
+
 func setActorInsertionReceipt(record json.RawMessage, receipt *actorHistoryReceipt) (json.RawMessage, error) {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(record, &fields); err != nil || fields == nil {
@@ -488,6 +491,9 @@ func replayActorHistory(path, sceneID string, edit ArtworkEdit, operation string
 }
 
 func applyArtwork(path, id, revision string, edit ArtworkEdit) (SceneResult, error) {
+	if edit.RemovalWriteID != "" && (edit.Op != "restore-actor" || len(edit.RemovalWriteID) > 64 || !idPattern.MatchString(edit.RemovalWriteID)) {
+		return SceneResult{}, artworkError("provide a valid removal write ID when restoring an actor")
+	}
 	var operation string
 	if edit.HistoryWriteID != "" {
 		if (edit.Op != "place-sprite" && edit.Op != "remove-actor" && edit.Op != "restore-actor") ||
@@ -553,6 +559,18 @@ func applyArtwork(path, id, revision string, edit ArtworkEdit) (SceneResult, err
 				}
 				if err := json.Unmarshal([]byte(edit.ActorRecord), &actor); err != nil {
 					return nil, "", err
+				}
+				if edit.RemovalWriteID != "" {
+					var receipts map[string]actorHistoryReceipt
+					if raw := fields[actorRemovalReceiptsKey]; len(raw) > 0 {
+						if err := json.Unmarshal(raw, &receipts); err != nil {
+							return nil, "", err
+						}
+					}
+					receipt := receipts[actor.ID]
+					if receipt.ID != edit.RemovalWriteID || receipt.RemovedActor != edit.ActorRecord {
+						return nil, "", ErrActorRemovalChanged
+					}
 				}
 				if err := setActorRemovalReceipt(fields, actor.ID, nil); err != nil {
 					return nil, "", err

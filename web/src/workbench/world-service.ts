@@ -145,6 +145,9 @@ async function writeWorldEdit(path: string, body: object, method = "POST") {
     );
   if (!response.ok) {
     const message = (await response.text()).trim();
+    if (response.headers.get("Cartquilt-Conflict") === "actor-removal-changed") {
+      throw new ActorHistoryConflict(message);
+    }
     if (response.status < 500) throw new RejectedWorldWrite(message, response.status);
     throw Error(message);
   }
@@ -421,7 +424,7 @@ export async function saveSceneActorEdit(
       expectedActor: doc.baseline.actors.find(({ id }) => id === actorId),
     };
   } else if (inverse?.op === "restore-actor" && edit.op === "remove-actor") {
-    inverse = { ...inverse, expectedActor: edit.expectedActor };
+    inverse = { ...inverse, expectedActor: edit.expectedActor, removalWriteId: historyWriteId };
   }
   if (inspectorRemoval || cancelRemoval) {
     if (inverse?.op !== "restore-actor") throw Error("Could not recover the removed actor record.");
