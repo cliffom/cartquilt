@@ -5,6 +5,7 @@ import {
   type ArtworkHistoryEdit,
   type ArtworkMove,
   type ActorHistoryEdit,
+  type ActorRestoreHistory,
   type SpritePlacement,
   isArtworkReference,
   type TileLayer,
@@ -273,6 +274,7 @@ type ActorHistoryWrite = {
   baseRevision: string;
   id: string;
   order: number;
+  actorIndex?: number;
   captureInverse: (removedActor?: string) => ArtworkHistoryEdit | undefined;
 };
 type HistoryChange =
@@ -448,7 +450,17 @@ export class SceneDocument {
       index,
     );
   }
-  captureArtworkInverse(edit: ArtworkEdit | ArtworkHistoryEdit) {
+  actorRestoreIndex(edit: ActorRestoreHistory) {
+    const actors = this.saved.actors;
+    if (!edit.neighbors) return edit.actorIndex <= actors.length ? edit.actorIndex : undefined;
+    const { previous, next } = edit.neighbors;
+    if (actors.length === 0 || (!previous && !next)) return 0;
+    const previousIndex = actors.findIndex(({ id }) => id === previous);
+    const nextIndex = actors.findIndex(({ id }) => id === next);
+    if (nextIndex >= 0) return previousIndex < nextIndex ? nextIndex : undefined;
+    return previousIndex >= 0 ? previousIndex + 1 : undefined;
+  }
+  captureArtworkInverse(edit: ArtworkEdit | ArtworkHistoryEdit, anchorActorOrder = false) {
     const before = this.saved;
     const working = this.scene;
     return (removedActor?: string): ArtworkHistoryEdit | undefined => {
@@ -485,6 +497,14 @@ export class SceneDocument {
               actorRecord: removedActor,
               actorIndex,
               position: { x: actor.x, y: actor.y },
+              ...(anchorActorOrder
+                ? {
+                    neighbors: {
+                      previous: before.actors[actorIndex - 1]?.id,
+                      next: before.actors[actorIndex + 1]?.id,
+                    },
+                  }
+                : {}),
             };
           return;
         }

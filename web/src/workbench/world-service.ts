@@ -133,6 +133,7 @@ export async function saveSceneActorEdit(
   const cancelPlacement = direction === "undo" && edit.op === "place-sprite";
   const resolvePending = branchedRedo || cancelPlacement;
   const initialPlacement = edit.op === "place-sprite" && !pending;
+  let actorIndex = pending?.actorIndex;
   if (!pending && edit.op === "remove-actor" && edit.expectedActor) {
     const actor = doc.baseline.actors.find(({ id }) => id === edit.actorId);
     if (JSON.stringify(actor) !== JSON.stringify(edit.expectedActor))
@@ -146,7 +147,8 @@ export async function saveSceneActorEdit(
       throw new ActorHistoryConflict(
         "An actor with this ID already exists. Its saved record was kept.",
       );
-    if (edit.actorIndex > actors.length)
+    actorIndex = doc.actorRestoreIndex(edit);
+    if (actorIndex === undefined)
       throw new ActorHistoryConflict(
         "The actor’s original position in the draw order is unavailable.",
       );
@@ -155,19 +157,22 @@ export async function saveSceneActorEdit(
   const baseRevision = resolvePending
     ? w.snapshot.revision
     : (pending?.baseRevision ?? w.snapshot.revision);
-  const capture = pending?.captureInverse ?? doc.captureArtworkInverse(edit);
+  const submittedEdit =
+    edit.op === "restore-actor" && actorIndex !== undefined ? { ...edit, actorIndex } : edit;
+  const capture = pending?.captureInverse ?? doc.captureArtworkInverse(submittedEdit, true);
   const write =
     pending ??
     doc.beginActorHistoryWrite(edit, {
       baseRevision,
       id: `history-${crypto.randomUUID()}`,
+      actorIndex,
       captureInverse: capture,
     });
   const historyWriteId = write.id;
   let result: Record<string, unknown>;
   try {
-    const { expectedActor, ...actor } = edit;
-    if (actor.op === "restore-actor") {
+    if (submittedEdit.op === "restore-actor") {
+      const { expectedActor, neighbors, ...actor } = submittedEdit;
       result = await writeWorldEdit(
         `${path}/artwork`,
         {
@@ -178,6 +183,7 @@ export async function saveSceneActorEdit(
         "PUT",
       );
     } else {
+      const { expectedActor, ...actor } = submittedEdit;
       result = await writeWorldEdit(`${path}/actions`, {
         baseRevision,
         action: "artwork",
@@ -242,7 +248,7 @@ export async function saveSceneActorEdit(
     recoveredActor = savedActor;
     if (edit.op === "remove-actor" && w.objects.get(sceneId) === actorId) w.objects.delete(sceneId);
   } else {
-    w.acceptSceneAction(next, sceneId, "artwork", edit);
+    w.acceptSceneAction(next, sceneId, "artwork", submittedEdit);
   }
   if (edit.op === "place-sprite") {
     const actorId = edit.actorId;

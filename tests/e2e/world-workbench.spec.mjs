@@ -1702,6 +1702,62 @@ async function writeActorFromAnotherClient(page, actions, artwork) {
   ).toBeOK();
 }
 
+for (const survivingNeighbor of [true, false]) {
+  test(`sprite redo ${survivingNeighbor ? "preserves draw order beside a surviving neighbor" : "surfaces a conflict when its draw-order neighbors are gone"}`, async ({
+    page,
+    workspace,
+  }) => {
+    const { actions, save } = await previewWillowSprite(page, workspace);
+    const undo = page.getByRole("button", { name: "Undo", exact: true });
+    const redo = page.getByRole("button", { name: "Redo", exact: true });
+    const alert = page.getByRole("alert");
+    const actorIds = async () =>
+      (await snapshot(page)).project.scenes[0].actors.map(({ id }) => id);
+    const reviewLatest = async () => {
+      await expect(alert).toContainText("Another writer saved");
+      await page.getByRole("button", { name: "Review latest", exact: true }).click();
+      await expect(alert).toHaveCount(0);
+    };
+    const placeFromAnotherClient = (actorId) =>
+      writeActorFromAnotherClient(page, actions, {
+        op: "place-sprite",
+        sprite: "starter:courier",
+        actorId,
+        area: { x: 2, y: 3, width: 1, height: 1 },
+      });
+    await save.click();
+    await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+    const placed = (await actorIds())[1];
+    await placeFromAnotherClient("actor-next");
+    await undo.click();
+    await reviewLatest();
+    await undo.click();
+    await expect(redo).toBeEnabled();
+    expect(await actorIds()).toEqual(["courier", "actor-next"]);
+
+    await writeActorFromAnotherClient(page, actions, { op: "remove-actor", actorId: "courier" });
+    if (!survivingNeighbor)
+      await writeActorFromAnotherClient(page, actions, {
+        op: "remove-actor",
+        actorId: "actor-next",
+      });
+    await placeFromAnotherClient("actor-new");
+    const latest = await snapshot(page);
+    await redo.click();
+    await reviewLatest();
+    await redo.click();
+    if (survivingNeighbor) {
+      await expect.poll(actorIds).toEqual([placed, "actor-next", "actor-new"]);
+      await expect(alert).toHaveCount(0);
+    } else {
+      await expect(alert).toContainText("original position in the draw order is unavailable");
+      await page.getByRole("button", { name: "Skip history entry" }).click();
+      await expect(redo).toBeDisabled();
+      expect(await snapshot(page)).toEqual(latest);
+    }
+  });
+}
+
 test("undo after a recovered redo removes the restored actor by ID when actor order changes", async ({
   page,
   workspace,

@@ -140,6 +140,8 @@ Artwork saves write the existing tile layer representation through the revision-
 
 A new edit normally clears redo history. A submitted sprite redo keeps its chronological place in undo history until Go can confirm its outcome, even when a later redo has already been confirmed. Submitted placements enter the same history before the save response arrives and stay reachable when the preview is dismissed or moved. A placement invalidates older redo entries once its commit is confirmed. When Undo reaches an unconfirmed placement or redo, Go returns its receipt if it committed. If the write is still outstanding, Go records its cancellation under the same write ID so a delayed request cannot place the sprite after Undo. Saving a preview whose earlier write was canceled starts a new revision-checked write. A confirmed inspector move updates the expected position while keeping the original request available for receipt lookup.
 
+Redo uses the original neighboring actor IDs to restore relative draw order after a scene refresh. When neither neighbor is available and the scene has other actors, or when both neighbors survive in reverse order, the workbench leaves the saved scene in place and surfaces a history conflict. Retries of an already-submitted Redo reuse its original numeric insertion index.
+
 ### Historical decisions due before dependent work (POC milestone references)
 
 | Before | Decide | Evidence needed |
