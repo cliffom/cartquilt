@@ -1148,3 +1148,75 @@ test("isolates a conflicted lower artwork layer in both previews under an opaque
   await expect(page.getByText("Unsaved artwork", { exact: true })).toBeVisible();
   expect(await snapshot(page)).toEqual(external);
 });
+
+test("keeps artwork comparison inside the scene pane at 390 px with duplicate layer names", async ({
+  page,
+  context,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await openWorld(page, workspace);
+  const endpoint = new URL("./api/project/scenes/willow-bank/artwork", page.url()).href;
+  const ground = "layer-2b159fc9-65a4-45f4-bbe7-9a59daa03d6b";
+  const upper = "layer-2d80daca-5912-4df2-babf-d3c6778cd733";
+  const layers = [ground, upper].map((id) => ({ id, name: "Artwork", tiles: [] }));
+  await expect(
+    await page.request.put(endpoint, {
+      data: { baseRevision: (await snapshot(page)).revision, layers },
+    }),
+  ).toBeOK();
+
+  await page.reload();
+  const other = await context.newPage();
+  await other.goto(page.url());
+  for (const [tab, tile] of [
+    [page, "rug"],
+    [other, "wall"],
+  ]) {
+    await openWillowArtwork(tab, tile);
+    await tab.getByLabel("Artwork layer").selectOption(ground);
+    await stroke(tab, 2, 3, 4, 3);
+    await tab.mouse.up();
+  }
+  await other.getByRole("button", { name: "Save artwork" }).click();
+  await expect(other.getByText("Artwork saved", { exact: true })).toBeVisible();
+  const external = await snapshot(other);
+  await page.getByRole("button", { name: "Save artwork" }).click();
+  await expect(page.getByRole("alert")).toContainText("Another writer saved this artwork.");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByText("Review latest artwork", { exact: true }).press("Enter");
+  const selector = page.getByRole("combobox", { name: "Compare artwork layer" });
+  await expect(
+    selector.getByRole("option", { name: `Artwork (${ground})`, exact: true }),
+  ).toHaveCount(1);
+  await expect(
+    selector.getByRole("option", { name: `Artwork (${upper})`, exact: true }),
+  ).toHaveCount(1);
+  await selector.selectOption(ground);
+  await expect(
+    page.locator("figure").filter({ hasText: "Latest saved artwork" }).locator("[data-tile=wall]"),
+  ).toBeVisible();
+  await expect(
+    page.locator("figure").filter({ hasText: "Your artwork draft" }).locator("[data-tile=rug]"),
+  ).toBeVisible();
+
+  const bounds = await page.locator(".world-center").evaluate((pane) => {
+    const { left, right } = pane.getBoundingClientRect();
+    return [
+      ...pane.querySelectorAll(
+        ".scene-comparison, .scene-comparison-controls, #compare-artwork-layer, .scene-comparison figure",
+      ),
+    ].map((node) => {
+      const rect = node.getBoundingClientRect();
+      return {
+        node: node.id || node.className || node.tagName,
+        fits: rect.left >= left && rect.right <= right,
+      };
+    });
+  });
+  expect(bounds).toHaveLength(5);
+  for (const { node, fits } of bounds)
+    expect(fits, `${node} should fit inside the scene pane`).toBe(true);
+  expect(await snapshot(page)).toEqual(external);
+});

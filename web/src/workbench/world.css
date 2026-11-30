@@ -65,8 +65,10 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 .scene-desk .world-toolbar { flex-shrink: 0; }
 .scene-desk .world-toolbar h2 { min-width: 0; overflow-wrap: anywhere; }
 .scene-terrain { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; }
-.scene-brush select {
-  max-width: 100%;
+.scene-brush select,
+.scene-comparison-controls select {
+  min-inline-size: 0;
+  max-inline-size: 100%;
   background: var(--canvas);
   padding: 4px 6px;
   color: inherit;
@@ -108,9 +110,9 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 .scene-feedback p { flex-basis: 100%; margin: 0; color: #f3b39f; }
 .scene-draft { color: var(--draft); }
 
-.scene-comparison { flex-basis: 100%; }
+.scene-comparison { flex-basis: 100%; min-inline-size: 0; max-inline-size: 100%; }
 .scene-comparison summary { cursor: pointer; width: fit-content; }
-.scene-comparison-controls { margin-block: 6px; }
+.scene-comparison-controls { margin-block: 6px; max-inline-size: 100%; }
 .scene-comparison-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .scene-comparison figure { min-width: 0; margin: 6px 0 0; }
 .scene-comparison figcaption { margin-bottom: 4px; color: #d8dce4; }
