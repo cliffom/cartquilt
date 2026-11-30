@@ -278,15 +278,15 @@ export function SceneViewport({
           Collision overlay
         </button>
         {collisionEnabled ? (
-          <>
-            <output aria-label="Terrain collision" className="scene-coordinates">
+          <div className="scene-collision-inspection">
+            <output aria-label="Terrain collision">
               {coordinates} ·{" "}
               {blocker
                 ? `Blocked · Terrain · ${terrainKinds[blocker]}`
                 : "Open · No terrain blocker"}
             </output>
             <small id="collision-inspect-help">Hover or use arrow keys to inspect.</small>
-          </>
+          </div>
         ) : (
           <span className="scene-coordinates">{coordinates}</span>
         )}

@@ -90,6 +90,11 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 .blockout-elements ul { max-height: 96px; overflow: auto; margin: 4px 0; padding-inline-start: 16px; }
 .blockout-elements li button { text-align: left; overflow-wrap: anywhere; }
 .scene-coordinates { margin-inline-start: auto; color: var(--muted); }
+.scene-collision-inspection { flex: 0 0 100%; min-inline-size: 0; display: grid; color: var(--muted); }
+.scene-collision-inspection output { overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .scene-collision-inspection output { min-block-size: 2lh; }
+}
 .blockout-viewport {
   flex: 1;
   min-height: 0;

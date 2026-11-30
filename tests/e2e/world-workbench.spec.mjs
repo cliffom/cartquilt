@@ -167,32 +167,41 @@ test("inspects draft terrain collision independently of artwork and reopens the 
   const collision = page.getByRole("status", { name: "Terrain collision", exact: true });
   const blockout = page.getByRole("button", { name: "Blockout", exact: true });
   const blockoutCanvas = page.getByLabel("Blockout canvas");
+  const artworkCanvas = page.getByLabel("Artwork canvas");
   const blocker = "Tile 2, 2 · Blocked · Terrain · Blocked / solid ground";
   const openCell = "Tile 2, 2 · Open · No terrain blocker";
-  const inspectBlocker = async () => {
-    const point = await tilePoint(page, 2, 2);
-    await page.mouse.move(point.x, point.y);
+  const blockerPosition = (canvas) =>
+    canvas.evaluate((node) => {
+      const plane = node.parentElement;
+      const viewport = plane.parentElement;
+      const tile = plane.getBoundingClientRect().width / 20;
+      return { x: 2.5 * tile - viewport.scrollLeft, y: 2.5 * tile - viewport.scrollTop };
+    });
+  const inspectBlocker = async (canvas = blockoutCanvas) => {
+    await canvas.hover({ position: await blockerPosition(canvas) });
   };
 
   await expect(overlay).toHaveAttribute("aria-pressed", "false");
   await overlay.press("Enter");
   await expect(overlay).toBeFocused();
   await expect(overlay).toHaveAttribute("aria-pressed", "true");
+  const canvasTop = () => blockoutCanvas.evaluate((node) => node.getBoundingClientRect().top);
+  const initialTop = await canvasTop();
   await inspectBlocker();
   await page.mouse.down();
   await expect(collision).toHaveText(blocker);
   await page.mouse.up();
   await expect(collision).toHaveText(blocker);
+  expect(await canvasTop()).toBe(initialTop);
   await blockoutCanvas.press("ArrowRight");
   await expect(collision).toHaveText("Tile 3, 2 · Open · No terrain blocker");
+  expect(await canvasTop()).toBe(initialTop);
   expect(await snapshot(page)).toEqual(original);
 
   await page.getByRole("button", { name: "Artwork", exact: true }).click();
   await page.getByRole("button", { name: "Add artwork layer", exact: true }).click();
   await page.getByLabel("Project tile").selectOption("floor");
-  await inspectBlocker();
-  await page.mouse.down();
-  await page.mouse.up();
+  await artworkCanvas.click({ position: await blockerPosition(artworkCanvas) });
   await expect(collision).toHaveText(blocker);
   await page.getByRole("button", { name: "Save artwork", exact: true }).click();
   await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
@@ -206,7 +215,7 @@ test("inspects draft terrain collision independently of artwork and reopens the 
   await expect(collision).toHaveCount(0);
   await expect.poll(() => artworkLayerPixel(page)).toEqual(floor);
   await overlay.click();
-  await inspectBlocker();
+  await inspectBlocker(artworkCanvas);
   await expect(collision).toHaveText(blocker);
   await expect.poll(() => artworkLayerPixel(page)).not.toEqual(floor);
 
