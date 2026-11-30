@@ -184,3 +184,9 @@ The workbench assigns the catalog entry ID before upload. If the result is uncer
 The fixture app has a Vite-only entry. The production build contains the real-project editor. The old DOM UI and its browser-specific orchestration retire after the R4 exit audit. Shared thumbnail drawing, editing operations, and the top-down simulator remain available in the codebase. R6 restores interactive playtest in the workbench.
 
 Scene and connection removal use the existing revision-checked Go actions and its incoming-link validation. Blockout profiles, point markers, and rectangular guides use SceneDocument history and the existing blockout draft save.
+
+### D24 · Inspect top-down terrain collision
+
+**Implemented for review · R5 first slice.** The simulator and real-project Canvas use the same terrain resolver. Blocked terrain stops top-down movement. Other terrain stays passable under the existing rule. The simulator still checks the scene edges and every tile touched by its player footprint.
+
+The Canvas overlay is a read-only view of the blockout draft. Hover or use the arrow keys to inspect a tile and see the terrain responsible for a block. Brush previews use the same terrain rule while the gesture is active. Artwork remains independent of collision and the overlay does not persist any data. Later R5 slices add object footprints, overrides, and platformer rules.

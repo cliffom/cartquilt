@@ -152,6 +152,112 @@ test("composes a layered room, reopens the bookmarked project, and exports throu
   ]);
 });
 
+test("inspects draft terrain collision independently of artwork and reopens the saved blocker", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openWorld(page, workspace);
+  const original = await snapshot(page);
+  const open = page.getByRole("button", { name: "Open scene", exact: true });
+  await open.click();
+  await expect(page.locator(".scene-desk h2")).toBeFocused();
+  await page.getByRole("button", { name: "Zoom out", exact: true }).click();
+  const overlay = page.getByRole("button", { name: "Collision overlay", exact: true });
+  const collision = page.getByRole("status", { name: "Terrain collision", exact: true });
+  const blockout = page.getByRole("button", { name: "Blockout", exact: true });
+  const blockoutCanvas = page.getByLabel("Blockout canvas");
+  const artworkCanvas = page.getByLabel("Artwork canvas");
+  const blocker = "Tile 2, 2 · Blocked · Terrain · Blocked / solid ground";
+  const openCell = "Tile 2, 2 · Open · No terrain blocker";
+  const blockerPosition = (canvas) =>
+    canvas.evaluate((node) => {
+      const plane = node.parentElement;
+      const viewport = plane.parentElement;
+      const tile = plane.getBoundingClientRect().width / 20;
+      return { x: 2.5 * tile - viewport.scrollLeft, y: 2.5 * tile - viewport.scrollTop };
+    });
+  const inspectBlocker = async (canvas = blockoutCanvas) => {
+    await canvas.hover({ position: await blockerPosition(canvas) });
+  };
+
+  await expect(overlay).toHaveAttribute("aria-pressed", "false");
+  await overlay.press("Enter");
+  await expect(overlay).toBeFocused();
+  await expect(overlay).toHaveAttribute("aria-pressed", "true");
+  const canvasTop = () => blockoutCanvas.evaluate((node) => node.getBoundingClientRect().top);
+  const initialTop = await canvasTop();
+  await inspectBlocker();
+  await page.mouse.down();
+  await expect(collision).toHaveText(blocker);
+  await page.mouse.up();
+  await expect(collision).toHaveText(blocker);
+  expect(await canvasTop()).toBe(initialTop);
+  await blockoutCanvas.press("ArrowRight");
+  await expect(collision).toHaveText("Tile 3, 2 · Open · No terrain blocker");
+  expect(await canvasTop()).toBe(initialTop);
+  expect(await snapshot(page)).toEqual(original);
+
+  await page.getByRole("button", { name: "Artwork", exact: true }).click();
+  await page.getByRole("button", { name: "Add artwork layer", exact: true }).click();
+  await page.getByLabel("Project tile").selectOption("floor");
+  await artworkCanvas.click({ position: await blockerPosition(artworkCanvas) });
+  await expect(collision).toHaveText(blocker);
+  await page.getByRole("button", { name: "Save artwork", exact: true }).click();
+  await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+  const withArtwork = (await snapshot(page)).project.scenes[0];
+  expect(withArtwork.blockout).toEqual(original.project.scenes[0].blockout);
+  expect(withArtwork.tileLayers[0].tiles).toEqual([
+    { tile: "floor", x: 2, y: 2, width: 1, height: 1 },
+  ]);
+  const floor = await starterLayerPixel(page, "floor");
+  await overlay.click();
+  await expect(collision).toHaveCount(0);
+  await expect.poll(() => artworkLayerPixel(page)).toEqual(floor);
+  await overlay.click();
+  await inspectBlocker(artworkCanvas);
+  await expect(collision).toHaveText(blocker);
+  await expect.poll(() => artworkLayerPixel(page)).not.toEqual(floor);
+
+  await blockout.click();
+  await page.getByRole("button", { name: "Erase", exact: true }).click();
+  await inspectBlocker();
+  await page.mouse.down();
+  await expect(collision).toHaveText(openCell);
+  await page.mouse.up();
+  await expect(collision).toHaveText(openCell);
+  await blockoutCanvas.press("Control+z");
+  await expect(collision).toHaveText(blocker);
+  await page.getByRole("button", { name: "Save blockout", exact: true }).click();
+  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  const saved = await snapshot(page);
+  expect(saved.project.scenes[0].blockout.terrain).toEqual([
+    { kind: "blocked", x: 2, y: 2, width: 1, height: 1 },
+  ]);
+  expect(saved.project.scenes[0].tileLayers).toEqual(withArtwork.tileLayers);
+
+  await page.reload();
+  await open.click();
+  await overlay.click();
+  await inspectBlocker();
+  await expect(collision).toHaveText(blocker);
+  expect(await snapshot(page)).toEqual(saved);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(overlay).toBeVisible();
+  expect(
+    await overlay.evaluate(
+      (button) =>
+        button.getBoundingClientRect().right <=
+        button.closest(".scene-desk").getBoundingClientRect().right,
+    ),
+  ).toBe(true);
+
+  await page.getByRole("combobox", { name: "Movement profile" }).selectOption("platformer");
+  await expect(overlay).toBeDisabled();
+  await expect(collision).toHaveCount(0);
+  expect(await snapshot(page)).toEqual(saved);
+});
+
 test("creates a saved project and first scene from the workbench", async ({ page, workspace }) => {
   await page.goto(`${workspace.origin}/`);
   await page.getByRole("button", { name: "Create new project" }).click();

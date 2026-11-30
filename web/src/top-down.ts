@@ -1,5 +1,6 @@
 import type { Point, Scene } from "./model.js";
 import { pixelsPerTile } from "./project-constants.js";
+import { resolveTopDownTerrainCollision } from "./terrain-collision.js";
 
 export const ticksPerSecond = 60;
 const directionSteps = {
@@ -21,15 +22,12 @@ export function startTopDown(scene: Pick<Scene, "width" | "height" | "blockout">
       "In Blockout, choose the Player spawn brush and click a tile to set your starting position.",
     );
 
-  const blocked = new Uint8Array(scene.width * scene.height);
-  for (const region of scene.blockout.terrain) {
-    if (region.kind !== "blocked") continue;
-    for (let y = region.y; y < region.y + region.height; y++) {
-      const start = y * scene.width + region.x;
-      blocked.fill(1, start, start + region.width);
-    }
-  }
-  if (blocked[spawn.y * scene.width + spawn.x])
+  const blockerAt = resolveTopDownTerrainCollision(
+    scene.width,
+    scene.height,
+    scene.blockout.terrain,
+  );
+  if (blockerAt(spawn.x, spawn.y))
     throw Error(
       "The player spawn is on a blocked tile. Move the spawn or erase the blocker before playing.",
     );
@@ -51,7 +49,7 @@ export function startTopDown(scene: Pick<Scene, "width" | "height" | "blockout">
     if (left < 0 || top < 0 || right >= scene.width || bottom >= scene.height) return;
     // A one-tile player can straddle as many as four terrain cells between grid lines.
     for (let row = top; row <= bottom; row++)
-      for (let col = left; col <= right; col++) if (blocked[row * scene.width + col]) return;
+      for (let col = left; col <= right; col++) if (blockerAt(col, row)) return;
     player.x = x;
     player.y = y;
   }

@@ -50,6 +50,8 @@ See [vision](VISION.md), [architecture](ARCHITECTURE.md), [UX specification](doc
 - The cutover serves the real-project workbench at `/` and existing `/projects/{slug}/` URLs. The promoted-route browser test opens Threadvale, saves a blockout, paints two artwork layers, undoes a complete stroke, places a sprite, returns to the same World camera and selection, reopens the bookmark, and validates the Tiled map and referenced assets. Fixture preview remains available in Vite development. Interactive playtest returns in R6.
 - Cutover regressions cover removing scenes and connections through the World inspector, including protection for destinations with incoming exits. The Scene desk creates, edits, and removes blockout markers and guides through the same undo and save path as terrain.
 
+- The first R5 slice shares top-down terrain collision between the simulator and the real-project Canvas. The Collision overlay identifies blocked cells from the current blockout draft. Service-backed browser coverage checks the terrain source before and after artwork painting, terrain erasing, Undo, and reopening.
+
 ### R3 scrolling renderer benchmark
 
 Measured the legacy DOM scene and Canvas workbench from `1f9aab1` using the same generated **Scrolling Yard** project and the production Go loader. The scene is 384 × 192 tiles (3,072 × 1,536 px) with 3,072 terrain rectangles. It contains terrain and the tile grid only. To reproduce the archived comparison, run `npm run benchmark:renderers` at [6021913](https://github.com/cliffom/cartquilt/commit/6021913) with Playwright Chromium installed.

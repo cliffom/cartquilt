@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { startTopDown, ticksPerSecond } from "../.local/test-js/top-down.js";
+import { terrainKinds } from "../.local/test-js/blockout-model.js";
 
 function room() {
   return {
@@ -47,4 +48,20 @@ test("preview requires a top-down scene and a passable player spawn", () => {
   assert.throws(() => startTopDown(scene), /blocked tile/);
   scene.blockout.elements.length = 0;
   assert.throws(() => startTopDown(scene), /Player spawn/);
+});
+
+test("top-down movement crosses non-solid terrain and stops at blocked terrain", () => {
+  const scene = room();
+  const passable = Object.keys(terrainKinds).filter((kind) => kind !== "blocked");
+  scene.width = passable.length + 3;
+  scene.blockout.terrain = [...passable, "blocked"].map((kind, index) => ({
+    kind,
+    x: index + 1,
+    y: 1,
+    width: 1,
+    height: 1,
+  }));
+  const run = startTopDown(scene);
+  steps(run, "right", 100);
+  assert.deepEqual(run.player, { x: passable.length * 8, y: 8 });
 });
