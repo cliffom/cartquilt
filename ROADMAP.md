@@ -40,6 +40,8 @@ See [vision](VISION.md), [architecture](ARCHITECTURE.md), [UX specification](doc
 
 - The R4 tile movement slice moves the painted cells inside a rectangular selection on the active layer. A service-backed browser test checks an overlapping move, rejection of a drop onto unrelated same-layer artwork, whole-move undo and redo, and reopening with the other layers, blockout, and actors intact.
 
+- The R4 layer ordering slice raises or lowers the active artwork layer and keeps it selected by ID. A service-backed browser test checks the visible tile and selected layer through undo and redo, then reopens the saved stack with both layers’ artwork, blockout, and actors intact.
+
 ### R3 scrolling renderer benchmark
 
 Measured the legacy DOM scene and Canvas workbench from `1f9aab1` using the same generated **Scrolling Yard** project and the production Go loader. The scene is 384 × 192 tiles (3,072 × 1,536 px) with 3,072 terrain rectangles. It contains terrain and the tile grid only. Run `npm run benchmark:renderers` from the repository root with Playwright Chromium installed to generate the fixture and print each sample.

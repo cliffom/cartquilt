@@ -67,7 +67,7 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 .scene-desk .world-toolbar h2 { min-width: 0; overflow-wrap: anywhere; }
 .scene-terrain { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .scene-export { color: var(--muted); }
-.scene-export button[aria-disabled="true"] { opacity: 0.6; cursor: default; }
+:is(.scene-export, .scene-layer-order) button[aria-disabled="true"] { opacity: 0.6; cursor: default; }
 .scene-brush select,
 .scene-comparison-controls select {
   min-inline-size: 0;

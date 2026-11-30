@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type Ref } from "react";
 import {
   ArrowLeft,
+  ArrowDown,
+  ArrowUp,
   Download,
   Eraser,
   Move,
@@ -92,6 +94,9 @@ export function SceneDesk({
   const layer =
     doc.scene.tileLayers.find((item) => item.id === selectedLayer && !item.hidden) ??
     doc.scene.tileLayers.filter((item) => !item.hidden).at(-1);
+  const layerIndex = layer ? doc.scene.tileLayers.indexOf(layer) : -1;
+  const layerAbove = layer && doc.scene.tileLayers[layerIndex + 1];
+  const layerBelow = layer && doc.scene.tileLayers[layerIndex - 1];
   const brush =
     target === "blockout"
       ? { target, terrain: erase ? ("erase" as const) : terrain }
@@ -184,6 +189,23 @@ export function SceneDesk({
     doc.addTileLayer(id, name);
     workspace.tileLayerSelections.set(sceneId, id);
     changed();
+  }
+
+  function reorderLayer(above: boolean) {
+    const neighbor = above ? layerAbove : layerBelow;
+    if (saving || inFlight.current || activeStroke.current || !layer || !neighbor) return;
+    if (
+      doc.reorderTileLayer({
+        op: "reorder-layer",
+        layerId: layer.id,
+        adjacentLayerId: neighbor.id,
+        above,
+      })
+    ) {
+      workspace.tileLayerSelections.set(sceneId, layer.id);
+      setError("");
+      changed();
+    }
   }
 
   function commit({ cells, brush }: Stroke) {
@@ -612,6 +634,24 @@ export function SceneDesk({
                 </option>
               ))}
             </select>
+          </div>
+          <div className="scene-terrain scene-layer-order">
+            <button
+              type="button"
+              aria-disabled={saving || !layerAbove}
+              onClick={() => reorderLayer(true)}
+            >
+              <ArrowUp size={14} />
+              Raise layer
+            </button>
+            <button
+              type="button"
+              aria-disabled={saving || !layerBelow}
+              onClick={() => reorderLayer(false)}
+            >
+              <ArrowDown size={14} />
+              Lower layer
+            </button>
           </div>
           <button type="button" disabled={saving} onClick={addLayer}>
             Add artwork layer
