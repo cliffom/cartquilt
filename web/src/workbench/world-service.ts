@@ -274,7 +274,7 @@ export async function saveSceneActorEdit(
   } else if (inverse?.op === "restore-actor" && edit.op === "remove-actor") {
     inverse = { ...inverse, expectedActor: edit.expectedActor };
   }
-  if (direction) doc.acceptArtworkHistory(direction, inverse, write.order);
+  if (direction) doc.acceptArtworkHistory(direction, inverse, write.order, edit);
   else doc.beginArtworkEdit()(inverse);
   return "saved";
 }

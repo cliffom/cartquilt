@@ -2,6 +2,7 @@ package project
 
 import (
 	"errors"
+	"fmt"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -132,6 +133,35 @@ func TestActorHistoryCanReplaySpentRevisions(t *testing.T) {
 	remove.ActorID = "another-actor"
 	if _, err := apply(restored.Revision, remove); !errors.Is(err, ErrInvalidInput) {
 		t.Fatalf("reusing a history write ID for a different command: %v", err)
+	}
+
+	latest := restored
+	var placement ArtworkEdit
+	for index := range actorHistoryReceiptLimit {
+		placement = ArtworkEdit{
+			Op: "place-sprite", Sprite: starterCourier, Area: &TileArea{Point{2, 2}, 1, 1},
+			ActorID: fmt.Sprintf("actor-rollover-%d", index), HistoryWriteID: fmt.Sprintf("history-rollover-%d", index),
+		}
+		latest, err = apply(latest.Revision, placement)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	replayed, err = RestoreArtwork(created.Path, room.SceneID, restoreInput)
+	if err != nil || !replayed.ActorHistoryReplayed || replayed.Revision != latest.Revision {
+		t.Fatalf("live restore must replay after the recent receipt expires: %+v, %v", replayed, err)
+	}
+	copied, err := ApplySceneAction(created.Path, room.SceneID, SceneActionInput{BaseRevision: latest.Revision, Action: "duplicate"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Neither a recent receipt nor the live actor's receipt belongs to the duplicate.
+	if _, err := RestoreArtwork(created.Path, copied.SceneID, restoreInput); !errors.Is(err, ErrStaleRevision) {
+		t.Fatalf("duplicate retained a live insertion receipt: %v", err)
+	}
+	_, err = ApplySceneAction(created.Path, copied.SceneID, SceneActionInput{BaseRevision: latest.Revision, Action: "artwork", Artwork: &placement})
+	if !errors.Is(err, ErrStaleRevision) {
+		t.Fatalf("duplicate retained a recent history receipt: %v", err)
 	}
 }
 

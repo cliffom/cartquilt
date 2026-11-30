@@ -423,8 +423,17 @@ export class SceneDocument {
       }
     };
   }
-  acceptArtworkHistory(direction: HistoryDirection, inverse?: ArtworkHistoryEdit, order?: number) {
-    const entry = this.stack(direction).at(-1);
+  acceptArtworkHistory(
+    direction: HistoryDirection,
+    inverse?: ArtworkHistoryEdit,
+    order?: number,
+    submitted?: ActorHistoryEdit,
+  ) {
+    const stack = this.stack(direction);
+    const index = submitted
+      ? stack.findIndex((entry) => "artwork" in entry && entry.artwork === submitted)
+      : stack.length - 1;
+    const entry = stack[index];
     if (!entry || !("artwork" in entry) || !entry.artwork) return;
     const reverse = entry.reverseActorMove ?? inverse;
     if (!reverse) return;
@@ -436,6 +445,7 @@ export class SceneDocument {
           entry.reverseActorMove && entry.artwork.op === "move-actor" ? entry.artwork : undefined,
       },
       order,
+      index,
     );
   }
   captureArtworkInverse(edit: ArtworkEdit | ArtworkHistoryEdit) {
@@ -623,16 +633,20 @@ export class SceneDocument {
     // Revision-checked redos keep their submission order even when their responses are lost.
     this.future = this.future.filter((entry) => {
       if (entry.order >= before) return true;
-      if ("artwork" in entry && entry.artwork?.op === "restore-actor") {
-        const pending = this.pendingActorHistory.get(entry.artwork);
-        if (pending)
-          this.recordHistory({ artwork: entry.artwork, branchedRedo: true }, pending.order);
-      }
+      const redo =
+        "artwork" in entry && entry.artwork?.op === "restore-actor" ? entry.artwork : undefined;
+      const pending = redo && this.pendingActorHistory.get(redo);
+      if (redo && pending) this.recordHistory({ artwork: redo, branchedRedo: true }, pending.order);
       return false;
     });
   }
-  private advanceHistory(direction: HistoryDirection, current: HistoryChange, order?: number) {
-    this.stack(direction).pop();
+  private advanceHistory(
+    direction: HistoryDirection,
+    current: HistoryChange,
+    order?: number,
+    index = this.stack(direction).length - 1,
+  ) {
+    this.stack(direction).splice(index, 1);
     if (direction === "redo") this.recordHistory(current, order);
     else this.future.push({ ...current, order: this.nextHistoryOrder++ });
     this.group = undefined;

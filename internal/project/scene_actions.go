@@ -86,6 +86,21 @@ func ApplySceneAction(path, id string, input SceneActionInput) (SceneResult, err
 		case "position":
 			fields["world"], _ = json.Marshal(input.World)
 		case "duplicate":
+			delete(fields, "actorHistoryReceipts")
+			if raw := fields["actors"]; len(raw) > 0 {
+				var actors []json.RawMessage
+				if err := json.Unmarshal(raw, &actors); err != nil {
+					return nil, "", err
+				}
+				for index := range actors {
+					record, err := setActorInsertionReceipt(actors[index], nil)
+					if err != nil {
+						return nil, "", err
+					}
+					actors[index] = record
+				}
+				fields["actors"], _ = json.Marshal(actors)
+			}
 			id = newObjectID("scene")
 			fields["id"], _ = json.Marshal(id)
 			fields["name"], _ = json.Marshal(current.Scenes[index].Name + " copy")

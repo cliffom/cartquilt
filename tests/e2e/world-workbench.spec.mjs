@@ -1152,6 +1152,100 @@ for (const committed of [true, false]) {
   });
 }
 
+test("undo resolves a live sprite placement after its recent receipt rolls out of the scene log", async ({
+  page,
+  workspace,
+}) => {
+  const { actions, save } = await previewWillowSprite(page, workspace);
+  await page.route(
+    actions,
+    async (route) => {
+      await expect(await route.fetch()).toBeOK();
+      await route.abort("connectionreset");
+    },
+    { times: 1 },
+  );
+  await save.click();
+  await expect(page.getByRole("alert")).toContainText("Could not save sprite");
+  let latest = await snapshot(page);
+  const placed = latest.project.scenes[0].actors[1];
+  for (let index = 0; index < 32; index++) {
+    const result = await page.request.post(actions, {
+      data: {
+        baseRevision: latest.revision,
+        action: "artwork",
+        artwork: {
+          op: "place-sprite",
+          actorId: `actor-rollover-${index}`,
+          historyWriteId: `history-rollover-${index}`,
+          sprite: "starter:courier",
+          area: { x: 4, y: 4, width: 1, height: 1 },
+        },
+      },
+    });
+    await expect(result).toBeOK();
+    latest = await result.json();
+  }
+  const scene = latest.project.scenes[0];
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Redo", exact: true })).toBeEnabled();
+  expect((await snapshot(page)).project.scenes[0]).toEqual({
+    ...scene,
+    actors: scene.actors.filter(({ id }) => id !== placed.id),
+  });
+});
+
+test("settling a placement undo does not consume a later redo that also lost its response", async ({
+  page,
+  workspace,
+}) => {
+  const { actions, save } = await previewWillowSprite(page, workspace);
+  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  const redo = page.getByRole("button", { name: "Redo", exact: true });
+  const canvas = page.getByLabel("Sprite canvas");
+  const actors = async () => (await snapshot(page)).project.scenes[0].actors;
+  await save.click();
+  await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+  const [original, first] = await actors();
+  await undo.click();
+  await expect(redo).toBeEnabled();
+  await canvas.press("ArrowRight");
+  await canvas.press("Enter");
+  await expect(page.getByText("Sprite preview at (24, 24) px")).toBeVisible();
+  await page.route(
+    actions,
+    async (route) => {
+      await expect(await route.fetch()).toBeOK();
+      await route.abort("connectionreset");
+    },
+    { times: 1 },
+  );
+  await save.click();
+  await expect(page.getByRole("alert")).toContainText("Could not save sprite");
+  const second = (await actors())[1];
+  await page.getByRole("button", { name: "Review latest", exact: true }).click();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await canvas.press("Escape");
+  await page.route(
+    actions.replace(/actions$/, "artwork"),
+    async (route) => {
+      await expect(await route.fetch()).toBeOK();
+      await route.abort("connectionreset");
+    },
+    { times: 1 },
+  );
+  await redo.click();
+  await expect(page.getByRole("alert")).toContainText("Could not redo");
+  expect(await actors()).toEqual([original, first, second]);
+
+  await undo.click();
+  await expect.poll(actors).toEqual([original, first]);
+  await expect(undo).toBeEnabled();
+  await undo.click();
+  await expect.poll(actors).toEqual([original]);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
 test("canceling a placement that never reached Go preserves an older redo", async ({
   page,
   workspace,
