@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type Ref } from "react";
-import { ArrowLeft, Eraser, Paintbrush, Redo2, Save, Undo2 } from "lucide-react";
+import { ArrowLeft, Download, Eraser, Paintbrush, Redo2, Save, Undo2 } from "lucide-react";
 import {
   artworkImage,
   loadArtworkAssets,
@@ -10,6 +10,7 @@ import { fitsScene } from "../artwork-preview.js";
 import { isKeyOf, terrainKinds, type TerrainKind } from "../blockout-model.js";
 import type { HistoryDirection, Point, Scene, SceneLayer, Workspace } from "../model.js";
 import { pixelsPerTile } from "../project-constants.js";
+import { downloadTiledScene } from "../tiled-export.js";
 import type { Stroke } from "./blockout-renderer.js";
 import { SceneViewport, type StrokeState } from "./scene-viewport.js";
 import { SceneImage } from "./world-map.js";
@@ -47,6 +48,8 @@ export function SceneDesk({
   const [terrain, setTerrain] = useState<TerrainKind>("blocked");
   const [erase, setErase] = useState(false);
   const [error, setError] = useState("");
+  const [exportError, setExportError] = useState("");
+  const [exporting, setExporting] = useState(false);
   const [target, setTarget] = useState<SceneTarget>("blockout");
   const [saved, setSaved] = useState<SceneTarget>();
   const [conflict, setConflict] = useState<{ scene: Scene; target: SceneLayer }>();
@@ -278,6 +281,18 @@ export function SceneDesk({
     saveAfterStroke.current = false;
     if (state === "committed") void save();
   }
+  async function exportScene() {
+    if (exporting || inFlight.current || saving) return;
+    setExporting(true);
+    setExportError("");
+    try {
+      await downloadTiledScene(sceneId);
+    } catch (err) {
+      setExportError(`Could not export to Tiled. ${(err as Error).message}`);
+    } finally {
+      setExporting(false);
+    }
+  }
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: Desk shortcuts are delegated from its focusable controls.
     <div
@@ -351,6 +366,20 @@ export function SceneDesk({
           <Save size={14} />
           Save {label}
         </button>
+        <div className="scene-terrain scene-export">
+          <button
+            type="button"
+            onClick={exportScene}
+            aria-disabled={saving || exporting}
+            aria-describedby="scene-export-note"
+          >
+            <Download size={14} />
+            Export scene to Tiled
+          </button>
+          <small id="scene-export-note" aria-live="polite">
+            {exporting ? "Exporting last saved scene…" : "Uses the last saved scene."}
+          </small>
+        </div>
       </div>
       <fieldset className="world-toolbar scene-target" aria-label="Editing target">
         <button
@@ -544,6 +573,7 @@ export function SceneDesk({
             : "Arrow keys select a tile. Enter applies the brush."}
         </span>
         {error && <p role="alert">{error}</p>}
+        {exportError && <p role="alert">{exportError}</p>}
         {error && reviewActorSave && (
           <button type="button" disabled={saving} onClick={reviewSavedActors}>
             Review latest

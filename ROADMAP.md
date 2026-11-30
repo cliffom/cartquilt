@@ -30,6 +30,8 @@ See [vision](VISION.md), [architecture](ARCHITECTURE.md), [UX specification](doc
 
 - The R4 sprite-placement slice uses the existing project asset library and Go actor operation. Service-backed browser tests cover zoomed and scrolled placement, saved coordinates and actor IDs, and preservation of existing scene data after reopening. They also cover lost placement, undo, and redo responses, stale saves with a retained preview, and placement undo after local and concurrent inspector moves.
 
+- The R4 Tiled export slice downloads the last saved scene from the real-project workbench and leaves working drafts in place. The service-backed browser test opens the ZIP and checks the map revision, artwork tile, blockout coordinates, actor ID and position, and referenced tileset and PNG entries.
+
 ### R3 scrolling renderer benchmark
 
 Measured the legacy DOM scene and Canvas workbench from `1f9aab1` using the same generated **Scrolling Yard** project and the production Go loader. The scene is 384 × 192 tiles (3,072 × 1,536 px) with 3,072 terrain rectangles. It contains terrain and the tile grid only. Run `npm run benchmark:renderers` from the repository root with Playwright Chromium installed to generate the fixture and print each sample.

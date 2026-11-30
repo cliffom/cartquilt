@@ -23,11 +23,11 @@ import {
 } from "./project-constants.js";
 import { setupSceneLayers } from "./scene-layers.js";
 import { gbcSpriteLimits, sceneMetrics } from "./scene-metrics.js";
+import { downloadTiledScene } from "./tiled-export.js";
 
 const launcherPreference = "cartquilt.showLauncher";
 const serviceHealthTimeoutMs = 3_000;
 const serviceHealthIntervalMs = 15_000;
-const downloadURLLifetimeMs = 30_000;
 const httpStatus = { noContent: 204, notFound: 404 } as const;
 const sceneCanvasHint = "Drag or Shift-click to select tiles · Right-click to add a connection";
 const moveCanvasHint = "Click or drag to select cells · Drag selection or use arrows to move";
@@ -507,15 +507,7 @@ async function start() {
     exportTiled.disabled = true;
     exportError.textContent = "";
     try {
-      const response = await fetch(`./api/project/scenes/${id}/tiled`);
-      if (!response.ok) throw Error((await response.text()).trim());
-      const url = URL.createObjectURL(await response.blob());
-      const download = el("a");
-      download.href = url;
-      download.download = `${id}-tiled.zip`;
-      download.click();
-      // Leave the URL available until the browser starts consuming the download.
-      setTimeout(() => URL.revokeObjectURL(url), downloadURLLifetimeMs);
+      await downloadTiledScene(id);
     } catch (error) {
       exportError.textContent = `Could not export to Tiled. ${(error as Error).message}`;
     } finally {
