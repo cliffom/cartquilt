@@ -6,25 +6,34 @@ import { connectionLabel, drawConnectionMarkers, sceneConnections } from "../con
 import type { Point, Scene, Workspace } from "../model.js";
 import { pixelsPerTile } from "../project-constants.js";
 
-export function SceneImage({ scene, showTerrain = true }: { scene: Scene; showTerrain?: boolean }) {
+export function SceneImage({
+  scene,
+  showTerrain = true,
+  content = "all",
+}: {
+  scene: Scene;
+  showTerrain?: boolean;
+  content?: "all" | "backdrop" | "overlay";
+}) {
   const image = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const art = image.current;
     if (!art) return;
     // The shared preview painters own only the children of this node.
     art.replaceChildren();
-    if (scene.art) {
+    if (scene.art && content !== "overlay") {
       const bg = new Image();
       bg.alt = "";
       bg.className = "background";
       bg.src = `./assets/${scene.art}`;
       art.append(bg);
     }
+    if (content === "backdrop") return;
     drawBlockout(
       art,
       showTerrain ? scene : { ...scene, blockout: { ...scene.blockout, terrain: [] } },
     );
-    drawTileLayers(art, scene, true);
+    if (content === "all") drawTileLayers(art, scene, true);
     for (const actor of scene.actors) {
       const img = new Image();
       img.alt = "";
@@ -43,7 +52,7 @@ export function SceneImage({ scene, showTerrain = true }: { scene: Scene; showTe
       art.append(img);
     }
     drawConnectionMarkers(art, scene);
-  }, [scene, showTerrain]);
+  }, [scene, showTerrain, content]);
   return (
     <span className="world-image-frame">
       <span

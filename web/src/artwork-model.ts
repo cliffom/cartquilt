@@ -52,3 +52,21 @@ export function artworkImage(kind: ArtworkKind, id: string) {
   if (id.startsWith(`${kind}:`)) return `./api/artwork-assets/${kind}/${id.slice(kind.length + 1)}`;
   return `/starter/${id === courierSprite ? "courier" : id}.png`;
 }
+
+export async function loadArtworkAssets(signal?: AbortSignal): Promise<ArtworkAsset[]> {
+  const response = await fetch("./api/artwork-assets", { signal });
+  if (!response.ok) throw Error("Could not load the asset library.");
+  const data = await response.json();
+  if (!Array.isArray(data)) throw Error("Invalid asset library.");
+  return data.filter(
+    (entry): entry is ArtworkAsset =>
+      entry &&
+      (entry.kind === "tile" || entry.kind === "sprite") &&
+      isArtworkReference(entry.kind, entry.id) &&
+      typeof entry.name === "string" &&
+      Number.isInteger(entry.width) &&
+      entry.width > 0 &&
+      Number.isInteger(entry.height) &&
+      entry.height > 0,
+  );
+}

@@ -1,9 +1,9 @@
-import { useLayoutEffect, useRef, useState, type PointerEvent } from "react";
-import type { TerrainBrush } from "../blockout-paint.js";
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
+import { artworkImage } from "../artwork-model.js";
 import { traceTiles } from "../grid-geometry.js";
-import type { Point, Scene } from "../model.js";
+import type { Point, Scene, SceneLayer } from "../model.js";
 import { pixelsPerTile } from "../project-constants.js";
-import { drawBlockoutViewport, type Stroke } from "./blockout-renderer.js";
+import { drawSceneViewport, type SceneBrush, type Stroke } from "./blockout-renderer.js";
 import { SceneImage } from "./world-map.js";
 
 const offsets: Record<string, Point> = {
@@ -20,6 +20,7 @@ export function SceneViewport({
   artwork,
   camera,
   brush,
+  target,
   disabled,
   commit,
   onStrokeStateChange,
@@ -27,7 +28,8 @@ export function SceneViewport({
   scene: Scene;
   artwork: Scene;
   camera: Point & { zoom: number };
-  brush: TerrainBrush;
+  brush?: SceneBrush;
+  target: SceneLayer;
   disabled: boolean;
   commit: (stroke: Stroke) => boolean;
   onStrokeStateChange: (state: StrokeState) => void;
@@ -39,6 +41,22 @@ export function SceneViewport({
   const [hover, setHover] = useState<number>();
   const [selected, setSelected] = useState(0);
   const [, redraw] = useState(0);
+  const images = useRef(new Map<string, HTMLImageElement>());
+  const selectedTile = brush?.target === "tileLayers" ? brush.tile : undefined;
+  useEffect(() => {
+    const needed = new Set<string>();
+    if (selectedTile) needed.add(selectedTile);
+    for (const layer of scene.tileLayers) {
+      if (!layer.hidden) for (const region of layer.tiles) needed.add(region.tile);
+    }
+    for (const id of needed) {
+      if (images.current.has(id)) continue;
+      const image = new Image();
+      image.onload = () => redraw((n) => n + 1);
+      image.src = artworkImage("tile", id);
+      images.current.set(id, image);
+    }
+  }, [scene.tileLayers, selectedTile]);
   const fit = Math.max(
     1,
     Math.min(
@@ -73,12 +91,14 @@ export function SceneViewport({
     const node = canvas.current,
       view = scroll.current;
     if (node && view) {
-      drawBlockoutViewport(
+      drawSceneViewport(
         node,
         scene,
         { x: view.scrollLeft, y: view.scrollTop },
         zoom,
         selected,
+        target,
+        images.current,
         hover,
         gesture.current ?? undefined,
       );
@@ -166,12 +186,12 @@ export function SceneViewport({
         }}
       >
         <div className="blockout-plane" style={{ width, height }}>
-          <SceneImage scene={artwork} showTerrain={false} />
+          <SceneImage scene={artwork} content="backdrop" />
           <canvas
             ref={canvas}
             width={Math.min(width, size.width)}
             height={Math.min(height, size.height)}
-            aria-label="Blockout canvas"
+            aria-label={target === "blockout" ? "Blockout canvas" : "Artwork canvas"}
             aria-describedby="blockout-keys"
             tabIndex={0}
             onKeyDown={(e) => {
@@ -181,13 +201,13 @@ export function SceneViewport({
               if (delta) {
                 e.preventDefault();
                 moveSelection(delta);
-              } else if (e.key === "Enter" && !disabled) {
+              } else if (e.key === "Enter" && !disabled && brush) {
                 e.preventDefault();
                 commit({ cells: new Set([selected]), brush });
               }
             }}
             onPointerDown={(e) => {
-              if (e.button !== 0 || disabled || gesture.current) return;
+              if (e.button !== 0 || disabled || !brush || gesture.current) return;
               const target = index(e);
               if (target === undefined) return;
               setSelected(target);
@@ -221,6 +241,14 @@ export function SceneViewport({
             onPointerCancel={cancel}
             onLostPointerCapture={cancel}
           />
+          {(artwork.actors.length > 0 ||
+            artwork.blockout.elements.length > 0 ||
+            artwork.entrances.length > 0 ||
+            artwork.exits.length > 0) && (
+            <div className="blockout-overlays" aria-hidden="true">
+              <SceneImage scene={artwork} content="overlay" showTerrain={false} />
+            </div>
+          )}
         </div>
       </div>
     </>

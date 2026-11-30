@@ -65,8 +65,10 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 .scene-desk .world-toolbar { flex-shrink: 0; }
 .scene-desk .world-toolbar h2 { min-width: 0; overflow-wrap: anywhere; }
 .scene-terrain { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; }
-.scene-brush select {
-  max-width: 100%;
+.scene-brush select,
+.scene-comparison-controls select {
+  min-inline-size: 0;
+  max-inline-size: 100%;
   background: var(--canvas);
   padding: 4px 6px;
   color: inherit;
@@ -108,13 +110,22 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 .scene-feedback p { flex-basis: 100%; margin: 0; color: #f3b39f; }
 .scene-draft { color: var(--draft); }
 
-.blockout-comparison { flex-basis: 100%; }
-.blockout-comparison summary { cursor: pointer; width: fit-content; }
-.blockout-comparison-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.blockout-comparison figure { min-width: 0; margin: 6px 0 0; }
-.blockout-comparison figcaption { margin-bottom: 4px; color: #d8dce4; }
-.blockout-comparison .world-image-frame { height: min(18vh, 160px); }
+.scene-comparison { flex-basis: 100%; min-inline-size: 0; max-inline-size: 100%; }
+.scene-comparison summary { cursor: pointer; width: fit-content; }
+.scene-comparison-controls { margin-block: 6px; max-inline-size: 100%; }
+.scene-comparison-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.scene-comparison figure { min-width: 0; margin: 6px 0 0; }
+.scene-comparison figcaption { margin-bottom: 4px; color: #d8dce4; }
+.scene-comparison .world-image-frame { height: min(18vh, 160px); }
 
 .detached-blockouts { margin-block: 12px; }
 .detached-blockouts p { color: var(--muted); }
 .detached-blockouts .world-actions { margin-block: 4px 8px; }
+
+.scene-tile-swatch { width: 24px; height: 24px; image-rendering: pixelated; }
+.blockout-overlays { position: absolute; inset: 0; pointer-events: none; }
+.blockout-overlays .world-image-frame { position: absolute; inset: 0; }
+.blockout-overlays :is(.world-image, .world-image-frame) { background: transparent; }
+.scene-target { margin: 0; min-width: 0; border: 0; border-bottom: 1px solid var(--border); }
+
+.scene-comparison-layers { max-height: 64px; overflow: auto; margin: 6px 0 0; padding-inline-start: 18px; overflow-wrap: anywhere; }
