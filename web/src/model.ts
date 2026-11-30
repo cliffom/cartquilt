@@ -576,6 +576,16 @@ export class SceneDocument {
       { id: layerId, name: name.trim(), hidden: false, tiles: [] },
     ]);
   }
+  editTileLayer({ op, layerId }: Extract<ArtworkEdit, { op: "toggle-layer" | "remove-layer" }>) {
+    const layers = this.scene.tileLayers;
+    const layer = layers.find(({ id }) => id === layerId);
+    if (!layer) throw Error("The tile layer no longer exists.");
+    this.changeTileLayers(
+      op === "toggle-layer"
+        ? layers.map((entry) => (entry === layer ? { ...layer, hidden: !layer.hidden } : entry))
+        : layers.filter((entry) => entry !== layer),
+    );
+  }
   reorderTileLayer({
     layerId,
     adjacentLayerId,

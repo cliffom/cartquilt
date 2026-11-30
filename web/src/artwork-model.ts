@@ -22,7 +22,8 @@ export type PaintedTile = TileArea & { tile: string };
 export type TileLayer = { id: string; name: string; hidden: boolean; tiles: PaintedTile[] };
 export type ArtworkEdit =
   | { op: "add-layer"; name: string }
-  | { op: "remove-layer" | "toggle-layer" | "raise-layer" | "lower-layer"; layerId: string }
+  | { op: "remove-layer" | "toggle-layer"; layerId: string }
+  | { op: "raise-layer" | "lower-layer"; layerId: string }
   | { op: "reorder-layer"; layerId: string; adjacentLayerId: string; above: boolean }
   | { op: "paint"; layerId: string; tile: string; area: TileArea }
   | { op: "erase"; layerId: string; area: TileArea }
