@@ -1079,6 +1079,128 @@ test("places a project sprite on a zoomed and scrolled scene and undoes just tha
   expect(await readScene()).toEqual({ ...before, actors: [...before.actors, second] });
 });
 
+async function previewWillowSprite(page, workspace) {
+  await openWorld(page, workspace);
+  await page.getByRole("button", { name: "Open scene" }).click();
+  const target = page.getByRole("button", { name: "Sprites", exact: true });
+  await target.click();
+  await page.getByLabel("Project sprite").selectOption("starter:courier");
+  const point = await tilePoint(page, 2, 3);
+  await page.mouse.click(point.x, point.y);
+  const preview = page.getByText("Sprite preview at (16, 24) px");
+  await expect(preview).toBeVisible();
+  return {
+    target,
+    preview,
+    actions: new URL("./api/project/scenes/willow-bank/actions", page.url()).href,
+    save: page.getByRole("button", { name: "Save sprite" }),
+  };
+}
+
+async function saveWillowBlockoutStroke(page) {
+  await page.getByRole("button", { name: "Blockout", exact: true }).click();
+  await stroke(page, 1, 1, 2, 1);
+  await page.mouse.up();
+  await page.getByRole("button", { name: "Save blockout" }).click();
+  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+}
+
+test("recovers a saved sprite without duplicating it after the response is lost", async ({
+  page,
+  workspace,
+}) => {
+  const { actions, preview, target, save } = await previewWillowSprite(page, workspace);
+  await page.route(
+    actions,
+    async (route) => {
+      await expect(await route.fetch()).toBeOK();
+      await route.abort("connectionreset");
+    },
+    { times: 1 },
+  );
+  await save.click();
+  await expect(page.getByRole("alert")).toContainText("Could not save sprite");
+  await expect(preview).toBeVisible();
+  const actors = (await snapshot(page)).project.scenes[0].actors;
+  expect(actors).toHaveLength(2);
+
+  await saveWillowBlockoutStroke(page);
+  const afterBlockout = await snapshot(page);
+  await target.click();
+  await expect(preview).toBeVisible();
+  await save.click();
+  await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+  expect(await snapshot(page)).toEqual(afterBlockout);
+
+  await page.getByLabel("Sprite canvas").press("Control+z");
+  await expect(page.locator(`.blockout-viewport [data-actor="${actors[1].id}"]`)).toHaveCount(0);
+  const undone = (await snapshot(page)).project.scenes[0];
+  expect(undone).toEqual({ ...afterBlockout.project.scenes[0], actors: [actors[0]] });
+});
+
+test("sprite undo preserves an actor moved by another writer after a blockout refresh", async ({
+  page,
+  workspace,
+}) => {
+  const { actions, save } = await previewWillowSprite(page, workspace);
+  await save.click();
+  await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+  const placed = await snapshot(page);
+  const actor = placed.project.scenes[0].actors[1];
+  await expect(
+    await page.request.post(actions, {
+      data: {
+        baseRevision: placed.revision,
+        action: "artwork",
+        artwork: { op: "move-actor", actorId: actor.id, position: { x: 44, y: 54 } },
+      },
+    }),
+  ).toBeOK();
+  await saveWillowBlockoutStroke(page);
+  await expect(page.getByRole("button", { name: /Courier.*44, 54/ })).toBeVisible();
+  const latest = await snapshot(page);
+  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  await undo.click();
+  await expect(page.getByText("Unsaved blockout", { exact: true })).toBeVisible();
+  await undo.click();
+  await expect(page.getByRole("alert")).toContainText("This actor changed since placement");
+  expect(await snapshot(page)).toEqual(latest);
+});
+
+test("reviews latest after a stale sprite save and keeps the preview available to save", async ({
+  page,
+  workspace,
+}) => {
+  const { actions, preview, save } = await previewWillowSprite(page, workspace);
+  const original = await snapshot(page);
+  await expect(
+    await page.request.post(actions, {
+      data: { baseRevision: original.revision, action: "rename", name: "River Bank" },
+    }),
+  ).toBeOK();
+  const renamed = await snapshot(page);
+
+  await save.click();
+  await expect(page.getByRole("alert")).toContainText("Another writer saved");
+  await expect(preview).toBeVisible();
+  await page.getByRole("button", { name: "Review latest" }).click();
+  await expect(
+    page.locator(".scene-desk").getByRole("heading", { name: "River Bank" }),
+  ).toBeVisible();
+  await expect(preview).toBeVisible();
+  expect(await snapshot(page)).toEqual(renamed);
+
+  await save.click();
+  await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+  const scene = (await snapshot(page)).project.scenes[0];
+  const actor = scene.actors[1];
+  expect(actor).toMatchObject({ sprite: "starter:courier", x: 16, y: 24 });
+  expect(scene).toEqual({
+    ...renamed.project.scenes[0],
+    actors: [...renamed.project.scenes[0].actors, actor],
+  });
+});
+
 async function openWillowArtwork(page, tile) {
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
   await page.getByRole("button", { name: "Artwork", exact: true }).click();

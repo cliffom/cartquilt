@@ -73,6 +73,22 @@ func TestArtworkPersistsLayersAndPlacedCourier(t *testing.T) {
 	if got := apply(ArtworkEdit{Op: "remove-actor", ActorID: id}); len(got.Actors) != 0 || len(got.TileLayers) != 2 {
 		t.Fatalf("unexpected scene after removing actor: %+v", got)
 	}
+
+	placement := ArtworkEdit{Op: "place-sprite", Sprite: starterCourier, ActorID: "actor-client", Area: &TileArea{Point{2, 2}, 1, 1}}
+	if actor := apply(placement).Actors[0]; actor.ID != placement.ActorID {
+		t.Fatalf("placement changed the supplied actor ID: %q", actor.ID)
+	}
+	for _, id := range []string{placement.ActorID, "invalid id"} {
+		placement.ActorID = id
+		_, err := ApplySceneAction(created.Path, room.SceneID, SceneActionInput{BaseRevision: room.Revision, Action: "artwork", Artwork: &placement})
+		if !errors.Is(err, ErrInvalidInput) {
+			t.Fatalf("place with unavailable actor ID %q: %v", id, err)
+		}
+	}
+	unchanged, err := Load(created.Path)
+	if err != nil || unchanged.Revision != room.Revision {
+		t.Fatalf("rejected sprite placement changed the project: %v", err)
+	}
 }
 
 func TestArtworkMoveKeepsOtherRegionsAndRejectsOverlap(t *testing.T) {

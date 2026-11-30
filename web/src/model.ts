@@ -660,7 +660,8 @@ export class Workspace {
     const addedActor =
       edit?.op === "place-sprite" &&
       previous &&
-      updated?.actors.length === previous.actors.length + 1
+      updated?.actors.length === previous.actors.length + 1 &&
+      (!edit.actorId || updated.actors.at(-1)?.id === edit.actorId)
         ? updated.actors.at(-1)
         : undefined;
     const restoredActor =

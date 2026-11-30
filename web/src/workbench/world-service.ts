@@ -1,4 +1,4 @@
-import type { ArtworkEdit } from "../artwork-model.js";
+import type { ArtworkEdit, ArtworkHistoryEdit } from "../artwork-model.js";
 import {
   decode,
   sameSceneLayer,
@@ -12,6 +12,7 @@ import {
   type LayerSubmission,
   type Snapshot,
 } from "../model.js";
+import { pixelsPerTile } from "../project-constants.js";
 
 export async function loadWorld() {
   const response = await fetch("./api/project", { cache: "no-store" });
@@ -29,6 +30,14 @@ export type WorldEdit =
   | { action: "artwork"; artwork: { op: "move-actor"; actorId: string; position: Point } };
 
 export class RevisionConflict extends Error {}
+
+export async function reviewLatestScene(w: Workspace, sceneId: string) {
+  const latest = await loadWorld();
+  if (!latest) throw Error("The open project is unavailable.");
+  if (!w.compatibleSceneIn(latest.snapshot, sceneId))
+    throw Error("This scene was removed or resized on disk.");
+  w.refreshSceneSnapshot(latest.snapshot);
+}
 
 async function writeWorldEdit(path: string, body: object, method = "POST") {
   const response = await fetch(path, {
@@ -88,26 +97,54 @@ export async function saveWorldEdit(w: Workspace, sceneId: string | undefined, e
   }
 }
 
+type SpritePlacement = Extract<ArtworkEdit, { op: "place-sprite" }> & { actorId: string };
+type ActorHistoryEdit = Extract<ArtworkHistoryEdit, { op: "remove-actor" | "restore-actor" }>;
+
 export async function saveSceneActorEdit(
   w: Workspace,
   sceneId: string,
-  edit: Extract<ArtworkEdit, { op: "place-sprite" | "remove-actor" | "restore-actor" }>,
+  edit: SpritePlacement | ActorHistoryEdit,
   direction?: HistoryDirection,
 ) {
   const doc = w.documentFor(sceneId);
+  if (edit.op === "place-sprite") {
+    const actor = doc.baseline.actors.find(({ id }) => id === edit.actorId);
+    if (actor) {
+      if (
+        actor.sprite !== edit.sprite ||
+        actor.x !== edit.area.x * pixelsPerTile ||
+        actor.y !== edit.area.y * pixelsPerTile
+      )
+        return "placement-changed";
+      doc.beginArtworkEdit()({ op: "remove-actor", actorId: actor.id, expectedActor: actor });
+      return "saved";
+    }
+  }
+  if (edit.op === "remove-actor" && edit.expectedActor) {
+    const actor = doc.baseline.actors.find(({ id }) => id === edit.actorId);
+    if (JSON.stringify(actor) !== JSON.stringify(edit.expectedActor))
+      throw Error("This actor changed since placement. Its saved record was kept.");
+  }
   const baseRevision = w.snapshot.revision;
   const path = `./api/project/scenes/${encodeURIComponent(sceneId)}`;
   const capture = doc.captureArtworkInverse(edit);
+  const artwork = edit.op === "remove-actor" ? { op: edit.op, actorId: edit.actorId } : edit;
   const result =
     edit.op === "restore-actor"
       ? await writeWorldEdit(`${path}/artwork`, { baseRevision, actor: edit }, "PUT")
-      : await writeWorldEdit(`${path}/actions`, { baseRevision, action: "artwork", artwork: edit });
+      : await writeWorldEdit(`${path}/actions`, { baseRevision, action: "artwork", artwork });
   w.acceptSceneAction(decode(result), sceneId, "artwork", edit);
-  const inverse = capture(
-    typeof result.removedActor === "string" ? result.removedActor : undefined,
-  );
+  let inverse = capture(typeof result.removedActor === "string" ? result.removedActor : undefined);
+  if (inverse?.op === "remove-actor") {
+    const actorId = inverse.actorId;
+    inverse = {
+      ...inverse,
+      expectedActor: doc.baseline.actors.find(({ id }) => id === actorId),
+    };
+  }
   if (direction) doc.acceptArtworkHistory(direction, inverse);
   else doc.beginArtworkEdit()(inverse);
+  return "saved";
 }
 
 export class SceneLayerConflict extends RevisionConflict {

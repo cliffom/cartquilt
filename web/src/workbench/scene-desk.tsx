@@ -8,7 +8,13 @@ import { pixelsPerTile } from "../project-constants.js";
 import type { Stroke } from "./blockout-renderer.js";
 import { SceneViewport, type StrokeState } from "./scene-viewport.js";
 import { SceneImage } from "./world-map.js";
-import { SceneLayerConflict, saveSceneActorEdit, saveSceneLayer } from "./world-service.js";
+import {
+  reviewLatestScene,
+  RevisionConflict,
+  SceneLayerConflict,
+  saveSceneActorEdit,
+  saveSceneLayer,
+} from "./world-service.js";
 
 type SceneTarget = SceneLayer | "sprites";
 
@@ -42,9 +48,10 @@ export function SceneDesk({
   const [assetError, setAssetError] = useState("");
   const [tile, setTile] = useState("");
   const [spriteId, setSpriteId] = useState("");
-  const [placement, setPlacement] = useState<Point>();
+  const [placement, setPlacement] = useState<{ point: Point; actorId: string }>();
+  const [reviewActorSave, setReviewActorSave] = useState(false);
   const sprite = assets?.find((asset) => asset.kind === "sprite" && asset.id === spriteId);
-  const spritePreview = sprite && placement ? { asset: sprite, point: placement } : undefined;
+  const spritePreview = sprite && placement ? { asset: sprite, ...placement } : undefined;
   const label = target === "blockout" ? "blockout" : target === "sprites" ? "sprite" : "artwork";
   const selectedLayer = workspace.tileLayerSelections.get(sceneId);
   const layer =
@@ -107,12 +114,17 @@ export function SceneDesk({
       return;
     }
     setError("");
-    setPlacement(point);
+    setPlacement((current) =>
+      current?.point.x === point.x && current.point.y === point.y
+        ? current
+        : { point, actorId: `actor-${crypto.randomUUID().replaceAll("-", "")}` },
+    );
   }
   function cancelPlacement() {
     if (inFlight.current) return;
     setPlacement(undefined);
     setError("");
+    setReviewActorSave(false);
   }
   async function changeActor(
     edit: Parameters<typeof saveSceneActorEdit>[2],
@@ -122,12 +134,32 @@ export function SceneDesk({
     setSaving(true);
     setError("");
     try {
-      await saveSceneActorEdit(workspace, sceneId, edit, direction);
+      const outcome = await saveSceneActorEdit(workspace, sceneId, edit, direction);
       setSaved("sprites");
       if (edit.op === "place-sprite") setPlacement(undefined);
+      if (outcome === "placement-changed")
+        setError("This sprite was saved and then changed on disk. Its saved actor was kept.");
+      setReviewActorSave(false);
       changed();
     } catch (err) {
       setError(`Could not ${direction ?? "save sprite"}. ${(err as Error).message}`);
+      setReviewActorSave(err instanceof RevisionConflict || err instanceof TypeError);
+    } finally {
+      inFlight.current = false;
+      setSaving(false);
+    }
+  }
+  async function reviewSavedActors() {
+    if (inFlight.current || activeStroke.current) return;
+    inFlight.current = true;
+    setSaving(true);
+    try {
+      await reviewLatestScene(workspace, sceneId);
+      setReviewActorSave(false);
+      setError("");
+      changed();
+    } catch (err) {
+      setError(`Could not review latest. ${(err as Error).message}`);
     } finally {
       inFlight.current = false;
       setSaving(false);
@@ -158,6 +190,7 @@ export function SceneDesk({
       if (spritePreview)
         await changeActor({
           op: "place-sprite",
+          actorId: spritePreview.actorId,
           sprite: spritePreview.asset.id,
           area: { ...spritePreview.point, width: 1, height: 1 },
         });
@@ -168,6 +201,7 @@ export function SceneDesk({
     setSaving(true);
     setError("");
     setConflict(undefined);
+    setReviewActorSave(false);
     try {
       const outcome = await saveSceneLayer(workspace, sceneId, target);
       if (outcome === "detached") onDraftDetached();
@@ -453,6 +487,11 @@ export function SceneDesk({
             : "Arrow keys select a tile. Enter applies the brush."}
         </span>
         {error && <p role="alert">{error}</p>}
+        {error && reviewActorSave && (
+          <button type="button" disabled={saving} onClick={reviewSavedActors}>
+            Review latest
+          </button>
+        )}
         {conflict?.target === target && (
           <SceneConflictComparison saved={conflict.scene} draft={doc.scene} target={target} />
         )}

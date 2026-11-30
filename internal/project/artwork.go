@@ -318,7 +318,13 @@ func editSceneActors(path string, current Project, scene Scene, saved json.RawMe
 		if !spriteFits(scene, position, asset.Width, asset.Height) {
 			return nil, artworkError("the sprite needs room for its full image inside the scene")
 		}
-		actor := Actor{ID: newObjectID("actor"), Name: asset.Name, Sprite: asset.ID, Width: asset.Width, Height: asset.Height, Point: position}
+		id := edit.ActorID
+		if id == "" {
+			id = newObjectID("actor")
+		} else if !idPattern.MatchString(id) || slices.ContainsFunc(scene.Actors, func(actor Actor) bool { return actor.ID == id }) {
+			return nil, artworkError("provide a unique actor ID")
+		}
+		actor := Actor{ID: id, Name: asset.Name, Sprite: asset.ID, Width: asset.Width, Height: asset.Height, Point: position}
 		raw, _ := json.Marshal(actor)
 		return json.Marshal(append(actors, raw))
 	}
