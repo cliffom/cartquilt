@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
-import { artworkImage } from "../artwork-model.js";
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
+import { artworkImage, type ArtworkAsset } from "../artwork-model.js";
 import { traceTiles } from "../grid-geometry.js";
 import type { Point, Scene, SceneLayer } from "../model.js";
 import { pixelsPerTile } from "../project-constants.js";
@@ -24,6 +24,8 @@ export function SceneViewport({
   disabled,
   commit,
   onStrokeStateChange,
+  placeSprite,
+  spritePreview,
 }: {
   scene: Scene;
   artwork: Scene;
@@ -33,6 +35,8 @@ export function SceneViewport({
   disabled: boolean;
   commit: (stroke: Stroke) => boolean;
   onStrokeStateChange: (state: StrokeState) => void;
+  placeSprite?: (point: Point) => void;
+  spritePreview?: { asset: ArtworkAsset; point: Point };
 }) {
   const scroll = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -105,7 +109,7 @@ export function SceneViewport({
     }
   });
 
-  function index(e: PointerEvent<HTMLCanvasElement>) {
+  function index(e: MouseEvent<HTMLCanvasElement>) {
     const view = scroll.current;
     if (!view) return;
     const bounds = view.getBoundingClientRect();
@@ -120,6 +124,9 @@ export function SceneViewport({
   function extend(active: Gesture, target: number) {
     traceTiles(scene.width, active.last, target, (cell) => active.cells.add(cell));
     active.last = target;
+  }
+  function place(cell: number) {
+    placeSprite?.({ x: cell % scene.width, y: Math.floor(cell / scene.width) });
   }
   function finishStroke(state: "committed" | "canceled") {
     if (!gesture.current) return;
@@ -191,7 +198,13 @@ export function SceneViewport({
             ref={canvas}
             width={Math.min(width, size.width)}
             height={Math.min(height, size.height)}
-            aria-label={target === "blockout" ? "Blockout canvas" : "Artwork canvas"}
+            aria-label={
+              placeSprite
+                ? "Sprite canvas"
+                : target === "blockout"
+                  ? "Blockout canvas"
+                  : "Artwork canvas"
+            }
             aria-describedby="blockout-keys"
             tabIndex={0}
             onKeyDown={(e) => {
@@ -201,16 +214,18 @@ export function SceneViewport({
               if (delta) {
                 e.preventDefault();
                 moveSelection(delta);
-              } else if (e.key === "Enter" && !disabled && brush) {
+              } else if (e.key === "Enter" && !disabled && (brush || placeSprite)) {
                 e.preventDefault();
-                commit({ cells: new Set([selected]), brush });
+                if (brush) commit({ cells: new Set([selected]), brush });
+                else place(selected);
               }
             }}
             onPointerDown={(e) => {
-              if (e.button !== 0 || disabled || !brush || gesture.current) return;
+              if (e.button !== 0 || disabled || gesture.current) return;
               const target = index(e);
               if (target === undefined) return;
               setSelected(target);
+              if (!brush) return;
               gesture.current = {
                 pointer: e.pointerId,
                 last: target,
@@ -240,6 +255,11 @@ export function SceneViewport({
             }}
             onPointerCancel={cancel}
             onLostPointerCapture={cancel}
+            onClick={(e) => {
+              if (disabled || !placeSprite) return;
+              const cell = index(e);
+              if (cell !== undefined) place(cell);
+            }}
           />
           {(artwork.actors.length > 0 ||
             artwork.blockout.elements.length > 0 ||
@@ -248,6 +268,19 @@ export function SceneViewport({
             <div className="blockout-overlays" aria-hidden="true">
               <SceneImage scene={artwork} content="overlay" showTerrain={false} />
             </div>
+          )}
+          {spritePreview && (
+            <img
+              className="scene-sprite-preview"
+              src={artworkImage("sprite", spritePreview.asset.id)}
+              alt=""
+              style={{
+                left: spritePreview.point.x * tile,
+                top: spritePreview.point.y * tile,
+                width: spritePreview.asset.width * zoom,
+                height: spritePreview.asset.height * zoom,
+              }}
+            />
           )}
         </div>
       </div>

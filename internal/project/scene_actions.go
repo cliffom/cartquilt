@@ -11,21 +11,26 @@ import (
 var ErrSceneNotFound = errors.New("scene no longer exists")
 
 type SceneActionInput struct {
-	BaseRevision string         `json:"baseRevision"`
-	Action       string         `json:"action"`
-	Name         string         `json:"name,omitempty"`
-	Color        string         `json:"color,omitempty"`
-	World        *Point         `json:"world,omitempty"`
-	Entrance     *Entrance      `json:"entrance,omitempty"`
-	Exit         *Exit          `json:"exit,omitempty"`
-	Blockout     []BlockoutEdit `json:"blockout,omitempty"`
-	Artwork      *ArtworkEdit   `json:"artwork,omitempty"`
+	BaseRevision           string         `json:"baseRevision"`
+	Action                 string         `json:"action"`
+	Name                   string         `json:"name,omitempty"`
+	Color                  string         `json:"color,omitempty"`
+	World                  *Point         `json:"world,omitempty"`
+	Entrance               *Entrance      `json:"entrance,omitempty"`
+	Exit                   *Exit          `json:"exit,omitempty"`
+	Blockout               []BlockoutEdit `json:"blockout,omitempty"`
+	Artwork                *ArtworkEdit   `json:"artwork,omitempty"`
+	CancelPendingPlacement bool           `json:"cancelPendingPlacement,omitempty"`
 }
 
 func ApplySceneAction(path, id string, input SceneActionInput) (SceneResult, error) {
 	name := strings.TrimSpace(input.Name)
 	if !idPattern.MatchString(id) || input.BaseRevision == "" {
 		return SceneResult{}, fmt.Errorf("%w: a scene ID and project revision are required", ErrInvalidInput)
+	}
+	if input.CancelPendingPlacement &&
+		(input.Action != "artwork" || input.Artwork == nil || input.Artwork.Op != "place-sprite" || input.Artwork.HistoryWriteID == "") {
+		return SceneResult{}, artworkError("provide the pending placement write ID")
 	}
 	switch input.Action {
 	case "rename":
@@ -48,7 +53,9 @@ func ApplySceneAction(path, id string, input SceneActionInput) (SceneResult, err
 		if input.Artwork == nil {
 			return SceneResult{}, artworkError("provide an artwork operation")
 		}
-		return applyArtwork(path, id, input.BaseRevision, *input.Artwork)
+		edit := *input.Artwork
+		edit.cancelPendingWrite = input.CancelPendingPlacement
+		return applyArtwork(path, id, input.BaseRevision, edit)
 	case "entrance", "exit", "remove-entrance", "remove-exit":
 		return applyConnectionAction(path, id, input)
 	default:
@@ -79,6 +86,21 @@ func ApplySceneAction(path, id string, input SceneActionInput) (SceneResult, err
 		case "position":
 			fields["world"], _ = json.Marshal(input.World)
 		case "duplicate":
+			delete(fields, "actorHistoryReceipts")
+			if raw := fields["actors"]; len(raw) > 0 {
+				var actors []json.RawMessage
+				if err := json.Unmarshal(raw, &actors); err != nil {
+					return nil, "", err
+				}
+				for index := range actors {
+					record, err := setActorInsertionReceipt(actors[index], nil)
+					if err != nil {
+						return nil, "", err
+					}
+					actors[index] = record
+				}
+				fields["actors"], _ = json.Marshal(actors)
+			}
 			id = newObjectID("scene")
 			fields["id"], _ = json.Marshal(id)
 			fields["name"], _ = json.Marshal(current.Scenes[index].Name + " copy")

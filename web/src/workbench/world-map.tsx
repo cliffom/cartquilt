@@ -38,6 +38,7 @@ export function SceneImage({
       const img = new Image();
       img.alt = "";
       img.className = "world-sprite";
+      img.dataset.actor = actor.id;
       img.src = isArtworkReference("sprite", actor.sprite)
         ? artworkImage("sprite", actor.sprite)
         : `./assets/${actor.sprite}`;

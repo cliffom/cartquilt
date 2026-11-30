@@ -4,6 +4,9 @@ import {
   type ArtworkEdit,
   type ArtworkHistoryEdit,
   type ArtworkMove,
+  type ActorHistoryEdit,
+  type ActorRestoreHistory,
+  type SpritePlacement,
   isArtworkReference,
   type TileLayer,
 } from "./artwork-model.js";
@@ -34,6 +37,17 @@ export type Actor = Point & {
   width: number;
   height: number;
 };
+export function matchesSpritePlacement(actor: Actor | undefined, edit: SpritePlacement) {
+  return (
+    !!actor &&
+    actor.id === edit.actorId &&
+    (edit.expectedActor
+      ? JSON.stringify(actor) === JSON.stringify(edit.expectedActor)
+      : actor.sprite === edit.sprite &&
+        actor.x === edit.area.x * pixelsPerTile &&
+        actor.y === edit.area.y * pixelsPerTile)
+  );
+}
 export type Entrance = Point & { id: string; name: string };
 export type Exit = Entrance & {
   width: number;
@@ -256,12 +270,24 @@ export function sameSceneLayer(a: Scene[SceneLayer], b: Scene[SceneLayer]) {
 }
 
 export type HistoryDirection = "undo" | "redo";
-type SceneHistory =
+type ActorHistoryWrite = {
+  baseRevision: string;
+  id: string;
+  order: number;
+  actorIndex?: number;
+  captureInverse: (removedActor?: string) => ArtworkHistoryEdit | undefined;
+};
+type HistoryChange =
   | { actors: Actor[] }
   | { blockout: Blockout | undefined }
   | { blockoutDraft: Blockout }
   | { tileLayerDraft: TileLayer[] }
-  | { artwork: ArtworkHistoryEdit | undefined; reverseActorMove?: ActorMoveEdit };
+  | {
+      artwork: ArtworkHistoryEdit | undefined;
+      reverseActorMove?: ActorMoveEdit;
+      branchedRedo?: boolean;
+    };
+type SceneHistory = HistoryChange & { order: number };
 
 type ActorMoveEdit = Extract<ArtworkMove, { op: "move-actor" }>;
 
@@ -270,9 +296,11 @@ export class SceneDocument {
   scene: Scene;
   private past: SceneHistory[] = [];
   private future: SceneHistory[] = [];
+  private nextHistoryOrder = 0;
   private group?: symbol;
   private restoringBlockout = false;
   pendingLayers: Partial<Record<SceneLayer, LayerSubmission>> = {};
+  pendingActorHistory = new WeakMap<ActorHistoryEdit, ActorHistoryWrite>();
   constructor(scene: Scene) {
     this.saved = structuredClone(scene);
     this.scene = structuredClone(scene);
@@ -322,32 +350,117 @@ export class SceneDocument {
     const entry = this.stack(direction).at(-1);
     return entry && "artwork" in entry ? entry.artwork : undefined;
   }
+  skipActorHistory(direction: HistoryDirection, edit: ActorHistoryEdit) {
+    if (this.artworkHistory(direction) !== edit) return false;
+    this.stack(direction).pop();
+    this.pendingActorHistory.delete(edit);
+    this.group = undefined;
+    return true;
+  }
+  isBranchedActorRedo(edit: ActorHistoryEdit) {
+    const entry = this.past.at(-1);
+    return !!entry && "artwork" in entry && entry.branchedRedo === true && entry.artwork === edit;
+  }
+  replaceBranchedActorRedo(edit: ActorHistoryEdit, inverse: ActorHistoryEdit) {
+    const entry = this.past.at(-1);
+    if (!entry || !("artwork" in entry) || !this.isBranchedActorRedo(edit)) return false;
+    entry.artwork = inverse;
+    entry.branchedRedo = false;
+    this.pendingActorHistory.delete(edit);
+    return true;
+  }
+  beginActorHistoryWrite(edit: ActorHistoryEdit, write: Omit<ActorHistoryWrite, "order">) {
+    const pending = { ...write, order: this.nextHistoryOrder++ };
+    this.pendingActorHistory.set(edit, pending);
+    if (edit.op === "place-sprite") this.recordHistory({ artwork: edit }, pending.order);
+    return pending;
+  }
+  pendingSpritePlacement(match: (edit: SpritePlacement) => boolean) {
+    for (const entry of this.past) {
+      if ("artwork" in entry && entry.artwork?.op === "place-sprite" && match(entry.artwork))
+        return entry.artwork;
+    }
+  }
+  finishSpritePlacement(edit: SpritePlacement, inverse?: ActorHistoryEdit) {
+    const index = this.past.findIndex((entry) => "artwork" in entry && entry.artwork === edit);
+    const entry = this.past[index];
+    if (!entry || !("artwork" in entry)) return;
+    if (inverse) {
+      entry.artwork = inverse;
+      // Branch from the placement's position once it is known to have committed.
+      this.branchHistory(entry.order);
+    } else {
+      this.past.splice(index, 1);
+    }
+    this.pendingActorHistory.delete(edit);
+  }
+  acceptInspectorActorMove(before: Actor, after: Actor) {
+    for (const entry of [...this.past, ...this.future]) {
+      if (!("artwork" in entry)) continue;
+      const edit = entry.artwork;
+      if (edit?.op === "place-sprite") {
+        if (matchesSpritePlacement(before, edit)) edit.expectedActor = after;
+        continue;
+      }
+      if (
+        edit?.op !== "remove-actor" &&
+        !(edit?.op === "restore-actor" && this.pendingActorHistory.has(edit))
+      )
+        continue;
+      if (JSON.stringify(edit.expectedActor) === JSON.stringify(before)) edit.expectedActor = after;
+    }
+  }
   beginArtworkEdit() {
-    const entry: SceneHistory = { artwork: undefined };
-    this.past.push(entry);
+    const entry: Extract<SceneHistory, { artwork: unknown }> = this.recordHistory({
+      artwork: undefined,
+    });
     this.group = undefined;
     return (inverse?: ArtworkHistoryEdit, forwardActorMove?: ActorMoveEdit) => {
       if (inverse) {
         entry.artwork = inverse;
         entry.reverseActorMove = forwardActorMove;
-        this.future = [];
+        this.branchHistory();
       } else {
         this.past.splice(this.past.indexOf(entry), 1);
       }
     };
   }
-  acceptArtworkHistory(direction: HistoryDirection, inverse?: ArtworkHistoryEdit) {
-    const entry = this.stack(direction).at(-1);
+  acceptArtworkHistory(
+    direction: HistoryDirection,
+    inverse?: ArtworkHistoryEdit,
+    order?: number,
+    submitted?: ActorHistoryEdit,
+  ) {
+    const stack = this.stack(direction);
+    const index = submitted
+      ? stack.findIndex((entry) => "artwork" in entry && entry.artwork === submitted)
+      : stack.length - 1;
+    const entry = stack[index];
     if (!entry || !("artwork" in entry) || !entry.artwork) return;
     const reverse = entry.reverseActorMove ?? inverse;
     if (!reverse) return;
-    this.advanceHistory(direction, {
-      artwork: reverse,
-      reverseActorMove:
-        entry.reverseActorMove && entry.artwork.op === "move-actor" ? entry.artwork : undefined,
-    });
+    this.advanceHistory(
+      direction,
+      {
+        artwork: reverse,
+        reverseActorMove:
+          entry.reverseActorMove && entry.artwork.op === "move-actor" ? entry.artwork : undefined,
+      },
+      order,
+      index,
+    );
   }
-  captureArtworkInverse(edit: ArtworkEdit | ArtworkHistoryEdit) {
+  actorRestoreIndex(edit: ActorRestoreHistory) {
+    const actors = this.saved.actors;
+    if (!edit.neighbors) return edit.actorIndex <= actors.length ? edit.actorIndex : undefined;
+    const { previous, next } = edit.neighbors;
+    if (actors.length === 0 || (!previous && !next)) return 0;
+    const previousIndex = actors.findIndex(({ id }) => id === previous);
+    const nextIndex = actors.findIndex(({ id }) => id === next);
+    if (nextIndex >= 0) return previousIndex < nextIndex ? nextIndex : undefined;
+    return previousIndex >= 0 ? previousIndex + 1 : undefined;
+  }
+  captureArtworkInverse(edit: ArtworkEdit | ArtworkHistoryEdit, anchorActorOrder = false) {
     const before = this.saved;
     const working = this.scene;
     return (removedActor?: string): ArtworkHistoryEdit | undefined => {
@@ -384,6 +497,14 @@ export class SceneDocument {
               actorRecord: removedActor,
               actorIndex,
               position: { x: actor.x, y: actor.y },
+              ...(anchorActorOrder
+                ? {
+                    neighbors: {
+                      previous: before.actors[actorIndex - 1]?.id,
+                      next: before.actors[actorIndex + 1]?.id,
+                    },
+                  }
+                : {}),
             };
           return;
         }
@@ -456,8 +577,8 @@ export class SceneDocument {
     }
   }
   private changeTileLayers(tileLayers: TileLayer[]) {
-    this.past.push({ tileLayerDraft: this.scene.tileLayers });
-    this.future = [];
+    this.branchHistory();
+    this.recordHistory({ tileLayerDraft: this.scene.tileLayers });
     this.group = undefined;
     this.scene = { ...this.scene, tileLayers };
   }
@@ -465,8 +586,8 @@ export class SceneDocument {
     const { blockout, width, height } = this.scene;
     const next = paintBlockout(blockout, width, height, stroke, brush);
     if (next === blockout) return;
-    this.past.push({ blockoutDraft: blockout });
-    this.future = [];
+    this.branchHistory();
+    this.recordHistory({ blockoutDraft: blockout });
     this.group = undefined;
     this.scene = { ...this.scene, blockout: next };
     this.trimBlockoutHistory();
@@ -504,13 +625,13 @@ export class SceneDocument {
     if (!Number.isInteger(op.value) || op.value < 0 || op.value > max)
       throw Error(`Enter a whole number from 0 to ${max}.`);
     if (actor[op.axis] === op.value) return;
-    if (!group || this.group !== group) this.past.push({ actors: this.scene.actors });
+    this.branchHistory();
+    if (!group || this.group !== group) this.recordHistory({ actors: this.scene.actors });
     this.group = group;
     this.scene = {
       ...this.scene,
       actors: this.scene.actors.map((a) => (a.id === op.actor ? { ...a, [op.axis]: op.value } : a)),
     };
-    this.future = [];
   }
   undo() {
     this.restoreActors("undo");
@@ -521,9 +642,33 @@ export class SceneDocument {
   private stack(direction: HistoryDirection) {
     return direction === "undo" ? this.past : this.future;
   }
-  private advanceHistory(direction: HistoryDirection, current: SceneHistory) {
-    this.stack(direction).pop();
-    this.stack(direction === "undo" ? "redo" : "undo").push(current);
+  private recordHistory<T extends HistoryChange>(change: T, order = this.nextHistoryOrder++) {
+    const entry = { ...change, order };
+    let index = this.past.length;
+    while (index > 0 && this.past[index - 1].order > order) index--;
+    this.past.splice(index, 0, entry);
+    return entry;
+  }
+  private branchHistory(before = this.nextHistoryOrder) {
+    // Revision-checked redos keep their submission order even when their responses are lost.
+    this.future = this.future.filter((entry) => {
+      if (entry.order >= before) return true;
+      const redo =
+        "artwork" in entry && entry.artwork?.op === "restore-actor" ? entry.artwork : undefined;
+      const pending = redo && this.pendingActorHistory.get(redo);
+      if (redo && pending) this.recordHistory({ artwork: redo, branchedRedo: true }, pending.order);
+      return false;
+    });
+  }
+  private advanceHistory(
+    direction: HistoryDirection,
+    current: HistoryChange,
+    order?: number,
+    index = this.stack(direction).length - 1,
+  ) {
+    this.stack(direction).splice(index, 1);
+    if (direction === "redo") this.recordHistory(current, order);
+    else this.future.push({ ...current, order: this.nextHistoryOrder++ });
     this.group = undefined;
   }
   private restoreActors(direction: HistoryDirection) {
@@ -551,13 +696,14 @@ export class SceneDocument {
     }
   }
   beginBlockoutEdit() {
-    const entry: SceneHistory = { blockout: undefined };
-    this.past.push(entry);
+    const entry: Extract<SceneHistory, { blockout: unknown }> = this.recordHistory({
+      blockout: undefined,
+    });
     this.group = undefined;
     return (previous?: Blockout) => {
       if (previous && JSON.stringify(previous) !== JSON.stringify(this.baseline.blockout)) {
         entry.blockout = previous;
-        this.future = [];
+        this.branchHistory();
         this.trimBlockoutHistory();
       } else {
         this.past.splice(this.past.indexOf(entry), 1);
@@ -660,7 +806,8 @@ export class Workspace {
     const addedActor =
       edit?.op === "place-sprite" &&
       previous &&
-      updated?.actors.length === previous.actors.length + 1
+      updated?.actors.length === previous.actors.length + 1 &&
+      (!edit.actorId || updated.actors.at(-1)?.id === edit.actorId)
         ? updated.actors.at(-1)
         : undefined;
     const restoredActor =

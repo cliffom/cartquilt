@@ -1,8 +1,11 @@
 package project
 
 import (
+	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 )
@@ -26,27 +29,30 @@ type TileLayer struct {
 }
 
 type ArtworkEdit struct {
-	Op              string    `json:"op"`
-	LayerID         string    `json:"layerId,omitempty"`
-	AdjacentLayerID string    `json:"adjacentLayerId,omitempty"`
-	Above           bool      `json:"above,omitempty"`
-	Tile            string    `json:"tile,omitempty"`
-	Sprite          string    `json:"sprite,omitempty"`
-	ActorID         string    `json:"actorId,omitempty"`
-	Position        *Point    `json:"position,omitempty"`
-	Area            *TileArea `json:"area,omitempty"`
-	Name            string    `json:"name,omitempty"`
-	ActorRecord     string    `json:"actorRecord,omitempty"`
-	ActorIndex      *int      `json:"actorIndex,omitempty"`
-	restoreLayers   []TileLayer
-	advanceRevision bool
+	Op                 string    `json:"op"`
+	LayerID            string    `json:"layerId,omitempty"`
+	AdjacentLayerID    string    `json:"adjacentLayerId,omitempty"`
+	Above              bool      `json:"above,omitempty"`
+	Tile               string    `json:"tile,omitempty"`
+	Sprite             string    `json:"sprite,omitempty"`
+	ActorID            string    `json:"actorId,omitempty"`
+	Position           *Point    `json:"position,omitempty"`
+	Area               *TileArea `json:"area,omitempty"`
+	Name               string    `json:"name,omitempty"`
+	ActorRecord        string    `json:"actorRecord,omitempty"`
+	ActorIndex         *int      `json:"actorIndex,omitempty"`
+	HistoryWriteID     string    `json:"historyWriteId,omitempty"`
+	restoreLayers      []TileLayer
+	advanceRevision    bool
+	cancelPendingWrite bool
 }
 
 type RestoreArtworkInput struct {
-	BaseRevision    string       `json:"baseRevision"`
-	Layers          []TileLayer  `json:"layers,omitempty"`
-	Actor           *ArtworkEdit `json:"actor,omitempty"`
-	AdvanceRevision bool         `json:"advanceRevision,omitempty"`
+	BaseRevision      string       `json:"baseRevision"`
+	Layers            []TileLayer  `json:"layers,omitempty"`
+	Actor             *ArtworkEdit `json:"actor,omitempty"`
+	AdvanceRevision   bool         `json:"advanceRevision,omitempty"`
+	CancelPendingRedo bool         `json:"cancelPendingRedo,omitempty"`
 }
 
 func artworkError(message string) error {
@@ -301,7 +307,7 @@ func editTileLayers(path string, current Project, scene Scene, edit ArtworkEdit)
 	return layers, nil
 }
 
-func editSceneActors(path string, current Project, scene Scene, saved json.RawMessage, edit ArtworkEdit) ([]byte, error) {
+func editSceneActors(path string, current Project, scene Scene, saved json.RawMessage, edit ArtworkEdit, insertion *actorHistoryReceipt) ([]byte, error) {
 	var actors []json.RawMessage
 	if err := json.Unmarshal(saved, &actors); err != nil {
 		return nil, err
@@ -318,8 +324,18 @@ func editSceneActors(path string, current Project, scene Scene, saved json.RawMe
 		if !spriteFits(scene, position, asset.Width, asset.Height) {
 			return nil, artworkError("the sprite needs room for its full image inside the scene")
 		}
-		actor := Actor{ID: newObjectID("actor"), Name: asset.Name, Sprite: asset.ID, Width: asset.Width, Height: asset.Height, Point: position}
+		id := edit.ActorID
+		if id == "" {
+			id = newObjectID("actor")
+		} else if !idPattern.MatchString(id) || slices.ContainsFunc(scene.Actors, func(actor Actor) bool { return actor.ID == id }) {
+			return nil, artworkError("provide a unique actor ID")
+		}
+		actor := Actor{ID: id, Name: asset.Name, Sprite: asset.ID, Width: asset.Width, Height: asset.Height, Point: position}
 		raw, _ := json.Marshal(actor)
+		raw, err = setActorInsertionReceipt(raw, insertion)
+		if err != nil {
+			return nil, err
+		}
 		return json.Marshal(append(actors, raw))
 	}
 	if edit.Op == "restore-actor" {
@@ -327,6 +343,11 @@ func editSceneActors(path string, current Project, scene Scene, saved json.RawMe
 		if edit.ActorIndex == nil || *edit.ActorIndex < 0 || *edit.ActorIndex > len(actors) ||
 			!json.Valid(record) {
 			return nil, artworkError("provide the actor record and its original position in the actor list")
+		}
+		// The opaque record may contain a receipt for a previous insertion of this actor.
+		record, err := setActorInsertionReceipt(record, insertion)
+		if err != nil {
+			return nil, err
 		}
 		return json.Marshal(slices.Insert(actors, *edit.ActorIndex, record))
 	}
@@ -356,7 +377,95 @@ func spriteFits(scene Scene, pos Point, width, height int) bool {
 		pos.X <= scene.Width*pixelsPerTile-width && pos.Y <= scene.Height*pixelsPerTile-height
 }
 
+// Keep recent receipts in the scene so a retried history write can recover its
+// exact inverse after a disconnect, even if a different scene edit saved since.
+const actorHistoryReceiptLimit = 32
+
+type actorHistoryReceipt struct {
+	ID           string `json:"id"`
+	Operation    string `json:"operation"`
+	RemovedActor string `json:"removedActor,omitempty"`
+	Canceled     bool   `json:"canceled,omitempty"`
+}
+
+const actorInsertionReceiptKey = "actorInsertionReceipt"
+
+func setActorInsertionReceipt(record json.RawMessage, receipt *actorHistoryReceipt) (json.RawMessage, error) {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(record, &fields); err != nil || fields == nil {
+		return nil, artworkError("provide a valid actor record")
+	}
+	if receipt != nil {
+		fields[actorInsertionReceiptKey], _ = json.Marshal(receipt)
+	} else if _, tracked := fields[actorInsertionReceiptKey]; tracked {
+		delete(fields, actorInsertionReceiptKey)
+	} else {
+		return record, nil
+	}
+	return json.Marshal(fields)
+}
+
+func replayActorHistory(path, sceneID, writeID, operation string) (SceneResult, bool, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return SceneResult{}, false, err
+	}
+	var manifest struct {
+		Scenes []struct {
+			ID       string                `json:"id"`
+			Receipts []actorHistoryReceipt `json:"actorHistoryReceipts"`
+			Actors   []struct {
+				Insertion actorHistoryReceipt `json:"actorInsertionReceipt"`
+			} `json:"actors"`
+		} `json:"scenes"`
+	}
+	if err := json.Unmarshal(data, &manifest); err != nil {
+		return SceneResult{}, false, err
+	}
+	for _, scene := range manifest.Scenes {
+		if scene.ID != sceneID {
+			continue
+		}
+		var receipt actorHistoryReceipt
+		if index := slices.IndexFunc(scene.Receipts, func(candidate actorHistoryReceipt) bool { return candidate.ID == writeID }); index >= 0 {
+			receipt = scene.Receipts[index]
+		} else {
+			// An insertion remains recoverable while its actor is live, even after the log rolls over.
+			for _, actor := range scene.Actors {
+				if actor.Insertion.ID == writeID {
+					receipt = actor.Insertion
+					break
+				}
+			}
+		}
+		if receipt.ID == "" {
+			break
+		}
+		if receipt.Operation != operation {
+			return SceneResult{}, true, artworkError("this actor history write ID was used for another operation")
+		}
+		current, err := decodeSnapshot(data)
+		return SceneResult{Snapshot: current, SceneID: sceneID, RemovedActor: receipt.RemovedActor, ActorHistoryReplayed: true, ActorHistoryCanceled: receipt.Canceled}, true, err
+	}
+	return SceneResult{}, false, nil
+}
+
 func applyArtwork(path, id, revision string, edit ArtworkEdit) (SceneResult, error) {
+	var operation string
+	if edit.HistoryWriteID != "" {
+		if (edit.Op != "place-sprite" && edit.Op != "remove-actor" && edit.Op != "restore-actor") ||
+			len(edit.HistoryWriteID) > 64 || !idPattern.MatchString(edit.HistoryWriteID) {
+			return SceneResult{}, artworkError("provide a valid actor history write ID")
+		}
+		data, err := json.Marshal(edit)
+		if err != nil {
+			return SceneResult{}, err
+		}
+		operation = fmt.Sprintf("%x", sha256.Sum256(data))
+		if result, found, err := replayActorHistory(path, id, edit.HistoryWriteID, operation); found || err != nil {
+			return result, err
+		}
+	}
 	var removedActor string
 	result, err := writeScenes(path, revision, func(current Project, entries []json.RawMessage) ([]json.RawMessage, string, error) {
 		index := slices.IndexFunc(current.Scenes, func(scene Scene) bool { return scene.ID == id })
@@ -370,7 +479,14 @@ func applyArtwork(path, id, revision string, edit ArtworkEdit) (SceneResult, err
 		}
 		switch edit.Op {
 		case "place-sprite", "remove-actor", "move-actor", "restore-actor":
-			actors, err := editSceneActors(path, current, scene, fields["actors"], edit)
+			if edit.cancelPendingWrite {
+				break
+			}
+			var insertion *actorHistoryReceipt
+			if operation != "" && (edit.Op == "place-sprite" || edit.Op == "restore-actor") {
+				insertion = &actorHistoryReceipt{ID: edit.HistoryWriteID, Operation: operation}
+			}
+			actors, err := editSceneActors(path, current, scene, fields["actors"], edit, insertion)
 			if err != nil {
 				return nil, "", err
 			}
@@ -394,11 +510,31 @@ func applyArtwork(path, id, revision string, edit ArtworkEdit) (SceneResult, err
 				fields["artworkWriteID"], _ = json.Marshal(newObjectID("artwork-write"))
 			}
 		}
+		if edit.HistoryWriteID != "" {
+			var receipts []actorHistoryReceipt
+			if raw := fields["actorHistoryReceipts"]; len(raw) > 0 {
+				if err := json.Unmarshal(raw, &receipts); err != nil {
+					return nil, "", err
+				}
+			}
+			receipts = append(receipts, actorHistoryReceipt{
+				ID: edit.HistoryWriteID, Operation: operation, RemovedActor: removedActor, Canceled: edit.cancelPendingWrite,
+			})
+			receipts = receipts[max(0, len(receipts)-actorHistoryReceiptLimit):]
+			fields["actorHistoryReceipts"], _ = json.Marshal(receipts)
+		}
 		entry, err := json.Marshal(fields)
 		entries[index] = entry
 		return entries, id, err
 	})
+	if edit.HistoryWriteID != "" && errors.Is(err, ErrStaleRevision) {
+		// The first request may have committed between the receipt read and the write.
+		if replay, found, replayErr := replayActorHistory(path, id, edit.HistoryWriteID, operation); found || replayErr != nil {
+			return replay, replayErr
+		}
+	}
 	result.RemovedActor = removedActor
+	result.ActorHistoryCanceled = edit.cancelPendingWrite && err == nil
 	return result, err
 }
 
@@ -407,9 +543,14 @@ func RestoreArtwork(path, id string, input RestoreArtworkInput) (SceneResult, er
 		return SceneResult{}, artworkError("provide a scene and project revision")
 	}
 	if input.Actor != nil && input.Actor.Op == "restore-actor" && input.Layers == nil && !input.AdvanceRevision {
-		return applyArtwork(path, id, input.BaseRevision, *input.Actor)
+		edit := *input.Actor
+		if input.CancelPendingRedo && edit.HistoryWriteID == "" {
+			return SceneResult{}, artworkError("provide the pending redo write ID")
+		}
+		edit.cancelPendingWrite = input.CancelPendingRedo
+		return applyArtwork(path, id, input.BaseRevision, edit)
 	}
-	if input.Actor == nil && input.Layers != nil {
+	if input.Actor == nil && input.Layers != nil && !input.CancelPendingRedo {
 		return applyArtwork(path, id, input.BaseRevision, ArtworkEdit{Op: "restore-layers", restoreLayers: input.Layers, advanceRevision: input.AdvanceRevision})
 	}
 	return SceneResult{}, artworkError("provide tile layers or an actor to restore")
