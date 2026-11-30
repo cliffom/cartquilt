@@ -1,6 +1,6 @@
 import type { TerrainKind } from "../blockout-model.js";
 import type { TerrainBrush } from "../blockout-paint.js";
-import type { Point, Scene } from "../model.js";
+import type { Point, Scene, SceneLayer } from "../model.js";
 import { pixelsPerTile } from "../project-constants.js";
 
 const terrainColors: Record<TerrainKind, string> = {
@@ -13,14 +13,19 @@ const terrainColors: Record<TerrainKind, string> = {
   climb: "#c68cc6",
 };
 
-export type Stroke = { cells: Set<number>; brush: TerrainBrush };
+export type SceneBrush =
+  | { target: "blockout"; terrain: TerrainBrush }
+  | { target: "tileLayers"; layerId: string; tile: string };
+export type Stroke = { cells: Set<number>; brush: SceneBrush };
 
-export function drawBlockoutViewport(
+export function drawSceneViewport(
   canvas: HTMLCanvasElement,
   scene: Scene,
   offset: Point,
   zoom: number,
   selected: number,
+  target: SceneLayer,
+  images: ReadonlyMap<string, HTMLImageElement>,
   hover?: number,
   stroke?: Stroke,
 ) {
@@ -31,7 +36,52 @@ export function drawBlockoutViewport(
   const xAt = (index: number) => (index % scene.width) * tile - offset.x;
   const yAt = (index: number) => Math.floor(index / scene.width) * tile - offset.y;
 
+  const blockoutStroke = stroke?.brush.target === "blockout" ? stroke : undefined;
+  const artworkBrush = stroke?.brush.target === "tileLayers" ? stroke.brush : undefined;
+  const drawTiles = () => {
+    ctx.imageSmoothingEnabled = false;
+    const firstX = Math.floor(offset.x / tile),
+      firstY = Math.floor(offset.y / tile);
+    const endX = Math.ceil((offset.x + width) / tile),
+      endY = Math.ceil((offset.y + height) / tile);
+    for (const layer of scene.tileLayers) {
+      if (layer.hidden) continue;
+      const preview = artworkBrush?.layerId === layer.id ? stroke?.cells : undefined;
+      for (const region of layer.tiles) {
+        const image = images.get(region.tile);
+        if (!image?.naturalWidth) continue;
+        for (
+          let row = Math.max(firstY, region.y);
+          row < Math.min(endY, region.y + region.height);
+          row++
+        ) {
+          for (
+            let column = Math.max(firstX, region.x);
+            column < Math.min(endX, region.x + region.width);
+            column++
+          ) {
+            if (preview?.has(row * scene.width + column)) continue;
+            ctx.drawImage(image, column * tile - offset.x, row * tile - offset.y, tile, tile);
+          }
+        }
+      }
+      if (preview && artworkBrush) {
+        const image = images.get(artworkBrush.tile);
+        for (const index of preview) {
+          const x = xAt(index),
+            y = yAt(index);
+          if (x >= width || y >= height || x + tile <= 0 || y + tile <= 0) continue;
+          if (image?.naturalWidth) ctx.drawImage(image, x, y, tile, tile);
+          else {
+            ctx.fillStyle = "#f6e6a080";
+            ctx.fillRect(x, y, tile, tile);
+          }
+        }
+      }
+    }
+  };
   ctx.clearRect(0, 0, width, height);
+  if (target === "blockout") drawTiles();
   for (const region of scene.blockout.terrain) {
     const x = region.x * tile - offset.x;
     const y = region.y * tile - offset.y;
@@ -39,20 +89,34 @@ export function drawBlockoutViewport(
     const h = region.height * tile;
     if (x >= width || y >= height || x + w <= 0 || y + h <= 0) continue;
     ctx.fillStyle = `${terrainColors[region.kind]}a6`;
-    ctx.fillRect(x, y, w, h);
+    if (!blockoutStroke) ctx.fillRect(x, y, w, h);
+    else {
+      // Keep the underlying tile artwork visible where the blockout stroke erases terrain.
+      const firstX = Math.max(region.x, Math.floor(offset.x / tile));
+      const firstY = Math.max(region.y, Math.floor(offset.y / tile));
+      const endX = Math.min(region.x + region.width, Math.ceil((offset.x + width) / tile));
+      const endY = Math.min(region.y + region.height, Math.ceil((offset.y + height) / tile));
+      for (let row = firstY; row < endY; row++) {
+        for (let column = firstX; column < endX; column++) {
+          if (!blockoutStroke.cells.has(row * scene.width + column)) {
+            ctx.fillRect(column * tile - offset.x, row * tile - offset.y, tile, tile);
+          }
+        }
+      }
+    }
   }
-  if (stroke) {
-    for (const index of stroke.cells) {
+  if (blockoutStroke?.brush.target === "blockout") {
+    for (const index of blockoutStroke.cells) {
       const x = xAt(index),
         y = yAt(index);
       if (x >= width || y >= height || x + tile <= 0 || y + tile <= 0) continue;
-      ctx.clearRect(x, y, tile, tile);
-      if (stroke.brush !== "erase") {
-        ctx.fillStyle = `${terrainColors[stroke.brush]}a6`;
+      if (blockoutStroke.brush.terrain !== "erase") {
+        ctx.fillStyle = `${terrainColors[blockoutStroke.brush.terrain]}a6`;
         ctx.fillRect(x, y, tile, tile);
       }
     }
   }
+  if (target === "tileLayers") drawTiles();
   ctx.fillStyle = "#151c26a6";
   for (let x = (tile - (offset.x % tile)) % tile; x < width; x += tile)
     ctx.fillRect(x, 0, 1, height);

@@ -76,8 +76,7 @@ export function WorldWorkbench() {
   const [savingScene, setSavingScene] = useState(false);
   const hasDraft =
     w &&
-    (w.detachedBlockouts.size > 0 ||
-      [...w.documents.values()].some((doc) => doc.hasBlockoutChanges));
+    (w.detachedBlockouts.size > 0 || [...w.documents.values()].some((doc) => doc.hasSceneDraft));
   const sceneHeading = useRef<HTMLHeadingElement>(null);
   const draftHeading = useRef<HTMLHeadingElement>(null);
   const mapArea = useRef<HTMLDivElement>(null);
@@ -158,7 +157,7 @@ export function WorldWorkbench() {
   }
   function refresh(next: Workspace) {
     if (!w) return;
-    w.refreshBlockoutSnapshot(next.snapshot);
+    w.refreshSceneSnapshot(next.snapshot);
     changed();
   }
   function editCurrent(kind: EditTarget["kind"], objectId?: string) {
@@ -364,9 +363,7 @@ export function WorldWorkbench() {
           </main>
           <footer>
             <span role="status">
-              {hasDraft && w.desk === "world"
-                ? "Unsaved blockout changes"
-                : status || "Project open"}
+              {hasDraft && w.desk === "world" ? "Unsaved scene changes" : status || "Project open"}
             </span>
             <span>{scenes.length} scenes</span>
           </footer>
@@ -386,7 +383,8 @@ function DetachedBlockouts({
   changed: () => void;
   heading: Ref<HTMLHeadingElement>;
 }) {
-  function download({ scene, unconfirmedBlockout }: SceneDocument) {
+  function download(doc: SceneDocument) {
+    const { scene, pendingLayers } = doc;
     const { id, name, width, height, blockout } = scene;
     const data = {
       projectId: workspace.snapshot.project.id,
@@ -395,24 +393,39 @@ function DetachedBlockouts({
       width,
       height,
       blockout,
-      unconfirmedBlockout: unconfirmedBlockout?.blockout,
+      tileLayers: scene.tileLayers,
+      unconfirmedBlockout: pendingLayers.blockout?.value,
+      unconfirmedArtwork: pendingLayers.tileLayers?.value,
     };
     const url = URL.createObjectURL(
       new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
     );
     const link = document.createElement("a");
     link.href = url;
-    link.download = `${id}-blockout-draft.json`;
+    link.download = `${id}-${draftKind(doc)}-draft.json`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 30_000);
   }
+  const draftKind = (doc: SceneDocument) =>
+    doc.hasLayerChanges("tileLayers") ? "scene" : "blockout";
+  const anyArtwork = [...workspace.detachedBlockouts.values()].some((doc) =>
+    doc.hasLayerChanges("tileLayers"),
+  );
   function discard(id: number, document: SceneDocument) {
-    if (!window.confirm(`Discard the local blockout draft for “${document.scene.name}”?`)) return;
+    if (
+      !window.confirm(
+        `Discard the local ${draftKind(document)} draft for “${document.scene.name}”?`,
+      )
+    )
+      return;
     workspace.detachedBlockouts.delete(id);
     changed();
   }
   return (
-    <section className="detached-blockouts" aria-label="Detached blockout drafts">
+    <section
+      className="detached-blockouts"
+      aria-label={anyArtwork ? "Detached scene drafts" : "Detached blockout drafts"}
+    >
       <h3 ref={heading} tabIndex={-1}>
         Detached drafts
       </h3>
@@ -424,14 +437,14 @@ function DetachedBlockouts({
             <button
               type="button"
               onClick={() => download(document)}
-              aria-label={`Download ${document.scene.name} blockout draft`}
+              aria-label={`Download ${document.scene.name} ${draftKind(document)} draft`}
             >
               Download
             </button>
             <button
               type="button"
               onClick={() => discard(id, document)}
-              aria-label={`Discard ${document.scene.name} blockout draft`}
+              aria-label={`Discard ${document.scene.name} ${draftKind(document)} draft`}
             >
               Discard
             </button>

@@ -1,11 +1,13 @@
-import { sameBlockout, type BlockoutSubmission } from "../blockout-model.js";
 import {
   decode,
+  sameSceneLayer,
   Workspace,
   type Entrance,
   type Exit,
   type Point,
   type Scene,
+  type SceneLayer,
+  type LayerSubmission,
   type Snapshot,
 } from "../model.js";
 
@@ -80,32 +82,41 @@ export async function saveWorldEdit(w: Workspace, sceneId: string | undefined, e
   }
 }
 
-export class BlockoutConflict extends RevisionConflict {
-  constructor(readonly saved: Scene) {
-    super("Another writer saved this blockout. Your draft is still here.");
+export class SceneLayerConflict extends RevisionConflict {
+  constructor(
+    readonly saved: Scene,
+    layer: SceneLayer,
+  ) {
+    super(
+      `Another writer saved this ${layer === "blockout" ? "blockout" : "artwork"}. Your draft is still here.`,
+    );
   }
 }
 
-export async function saveSceneBlockout(w: Workspace, sceneId: string) {
+export async function saveSceneLayer<K extends SceneLayer>(
+  w: Workspace,
+  sceneId: string,
+  layer: K,
+) {
   const doc = w.documentFor(sceneId);
   function reconcile(latest: Snapshot) {
-    const saved = w.blockoutSceneIn(latest, sceneId);
+    const saved = w.compatibleSceneIn(latest, sceneId);
     if (!saved) {
-      w.refreshBlockoutSnapshot(latest);
+      w.refreshSceneSnapshot(latest);
       return false;
     }
 
-    const { blockout } = saved;
-    const submitted = doc.unconfirmedBlockout?.blockout;
+    const value = saved[layer];
+    const submitted = doc.pendingLayers[layer]?.value;
     if (
-      !sameBlockout(blockout, doc.baseline.blockout) &&
-      !sameBlockout(blockout, doc.scene.blockout) &&
-      !(submitted && sameBlockout(blockout, submitted))
+      !sameSceneLayer(value, doc.baseline[layer]) &&
+      !sameSceneLayer(value, doc.scene[layer]) &&
+      !(submitted && sameSceneLayer(value, submitted))
     ) {
-      throw new BlockoutConflict(saved);
+      throw new SceneLayerConflict(saved, layer);
     }
-    if (latest.revision !== w.snapshot.revision || !sameBlockout(blockout, doc.baseline.blockout)) {
-      w.refreshBlockoutSnapshot(latest, sceneId);
+    if (latest.revision !== w.snapshot.revision || !sameSceneLayer(value, doc.baseline[layer])) {
+      w.refreshSceneSnapshot(latest, sceneId, layer);
     }
     return true;
   }
@@ -116,53 +127,60 @@ export async function saveSceneBlockout(w: Workspace, sceneId: string) {
     return latest.snapshot;
   }
 
-  function submit(submission: BlockoutSubmission) {
-    return fetch(`./api/project/scenes/${encodeURIComponent(sceneId)}/blockout`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...submission, advanceRevision: true }),
-    });
+  function submit({ baseRevision, value }: LayerSubmission) {
+    return fetch(
+      `./api/project/scenes/${encodeURIComponent(sceneId)}/${layer === "blockout" ? "blockout" : "artwork"}`,
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          baseRevision,
+          [layer === "blockout" ? "blockout" : "layers"]: value,
+          advanceRevision: true,
+        }),
+      },
+    );
   }
 
-  let latest = doc.unconfirmedBlockout ? await latestSnapshot() : w.snapshot;
+  let latest = doc.pendingLayers[layer] ? await latestSnapshot() : w.snapshot;
   for (let attempt = 0; attempt < 3; attempt++) {
     if (!reconcile(latest)) return "detached";
-    const pending = doc.unconfirmedBlockout;
+    const pending = doc.pendingLayers[layer];
     // A GET at the original revision cannot tell whether the earlier PUT is still on its way.
     // Replay that submission at the same revision before saving a newer draft or undo.
     const replay = pending?.baseRevision === latest.revision ? pending : undefined;
-    const needsFence = pending && !sameBlockout(pending.blockout, doc.scene.blockout);
-    if (!replay && !doc.blockoutDirty && !needsFence) {
-      doc.unconfirmedBlockout = undefined;
+    const needsFence = pending && !sameSceneLayer(pending.value, doc.scene[layer]);
+    if (!replay && !doc.layerDirty(layer) && !needsFence) {
+      doc.pendingLayers[layer] = undefined;
       return "saved";
     }
-    const submission = replay ?? { baseRevision: latest.revision, blockout: doc.scene.blockout };
-    doc.unconfirmedBlockout = submission;
+    const submission = replay ?? { baseRevision: latest.revision, value: doc.scene[layer] };
+    doc.pendingLayers[layer] = submission;
     const response = await submit(submission);
     if (response.headers.get("Cartquilt-Conflict") === "stale-revision") {
-      doc.unconfirmedBlockout = pending;
+      doc.pendingLayers[layer] = pending;
       latest = await latestSnapshot();
       continue;
     }
     if (!response.ok) {
-      if (response.status < 500) doc.unconfirmedBlockout = pending;
+      if (response.status < 500) doc.pendingLayers[layer] = pending;
       throw Error((await response.text()).trim());
     }
 
     const next = decode(await response.json());
-    const stored = w.blockoutSceneIn(next, sceneId);
+    const stored = w.compatibleSceneIn(next, sceneId);
     if (
       !stored ||
-      !sameBlockout(stored.blockout, submission.blockout) ||
+      !sameSceneLayer(stored[layer], submission.value) ||
       next.revision === submission.baseRevision
     ) {
       throw Error(
-        "The service could not confirm the blockout save. Save again to check the stored revision.",
+        "The service could not confirm the save. Save again to check the stored revision.",
       );
     }
-    w.refreshBlockoutSnapshot(next, sceneId);
-    doc.unconfirmedBlockout = undefined;
-    if (!doc.blockoutDirty) return "saved";
+    w.refreshSceneSnapshot(next, sceneId, layer);
+    doc.pendingLayers[layer] = undefined;
+    if (!doc.layerDirty(layer)) return "saved";
     latest = next;
   }
   throw Error("The project changed again. Save again to retry.");

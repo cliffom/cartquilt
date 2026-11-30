@@ -39,12 +39,14 @@ type ArtworkEdit struct {
 	ActorRecord     string    `json:"actorRecord,omitempty"`
 	ActorIndex      *int      `json:"actorIndex,omitempty"`
 	restoreLayers   []TileLayer
+	advanceRevision bool
 }
 
 type RestoreArtworkInput struct {
-	BaseRevision string       `json:"baseRevision"`
-	Layers       []TileLayer  `json:"layers,omitempty"`
-	Actor        *ArtworkEdit `json:"actor,omitempty"`
+	BaseRevision    string       `json:"baseRevision"`
+	Layers          []TileLayer  `json:"layers,omitempty"`
+	Actor           *ArtworkEdit `json:"actor,omitempty"`
+	AdvanceRevision bool         `json:"advanceRevision,omitempty"`
 }
 
 func artworkError(message string) error {
@@ -128,6 +130,25 @@ func editTileLayers(path string, current Project, scene Scene, edit ArtworkEdit)
 	if edit.Op == "restore-layers" {
 		if edit.restoreLayers == nil {
 			return nil, artworkError("provide the tile layers to restore")
+		}
+		if edit.advanceRevision {
+			// Existing references can survive an unavailable asset. Resolve each newly used tile.
+			known := make(map[string]bool)
+			for _, layer := range scene.TileLayers {
+				for _, region := range layer.Tiles {
+					known[region.Tile] = true
+				}
+			}
+			for _, layer := range edit.restoreLayers {
+				for _, region := range layer.Tiles {
+					if !known[region.Tile] {
+						if _, err := resolveArtworkAsset(path, current, "tile", region.Tile); err != nil {
+							return nil, err
+						}
+						known[region.Tile] = true
+					}
+				}
+			}
 		}
 		scene.TileLayers = edit.restoreLayers
 		return scene.TileLayers, validateTileLayers(scene)
@@ -328,6 +349,9 @@ func applyArtwork(path, id, revision string, edit ArtworkEdit) (SceneResult, err
 				return nil, "", err
 			}
 			fields["tileLayers"], _ = json.Marshal(layers)
+			if edit.advanceRevision {
+				fields["artworkWriteID"], _ = json.Marshal(newObjectID("artwork-write"))
+			}
 		}
 		entry, err := json.Marshal(fields)
 		entries[index] = entry
@@ -341,11 +365,11 @@ func RestoreArtwork(path, id string, input RestoreArtworkInput) (SceneResult, er
 	if !idPattern.MatchString(id) || input.BaseRevision == "" {
 		return SceneResult{}, artworkError("provide a scene and project revision")
 	}
-	if input.Actor != nil && input.Actor.Op == "restore-actor" && input.Layers == nil {
+	if input.Actor != nil && input.Actor.Op == "restore-actor" && input.Layers == nil && !input.AdvanceRevision {
 		return applyArtwork(path, id, input.BaseRevision, *input.Actor)
 	}
 	if input.Actor == nil && input.Layers != nil {
-		return applyArtwork(path, id, input.BaseRevision, ArtworkEdit{Op: "restore-layers", restoreLayers: input.Layers})
+		return applyArtwork(path, id, input.BaseRevision, ArtworkEdit{Op: "restore-layers", restoreLayers: input.Layers, advanceRevision: input.AdvanceRevision})
 	}
 	return SceneResult{}, artworkError("provide tile layers or an actor to restore")
 }

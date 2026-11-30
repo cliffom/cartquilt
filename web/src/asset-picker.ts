@@ -1,6 +1,6 @@
 import {
   artworkImage,
-  isArtworkReference,
+  loadArtworkAssets,
   type ArtworkAsset,
   type ArtworkKind,
 } from "./artwork-model.js";
@@ -91,17 +91,6 @@ export function setupAssetPicker(
     status.textContent = matches.length
       ? `${start + 1}–${Math.min(start + resultsPerPage, matches.length)} of ${matches.length}${recent ? " imported" : ""}`
       : "No matching assets.";
-  }
-
-  async function loadAssets(signal?: AbortSignal) {
-    const response = await fetch("./api/artwork-assets", { signal });
-    if (!response.ok) throw Error("Could not load the asset library.");
-    const data: ArtworkAsset[] = await response.json();
-    return data.filter(
-      (entry) =>
-        (entry.kind === "tile" || entry.kind === "sprite") &&
-        isArtworkReference(entry.kind, entry.id),
-    );
   }
 
   function resetResults() {
@@ -208,7 +197,7 @@ export function setupAssetPicker(
     try {
       await importArtwork(data);
       saved = true;
-      assets = await loadAssets();
+      assets = await loadArtworkAssets();
       const imports = assets.filter((entry) => !earlier.has(entry.id));
       recent = new Set(imports.map((entry) => entry.id));
       kind.value = imports.some((entry) => entry.kind === "tile") ? "tile" : "sprite";
@@ -253,7 +242,7 @@ export function setupAssetPicker(
     dialog.showModal();
     search.focus();
     try {
-      const loaded = await loadAssets(controller.signal);
+      const loaded = await loadArtworkAssets(controller.signal);
       if (request === controller && !controller.signal.aborted) {
         assets = loaded;
         render();
@@ -271,7 +260,7 @@ export function setupAssetPicker(
   async function findTile(id: string) {
     const cached = assets.find((entry) => entry.kind === "tile" && entry.id === id);
     if (cached) return cached;
-    return (await loadAssets()).find((entry) => entry.kind === "tile" && entry.id === id);
+    return (await loadArtworkAssets()).find((entry) => entry.kind === "tile" && entry.id === id);
   }
   return { open, findTile };
 }

@@ -118,3 +118,9 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 .detached-blockouts { margin-block: 12px; }
 .detached-blockouts p { color: var(--muted); }
 .detached-blockouts .world-actions { margin-block: 4px 8px; }
+
+.scene-tile-swatch { width: 24px; height: 24px; image-rendering: pixelated; }
+.blockout-overlays { position: absolute; inset: 0; pointer-events: none; }
+.blockout-overlays .world-image-frame { position: absolute; inset: 0; }
+.blockout-overlays :is(.world-image, .world-image-frame) { background: transparent; }
+.scene-target { margin: 0; min-width: 0; border: 0; border-bottom: 1px solid var(--border); }

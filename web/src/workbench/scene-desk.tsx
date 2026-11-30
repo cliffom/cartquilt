@@ -1,11 +1,12 @@
-import { useRef, useState, type Ref } from "react";
+import { useEffect, useRef, useState, type Ref } from "react";
 import { ArrowLeft, Eraser, Paintbrush, Redo2, Save, Undo2 } from "lucide-react";
+import { artworkImage, loadArtworkAssets, type ArtworkAsset } from "../artwork-model.js";
 import { isKeyOf, terrainKinds, type TerrainKind } from "../blockout-model.js";
-import type { Scene, Workspace } from "../model.js";
+import type { Scene, SceneLayer, Workspace } from "../model.js";
 import type { Stroke } from "./blockout-renderer.js";
 import { SceneViewport, type StrokeState } from "./scene-viewport.js";
 import { SceneImage } from "./world-map.js";
-import { BlockoutConflict, saveSceneBlockout } from "./world-service.js";
+import { SceneLayerConflict, saveSceneLayer } from "./world-service.js";
 
 export function SceneDesk({
   workspace,
@@ -30,16 +31,57 @@ export function SceneDesk({
   const [terrain, setTerrain] = useState<TerrainKind>("blocked");
   const [erase, setErase] = useState(false);
   const [error, setError] = useState("");
-  const [saved, setSaved] = useState(false);
-  const [conflict, setConflict] = useState<Scene>();
+  const [target, setTarget] = useState<SceneLayer>("blockout");
+  const [saved, setSaved] = useState<SceneLayer>();
+  const [conflict, setConflict] = useState<{ scene: Scene; target: SceneLayer }>();
+  const [assets, setAssets] = useState<ArtworkAsset[]>();
+  const [assetError, setAssetError] = useState("");
+  const [tile, setTile] = useState("");
+  const label = target === "blockout" ? "blockout" : "artwork";
+  const selectedLayer = workspace.tileLayerSelections.get(sceneId);
+  const layer =
+    doc.scene.tileLayers.find((item) => item.id === selectedLayer && !item.hidden) ??
+    doc.scene.tileLayers.filter((item) => !item.hidden).at(-1);
+  const brush =
+    target === "blockout"
+      ? { target, terrain: erase ? ("erase" as const) : terrain }
+      : layer && tile
+        ? { target, layerId: layer.id, tile }
+        : undefined;
   const activeStroke = useRef(false);
   const saveAfterStroke = useRef(false);
   const inFlight = useRef(false);
 
+  useEffect(() => {
+    if (target !== "tileLayers" || assets) return;
+    const controller = new AbortController();
+    setAssetError("");
+    void loadArtworkAssets(controller.signal)
+      .then((result) => {
+        if (!controller.signal.aborted) setAssets(result.filter((asset) => asset.kind === "tile"));
+      })
+      .catch((err: Error) => {
+        if (!controller.signal.aborted) setAssetError(err.message);
+      });
+    return () => controller.abort();
+  }, [target, assets]);
+
+  function addLayer() {
+    if (inFlight.current || activeStroke.current) return;
+    const id = `layer-${crypto.randomUUID()}`;
+    const names = new Set(doc.scene.tileLayers.map((item) => item.name));
+    let name = "Artwork";
+    for (let index = 2; names.has(name); index++) name = `Artwork ${index}`;
+    doc.addTileLayer(id, name);
+    workspace.tileLayerSelections.set(sceneId, id);
+    changed();
+  }
+
   function commit({ cells, brush }: Stroke) {
     if (inFlight.current) return false;
     try {
-      doc.paintBlockout(cells, brush);
+      if (brush.target === "blockout") doc.paintBlockout(cells, brush.terrain);
+      else doc.paintTiles(brush.layerId, brush.tile, cells);
       changed();
       return true;
     } catch (err) {
@@ -49,7 +91,7 @@ export function SceneDesk({
   }
   function history(direction: "undo" | "redo") {
     if (inFlight.current || activeStroke.current) return;
-    doc.restoreBlockoutDraft(direction);
+    doc.restoreDraft(direction);
     setError("");
     changed();
   }
@@ -59,21 +101,21 @@ export function SceneDesk({
       saveAfterStroke.current = true;
       return;
     }
-    if (!doc.hasBlockoutChanges) return;
+    if (!doc.hasLayerChanges(target)) return;
     inFlight.current = true;
     setSaving(true);
     setError("");
     setConflict(undefined);
     try {
-      const outcome = await saveSceneBlockout(workspace, sceneId);
+      const outcome = await saveSceneLayer(workspace, sceneId, target);
       if (outcome === "detached") onDraftDetached();
       else {
-        setSaved(true);
+        setSaved(target);
         changed();
       }
     } catch (err) {
-      setError(`Could not save blockout. ${(err as Error).message}`);
-      if (err instanceof BlockoutConflict) setConflict(err.saved);
+      setError(`Could not save ${label}. ${(err as Error).message}`);
+      if (err instanceof SceneLayerConflict) setConflict({ scene: err.saved, target });
     } finally {
       inFlight.current = false;
       setSaving(false);
@@ -112,7 +154,7 @@ export function SceneDesk({
         <button
           type="button"
           onClick={() => history("undo")}
-          disabled={saving || !doc.hasBlockoutDraftHistory("undo")}
+          disabled={saving || !doc.hasDraftHistory("undo")}
           title="Undo (Ctrl/⌘+Z)"
         >
           <Undo2 size={14} />
@@ -121,7 +163,7 @@ export function SceneDesk({
         <button
           type="button"
           onClick={() => history("redo")}
-          disabled={saving || !doc.hasBlockoutDraftHistory("redo")}
+          disabled={saving || !doc.hasDraftHistory("redo")}
           title="Redo (Ctrl/⌘+Shift+Z)"
         >
           <Redo2 size={14} />
@@ -131,77 +173,151 @@ export function SceneDesk({
           type="button"
           className="world-primary"
           onClick={save}
-          disabled={saving || !doc.hasBlockoutChanges}
+          disabled={saving || !doc.hasLayerChanges(target)}
           title="Save (Ctrl/⌘+S)"
         >
           <Save size={14} />
-          Save blockout
+          Save {label}
         </button>
       </div>
-      <div className="world-toolbar scene-brush">
-        <strong>Blockout</strong>
+      <fieldset className="world-toolbar scene-target" aria-label="Editing target">
         <button
           type="button"
-          aria-pressed={!erase}
-          onClick={() => setErase(false)}
-          title="Brush (B)"
+          aria-pressed={target === "blockout"}
+          disabled={saving}
+          onClick={() => {
+            if (!activeStroke.current) setTarget("blockout");
+          }}
         >
-          <Paintbrush size={14} />
-          Brush
+          Blockout
         </button>
-        <button type="button" aria-pressed={erase} onClick={() => setErase(true)} title="Erase (E)">
-          <Eraser size={14} />
-          Erase
+        <button
+          type="button"
+          aria-pressed={target === "tileLayers"}
+          disabled={saving}
+          onClick={() => {
+            if (!activeStroke.current) setTarget("tileLayers");
+          }}
+        >
+          Artwork
         </button>
-        <div className="scene-terrain">
-          <label htmlFor="scene-terrain">Terrain</label>
-          <select
-            id="scene-terrain"
-            value={terrain}
-            onChange={(e) => {
-              const value = e.currentTarget.value;
-              if (isKeyOf(terrainKinds, value)) {
-                setTerrain(value);
-                setErase(false);
-              }
-            }}
+      </fieldset>
+      {target === "blockout" ? (
+        <div className="world-toolbar scene-brush">
+          <button
+            type="button"
+            aria-pressed={!erase}
+            onClick={() => setErase(false)}
+            title="Brush (B)"
           >
-            {Object.entries(terrainKinds).map(([kind, label]) => (
-              <option key={kind} value={kind}>
-                {label}
-              </option>
-            ))}
-          </select>
+            <Paintbrush size={14} />
+            Brush
+          </button>
+          <button
+            type="button"
+            aria-pressed={erase}
+            onClick={() => setErase(true)}
+            title="Erase (E)"
+          >
+            <Eraser size={14} />
+            Erase
+          </button>
+          <div className="scene-terrain">
+            <label htmlFor="scene-terrain">Terrain</label>
+            <select
+              id="scene-terrain"
+              value={terrain}
+              onChange={(e) => {
+                const value = e.currentTarget.value;
+                if (isKeyOf(terrainKinds, value)) {
+                  setTerrain(value);
+                  setErase(false);
+                }
+              }}
+            >
+              {Object.entries(terrainKinds).map(([kind, label]) => (
+                <option key={kind} value={kind}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="world-toolbar scene-brush">
+          <div className="scene-terrain">
+            <label htmlFor="scene-artwork-layer">Artwork layer</label>
+            <select
+              id="scene-artwork-layer"
+              value={layer?.id ?? ""}
+              disabled={saving || !layer}
+              onChange={(event) => {
+                workspace.tileLayerSelections.set(sceneId, event.currentTarget.value);
+                changed();
+              }}
+            >
+              {!layer && <option value="">No visible layer</option>}
+              {doc.scene.tileLayers.map((item) => (
+                <option key={item.id} value={item.id} disabled={item.hidden}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <button type="button" disabled={saving} onClick={addLayer}>
+            Add artwork layer
+          </button>
+          <div className="scene-terrain">
+            <label htmlFor="scene-project-tile">Project tile</label>
+            <select
+              id="scene-project-tile"
+              value={tile}
+              disabled={saving || !assets?.length}
+              onChange={(event) => setTile(event.currentTarget.value)}
+            >
+              <option value="">
+                {assetError ? "Tiles unavailable" : assets ? "Choose tile" : "Loading tiles…"}
+              </option>
+              {assets?.map((asset) => (
+                <option key={asset.id} value={asset.id}>
+                  {asset.name}
+                </option>
+              ))}
+            </select>
+            {tile && <img className="scene-tile-swatch" src={artworkImage("tile", tile)} alt="" />}
+          </div>
+          {assetError && <span role="alert">{assetError}</span>}
+        </div>
+      )}
       <SceneViewport
         scene={doc.scene}
         artwork={doc.baseline}
         camera={workspace.viewportCamera}
-        brush={erase ? "erase" : terrain}
+        brush={brush}
+        target={target}
         disabled={saving}
         commit={commit}
         onStrokeStateChange={strokeStateChanged}
       />
       <div className="scene-feedback">
-        <span role="status" className={doc.hasBlockoutChanges ? "scene-draft" : undefined}>
+        <span role="status" className={doc.hasLayerChanges(target) ? "scene-draft" : undefined}>
           {saving
-            ? "Saving blockout…"
-            : doc.blockoutDirty
-              ? "Unsaved blockout"
-              : doc.unconfirmedBlockout
+            ? `Saving ${label}…`
+            : doc.layerDirty(target)
+              ? `Unsaved ${label}`
+              : doc.pendingLayers[target]
                 ? "Save outcome unconfirmed"
-                : saved
-                  ? "Blockout saved"
-                  : "Blockout up to date"}
+                : saved === target
+                  ? `${target === "blockout" ? "Blockout" : "Artwork"} saved`
+                  : `${target === "blockout" ? "Blockout" : "Artwork"} up to date`}
         </span>
         <span id="blockout-keys">Arrow keys select a tile. Enter applies the brush.</span>
         {error && <p role="alert">{error}</p>}
-        {conflict && (
+        {conflict?.target === "blockout" && (
           <details className="blockout-comparison">
             <summary>Review latest blockout</summary>
             <div className="blockout-comparison-grid">
-              <BlockoutComparison label="Latest saved blockout" scene={conflict} />
+              <BlockoutComparison label="Latest saved blockout" scene={conflict.scene} />
               <BlockoutComparison label="Your blockout draft" scene={doc.scene} />
             </div>
           </details>

@@ -1,4 +1,4 @@
-import { cp, readFile } from "node:fs/promises";
+import { cp, mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "./fixtures.mjs";
@@ -864,4 +864,113 @@ test("cancels a queued save when the active stroke exceeds the region cap", asyn
   expect(
     (await snapshot(page)).project.scenes.find(({ id }) => id === "checker-yard").blockout.terrain,
   ).toEqual([...terrain, { kind: "water", x: 0, y: 64, width: 1, height: 1 }]);
+});
+
+test("paints and undoes a project tile stroke without changing saved blockout or actors", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openWorld(page, workspace);
+  const tiles = join(workspace.folder, "threadvale", "assets", "tiles");
+  await mkdir(tiles, { recursive: true });
+  await cp(
+    fileURLToPath(new URL("../../web/static/starter/floor.png", import.meta.url)),
+    join(tiles, "mosaic.png"),
+  );
+
+  const starting = await snapshot(page);
+  const sceneURL = new URL("./api/project/scenes/willow-bank/", page.url()).href;
+  const blockout = {
+    profile: "top-down",
+    terrain: [{ kind: "water", x: 1, y: 2, width: 10, height: 4 }],
+    elements: [{ id: "courier-start", kind: "player-spawn", x: 1, y: 1, width: 1, height: 1 }],
+  };
+  const geometry = await page.request.put(`${sceneURL}blockout`, {
+    data: { baseRevision: starting.revision, blockout },
+  });
+  await expect(geometry).toBeOK();
+  const layers = [
+    { id: "ground", name: "Ground", tiles: [] },
+    { id: "details", name: "Details", tiles: [{ tile: "rug", x: 9, y: 6, width: 2, height: 1 }] },
+  ];
+  await expect(
+    await page.request.put(`${sceneURL}artwork`, {
+      data: { baseRevision: (await geometry.json()).revision, layers },
+    }),
+  ).toBeOK();
+  const baseline = await snapshot(page);
+
+  await page.reload();
+  await page.getByRole("button", { name: "Open scene" }).click();
+  const target = page.getByRole("button", { name: "Artwork", exact: true });
+  await target.focus();
+  await target.press("Enter");
+  await expect(target).toHaveAttribute("aria-pressed", "true");
+  await page.getByLabel("Artwork layer").selectOption("ground");
+  const tile = page.getByLabel("Project tile");
+  await tile.selectOption("tile:mosaic.png");
+  await expect(page.locator(".scene-tile-swatch")).toHaveCSS("image-rendering", "pixelated");
+  const expectedTilePixel = await page.locator(".scene-tile-swatch").evaluate(async (image) => {
+    await image.decode();
+    const preview = document.createElement("canvas").getContext("2d");
+    preview.drawImage(image, 0, 0);
+    return Array.from(preview.getImageData(4, 4, 1, 1).data);
+  });
+  const canvas = page.getByLabel("Artwork canvas");
+  const readStroke = () =>
+    canvas.evaluate((node) => {
+      const plane = node.parentElement;
+      const viewport = plane.parentElement;
+      const tileSize = plane.offsetWidth / 20;
+      const ctx = node.getContext("2d");
+      return Array.from({ length: 5 }, (_, index) =>
+        Array.from(
+          ctx.getImageData(
+            (index + 2) * tileSize + Math.floor(tileSize / 2) - viewport.scrollLeft,
+            3 * tileSize + Math.floor(tileSize / 2) - viewport.scrollTop,
+            1,
+            1,
+          ).data,
+        ),
+      );
+    });
+  const original = await readStroke();
+  const painted = Array.from({ length: 5 }, () => expectedTilePixel);
+  expect(original).not.toEqual(painted);
+  await stroke(page, 2, 3, 6, 3);
+  await expect.poll(readStroke).toEqual(painted);
+  const saveArtwork = page.getByRole("button", { name: "Save artwork" });
+  await expect(saveArtwork).toBeDisabled();
+  await page.mouse.up();
+  await expect(saveArtwork).toBeEnabled();
+  await canvas.press("Control+z");
+  await expect.poll(readStroke).toEqual(original);
+  await expect(saveArtwork).toBeDisabled();
+  expect(await snapshot(page)).toEqual(baseline);
+
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect(canvas).toBeInViewport();
+  await stroke(page, 2, 3, 6, 3);
+  await page.mouse.up();
+  await expect.poll(readStroke).toEqual(painted);
+  await saveArtwork.click();
+  await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+  const saved = await snapshot(page);
+  const willow = saved.project.scenes.find(({ id }) => id === "willow-bank");
+  const before = baseline.project.scenes.find(({ id }) => id === "willow-bank");
+  expect(willow.tileLayers).toEqual([
+    { ...layers[0], tiles: [{ tile: "tile:mosaic.png", x: 2, y: 3, width: 5, height: 1 }] },
+    layers[1],
+  ]);
+  expect(willow.blockout).toEqual(before.blockout);
+  expect(willow.actors).toEqual(before.actors);
+  expect(willow.actors.map(({ id }) => id)).toEqual(["courier"]);
+
+  await page.reload();
+  await page.getByRole("button", { name: "Open scene" }).click();
+  await target.click();
+  await expect.poll(readStroke).toEqual(painted);
+  await expect(saveArtwork).toBeDisabled();
+  expect(await snapshot(page)).toEqual(saved);
 });
