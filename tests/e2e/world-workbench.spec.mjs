@@ -2578,6 +2578,152 @@ test("exports the last saved workbench scene to a Tiled ZIP and keeps the curren
   ]);
 });
 
+test("samples and erases only the active artwork layer across undo, redo, and reopening", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openWorld(page, workspace);
+  const endpoint = new URL("./api/project/scenes/willow-bank/", page.url()).href;
+  const geometry = await page.request.put(`${endpoint}blockout`, {
+    data: {
+      baseRevision: (await snapshot(page)).revision,
+      blockout: {
+        profile: "top-down",
+        terrain: [{ kind: "blocked", x: 7, y: 5, width: 3, height: 2 }],
+        elements: [{ id: "player-start", kind: "player-spawn", x: 1, y: 2, width: 1, height: 1 }],
+      },
+    },
+  });
+  await expect(geometry).toBeOK();
+  const ground = {
+    id: "ground",
+    name: "Ground",
+    tiles: [{ tile: "floor", x: 1, y: 3, width: 8, height: 1 }],
+  };
+  const upper = {
+    id: "walls",
+    name: "Walls",
+    tiles: [{ tile: "wall", x: 2, y: 3, width: 6, height: 1 }],
+  };
+  await expect(
+    await page.request.put(`${endpoint}artwork`, {
+      data: { baseRevision: (await geometry.json()).revision, layers: [ground, upper] },
+    }),
+  ).toBeOK();
+  const starting = await snapshot(page);
+  const original = starting.project.scenes[0];
+  await page.reload();
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  await page.getByRole("button", { name: "Artwork", exact: true }).click();
+  const layer = page.getByLabel("Artwork layer");
+  const tile = page.getByLabel("Project tile");
+  const canvas = page.getByLabel("Artwork canvas");
+  const saveArtwork = page.getByRole("button", { name: "Save artwork", exact: true });
+  const sample = page.getByRole("button", { name: "Sample tile", exact: true });
+  const erase = page.getByRole("button", { name: "Erase", exact: true });
+  const brush = page.getByRole("button", { name: "Brush", exact: true });
+  const clickCell = async (x) => {
+    const point = await tilePoint(page, x, 3);
+    await page.mouse.click(point.x, point.y);
+  };
+  const brushPixel = () =>
+    page.locator(".scene-tile-swatch").evaluate(async (image) => {
+      await image.decode();
+      const ctx = document.createElement("canvas").getContext("2d");
+      ctx.drawImage(image, 0, 0);
+      return Array.from(ctx.getImageData(4, 4, 1, 1).data);
+    });
+  const rowPixels = () =>
+    canvas.evaluate((node) => {
+      const plane = node.parentElement;
+      const viewport = plane.parentElement;
+      const size = plane.offsetWidth / 20;
+      const ctx = node.getContext("2d");
+      return Array.from({ length: 8 }, (_, index) =>
+        Array.from(
+          ctx.getImageData(
+            (index + 1.5) * size - viewport.scrollLeft,
+            3.5 * size - viewport.scrollTop,
+            1,
+            1,
+          ).data,
+        ),
+      );
+    });
+
+  await layer.selectOption("ground");
+  await clickCell(2);
+  await canvas.press("i");
+  await expect(sample).toHaveAttribute("aria-pressed", "true");
+  await canvas.press("Enter");
+  await expect(tile).toHaveValue("floor");
+  const floor = await brushPixel();
+  await expect(brush).toHaveAttribute("aria-pressed", "true");
+  await expect(saveArtwork).toBeDisabled();
+
+  await layer.selectOption("walls");
+  await sample.click();
+  await clickCell(1);
+  await expect(page.getByText("There’s no tile on the active layer at this cell.")).toBeVisible();
+  await expect(sample).toHaveAttribute("aria-pressed", "true");
+  await expect(tile).toHaveValue("floor");
+  await clickCell(2);
+  await expect(tile).toHaveValue("wall");
+  const wall = await brushPixel();
+  expect(floor).not.toEqual(wall);
+  const originalPixels = [floor, wall, wall, wall, wall, wall, wall, floor];
+  const erasedPixels = [floor, wall, floor, floor, floor, floor, wall, floor];
+  await expect.poll(rowPixels).toEqual(originalPixels);
+  await clickCell(1);
+  await expect.poll(rowPixels).toEqual([wall, ...originalPixels.slice(1)]);
+  await canvas.press("Control+z");
+  await expect(saveArtwork).toBeDisabled();
+
+  await canvas.press("e");
+  await expect(erase).toHaveAttribute("aria-pressed", "true");
+  await stroke(page, 3, 3, 6, 3);
+  await expect.poll(rowPixels).toEqual(erasedPixels);
+  await expect(saveArtwork).toBeDisabled();
+  await page.mouse.up();
+  await expect(saveArtwork).toBeEnabled();
+  await canvas.press("Control+z");
+  await expect.poll(rowPixels).toEqual(originalPixels);
+  await expect(saveArtwork).toBeDisabled();
+  await canvas.press("Control+Shift+z");
+  await expect.poll(rowPixels).toEqual(erasedPixels);
+  expect(await snapshot(page)).toEqual(starting);
+  await saveArtwork.click();
+  await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+
+  await page.reload();
+  await openWillowArtwork(page, "wall");
+  await expect.poll(rowPixels).toEqual(erasedPixels);
+  const reopened = (await snapshot(page)).project.scenes[0];
+  expect(reopened.tileLayers).toEqual([
+    original.tileLayers[0],
+    {
+      ...original.tileLayers[1],
+      tiles: [
+        { tile: "wall", x: 2, y: 3, width: 1, height: 1 },
+        { tile: "wall", x: 7, y: 3, width: 1, height: 1 },
+      ],
+    },
+  ]);
+  expect(reopened.blockout).toEqual(original.blockout);
+  expect(reopened.actors).toEqual(original.actors);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(sample).toBeVisible();
+  expect(
+    await sample.evaluate((button) => {
+      const bounds = button.getBoundingClientRect();
+      const pane = button.closest(".scene-desk").getBoundingClientRect();
+      return bounds.left >= pane.left && bounds.right <= pane.right;
+    }),
+  ).toBe(true);
+});
+
 async function openWillowArtwork(page, tile) {
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
   await page.getByRole("button", { name: "Artwork", exact: true }).click();

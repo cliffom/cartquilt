@@ -36,6 +36,8 @@ See [vision](VISION.md), [architecture](ARCHITECTURE.md), [UX specification](doc
 
 - The R4 GBC Atlas slice accepts a PNG and its matching v1 `.atlas.json` from the same form. The service-backed browser test verifies validation in the form, undo and redo across import, and reopening a painted atlas tile and placed sprite frame with the original blockout and animation metadata intact.
 
+- The R4 artwork correction slice samples tiles from the selected layer and erases from that layer in a single undoable stroke. A service-backed browser test checks the revealed lower-layer pixels during erasing, whole-stroke undo and redo, and persistence with the original lower layer, blockout, and actors intact.
+
 ### R3 scrolling renderer benchmark
 
 Measured the legacy DOM scene and Canvas workbench from `1f9aab1` using the same generated **Scrolling Yard** project and the production Go loader. The scene is 384 × 192 tiles (3,072 × 1,536 px) with 3,072 terrain rectangles. It contains terrain and the tile grid only. Run `npm run benchmark:renderers` from the repository root with Playwright Chromium installed to generate the fixture and print each sample.
