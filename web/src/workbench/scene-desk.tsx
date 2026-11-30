@@ -272,7 +272,14 @@ export function SceneDesk({
       )
         setPlacement((current) => (current?.actorId === edit.actorId ? undefined : current));
       if (err instanceof ActorHistoryConflict && direction) {
-        setBlockedHistory({ direction, edit });
+        // Recovering an unconfirmed removal can replace the pending entry with its inverse.
+        const current = doc.artworkHistory(direction);
+        if (
+          current?.op === "remove-actor" ||
+          current?.op === "restore-actor" ||
+          current?.op === "place-sprite"
+        )
+          setBlockedHistory({ direction, edit: current });
         changed();
       }
     } finally {

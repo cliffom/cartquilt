@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Exit, Point, Scene, Workspace } from "../model.js";
 import { gbcViewportTiles, maxSceneTilesPerAxis, pixelsPerTile } from "../project-constants.js";
-import { loadWorld, RevisionConflict, saveWorldEdit, type WorldEdit } from "./world-service.js";
+import {
+  loadWorld,
+  removeSceneActor,
+  RevisionConflict,
+  saveWorldEdit,
+  type WorldEdit,
+} from "./world-service.js";
 
 export type EditTarget = {
   kind: WorldEdit["action"];
@@ -137,11 +143,24 @@ export function EditDialog({
         break;
       }
     }
+    await write(() => saveWorldEdit(w, target.sceneId, edit));
+  }
+  async function removeActor() {
+    if (
+      !actor ||
+      saving.current ||
+      conflict ||
+      !window.confirm(`Remove ${actor.name} from this scene?`)
+    )
+      return;
+    await write(() => removeSceneActor(w, target.sceneId, actor));
+  }
+  async function write(save: () => Promise<unknown>) {
     saving.current = true;
     setBusy(true);
     setError("");
     try {
-      await saveWorldEdit(w, target.sceneId, edit);
+      await save();
       close(true);
     } catch (err) {
       setError((err as Error).message);
@@ -294,6 +313,11 @@ export function EditDialog({
         )}
         {error && <p role="alert">{error}</p>}
         <div className="world-actions">
+          {actor && target.kind === "artwork" && (
+            <button type="button" onClick={removeActor} disabled={busy || conflict}>
+              Remove actor
+            </button>
+          )}
           <button type="button" onClick={() => close()} disabled={busy}>
             Cancel
           </button>

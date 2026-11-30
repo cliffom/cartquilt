@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -115,8 +116,13 @@ func TestActorHistoryCanReplaySpentRevisions(t *testing.T) {
 		t.Fatalf("remove receipt: %+v, %v", removed, err)
 	}
 	index := 0
-	restore := ArtworkEdit{Op: "restore-actor", ActorRecord: removed.RemovedActor, ActorIndex: &index, HistoryWriteID: "history-restore"}
+	restore := ArtworkEdit{Op: "restore-actor", ActorRecord: removed.RemovedActor, ActorIndex: &index, HistoryWriteID: "history-restore", RemovalWriteID: remove.HistoryWriteID}
 	restoreInput := RestoreArtworkInput{BaseRevision: removed.Revision, Actor: &restore}
+	wrongRecord := restore
+	wrongRecord.ActorRecord = strings.Replace(wrongRecord.ActorRecord, "Courier", "Other", 1)
+	if _, err := RestoreArtwork(created.Path, room.SceneID, RestoreArtworkInput{BaseRevision: removed.Revision, Actor: &wrongRecord}); !errors.Is(err, ErrActorRemovalChanged) {
+		t.Fatalf("restoring a different record from the tracked removal: %v", err)
+	}
 	restored, err := RestoreArtwork(created.Path, room.SceneID, restoreInput)
 	if err != nil || restored.ActorHistoryReplayed || restored.Revision == placed.Revision {
 		t.Fatalf("restore must advance the revision: %+v, %v", restored, err)

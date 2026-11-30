@@ -42,6 +42,7 @@ type ArtworkEdit struct {
 	ActorRecord        string    `json:"actorRecord,omitempty"`
 	ActorIndex         *int      `json:"actorIndex,omitempty"`
 	HistoryWriteID     string    `json:"historyWriteId,omitempty"`
+	RemovalWriteID     string    `json:"removalWriteId,omitempty"`
 	restoreLayers      []TileLayer
 	advanceRevision    bool
 	cancelPendingWrite bool
@@ -389,6 +390,9 @@ type actorHistoryReceipt struct {
 }
 
 const actorInsertionReceiptKey = "actorInsertionReceipt"
+const actorRemovalReceiptsKey = "actorRemovalReceipts"
+
+var ErrActorRemovalChanged = errors.New("A different removal is in effect for this actor. The saved scene was kept.")
 
 func setActorInsertionReceipt(record json.RawMessage, receipt *actorHistoryReceipt) (json.RawMessage, error) {
 	var fields map[string]json.RawMessage
@@ -405,15 +409,47 @@ func setActorInsertionReceipt(record json.RawMessage, receipt *actorHistoryRecei
 	return json.Marshal(fields)
 }
 
-func replayActorHistory(path, sceneID, writeID, operation string) (SceneResult, bool, error) {
+// Keep the last tracked removal for each absent actor, including its opaque undo record.
+// Reinserting the ID retires the receipt because that removal is no longer in effect.
+func setActorRemovalReceipt(fields map[string]json.RawMessage, actorID string, receipt *actorHistoryReceipt) error {
+	raw := fields[actorRemovalReceiptsKey]
+	if actorID == "" || (receipt == nil && len(raw) == 0) {
+		return nil
+	}
+	receipts := make(map[string]actorHistoryReceipt)
+	if len(raw) > 0 {
+		if err := json.Unmarshal(raw, &receipts); err != nil {
+			return err
+		}
+		if receipts == nil {
+			receipts = make(map[string]actorHistoryReceipt)
+		}
+	}
+	if receipt == nil {
+		delete(receipts, actorID)
+	} else {
+		receipts[actorID] = *receipt
+	}
+	if len(receipts) == 0 {
+		delete(fields, actorRemovalReceiptsKey)
+		return nil
+	}
+	var err error
+	fields[actorRemovalReceiptsKey], err = json.Marshal(receipts)
+	return err
+}
+
+func replayActorHistory(path, sceneID string, edit ArtworkEdit, operation string) (SceneResult, bool, error) {
+	writeID := edit.HistoryWriteID
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return SceneResult{}, false, err
 	}
 	var manifest struct {
 		Scenes []struct {
-			ID       string                `json:"id"`
-			Receipts []actorHistoryReceipt `json:"actorHistoryReceipts"`
+			ID       string                         `json:"id"`
+			Receipts []actorHistoryReceipt          `json:"actorHistoryReceipts"`
+			Removals map[string]actorHistoryReceipt `json:"actorRemovalReceipts"`
 			Actors   []struct {
 				Insertion actorHistoryReceipt `json:"actorInsertionReceipt"`
 			} `json:"actors"`
@@ -429,6 +465,10 @@ func replayActorHistory(path, sceneID, writeID, operation string) (SceneResult, 
 		var receipt actorHistoryReceipt
 		if index := slices.IndexFunc(scene.Receipts, func(candidate actorHistoryReceipt) bool { return candidate.ID == writeID }); index >= 0 {
 			receipt = scene.Receipts[index]
+		} else if edit.Op == "remove-actor" {
+			if removal := scene.Removals[edit.ActorID]; removal.ID == writeID {
+				receipt = removal
+			}
 		} else {
 			// An insertion remains recoverable while its actor is live, even after the log rolls over.
 			for _, actor := range scene.Actors {
@@ -451,6 +491,9 @@ func replayActorHistory(path, sceneID, writeID, operation string) (SceneResult, 
 }
 
 func applyArtwork(path, id, revision string, edit ArtworkEdit) (SceneResult, error) {
+	if edit.RemovalWriteID != "" && (edit.Op != "restore-actor" || len(edit.RemovalWriteID) > 64 || !idPattern.MatchString(edit.RemovalWriteID)) {
+		return SceneResult{}, artworkError("provide a valid removal write ID when restoring an actor")
+	}
 	var operation string
 	if edit.HistoryWriteID != "" {
 		if (edit.Op != "place-sprite" && edit.Op != "remove-actor" && edit.Op != "restore-actor") ||
@@ -462,7 +505,7 @@ func applyArtwork(path, id, revision string, edit ArtworkEdit) (SceneResult, err
 			return SceneResult{}, err
 		}
 		operation = fmt.Sprintf("%x", sha256.Sum256(data))
-		if result, found, err := replayActorHistory(path, id, edit.HistoryWriteID, operation); found || err != nil {
+		if result, found, err := replayActorHistory(path, id, edit, operation); found || err != nil {
 			return result, err
 		}
 	}
@@ -490,7 +533,8 @@ func applyArtwork(path, id, revision string, edit ArtworkEdit) (SceneResult, err
 			if err != nil {
 				return nil, "", err
 			}
-			if edit.Op == "remove-actor" {
+			switch edit.Op {
+			case "remove-actor":
 				var previous []json.RawMessage
 				if err := json.Unmarshal(fields["actors"], &previous); err != nil {
 					return nil, "", err
@@ -498,6 +542,39 @@ func applyArtwork(path, id, revision string, edit ArtworkEdit) (SceneResult, err
 				index := slices.IndexFunc(scene.Actors, func(actor Actor) bool { return actor.ID == edit.ActorID })
 				// Keep the record opaque to the browser so unknown numeric fields retain their precision.
 				removedActor = string(previous[index])
+				var receipt *actorHistoryReceipt
+				if operation != "" {
+					receipt = &actorHistoryReceipt{ID: edit.HistoryWriteID, Operation: operation, RemovedActor: removedActor}
+				}
+				if err := setActorRemovalReceipt(fields, edit.ActorID, receipt); err != nil {
+					return nil, "", err
+				}
+			case "place-sprite":
+				if err := setActorRemovalReceipt(fields, edit.ActorID, nil); err != nil {
+					return nil, "", err
+				}
+			case "restore-actor":
+				var actor struct {
+					ID string `json:"id"`
+				}
+				if err := json.Unmarshal([]byte(edit.ActorRecord), &actor); err != nil {
+					return nil, "", err
+				}
+				if edit.RemovalWriteID != "" {
+					var receipts map[string]actorHistoryReceipt
+					if raw := fields[actorRemovalReceiptsKey]; len(raw) > 0 {
+						if err := json.Unmarshal(raw, &receipts); err != nil {
+							return nil, "", err
+						}
+					}
+					receipt := receipts[actor.ID]
+					if receipt.ID != edit.RemovalWriteID || receipt.RemovedActor != edit.ActorRecord {
+						return nil, "", ErrActorRemovalChanged
+					}
+				}
+				if err := setActorRemovalReceipt(fields, actor.ID, nil); err != nil {
+					return nil, "", err
+				}
 			}
 			fields["actors"] = actors
 		default:
@@ -529,7 +606,7 @@ func applyArtwork(path, id, revision string, edit ArtworkEdit) (SceneResult, err
 	})
 	if edit.HistoryWriteID != "" && errors.Is(err, ErrStaleRevision) {
 		// The first request may have committed between the receipt read and the write.
-		if replay, found, replayErr := replayActorHistory(path, id, edit.HistoryWriteID, operation); found || replayErr != nil {
+		if replay, found, replayErr := replayActorHistory(path, id, edit, operation); found || replayErr != nil {
 			return replay, replayErr
 		}
 	}

@@ -21,6 +21,7 @@ type SceneActionInput struct {
 	Blockout               []BlockoutEdit `json:"blockout,omitempty"`
 	Artwork                *ArtworkEdit   `json:"artwork,omitempty"`
 	CancelPendingPlacement bool           `json:"cancelPendingPlacement,omitempty"`
+	CancelPendingRemoval   bool           `json:"cancelPendingRemoval,omitempty"`
 }
 
 func ApplySceneAction(path, id string, input SceneActionInput) (SceneResult, error) {
@@ -31,6 +32,10 @@ func ApplySceneAction(path, id string, input SceneActionInput) (SceneResult, err
 	if input.CancelPendingPlacement &&
 		(input.Action != "artwork" || input.Artwork == nil || input.Artwork.Op != "place-sprite" || input.Artwork.HistoryWriteID == "") {
 		return SceneResult{}, artworkError("provide the pending placement write ID")
+	}
+	if input.CancelPendingRemoval &&
+		(input.Action != "artwork" || input.Artwork == nil || input.Artwork.Op != "remove-actor" || input.Artwork.HistoryWriteID == "") {
+		return SceneResult{}, artworkError("provide the pending removal write ID")
 	}
 	switch input.Action {
 	case "rename":
@@ -54,7 +59,7 @@ func ApplySceneAction(path, id string, input SceneActionInput) (SceneResult, err
 			return SceneResult{}, artworkError("provide an artwork operation")
 		}
 		edit := *input.Artwork
-		edit.cancelPendingWrite = input.CancelPendingPlacement
+		edit.cancelPendingWrite = input.CancelPendingPlacement || input.CancelPendingRemoval
 		return applyArtwork(path, id, input.BaseRevision, edit)
 	case "entrance", "exit", "remove-entrance", "remove-exit":
 		return applyConnectionAction(path, id, input)
@@ -87,6 +92,7 @@ func ApplySceneAction(path, id string, input SceneActionInput) (SceneResult, err
 			fields["world"], _ = json.Marshal(input.World)
 		case "duplicate":
 			delete(fields, "actorHistoryReceipts")
+			delete(fields, actorRemovalReceiptsKey)
 			if raw := fields["actors"]; len(raw) > 0 {
 				var actors []json.RawMessage
 				if err := json.Unmarshal(raw, &actors); err != nil {
