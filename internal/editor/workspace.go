@@ -8,6 +8,7 @@ import (
 	"mime"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -81,7 +82,10 @@ func New(initial *project.Saved, web fs.FS) http.Handler {
 		http.StripPrefix("/projects/"+slug, handler.(sessionProject).handler).ServeHTTP(w, r)
 	}
 	redirectWorkbench := func(w http.ResponseWriter, r *http.Request) {
-		target := strings.TrimSuffix(r.URL.EscapedPath(), "workbench.html")
+		target := "/"
+		if slug := r.PathValue("slug"); slug != "" {
+			target = "/projects/" + url.PathEscape(slug) + "/"
+		}
 		if r.URL.Query().Has("open") {
 			target += "?open"
 		}

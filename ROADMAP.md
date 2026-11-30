@@ -48,6 +48,7 @@ See [vision](VISION.md), [architecture](ARCHITECTURE.md), [UX specification](doc
 
 - The R4 exit audit at `849afe2` passed all 87 browser tests. Service-backed coverage spans project opening and creation, layered tile editing and import, actor placement and removal, draft recovery and a saved Tiled export. It verifies that blockout, actor IDs, and other authored data survive saving and reopening.
 - The cutover serves the real-project workbench at `/` and existing `/projects/{slug}/` URLs. The promoted-route browser test opens Threadvale, saves a blockout, paints two artwork layers, undoes a complete stroke, places a sprite, returns to the same World camera and selection, reopens the bookmark, and validates the Tiled map and referenced assets. Fixture preview remains available in Vite development. Interactive playtest returns in R6.
+- Cutover regressions cover removing scenes and connections through the World inspector, including protection for destinations with incoming exits. The Scene desk creates, edits, and removes blockout markers and guides through the same undo and save path as terrain.
 
 ### R3 scrolling renderer benchmark
 

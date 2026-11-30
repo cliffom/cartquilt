@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { artworkImage, type ArtworkAsset } from "../artwork-model.js";
 import { containsTile, tileArea, traceTiles, type TileArea } from "../grid-geometry.js";
 import type { Point, Scene, SceneLayer } from "../model.js";
@@ -63,6 +63,11 @@ export function SceneViewport({
   const anchor = selectionAnchor?.layerId === tileMove?.layerId ? selectionAnchor?.cell : undefined;
   const [, redraw] = useState(0);
   const images = useRef(new Map<string, HTMLImageElement>());
+  const elements = scene.blockout.elements;
+  const overlay = useMemo(
+    () => ({ ...artwork, blockout: { ...artwork.blockout, elements } }),
+    [artwork, elements],
+  );
   const selectedTile = brush?.target === "tileLayers" ? brush.tile : undefined;
   useEffect(() => {
     const needed = new Set<string>();
@@ -348,12 +353,12 @@ export function SceneViewport({
               if (cell !== undefined) activate(cell);
             }}
           />
-          {(artwork.actors.length > 0 ||
-            artwork.blockout.elements.length > 0 ||
-            artwork.entrances.length > 0 ||
-            artwork.exits.length > 0) && (
+          {(overlay.actors.length > 0 ||
+            overlay.blockout.elements.length > 0 ||
+            overlay.entrances.length > 0 ||
+            overlay.exits.length > 0) && (
             <div className="blockout-overlays" aria-hidden="true">
-              <SceneImage scene={artwork} content="overlay" showTerrain={false} />
+              <SceneImage scene={overlay} content="overlay" showTerrain={false} />
             </div>
           )}
           {spritePreview && (

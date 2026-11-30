@@ -102,7 +102,7 @@ test("composes a layered room, reopens the bookmarked project, and exports throu
 
   await page.goto(bookmark);
   await expect(willow).toBeVisible();
-  await page.goto(`${bookmark}workbench.html?world`);
+  await page.goto(`${bookmark}work%62ench.html?world`);
   await expect(page).toHaveURL(bookmark);
   await open.click();
   await page.getByRole("button", { name: "Artwork", exact: true }).click();
@@ -128,7 +128,12 @@ test("composes a layered room, reopens the bookmarked project, and exports throu
       assets.set(firstgid + asset.id, property(asset, "cartquiltAssetId"));
     }
   }
-  expect(artwork.map((layer) => assets.get(layer.data[cell]))).toEqual(["floor", "rug"]);
+  const exportedCells = ({ data }) =>
+    data.flatMap((gid, index) => (gid ? [{ index, tile: assets.get(gid) }] : []));
+  expect(exportedCells(artwork[0])).toEqual(
+    Array.from({ length: 4 }, (_, offset) => ({ index: cell + offset, tile: "floor" })),
+  );
+  expect(exportedCells(artwork[1])).toEqual([{ index: cell, tile: "rug" }]);
   const actors = tiled.layers.find(({ name }) => name === "Actors").objects;
   expect(actors.map((actor) => property(actor, "cartquiltId"))).toEqual(
     room.actors.map(({ id }) => id),
@@ -268,6 +273,163 @@ test("arranges real scenes and reopens named connections by stable ID", async ({
     ...exit,
     name: "Mill gate",
   });
+});
+
+test("removes saved connections and scenes without breaking incoming links", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace);
+  const map = page.getByLabel("World map canvas");
+  const willow = map.getByRole("button", { name: "Willow Bank", exact: true });
+  const loom = map.getByRole("button", { name: "Loom Yard", exact: true });
+  const inspector = page.getByRole("complementary", { name: "World inspector" });
+  const dialog = page.getByRole("dialog");
+  const createConnection = async (kind, name) => {
+    await inspector.getByRole("button", { name: kind, exact: true }).click();
+    await dialog.getByLabel("Name", { exact: true }).fill(name);
+    await save(dialog);
+  };
+  await loom.click();
+  await createConnection("Add entrance", "West gate");
+  await willow.click();
+  await createConnection("Add exit", "Old gate");
+  const connected = await snapshot(page);
+  const removeConnection = async (name) => {
+    page.once("dialog", (prompt) => prompt.accept());
+    await dialog.getByRole("button", { name, exact: true }).click();
+  };
+  await loom.click();
+  await inspector.getByRole("button", { name: /^West gate/ }).click();
+  await removeConnection("Remove entrance");
+  await expect(dialog.getByRole("alert")).toContainText("Relink or remove this exit");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await inspector.getByRole("button", { name: "Delete scene", exact: true }).click();
+  await dialog.getByRole("button", { name: "Delete scene", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Relink or remove this exit");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  expect(await snapshot(page)).toEqual(connected);
+
+  await willow.click();
+  await inspector.getByRole("button", { name: /^Old gate/ }).click();
+  await removeConnection("Remove exit");
+  await expect(dialog).toBeHidden();
+  await expect(inspector.getByRole("heading", { name: "Willow Bank", exact: true })).toBeFocused();
+  await loom.click();
+  await inspector.getByRole("button", { name: /^West gate/ }).click();
+  await removeConnection("Remove entrance");
+  await expect(dialog).toBeHidden();
+  await page.reload();
+  await loom.click();
+  await expect(inspector.getByRole("button", { name: /^West gate/ })).toHaveCount(0);
+  await inspector.getByRole("button", { name: "Delete scene", exact: true }).click();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(loom).toBeVisible();
+  await inspector.getByRole("button", { name: "Delete scene", exact: true }).click();
+  await dialog.getByRole("button", { name: "Delete scene", exact: true }).click();
+  await expect(loom).toHaveCount(0);
+  await expect(willow).toHaveAttribute("aria-pressed", "true");
+  await expect(inspector.getByRole("heading", { name: "Willow Bank", exact: true })).toBeFocused();
+  await page.reload();
+  await expect(willow).toBeVisible();
+  await expect(loom).toHaveCount(0);
+  const [remaining] = (await snapshot(page)).project.scenes;
+  const { exits, ...expected } = connected.project.scenes[0];
+  expect(remaining).toMatchObject(expected);
+  expect(remaining.exits ?? []).toEqual([]);
+});
+
+test("authors, edits, and removes saved blockout markers and guides", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace);
+  const original = (await snapshot(page)).project.scenes[0];
+  const open = page.getByRole("button", { name: "Open scene", exact: true });
+  await open.click();
+  await page.getByRole("button", { name: "Zoom out", exact: true }).click();
+  await stroke(page, 4, 2, 6, 2);
+  await page.mouse.up();
+  const saveBlockout = page.getByRole("button", { name: "Save blockout", exact: true });
+  const saved = page.getByText("Blockout saved", { exact: true });
+  await saveBlockout.click();
+  await expect(saved).toBeVisible();
+  const terrain = (await snapshot(page)).project.scenes[0].blockout.terrain;
+
+  const profile = page.getByRole("combobox", { name: "Movement profile", exact: true });
+  await profile.selectOption("platformer");
+  const disclosure = page.getByText("Markers and guides", { exact: true });
+  await disclosure.click();
+  const add = page.getByRole("button", { name: "Add marker or guide", exact: true });
+  const dialog = page.getByRole("dialog");
+  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  const redo = page.getByRole("button", { name: "Redo", exact: true });
+  const spawn = page.locator('.scene-desk .blockout-overlays [data-element="player-spawn"]');
+  const guide = page.locator('.scene-desk .blockout-overlays [data-element="patrol"]');
+  await add.press("Enter");
+  await dialog.getByLabel("Tile X").fill("2");
+  await dialog.getByLabel("Tile Y").fill("4");
+  await dialog.getByRole("button", { name: "Add to blockout", exact: true }).click();
+  await expect(spawn).toBeVisible();
+  await add.click();
+  await dialog.getByLabel("Marker or guide type").selectOption("patrol");
+  await dialog.getByLabel("Label", { exact: true }).fill("East patrol");
+  await dialog.getByLabel("Tile X").fill("3");
+  await dialog.getByLabel("Tile Y").fill("5");
+  await dialog.getByLabel("Width (tiles)", { exact: true }).fill("4");
+  await dialog.getByLabel("Height (tiles)", { exact: true }).fill("2");
+  await dialog.getByRole("button", { name: "Add to blockout", exact: true }).click();
+  await expect(guide).toBeVisible();
+  await undo.click();
+  await expect(guide).toHaveCount(0);
+  await expect(spawn).toBeVisible();
+  await redo.click();
+  await expect(guide).toBeVisible();
+  await saveBlockout.click();
+  await expect(saved).toBeVisible();
+  const [spawnRecord, patrol] = (await snapshot(page)).project.scenes[0].blockout.elements;
+  expect(spawnRecord).toMatchObject({ kind: "player-spawn", x: 2, y: 4, width: 1, height: 1 });
+  expect(patrol).toMatchObject({
+    kind: "patrol",
+    label: "East patrol",
+    x: 3,
+    y: 5,
+    width: 4,
+    height: 2,
+  });
+
+  await page.reload();
+  await open.click();
+  await expect(profile).toHaveValue("platformer");
+  await expect(spawn).toBeVisible();
+  await expect(guide).toBeVisible();
+  await disclosure.click();
+  await page.getByRole("button", { name: "East patrol (3, 5)", exact: true }).click();
+  await dialog.getByLabel("Tile X").fill("4");
+  await dialog.getByRole("button", { name: "Apply changes", exact: true }).click();
+  await saveBlockout.click();
+  await expect(saved).toBeVisible();
+  const blockout = (await snapshot(page)).project.scenes[0].blockout;
+  expect(blockout).toEqual({
+    profile: "platformer",
+    terrain,
+    elements: [spawnRecord, { ...patrol, x: 4 }],
+  });
+  await page.getByRole("button", { name: "East patrol (4, 5)", exact: true }).click();
+  await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(add).toBeFocused();
+  await expect(guide).toHaveCount(0);
+  await undo.click();
+  await expect(guide).toBeVisible();
+  await redo.click();
+  await saveBlockout.click();
+  await expect(saved).toBeVisible();
+  await page.reload();
+  await open.click();
+  await expect(spawn).toBeVisible();
+  await expect(guide).toHaveCount(0);
+  const reopened = (await snapshot(page)).project.scenes[0];
+  expect(reopened).toEqual({ ...original, blockout: { ...blockout, elements: [spawnRecord] } });
 });
 
 test("two writers moving the same actor retain the losing draft for explicit reconciliation", async ({
@@ -565,9 +727,11 @@ test("paints a scrolled tile and recovers when the successful save response is l
   await zoom.click();
   await zoom.click();
   await zoom.click();
+  const cameraOffset = () => viewport.evaluate((el) => ({ x: el.scrollLeft, y: el.scrollTop }));
   await viewport.evaluate((el) => el.scrollTo(180, 125));
-  await expect.poll(() => viewport.evaluate((el) => el.scrollLeft)).toBe(180);
-  await expect.poll(() => viewport.evaluate((el) => el.scrollTop)).toBe(125);
+  const scrolled = await cameraOffset();
+  expect(scrolled.x).toBeGreaterThan(0);
+  expect(scrolled.y).toBeGreaterThan(0);
   await stroke(page, 12, 7, 14, 7);
   await page.mouse.up();
   await expect.poll(() => blockoutPixel(page, 13, 7)).toBeGreaterThan(0);
@@ -591,7 +755,7 @@ test("paints a scrolled tile and recovers when the successful save response is l
   expect(await snapshot(page)).toEqual(committed);
   await page.getByRole("button", { name: "World map", exact: true }).click();
   await page.getByRole("button", { name: "Open scene" }).click();
-  await expect.poll(() => viewport.evaluate((el) => el.scrollLeft)).toBe(180);
+  await expect.poll(cameraOffset).toEqual(scrolled);
   await expect.poll(() => blockoutPixel(page, 13, 7)).toBeGreaterThan(0);
 });
 

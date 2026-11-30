@@ -107,8 +107,10 @@ func TestWorkbenchEntryRoutes(t *testing.T) {
 		}
 	}
 	for path, to := range map[string]string{
-		"/workbench.html?world&open":                  "/?open",
-		"/projects/reopen-from-picker/workbench.html": "/projects/reopen-from-picker/",
+		"/workbench.html?world&open":                               "/?open",
+		"/work%62ench.html?world":                                  "/",
+		"/projects/reopen-from-picker/workbench.html":              "/projects/reopen-from-picker/",
+		"/projects/reopen-from-picker/work%62ench.html?world&open": "/projects/reopen-from-picker/?open",
 	} {
 		out := httptest.NewRecorder()
 		handler.ServeHTTP(out, httptest.NewRequest("GET", path, nil))

@@ -26,8 +26,11 @@ export type WorldEdit =
   | { action: "create"; sceneId: string; name: string; width: number; height: number }
   | { action: "rename"; name: string }
   | { action: "position"; world: Point }
+  | { action: "delete" }
   | { action: "entrance"; entrance: Entrance }
   | { action: "exit"; exit: Exit }
+  | { action: "remove-entrance"; entrance: Pick<Entrance, "id"> }
+  | { action: "remove-exit"; exit: Pick<Exit, "id"> }
   | { action: "artwork"; artwork: { op: "move-actor"; actorId: string; position: Point } };
 
 export class RevisionConflict extends Error {}
@@ -185,7 +188,13 @@ export async function saveWorldEdit(w: Workspace, sceneId: string | undefined, e
     }
     w.selected = result.sceneId;
   } else if (sceneId) {
-    const kind = action === "entrance" || action === "exit" ? "connection" : action;
+    const kind =
+      action === "entrance" ||
+      action === "exit" ||
+      action === "remove-entrance" ||
+      action === "remove-exit"
+        ? "connection"
+        : action;
     const document = w.documentFor(sceneId);
     const actorId = edit.action === "artwork" ? edit.artwork.actorId : undefined;
     const previousActor = document.baseline.actors.find(({ id }) => id === actorId);

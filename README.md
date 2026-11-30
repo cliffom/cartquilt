@@ -31,12 +31,16 @@ go run ./cmd/cartquilt -project examples/threadvale/project.json
 3. Select the destination scene and choose **Add entrance** in the Inspector. Select the source scene and choose **Add exit** to set its trigger rectangle and destination entrance. Choose a named connection in the Inspector to edit its source trigger.
 4. Double-click a card or choose **Open scene**. **World map** returns to the same camera and selected scene.
 
+To remove a connection, open its entrance or exit in the Inspector and choose **Remove**. Use **Delete scene** to remove the selected scene. Relink or remove incoming exits before removing an entrance or scene they reference.
+
 ## Block out and dress a room
 
 1. Choose **Blockout**, select a terrain type, and drag across the grid. Choose **Save blockout** to write the geometry.
 2. Choose **Artwork** and **Add artwork layer**. Select a **Project tile** and paint it on the grid. Add a second layer for decoration. **Raise layer**, **Lower layer**, **Show layer**, **Hide layer**, and **Delete layer** act on the selected layer, including saved hidden layers.
 3. Choose **Sample tile** or **Erase** to correct the active layer. With **Select and move**, drag a selection rectangle, then drag inside it to move the tiles. Painted cells on that layer block an overlapping drop unless they are part of the selection. Choose **Save artwork**.
 4. Choose **Sprites**, select **Courier**, and click the canvas to preview its position. Choose **Save sprite** to place the actor. Select an existing actor in the Inspector to edit its pixel coordinates or remove it.
+
+In **Blockout**, choose a **Movement profile** and expand **Markers and guides** to place player spawns, checkpoints, and rectangular guides. Select a saved marker or guide from the list to edit or remove it. These changes use the same Undo and **Save blockout** controls as terrain edits.
 
 The Canvas uses 8×8-pixel tiles. Use the zoom buttons or **Fit scene** to adjust the view. Arrow keys select a cell and Enter applies the current tool. A completed paint or erase stroke, artwork move, layer action, or sprite placement is one Undo step. Blockout and artwork drafts stay in the current tab when switching desks, and failed saves preserve them. When another writer changes the same layer, the workbench shows the saved and draft versions for comparison.
 

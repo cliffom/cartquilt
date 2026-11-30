@@ -20,6 +20,7 @@ import {
   movementProfiles,
   terrainKinds,
   type Blockout,
+  type BlockoutElementEdit,
 } from "./blockout-model.js";
 import {
   maxSceneTilesPerAxis,
@@ -651,8 +652,44 @@ export class SceneDocument {
     const { blockout, width, height } = this.scene;
     const next = paintBlockout(blockout, width, height, stroke, brush);
     if (next === blockout) return;
+    this.changeBlockout(next);
+  }
+  editBlockoutElement(edit: BlockoutElementEdit) {
+    const { blockout, width, height } = this.scene;
+    const { elements } = blockout;
+    let next: Blockout;
+    if (edit.op === "profile") {
+      next = { ...blockout, profile: edit.profile };
+    } else {
+      const existing = edit.id
+        ? elements.find(({ id }) => id === edit.id)
+        : edit.op === "place" && edit.kind === "player-spawn"
+          ? elements.find(({ kind }) => kind === "player-spawn")
+          : undefined;
+      if (edit.id && !existing) throw Error("This marker or guide no longer exists.");
+      if (edit.op === "remove") {
+        next = { ...blockout, elements: elements.filter((element) => element !== existing) };
+      } else {
+        const element = {
+          id: existing?.id ?? `element-${crypto.randomUUID()}`,
+          kind: edit.kind,
+          ...edit.area,
+          label: edit.label === undefined ? existing?.label : edit.label.trim() || undefined,
+        };
+        next = {
+          ...blockout,
+          elements: existing
+            ? elements.map((entry) => (entry === existing ? element : entry))
+            : [...elements, element],
+        };
+      }
+    }
+    const validated = decodeBlockout(next, width, height);
+    if (!sameSceneLayer(blockout, validated)) this.changeBlockout(validated);
+  }
+  private changeBlockout(next: Blockout) {
     this.branchHistory();
-    this.recordHistory({ blockoutDraft: blockout });
+    this.recordHistory({ blockoutDraft: this.scene.blockout });
     this.group = undefined;
     this.scene = { ...this.scene, blockout: next };
     this.trimBlockoutHistory();

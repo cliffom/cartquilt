@@ -75,6 +75,7 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 .scene-export { color: var(--muted); }
 :is(.scene-export, .scene-layer-order) button[aria-disabled="true"] { opacity: 0.6; cursor: default; }
 .scene-brush select,
+.blockout-controls select,
 .scene-comparison-controls select {
   min-inline-size: 0;
   max-inline-size: 100%;
@@ -84,6 +85,10 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   border: 1px solid var(--border);
   border-radius: 4px;
 }
+.blockout-elements { min-inline-size: 0; }
+.blockout-elements summary { cursor: pointer; }
+.blockout-elements ul { max-height: 96px; overflow: auto; margin: 4px 0; padding-inline-start: 16px; }
+.blockout-elements li button { text-align: left; overflow-wrap: anywhere; }
 .scene-coordinates { margin-inline-start: auto; color: var(--muted); }
 .blockout-viewport {
   flex: 1;

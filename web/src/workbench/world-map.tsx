@@ -165,7 +165,7 @@ export function WorldMap({
   return (
     <div className="world-map-pane">
       <div className="world-toolbar">
-        <h2>World map</h2>
+        <h2 tabIndex={-1}>World map</h2>
         <button type="button" onClick={() => zoom(0.8)} aria-label="Zoom out">
           −
         </button>

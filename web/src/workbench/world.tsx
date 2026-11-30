@@ -24,6 +24,7 @@ export function WorldWorkbench() {
   const sceneHeading = useRef<HTMLHeadingElement>(null);
   const draftHeading = useRef<HTMLHeadingElement>(null);
   const mapArea = useRef<HTMLDivElement>(null);
+  const inspectorHeading = useRef<HTMLHeadingElement>(null);
   const returnFocus = useRef<HTMLElement | null>(undefined);
   useEffect(() => {
     if (target || returnFocus.current === undefined) return;
@@ -31,7 +32,11 @@ export function WorldWorkbench() {
     const frame = requestAnimationFrame(() => {
       const trigger = returnFocus.current;
       returnFocus.current = undefined;
-      const focus = trigger?.isConnected ? trigger : sceneHeading.current;
+      const focus = trigger?.isConnected
+        ? trigger
+        : (sceneHeading.current ??
+          inspectorHeading.current ??
+          mapArea.current?.querySelector("h2"));
       focus?.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(frame);
@@ -79,6 +84,7 @@ export function WorldWorkbench() {
   function close(saved = false) {
     setTarget(undefined);
     if (saved) setStatus("Changes saved");
+    if (saved && target?.kind === "delete") returnFocus.current = null;
     if (saved && w && target?.kind === "create") {
       returnFocus.current = undefined;
       w.selected = target.sceneId;
@@ -221,7 +227,9 @@ export function WorldWorkbench() {
             <aside className="world-inspector" aria-label="World inspector" inert={savingScene}>
               {scene && (
                 <>
-                  <h2>{scene.name}</h2>
+                  <h2 ref={inspectorHeading} tabIndex={-1}>
+                    {scene.name}
+                  </h2>
                   <p>
                     {scene.width} × {scene.height} tiles · World ({scene.world.x}, {scene.world.y})
                   </p>
@@ -236,6 +244,9 @@ export function WorldWorkbench() {
                     </button>
                     <button type="button" onClick={() => editCurrent("position")}>
                       Move scene
+                    </button>
+                    <button type="button" onClick={() => editCurrent("delete")}>
+                      Delete scene
                     </button>
                   </div>
                   <h3>Entrances</h3>
