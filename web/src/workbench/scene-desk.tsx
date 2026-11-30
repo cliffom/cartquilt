@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState, type Ref } from "react";
 import { ArrowLeft, Eraser, Paintbrush, Redo2, Save, Undo2 } from "lucide-react";
 import { artworkImage, loadArtworkAssets, type ArtworkAsset } from "../artwork-model.js";
+import { fitsScene } from "../artwork-preview.js";
 import { isKeyOf, terrainKinds, type TerrainKind } from "../blockout-model.js";
-import type { Scene, SceneLayer, Workspace } from "../model.js";
+import type { HistoryDirection, Point, Scene, SceneLayer, Workspace } from "../model.js";
+import { pixelsPerTile } from "../project-constants.js";
 import type { Stroke } from "./blockout-renderer.js";
 import { SceneViewport, type StrokeState } from "./scene-viewport.js";
 import { SceneImage } from "./world-map.js";
-import { SceneLayerConflict, saveSceneLayer } from "./world-service.js";
+import { SceneLayerConflict, saveSceneActorEdit, saveSceneLayer } from "./world-service.js";
+
+type SceneTarget = SceneLayer | "sprites";
 
 export function SceneDesk({
   workspace,
@@ -31,13 +35,17 @@ export function SceneDesk({
   const [terrain, setTerrain] = useState<TerrainKind>("blocked");
   const [erase, setErase] = useState(false);
   const [error, setError] = useState("");
-  const [target, setTarget] = useState<SceneLayer>("blockout");
-  const [saved, setSaved] = useState<SceneLayer>();
+  const [target, setTarget] = useState<SceneTarget>("blockout");
+  const [saved, setSaved] = useState<SceneTarget>();
   const [conflict, setConflict] = useState<{ scene: Scene; target: SceneLayer }>();
   const [assets, setAssets] = useState<ArtworkAsset[]>();
   const [assetError, setAssetError] = useState("");
   const [tile, setTile] = useState("");
-  const label = target === "blockout" ? "blockout" : "artwork";
+  const [spriteId, setSpriteId] = useState("");
+  const [placement, setPlacement] = useState<Point>();
+  const sprite = assets?.find((asset) => asset.kind === "sprite" && asset.id === spriteId);
+  const spritePreview = sprite && placement ? { asset: sprite, point: placement } : undefined;
+  const label = target === "blockout" ? "blockout" : target === "sprites" ? "sprite" : "artwork";
   const selectedLayer = workspace.tileLayerSelections.get(sceneId);
   const layer =
     doc.scene.tileLayers.find((item) => item.id === selectedLayer && !item.hidden) ??
@@ -45,7 +53,7 @@ export function SceneDesk({
   const brush =
     target === "blockout"
       ? { target, terrain: erase ? ("erase" as const) : terrain }
-      : layer && tile
+      : target === "tileLayers" && layer && tile
         ? { target, layerId: layer.id, tile }
         : undefined;
   const activeStroke = useRef(false);
@@ -53,18 +61,21 @@ export function SceneDesk({
   const inFlight = useRef(false);
 
   useEffect(() => {
-    if (target !== "tileLayers" || assets) return;
+    if (target === "blockout" || assets) return;
     const controller = new AbortController();
     setAssetError("");
     void loadArtworkAssets(controller.signal)
       .then((result) => {
-        if (!controller.signal.aborted) setAssets(result.filter((asset) => asset.kind === "tile"));
+        if (!controller.signal.aborted) setAssets(result);
       })
       .catch((err: Error) => {
         if (!controller.signal.aborted) setAssetError(err.message);
       });
     return () => controller.abort();
   }, [target, assets]);
+
+  const tileAssets = assets?.filter((asset) => asset.kind === "tile");
+  const spriteAssets = assets?.filter((asset) => asset.kind === "sprite");
 
   function addLayer() {
     if (inFlight.current || activeStroke.current) return;
@@ -89,8 +100,50 @@ export function SceneDesk({
       return false;
     }
   }
-  function history(direction: "undo" | "redo") {
+  function selectSpritePosition(point: Point) {
+    if (inFlight.current || !sprite) return;
+    if (!fitsScene(sprite, point, doc.scene)) {
+      setError("The sprite needs room for its full image inside the scene.");
+      return;
+    }
+    setError("");
+    setPlacement(point);
+  }
+  function cancelPlacement() {
+    if (inFlight.current) return;
+    setPlacement(undefined);
+    setError("");
+  }
+  async function changeActor(
+    edit: Parameters<typeof saveSceneActorEdit>[2],
+    direction?: HistoryDirection,
+  ) {
+    inFlight.current = true;
+    setSaving(true);
+    setError("");
+    try {
+      await saveSceneActorEdit(workspace, sceneId, edit, direction);
+      setSaved("sprites");
+      if (edit.op === "place-sprite") setPlacement(undefined);
+      changed();
+    } catch (err) {
+      setError(`Could not ${direction ?? "save sprite"}. ${(err as Error).message}`);
+    } finally {
+      inFlight.current = false;
+      setSaving(false);
+    }
+  }
+  function history(direction: HistoryDirection) {
     if (inFlight.current || activeStroke.current) return;
+    if (target === "sprites" && spritePreview) {
+      if (direction === "undo") cancelPlacement();
+      return;
+    }
+    const edit = doc.artworkHistory(direction);
+    if (edit?.op === "remove-actor" || edit?.op === "restore-actor") {
+      void changeActor(edit, direction);
+      return;
+    }
     doc.restoreDraft(direction);
     setError("");
     changed();
@@ -99,6 +152,15 @@ export function SceneDesk({
     if (inFlight.current) return;
     if (activeStroke.current) {
       saveAfterStroke.current = true;
+      return;
+    }
+    if (target === "sprites") {
+      if (spritePreview)
+        await changeActor({
+          op: "place-sprite",
+          sprite: spritePreview.asset.id,
+          area: { ...spritePreview.point, width: 1, height: 1 },
+        });
       return;
     }
     if (!doc.hasLayerChanges(target)) return;
@@ -138,7 +200,15 @@ export function SceneDesk({
           e.preventDefault();
           if (key === "s") void save();
           else history(key === "y" || e.shiftKey ? "redo" : "undo");
-        } else if (!e.metaKey && !e.ctrlKey && !e.altKey && (key === "b" || key === "e")) {
+        } else if (key === "escape" && target === "sprites") {
+          cancelPlacement();
+        } else if (
+          target === "blockout" &&
+          !e.metaKey &&
+          !e.ctrlKey &&
+          !e.altKey &&
+          (key === "b" || key === "e")
+        ) {
           setErase(key === "e");
         }
       }}
@@ -154,7 +224,12 @@ export function SceneDesk({
         <button
           type="button"
           onClick={() => history("undo")}
-          disabled={saving || !doc.hasDraftHistory("undo")}
+          disabled={
+            saving ||
+            (!(target === "sprites" && spritePreview) &&
+              !doc.hasDraftHistory("undo") &&
+              !doc.artworkHistory("undo"))
+          }
           title="Undo (Ctrl/⌘+Z)"
         >
           <Undo2 size={14} />
@@ -163,7 +238,11 @@ export function SceneDesk({
         <button
           type="button"
           onClick={() => history("redo")}
-          disabled={saving || !doc.hasDraftHistory("redo")}
+          disabled={
+            saving ||
+            (target === "sprites" && !!spritePreview) ||
+            (!doc.hasDraftHistory("redo") && !doc.artworkHistory("redo"))
+          }
           title="Redo (Ctrl/⌘+Shift+Z)"
         >
           <Redo2 size={14} />
@@ -173,7 +252,9 @@ export function SceneDesk({
           type="button"
           className="world-primary"
           onClick={save}
-          disabled={saving || !doc.hasLayerChanges(target)}
+          disabled={
+            saving || (target === "sprites" ? !spritePreview : !doc.hasLayerChanges(target))
+          }
           title="Save (Ctrl/⌘+S)"
         >
           <Save size={14} />
@@ -200,6 +281,16 @@ export function SceneDesk({
           }}
         >
           Artwork
+        </button>
+        <button
+          type="button"
+          aria-pressed={target === "sprites"}
+          disabled={saving}
+          onClick={() => {
+            if (!activeStroke.current) setTarget("sprites");
+          }}
+        >
+          Sprites
         </button>
       </fieldset>
       {target === "blockout" ? (
@@ -243,7 +334,7 @@ export function SceneDesk({
             </select>
           </div>
         </div>
-      ) : (
+      ) : target === "tileLayers" ? (
         <div className="world-toolbar scene-brush">
           <div className="scene-terrain">
             <label htmlFor="scene-artwork-layer">Artwork layer</label>
@@ -272,13 +363,13 @@ export function SceneDesk({
             <select
               id="scene-project-tile"
               value={tile}
-              disabled={saving || !assets?.length}
+              disabled={saving || !tileAssets?.length}
               onChange={(event) => setTile(event.currentTarget.value)}
             >
               <option value="">
                 {assetError ? "Tiles unavailable" : assets ? "Choose tile" : "Loading tiles…"}
               </option>
-              {assets?.map((asset) => (
+              {tileAssets?.map((asset) => (
                 <option key={asset.id} value={asset.id}>
                   {asset.name}
                 </option>
@@ -288,30 +379,79 @@ export function SceneDesk({
           </div>
           {assetError && <span role="alert">{assetError}</span>}
         </div>
+      ) : (
+        <div className="world-toolbar scene-brush">
+          <div className="scene-terrain">
+            <label htmlFor="scene-project-sprite">Project sprite</label>
+            <select
+              id="scene-project-sprite"
+              value={spriteId}
+              disabled={saving || !spriteAssets?.length}
+              onChange={(event) => {
+                setSpriteId(event.currentTarget.value);
+                cancelPlacement();
+              }}
+            >
+              <option value="">
+                {assetError ? "Sprites unavailable" : assets ? "Choose sprite" : "Loading sprites…"}
+              </option>
+              {spriteAssets?.map((asset) => (
+                <option key={asset.id} value={asset.id}>
+                  {asset.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          {spritePreview && (
+            <button type="button" disabled={saving} onClick={cancelPlacement}>
+              Cancel preview
+            </button>
+          )}
+          {assetError && <span role="alert">{assetError}</span>}
+        </div>
       )}
       <SceneViewport
         scene={doc.scene}
         artwork={doc.baseline}
         camera={workspace.viewportCamera}
         brush={brush}
-        target={target}
+        target={target === "sprites" ? "tileLayers" : target}
         disabled={saving}
         commit={commit}
         onStrokeStateChange={strokeStateChanged}
+        placeSprite={target === "sprites" ? selectSpritePosition : undefined}
+        spritePreview={target === "sprites" ? spritePreview : undefined}
       />
       <div className="scene-feedback">
-        <span role="status" className={doc.hasLayerChanges(target) ? "scene-draft" : undefined}>
+        <span
+          role="status"
+          className={
+            (target === "sprites" ? spritePreview : doc.hasLayerChanges(target))
+              ? "scene-draft"
+              : undefined
+          }
+        >
           {saving
             ? `Saving ${label}…`
-            : doc.layerDirty(target)
-              ? `Unsaved ${label}`
-              : doc.pendingLayers[target]
-                ? "Save outcome unconfirmed"
+            : target === "sprites"
+              ? spritePreview
+                ? `Sprite preview at (${spritePreview.point.x * pixelsPerTile}, ${spritePreview.point.y * pixelsPerTile}) px`
                 : saved === target
-                  ? `${target === "blockout" ? "Blockout" : "Artwork"} saved`
-                  : `${target === "blockout" ? "Blockout" : "Artwork"} up to date`}
+                  ? "Sprite edits saved"
+                  : ""
+              : doc.layerDirty(target)
+                ? `Unsaved ${label}`
+                : doc.pendingLayers[target]
+                  ? "Save outcome unconfirmed"
+                  : saved === target
+                    ? `${target === "blockout" ? "Blockout" : "Artwork"} saved`
+                    : `${target === "blockout" ? "Blockout" : "Artwork"} up to date`}
         </span>
-        <span id="blockout-keys">Arrow keys select a tile. Enter applies the brush.</span>
+        <span id="blockout-keys">
+          {target === "sprites"
+            ? "Click or use arrow keys and Enter to preview a position."
+            : "Arrow keys select a tile. Enter applies the brush."}
+        </span>
         {error && <p role="alert">{error}</p>}
         {conflict?.target === target && (
           <SceneConflictComparison saved={conflict.scene} draft={doc.scene} target={target} />

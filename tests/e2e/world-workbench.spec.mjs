@@ -975,6 +975,110 @@ test("paints and undoes a project tile stroke without changing saved blockout or
   expect(await snapshot(page)).toEqual(saved);
 });
 
+test("places a project sprite on a zoomed and scrolled scene and undoes just that actor", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await openWorld(page, workspace);
+  const sprites = join(workspace.folder, "threadvale", "assets", "sprites");
+  await mkdir(sprites, { recursive: true });
+  await cp(
+    fileURLToPath(new URL("../../web/static/starter/courier.png", import.meta.url)),
+    join(sprites, "scout.png"),
+  );
+  const sceneURL = new URL("./api/project/scenes/willow-bank/", page.url()).href;
+  const blockout = {
+    profile: "top-down",
+    terrain: [{ kind: "blocked", x: 1, y: 2, width: 10, height: 2 }],
+  };
+  const geometry = await page.request.put(`${sceneURL}blockout`, {
+    data: { baseRevision: (await snapshot(page)).revision, blockout },
+  });
+  await expect(geometry).toBeOK();
+  const layers = [
+    { id: "ground", name: "Ground", tiles: [{ tile: "floor", x: 1, y: 2, width: 10, height: 2 }] },
+    { id: "details", name: "Details", tiles: [{ tile: "rug", x: 2, y: 3, width: 2, height: 1 }] },
+  ];
+  await expect(
+    await page.request.put(`${sceneURL}artwork`, {
+      data: { baseRevision: (await geometry.json()).revision, layers },
+    }),
+  ).toBeOK();
+  const readScene = async () =>
+    (await snapshot(page)).project.scenes.find(({ id }) => id === "willow-bank");
+  const before = await readScene();
+  expect(before.actors.map(({ id }) => id)).toEqual(["courier"]);
+
+  await page.reload();
+  await page.getByRole("button", { name: "Open scene" }).click();
+  const spritesTarget = page.getByRole("button", { name: "Sprites", exact: true });
+  await spritesTarget.press("Enter");
+  await expect(spritesTarget).toHaveAttribute("aria-pressed", "true");
+  await page.getByLabel("Project sprite").selectOption("sprite:scout.png");
+  const viewport = page.locator(".blockout-viewport");
+  const zoom = page.getByRole("button", { name: "Zoom in" });
+  await zoom.click();
+  await zoom.click();
+  await zoom.click();
+  await viewport.evaluate((node) => node.scrollTo(180, 125));
+  await expect
+    .poll(() => viewport.evaluate((node) => [node.scrollLeft, node.scrollTop]))
+    .toEqual([180, 125]);
+
+  const canvas = page.getByLabel("Sprite canvas");
+  const save = page.getByRole("button", { name: "Save sprite" });
+  const preview = viewport.locator(".scene-sprite-preview");
+  const actorImage = (id) => viewport.locator(`[data-actor="${id}"]`);
+  const place = async (x, y) => {
+    const point = await tilePoint(page, x, y);
+    await page.mouse.click(point.x, point.y);
+  };
+  await place(12, 7);
+  await expect(canvas).toBeFocused();
+  await expect(preview).toBeVisible();
+  await expect(preview).toHaveCSS("image-rendering", "pixelated");
+  expect(await preview.evaluate((image) => image.decode().then(() => image.naturalWidth))).toBe(12);
+  await expect(page.getByText("Sprite preview at (96, 56) px")).toBeVisible();
+  expect(await readScene()).toEqual(before);
+  await save.click();
+  await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+  const first = (await readScene()).actors[1];
+  expect(first).toMatchObject({ sprite: "sprite:scout.png", x: 96, y: 56 });
+  expect(first.id).toBeTruthy();
+  expect(first.id).not.toBe(before.actors[0].id);
+  await expect(actorImage(first.id)).toBeVisible();
+
+  await canvas.press("Control+z");
+  await expect(actorImage(first.id)).toHaveCount(0);
+  await expect(actorImage("courier")).toBeVisible();
+  expect(await readScene()).toEqual(before);
+  await canvas.press("Control+Shift+z");
+  await expect(actorImage(first.id)).toBeVisible();
+  expect((await readScene()).actors).toEqual([...before.actors, first]);
+  await canvas.press("Control+z");
+  await expect(actorImage(first.id)).toHaveCount(0);
+
+  await canvas.press("ArrowRight");
+  await canvas.press("Enter");
+  await expect(page.getByText("Sprite preview at (104, 56) px")).toBeVisible();
+  await save.click();
+  await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+  const second = (await readScene()).actors[1];
+  expect(second).toMatchObject({ sprite: "sprite:scout.png", x: 104, y: 56 });
+  expect(second.id).toBeTruthy();
+  expect(second.id).not.toBe(first.id);
+  expect(second.id).not.toBe(before.actors[0].id);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await page.getByRole("button", { name: "Open scene" }).click();
+  await expect(actorImage(second.id)).toBeVisible();
+  await expect(actorImage(second.id)).toHaveCSS("image-rendering", "pixelated");
+  await expect(page.getByRole("button", { name: /scout.*\(104, 56\) px/i })).toBeVisible();
+  expect(await readScene()).toEqual({ ...before, actors: [...before.actors, second] });
+});
+
 async function openWillowArtwork(page, tile) {
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
   await page.getByRole("button", { name: "Artwork", exact: true }).click();

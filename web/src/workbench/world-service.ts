@@ -1,9 +1,11 @@
+import type { ArtworkEdit } from "../artwork-model.js";
 import {
   decode,
   sameSceneLayer,
   Workspace,
   type Entrance,
   type Exit,
+  type HistoryDirection,
   type Point,
   type Scene,
   type SceneLayer,
@@ -28,30 +30,34 @@ export type WorldEdit =
 
 export class RevisionConflict extends Error {}
 
-export async function saveWorldEdit(w: Workspace, sceneId: string | undefined, edit: WorldEdit) {
-  const { action, ...fields } = edit;
-  const create = action === "create";
-  if (!create && !sceneId) throw Error("Select a scene first.");
-  const response = await fetch(
-    create
-      ? "./api/project/scenes"
-      : `./api/project/scenes/${encodeURIComponent(sceneId ?? "")}/actions`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        baseRevision: w.snapshot.revision,
-        ...fields,
-        ...(create ? {} : { action }),
-      }),
-    },
-  );
+async function writeWorldEdit(path: string, body: object, method = "POST") {
+  const response = await fetch(path, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
   if (response.headers.get("Cartquilt-Conflict") === "stale-revision")
     throw new RevisionConflict(
       "Another writer saved this project. Your entries are still here. Review the latest saved values before saving again.",
     );
   if (!response.ok) throw Error((await response.text()).trim());
-  const result = await response.json();
+  return response.json();
+}
+
+export async function saveWorldEdit(w: Workspace, sceneId: string | undefined, edit: WorldEdit) {
+  const { action, ...fields } = edit;
+  const create = action === "create";
+  if (!create && !sceneId) throw Error("Select a scene first.");
+  const result = await writeWorldEdit(
+    create
+      ? "./api/project/scenes"
+      : `./api/project/scenes/${encodeURIComponent(sceneId ?? "")}/actions`,
+    {
+      baseRevision: w.snapshot.revision,
+      ...fields,
+      ...(create ? {} : { action }),
+    },
+  );
   const next = decode(result);
   if (create) {
     if (
@@ -80,6 +86,28 @@ export async function saveWorldEdit(w: Workspace, sceneId: string | undefined, e
     if (edit.action === "position")
       w.positions.set(sceneId, { ...w.documentFor(sceneId).scene.world });
   }
+}
+
+export async function saveSceneActorEdit(
+  w: Workspace,
+  sceneId: string,
+  edit: Extract<ArtworkEdit, { op: "place-sprite" | "remove-actor" | "restore-actor" }>,
+  direction?: HistoryDirection,
+) {
+  const doc = w.documentFor(sceneId);
+  const baseRevision = w.snapshot.revision;
+  const path = `./api/project/scenes/${encodeURIComponent(sceneId)}`;
+  const capture = doc.captureArtworkInverse(edit);
+  const result =
+    edit.op === "restore-actor"
+      ? await writeWorldEdit(`${path}/artwork`, { baseRevision, actor: edit }, "PUT")
+      : await writeWorldEdit(`${path}/actions`, { baseRevision, action: "artwork", artwork: edit });
+  w.acceptSceneAction(decode(result), sceneId, "artwork", edit);
+  const inverse = capture(
+    typeof result.removedActor === "string" ? result.removedActor : undefined,
+  );
+  if (direction) doc.acceptArtworkHistory(direction, inverse);
+  else doc.beginArtworkEdit()(inverse);
 }
 
 export class SceneLayerConflict extends RevisionConflict {

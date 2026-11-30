@@ -123,6 +123,7 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 .detached-blockouts .world-actions { margin-block: 4px 8px; }
 
 .scene-tile-swatch { width: 24px; height: 24px; image-rendering: pixelated; }
+.scene-sprite-preview { position: absolute; pointer-events: none; image-rendering: pixelated; outline: 1px dashed var(--accent); opacity: 0.8; }
 .blockout-overlays { position: absolute; inset: 0; pointer-events: none; }
 .blockout-overlays .world-image-frame { position: absolute; inset: 0; }
 .blockout-overlays :is(.world-image, .world-image-frame) { background: transparent; }
