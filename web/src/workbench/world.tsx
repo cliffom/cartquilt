@@ -80,7 +80,18 @@ export function WorldWorkbench() {
   const sceneHeading = useRef<HTMLHeadingElement>(null);
   const draftHeading = useRef<HTMLHeadingElement>(null);
   const mapArea = useRef<HTMLDivElement>(null);
-  const returnFocus = useRef<HTMLElement | null>(null);
+  const returnFocus = useRef<HTMLElement | null>(undefined);
+  useEffect(() => {
+    if (target || returnFocus.current === undefined) return;
+    // Resolve the focus target after React has removed the modal and any deleted actor button.
+    const frame = requestAnimationFrame(() => {
+      const trigger = returnFocus.current;
+      returnFocus.current = undefined;
+      const focus = trigger?.isConnected ? trigger : sceneHeading.current;
+      focus?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [target]);
   useEffect(() => {
     let active = true;
     async function start() {
@@ -122,15 +133,12 @@ export function WorldWorkbench() {
     setTarget(undefined);
     if (saved) setStatus("Changes saved");
     if (saved && w && target?.kind === "create") {
+      returnFocus.current = undefined;
       w.selected = target.sceneId;
       w.desk = "world";
       setRevealScene(target.sceneId);
       return;
     }
-    requestAnimationFrame(() => {
-      const focus = returnFocus.current?.isConnected ? returnFocus.current : sceneHeading.current;
-      focus?.focus({ preventScroll: true });
-    });
   }
   const scenes = w?.snapshot.project.scenes ?? [];
   const scene = scenes.find((s) => s.id === w?.selected);
