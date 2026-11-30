@@ -198,18 +198,12 @@ export async function saveSceneActorEdit(
         !resolvePending &&
         initialPlacement &&
         (err instanceof RevisionConflict || err instanceof RejectedWorldWrite);
-      doc.finishSpritePlacement(
-        edit,
-        rejected || retryPlacement ? "rejected" : "unconfirmed",
-        initialPlacement,
-      );
+      if (rejected || retryPlacement) doc.finishSpritePlacement(edit);
       if (retryPlacement) return saveSceneActorEdit(w, sceneId, edit);
     } else if (!resolvePending && err instanceof RevisionConflict)
       doc.pendingActorHistory.delete(edit);
     throw err;
   }
-  if (edit.op === "place-sprite" && initialPlacement)
-    doc.finishSpritePlacement(edit, "unconfirmed", true);
   const next = decode(result);
   if (result.actorHistoryCanceled === true && edit.op !== "remove-actor") {
     const scene = w.compatibleSceneIn(next, sceneId);
@@ -220,8 +214,12 @@ export async function saveSceneActorEdit(
       throw new ActorHistoryConflict(
         "An actor with this ID is saved without a matching write receipt. Its saved record was kept.",
       );
-    if (edit.op === "place-sprite") doc.finishSpritePlacement(edit, "rejected", false);
-    else doc.skipActorHistory(direction ?? "redo", edit);
+    if (edit.op === "place-sprite") {
+      doc.finishSpritePlacement(edit);
+      if (!cancelPlacement) return saveSceneActorEdit(w, sceneId, edit);
+    } else {
+      doc.skipActorHistory(direction ?? "redo", edit);
+    }
     return "saved";
   }
   let recoveredActor: Actor | undefined;
@@ -251,7 +249,7 @@ export async function saveSceneActorEdit(
     const actor = recoveredActor ?? doc.baseline.actors.find(({ id }) => id === actorId);
     if (!actor) throw Error("The service could not confirm the placed actor.");
     const inverse: ActorHistoryEdit = { op: "remove-actor", actorId, expectedActor: actor };
-    doc.finishSpritePlacement(edit, inverse, false);
+    doc.finishSpritePlacement(edit, inverse);
     return cancelPlacement ? saveSceneActorEdit(w, sceneId, inverse, "undo") : "saved";
   }
   if (branchedRedo && edit.op === "restore-actor" && recoveredActor) {

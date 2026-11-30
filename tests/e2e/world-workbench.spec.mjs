@@ -1152,6 +1152,81 @@ for (const committed of [true, false]) {
   });
 }
 
+test("canceling a placement that never reached Go preserves an older redo", async ({
+  page,
+  workspace,
+}) => {
+  const { actions, save } = await previewWillowSprite(page, workspace);
+  await save.click();
+  await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+  const [original, first] = (await snapshot(page)).project.scenes[0].actors;
+  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  const redo = page.getByRole("button", { name: "Redo", exact: true });
+  await undo.click();
+  await expect(redo).toBeEnabled();
+
+  const canvas = page.getByLabel("Sprite canvas");
+  await canvas.press("ArrowRight");
+  await canvas.press("Enter");
+  await expect(page.getByText("Sprite preview at (24, 24) px")).toBeVisible();
+  await page.route(actions, (route) => route.abort("connectionreset"), { times: 1 });
+  await save.click();
+  await expect(page.getByRole("alert")).toContainText("Could not save sprite");
+  await undo.click();
+  await expect(page.locator(".scene-sprite-preview")).toHaveCount(0);
+  await expect(redo).toBeEnabled();
+  expect((await snapshot(page)).project.scenes[0].actors).toEqual([original]);
+
+  await redo.click();
+  await expect(page.locator(`.blockout-viewport [data-actor="${first.id}"]`)).toBeVisible();
+  expect((await snapshot(page)).project.scenes[0].actors).toEqual([original, first]);
+});
+
+test("Save sprite places the actor after Go cancels its earlier write and loses the response", async ({
+  page,
+  workspace,
+}) => {
+  const { actions, preview, save } = await previewWillowSprite(page, workspace);
+  const original = (await snapshot(page)).project.scenes[0];
+  let firstWrite;
+  await page.route(
+    actions,
+    async (route) => {
+      firstWrite = route.request().postDataJSON();
+      await route.abort("connectionreset");
+    },
+    { times: 1 },
+  );
+  await save.click();
+  await expect(page.getByRole("alert")).toContainText("Could not save sprite");
+  await page.route(
+    actions,
+    async (route) => {
+      expect(route.request().postDataJSON()?.cancelPendingPlacement).toBe(true);
+      const canceled = await route.fetch();
+      await expect(canceled).toBeOK();
+      expect(await canceled.json()).toMatchObject({ actorHistoryCanceled: true });
+      await route.abort("connectionreset");
+    },
+    { times: 1 },
+  );
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("Could not undo");
+  await expect(preview).toBeVisible();
+  expect((await snapshot(page)).project.scenes[0]).toEqual(original);
+
+  await save.click();
+  await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+  const saved = await snapshot(page);
+  const placed = saved.project.scenes[0].actors[1];
+  expect(placed).toMatchObject({ id: firstWrite.artwork.actorId, x: 16, y: 24 });
+  expect(saved.project.scenes[0]).toEqual({ ...original, actors: [...original.actors, placed] });
+  const delayed = await page.request.post(actions, { data: firstWrite });
+  await expect(delayed).toBeOK();
+  expect(await delayed.json()).toMatchObject({ actorHistoryCanceled: true });
+  expect(await snapshot(page)).toEqual(saved);
+});
+
 test("places a retried sprite after the intervening stroke in undo history if the first write never landed", async ({
   page,
   workspace,
@@ -1248,6 +1323,8 @@ test("recovers a saved sprite without duplicating it after the response is lost"
 
   await saveWillowBlockoutStroke(page);
   const afterBlockout = await snapshot(page);
+  await page.getByLabel("Blockout canvas").press("Control+z");
+  await expect(page.getByText("Unsaved blockout", { exact: true })).toBeVisible();
   await target.click();
   await expect(preview).toBeVisible();
   await save.click();
@@ -1255,6 +1332,10 @@ test("recovers a saved sprite without duplicating it after the response is lost"
   expect(await snapshot(page)).toEqual(afterBlockout);
 
   await page.getByRole("button", { name: "Blockout", exact: true }).click();
+  const redo = page.getByRole("button", { name: "Redo", exact: true });
+  await expect(redo).toBeEnabled();
+  await redo.click();
+  await expect(page.getByRole("button", { name: "Save blockout" })).toBeDisabled();
   await page.getByLabel("Blockout canvas").press("Control+z");
   await expect(page.getByText("Unsaved blockout", { exact: true })).toBeVisible();
   expect(await snapshot(page)).toEqual(afterBlockout);

@@ -379,18 +379,17 @@ export class SceneDocument {
         return entry.artwork;
     }
   }
-  finishSpritePlacement(
-    edit: SpritePlacement,
-    outcome: "unconfirmed" | "rejected" | ActorHistoryEdit,
-    branch: boolean,
-  ) {
-    if (branch && outcome !== "rejected") this.branchHistory();
-    if (outcome === "unconfirmed") return;
+  finishSpritePlacement(edit: SpritePlacement, inverse?: ActorHistoryEdit) {
     const index = this.past.findIndex((entry) => "artwork" in entry && entry.artwork === edit);
     const entry = this.past[index];
     if (!entry || !("artwork" in entry)) return;
-    if (outcome === "rejected") this.past.splice(index, 1);
-    else entry.artwork = outcome;
+    if (inverse) {
+      entry.artwork = inverse;
+      // Branch from the placement's position once it is known to have committed.
+      this.branchHistory(entry.order);
+    } else {
+      this.past.splice(index, 1);
+    }
     this.pendingActorHistory.delete(edit);
   }
   acceptInspectorActorMove(before: Actor, after: Actor) {
@@ -620,15 +619,17 @@ export class SceneDocument {
     this.past.splice(index, 0, entry);
     return entry;
   }
-  private branchHistory() {
+  private branchHistory(before = this.nextHistoryOrder) {
     // Revision-checked redos keep their submission order even when their responses are lost.
-    for (const entry of this.future) {
-      if (!("artwork" in entry) || entry.artwork?.op !== "restore-actor") continue;
-      const pending = this.pendingActorHistory.get(entry.artwork);
-      if (pending)
-        this.recordHistory({ artwork: entry.artwork, branchedRedo: true }, pending.order);
-    }
-    this.future = [];
+    this.future = this.future.filter((entry) => {
+      if (entry.order >= before) return true;
+      if ("artwork" in entry && entry.artwork?.op === "restore-actor") {
+        const pending = this.pendingActorHistory.get(entry.artwork);
+        if (pending)
+          this.recordHistory({ artwork: entry.artwork, branchedRedo: true }, pending.order);
+      }
+      return false;
+    });
   }
   private advanceHistory(direction: HistoryDirection, current: HistoryChange, order?: number) {
     this.stack(direction).pop();
