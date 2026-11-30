@@ -32,7 +32,9 @@ See [vision](VISION.md), [architecture](ARCHITECTURE.md), [UX specification](doc
 
 - The R4 Tiled export slice downloads the last saved scene from the real-project workbench and leaves working drafts in place. The service-backed browser test opens the ZIP and checks the map revision, artwork tile, blockout coordinates, actor ID and position, and referenced tileset and PNG entries.
 
-- The R4 PNG import slice makes 8×8 tilesheets and single-sprite PNGs available from the real-project Scene desk. The service-backed browser test imports both over an unsaved stroke, checks undo and redo, then uses the imported assets and reopens the scene. GBC Atlas import remains a separate R4 slice before the legacy editor cutover.
+- The R4 PNG import slice makes 8×8 tilesheets and single-sprite PNGs available from the real-project Scene desk. The service-backed browser test imports both over an unsaved stroke, checks undo and redo, then uses the imported assets and reopens the scene.
+
+- The R4 GBC Atlas slice accepts a PNG and its matching v1 `.atlas.json` from the same form. The service-backed browser test verifies validation in the form, undo and redo across import, and reopening a painted atlas tile and placed sprite frame with the original blockout and animation metadata intact.
 
 ### R3 scrolling renderer benchmark
 

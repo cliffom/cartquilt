@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { ArtworkImportRequest } from "./world-service.js";
+import type { ArtworkImportRequest, ArtworkImportSource } from "./world-service.js";
+
+const guidance = {
+  tiles: "The sheet is split into 8×8 tiles.",
+  sprite: "The whole PNG becomes one sprite.",
+  "gbc-atlas": "Choose the atlas PNG and its matching v1 .atlas.json file.",
+};
 
 export function ArtworkImport({
   initialKind,
@@ -12,7 +18,7 @@ export function ArtworkImport({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const requestId = useRef<string>(undefined);
-  const [kind, setKind] = useState(initialKind);
+  const [kind, setKind] = useState<ArtworkImportRequest["kind"]>(initialKind);
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState("");
 
@@ -25,18 +31,32 @@ export function ArtworkImport({
     dismiss();
   }
 
+  function changeFiles() {
+    requestId.current = undefined;
+    setError("");
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (importing) return;
-    const png = new FormData(event.currentTarget).get("png");
+    const files = new FormData(event.currentTarget);
+    const png = files.get("png");
     if (!(png instanceof File) || !png.name) return;
+    let format: ArtworkImportSource;
+    if (kind === "gbc-atlas") {
+      const manifest = files.get("manifest");
+      if (!(manifest instanceof File) || !manifest.name) return;
+      format = { kind, manifest };
+    } else {
+      format = { kind };
+    }
     const retry = requestId.current !== undefined;
     requestId.current ??= `import-${crypto.randomUUID().replaceAll("-", "")}`;
     const id = requestId.current;
     setImporting(true);
     setError("");
     try {
-      await upload({ id, kind, png, retry });
+      await upload({ id, png, retry, ...format });
       close();
     } catch (err) {
       setError((err as Error).message);
@@ -63,31 +83,35 @@ export function ArtworkImport({
               value={kind}
               aria-describedby="scene-import-guidance"
               onChange={(event) => {
-                requestId.current = undefined;
-                setKind(event.currentTarget.value === "sprite" ? "sprite" : "tiles");
+                const value = event.currentTarget.value;
+                if (value === "tiles" || value === "sprite" || value === "gbc-atlas") {
+                  changeFiles();
+                  setKind(value);
+                }
               }}
             >
               <option value="tiles">PNG tilesheet</option>
               <option value="sprite">Single sprite PNG</option>
+              <option value="gbc-atlas">GBC Atlas pack</option>
             </select>
           </label>
-          <span id="scene-import-guidance">
-            {kind === "tiles"
-              ? "The sheet is split into 8×8 tiles."
-              : "The whole PNG becomes one sprite."}
-          </span>
+          <span id="scene-import-guidance">{guidance[kind]}</span>
           <label>
             PNG image
-            <input
-              type="file"
-              name="png"
-              accept="image/png,.png"
-              required
-              onChange={() => {
-                requestId.current = undefined;
-              }}
-            />
+            <input type="file" name="png" accept="image/png,.png" required onChange={changeFiles} />
           </label>
+          {kind === "gbc-atlas" && (
+            <label>
+              Atlas manifest
+              <input
+                type="file"
+                name="manifest"
+                accept=".json,application/json"
+                required
+                onChange={changeFiles}
+              />
+            </label>
+          )}
         </fieldset>
         <p role="status">{importing ? "Importing artwork…" : ""}</p>
         {error && <p role="alert">{error}</p>}

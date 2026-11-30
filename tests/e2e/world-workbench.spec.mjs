@@ -2113,6 +2113,130 @@ test("imports a tilesheet and sprite over an unsaved artwork stroke", async ({
   expect(original.actors.map(({ id }) => id)).not.toContain(reopened.actors.at(-1).id);
 });
 
+test("imports a GBC Atlas over an unsaved stroke and reopens its placed tile and sprite", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openWorld(page, workspace);
+  const endpoint = new URL("./api/project/scenes/willow-bank/", page.url()).href;
+  const blockout = {
+    profile: "top-down",
+    terrain: [{ kind: "blocked", x: 7, y: 5, width: 3, height: 2 }],
+    elements: [{ id: "player-start", kind: "player-spawn", x: 1, y: 2, width: 1, height: 1 }],
+  };
+  const geometry = await page.request.put(`${endpoint}blockout`, {
+    data: { baseRevision: (await snapshot(page)).revision, blockout },
+  });
+  await expect(geometry).toBeOK();
+  const layer = { id: "ground", name: "Ground", hidden: false, tiles: [] };
+  await expect(
+    await page.request.put(`${endpoint}artwork`, {
+      data: { baseRevision: (await geometry.json()).revision, layers: [layer] },
+    }),
+  ).toBeOK();
+  await page.reload();
+  const before = await snapshot(page);
+  const savedScene = ({ project }) => project.scenes.find(({ id }) => id === "willow-bank");
+  const original = savedScene(before);
+  await openWillowArtwork(page, "floor");
+  await stroke(page, 2, 3, 5, 3);
+  await page.mouse.up();
+  const unsaved = page.getByText("Unsaved artwork", { exact: true });
+  await expect(unsaved).toBeVisible();
+
+  const atlasPNG = new URL("../fixtures/atlas/room.png", import.meta.url);
+  const atlasManifest = new URL("../fixtures/atlas/room.atlas.json", import.meta.url);
+  const expectedManifest = JSON.parse(await readFile(atlasManifest, "utf8"));
+  await page.setViewportSize({ width: 390, height: 844 });
+  const openImport = page.getByRole("button", { name: "Import PNG artwork", exact: true });
+  await openImport.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Import PNG artwork" });
+  const format = dialog.getByLabel("Import format");
+  await expect(format).toBeFocused();
+  await format.selectOption("gbc-atlas");
+  const manifest = dialog.getByLabel("Atlas manifest");
+  await expect(manifest).toHaveAttribute("required", "");
+  expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+  const png = dialog.getByLabel("PNG image");
+  await png.setInputFiles({
+    name: "mismatch.png",
+    mimeType: "image/png",
+    buffer: await readFile(atlasPNG),
+  });
+  await manifest.setInputFiles(fileURLToPath(atlasManifest));
+  const submit = dialog.getByRole("button", { name: "Import", exact: true });
+  await submit.click();
+  await expect(dialog.getByRole("alert")).toContainText(
+    "the PNG filename must match the atlas manifest",
+  );
+  expect(await snapshot(page)).toEqual(before);
+  await png.setInputFiles(fileURLToPath(atlasPNG));
+  await submit.click();
+  await expect(dialog).toBeHidden();
+  await expect(openImport).toBeFocused();
+  await expect(page.getByText("Imported 2 tiles and 1 sprite.", { exact: true })).toBeVisible();
+  const imported = await snapshot(page);
+  expect(imported.revision).not.toBe(before.revision);
+  expect(savedScene(imported)).toEqual(original);
+  expect(imported.project.artworkImports).toHaveLength(
+    (before.project.artworkImports?.length ?? 0) + 1,
+  );
+  const pack = imported.project.artworkImports.at(-1);
+  expect(pack.gbcAtlas).toEqual(expectedManifest);
+  const tile = pack.assets.find(
+    ({ region, name }) => region === "checker_floor" && name === "checker floor (1, 1)",
+  );
+  const sprite = pack.assets.find(({ region }) => region === "courier_frame");
+  expect(tile).toMatchObject({ kind: "tile", width: 8, height: 8 });
+  expect(sprite).toMatchObject({ kind: "sprite", width: 8, height: 16 });
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const canvas = page.getByLabel("Artwork canvas");
+  const saveArtwork = page.getByRole("button", { name: "Save artwork", exact: true });
+  await expect(unsaved).toBeVisible();
+  await canvas.press("Control+z");
+  await expect(saveArtwork).toBeDisabled();
+  await canvas.press("Control+Shift+z");
+  await expect(unsaved).toBeVisible();
+  await canvas.press("Control+z");
+  await expect(saveArtwork).toBeDisabled();
+  await page.getByLabel("Project tile").selectOption(tile.id);
+  const paint = await tilePoint(page, 4, 6);
+  await page.mouse.click(paint.x, paint.y);
+  await saveArtwork.click();
+  await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+
+  const sprites = page.getByRole("button", { name: "Sprites", exact: true });
+  const spritePicker = page.getByLabel("Project sprite");
+  await sprites.click();
+  await spritePicker.selectOption(sprite.id);
+  const place = await tilePoint(page, 6, 5);
+  await page.mouse.click(place.x, place.y);
+  await page.getByRole("button", { name: "Save sprite", exact: true }).click();
+  await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+  const saved = savedScene(await snapshot(page));
+
+  await page.reload();
+  await openWillowArtwork(page, tile.id);
+  await sprites.click();
+  await spritePicker.selectOption(sprite.id);
+  const reloaded = await snapshot(page);
+  const reopened = savedScene(reloaded);
+  const placed = reopened.actors.at(-1);
+  expect(reopened).toEqual(saved);
+  expect(reopened.tileLayers).toEqual([
+    { ...original.tileLayers[0], tiles: [{ tile: tile.id, x: 4, y: 6, width: 1, height: 1 }] },
+  ]);
+  expect(reopened.blockout).toEqual(original.blockout);
+  expect(reopened.actors.slice(0, -1)).toEqual(original.actors);
+  expect(placed).toMatchObject({ sprite: sprite.id, x: 48, y: 40, width: 8, height: 16 });
+  expect(reloaded.project.artworkImports.at(-1)).toEqual(pack);
+  await page
+    .locator(`.scene-desk .world-sprite[data-actor="${placed.id}"]`)
+    .evaluate((image) => image.decode());
+});
+
 for (const failedStatusCheck of [false, true]) {
   test(`recovers a committed import without reuploading${failedStatusCheck ? " after a failed status check" : ""}`, async ({
     page,

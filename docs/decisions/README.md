@@ -148,6 +148,8 @@ Redo uses the original neighboring actor IDs to restore relative draw order afte
 
 The workbench assigns the catalog entry ID before upload. If the result is uncertain, it reads the saved project and checks for that ID before uploading again. The catalog enforces unique IDs, so overlapping requests for the same import can commit at most once. If no receipt exists, retry uses the latest revision with the same ID. The workspace applies a confirmed import or recovery through its draft-preserving refresh when another writer has advanced the project.
 
+**Implemented for review · R4 atlas slice.** The same form accepts a GBC Atlas PNG and matching v1 manifest. Go validates and saves the pack as one catalog entry. The workbench exposes its tile cuts and sprite frames through the existing pickers and retains the submitted animation metadata for later playback work.
+
 ### Historical decisions due before dependent work (POC milestone references)
 
 | Before | Decide | Evidence needed |
