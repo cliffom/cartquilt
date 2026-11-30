@@ -29,28 +29,30 @@ type TileLayer struct {
 }
 
 type ArtworkEdit struct {
-	Op              string    `json:"op"`
-	LayerID         string    `json:"layerId,omitempty"`
-	AdjacentLayerID string    `json:"adjacentLayerId,omitempty"`
-	Above           bool      `json:"above,omitempty"`
-	Tile            string    `json:"tile,omitempty"`
-	Sprite          string    `json:"sprite,omitempty"`
-	ActorID         string    `json:"actorId,omitempty"`
-	Position        *Point    `json:"position,omitempty"`
-	Area            *TileArea `json:"area,omitempty"`
-	Name            string    `json:"name,omitempty"`
-	ActorRecord     string    `json:"actorRecord,omitempty"`
-	ActorIndex      *int      `json:"actorIndex,omitempty"`
-	HistoryWriteID  string    `json:"historyWriteId,omitempty"`
-	restoreLayers   []TileLayer
-	advanceRevision bool
+	Op                string    `json:"op"`
+	LayerID           string    `json:"layerId,omitempty"`
+	AdjacentLayerID   string    `json:"adjacentLayerId,omitempty"`
+	Above             bool      `json:"above,omitempty"`
+	Tile              string    `json:"tile,omitempty"`
+	Sprite            string    `json:"sprite,omitempty"`
+	ActorID           string    `json:"actorId,omitempty"`
+	Position          *Point    `json:"position,omitempty"`
+	Area              *TileArea `json:"area,omitempty"`
+	Name              string    `json:"name,omitempty"`
+	ActorRecord       string    `json:"actorRecord,omitempty"`
+	ActorIndex        *int      `json:"actorIndex,omitempty"`
+	HistoryWriteID    string    `json:"historyWriteId,omitempty"`
+	restoreLayers     []TileLayer
+	advanceRevision   bool
+	cancelPendingRedo bool
 }
 
 type RestoreArtworkInput struct {
-	BaseRevision    string       `json:"baseRevision"`
-	Layers          []TileLayer  `json:"layers,omitempty"`
-	Actor           *ArtworkEdit `json:"actor,omitempty"`
-	AdvanceRevision bool         `json:"advanceRevision,omitempty"`
+	BaseRevision      string       `json:"baseRevision"`
+	Layers            []TileLayer  `json:"layers,omitempty"`
+	Actor             *ArtworkEdit `json:"actor,omitempty"`
+	AdvanceRevision   bool         `json:"advanceRevision,omitempty"`
+	CancelPendingRedo bool         `json:"cancelPendingRedo,omitempty"`
 }
 
 func artworkError(message string) error {
@@ -374,6 +376,7 @@ type actorHistoryReceipt struct {
 	ID           string `json:"id"`
 	Operation    string `json:"operation"`
 	RemovedActor string `json:"removedActor,omitempty"`
+	Canceled     bool   `json:"canceled,omitempty"`
 }
 
 func replayActorHistory(path, sceneID, writeID, operation string) (SceneResult, bool, error) {
@@ -400,7 +403,7 @@ func replayActorHistory(path, sceneID, writeID, operation string) (SceneResult, 
 					return SceneResult{}, true, artworkError("this actor history write ID was used for another operation")
 				}
 				current, err := decodeSnapshot(data)
-				return SceneResult{Snapshot: current, SceneID: sceneID, RemovedActor: receipt.RemovedActor, ActorHistoryReplayed: true}, true, err
+				return SceneResult{Snapshot: current, SceneID: sceneID, RemovedActor: receipt.RemovedActor, ActorHistoryReplayed: true, ActorHistoryCanceled: receipt.Canceled}, true, err
 			}
 		}
 		break
@@ -437,6 +440,9 @@ func applyArtwork(path, id, revision string, edit ArtworkEdit) (SceneResult, err
 		}
 		switch edit.Op {
 		case "place-sprite", "remove-actor", "move-actor", "restore-actor":
+			if edit.cancelPendingRedo {
+				break
+			}
 			actors, err := editSceneActors(path, current, scene, fields["actors"], edit)
 			if err != nil {
 				return nil, "", err
@@ -468,7 +474,9 @@ func applyArtwork(path, id, revision string, edit ArtworkEdit) (SceneResult, err
 					return nil, "", err
 				}
 			}
-			receipts = append(receipts, actorHistoryReceipt{edit.HistoryWriteID, operation, removedActor})
+			receipts = append(receipts, actorHistoryReceipt{
+				ID: edit.HistoryWriteID, Operation: operation, RemovedActor: removedActor, Canceled: edit.cancelPendingRedo,
+			})
 			receipts = receipts[max(0, len(receipts)-actorHistoryReceiptLimit):]
 			fields["actorHistoryReceipts"], _ = json.Marshal(receipts)
 		}
@@ -483,6 +491,7 @@ func applyArtwork(path, id, revision string, edit ArtworkEdit) (SceneResult, err
 		}
 	}
 	result.RemovedActor = removedActor
+	result.ActorHistoryCanceled = edit.cancelPendingRedo && err == nil
 	return result, err
 }
 
@@ -491,9 +500,14 @@ func RestoreArtwork(path, id string, input RestoreArtworkInput) (SceneResult, er
 		return SceneResult{}, artworkError("provide a scene and project revision")
 	}
 	if input.Actor != nil && input.Actor.Op == "restore-actor" && input.Layers == nil && !input.AdvanceRevision {
-		return applyArtwork(path, id, input.BaseRevision, *input.Actor)
+		edit := *input.Actor
+		if input.CancelPendingRedo && edit.HistoryWriteID == "" {
+			return SceneResult{}, artworkError("provide the pending redo write ID")
+		}
+		edit.cancelPendingRedo = input.CancelPendingRedo
+		return applyArtwork(path, id, input.BaseRevision, edit)
 	}
-	if input.Actor == nil && input.Layers != nil {
+	if input.Actor == nil && input.Layers != nil && !input.CancelPendingRedo {
 		return applyArtwork(path, id, input.BaseRevision, ArtworkEdit{Op: "restore-layers", restoreLayers: input.Layers, advanceRevision: input.AdvanceRevision})
 	}
 	return SceneResult{}, artworkError("provide tile layers or an actor to restore")

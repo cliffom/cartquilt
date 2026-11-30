@@ -1204,6 +1204,81 @@ for (const direction of ["undo", "redo"]) {
   });
 }
 
+for (const committed of [true, false]) {
+  test(`keeps sprite history after a new stroke when the lost redo ${committed ? "committed" : "arrives late"}`, async ({
+    page,
+    workspace,
+  }) => {
+    const { actions, save } = await previewWillowSprite(page, workspace);
+    const starting = (await snapshot(page)).project.scenes[0];
+    await save.click();
+    await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+    const placed = (await snapshot(page)).project.scenes[0].actors[1];
+    const undo = page.getByRole("button", { name: "Undo", exact: true });
+    const redo = page.getByRole("button", { name: "Redo", exact: true });
+    await undo.click();
+    await expect(redo).toBeEnabled();
+
+    const endpoint = actions.replace(/actions$/, "artwork");
+    let delayed;
+    await page.route(
+      endpoint,
+      async (route) => {
+        delayed = route.request().postDataJSON();
+        if (committed) await expect(await route.fetch()).toBeOK();
+        await route.abort("connectionreset");
+      },
+      { times: 1 },
+    );
+    await redo.click();
+    await expect(page.getByRole("alert")).toContainText("Could not redo");
+    expect((await snapshot(page)).project.scenes[0].actors).toEqual(
+      committed ? [...starting.actors, placed] : starting.actors,
+    );
+
+    const saveBlockout = page.getByRole("button", { name: "Save blockout" });
+    await page.getByRole("button", { name: "Blockout", exact: true }).click();
+    await stroke(page, 1, 1, 2, 1);
+    await page.mouse.up();
+    await expect(page.getByText("Unsaved blockout", { exact: true })).toBeVisible();
+    if (committed) {
+      await saveBlockout.click();
+      await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+    }
+    const afterStroke = await snapshot(page);
+
+    await undo.click();
+    if (committed) await expect(page.getByText("Unsaved blockout", { exact: true })).toBeVisible();
+    else await expect(saveBlockout).toBeDisabled();
+    expect(await snapshot(page)).toEqual(afterStroke);
+    await expect(undo).toBeEnabled();
+    await undo.click();
+    await expect(undo).toBeDisabled();
+    await expect(redo).toBeEnabled();
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    const saved = await snapshot(page);
+    expect(saved.project.scenes[0]).toEqual({
+      ...afterStroke.project.scenes[0],
+      actors: starting.actors,
+    });
+
+    if (!committed) {
+      expect(saved.revision).not.toBe(delayed.baseRevision);
+      const late = await page.request.put(endpoint, { data: delayed });
+      await expect(late).toBeOK();
+      expect(await late.json()).toMatchObject({
+        actorHistoryReplayed: true,
+        actorHistoryCanceled: true,
+      });
+      expect(await snapshot(page)).toEqual(saved);
+    } else {
+      await redo.click();
+      await expect(undo).toBeEnabled();
+      expect((await snapshot(page)).project.scenes[0].actors).toEqual([...starting.actors, placed]);
+    }
+  });
+}
+
 async function loseSpriteRedoResponse(page, actions) {
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   const redo = page.getByRole("button", { name: "Redo", exact: true });

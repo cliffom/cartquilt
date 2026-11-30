@@ -267,7 +267,11 @@ type SceneHistory =
   | { blockout: Blockout | undefined }
   | { blockoutDraft: Blockout }
   | { tileLayerDraft: TileLayer[] }
-  | { artwork: ArtworkHistoryEdit | undefined; reverseActorMove?: ActorMoveEdit };
+  | {
+      artwork: ArtworkHistoryEdit | undefined;
+      reverseActorMove?: ActorMoveEdit;
+      branchedRedo?: boolean;
+    };
 
 type ActorMoveEdit = Extract<ArtworkMove, { op: "move-actor" }>;
 
@@ -336,6 +340,18 @@ export class SceneDocument {
     this.group = undefined;
     return true;
   }
+  isBranchedActorRedo(edit: ActorHistoryEdit) {
+    const entry = this.past.at(-1);
+    return !!entry && "artwork" in entry && entry.branchedRedo === true && entry.artwork === edit;
+  }
+  replaceBranchedActorRedo(edit: ActorHistoryEdit, inverse: ActorHistoryEdit) {
+    const entry = this.past.at(-1);
+    if (!entry || !("artwork" in entry) || !this.isBranchedActorRedo(edit)) return false;
+    entry.artwork = inverse;
+    entry.branchedRedo = false;
+    this.pendingActorHistory.delete(edit);
+    return true;
+  }
   acceptInspectorActorMove(before: Actor, after: Actor) {
     for (const entry of this.past) {
       if (!("artwork" in entry) || entry.artwork?.op !== "remove-actor") continue;
@@ -355,7 +371,7 @@ export class SceneDocument {
       if (inverse) {
         entry.artwork = inverse;
         entry.reverseActorMove = forwardActorMove;
-        this.future = [];
+        this.branchHistory(this.past.indexOf(entry));
       } else {
         this.past.splice(this.past.indexOf(entry), 1);
       }
@@ -481,8 +497,8 @@ export class SceneDocument {
     }
   }
   private changeTileLayers(tileLayers: TileLayer[]) {
+    this.branchHistory();
     this.past.push({ tileLayerDraft: this.scene.tileLayers });
-    this.future = [];
     this.group = undefined;
     this.scene = { ...this.scene, tileLayers };
   }
@@ -490,8 +506,8 @@ export class SceneDocument {
     const { blockout, width, height } = this.scene;
     const next = paintBlockout(blockout, width, height, stroke, brush);
     if (next === blockout) return;
+    this.branchHistory();
     this.past.push({ blockoutDraft: blockout });
-    this.future = [];
     this.group = undefined;
     this.scene = { ...this.scene, blockout: next };
     this.trimBlockoutHistory();
@@ -529,13 +545,13 @@ export class SceneDocument {
     if (!Number.isInteger(op.value) || op.value < 0 || op.value > max)
       throw Error(`Enter a whole number from 0 to ${max}.`);
     if (actor[op.axis] === op.value) return;
+    this.branchHistory();
     if (!group || this.group !== group) this.past.push({ actors: this.scene.actors });
     this.group = group;
     this.scene = {
       ...this.scene,
       actors: this.scene.actors.map((a) => (a.id === op.actor ? { ...a, [op.axis]: op.value } : a)),
     };
-    this.future = [];
   }
   undo() {
     this.restoreActors("undo");
@@ -545,6 +561,19 @@ export class SceneDocument {
   }
   private stack(direction: HistoryDirection) {
     return direction === "undo" ? this.past : this.future;
+  }
+  private branchHistory(index = this.past.length) {
+    // A submitted redo may already have committed. Keep its place below the new edit.
+    for (let i = this.future.length - 1; i >= 0; i--) {
+      const entry = this.future[i];
+      if (
+        "artwork" in entry &&
+        entry.artwork?.op === "restore-actor" &&
+        this.pendingActorHistory.has(entry.artwork)
+      )
+        this.past.splice(index++, 0, { artwork: entry.artwork, branchedRedo: true });
+    }
+    this.future = [];
   }
   private advanceHistory(direction: HistoryDirection, current: SceneHistory) {
     this.stack(direction).pop();
@@ -582,7 +611,7 @@ export class SceneDocument {
     return (previous?: Blockout) => {
       if (previous && JSON.stringify(previous) !== JSON.stringify(this.baseline.blockout)) {
         entry.blockout = previous;
-        this.future = [];
+        this.branchHistory(this.past.indexOf(entry));
         this.trimBlockoutHistory();
       } else {
         this.past.splice(this.past.indexOf(entry), 1);

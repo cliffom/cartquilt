@@ -31,6 +31,7 @@ type SceneResult struct {
 	SceneID              string `json:"sceneId"`
 	RemovedActor         string `json:"removedActor,omitempty"`
 	ActorHistoryReplayed bool   `json:"actorHistoryReplayed,omitempty"`
+	ActorHistoryCanceled bool   `json:"actorHistoryCanceled,omitempty"`
 }
 
 func AddScene(path string, input AddSceneInput) (SceneResult, error) {

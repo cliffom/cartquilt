@@ -128,6 +128,8 @@ export async function saveSceneActorEdit(
     }
   }
   const pending = edit.op === "place-sprite" ? undefined : doc.pendingActorHistory.get(edit);
+  const branchedRedo =
+    direction === "undo" && edit.op === "restore-actor" && doc.isBranchedActorRedo(edit);
   if (!pending && edit.op === "remove-actor" && edit.expectedActor) {
     const actor = doc.baseline.actors.find(({ id }) => id === edit.actorId);
     if (JSON.stringify(actor) !== JSON.stringify(edit.expectedActor))
@@ -147,7 +149,9 @@ export async function saveSceneActorEdit(
       );
   }
   const path = `./api/project/scenes/${encodeURIComponent(sceneId)}`;
-  const baseRevision = pending?.baseRevision ?? w.snapshot.revision;
+  const baseRevision = branchedRedo
+    ? w.snapshot.revision
+    : (pending?.baseRevision ?? w.snapshot.revision);
   const capture = pending?.captureInverse ?? doc.captureArtworkInverse(edit);
   let result: Record<string, unknown>;
   if (edit.op === "place-sprite") {
@@ -158,11 +162,12 @@ export async function saveSceneActorEdit(
     });
   } else {
     const historyWriteId = pending?.id ?? `history-${crypto.randomUUID()}`;
-    doc.pendingActorHistory.set(edit, {
-      baseRevision,
-      id: historyWriteId,
-      captureInverse: capture,
-    });
+    if (!pending)
+      doc.pendingActorHistory.set(edit, {
+        baseRevision,
+        id: historyWriteId,
+        captureInverse: capture,
+      });
     try {
       if (edit.op === "remove-actor") {
         const artwork = { op: edit.op, actorId: edit.actorId, historyWriteId };
@@ -175,16 +180,31 @@ export async function saveSceneActorEdit(
         const { expectedActor, ...actor } = edit;
         result = await writeWorldEdit(
           `${path}/artwork`,
-          { baseRevision, actor: { ...actor, historyWriteId } },
+          {
+            baseRevision,
+            actor: { ...actor, historyWriteId },
+            ...(branchedRedo ? { cancelPendingRedo: true } : {}),
+          },
           "PUT",
         );
       }
     } catch (err) {
-      if (err instanceof RevisionConflict) doc.pendingActorHistory.delete(edit);
+      if (!branchedRedo && err instanceof RevisionConflict) doc.pendingActorHistory.delete(edit);
       throw err;
     }
   }
   const next = decode(result);
+  if (result.actorHistoryCanceled === true && edit.op === "restore-actor") {
+    const scene = w.compatibleSceneIn(next, sceneId);
+    if (!scene) throw Error("This scene was removed or resized on disk.");
+    w.refreshSceneSnapshot(next);
+    if (scene.actors.some(({ id }) => id === edit.expectedActor?.id))
+      throw new ActorHistoryConflict(
+        "An actor with this ID is saved without a matching redo receipt. Its saved record was kept.",
+      );
+    doc.skipActorHistory(direction ?? "redo", edit);
+    return "saved";
+  }
   let recoveredActor: Actor | undefined;
   if (result.actorHistoryReplayed === true && edit.op !== "place-sprite") {
     const scene = w.compatibleSceneIn(next, sceneId);
@@ -204,6 +224,15 @@ export async function saveSceneActorEdit(
     if (edit.op === "remove-actor" && w.objects.get(sceneId) === actorId) w.objects.delete(sceneId);
   } else {
     w.acceptSceneAction(next, sceneId, "artwork", edit);
+  }
+  if (branchedRedo && edit.op === "restore-actor" && recoveredActor) {
+    const inverse: ActorHistoryEdit = {
+      op: "remove-actor",
+      actorId: recoveredActor.id,
+      expectedActor: recoveredActor,
+    };
+    if (doc.replaceBranchedActorRedo(edit, inverse))
+      return saveSceneActorEdit(w, sceneId, inverse, "undo");
   }
   if (edit.op !== "place-sprite") doc.pendingActorHistory.delete(edit);
   let inverse = recoveredActor
