@@ -112,11 +112,12 @@ function ElementDialog({
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
+    const label = String(fields.get("label")).trim();
     finish({
       op: "place",
       id: element?.id,
       kind,
-      label: String(fields.get("label")),
+      label: element ? label : label || undefined,
       area: {
         x: Number(fields.get("x")),
         y: Number(fields.get("y")),

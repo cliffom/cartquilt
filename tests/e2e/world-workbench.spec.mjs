@@ -432,6 +432,57 @@ test("authors, edits, and removes saved blockout markers and guides", async ({
   expect(reopened).toEqual({ ...original, blockout: { ...blockout, elements: [spawnRecord] } });
 });
 
+test("moving a player spawn through Add preserves its label while Edit can clear it", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace);
+  const open = page.getByRole("button", { name: "Open scene", exact: true });
+  const markers = page.getByText("Markers and guides", { exact: true });
+  const add = page.getByRole("button", { name: "Add marker or guide", exact: true });
+  const dialog = page.getByRole("dialog");
+  const label = dialog.getByLabel("Label", { exact: true });
+  const saveBlockout = page.getByRole("button", { name: "Save blockout", exact: true });
+  const saved = page.getByText("Blockout saved", { exact: true });
+  await open.click();
+  await markers.click();
+  await add.click();
+  await label.fill("West landing");
+  await dialog.getByRole("button", { name: "Add to blockout", exact: true }).click();
+  await saveBlockout.click();
+  await expect(saved).toBeVisible();
+  const [original] = (await snapshot(page)).project.scenes[0].blockout.elements;
+  expect(original).toMatchObject({ kind: "player-spawn", label: "West landing" });
+
+  await add.click();
+  await expect(label).toHaveValue("");
+  await dialog.getByLabel("Tile X").fill("2");
+  await dialog.getByLabel("Tile Y").fill("3");
+  await dialog.getByRole("button", { name: "Add to blockout", exact: true }).click();
+  await saveBlockout.click();
+  await expect(saved).toBeVisible();
+  const moved = { ...original, x: 2, y: 3 };
+  expect((await snapshot(page)).project.scenes[0].blockout.elements).toEqual([moved]);
+
+  await page.reload();
+  await open.click();
+  await markers.click();
+  await page.getByRole("button", { name: "West landing (2, 3)", exact: true }).click();
+  await expect(label).toHaveValue("West landing");
+  await label.clear();
+  await dialog.getByRole("button", { name: "Apply changes", exact: true }).click();
+  await saveBlockout.click();
+  await expect(saved).toBeVisible();
+  await page.reload();
+  await open.click();
+  await markers.click();
+  await expect(
+    page.getByRole("button", { name: "Player spawn (2, 3)", exact: true }),
+  ).toBeVisible();
+  const { label: _label, ...unlabeled } = moved;
+  expect((await snapshot(page)).project.scenes[0].blockout.elements).toEqual([unlabeled]);
+});
+
 test("two writers moving the same actor retain the losing draft for explicit reconciliation", async ({
   page,
   context,
