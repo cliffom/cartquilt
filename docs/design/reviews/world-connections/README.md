@@ -22,4 +22,4 @@ Drag a card to arrange the map. For keyboard placement, choose **Move on map** f
 
 [Keyboard move mode at 1024 × 768](after-move-mode-1024x768.png) · [Keyboard move mode at 390 px](after-move-mode-390x844.png)
 
-[World toolbar and Scene actions at 1024 × 768](after-controls-1024x768.png) shows the Fit tooltip, the scene actions popover, and the quiet Switch project link in the shared header.
+[World toolbar and Scene actions at 1024 × 768](after-controls-1024x768.png) shows the Fit tooltip, the compact Open control, the scene actions popover, and Switch project in the shared header.

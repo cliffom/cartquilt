@@ -225,20 +225,19 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 }
 .world-desk .map-card:focus-visible { outline: 3px solid var(--editor-leaf); outline-offset: 2px; }
 .world-scene-header { overflow-wrap: anywhere; }
-.world-scene-header h2 { font-size: 19px; letter-spacing: -.02em; }
-.world-open {
-  display: flex;
+.world-scene-header h2 { font-size: 17px; letter-spacing: -.02em; }
+.world-title-actions .world-open {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  gap: 8px;
-  margin-block: 12px;
-  padding: 9px 10px;
+  gap: 2px;
+  min-height: 27px;
+  padding: 4px 5px 4px 7px;
   background: var(--editor-leaf);
   color: #1a2518;
-  font-weight: 700;
+  font-size: 12px;
+  font-weight: 650;
 }
-.world-open:hover { background: #d3ecb5; }
+.world-title-actions .world-open:hover { background: #d3ecb5; }
 .world-scene-meta {
   display: grid;
   gap: 8px;
@@ -251,25 +250,23 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
 }
-.world-scene-title h2 { min-width: 0; }
+.world-scene-title h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .world-title-actions { display: flex; flex: none; gap: 4px; }
-.world-title-actions button { color: var(--editor-muted); }
 .world-title-actions .world-danger { color: #ffb9ad; }
 .world-connections { border-top: 1px solid var(--editor-edge); margin-top: 6px; }
 .world-inspector .world-connections h3 { margin: 14px 0 10px; }
 .world-connection-group {
   margin-bottom: 8px;
-  padding: 6px 8px;
+  padding: 8px;
   border: 1px solid var(--editor-edge);
   border-radius: 6px;
   background: var(--editor-ink);
 }
 .world-group-heading h4 { display: flex; align-items: center; gap: 6px; margin: 3px 0; font-size: 12px; }
 .world-group-heading h4 svg { color: var(--editor-muted); }
-:is(.world-group-heading, .world-title-actions) button { display: grid; place-items: center; padding: 4px; border-color: var(--editor-edge); }
-.world-title-actions button:hover,
+.world-group-heading button { display: grid; place-items: center; padding: 4px; border-color: var(--editor-edge); }
 .world-group-heading button:not(:disabled):hover { background: var(--editor-active); color: var(--editor-leaf); }
 .world-group-heading button:disabled:hover { background: transparent; }
 .world-connection-group p, .world-inspector-empty { margin: 5px 0; font-size: 12px; }
@@ -296,8 +293,8 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   }
   .world-desk .world-inspector { border-inline-start: 0; border-block-start: 1px solid var(--editor-edge); }
   .world-desk .world-sidebar .world-list-item { max-width: 165px; }
-  .world-workspace .app-header { padding-inline: 9px; gap: 9px; }
-  .world-workspace .project-name { padding-inline-start: 9px; }
+  .project-workspace .app-header { padding-inline: 9px; gap: 9px; }
+  .project-workspace .project-name { padding-inline-start: 9px; }
 }
 
 .world-desk .map-card { gap: 3px; padding: 6px; }

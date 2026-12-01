@@ -3,6 +3,7 @@ import {
   ArrowDownLeft,
   ArrowRight,
   ArrowUpRight,
+  ChevronRight,
   Ellipsis,
   Grid2X2,
   Move,
@@ -377,17 +378,17 @@ export function WorldWorkbench() {
                   <>
                     <div className="world-scene-header">
                       <div className="world-scene-title">
-                        <h2 ref={inspectorHeading} tabIndex={-1}>
+                        <h2 ref={inspectorHeading} tabIndex={-1} title={scene.name}>
                           {scene.name}
                         </h2>
                         <div className="world-title-actions">
                           <button
                             type="button"
-                            onClick={() => editCurrent("rename")}
-                            aria-label="Rename scene"
-                            title="Rename scene"
+                            className="world-open"
+                            aria-label="Open scene"
+                            onClick={() => open(scene.id)}
                           >
-                            <Pencil size={15} aria-hidden="true" />
+                            Open <ChevronRight size={14} aria-hidden="true" />
                           </button>
                           <details
                             className="world-title-menu"
@@ -403,6 +404,13 @@ export function WorldWorkbench() {
                               <Ellipsis size={16} aria-hidden="true" />
                             </summary>
                             <div className="world-title-menu-items">
+                              <button
+                                type="button"
+                                aria-label="Rename scene"
+                                onClick={() => editCurrent("rename")}
+                              >
+                                <Pencil size={14} aria-hidden="true" /> Rename
+                              </button>
                               <button
                                 type="button"
                                 onClick={(event) => {
@@ -423,10 +431,6 @@ export function WorldWorkbench() {
                           </details>
                         </div>
                       </div>
-                      <button type="button" className="world-open" onClick={() => open(scene.id)}>
-                        Open scene
-                        <ArrowUpRight size={16} aria-hidden="true" />
-                      </button>
                       <dl className="world-scene-meta">
                         <div>
                           <dt>Size</dt>

@@ -71,9 +71,13 @@ for (const [width, height] of [
     const original = project.scenes.find((scene) => scene.name === "Sluice Walk");
     const open = page.getByRole("button", { name: "Open scene", exact: true });
     const inspector = page.getByRole("complementary", { name: "World inspector" });
+    const inspectorTitle = inspector.getByRole("heading", { name: "Sluice Walk", exact: true });
+    expect(
+      await inspectorTitle.evaluate((element) => element.scrollWidth - element.clientWidth),
+    ).toBeLessThanOrEqual(1);
     await expect(inspector.getByRole("button", { name: "Delete scene" })).toBeHidden();
     await expect(inspector.getByLabel("Scene actions")).toBeVisible();
-    await expect(inspector.getByRole("button", { name: "Rename scene" })).toBeVisible();
+    await expect(inspector.getByRole("button", { name: "Rename scene" })).toBeHidden();
     const addExit = inspector.getByRole("button", { name: "Add exit" });
     await expect(addExit).toHaveCount(0);
     await expect(inspector.getByRole("button", { name: "Move scene" })).toHaveCount(0);
@@ -159,6 +163,58 @@ for (const [width, height] of [
     await expect(map.locator(".world-plane")).toHaveAttribute("style", camera);
   });
 }
+
+test("keeps the compact Open scene action reachable beside a long title at 390 px", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const title = `Sluice Walk ${"WestChannel".repeat(20)}`;
+  await openWorld(
+    page,
+    workspace,
+    ({ scenes: [scene] }) => {
+      scene.name = title;
+    },
+    "lockkeepers-crossing",
+  );
+  const inspector = page.getByRole("complementary", { name: "World inspector" });
+  const heading = inspector.getByRole("heading", { name: title, exact: true });
+  const open = inspector.getByRole("button", { name: "Open scene", exact: true });
+  const menu = inspector.getByLabel("Scene actions", { exact: true });
+  await menu.focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(open).toBeFocused();
+  await expect(open).toHaveCSS("outline-style", "solid");
+  await expect(open).toBeInViewport();
+  const [titleBounds, openBounds, menuBounds] = await Promise.all([
+    heading.boundingBox(),
+    open.boundingBox(),
+    menu.boundingBox(),
+  ]);
+  expect(titleBounds.y).toBeGreaterThanOrEqual(openBounds.y);
+  expect(titleBounds.y + titleBounds.height).toBeLessThanOrEqual(openBounds.y + openBounds.height);
+  expect(openBounds.x + openBounds.width).toBeLessThan(menuBounds.x);
+  expect(
+    await inspector.evaluate((node) => node.scrollWidth - node.clientWidth),
+  ).toBeLessThanOrEqual(1);
+  const entrances = inspector.getByRole("region", { name: "Entrances", exact: true });
+  const [groupBounds, addBounds] = await Promise.all([
+    entrances.boundingBox(),
+    entrances.getByRole("button", { name: "Add entrance", exact: true }).boundingBox(),
+  ]);
+  expect(addBounds.y - groupBounds.y).toBeCloseTo(
+    groupBounds.x + groupBounds.width - addBounds.x - addBounds.width,
+  );
+  await open.press("Enter");
+  await expect(
+    page.locator(".scene-desk").getByRole("heading", { name: title, exact: true }),
+  ).toBeFocused();
+  await page.getByRole("button", { name: "World map", exact: true }).click();
+  await expect(
+    page.getByLabel("World map canvas").getByRole("button", { name: title, exact: true }),
+  ).toBeFocused();
+});
 
 test("creates a destination and follows the first World connection", async ({
   page,
@@ -1115,6 +1171,8 @@ test("persists pointer and keyboard card moves without changing connections", as
   await actions.press("Enter");
   const move = page.getByRole("button", { name: "Move on map", exact: true });
   await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Rename scene", exact: true })).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(move).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(actions).toBeFocused();
@@ -1218,10 +1276,19 @@ test("arranges real scenes and reopens named connections by stable ID", async ({
   const loom = map.getByRole("button", { name: "Loom Yard" });
   const dialog = page.getByRole("dialog");
   await loom.click();
+  await expect(loom).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    page
+      .getByRole("complementary", { name: "World inspector" })
+      .getByRole("heading", { name: "Loom Yard" }),
+  ).toBeVisible();
   await loom.press("ArrowLeft");
   await page.getByRole("button", { name: "Zoom out" }).click();
   const transform = await map.locator(".world-plane").getAttribute("style");
-  await page.getByRole("button", { name: "Open scene" }).click();
+  await loom.dblclick();
+  await expect(
+    page.locator(".scene-desk").getByRole("heading", { name: "Loom Yard" }),
+  ).toBeFocused();
   await page.getByRole("button", { name: "World map", exact: true }).click();
   await expect(loom).toBeFocused();
   await expect(loom).toHaveAttribute("aria-pressed", "true");
@@ -1260,6 +1327,15 @@ test("arranges real scenes and reopens named connections by stable ID", async ({
   await fit.click();
   await expect.poll(clipped).toBe(0);
 
+  const fitted = await map.locator(".world-plane").getAttribute("style");
+  await loom.press("Enter");
+  await expect(
+    page.locator(".scene-desk").getByRole("heading", { name: "Loom Yard" }),
+  ).toBeFocused();
+  await page.getByRole("button", { name: "World map", exact: true }).click();
+  await expect(loom).toBeFocused();
+  await expect(loom).toHaveAttribute("aria-pressed", "true");
+  await expect(map.locator(".world-plane")).toHaveAttribute("style", fitted);
   await page.getByRole("button", { name: "Add entrance", exact: true }).click();
   await dialog.getByLabel("Name", { exact: true }).fill("West door");
   await save(dialog);
@@ -1280,6 +1356,7 @@ test("arranges real scenes and reopens named connections by stable ID", async ({
   await save(dialog);
   await page.getByRole("button", { name: "World map", exact: true }).click();
   await loom.click();
+  await page.getByLabel("Scene actions", { exact: true }).press("Enter");
   await page.getByRole("button", { name: "Rename scene", exact: true }).click();
   await dialog.getByLabel("Name", { exact: true }).fill("Mill yard");
   await save(dialog);
