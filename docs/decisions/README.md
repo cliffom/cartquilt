@@ -223,6 +223,8 @@ Reserve the view bar for zoom and inspection so the readout can change without m
 
 **Accepted · Interaction design · 2026-12-01 · Post-R5.** Use the Scene title to switch rooms and place Rename, Movement profile, and saved-scene export beside it. Inspector disclosures made scene-wide commands depend on scrolling past the active editing tools. Profile selection stages a Blockout edit from any editing target. Keep Save, Undo, and Redo in view across editing targets, and keep the back arrow dedicated to World. Browser coverage checks the picker, keyboard focus, narrow layout, profile persistence, and export with unsaved edits.
 
+**Accepted · Interaction design · 2026-12-01 · Post-R5.** Give the canvas the width previously occupied by the mode rail. Keep Blockout, Artwork, and Sprites labeled at the start of the existing canvas toolbar, separated from their tools by a short divider. The tabs and canvas stay in place as the tools and inspector change. Browser coverage checks the arrangement at 1440, 1024, and 390 px.
+
 ### D29 · Save a scene card on drop
 
 **Proposed · Interaction design · Post-R5.** Persist a World card’s position when a primary-button drag ends. Reserve pointer panning for the middle button. Keep the card at its new position while saving and show the result in the World status bar. If the save is unconfirmed, read back the saved position before reporting the outcome. Scene actions opens Move on map. In that mode, arrow keys preview placement in 16-unit steps, Enter saves once, and Escape restores the starting position. Outside move mode, arrow keys pan the map.

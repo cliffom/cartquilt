@@ -70,7 +70,7 @@ for (const [width, height] of [
   test(`authors Sluice Walk in the Scene workspace at ${width}×${height}`, async ({
     page,
     workspace,
-  }) => {
+  }, testInfo) => {
     await page.setViewportSize({ width, height });
     await openWorld(page, workspace, undefined, "lockkeepers-crossing");
     const header = page.locator(".app-header");
@@ -130,6 +130,16 @@ for (const [width, height] of [
     await fit.click();
     const stage = page.locator(".blockout-viewport");
     const editor = page.locator(".scene-desk");
+    const modes = editor.getByRole("group", { name: "Editing target" });
+    await expect(modes.getByRole("button")).toHaveText(["Blockout", "Artwork", "Sprites"]);
+    const modeBounds = await modes.boundingBox();
+    const toolbar = editor.locator(".scene-options");
+    const toolbarBounds = await toolbar.boundingBox();
+    expect((await stage.boundingBox()).x).toBe((await editor.boundingBox()).x);
+    await expect(modes.getByRole("button", { name: "Blockout" })).toHaveCSS(
+      "border-bottom-width",
+      "2px",
+    );
     const overflow = editor.locator(".scene-options, .scene-inspector, .scene-command-bar");
     for (const panel of await overflow.all()) {
       expect(
@@ -156,9 +166,31 @@ for (const [width, height] of [
     await canvas.press("Control+z");
     await expect(collision).toContainText("Tile 2, 2 · Open");
     await overlay.click();
-    const artwork = page.getByRole("button", { name: "Artwork", exact: true });
-    await artwork.click();
+    const artwork = modes.getByRole("button", { name: "Artwork", exact: true });
+    await artwork.press("Enter");
+    await expect(artwork).toBeFocused();
+    await expect(artwork).toHaveAttribute("aria-pressed", "true");
+    expect(await modes.boundingBox()).toEqual(modeBounds);
+    expect(await toolbar.boundingBox()).toEqual(toolbarBounds);
     expect(await stage.boundingBox()).toEqual(view);
+    const tools = toolbar.getByRole("group", { name: "Canvas tools" });
+    const toolsBounds = await tools.boundingBox();
+    expect(toolsBounds.x).toBeGreaterThanOrEqual(modeBounds.x + modeBounds.width);
+    expect(toolsBounds.x + toolsBounds.width).toBeLessThanOrEqual(
+      toolbarBounds.x + toolbarBounds.width,
+    );
+    expect(toolsBounds.y).toBeLessThan(toolbarBounds.y + toolbarBounds.height);
+    if (width === 390)
+      await page.screenshot({ path: testInfo.outputPath("scene-mode-tabs-390x844.png") });
+    await modes.getByRole("button", { name: "Sprites", exact: true }).press("Enter");
+    await expect(toolbar.getByLabel("Project sprite", { exact: true })).toBeVisible();
+    expect(await modes.boundingBox()).toEqual(modeBounds);
+    expect(await toolbar.boundingBox()).toEqual(toolbarBounds);
+    expect(await stage.boundingBox()).toEqual(view);
+    expect(
+      await toolbar.evaluate((node) => node.scrollWidth - node.clientWidth),
+    ).toBeLessThanOrEqual(1);
+    await artwork.press("Enter");
     const artworkCanvas = page.getByLabel("Artwork canvas", { exact: true });
     const add = page.getByRole("button", { name: "Add artwork layer", exact: true });
     await add.click();

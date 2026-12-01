@@ -1,10 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import {
   ArrowLeft,
-  Box,
   Check,
-  Grid2X2,
-  Layers,
   Upload,
   Eraser,
   Move,
@@ -57,6 +54,12 @@ import {
 
 type SceneTarget = SceneLayer | "sprites";
 type ArtworkTool = "paint" | "erase" | "sample" | "move";
+
+const sceneModes = [
+  { id: "blockout", label: "Blockout" },
+  { id: "tileLayers", label: "Artwork" },
+  { id: "sprites", label: "Sprites" },
+] as const;
 
 const artworkTools = [
   { id: "paint", name: "Brush", shortcut: "B", Icon: Paintbrush },
@@ -663,47 +666,23 @@ export function SceneDesk({
           </button>
         </div>
       </div>
-      <div className="scene-rail">
-        <fieldset className="scene-target" aria-label="Editing target">
-          <button
-            type="button"
-            aria-pressed={target === "blockout"}
-            disabled={saving}
-            onClick={() => {
-              if (!activeStroke.current) setTarget("blockout");
-            }}
-          >
-            <Grid2X2 size={17} />
-            Blockout
-          </button>
-          <button
-            type="button"
-            aria-pressed={target === "tileLayers"}
-            disabled={saving}
-            onClick={() => {
-              if (!activeStroke.current) setTarget("tileLayers");
-            }}
-          >
-            <Layers size={17} />
-            Artwork
-          </button>
-          <button
-            type="button"
-            aria-pressed={target === "sprites"}
-            disabled={saving}
-            onClick={() => {
-              if (!activeStroke.current) setTarget("sprites");
-            }}
-          >
-            <Box size={17} />
-            Sprites
-          </button>
-        </fieldset>
-      </div>
       <div className="scene-editor">
-        <div
-          className={target === "sprites" ? "scene-options" : "scene-options scene-paint-options"}
-        >
+        <div className="scene-options">
+          <fieldset className="scene-target" aria-label="Editing target">
+            {sceneModes.map(({ id, label }) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={target === id}
+                disabled={saving}
+                onClick={() => {
+                  if (!activeStroke.current) setTarget(id);
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </fieldset>
           {target === "sprites" && <span className="scene-action">{canvasAction}</span>}
           {target === "blockout" ? (
             <>
