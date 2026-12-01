@@ -441,7 +441,7 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   :is(.world-dialog, .world-exit-setup) select:dir(rtl) { background-position: left 10px center; }
 }
 
-.world-create-dialog.modal {
+.world-styled-dialog.modal {
   width: min(460px, calc(100% - 24px));
   max-height: calc(100dvh - 24px);
   padding: clamp(14px, 4vw, 20px);
@@ -449,27 +449,27 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   border-color: var(--editor-edge);
   color: var(--editor-text);
 }
-.world-create-dialog.modal::backdrop { background: #0c121370; }
+.world-styled-dialog.modal::backdrop { background: #0c121370; }
 @media (min-width: 761px) {
-  .world-create-dialog.modal { inset-block-start: clamp(48px, 7vh, 80px); margin-block: 0 auto; }
+  .world-styled-dialog.modal { inset-block-start: clamp(48px, 7vh, 80px); margin-block: 0 auto; }
 }
-.world-create-dialog h2 { font-size: 19px; letter-spacing: -.02em; }
-.world-create-source { margin: 5px 0 0; color: var(--editor-muted); overflow-wrap: anywhere; }
-.world-create-dialog label { color: var(--editor-muted); }
-.world-create-dialog input {
+.world-styled-dialog h2 { font-size: 19px; letter-spacing: -.02em; }
+.world-dialog-source { margin: 5px 0 0; color: var(--editor-muted); overflow-wrap: anywhere; }
+.world-styled-dialog label { color: var(--editor-muted); }
+.world-styled-dialog :is(input, select) {
   min-width: 0;
-  background: var(--editor-ink);
+  background-color: var(--editor-ink);
   border-color: #536460;
   color: var(--editor-text);
 }
-.world-create-dialog :is(input, button):focus-visible { outline: 2px solid var(--editor-leaf); }
-.world-create-dialog .world-primary,
+.world-styled-dialog :is(input, select, button):focus-visible { outline: 2px solid var(--editor-leaf); }
+.world-styled-dialog .world-primary,
 .world-connection-group .world-primary {
   background: var(--editor-leaf);
   border-color: var(--editor-leaf);
   color: #1a2518;
 }
-.world-create-dialog .world-primary:not(:disabled):hover,
+.world-styled-dialog .world-primary:not(:disabled):hover,
 .world-connection-group .world-primary:hover { background: #d3ecb5; }
 .world-create-size {
   color: var(--editor-muted);
@@ -477,4 +477,52 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   padding: 7px 9px;
   background: var(--editor-ink);
   border-radius: 4px;
+}
+
+
+.connection-picker {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--editor-edge);
+  border-radius: 6px;
+  background: var(--editor-ink);
+}
+.connection-picker-heading { display: flex; justify-content: space-between; gap: 8px; }
+.connection-picker-heading output { color: var(--editor-leaf); font: 12px var(--mono); }
+.connection-picker > p { margin: 0; color: var(--editor-muted); font-size: 12px; }
+.connection-grid {
+  position: relative;
+  display: block;
+  justify-self: center;
+  width: min(100%, var(--grid-width));
+  padding: 0;
+  border: 0;
+  box-shadow: 0 0 0 1px var(--editor-edge);
+  cursor: crosshair;
+  overflow: hidden;
+}
+.connection-grid .world-image-frame {
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.connection-grid::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(to right, #141a1b66 1px, transparent 1px),
+    linear-gradient(to bottom, #141a1b66 1px, transparent 1px);
+  background-size: var(--tile-width) var(--tile-height);
+  pointer-events: none;
+}
+.connection-tile-marker {
+  position: absolute;
+  z-index: 1;
+  width: var(--tile-width);
+  height: var(--tile-height);
+  background: color-mix(in srgb, var(--editor-leaf) 48%, transparent);
+  box-shadow: inset 0 0 0 1px var(--editor-ink), inset 0 0 0 3px var(--editor-leaf);
+  pointer-events: none;
 }

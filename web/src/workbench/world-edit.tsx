@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { maxFootprintPixels, type Exit, type Point, type Scene, type Workspace } from "../model.js";
 import { gbcViewportTiles, maxSceneTilesPerAxis, pixelsPerTile } from "../project-constants.js";
+import { ConnectionTilePicker, type TileCoordinates } from "./connection-tile-picker.js";
 import {
   loadWorld,
   removeSceneActor,
@@ -34,8 +35,13 @@ function savedFields(w: Workspace, target: EditTarget): Partial<Exit> | undefine
       return scene?.actors.find((p) => p.id === target.objectId);
   }
 }
-function formValues(form: HTMLFormElement) {
-  return JSON.stringify([...new FormData(form)]);
+function formValues(form: HTMLFormElement, connection: boolean) {
+  const fields = new FormData(form);
+  if (connection) {
+    fields.delete("x");
+    fields.delete("y");
+  }
+  return JSON.stringify([...fields]);
 }
 function destinations(scenes: Scene[], sceneId?: string) {
   return scenes
@@ -75,12 +81,26 @@ export function EditDialog({
   const actor = scene?.actors.find((p) => p.id === target.objectId);
   const [blocksMovement, setBlocksMovement] = useState(!!actor?.footprint);
   const creating = target.kind === "create";
-  const sourceScene =
-    creating && w.snapshot.project.scenes.find(({ id }) => id === target.sourceSceneId);
-  const nameField =
-    target.kind === "entrance" || target.kind === "exit" ? "connection-label" : "scene-name";
+  const connectionKind =
+    target.kind === "entrance" || target.kind === "exit" ? target.kind : undefined;
+  const connection = !!connectionKind;
+  const sourceName =
+    target.kind === "exit"
+      ? scene?.name
+      : w.snapshot.project.scenes.find(
+          ({ id }) => id === (target.sourceSceneId ?? target.connectFrom),
+        )?.name;
+  const nameField = connection ? "connection-label" : "scene-name";
   const alreadyCreated = creating && !!scene;
   const stored = savedFields(w, target);
+  const [coordinates, setCoordinates] = useState<TileCoordinates>(() => ({
+    x: String(stored?.x ?? 0),
+    y: String(stored?.y ?? 0),
+  }));
+  const initialCoordinates = useRef(coordinates);
+  const coordinatesChanged =
+    coordinates.x !== initialCoordinates.current.x ||
+    coordinates.y !== initialCoordinates.current.y;
   const missing = (target.kind !== "create" && !scene) || (!!target.objectId && !stored);
   const options = destinations(w.snapshot.project.scenes, target.sceneId);
   const initial = stored?.destination ?? target.destination;
@@ -100,19 +120,19 @@ export function EditDialog({
     exit: target.objectId ? "Edit exit" : "Add exit",
   }[target.kind];
   useEffect(() => {
-    if (form.current) initialValues.current = formValues(form.current);
+    if (form.current) initialValues.current = formValues(form.current, connection);
     dialog.current?.showModal();
     sceneName.current?.focus();
-  }, []);
+  }, [connection]);
   useEffect(() => {
-    if (!dirty && !busy) return;
+    if (!dirty && !coordinatesChanged && !busy) return;
     function guard(event: BeforeUnloadEvent) {
       event.preventDefault();
       event.returnValue = "";
     }
     window.addEventListener("beforeunload", guard);
     return () => window.removeEventListener("beforeunload", guard);
-  }, [dirty, busy]);
+  }, [dirty, coordinatesChanged, busy]);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -295,12 +315,24 @@ export function EditDialog({
   const validSize = [width, height].every(
     (value) => Number.isInteger(value) && value >= 1 && value <= maxSceneTilesPerAxis,
   );
+  const submitLabel = target.objectId
+    ? "Save"
+    : {
+        create: "Create scene",
+        rename: "Save",
+        delete: "Delete scene",
+        artwork: "Save",
+        entrance: target.connectFrom ? "Save entrance & place exit" : "Add entrance",
+        exit: "Create exit",
+      }[target.kind];
   return (
     <dialog
-      className={creating ? "modal world-dialog world-create-dialog" : "modal world-dialog"}
+      className={
+        creating || connection ? "modal world-dialog world-styled-dialog" : "modal world-dialog"
+      }
       ref={dialog}
       aria-label={title}
-      aria-describedby={sourceScene || target.kind === "exit" ? "world-dialog-source" : undefined}
+      aria-describedby={sourceName ? "world-dialog-source" : undefined}
       onCancel={(e) => {
         e.preventDefault();
         if (!saving.current) close();
@@ -311,7 +343,7 @@ export function EditDialog({
         autoComplete="off"
         onSubmit={submit}
         onChange={(e) => {
-          setDirty(formValues(e.currentTarget) !== initialValues.current);
+          setDirty(formValues(e.currentTarget, connection) !== initialValues.current);
           if (creating) {
             const data = new FormData(e.currentTarget);
             setCreateSize({ width: Number(data.get("width")), height: Number(data.get("height")) });
@@ -319,14 +351,9 @@ export function EditDialog({
         }}
       >
         <h2>{title}</h2>
-        {sourceScene && (
-          <p className="world-create-source" id="world-dialog-source">
-            From {sourceScene.name}
-          </p>
-        )}
-        {target.kind === "exit" && (
-          <p className="world-create-source" id="world-dialog-source">
-            From {scene?.name}
+        {sourceName && (
+          <p className="world-dialog-source" id="world-dialog-source">
+            From {sourceName}
           </p>
         )}
         <fieldset disabled={busy}>
@@ -349,25 +376,30 @@ export function EditDialog({
               />
             </label>
           )}
-          {target.kind !== "create" && target.kind !== "rename" && target.kind !== "delete" && (
+          {connectionKind && scene && (
+            <ConnectionTilePicker
+              scene={scene}
+              kind={connectionKind}
+              coordinates={coordinates}
+              onChange={setCoordinates}
+            />
+          )}
+          {target.kind === "artwork" && (
             <div className="world-fields">
-              {(["x", "y"] as const).map((axis) => {
-                const size = axis === "x" ? "width" : "height";
-                const limit = scene?.[size] ?? 1;
-                return (
-                  <div key={axis}>
-                    {numeric(
-                      axis.toUpperCase() + (target.kind === "artwork" ? " (pixels)" : " (tiles)"),
-                      axis,
-                      point[axis],
-                      0,
-                      target.kind === "artwork"
-                        ? limit * pixelsPerTile - (actor?.[size] ?? 1)
-                        : limit - 1,
-                    )}
-                  </div>
-                );
-              })}
+              {numeric(
+                "X (pixels)",
+                "x",
+                point.x,
+                0,
+                (scene?.width ?? 1) * pixelsPerTile - (actor?.width ?? 1),
+              )}
+              {numeric(
+                "Y (pixels)",
+                "y",
+                point.y,
+                0,
+                (scene?.height ?? 1) * pixelsPerTile - (actor?.height ?? 1),
+              )}
             </div>
           )}
           {target.kind === "artwork" && actor && (
@@ -538,13 +570,7 @@ export function EditDialog({
               (target.kind === "exit" && !options.some((o) => o.value === destination))
             }
           >
-            {busy
-              ? "Working…"
-              : target.kind === "delete"
-                ? "Delete scene"
-                : creating
-                  ? "Create scene"
-                  : "Save"}
+            {busy ? "Working…" : submitLabel}
           </button>
         </div>
       </form>
