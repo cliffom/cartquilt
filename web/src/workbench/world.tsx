@@ -5,6 +5,7 @@ import {
   ArrowUpRight,
   Ellipsis,
   Grid2X2,
+  Move,
   Pencil,
   Plus,
   Trash2,
@@ -30,6 +31,7 @@ export function WorldWorkbench() {
   const [destinationSetup, setDestinationSetup] = useState<{ sourceId: string; sceneId: string }>();
   const [status, setStatus] = useState("");
   const [savingScene, setSavingScene] = useState(false);
+  const [keyboardMove, setKeyboardMove] = useState<{ id: string; point: Point }>();
   const [dragPreview, setDragPreview] = useState<{ id: string; point: Point }>();
   const [pendingMove, setPendingMove] = useState<{ id: string; point: Point }>();
   const [moveError, setMoveError] = useState("");
@@ -188,12 +190,28 @@ export function WorldWorkbench() {
   function editCurrent(kind: EditTarget["kind"], objectId?: string) {
     if (scene) edit({ kind, sceneId: scene.id, objectId });
   }
+  function beginKeyboardMove(id: string) {
+    if (!w || busy) return;
+    setKeyboardMove({ id, point: w.positionFor(id) });
+    setRevealScene(id);
+  }
+  function previewKeyboardMove(point: Point) {
+    if (!keyboardMove) return;
+    setKeyboardMove({ id: keyboardMove.id, point });
+    setRevealScene(keyboardMove.id);
+  }
+  function finishKeyboardMove(apply: boolean, reveal = true) {
+    if (!keyboardMove) return;
+    setKeyboardMove(undefined);
+    if (apply) void moveScene(keyboardMove.id, keyboardMove.point);
+    if (reveal) setRevealScene(keyboardMove.id);
+  }
   function positionFor(workspace: Workspace, id: string) {
+    if (keyboardMove?.id === id) return keyboardMove.point;
     if (dragPreview?.id === id) return dragPreview.point;
     if (pendingMove?.id === id) return pendingMove.point;
     return workspace.positionFor(id);
   }
-  const scenePosition = w && scene && positionFor(w, scene.id);
   const inScene = w?.desk === "scene";
   const destinations = scenes.filter((other) => other.id !== scene?.id);
   const needsEntrance = destinations.filter((other) => !other.entrances.length);
@@ -273,7 +291,9 @@ export function WorldWorkbench() {
                   positionFor={(id) => positionFor(w, id)}
                   previewMove={setDragPreview}
                   move={moveScene}
-                  editPosition={(sceneId) => edit({ kind: "position", sceneId })}
+                  keyboardMove={keyboardMove}
+                  previewKeyboardMove={previewKeyboardMove}
+                  finishKeyboardMove={finishKeyboardMove}
                 />
               </div>
               {scene && w.desk === "scene" && (
@@ -373,13 +393,24 @@ export function WorldWorkbench() {
                             <summary aria-label="Scene actions" title="Scene actions">
                               <Ellipsis size={16} aria-hidden="true" />
                             </summary>
-                            <button
-                              type="button"
-                              className="world-danger"
-                              onClick={() => editCurrent("delete")}
-                            >
-                              <Trash2 size={14} aria-hidden="true" /> Delete scene
-                            </button>
+                            <div className="world-title-menu-items">
+                              <button
+                                type="button"
+                                onClick={(event) => {
+                                  event.currentTarget.closest("details")?.removeAttribute("open");
+                                  beginKeyboardMove(scene.id);
+                                }}
+                              >
+                                <Move size={14} aria-hidden="true" /> Move on map
+                              </button>
+                              <button
+                                type="button"
+                                className="world-danger"
+                                onClick={() => editCurrent("delete")}
+                              >
+                                <Trash2 size={14} aria-hidden="true" /> Delete scene
+                              </button>
+                            </div>
                           </details>
                         </div>
                       </div>
@@ -520,26 +551,12 @@ export function WorldWorkbench() {
                         )}
                       </section>
                     </section>
-                    <details className="world-layout-options">
-                      <summary>Layout</summary>
-                      <dl className="world-scene-meta">
-                        <div>
-                          <dt>Map position</dt>
-                          <dd>
-                            {scenePosition?.x}, {scenePosition?.y}
-                          </dd>
-                        </div>
-                      </dl>
-                      <button type="button" onClick={() => editCurrent("position")}>
-                        Set map position…
-                      </button>
-                    </details>
                   </>
                 ) : (
                   <p className="world-inspector-empty">Select a scene to see its details.</p>
                 )}
                 {connections.length > 0 && (
-                  <details className="world-layout-options">
+                  <details className="world-link-list">
                     <summary>World connections</summary>
                     {connections.map((link) => (
                       <button

@@ -291,29 +291,49 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 }
 .world-title-menu summary::-webkit-details-marker { display: none; }
 .world-title-menu summary:hover, .world-title-menu[open] summary { background: var(--editor-raised); }
-.world-title-menu > button {
+.world-title-menu-items {
   position: absolute;
   inset-inline-end: 0;
   inset-block-start: calc(100% + 5px);
   z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px;
-  white-space: nowrap;
+  padding: 4px;
   background: var(--editor-raised);
   border: 1px solid var(--editor-edge);
+  border-radius: 5px;
   box-shadow: 0 4px 16px #0007;
 }
-.world-title-menu > button:hover { background: #3a3031; }
-.world-layout-options {
+.world-title-menu-items button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  white-space: nowrap;
+}
+.world-title-menu-items .world-danger:hover { background: #3a3031; }
+.world-move-hint {
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline: 8px;
+  z-index: 2;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 5px 9px;
+  border: 1px solid var(--editor-edge);
+  border-radius: 4px;
+  background: var(--editor-panel);
+  color: var(--editor-leaf);
+  text-align: center;
+  pointer-events: none;
+}
+.world-link-list {
   margin-top: 8px;
   border-top: 1px solid var(--editor-edge);
   padding-block: 10px;
 }
-.world-layout-options summary, .world-exit-setup summary { cursor: pointer; color: var(--editor-muted); }
-.world-layout-options > button { border-color: var(--editor-edge); text-align: start; }
-.world-layout-options > .world-list-item { margin-top: 6px; }
+.world-link-list summary, .world-exit-setup summary { cursor: pointer; color: var(--editor-muted); }
+.world-link-list > button { border-color: var(--editor-edge); text-align: start; }
+.world-link-list > .world-list-item { margin-top: 6px; }
 .world-exit { padding: 5px 0; border-top: 1px solid var(--editor-edge); margin-top: 4px; }
 .world-exit-name { display: block; text-align: start; width: 100%; padding: 4px; overflow-wrap: anywhere; }
 .world-follow-exit {

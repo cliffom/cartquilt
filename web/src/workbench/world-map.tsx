@@ -96,7 +96,9 @@ export function WorldMap({
   positionFor,
   previewMove,
   move,
-  editPosition,
+  keyboardMove,
+  previewKeyboardMove,
+  finishKeyboardMove,
 }: {
   w: Workspace;
   select: (id: string) => void;
@@ -107,7 +109,9 @@ export function WorldMap({
   positionFor: (id: string) => Point;
   previewMove: (preview?: { id: string; point: Point }) => void;
   move: (scene: string, point: Point) => void;
-  editPosition: (scene: string) => void;
+  keyboardMove?: { id: string; point: Point };
+  previewKeyboardMove: (point: Point) => void;
+  finishKeyboardMove: (apply: boolean, reveal?: boolean) => void;
 }) {
   const map = useRef<HTMLFieldSetElement>(null);
   const drag = useRef<Drag | undefined>(undefined);
@@ -199,34 +203,47 @@ export function WorldMap({
         data-panning={panning || undefined}
         aria-label="World map canvas"
         onKeyDown={(e) => {
+          const focused = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-scene]");
+          const steps: Record<string, Point> = {
+            ArrowUp: { x: 0, y: -1 },
+            ArrowDown: { x: 0, y: 1 },
+            ArrowLeft: { x: -1, y: 0 },
+            ArrowRight: { x: 1, y: 0 },
+          };
+          const step = steps[e.key];
+          if (keyboardMove && focused?.dataset.scene === keyboardMove.id) {
+            if (step) {
+              e.preventDefault();
+              previewKeyboardMove({
+                x: keyboardMove.point.x + step.x * 16,
+                y: keyboardMove.point.y + step.y * 16,
+              });
+            } else if (e.key === "Enter" || e.key === "Escape") {
+              e.preventDefault();
+              if (!e.repeat) finishKeyboardMove(e.key === "Enter");
+            }
+            return;
+          }
           if (e.key === "Escape") {
             end();
             return;
           }
-          const focused = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-scene]");
           if (e.key === "Enter" && focused?.dataset.scene) {
             e.preventDefault();
-            if (e.shiftKey) editPosition(focused.dataset.scene);
-            else open(focused.dataset.scene);
+            if (!e.repeat) open(focused.dataset.scene);
             return;
           }
-          const steps: Record<string, Point> = {
-            ArrowUp: { x: 0, y: 32 },
-            ArrowDown: { x: 0, y: -32 },
-            ArrowLeft: { x: 32, y: 0 },
-            ArrowRight: { x: -32, y: 0 },
-          };
-          const step = steps[e.key];
           if (step) {
             e.preventDefault();
-            camera.x += step.x;
-            camera.y += step.y;
+            camera.x -= step.x * 32;
+            camera.y -= step.y * 32;
             redraw((n) => n + 1);
           }
         }}
         onPointerDown={(e) => {
           if ((e.button !== 0 && e.button !== 1) || drag.current) return;
           if (e.button === 1) e.preventDefault();
+          if (keyboardMove) finishKeyboardMove(false, false);
           const card =
             e.button === 0
               ? (e.target as Element).closest<HTMLButtonElement>("[data-scene]")
@@ -272,6 +289,11 @@ export function WorldMap({
         onPointerCancel={end}
         onLostPointerCapture={end}
       >
+        {keyboardMove && (
+          <p className="world-move-hint" id="world-move-hint" role="status">
+            Arrow keys to move · Enter to apply · Esc to cancel
+          </p>
+        )}
         <div
           className="world-plane"
           style={{ transform: `translate(${camera.x}px,${camera.y}px) scale(${camera.zoom})` }}
@@ -305,8 +327,11 @@ export function WorldMap({
                 data-scene={scene.id}
                 key={scene.id}
                 aria-label={scene.name}
-                aria-keyshortcuts="Enter Shift+Enter"
-                title="Enter to open · Shift+Enter to set map position"
+                aria-keyshortcuts="Enter"
+                aria-describedby={keyboardMove?.id === scene.id ? "world-move-hint" : undefined}
+                onBlur={() => {
+                  if (keyboardMove?.id === scene.id) finishKeyboardMove(false, false);
+                }}
                 aria-pressed={w.selected === scene.id}
                 onClick={() => select(scene.id)}
                 onDoubleClick={() => open(scene.id)}

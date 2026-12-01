@@ -15,3 +15,9 @@ The sidebar opens **New scene**. The Exits action opens **New destination scene*
 [World at 390 px](after-world-390x844.png) · [New scene at 390 px](after-dialog-390x844.png) · [Destination dialog at 390 px](after-destination-390x844.png) · [Create and follow the first connection](connect.mp4)
 
 The Chromium workflow verifies Enter to create, card selection and reveal at the current zoom, a named destination entrance, exit persistence by ID, following the exit, and camera and selection restoration after returning from Scene. The destination flow verifies Escape returns focus to Create destination scene. The narrow test verifies focus, dialog width, live pixel dimensions, rejected-save recovery, and Escape returning focus to the sidebar’s New scene button. The capture also checks the rendered preview aspect ratios for Sluice Walk and Spillway.
+
+## Scene placement
+
+Drag a card to arrange the map. For keyboard placement, choose **Move on map** from Scene actions. The arrow keys preview placement, Enter saves once, and Escape restores the starting position. The service-backed test reopens the project after both drag and keyboard placement and checks that the connection records and unrelated scene data are intact.
+
+[Keyboard move mode at 1024 × 768](after-move-mode-1024x768.png) · [Keyboard move mode at 390 px](after-move-mode-390x844.png)

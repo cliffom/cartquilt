@@ -223,7 +223,7 @@ Reserve the view bar for zoom and inspection so the readout can change without m
 
 ### D29 · Save a scene card on drop
 
-**Proposed · Interaction design · Post-R5.** Persist a World card’s position when a primary-button drag ends. Reserve pointer panning for the middle button. Keep the card at its new position while saving and show the result in the World status bar. If the save is unconfirmed, read back the saved position before reporting the outcome. Shift+Enter on a map card opens the coordinate form, and arrow keys pan the map.
+**Proposed · Interaction design · Post-R5.** Persist a World card’s position when a primary-button drag ends. Reserve pointer panning for the middle button. Keep the card at its new position while saving and show the result in the World status bar. If the save is unconfirmed, read back the saved position before reporting the outcome. Scene actions opens Move on map. In that mode, arrow keys preview placement in 16-unit steps, Enter saves once, and Escape restores the starting position. Outside move mode, arrow keys pan the map.
 
 ### D30 · Give the World map a clear primary action
 
@@ -231,6 +231,6 @@ Reserve the view bar for zoom and inspection so the readout can change without m
 
 ### D31 · Guide the first World connection
 
-**Proposed · Interaction design · Post-R5.** Start a connection from the source scene’s Exits section. Offer scene creation when the source is alone. Name each scene that can receive a new entrance, then open the source’s exit form with the new entrance selected. Give each saved exit a separate action to reveal its destination card at the current zoom. Keep precise coordinates under Layout and scene deletion in the title menu.
+**Proposed · Interaction design · Post-R5.** Start a connection from the source scene’s Exits section. Offer scene creation when the source is alone. Name each scene that can receive a new entrance, then open the source’s exit form with the new entrance selected. Give each saved exit a separate action to reveal its destination card at the current zoom. Keep scene deletion and keyboard placement in the title menu.
 
 Choose a card’s preview height from its scene proportions within a fixed range. A square room can use more height, and a wide room uses the card width. Fit and connection lines use the same card bounds as the rendered previews.

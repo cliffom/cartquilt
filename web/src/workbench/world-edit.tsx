@@ -11,7 +11,7 @@ import {
 } from "./world-service.js";
 
 export type EditTarget = {
-  kind: Exclude<WorldEdit["action"], "remove-entrance" | "remove-exit">;
+  kind: Exclude<WorldEdit["action"], "position" | "remove-entrance" | "remove-exit">;
   sceneId: string;
   objectId?: string;
   connectFrom?: string;
@@ -26,8 +26,6 @@ function savedFields(w: Workspace, target: EditTarget): Partial<Exit> | undefine
     case "rename":
     case "delete":
       return { name: scene?.name };
-    case "position":
-      return scene?.world;
     case "entrance":
       return scene?.entrances.find((p) => p.id === target.objectId);
     case "exit":
@@ -91,7 +89,6 @@ export function EditDialog({
     create: target.sourceSceneId ? "New destination scene" : "New scene",
     rename: "Rename scene",
     delete: "Delete scene",
-    position: "Move scene",
     artwork: "Move actor",
     entrance: target.objectId
       ? "Edit entrance"
@@ -139,9 +136,6 @@ export function EditDialog({
         break;
       case "rename":
         edit = { action: "rename", name };
-        break;
-      case "position":
-        edit = { action: "position", world: position };
         break;
       case "artwork":
         if (
@@ -333,7 +327,7 @@ export function EditDialog({
               removed.
             </p>
           )}
-          {target.kind !== "position" && target.kind !== "artwork" && target.kind !== "delete" && (
+          {target.kind !== "artwork" && target.kind !== "delete" && (
             <label>
               {creating ? "Scene name" : "Name"}
               <input
@@ -354,20 +348,13 @@ export function EditDialog({
                 return (
                   <div key={axis}>
                     {numeric(
-                      axis.toUpperCase() +
-                        (target.kind === "artwork"
-                          ? " (pixels)"
-                          : target.kind === "position"
-                            ? " (world)"
-                            : " (tiles)"),
+                      axis.toUpperCase() + (target.kind === "artwork" ? " (pixels)" : " (tiles)"),
                       axis,
                       point[axis],
-                      target.kind === "position" ? undefined : 0,
-                      target.kind === "position"
-                        ? undefined
-                        : target.kind === "artwork"
-                          ? limit * pixelsPerTile - (actor?.[size] ?? 1)
-                          : limit - 1,
+                      0,
+                      target.kind === "artwork"
+                        ? limit * pixelsPerTile - (actor?.[size] ?? 1)
+                        : limit - 1,
                     )}
                   </div>
                 );
