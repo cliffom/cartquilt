@@ -1666,6 +1666,7 @@ test("places a project sprite on a zoomed and scrolled scene and undoes just tha
 
   await page.reload();
   await page.getByRole("button", { name: "Open scene" }).click();
+  await expect(page.locator(".scene-desk h2")).toBeFocused();
   const spritesTarget = page.getByRole("button", { name: "Sprites", exact: true });
   await spritesTarget.press("Enter");
   await expect(spritesTarget).toHaveAttribute("aria-pressed", "true");
