@@ -54,7 +54,7 @@ See [vision](VISION.md), [architecture](ARCHITECTURE.md), [UX specification](doc
 
 - The second R5 slice adds optional blocking footprints to placed actors. The simulator and overlay use the same cell coverage, and the overlay can show an actor and terrain on the same cell. Browser coverage moves a crate across open and blocked terrain, checks undo and redo, and reopens the saved footprint. The simulator test checks a footprint that straddles two cells.
 
-- The third R5 slice adds per-cell top-down collision overrides. Force open and Force blocked take precedence over terrain and actor footprints, and the overlay identifies both the override and its underlying sources. Browser coverage verifies whole-stroke undo, clearing, failed-save recovery, and reopening with unrelated scene content intact. The simulator verifies the same precedence.
+- The third R5 slice adds per-cell top-down collision overrides. Force open and Force blocked take precedence over terrain and actor footprints, and the overlay identifies both the override and its underlying sources. Browser coverage verifies whole-stroke undo, clearing, failed-save recovery, reopening with unrelated scene content intact, and exporting saved overrides to Tiled. The simulator verifies the same precedence.
 
 ### R3 scrolling renderer benchmark
 

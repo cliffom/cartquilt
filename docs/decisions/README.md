@@ -204,3 +204,5 @@ Geometry writes use the actor history receipt protocol. The scene keeps committe
 **Implemented for review · R5 third slice.** An optional blockout region layer stores Force open and Force blocked overrides. An override takes precedence over terrain and actor footprints inside the scene. Clearing it restores the derived result. The top-down overlay reports the effective state and the underlying sources with live brush feedback, and the simulator consumes the same resolver.
 
 Override strokes use the existing blockout draft, whole-stroke history, and revision-checked Go save. Overrides stay in the project when switching movement profiles. Platformer collision rules remain a separate slice.
+
+Hiding the collision overlay returns the editor to the terrain tool. Tiled export includes saved override rectangles in the Blockout object layer with their mode in `cartquiltKind`.

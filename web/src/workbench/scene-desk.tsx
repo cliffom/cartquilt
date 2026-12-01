@@ -244,6 +244,12 @@ export function SceneDesk({
     setErase(eraseTerrain);
   }
 
+  function toggleCollision() {
+    if (activeStroke.current) return;
+    if (showCollision) setOverrideBrush(undefined);
+    setShowCollision(!showCollision);
+  }
+
   function commit({ cells, brush }: Stroke) {
     if (inFlight.current) return false;
     try {
@@ -836,7 +842,7 @@ export function SceneDesk({
         scene={doc.scene}
         artwork={doc.baseline}
         showCollision={showCollision}
-        toggleCollision={() => setShowCollision((visible) => !visible)}
+        toggleCollision={toggleCollision}
         camera={workspace.viewportCamera}
         brush={brush}
         target={target === "sprites" ? "tileLayers" : target}

@@ -469,6 +469,17 @@ test("paints collision overrides, reveals their sources, and reopens the saved g
 
   await tool.selectOption("open");
   await expect(overlay).toHaveAttribute("aria-pressed", "true");
+  await overlay.press("Enter");
+  await expect(overlay).toHaveAttribute("aria-pressed", "false");
+  await expect(tool).toHaveValue("");
+  await expect(page.getByRole("button", { name: "Brush", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await clickCell(2);
+  await expect(saveBlockout).toBeDisabled();
+  await tool.selectOption("open");
+  await expect(overlay).toHaveAttribute("aria-pressed", "true");
   await verify(2, `Blocked · ${terrain}`);
   const blockedPixel = await pixel(2);
   await stroke(page, 2, 2, 3, 2);
@@ -551,6 +562,38 @@ test("paints collision overrides, reveals their sources, and reopens the saved g
   await verify(3, `Open · Override · Force open Underlying · ${terrain}`);
   await verify(5, "Blocked · Override · Force blocked Underlying · Actor · Crate");
   expect(await snapshot(page)).toEqual(saved);
+
+  await tool.selectOption("clear");
+  await clickCell(3);
+  await verify(3, `Blocked · ${terrain}`);
+  await expect(saveBlockout).toBeEnabled();
+  const downloading = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export scene to Tiled", exact: true }).click();
+  const archive = unzipSync(await readFile(await (await downloading).path()));
+  const tiled = JSON.parse(Buffer.from(archive["willow-bank.tmj"]).toString("utf8"));
+  const property = (record, name) => record.properties?.find((item) => item.name === name)?.value;
+  expect(property(tiled, "cartquiltRevision")).toBe(saved.revision);
+  expect(property(tiled, "movementProfile")).toBe("top-down");
+  const blockout = tiled.layers.find(({ name }) => name === "Blockout").objects;
+  expect(blockout).toContainEqual(
+    expect.objectContaining({ type: "terrain", x: 16, y: 16, width: 16, height: 8 }),
+  );
+  expect(
+    blockout
+      .filter(({ type }) => type === "collision-override")
+      .map((object) => ({
+        x: object.x,
+        y: object.y,
+        width: object.width,
+        height: object.height,
+        kind: property(object, "cartquiltKind"),
+      })),
+  ).toEqual([
+    { x: 24, y: 16, width: 8, height: 8, kind: "open" },
+    { x: 40, y: 16, width: 8, height: 8, kind: "blocked" },
+  ]);
+  await verify(3, `Blocked · ${terrain}`);
+  await expect(saveBlockout).toBeEnabled();
 
   await page.setViewportSize({ width: 390, height: 844 });
   await tool.focus();
