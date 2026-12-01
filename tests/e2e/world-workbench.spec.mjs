@@ -55,8 +55,7 @@ for (const [width, height] of [
     await expect(inspector.getByLabel("Scene actions")).toBeVisible();
     await expect(inspector.getByRole("button", { name: "Rename scene" })).toBeVisible();
     const addExit = inspector.getByRole("button", { name: "Add exit" });
-    await expect(addExit).toBeVisible();
-    await expect(addExit).toBeDisabled();
+    await expect(addExit).toHaveCount(0);
     await expect(inspector.getByRole("button", { name: "Move scene" })).toHaveCount(0);
     for (const panel of await page.locator(".world-inspector, .world-map-toolbar").all()) {
       expect(
@@ -155,9 +154,16 @@ test("creates a destination and follows the first World connection", async ({
   const zoom = page.locator(".world-view-controls span");
   const scale = await zoom.textContent();
   const create = button("Create destination scene…");
-  await create.click();
-  const dialog = page.getByRole("dialog", { name: "New scene" });
+  await expect(button("Add exit")).toHaveCount(0);
+  await create.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "New destination scene" });
   const name = dialog.getByLabel("Scene name");
+  await expect(name).toBeFocused();
+  await expect(dialog).toHaveAccessibleDescription("From Sluice Walk");
+  await name.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(create).toBeFocused();
+  await create.press("Enter");
   await expect(name).toBeFocused();
   await expect(dialog.getByLabel("Scene size")).toHaveText("160 × 144 px · 1 Game Boy screen");
   await name.fill("Pump House");
@@ -172,11 +178,10 @@ test("creates a destination and follows the first World connection", async ({
   expect(cardBounds.x + cardBounds.width).toBeLessThanOrEqual(viewport.x + viewport.width + 1);
   expect(cardBounds.y).toBeGreaterThanOrEqual(viewport.y - 1);
   expect(cardBounds.y + cardBounds.height).toBeLessThanOrEqual(viewport.y + viewport.height + 1);
-  await page
-    .locator(".world-sidebar")
-    .getByRole("button", { name: "Sluice Walk", exact: true })
-    .click();
-  await button("Add entrance in Pump House").click();
+  await expect(
+    inspector.getByText("Add an entrance here to connect an exit from Sluice Walk."),
+  ).toBeVisible();
+  await button("Add entrance").click();
   const entrance = page.getByRole("dialog", { name: "Add entrance in Pump House" });
   await entrance.getByLabel("Name", { exact: true }).fill("South door");
   await save(entrance);
@@ -186,6 +191,8 @@ test("creates a destination and follows the first World connection", async ({
   );
   await exit.getByLabel("Name", { exact: true }).fill("To Pump House");
   await save(exit);
+  await expect(card("Sluice Walk")).toHaveAttribute("aria-pressed", "true");
+  await expect(button("Add exit")).toBeEnabled();
   await button("Go to Pump House · South door").click();
   await expect(pumpHouse).toBeFocused();
   const transform = await map.locator(".world-plane").getAttribute("style");
@@ -215,6 +222,7 @@ test("New scene fits at 390 px, preserves a rejected draft, and restores focus",
   const name = dialog.getByLabel("Scene name");
   const width = dialog.getByLabel("Width (tiles)");
   await expect(name).toBeFocused();
+  await expect(dialog).toHaveAccessibleDescription("");
   const bounds = await dialog.boundingBox();
   expect(bounds.x).toBeGreaterThanOrEqual(0);
   expect(bounds.x + bounds.width).toBeLessThanOrEqual(390);

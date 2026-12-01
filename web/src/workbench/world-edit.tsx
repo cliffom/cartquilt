@@ -15,6 +15,7 @@ export type EditTarget = {
   sceneId: string;
   objectId?: string;
   connectFrom?: string;
+  sourceSceneId?: string;
   destination?: Exit["destination"];
 };
 function savedFields(w: Workspace, target: EditTarget): Partial<Exit> | undefined {
@@ -74,6 +75,8 @@ export function EditDialog({
   const actor = scene?.actors.find((p) => p.id === target.objectId);
   const [blocksMovement, setBlocksMovement] = useState(!!actor?.footprint);
   const creating = target.kind === "create";
+  const sourceScene =
+    creating && w.snapshot.project.scenes.find(({ id }) => id === target.sourceSceneId);
   const nameField = creating ? "scene-name" : "name";
   const ignoreAutofill = creating ? "" : undefined;
   const alreadyCreated = creating && !!scene;
@@ -85,7 +88,7 @@ export function EditDialog({
     initial ? `${initial.sceneId}/${initial.entranceId}` : (options[0]?.value ?? ""),
   );
   const title = {
-    create: "New scene",
+    create: target.sourceSceneId ? "New destination scene" : "New scene",
     rename: "Rename scene",
     delete: "Delete scene",
     position: "Move scene",
@@ -299,6 +302,7 @@ export function EditDialog({
       className={creating ? "modal world-dialog world-create-dialog" : "modal world-dialog"}
       ref={dialog}
       aria-label={title}
+      aria-describedby={sourceScene ? "world-create-source" : undefined}
       onCancel={(e) => {
         e.preventDefault();
         if (!saving.current) close();
@@ -317,6 +321,11 @@ export function EditDialog({
         }}
       >
         <h2>{title}</h2>
+        {sourceScene && (
+          <p className="world-create-source" id="world-create-source">
+            From {sourceScene.name}
+          </p>
+        )}
         <fieldset disabled={busy}>
           {target.kind === "delete" && (
             <p>
