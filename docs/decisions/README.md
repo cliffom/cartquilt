@@ -197,4 +197,4 @@ The Canvas overlay is a read-only view of the blockout draft. Hover or use the a
 
 The inspector saves footprint edits and moves through the revision-checked actor operation. Each geometry edit is one SceneDocument undo step. The footprint lives on the actor record and survives removal Undo and project reopening.
 
-Geometry writes use the actor history receipt protocol. A live actor retains its latest geometry receipt after the scene log rolls over. Undo settles an unconfirmed Save or a Redo followed by a new edit before reversing it. If the write is still pending, cancellation prevents it from landing later.
+Geometry writes use the actor history receipt protocol. The scene keeps committed geometry receipts beyond log rollover until the workbench acknowledges them in a later geometry write, so changing or restoring the actor cannot discard an unconfirmed receipt. Undo settles an unconfirmed Save or a Redo followed by a new edit before reversing it. If the write is still pending, cancellation prevents it from landing later.

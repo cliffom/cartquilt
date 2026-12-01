@@ -293,6 +293,7 @@ type ActorHistoryWrite = {
   id: string;
   order: number;
   actorIndex?: number;
+  acknowledgedGeometryWrites?: string[];
   captureInverse: (removedActor?: string) => ArtworkHistoryEdit | undefined;
 };
 type HistoryChange =
@@ -321,6 +322,7 @@ export class SceneDocument {
   pendingActorHistory = new WeakMap<ActorHistoryEdit | ActorGeometryEdit, ActorHistoryWrite>();
   pendingActorRemovals = new Map<string, Extract<ActorHistoryEdit, { op: "remove-actor" }>>();
   pendingActorGeometry = new Map<string, ActorGeometryEdit>();
+  confirmedActorGeometryWrites = new Set<string>();
   constructor(scene: Scene) {
     this.saved = structuredClone(scene);
     this.scene = structuredClone(scene);

@@ -278,6 +278,7 @@ async function writeActorGeometry(
         baseRevision: w.snapshot.revision,
         id: `history-${crypto.randomUUID()}`,
         captureInverse: doc.captureArtworkInverse(artwork),
+        acknowledgedGeometryWrites: [...doc.confirmedActorGeometryWrites],
       },
       initialSave,
     );
@@ -287,7 +288,11 @@ async function writeActorGeometry(
     result = await writeWorldEdit(`./api/project/scenes/${encodeURIComponent(sceneId)}/actions`, {
       baseRevision: cancel ? w.snapshot.revision : write.baseRevision,
       action: "artwork",
-      artwork: { ...artwork, historyWriteId: write.id },
+      artwork: {
+        ...artwork,
+        historyWriteId: write.id,
+        acknowledgedGeometryWrites: write.acknowledgedGeometryWrites,
+      },
       ...(cancel ? { cancelPendingGeometry: true } : {}),
     });
   } catch (err) {
@@ -338,6 +343,10 @@ async function writeActorGeometry(
     doc.pendingActorHistory.delete(edit);
     doc.acceptArtworkHistory(direction, inverse, write.order, edit);
   }
+  for (const id of write.acknowledgedGeometryWrites ?? []) {
+    doc.confirmedActorGeometryWrites.delete(id);
+  }
+  doc.confirmedActorGeometryWrites.add(write.id);
   if (cancel && direction === "undo") await writeActorGeometry(w, sceneId, inverse, direction);
   return false;
 }

@@ -29,24 +29,25 @@ type TileLayer struct {
 }
 
 type ArtworkEdit struct {
-	Op                 string          `json:"op"`
-	LayerID            string          `json:"layerId,omitempty"`
-	AdjacentLayerID    string          `json:"adjacentLayerId,omitempty"`
-	Above              bool            `json:"above,omitempty"`
-	Tile               string          `json:"tile,omitempty"`
-	Sprite             string          `json:"sprite,omitempty"`
-	ActorID            string          `json:"actorId,omitempty"`
-	Position           *Point          `json:"position,omitempty"`
-	Footprint          *ActorFootprint `json:"footprint,omitempty"`
-	Area               *TileArea       `json:"area,omitempty"`
-	Name               string          `json:"name,omitempty"`
-	ActorRecord        string          `json:"actorRecord,omitempty"`
-	ActorIndex         *int            `json:"actorIndex,omitempty"`
-	HistoryWriteID     string          `json:"historyWriteId,omitempty"`
-	RemovalWriteID     string          `json:"removalWriteId,omitempty"`
-	restoreLayers      []TileLayer
-	advanceRevision    bool
-	cancelPendingWrite bool
+	Op                         string          `json:"op"`
+	LayerID                    string          `json:"layerId,omitempty"`
+	AdjacentLayerID            string          `json:"adjacentLayerId,omitempty"`
+	Above                      bool            `json:"above,omitempty"`
+	Tile                       string          `json:"tile,omitempty"`
+	Sprite                     string          `json:"sprite,omitempty"`
+	ActorID                    string          `json:"actorId,omitempty"`
+	Position                   *Point          `json:"position,omitempty"`
+	Footprint                  *ActorFootprint `json:"footprint,omitempty"`
+	Area                       *TileArea       `json:"area,omitempty"`
+	Name                       string          `json:"name,omitempty"`
+	ActorRecord                string          `json:"actorRecord,omitempty"`
+	ActorIndex                 *int            `json:"actorIndex,omitempty"`
+	HistoryWriteID             string          `json:"historyWriteId,omitempty"`
+	RemovalWriteID             string          `json:"removalWriteId,omitempty"`
+	AcknowledgedGeometryWrites []string        `json:"acknowledgedGeometryWrites,omitempty"`
+	restoreLayers              []TileLayer
+	advanceRevision            bool
+	cancelPendingWrite         bool
 }
 
 type RestoreArtworkInput struct {
@@ -378,11 +379,6 @@ func editSceneActors(path string, current Project, scene Scene, saved json.RawMe
 		} else {
 			fields["footprint"], _ = json.Marshal(edit.Footprint)
 		}
-		if receipt == nil {
-			delete(fields, actorGeometryReceiptKey)
-		} else {
-			fields[actorGeometryReceiptKey], _ = json.Marshal(receipt)
-		}
 	}
 	fields["x"], _ = json.Marshal(edit.Position.X)
 	fields["y"], _ = json.Marshal(edit.Position.Y)
@@ -407,7 +403,7 @@ type actorHistoryReceipt struct {
 }
 
 const actorInsertionReceiptKey = "actorInsertionReceipt"
-const actorGeometryReceiptKey = "actorGeometryReceipt"
+const actorGeometryReceiptsKey = "actorGeometryReceipts"
 const actorRemovalReceiptsKey = "actorRemovalReceipts"
 const deletedTileLayerTilesKey = "deletedTileLayerTiles"
 
@@ -440,11 +436,9 @@ func setActorInsertionReceipt(record json.RawMessage, receipt *actorHistoryRecei
 	if err := json.Unmarshal(record, &fields); err != nil || fields == nil {
 		return nil, artworkError("provide a valid actor record")
 	}
-	_, trackedGeometry := fields[actorGeometryReceiptKey]
-	delete(fields, actorGeometryReceiptKey)
 	if receipt != nil {
 		fields[actorInsertionReceiptKey], _ = json.Marshal(receipt)
-	} else if _, trackedInsertion := fields[actorInsertionReceiptKey]; trackedInsertion || trackedGeometry {
+	} else if _, tracked := fields[actorInsertionReceiptKey]; tracked {
 		delete(fields, actorInsertionReceiptKey)
 	} else {
 		return record, nil
@@ -482,6 +476,26 @@ func setActorRemovalReceipt(fields map[string]json.RawMessage, actorID string, r
 	return err
 }
 
+// A committed geometry write stays recoverable until its editor confirms the
+// receipt in a later write, even if the actor is edited or removed meanwhile.
+func recordActorGeometryReceipt(fields map[string]json.RawMessage, edit ArtworkEdit, operation string) error {
+	receipts := make(map[string]string)
+	if raw := fields[actorGeometryReceiptsKey]; len(raw) > 0 {
+		if err := json.Unmarshal(raw, &receipts); err != nil {
+			return err
+		}
+		if receipts == nil {
+			receipts = make(map[string]string)
+		}
+	}
+	for _, id := range edit.AcknowledgedGeometryWrites {
+		delete(receipts, id)
+	}
+	receipts[edit.HistoryWriteID] = operation
+	fields[actorGeometryReceiptsKey], _ = json.Marshal(receipts)
+	return nil
+}
+
 func replayActorHistory(path, sceneID string, edit ArtworkEdit, operation string) (SceneResult, bool, error) {
 	writeID := edit.HistoryWriteID
 	data, err := os.ReadFile(path)
@@ -493,9 +507,9 @@ func replayActorHistory(path, sceneID string, edit ArtworkEdit, operation string
 			ID       string                         `json:"id"`
 			Receipts []actorHistoryReceipt          `json:"actorHistoryReceipts"`
 			Removals map[string]actorHistoryReceipt `json:"actorRemovalReceipts"`
+			Geometry map[string]string              `json:"actorGeometryReceipts"`
 			Actors   []struct {
 				Insertion actorHistoryReceipt `json:"actorInsertionReceipt"`
-				Geometry  actorHistoryReceipt `json:"actorGeometryReceipt"`
 			} `json:"actors"`
 		} `json:"scenes"`
 	}
@@ -509,19 +523,17 @@ func replayActorHistory(path, sceneID string, edit ArtworkEdit, operation string
 		var receipt actorHistoryReceipt
 		if index := slices.IndexFunc(scene.Receipts, func(candidate actorHistoryReceipt) bool { return candidate.ID == writeID }); index >= 0 {
 			receipt = scene.Receipts[index]
+		} else if geometry, found := scene.Geometry[writeID]; found {
+			receipt = actorHistoryReceipt{ID: writeID, Operation: geometry}
 		} else if edit.Op == "remove-actor" {
 			if removal := scene.Removals[edit.ActorID]; removal.ID == writeID {
 				receipt = removal
 			}
 		} else {
-			// A live actor retains its insertion and latest geometry write after log rollover.
+			// An insertion remains recoverable while its actor is live after log rollover.
 			for _, actor := range scene.Actors {
 				if actor.Insertion.ID == writeID {
 					receipt = actor.Insertion
-					break
-				}
-				if actor.Geometry.ID == writeID {
-					receipt = actor.Geometry
 					break
 				}
 			}
@@ -541,6 +553,9 @@ func replayActorHistory(path, sceneID string, edit ArtworkEdit, operation string
 func applyArtwork(path, id, revision string, edit ArtworkEdit) (SceneResult, error) {
 	if edit.RemovalWriteID != "" && (edit.Op != "restore-actor" || len(edit.RemovalWriteID) > 64 || !idPattern.MatchString(edit.RemovalWriteID)) {
 		return SceneResult{}, artworkError("provide a valid removal write ID when restoring an actor")
+	}
+	if len(edit.AcknowledgedGeometryWrites) > 0 && (edit.Op != "edit-actor" || edit.HistoryWriteID == "") {
+		return SceneResult{}, artworkError("acknowledge receipts with a tracked actor geometry write")
 	}
 	var operation string
 	if edit.HistoryWriteID != "" {
@@ -573,15 +588,21 @@ func applyArtwork(path, id, revision string, edit ArtworkEdit) (SceneResult, err
 			if edit.cancelPendingWrite {
 				break
 			}
-			var receipt *actorHistoryReceipt
-			if operation != "" {
-				receipt = &actorHistoryReceipt{ID: edit.HistoryWriteID, Operation: operation}
+			var insertion *actorHistoryReceipt
+			if operation != "" && (edit.Op == "place-sprite" || edit.Op == "restore-actor") {
+				insertion = &actorHistoryReceipt{ID: edit.HistoryWriteID, Operation: operation}
 			}
-			actors, err := editSceneActors(path, current, scene, fields["actors"], edit, receipt)
+			actors, err := editSceneActors(path, current, scene, fields["actors"], edit, insertion)
 			if err != nil {
 				return nil, "", err
 			}
 			switch edit.Op {
+			case "edit-actor":
+				if operation != "" {
+					if err := recordActorGeometryReceipt(fields, edit, operation); err != nil {
+						return nil, "", err
+					}
+				}
 			case "remove-actor":
 				var previous []json.RawMessage
 				if err := json.Unmarshal(fields["actors"], &previous); err != nil {
