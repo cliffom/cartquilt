@@ -8906,8 +8906,108 @@ test("replays the timed Forest Entryway jump with an artwork draft", async ({
   expect(await snapshot(page)).toEqual(saved);
 });
 
+test("gameplay keys leave the modal scroll position alone during replay", async ({
+  page,
+  workspace,
+}) => {
+  await mockStandardGamepad(page);
+  await page.setViewportSize({ width: 1024, height: 510 });
+  await openWorld(page, workspace, undefined, "forest-path");
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  await sceneCommands(page).getByRole("button", { name: "Play", exact: true }).press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Playtest Forest Entryway" });
+  const timer = dialog.getByRole("timer", { name: "Elapsed playtest time" });
+  const button = (name) => dialog.getByRole("button", { name, exact: true });
+  await button("Record").click();
+  await expect.poll(async () => Number(await timer.getAttribute("data-ticks"))).toBeGreaterThan(90);
+  await button("Stop recording").click();
+  await button("Replay").click();
+  await expect(dialog.getByRole("region", { name: "Playtest view" })).toBeFocused();
+  const bottom = await dialog.evaluate((node) => node.scrollHeight - node.clientHeight);
+  expect(bottom).toBeGreaterThan(0);
+
+  for (const [key, top] of [
+    ["Space", 0],
+    ["ArrowUp", bottom],
+  ]) {
+    await dialog.evaluate((node, top) => {
+      node.scrollTop = top;
+    }, top);
+    await page.keyboard.press(key);
+    const offsets = await dialog.evaluate(async (node) => {
+      const offsets = new Set();
+      for (let frame = 0; frame < 12; frame++) {
+        await new Promise(requestAnimationFrame);
+        offsets.add(node.scrollTop);
+      }
+      return [...offsets];
+    });
+    expect(offsets).toEqual([top]);
+  }
+  await expect(dialog.getByText("Replaying", { exact: true })).toBeVisible();
+});
+
+async function playtestTouches(page, dialog) {
+  const client = await page.context().newCDPSession(page);
+  return {
+    touch: (type, touchPoints) => client.send("Input.dispatchTouchEvent", { type, touchPoints }),
+    center: async (name, id) => {
+      const { x, y, width, height } = await dialog
+        .getByRole("button", { name, exact: true })
+        .boundingBox();
+      return { id, x: x + width / 2, y: y + height / 2 };
+    },
+    detach: () => client.detach(),
+  };
+}
+
 test.describe("simultaneous platformer touch controls", () => {
   test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true });
+
+  test("a second finger stops and saves a recording while Right is held", async ({
+    page,
+    workspace,
+  }) => {
+    await mockStandardGamepad(page);
+    await openWorld(page, workspace, undefined, "forest-path");
+    await page.getByRole("button", { name: "Open scene", exact: true }).tap();
+    await sceneCommands(page).getByRole("button", { name: "Play", exact: true }).tap();
+    const dialog = page.getByRole("dialog", { name: "Playtest Forest Entryway" });
+    const player = dialog.getByRole("img", { name: "Player" });
+    const timer = dialog.getByRole("timer", { name: "Elapsed playtest time" });
+    const button = (name) => dialog.getByRole("button", { name, exact: true });
+    await button("Record").tap();
+    const { touch, center, detach } = await playtestTouches(page, dialog);
+    const right = await center("Move right", 1);
+    const stop = await center("Stop recording", 2);
+    await touch("touchStart", [right]);
+    await expect
+      .poll(() => playtestPosition(player, "x"), { intervals: [16, 32, 50] })
+      .toBeGreaterThan(42);
+    await touch("touchStart", [right, stop]);
+    await expect(button("Replay")).toBeDisabled();
+    await touch("touchEnd", [stop]);
+    await expect(button("Replay")).toBeEnabled();
+    const stoppedX = await playtestPosition(player, "x");
+    const duration = await timer.getAttribute("data-ticks");
+    expect(stoppedX).toBeLessThan(88);
+    expect(await playtestPositionsAcrossFrames(player, "x")).toEqual([stoppedX]);
+    await expect(timer).toHaveAttribute("data-ticks", duration);
+    await touch("touchEnd", [right]);
+    await detach();
+
+    await button("Replay").press("Enter");
+    await expect(dialog.getByText("Replay complete", { exact: true })).toBeVisible();
+    await expect(timer).toHaveAttribute("data-ticks", duration);
+    expect(await playtestPosition(player, "x")).toBe(stoppedX);
+
+    await button("Record").press("Enter");
+    await expect
+      .poll(async () => Number(await timer.getAttribute("data-ticks")))
+      .toBeGreaterThan(0);
+    await button("Stop recording").press("Space");
+    await expect(button("Replay")).toBeEnabled();
+  });
 
   test("holds either D-pad direction across a second-finger A press and stops on release or cancellation", async ({
     page,
@@ -8928,13 +9028,7 @@ test.describe("simultaneous platformer touch controls", () => {
     await button("Resume").tap();
     await expect(button("Start (Pause)")).toBeVisible();
     await expect(button("Move right")).toBeEnabled();
-    const client = await page.context().newCDPSession(page);
-    const touch = (type, touchPoints) =>
-      client.send("Input.dispatchTouchEvent", { type, touchPoints });
-    const center = async (name, id) => {
-      const { x, y, width, height } = await button(name).boundingBox();
-      return { id, x: x + width / 2, y: y + height / 2 };
-    };
+    const { touch, center, detach } = await playtestTouches(page, dialog);
     const position = (axis) => playtestPosition(player, axis);
     const pollOptions = { intervals: [16, 32, 50] };
     const a = await center("A", 2);
@@ -8967,7 +9061,7 @@ test.describe("simultaneous platformer touch controls", () => {
       expect(afterMovementRelease).toBeLessThan(88);
       expect(await playtestPositionsAcrossFrames(player, "x")).toEqual([afterMovementRelease]);
     }
-    await client.detach();
+    await detach();
 
     await button("Return to editor").tap();
     await expect(dialog).toBeHidden();

@@ -28,6 +28,7 @@ import {
   type PlaytestGamepadInput,
 } from "./playtest-gamepad.js";
 import { TooltipButton } from "./tooltip-button.js";
+import { useTouchButtonAction } from "./touch-button-action.js";
 import { SceneImage } from "./world-map.js";
 
 const movementKeys = new Map<string, Direction>([
@@ -82,6 +83,7 @@ export function ScenePlaytest({
   });
   const [traversal, setTraversal] = useState<Traversal & { tick: number }>();
   const [mode, setMode] = useState<PlaytestMode>("live");
+  const recordingAction = useTouchButtonAction(mode === "recording");
   const [paused, setPaused] = useState(false);
   const [controllerInput, setControllerInput] = useState<PlaytestGamepadInput>();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -338,7 +340,7 @@ export function ScenePlaytest({
       }}
       onKeyDown={(event) => {
         const key = event.key.toLowerCase();
-        if (!run || !acceptsInput || event.ctrlKey || event.metaKey || event.altKey) return;
+        if (!run || event.ctrlKey || event.metaKey || event.altKey) return;
         let input: GbcInput | undefined = movementKeys.get(key);
         if (platformer) {
           const target = event.target;
@@ -448,7 +450,7 @@ export function ScenePlaytest({
               <div className="scene-playtest-replay">
                 <button
                   type="button"
-                  onClick={() => {
+                  {...recordingAction(() => {
                     if (mode === "recording") {
                       retainRecording();
                       setMode("live");
@@ -458,7 +460,7 @@ export function ScenePlaytest({
                       run.startRecording();
                       beginRun("recording");
                     }
-                  }}
+                  })}
                 >
                   {mode === "recording" ? "Stop recording" : "Record"}
                 </button>
