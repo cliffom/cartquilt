@@ -15,6 +15,7 @@ import {
 import { artworkImage } from "../artwork-model.js";
 import { connectionLabel, sceneConnections } from "../connections.js";
 import type { Point, SceneDocument, Workspace } from "../model.js";
+import { ConfirmationDialog } from "./confirmation-dialog.js";
 import { ProjectPicker } from "./project-picker.js";
 import { EditDialog, type EditTarget } from "./world-edit.js";
 import { placeSceneCard } from "./world-placement.js";
@@ -141,6 +142,15 @@ export function WorldWorkbench() {
   }, [hasDraft]);
   function changed() {
     draw((n) => n + 1);
+  }
+  function discardDraft(id: number) {
+    w?.detachedBlockouts.delete(id);
+    changed();
+    requestAnimationFrame(() => {
+      const focus =
+        draftHeading.current ?? sceneHeading.current ?? mapArea.current?.querySelector("h2");
+      focus?.focus({ preventScroll: true });
+    });
   }
   function edit(t: EditTarget, trigger?: HTMLElement) {
     if (busy) return;
@@ -360,7 +370,7 @@ export function WorldWorkbench() {
                   </button>
                 ))}
                 {w.detachedBlockouts.size > 0 && (
-                  <DetachedBlockouts workspace={w} changed={changed} heading={draftHeading} />
+                  <DetachedBlockouts workspace={w} discard={discardDraft} heading={draftHeading} />
                 )}
               </aside>
             )}
@@ -454,7 +464,11 @@ export function WorldWorkbench() {
                   }
                   detachedDrafts={
                     w.detachedBlockouts.size > 0 && (
-                      <DetachedBlockouts workspace={w} changed={changed} heading={draftHeading} />
+                      <DetachedBlockouts
+                        workspace={w}
+                        discard={discardDraft}
+                        heading={draftHeading}
+                      />
                     )
                   }
                   onDraftDetached={() => {
@@ -779,13 +793,14 @@ export function WorldWorkbench() {
 
 function DetachedBlockouts({
   workspace,
-  changed,
+  discard,
   heading,
 }: {
   workspace: Workspace;
-  changed: () => void;
+  discard: (id: number) => void;
   heading: Ref<HTMLHeadingElement>;
 }) {
+  const [discardId, setDiscardId] = useState<number>();
   function download(doc: SceneDocument) {
     const { scene, pendingLayers } = doc;
     const { id, name, width, height, blockout } = scene;
@@ -814,16 +829,7 @@ function DetachedBlockouts({
   const anyArtwork = [...workspace.detachedBlockouts.values()].some((doc) =>
     doc.hasLayerChanges("tileLayers"),
   );
-  function discard(id: number, document: SceneDocument) {
-    if (
-      !window.confirm(
-        `Discard the local ${draftKind(document)} draft for “${document.scene.name}”?`,
-      )
-    )
-      return;
-    workspace.detachedBlockouts.delete(id);
-    changed();
-  }
+  const draft = discardId === undefined ? undefined : workspace.detachedBlockouts.get(discardId);
   return (
     <section
       className="detached-blockouts"
@@ -846,7 +852,11 @@ function DetachedBlockouts({
             </button>
             <button
               type="button"
-              onClick={() => discard(id, document)}
+              aria-haspopup="dialog"
+              onClick={(event) => {
+                event.currentTarget.focus();
+                setDiscardId(id);
+              }}
               aria-label={`Discard ${document.scene.name} ${draftKind(document)} draft`}
             >
               Discard
@@ -854,6 +864,15 @@ function DetachedBlockouts({
           </div>
         </div>
       ))}
+      {discardId !== undefined && draft && (
+        <ConfirmationDialog
+          title="Discard draft"
+          message={`Discard the local ${draftKind(draft)} draft for “${draft.scene.name}”? This cannot be undone.`}
+          action="Discard draft"
+          close={() => setDiscardId(undefined)}
+          confirm={() => discard(discardId)}
+        />
+      )}
     </section>
   );
 }

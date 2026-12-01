@@ -23,6 +23,13 @@ async function openWorld(page, workspace, prepareProject, example = "threadvale"
 function snapshot(page) {
   return page.request.get(new URL("./api/project", page.url()).href).then((r) => r.json());
 }
+async function confirmAction(page, name) {
+  await page
+    .getByRole("alertdialog", { name, exact: true })
+    .getByRole("button", { name, exact: true })
+    .click();
+}
+
 async function save(dialog, name = /^(Save|Create scene)$/) {
   await dialog.getByRole("button", { name, exact: true }).click();
   await expect(dialog).toBeHidden();
@@ -1818,11 +1825,19 @@ test("removes saved connections and scenes without breaking incoming links", asy
   await createConnection("Add exit", "Old gate");
   const connected = await snapshot(page);
   const removeConnection = async (name) => {
-    page.once("dialog", (prompt) => prompt.accept());
     await dialog.getByRole("button", { name, exact: true }).click();
+    await confirmAction(page, name);
   };
   await loom.click();
   await inspector.getByRole("button", { name: /^West gate/ }).click();
+  const removeEntrance = dialog.getByRole("button", { name: "Remove entrance", exact: true });
+  await removeEntrance.press("Enter");
+  const removal = page.getByRole("alertdialog", { name: "Remove entrance" });
+  await removal.getByRole("button", { name: "Cancel" }).press("Escape");
+  await expect(removal).toBeHidden();
+  await expect(dialog).toBeVisible();
+  await expect(removeEntrance).toBeFocused();
+  expect(await snapshot(page)).toEqual(connected);
   await removeConnection("Remove entrance");
   await expect(dialog.getByRole("alert")).toContainText("Relink or remove this exit");
   await dialog.getByRole("button", { name: "Cancel" }).click();
@@ -3080,6 +3095,18 @@ test("saving a deleted scene exposes the active draft for download", async ({
     blockout: { terrain: [{ kind: "blocked", x: 2, y: 4, width: 4, height: 1 }] },
   });
   expect((await snapshot(page)).revision).toBe(saved.revision);
+  const discard = drafts.getByRole("button", { name: "Discard Willow Bank blockout draft" });
+  await discard.press("Enter");
+  const confirmation = page.getByRole("alertdialog", { name: "Discard draft" });
+  await expect(confirmation).toHaveAccessibleDescription(/Willow Bank/);
+  await confirmation.getByRole("button", { name: "Cancel" }).click();
+  await expect(discard).toBeFocused();
+  await expect(drafts).toBeVisible();
+  await discard.press("Enter");
+  await confirmAction(page, "Discard draft");
+  await expect(drafts).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "World map", exact: true })).toBeFocused();
+  expect((await snapshot(page)).revision).toBe(saved.revision);
 });
 
 test("undo and save fence out a PUT that arrives after its response was lost", async ({
@@ -3541,8 +3568,8 @@ for (const loseResponse of [false, true]) {
     const dialog = page.getByRole("dialog", { name: "Move actor" });
     const remove = dialog.getByRole("button", { name: "Remove actor", exact: true });
     await expect(remove).toBeVisible();
-    page.once("dialog", (prompt) => prompt.accept());
     await remove.press("Enter");
+    await confirmAction(page, "Remove actor");
     await expect(dialog).toBeHidden();
     await expect(heading).toBeFocused();
     await expect(actorButton).toHaveCount(0);
@@ -3611,8 +3638,8 @@ for (const committed of [true, false]) {
     );
     await actor.click();
     const dialog = page.getByRole("dialog", { name: "Move actor" });
-    page.once("dialog", (prompt) => prompt.accept());
     await dialog.getByRole("button", { name: "Remove actor", exact: true }).press("Enter");
+    await confirmAction(page, "Remove actor");
     await expect(dialog.getByRole("alert")).toContainText("Failed to fetch");
     expect(submissions).toHaveLength(2);
     expect(submissions[1]).toEqual(submissions[0]);
@@ -3684,8 +3711,8 @@ for (const scenario of ["committed", "delayed", "receipt rollover"]) {
     const undo = page.getByRole("button", { name: "Undo", exact: true });
     const redo = page.getByRole("button", { name: "Redo", exact: true });
     await actor.click();
-    page.once("dialog", (prompt) => prompt.accept());
     await page.getByRole("button", { name: "Remove actor", exact: true }).press("Enter");
+    await confirmAction(page, "Remove actor");
     await expect(actor).toHaveCount(0);
     await undo.click();
     await expect(actor).toBeVisible();
@@ -3824,8 +3851,8 @@ for (const lostResponses of [false, true]) {
     const removing = lostResponses
       ? undefined
       : page.waitForResponse((response) => response.url() === actions);
-    page.once("dialog", (prompt) => prompt.accept());
     await dialog.getByRole("button", { name: "Remove actor", exact: true }).press("Enter");
+    await confirmAction(page, "Remove actor");
     if (!removing) {
       await expect(dialog.getByRole("alert")).toContainText("Failed to fetch");
       await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
@@ -4463,8 +4490,8 @@ for (const restoreActor of [false, true]) {
       await expect(dialog.getByRole("alert")).toHaveCount(0);
       await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
       await courier.click();
-      page.once("dialog", (prompt) => prompt.accept());
       await dialog.getByRole("button", { name: "Remove actor", exact: true }).click();
+      await confirmAction(page, "Remove actor");
       await expect(courier).toHaveCount(0);
       await undo.click();
       await expect(courier).toBeVisible();
@@ -6272,7 +6299,8 @@ test("shows a saved hidden layer and undoes visibility without changing its artw
 test("deletes the selected artwork layer and restores its ID, tiles, and order in one undo", async ({
   page,
   workspace,
-}) => {
+}, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   const ground = {
     id: "ground",
     name: "Artwork",
@@ -6296,16 +6324,30 @@ test("deletes the selected artwork layer and restores its ID, tiles, and order i
   const saveArtwork = page.getByRole("button", { name: "Save artwork", exact: true });
   await expect(pick).toHaveAttribute("data-layer-id", decor.id);
   await expect.poll(() => artworkLayerPixel(page)).toEqual(rug);
-  page.once("dialog", (dialog) => dialog.dismiss());
-  await artworkLayerMenu(page, decor.id).press("Enter");
+  const menu = artworkLayerMenu(page, decor.id);
+  await menu.press("Enter");
   await removeLayer(decor.id).press("Enter");
+  const confirmation = page.getByRole("alertdialog", { name: "Delete layer" });
+  const cancel = confirmation.getByRole("button", { name: "Cancel", exact: true });
+  await expect(cancel).toBeFocused();
+  await expect(confirmation).toHaveAccessibleDescription(
+    "Delete “Artwork” and its painted tiles? You can undo this in Artwork.",
+  );
+  await page.screenshot({ path: testInfo.outputPath("delete-artwork-layer-1440x900.png") });
+  await page.setViewportSize({ width: 390, height: 844 });
+  const bounds = await confirmation.boundingBox();
+  expect(bounds.x).toBeGreaterThanOrEqual(0);
+  expect(bounds.x + bounds.width).toBeLessThanOrEqual(390);
+  await cancel.press("Escape");
+  await expect(confirmation).toBeHidden();
+  await expect(menu).toBeFocused();
   await expect(rows).toHaveCount(2);
   await expect(undo).toBeDisabled();
   await expect(saveArtwork).toBeDisabled();
 
-  page.once("dialog", (dialog) => dialog.accept());
   await artworkLayerMenu(page, decor.id).press("Enter");
   await removeLayer(decor.id).press("Enter");
+  await confirmAction(page, "Delete layer");
   await expect(pick.getByRole("button", { name: /^Select layer / })).toBeFocused();
   await expect(pick).toHaveAttribute("data-layer-id", ground.id);
   await expect(rows).toHaveCount(1);
@@ -6330,9 +6372,9 @@ test("deletes the selected artwork layer and restores its ID, tiles, and order i
     ...starting.project.scenes.slice(1),
   ]);
 
-  page.once("dialog", (dialog) => dialog.accept());
   await artworkLayerMenu(page, ground.id).press("Enter");
   await removeLayer(ground.id).press("Enter");
+  await confirmAction(page, "Delete layer");
   await expect(rows).toHaveCount(0);
   await expect(
     artworkStack(page).getByRole("button", { name: "Add artwork layer", exact: true }),
@@ -6364,11 +6406,11 @@ test("saves undo of a deleted layer with a missing PNG without accepting new mis
   const savedStatus = page.getByText("Artwork saved", { exact: true });
 
   await selectArtworkLayer(page, decor.id);
-  page.once("dialog", (dialog) => dialog.accept());
   await artworkLayerMenu(page, decor.id).press("Enter");
   await artworkLayerRow(page, decor.id)
     .getByRole("button", { name: "Delete layer", exact: true })
     .click();
+  await confirmAction(page, "Delete layer");
   await saveArtwork.click();
   await expect(savedStatus).toBeVisible();
   const deleted = await snapshot(page);

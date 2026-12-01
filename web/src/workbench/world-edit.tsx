@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { maxFootprintPixels, type Exit, type Point, type Scene, type Workspace } from "../model.js";
 import { gbcViewportTiles, maxSceneTilesPerAxis, pixelsPerTile } from "../project-constants.js";
 import { ConnectionTilePicker, type TilePlacement } from "./connection-tile-picker.js";
+import { ConfirmationDialog } from "./confirmation-dialog.js";
 import {
   loadWorld,
   removeSceneActor,
@@ -67,6 +68,7 @@ export function EditDialog({
   placementForScene: (size: { width: number; height: number }) => Point | undefined;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const cancelButton = useRef<HTMLButtonElement>(null);
   const saving = useRef(false);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -77,10 +79,12 @@ export function EditDialog({
   const [createSize, setCreateSize] = useState<{ width: number; height: number }>(gbcViewportTiles);
   const initialValues = useRef("");
   const [dirty, setDirty] = useState(false);
+  const [confirmRemoval, setConfirmRemoval] = useState(false);
   const scene = w.snapshot.project.scenes.find((s) => s.id === target.sceneId);
   const actor = scene?.actors.find((p) => p.id === target.objectId);
   const [blocksMovement, setBlocksMovement] = useState(!!actor?.footprint);
   const creating = target.kind === "create";
+  const deleting = target.kind === "delete";
   const connectionKind =
     target.kind === "entrance" || target.kind === "exit" ? target.kind : undefined;
   const connection = !!connectionKind;
@@ -125,7 +129,8 @@ export function EditDialog({
     if (form.current) initialValues.current = formValues(form.current, connection);
     dialog.current?.showModal();
     sceneName.current?.focus();
-  }, [connection]);
+    if (deleting) cancelButton.current?.focus();
+  }, [connection, deleting]);
   useEffect(() => {
     if (!dirty && !coordinatesChanged && !busy) return;
     function guard(event: BeforeUnloadEvent) {
@@ -225,13 +230,7 @@ export function EditDialog({
     );
   }
   async function removeActor() {
-    if (
-      !actor ||
-      saving.current ||
-      conflict ||
-      !window.confirm(`Remove ${actor.name} from this scene?`)
-    )
-      return;
+    if (!actor || saving.current || conflict) return;
     await write(() => removeSceneActor(w, target.sceneId, actor));
   }
   function removeConnection() {
@@ -239,7 +238,6 @@ export function EditDialog({
     const kind = target.kind;
     if (!id || !stored || saving.current || conflict || (kind !== "entrance" && kind !== "exit"))
       return;
-    if (!window.confirm(`Remove ${kind} “${stored.name}”?`)) return;
     void write(() =>
       saveWorldEdit(
         w,
@@ -330,7 +328,9 @@ export function EditDialog({
   return (
     <dialog
       className={
-        creating || connection ? "modal world-dialog world-styled-dialog" : "modal world-dialog"
+        creating || connection || deleting
+          ? "modal world-dialog world-styled-dialog"
+          : "modal world-dialog"
       }
       ref={dialog}
       aria-label={title}
@@ -360,7 +360,7 @@ export function EditDialog({
         )}
         <fieldset disabled={busy}>
           {target.kind === "delete" && (
-            <p>
+            <p className="world-confirmation-message">
               Delete “{scene?.name}”? Its saved contents and any draft for this scene will be
               removed.
             </p>
@@ -539,16 +539,32 @@ export function EditDialog({
         {error && <p role="alert">{error}</p>}
         <div className="world-actions">
           {actor && target.kind === "artwork" && (
-            <button type="button" onClick={removeActor} disabled={busy || conflict}>
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              onClick={(event) => {
+                event.currentTarget.focus();
+                setConfirmRemoval(true);
+              }}
+              disabled={busy || conflict}
+            >
               Remove actor
             </button>
           )}
           {stored && target.objectId && (target.kind === "entrance" || target.kind === "exit") && (
-            <button type="button" onClick={removeConnection} disabled={busy || conflict}>
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              onClick={(event) => {
+                event.currentTarget.focus();
+                setConfirmRemoval(true);
+              }}
+              disabled={busy || conflict}
+            >
               Remove {target.kind}
             </button>
           )}
-          <button type="button" onClick={() => close()} disabled={busy}>
+          <button ref={cancelButton} type="button" onClick={() => close()} disabled={busy}>
             Cancel
           </button>
           {conflict && (
@@ -562,7 +578,7 @@ export function EditDialog({
             </button>
           )}
           <button
-            className="world-primary"
+            className={deleting ? "world-destructive" : "world-primary"}
             type="submit"
             disabled={
               busy ||
@@ -576,6 +592,19 @@ export function EditDialog({
           </button>
         </div>
       </form>
+      {confirmRemoval && (
+        <ConfirmationDialog
+          title={target.kind === "artwork" ? "Remove actor" : `Remove ${connectionKind}`}
+          message={
+            target.kind === "artwork"
+              ? `Remove “${actor?.name}” from this scene?`
+              : `Remove ${connectionKind} “${stored?.name}”?`
+          }
+          action={target.kind === "artwork" ? "Remove actor" : `Remove ${connectionKind}`}
+          close={() => setConfirmRemoval(false)}
+          confirm={target.kind === "artwork" ? removeActor : removeConnection}
+        />
+      )}
     </dialog>
   );
 }

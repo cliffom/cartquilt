@@ -64,6 +64,8 @@ See [vision](VISION.md), [architecture](ARCHITECTURE.md), [UX specification](doc
 
 - The service-backed Sluice Walk Artwork test renames an inactive layer, drags it above another layer, verifies the resulting tile composition through Undo and Redo, and reopens the saved layer stack. At 390 px, Escape cancels renaming and returns focus to the layer menu.
 
+- Workbench removal and draft-discard confirmations use the editor’s dialog style. Browser coverage checks Escape and focus return, a 390 px layer confirmation, connection validation after confirmation, and draft discard without a project revision change.
+
 - The [World workflow design review](docs/design/reviews/world-connections/README.md) covers recognizable square and wide previews, creating and following the first connection, and the responsive New scene dialog on a temporary copy of Lockkeeper’s Crossing.
 
 ### R3 scrolling renderer benchmark

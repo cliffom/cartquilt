@@ -271,12 +271,7 @@ export function SceneDesk({
 
   function editLayer(id: string, op: "toggle-layer" | "remove-layer") {
     if (saving || inFlight.current || activeStroke.current) return false;
-    const edited = layers.find((item) => item.id === id);
-    if (
-      !edited ||
-      (op === "remove-layer" && !window.confirm(`Delete the “${edited.name}” tile layer?`))
-    )
-      return false;
+    if (!layers.some((item) => item.id === id)) return false;
     if (layer) workspace.tileLayerSelections.set(sceneId, layer.id);
     doc.editTileLayer({ op, layerId: id });
     setError("");

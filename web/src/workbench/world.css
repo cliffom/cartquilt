@@ -472,6 +472,13 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   .world-styled-dialog.modal { inset-block-start: clamp(48px, 7vh, 80px); margin-block: 0 auto; }
 }
 .world-styled-dialog h2 { font-size: 19px; letter-spacing: -.02em; }
+.world-styled-dialog .world-confirmation-message { color: var(--editor-muted); overflow-wrap: anywhere; }
+.world-styled-dialog .world-destructive {
+  background: #5d3436;
+  border-color: #a86260;
+  color: #ffe1d9;
+}
+.world-styled-dialog .world-destructive:not(:disabled):hover { background: #744042; }
 .world-dialog-source { margin: 5px 0 0; color: var(--editor-muted); overflow-wrap: anywhere; }
 .world-styled-dialog label { color: var(--editor-muted); }
 .world-styled-dialog :is(input, select) {

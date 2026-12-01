@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState, type DragEvent, type MouseEvent } from "react";
 import { artworkImage, type ArtworkAsset, type TileLayer } from "../artwork-model.js";
+import { ConfirmationDialog } from "./confirmation-dialog.js";
 import { TooltipButton } from "./tooltip-button.js";
 
 export function ArtworkLayers({
@@ -40,6 +41,7 @@ export function ArtworkLayers({
   const stack = useRef<HTMLUListElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const [renaming, setRenaming] = useState<TileLayer>();
+  const [deleting, setDeleting] = useState<TileLayer>();
   const [dragged, setDragged] = useState<string>();
   const [dropTarget, setDropTarget] = useState<{ id: string; above: boolean }>();
 
@@ -67,6 +69,13 @@ export function ArtworkLayers({
         addButton.current;
       focus?.focus({ preventScroll: true });
     });
+  }
+
+  function openLayerDialog(event: MouseEvent<HTMLButtonElement>, open: () => void) {
+    const menu = event.currentTarget.closest("details");
+    if (menu) menu.open = false;
+    menu?.querySelector("summary")?.focus();
+    open();
   }
 
   function addLayer() {
@@ -195,12 +204,7 @@ export function ArtworkLayers({
                     type="button"
                     aria-haspopup="dialog"
                     disabled={disabled}
-                    onClick={(event) => {
-                      const menu = event.currentTarget.closest("details");
-                      if (menu) menu.open = false;
-                      menu?.querySelector("summary")?.focus();
-                      setRenaming(layer);
-                    }}
+                    onClick={(event) => openLayerDialog(event, () => setRenaming(layer))}
                   >
                     <Pencil size={14} aria-hidden="true" /> Rename layer
                   </button>
@@ -221,8 +225,9 @@ export function ArtworkLayers({
                   <button
                     type="button"
                     className="world-danger"
+                    aria-haspopup="dialog"
                     disabled={disabled}
-                    onClick={(event) => runAction(event, () => remove(layer.id))}
+                    onClick={(event) => openLayerDialog(event, () => setDeleting(layer))}
                   >
                     <Trash2 size={14} aria-hidden="true" /> Delete layer
                   </button>
@@ -234,6 +239,24 @@ export function ArtworkLayers({
       )}
       {renaming && (
         <RenameLayer layer={renaming} rename={rename} close={() => setRenaming(undefined)} />
+      )}
+      {deleting && (
+        <ConfirmationDialog
+          title="Delete layer"
+          message={`Delete “${deleting.name}” and its painted tiles? You can undo this in Artwork.`}
+          action="Delete layer"
+          close={() => setDeleting(undefined)}
+          confirm={() => {
+            remove(deleting.id);
+            requestAnimationFrame(() => {
+              const focus =
+                stack.current?.querySelector<HTMLButtonElement>(
+                  '.artwork-layer-select[aria-pressed="true"]',
+                ) ?? addButton.current;
+              focus?.focus({ preventScroll: true });
+            });
+          }}
+        />
       )}
     </section>
   );
