@@ -206,3 +206,5 @@ Geometry writes use the actor history receipt protocol. The scene keeps committe
 Override strokes use the existing blockout draft, whole-stroke history, and revision-checked Go save. Overrides stay in the project when switching movement profiles. Platformer collision rules remain a separate slice.
 
 Hiding the collision overlay returns the editor to the terrain tool. Tiled export includes saved override rectangles in the Blockout object layer with their mode in `cartquiltKind`.
+
+The collision overlay uses a viewport-sized canvas above actor artwork so opaque sprites leave collision marks visible. The editing canvas still receives pointer and keyboard input.

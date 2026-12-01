@@ -223,7 +223,7 @@ test("inspects draft terrain collision independently of artwork and reopens the 
   await overlay.click();
   await inspectBlocker(artworkCanvas);
   await expect(collision).toHaveText(blocker);
-  await expect.poll(() => artworkLayerPixel(page)).not.toEqual(floor);
+  await expect.poll(() => sceneCellPixel(page, 2, 2)).not.toEqual(floor);
 
   await blockout.click();
   await page.getByRole("button", { name: "Erase", exact: true }).click();
@@ -450,23 +450,6 @@ test("paints collision overrides, reveals their sources, and reopens the saved g
     const point = await tilePoint(page, x, 2);
     await page.mouse.click(point.x, point.y);
   };
-  const pixel = (x) =>
-    canvas.evaluate((node, column) => {
-      const plane = node.parentElement;
-      const viewport = plane.parentElement;
-      const tile = plane.offsetWidth / 20;
-      return Array.from(
-        node
-          .getContext("2d")
-          .getImageData(
-            (column + 0.5) * tile - viewport.scrollLeft,
-            2.5 * tile - viewport.scrollTop,
-            1,
-            1,
-          ).data,
-      );
-    }, x);
-
   await tool.selectOption("open");
   await expect(overlay).toHaveAttribute("aria-pressed", "true");
   await overlay.press("Enter");
@@ -481,14 +464,14 @@ test("paints collision overrides, reveals their sources, and reopens the saved g
   await tool.selectOption("open");
   await expect(overlay).toHaveAttribute("aria-pressed", "true");
   await verify(2, `Blocked · ${terrain}`);
-  const blockedPixel = await pixel(2);
+  const blockedPixel = await sceneCellPixel(page, 2, 2);
   await stroke(page, 2, 2, 3, 2);
   await expect(collision).toHaveText(
     `Tile 3, 2 · Open · Override · Force open Underlying · ${terrain}`,
   );
   await page.mouse.up();
   for (const x of [2, 3]) await verify(x, `Open · Override · Force open Underlying · ${terrain}`);
-  await expect.poll(() => pixel(2)).not.toEqual(blockedPixel);
+  await expect.poll(() => sceneCellPixel(page, 2, 2)).not.toEqual(blockedPixel);
 
   await undo.click();
   await expect(saveBlockout).toBeDisabled();
@@ -606,6 +589,65 @@ test("paints collision overrides, reveals their sources, and reopens the saved g
         node.closest(".scene-desk").getBoundingClientRect().right,
     ),
   ).toBe(true);
+});
+
+test("renders collision override previews above an opaque actor when zoomed and scrolled", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 900 });
+  const cell = { x: 11, y: 8 };
+  await openWorld(page, workspace, ({ scenes: [scene] }) => {
+    scene.actors.push({
+      id: "crate",
+      name: "Crate",
+      sprite: "crate.png",
+      width: 8,
+      height: 8,
+      x: cell.x * 8,
+      y: cell.y * 8,
+      footprint: { x: 0, y: 0, width: 8, height: 8 },
+    });
+  });
+  await cp(
+    fileURLToPath(new URL("../../web/static/starter/floor.png", import.meta.url)),
+    join(workspace.folder, "threadvale", "crate.png"),
+  );
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  await expect(page.locator(".scene-desk h2")).toBeFocused();
+  const tool = page.getByLabel("Collision override", { exact: true });
+  await tool.selectOption("open");
+  const zoom = page.getByRole("button", { name: "Zoom in", exact: true });
+  for (let index = 0; index < 4; index++) await zoom.click();
+  const viewport = page.locator(".blockout-viewport");
+  await viewport.evaluate((node) => node.scrollTo(240, 160));
+  await expect
+    .poll(() => viewport.evaluate((node) => [node.scrollLeft, node.scrollTop]))
+    .toEqual([240, 160]);
+  await viewport.locator('[data-actor="crate"]').evaluate(async (image) => {
+    await image.decode();
+  });
+
+  const collision = page.getByRole("status", { name: "Cell collision", exact: true });
+  const point = await tilePoint(page, cell.x, cell.y);
+  await page.mouse.move(point.x, point.y);
+  await expect(collision).toHaveText("Tile 11, 8 · Blocked Actor · Crate");
+  const blocked = await sceneCellPixel(page, cell.x, cell.y);
+  await page.mouse.down();
+  await expect(collision).toHaveText(
+    "Tile 11, 8 · Open · Override · Force open Underlying · Actor · Crate",
+  );
+  const preview = await sceneCellPixel(page, cell.x, cell.y);
+  expect(preview).not.toEqual(blocked);
+  await page.mouse.up();
+  await expect(page.getByText("Unsaved blockout", { exact: true })).toBeVisible();
+  expect(await sceneCellPixel(page, cell.x, cell.y)).toEqual(preview);
+
+  await page.getByRole("button", { name: "Collision overlay", exact: true }).click();
+  await expect(collision).toHaveCount(0);
+  expect(await sceneCellPixel(page, cell.x, cell.y)).toEqual(
+    await starterLayerPixel(page, "floor"),
+  );
 });
 
 test("creates a saved project and first scene from the workbench", async ({ page, workspace }) => {
@@ -1070,6 +1112,22 @@ async function tilePoint(page, x, y, width = 20) {
   const plane = await page.locator(".blockout-plane").boundingBox();
   const tile = plane.width / width;
   return { x: plane.x + (x + 0.5) * tile, y: plane.y + (y + 0.5) * tile };
+}
+
+async function sceneCellPixel(page, x, y) {
+  const point = await tilePoint(page, x, y);
+  const image = await page.screenshot({
+    clip: { x: Math.floor(point.x), y: Math.floor(point.y), width: 1, height: 1 },
+  });
+  return page.evaluate(async (data) => {
+    const pixel = new Image();
+    pixel.src = `data:image/png;base64,${data}`;
+    await pixel.decode();
+    const canvas = new OffscreenCanvas(1, 1);
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(pixel, 0, 0);
+    return Array.from(ctx.getImageData(0, 0, 1, 1).data);
+  }, image.toString("base64"));
 }
 
 async function stroke(page, x, y, endX, endY) {

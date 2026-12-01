@@ -32,7 +32,6 @@ export function drawSceneViewport(
   hover?: number,
   stroke?: Stroke,
   selection?: { area: TileArea; blocked: boolean },
-  collisionAt?: TopDownCollision,
 ) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
@@ -123,32 +122,6 @@ export function drawSceneViewport(
     }
   }
   if (target === "tileLayers") drawTiles();
-  if (collisionAt) {
-    const firstColumn = Math.floor(offset.x / tile);
-    const firstRow = Math.floor(offset.y / tile);
-    const endColumn = Math.min(scene.width, Math.ceil((offset.x + width) / tile));
-    const endRow = Math.min(scene.height, Math.ceil((offset.y + height) / tile));
-    const inset = Math.max(1, Math.floor(tile / 8));
-    const interior = tile - 2 * inset;
-    for (let row = firstRow; row < endRow; row++) {
-      for (let column = firstColumn; column < endColumn; column++) {
-        const cell = collisionAt(column, row);
-        if (!cell?.blocked && !cell?.override) continue;
-        const color =
-          cell.override === "open"
-            ? "#63dac5"
-            : cell.override === "blocked"
-              ? "#ff9169"
-              : "#ffc857";
-        ctx.fillStyle = `${color}60`;
-        ctx.strokeStyle = color;
-        const x = column * tile - offset.x + inset;
-        const y = row * tile - offset.y + inset;
-        ctx.fillRect(x, y, interior, interior);
-        ctx.strokeRect(x + 0.5, y + 0.5, interior - 1, interior - 1);
-      }
-    }
-  }
   ctx.fillStyle = "#151c26a6";
   for (let x = (tile - (offset.x % tile)) % tile; x < width; x += tile)
     ctx.fillRect(x, 0, 1, height);
@@ -172,5 +145,39 @@ export function drawSceneViewport(
       height * tile - 2,
     );
     ctx.lineWidth = 1;
+  }
+}
+
+export function drawCollisionOverlay(
+  canvas: HTMLCanvasElement,
+  scene: Scene,
+  offset: Point,
+  zoom: number,
+  collisionAt: TopDownCollision,
+) {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  const tile = zoom * pixelsPerTile;
+  const { width, height } = canvas;
+  ctx.clearRect(0, 0, width, height);
+  const firstColumn = Math.floor(offset.x / tile);
+  const firstRow = Math.floor(offset.y / tile);
+  const endColumn = Math.min(scene.width, Math.ceil((offset.x + width) / tile));
+  const endRow = Math.min(scene.height, Math.ceil((offset.y + height) / tile));
+  const inset = Math.max(1, Math.floor(tile / 8));
+  const interior = tile - 2 * inset;
+  for (let row = firstRow; row < endRow; row++) {
+    for (let column = firstColumn; column < endColumn; column++) {
+      const cell = collisionAt(column, row);
+      if (!cell?.blocked && !cell?.override) continue;
+      const color =
+        cell.override === "open" ? "#63dac5" : cell.override === "blocked" ? "#ff9169" : "#ffc857";
+      ctx.fillStyle = `${color}60`;
+      ctx.strokeStyle = color;
+      const x = column * tile - offset.x + inset;
+      const y = row * tile - offset.y + inset;
+      ctx.fillRect(x, y, interior, interior);
+      ctx.strokeRect(x + 0.5, y + 0.5, interior - 1, interior - 1);
+    }
   }
 }

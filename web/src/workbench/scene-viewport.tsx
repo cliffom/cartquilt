@@ -5,7 +5,12 @@ import { containsTile, tileArea, traceTiles, type TileArea } from "../grid-geome
 import type { Point, Scene, SceneLayer } from "../model.js";
 import { pixelsPerTile } from "../project-constants.js";
 import { resolveTopDownCollision } from "../top-down-collision.js";
-import { drawSceneViewport, type SceneBrush, type Stroke } from "./blockout-renderer.js";
+import {
+  drawCollisionOverlay,
+  drawSceneViewport,
+  type SceneBrush,
+  type Stroke,
+} from "./blockout-renderer.js";
 import { SceneImage } from "./world-map.js";
 
 const offsets: Record<string, Point> = {
@@ -60,6 +65,7 @@ export function SceneViewport({
 }) {
   const scroll = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const collisionCanvas = useRef<HTMLCanvasElement>(null);
   const gesture = useRef<Gesture | null>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [hover, setHover] = useState<number>();
@@ -165,10 +171,11 @@ export function SceneViewport({
           }
         }
       }
+      const offset = { x: view.scrollLeft, y: view.scrollTop };
       drawSceneViewport(
         node,
         preview,
-        { x: view.scrollLeft, y: view.scrollTop },
+        offset,
         zoom,
         selected,
         target,
@@ -176,8 +183,10 @@ export function SceneViewport({
         hover,
         active?.kind === "stroke" ? active : undefined,
         area ? { area, blocked } : undefined,
-        collisionAt,
       );
+      if (collisionAt && collisionCanvas.current) {
+        drawCollisionOverlay(collisionCanvas.current, scene, offset, zoom, collisionAt);
+      }
     }
   });
 
@@ -461,6 +470,15 @@ export function SceneViewport({
                 height: spritePreview.asset.height * zoom,
               }}
             />
+          )}
+          {collisionEnabled && (
+            <div className="scene-collision-layer" aria-hidden="true">
+              <canvas
+                ref={collisionCanvas}
+                width={Math.min(width, size.width)}
+                height={Math.min(height, size.height)}
+              />
+            </div>
           )}
         </div>
       </div>
