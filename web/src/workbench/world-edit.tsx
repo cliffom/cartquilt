@@ -328,7 +328,7 @@ export function EditDialog({
   return (
     <dialog
       className={
-        creating || connection || deleting
+        creating || connection || deleting || target.kind === "rename"
           ? "modal world-dialog world-styled-dialog"
           : "modal world-dialog"
       }

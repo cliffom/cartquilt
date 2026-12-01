@@ -30,6 +30,16 @@ async function confirmAction(page, name) {
     .click();
 }
 
+function sceneCommands(page) {
+  return page.locator(".scene-command-bar");
+}
+
+async function switchScene(page, name) {
+  const header = sceneCommands(page);
+  await header.getByRole("button", { name: /^Switch scene, current scene/ }).click();
+  await header.getByRole("button", { name, exact: true }).click();
+}
+
 async function save(dialog, name = /^(Save|Create scene)$/) {
   await dialog.getByRole("button", { name, exact: true }).click();
   await expect(dialog).toBeHidden();
@@ -96,6 +106,7 @@ for (const [width, height] of [
     if (width === 390) await card.press("Enter");
     else await open.click();
     await expect(page.getByRole("heading", { name: "Sluice Walk", exact: true })).toBeFocused();
+    await expect(sceneCommands(page).getByRole("button", { name: /^Switch scene/ })).toHaveCount(0);
     if (width === 390) await expectHeaderFits();
     const canvas = page.getByLabel("Blockout canvas", { exact: true });
     const fit = page.getByRole("button", { name: "Fit scene", exact: true });
@@ -220,6 +231,81 @@ test("keeps the compact Open scene action reachable beside a long title at 390 p
   await expect(
     page.getByLabel("World map canvas").getByRole("button", { name: title, exact: true }),
   ).toBeFocused();
+});
+
+test("switches rooms and opens scene actions from the shared Scene header", async ({
+  page,
+  workspace,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openWorld(page, workspace, undefined, "lockkeepers-crossing");
+  await page.getByRole("button", { name: "New scene", exact: true }).click();
+  const create = page.getByRole("dialog", { name: "New scene", exact: true });
+  await create.getByLabel("Scene name").fill("Pump House");
+  await save(create, "Create scene");
+  const map = page.getByLabel("World map canvas");
+  const card = (name) => map.getByRole("button", { name, exact: true });
+  await card("Sluice Walk").press("Enter");
+  const header = sceneCommands(page);
+  const actions = header.getByRole("button", { name: "Scene actions", exact: true });
+  const picker = header.getByRole("button", { name: "Switch scene, current scene Sluice Walk" });
+  const rooms = header.getByRole("group", { name: "Scenes", exact: true });
+  const current = rooms.getByRole("button", { name: "Sluice Walk", exact: true });
+  const pump = rooms.getByRole("button", { name: "Pump House", exact: true });
+  const rename = header.getByRole("button", { name: "Rename scene…", exact: true });
+  const editing = page.getByRole("group", { name: "Editing target" });
+
+  for (const [mode, saveLabel] of [
+    ["Blockout", "Save blockout"],
+    ["Artwork", "Save artwork"],
+    ["Sprites", "Save sprite"],
+  ]) {
+    await editing.getByRole("button", { name: mode, exact: true }).click();
+    for (const name of [saveLabel, "Undo", "Redo"])
+      await expect(header.getByRole("button", { name, exact: true })).toBeVisible();
+    await expect(
+      page
+        .getByRole("complementary", { name: "Scene inspector" })
+        .getByText("Scene actions", { exact: true }),
+    ).toHaveCount(0);
+    await picker.press("Enter");
+    await expect(current).toHaveAttribute("aria-current", "true");
+    await expect(current.locator("svg")).toBeVisible();
+    await expect(pump).toBeVisible();
+    await page.keyboard.press("Tab");
+    await expect(current).toBeFocused();
+    await current.press("Escape");
+    await expect(picker).toBeFocused();
+    await expect(rooms).toBeHidden();
+
+    await actions.press("Enter");
+    await expect(rename).toBeVisible();
+    await expect(
+      header.getByRole("button", { name: "Export to Tiled", exact: true }),
+    ).toHaveAccessibleDescription("Exports the last saved scene");
+    await rename.press("Escape");
+    await expect(actions).toBeFocused();
+  }
+
+  await editing.getByRole("button", { name: "Artwork", exact: true }).click();
+  await picker.press("Enter");
+  await page.screenshot({ path: testInfo.outputPath("scene-picker-1440x900.png") });
+  await pump.press("Enter");
+  const heading = header.getByRole("heading", { name: "Pump House", exact: true });
+  await expect(heading).toBeFocused();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await actions.press("Enter");
+  const bounds = await header.locator(".scene-header-actions").boundingBox();
+  expect(bounds.x).toBeGreaterThanOrEqual(0);
+  expect(bounds.x + bounds.width).toBeLessThanOrEqual(390);
+  await page.screenshot({ path: testInfo.outputPath("scene-header-actions-390x844.png") });
+  await rename.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Rename scene", exact: true });
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
+  await expect(actions).toBeFocused();
+  await header.getByRole("button", { name: "World map", exact: true }).click();
+  await expect(card("Pump House")).toBeFocused();
+  await expect(card("Pump House")).toHaveAttribute("aria-pressed", "true");
 });
 
 test("creates a destination and follows the first World connection", async ({
@@ -732,9 +818,9 @@ test("composes a layered room, reopens the bookmarked project, and exports throu
   await page.getByRole("button", { name: "Artwork", exact: true }).click();
   await expect.poll(() => artworkLayerPixel(page)).toEqual(rug);
   expect(await snapshot(page)).toEqual(saved);
-  await page.getByText("Scene actions", { exact: true }).click();
+  await sceneCommands(page).getByRole("button", { name: "Scene actions", exact: true }).click();
   const downloading = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Export scene to Tiled", exact: true }).click();
+  await page.getByRole("button", { name: "Export to Tiled", exact: true }).click();
   const archive = unzipSync(await readFile(await (await downloading).path()));
   const readEntry = (path) => JSON.parse(Buffer.from(archive[path]).toString("utf8"));
   const tiled = readEntry("willow-bank.tmj");
@@ -1170,9 +1256,9 @@ test("paints collision overrides, reveals their sources, and reopens the saved g
   await clickCell(3);
   await verify(3, `Blocked · ${terrain}`);
   await expect(saveBlockout).toBeEnabled();
-  await page.getByText("Scene actions", { exact: true }).click();
+  await sceneCommands(page).getByRole("button", { name: "Scene actions", exact: true }).click();
   const downloading = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Export scene to Tiled", exact: true }).click();
+  await page.getByRole("button", { name: "Export to Tiled", exact: true }).click();
   const archive = unzipSync(await readFile(await (await downloading).path()));
   const tiled = JSON.parse(Buffer.from(archive["willow-bank.tmj"]).toString("utf8"));
   const property = (record, name) => record.properties?.find((item) => item.name === name)?.value;
@@ -2899,13 +2985,14 @@ test("a scene metadata save keeps the original baseline for a conflicting blocko
   await openWorld(page, workspace);
   const other = await context.newPage();
   await other.goto(page.url());
-  const mine = () => page.getByLabel("Open another scene");
-  const sceneActions = page.getByText("Scene actions", { exact: true });
+  const sceneActions = sceneCommands(page).getByRole("button", {
+    name: "Scene actions",
+    exact: true,
+  });
   await page.getByRole("button", { name: "Open scene" }).click();
   await stroke(page, 1, 2, 4, 2);
   await page.mouse.up();
-  await sceneActions.click();
-  await mine().selectOption("loom-yard");
+  await switchScene(page, "Loom Yard");
   await stroke(page, 1, 3, 4, 3);
   await page.mouse.up();
 
@@ -2921,14 +3008,12 @@ test("a scene metadata save keeps the original baseline for a conflicting blocko
   await expect(other.getByText("Blockout saved", { exact: true })).toBeVisible();
   const external = (await snapshot(other)).project.scenes[1].blockout;
 
-  await sceneActions.click();
-  await mine().selectOption("willow-bank");
+  await switchScene(page, "Willow Bank");
   await page.getByRole("button", { name: "Save blockout" }).click();
   await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  await switchScene(page, "Loom Yard");
   await sceneActions.click();
-  await mine().selectOption("loom-yard");
-  await sceneActions.click();
-  await page.getByRole("button", { name: "Rename", exact: true }).click();
+  await sceneCommands(page).getByRole("button", { name: "Rename scene…", exact: true }).click();
   const rename = page.getByRole("dialog", { name: "Rename scene" });
   await rename.getByLabel("Name", { exact: true }).fill("Loom Court");
   await save(rename);
@@ -2949,16 +3034,13 @@ test("saves an intact scene and retains a deleted scene's draft for download", a
   workspace,
 }) => {
   await openWorld(page, workspace);
-  const sceneActions = page.getByText("Scene actions", { exact: true });
   await page.getByRole("button", { name: "Open scene" }).click();
   await stroke(page, 1, 2, 4, 2);
   await page.mouse.up();
-  await sceneActions.click();
-  await page.getByLabel("Open another scene").selectOption("loom-yard");
+  await switchScene(page, "Loom Yard");
   await stroke(page, 2, 4, 5, 4);
   await page.mouse.up();
-  await sceneActions.click();
-  await page.getByLabel("Open another scene").selectOption("willow-bank");
+  await switchScene(page, "Willow Bank");
 
   const before = await snapshot(page);
   await expect(
@@ -5617,9 +5699,9 @@ test("exports the last saved workbench scene to a Tiled ZIP and keeps the curren
   const unsaved = page.getByText("Unsaved artwork", { exact: true });
   await expect(unsaved).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByText("Scene actions", { exact: true }).click();
-  const exportButton = page.getByRole("button", { name: "Export scene to Tiled", exact: true });
-  await expect(exportButton).toHaveAccessibleDescription("Uses the last saved scene.");
+  await sceneCommands(page).getByRole("button", { name: "Scene actions", exact: true }).click();
+  const exportButton = page.getByRole("button", { name: "Export to Tiled", exact: true });
+  await expect(exportButton).toHaveAccessibleDescription("Exports the last saved scene");
   await expect(exportButton).toBeVisible();
   expect(
     await exportButton.evaluate((button) => {
@@ -5648,7 +5730,8 @@ test("exports the last saved workbench scene to a Tiled ZIP and keeps the curren
   const download = await downloading;
   expect(download.suggestedFilename()).toBe("willow-bank-tiled.zip");
   await expect(page.getByRole("alert")).toHaveCount(0);
-  await expect(exportButton).toBeFocused();
+  await expect(exportButton).toBeHidden();
+  await expect(sceneCommands(page).getByRole("button", { name: "Scene actions" })).toBeFocused();
   const archive = unzipSync(await readFile(await download.path()));
   const readEntry = (path) => {
     expect(archive[path], `${path} should exist in the export`).toBeDefined();

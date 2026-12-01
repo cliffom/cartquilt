@@ -433,35 +433,8 @@ export function WorldWorkbench() {
                       </section>
                     )
                   }
-                  sceneTools={
-                    <>
-                      <div className="world-actions">
-                        <button
-                          type="button"
-                          onClick={() => editCurrent("rename")}
-                          disabled={savingScene}
-                        >
-                          Rename
-                        </button>
-                      </div>
-                      {scenes.length > 1 && (
-                        <label className="scene-picker">
-                          Open another scene
-                          <select
-                            value={scene.id}
-                            disabled={savingScene}
-                            onChange={(event) => open(event.currentTarget.value)}
-                          >
-                            {scenes.map((item) => (
-                              <option key={item.id} value={item.id}>
-                                {item.name}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                      )}
-                    </>
-                  }
+                  openScene={open}
+                  renameScene={(trigger) => edit({ kind: "rename", sceneId: scene.id }, trigger)}
                   detachedDrafts={
                     w.detachedBlockouts.size > 0 && (
                       <DetachedBlockouts

@@ -23,9 +23,46 @@
   gap: 10px;
   padding: 8px 14px;
 }
-.scene-title { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 12px; }
-.scene-title h2 { width: auto; min-width: 0; margin-right: 0; font-size: 18px; letter-spacing: -.025em; }
-.scene-title span { flex-shrink: 0; color: var(--editor-muted); font: 11px var(--mono); }
+.scene-header-leading { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; }
+.scene-header-leading .scene-back { flex: none; }
+.scene-title { position: relative; min-width: 0; display: flex; align-items: center; gap: 8px; }
+.scene-title h2 { min-width: 0; margin: 0; font-size: 18px; letter-spacing: -.025em; }
+.scene-title h2:not(:has(button)),
+.scene-title-picker span,
+.scene-header-picker span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scene-command-bar .scene-title-picker {
+  display: flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 4px;
+  border-color: transparent;
+  text-align: start;
+  font: inherit;
+  letter-spacing: inherit;
+}
+.scene-title-picker svg, .scene-header-picker svg, .scene-header-actions svg { flex: none; }
+.scene-dimensions { flex: none; color: var(--editor-muted); font: 11px var(--mono); }
+.scene-command-bar .scene-header-more { flex: none; display: grid; place-items: center; width: 32px; padding: 0; }
+.scene-title button[aria-expanded="true"] { background: var(--editor-active); }
+.scene-title .world-title-menu-items {
+  z-index: 4;
+  inset-inline-end: auto;
+  width: min(228px, calc(100vw - 62px));
+}
+.scene-header-picker {
+  inset-inline-start: 0;
+  min-inline-size: 0;
+  margin: 0;
+  max-block-size: min(290px, 45dvh);
+  overflow: auto;
+}
+.scene-header-picker button { justify-content: space-between; text-align: start; }
+.scene-header-picker button[aria-current="true"] { color: var(--editor-leaf); }
+.scene-header-actions { inset-inline-start: max(0px, calc(100% - 228px)); }
+.scene-header-actions button { align-items: start; text-align: start; }
+.scene-header-actions small { display: block; margin-top: 3px; letter-spacing: 0; color: var(--editor-muted); }
+.scene-header-actions button[aria-disabled="true"] { opacity: .6; cursor: default; }
 .scene-command-actions { display: flex; align-items: center; gap: 4px; }
 .scene-command-bar button { min-height: 32px; border-color: var(--editor-edge); }
 .scene-command-bar .world-primary {
@@ -197,9 +234,7 @@
 .scene-sprite-choice, .scene-inspector .scene-actor { display: flex; align-items: center; gap: 8px; }
 .scene-actor small { display: block; margin-top: 3px; font-family: var(--mono); }
 .scene-io { display: grid; gap: 8px; }
-.scene-export { display: grid; gap: 4px; margin-block-start: 8px; }
-.scene-io button, .scene-export button { text-align: start; }
-.scene-export small { letter-spacing: 0; font-size: 11px; }
+.scene-io button { text-align: start; }
 .scene-picker { display: grid; gap: 5px; margin-block-start: 8px; }
 .scene-desk .detached-blockouts { padding: 8px 14px; }
 
@@ -222,7 +257,6 @@
   .scene-viewbar { display: grid; grid-template-rows: 30px 34px; align-content: center; gap: 2px; }
   .scene-inspection { text-align: start; }
   .scene-workspace .app-header { padding-inline: 9px; }
-  .scene-command-bar .scene-title span { display: none; }
   .scene-command-bar .scene-title h2 { font-size: 16px; }
   .scene-desk .scene-command-bar { gap: 5px; padding: 6px 8px; }
   .scene-command-bar button { padding: 4px 5px; font-size: 12px; }
@@ -282,9 +316,12 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.scene-export button { display: inline-flex; align-items: center; gap: 5px; color: var(--editor-text); }
 .scene-desk .scene-command-bar { flex-wrap: nowrap; }
-.scene-title h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 540px) {
+  .scene-desk .scene-command-bar { flex-wrap: wrap; justify-content: space-between; }
+  .scene-header-leading { flex-basis: 100%; gap: 5px; }
+  .scene-title .world-title-menu-items { inset-block-start: calc(100% + 42px); }
+}
 .scene-save-state { min-width: 7ch; }
 .scene-command-actions { flex: none; }
 
@@ -347,7 +384,6 @@
 
 
 .scene-io button { display: inline-flex; align-items: center; gap: 5px; }
-.scene-export button[aria-disabled="true"] { opacity: 0.6; cursor: default; }
 .scene-artwork-action { display: flex; min-width: 0; align-items: center; gap: 8px; color: var(--editor-muted); font-size: 12px; }
 .scene-artwork-action span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .artwork-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 8px; }

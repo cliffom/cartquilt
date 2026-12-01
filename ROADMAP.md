@@ -66,6 +66,8 @@ See [vision](VISION.md), [architecture](ARCHITECTURE.md), [UX specification](doc
 
 - Workbench removal and draft-discard confirmations use the editor’s dialog style. Browser coverage checks Escape and focus return, a 390 px layer confirmation, connection validation after confirmation, and draft discard without a project revision change.
 
+- Scene switching, Rename, and Tiled export share a header across Blockout, Artwork, and Sprites. Browser coverage switches from Sluice Walk to Pump House, checks keyboard focus and 390 px layout, and verifies that export uses the last saved scene while retaining a draft.
+
 - The [World workflow design review](docs/design/reviews/world-connections/README.md) covers recognizable square and wide previews, creating and following the first connection, and the responsive New scene dialog on a temporary copy of Lockkeeper’s Crossing.
 
 ### R3 scrolling renderer benchmark

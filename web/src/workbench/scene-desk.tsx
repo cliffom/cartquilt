@@ -6,7 +6,6 @@ import {
   Grid2X2,
   Layers,
   Upload,
-  Download,
   Eraser,
   Move,
   Paintbrush,
@@ -41,6 +40,7 @@ import { ArtworkLayers, ArtworkTiles } from "./artwork-inspector.js";
 import { ArtworkImport } from "./artwork-import.js";
 import { BlockoutElements } from "./blockout-elements.js";
 import { terrainColors, type Stroke } from "./blockout-renderer.js";
+import { SceneHeaderNavigation } from "./scene-header-navigation.js";
 import { SceneViewport, type StrokeState } from "./scene-viewport.js";
 import { TooltipButton } from "./tooltip-button.js";
 import { SceneImage } from "./world-map.js";
@@ -75,7 +75,8 @@ export function SceneDesk({
   setSaving,
   changed,
   onDraftDetached,
-  sceneTools,
+  openScene,
+  renameScene,
   detachedDrafts,
   actors,
 }: {
@@ -87,7 +88,8 @@ export function SceneDesk({
   setSaving: (saving: boolean) => void;
   changed: () => void;
   onDraftDetached: () => void;
-  sceneTools: ReactNode;
+  openScene: (id: string) => void;
+  renameScene: (trigger: HTMLButtonElement) => void;
   detachedDrafts: ReactNode;
   actors: ReactNode;
 }) {
@@ -483,13 +485,15 @@ export function SceneDesk({
     if (state === "committed") void save();
   }
   async function exportScene() {
-    if (exporting || inFlight.current || saving) return;
+    if (exporting || inFlight.current || saving) return false;
     setExporting(true);
     setExportError("");
     try {
       await downloadTiledScene(sceneId);
+      return true;
     } catch (err) {
       setExportError(`Could not export to Tiled. ${(err as Error).message}`);
+      return false;
     } finally {
       setExporting(false);
     }
@@ -584,23 +588,27 @@ export function SceneDesk({
       }}
     >
       <div className="world-toolbar scene-command-bar" ref={historyToolbar}>
-        <button
-          type="button"
-          className="scene-back"
-          aria-label="World map"
-          title="World map"
-          onClick={back}
-          disabled={saving}
-        >
-          <ArrowLeft size={16} />
-        </button>
-        <div className="scene-title">
-          <h2 ref={heading} tabIndex={-1}>
-            {doc.scene.name}
-          </h2>
-          <span>
-            {doc.scene.width} × {doc.scene.height} tiles
-          </span>
+        <div className="scene-header-leading">
+          <button
+            type="button"
+            className="scene-back"
+            aria-label="World map"
+            title="World map"
+            onClick={back}
+            disabled={saving}
+          >
+            <ArrowLeft size={16} />
+          </button>
+          <SceneHeaderNavigation
+            scene={doc.scene}
+            scenes={project.scenes}
+            heading={heading}
+            disabled={saving}
+            openScene={openScene}
+            renameScene={renameScene}
+            exportScene={exportScene}
+            exporting={exporting}
+          />
         </div>
         <span
           className="scene-save-state"
@@ -1012,24 +1020,6 @@ export function SceneDesk({
             </label>
           </details>
         )}
-        <details className="scene-inspector-section scene-more">
-          <summary>Scene actions</summary>
-          {sceneTools}
-          <div className="scene-terrain scene-export">
-            <button
-              type="button"
-              onClick={exportScene}
-              aria-disabled={saving || exporting}
-              aria-describedby="scene-export-note"
-            >
-              <Download size={14} />
-              Export scene to Tiled
-            </button>
-            <small id="scene-export-note" aria-live="polite">
-              {exporting ? "Exporting last saved scene…" : "Uses the last saved scene."}
-            </small>
-          </div>
-        </details>
         {detachedDrafts}
       </aside>
       {importOpen && (
