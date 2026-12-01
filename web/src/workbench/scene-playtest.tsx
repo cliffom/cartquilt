@@ -7,6 +7,7 @@ import {
   CircleQuestionMark,
   Pause,
   Play,
+  Repeat2,
   RotateCcw,
   Square,
 } from "lucide-react";
@@ -399,6 +400,26 @@ export function ScenePlaytest({
     viewport.current?.focus();
   }
 
+  function toggleRecording() {
+    if (!run) return;
+    if (mode === "recording") {
+      retainRecording();
+      setMode("live");
+      setPaused(true);
+      setHelpOpen(false);
+      viewport.current?.focus();
+    } else {
+      run.startRecording();
+      beginRun("recording");
+    }
+  }
+
+  function replayRecording() {
+    if (!run?.canReplay(recording)) return;
+    run.startReplay(recording);
+    beginRun("replaying");
+  }
+
   function togglePauseFromControl(event: MouseEvent<HTMLButtonElement>) {
     pressButton("start");
     if (paused && event.detail > 0) viewport.current?.focus();
@@ -507,54 +528,50 @@ export function ScenePlaytest({
                 </TooltipButton>
               </fieldset>
               <div className="scene-playtest-run-actions">
-                <button
-                  type="button"
-                  ref={mode === "complete" ? playLiveButton : undefined}
-                  disabled={mode === "replaying"}
-                  {...recordingAction(() => {
-                    if (mode === "complete") {
-                      run.restart();
-                      beginRun("live");
-                    } else if (mode === "recording") {
-                      retainRecording();
-                      setMode("live");
-                      setPaused(true);
-                      setHelpOpen(false);
-                      viewport.current?.focus();
-                    } else {
-                      run.startRecording();
-                      beginRun("recording");
-                    }
-                  })}
-                >
-                  {mode === "complete" ? (
-                    "Play live"
-                  ) : mode === "recording" ? (
-                    <>
-                      <Square size={16} fill="currentColor" strokeWidth={0} aria-hidden="true" />
-                      Stop recording
-                    </>
-                  ) : (
-                    <>
-                      <Circle size={9} fill="currentColor" strokeWidth={0} aria-hidden="true" />
-                      Record
-                    </>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  className={mode === "complete" ? "scene-playtest-replay-again" : undefined}
-                  disabled={
-                    mode === "recording" || mode === "replaying" || !run.canReplay(recording)
-                  }
-                  onClick={() => {
-                    if (!run.canReplay(recording)) return;
-                    run.startReplay(recording);
-                    beginRun("replaying");
-                  }}
-                >
-                  {mode === "complete" ? "Replay again" : "Replay"}
-                </button>
+                {mode === "complete" ? (
+                  <>
+                    <button
+                      type="button"
+                      ref={playLiveButton}
+                      onClick={() => {
+                        run.restart();
+                        beginRun("live");
+                      }}
+                    >
+                      Play live
+                    </button>
+                    <button
+                      type="button"
+                      className="scene-playtest-replay-again"
+                      onClick={replayRecording}
+                    >
+                      Replay again
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <TooltipButton
+                      label={mode === "recording" ? "Stop recording" : "Record"}
+                      disabled={mode === "replaying"}
+                      {...recordingAction(toggleRecording)}
+                    >
+                      {mode === "recording" ? (
+                        <Square size={16} fill="currentColor" strokeWidth={0} aria-hidden="true" />
+                      ) : (
+                        <Circle size={16} fill="currentColor" strokeWidth={0} aria-hidden="true" />
+                      )}
+                    </TooltipButton>
+                    <TooltipButton
+                      label="Replay"
+                      disabled={
+                        mode === "recording" || mode === "replaying" || !run.canReplay(recording)
+                      }
+                      onClick={replayRecording}
+                    >
+                      <Repeat2 size={18} aria-hidden="true" />
+                    </TooltipButton>
+                  </>
+                )}
               </div>
             </div>
             {replayTicks !== undefined && (

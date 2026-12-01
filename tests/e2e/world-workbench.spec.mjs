@@ -8367,7 +8367,9 @@ async function expectGbcControlsToFit(dialog, platformer) {
   const headerBounds = await header.boundingBox();
   expect(playbackBounds.y).toBeGreaterThanOrEqual(headerBounds.y + headerBounds.height);
   await expect(controls).toHaveAttribute("aria-expanded", "false");
-  await expect(runActions).toHaveText(["Record", "Replay"]);
+  await expect(runActions).toHaveText(["", ""]);
+  await expect(runActions.nth(0)).toHaveAccessibleName("Record");
+  await expect(runActions.nth(1)).toHaveAccessibleName("Replay");
   await expect(faces.getByRole("button")).toHaveText(["B", "A"]);
   await expect(b).toBeDisabled();
   await expect(select).toBeDisabled();
@@ -9001,14 +9003,32 @@ for (const [width, height] of [
         dialog.getByRole("group", { name: "D-pad" }).boundingBox(),
         button("A").boundingBox(),
         button("Keyboard shortcuts").boundingBox(),
-        ...(await run.getByRole("button").all()).map((item) => item.boundingBox()),
+        run.boundingBox(),
       ]);
     const initialLayout = await layout();
 
     await expect(button("Record").locator("svg.lucide-circle")).toBeVisible();
+    await button("Record").hover();
+    await expect(dialog.getByRole("tooltip", { name: "Record", exact: true })).toBeVisible();
     await button("Record").click();
     await expect(run.getByText("Recording", { exact: true })).toBeVisible();
-    await expect(button("Stop recording").locator("svg.lucide-square")).toBeVisible();
+    const stop = button("Stop recording");
+    const stopIcon = stop.locator("svg.lucide-square");
+    await stop.hover();
+    await expect(
+      dialog.getByRole("tooltip", { name: "Stop recording", exact: true }),
+    ).toBeVisible();
+    await expect(stop).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    const stopBounds = await stop.boundingBox();
+    const iconBounds = await stopIcon.boundingBox();
+    expect(iconBounds.x - stopBounds.x).toBeGreaterThanOrEqual(12);
+    expect(iconBounds.y - stopBounds.y).toBeGreaterThanOrEqual(12);
+    expect(
+      stopBounds.x + stopBounds.width - iconBounds.x - iconBounds.width,
+    ).toBeGreaterThanOrEqual(12);
+    expect(
+      stopBounds.y + stopBounds.height - iconBounds.y - iconBounds.height,
+    ).toBeGreaterThanOrEqual(12);
     await expectPlaytestToFit(dialog);
     expect(await layout()).toEqual(initialLayout);
     await expect(player).toHaveCSS("--player-y", "104");
@@ -9017,9 +9037,14 @@ for (const [width, height] of [
     await expect
       .poll(async () => Number(await time.getAttribute("data-ticks")))
       .toBeGreaterThan(60);
-    await button("Stop recording").click();
+    await stop.click();
     const duration = await time.getAttribute("data-ticks");
     await expect(run.getByText("Live · Paused", { exact: true })).toBeVisible();
+    await view.hover();
+    await page.keyboard.press("Shift+Tab");
+    await expect(button("Replay")).toBeFocused();
+    await expect(button("Replay").locator("svg.lucide-repeat-2")).toBeVisible();
+    await expect(dialog.getByRole("tooltip", { name: "Replay", exact: true })).toBeVisible();
     const progress = run.getByRole("progressbar", { name: "Replay progress" });
     for (const action of ["Replay", "Replay again"]) {
       await button(action).click();

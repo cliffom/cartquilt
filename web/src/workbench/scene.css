@@ -513,16 +513,15 @@
 .scene-playtest-toolbar, .scene-playtest-playback { display: flex; flex: none; align-items: center; gap: 4px; }
 .scene-playtest-playback { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
 .scene-playtest-run-actions {
-  display: grid;
-  grid-template-columns: 112px 88px;
+  display: flex;
   align-items: center;
   gap: 4px;
   padding-inline-start: 4px;
   background: linear-gradient(var(--editor-edge), var(--editor-edge)) left center / 1px 20px no-repeat;
 }
-.scene-playtest-run-actions button { font-size: 12px; font-weight: 600; }
+.scene-playtest-toolbar .scene-playtest-run-actions > button { padding-inline: 12px; font-size: 12px; font-weight: 600; }
+.scene-playtest-run-actions .tooltip-control button { width: 44px; padding: 0; }
 .scene-playtest-run-actions svg { flex: none; }
-.scene-playtest-run-actions .lucide-circle { color: var(--editor-muted); }
 .scene-playtest-viewport {
   width: calc(var(--view-width) * var(--play-pixel));
   height: calc(var(--view-height) * var(--play-pixel));
