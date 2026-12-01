@@ -3,7 +3,7 @@ import type { TerrainBrush, CollisionOverrideBrush } from "../blockout-paint.js"
 import type { TileArea } from "../grid-geometry.js";
 import type { Point, Scene, SceneLayer } from "../model.js";
 import { pixelsPerTile } from "../project-constants.js";
-import type { TopDownCollision } from "../top-down-collision.js";
+import type { SceneCollision } from "../terrain-collision.js";
 
 const terrainColors: Record<TerrainKind, string> = {
   walkable: "#8cbf82",
@@ -153,7 +153,7 @@ export function drawCollisionOverlay(
   scene: Scene,
   offset: Point,
   zoom: number,
-  collisionAt: TopDownCollision,
+  collisionAt: SceneCollision,
 ) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
@@ -169,6 +169,16 @@ export function drawCollisionOverlay(
   for (let row = firstRow; row < endRow; row++) {
     for (let column = firstColumn; column < endColumn; column++) {
       const cell = collisionAt(column, row);
+      if (cell?.terrain === "one-way") {
+        ctx.fillStyle = "#8bd4fa";
+        ctx.fillRect(
+          column * tile - offset.x + inset,
+          row * tile - offset.y + inset,
+          interior,
+          inset,
+        );
+        continue;
+      }
       if (!cell?.blocked && !cell?.override) continue;
       const color =
         cell.override === "open" ? "#63dac5" : cell.override === "blocked" ? "#ff9169" : "#ffc857";
