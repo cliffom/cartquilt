@@ -1,10 +1,6 @@
+import { MapPin } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
-import {
-  elementKinds,
-  isKeyOf,
-  movementProfiles,
-  type BlockoutElementEdit,
-} from "../blockout-model.js";
+import { elementKinds, isKeyOf, type BlockoutElementEdit } from "../blockout-model.js";
 import type { Scene } from "../model.js";
 
 type BlockoutElement = Scene["blockout"]["elements"][number];
@@ -29,40 +25,28 @@ export function BlockoutElements({
   }, [selected]);
 
   return (
-    <div className="world-toolbar blockout-controls">
-      <label>
-        Movement profile{" "}
-        <select
-          value={scene.blockout.profile}
-          disabled={disabled}
-          onChange={(event) => {
-            const profile = event.currentTarget.value;
-            if (isKeyOf(movementProfiles, profile)) edit({ op: "profile", profile });
-          }}
-        >
-          {Object.entries(movementProfiles).map(([id, name]) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </label>
+    <>
       <details className="blockout-elements">
-        <summary>Markers and guides</summary>
-        <button ref={add} type="button" disabled={disabled} onClick={() => setSelected("new")}>
-          Add marker or guide
-        </button>
-        {scene.blockout.elements.length > 0 && (
-          <ul>
-            {scene.blockout.elements.map((element) => (
-              <li key={element.id}>
-                <button type="button" disabled={disabled} onClick={() => setSelected(element)}>
-                  {element.label || elementKinds[element.kind].label} ({element.x}, {element.y})
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
+        <summary title="Markers and guides">
+          <MapPin size={14} aria-hidden="true" />
+          <span>Markers and guides</span>
+        </summary>
+        <div className="blockout-elements-list">
+          <button ref={add} type="button" disabled={disabled} onClick={() => setSelected("new")}>
+            Add marker or guide
+          </button>
+          {scene.blockout.elements.length > 0 && (
+            <ul>
+              {scene.blockout.elements.map((element) => (
+                <li key={element.id}>
+                  <button type="button" disabled={disabled} onClick={() => setSelected(element)}>
+                    {element.label || elementKinds[element.kind].label} ({element.x}, {element.y})
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </details>
       {selected && (
         <ElementDialog
@@ -75,7 +59,7 @@ export function BlockoutElements({
           }}
         />
       )}
-    </div>
+    </>
   );
 }
 
@@ -140,12 +124,13 @@ function ElementDialog({
         cancel();
       }}
     >
-      <form onSubmit={submit}>
+      <form onSubmit={submit} autoComplete="off">
         <h2>{title}</h2>
         <fieldset>
           <label>
             Marker or guide type
             <select
+              data-1p-ignore=""
               value={kind}
               onChange={(event) => {
                 const value = event.currentTarget.value;
@@ -161,7 +146,12 @@ function ElementDialog({
           </label>
           <label>
             Label
-            <input name="label" defaultValue={element?.label} />
+            <input
+              name="label"
+              autoComplete="off"
+              data-1p-ignore=""
+              defaultValue={element?.label}
+            />
           </label>
           <div className="world-fields">
             <label>
@@ -169,6 +159,7 @@ function ElementDialog({
               <input
                 required
                 type="number"
+                data-1p-ignore=""
                 name="x"
                 min={0}
                 max={scene.width - 1}
@@ -180,6 +171,7 @@ function ElementDialog({
               <input
                 required
                 type="number"
+                data-1p-ignore=""
                 name="y"
                 min={0}
                 max={scene.height - 1}
@@ -193,6 +185,7 @@ function ElementDialog({
                   <input
                     required
                     type="number"
+                    data-1p-ignore=""
                     name="width"
                     min={1}
                     max={scene.width}
@@ -204,6 +197,7 @@ function ElementDialog({
                   <input
                     required
                     type="number"
+                    data-1p-ignore=""
                     name="height"
                     min={1}
                     max={scene.height}

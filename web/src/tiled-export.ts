@@ -1,5 +1,8 @@
+import { projectPath } from "./editor-route.js";
 export async function downloadTiledScene(sceneId: string) {
-  const response = await fetch(`./api/project/scenes/${encodeURIComponent(sceneId)}/tiled`);
+  const response = await fetch(
+    projectPath(`api/project/scenes/${encodeURIComponent(sceneId)}/tiled`),
+  );
   if (!response.ok) throw Error((await response.text()).trim());
   const url = URL.createObjectURL(await response.blob());
   const download = document.createElement("a");

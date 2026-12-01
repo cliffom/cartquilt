@@ -38,6 +38,7 @@ import {
 
 export type Point = { x: number; y: number };
 type Camera = Point & { zoom: number };
+export type SceneCamera = Camera & { freePan?: boolean };
 const fittedSceneCamera = { x: 0, y: 0, zoom: 1 } as const;
 const maxBlockoutUndoSteps = 50;
 export type ActorFootprint = Point & { width: number; height: number };
@@ -335,6 +336,7 @@ export class SceneDocument {
   private nextHistoryOrder = 0;
   private group?: symbol;
   private restoringBlockout = false;
+  stagedSprite?: { spriteId: string; point: Point; actorId: string };
   pendingLayers: Partial<Record<SceneLayer, LayerSubmission>> = {};
   pendingActorHistory = new WeakMap<ActorHistoryEdit | ActorGeometryEdit, ActorHistoryWrite>();
   pendingActorRemovals = new Map<string, Extract<ActorHistoryEdit, { op: "remove-actor" }>>();
@@ -601,7 +603,9 @@ export class SceneDocument {
     return this.layerDirty(layer) || !!this.pendingLayers[layer];
   }
   get hasSceneDraft() {
-    return this.hasLayerChanges("blockout") || this.hasLayerChanges("tileLayers");
+    return (
+      !!this.stagedSprite || this.hasLayerChanges("blockout") || this.hasLayerChanges("tileLayers")
+    );
   }
   refreshSceneLayers(saved: Scene, accepted?: SceneLayer) {
     const retain = (layer: SceneLayer) => layer !== accepted && this.hasLayerChanges(layer);
@@ -643,6 +647,17 @@ export class SceneDocument {
       ...this.scene.tileLayers,
       { id: layerId, name: name.trim(), hidden: false, tiles: [] },
     ]);
+  }
+  renameTileLayer(layerId: string, name: string) {
+    const layers = this.scene.tileLayers;
+    const layer = layers.find(({ id }) => id === layerId);
+    if (!layer) throw Error("The tile layer no longer exists.");
+    const trimmed = name.trim();
+    if (!trimmed) throw Error("Enter a layer name.");
+    if (trimmed !== layer.name)
+      this.changeTileLayers(
+        layers.map((entry) => (entry === layer ? { ...layer, name: trimmed } : entry)),
+      );
   }
   editTileLayer({ op, layerId }: Extract<ArtworkEdit, { op: "toggle-layer" | "remove-layer" }>) {
     const layers = this.scene.tileLayers;
@@ -925,8 +940,8 @@ export class Workspace {
   detachedBlockouts = new Map<number, SceneDocument>();
   private nextDetachedBlockout = 0;
   camera: Camera = { x: 0, y: 0, zoom: 1 };
-  private retainedSceneCameras = new Map<string, Camera>();
-  private sceneCamera: Camera = { ...fittedSceneCamera };
+  private retainedSceneCameras = new Map<string, SceneCamera>();
+  private sceneCamera: SceneCamera = { ...fittedSceneCamera };
   constructor(private saved: Snapshot) {
     const snapshot = this.saved;
     this.selected = snapshot.project.scenes[0]?.id;

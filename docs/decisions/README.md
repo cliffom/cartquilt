@@ -214,3 +214,41 @@ The collision overlay uses a viewport-sized canvas above actor artwork so opaque
 **Implemented for review · R5 fourth slice.** Solid terrain blocks a swept pixel rectangle at the first crossed face. A one-way platform blocks only a downward crossing of its top edge. An actor can touch the edge without intersecting the cell. The Canvas overlay uses the same terrain classification and draws one-way contacts as top-edge marks.
 
 Actor footprints and explicit overrides remain top-down rules for this slice. The project retains that data when switching profiles. Interactive controls, gravity, timing, and replay belong to R6.
+
+### D28 · Give Scene tools a stable canvas and inspection layout
+
+**Proposed · Interaction design · Post-R5.** Give Scene a dedicated layout with the scene title, history, and save state in a compact command bar. Use a tool rail for editing targets and brushes, one contextual strip for brush options, and a separate inspector for the active target. World owns scene placement and connections. Stacking every control above the canvas consumed drawing space and let changing readout content move the pointer target.
+
+Reserve the view bar for zoom and inspection so the readout can change without moving the drawing surface. Center fitted scenes and calculate pointer coordinates from that surface. At narrow sizes, put the tools above the same canvas and the inspector below it. Revisit this layout after testing keyboard focus, art selection, and World-to-Scene navigation in the [Sluice Walk design review](../design/reviews/scene-workspace/README.md).
+
+**Accepted · Interaction design · 2026-12-01 · Post-R5.** Use the Scene title to switch rooms and place Rename, Movement profile, and saved-scene export beside it. Inspector disclosures made scene-wide commands depend on scrolling past the active editing tools. Profile selection stages a Blockout edit from any editing target. Keep Save, Undo, and Redo in view across editing targets, and keep the back arrow dedicated to World. Browser coverage checks the picker, keyboard focus, narrow layout, profile persistence, and export with unsaved edits.
+
+**Accepted · Interaction design · 2026-12-01 · Post-R5.** Give the canvas the width previously occupied by the mode rail. Keep Blockout, Artwork, and Sprites labeled at the start of a toolbar spanning the canvas and inspector, separated from their tools by a short divider. The tabs and canvas stay in place as the tools and inspector change. The inspector opens directly with the mode’s controls, and the view controls stay beneath the canvas.
+
+**Accepted · Interaction design · 2026-12-01 · Post-R5.** Scene editing requires a viewport at least 1024 CSS px wide. Below that width, the scene shows guidance and a way back to World. Retain the mounted editor, draft, history, selection, and camera across resizing. World remains usable at narrow widths. Verify touch authoring at 1024 × 768, preservation at 1023 → 1024 px, and Fit scene and dialog access at 1280 × 720.
+
+**Accepted · Interaction design · 2026-12-01 · Post-R5.** Choose a sprite in the Project sprites inspector. Show a translucent candidate at the current tile and a separately outlined preview once the author chooses a position. Only Save placement starts the scene actor write. Import adds a project asset and the existing actor history handles saved placements. Verify the separation with a pending artwork draft and a sprite placement in the same scene.
+
+### D29 · Save a scene card on drop
+
+**Proposed · Interaction design · Post-R5.** Persist a World card’s position when a primary-button drag ends. Reserve pointer panning for the middle button. Keep the card at its new position while saving and show the result in the World status bar. If the save is unconfirmed, read back the saved position before reporting the outcome. Scene actions opens Move on map. In that mode, arrow keys preview placement in 16-unit steps, Enter saves once, and Escape restores the starting position. Outside move mode, arrow keys pan the map.
+
+### D30 · Give the World map a clear primary action
+
+**Proposed · Interaction design · Post-R5.** Keep project identity in the shared header and map controls above the map. Make Open scene the primary action for a selected card and support Enter on the card. Put rename and delete icons beside the scene title. Give entrance and exit groups matching add buttons, with Add exit disabled when no destination is available. Place the inspector below the map on narrow screens so each can use the available width.
+
+### D31 · Guide the first World connection
+
+**Proposed · Interaction design · Post-R5.** Start a connection from the source scene’s Exits section. Offer scene creation when the source is alone. Name each scene that can receive a new entrance, then open the source’s exit form with the new entrance selected. Give each saved exit a separate action to reveal its destination card at the current zoom. Keep scene deletion and keyboard placement in the title menu.
+
+Choose a card’s preview height from its scene proportions within a fixed range. A square room can use more height, and a wide room uses the card width. Fit and connection lines use the same card bounds as the rendered previews.
+
+### D32 · Place new cards in the current World view
+
+**Proposed · Interaction design · Post-R5.** Prefer a visible, unobstructed position near the selected or source scene. Start from the viewport center when there is no visible anchor. Persist the placement with the creation write through Go. In an empty world, put Create first scene in the center of the map and reveal the selected card when it is saved.
+
+### D33 · Route World and Scene views by stable IDs
+
+**Accepted · Navigation.** Keep the existing project root and bookmark convention. A World selection uses `#scene=<scene-id>`. Scene editing uses `scenes/<scene-id>/` under the project root with `#blockout`, `#artwork`, or `#sprites`. The service serves the same editor entry at each scene path. The client resolves the route against the loaded project before showing a view.
+
+Opening a scene, changing modes, and returning to World add browser history entries. Selecting cards replaces the current World entry. Scene IDs survive renames. The URL identifies the view, while the workspace and its scene documents hold drafts, cameras, and tools.

@@ -24,6 +24,7 @@ type AddSceneInput struct {
 	Name         string `json:"name"`
 	Width        int    `json:"width"`
 	Height       int    `json:"height"`
+	World        *Point `json:"world,omitempty" jsonschema:"Optional initial position on the World map."`
 }
 
 type SceneResult struct {
@@ -40,6 +41,10 @@ func AddScene(path string, input AddSceneInput) (SceneResult, error) {
 		return SceneResult{}, fmt.Errorf("%w: enter a scene name and dimensions from %d to %d tiles", ErrInvalidInput, minSceneTiles, maxSceneTiles)
 	}
 
+	if input.World != nil && !validWorldPosition(input.World) {
+		return SceneResult{}, fmt.Errorf("%w: enter a valid world position", ErrInvalidInput)
+	}
+
 	// Older clients omit the ID. A caller that supplies one can safely replay a create
 	// when the manifest was committed but the response did not reach the caller.
 	id := input.SceneID
@@ -53,10 +58,14 @@ func AddScene(path string, input AddSceneInput) (SceneResult, error) {
 		if slices.ContainsFunc(current.Scenes, find) {
 			return nil, "", ErrStaleRevision
 		}
+		world := nextScenePosition(current)
+		if input.World != nil {
+			world = *input.World
+		}
 		scene := Scene{
 			ID:   id,
 			Name: name, Width: input.Width, Height: input.Height,
-			World: nextScenePosition(current), Actors: []Actor{},
+			World: world, Actors: []Actor{},
 		}
 		entry, err := json.Marshal(scene)
 		return append(entries, entry), scene.ID, err
@@ -68,12 +77,19 @@ func AddScene(path string, input AddSceneInput) (SceneResult, error) {
 		}
 		if i := slices.IndexFunc(current.Project.Scenes, find); i >= 0 {
 			scene := current.Project.Scenes[i]
-			if scene.Name == name && scene.Width == input.Width && scene.Height == input.Height {
+			if scene.Name == name && scene.Width == input.Width && scene.Height == input.Height &&
+				(input.World == nil || scene.World == *input.World) {
 				return SceneResult{Snapshot: current, SceneID: id}, nil
 			}
 		}
 	}
 	return result, err
+}
+
+func validWorldPosition(point *Point) bool {
+	return point != nil &&
+		int64(point.X) >= -maxBrowserInteger && int64(point.X) <= maxBrowserInteger &&
+		int64(point.Y) >= -maxBrowserInteger && int64(point.Y) <= maxBrowserInteger
 }
 
 func nextScenePosition(current Project) Point {

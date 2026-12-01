@@ -1,3 +1,4 @@
+import { projectPath } from "./editor-route.js";
 import type { TileArea } from "./grid-geometry.js";
 import type { Actor, ActorFootprint, Point } from "./model.js";
 
@@ -68,12 +69,13 @@ export function isArtworkReference(kind: ArtworkKind, value: unknown): value is 
 }
 
 export function artworkImage(kind: ArtworkKind, id: string) {
-  if (id.startsWith(`${kind}:`)) return `./api/artwork-assets/${kind}/${id.slice(kind.length + 1)}`;
+  if (id.startsWith(`${kind}:`))
+    return projectPath(`api/artwork-assets/${kind}/${id.slice(kind.length + 1)}`);
   return `/starter/${id === courierSprite ? "courier" : id}.png`;
 }
 
 export async function loadArtworkAssets(signal?: AbortSignal): Promise<ArtworkAsset[]> {
-  const response = await fetch("./api/artwork-assets", { signal });
+  const response = await fetch(projectPath("api/artwork-assets"), { signal });
   if (!response.ok) throw Error("Could not load the asset library.");
   return decodeArtworkAssets(await response.json());
 }

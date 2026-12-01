@@ -1,3 +1,4 @@
+import { projectPath } from "../editor-route.js";
 import {
   decodeArtworkAssets,
   type ActorGeometryEdit,
@@ -20,14 +21,21 @@ import {
 } from "../model.js";
 
 export async function loadWorld() {
-  const response = await fetch("./api/project", { cache: "no-store" });
+  const response = await fetch(projectPath("api/project"), { cache: "no-store" });
   if (response.status === 204 || response.status === 404) return;
   if (!response.ok) throw Error((await response.text()).trim());
   return new Workspace(decode(await response.json()));
 }
 
 export type WorldEdit =
-  | { action: "create"; sceneId: string; name: string; width: number; height: number }
+  | {
+      action: "create";
+      sceneId: string;
+      name: string;
+      width: number;
+      height: number;
+      world?: Point;
+    }
   | { action: "rename"; name: string }
   | { action: "position"; world: Point }
   | { action: "delete" }
@@ -82,7 +90,7 @@ export async function importSceneArtwork(w: Workspace, request: ArtworkImportReq
 
   async function checkImport() {
     try {
-      const response = await fetch("./api/project", { cache: "no-store" });
+      const response = await fetch(projectPath("api/project"), { cache: "no-store" });
       if (!response.ok) throw Error();
       const result = await response.json();
       const next = decode(result);
@@ -110,7 +118,10 @@ export async function importSceneArtwork(w: Workspace, request: ArtworkImportReq
   data.set("png", png);
   if (request.kind === "gbc-atlas") data.set("manifest", request.manifest);
   try {
-    const response = await fetch("./api/artwork-assets/import", { method: "POST", body: data });
+    const response = await fetch(projectPath("api/artwork-assets/import"), {
+      method: "POST",
+      body: data,
+    });
     if (!response.ok) {
       if (response.headers.get("Cartquilt-Conflict") === "stale-revision") {
         throw new RevisionConflict(
@@ -172,8 +183,8 @@ export async function saveWorldEdit(w: Workspace, sceneId: string | undefined, e
   if (!create && !sceneId) throw Error("Select a scene first.");
   const result = await writeWorldEdit(
     create
-      ? "./api/project/scenes"
-      : `./api/project/scenes/${encodeURIComponent(sceneId ?? "")}/actions`,
+      ? projectPath("api/project/scenes")
+      : projectPath(`api/project/scenes/${encodeURIComponent(sceneId ?? "")}/actions`),
     {
       baseRevision: w.snapshot.revision,
       ...fields,
@@ -285,16 +296,19 @@ async function writeActorGeometry(
   if (initialSave) doc.pendingActorGeometry.set(edit.actorId, edit);
   let result: Record<string, unknown>;
   try {
-    result = await writeWorldEdit(`./api/project/scenes/${encodeURIComponent(sceneId)}/actions`, {
-      baseRevision: cancel ? w.snapshot.revision : write.baseRevision,
-      action: "artwork",
-      artwork: {
-        ...artwork,
-        historyWriteId: write.id,
-        acknowledgedGeometryWrites: write.acknowledgedGeometryWrites,
+    result = await writeWorldEdit(
+      projectPath(`api/project/scenes/${encodeURIComponent(sceneId)}/actions`),
+      {
+        baseRevision: cancel ? w.snapshot.revision : write.baseRevision,
+        action: "artwork",
+        artwork: {
+          ...artwork,
+          historyWriteId: write.id,
+          acknowledgedGeometryWrites: write.acknowledgedGeometryWrites,
+        },
+        ...(cancel ? { cancelPendingGeometry: true } : {}),
       },
-      ...(cancel ? { cancelPendingGeometry: true } : {}),
-    });
+    );
   } catch (err) {
     if (!cancel && (err instanceof RevisionConflict || err instanceof RejectedWorldWrite)) {
       if (initialSave) doc.finishPendingActorEdit(edit);
@@ -428,7 +442,7 @@ export async function saveSceneActorEdit(
         "The actor’s original position in the draw order is unavailable.",
       );
   }
-  const path = `./api/project/scenes/${encodeURIComponent(sceneId)}`;
+  const path = projectPath(`api/project/scenes/${encodeURIComponent(sceneId)}`);
   const baseRevision = resolvePending
     ? w.snapshot.revision
     : (pending?.baseRevision ?? w.snapshot.revision);
@@ -637,7 +651,9 @@ export async function saveSceneLayer<K extends SceneLayer>(
 
   function submit({ baseRevision, value }: LayerSubmission) {
     return fetch(
-      `./api/project/scenes/${encodeURIComponent(sceneId)}/${layer === "blockout" ? "blockout" : "artwork"}`,
+      projectPath(
+        `api/project/scenes/${encodeURIComponent(sceneId)}/${layer === "blockout" ? "blockout" : "artwork"}`,
+      ),
       {
         method: "PUT",
         headers: { "Content-Type": "application/json" },

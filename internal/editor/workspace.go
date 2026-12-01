@@ -91,6 +91,14 @@ func New(initial *project.Saved, web fs.FS) http.Handler {
 		}
 		http.Redirect(w, r, target, http.StatusTemporaryRedirect)
 	}
+	serveSceneEditor := func(w http.ResponseWriter, r *http.Request) {
+		entry := r.Clone(r.Context())
+		entry.URL.Path = "/"
+		entry.URL.RawPath = ""
+		editorFiles.ServeHTTP(w, entry)
+	}
+	mux.HandleFunc("GET /scenes/{scene}/{$}", serveSceneEditor)
+	mux.HandleFunc("GET /projects/{slug}/scenes/{scene}/{$}", serveSceneEditor)
 	mux.HandleFunc("GET /workbench.html", redirectWorkbench)
 	mux.HandleFunc("GET /projects/{slug}/workbench.html", redirectWorkbench)
 	mux.HandleFunc("GET /projects/{slug}/", serveOpenedProject)

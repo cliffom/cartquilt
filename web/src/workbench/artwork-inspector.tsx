@@ -1,0 +1,471 @@
+import {
+  ArrowDown,
+  ArrowUp,
+  Check,
+  Ellipsis,
+  Eye,
+  EyeOff,
+  GripVertical,
+  Pencil,
+  Plus,
+  Trash2,
+  Upload,
+} from "lucide-react";
+import { useEffect, useRef, useState, type DragEvent, type MouseEvent } from "react";
+import { artworkImage, type ArtworkAsset, type TileLayer } from "../artwork-model.js";
+import { useBeforeUnload } from "./use-before-unload.js";
+import { ConfirmationDialog } from "./confirmation-dialog.js";
+import { TooltipButton } from "./tooltip-button.js";
+
+export function ArtworkLayers({
+  layers,
+  active,
+  disabled,
+  select,
+  add,
+  reorder,
+  move,
+  rename,
+  toggle,
+  remove,
+}: {
+  layers: TileLayer[];
+  active?: string;
+  disabled: boolean;
+  select: (id: string) => void;
+  add: () => void;
+  reorder: (id: string, above: boolean) => void;
+  move: (id: string, targetId: string, above: boolean) => void;
+  rename: (id: string, name: string) => boolean;
+  toggle: (id: string) => void;
+  remove: (id: string) => void;
+}) {
+  const stack = useRef<HTMLUListElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
+  const [renaming, setRenaming] = useState<TileLayer>();
+  const [deleting, setDeleting] = useState<TileLayer>();
+  const [dragged, setDragged] = useState<string>();
+  const [dropTarget, setDropTarget] = useState<{ id: string; above: boolean }>();
+
+  function endDrag() {
+    setDragged(undefined);
+    setDropTarget(undefined);
+  }
+
+  function dropAbove(event: DragEvent<HTMLLIElement>) {
+    const { top, height } = event.currentTarget.getBoundingClientRect();
+    return event.clientY < top + height / 2;
+  }
+
+  function runAction(event: MouseEvent<HTMLButtonElement>, action: () => void) {
+    const menu = event.currentTarget.closest("details");
+    action();
+    if (!menu) return;
+    menu.open = false;
+    requestAnimationFrame(() => {
+      const focus =
+        (menu.isConnected && menu.querySelector("summary")) ||
+        stack.current?.querySelector<HTMLButtonElement>(
+          '.artwork-layer-select[aria-pressed="true"]',
+        ) ||
+        addButton.current;
+      focus?.focus({ preventScroll: true });
+    });
+  }
+
+  function openLayerDialog(event: MouseEvent<HTMLButtonElement>, open: () => void) {
+    const menu = event.currentTarget.closest("details");
+    if (menu) menu.open = false;
+    menu?.querySelector("summary")?.focus();
+    open();
+  }
+
+  function addLayer() {
+    add();
+    requestAnimationFrame(() =>
+      stack.current
+        ?.querySelector<HTMLButtonElement>('.artwork-layer-select[aria-pressed="true"]')
+        ?.focus({ preventScroll: true }),
+    );
+  }
+
+  return (
+    <section className="scene-inspector-section artwork-layers" aria-label="Layers">
+      <div className="artwork-section-heading">
+        <h3>Layers</h3>
+        {layers.length > 0 && (
+          <TooltipButton label="Add artwork layer" disabled={disabled} onClick={addLayer}>
+            <Plus size={15} aria-hidden="true" />
+          </TooltipButton>
+        )}
+      </div>
+      {layers.length === 0 ? (
+        <button
+          type="button"
+          className="world-primary"
+          ref={addButton}
+          disabled={disabled}
+          onClick={addLayer}
+        >
+          <Plus size={15} aria-hidden="true" /> Add artwork layer
+        </button>
+      ) : (
+        <ul className="artwork-layer-stack" ref={stack} onDragEnd={endDrag}>
+          {layers.map((layer, index) => (
+            <li
+              key={layer.id}
+              data-layer-id={layer.id}
+              data-hidden={layer.hidden || undefined}
+              data-dragging={layer.id === dragged || undefined}
+              data-drop-edge={
+                dropTarget?.id === layer.id ? (dropTarget.above ? "above" : "below") : undefined
+              }
+              onDragOver={(event) => {
+                if (disabled || !dragged || dragged === layer.id) return;
+                event.preventDefault();
+                event.dataTransfer.dropEffect = "move";
+                const above = dropAbove(event);
+                if (dropTarget?.id !== layer.id || dropTarget.above !== above)
+                  setDropTarget({ id: layer.id, above });
+              }}
+              onDragLeave={(event) => {
+                if (
+                  dropTarget?.id === layer.id &&
+                  !(
+                    event.relatedTarget instanceof Node &&
+                    event.currentTarget.contains(event.relatedTarget)
+                  )
+                )
+                  setDropTarget(undefined);
+              }}
+              onDrop={(event) => {
+                if (disabled || !dragged || dragged === layer.id) return;
+                event.preventDefault();
+                move(dragged, layer.id, dropAbove(event));
+                endDrag();
+              }}
+            >
+              {layers.length > 1 && (
+                <span
+                  className="artwork-layer-grip"
+                  title="Drag to reorder layer"
+                  aria-hidden="true"
+                  draggable={!disabled}
+                  onDragStart={(event) => {
+                    event.dataTransfer.setData("text/plain", layer.id);
+                    event.dataTransfer.effectAllowed = "move";
+                    const row = event.currentTarget.parentElement;
+                    if (row) event.dataTransfer.setDragImage(row, 12, 16);
+                    setDragged(layer.id);
+                  }}
+                >
+                  <GripVertical size={14} />
+                </span>
+              )}
+              <button
+                type="button"
+                className="artwork-layer-select"
+                aria-pressed={active === layer.id}
+                aria-label={`Select layer ${layer.name}`}
+                title={layer.name}
+                disabled={disabled}
+                onClick={() => select(layer.id)}
+              >
+                <span>{layer.name}</span>
+                {layer.hidden && <small>Hidden</small>}
+              </button>
+              <TooltipButton
+                label={`${layer.hidden ? "Show" : "Hide"} ${layer.name}`}
+                disabled={disabled}
+                onClick={() => toggle(layer.id)}
+              >
+                {layer.hidden ? (
+                  <EyeOff size={15} aria-hidden="true" />
+                ) : (
+                  <Eye size={15} aria-hidden="true" />
+                )}
+              </TooltipButton>
+              <details
+                className="world-title-menu artwork-layer-menu"
+                name="artwork-layer-actions"
+                onKeyDown={(event) => {
+                  if (event.key !== "Escape" || !event.currentTarget.open) return;
+                  event.preventDefault();
+                  event.currentTarget.open = false;
+                  event.currentTarget.querySelector("summary")?.focus();
+                }}
+              >
+                <summary
+                  aria-label={`Actions for ${layer.name}`}
+                  title={`Actions for ${layer.name}`}
+                >
+                  <Ellipsis size={15} aria-hidden="true" />
+                </summary>
+                <div className="world-title-menu-items">
+                  <button
+                    type="button"
+                    aria-haspopup="dialog"
+                    disabled={disabled}
+                    onClick={(event) => openLayerDialog(event, () => setRenaming(layer))}
+                  >
+                    <Pencil size={14} aria-hidden="true" /> Rename layer
+                  </button>
+                  <button
+                    type="button"
+                    disabled={disabled || index === 0}
+                    onClick={(event) => runAction(event, () => reorder(layer.id, true))}
+                  >
+                    <ArrowUp size={14} aria-hidden="true" /> Raise layer
+                  </button>
+                  <button
+                    type="button"
+                    disabled={disabled || index === layers.length - 1}
+                    onClick={(event) => runAction(event, () => reorder(layer.id, false))}
+                  >
+                    <ArrowDown size={14} aria-hidden="true" /> Lower layer
+                  </button>
+                  <button
+                    type="button"
+                    className="world-danger"
+                    aria-haspopup="dialog"
+                    disabled={disabled}
+                    onClick={(event) => openLayerDialog(event, () => setDeleting(layer))}
+                  >
+                    <Trash2 size={14} aria-hidden="true" /> Delete layer
+                  </button>
+                </div>
+              </details>
+            </li>
+          ))}
+        </ul>
+      )}
+      {renaming && (
+        <RenameLayer layer={renaming} rename={rename} close={() => setRenaming(undefined)} />
+      )}
+      {deleting && (
+        <ConfirmationDialog
+          title="Delete layer"
+          message={`Delete “${deleting.name}” and its painted tiles? You can undo this in Artwork.`}
+          action="Delete layer"
+          close={() => setDeleting(undefined)}
+          confirm={() => {
+            remove(deleting.id);
+            requestAnimationFrame(() => {
+              const focus =
+                stack.current?.querySelector<HTMLButtonElement>(
+                  '.artwork-layer-select[aria-pressed="true"]',
+                ) ?? addButton.current;
+              focus?.focus({ preventScroll: true });
+            });
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+function RenameLayer({
+  layer,
+  rename,
+  close,
+}: {
+  layer: TileLayer;
+  rename: (id: string, name: string) => boolean;
+  close: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  const [name, setName] = useState(layer.name);
+  const [error, setError] = useState("");
+  useBeforeUnload(name !== layer.name);
+
+  function dismiss() {
+    dialog.current?.close();
+    close();
+  }
+
+  useEffect(() => {
+    dialog.current?.showModal();
+    field.current?.select();
+  }, []);
+
+  return (
+    <dialog
+      className="modal world-dialog world-styled-dialog"
+      ref={dialog}
+      aria-label="Rename layer"
+      onCancel={(event) => {
+        event.preventDefault();
+        dismiss();
+      }}
+    >
+      <form
+        autoComplete="off"
+        onSubmit={(event) => {
+          event.preventDefault();
+          try {
+            if (rename(layer.id, name)) dismiss();
+          } catch (err) {
+            setError((err as Error).message);
+            field.current?.focus();
+          }
+        }}
+      >
+        <h2>Rename layer</h2>
+        <label>
+          Layer name
+          <input
+            ref={field}
+            name="layer-name"
+            value={name}
+            autoComplete="off"
+            data-1p-ignore
+            required
+            aria-invalid={!!error}
+            aria-describedby={error ? "artwork-layer-name-error" : undefined}
+            onChange={(event) => {
+              setName(event.currentTarget.value);
+              setError("");
+            }}
+          />
+        </label>
+        {error && (
+          <p role="alert" id="artwork-layer-name-error">
+            {error}
+          </p>
+        )}
+        <div className="world-actions">
+          <button type="button" onClick={dismiss}>
+            Cancel
+          </button>
+          <button type="submit" className="world-primary">
+            Rename layer
+          </button>
+        </div>
+      </form>
+    </dialog>
+  );
+}
+
+export function ArtworkTiles({
+  tiles,
+  selected,
+  disabled,
+  loading,
+  choose,
+  openImport,
+}: {
+  tiles: ArtworkAsset[];
+  selected: string;
+  disabled: boolean;
+  loading: boolean;
+  choose: (id: string) => void;
+  openImport: () => void;
+}) {
+  const [hover, setHover] = useState<string>();
+  const [focus, setFocus] = useState<string>();
+  const inspected = tiles.find(({ id }) => id === (hover ?? focus ?? selected));
+  return (
+    <section className="scene-inspector-section artwork-tiles" aria-label="Tiles">
+      <div className="artwork-section-heading">
+        <h3>Tiles</h3>
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          aria-label="Import PNG artwork"
+          aria-disabled={disabled}
+          className={tiles.length === 0 && !loading ? "world-primary" : undefined}
+          onClick={openImport}
+        >
+          <Upload size={14} aria-hidden="true" /> Import
+        </button>
+      </div>
+      {tiles.length > 0 ? (
+        <>
+          <fieldset className="scene-palette" aria-label="Tile palette">
+            {tiles.map((asset) => (
+              <button
+                type="button"
+                key={asset.id}
+                data-tile-id={asset.id}
+                aria-pressed={selected === asset.id}
+                title={asset.name}
+                aria-label={`Use tile ${asset.name} (${asset.id})`}
+                disabled={disabled}
+                onClick={() => choose(asset.id)}
+                onPointerEnter={() => setHover(asset.id)}
+                onPointerLeave={() => setHover(undefined)}
+                onFocus={() => setFocus(asset.id)}
+                onBlur={() => setFocus(undefined)}
+              >
+                <img src={artworkImage("tile", asset.id)} alt="" loading="lazy" />
+              </button>
+            ))}
+          </fieldset>
+          <div className="artwork-tile-name" title={inspected?.id}>
+            {inspected?.name}
+          </div>
+        </>
+      ) : (
+        <p>{loading ? "Loading tiles…" : "Import tiles to start painting."}</p>
+      )}
+    </section>
+  );
+}
+
+export function ProjectSprites({
+  sprites,
+  selected,
+  disabled,
+  loading,
+  choose,
+  openImport,
+}: {
+  sprites: ArtworkAsset[];
+  selected: string;
+  disabled: boolean;
+  loading: boolean;
+  choose: (id: string) => void;
+  openImport: () => void;
+}) {
+  return (
+    <section className="scene-inspector-section project-sprites" aria-label="Project sprites">
+      <div className="artwork-section-heading">
+        <h3>Project sprites</h3>
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          aria-label="Import sprite"
+          disabled={disabled}
+          className={!sprites.length && !loading ? "world-primary" : undefined}
+          onClick={openImport}
+        >
+          <Upload size={14} aria-hidden="true" /> Import
+        </button>
+      </div>
+      {sprites.length ? (
+        <fieldset className="project-sprite-list" aria-label="Sprite palette">
+          {sprites.map(({ id, name }) => (
+            <button
+              key={id}
+              type="button"
+              data-sprite-id={id}
+              aria-pressed={id === selected}
+              title={name}
+              disabled={disabled}
+              onClick={() => choose(id)}
+            >
+              <span className="project-sprite-thumbnail">
+                <img src={artworkImage("sprite", id)} alt="" loading="lazy" />
+              </span>
+              <span className="project-sprite-name">{name}</span>
+              {id === selected && <Check size={14} aria-hidden="true" />}
+            </button>
+          ))}
+        </fieldset>
+      ) : (
+        <p>{loading ? "Loading sprites…" : "Import a PNG sprite to start placing it."}</p>
+      )}
+    </section>
+  );
+}

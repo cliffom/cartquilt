@@ -9,7 +9,10 @@ export default defineConfig({
       name: "project-workbench-entry",
       configureServer(server) {
         server.middlewares.use((request, _response, next) => {
-          request.url = request.url?.replace(/^\/projects\/[a-z0-9-]+\/(?=\?|$)/, "/");
+          request.url = request.url?.replace(
+            /^\/(?:projects\/[a-z0-9-]+\/)?(?:scenes\/[^/?]+\/)?(?=\?|$)/,
+            "/",
+          );
           next();
         });
       },

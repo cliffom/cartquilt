@@ -1,13 +1,115 @@
-import { useEffect, useRef, useState, type Ref } from "react";
-import { Plus } from "lucide-react";
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type Ref,
+} from "react";
+import {
+  ArrowDownLeft,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUpRight,
+  ChevronRight,
+  Ellipsis,
+  Grid2X2,
+  Move,
+  Pencil,
+  Plus,
+  Trash2,
+} from "lucide-react";
+import { artworkImage } from "../artwork-model.js";
 import { connectionLabel, sceneConnections } from "../connections.js";
-import type { SceneDocument, Workspace } from "../model.js";
+import {
+  type EditorRoute,
+  type SceneMode,
+  editorURL,
+  projectRoot,
+  readEditorRoute,
+} from "../editor-route.js";
+import type { Point, SceneDocument, Workspace } from "../model.js";
+import { useBeforeUnload } from "./use-before-unload.js";
+import { ConfirmationDialog } from "./confirmation-dialog.js";
 import { ProjectPicker } from "./project-picker.js";
 import { EditDialog, type EditTarget } from "./world-edit.js";
+import { placeSceneCard } from "./world-placement.js";
 import { WorldMap } from "./world-map.js";
 import { SceneDesk } from "./scene-desk.js";
-import { loadWorld } from "./world-service.js";
+import { loadWorld, saveWorldEdit } from "./world-service.js";
 import "./world.css";
+import "./scene.css";
+
+function historyIndex(state: unknown) {
+  if (
+    state &&
+    typeof state === "object" &&
+    "cartquiltIndex" in state &&
+    typeof state.cartquiltIndex === "number"
+  )
+    return state.cartquiltIndex;
+}
+
+function visibleURL() {
+  return location.pathname + location.search + location.hash;
+}
+
+const sceneEditingWidth = "(min-width: 1024px)";
+
+function subscribeToSceneWidth(changed: () => void) {
+  const query = window.matchMedia(sceneEditingWidth);
+  query.addEventListener("change", changed);
+  return () => query.removeEventListener("change", changed);
+}
+
+function canEditScene() {
+  return window.matchMedia(sceneEditingWidth).matches;
+}
+
+function ConnectionEntry({
+  name,
+  position,
+  direction,
+  routes,
+  edit,
+  reveal,
+}: {
+  name: string;
+  position: Point;
+  direction: "incoming" | "outgoing";
+  routes: { id: string; sceneId: string; label: string; accessibleName?: string }[];
+  edit: () => void;
+  reveal: (id: string) => void;
+}) {
+  const Arrow = direction === "incoming" ? ArrowLeft : ArrowRight;
+  return (
+    <div className="world-connection-entry">
+      <button className="world-connection-name" type="button" onClick={edit}>
+        <span>{name}</span>
+        <small>
+          ({position.x}, {position.y})
+        </small>
+      </button>
+      {routes.length > 0 && (
+        <ul className="world-connection-routes">
+          {routes.map((route) => (
+            <li key={route.id}>
+              <button
+                type="button"
+                aria-label={route.accessibleName}
+                onClick={() => reveal(route.sceneId)}
+              >
+                <Arrow size={14} aria-hidden="true" />
+                <span>{route.label}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 export function WorldWorkbench() {
   const [w, setWorld] = useState<Workspace>(),
@@ -15,16 +117,32 @@ export function WorldWorkbench() {
     [error, setError] = useState("");
   const [target, setTarget] = useState<EditTarget>(),
     [, draw] = useState(0);
-  const [revealScene, setRevealScene] = useState<string>();
+  const [revealScene, setRevealScene] = useState<{ id: string; focusEntrance?: boolean }>();
+  const [destinationSetup, setDestinationSetup] = useState<{ sourceId: string; sceneId: string }>();
   const [status, setStatus] = useState("");
+  const [mode, setMode] = useState<SceneMode>("blockout");
+  const entry = useRef<{ route: EditorRoute; url: string; index: number }>(undefined);
   const [savingScene, setSavingScene] = useState(false);
+  const [keyboardMove, setKeyboardMove] = useState<{ id: string; point: Point }>();
+  const [dragPreview, setDragPreview] = useState<{ id: string; point: Point }>();
+  const [pendingMove, setPendingMove] = useState<{ id: string; point: Point }>();
+  const [moveError, setMoveError] = useState("");
+  const busy = savingScene || !!pendingMove;
   const hasDraft =
     w &&
     (w.detachedBlockouts.size > 0 || [...w.documents.values()].some((doc) => doc.hasSceneDraft));
   const sceneHeading = useRef<HTMLHeadingElement>(null);
+  const activeStroke = useRef(false);
+  const workbench = useRef<HTMLDivElement>(null);
+  const editingAvailable = useSyncExternalStore(subscribeToSceneWidth, canEditScene);
+  const [suspended, setSuspended] = useState<{
+    dialogs: HTMLDialogElement[];
+    focus: HTMLElement | null;
+  }>();
   const draftHeading = useRef<HTMLHeadingElement>(null);
   const mapArea = useRef<HTMLDivElement>(null);
   const inspectorHeading = useRef<HTMLHeadingElement>(null);
+  const guidedEntrance = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef<HTMLElement | null>(undefined);
   useEffect(() => {
     if (target || returnFocus.current === undefined) return;
@@ -36,11 +154,48 @@ export function WorldWorkbench() {
         ? trigger
         : (sceneHeading.current ??
           inspectorHeading.current ??
+          mapArea.current?.querySelector<HTMLButtonElement>(".world-first-scene") ??
           mapArea.current?.querySelector("h2"));
       focus?.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(frame);
   }, [target]);
+  const applyInitialRoute = useEffectEvent((world: Workspace) => {
+    navigate(world, readEditorRoute(location), "replace");
+  });
+  const onHistory = useEffectEvent((event: PopStateEvent) => {
+    const current = entry.current;
+    if (!w || !current) return;
+    // Native fragment navigation adds a history entry without our state.
+    const index = historyIndex(event.state) ?? current.index + 1;
+    if (historyIndex(event.state) === undefined)
+      history.replaceState({ cartquiltIndex: index }, "", visibleURL());
+    if (current.url === visibleURL()) {
+      current.index = index;
+      return;
+    }
+    if (
+      busy ||
+      activeStroke.current ||
+      target ||
+      workbench.current?.querySelector("dialog[open]") ||
+      suspended?.dialogs.length
+    ) {
+      // Keep the open form and its draft. Undo the history traversal without rewriting its entries.
+      if (index !== current.index) history.go(current.index - index);
+      else history.replaceState({ cartquiltIndex: current.index }, "", current.url);
+      return;
+    }
+    navigate(w, readEditorRoute(location), "replace", index);
+    changed();
+  });
+  useEffect(() => {
+    function pop(event: PopStateEvent) {
+      onHistory(event);
+    }
+    window.addEventListener("popstate", pop);
+    return () => window.removeEventListener("popstate", pop);
+  }, []);
   useEffect(() => {
     let active = true;
     async function start() {
@@ -48,6 +203,7 @@ export function WorldWorkbench() {
         if (!new URLSearchParams(location.search).has("open")) {
           const world = await loadWorld();
           if (active) {
+            if (world) applyInitialRoute(world);
             setWorld(world);
             if (world) document.title = `${world.snapshot.project.name} · Cartquilt`;
           }
@@ -63,33 +219,116 @@ export function WorldWorkbench() {
       active = false;
     };
   }, []);
-  useEffect(() => {
-    if (!hasDraft) return;
-    function warn(event: BeforeUnloadEvent) {
-      event.preventDefault();
-      event.returnValue = "";
+  useBeforeUnload(!!hasDraft);
+  function recordRoute(route: EditorRoute, action: "push" | "replace", index?: number) {
+    const url = editorURL(projectRoot(location.pathname), route);
+    const previousIndex = index ?? entry.current?.index ?? historyIndex(history.state) ?? 0;
+    const push = action === "push" && url !== visibleURL();
+    const nextIndex = push ? previousIndex + 1 : previousIndex;
+    const state = { cartquiltIndex: nextIndex };
+    if (push) history.pushState(state, "", url);
+    else if (url !== visibleURL() || historyIndex(history.state) !== nextIndex)
+      history.replaceState(state, "", url);
+    entry.current = { route, url, index: nextIndex };
+  }
+
+  function navigate(
+    world: Workspace,
+    route: EditorRoute,
+    action: "push" | "replace",
+    index?: number,
+  ) {
+    const unavailable = route.sceneId !== undefined && !world.documents.has(route.sceneId);
+    const next: EditorRoute = unavailable ? { desk: "world" } : route;
+    const deskChanged = world.desk !== next.desk;
+    const sceneChanged = world.selected !== next.sceneId;
+    if (next.desk === "scene") {
+      if (deskChanged || sceneChanged) world.openScene(next.sceneId, true);
+      setMode(next.mode);
+      if (deskChanged || sceneChanged) requestAnimationFrame(() => sceneHeading.current?.focus());
+    } else {
+      world.desk = "world";
+      world.selected = next.sceneId ?? world.snapshot.project.scenes[0]?.id;
+      if (deskChanged) {
+        requestAnimationFrame(() =>
+          mapArea.current
+            ?.querySelector<HTMLButtonElement>('.map-card[aria-pressed="true"]')
+            ?.focus({ preventScroll: true }),
+        );
+      }
     }
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [hasDraft]);
+    if (entry.current?.route.desk !== next.desk || sceneChanged) {
+      setRevealScene(undefined);
+      setDestinationSetup(undefined);
+      setKeyboardMove(undefined);
+      setDragPreview(undefined);
+    }
+    setStatus(unavailable ? "This scene is unavailable." : "");
+    recordRoute(next, action, index);
+  }
   function changed() {
+    const id = entry.current?.route.sceneId;
+    if (w?.desk === "world" && id !== undefined && !w.documents.has(id))
+      recordRoute({ desk: "world", sceneId: w.selected }, "replace");
     draw((n) => n + 1);
   }
-  function edit(t: EditTarget) {
-    if (savingScene) return;
+  function discardDraft(id: number) {
+    w?.detachedBlockouts.delete(id);
+    changed();
+    requestAnimationFrame(() => {
+      const focus =
+        draftHeading.current ?? sceneHeading.current ?? mapArea.current?.querySelector("h2");
+      focus?.focus({ preventScroll: true });
+    });
+  }
+  function edit(t: EditTarget, trigger?: HTMLElement) {
+    if (busy) return;
     returnFocus.current =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     setTarget(t);
   }
-  function close(saved = false) {
+  function close(saved = false, newEntranceId?: string) {
+    if (saved && newEntranceId && target?.connectFrom) {
+      if (w?.selected !== target.connectFrom) {
+        select(target.connectFrom);
+        returnFocus.current = null;
+      }
+      setStatus("Entrance saved");
+      setTarget({
+        kind: "exit",
+        sceneId: target.connectFrom,
+        destination: { sceneId: target.sceneId, entranceId: newEntranceId },
+      });
+      return;
+    }
+    if (
+      destinationSetup &&
+      ((target?.kind === "entrance" &&
+        target.sceneId === destinationSetup.sceneId &&
+        target.connectFrom === destinationSetup.sourceId) ||
+        (target?.kind === "exit" &&
+          target.sceneId === destinationSetup.sourceId &&
+          target.destination?.sceneId === destinationSetup.sceneId))
+    ) {
+      setDestinationSetup(undefined);
+    }
     setTarget(undefined);
     if (saved) setStatus("Changes saved");
-    if (saved && target?.kind === "delete") returnFocus.current = null;
+    if (saved && w && target?.kind === "delete") {
+      returnFocus.current = null;
+      recordRoute({ desk: "world", sceneId: w.selected }, "replace");
+    }
     if (saved && w && target?.kind === "create") {
+      setDestinationSetup(
+        target.sourceSceneId
+          ? { sourceId: target.sourceSceneId, sceneId: target.sceneId }
+          : undefined,
+      );
       returnFocus.current = undefined;
       w.selected = target.sceneId;
       w.desk = "world";
-      setRevealScene(target.sceneId);
+      recordRoute({ desk: "world", sceneId: w.selected }, "replace");
+      setRevealScene({ id: target.sceneId, focusEntrance: !!target.sourceSceneId });
       return;
     }
   }
@@ -98,25 +337,26 @@ export function WorldWorkbench() {
   function select(id: string) {
     if (w) {
       w.selected = id;
+      recordRoute({ desk: "world", sceneId: id }, "replace");
       changed();
     }
   }
   function open(id: string) {
-    if (w && !savingScene) {
-      w.openScene(id, true);
+    if (w && !busy && !activeStroke.current) {
+      navigate(
+        w,
+        { desk: "scene", sceneId: id, mode: w.desk === "scene" ? mode : "blockout" },
+        "push",
+      );
       changed();
-      requestAnimationFrame(() => sceneHeading.current?.focus());
     }
   }
   function back() {
-    if (w && !savingScene) {
-      w.desk = "world";
+    if (w && !savingScene && !activeStroke.current && !suspended?.dialogs.length) {
+      setTarget(undefined);
+      returnFocus.current = undefined;
+      navigate(w, { desk: "world", sceneId: w.selected }, "push");
       changed();
-      requestAnimationFrame(() =>
-        mapArea.current
-          ?.querySelector<HTMLButtonElement>('.map-card[aria-pressed="true"]')
-          ?.focus({ preventScroll: true }),
-      );
     }
   }
   function refresh(next: Workspace) {
@@ -124,11 +364,124 @@ export function WorldWorkbench() {
     w.refreshSceneSnapshot(next.snapshot);
     changed();
   }
+  async function moveScene(id: string, point: Point) {
+    if (!w || busy || target) return;
+    const previous = w.positionFor(id);
+    if (previous.x === point.x && previous.y === point.y) return;
+    setPendingMove({ id, point });
+    setMoveError("");
+    setStatus("");
+    try {
+      await saveWorldEdit(w, id, { action: "position", world: point });
+      setStatus("Scene position saved");
+    } catch {
+      try {
+        const latest = await loadWorld();
+        if (!latest) throw Error("The project is unavailable.");
+        refresh(latest);
+        const saved = latest.snapshot.project.scenes.find((scene) => scene.id === id)?.world;
+        if (saved?.x === point.x && saved.y === point.y) setStatus("Scene position saved");
+        else setMoveError("Could not save the scene position. Showing the latest saved position.");
+      } catch {
+        setMoveError("Could not confirm the scene position. Reopen the project to check it.");
+      }
+    } finally {
+      setPendingMove(undefined);
+    }
+  }
+  function createScene(trigger: HTMLElement, sourceSceneId?: string) {
+    edit({ kind: "create", sceneId: `scene-${crypto.randomUUID()}`, sourceSceneId }, trigger);
+  }
+  function placementForScene(size: { width: number; height: number }) {
+    const viewport = mapArea.current?.querySelector<HTMLElement>(".real-world-map");
+    if (!w || !viewport) return;
+    return placeSceneCard(
+      size,
+      w.snapshot.project.scenes.map((scene) => ({
+        id: scene.id,
+        position: w.positionFor(scene.id),
+        size: scene,
+      })),
+      w.camera,
+      { width: viewport.clientWidth, height: viewport.clientHeight },
+      target?.sourceSceneId ?? w.selected,
+    );
+  }
   function editCurrent(kind: EditTarget["kind"], objectId?: string) {
     if (scene) edit({ kind, sceneId: scene.id, objectId });
   }
+  function beginKeyboardMove(id: string) {
+    if (!w || busy) return;
+    setKeyboardMove({ id, point: w.positionFor(id) });
+    setRevealScene({ id });
+  }
+  function previewKeyboardMove(point: Point) {
+    if (!keyboardMove) return;
+    setKeyboardMove({ id: keyboardMove.id, point });
+    setRevealScene({ id: keyboardMove.id });
+  }
+  function finishKeyboardMove(apply: boolean, reveal = true) {
+    if (!keyboardMove) return;
+    setKeyboardMove(undefined);
+    if (apply) void moveScene(keyboardMove.id, keyboardMove.point);
+    if (reveal) setRevealScene({ id: keyboardMove.id });
+  }
+  function positionFor(workspace: Workspace, id: string) {
+    if (keyboardMove?.id === id) return keyboardMove.point;
+    if (dragPreview?.id === id) return dragPreview.point;
+    if (pendingMove?.id === id) return pendingMove.point;
+    return workspace.positionFor(id);
+  }
+  const inScene = w?.desk === "scene";
+  useLayoutEffect(() => {
+    if (!inScene) {
+      if (suspended) setSuspended(undefined);
+      return;
+    }
+    if (!editingAvailable) {
+      if (suspended) return;
+      // Close the native modal surface while keeping its form and draft mounted.
+      const dialogs = Array.from(
+        workbench.current?.querySelectorAll<HTMLDialogElement>("dialog[open]") ?? [],
+      );
+      const focus = document.activeElement;
+      setSuspended({ dialogs, focus: focus instanceof HTMLElement ? focus : null });
+      for (const dialog of dialogs.slice().reverse()) dialog.close();
+      sceneHeading.current?.focus({ preventScroll: true });
+      return;
+    }
+    if (!suspended) return;
+    setSuspended(undefined);
+    for (const dialog of suspended.dialogs) if (dialog.isConnected) dialog.showModal();
+    const focus = suspended.focus;
+    (focus?.isConnected && focus !== document.body ? focus : sceneHeading.current)?.focus({
+      preventScroll: true,
+    });
+  }, [editingAvailable, inScene, suspended]);
+  const destinations = scenes.filter((other) => other.id !== scene?.id);
+  const exitAvailable = destinations.some((other) => other.entrances.length);
+  const connectionSource =
+    destinationSetup?.sceneId === scene?.id
+      ? scenes.find(({ id }) => id === destinationSetup?.sourceId)
+      : undefined;
+  const connections = w ? sceneConnections(w.snapshot.project) : [];
+  const incoming = connections.filter((link) => link.target.id === scene?.id);
+  const returnRooms = new Map(incoming.map((link) => [link.source.id, link.source]));
+  const needsEntrance = destinations.filter(
+    (other) =>
+      other.id !== connectionSource?.id && !returnRooms.has(other.id) && !other.entrances.length,
+  );
+  function reveal(id: string) {
+    select(id);
+    setRevealScene({ id });
+  }
+  const workspaceClass = w
+    ? inScene
+      ? " project-workspace scene-workspace"
+      : " project-workspace world-workspace"
+    : "";
   return (
-    <div className="workbench real-world">
+    <div className={`workbench real-world${workspaceClass}`} ref={workbench}>
       <header className="app-header">
         <div className="brand">
           <img src="/cartquilt-32.png" alt="" />
@@ -147,64 +500,62 @@ export function WorldWorkbench() {
         <ProjectPicker error={error} />
       ) : (
         <>
-          <div className="workspace-bar">
-            <nav aria-label="Workspaces">
-              <button
-                type="button"
-                aria-pressed={w.desk === "world"}
-                disabled={savingScene}
-                onClick={back}
-              >
-                World
-              </button>
-              <button
-                type="button"
-                aria-pressed={w.desk === "scene"}
-                disabled={!scene || savingScene}
-                onClick={() => scene && open(scene.id)}
-              >
-                Scene
-              </button>
-            </nav>
-            <span className="breadcrumb">
-              {w.snapshot.project.name} / {w.desk === "world" ? "World map" : scene?.name}
-            </span>
-          </div>
-          <main className="world-layout">
-            <aside className="world-sidebar" inert={savingScene}>
-              <h2>Scenes</h2>
-              <button
-                type="button"
-                className="world-add"
-                onClick={() => edit({ kind: "create", sceneId: `scene-${crypto.randomUUID()}` })}
-              >
-                <Plus size={14} />
-                New scene
-              </button>
-              {scenes.map((s) => (
+          <main className={inScene ? "world-layout scene-layout" : "world-layout world-desk"}>
+            {!inScene && (
+              <aside className="world-sidebar" inert={busy}>
+                <div className="world-panel-heading">
+                  <h2>Scenes</h2>
+                  <span aria-hidden="true">{scenes.length}</span>
+                </div>
                 <button
                   type="button"
-                  className="world-list-item"
-                  key={s.id}
-                  aria-pressed={s.id === scene?.id}
-                  onClick={() => (w.desk === "scene" ? open(s.id) : select(s.id))}
+                  className="world-add"
+                  onClick={(event) => createScene(event.currentTarget)}
                 >
-                  {s.name}
+                  <Plus size={14} />
+                  New scene
                 </button>
-              ))}
-              {w.detachedBlockouts.size > 0 && (
-                <DetachedBlockouts workspace={w} changed={changed} heading={draftHeading} />
-              )}
-            </aside>
+                {scenes.map((s) => (
+                  <button
+                    type="button"
+                    className="world-list-item"
+                    key={s.id}
+                    aria-pressed={s.id === scene?.id}
+                    onClick={() => select(s.id)}
+                    onDoubleClick={() => open(s.id)}
+                  >
+                    <Grid2X2 size={14} aria-hidden="true" />
+                    <span>{s.name}</span>
+                  </button>
+                ))}
+                {w.detachedBlockouts.size > 0 && (
+                  <DetachedBlockouts workspace={w} discard={discardDraft} heading={draftHeading} />
+                )}
+              </aside>
+            )}
             <section className="world-center">
               <div className="world-map-holder" ref={mapArea} hidden={w.desk !== "world"}>
                 <WorldMap
                   w={w}
                   open={open}
                   select={select}
-                  revealScene={revealScene}
-                  onRevealed={() => setRevealScene(undefined)}
-                  move={(sceneId, point) => edit({ kind: "position", sceneId, point })}
+                  revealScene={revealScene?.id}
+                  onRevealed={(card) => {
+                    if (revealScene?.focusEntrance) {
+                      requestAnimationFrame(() => (guidedEntrance.current ?? card)?.focus());
+                    } else {
+                      card?.focus({ preventScroll: true });
+                    }
+                    setRevealScene(undefined);
+                  }}
+                  savingPosition={!!pendingMove}
+                  positionFor={(id) => positionFor(w, id)}
+                  previewMove={setDragPreview}
+                  move={moveScene}
+                  keyboardMove={keyboardMove}
+                  previewKeyboardMove={previewKeyboardMove}
+                  finishKeyboardMove={finishKeyboardMove}
+                  createScene={createScene}
                 />
               </div>
               {scene && w.desk === "scene" && (
@@ -212,128 +563,390 @@ export function WorldWorkbench() {
                   key={`${scene.id}/${scene.width}/${scene.height}`}
                   workspace={w}
                   sceneId={scene.id}
-                  heading={sceneHeading}
+                  target={mode}
+                  activeStroke={activeStroke}
+                  setTarget={(mode) => {
+                    navigate(w, { desk: "scene", sceneId: scene.id, mode }, "push");
+                    changed();
+                  }}
+                  heading={editingAvailable ? sceneHeading : undefined}
+                  editingAvailable={editingAvailable}
                   back={back}
                   saving={savingScene}
                   setSaving={setSavingScene}
                   changed={changed}
+                  actors={
+                    scene.actors.length > 0 && (
+                      <section className="scene-inspector-section" aria-label="Actors">
+                        <h3>Actors</h3>
+                        {scene.actors.map((actor) => (
+                          <button
+                            type="button"
+                            className="scene-actor world-list-item"
+                            key={actor.id}
+                            disabled={savingScene}
+                            onClick={() => editCurrent("artwork", actor.id)}
+                          >
+                            <img src={artworkImage("sprite", actor.sprite)} alt="" loading="lazy" />
+                            <span>
+                              {actor.name}
+                              <small>
+                                ({actor.x}, {actor.y}) px
+                              </small>
+                            </span>
+                          </button>
+                        ))}
+                      </section>
+                    )
+                  }
+                  openScene={open}
+                  renameScene={(trigger) => edit({ kind: "rename", sceneId: scene.id }, trigger)}
+                  detachedDrafts={
+                    w.detachedBlockouts.size > 0 && (
+                      <DetachedBlockouts
+                        workspace={w}
+                        discard={discardDraft}
+                        heading={draftHeading}
+                      />
+                    )
+                  }
                   onDraftDetached={() => {
                     changed();
                     requestAnimationFrame(() => draftHeading.current?.focus());
                   }}
                 />
               )}
-            </section>
-            <aside className="world-inspector" aria-label="World inspector" inert={savingScene}>
-              {scene && (
-                <>
-                  <h2 ref={inspectorHeading} tabIndex={-1}>
-                    {scene.name}
-                  </h2>
-                  <p>
-                    {scene.width} × {scene.height} tiles · World ({scene.world.x}, {scene.world.y})
-                  </p>
-                  <div className="world-actions">
-                    {w.desk === "world" && (
-                      <button type="button" onClick={() => open(scene.id)}>
-                        Open scene
-                      </button>
-                    )}
-                    <button type="button" onClick={() => editCurrent("rename")}>
-                      Rename
+              {scene && inScene && !editingAvailable && (
+                <section className="scene-width-gate">
+                  <div className="scene-width-header">
+                    <button
+                      type="button"
+                      aria-label="World map"
+                      onClick={back}
+                      disabled={savingScene || !!suspended?.dialogs.length}
+                    >
+                      <ArrowLeft size={16} aria-hidden="true" />
                     </button>
-                    <button type="button" onClick={() => editCurrent("position")}>
-                      Move scene
-                    </button>
-                    <button type="button" onClick={() => editCurrent("delete")}>
-                      Delete scene
-                    </button>
+                    <h2 ref={sceneHeading} tabIndex={-1} aria-describedby="scene-width-message">
+                      {scene.name}
+                    </h2>
                   </div>
-                  <h3>Entrances</h3>
-                  {scene.entrances.map((p) => (
-                    <button
-                      className="world-list-item"
-                      type="button"
-                      key={p.id}
-                      onClick={() => editCurrent("entrance", p.id)}
-                    >
-                      {p.name}{" "}
-                      <small>
-                        ({p.x}, {p.y})
-                      </small>
-                    </button>
-                  ))}
-                  <button type="button" onClick={() => editCurrent("entrance")}>
-                    Add entrance
-                  </button>
-                  <h3>Exits</h3>
-                  {scene.exits.map((p) => (
-                    <button
-                      className="world-list-item"
-                      type="button"
-                      key={p.id}
-                      onClick={() => editCurrent("exit", p.id)}
-                    >
-                      {p.name}{" "}
-                      <small>
-                        ({p.x}, {p.y})
-                      </small>
-                    </button>
-                  ))}
-                  {scenes.some((s) => s.id !== scene.id && s.entrances.length) ? (
-                    <button type="button" onClick={() => editCurrent("exit")}>
-                      Add exit
-                    </button>
-                  ) : (
-                    <p>Add an entrance in another scene to connect an exit.</p>
+                  <p id="scene-width-message">
+                    Scene editing needs a wider window. Rotate your tablet or widen this window.
+                  </p>
+                  {!!suspended?.dialogs.length && (
+                    <p>Widen the window to finish the open dialog before returning to World.</p>
                   )}
-                  {w.desk === "scene" && scene.actors.length > 0 && (
-                    <>
-                      <h3>Actors</h3>
-                      {scene.actors.map((a) => (
-                        <button
-                          type="button"
-                          className="world-list-item"
-                          key={a.id}
-                          onClick={() => editCurrent("artwork", a.id)}
-                        >
-                          {a.name}{" "}
-                          <small>
-                            ({a.x}, {a.y}) px
-                          </small>
-                        </button>
-                      ))}
-                    </>
-                  )}
-                </>
+                </section>
               )}
-              {sceneConnections(w.snapshot.project).length > 0 && (
-                <>
-                  <h3>World connections</h3>
-                  {sceneConnections(w.snapshot.project).map((link) => (
-                    <button
-                      type="button"
-                      key={`${link.source.id}/${link.exit.id}`}
-                      className="world-list-item"
-                      onClick={() => {
-                        open(link.source.id);
-                        edit({ kind: "exit", sceneId: link.source.id, objectId: link.exit.id });
-                      }}
-                    >
-                      {connectionLabel(link)}
-                    </button>
-                  ))}
-                </>
-              )}
-            </aside>
+            </section>
+            {!inScene && (
+              <aside className="world-inspector" aria-label="World inspector" inert={busy}>
+                {scene ? (
+                  <>
+                    <div className="world-scene-header">
+                      <div className="world-scene-title">
+                        <h2 ref={inspectorHeading} tabIndex={-1} title={scene.name}>
+                          {scene.name}
+                        </h2>
+                        <div className="world-title-actions">
+                          <button
+                            type="button"
+                            className="world-open"
+                            aria-label="Open scene"
+                            onClick={() => open(scene.id)}
+                          >
+                            Open <ChevronRight size={14} aria-hidden="true" />
+                          </button>
+                          <details
+                            className="world-title-menu"
+                            key={scene.id}
+                            onKeyDown={(event) => {
+                              if (event.key !== "Escape" || !event.currentTarget.open) return;
+                              event.preventDefault();
+                              event.currentTarget.open = false;
+                              event.currentTarget.querySelector("summary")?.focus();
+                            }}
+                          >
+                            <summary aria-label="Scene actions" title="Scene actions">
+                              <Ellipsis size={16} aria-hidden="true" />
+                            </summary>
+                            <div className="world-title-menu-items">
+                              <button
+                                type="button"
+                                aria-label="Rename scene"
+                                onClick={() => editCurrent("rename")}
+                              >
+                                <Pencil size={14} aria-hidden="true" /> Rename
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(event) => {
+                                  event.currentTarget.closest("details")?.removeAttribute("open");
+                                  beginKeyboardMove(scene.id);
+                                }}
+                              >
+                                <Move size={14} aria-hidden="true" /> Move on map
+                              </button>
+                              <button
+                                type="button"
+                                className="world-danger"
+                                onClick={() => editCurrent("delete")}
+                              >
+                                <Trash2 size={14} aria-hidden="true" /> Delete scene
+                              </button>
+                            </div>
+                          </details>
+                        </div>
+                      </div>
+                      <dl className="world-scene-meta">
+                        <div>
+                          <dt>Size</dt>
+                          <dd>
+                            {scene.width} × {scene.height} tiles
+                          </dd>
+                        </div>
+                      </dl>
+                    </div>
+                    <section className="world-connections" aria-label="Scene connections">
+                      <h3>Connections</h3>
+                      <section className="world-connection-group" aria-label="Entrances">
+                        <div className="world-group-heading">
+                          <h4>
+                            <ArrowDownLeft size={14} aria-hidden="true" /> Entrances
+                          </h4>
+                          {!connectionSource && (
+                            <button
+                              type="button"
+                              onClick={() => editCurrent("entrance")}
+                              aria-label="Add entrance"
+                              title="Add entrance"
+                            >
+                              <Plus size={15} aria-hidden="true" />
+                            </button>
+                          )}
+                        </div>
+                        {connectionSource && (
+                          <>
+                            <p>From {connectionSource.name}</p>
+                            <button
+                              type="button"
+                              ref={guidedEntrance}
+                              className="world-destination-action world-primary"
+                              onClick={(event) =>
+                                edit(
+                                  {
+                                    kind: "entrance",
+                                    sceneId: scene.id,
+                                    connectFrom: connectionSource.id,
+                                  },
+                                  event.currentTarget,
+                                )
+                              }
+                            >
+                              <Plus size={14} aria-hidden="true" /> Add entrance in {scene.name}
+                            </button>
+                          </>
+                        )}
+                        {scene.entrances.map((entrance) => (
+                          <ConnectionEntry
+                            key={entrance.id}
+                            name={entrance.name}
+                            position={entrance}
+                            direction="incoming"
+                            routes={incoming
+                              .filter((link) => link.entrance.id === entrance.id)
+                              .map((link) => ({
+                                id: `${link.source.id}/${link.exit.id}`,
+                                sceneId: link.source.id,
+                                label: `From ${link.source.name} · ${link.exit.name}`,
+                              }))}
+                            edit={() => editCurrent("entrance", entrance.id)}
+                            reveal={reveal}
+                          />
+                        ))}
+                        {scene.entrances.length === 0 && !connectionSource && (
+                          <p>No entrances yet</p>
+                        )}
+                      </section>
+                      <section
+                        className="world-connection-group"
+                        aria-label="Exits"
+                        hidden={!!connectionSource && scene.exits.length === 0}
+                      >
+                        <div className="world-group-heading">
+                          <h4>
+                            <ArrowUpRight size={14} aria-hidden="true" /> Exits
+                          </h4>
+                          {exitAvailable && (
+                            <button
+                              type="button"
+                              onClick={() => editCurrent("exit")}
+                              aria-label="Add exit"
+                              title="Add exit"
+                            >
+                              <Plus size={15} aria-hidden="true" />
+                            </button>
+                          )}
+                        </div>
+                        {connections
+                          .filter((link) => link.source.id === scene.id)
+                          .map((link) => (
+                            <ConnectionEntry
+                              key={link.exit.id}
+                              name={link.exit.name}
+                              position={link.exit}
+                              direction="outgoing"
+                              routes={[
+                                {
+                                  id: link.exit.id,
+                                  sceneId: link.target.id,
+                                  label: `${link.target.name} · ${link.entrance.name}`,
+                                  accessibleName: `Go to ${link.target.name} · ${link.entrance.name}`,
+                                },
+                              ]}
+                              edit={() => editCurrent("exit", link.exit.id)}
+                              reveal={reveal}
+                            />
+                          ))}
+                        {destinations.length === 0 && (
+                          <button
+                            type="button"
+                            className="world-destination-action"
+                            onClick={(event) => createScene(event.currentTarget, scene.id)}
+                          >
+                            <Plus size={14} aria-hidden="true" /> Create destination scene…
+                          </button>
+                        )}
+                        {[...returnRooms.values()].map((source) => (
+                          <button
+                            key={source.id}
+                            type="button"
+                            className="world-destination-action"
+                            onClick={(event) => {
+                              const entrance = source.entrances[0];
+                              edit(
+                                entrance
+                                  ? {
+                                      kind: "exit",
+                                      sceneId: scene.id,
+                                      destination: { sceneId: source.id, entranceId: entrance.id },
+                                    }
+                                  : { kind: "entrance", sceneId: source.id, connectFrom: scene.id },
+                                event.currentTarget,
+                              );
+                            }}
+                          >
+                            <ArrowRight size={14} aria-hidden="true" /> Set up return to{" "}
+                            {source.name}…
+                          </button>
+                        ))}
+                        {needsEntrance.length === 1 && (
+                          <button
+                            type="button"
+                            className="world-destination-action"
+                            onClick={(event) =>
+                              edit(
+                                {
+                                  kind: "entrance",
+                                  sceneId: needsEntrance[0].id,
+                                  connectFrom: scene.id,
+                                },
+                                event.currentTarget,
+                              )
+                            }
+                          >
+                            <Plus size={14} aria-hidden="true" /> Add entrance in{" "}
+                            {needsEntrance[0].name}
+                          </button>
+                        )}
+                        {needsEntrance.length > 1 && (
+                          <form
+                            key={scene.id}
+                            className="world-exit-setup"
+                            onSubmit={(event) => {
+                              event.preventDefault();
+                              const id = new FormData(event.currentTarget).get("destination");
+                              if (
+                                typeof id === "string" &&
+                                needsEntrance.some((room) => room.id === id)
+                              ) {
+                                const trigger = (event.nativeEvent as SubmitEvent).submitter;
+                                edit(
+                                  { kind: "entrance", sceneId: id, connectFrom: scene.id },
+                                  trigger instanceof HTMLElement ? trigger : undefined,
+                                );
+                              }
+                            }}
+                          >
+                            <label>
+                              Destination scene
+                              <select name="destination" required defaultValue="" data-1p-ignore="">
+                                <option value="">Choose a scene</option>
+                                {needsEntrance.map((room) => (
+                                  <option key={room.id} value={room.id}>
+                                    {room.name}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                            <button type="submit" className="world-destination-action">
+                              <Plus size={14} aria-hidden="true" /> Add destination entrance
+                            </button>
+                          </form>
+                        )}
+                        {scene.exits.length === 0 &&
+                          exitAvailable &&
+                          needsEntrance.length === 0 &&
+                          returnRooms.size === 0 && (
+                            <p>Choose a destination entrance with Add exit.</p>
+                          )}
+                      </section>
+                    </section>
+                  </>
+                ) : scenes.length > 0 ? (
+                  <p className="world-inspector-empty">Select a scene to see its details.</p>
+                ) : null}
+                {connections.length > 0 && (
+                  <details className="world-link-list">
+                    <summary>World connections</summary>
+                    {connections.map((link) => (
+                      <button
+                        type="button"
+                        key={`${link.source.id}/${link.exit.id}`}
+                        className="world-list-item"
+                        onClick={() => {
+                          open(link.source.id);
+                          edit({ kind: "exit", sceneId: link.source.id, objectId: link.exit.id });
+                        }}
+                      >
+                        {connectionLabel(link)}
+                      </button>
+                    ))}
+                  </details>
+                )}
+              </aside>
+            )}
           </main>
-          <footer>
-            <span role="status">
-              {hasDraft && w.desk === "world" ? "Unsaved scene changes" : status || "Project open"}
-            </span>
-            <span>{scenes.length} scenes</span>
-          </footer>
-          {target && <EditDialog w={w} target={target} close={close} refresh={refresh} />}
+          {!inScene && (
+            <footer>
+              <span role="status">
+                {pendingMove ? "Saving scene position…" : status || "Project open"}
+                {hasDraft && " · Unsaved scene changes"}
+              </span>
+              {moveError && <span role="alert">{moveError}</span>}
+            </footer>
+          )}
+          {target && (
+            <EditDialog
+              key={`${target.kind}/${target.sceneId}`}
+              w={w}
+              target={target}
+              close={close}
+              refresh={refresh}
+              placementForScene={placementForScene}
+            />
+          )}
         </>
       )}
     </div>
@@ -342,13 +955,14 @@ export function WorldWorkbench() {
 
 function DetachedBlockouts({
   workspace,
-  changed,
+  discard,
   heading,
 }: {
   workspace: Workspace;
-  changed: () => void;
+  discard: (id: number) => void;
   heading: Ref<HTMLHeadingElement>;
 }) {
+  const [discardId, setDiscardId] = useState<number>();
   function download(doc: SceneDocument) {
     const { scene, pendingLayers } = doc;
     const { id, name, width, height, blockout } = scene;
@@ -360,6 +974,7 @@ function DetachedBlockouts({
       height,
       blockout,
       tileLayers: scene.tileLayers,
+      stagedSprite: doc.stagedSprite,
       unconfirmedBlockout: pendingLayers.blockout?.value,
       unconfirmedArtwork: pendingLayers.tileLayers?.value,
     };
@@ -373,20 +988,11 @@ function DetachedBlockouts({
     setTimeout(() => URL.revokeObjectURL(url), 30_000);
   }
   const draftKind = (doc: SceneDocument) =>
-    doc.hasLayerChanges("tileLayers") ? "scene" : "blockout";
-  const anyArtwork = [...workspace.detachedBlockouts.values()].some((doc) =>
-    doc.hasLayerChanges("tileLayers"),
+    doc.hasLayerChanges("tileLayers") || doc.stagedSprite ? "scene" : "blockout";
+  const anyArtwork = [...workspace.detachedBlockouts.values()].some(
+    (doc) => draftKind(doc) === "scene",
   );
-  function discard(id: number, document: SceneDocument) {
-    if (
-      !window.confirm(
-        `Discard the local ${draftKind(document)} draft for “${document.scene.name}”?`,
-      )
-    )
-      return;
-    workspace.detachedBlockouts.delete(id);
-    changed();
-  }
+  const draft = discardId === undefined ? undefined : workspace.detachedBlockouts.get(discardId);
   return (
     <section
       className="detached-blockouts"
@@ -409,7 +1015,11 @@ function DetachedBlockouts({
             </button>
             <button
               type="button"
-              onClick={() => discard(id, document)}
+              aria-haspopup="dialog"
+              onClick={(event) => {
+                event.currentTarget.focus();
+                setDiscardId(id);
+              }}
               aria-label={`Discard ${document.scene.name} ${draftKind(document)} draft`}
             >
               Discard
@@ -417,6 +1027,15 @@ function DetachedBlockouts({
           </div>
         </div>
       ))}
+      {discardId !== undefined && draft && (
+        <ConfirmationDialog
+          title="Discard draft"
+          message={`Discard the local ${draftKind(draft)} draft for “${draft.scene.name}”? This cannot be undone.`}
+          action="Discard draft"
+          close={() => setDiscardId(undefined)}
+          confirm={() => discard(discardId)}
+        />
+      )}
     </section>
   );
 }

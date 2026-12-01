@@ -79,14 +79,16 @@ export function ProjectPicker({ error: loadError }: { error: string }) {
 
   return (
     <main className="world-picker">
-      <form ref={form} onSubmit={submit} className="world-dialog">
+      <form ref={form} onSubmit={submit} className="world-dialog" autoComplete="off">
         <h1>{create ? "Create project" : "Open project"}</h1>
         <fieldset disabled={busy || browsing}>
           {create && (
             <label>
               Project name
               <input
-                name="name"
+                name="project-name"
+                autoComplete="off"
+                data-1p-ignore=""
                 required
                 value={name}
                 onChange={(event) => {
@@ -101,6 +103,8 @@ export function ProjectPicker({ error: loadError }: { error: string }) {
             {create ? "New project folder" : "Project folder or JSON file"}
             <input
               name="path"
+              autoComplete="off"
+              data-1p-ignore=""
               required
               spellCheck={false}
               placeholder="/path/to/project"

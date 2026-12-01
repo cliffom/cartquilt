@@ -99,7 +99,10 @@ func TestWorkbenchEntryRoutes(t *testing.T) {
 	handler := New(nil, fstest.MapFS{
 		"index.html": &fstest.MapFile{Data: []byte("<title>Cartquilt editor</title>")},
 	})
-	for _, path := range []string{"/", "/projects/reopen-from-picker/"} {
+	for _, path := range []string{
+		"/", "/projects/reopen-from-picker/", "/scenes/startup-room/",
+		"/projects/reopen-from-picker/scenes/saved-room/",
+	} {
 		out := httptest.NewRecorder()
 		handler.ServeHTTP(out, httptest.NewRequest("GET", path, nil))
 		if out.Code != http.StatusOK || !strings.Contains(out.Body.String(), "Cartquilt editor") {
@@ -180,14 +183,15 @@ func TestCreateSceneThroughOpenedProject(t *testing.T) {
 		t.Fatalf("open: %d %s", opened.Code, opened.Body)
 	}
 	path := opened.Header().Get("Location") + "api/project"
-	input := project.AddSceneInput{BaseRevision: saved.Revision, Name: "  Dye Garden ", Width: 20, Height: 18}
+	world := project.Point{X: -163, Y: 91}
+	input := project.AddSceneInput{BaseRevision: saved.Revision, Name: "  Dye Garden ", Width: 20, Height: 18, World: &world}
 	added := post(path+"/scenes", input)
 	var next project.SceneResult
 	if err := json.Unmarshal(added.Body.Bytes(), &next); err != nil || added.Code != http.StatusCreated || len(next.Project.Scenes) != 1 {
 		t.Fatalf("create scene: %d %s (%v)", added.Code, added.Body, err)
 	}
 	scene := next.Project.Scenes[0]
-	if scene.ID != next.SceneID || scene.Name != "Dye Garden" || scene.Width != 20 || scene.Height != 18 || scene.Art != "" || scene.World != (project.Point{}) {
+	if scene.ID != next.SceneID || scene.Name != "Dye Garden" || scene.Width != 20 || scene.Height != 18 || scene.Art != "" || scene.World != world {
 		t.Fatalf("scene: %+v", scene)
 	}
 	if stale := post(path+"/scenes", input); stale.Code != http.StatusConflict || stale.Header().Get("Cartquilt-Conflict") != "stale-revision" {
@@ -200,7 +204,7 @@ func TestCreateSceneThroughOpenedProject(t *testing.T) {
 		t.Fatalf("read through active route: %d %s (%v)", rec.Code, rec.Body, err)
 	}
 	reopened, err := project.Open(project.OpenInput{Path: saved.Path})
-	if err != nil || reopened.Revision != next.Revision || len(reopened.Project.Scenes) != 1 {
+	if err != nil || reopened.Revision != next.Revision || len(reopened.Project.Scenes) != 1 || reopened.Project.Scenes[0].World != world {
 		t.Fatalf("read through a fresh session: %+v (%v)", reopened, err)
 	}
 }

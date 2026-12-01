@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { maxFootprintPixels, type Exit, type Point, type Scene, type Workspace } from "../model.js";
 import { gbcViewportTiles, maxSceneTilesPerAxis, pixelsPerTile } from "../project-constants.js";
+import { ConnectionTilePicker, type TilePlacement } from "./connection-tile-picker.js";
+import { useBeforeUnload } from "./use-before-unload.js";
+import { ConfirmationDialog } from "./confirmation-dialog.js";
 import {
   loadWorld,
   removeSceneActor,
@@ -11,10 +14,12 @@ import {
 } from "./world-service.js";
 
 export type EditTarget = {
-  kind: Exclude<WorldEdit["action"], "remove-entrance" | "remove-exit">;
+  kind: Exclude<WorldEdit["action"], "position" | "remove-entrance" | "remove-exit">;
   sceneId: string;
   objectId?: string;
-  point?: Point;
+  connectFrom?: string;
+  sourceSceneId?: string;
+  destination?: Exit["destination"];
 };
 function savedFields(w: Workspace, target: EditTarget): Partial<Exit> | undefined {
   const scene = w.snapshot.project.scenes.find((s) => s.id === target.sceneId);
@@ -24,8 +29,6 @@ function savedFields(w: Workspace, target: EditTarget): Partial<Exit> | undefine
     case "rename":
     case "delete":
       return { name: scene?.name };
-    case "position":
-      return scene?.world;
     case "entrance":
       return scene?.entrances.find((p) => p.id === target.objectId);
     case "exit":
@@ -34,8 +37,13 @@ function savedFields(w: Workspace, target: EditTarget): Partial<Exit> | undefine
       return scene?.actors.find((p) => p.id === target.objectId);
   }
 }
-function formValues(form: HTMLFormElement) {
-  return JSON.stringify([...new FormData(form)]);
+function formValues(form: HTMLFormElement, connection: boolean) {
+  const fields = new FormData(form);
+  if (connection) {
+    fields.delete("x");
+    fields.delete("y");
+  }
+  return JSON.stringify([...fields]);
 }
 function destinations(scenes: Scene[], sceneId?: string) {
   return scenes
@@ -52,61 +60,87 @@ export function EditDialog({
   target,
   close,
   refresh,
+  placementForScene,
 }: {
   w: Workspace;
   target: EditTarget;
-  close: (saved?: boolean) => void;
+  close: (saved?: boolean, newEntranceId?: string) => void;
   refresh: (w: Workspace) => void;
+  placementForScene: (size: { width: number; height: number }) => Point | undefined;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const cancelButton = useRef<HTMLButtonElement>(null);
   const saving = useRef(false);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [conflict, setConflict] = useState(false),
     [review, setReview] = useState(false);
   const form = useRef<HTMLFormElement>(null);
+  const sceneName = useRef<HTMLInputElement>(null);
+  const [createSize, setCreateSize] = useState<{ width: number; height: number }>(gbcViewportTiles);
+  const lastCreate = useRef<Extract<WorldEdit, { action: "create" }>>(undefined);
   const initialValues = useRef("");
-  const [dirty, setDirty] = useState(!!target.point);
+  const [dirty, setDirty] = useState(false);
+  const [confirmRemoval, setConfirmRemoval] = useState(false);
   const scene = w.snapshot.project.scenes.find((s) => s.id === target.sceneId);
   const actor = scene?.actors.find((p) => p.id === target.objectId);
   const [blocksMovement, setBlocksMovement] = useState(!!actor?.footprint);
-  const alreadyCreated = target.kind === "create" && !!scene;
+  const creating = target.kind === "create";
+  const deleting = target.kind === "delete";
+  const connectionKind =
+    target.kind === "entrance" || target.kind === "exit" ? target.kind : undefined;
+  const connection = !!connectionKind;
+  const sourceName =
+    target.kind === "exit"
+      ? scene?.name
+      : w.snapshot.project.scenes.find(
+          ({ id }) => id === (target.sourceSceneId ?? target.connectFrom),
+        )?.name;
+  const nameField = connection ? "connection-label" : "scene-name";
+  const alreadyCreated = creating && !!scene;
   const stored = savedFields(w, target);
+  const [coordinates, setCoordinates] = useState<TilePlacement>(() => ({
+    x: String(stored?.x ?? 0),
+    y: String(stored?.y ?? 0),
+    width: String(stored?.width ?? 1),
+    height: String(stored?.height ?? 1),
+  }));
+  const initialCoordinates = useRef(coordinates);
+  const coordinatesChanged =
+    coordinates.x !== initialCoordinates.current.x ||
+    coordinates.y !== initialCoordinates.current.y;
   const missing = (target.kind !== "create" && !scene) || (!!target.objectId && !stored);
   const options = destinations(w.snapshot.project.scenes, target.sceneId);
-  const initial = stored?.destination;
+  const initial = stored?.destination ?? target.destination;
   const [destination, setDestination] = useState(
     initial ? `${initial.sceneId}/${initial.entranceId}` : (options[0]?.value ?? ""),
   );
   const title = {
-    create: "New scene",
+    create: target.sourceSceneId ? "New destination scene" : "New scene",
     rename: "Rename scene",
     delete: "Delete scene",
-    position: "Move scene",
     artwork: "Move actor",
-    entrance: target.objectId ? "Edit entrance" : "Add entrance",
+    entrance: target.objectId
+      ? "Edit entrance"
+      : target.connectFrom
+        ? `Add entrance in ${scene?.name ?? "destination"}`
+        : "Add entrance",
     exit: target.objectId ? "Edit exit" : "Add exit",
   }[target.kind];
   useEffect(() => {
-    if (form.current) initialValues.current = formValues(form.current);
+    if (form.current) initialValues.current = formValues(form.current, connection);
     dialog.current?.showModal();
-  }, []);
-  useEffect(() => {
-    if (!dirty && !busy) return;
-    function guard(event: BeforeUnloadEvent) {
-      event.preventDefault();
-      event.returnValue = "";
-    }
-    window.addEventListener("beforeunload", guard);
-    return () => window.removeEventListener("beforeunload", guard);
-  }, [dirty, busy]);
+    sceneName.current?.focus();
+    if (deleting) cancelButton.current?.focus();
+  }, [connection, deleting]);
+  useBeforeUnload(dirty || coordinatesChanged || busy);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (saving.current || conflict || missing || alreadyCreated) return;
     const data = new FormData(e.currentTarget),
       n = (key: string) => Number(data.get(key));
-    const name = String(data.get("name") ?? ""),
+    const name = String(data.get(nameField) ?? ""),
       id = target.objectId ?? "";
     const position = { x: n("x"), y: n("y") };
     let edit: WorldEdit;
@@ -114,20 +148,25 @@ export function EditDialog({
       case "delete":
         edit = { action: "delete" };
         break;
-      case "create":
+      case "create": {
+        const size = { width: n("width"), height: n("height") };
+        const previous = lastCreate.current;
         edit = {
           action: "create",
           sceneId: target.sceneId,
           name,
-          width: n("width"),
-          height: n("height"),
+          ...size,
+          // Keep the requested position on retry even if the viewport was resized.
+          world:
+            previous?.width === size.width && previous.height === size.height
+              ? previous.world
+              : placementForScene(size),
         };
+        lastCreate.current = edit;
         break;
+      }
       case "rename":
         edit = { action: "rename", name };
-        break;
-      case "position":
-        edit = { action: "position", world: position };
         break;
       case "artwork":
         if (
@@ -176,16 +215,22 @@ export function EditDialog({
         break;
       }
     }
-    await write(() => saveWorldEdit(w, target.sceneId, edit));
+    const existingEntrances = target.connectFrom && new Set(scene?.entrances.map(({ id }) => id));
+    await write(
+      () => saveWorldEdit(w, target.sceneId, edit),
+      false,
+      () => {
+        const created =
+          existingEntrances &&
+          w.snapshot.project.scenes
+            .find(({ id }) => id === target.sceneId)
+            ?.entrances.find(({ id }) => !existingEntrances.has(id));
+        close(true, created ? created.id : undefined);
+      },
+    );
   }
   async function removeActor() {
-    if (
-      !actor ||
-      saving.current ||
-      conflict ||
-      !window.confirm(`Remove ${actor.name} from this scene?`)
-    )
-      return;
+    if (!actor || saving.current || conflict) return;
     await write(() => removeSceneActor(w, target.sceneId, actor));
   }
   function removeConnection() {
@@ -193,7 +238,6 @@ export function EditDialog({
     const kind = target.kind;
     if (!id || !stored || saving.current || conflict || (kind !== "entrance" && kind !== "exit"))
       return;
-    if (!window.confirm(`Remove ${kind} “${stored.name}”?`)) return;
     void write(() =>
       saveWorldEdit(
         w,
@@ -204,15 +248,26 @@ export function EditDialog({
       ),
     );
   }
-  async function write(save: () => Promise<unknown>, reviewUnconfirmed = false) {
+  async function write(
+    save: () => Promise<unknown>,
+    reviewUnconfirmed = false,
+    onSaved = () => close(true),
+  ) {
     saving.current = true;
     setBusy(true);
     setError("");
     try {
       await save();
-      close(true);
+      onSaved();
     } catch (err) {
-      setError((err as Error).message);
+      const message = (err as Error).message;
+      setError(
+        creating
+          ? err instanceof TypeError
+            ? "Could not confirm creation. Check that Cartquilt is running, then retry with the same values."
+            : `Could not create scene. ${message}`
+          : message,
+      );
       setConflict(
         err instanceof RevisionConflict || (reviewUnconfirmed && err instanceof TypeError),
       );
@@ -230,6 +285,7 @@ export function EditDialog({
       if (!next || next.snapshot.project.id !== w.snapshot.project.id)
         throw Error("Reopen this project to continue.");
       refresh(next);
+      lastCreate.current = undefined;
       setReview(true);
       setConflict(false);
       setError("");
@@ -240,18 +296,46 @@ export function EditDialog({
       setBusy(false);
     }
   }
-  const point = target.point ?? { x: stored?.x ?? 0, y: stored?.y ?? 0 };
+  const point = { x: stored?.x ?? 0, y: stored?.y ?? 0 };
   const numeric = (label: string, key: string, value: number, min?: number, max?: number) => (
     <label>
       {label}
-      <input type="number" name={key} defaultValue={value} min={min} max={max} step={1} required />
+      <input
+        type="number"
+        name={key}
+        defaultValue={value}
+        min={min}
+        max={max}
+        step={1}
+        required
+        data-1p-ignore=""
+      />
     </label>
   );
+  const { width, height } = createSize;
+  const validSize = [width, height].every(
+    (value) => Number.isInteger(value) && value >= 1 && value <= maxSceneTilesPerAxis,
+  );
+  const submitLabel = target.objectId
+    ? "Save"
+    : {
+        create: "Create scene",
+        rename: "Save",
+        delete: "Delete scene",
+        artwork: "Save",
+        entrance: target.connectFrom ? "Save entrance & place exit" : "Add entrance",
+        exit: "Create exit",
+      }[target.kind];
   return (
     <dialog
-      className="modal world-dialog"
+      className={
+        creating || connection || deleting || target.kind === "rename"
+          ? "modal world-dialog world-styled-dialog"
+          : "modal world-dialog"
+      }
       ref={dialog}
       aria-label={title}
+      aria-describedby={sourceName ? "world-dialog-source" : undefined}
       onCancel={(e) => {
         e.preventDefault();
         if (!saving.current) close();
@@ -259,51 +343,66 @@ export function EditDialog({
     >
       <form
         ref={form}
+        autoComplete="off"
         onSubmit={submit}
         onChange={(e) => {
-          setDirty(!!target.point || formValues(e.currentTarget) !== initialValues.current);
+          setDirty(formValues(e.currentTarget, connection) !== initialValues.current);
+          if (creating) {
+            const data = new FormData(e.currentTarget);
+            setCreateSize({ width: Number(data.get("width")), height: Number(data.get("height")) });
+          }
         }}
       >
         <h2>{title}</h2>
+        {sourceName && (
+          <p className="world-dialog-source" id="world-dialog-source">
+            From {sourceName}
+          </p>
+        )}
         <fieldset disabled={busy}>
           {target.kind === "delete" && (
-            <p>
+            <p className="world-confirmation-message">
               Delete “{scene?.name}”? Its saved contents and any draft for this scene will be
               removed.
             </p>
           )}
-          {target.kind !== "position" && target.kind !== "artwork" && target.kind !== "delete" && (
+          {target.kind !== "artwork" && target.kind !== "delete" && (
             <label>
-              Name
-              <input required name="name" defaultValue={stored?.name ?? ""} />
+              {creating ? "Scene name" : "Name"}
+              <input
+                required
+                name={nameField}
+                ref={creating ? sceneName : undefined}
+                defaultValue={stored?.name ?? ""}
+                autoComplete="off"
+                data-1p-ignore=""
+              />
             </label>
           )}
-          {target.kind !== "create" && target.kind !== "rename" && target.kind !== "delete" && (
+          {connectionKind && scene && (
+            <ConnectionTilePicker
+              scene={scene}
+              kind={connectionKind}
+              coordinates={coordinates}
+              onChange={setCoordinates}
+            />
+          )}
+          {target.kind === "artwork" && (
             <div className="world-fields">
-              {(["x", "y"] as const).map((axis) => {
-                const size = axis === "x" ? "width" : "height";
-                const limit = scene?.[size] ?? 1;
-                return (
-                  <div key={axis}>
-                    {numeric(
-                      axis.toUpperCase() +
-                        (target.kind === "artwork"
-                          ? " (pixels)"
-                          : target.kind === "position"
-                            ? " (world)"
-                            : " (tiles)"),
-                      axis,
-                      point[axis],
-                      target.kind === "position" ? undefined : 0,
-                      target.kind === "position"
-                        ? undefined
-                        : target.kind === "artwork"
-                          ? limit * pixelsPerTile - (actor?.[size] ?? 1)
-                          : limit - 1,
-                    )}
-                  </div>
-                );
-              })}
+              {numeric(
+                "X (pixels)",
+                "x",
+                point.x,
+                0,
+                (scene?.width ?? 1) * pixelsPerTile - (actor?.width ?? 1),
+              )}
+              {numeric(
+                "Y (pixels)",
+                "y",
+                point.y,
+                0,
+                (scene?.height ?? 1) * pixelsPerTile - (actor?.height ?? 1),
+              )}
             </div>
           )}
           {target.kind === "artwork" && actor && (
@@ -312,6 +411,7 @@ export function EditDialog({
                 <input
                   type="checkbox"
                   name="blocksMovement"
+                  data-1p-ignore=""
                   checked={blocksMovement}
                   onChange={(e) => setBlocksMovement(e.currentTarget.checked)}
                 />
@@ -354,23 +454,37 @@ export function EditDialog({
               )}
             </div>
           )}
-          {(target.kind === "create" || target.kind === "exit") && (
+          {creating && (
             <div className="world-fields">
               {numeric(
                 "Width (tiles)",
                 "width",
-                stored?.width ?? (target.kind === "create" ? gbcViewportTiles.width : 1),
+                stored?.width ?? gbcViewportTiles.width,
                 1,
-                target.kind === "create" ? maxSceneTilesPerAxis : scene?.width,
+                maxSceneTilesPerAxis,
               )}
               {numeric(
                 "Height (tiles)",
                 "height",
-                stored?.height ?? (target.kind === "create" ? gbcViewportTiles.height : 1),
+                stored?.height ?? gbcViewportTiles.height,
                 1,
-                target.kind === "create" ? maxSceneTilesPerAxis : scene?.height,
+                maxSceneTilesPerAxis,
               )}
             </div>
+          )}
+          {creating && (
+            <output className="world-create-size" aria-label="Scene size">
+              {validSize ? (
+                <>
+                  {width * pixelsPerTile} × {height * pixelsPerTile} px
+                  {width === gbcViewportTiles.width &&
+                    height === gbcViewportTiles.height &&
+                    " · 1 Game Boy screen"}
+                </>
+              ) : (
+                `Enter whole dimensions from 1 to ${maxSceneTilesPerAxis} tiles.`
+              )}
+            </output>
           )}
           {target.kind === "exit" && (
             <label>
@@ -378,6 +492,7 @@ export function EditDialog({
               <select
                 required
                 name="destination"
+                data-1p-ignore=""
                 value={destination}
                 onChange={(e) => setDestination(e.target.value)}
               >
@@ -425,16 +540,32 @@ export function EditDialog({
         {error && <p role="alert">{error}</p>}
         <div className="world-actions">
           {actor && target.kind === "artwork" && (
-            <button type="button" onClick={removeActor} disabled={busy || conflict}>
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              onClick={(event) => {
+                event.currentTarget.focus();
+                setConfirmRemoval(true);
+              }}
+              disabled={busy || conflict}
+            >
               Remove actor
             </button>
           )}
           {stored && target.objectId && (target.kind === "entrance" || target.kind === "exit") && (
-            <button type="button" onClick={removeConnection} disabled={busy || conflict}>
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              onClick={(event) => {
+                event.currentTarget.focus();
+                setConfirmRemoval(true);
+              }}
+              disabled={busy || conflict}
+            >
               Remove {target.kind}
             </button>
           )}
-          <button type="button" onClick={() => close()} disabled={busy}>
+          <button ref={cancelButton} type="button" onClick={() => close()} disabled={busy}>
             Cancel
           </button>
           {conflict && (
@@ -448,7 +579,7 @@ export function EditDialog({
             </button>
           )}
           <button
-            className="world-primary"
+            className={deleting ? "world-destructive" : "world-primary"}
             type="submit"
             disabled={
               busy ||
@@ -458,10 +589,23 @@ export function EditDialog({
               (target.kind === "exit" && !options.some((o) => o.value === destination))
             }
           >
-            {busy ? "Working…" : target.kind === "delete" ? "Delete scene" : "Save"}
+            {busy ? "Working…" : submitLabel}
           </button>
         </div>
       </form>
+      {confirmRemoval && (
+        <ConfirmationDialog
+          title={target.kind === "artwork" ? "Remove actor" : `Remove ${connectionKind}`}
+          message={
+            target.kind === "artwork"
+              ? `Remove “${actor?.name}” from this scene?`
+              : `Remove ${connectionKind} “${stored?.name}”?`
+          }
+          action={target.kind === "artwork" ? "Remove actor" : `Remove ${connectionKind}`}
+          close={() => setConfirmRemoval(false)}
+          confirm={target.kind === "artwork" ? removeActor : removeConnection}
+        />
+      )}
     </dialog>
   );
 }
