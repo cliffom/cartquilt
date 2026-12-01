@@ -8238,6 +8238,73 @@ test("walks through Sluice Walk Exit B and arrives at Pump House Entrance A", as
   expect(await snapshot(page)).toEqual(before);
 });
 
+test("keeps arrival notices outside the playfield at a lower-left entrance", async ({
+  page,
+  workspace,
+}) => {
+  await mockStandardGamepad(page);
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const destination = "Pump House Maintenance Chamber";
+  const entrance = "West Gallery Maintenance Entrance";
+  await openWorld(
+    page,
+    workspace,
+    ({ scenes }) => {
+      scenes[0].exits = [
+        {
+          id: "exit-b",
+          name: "Exit B",
+          x: 5,
+          y: 8,
+          width: 1,
+          height: 1,
+          destination: { sceneId: "pump-house", entranceId: "entrance-a" },
+        },
+      ];
+      scenes.push({
+        id: "pump-house",
+        name: destination,
+        width: 20,
+        height: 18,
+        world: { x: 30, y: -98 },
+        art: "",
+        actors: [],
+        entrances: [{ id: "entrance-a", name: entrance, x: 2, y: 16 }],
+      });
+    },
+    "lockkeepers-crossing",
+  );
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  await sceneCommands(page).getByRole("button", { name: "Play", exact: true }).press("Enter");
+
+  await page.keyboard.down("ArrowRight");
+  const dialog = page.getByRole("dialog", { name: `Playtest ${destination}` });
+  await expect(dialog.getByRole("status")).toHaveText(`Exit B → ${destination} · ${entrance}`);
+  await page.keyboard.up("ArrowRight");
+  await expect(dialog.getByRole("timer", { name: "Arrival time" })).toHaveText("0.33 s");
+  const player = dialog.getByRole("img", { name: "Player" });
+  await expect(player).toHaveCSS("--player-x", "16");
+  await expect(player).toHaveCSS("--player-y", "128");
+
+  const view = dialog.getByRole("region", { name: "Playtest view" });
+  const notice = dialog.locator(".scene-playtest-route");
+  for (const [width, height] of [
+    [1024, 768],
+    [1280, 720],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expectPlaytestToFit(dialog);
+    await expect(notice).toBeInViewport({ ratio: 1 });
+    const stage = await view.boundingBox();
+    expect((await notice.boundingBox()).y).toBeGreaterThanOrEqual(stage.y + stage.height);
+    await expect(dialog.getByRole("group", { name: "D-pad" })).toBeInViewport({ ratio: 1 });
+  }
+
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => playtestPosition(player, "x")).toBeGreaterThan(16);
+  await expect(notice).toBeInViewport({ ratio: 1 });
+});
+
 test("follows a chained playtest route using the final room's unsaved collision edit", async ({
   page,
   workspace,
@@ -8973,6 +9040,33 @@ test("gameplay keys leave the modal scroll position alone during replay", async 
     expect(offsets).toEqual([top]);
   }
   await expect(dialog.getByText("Replaying", { exact: true })).toBeVisible();
+});
+
+test("focuses Play live when replay completes from Pause or Start", async ({ page, workspace }) => {
+  await mockStandardGamepad(page);
+  await openWorld(page, workspace, undefined, "forest-path");
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  await sceneCommands(page).getByRole("button", { name: "Play", exact: true }).press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Playtest Forest Entryway" });
+  const button = (name) => dialog.getByRole("button", { name, exact: true });
+  await button("Record").press("Enter");
+  await expect
+    .poll(async () => Number(await dialog.getByRole("timer").getAttribute("data-ticks")))
+    .toBeGreaterThan(60);
+  await button("Stop recording").press("Enter");
+
+  for (const [replay, pause, resume] of [
+    ["Replay", "Pause", "Resume"],
+    ["Replay again", "Start (Pause)", "Start (Resume)"],
+  ]) {
+    await button(replay).press("Enter");
+    await button(pause).press("Enter");
+    await expect(button(resume)).toBeFocused();
+    await button(resume).press("Enter");
+    await expect(button(pause)).toBeFocused();
+    await expect(dialog.getByText("Replay complete", { exact: true })).toBeVisible();
+    await expect(button("Play live")).toBeFocused();
+  }
 });
 
 for (const [width, height] of [

@@ -550,30 +550,28 @@
 }
 .scene-playtest-controls {
   display: grid;
+  grid-template-areas: "directions route route" "directions system face" "directions . .";
   grid-template-columns: auto minmax(0, 1fr) auto;
+  /* Keep the 60px face buttons centered beside the 132px D-pad when a notice fits in two lines. */
+  grid-template-rows: minmax(36px, auto) auto minmax(8px, 1fr);
   align-items: center;
-  gap: 12px;
+  column-gap: 12px;
   margin-top: 6px;
 }
+.scene-playtest-route { grid-area: route; min-inline-size: 0; align-self: start; }
 .scene-playtest-route[data-result] {
-  position: absolute;
-  inset-block-end: 8px;
-  inset-inline-start: 8px;
-  max-inline-size: calc(100% - 16px);
   display: flex;
   align-items: baseline;
   gap: 8px;
-  padding: 4px 8px;
-  border: 1px solid var(--editor-edge);
-  border-radius: 4px;
-  background: var(--editor-panel);
+  padding-block-end: 8px;
   color: var(--editor-text);
+  font-size: 12px;
+  line-height: 14px;
   overflow-wrap: anywhere;
-  pointer-events: none;
 }
 .scene-playtest-arrival { flex: none; color: var(--editor-muted); font: 12px var(--mono); }
 .scene-playtest-controls button { border-color: var(--editor-edge); touch-action: none; user-select: none; }
-.scene-playtest-system { display: flex; position: relative; justify-self: center; align-items: center; gap: 6px; }
+.scene-playtest-system { grid-area: system; display: flex; position: relative; justify-self: center; align-items: center; gap: 6px; }
 .scene-playtest-system > button { min-height: 44px; min-width: 68px; border-radius: 22px; }
 .scene-playtest-system button[data-paused] { background: var(--editor-active); color: var(--editor-leaf); }
 .scene-playtest-system .scene-playtest-help-trigger {
@@ -631,6 +629,7 @@
 .scene-playtest-controls fieldset { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
 .scene-playtest-directions {
   --pad-arm: 44px;
+  grid-area: directions;
   display: grid;
   grid-template-areas: ". up ." "left center right" ". down .";
   grid-template-columns: repeat(3, var(--pad-arm));
@@ -654,7 +653,7 @@
 .scene-playtest-directions button[data-gameplay-input="down"] { grid-area: down; border-radius: 0 0 8px 8px; }
 .scene-playtest-directions button[data-gameplay-input="right"] { grid-area: right; border-radius: 0 8px 8px 0; }
 .scene-playtest-directions button:focus-visible { z-index: 1; }
-.scene-playtest-face { display: flex; align-items: center; gap: 10px; }
+.scene-playtest-face { grid-area: face; display: flex; align-items: center; gap: 10px; }
 .scene-playtest-face button {
   width: 60px;
   height: 60px;

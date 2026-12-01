@@ -157,7 +157,10 @@ export function ScenePlaytest({
   const helpId = useId();
   const helpPanel = useRef<HTMLElement>(null);
   const helpTrigger = useRef<HTMLButtonElement>(null);
+  const pauseButton = useRef<HTMLButtonElement>(null);
+  const startButton = useRef<HTMLButtonElement>(null);
   const playLiveButton = useRef<HTMLButtonElement>(null);
+  const focusPlayLive = useRef(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const viewport = useRef<HTMLElement>(null);
   const room = useRef<HTMLDivElement>(null);
@@ -211,8 +214,10 @@ export function ScenePlaytest({
 
   useLayoutEffect(() => {
     if (helpOpen) helpPanel.current?.focus({ preventScroll: true });
-    else if (mode === "complete" && document.activeElement === viewport.current)
+    else if (mode === "complete" && focusPlayLive.current) {
+      focusPlayLive.current = false;
       playLiveButton.current?.focus({ preventScroll: true });
+    }
   }, [helpOpen, mode]);
 
   const clearInputs = useCallback(() => {
@@ -320,7 +325,16 @@ export function ScenePlaytest({
         if (run.mode === "complete") break;
       }
       if (!arrived) draw();
-      if (run?.mode === "complete") setMode("complete");
+      if (run?.mode === "complete") {
+        // Disabling the playback controls can blur them before the completion layout effect.
+        const focused = document.activeElement;
+        focusPlayLive.current =
+          focused === viewport.current ||
+          focused === pauseButton.current ||
+          focused === startButton.current;
+        setMode("complete");
+        return;
+      }
       frame = requestAnimationFrame(advance);
     }
     window.addEventListener("blur", pause);
@@ -508,6 +522,7 @@ export function ScenePlaytest({
               <fieldset className="scene-playtest-playback" aria-label="Playback">
                 <TooltipButton
                   label={paused ? "Resume" : "Pause"}
+                  ref={pauseButton}
                   disabled={mode === "complete"}
                   onClick={togglePauseFromControl}
                 >
@@ -599,6 +614,8 @@ export function ScenePlaytest({
               <SceneImage scene={scene} showBlockoutMarkers={false} showConnections={!platformer} />
               <span className="scene-playtest-player" ref={player} role="img" aria-label="Player" />
             </div>
+          </section>
+          <div className="scene-playtest-controls">
             <div className="scene-playtest-route" data-result={traversal?.kind}>
               <span role="status">{traversal?.message}</span>
               {traversal?.kind === "arrival" && (
@@ -612,8 +629,6 @@ export function ScenePlaytest({
                 </span>
               )}
             </div>
-          </section>
-          <div className="scene-playtest-controls">
             <fieldset className="scene-playtest-directions" aria-label="D-pad">
               {directions.map(([direction, Icon]) =>
                 controlButton(
@@ -644,6 +659,7 @@ export function ScenePlaytest({
               <button
                 type="button"
                 aria-label={paused ? "Start (Resume)" : "Start (Pause)"}
+                ref={startButton}
                 disabled={mode === "complete"}
                 data-paused={paused || undefined}
                 data-controller-pressed={controllerInput?.buttons.includes("start") || undefined}
