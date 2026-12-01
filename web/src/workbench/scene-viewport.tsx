@@ -33,7 +33,7 @@ const offsets: Record<string, Point> = {
   ArrowUp: { x: 0, y: -1 },
   ArrowDown: { x: 0, y: 1 },
 };
-type Gesture = { pointer: number; last: number } & (
+type Gesture = { pointer: number; pointerType: string; last: number } & (
   | ({ kind: "stroke" } & Stroke)
   | { kind: "select"; start: number }
   | { kind: "move"; start: number; area: TileArea }
@@ -95,16 +95,16 @@ export function SceneViewport({
   const pan = useRef<{ pointer: number; start: Point; origin: Point }>(undefined);
   const [panning, setPanning] = useState(false);
   const [size, setSize] = useState({ width: 0, height: 0, outerWidth: 0, outerHeight: 0 });
-  const [hover, setHover] = useState<number | null>();
-  const [selectedByMode, setSelectedByMode] = useState<Partial<Record<SceneMode, number>>>({});
-  const selected = selectedByMode[target];
+  const [pointerCell, setPointerCell] = useState<number>();
+  const [rememberedByMode, setRememberedByMode] = useState<Partial<Record<SceneMode, number>>>({});
+  const rememberedCell = rememberedByMode[target];
   const [previousTarget, setPreviousTarget] = useState(target);
-  const [spriteKeyboard, setSpriteKeyboard] = useState(false);
+  const [keyboardTarget, setKeyboardTarget] = useState(false);
   const [selectionAnchor, setSelectionAnchor] = useState<{ layerId: string; cell: number }>();
   if (target !== previousTarget) {
     setPreviousTarget(target);
-    setHover(undefined);
-    setSpriteKeyboard(false);
+    setPointerCell(undefined);
+    setKeyboardTarget(false);
     setSelectionAnchor(undefined);
   }
   const selectedArea = tileMove?.selection;
@@ -203,9 +203,9 @@ export function SceneViewport({
       const active = gesture.current;
       let preview = scene;
       let area =
-        anchor === undefined || selected === undefined
+        anchor === undefined || rememberedCell === undefined
           ? selectedArea
-          : tileArea(point(anchor), point(selected));
+          : tileArea(point(anchor), point(rememberedCell));
       let blocked = false;
       if (active?.kind === "select") area = tileArea(point(active.start), point(active.last));
       if (active?.kind === "move" && tileMove) {
@@ -226,10 +226,11 @@ export function SceneViewport({
         preview,
         offset,
         zoom,
-        !placeSprite || spriteKeyboard ? selected : undefined,
+        cursorCell !== undefined && (keyboardTarget || !spriteImage)
+          ? { cell: cursorCell, keyboard: keyboardTarget }
+          : undefined,
         target === "sprites" ? "tileLayers" : target,
         images.current,
-        placeSprite ? undefined : (hover ?? undefined),
         active?.kind === "stroke" ? active : undefined,
         area ? { area, blocked } : undefined,
       );
@@ -285,7 +286,6 @@ export function SceneViewport({
     onStrokeStateChange(state);
     redraw((n) => n + 1);
   }
-  const cancel = () => finishStroke("canceled");
   function anchorCamera(nextZoom: number, anchor?: Point) {
     const view = scroll.current;
     const surface = plane.current;
@@ -311,13 +311,14 @@ export function SceneViewport({
       anchorCamera(value, anchor);
     }
     camera.zoom = value;
-    setHover(undefined);
+    setPointerCell(undefined);
     redraw((n) => n + 1);
   }
 
   const zoomFromWheel = useEffectEvent((event: WheelEvent) => {
     if (!event.deltaY || event.ctrlKey || event.metaKey) return;
     event.preventDefault();
+    setKeyboardTarget(false);
     const next = Math.max(1, Math.min(8, zoom - Math.sign(event.deltaY)));
     if (next !== zoom) changeZoom(next, { x: event.clientX, y: event.clientY });
   });
@@ -334,16 +335,16 @@ export function SceneViewport({
     pan.current = undefined;
     setPanning(false);
   }
-  function setSelected(cell: number) {
-    setSelectedByMode((previous) => ({ ...previous, [target]: cell }));
+  function rememberCell(cell: number) {
+    setRememberedByMode((previous) =>
+      previous[target] === cell ? previous : { ...previous, [target]: cell },
+    );
   }
-  function moveSelection(delta: Point) {
-    const from = point((placeSprite ? (hover ?? selected) : selected) ?? 0);
-    const x = Math.max(0, Math.min(scene.width - 1, from.x + delta.x));
-    const y = Math.max(0, Math.min(scene.height - 1, from.y + delta.y));
-    setSelected(y * scene.width + x);
-    setHover(undefined);
-    if (placeSprite) setSpriteKeyboard(true);
+  function showKeyboardCell(cell: number) {
+    rememberCell(cell);
+    setPointerCell(undefined);
+    setKeyboardTarget(true);
+    const { x, y } = point(cell);
     const view = scroll.current;
     if (!view) return;
     const left = x * tile + (freePan ? size.outerWidth : 0),
@@ -353,22 +354,28 @@ export function SceneViewport({
       Math.min(top, Math.max(view.scrollTop, top + tile - view.clientHeight)),
     );
   }
-  const inspectedCell = hover ?? selected;
+  function moveSelection(delta: Point) {
+    const from = point(keyboardOrigin);
+    const x = Math.max(0, Math.min(scene.width - 1, from.x + delta.x));
+    const y = Math.max(0, Math.min(scene.height - 1, from.y + delta.y));
+    showKeyboardCell(y * scene.width + x);
+  }
+  const keyboardOrigin = rememberedCell ?? (placeSprite ? pointerCell : undefined) ?? 0;
+  const cursorCell = keyboardTarget ? rememberedCell : pointerCell;
+  const inspectedCell =
+    !keyboardTarget && pointerCell !== undefined && spritePreview
+      ? spritePreview.point.y * scene.width + spritePreview.point.x
+      : cursorCell;
   const inspected = inspectedCell === undefined ? undefined : point(inspectedCell);
   const spriteImage =
     spritePreview ??
     (selectedSprite && inspected && fitsScene(selectedSprite, inspected, scene)
       ? { asset: selectedSprite, point: inspected }
       : undefined);
-  const spriteAnchor =
-    spriteImage &&
-    (!spriteKeyboard || spriteImage.point.y * scene.width + spriteImage.point.x !== selected)
-      ? spriteImage.point
-      : undefined;
-  const exit =
-    inspected && hover !== null
-      ? exits.find((link) => containsTile(link.exit, inspected.x, inspected.y))
-      : undefined;
+  const spriteAnchor = keyboardTarget ? undefined : spriteImage?.point;
+  const exit = inspected
+    ? exits.find((link) => containsTile(link.exit, inspected.x, inspected.y))
+    : undefined;
   const exitDetail = exit ? `${exit.exit.name} → ${exit.target.name} · ${exit.entrance.name}` : "";
   const coordinates = inspected ? `Tile ${inspected.x}, ${inspected.y}` : "";
   const blocker = inspected && collisionAt?.(inspected.x, inspected.y);
@@ -416,7 +423,8 @@ export function SceneViewport({
             },
           };
           view.setPointerCapture(event.pointerId);
-          setHover(null);
+          setPointerCell(undefined);
+          setKeyboardTarget(false);
           setPanning(true);
         }}
         onPointerMove={(event) => {
@@ -440,7 +448,7 @@ export function SceneViewport({
           if (!editingAvailable || !e.currentTarget.clientWidth) return;
           camera.x = e.currentTarget.scrollLeft;
           camera.y = e.currentTarget.scrollTop;
-          setHover(pan.current ? null : undefined);
+          setPointerCell(undefined);
           redraw((n) => n + 1);
         }}
       >
@@ -471,13 +479,17 @@ export function SceneViewport({
                 .join(" ") || undefined
             }
             tabIndex={0}
-            onBlur={() => {
-              if (placeSprite) setSpriteKeyboard(false);
+            onFocus={(e) => {
+              if (!e.currentTarget.matches(":focus-visible")) return;
+              showKeyboardCell(keyboardOrigin);
             }}
+            onBlur={() => setKeyboardTarget(false)}
             onKeyDown={(e) => {
               if (e.key === "Escape") {
-                if (gesture.current) cancel();
-                else if (tileMove) {
+                if (gesture.current) {
+                  if (gesture.current.pointerType !== "mouse") setPointerCell(undefined);
+                  finishStroke("canceled");
+                } else if (tileMove) {
                   setSelectionAnchor(undefined);
                   tileMove.select(undefined);
                 }
@@ -497,33 +509,35 @@ export function SceneViewport({
                   )
                     moveSelection(delta);
                 } else moveSelection(delta);
-              } else if (e.key === "Enter" && tileMove && !disabled && selected !== undefined) {
+              } else if (
+                e.key === "Enter" &&
+                tileMove &&
+                !disabled &&
+                rememberedCell !== undefined
+              ) {
                 e.preventDefault();
+                showKeyboardCell(rememberedCell);
                 if (anchor === undefined) {
-                  setSelectionAnchor({ layerId: tileMove.layerId, cell: selected });
+                  setSelectionAnchor({ layerId: tileMove.layerId, cell: rememberedCell });
                   tileMove.select(undefined);
-                } else selectArea(tileArea(point(anchor), point(selected)));
+                } else selectArea(tileArea(point(anchor), point(rememberedCell)));
               } else if (e.key === "Enter" && !disabled && (brush || activateTile)) {
                 e.preventDefault();
-                const cell = placeSprite ? inspectedCell : selected;
+                const cell = placeSprite ? (inspectedCell ?? rememberedCell) : rememberedCell;
                 if (cell === undefined) return;
+                showKeyboardCell(cell);
                 if (brush) commit({ cells: new Set([cell]), brush });
-                else if (placeSprite) {
-                  setSelected(cell);
-                  setHover(undefined);
-                  setSpriteKeyboard(true);
-                  activate(cell);
-                } else activate(cell);
+                else activate(cell);
               }
             }}
             onPointerDown={(e) => {
+              setKeyboardTarget(false);
               if (e.button !== 0 || disabled || gesture.current || pan.current) return;
               const target = index(e);
               if (target === undefined) return;
-              setSelected(target);
-              setHover(target);
-              if (placeSprite) setSpriteKeyboard(false);
-              const pointer = { pointer: e.pointerId, last: target };
+              rememberCell(target);
+              setPointerCell(target);
+              const pointer = { pointer: e.pointerId, pointerType: e.pointerType, last: target };
               if (tileMove) {
                 setSelectionAnchor(undefined);
                 const { x, y } = point(target);
@@ -539,21 +553,27 @@ export function SceneViewport({
               redraw((n) => n + 1);
             }}
             onPointerMove={(e) => {
+              if (pan.current || (e.pointerType === "touch" && !e.buttons)) return;
               const target = index(e);
-              setHover(target);
-              if (placeSprite) setSpriteKeyboard(false);
+              setPointerCell(target);
+              setKeyboardTarget(false);
               const active = gesture.current;
               if (active?.pointer !== e.pointerId || target === undefined || target === active.last)
                 return;
               extend(active, target);
               redraw((n) => n + 1);
             }}
-            onPointerLeave={() => setHover(null)}
+            onPointerLeave={() => {
+              setPointerCell(undefined);
+              setKeyboardTarget(false);
+            }}
             onPointerUp={(e) => {
+              const target = index(e);
+              setPointerCell(e.pointerType === "mouse" ? target : undefined);
               const active = gesture.current;
               if (active?.pointer !== e.pointerId) return;
-              const target = index(e);
               if (target !== undefined) extend(active, target);
+              rememberCell(active.last);
               if (active.kind === "select") {
                 if (target !== undefined) selectArea(tileArea(point(active.start), point(target)));
                 finishStroke("canceled");
@@ -565,13 +585,20 @@ export function SceneViewport({
                 finishStroke(moved ? "committed" : "canceled");
               } else finishStroke(commit(active) ? "committed" : "canceled");
             }}
-            onPointerCancel={cancel}
-            onLostPointerCapture={cancel}
+            onPointerCancel={() => {
+              setPointerCell(undefined);
+              finishStroke("canceled");
+            }}
+            onLostPointerCapture={(e) => {
+              if (gesture.current?.pointer !== e.pointerId) return;
+              setPointerCell(undefined);
+              finishStroke("canceled");
+            }}
             onClick={(e) => {
               if (disabled || !activateTile || pan.current) return;
               const cell = index(e);
               if (cell === undefined) return;
-              if (placeSprite) setSelected(cell);
+              if (placeSprite) rememberCell(cell);
               activate(cell);
             }}
           />

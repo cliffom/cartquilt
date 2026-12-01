@@ -320,6 +320,7 @@ for (const [width, height] of [
       const dialog = page.getByRole("dialog", { name: "Rename scene" });
       await expect(dialog.getByRole("button", { name: "Save", exact: true })).toBeInViewport();
       await dialog.getByRole("button", { name: "Cancel" }).click();
+      await expect(sceneActionsMenu(page)).toBeFocused();
     }
     await expect(modes.getByRole("button", { name: "Blockout" })).toHaveCSS(
       "border-bottom-width",
@@ -630,6 +631,97 @@ test.describe("landscape tablet scene editing", () => {
     expect(await brush.boundingBox()).toEqual(brushBounds);
   });
 
+  test("shows only the active tile across keyboard, mouse, and touch input", async ({
+    page,
+    context,
+    workspace,
+  }) => {
+    await openWorld(
+      page,
+      workspace,
+      ({ scenes: [scene] }) => {
+        scene.blockout.terrain = [];
+      },
+      "lockkeepers-crossing",
+    );
+    await page.getByRole("button", { name: "Open scene", exact: true }).click();
+    const coordinates = page.locator(".scene-coordinates");
+    const blockout = page.getByLabel("Blockout canvas", { exact: true });
+    const artwork = page.getByLabel("Artwork canvas", { exact: true });
+    const saveBlockout = page.getByRole("button", { name: "Save blockout", exact: true });
+    const cursor = [246, 230, 160, 255];
+    const hover = [231, 251, 255, 255];
+    const baseline = await snapshot(page);
+
+    await expect(coordinates).toBeEmpty();
+    expect(await tileEdge(blockout, 0, 0)).not.toEqual(cursor);
+    await blockout.focus();
+    await blockout.press("Tab");
+    await expect(coordinates).toBeEmpty();
+    await expect(page.locator(".scene-viewbar :focus-visible")).toBeVisible();
+    await page.keyboard.press("Shift+Tab");
+    await expect(blockout).toBeFocused();
+    await expect(blockout).toHaveCSS("outline-style", "solid");
+    await expect(coordinates).toHaveText("Tile 0, 0");
+    expect(await tileEdge(blockout, 0, 0)).toEqual(cursor);
+    await blockout.press("ArrowRight");
+    await blockout.press("ArrowDown");
+    await expect(saveBlockout).toBeDisabled();
+    await blockout.press("Enter");
+    await expect(coordinates).toHaveText("Tile 1, 1");
+    expect(await tileEdge(blockout, 1, 1)).toEqual(cursor);
+    await expect.poll(() => blockoutPixel(page, 1, 1)).toBeGreaterThan(0);
+
+    const otherTile = await tilePoint(page, 5, 4);
+    await page.mouse.move(otherTile.x, otherTile.y);
+    await expect(coordinates).toHaveText("Tile 5, 4");
+    expect(await tileEdge(blockout, 5, 4)).toEqual(hover);
+    expect(await tileEdge(blockout, 1, 1)).not.toEqual(cursor);
+    await page.mouse.move(1, 1);
+    await expect(coordinates).toBeEmpty();
+    expect(await tileEdge(blockout, 5, 4)).not.toEqual(hover);
+    expect(await tileEdge(blockout, 1, 1)).not.toEqual(cursor);
+    await expect.poll(() => blockoutPixel(page, 1, 1)).toBeGreaterThan(0);
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
+    await expect.poll(() => blockoutPixel(page, 1, 1)).toBe(0);
+    await expect(saveBlockout).toBeDisabled();
+
+    await page.getByRole("button", { name: "Artwork", exact: true }).click();
+    await expect(coordinates).toBeEmpty();
+    expect(await tileEdge(artwork, 0, 0)).not.toEqual(cursor);
+    await page.mouse.click(otherTile.x, otherTile.y);
+    await expect(artwork).toBeFocused();
+    expect(await tileEdge(artwork, 5, 4)).toEqual(hover);
+    await artwork.press("ArrowRight");
+    await expect(coordinates).toHaveText("Tile 6, 4");
+    expect(await tileEdge(artwork, 6, 4)).toEqual(cursor);
+    expect(await tileEdge(artwork, 5, 4)).not.toEqual(hover);
+    await artwork.press("Tab");
+    await expect(coordinates).toBeEmpty();
+
+    await page.getByRole("button", { name: "Blockout", exact: true }).click();
+    await expect(coordinates).toBeEmpty();
+    const touch = await tilePoint(page, 3, 3);
+    const client = await context.newCDPSession(page);
+    const touchStart = () =>
+      client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [touch] });
+    await touchStart();
+    await expect(coordinates).toHaveText("Tile 3, 3");
+    expect(await tileEdge(blockout, 3, 3)).toEqual(hover);
+    await client.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
+    await expect(coordinates).toBeEmpty();
+    await expect(saveBlockout).toBeDisabled();
+    await expect.poll(() => blockoutPixel(page, 3, 3)).toBe(0);
+    await touchStart();
+    await expect(coordinates).toHaveText("Tile 3, 3");
+    await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect(coordinates).toBeEmpty();
+    expect(await tileEdge(blockout, 3, 3)).not.toEqual(cursor);
+    expect(await tileEdge(blockout, 3, 3)).not.toEqual(hover);
+    await expect.poll(() => blockoutPixel(page, 3, 3)).toBeGreaterThan(0);
+    expect(await snapshot(page)).toEqual(baseline);
+  });
+
   test("previews, positions, and saves Courier over artwork", async ({
     page,
     workspace,
@@ -700,7 +792,7 @@ test.describe("landscape tablet scene editing", () => {
     const stagedAnchor = await anchor.boundingBox();
     const otherTile = await tilePoint(page, 10, 6);
     await page.mouse.move(otherTile.x, otherTile.y);
-    await expect(coordinates).toHaveText("Tile 10, 6");
+    await expect(coordinates).toHaveText("Tile 7, 6");
     expect(await anchor.boundingBox()).toEqual(stagedAnchor);
     expect(await preview.boundingBox()).toEqual(initialPreview);
     expect(await tileEdge(canvas, 6, 4)).not.toEqual(cursorColor);
@@ -731,7 +823,13 @@ test.describe("landscape tablet scene editing", () => {
     await expect(savePlacement).toBeDisabled();
     expect(await snapshot(page)).toEqual(before);
     await canvas.press("Enter");
-    await savePlacement.tap();
+    await page.mouse.move(otherTile.x, otherTile.y);
+    await expect(coordinates).toHaveText("Tile 8, 6");
+    expect(await preview.boundingBox()).toEqual(adjustedPreview);
+    await savePlacement.hover();
+    await expect(coordinates).toBeEmpty();
+    expect(await preview.boundingBox()).toEqual(adjustedPreview);
+    await savePlacement.click();
     await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
     const saved = (await snapshot(page)).project.scenes[0];
     expect(saved.tileLayers).toEqual(before.project.scenes[0].tileLayers);
@@ -1616,6 +1714,8 @@ test("edits and moves a blocking footprint with undo and reopens the saved crate
   await page.mouse.click(nextClick.x, nextClick.y);
   await expect(collision).toHaveText("Tile 2, 2 · Blocked · Terrain · Blocked / solid ground");
   await undo.click();
+  await expect(collision).toBeEmpty();
+  await inspect(2, 2);
   await expect(collision).toHaveText("Tile 2, 2 · Open · No terrain blocker");
 
   await move(32);
@@ -2839,47 +2939,6 @@ function tileEdge(canvas, x, y) {
   );
 }
 
-test("starts Blockout and Artwork with no selected canvas tile", async ({ page, workspace }) => {
-  await openWorld(page, workspace, undefined, "lockkeepers-crossing");
-  await page.getByRole("button", { name: "Open scene", exact: true }).click();
-  const coordinates = page.locator(".scene-coordinates");
-  const blockout = page.getByLabel("Blockout canvas", { exact: true });
-  const artwork = page.getByLabel("Artwork canvas", { exact: true });
-  const cursor = [246, 230, 160, 255];
-  const hover = [231, 251, 255, 255];
-
-  await expect(coordinates).toBeEmpty();
-  expect(await tileEdge(blockout, 0, 0)).not.toEqual(cursor);
-  await blockout.press("Enter");
-  await expect(coordinates).toBeEmpty();
-  await expect(page.getByRole("button", { name: "Save blockout", exact: true })).toBeDisabled();
-  const overlay = page.getByRole("button", { name: "Collision overlay", exact: true });
-  await overlay.click();
-  await expect(page.getByLabel("Cell collision", { exact: true })).toBeEmpty();
-  await overlay.click();
-
-  await blockout.press("ArrowRight");
-  await expect(coordinates).toHaveText("Tile 1, 0");
-  expect(await tileEdge(blockout, 1, 0)).toEqual(cursor);
-
-  await page.getByRole("button", { name: "Artwork", exact: true }).click();
-  await expect(coordinates).toBeEmpty();
-  expect(await tileEdge(artwork, 0, 0)).not.toEqual(cursor);
-  expect(await tileEdge(artwork, 1, 0)).not.toEqual(cursor);
-  const cell = await tilePoint(page, 4, 4);
-  await page.mouse.move(cell.x, cell.y);
-  await expect(coordinates).toHaveText("Tile 4, 4");
-  expect(await tileEdge(artwork, 4, 4)).toEqual(hover);
-  await page.mouse.click(cell.x, cell.y);
-  await page.mouse.move(1, 1);
-  await expect(coordinates).toHaveText("Tile 4, 4");
-  expect(await tileEdge(artwork, 4, 4)).toEqual(cursor);
-
-  await page.getByRole("button", { name: "Blockout", exact: true }).click();
-  await expect(coordinates).toHaveText("Tile 1, 0");
-  expect(await tileEdge(blockout, 1, 0)).toEqual(cursor);
-});
-
 async function sceneCellPixel(page, x, y) {
   const point = await tilePoint(page, x, y);
   const image = await page.screenshot({
@@ -3078,6 +3137,8 @@ test("paints a Pump House wall from the named Blockout palette", async ({
   await overlay.click();
   await overlay.click();
   expect(await canvas.boundingBox()).toEqual(canvasBounds);
+  const wallStart = await tilePoint(page, 4, 6);
+  await page.mouse.click(wallStart.x, wallStart.y);
   await page.mouse.move(next.x, next.y);
   await expect(collision).toContainText("Tile 4, 7 · Open");
   await canvas.press("ArrowDown");
