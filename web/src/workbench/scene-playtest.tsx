@@ -7,8 +7,8 @@ import {
   CircleQuestionMark,
   Pause,
   Play,
-  Repeat2,
   RotateCcw,
+  RotateCw,
   Square,
 } from "lucide-react";
 import {
@@ -568,7 +568,9 @@ export function ScenePlaytest({
                       }
                       onClick={replayRecording}
                     >
-                      <Repeat2 size={18} aria-hidden="true" />
+                      <RotateCw size={18} aria-hidden="true">
+                        <polygon points="10,8 16,12 10,16" fill="currentColor" stroke="none" />
+                      </RotateCw>
                     </TooltipButton>
                   </>
                 )}

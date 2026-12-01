@@ -9043,7 +9043,7 @@ for (const [width, height] of [
     await view.hover();
     await page.keyboard.press("Shift+Tab");
     await expect(button("Replay")).toBeFocused();
-    await expect(button("Replay").locator("svg.lucide-repeat-2")).toBeVisible();
+    await expect(button("Replay").locator("svg.lucide-rotate-cw polygon")).toBeVisible();
     await expect(dialog.getByRole("tooltip", { name: "Replay", exact: true })).toBeVisible();
     const progress = run.getByRole("progressbar", { name: "Replay progress" });
     for (const action of ["Replay", "Replay again"]) {
