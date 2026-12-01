@@ -78,6 +78,10 @@ See [vision](VISION.md), [architecture](ARCHITECTURE.md), [UX specification](doc
 
 - Service-backed navigation coverage opens a scene bookmark in a fresh browser context, refreshes Sprites, follows browser history between scenes and tabs, and verifies that scene renames preserve links and drafts remain undoable during in-app navigation. Regression cases cover native fragment history, the first visible World map after a Scene bookmark, and the selected URL after scene deletion. Tablet checks exercise canceled touches, a single saved Courier in Sluice Walk with Pump House unchanged, and a suspended rename at narrow widths. A second writer can remove a scene while its staged sprite remains downloadable. Browser tests also cover canceling a refresh during a layer rename and retrying a scene creation after a viewport resize. Go tests check replayed World coordinates, and CI compiles the test packages for 32-bit Linux on x86 and ARM.
 
+### R6 single-room top-down playtest
+
+- The Scene header opens a playtest from the current working scene in Blockout, Artwork, or Sprites. The Go-served Sluice Walk checks cover unsaved terrain and artwork, Force open and actor footprints, staged Courier placement, keyboard and tablet movement, and return to the same camera and tool. One Undo removes the original wall stroke, and the saved revision matches throughout. [Browser capture](docs/design/reviews/scene-workspace/sluice-walk-playtest.gif)
+
 ### R3 scrolling renderer benchmark
 
 Measured the legacy DOM scene and Canvas workbench from `1f9aab1` using the same generated **Scrolling Yard** project and the production Go loader. The scene is 384 × 192 tiles (3,072 × 1,536 px) with 3,072 terrain rectangles. It contains terrain and the tile grid only. To reproduce the archived comparison, run `npm run benchmark:renderers` at [6021913](https://github.com/cliffom/cartquilt/commit/6021913) with Playwright Chromium installed.

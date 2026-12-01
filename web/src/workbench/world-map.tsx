@@ -15,12 +15,14 @@ export function SceneImage({
   scene,
   showTerrain = true,
   showOverrides = false,
+  showMarkers = true,
   content = "all",
   showEmptyGrid = false,
 }: {
   scene: Scene;
   showTerrain?: boolean;
   showOverrides?: boolean;
+  showMarkers?: boolean;
   showEmptyGrid?: boolean;
   content?: "all" | "backdrop" | "overlay";
 }) {
@@ -48,7 +50,14 @@ export function SceneImage({
     if (content === "backdrop") return;
     drawBlockout(
       art,
-      showTerrain ? scene : { ...scene, blockout: { ...scene.blockout, terrain: [] } },
+      {
+        ...scene,
+        blockout: {
+          ...scene.blockout,
+          terrain: showTerrain ? scene.blockout.terrain : [],
+          elements: showMarkers ? scene.blockout.elements : [],
+        },
+      },
       showOverrides,
     );
     if (content === "all") drawTileLayers(art, scene, true);
@@ -70,8 +79,8 @@ export function SceneImage({
       });
       art.append(img);
     }
-    drawConnectionMarkers(art, scene);
-  }, [scene, showTerrain, showOverrides, content]);
+    if (showMarkers) drawConnectionMarkers(art, scene);
+  }, [scene, showTerrain, showOverrides, showMarkers, content]);
   return (
     <span className="world-image-frame">
       <span
