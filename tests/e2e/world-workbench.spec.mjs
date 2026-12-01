@@ -869,7 +869,13 @@ test("creates a saved project and first scene from the workbench", async ({ page
   await expect(page).toHaveURL(`${workspace.origin}/projects/forest-path/`);
   await page.getByRole("button", { name: "New scene" }).click();
   const dialog = page.getByRole("dialog", { name: "New scene" });
-  await dialog.getByLabel("Name", { exact: true }).fill("Forest entryway");
+  const name = dialog.getByLabel("Scene name", { exact: true });
+  await expect(name).toBeFocused();
+  await expect(name).toHaveAttribute("name", "scene-name");
+  await expect(name).toHaveAttribute("autocomplete", "off");
+  await expect(dialog.locator("form")).toHaveAttribute("autocomplete", "off");
+  await expect(dialog.locator("input[data-1p-ignore]")).toHaveCount(3);
+  await name.fill("Forest entryway");
   await save(dialog);
   await page.reload();
   await expect(
@@ -1339,7 +1345,7 @@ test("recovers a committed create after a lost response and reveals the saved ca
   await loseCreateResponse(page);
   await page.getByRole("button", { name: "New scene" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Name", { exact: true }).fill("Forest gate");
+  await dialog.getByLabel("Scene name", { exact: true }).fill("Forest gate");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog.getByRole("alert")).toBeVisible();
   const committed = await snapshot(page);
@@ -1367,7 +1373,7 @@ test("compares a revised draft with the scene saved before its response was lost
   await loseCreateResponse(page);
   await page.getByRole("button", { name: "New scene" }).click();
   const dialog = page.getByRole("dialog"),
-    name = dialog.getByLabel("Name", { exact: true });
+    name = dialog.getByLabel("Scene name", { exact: true });
   await name.fill("Forest gate");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog.getByRole("alert")).toBeVisible();

@@ -69,7 +69,10 @@ export function EditDialog({
   const scene = w.snapshot.project.scenes.find((s) => s.id === target.sceneId);
   const actor = scene?.actors.find((p) => p.id === target.objectId);
   const [blocksMovement, setBlocksMovement] = useState(!!actor?.footprint);
-  const alreadyCreated = target.kind === "create" && !!scene;
+  const creating = target.kind === "create";
+  const nameField = creating ? "scene-name" : "name";
+  const ignoreAutofill = creating ? "" : undefined;
+  const alreadyCreated = creating && !!scene;
   const stored = savedFields(w, target);
   const missing = (target.kind !== "create" && !scene) || (!!target.objectId && !stored);
   const options = destinations(w.snapshot.project.scenes, target.sceneId);
@@ -105,7 +108,7 @@ export function EditDialog({
     if (saving.current || conflict || missing || alreadyCreated) return;
     const data = new FormData(e.currentTarget),
       n = (key: string) => Number(data.get(key));
-    const name = String(data.get("name") ?? ""),
+    const name = String(data.get(nameField) ?? ""),
       id = target.objectId ?? "";
     const position = { x: n("x"), y: n("y") };
     let edit: WorldEdit;
@@ -243,7 +246,16 @@ export function EditDialog({
   const numeric = (label: string, key: string, value: number, min?: number, max?: number) => (
     <label>
       {label}
-      <input type="number" name={key} defaultValue={value} min={min} max={max} step={1} required />
+      <input
+        type="number"
+        name={key}
+        defaultValue={value}
+        min={min}
+        max={max}
+        step={1}
+        required
+        data-1p-ignore={ignoreAutofill}
+      />
     </label>
   );
   return (
@@ -258,6 +270,7 @@ export function EditDialog({
     >
       <form
         ref={form}
+        autoComplete={creating ? "off" : undefined}
         onSubmit={submit}
         onChange={(e) => {
           setDirty(formValues(e.currentTarget) !== initialValues.current);
@@ -273,8 +286,14 @@ export function EditDialog({
           )}
           {target.kind !== "position" && target.kind !== "artwork" && target.kind !== "delete" && (
             <label>
-              Name
-              <input required name="name" defaultValue={stored?.name ?? ""} />
+              {creating ? "Scene name" : "Name"}
+              <input
+                required
+                name={nameField}
+                defaultValue={stored?.name ?? ""}
+                autoComplete={creating ? "off" : undefined}
+                data-1p-ignore={ignoreAutofill}
+              />
             </label>
           )}
           {target.kind !== "create" && target.kind !== "rename" && target.kind !== "delete" && (
