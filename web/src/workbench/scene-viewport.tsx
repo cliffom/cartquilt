@@ -3,6 +3,7 @@ import { artworkImage, type ArtworkAsset } from "../artwork-model.js";
 import { terrainKinds, collisionOverrideKinds } from "../blockout-model.js";
 import { containsTile, tileArea, traceTiles, type TileArea } from "../grid-geometry.js";
 import type { Point, Scene, SceneLayer } from "../model.js";
+import { resolvePlatformerCollision } from "../platformer-collision.js";
 import { pixelsPerTile } from "../project-constants.js";
 import { resolveTopDownCollision } from "../top-down-collision.js";
 import {
@@ -78,14 +79,13 @@ export function SceneViewport({
   const elements = scene.blockout.elements;
   const { terrain, profile, collisionOverrides } = scene.blockout;
   const { width: columns, height: rows, actors } = scene;
-  const collisionEnabled = showCollision && profile === "top-down";
-  const draftCollision = useMemo(
-    () =>
-      collisionEnabled
-        ? resolveTopDownCollision(columns, rows, terrain, actors, collisionOverrides)
-        : undefined,
-    [collisionEnabled, columns, rows, terrain, actors, collisionOverrides],
-  );
+  const collisionEnabled = showCollision;
+  const draftCollision = useMemo(() => {
+    if (!collisionEnabled) return;
+    return profile === "platformer"
+      ? resolvePlatformerCollision(columns, rows, terrain).cellAt
+      : resolveTopDownCollision(columns, rows, terrain, actors, collisionOverrides);
+  }, [collisionEnabled, profile, columns, rows, terrain, actors, collisionOverrides]);
   const collisionAt =
     draftCollision &&
     ((x: number, y: number) => {
@@ -290,12 +290,7 @@ export function SceneViewport({
         <button
           type="button"
           aria-pressed={collisionEnabled}
-          disabled={profile !== "top-down"}
-          title={
-            profile === "top-down"
-              ? "Show top-down collision blockers"
-              : "Available for top-down scenes"
-          }
+          title="Inspect scene collision"
           onClick={toggleCollision}
         >
           Collision overlay
@@ -306,11 +301,13 @@ export function SceneViewport({
               {coordinates} ·{" "}
               {blocker?.override
                 ? `${blocker.blocked ? "Blocked" : "Open"} · Override · ${collisionOverrideKinds[blocker.override]}`
-                : blocker?.terrain
-                  ? `Blocked · Terrain · ${terrainKinds[blocker.terrain]}`
-                  : blocker?.actor
-                    ? "Blocked"
-                    : "Open · No terrain blocker"}
+                : blocker?.terrain === "one-way"
+                  ? "Landing only · Terrain · One-way platform"
+                  : blocker?.terrain
+                    ? `Blocked · Terrain · ${terrainKinds[blocker.terrain]}`
+                    : blocker?.actor
+                      ? "Blocked"
+                      : "Open · No terrain blocker"}
               {blocker?.override ? (
                 <span className="collision-source" title={underlying}>
                   {" "}

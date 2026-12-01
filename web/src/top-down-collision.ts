@@ -1,23 +1,9 @@
-import type { Blockout, CollisionOverrideKind, TerrainKind } from "./blockout-model.js";
+import type { Blockout } from "./blockout-model.js";
 import type { Actor } from "./model.js";
 import { pixelsPerTile } from "./project-constants.js";
+import { indexCollisionTerrain, type SceneCollision } from "./terrain-collision.js";
 
 type CollisionActor = Pick<Actor, "id" | "name" | "x" | "y" | "footprint">;
-type CollisionCell = {
-  blocked: boolean;
-  terrain?: TerrainKind;
-  actor?: CollisionActor;
-  override?: CollisionOverrideKind;
-};
-export type TopDownCollision = (
-  x: number,
-  y: number,
-  preview?: { terrain?: TerrainKind | null; override?: CollisionOverrideKind | null },
-) => CollisionCell | undefined;
-
-function topDownTerrainBlocker(terrain: TerrainKind | undefined) {
-  return terrain === "blocked" ? terrain : undefined;
-}
 
 export function resolveTopDownCollision(
   width: number,
@@ -25,15 +11,8 @@ export function resolveTopDownCollision(
   terrain: Blockout["terrain"],
   actors: readonly CollisionActor[],
   overrides?: Blockout["collisionOverrides"],
-): TopDownCollision {
-  const blocked = new Uint8Array(width * height);
-  for (const region of terrain) {
-    if (!topDownTerrainBlocker(region.kind)) continue;
-    for (let y = region.y; y < region.y + region.height; y++) {
-      const start = y * width + region.x;
-      blocked.fill(1, start, start + region.width);
-    }
-  }
+): SceneCollision {
+  const terrainAt = indexCollisionTerrain(width, height, terrain, "top-down");
   const overrideAt = overrides?.length ? new Uint8Array(width * height) : undefined;
   if (overrideAt && overrides) {
     for (const region of overrides) {
@@ -65,12 +44,7 @@ export function resolveTopDownCollision(
   return (x, y, preview) => {
     if (x < 0 || y < 0 || x >= width || y >= height) return;
     const index = y * width + x;
-    const terrain =
-      preview?.terrain === undefined
-        ? blocked[index]
-          ? "blocked"
-          : undefined
-        : topDownTerrainBlocker(preview.terrain ?? undefined);
+    const terrain = terrainAt(x, y, preview?.terrain);
     const actor = actorAt && physicalActors[actorAt[index] - 1];
     const savedOverride = overrideAt?.[index];
     const override =

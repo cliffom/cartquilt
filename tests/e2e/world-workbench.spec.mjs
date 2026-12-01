@@ -260,8 +260,8 @@ test("inspects draft terrain collision independently of artwork and reopens the 
   ).toBe(true);
 
   await page.getByRole("combobox", { name: "Movement profile" }).selectOption("platformer");
-  await expect(overlay).toBeDisabled();
-  await expect(collision).toHaveCount(0);
+  await expect(overlay).toHaveAttribute("aria-pressed", "true");
+  await expect(collision).toBeVisible();
   expect(await snapshot(page)).toEqual(saved);
 });
 
@@ -648,6 +648,105 @@ test("renders collision override previews above an opaque actor when zoomed and 
   expect(await sceneCellPixel(page, cell.x, cell.y)).toEqual(
     await starterLayerPixel(page, "floor"),
   );
+});
+
+test("inspects one-way platforms from the draft through undo, redo, and reopening", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openWorld(page, workspace, ({ scenes: [scene] }) => {
+    scene.blockout = {
+      profile: "top-down",
+      terrain: [{ kind: "blocked", x: 5, y: 2, width: 1, height: 1 }],
+      collisionOverrides: [{ kind: "open", x: 5, y: 2, width: 1, height: 1 }],
+    };
+  });
+  const original = (await snapshot(page)).project.scenes[0];
+  const open = page.getByRole("button", { name: "Open scene", exact: true });
+  await open.click();
+  await expect(page.locator(".scene-desk h2")).toBeFocused();
+  await page.getByRole("button", { name: "Zoom in", exact: true }).click();
+  const profile = page.getByRole("combobox", { name: "Movement profile", exact: true });
+  const overlay = page.getByRole("button", { name: "Collision overlay", exact: true });
+  const collision = page.getByRole("status", { name: "Cell collision", exact: true });
+  const override = page.getByLabel("Collision override", { exact: true });
+  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  const redo = page.getByRole("button", { name: "Redo", exact: true });
+  const saveBlockout = page.getByRole("button", { name: "Save blockout", exact: true });
+  const oneWay = "Landing only · Terrain · One-way platform";
+  const openTile = "Open · No terrain blocker";
+  const blocked = "Blocked · Terrain · Blocked / solid ground";
+  const inspect = async (x, description) => {
+    const point = await tilePoint(page, x, 2);
+    await page.mouse.move(point.x, point.y);
+    await expect(collision).toHaveText(`Tile ${x}, 2 · ${description}`);
+  };
+
+  await overlay.press("Enter");
+  await expect(overlay).toBeFocused();
+  await inspect(5, "Open · Override · Force open Underlying · Terrain · Blocked / solid ground");
+  await profile.selectOption("platformer");
+  await expect(override).toBeDisabled();
+  await inspect(5, blocked);
+  await page.getByLabel("Terrain", { exact: true }).selectOption("one-way");
+  await stroke(page, 3, 2, 4, 2);
+  await expect(collision).toHaveText(`Tile 4, 2 · ${oneWay}`);
+  await page.mouse.up();
+  await inspect(3, oneWay);
+  await inspect(4, oneWay);
+  expect(
+    await page.locator(".scene-collision-layer canvas").evaluate((canvas) => {
+      const plane = canvas.closest(".blockout-plane");
+      const viewport = plane.parentElement;
+      const tile = plane.offsetWidth / 20;
+      return Array.from(
+        canvas
+          .getContext("2d")
+          .getImageData(3.5 * tile - viewport.scrollLeft, 2.1875 * tile - viewport.scrollTop, 1, 1)
+          .data,
+      );
+    }),
+  ).toEqual([139, 212, 250, 255]);
+
+  await undo.click();
+  await inspect(3, openTile);
+  await inspect(4, openTile);
+  await redo.click();
+  await inspect(3, oneWay);
+  await inspect(4, oneWay);
+  expect((await snapshot(page)).project.scenes[0]).toEqual(original);
+  await saveBlockout.click();
+  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  const saved = await snapshot(page);
+  expect(saved.project.scenes[0]).toEqual({
+    ...original,
+    blockout: {
+      ...original.blockout,
+      profile: "platformer",
+      terrain: [...original.blockout.terrain, { kind: "one-way", x: 3, y: 2, width: 2, height: 1 }],
+    },
+  });
+  await page.reload();
+  await open.click();
+  await page.getByRole("button", { name: "Zoom in", exact: true }).click();
+  await overlay.click();
+  await expect(profile).toHaveValue("platformer");
+  await inspect(3, oneWay);
+  await inspect(5, blocked);
+  expect(await snapshot(page)).toEqual(saved);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await overlay.focus();
+  await expect(overlay).toBeFocused();
+  await expect(overlay).toBeVisible();
+  expect(
+    await overlay.evaluate(
+      (node) =>
+        node.getBoundingClientRect().right <=
+        node.closest(".scene-desk").getBoundingClientRect().right,
+    ),
+  ).toBe(true);
 });
 
 test("creates a saved project and first scene from the workbench", async ({ page, workspace }) => {

@@ -208,3 +208,9 @@ Override strokes use the existing blockout draft, whole-stroke history, and revi
 Hiding the collision overlay returns the editor to the terrain tool. Tiled export includes saved override rectangles in the Blockout object layer with their mode in `cartquiltKind`.
 
 The collision overlay uses a viewport-sized canvas above actor artwork so opaque sprites leave collision marks visible. The editing canvas still receives pointer and keyboard input.
+
+### D27 · Platformer terrain contacts
+
+**Implemented for review · R5 fourth slice.** Solid terrain blocks a swept pixel rectangle at the first crossed face. A one-way platform blocks only a downward crossing of its top edge. An actor can touch the edge without intersecting the cell. The Canvas overlay uses the same terrain classification and draws one-way contacts as top-edge marks.
+
+Actor footprints and explicit overrides remain top-down rules for this slice. The project retains that data when switching profiles. Interactive controls, gravity, timing, and replay belong to R6.
