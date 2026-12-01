@@ -50,6 +50,8 @@ For agent-assisted authoring, use the bundled [Cartquilt blockout skill](docs/co
 
 Choose **Play** from the Scene header to try the working scene, including unsaved blockout and artwork. Open the included `examples/forest-path` project to try the platformer. Move with Left and Right or A and D, jump with Space, or use the on-screen controls. Jump through a one-way platform and land on it from above. **Restart** returns to the authored spawn, and **Return to editor** restores the Scene desk.
 
+With a controller that the browser recognizes as a standard gamepad, use the D-pad or left stick to move in either playtest mode. Press the bottom face button to jump in platformer mode. The matching on-screen controls light up as you play.
+
 ### Import artwork
 
 In the Scene desk, choose **Import PNG artwork**. Use **PNG tilesheet** for 8×8 cells, **PNG sprite** for a single image, or **GBC Atlas pack** for a PNG and its matching v1 `.atlas.json`. The form reports validation errors and imported assets become available in the tile and sprite pickers. Cartquilt preserves atlas animation metadata for future workflows. Existing loose PNGs in `assets/tiles/` and `assets/sprites/` also appear in the pickers.

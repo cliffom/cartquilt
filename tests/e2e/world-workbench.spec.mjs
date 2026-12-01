@@ -8476,6 +8476,138 @@ test.describe("Forest Path touch playtest", () => {
   });
 });
 
+async function mockStandardGamepad(page) {
+  await page.addInitScript(() => {
+    let gamepad = null;
+    navigator.getGamepads = () => [gamepad];
+    window.setPlaytestGamepad = ({ x = 0, y = 0, held = [], connected = true }) => {
+      gamepad = connected
+        ? {
+            index: 0,
+            id: "Test controller",
+            connected,
+            mapping: "standard",
+            axes: [x, y, 0, 0],
+            buttons: Array.from({ length: 17 }, (_, index) => ({
+              pressed: held.includes(index),
+              value: Number(held.includes(index)),
+              touched: held.includes(index),
+            })),
+          }
+        : null;
+    };
+  });
+  return (input) => page.evaluate((input) => window.setPlaytestGamepad(input), input);
+}
+
+function playtestPosition(player, axis) {
+  return player.evaluate(
+    (node, property) => Number(node.style.getPropertyValue(property)),
+    `--player-${axis}`,
+  );
+}
+
+function playtestPositionsAcrossFrames(player, axis) {
+  return player.evaluate(async (node, property) => {
+    const positions = new Set();
+    for (let frame = 0; frame < 8; frame++) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      positions.add(Number(node.style.getPropertyValue(property)));
+    }
+    return [...positions];
+  }, `--player-${axis}`);
+}
+
+test("uses a standard gamepad to move and jump in Forest Entryway and stops on disconnect", async ({
+  page,
+  workspace,
+}) => {
+  const setGamepad = await mockStandardGamepad(page);
+  await openWorld(page, workspace, undefined, "forest-path");
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  await sceneCommands(page).getByRole("button", { name: "Play", exact: true }).press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Playtest Forest Entryway" });
+  const player = dialog.getByRole("img", { name: "Player" });
+  const button = (name) => dialog.getByRole("button", { name, exact: true });
+  const left = button("Move left");
+  const right = button("Move right");
+  const jump = button("Jump");
+  const active = dialog.locator("[data-controller-pressed]");
+  const pollOptions = { intervals: [16, 32, 50] };
+  await expect(player).toHaveCSS("--player-y", "104");
+
+  await setGamepad({ x: 0.2 });
+  await expect(active).toHaveCount(0);
+  await expect(player).toHaveCSS("--player-x", "40");
+  await setGamepad({ x: 0.8 });
+  await expect(right).toHaveAttribute("data-controller-pressed", "true");
+  await expect(right).toHaveCSS("background-color", "rgb(196, 223, 160)");
+  await expect.poll(() => playtestPosition(player, "x"), pollOptions).toBeGreaterThan(43);
+  await setGamepad({ connected: false });
+  await expect(active).toHaveCount(0);
+  const stopped = await playtestPosition(player, "x");
+  expect(stopped).toBeLessThan(88);
+  expect(await playtestPositionsAcrossFrames(player, "x")).toEqual([stopped]);
+  await page.keyboard.press("ArrowLeft");
+  await expect.poll(() => playtestPosition(player, "x")).toBeLessThan(stopped);
+
+  await button("Restart").press("Enter");
+  await expect(player).toHaveCSS("--player-y", "104");
+  await setGamepad({ held: [14, 0], x: 0.8 });
+  await expect(left).toHaveAttribute("data-controller-pressed", "true");
+  await expect(jump).toHaveAttribute("data-controller-pressed", "true");
+  await expect(jump).toHaveCSS("background-color", "rgb(196, 223, 160)");
+  await expect(right).not.toHaveAttribute("data-controller-pressed");
+  await expect.poll(() => playtestPosition(player, "x"), pollOptions).toBeLessThan(38);
+  await expect.poll(() => playtestPosition(player, "y"), pollOptions).toBeLessThan(104);
+  await setGamepad({ held: [14] });
+  await expect(jump).not.toHaveAttribute("data-controller-pressed");
+  await expect(left).toHaveAttribute("data-controller-pressed", "true");
+  await setGamepad({});
+  await expect(active).toHaveCount(0);
+});
+
+test("uses the left stick and D-pad for top-down gamepad movement in Sluice Walk", async ({
+  page,
+  workspace,
+}) => {
+  const setGamepad = await mockStandardGamepad(page);
+  await openWorld(page, workspace, undefined, "lockkeepers-crossing");
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  await sceneCommands(page).getByRole("button", { name: "Play", exact: true }).press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Playtest Sluice Walk" });
+  const player = dialog.getByRole("img", { name: "Player" });
+  const up = dialog.getByRole("button", { name: "Move up", exact: true });
+  const down = dialog.getByRole("button", { name: "Move down", exact: true });
+  await expect(player).toHaveCSS("--player-y", "64");
+  await setGamepad({ x: 0.5, y: -0.9 });
+  await expect(up).toHaveAttribute("data-controller-pressed", "true");
+  await expect.poll(() => playtestPosition(player, "y")).toBeLessThan(64);
+  await expect(player).toHaveCSS("--player-x", "16");
+
+  const aboveSpawn = await playtestPosition(player, "y");
+  await setGamepad({ held: [13] });
+  await expect(down).toHaveAttribute("data-controller-pressed", "true");
+  await expect(up).not.toHaveAttribute("data-controller-pressed");
+  await expect.poll(() => playtestPosition(player, "y")).toBeGreaterThan(aboveSpawn);
+});
+
+test("jumps on Space press with a gameplay button focused", async ({ page, workspace }) => {
+  await openWorld(page, workspace, undefined, "forest-path");
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  await sceneCommands(page).getByRole("button", { name: "Play", exact: true }).press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Playtest Forest Entryway" });
+  const player = dialog.getByRole("img", { name: "Player" });
+  await expect(player).toHaveCSS("--player-y", "104");
+
+  await dialog.getByRole("button", { name: "Jump", exact: true }).focus();
+  await page.keyboard.down("Space");
+  await expect.poll(() => playtestPosition(player, "y")).toBeLessThan(104);
+  await expect.poll(() => playtestPositionsAcrossFrames(player, "y")).toEqual([80]);
+  await page.keyboard.up("Space");
+  expect(await playtestPositionsAcrossFrames(player, "y")).toEqual([80]);
+});
+
 test.describe("simultaneous platformer touch controls", () => {
   test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true });
 

@@ -496,6 +496,11 @@
   font-weight: 650;
 }
 .scene-playtest-controls button:active { border-color: var(--editor-leaf); }
+.scene-desk .scene-playtest-controls button[data-controller-pressed="true"] {
+  background: var(--editor-leaf);
+  border-color: var(--editor-leaf);
+  color: var(--editor-ink);
+}
 .scene-playtest-directions { display: grid; grid-template-columns: repeat(3, 44px); gap: 4px; margin: 0; padding: 0; border: 0; }
 .scene-playtest-directions button { height: 44px; display: grid; place-items: center; }
 .scene-playtest-directions [data-direction="up"] { grid-column: 2; }

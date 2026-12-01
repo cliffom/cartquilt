@@ -5,6 +5,7 @@ import { startPlaytest, type PlaytestSnapshot } from "../playtest.js";
 import { gbcViewportTiles, pixelsPerTile } from "../project-constants.js";
 import type { Traversal } from "../top-down-playtest.js";
 import { ticksPerSecond, type Direction } from "../top-down.js";
+import { readPlaytestGamepad, type PlaytestGamepadInput } from "./playtest-gamepad.js";
 import { SceneImage } from "./world-map.js";
 
 type Control = Direction | "jump";
@@ -33,6 +34,7 @@ const viewWidth = gbcViewportTiles.width * pixelsPerTile;
 const viewHeight = gbcViewportTiles.height * pixelsPerTile;
 const tickMs = 1000 / ticksPerSecond;
 const maxFrameGapMs = 250;
+const controllerDirection = Symbol();
 
 function camera(position: number, length: number, view: number) {
   if (length <= view) return (length - view) / 2;
@@ -59,13 +61,16 @@ export function ScenePlaytest({
   });
   const [traversal, setTraversal] = useState<Traversal>();
   const [paused, setPaused] = useState(false);
+  const [controllerInput, setControllerInput] = useState<PlaytestGamepadInput>();
   const dialog = useRef<HTMLDialogElement>(null);
   const viewport = useRef<HTMLElement>(null);
   const room = useRef<HTMLDivElement>(null);
   const player = useRef<HTMLSpanElement>(null);
   const returnButton = useRef<HTMLButtonElement>(null);
-  const held = useRef(new Map<string | number, Control>());
+  const held = useRef(new Map<string | number | symbol, Control>());
   const pending = useRef<PlatformerInput>({});
+  const controllerJumpPending = useRef(false);
+  const lastControllerInput = useRef<PlaytestGamepadInput>(undefined);
   const platformer = snapshot.scene.blockout.profile === "platformer";
   const scene = run?.scene ?? snapshot.scene;
   const width = scene.width * pixelsPerTile;
@@ -109,7 +114,10 @@ export function ScenePlaytest({
   );
 
   useLayoutEffect(() => {
-    if (!run || paused) return;
+    if (!run || paused) {
+      setControllerInput(undefined);
+      return;
+    }
     const input = held.current;
     function pause() {
       input.clear();
@@ -126,6 +134,24 @@ export function ScenePlaytest({
     let previous = performance.now();
     let remainder = 0;
     let frame = requestAnimationFrame(advance);
+    let firstPoll = true;
+    function pollController() {
+      const next = readPlaytestGamepad(platformer);
+      const last = lastControllerInput.current;
+      const changedController = next?.index !== last?.index || next?.id !== last?.id;
+      const changedDirection = changedController || next?.direction !== last?.direction;
+      if (firstPoll || changedDirection) {
+        input.delete(controllerDirection);
+        if (next?.direction) input.set(controllerDirection, next.direction);
+      }
+      if (changedController) controllerJumpPending.current = false;
+      if (next?.jump && (changedController || !last?.jump)) controllerJumpPending.current = true;
+      if (firstPoll || changedDirection || next?.jump !== last?.jump) {
+        lastControllerInput.current = next;
+        setControllerInput(next);
+      }
+      firstPoll = false;
+    }
     function advance(now: number) {
       const delta = now - previous;
       previous = now;
@@ -133,6 +159,7 @@ export function ScenePlaytest({
         pause();
         return;
       }
+      pollController();
       const directions = [...input.values()];
       const direction = directions.at(-1);
       if (run?.profile === "platformer") {
@@ -141,9 +168,10 @@ export function ScenePlaytest({
         while (remainder >= tickMs) {
           run.step({
             horizontal: pending.current.horizontal ?? horizontal,
-            jump: pending.current.jump,
+            jump: pending.current.jump || controllerJumpPending.current,
           });
           pending.current = {};
+          controllerJumpPending.current = false;
           remainder -= tickMs;
         }
         draw();
@@ -168,10 +196,11 @@ export function ScenePlaytest({
       cancelAnimationFrame(frame);
       input.clear();
       pending.current = {};
+      controllerJumpPending.current = false;
       window.removeEventListener("blur", pause);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [draw, editingAvailable, paused, run, step]);
+  }, [draw, editingAvailable, paused, platformer, run, step]);
 
   function move(direction: Control) {
     if (platformer) {
@@ -193,6 +222,11 @@ export function ScenePlaytest({
         type="button"
         aria-label={direction === "jump" ? "Jump" : `Move ${direction}`}
         data-direction={direction}
+        data-controller-pressed={
+          (direction === "jump"
+            ? controllerInput?.jump
+            : controllerInput?.direction === direction) || undefined
+        }
         disabled={paused}
         onPointerDown={(event) => {
           if (event.button !== 0) return;
@@ -237,7 +271,13 @@ export function ScenePlaytest({
         if (!run || event.ctrlKey || event.metaKey || event.altKey) return;
         let direction: Control | undefined = movementKeys.get(key);
         if (platformer) {
-          if (key === " " && !(event.target instanceof HTMLButtonElement)) direction = "jump";
+          const target = event.target;
+          if (
+            key === " " &&
+            (!(target instanceof HTMLButtonElement) || target.hasAttribute("data-direction"))
+          ) {
+            direction = "jump";
+          }
           if (direction === "up") direction = "jump";
           if (direction === "down") return;
         }
@@ -260,6 +300,7 @@ export function ScenePlaytest({
                 onClick={() => {
                   held.current.clear();
                   pending.current = {};
+                  controllerJumpPending.current = false;
                   run.restart();
                   setTraversal(undefined);
                   draw();
