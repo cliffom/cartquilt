@@ -119,6 +119,7 @@ export function WorldMap({
   const [, redraw] = useState(0);
   const { scenes } = w.snapshot.project;
   const camera = w.camera;
+  const fitLabel = "Fit all scenes in view";
   function fit() {
     if (!map.current || !scenes.length) return;
     const left = Math.min(...scenes.map((s) => s.world.x)),
@@ -192,9 +193,14 @@ export function WorldMap({
           <button type="button" onClick={() => zoom(1.25)} aria-label="Zoom in" title="Zoom in">
             <Plus size={15} aria-hidden="true" />
           </button>
-          <button type="button" onClick={fit}>
-            <Maximize size={14} aria-hidden="true" /> Fit world
-          </button>
+          <div className="world-fit-control">
+            <button type="button" onClick={fit} aria-label={fitLabel}>
+              <Maximize size={15} aria-hidden="true" />
+            </button>
+            <div className="world-fit-tooltip" role="tooltip">
+              {fitLabel}
+            </div>
+          </div>
         </fieldset>
       </div>
       <fieldset

@@ -389,7 +389,16 @@ export function WorldWorkbench() {
                           >
                             <Pencil size={15} aria-hidden="true" />
                           </button>
-                          <details className="world-title-menu" key={scene.id}>
+                          <details
+                            className="world-title-menu"
+                            key={scene.id}
+                            onKeyDown={(event) => {
+                              if (event.key !== "Escape" || !event.currentTarget.open) return;
+                              event.preventDefault();
+                              event.currentTarget.open = false;
+                              event.currentTarget.querySelector("summary")?.focus();
+                            }}
+                          >
                             <summary aria-label="Scene actions" title="Scene actions">
                               <Ellipsis size={16} aria-hidden="true" />
                             </summary>

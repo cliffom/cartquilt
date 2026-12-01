@@ -21,3 +21,5 @@ The Chromium workflow verifies Enter to create, card selection and reveal at the
 Drag a card to arrange the map. For keyboard placement, choose **Move on map** from Scene actions. The arrow keys preview placement, Enter saves once, and Escape restores the starting position. The service-backed test reopens the project after both drag and keyboard placement and checks that the connection records and unrelated scene data are intact.
 
 [Keyboard move mode at 1024 × 768](after-move-mode-1024x768.png) · [Keyboard move mode at 390 px](after-move-mode-390x844.png)
+
+[World toolbar and Scene actions at 1024 × 768](after-controls-1024x768.png) shows the Fit tooltip, the scene actions popover, and the quiet Switch project link in the shared header.

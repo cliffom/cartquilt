@@ -14,7 +14,6 @@
   --editor-active: #344634;
 }
 .real-world .project-name { flex: 1; }
-.project-switch { color: var(--muted); white-space: nowrap; }
 .project-recents { list-style: none; display: grid; gap: 4px; padding: 0; }
 .project-recents li { display: flex; gap: 4px; }
 .project-recents li > button:first-child { flex: 1; text-align: left; overflow-wrap: anywhere; }
@@ -108,7 +107,25 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   border-inline-start: 1px solid var(--editor-edge);
   padding-inline-start: 14px;
 }
-.project-workspace .project-switch { font-size: 12px; color: var(--editor-muted); }
+.project-workspace .project-switch {
+  flex: none;
+  padding: 5px 8px;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--editor-muted);
+  font-size: 12px;
+  line-height: 1.5;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.project-workspace .project-switch:hover {
+  background: var(--editor-raised);
+  color: var(--editor-text);
+}
+.project-workspace .project-switch:focus-visible {
+  outline: 2px solid var(--editor-text);
+  outline-offset: 2px;
+}
 .world-desk {
   grid-template-columns: minmax(160px, 15%) minmax(0, 1fr) clamp(226px, 21vw, 302px);
   color: var(--editor-text);
@@ -168,8 +185,25 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   align-items: center;
   gap: 4px;
 }
-.world-view-controls button { min-height: 30px; padding: 4px 7px; border-color: var(--editor-edge); }
+.world-view-controls button { width: 30px; height: 30px; justify-content: center; padding: 0; border-color: var(--editor-edge); }
 .world-view-controls span { min-width: 5ch; text-align: center; font: 11px var(--mono); color: var(--editor-muted); }
+.world-fit-control { position: relative; display: flex; }
+.world-fit-tooltip {
+  display: none;
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-end: 0;
+  z-index: 3;
+  padding: 5px 8px;
+  border: 1px solid var(--editor-edge);
+  border-radius: 4px;
+  background: var(--editor-panel);
+  color: var(--editor-text);
+  white-space: nowrap;
+  font-size: 12px;
+}
+.world-fit-control:hover .world-fit-tooltip,
+.world-fit-control button:focus-visible + .world-fit-tooltip { display: block; }
 .world-desk .real-world-map {
   background-color: var(--editor-ink);
   background-image: radial-gradient(var(--editor-edge) 1px, transparent 1px);
@@ -305,11 +339,15 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 .world-title-menu-items button {
   display: flex;
   width: 100%;
+  border: 0;
+  color: var(--editor-text);
   align-items: center;
   gap: 6px;
   padding: 6px 8px;
   white-space: nowrap;
 }
+.world-title-menu-items button:hover { background: var(--editor-active); }
+.world-title-menu-items button:focus-visible { outline-offset: -2px; }
 .world-title-menu-items .world-danger:hover { background: #3a3031; }
 .world-move-hint {
   position: absolute;

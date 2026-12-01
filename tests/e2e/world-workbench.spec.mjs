@@ -39,6 +39,26 @@ for (const [width, height] of [
   }) => {
     await page.setViewportSize({ width, height });
     await openWorld(page, workspace, undefined, "lockkeepers-crossing");
+    const header = page.locator(".app-header");
+    const projectName = header.locator(".project-name");
+    const switchProject = header.getByRole("link", { name: "Switch project", exact: true });
+    async function expectHeaderFits() {
+      await expect(switchProject).toBeInViewport();
+      for (const item of [header, projectName]) {
+        expect(
+          await item.evaluate((element) => element.scrollWidth - element.clientWidth),
+        ).toBeLessThanOrEqual(1);
+      }
+    }
+    if (width === 390) {
+      await expectHeaderFits();
+      await page.getByRole("button", { name: "New scene", exact: true }).focus();
+      await page.keyboard.press("Shift+Tab");
+      await expect(switchProject).toBeFocused();
+      await expect(switchProject).toHaveCSS("outline-style", "solid");
+      await expect(switchProject).toHaveCSS("text-decoration-line", "none");
+      await expect(switchProject).toHaveAttribute("href", "/?open");
+    }
     const map = page.getByLabel("World map canvas");
     const card = map.getByRole("button", { name: "Sluice Walk", exact: true });
     await page
@@ -65,6 +85,7 @@ for (const [width, height] of [
     if (width === 390) await card.press("Enter");
     else await open.click();
     await expect(page.getByRole("heading", { name: "Sluice Walk", exact: true })).toBeFocused();
+    if (width === 390) await expectHeaderFits();
     const canvas = page.getByLabel("Blockout canvas", { exact: true });
     const fit = page.getByRole("button", { name: "Fit scene", exact: true });
     await fit.click();
@@ -1090,6 +1111,14 @@ test("persists pointer and keyboard card moves without changing connections", as
   await page.reload();
   await expectCardPosition(willow, expected);
   await willow.click();
+  const actions = page.getByLabel("Scene actions", { exact: true });
+  await actions.press("Enter");
+  const move = page.getByRole("button", { name: "Move on map", exact: true });
+  await page.keyboard.press("Tab");
+  await expect(move).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(actions).toBeFocused();
+  await expect(move).toBeHidden();
   const hint = page.getByText("Arrow keys to move · Enter to apply · Esc to cancel");
   const writes = [];
   page.on("request", (request) => {
@@ -1100,6 +1129,7 @@ test("persists pointer and keyboard card moves without changing connections", as
   const moved = { x: expected.x + 32, y: expected.y - 16 };
   const nudge = async () => {
     await moveOnMap(page);
+    await expect(move).toBeHidden();
     await expect(willow).toBeFocused();
     await expect(hint).toBeVisible();
     await expect(willow).toHaveAccessibleDescription(await hint.textContent());
@@ -1196,6 +1226,40 @@ test("arranges real scenes and reopens named connections by stable ID", async ({
   await expect(loom).toBeFocused();
   await expect(loom).toHaveAttribute("aria-pressed", "true");
   await expect(map.locator(".world-plane")).toHaveAttribute("style", transform);
+  const fit = page.getByRole("button", { name: "Fit all scenes in view", exact: true });
+  const tooltip = page.getByRole("tooltip");
+  const zoomIn = page.getByRole("button", { name: "Zoom in", exact: true });
+  const clipped = () =>
+    map.evaluate((node) => {
+      const view = node.getBoundingClientRect();
+      return Array.from(node.querySelectorAll(".map-card")).filter((card) => {
+        const bounds = card.getBoundingClientRect();
+        return (
+          bounds.left < view.left ||
+          bounds.right > view.right ||
+          bounds.top < view.top ||
+          bounds.bottom > view.bottom
+        );
+      }).length;
+    });
+  await fit.hover();
+  await expect(tooltip).toHaveText("Fit all scenes in view");
+  await expect(tooltip).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect(tooltip).toBeHidden();
+  for (let i = 0; i < 6; i++) await loom.press("ArrowLeft");
+  await expect.poll(clipped).toBeGreaterThan(0);
+  await zoomIn.focus();
+  await page.keyboard.press("Tab");
+  await expect(fit).toBeFocused();
+  await expect(tooltip).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect.poll(clipped).toBe(0);
+  await zoomIn.click();
+  await expect.poll(clipped).toBeGreaterThan(0);
+  await fit.click();
+  await expect.poll(clipped).toBe(0);
+
   await page.getByRole("button", { name: "Add entrance", exact: true }).click();
   await dialog.getByLabel("Name", { exact: true }).fill("West door");
   await save(dialog);
