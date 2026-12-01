@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -37,5 +37,20 @@ export const test = base.extend({
     }
   },
 });
+
+export async function openWorld(page, workspace, prepareProject, example = "threadvale") {
+  const path = join(workspace.folder, example);
+  await cp(join(root, "examples", example), path, { recursive: true });
+  if (prepareProject) {
+    const manifest = join(path, "project.json");
+    const project = JSON.parse(await readFile(manifest, "utf8"));
+    prepareProject(project);
+    await writeFile(manifest, JSON.stringify(project));
+  }
+  await page.goto(`${workspace.origin}/`);
+  await page.getByLabel("Project folder or JSON file").fill(path);
+  await page.getByRole("button", { name: "Open project", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "World map", exact: true })).toBeVisible();
+}
 
 export { expect };

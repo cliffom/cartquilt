@@ -9,6 +9,7 @@ export function useTouchButtonAction(allowSecondaryTouch = false) {
     x: number;
     y: number;
   }>(undefined);
+  const touchClickTarget = useRef<HTMLButtonElement>(undefined);
 
   return function buttonAction(
     action: () => void,
@@ -18,7 +19,9 @@ export function useTouchButtonAction(allowSecondaryTouch = false) {
   > {
     return {
       onPointerDown(event) {
-        if (event.pointerType !== "touch" || (!event.isPrimary && !allowSecondaryTouch)) return;
+        const touch = event.pointerType === "touch";
+        touchClickTarget.current = touch ? event.currentTarget : undefined;
+        if (!touch || (!event.isPrimary && !allowSecondaryTouch)) return;
         touchButtonPress.current = {
           id: event.pointerId,
           button: event.currentTarget,
@@ -53,13 +56,16 @@ export function useTouchButtonAction(allowSecondaryTouch = false) {
         if (touchButtonPress.current?.id === event.pointerId) touchButtonPress.current = undefined;
       },
       onClick(event) {
-        // The touch release already handles taps, including ones that never generate a click.
+        // WebKit can report the click after touch release as a mouse click without a mouse pointerdown.
         if (
           event.detail &&
-          event.nativeEvent instanceof PointerEvent &&
-          event.nativeEvent.pointerType === "touch"
-        )
+          (touchClickTarget.current === event.currentTarget ||
+            (event.nativeEvent instanceof PointerEvent &&
+              event.nativeEvent.pointerType === "touch"))
+        ) {
+          touchClickTarget.current = undefined;
           return;
+        }
         action();
       },
     };

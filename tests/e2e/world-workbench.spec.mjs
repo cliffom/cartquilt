@@ -2,24 +2,8 @@ import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import { unzipSync } from "fflate";
-import { expect, test } from "./fixtures.mjs";
+import { expect, openWorld, test } from "./fixtures.mjs";
 
-async function openWorld(page, workspace, prepareProject, example = "threadvale") {
-  const path = join(workspace.folder, example);
-  await cp(fileURLToPath(new URL(`../../examples/${example}`, import.meta.url)), path, {
-    recursive: true,
-  });
-  if (prepareProject) {
-    const manifest = join(path, "project.json");
-    const project = JSON.parse(await readFile(manifest, "utf8"));
-    prepareProject(project);
-    await writeFile(manifest, JSON.stringify(project));
-  }
-  await page.goto(`${workspace.origin}/`);
-  await page.getByLabel("Project folder or JSON file").fill(path);
-  await page.getByRole("button", { name: "Open project", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "World map", exact: true })).toBeVisible();
-}
 function projectURL(page) {
   const url = new URL(page.url());
   return new URL(url.pathname.match(/^\/projects\/[^/]+\//)?.[0] ?? "/", url);
@@ -9001,7 +8985,7 @@ test.describe("simultaneous platformer touch controls", () => {
     await expect(timer).toHaveAttribute("data-ticks", duration);
     expect(await playtestPosition(player, "x")).toBe(stoppedX);
 
-    await button("Record").press("Enter");
+    await button("Record").click();
     await expect
       .poll(async () => Number(await timer.getAttribute("data-ticks")))
       .toBeGreaterThan(0);
