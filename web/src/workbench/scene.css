@@ -491,7 +491,7 @@
   flex-direction: column;
 }
 .scene-playtest-run-status { font-weight: 650; }
-.scene-playtest-run[data-mode="recording"] :is(.scene-playtest-run-status, .scene-playtest-stop) { color: var(--draft); }
+.scene-playtest-run[data-mode="recording"] .scene-playtest-run-status { color: var(--draft); }
 .scene-playtest-run[data-mode="complete"] :is(.scene-playtest-run-status, .scene-playtest-replay-again) {
   color: var(--editor-leaf);
 }
@@ -521,6 +521,7 @@
   background: linear-gradient(var(--editor-edge), var(--editor-edge)) left center / 1px 20px no-repeat;
 }
 .scene-playtest-run-actions button { font-size: 12px; font-weight: 600; }
+.scene-playtest-run-actions svg { flex: none; }
 .scene-playtest-run-actions .lucide-circle { color: var(--editor-muted); }
 .scene-playtest-viewport {
   width: calc(var(--view-width) * var(--play-pixel));

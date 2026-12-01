@@ -509,7 +509,6 @@ export function ScenePlaytest({
               <div className="scene-playtest-run-actions">
                 <button
                   type="button"
-                  className={mode === "recording" ? "scene-playtest-stop" : undefined}
                   ref={mode === "complete" ? playLiveButton : undefined}
                   disabled={mode === "replaying"}
                   {...recordingAction(() => {
@@ -532,7 +531,7 @@ export function ScenePlaytest({
                     "Play live"
                   ) : mode === "recording" ? (
                     <>
-                      <Square size={9} fill="currentColor" strokeWidth={0} aria-hidden="true" />
+                      <Square size={16} fill="currentColor" strokeWidth={0} aria-hidden="true" />
                       Stop recording
                     </>
                   ) : (
