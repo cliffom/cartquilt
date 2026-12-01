@@ -449,7 +449,10 @@
   color: var(--editor-text);
 }
 .scene-playtest header { gap: 12px; }
-.scene-playtest header button { flex: none; border-color: var(--editor-edge); }
+.scene-playtest header h2 { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.scene-playtest-actions { display: flex; flex: none; align-items: center; gap: 6px; }
+.scene-playtest-actions button { min-height: 44px; border-color: var(--editor-edge); white-space: nowrap; }
+.scene-playtest-actions button:first-child:not(:last-child) { min-width: 68px; }
 .scene-playtest-viewport {
   width: calc(var(--view-width) * var(--play-pixel));
   height: calc(var(--view-height) * var(--play-pixel));
@@ -478,13 +481,25 @@
 .scene-playtest-controls { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
 .scene-playtest-route:not(:empty) { margin-top: 8px; color: var(--editor-text); overflow-wrap: anywhere; }
 .scene-playtest-controls p { flex: 1; margin: 0; color: var(--editor-muted); }
-.scene-playtest-controls .world-actions { flex-wrap: nowrap; }
-.scene-playtest-controls button, .scene-playtest header button { min-height: 36px; }
+.scene-playtest-controls button { border-color: var(--editor-edge); touch-action: none; user-select: none; }
+.scene-playtest-controls[data-platformer] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.scene-playtest-controls[data-platformer] p { text-align: center; }
+.scene-playtest-controls[data-platformer] .scene-playtest-directions { display: flex; gap: 8px; }
+.scene-playtest-controls[data-platformer] button { height: 60px; min-width: 64px; }
+.scene-playtest-controls button[data-direction="jump"] {
+  min-width: 76px;
+  background: var(--editor-active);
+  color: var(--editor-leaf);
+  font-weight: 650;
+}
+.scene-playtest-controls button:active { border-color: var(--editor-leaf); }
 .scene-playtest-directions { display: grid; grid-template-columns: repeat(3, 44px); gap: 4px; margin: 0; padding: 0; border: 0; }
-.scene-playtest-directions button { height: 44px; justify-content: center; border-color: var(--editor-edge); touch-action: none; user-select: none; }
+.scene-playtest-directions button { height: 44px; display: grid; place-items: center; }
 .scene-playtest-directions [data-direction="up"] { grid-column: 2; }
 .scene-playtest-directions [data-direction="left"] { grid-column: 1; }
-.scene-playtest-directions [data-direction="jump"] { padding-inline: 4px; }
 @media (max-height: 810px) {
   .scene-desk .scene-playtest { --play-pixel: 3px; }
 }

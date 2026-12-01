@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, type LucideIcon } from "lucide-react";
 import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import type { PlatformerInput } from "../platformer.js";
 import { startPlaytest, type PlaytestSnapshot } from "../playtest.js";
@@ -25,7 +25,10 @@ const directions = [
   ["down", ArrowDown],
   ["right", ArrowRight],
 ] as const;
-const platformerControls = [["left", ArrowLeft], ["right", ArrowRight], ["jump"]] as const;
+const platformerDirections = [
+  ["left", ArrowLeft],
+  ["right", ArrowRight],
+] as const;
 const viewWidth = gbcViewportTiles.width * pixelsPerTile;
 const viewHeight = gbcViewportTiles.height * pixelsPerTile;
 const tickMs = 1000 / ticksPerSecond;
@@ -183,6 +186,31 @@ export function ScenePlaytest({
     move(direction);
   }
 
+  function controlButton(direction: Control, Icon?: LucideIcon) {
+    return (
+      <button
+        key={direction}
+        type="button"
+        aria-label={direction === "jump" ? "Jump" : `Move ${direction}`}
+        data-direction={direction}
+        disabled={paused}
+        onPointerDown={(event) => {
+          if (event.button !== 0) return;
+          event.currentTarget.setPointerCapture(event.pointerId);
+          beginMove(event.pointerId, direction);
+        }}
+        onPointerUp={(event) => held.current.delete(event.pointerId)}
+        onPointerCancel={(event) => held.current.delete(event.pointerId)}
+        onLostPointerCapture={(event) => held.current.delete(event.pointerId)}
+        onClick={(event) => {
+          if (!event.detail) move(direction);
+        }}
+      >
+        {Icon ? <Icon size={platformer ? 22 : 18} aria-hidden="true" /> : "Jump"}
+      </button>
+    );
+  }
+
   function finish(openBlockout = false) {
     dialog.current?.close();
     close(openBlockout);
@@ -221,9 +249,32 @@ export function ScenePlaytest({
     >
       <header>
         <h2>{scene.name}</h2>
-        <button ref={returnButton} type="button" onClick={() => finish()}>
-          Return to editor
-        </button>
+        <div className="scene-playtest-actions">
+          {run && (
+            <>
+              <button type="button" onClick={() => setPaused(!paused)}>
+                {paused ? "Resume" : "Pause"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  held.current.clear();
+                  pending.current = {};
+                  run.restart();
+                  setTraversal(undefined);
+                  draw();
+                  setPaused(false);
+                  viewport.current?.focus();
+                }}
+              >
+                Restart
+              </button>
+            </>
+          )}
+          <button ref={returnButton} type="button" onClick={() => finish()}>
+            Return to editor
+          </button>
+        </div>
       </header>
       {run ? (
         <>
@@ -242,51 +293,16 @@ export function ScenePlaytest({
               <span className="scene-playtest-player" ref={player} role="img" aria-label="Player" />
             </div>
           </section>
-          <div className="scene-playtest-controls">
+          <div className="scene-playtest-controls" data-platformer={platformer || undefined}>
             <fieldset className="scene-playtest-directions" aria-label="Movement">
-              {(platformer ? platformerControls : directions).map(([direction, Icon]) => (
-                <button
-                  key={direction}
-                  type="button"
-                  aria-label={direction === "jump" ? "Jump" : `Move ${direction}`}
-                  data-direction={direction}
-                  disabled={paused}
-                  onPointerDown={(event) => {
-                    if (event.button !== 0) return;
-                    event.currentTarget.setPointerCapture(event.pointerId);
-                    beginMove(event.pointerId, direction);
-                  }}
-                  onLostPointerCapture={(event) => held.current.delete(event.pointerId)}
-                  onClick={(event) => {
-                    if (!event.detail) move(direction);
-                  }}
-                >
-                  {Icon ? <Icon size={18} aria-hidden="true" /> : "Jump"}
-                </button>
-              ))}
+              {(platformer ? platformerDirections : directions).map(([direction, Icon]) =>
+                controlButton(direction, Icon),
+              )}
             </fieldset>
             <p>
               {platformer ? "←/→ or A/D to move · Space to jump" : "Arrow keys or WASD to move"}
             </p>
-            <div className="world-actions">
-              <button type="button" onClick={() => setPaused(!paused)}>
-                {paused ? "Resume" : "Pause"}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  held.current.clear();
-                  pending.current = {};
-                  run.restart();
-                  setTraversal(undefined);
-                  draw();
-                  setPaused(false);
-                  viewport.current?.focus();
-                }}
-              >
-                Restart
-              </button>
-            </div>
+            {platformer && controlButton("jump")}
           </div>
           <div className="scene-playtest-route" role="status">
             {traversal?.message}

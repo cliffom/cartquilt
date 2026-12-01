@@ -8312,11 +8312,48 @@ test("follows a chained playtest route using the final room's unsaved collision 
   expect(await snapshot(page)).toEqual(saved);
 });
 
+async function expectPlatformerControlsToFit(dialog) {
+  const view = dialog.getByRole("region", { name: "Playtest view" });
+  const header = dialog.locator("header");
+  const left = dialog.getByRole("button", { name: "Move left", exact: true });
+  const right = dialog.getByRole("button", { name: "Move right", exact: true });
+  const jump = dialog.getByRole("button", { name: "Jump", exact: true });
+  await expect(dialog).toBeInViewport({ ratio: 1 });
+  await expect(view).toBeInViewport({ ratio: 1 });
+  await expect(header.getByRole("button")).toHaveText(["Pause", "Restart", "Return to editor"]);
+  await expect(dialog.getByText("←/→ or A/D to move · Space to jump")).toBeVisible();
+  for (const button of [...(await header.getByRole("button").all()), left, right, jump]) {
+    await expect(button).toBeInViewport({ ratio: 1 });
+    expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  }
+
+  const stage = await view.boundingBox();
+  const leftBounds = await left.boundingBox();
+  const rightBounds = await right.boundingBox();
+  const jumpBounds = await jump.boundingBox();
+  expect(leftBounds.x).toBe(stage.x);
+  expect(leftBounds.x + leftBounds.width).toBeLessThan(rightBounds.x);
+  expect(rightBounds.x + rightBounds.width).toBeLessThan(stage.x + stage.width / 2);
+  expect(jumpBounds.x + jumpBounds.width).toBe(stage.x + stage.width);
+  expect(jumpBounds.y).toBe(leftBounds.y);
+  expect(jumpBounds.y).toBeGreaterThan(stage.y + stage.height);
+  for (const bounds of [leftBounds, rightBounds, jumpBounds]) {
+    expect(bounds.width).toBeGreaterThanOrEqual(60);
+    expect(bounds.height).toBeGreaterThanOrEqual(60);
+  }
+  expect(
+    await dialog.evaluate((node) => [
+      node.scrollWidth - node.clientWidth,
+      node.scrollHeight - node.clientHeight,
+    ]),
+  ).toEqual([0, 0]);
+}
+
 test("plays Forest Path with solid ground, walls, and one-way landings", async ({
   page,
   workspace,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize({ width: 1280, height: 720 });
   await openWorld(page, workspace, undefined, "forest-path");
   const saved = await snapshot(page);
   const button = (name) => page.getByRole("button", { name, exact: true });
@@ -8329,6 +8366,7 @@ test("plays Forest Path with solid ground, walls, and one-way landings", async (
 
   await play.press("Enter");
   await expect(viewport).toBeFocused();
+  await expectPlatformerControlsToFit(dialog);
   await expect(dialog.locator('[data-terrain="one-way"]').first()).toBeVisible();
   await expect(player).toHaveCSS("--player-x", "40");
   // The spawn starts below the branch. With no input the player falls to solid ground.
@@ -8356,12 +8394,18 @@ test("plays Forest Path with solid ground, walls, and one-way landings", async (
   await expect(dialog.getByRole("button", { name: "Resume", exact: true })).toBeVisible();
   await page.keyboard.press("ArrowLeft");
   await expect(player).toHaveCSS("--player-x", "88");
+  await dialog.getByRole("button", { name: "Resume", exact: true }).press("Space");
+  await expect(dialog.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+  await page.keyboard.press("ArrowLeft");
+  await expect
+    .poll(() => player.evaluate((node) => Number(node.style.getPropertyValue("--player-x"))))
+    .toBeLessThan(88);
 
-  await dialog.getByRole("button", { name: "Restart", exact: true }).click();
+  await dialog.getByRole("button", { name: "Restart", exact: true }).press("Enter");
   await expect(player).toHaveCSS("--player-x", "40");
   await expect(player).toHaveCSS("--player-y", "104");
   await expect(viewport).toBeFocused();
-  await dialog.getByRole("button", { name: "Return to editor", exact: true }).click();
+  await dialog.getByRole("button", { name: "Return to editor", exact: true }).press("Enter");
   await expect(play).toBeFocused();
   await expect(page).toHaveURL(editorURL);
   const draftWall = await tilePoint(page, 10, 13, 24);
@@ -8429,5 +8473,81 @@ test.describe("Forest Path touch playtest", () => {
     await dialog.getByRole("button", { name: "Return to editor", exact: true }).tap();
     await expect(dialog).toBeHidden();
     await expect(play).toBeFocused();
+  });
+});
+
+test.describe("simultaneous platformer touch controls", () => {
+  test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true });
+
+  test("holds either direction across a second-finger jump and stops on release or cancellation", async ({
+    page,
+    workspace,
+  }) => {
+    await openWorld(page, workspace, undefined, "forest-path");
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    await button("Open scene").tap();
+    await button("Play").tap();
+    const dialog = page.getByRole("dialog", { name: "Playtest Forest Entryway" });
+    const player = dialog.getByRole("img", { name: "Player" });
+    await expectPlatformerControlsToFit(dialog);
+
+    await button("Pause").tap();
+    await expect(button("Move right")).toBeDisabled();
+    await expect(button("Jump")).toBeDisabled();
+    await button("Resume").tap();
+    await expect(button("Move right")).toBeEnabled();
+    const client = await page.context().newCDPSession(page);
+    const touch = (type, touchPoints) =>
+      client.send("Input.dispatchTouchEvent", { type, touchPoints });
+    const center = async (name, id) => {
+      const { x, y, width, height } = await button(name).boundingBox();
+      return { id, x: x + width / 2, y: y + height / 2 };
+    };
+    const position = (axis) =>
+      player.evaluate(
+        (node, property) => Number(node.style.getPropertyValue(property)),
+        `--player-${axis}`,
+      );
+    const pollOptions = { intervals: [16, 32, 50] };
+    const jump = await center("Jump", 2);
+    for (const [direction, sign] of [
+      ["right", 1],
+      ["left", -1],
+    ]) {
+      await button("Restart").tap();
+      await expect(player).toHaveCSS("--player-x", "40");
+      await expect(player).toHaveCSS("--player-y", "104");
+
+      const movement = await center(`Move ${direction}`, 1);
+      await touch("touchStart", [movement]);
+      await expect
+        .poll(async () => sign * ((await position("x")) - 40), pollOptions)
+        .toBeGreaterThan(2);
+      await touch("touchStart", [movement, jump]);
+      // Release only the Jump contact. The other finger is still on the direction button.
+      await touch("touchEnd", [jump]);
+      const afterJumpRelease = await position("x");
+      await expect.poll(() => position("y"), pollOptions).toBeLessThan(104);
+      await expect
+        .poll(async () => sign * ((await position("x")) - afterJumpRelease), pollOptions)
+        .toBeGreaterThan(2);
+
+      if (direction === "right") await touch("touchEnd", [movement]);
+      else await touch("touchCancel", []);
+      const afterMovementRelease = await position("x");
+      expect(afterMovementRelease).toBeGreaterThan(0);
+      expect(afterMovementRelease).toBeLessThan(88);
+      await player.evaluate(async () => {
+        for (let frame = 0; frame < 8; frame++) {
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+        }
+      });
+      expect(await position("x")).toBe(afterMovementRelease);
+    }
+    await client.detach();
+
+    await button("Return to editor").tap();
+    await expect(dialog).toBeHidden();
+    await expect(button("Play")).toBeFocused();
   });
 });
