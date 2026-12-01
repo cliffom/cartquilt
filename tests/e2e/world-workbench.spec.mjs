@@ -8327,6 +8327,17 @@ test("follows a chained playtest route using the final room's unsaved collision 
   expect(await snapshot(page)).toEqual(saved);
 });
 
+async function expectPlaytestToFit(dialog) {
+  await expect(dialog).toBeInViewport({ ratio: 1 });
+  await expect(dialog.getByRole("region", { name: "Playtest view" })).toBeInViewport({ ratio: 1 });
+  expect(
+    await dialog.evaluate((node) => [
+      node.scrollWidth - node.clientWidth,
+      node.scrollHeight - node.clientHeight,
+    ]),
+  ).toEqual([0, 0]);
+}
+
 async function expectGbcControlsToFit(dialog, platformer) {
   const view = dialog.getByRole("region", { name: "Playtest view" });
   const header = dialog.locator("header");
@@ -8341,29 +8352,33 @@ async function expectGbcControlsToFit(dialog, platformer) {
   const select = dialog.getByRole("button", { name: "Select", exact: true });
   const start = dialog.getByRole("button", { name: "Start (Pause)", exact: true });
   const controls = dialog.getByRole("button", { name: "Keyboard shortcuts", exact: true });
-  const runActions = dialog.getByRole("region", { name: "Run", exact: true }).getByRole("button");
-  await expect(dialog).toBeInViewport({ ratio: 1 });
-  await expect(view).toBeInViewport({ ratio: 1 });
-  const playback = header.getByRole("group", { name: "Playback" });
+  const run = dialog.getByRole("region", { name: "Run", exact: true });
+  const runActions = run.locator(".scene-playtest-run-actions").getByRole("button");
+  await expectPlaytestToFit(dialog);
+  const playback = run.getByRole("group", { name: "Playback" });
   await expect(playback.getByRole("button")).toHaveText(["", ""]);
   await expect(playback.getByRole("button").first()).toHaveAccessibleName("Pause");
   await expect(playback.getByRole("button").last()).toHaveAccessibleName("Restart");
   const returnButton = header.getByRole("button", { name: "Return to editor", exact: true });
-  await expect(header.getByRole("button").last()).toHaveAccessibleName("Return to editor");
+  await expect(header.getByRole("button")).toHaveText(["Return to editor"]);
+  await expect(returnButton.locator("svg.lucide-arrow-left")).toBeVisible();
+  await expect(returnButton).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   const playbackBounds = await playback.boundingBox();
-  expect((await returnButton.boundingBox()).x).toBeGreaterThan(
-    playbackBounds.x + playbackBounds.width,
-  );
+  const headerBounds = await header.boundingBox();
+  expect(playbackBounds.y).toBeGreaterThanOrEqual(headerBounds.y + headerBounds.height);
   await expect(controls).toHaveAttribute("aria-expanded", "false");
   await expect(runActions).toHaveText(["Record", "Replay"]);
   await expect(faces.getByRole("button")).toHaveText(["B", "A"]);
   await expect(b).toBeDisabled();
   await expect(select).toBeDisabled();
-  const startBounds = await start.boundingBox();
-  expect((await select.boundingBox()).x).toBeLessThan(startBounds.x);
-  const shortcutLabel = await controls.locator("span").boundingBox();
-  expect(shortcutLabel.y - startBounds.y - startBounds.height).toBeGreaterThanOrEqual(14);
-  expect(shortcutLabel.height).toBeLessThan(32);
+  const [selectBounds, helpBounds, startBounds] = await Promise.all(
+    [select, controls, start].map((button) => button.boundingBox()),
+  );
+  await expect(controls.locator("svg.lucide-circle-question-mark")).toBeVisible();
+  expect(selectBounds.x + selectBounds.width).toBeLessThan(helpBounds.x);
+  expect(helpBounds.x + helpBounds.width).toBeLessThan(startBounds.x);
+  expect(helpBounds.y).toBe(selectBounds.y);
+  expect(helpBounds.y).toBe(startBounds.y);
   for (const [button, disabled] of [
     [up, platformer],
     [down, platformer],
@@ -8373,7 +8388,8 @@ async function expectGbcControlsToFit(dialog, platformer) {
     else await expect(button).toBeEnabled();
   }
   for (const button of [
-    ...(await header.getByRole("button").all()),
+    returnButton,
+    ...(await playback.getByRole("button").all()),
     up,
     left,
     right,
@@ -8397,7 +8413,12 @@ async function expectGbcControlsToFit(dialog, platformer) {
   const aBounds = await a.boundingBox();
   const bBounds = await b.boundingBox();
   const recordBounds = await runActions.first().boundingBox();
+  expect((await header.getByRole("heading").boundingBox()).x).toBe(stage.x);
+  expect((await run.locator(".scene-playtest-run-status").boundingBox()).x).toBe(stage.x);
+  expect(playbackBounds.x + playbackBounds.width).toBeLessThan(recordBounds.x);
+  expect(playbackBounds.y).toBe(recordBounds.y);
   expect(recordBounds.y + recordBounds.height).toBeLessThanOrEqual(stage.y);
+  await expect(run.getByRole("timer")).toHaveCSS("font-variant-numeric", "tabular-nums");
   expect(leftBounds.x).toBe(stage.x);
   expect(leftBounds.x + leftBounds.width).toBeLessThan(rightBounds.x);
   expect(rightBounds.x + rightBounds.width).toBeLessThan(stage.x + stage.width / 2);
@@ -8407,12 +8428,6 @@ async function expectGbcControlsToFit(dialog, platformer) {
   expect(bBounds.x).toBeGreaterThan(stage.x + stage.width / 2);
   expect(aBounds.x + aBounds.width).toBe(stage.x + stage.width);
   expect(aBounds.y).toBeGreaterThan(stage.y + stage.height);
-  expect(
-    await dialog.evaluate((node) => [
-      node.scrollWidth - node.clientWidth,
-      node.scrollHeight - node.clientHeight,
-    ]),
-  ).toEqual([0, 0]);
 }
 
 test("plays Forest Path with solid ground, walls, and one-way landings", async ({
@@ -8439,14 +8454,17 @@ test("plays Forest Path with solid ground, walls, and one-way landings", async (
   const pause = dialog.getByRole("button", { name: "Pause", exact: true });
   const resume = dialog.getByRole("button", { name: "Resume", exact: true });
   const restart = dialog.getByRole("button", { name: "Restart", exact: true });
+  await expect(pause).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await pause.hover();
+  await expect(pause).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(dialog.getByRole("tooltip", { name: "Pause", exact: true })).toBeVisible();
   await viewport.hover();
-  for (const name of ["Record", "Return to editor", "Restart"]) {
+  for (const name of ["Record", "Restart"]) {
     await page.keyboard.press("Shift+Tab");
     await expect(button(name)).toBeFocused();
   }
   await expect(dialog.getByRole("tooltip", { name: "Restart", exact: true })).toBeVisible();
+  await expect(restart).toHaveCSS("outline-style", "solid");
   await viewport.focus();
   await expect(dialog.locator('[data-terrain="one-way"]').first()).toBeVisible();
   await expect(player).toHaveCSS("--player-x", "40");
@@ -8977,29 +8995,21 @@ for (const [width, height] of [
     const button = (name) => dialog.getByRole("button", { name, exact: true });
     await expectGbcControlsToFit(dialog, true);
     await expect(run.getByText("Ready", { exact: true })).toBeVisible();
-    const layout = () =>
+    const layout = async () =>
       Promise.all([
         view.boundingBox(),
         dialog.getByRole("group", { name: "D-pad" }).boundingBox(),
         button("A").boundingBox(),
-        ...[time, run.locator(".scene-playtest-run-status")].map(async (item) => {
-          const { x, y } = await item.boundingBox();
-          return { x, y };
-        }),
-        run
-          .getByRole("button")
-          .last()
-          .boundingBox()
-          .then(({ x, y, width, height }) => ({
-            right: x + width,
-            y,
-            height,
-          })),
+        button("Keyboard shortcuts").boundingBox(),
+        ...(await run.getByRole("button").all()).map((item) => item.boundingBox()),
       ]);
     const initialLayout = await layout();
 
+    await expect(button("Record").locator("svg.lucide-circle")).toBeVisible();
     await button("Record").click();
     await expect(run.getByText("Recording", { exact: true })).toBeVisible();
+    await expect(button("Stop recording").locator("svg.lucide-square")).toBeVisible();
+    await expectPlaytestToFit(dialog);
     expect(await layout()).toEqual(initialLayout);
     await expect(player).toHaveCSS("--player-y", "104");
     await page.keyboard.press("Space");
@@ -9024,6 +9034,7 @@ for (const [width, height] of [
       await expect(time).toHaveAttribute("data-ticks", duration);
       await expect(player).toHaveCSS("--player-y", "80");
       await expect(button("Play live")).toBeFocused();
+      await expectPlaytestToFit(dialog);
       expect(await layout()).toEqual(initialLayout);
     }
     await page.keyboard.press("Enter");
@@ -9034,13 +9045,17 @@ for (const [width, height] of [
     const controls = button("Keyboard shortcuts");
     await page.keyboard.down("ArrowRight");
     await expect.poll(() => playtestPosition(player, "x")).toBeGreaterThan(42);
-    for (const name of ["Move left", "Move right", "Start (Pause)", "Keyboard shortcuts"]) {
+    for (const name of ["Move left", "Move right", "Keyboard shortcuts"]) {
       await page.keyboard.press("Tab");
       await expect(button(name)).toBeFocused();
     }
+    await expect(dialog.getByRole("tooltip", { name: "Keyboard shortcuts" })).toBeVisible();
     await page.keyboard.press("Enter");
     const help = dialog.getByRole("region", { name: "Keyboard shortcuts" });
     await expect(help).toBeFocused();
+    await expect(help).toBeInViewport({ ratio: 1 });
+    await expectPlaytestToFit(dialog);
+    expect(await layout()).toEqual(initialLayout);
     await expect(controls).toHaveAttribute("aria-expanded", "true");
     await expect(help.locator("dd").first().locator("kbd")).toHaveText(["←", "→", "A", "D"]);
     await expect(help.locator("dd").nth(1).locator("kbd")).toHaveText("Space");
@@ -9118,7 +9133,7 @@ test.describe("live playtest clock", () => {
       await expectReady();
       await setGamepad({});
       expect(await playtestPositionsAcrossFrames(player, "x")).toEqual([40]);
-      for (const name of ["Move left", "Move right", "Start (Pause)", "Keyboard shortcuts"]) {
+      for (const name of ["Move left", "Move right", "Keyboard shortcuts"]) {
         await page.keyboard.press("Tab");
         await expect(button(name)).toBeFocused();
       }

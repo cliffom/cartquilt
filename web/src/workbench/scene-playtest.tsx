@@ -3,10 +3,12 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
-  ChevronUp,
+  Circle,
+  CircleQuestionMark,
   Pause,
   Play,
   RotateCcw,
+  Square,
 } from "lucide-react";
 import {
   useCallback,
@@ -455,103 +457,115 @@ export function ScenePlaytest({
     >
       <header>
         <h2>{scene.name}</h2>
-        <div className="scene-playtest-actions">
-          {run && (
-            <fieldset className="scene-playtest-playback" aria-label="Playback">
-              <TooltipButton
-                label={paused ? "Resume" : "Pause"}
-                disabled={mode === "complete"}
-                onClick={togglePauseFromControl}
-              >
-                {paused ? (
-                  <Play size={18} aria-hidden="true" />
-                ) : (
-                  <Pause size={18} aria-hidden="true" />
-                )}
-              </TooltipButton>
-              <TooltipButton
-                label="Restart"
-                onClick={() => {
-                  run.restart();
-                  beginRun("live");
-                }}
-              >
-                <RotateCcw size={18} aria-hidden="true" />
-              </TooltipButton>
-            </fieldset>
-          )}
-          <button ref={returnButton} type="button" onClick={() => finish()}>
-            <ArrowLeft size={16} aria-hidden="true" />
-            Return to editor
-          </button>
-        </div>
+        <button
+          className="scene-playtest-return"
+          ref={returnButton}
+          type="button"
+          onClick={() => finish()}
+        >
+          <ArrowLeft size={16} aria-hidden="true" />
+          Return to editor
+        </button>
       </header>
       {run ? (
         <>
           <section className="scene-playtest-run" data-mode={mode} aria-label="Run">
             <div className="scene-playtest-readout">
-              <div className="scene-playtest-run-line">
-                <span className="scene-playtest-run-status" aria-live="polite">
-                  {ready ? "Ready" : runStatuses[mode]}
-                  {!ready && mode !== "complete" && (paused || helpOpen) && " · Paused"}
+              <span className="scene-playtest-run-status" aria-live="polite">
+                {ready ? "Ready" : runStatuses[mode]}
+                {!ready && mode !== "complete" && (paused || helpOpen) && " · Paused"}
+              </span>
+              <span className="scene-playtest-clock">
+                {replayTicks === undefined && <span aria-hidden="true">{"· "}</span>}
+                <span role="timer" aria-label="Elapsed playtest time" ref={timer}>
+                  0.00 s
                 </span>
-                <span className="scene-playtest-clock">
-                  <span aria-hidden="true">{" · "}</span>
-                  <span role="timer" aria-label="Elapsed playtest time" ref={timer}>
-                    0.00 s
-                  </span>
-                  {replayTicks !== undefined && <span> / {playtestTime(replayTicks)}</span>}
-                </span>
-              </div>
-              {replayTicks !== undefined && (
-                <progress
-                  ref={progress}
-                  aria-label="Replay progress"
-                  max={replayTicks}
-                  value={run.ticks}
-                />
-              )}
+                {replayTicks !== undefined && <span> / {playtestTime(replayTicks)}</span>}
+              </span>
             </div>
-            <div className="scene-playtest-run-actions">
-              <button
-                type="button"
-                ref={mode === "complete" ? playLiveButton : undefined}
-                disabled={mode === "replaying"}
-                {...recordingAction(() => {
-                  if (mode === "complete") {
+            <div className="scene-playtest-toolbar">
+              <fieldset className="scene-playtest-playback" aria-label="Playback">
+                <TooltipButton
+                  label={paused ? "Resume" : "Pause"}
+                  disabled={mode === "complete"}
+                  onClick={togglePauseFromControl}
+                >
+                  {paused ? (
+                    <Play size={18} aria-hidden="true" />
+                  ) : (
+                    <Pause size={18} aria-hidden="true" />
+                  )}
+                </TooltipButton>
+                <TooltipButton
+                  label="Restart"
+                  onClick={() => {
                     run.restart();
                     beginRun("live");
-                  } else if (mode === "recording") {
-                    retainRecording();
-                    setMode("live");
-                    setPaused(true);
-                    setHelpOpen(false);
-                    viewport.current?.focus();
-                  } else {
-                    run.startRecording();
-                    beginRun("recording");
+                  }}
+                >
+                  <RotateCcw size={18} aria-hidden="true" />
+                </TooltipButton>
+              </fieldset>
+              <div className="scene-playtest-run-actions">
+                <button
+                  type="button"
+                  className={mode === "recording" ? "scene-playtest-stop" : undefined}
+                  ref={mode === "complete" ? playLiveButton : undefined}
+                  disabled={mode === "replaying"}
+                  {...recordingAction(() => {
+                    if (mode === "complete") {
+                      run.restart();
+                      beginRun("live");
+                    } else if (mode === "recording") {
+                      retainRecording();
+                      setMode("live");
+                      setPaused(true);
+                      setHelpOpen(false);
+                      viewport.current?.focus();
+                    } else {
+                      run.startRecording();
+                      beginRun("recording");
+                    }
+                  })}
+                >
+                  {mode === "complete" ? (
+                    "Play live"
+                  ) : mode === "recording" ? (
+                    <>
+                      <Square size={9} fill="currentColor" strokeWidth={0} aria-hidden="true" />
+                      Stop recording
+                    </>
+                  ) : (
+                    <>
+                      <Circle size={9} fill="currentColor" strokeWidth={0} aria-hidden="true" />
+                      Record
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  className={mode === "complete" ? "scene-playtest-replay-again" : undefined}
+                  disabled={
+                    mode === "recording" || mode === "replaying" || !run.canReplay(recording)
                   }
-                })}
-              >
-                {mode === "complete"
-                  ? "Play live"
-                  : mode === "recording"
-                    ? "Stop recording"
-                    : "Record"}
-              </button>
-              <button
-                type="button"
-                className={mode === "complete" ? "world-primary" : undefined}
-                disabled={mode === "recording" || mode === "replaying" || !run.canReplay(recording)}
-                onClick={() => {
-                  if (!run.canReplay(recording)) return;
-                  run.startReplay(recording);
-                  beginRun("replaying");
-                }}
-              >
-                {mode === "complete" ? "Replay again" : "Replay"}
-              </button>
+                  onClick={() => {
+                    if (!run.canReplay(recording)) return;
+                    run.startReplay(recording);
+                    beginRun("replaying");
+                  }}
+                >
+                  {mode === "complete" ? "Replay again" : "Replay"}
+                </button>
+              </div>
             </div>
+            {replayTicks !== undefined && (
+              <progress
+                ref={progress}
+                aria-label="Replay progress"
+                max={replayTicks}
+                value={run.ticks}
+              />
+            )}
           </section>
           <section
             className="scene-playtest-viewport"
@@ -591,22 +605,10 @@ export function ScenePlaytest({
                 ),
               )}
             </fieldset>
-            <div className="scene-playtest-center">
-              <div className="scene-playtest-system">
-                {controlButton("select", "Select", "Select")}
-                <button
-                  type="button"
-                  aria-label={paused ? "Start (Resume)" : "Start (Pause)"}
-                  disabled={mode === "complete"}
-                  data-paused={paused || undefined}
-                  data-controller-pressed={controllerInput?.buttons.includes("start") || undefined}
-                  onClick={togglePauseFromControl}
-                >
-                  Start
-                </button>
-              </div>
-              <button
-                type="button"
+            <div className="scene-playtest-system">
+              {controlButton("select", "Select", "Select")}
+              <TooltipButton
+                label="Keyboard shortcuts"
                 className="scene-playtest-help-trigger"
                 ref={helpTrigger}
                 aria-expanded={helpOpen}
@@ -619,9 +621,17 @@ export function ScenePlaytest({
                   }
                 }}
               >
-                <span>
-                  Keyboard shortcuts <ChevronUp size={14} aria-hidden="true" />
-                </span>
+                <CircleQuestionMark size={19} aria-hidden="true" />
+              </TooltipButton>
+              <button
+                type="button"
+                aria-label={paused ? "Start (Resume)" : "Start (Pause)"}
+                disabled={mode === "complete"}
+                data-paused={paused || undefined}
+                data-controller-pressed={controllerInput?.buttons.includes("start") || undefined}
+                onClick={togglePauseFromControl}
+              >
+                Start
               </button>
               <section
                 id={helpId}

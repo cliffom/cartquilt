@@ -277,4 +277,4 @@ Keep the most recent completed recording in the current Scene desk. Replay uses 
 
 Show run actions, mode, time, and replay progress above the playfield. Live play has its own elapsed clock. It waits for the first bound gameplay input while the simulation can settle, then runs continuously whenever play is active. Restart and Play live reset it. Record and Replay use their original simulation timeline. At replay completion, show Play live and Replay again.
 
-The Keyboard shortcuts disclosure overlays the playfield, clears held input, and suspends play while open. Escape closes the shortcuts and restores focus to the trigger while preserving the prior pause state.
+The playtest toolbar puts the run status and time on the left and groups Pause, Restart, Record, and Replay on the right. The circled question mark between Select and Start opens Keyboard shortcuts over the playfield, clears held input, and suspends play. Escape closes the shortcuts and restores focus to the trigger while preserving the prior pause state.
