@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
+import { Maximize, Minus, Plus } from "lucide-react";
 import { artworkImage, isArtworkReference } from "../artwork-model.js";
 import { drawTileLayers } from "../artwork.js";
 import { drawBlockout } from "../blockout.js";
@@ -170,18 +171,20 @@ export function WorldMap({
   }
   return (
     <div className="world-map-pane">
-      <div className="world-toolbar">
+      <div className="world-toolbar world-map-toolbar">
         <h2 tabIndex={-1}>World map</h2>
-        <button type="button" onClick={() => zoom(0.8)} aria-label="Zoom out">
-          −
-        </button>
-        <span>{Math.round(camera.zoom * 100)}%</span>
-        <button type="button" onClick={() => zoom(1.25)} aria-label="Zoom in">
-          +
-        </button>
-        <button type="button" onClick={fit}>
-          Fit world
-        </button>
+        <fieldset className="world-view-controls" aria-label="Map view controls">
+          <button type="button" onClick={() => zoom(0.8)} aria-label="Zoom out" title="Zoom out">
+            <Minus size={15} aria-hidden="true" />
+          </button>
+          <span>{Math.round(camera.zoom * 100)}%</span>
+          <button type="button" onClick={() => zoom(1.25)} aria-label="Zoom in" title="Zoom in">
+            <Plus size={15} aria-hidden="true" />
+          </button>
+          <button type="button" onClick={fit}>
+            <Maximize size={14} aria-hidden="true" /> Fit world
+          </button>
+        </fieldset>
       </div>
       <fieldset
         ref={map}
@@ -190,6 +193,12 @@ export function WorldMap({
         onKeyDown={(e) => {
           if (e.key === "Escape") {
             end();
+            return;
+          }
+          const focused = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-scene]");
+          if (e.key === "Enter" && focused?.dataset.scene) {
+            e.preventDefault();
+            open(focused.dataset.scene);
             return;
           }
           const steps: Record<string, Point> = {
