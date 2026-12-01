@@ -39,7 +39,7 @@ import {
 import { sceneConnections } from "../connections.js";
 import type { SceneMode } from "../editor-route.js";
 import type { TileArea } from "../grid-geometry.js";
-import type { HistoryDirection, Point, Scene, SceneLayer, Workspace } from "../model.js";
+import type { HistoryDirection, Point, Project, Scene, SceneLayer, Workspace } from "../model.js";
 import { pixelsPerTile } from "../project-constants.js";
 import { downloadTiledScene } from "../tiled-export.js";
 import { ArtworkLayers, ArtworkTiles, ProjectSprites } from "./artwork-inspector.js";
@@ -182,7 +182,7 @@ export function SceneDesk({
     [project, sceneId],
   );
   const playButton = useRef<HTMLButtonElement>(null);
-  const [playScene, setPlayScene] = useState<Scene>();
+  const [playSnapshot, setPlaySnapshot] = useState<{ scene: Scene; project: Project }>();
   const [terrain, setTerrain] = useState<TerrainKind>("blocked");
   const [erase, setErase] = useState(false);
   const [overrideBrush, setOverrideBrush] = useState<CollisionOverrideBrush>();
@@ -257,11 +257,19 @@ export function SceneDesk({
 
   function startPlaytest() {
     if (!editingAvailable || saving || inFlight.current || activeStroke.current) return;
-    setPlayScene(structuredClone(doc.scene));
+    setPlaySnapshot(
+      structuredClone({
+        scene: doc.scene,
+        project: {
+          ...project,
+          scenes: project.scenes.map(({ id }) => workspace.documentFor(id).scene),
+        },
+      }),
+    );
   }
 
   function finishPlaytest(openBlockout = false) {
-    setPlayScene(undefined);
+    setPlaySnapshot(undefined);
     if (openBlockout) setTarget("blockout");
     playButton.current?.focus({ preventScroll: true });
   }
@@ -772,9 +780,9 @@ export function SceneDesk({
           </button>
         </div>
       </div>
-      {playScene && (
+      {playSnapshot && (
         <ScenePlaytest
-          scene={playScene}
+          {...playSnapshot}
           editingAvailable={editingAvailable}
           close={finishPlaytest}
           canOpenBlockout={target !== "blockout"}

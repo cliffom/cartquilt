@@ -82,6 +82,10 @@ See [vision](VISION.md), [architecture](ARCHITECTURE.md), [UX specification](doc
 
 - The Scene header opens a playtest from the current working scene in Blockout, Artwork, or Sprites. The Go-served Sluice Walk checks cover unsaved terrain and artwork, Force open and actor footprints, staged Courier placement, keyboard and tablet movement, and return to the same camera and tool. One Undo removes the original wall stroke, and the saved revision matches throughout. [Browser capture](docs/design/reviews/scene-workspace/sluice-walk-playtest.gif)
 
+### R6 connected top-down traversal
+
+- The Go-served browser test authors Exit B in Sluice Walk and links it to Entrance A in Pump House. It checks blocked arrival against a destination draft, exact entrance coordinates, movement in the destination, Restart to Sluice Walk, and Return to editor with the saved revision intact.
+
 ### R3 scrolling renderer benchmark
 
 Measured the legacy DOM scene and Canvas workbench from `1f9aab1` using the same generated **Scrolling Yard** project and the production Go loader. The scene is 384 × 192 tiles (3,072 × 1,536 px) with 3,072 terrain rectangles. It contains terrain and the tile grid only. To reproduce the archived comparison, run `npm run benchmark:renderers` at [6021913](https://github.com/cliffom/cartquilt/commit/6021913) with Playwright Chromium installed.

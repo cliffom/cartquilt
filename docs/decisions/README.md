@@ -256,3 +256,7 @@ Opening a scene, changing modes, and returning to World add browser history entr
 ### D34 · Playtest the current working scene
 
 **Accepted · Interaction and architecture · 2026-12-01 · R6.** Play captures a read-only copy of the working scene from SceneDocument, including draft terrain, overrides, and artwork. Sprite placement stays a tool preview until Save placement. The single-room session uses the existing top-down simulator and the R5 collision resolver. Restart uses the captured spawn and geometry. The playtest modal leaves the Scene desk mounted, and returning restores focus to Play with the current tool, camera, draft, and undo history.
+
+### D35 · Follow authored connections in top-down playtest
+
+**Accepted · Interaction and architecture · 2026-12-01 · R6.** Capture the working scenes and their authored links when Play starts. After a successful movement step, follow an exit when the player's center enters its area. Place the player on the linked entrance using the destination's collision rules, then clear held input so the player can see where they arrived. Report a blocked entrance or unsupported movement profile in the source room. Restart returns to the original spawn and Return to editor restores the original Scene desk.

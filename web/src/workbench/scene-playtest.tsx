@@ -1,8 +1,9 @@
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from "lucide-react";
 import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import type { Scene } from "../model.js";
+import type { Project, Scene } from "../model.js";
 import { gbcViewportTiles, pixelsPerTile } from "../project-constants.js";
-import { startTopDown, ticksPerSecond, type Direction } from "../top-down.js";
+import { startTopDownPlaytest, type Traversal } from "../top-down-playtest.js";
+import { ticksPerSecond, type Direction } from "../top-down.js";
 import { SceneImage } from "./world-map.js";
 
 const movementKeys = new Map<string, Direction>([
@@ -32,23 +33,26 @@ function camera(position: number, length: number, view: number) {
 }
 
 export function ScenePlaytest({
-  scene,
+  scene: initialScene,
+  project,
   editingAvailable,
   canOpenBlockout,
   close,
 }: {
   scene: Scene;
+  project: Project;
   editingAvailable: boolean;
   canOpenBlockout: boolean;
   close: (openBlockout?: boolean) => void;
 }) {
   const [{ run, error }] = useState(() => {
     try {
-      return { run: startTopDown(scene) };
+      return { run: startTopDownPlaytest(initialScene, project) };
     } catch (error) {
       return { error: (error as Error).message };
     }
   });
+  const [traversal, setTraversal] = useState<Traversal>();
   const [paused, setPaused] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const viewport = useRef<HTMLElement>(null);
@@ -56,6 +60,7 @@ export function ScenePlaytest({
   const player = useRef<HTMLSpanElement>(null);
   const returnButton = useRef<HTMLButtonElement>(null);
   const held = useRef(new Map<string | number, Direction>());
+  const scene = run?.scene ?? initialScene;
   const width = scene.width * pixelsPerTile;
   const height = scene.height * pixelsPerTile;
 
@@ -64,15 +69,36 @@ export function ScenePlaytest({
     const { x, y } = run.player;
     player.current.style.setProperty("--player-x", String(x));
     player.current.style.setProperty("--player-y", String(y));
-    room.current.style.setProperty("--camera-x", String(-camera(x, width, viewWidth)));
-    room.current.style.setProperty("--camera-y", String(-camera(y, height, viewHeight)));
-  }, [run, width, height]);
+    const { width, height } = run.scene;
+    room.current.style.setProperty(
+      "--camera-x",
+      String(-camera(x, width * pixelsPerTile, viewWidth)),
+    );
+    room.current.style.setProperty(
+      "--camera-y",
+      String(-camera(y, height * pixelsPerTile, viewHeight)),
+    );
+  }, [run]);
 
   useLayoutEffect(() => {
     dialog.current?.showModal();
     (viewport.current ?? returnButton.current)?.focus();
-    draw();
-  }, [draw]);
+  }, []);
+
+  // The room dimensions and artwork must commit before positioning the player on arrival.
+  useLayoutEffect(() => draw());
+
+  const step = useCallback(
+    (direction: Direction) => {
+      const result = run?.step(direction);
+      if (!result) return false;
+      setTraversal(result);
+      if (result.kind !== "arrival") return false;
+      held.current.clear();
+      return true;
+    },
+    [run],
+  );
 
   useLayoutEffect(() => {
     if (!run || paused) return;
@@ -100,11 +126,18 @@ export function ScenePlaytest({
       }
       const direction = [...input.values()].at(-1);
       remainder = direction ? remainder + Math.max(0, delta) : 0;
-      while (remainder >= tickMs) {
-        run?.step(direction);
-        remainder -= tickMs;
+      if (direction) {
+        let arrived = false;
+        while (remainder >= tickMs) {
+          remainder -= tickMs;
+          if (step(direction)) {
+            remainder = 0;
+            arrived = true;
+            break;
+          }
+        }
+        if (!arrived) draw();
       }
-      if (direction) draw();
       frame = requestAnimationFrame(advance);
     }
     window.addEventListener("blur", pause);
@@ -115,11 +148,10 @@ export function ScenePlaytest({
       window.removeEventListener("blur", pause);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [draw, editingAvailable, paused, run]);
+  }, [draw, editingAvailable, paused, run, step]);
 
   function move(direction: Direction) {
-    run?.step(direction);
-    draw();
+    if (!step(direction)) draw();
   }
 
   function beginMove(key: string | number, direction: Direction) {
@@ -177,7 +209,7 @@ export function ScenePlaytest({
               ref={room}
               style={{ "--room-width": width, "--room-height": height } as CSSProperties}
             >
-              <SceneImage scene={scene} showMarkers={false} />
+              <SceneImage scene={scene} showBlockoutMarkers={false} />
               <span className="scene-playtest-player" ref={player} role="img" aria-label="Player" />
             </div>
           </section>
@@ -214,6 +246,7 @@ export function ScenePlaytest({
                 onClick={() => {
                   held.current.clear();
                   run.restart();
+                  setTraversal(undefined);
                   draw();
                   setPaused(false);
                   viewport.current?.focus();
@@ -222,6 +255,9 @@ export function ScenePlaytest({
                 Restart
               </button>
             </div>
+          </div>
+          <div className="scene-playtest-route" role="status">
+            {traversal?.message}
           </div>
         </>
       ) : (

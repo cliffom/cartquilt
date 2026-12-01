@@ -476,6 +476,7 @@
   clip-path: polygon(25% 0, 75% 0, 75% 25%, 100% 25%, 100% 87.5%, 75% 87.5%, 75% 100%, 25% 100%, 25% 87.5%, 0 87.5%, 0 25%, 25% 25%);
 }
 .scene-playtest-controls { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.scene-playtest-route:not(:empty) { margin-top: 8px; color: var(--editor-text); overflow-wrap: anywhere; }
 .scene-playtest-controls p { flex: 1; margin: 0; color: var(--editor-muted); }
 .scene-playtest-controls .world-actions { flex-wrap: nowrap; }
 .scene-playtest-controls button, .scene-playtest header button { min-height: 36px; }

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { startTopDown, ticksPerSecond } from "../.local/test-js/top-down.js";
+import { startTopDownPlaytest } from "../.local/test-js/top-down-playtest.js";
+
 import { terrainKinds } from "../.local/test-js/blockout-model.js";
 
 function room() {
@@ -123,4 +125,52 @@ test("top-down collision overrides take precedence over terrain and actor footpr
 
   scene.blockout.elements[0].x = 5;
   assert.throws(() => startTopDown(scene), /blocked tile/);
+});
+
+test("connected top-down play enters an exit after collision and uses the linked entrance", () => {
+  const source = {
+    ...room(),
+    id: "sluice-walk",
+    entrances: [],
+    exits: [
+      {
+        id: "exit-b",
+        name: "Exit B",
+        x: 3,
+        y: 1,
+        width: 1,
+        height: 1,
+        destination: { sceneId: "pump-house", entranceId: "entrance-a" },
+      },
+    ],
+  };
+  const target = {
+    ...room(),
+    id: "pump-house",
+    name: "Pump House",
+    entrances: [
+      { id: "spare", name: "Spare", x: 1, y: 1 },
+      { id: "entrance-a", name: "Entrance A", x: 4, y: 2 },
+    ],
+    exits: [],
+  };
+  const project = { scenes: [source, target] };
+  const blocked = startTopDownPlaytest(source, project);
+  steps(blocked, "right", 40);
+  assert.equal(blocked.scene, source);
+  assert.deepEqual(blocked.player, { x: 16, y: 8 });
+
+  source.blockout.collisionOverrides = [{ kind: "open", x: 3, y: 1, width: 1, height: 1 }];
+  const run = startTopDownPlaytest(source, project);
+  steps(run, "right", 11);
+  assert.equal(run.scene, source);
+  assert.deepEqual(run.step("right"), {
+    kind: "arrival",
+    message: "Exit B → Pump House · Entrance A",
+  });
+  assert.equal(run.scene, target);
+  assert.deepEqual(run.player, { x: 32, y: 16 });
+  run.restart();
+  assert.equal(run.scene, source);
+  assert.deepEqual(run.player, { x: 8, y: 8 });
 });
