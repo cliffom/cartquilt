@@ -211,6 +211,7 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 .control-tooltip {
   display: none;
   position: absolute;
+  pointer-events: none;
   inset-block-start: 100%;
   inset-inline-end: 0;
   z-index: 3;

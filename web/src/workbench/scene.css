@@ -284,6 +284,7 @@
   place-items: center;
   inline-size: 48px;
   block-size: 48px;
+  touch-action: manipulation;
   padding: 0;
   border-color: transparent;
   background: transparent;
