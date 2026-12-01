@@ -886,7 +886,7 @@ export function SceneDesk({
             </section>
             <section className="scene-inspector-section scene-override">
               <div className="scene-terrain">
-                <label htmlFor="scene-collision-override">Collision override</label>
+                <label htmlFor="scene-collision-override">Brush action</label>
                 <select
                   id="scene-collision-override"
                   value={override ?? ""}

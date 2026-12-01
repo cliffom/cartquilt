@@ -1045,7 +1045,7 @@ test("paints collision overrides, reveals their sources, and reopens the saved g
   await open.click();
   await expect(page.locator(".scene-desk h2")).toBeFocused();
   await page.getByRole("button", { name: "Zoom in", exact: true }).click();
-  const tool = page.getByLabel("Collision override", { exact: true });
+  const tool = page.getByLabel("Brush action", { exact: true });
   const overlay = page.getByRole("button", { name: "Collision overlay", exact: true });
   const collision = page.getByRole("status", { name: "Cell collision", exact: true });
   const undo = page.getByRole("button", { name: "Undo", exact: true });
@@ -1231,7 +1231,7 @@ test("renders collision override previews above an opaque actor when zoomed and 
   );
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
   await expect(page.locator(".scene-desk h2")).toBeFocused();
-  const tool = page.getByLabel("Collision override", { exact: true });
+  const tool = page.getByLabel("Brush action", { exact: true });
   await tool.selectOption("open");
   const zoom = page.getByRole("button", { name: "Zoom in", exact: true });
   for (let index = 0; index < 4; index++) await zoom.click();
@@ -1286,7 +1286,7 @@ test("inspects one-way platforms from the draft through undo, redo, and reopenin
   const profile = page.getByRole("combobox", { name: "Movement profile", exact: true });
   const overlay = page.getByRole("button", { name: "Collision overlay", exact: true });
   const collision = page.getByRole("status", { name: "Cell collision", exact: true });
-  const override = page.getByLabel("Collision override", { exact: true });
+  const override = page.getByLabel("Brush action", { exact: true });
   const undo = page.getByRole("button", { name: "Undo", exact: true });
   const redo = page.getByRole("button", { name: "Redo", exact: true });
   const saveBlockout = page.getByRole("button", { name: "Save blockout", exact: true });
@@ -2219,7 +2219,7 @@ test("paints a Pump House wall from the named Blockout palette", async ({
   const overlay = page.getByRole("button", { name: "Collision overlay", exact: true });
   const canvas = page.getByLabel("Blockout canvas", { exact: true });
   const collision = page.getByLabel("Cell collision", { exact: true });
-  const override = inspector.getByLabel("Collision override", { exact: true });
+  const override = inspector.getByLabel("Brush action", { exact: true });
   await expect(override).toHaveCSS("padding-inline-end", "32px");
   await expect(override).toHaveCSS("background-position", "calc(100% - 10px) 50%");
   await expect(overlay).toHaveText("Collision overlay Off");
