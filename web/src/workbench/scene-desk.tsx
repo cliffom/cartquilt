@@ -607,6 +607,7 @@ export function SceneDesk({
             renameScene={renameScene}
             changeProfile={(profile) => editBlockoutElement({ op: "profile", profile })}
             editingBlockout={target === "blockout"}
+            hasDraft={!!sceneDraft}
             exportScene={exportScene}
             exporting={exporting}
           />

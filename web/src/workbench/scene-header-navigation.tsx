@@ -14,6 +14,7 @@ export function SceneHeaderNavigation({
   renameScene,
   changeProfile,
   editingBlockout,
+  hasDraft,
   exportScene,
   exporting,
 }: {
@@ -25,6 +26,7 @@ export function SceneHeaderNavigation({
   renameScene: (trigger: HTMLButtonElement) => void;
   changeProfile: (profile: MovementProfile) => void;
   editingBlockout: boolean;
+  hasDraft: boolean;
   exportScene: () => Promise<boolean>;
   exporting: boolean;
 }) {
@@ -179,8 +181,9 @@ export function SceneHeaderNavigation({
           <button
             type="button"
             aria-label="Export to Tiled"
-            aria-describedby="scene-export-note"
+            aria-describedby={hasDraft ? "scene-export-note" : undefined}
             aria-disabled={disabled || exporting}
+            aria-busy={exporting || undefined}
             onClick={async (event) => {
               const button = event.currentTarget;
               if (!(await exportScene()) || !button.isConnected) return;
@@ -190,10 +193,8 @@ export function SceneHeaderNavigation({
           >
             <Download size={14} aria-hidden="true" />
             <span>
-              Export to Tiled
-              <small id="scene-export-note" aria-live="polite">
-                {exporting ? "Exporting last saved scene…" : "Exports the last saved scene"}
-              </small>
+              {exporting ? "Exporting…" : "Export to Tiled"}
+              {hasDraft && <small id="scene-export-note">Exports the last saved scene</small>}
             </span>
           </button>
         </div>

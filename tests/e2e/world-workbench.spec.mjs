@@ -314,7 +314,8 @@ test("switches rooms and opens scene actions from the shared Scene header", asyn
     await expect(profile).toBeFocused();
     await expect(
       header.getByRole("button", { name: "Export to Tiled", exact: true }),
-    ).toHaveAccessibleDescription("Exports the last saved scene");
+    ).toHaveAccessibleDescription("");
+    await expect(header.getByText("Exports the last saved scene")).toHaveCount(0);
     await rename.press("Escape");
     await expect(actions).toBeFocused();
   }
@@ -325,6 +326,9 @@ test("switches rooms and opens scene actions from the shared Scene header", asyn
   await page.screenshot({ path: testInfo.outputPath("scene-movement-profile-1440x900.png") });
   await platformer.press("Enter");
   await expect(profile).toHaveAccessibleDescription("Platformer");
+  await expect(
+    header.getByRole("button", { name: "Export to Tiled", exact: true }),
+  ).toHaveAccessibleDescription("Exports the last saved scene");
   await profile.press("Escape");
   await expect(editing.getByRole("button", { name: "Artwork", exact: true })).toHaveAttribute(
     "aria-pressed",
