@@ -8275,7 +8275,7 @@ test("keeps arrival notices outside the playfield at a lower-left entrance", asy
     "lockkeepers-crossing",
   );
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
-  await sceneCommands(page).getByRole("button", { name: "Play", exact: true }).press("Enter");
+  await sceneCommands(page).getByRole("button", { name: "Play", exact: true }).click();
 
   await page.keyboard.down("ArrowRight");
   const dialog = page.getByRole("dialog", { name: `Playtest ${destination}` });
@@ -8757,7 +8757,7 @@ test("uses the left stick and D-pad for top-down gamepad movement in Sluice Walk
   const setGamepad = await mockStandardGamepad(page);
   await openWorld(page, workspace, undefined, "lockkeepers-crossing");
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
-  await sceneCommands(page).getByRole("button", { name: "Play", exact: true }).press("Enter");
+  await sceneCommands(page).getByRole("button", { name: "Play", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Playtest Sluice Walk" });
   const player = dialog.getByRole("img", { name: "Player" });
   const up = dialog.getByRole("button", { name: "Move up", exact: true });
@@ -8782,7 +8782,7 @@ test("matches the SN30 Pro's printed face buttons in Forest Entryway", async ({
   const setGamepad = await mockStandardGamepad(page, "SN30 Pro (STANDARD GAMEPAD)");
   await openWorld(page, workspace, undefined, "forest-path");
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
-  await sceneCommands(page).getByRole("button", { name: "Play", exact: true }).press("Enter");
+  await sceneCommands(page).getByRole("button", { name: "Play", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Playtest Forest Entryway" });
   const player = dialog.getByRole("img", { name: "Player" });
   const a = dialog.getByRole("button", { name: "A", exact: true });
@@ -9046,7 +9046,7 @@ test("focuses Play live when replay completes from Pause or Start", async ({ pag
   await mockStandardGamepad(page);
   await openWorld(page, workspace, undefined, "forest-path");
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
-  await sceneCommands(page).getByRole("button", { name: "Play", exact: true }).press("Enter");
+  await sceneCommands(page).getByRole("button", { name: "Play", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Playtest Forest Entryway" });
   const button = (name) => dialog.getByRole("button", { name, exact: true });
   await button("Record").press("Enter");
