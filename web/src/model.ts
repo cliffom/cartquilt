@@ -7,6 +7,7 @@ import {
   type ArtworkHistoryEdit,
   type ArtworkMove,
   type ActorHistoryEdit,
+  type ActorGeometryEdit,
   type ActorRestoreHistory,
   type SpritePlacement,
   isArtworkReference,
@@ -33,12 +34,15 @@ export type Point = { x: number; y: number };
 type Camera = Point & { zoom: number };
 const fittedSceneCamera = { x: 0, y: 0, zoom: 1 } as const;
 const maxBlockoutUndoSteps = 50;
+export type ActorFootprint = Point & { width: number; height: number };
+export const maxFootprintPixels = maxSceneTilesPerAxis * pixelsPerTile;
 export type Actor = Point & {
   id: string;
   name: string;
   sprite: string;
   width: number;
   height: number;
+  footprint?: ActorFootprint;
 };
 export function matchesSpritePlacement(actor: Actor | undefined, edit: SpritePlacement) {
   return (
@@ -46,7 +50,8 @@ export function matchesSpritePlacement(actor: Actor | undefined, edit: SpritePla
     actor.id === edit.actorId &&
     (edit.expectedActor
       ? JSON.stringify(actor) === JSON.stringify(edit.expectedActor)
-      : actor.sprite === edit.sprite &&
+      : !actor.footprint &&
+        actor.sprite === edit.sprite &&
         actor.x === edit.area.x * pixelsPerTile &&
         actor.y === edit.area.y * pixelsPerTile)
   );
@@ -198,6 +203,7 @@ export function decode(value: unknown): Snapshot {
     const actors = items(s.actors, (a) => {
       const w = integer(a.width, 1, width * pixelsPerTile),
         h = integer(a.height, 1, height * pixelsPerTile);
+      const raw = a.footprint == null ? undefined : record(a.footprint);
       return {
         id: str(a.id, id),
         name: str(a.name),
@@ -206,6 +212,14 @@ export function decode(value: unknown): Snapshot {
         sprite: isArtworkReference("sprite", a.sprite) ? a.sprite : str(a.sprite, asset),
         x: integer(a.x, 0, width * pixelsPerTile - w),
         y: integer(a.y, 0, height * pixelsPerTile - h),
+        ...(raw && {
+          footprint: {
+            x: integer(raw.x ?? 0, -maxFootprintPixels, maxFootprintPixels),
+            y: integer(raw.y ?? 0, -maxFootprintPixels, maxFootprintPixels),
+            width: integer(raw.width, 1, maxFootprintPixels),
+            height: integer(raw.height, 1, maxFootprintPixels),
+          },
+        }),
       };
     });
     return {
@@ -279,6 +293,7 @@ type ActorHistoryWrite = {
   id: string;
   order: number;
   actorIndex?: number;
+  acknowledgedGeometryWrites?: string[];
   captureInverse: (removedActor?: string) => ArtworkHistoryEdit | undefined;
 };
 type HistoryChange =
@@ -304,8 +319,10 @@ export class SceneDocument {
   private group?: symbol;
   private restoringBlockout = false;
   pendingLayers: Partial<Record<SceneLayer, LayerSubmission>> = {};
-  pendingActorHistory = new WeakMap<ActorHistoryEdit, ActorHistoryWrite>();
+  pendingActorHistory = new WeakMap<ActorHistoryEdit | ActorGeometryEdit, ActorHistoryWrite>();
   pendingActorRemovals = new Map<string, Extract<ActorHistoryEdit, { op: "remove-actor" }>>();
+  pendingActorGeometry = new Map<string, ActorGeometryEdit>();
+  confirmedActorGeometryWrites = new Set<string>();
   constructor(scene: Scene) {
     this.saved = structuredClone(scene);
     this.scene = structuredClone(scene);
@@ -338,7 +355,7 @@ export class SceneDocument {
     this.saved = { ...this.saved, actors: insert(this.saved.actors, actor) };
     this.scene = { ...this.scene, actors: insert(this.scene.actors, { ...actor, ...position }) };
   }
-  acceptActorPosition(actor: Actor, updateWorking: boolean) {
+  acceptActorUpdate(actor: Actor, updateWorking: boolean) {
     const update = (scene: Scene) => ({
       ...scene,
       actors: scene.actors.map((entry) => (entry.id === actor.id ? actor : entry)),
@@ -355,20 +372,29 @@ export class SceneDocument {
     const entry = this.stack(direction).at(-1);
     return entry && "artwork" in entry ? entry.artwork : undefined;
   }
-  skipActorHistory(direction: HistoryDirection, edit: ActorHistoryEdit) {
+  hasActorGeometryHistory(actorId: string) {
+    return [...this.past, ...this.future].some(
+      (entry) =>
+        "artwork" in entry &&
+        entry.artwork?.op === "edit-actor" &&
+        entry.artwork.actorId === actorId,
+    );
+  }
+  skipActorHistory(direction: HistoryDirection, edit: ActorHistoryEdit | ActorGeometryEdit) {
     if (this.artworkHistory(direction) !== edit) return false;
     this.stack(direction).pop();
-    this.pendingActorHistory.delete(edit);
-    if (edit.op === "remove-actor" && this.pendingActorRemovals.get(edit.actorId) === edit)
-      this.pendingActorRemovals.delete(edit.actorId);
+    this.clearPendingActorWrite(edit);
     this.group = undefined;
     return true;
   }
-  isBranchedActorRedo(edit: ActorHistoryEdit) {
+  isBranchedActorRedo(edit: ActorHistoryEdit | ActorGeometryEdit) {
     const entry = this.past.at(-1);
     return !!entry && "artwork" in entry && entry.branchedRedo === true && entry.artwork === edit;
   }
-  replaceBranchedActorRedo(edit: ActorHistoryEdit, inverse: ActorHistoryEdit) {
+  replaceBranchedActorRedo(
+    edit: ActorHistoryEdit | ActorGeometryEdit,
+    inverse: ActorHistoryEdit | ActorGeometryEdit,
+  ) {
     const entry = this.past.at(-1);
     if (!entry || !("artwork" in entry) || !this.isBranchedActorRedo(edit)) return false;
     entry.artwork = inverse;
@@ -377,7 +403,7 @@ export class SceneDocument {
     return true;
   }
   beginActorHistoryWrite(
-    edit: ActorHistoryEdit,
+    edit: ActorHistoryEdit | ActorGeometryEdit,
     write: Omit<ActorHistoryWrite, "order">,
     reserveUndo: boolean,
   ) {
@@ -392,10 +418,18 @@ export class SceneDocument {
         return entry.artwork;
     }
   }
-  finishPendingActorEdit(edit: ActorHistoryEdit, inverse?: ActorHistoryEdit) {
+  private clearPendingActorWrite(edit: ActorHistoryEdit | ActorGeometryEdit) {
     this.pendingActorHistory.delete(edit);
     if (edit.op === "remove-actor" && this.pendingActorRemovals.get(edit.actorId) === edit)
       this.pendingActorRemovals.delete(edit.actorId);
+    if (edit.op === "edit-actor" && this.pendingActorGeometry.get(edit.actorId) === edit)
+      this.pendingActorGeometry.delete(edit.actorId);
+  }
+  finishPendingActorEdit(
+    edit: ActorHistoryEdit | ActorGeometryEdit,
+    inverse?: ActorHistoryEdit | ActorGeometryEdit,
+  ) {
+    this.clearPendingActorWrite(edit);
     const index = this.past.findIndex((entry) => "artwork" in entry && entry.artwork === edit);
     const entry = this.past[index];
     if (!entry || !("artwork" in entry)) return;
@@ -407,7 +441,7 @@ export class SceneDocument {
       this.past.splice(index, 1);
     }
   }
-  acceptInspectorActorMove(before: Actor, after: Actor) {
+  acceptInspectorActorEdit(before: Actor, after: Actor) {
     for (const entry of [...this.past, ...this.future]) {
       if (!("artwork" in entry)) continue;
       const edit = entry.artwork;
@@ -442,7 +476,7 @@ export class SceneDocument {
     direction: HistoryDirection,
     inverse?: ArtworkHistoryEdit,
     order?: number,
-    submitted?: ActorHistoryEdit,
+    submitted?: ActorHistoryEdit | ActorGeometryEdit,
   ) {
     const stack = this.stack(direction);
     const index = submitted
@@ -482,6 +516,22 @@ export class SceneDocument {
           const previous = working.actors.find(({ id }) => id === edit.actorId);
           if (previous && (previous.x !== edit.position.x || previous.y !== edit.position.y))
             return { ...edit, position: { x: previous.x, y: previous.y } };
+          return;
+        }
+        case "edit-actor": {
+          const previous = before.actors.find(({ id }) => id === edit.actorId);
+          const current = this.saved.actors.find(({ id }) => id === edit.actorId);
+          if (previous && current && JSON.stringify(previous) !== JSON.stringify(current)) {
+            const { x, y, footprint } = previous;
+            const inverse: ActorGeometryEdit = {
+              op: "edit-actor",
+              actorId: edit.actorId,
+              position: { x, y },
+              footprint: footprint ?? null,
+              expectedActor: current,
+            };
+            return inverse;
+          }
           return;
         }
         case "move-tiles": {
@@ -762,7 +812,9 @@ export class SceneDocument {
       if (entry.order >= before) return true;
       const redo =
         "artwork" in entry &&
-        (entry.artwork?.op === "restore-actor" || entry.artwork?.op === "remove-actor")
+        (entry.artwork?.op === "restore-actor" ||
+          entry.artwork?.op === "remove-actor" ||
+          entry.artwork?.op === "edit-actor")
           ? entry.artwork
           : undefined;
       const pending = redo && this.pendingActorHistory.get(redo);
@@ -929,11 +981,20 @@ export class Workspace {
         : undefined;
     const restoredActor =
       edit?.op === "restore-actor" ? updated?.actors[edit.actorIndex] : undefined;
-    const affected =
-      edit?.op === "move-actor" || edit?.op === "remove-actor" ? edit.actorId : undefined;
+    const actorUpdate = edit?.op === "move-actor" || edit?.op === "edit-actor";
+    const affected = actorUpdate || edit?.op === "remove-actor" ? edit.actorId : undefined;
     const previousIndex = previous?.actors.findIndex((actor) => actor.id === affected) ?? -1;
     const previousActor = previous?.actors[previousIndex];
-    const movedActor = edit?.op === "move-actor" ? updated?.actors[previousIndex] : undefined;
+    const editedActor = actorUpdate ? updated?.actors[previousIndex] : undefined;
+    if (
+      actorUpdate &&
+      (!editedActor ||
+        editedActor.x !== edit.position.x ||
+        editedActor.y !== edit.position.y ||
+        (edit.op === "edit-actor" &&
+          JSON.stringify(editedActor.footprint ?? null) !== JSON.stringify(edit.footprint)))
+    )
+      throw Error("The service could not confirm the saved actor geometry.");
     const comparableActors = (actors: Actor[]) => {
       if (addedActor) return actors.slice(0, -1);
       if (edit?.op === "restore-actor" && restoredActor) {
@@ -942,9 +1003,12 @@ export class Workspace {
       if (edit?.op === "remove-actor" && previousActor) {
         return [...actors.slice(0, previousIndex), previousActor, ...actors.slice(previousIndex)];
       }
-      if (movedActor && previousActor && edit?.op === "move-actor") {
+      if (editedActor && previousActor) {
+        const { x, y, footprint } = previousActor;
         return actors.map((actor) =>
-          actor.id === affected ? { ...actor, x: previousActor.x, y: previousActor.y } : actor,
+          actor.id === affected
+            ? { ...actor, x, y, ...(edit?.op === "edit-actor" && { footprint }) }
+            : actor,
         );
       }
       return actors;
@@ -997,7 +1061,7 @@ export class Workspace {
       if (addedActor) document.acceptPlacedActor(addedActor, updated.actors.length - 1);
       if (restoredActor && edit?.op === "restore-actor")
         document.acceptPlacedActor(restoredActor, edit.actorIndex, edit.position);
-      if (movedActor) document.acceptActorPosition(movedActor, updateWorkingActor);
+      if (editedActor) document.acceptActorUpdate(editedActor, updateWorkingActor);
       if (edit?.op === "remove-actor" && previousActor) {
         document.forgetActor(edit.actorId);
         if (this.objects.get(target) === edit.actorId) this.objects.delete(target);

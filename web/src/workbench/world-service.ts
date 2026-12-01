@@ -1,4 +1,8 @@
-import { decodeArtworkAssets, type ActorHistoryEdit } from "../artwork-model.js";
+import {
+  decodeArtworkAssets,
+  type ActorGeometryEdit,
+  type ActorHistoryEdit,
+} from "../artwork-model.js";
 import {
   decode,
   matchesSpritePlacement,
@@ -31,7 +35,12 @@ export type WorldEdit =
   | { action: "exit"; exit: Exit }
   | { action: "remove-entrance"; entrance: Pick<Entrance, "id"> }
   | { action: "remove-exit"; exit: Pick<Exit, "id"> }
-  | { action: "artwork"; artwork: { op: "move-actor"; actorId: string; position: Point } };
+  | {
+      action: "artwork";
+      artwork:
+        | { op: "move-actor"; actorId: string; position: Point }
+        | Omit<ActorGeometryEdit, "expectedActor">;
+    };
 
 export class RevisionConflict extends Error {}
 export class ActorHistoryConflict extends Error {}
@@ -207,10 +216,139 @@ export async function saveWorldEdit(w: Workspace, sceneId: string | undefined, e
     );
     if (previousActor) {
       const savedActor = document.baseline.actors.find(({ id }) => id === actorId);
-      if (savedActor) document.acceptInspectorActorMove(previousActor, savedActor);
+      if (savedActor) document.acceptInspectorActorEdit(previousActor, savedActor);
     }
     if (edit.action === "position") w.positions.set(sceneId, { ...document.scene.world });
   }
+}
+
+export async function saveActorGeometry(
+  w: Workspace,
+  sceneId: string,
+  edit: ActorGeometryEdit,
+  direction?: HistoryDirection,
+): Promise<void> {
+  const doc = w.documentFor(sceneId);
+  if (direction) {
+    await writeActorGeometry(w, sceneId, edit, direction);
+    return;
+  }
+
+  const previous = doc.pendingActorGeometry.get(edit.actorId);
+  if (previous) {
+    const same =
+      JSON.stringify(previous.position) === JSON.stringify(edit.position) &&
+      JSON.stringify(previous.footprint) === JSON.stringify(edit.footprint);
+    const canceled = await writeActorGeometry(w, sceneId, previous, undefined, !same);
+    if (same && !canceled) return;
+  }
+  const actor = doc.baseline.actors.find(({ id }) => id === edit.actorId);
+  if (!actor) throw new ActorHistoryConflict("The saved actor no longer exists.");
+  if (
+    actor.x === edit.position.x &&
+    actor.y === edit.position.y &&
+    JSON.stringify(actor.footprint ?? null) === JSON.stringify(edit.footprint)
+  )
+    return;
+  await writeActorGeometry(w, sceneId, { ...edit, expectedActor: actor });
+}
+
+async function writeActorGeometry(
+  w: Workspace,
+  sceneId: string,
+  edit: ActorGeometryEdit,
+  direction?: HistoryDirection,
+  cancelPrevious = false,
+): Promise<boolean> {
+  const { expectedActor, ...artwork } = edit;
+  const doc = w.documentFor(sceneId);
+  const initialSave = !direction || doc.pendingActorGeometry.get(edit.actorId) === edit;
+  const branchedRedo = direction === "undo" && doc.isBranchedActorRedo(edit);
+  const cancel = cancelPrevious || (direction === "undo" && (initialSave || branchedRedo));
+  const pending = doc.pendingActorHistory.get(edit);
+  const before = doc.baseline.actors.find(({ id }) => id === artwork.actorId);
+  if (!pending && (!before || JSON.stringify(before) !== JSON.stringify(expectedActor))) {
+    throw new ActorHistoryConflict("The saved actor changed. Its geometry was kept.");
+  }
+  const write =
+    pending ??
+    doc.beginActorHistoryWrite(
+      edit,
+      {
+        baseRevision: w.snapshot.revision,
+        id: `history-${crypto.randomUUID()}`,
+        captureInverse: doc.captureArtworkInverse(artwork),
+        acknowledgedGeometryWrites: [...doc.confirmedActorGeometryWrites],
+      },
+      initialSave,
+    );
+  if (initialSave) doc.pendingActorGeometry.set(edit.actorId, edit);
+  let result: Record<string, unknown>;
+  try {
+    result = await writeWorldEdit(`./api/project/scenes/${encodeURIComponent(sceneId)}/actions`, {
+      baseRevision: cancel ? w.snapshot.revision : write.baseRevision,
+      action: "artwork",
+      artwork: {
+        ...artwork,
+        historyWriteId: write.id,
+        acknowledgedGeometryWrites: write.acknowledgedGeometryWrites,
+      },
+      ...(cancel ? { cancelPendingGeometry: true } : {}),
+    });
+  } catch (err) {
+    if (!cancel && (err instanceof RevisionConflict || err instanceof RejectedWorldWrite)) {
+      if (initialSave) doc.finishPendingActorEdit(edit);
+      else doc.pendingActorHistory.delete(edit);
+    }
+    throw err;
+  }
+
+  const next = decode(result);
+  if (result.actorHistoryReplayed === true || result.actorHistoryCanceled === true) {
+    const scene = w.compatibleSceneIn(next, sceneId);
+    if (!scene) throw Error("This scene was removed or resized on disk.");
+    const saved = scene.actors.find(({ id }) => id === artwork.actorId);
+    w.refreshSceneSnapshot(next);
+    if (result.actorHistoryCanceled === true) {
+      if (initialSave) doc.finishPendingActorEdit(edit);
+      else if (direction) doc.skipActorHistory(direction, edit);
+      if (!direction && JSON.stringify(saved) !== JSON.stringify(before)) {
+        throw new RevisionConflict(
+          "Another writer changed this actor. Review the latest saved values before saving again.",
+        );
+      }
+      return true;
+    }
+    const applied = {
+      ...expectedActor,
+      ...artwork.position,
+      footprint: artwork.footprint ?? undefined,
+    };
+    if (JSON.stringify(saved) !== JSON.stringify(applied)) {
+      if (!direction) doc.finishPendingActorEdit(edit);
+      throw new ActorHistoryConflict(
+        "The saved actor changed after the history write. Its geometry was kept.",
+      );
+    }
+  } else {
+    w.acceptSceneAction(next, sceneId, "artwork", artwork, true);
+  }
+  const saved = doc.baseline.actors.find(({ id }) => id === artwork.actorId);
+  if (expectedActor && saved) doc.acceptInspectorActorEdit(expectedActor, saved);
+  const inverse = write.captureInverse();
+  if (inverse?.op !== "edit-actor") throw Error("Could not recover the previous actor geometry.");
+  if (initialSave) doc.finishPendingActorEdit(edit, inverse);
+  else if (branchedRedo) doc.replaceBranchedActorRedo(edit, inverse);
+  else if (direction) {
+    doc.pendingActorHistory.delete(edit);
+    doc.acceptArtworkHistory(direction, inverse, write.order, edit);
+  }
+  for (const id of write.acknowledgedGeometryWrites ?? []) {
+    doc.confirmedActorGeometryWrites.delete(id);
+  }
+  doc.confirmedActorGeometryWrites.add(write.id);
+  if (cancel && direction === "undo") await writeActorGeometry(w, sceneId, inverse, direction);
+  return false;
 }
 
 export async function removeSceneActor(w: Workspace, sceneId: string, actor: Actor) {

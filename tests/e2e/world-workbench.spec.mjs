@@ -4,11 +4,17 @@ import { fileURLToPath } from "node:url";
 import { unzipSync } from "fflate";
 import { expect, test } from "./fixtures.mjs";
 
-async function openWorld(page, workspace) {
+async function openWorld(page, workspace, prepareProject) {
   const path = join(workspace.folder, "threadvale");
   await cp(fileURLToPath(new URL("../../examples/threadvale", import.meta.url)), path, {
     recursive: true,
   });
+  if (prepareProject) {
+    const manifest = join(path, "project.json");
+    const project = JSON.parse(await readFile(manifest, "utf8"));
+    prepareProject(project);
+    await writeFile(manifest, JSON.stringify(project));
+  }
   await page.goto(`${workspace.origin}/`);
   await page.getByLabel("Project folder or JSON file").fill(path);
   await page.getByRole("button", { name: "Open project", exact: true }).click();
@@ -238,6 +244,7 @@ test("inspects draft terrain collision independently of artwork and reopens the 
 
   await page.reload();
   await open.click();
+  await page.getByRole("button", { name: "Zoom out", exact: true }).click();
   await overlay.click();
   await inspectBlocker();
   await expect(collision).toHaveText(blocker);
@@ -256,6 +263,142 @@ test("inspects draft terrain collision independently of artwork and reopens the 
   await expect(overlay).toBeDisabled();
   await expect(collision).toHaveCount(0);
   expect(await snapshot(page)).toEqual(saved);
+});
+
+test("edits and moves a blocking footprint with undo and reopens the saved crate", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 900 });
+  const name = "Crate " + "with a long inventory description ".repeat(7).trim();
+  await openWorld(page, workspace, ({ scenes: [scene] }) => {
+    scene.actors.push({
+      id: "crate",
+      name,
+      sprite: "starter:courier",
+      width: 12,
+      height: 16,
+      x: 24,
+      y: 24,
+    });
+    scene.blockout = {
+      profile: "top-down",
+      terrain: [{ kind: "blocked", x: 4, y: 3, width: 1, height: 1 }],
+      elements: [],
+    };
+  });
+  const readScene = async () => (await snapshot(page)).project.scenes[0];
+  const before = await readScene();
+  const open = page.getByRole("button", { name: "Open scene", exact: true });
+  await open.click();
+  await page.getByRole("button", { name: "Zoom out", exact: true }).click();
+  const overlay = page.getByRole("button", { name: "Collision overlay", exact: true });
+  await overlay.click();
+  const collision = page.getByRole("status", { name: "Terrain collision", exact: true });
+  const canvas = page.getByLabel("Blockout canvas");
+  const inspect = async (x, y = 3) => {
+    const point = await tilePoint(page, x, y);
+    await page.mouse.move(point.x, point.y);
+  };
+  const crate = page.getByRole("button", { name: /Crate with a long inventory description/ });
+  const dialog = page.getByRole("dialog", { name: "Move actor" });
+  const enabled = dialog.getByRole("checkbox", { name: "Blocking footprint" });
+  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  const redo = page.getByRole("button", { name: "Redo", exact: true });
+  const move = async (x) => {
+    await crate.click();
+    await dialog.getByLabel("X (pixels)", { exact: true }).fill(String(x));
+    await save(dialog);
+  };
+
+  await inspect(3);
+  await expect(collision).toHaveText("Tile 3, 3 · Open · No terrain blocker");
+  await crate.click();
+  await expect(enabled).not.toBeChecked();
+  await enabled.press("Space");
+  await expect(enabled).toBeChecked();
+  await dialog.getByLabel("Footprint X offset (px)").fill("1");
+  await dialog.getByLabel("Footprint Y offset (px)").fill("2");
+  await dialog.getByLabel("Footprint width (px)").fill("5");
+  await dialog.getByLabel("Footprint height (px)").fill("4");
+  await save(dialog);
+
+  const canvasTop = () => canvas.evaluate((node) => node.getBoundingClientRect().top);
+  await inspect(2);
+  await expect(collision).toHaveText("Tile 2, 3 · Open · No terrain blocker");
+  const top = await canvasTop();
+  const nextClick = await tilePoint(page, 2, 2);
+  await inspect(3);
+  await expect(collision).toHaveText(`Tile 3, 3 · Blocked Actor · ${name}`);
+  expect(await canvasTop()).toBe(top);
+  await page.mouse.click(nextClick.x, nextClick.y);
+  await expect(collision).toHaveText("Tile 2, 2 · Blocked · Terrain · Blocked / solid ground");
+  await undo.click();
+  await expect(collision).toHaveText("Tile 2, 2 · Open · No terrain blocker");
+
+  await move(32);
+  await inspect(3);
+  await expect(collision).toHaveText("Tile 3, 3 · Open · No terrain blocker");
+  await inspect(4);
+  const terrain = "Tile 4, 3 · Blocked · Terrain · Blocked / solid ground";
+  await expect(collision).toHaveText(`${terrain} Actor · ${name}`);
+  await move(40);
+  await inspect(4);
+  await expect(collision).toHaveText(terrain);
+  await inspect(5);
+  await expect(collision).toHaveText(`Tile 5, 3 · Blocked Actor · ${name}`);
+
+  await undo.click();
+  await inspect(5);
+  await expect(collision).toHaveText("Tile 5, 3 · Open · No terrain blocker");
+  await inspect(4);
+  await expect(collision).toHaveText(`${terrain} Actor · ${name}`);
+  await redo.click();
+  await inspect(4);
+  await expect(collision).toHaveText(terrain);
+  await inspect(5);
+  await expect(collision).toHaveText(`Tile 5, 3 · Blocked Actor · ${name}`);
+
+  await crate.click();
+  await dialog.getByLabel("Footprint width (px)").fill("6");
+  await save(dialog);
+  expect((await readScene()).actors[1].footprint.width).toBe(6);
+
+  await crate.click();
+  await enabled.uncheck();
+  await save(dialog);
+  await inspect(5);
+  await expect(collision).toHaveText("Tile 5, 3 · Open · No terrain blocker");
+  expect((await readScene()).actors[1].footprint).toBeUndefined();
+  await undo.click();
+  await inspect(5);
+  await expect(collision).toHaveText(`Tile 5, 3 · Blocked Actor · ${name}`);
+  const saved = await readScene();
+  expect(saved).toEqual({
+    ...before,
+    actors: [
+      before.actors[0],
+      {
+        ...before.actors[1],
+        x: 40,
+        footprint: { x: 1, y: 2, width: 6, height: 4 },
+      },
+    ],
+  });
+  await page.reload();
+  await open.click();
+  await page.getByRole("button", { name: "Zoom out", exact: true }).click();
+  await overlay.click();
+  await inspect(5);
+  await expect(collision).toHaveText(`Tile 5, 3 · Blocked Actor · ${name}`);
+  await expect(crate).toHaveAccessibleName(/\(40, 24\) px/);
+  expect(await readScene()).toEqual(saved);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(overlay).toBeVisible();
+  await crate.click();
+  await expect(enabled).toBeChecked();
+  await expect(dialog.getByLabel("Footprint width (px)")).toHaveValue("6");
+  await expect(dialog.getByLabel("Footprint Y offset (px)")).toHaveValue("2");
 });
 
 test("creates a saved project and first scene from the workbench", async ({ page, workspace }) => {
@@ -1523,6 +1666,7 @@ test("places a project sprite on a zoomed and scrolled scene and undoes just tha
 
   await page.reload();
   await page.getByRole("button", { name: "Open scene" }).click();
+  await expect(page.locator(".scene-desk h2")).toBeFocused();
   const spritesTarget = page.getByRole("button", { name: "Sprites", exact: true });
   await spritesTarget.press("Enter");
   await expect(spritesTarget).toHaveAttribute("aria-pressed", "true");
@@ -2375,6 +2519,311 @@ test("recovers a saved sprite without duplicating it after the response is lost"
   const undone = (await snapshot(page)).project.scenes[0];
   expect(undone).toEqual({ ...afterBlockout.project.scenes[0], actors: [actors[0]] });
 });
+
+test("a footprint added by another writer prevents undoing an unconfirmed sprite placement", async ({
+  page,
+  workspace,
+}) => {
+  const { actions, save } = await previewWillowSprite(page, workspace);
+  await page.route(
+    actions,
+    async (route) => {
+      await expect(await route.fetch()).toBeOK();
+      await route.abort("connectionreset");
+    },
+    { times: 1 },
+  );
+  await save.click();
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText("Could not save sprite");
+  const placed = (await snapshot(page)).project.scenes[0].actors[1];
+  const footprint = { x: 2, y: 4, width: 5, height: 3 };
+  await writeActorFromAnotherClient(page, actions, {
+    op: "edit-actor",
+    actorId: placed.id,
+    position: { x: placed.x, y: placed.y },
+    footprint,
+  });
+  const external = await snapshot(page);
+  expect(external.project.scenes[0].actors[1]).toEqual({ ...placed, footprint });
+
+  await save.click();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(alert).toContainText("Could not undo.");
+  await expect(alert).toContainText("Its saved record was kept.");
+  await expect(page.locator(`.blockout-viewport [data-actor="${placed.id}"]`)).toBeVisible();
+  expect(await snapshot(page)).toEqual(external);
+});
+
+async function openFootprintEditor(page, workspace) {
+  await openWorld(page, workspace);
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  const original = (await snapshot(page)).project.scenes[0];
+  await page.getByRole("button", { name: /^Courier \(/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Move actor" });
+  await dialog.getByRole("checkbox", { name: "Blocking footprint" }).check();
+  await dialog.getByLabel("Footprint width (px)").fill("5");
+  return {
+    original,
+    dialog,
+    actions: new URL("./api/project/scenes/willow-bank/actions", page.url()).href,
+    undo: page.getByRole("button", { name: "Undo", exact: true }),
+    redo: page.getByRole("button", { name: "Redo", exact: true }),
+  };
+}
+
+async function dropGeometryResponse(page, actions, commit = true) {
+  let submission;
+  await page.route(
+    actions,
+    async (route) => {
+      submission = route.request().postDataJSON();
+      expect(submission.artwork.op).toBe("edit-actor");
+      if (commit) await expect(await route.fetch()).toBeOK();
+      await route.abort("connectionreset");
+    },
+    { times: 1 },
+  );
+  return () => submission;
+}
+
+test("recovers an initial footprint Save and records one Undo after a lost response", async ({
+  page,
+  workspace,
+}) => {
+  const { original, dialog, actions, undo, redo } = await openFootprintEditor(page, workspace);
+  const lostWrite = await dropGeometryResponse(page, actions);
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Failed to fetch");
+  const committed = await snapshot(page);
+  expect(committed.project.scenes[0].actors[0].footprint.width).toBe(5);
+  await dialog.getByRole("button", { name: "Review latest", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+  await expect(dialog.getByLabel("Footprint width (px)")).toHaveValue("5");
+
+  const replay = page.waitForResponse((response) => response.url() === actions);
+  await save(dialog);
+  const response = await replay;
+  expect(response.request().postDataJSON()).toEqual(lostWrite());
+  expect((await response.json()).actorHistoryReplayed).toBe(true);
+  expect(await snapshot(page)).toEqual(committed);
+  await undo.click();
+  await expect(redo).toBeEnabled();
+  await expect(undo).toBeDisabled();
+  expect((await snapshot(page)).project.scenes[0]).toEqual(original);
+});
+
+test("a corrected footprint Save fences out its delayed first write", async ({
+  page,
+  workspace,
+}) => {
+  const { original, dialog, actions, undo, redo } = await openFootprintEditor(page, workspace);
+  const firstWrite = await dropGeometryResponse(page, actions, false);
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Failed to fetch");
+  await dialog.getByRole("button", { name: "Review latest", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+  await dialog.getByLabel("Footprint width (px)").fill("6");
+  await save(dialog);
+  const corrected = await snapshot(page);
+  expect(corrected.project.scenes[0].actors[0].footprint.width).toBe(6);
+  const delayed = await page.request.post(actions, { data: firstWrite() });
+  await expect(delayed).toBeOK();
+  expect(await delayed.json()).toMatchObject({ actorHistoryCanceled: true });
+  expect(await snapshot(page)).toEqual(corrected);
+  await undo.click();
+  await expect(redo).toBeEnabled();
+  await expect(undo).toBeDisabled();
+  expect((await snapshot(page)).project.scenes[0]).toEqual(original);
+});
+
+for (const committed of [true, false]) {
+  test(`a new stroke retains the outcome of a footprint Redo with a lost response (${committed ? "committed" : "delayed"})`, async ({
+    page,
+    workspace,
+  }) => {
+    const { original, dialog, actions, undo, redo } = await openFootprintEditor(page, workspace);
+    await save(dialog);
+    const withFootprint = (await snapshot(page)).project.scenes[0];
+    await undo.click();
+    await expect(redo).toBeEnabled();
+    const lostWrite = await dropGeometryResponse(page, actions, committed);
+    await redo.click();
+    const alert = page.getByRole("alert");
+    await expect(alert).toContainText("Could not redo.");
+    expect((await snapshot(page)).project.scenes[0]).toEqual(committed ? withFootprint : original);
+
+    await stroke(page, 1, 1, 2, 1);
+    await page.mouse.up();
+    await expect(page.getByText("Unsaved blockout", { exact: true })).toBeVisible();
+    const beforeUndo = await snapshot(page);
+    await undo.click();
+    await expect(page.getByRole("button", { name: "Save blockout" })).toBeDisabled();
+    expect(await snapshot(page)).toEqual(beforeUndo);
+
+    const settling = page.waitForResponse(
+      (response) =>
+        response.url() === actions &&
+        response.request().postDataJSON().cancelPendingGeometry === true,
+    );
+    await undo.click();
+    const receipt = await settling;
+    expect(receipt.ok()).toBe(true);
+    expect(receipt.request().postDataJSON().artwork.historyWriteId).toBe(
+      lostWrite().artwork.historyWriteId,
+    );
+    expect(await receipt.json()).toMatchObject(
+      committed ? { actorHistoryReplayed: true } : { actorHistoryCanceled: true },
+    );
+    await expect(redo).toBeEnabled();
+    await expect(undo).toBeDisabled();
+    expect((await snapshot(page)).project.scenes[0]).toEqual(original);
+    if (!committed) {
+      const delayed = await page.request.post(actions, { data: lostWrite() });
+      await expect(delayed).toBeOK();
+      expect(await delayed.json()).toMatchObject({ actorHistoryCanceled: true });
+      expect((await snapshot(page)).project.scenes[0]).toEqual(original);
+    }
+  });
+}
+
+async function rollFootprintReceiptLog(page, workspace, actions, lostWrite) {
+  let latest = await snapshot(page);
+  for (let index = 0; index < 32; index++) {
+    const response = await page.request.post(actions, {
+      data: {
+        baseRevision: latest.revision,
+        action: "artwork",
+        artwork: {
+          op: "place-sprite",
+          actorId: `footprint-rollover-${index}`,
+          historyWriteId: `history-footprint-rollover-${index}`,
+          area: { x: 4, y: 4, width: 1, height: 1 },
+          sprite: "starter:courier",
+        },
+      },
+    });
+    await expect(response).toBeOK();
+    latest = await response.json();
+  }
+  const manifest = JSON.parse(
+    await readFile(join(workspace.folder, "threadvale", "project.json"), "utf8"),
+  );
+  const scene = manifest.scenes[0];
+  const writeId = lostWrite.artwork.historyWriteId;
+  expect(scene.actorHistoryReceipts).toHaveLength(32);
+  expect(scene.actorHistoryReceipts.map(({ id }) => id)).not.toContain(writeId);
+  expect(scene.actorGeometryReceipts[writeId]).toBeTruthy();
+  return latest;
+}
+
+for (const restoreActor of [false, true]) {
+  test(`recovers pending footprint history after ${restoreActor ? "removing and restoring" : "editing and undoing"} the same actor and rolling over the log`, async ({
+    page,
+    workspace,
+  }) => {
+    const { original, dialog, actions, undo, redo } = await openFootprintEditor(page, workspace);
+    const saveFootprint = dialog.getByRole("button", { name: "Save", exact: true });
+    const courier = page.getByRole("button", { name: /^Courier \(/ });
+    const width = dialog.getByLabel("Footprint width (px)");
+    let lostWrite;
+    if (restoreActor) {
+      lostWrite = await dropGeometryResponse(page, actions);
+      await saveFootprint.click();
+      await expect(dialog.getByRole("alert")).toContainText("Failed to fetch");
+      await dialog.getByRole("button", { name: "Review latest", exact: true }).click();
+      await expect(dialog.getByRole("alert")).toHaveCount(0);
+      await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+      await courier.click();
+      page.once("dialog", (prompt) => prompt.accept());
+      await dialog.getByRole("button", { name: "Remove actor", exact: true }).click();
+      await expect(courier).toHaveCount(0);
+      await undo.click();
+      await expect(courier).toBeVisible();
+    } else {
+      await save(dialog);
+      await undo.click();
+      await expect(redo).toBeEnabled();
+      lostWrite = await dropGeometryResponse(page, actions);
+      await redo.click();
+      await expect(page.getByRole("alert")).toContainText("Could not redo.");
+      await page.getByRole("button", { name: "Review latest", exact: true }).click();
+      await expect(page.getByRole("alert")).toHaveCount(0);
+      await courier.click();
+      await expect(width).toHaveValue("5");
+      await width.fill("6");
+      await save(dialog);
+      expect((await snapshot(page)).project.scenes[0].actors[0].footprint.width).toBe(6);
+      await undo.click();
+      await expect(redo).toBeEnabled();
+    }
+    expect((await snapshot(page)).project.scenes[0].actors[0].footprint.width).toBe(5);
+    const latest = await rollFootprintReceiptLog(page, workspace, actions, lostWrite());
+
+    const recovery = page.waitForResponse(
+      (response) =>
+        response.url() === actions &&
+        response.request().postDataJSON().artwork.historyWriteId ===
+          lostWrite().artwork.historyWriteId,
+    );
+    await undo.click();
+    const receipt = await recovery;
+    expect(receipt.ok()).toBe(true);
+    expect(await receipt.json()).toMatchObject({ actorHistoryReplayed: true });
+    await expect(redo).toBeEnabled();
+    await expect(undo).toBeDisabled();
+    expect((await snapshot(page)).project.scenes[0]).toEqual({
+      ...original,
+      actors: [...original.actors, ...latest.project.scenes[0].actors.slice(1)],
+    });
+    const saved = JSON.parse(
+      await readFile(join(workspace.folder, "threadvale", "project.json"), "utf8"),
+    );
+    // The compensating Undo acknowledges both the recovered write and any later confirmed write.
+    expect(Object.keys(saved.scenes[0].actorGeometryReceipts)).toHaveLength(1);
+  });
+}
+
+for (const rollover of [false, true]) {
+  test(`recovers footprint Undo after Go commits and the response is lost${rollover ? " and its receipt rolls over" : ""}`, async ({
+    page,
+    workspace,
+  }) => {
+    const { original, dialog, actions, undo, redo } = await openFootprintEditor(page, workspace);
+    await save(dialog);
+    const withFootprint = (await snapshot(page)).project.scenes[0];
+    const alert = page.getByRole("alert");
+    const lostWrite = await dropGeometryResponse(page, actions);
+    await undo.click();
+    await expect(alert).toContainText("Could not undo.");
+    let committed = await snapshot(page);
+    expect(committed.project.scenes[0]).toEqual(original);
+    await expect(redo).toBeDisabled();
+    if (rollover) committed = await rollFootprintReceiptLog(page, workspace, actions, lostWrite());
+    await page.getByRole("button", { name: "Review latest", exact: true }).click();
+    await expect(alert).toHaveCount(0);
+
+    const replay = page.waitForResponse((response) => response.url() === actions);
+    await undo.click();
+    const response = await replay;
+    expect(response.ok()).toBe(true);
+    expect(response.request().postDataJSON()).toEqual(lostWrite());
+    expect((await response.json()).actorHistoryReplayed).toBe(true);
+    await expect(redo).toBeEnabled();
+    await expect(undo).toBeDisabled();
+    const latest = await snapshot(page);
+    expect(latest.revision).toBe(committed.revision);
+    expect(latest.project).toEqual(committed.project);
+
+    await redo.click();
+    await expect(undo).toBeEnabled();
+    await expect(redo).toBeDisabled();
+    expect((await snapshot(page)).project.scenes[0]).toEqual({
+      ...withFootprint,
+      actors: [...withFootprint.actors, ...committed.project.scenes[0].actors.slice(1)],
+    });
+  });
+}
 
 for (const direction of ["undo", "redo"]) {
   test(`recovers sprite ${direction} after Go commits and the response is lost`, async ({

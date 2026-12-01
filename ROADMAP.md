@@ -52,6 +52,8 @@ See [vision](VISION.md), [architecture](ARCHITECTURE.md), [UX specification](doc
 
 - The first R5 slice shares top-down terrain collision between the simulator and the real-project Canvas. The Collision overlay identifies blocked cells from the current blockout draft. Service-backed browser coverage checks the terrain source before and after artwork painting, terrain erasing, Undo, and reopening.
 
+- The second R5 slice adds optional blocking footprints to placed actors. The simulator and overlay use the same cell coverage, and the overlay can show an actor and terrain on the same cell. Browser coverage moves a crate across open and blocked terrain, checks undo and redo, and reopens the saved footprint. The simulator test checks a footprint that straddles two cells.
+
 ### R3 scrolling renderer benchmark
 
 Measured the legacy DOM scene and Canvas workbench from `1f9aab1` using the same generated **Scrolling Yard** project and the production Go loader. The scene is 384 × 192 tiles (3,072 × 1,536 px) with 3,072 terrain rectangles. It contains terrain and the tile grid only. To reproduce the archived comparison, run `npm run benchmark:renderers` at [6021913](https://github.com/cliffom/cartquilt/commit/6021913) with Playwright Chromium installed.

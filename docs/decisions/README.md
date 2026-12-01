@@ -190,3 +190,11 @@ Scene and connection removal use the existing revision-checked Go actions and it
 **Implemented for review · R5 first slice.** The simulator and real-project Canvas use the same terrain resolver. Blocked terrain stops top-down movement. Other terrain stays passable under the existing rule. The simulator still checks the scene edges and every tile touched by its player footprint.
 
 The Canvas overlay is a read-only view of the blockout draft. Hover or use the arrow keys to inspect a tile and see the terrain responsible for a block. Brush previews use the same terrain rule while the gesture is active. Artwork remains independent of collision and the overlay does not persist any data. Later R5 slices add object footprints, overrides, and platformer rules.
+
+### D25 · Blocking footprints for placed actors
+
+**Implemented for review · R5 second slice.** An optional rectangle stores signed pixel offsets from the actor origin and positive pixel dimensions independent of the sprite. Existing actors without a footprint remain passable. Moving an actor translates its footprint. The top-down resolver blocks every intersected tile inside the scene. Terrain and actors both contribute, and the inspector reports the foremost actor where footprints overlap.
+
+The inspector saves footprint edits and moves through the revision-checked actor operation. Each geometry edit is one SceneDocument undo step. The footprint lives on the actor record and survives removal Undo and project reopening.
+
+Geometry writes use the actor history receipt protocol. The scene keeps committed geometry receipts beyond log rollover until the workbench acknowledges them in a later geometry write, so changing or restoring the actor cannot discard an unconfirmed receipt. Undo settles an unconfirmed Save or a Redo followed by a new edit before reversing it. If the write is still pending, cancellation prevents it from landing later.

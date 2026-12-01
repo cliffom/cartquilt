@@ -59,6 +59,18 @@ test("service snapshot decodes with stable scene and actor IDs", () => {
   );
   assert.equal(snapshot.project.scenes[0].actors[0].id, "courier");
 });
+test("decodes optional actor footprints with signed pixel offsets and positive sizes", () => {
+  const fixture = structuredClone(response);
+  const actor = fixture.project.scenes[0].actors[0];
+  assert.equal(decode(fixture).project.scenes[0].actors[0].footprint, undefined);
+  actor.footprint = { x: -2, y: 13, width: 3, height: 6 };
+  assert.deepEqual(decode(fixture).project.scenes[0].actors[0].footprint, actor.footprint);
+  for (const invalid of [{ width: 0 }, { x: 0.5 }, { height: 8193 }]) {
+    const copy = structuredClone(fixture);
+    Object.assign(copy.project.scenes[0].actors[0].footprint, invalid);
+    assert.throws(() => decode(copy), /Invalid coordinate or dimension/);
+  }
+});
 test("reject malformed and ambiguous responses before attaching views", () => {
   for (const mutate of [
     (v) => v.project.scenes.push(v.project.scenes[0]),

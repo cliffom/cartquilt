@@ -12,12 +12,25 @@ type Point struct {
 	X int `json:"x"`
 	Y int `json:"y"`
 }
+type ActorFootprint struct {
+	Point
+	Width  int `json:"width"`
+	Height int `json:"height"`
+}
+
+func (f *ActorFootprint) valid() bool {
+	const limit = maxSceneTiles * pixelsPerTile
+	return f == nil || (f.X >= -limit && f.X <= limit && f.Y >= -limit && f.Y <= limit &&
+		f.Width > 0 && f.Width <= limit && f.Height > 0 && f.Height <= limit)
+}
+
 type Actor struct {
-	ID     string `json:"id"`
-	Name   string `json:"name"`
-	Sprite string `json:"sprite"`
-	Width  int    `json:"width"`
-	Height int    `json:"height"`
+	ID        string          `json:"id"`
+	Name      string          `json:"name"`
+	Sprite    string          `json:"sprite"`
+	Width     int             `json:"width"`
+	Height    int             `json:"height"`
+	Footprint *ActorFootprint `json:"footprint,omitempty"`
 	Point
 }
 type Scene struct {
@@ -103,7 +116,7 @@ func decodeSnapshot(data []byte) (Snapshot, error) {
 			if actors[a.ID] || !idPattern.MatchString(a.ID) || a.Name == "" ||
 				(!artworkReference("sprite", a.Sprite) && !assetPattern.MatchString(a.Sprite)) ||
 				(managedArtworkID("sprite", a.Sprite) && !importedIDs[a.Sprite]) ||
-				a.Width < 1 || a.Height < 1 || a.X < 0 || a.Y < 0 ||
+				a.Width < 1 || a.Height < 1 || a.X < 0 || a.Y < 0 || !a.Footprint.valid() ||
 				a.Width > s.Width*pixelsPerTile-a.X || a.Height > s.Height*pixelsPerTile-a.Y {
 				return Snapshot{}, fmt.Errorf("invalid actor %q in %s", a.ID, s.ID)
 			}

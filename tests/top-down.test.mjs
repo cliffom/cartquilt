@@ -65,3 +65,34 @@ test("top-down movement crosses non-solid terrain and stops at blocked terrain",
   steps(run, "right", 100);
   assert.deepEqual(run.player, { x: passable.length * 8, y: 8 });
 });
+
+test("an off-grid actor footprint blocks both touched cells, independent of its sprite", () => {
+  const scene = room();
+  scene.blockout.terrain = [];
+  scene.actors = [
+    {
+      id: "crate",
+      name: "Crate",
+      x: 16,
+      y: 0,
+      width: 16,
+      height: 16,
+      footprint: { x: 7, y: 1, width: 2, height: 6 },
+    },
+  ];
+  for (const column of [2, 3]) {
+    scene.blockout.elements[0].x = column;
+    const run = startTopDown(scene);
+    run.step("up");
+    assert.deepEqual(run.player, { x: column * 8, y: 8 });
+  }
+  scene.blockout.elements[0].x = 4;
+  const edge = startTopDown(scene);
+  edge.step("up");
+  assert.deepEqual(edge.player, { x: 32, y: 7 });
+  delete scene.actors[0].footprint;
+  scene.blockout.elements[0].x = 2;
+  const passable = startTopDown(scene);
+  passable.step("up");
+  assert.deepEqual(passable.player, { x: 16, y: 7 });
+});

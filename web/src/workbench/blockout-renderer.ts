@@ -3,7 +3,7 @@ import type { TerrainBrush } from "../blockout-paint.js";
 import type { TileArea } from "../grid-geometry.js";
 import type { Point, Scene, SceneLayer } from "../model.js";
 import { pixelsPerTile } from "../project-constants.js";
-import type { TerrainCollision } from "../terrain-collision.js";
+import type { TopDownCollision } from "../top-down-collision.js";
 
 const terrainColors: Record<TerrainKind, string> = {
   walkable: "#8cbf82",
@@ -31,7 +31,7 @@ export function drawSceneViewport(
   hover?: number,
   stroke?: Stroke,
   selection?: { area: TileArea; blocked: boolean },
-  collisionAt?: TerrainCollision,
+  collisionAt?: TopDownCollision,
 ) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;

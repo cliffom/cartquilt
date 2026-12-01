@@ -4,7 +4,7 @@ import { terrainKinds } from "../blockout-model.js";
 import { containsTile, tileArea, traceTiles, type TileArea } from "../grid-geometry.js";
 import type { Point, Scene, SceneLayer } from "../model.js";
 import { pixelsPerTile } from "../project-constants.js";
-import { resolveTopDownTerrainCollision, topDownTerrainBlocker } from "../terrain-collision.js";
+import { resolveTopDownCollision } from "../top-down-collision.js";
 import { drawSceneViewport, type SceneBrush, type Stroke } from "./blockout-renderer.js";
 import { SceneImage } from "./world-map.js";
 
@@ -68,11 +68,11 @@ export function SceneViewport({
   const images = useRef(new Map<string, HTMLImageElement>());
   const elements = scene.blockout.elements;
   const { terrain, profile } = scene.blockout;
-  const { width: columns, height: rows } = scene;
+  const { width: columns, height: rows, actors } = scene;
   const collisionEnabled = showCollision && profile === "top-down";
   const draftCollision = useMemo(
-    () => (collisionEnabled ? resolveTopDownTerrainCollision(columns, rows, terrain) : undefined),
-    [collisionEnabled, columns, rows, terrain],
+    () => (collisionEnabled ? resolveTopDownCollision(columns, rows, terrain, actors) : undefined),
+    [collisionEnabled, columns, rows, terrain, actors],
   );
   const collisionAt =
     draftCollision &&
@@ -84,7 +84,7 @@ export function SceneViewport({
         active.cells.has(y * columns + x)
       ) {
         const tool = active.brush.terrain;
-        return topDownTerrainBlocker(tool === "erase" ? undefined : tool);
+        return draftCollision(x, y, tool === "erase" ? null : tool);
       }
       return draftCollision(x, y);
     });
@@ -270,7 +270,7 @@ export function SceneViewport({
           disabled={profile !== "top-down"}
           title={
             profile === "top-down"
-              ? "Show top-down terrain blockers"
+              ? "Show top-down collision blockers"
               : "Available for top-down scenes"
           }
           onClick={() => setShowCollision((visible) => !visible)}
@@ -281,9 +281,20 @@ export function SceneViewport({
           <div className="scene-collision-inspection">
             <output aria-label="Terrain collision">
               {coordinates} ·{" "}
-              {blocker
-                ? `Blocked · Terrain · ${terrainKinds[blocker]}`
-                : "Open · No terrain blocker"}
+              {blocker?.terrain
+                ? `Blocked · Terrain · ${terrainKinds[blocker.terrain]}`
+                : blocker?.actor
+                  ? "Blocked"
+                  : "Open · No terrain blocker"}
+              {blocker?.actor && (
+                <span
+                  className="collision-actor"
+                  title={`${blocker.actor.name} (${blocker.actor.id})`}
+                >
+                  {" "}
+                  Actor · {blocker.actor.name}
+                </span>
+              )}
             </output>
             <small id="collision-inspect-help">Hover or use arrow keys to inspect.</small>
           </div>
