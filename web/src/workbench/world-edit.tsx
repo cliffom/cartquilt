@@ -143,13 +143,15 @@ export function EditDialog({
                 height: n("footprintHeight"),
               }
             : null;
-          await write(() =>
-            saveActorGeometry(w, target.sceneId, {
-              op: "edit-actor",
-              actorId: id,
-              position,
-              footprint,
-            }),
+          await write(
+            () =>
+              saveActorGeometry(w, target.sceneId, {
+                op: "edit-actor",
+                actorId: id,
+                position,
+                footprint,
+              }),
+            true,
           );
           return;
         }
@@ -202,7 +204,7 @@ export function EditDialog({
       ),
     );
   }
-  async function write(save: () => Promise<unknown>) {
+  async function write(save: () => Promise<unknown>, reviewUnconfirmed = false) {
     saving.current = true;
     setBusy(true);
     setError("");
@@ -211,7 +213,9 @@ export function EditDialog({
       close(true);
     } catch (err) {
       setError((err as Error).message);
-      setConflict(err instanceof RevisionConflict);
+      setConflict(
+        err instanceof RevisionConflict || (reviewUnconfirmed && err instanceof TypeError),
+      );
     } finally {
       saving.current = false;
       setBusy(false);

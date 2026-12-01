@@ -310,7 +310,7 @@ func editTileLayers(path string, current Project, scene Scene, edit ArtworkEdit)
 	return layers, nil
 }
 
-func editSceneActors(path string, current Project, scene Scene, saved json.RawMessage, edit ArtworkEdit, insertion *actorHistoryReceipt) ([]byte, error) {
+func editSceneActors(path string, current Project, scene Scene, saved json.RawMessage, edit ArtworkEdit, receipt *actorHistoryReceipt) ([]byte, error) {
 	var actors []json.RawMessage
 	if err := json.Unmarshal(saved, &actors); err != nil {
 		return nil, err
@@ -335,7 +335,7 @@ func editSceneActors(path string, current Project, scene Scene, saved json.RawMe
 		}
 		actor := Actor{ID: id, Name: asset.Name, Sprite: asset.ID, Width: asset.Width, Height: asset.Height, Point: position}
 		raw, _ := json.Marshal(actor)
-		raw, err = setActorInsertionReceipt(raw, insertion)
+		raw, err = setActorInsertionReceipt(raw, receipt)
 		if err != nil {
 			return nil, err
 		}
@@ -348,7 +348,7 @@ func editSceneActors(path string, current Project, scene Scene, saved json.RawMe
 			return nil, artworkError("provide the actor record and its original position in the actor list")
 		}
 		// The opaque record may contain a receipt for a previous insertion of this actor.
-		record, err := setActorInsertionReceipt(record, insertion)
+		record, err := setActorInsertionReceipt(record, receipt)
 		if err != nil {
 			return nil, err
 		}
@@ -378,6 +378,11 @@ func editSceneActors(path string, current Project, scene Scene, saved json.RawMe
 		} else {
 			fields["footprint"], _ = json.Marshal(edit.Footprint)
 		}
+		if receipt == nil {
+			delete(fields, actorGeometryReceiptKey)
+		} else {
+			fields[actorGeometryReceiptKey], _ = json.Marshal(receipt)
+		}
 	}
 	fields["x"], _ = json.Marshal(edit.Position.X)
 	fields["y"], _ = json.Marshal(edit.Position.Y)
@@ -402,6 +407,7 @@ type actorHistoryReceipt struct {
 }
 
 const actorInsertionReceiptKey = "actorInsertionReceipt"
+const actorGeometryReceiptKey = "actorGeometryReceipt"
 const actorRemovalReceiptsKey = "actorRemovalReceipts"
 const deletedTileLayerTilesKey = "deletedTileLayerTiles"
 
@@ -434,9 +440,11 @@ func setActorInsertionReceipt(record json.RawMessage, receipt *actorHistoryRecei
 	if err := json.Unmarshal(record, &fields); err != nil || fields == nil {
 		return nil, artworkError("provide a valid actor record")
 	}
+	_, trackedGeometry := fields[actorGeometryReceiptKey]
+	delete(fields, actorGeometryReceiptKey)
 	if receipt != nil {
 		fields[actorInsertionReceiptKey], _ = json.Marshal(receipt)
-	} else if _, tracked := fields[actorInsertionReceiptKey]; tracked {
+	} else if _, trackedInsertion := fields[actorInsertionReceiptKey]; trackedInsertion || trackedGeometry {
 		delete(fields, actorInsertionReceiptKey)
 	} else {
 		return record, nil
@@ -487,6 +495,7 @@ func replayActorHistory(path, sceneID string, edit ArtworkEdit, operation string
 			Removals map[string]actorHistoryReceipt `json:"actorRemovalReceipts"`
 			Actors   []struct {
 				Insertion actorHistoryReceipt `json:"actorInsertionReceipt"`
+				Geometry  actorHistoryReceipt `json:"actorGeometryReceipt"`
 			} `json:"actors"`
 		} `json:"scenes"`
 	}
@@ -505,10 +514,14 @@ func replayActorHistory(path, sceneID string, edit ArtworkEdit, operation string
 				receipt = removal
 			}
 		} else {
-			// An insertion remains recoverable while its actor is live, even after the log rolls over.
+			// A live actor retains its insertion and latest geometry write after log rollover.
 			for _, actor := range scene.Actors {
 				if actor.Insertion.ID == writeID {
 					receipt = actor.Insertion
+					break
+				}
+				if actor.Geometry.ID == writeID {
+					receipt = actor.Geometry
 					break
 				}
 			}
@@ -560,11 +573,11 @@ func applyArtwork(path, id, revision string, edit ArtworkEdit) (SceneResult, err
 			if edit.cancelPendingWrite {
 				break
 			}
-			var insertion *actorHistoryReceipt
-			if operation != "" && (edit.Op == "place-sprite" || edit.Op == "restore-actor") {
-				insertion = &actorHistoryReceipt{ID: edit.HistoryWriteID, Operation: operation}
+			var receipt *actorHistoryReceipt
+			if operation != "" {
+				receipt = &actorHistoryReceipt{ID: edit.HistoryWriteID, Operation: operation}
 			}
-			actors, err := editSceneActors(path, current, scene, fields["actors"], edit, insertion)
+			actors, err := editSceneActors(path, current, scene, fields["actors"], edit, receipt)
 			if err != nil {
 				return nil, "", err
 			}

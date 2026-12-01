@@ -2555,10 +2555,7 @@ test("a footprint added by another writer prevents undoing an unconfirmed sprite
   expect(await snapshot(page)).toEqual(external);
 });
 
-test("recovers footprint Undo after Go commits and the response is lost", async ({
-  page,
-  workspace,
-}) => {
+async function openFootprintEditor(page, workspace) {
   await openWorld(page, workspace);
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
   const original = (await snapshot(page)).project.scenes[0];
@@ -2566,45 +2563,194 @@ test("recovers footprint Undo after Go commits and the response is lost", async 
   const dialog = page.getByRole("dialog", { name: "Move actor" });
   await dialog.getByRole("checkbox", { name: "Blocking footprint" }).check();
   await dialog.getByLabel("Footprint width (px)").fill("5");
-  await save(dialog);
-  const withFootprint = (await snapshot(page)).project.scenes[0];
-  const actions = new URL("./api/project/scenes/willow-bank/actions", page.url()).href;
-  const undo = page.getByRole("button", { name: "Undo", exact: true });
-  const redo = page.getByRole("button", { name: "Redo", exact: true });
-  const alert = page.getByRole("alert");
-  let lostWrite;
+  return {
+    original,
+    dialog,
+    actions: new URL("./api/project/scenes/willow-bank/actions", page.url()).href,
+    undo: page.getByRole("button", { name: "Undo", exact: true }),
+    redo: page.getByRole("button", { name: "Redo", exact: true }),
+  };
+}
+
+async function dropGeometryResponse(page, actions, commit = true) {
+  let submission;
   await page.route(
     actions,
     async (route) => {
-      lostWrite = route.request().postDataJSON();
-      await expect(await route.fetch()).toBeOK();
+      submission = route.request().postDataJSON();
+      expect(submission.artwork.op).toBe("edit-actor");
+      if (commit) await expect(await route.fetch()).toBeOK();
       await route.abort("connectionreset");
     },
     { times: 1 },
   );
-  await undo.click();
-  await expect(alert).toContainText("Could not undo.");
+  return () => submission;
+}
+
+test("recovers an initial footprint Save and records one Undo after a lost response", async ({
+  page,
+  workspace,
+}) => {
+  const { original, dialog, actions, undo, redo } = await openFootprintEditor(page, workspace);
+  const lostWrite = await dropGeometryResponse(page, actions);
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Failed to fetch");
   const committed = await snapshot(page);
-  expect(committed.project.scenes[0]).toEqual(original);
-  await expect(redo).toBeDisabled();
-  await page.getByRole("button", { name: "Review latest", exact: true }).click();
-  await expect(alert).toHaveCount(0);
+  expect(committed.project.scenes[0].actors[0].footprint.width).toBe(5);
+  await dialog.getByRole("button", { name: "Review latest", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+  await expect(dialog.getByLabel("Footprint width (px)")).toHaveValue("5");
 
   const replay = page.waitForResponse((response) => response.url() === actions);
-  await undo.click();
+  await save(dialog);
   const response = await replay;
-  expect(response.ok()).toBe(true);
-  expect(response.request().postDataJSON()).toEqual(lostWrite);
+  expect(response.request().postDataJSON()).toEqual(lostWrite());
   expect((await response.json()).actorHistoryReplayed).toBe(true);
+  expect(await snapshot(page)).toEqual(committed);
+  await undo.click();
   await expect(redo).toBeEnabled();
   await expect(undo).toBeDisabled();
-  expect(await snapshot(page)).toEqual(committed);
-
-  await redo.click();
-  await expect(undo).toBeEnabled();
-  await expect(redo).toBeDisabled();
-  expect((await snapshot(page)).project.scenes[0]).toEqual(withFootprint);
+  expect((await snapshot(page)).project.scenes[0]).toEqual(original);
 });
+
+test("a corrected footprint Save fences out its delayed first write", async ({
+  page,
+  workspace,
+}) => {
+  const { original, dialog, actions, undo, redo } = await openFootprintEditor(page, workspace);
+  const firstWrite = await dropGeometryResponse(page, actions, false);
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Failed to fetch");
+  await dialog.getByRole("button", { name: "Review latest", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+  await dialog.getByLabel("Footprint width (px)").fill("6");
+  await save(dialog);
+  const corrected = await snapshot(page);
+  expect(corrected.project.scenes[0].actors[0].footprint.width).toBe(6);
+  const delayed = await page.request.post(actions, { data: firstWrite() });
+  await expect(delayed).toBeOK();
+  expect(await delayed.json()).toMatchObject({ actorHistoryCanceled: true });
+  expect(await snapshot(page)).toEqual(corrected);
+  await undo.click();
+  await expect(redo).toBeEnabled();
+  await expect(undo).toBeDisabled();
+  expect((await snapshot(page)).project.scenes[0]).toEqual(original);
+});
+
+for (const committed of [true, false]) {
+  test(`a new stroke retains the outcome of a footprint Redo with a lost response (${committed ? "committed" : "delayed"})`, async ({
+    page,
+    workspace,
+  }) => {
+    const { original, dialog, actions, undo, redo } = await openFootprintEditor(page, workspace);
+    await save(dialog);
+    const withFootprint = (await snapshot(page)).project.scenes[0];
+    await undo.click();
+    await expect(redo).toBeEnabled();
+    const lostWrite = await dropGeometryResponse(page, actions, committed);
+    await redo.click();
+    const alert = page.getByRole("alert");
+    await expect(alert).toContainText("Could not redo.");
+    expect((await snapshot(page)).project.scenes[0]).toEqual(committed ? withFootprint : original);
+
+    await stroke(page, 1, 1, 2, 1);
+    await page.mouse.up();
+    await expect(page.getByText("Unsaved blockout", { exact: true })).toBeVisible();
+    const beforeUndo = await snapshot(page);
+    await undo.click();
+    await expect(page.getByRole("button", { name: "Save blockout" })).toBeDisabled();
+    expect(await snapshot(page)).toEqual(beforeUndo);
+
+    const settling = page.waitForResponse(
+      (response) =>
+        response.url() === actions &&
+        response.request().postDataJSON().cancelPendingGeometry === true,
+    );
+    await undo.click();
+    const receipt = await settling;
+    expect(receipt.ok()).toBe(true);
+    expect(receipt.request().postDataJSON().artwork.historyWriteId).toBe(
+      lostWrite().artwork.historyWriteId,
+    );
+    expect(await receipt.json()).toMatchObject(
+      committed ? { actorHistoryReplayed: true } : { actorHistoryCanceled: true },
+    );
+    await expect(redo).toBeEnabled();
+    await expect(undo).toBeDisabled();
+    expect((await snapshot(page)).project.scenes[0]).toEqual(original);
+    if (!committed) {
+      const delayed = await page.request.post(actions, { data: lostWrite() });
+      await expect(delayed).toBeOK();
+      expect(await delayed.json()).toMatchObject({ actorHistoryCanceled: true });
+      expect((await snapshot(page)).project.scenes[0]).toEqual(original);
+    }
+  });
+}
+
+for (const rollover of [false, true]) {
+  test(`recovers footprint Undo after Go commits and the response is lost${rollover ? " and its receipt rolls over" : ""}`, async ({
+    page,
+    workspace,
+  }) => {
+    const { original, dialog, actions, undo, redo } = await openFootprintEditor(page, workspace);
+    await save(dialog);
+    const withFootprint = (await snapshot(page)).project.scenes[0];
+    const alert = page.getByRole("alert");
+    const lostWrite = await dropGeometryResponse(page, actions);
+    await undo.click();
+    await expect(alert).toContainText("Could not undo.");
+    let committed = await snapshot(page);
+    expect(committed.project.scenes[0]).toEqual(original);
+    await expect(redo).toBeDisabled();
+    if (rollover) {
+      for (let index = 0; index < 32; index++) {
+        const response = await page.request.post(actions, {
+          data: {
+            baseRevision: committed.revision,
+            action: "artwork",
+            artwork: {
+              op: "place-sprite",
+              actorId: `footprint-rollover-${index}`,
+              historyWriteId: `history-footprint-rollover-${index}`,
+              area: { x: 4, y: 4, width: 1, height: 1 },
+              sprite: "starter:courier",
+            },
+          },
+        });
+        await expect(response).toBeOK();
+        committed = await response.json();
+      }
+      const manifest = JSON.parse(
+        await readFile(join(workspace.folder, "threadvale", "project.json"), "utf8"),
+      );
+      const recent = manifest.scenes[0].actorHistoryReceipts;
+      expect(recent).toHaveLength(32);
+      expect(recent.map(({ id }) => id)).not.toContain(lostWrite().artwork.historyWriteId);
+    }
+    await page.getByRole("button", { name: "Review latest", exact: true }).click();
+    await expect(alert).toHaveCount(0);
+
+    const replay = page.waitForResponse((response) => response.url() === actions);
+    await undo.click();
+    const response = await replay;
+    expect(response.ok()).toBe(true);
+    expect(response.request().postDataJSON()).toEqual(lostWrite());
+    expect((await response.json()).actorHistoryReplayed).toBe(true);
+    await expect(redo).toBeEnabled();
+    await expect(undo).toBeDisabled();
+    const latest = await snapshot(page);
+    expect(latest.revision).toBe(committed.revision);
+    expect(latest.project).toEqual(committed.project);
+
+    await redo.click();
+    await expect(undo).toBeEnabled();
+    await expect(redo).toBeDisabled();
+    expect((await snapshot(page)).project.scenes[0]).toEqual({
+      ...withFootprint,
+      actors: [...withFootprint.actors, ...committed.project.scenes[0].actors.slice(1)],
+    });
+  });
+}
 
 for (const direction of ["undo", "redo"]) {
   test(`recovers sprite ${direction} after Go commits and the response is lost`, async ({

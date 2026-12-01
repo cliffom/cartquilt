@@ -320,6 +320,7 @@ export class SceneDocument {
   pendingLayers: Partial<Record<SceneLayer, LayerSubmission>> = {};
   pendingActorHistory = new WeakMap<ActorHistoryEdit | ActorGeometryEdit, ActorHistoryWrite>();
   pendingActorRemovals = new Map<string, Extract<ActorHistoryEdit, { op: "remove-actor" }>>();
+  pendingActorGeometry = new Map<string, ActorGeometryEdit>();
   constructor(scene: Scene) {
     this.saved = structuredClone(scene);
     this.scene = structuredClone(scene);
@@ -380,17 +381,18 @@ export class SceneDocument {
   skipActorHistory(direction: HistoryDirection, edit: ActorHistoryEdit | ActorGeometryEdit) {
     if (this.artworkHistory(direction) !== edit) return false;
     this.stack(direction).pop();
-    this.pendingActorHistory.delete(edit);
-    if (edit.op === "remove-actor" && this.pendingActorRemovals.get(edit.actorId) === edit)
-      this.pendingActorRemovals.delete(edit.actorId);
+    this.clearPendingActorWrite(edit);
     this.group = undefined;
     return true;
   }
-  isBranchedActorRedo(edit: ActorHistoryEdit) {
+  isBranchedActorRedo(edit: ActorHistoryEdit | ActorGeometryEdit) {
     const entry = this.past.at(-1);
     return !!entry && "artwork" in entry && entry.branchedRedo === true && entry.artwork === edit;
   }
-  replaceBranchedActorRedo(edit: ActorHistoryEdit, inverse: ActorHistoryEdit) {
+  replaceBranchedActorRedo(
+    edit: ActorHistoryEdit | ActorGeometryEdit,
+    inverse: ActorHistoryEdit | ActorGeometryEdit,
+  ) {
     const entry = this.past.at(-1);
     if (!entry || !("artwork" in entry) || !this.isBranchedActorRedo(edit)) return false;
     entry.artwork = inverse;
@@ -414,10 +416,18 @@ export class SceneDocument {
         return entry.artwork;
     }
   }
-  finishPendingActorEdit(edit: ActorHistoryEdit, inverse?: ActorHistoryEdit) {
+  private clearPendingActorWrite(edit: ActorHistoryEdit | ActorGeometryEdit) {
     this.pendingActorHistory.delete(edit);
     if (edit.op === "remove-actor" && this.pendingActorRemovals.get(edit.actorId) === edit)
       this.pendingActorRemovals.delete(edit.actorId);
+    if (edit.op === "edit-actor" && this.pendingActorGeometry.get(edit.actorId) === edit)
+      this.pendingActorGeometry.delete(edit.actorId);
+  }
+  finishPendingActorEdit(
+    edit: ActorHistoryEdit | ActorGeometryEdit,
+    inverse?: ActorHistoryEdit | ActorGeometryEdit,
+  ) {
+    this.clearPendingActorWrite(edit);
     const index = this.past.findIndex((entry) => "artwork" in entry && entry.artwork === edit);
     const entry = this.past[index];
     if (!entry || !("artwork" in entry)) return;
@@ -800,7 +810,9 @@ export class SceneDocument {
       if (entry.order >= before) return true;
       const redo =
         "artwork" in entry &&
-        (entry.artwork?.op === "restore-actor" || entry.artwork?.op === "remove-actor")
+        (entry.artwork?.op === "restore-actor" ||
+          entry.artwork?.op === "remove-actor" ||
+          entry.artwork?.op === "edit-actor")
           ? entry.artwork
           : undefined;
       const pending = redo && this.pendingActorHistory.get(redo);

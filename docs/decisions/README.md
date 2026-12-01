@@ -196,3 +196,5 @@ The Canvas overlay is a read-only view of the blockout draft. Hover or use the a
 **Implemented for review · R5 second slice.** An optional rectangle stores signed pixel offsets from the actor origin and positive pixel dimensions independent of the sprite. Existing actors without a footprint remain passable. Moving an actor translates its footprint. The top-down resolver blocks every intersected tile inside the scene. Terrain and actors both contribute, and the inspector reports the foremost actor where footprints overlap.
 
 The inspector saves footprint edits and moves through the revision-checked actor operation. Each geometry edit is one SceneDocument undo step. The footprint lives on the actor record and survives removal Undo and project reopening.
+
+Geometry writes use the actor history receipt protocol. A live actor retains its latest geometry receipt after the scene log rolls over. Undo settles an unconfirmed Save or a Redo followed by a new edit before reversing it. If the write is still pending, cancellation prevents it from landing later.

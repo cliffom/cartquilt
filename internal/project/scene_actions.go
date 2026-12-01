@@ -22,6 +22,7 @@ type SceneActionInput struct {
 	Artwork                *ArtworkEdit   `json:"artwork,omitempty"`
 	CancelPendingPlacement bool           `json:"cancelPendingPlacement,omitempty"`
 	CancelPendingRemoval   bool           `json:"cancelPendingRemoval,omitempty"`
+	CancelPendingGeometry  bool           `json:"cancelPendingGeometry,omitempty"`
 }
 
 func ApplySceneAction(path, id string, input SceneActionInput) (SceneResult, error) {
@@ -36,6 +37,10 @@ func ApplySceneAction(path, id string, input SceneActionInput) (SceneResult, err
 	if input.CancelPendingRemoval &&
 		(input.Action != "artwork" || input.Artwork == nil || input.Artwork.Op != "remove-actor" || input.Artwork.HistoryWriteID == "") {
 		return SceneResult{}, artworkError("provide the pending removal write ID")
+	}
+	if input.CancelPendingGeometry &&
+		(input.Action != "artwork" || input.Artwork == nil || input.Artwork.Op != "edit-actor" || input.Artwork.HistoryWriteID == "") {
+		return SceneResult{}, artworkError("provide the pending actor geometry write ID")
 	}
 	switch input.Action {
 	case "rename":
@@ -59,7 +64,7 @@ func ApplySceneAction(path, id string, input SceneActionInput) (SceneResult, err
 			return SceneResult{}, artworkError("provide an artwork operation")
 		}
 		edit := *input.Artwork
-		edit.cancelPendingWrite = input.CancelPendingPlacement || input.CancelPendingRemoval
+		edit.cancelPendingWrite = input.CancelPendingPlacement || input.CancelPendingRemoval || input.CancelPendingGeometry
 		return applyArtwork(path, id, input.BaseRevision, edit)
 	case "entrance", "exit", "remove-entrance", "remove-exit":
 		return applyConnectionAction(path, id, input)
