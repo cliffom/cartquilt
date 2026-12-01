@@ -60,6 +60,12 @@
 .world-first-scene:hover { background: var(--editor-active); }
 .world-image-frame { container-type: size; display: grid; place-items: center; min-height: 0; overflow: hidden; background: #192027; }
 .world-image { width: var(--artwork-width); display: block; position: relative; background: #37444b; overflow: hidden; pointer-events: none; }
+.world-image[data-empty-grid] {
+  background-image:
+    linear-gradient(to right, #b8d2c41c 1px, transparent 1px),
+    linear-gradient(to bottom, #b8d2c41c 1px, transparent 1px);
+  background-size: var(--tile-width) var(--tile-height);
+}
 .world-image img, .world-image .artwork-tile { image-rendering: pixelated; }
 .world-image .background { width: 100%; height: 100%; display: block; position: relative; }
 .world-image :is(.artwork-tiles,.artwork-layer,.blockout-layer) { position: absolute; inset: 0; }
@@ -381,7 +387,7 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   border-top: 1px solid var(--editor-edge);
   padding-block: 10px;
 }
-.world-link-list summary, .world-exit-setup summary { cursor: pointer; color: var(--editor-muted); }
+.world-link-list summary { cursor: pointer; color: var(--editor-muted); }
 .world-link-list > button { border-color: var(--editor-edge); text-align: start; }
 .world-link-list > .world-list-item { margin-top: 6px; }
 .world-exit { padding: 5px 0; border-top: 1px solid var(--editor-edge); margin-top: 4px; }
@@ -411,6 +417,17 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 }
 .world-destination-action:hover { background: var(--editor-active); }
 .world-exit-setup { margin-block: 6px 2px; font-size: 12px; }
+.world-exit-setup label { display: grid; gap: 4px; color: var(--editor-muted); }
+.world-exit-setup select {
+  min-width: 0;
+  width: 100%;
+  padding: 5px;
+  color: var(--editor-text);
+  background: var(--editor-panel);
+  border: 1px solid var(--editor-edge);
+  border-radius: 4px;
+}
+.world-exit-setup select:focus-visible { outline: 2px solid var(--editor-leaf); outline-offset: 2px; }
 
 .world-create-dialog.modal {
   width: min(460px, calc(100% - 24px));

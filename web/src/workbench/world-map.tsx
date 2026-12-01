@@ -14,13 +14,25 @@ export function SceneImage({
   showTerrain = true,
   showOverrides = false,
   content = "all",
+  showEmptyGrid = false,
 }: {
   scene: Scene;
   showTerrain?: boolean;
   showOverrides?: boolean;
+  showEmptyGrid?: boolean;
   content?: "all" | "backdrop" | "overlay";
 }) {
   const image = useRef<HTMLSpanElement>(null);
+  const empty =
+    showEmptyGrid &&
+    !scene.art &&
+    !scene.blockout.terrain.length &&
+    !scene.blockout.elements.length &&
+    !scene.blockout.collisionOverrides?.length &&
+    !scene.tileLayers.some((layer) => layer.tiles.length) &&
+    !scene.actors.length &&
+    !scene.entrances.length &&
+    !scene.exits.length;
   useLayoutEffect(() => {
     const art = image.current;
     if (!art) return;
@@ -64,9 +76,12 @@ export function SceneImage({
     <span className="world-image-frame">
       <span
         className="world-image"
+        data-empty-grid={empty || undefined}
         ref={image}
         style={
           {
+            "--tile-width": `${100 / scene.width}%`,
+            "--tile-height": `${100 / scene.height}%`,
             aspectRatio: scene.width / scene.height,
             "--artwork-width": `min(100cqw, ${(100 * scene.width) / scene.height}cqh)`,
           } as CSSProperties
@@ -350,7 +365,7 @@ export function WorldMap({
                   borderTopColor: scene.color,
                 }}
               >
-                <SceneImage scene={scene} />
+                <SceneImage scene={scene} showEmptyGrid />
                 <strong>{scene.name}</strong>
                 <small>
                   {scene.width} × {scene.height} tiles

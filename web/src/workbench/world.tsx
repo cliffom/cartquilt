@@ -545,41 +545,74 @@ export function WorldWorkbench() {
                               </button>
                             </div>
                           ))}
-                        {scene.exits.length === 0 &&
-                          (destinations.length === 0 ? (
-                            <button
-                              type="button"
-                              className="world-destination-action"
-                              onClick={(event) => createScene(event.currentTarget, scene.id)}
-                            >
-                              <Plus size={14} aria-hidden="true" /> Create destination scene…
-                            </button>
-                          ) : exitAvailable ? (
-                            <p>Choose a destination entrance with Add exit.</p>
-                          ) : (
-                            <p>Add an entrance in another scene to connect an exit.</p>
-                          ))}
-                        {needsEntrance.length > 0 && (
-                          <details className="world-exit-setup" open={!exitAvailable || undefined}>
-                            <summary>Add a destination entrance</summary>
-                            {needsEntrance.map((other) => (
-                              <button
-                                type="button"
-                                className="world-destination-action"
-                                key={other.id}
-                                onClick={() =>
-                                  edit({
-                                    kind: "entrance",
-                                    sceneId: other.id,
-                                    connectFrom: scene.id,
-                                  })
-                                }
-                              >
-                                <Plus size={14} aria-hidden="true" /> Add entrance in {other.name}
-                              </button>
-                            ))}
-                          </details>
+                        {destinations.length === 0 && (
+                          <button
+                            type="button"
+                            className="world-destination-action"
+                            onClick={(event) => createScene(event.currentTarget, scene.id)}
+                          >
+                            <Plus size={14} aria-hidden="true" /> Create destination scene…
+                          </button>
                         )}
+                        {needsEntrance.length === 1 && (
+                          <button
+                            type="button"
+                            className="world-destination-action"
+                            onClick={(event) =>
+                              edit(
+                                {
+                                  kind: "entrance",
+                                  sceneId: needsEntrance[0].id,
+                                  connectFrom: scene.id,
+                                },
+                                event.currentTarget,
+                              )
+                            }
+                          >
+                            <Plus size={14} aria-hidden="true" /> Add entrance in{" "}
+                            {needsEntrance[0].name}
+                          </button>
+                        )}
+                        {needsEntrance.length > 1 && (
+                          <form
+                            key={scene.id}
+                            className="world-exit-setup"
+                            onSubmit={(event) => {
+                              event.preventDefault();
+                              const id = new FormData(event.currentTarget).get("destination");
+                              if (
+                                typeof id === "string" &&
+                                needsEntrance.some((room) => room.id === id)
+                              ) {
+                                const trigger = (event.nativeEvent as SubmitEvent).submitter;
+                                edit(
+                                  { kind: "entrance", sceneId: id, connectFrom: scene.id },
+                                  trigger instanceof HTMLElement ? trigger : undefined,
+                                );
+                              }
+                            }}
+                          >
+                            <label>
+                              Destination scene
+                              <select name="destination" required defaultValue="" data-1p-ignore="">
+                                <option value="">Choose a scene</option>
+                                {needsEntrance.map((room) => (
+                                  <option key={room.id} value={room.id}>
+                                    {room.name}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                            <button type="submit" className="world-destination-action">
+                              <Plus size={14} aria-hidden="true" /> Add destination entrance
+                            </button>
+                          </form>
+                        )}
+                        {scene.exits.length === 0 &&
+                          exitAvailable &&
+                          needsEntrance.length === 0 && (
+                            <p>Choose a destination entrance with Add exit.</p>
+                          )}
                       </section>
                     </section>
                   </>

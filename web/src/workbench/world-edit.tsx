@@ -300,7 +300,7 @@ export function EditDialog({
       className={creating ? "modal world-dialog world-create-dialog" : "modal world-dialog"}
       ref={dialog}
       aria-label={title}
-      aria-describedby={sourceScene ? "world-create-source" : undefined}
+      aria-describedby={sourceScene || target.kind === "exit" ? "world-dialog-source" : undefined}
       onCancel={(e) => {
         e.preventDefault();
         if (!saving.current) close();
@@ -320,8 +320,13 @@ export function EditDialog({
       >
         <h2>{title}</h2>
         {sourceScene && (
-          <p className="world-create-source" id="world-create-source">
+          <p className="world-create-source" id="world-dialog-source">
             From {sourceScene.name}
+          </p>
+        )}
+        {target.kind === "exit" && (
+          <p className="world-create-source" id="world-dialog-source">
+            From {scene?.name}
           </p>
         )}
         <fieldset disabled={busy}>
