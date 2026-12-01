@@ -912,6 +912,13 @@ test("only middle-drag pans and a card drop saves its position without a dialog"
   await page.mouse.up();
   expect(await snapshot(page)).toEqual(before);
 
+  await page.mouse.move(empty.x, empty.y);
+  await page.mouse.down({ button: "middle" });
+  expect(await cursorAt(empty)).toBe("grabbing");
+  await page.mouse.up({ button: "middle" });
+  expect(await cursorAt(empty)).toBe("default");
+  await expect(plane).toHaveAttribute("style", transform);
+
   const card = await loom.boundingBox();
   expect(await cursorAt({ x: card.x + card.width / 2, y: card.y + card.height / 2 })).toBe("grab");
   await page.mouse.move(card.x + card.width / 2, card.y + card.height / 2);

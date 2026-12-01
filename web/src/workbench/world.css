@@ -180,7 +180,9 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   box-shadow: 0 3px 10px #0005;
   cursor: grab;
 }
-.world-desk .map-card:active { cursor: grabbing; }
+.world-desk .map-card:active,
+.real-world-map[data-panning],
+.world-desk .real-world-map[data-panning] .map-card { cursor: grabbing; }
 .world-desk .map-card[aria-pressed="true"] {
   background: var(--editor-active);
   color: var(--editor-leaf);

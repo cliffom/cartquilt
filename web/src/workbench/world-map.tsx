@@ -102,6 +102,7 @@ export function WorldMap({
 }) {
   const map = useRef<HTMLFieldSetElement>(null);
   const drag = useRef<Drag | undefined>(undefined);
+  const [panning, setPanning] = useState(false);
   const [ghost, setGhost] = useState<{ id: string; point: Point }>();
   const [, redraw] = useState(0);
   const { scenes } = w.snapshot.project;
@@ -167,6 +168,7 @@ export function WorldMap({
   }
   function end() {
     drag.current = undefined;
+    setPanning(false);
     setGhost(undefined);
   }
   return (
@@ -189,6 +191,7 @@ export function WorldMap({
       <fieldset
         ref={map}
         className="real-world-map"
+        data-panning={panning || undefined}
         aria-label="World map canvas"
         onKeyDown={(e) => {
           if (e.key === "Escape") {
@@ -225,6 +228,7 @@ export function WorldMap({
           const id = card?.dataset.scene;
           if (e.button === 0 && (!id || pendingMove)) return;
           if (id) select(id);
+          else setPanning(true);
           drag.current = {
             pointer: e.pointerId,
             scene: id,
