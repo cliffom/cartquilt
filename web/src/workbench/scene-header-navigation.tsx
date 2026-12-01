@@ -58,7 +58,10 @@ export function SceneHeaderNavigation({
       className="scene-title"
       ref={group}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setPanel(undefined);
+        // WebKit can blur to the page when pressing a menu button. Outside presses
+        // are handled on pointerdown; keep an inside press alive through its click.
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget))
+          setPanel(undefined);
       }}
       onKeyDown={(event) => {
         if (!panel || event.key !== "Escape") return;

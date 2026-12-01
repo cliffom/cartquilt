@@ -111,6 +111,7 @@ export function SceneDesk({
   detachedDrafts: ReactNode;
   actors: ReactNode;
 }) {
+  const tapTolerance = 8;
   const touchButtonPress = useRef<{
     id: number;
     button: HTMLButtonElement;
@@ -121,7 +122,7 @@ export function SceneDesk({
     action: () => void,
   ): Pick<
     ComponentPropsWithoutRef<"button">,
-    "onPointerDown" | "onPointerUp" | "onPointerCancel" | "onClick"
+    "onPointerDown" | "onPointerMove" | "onPointerUp" | "onPointerCancel" | "onClick"
   > {
     return {
       onPointerDown(event) {
@@ -133,6 +134,14 @@ export function SceneDesk({
           y: event.clientY,
         };
       },
+      onPointerMove(event) {
+        const press = touchButtonPress.current;
+        if (
+          press?.id === event.pointerId &&
+          Math.hypot(event.clientX - press.x, event.clientY - press.y) > tapTolerance
+        )
+          touchButtonPress.current = undefined;
+      },
       onPointerUp(event) {
         const press = touchButtonPress.current;
         if (press?.id !== event.pointerId) return;
@@ -141,7 +150,7 @@ export function SceneDesk({
         if (
           button !== press.button ||
           button.disabled ||
-          Math.hypot(event.clientX - press.x, event.clientY - press.y) > 8 ||
+          Math.hypot(event.clientX - press.x, event.clientY - press.y) > tapTolerance ||
           !button.contains(document.elementFromPoint(event.clientX, event.clientY))
         )
           return;

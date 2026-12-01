@@ -76,7 +76,7 @@ See [vision](VISION.md), [architecture](ARCHITECTURE.md), [UX specification](doc
 
 - The [World workflow design review](docs/design/reviews/world-connections/README.md) covers recognizable square and wide previews, creating and following the first connection, and the responsive New scene dialog on a temporary copy of Lockkeeper’s Crossing.
 
-- Service-backed navigation coverage opens a scene bookmark in a fresh browser context, refreshes Sprites, follows browser history between scenes and tabs, and verifies that scene renames preserve links and drafts remain undoable during in-app navigation.
+- Service-backed navigation coverage opens a scene bookmark in a fresh browser context, refreshes Sprites, follows browser history between scenes and tabs, and verifies that scene renames preserve links and drafts remain undoable during in-app navigation. Regression cases cover native fragment history, the first visible World map after a Scene bookmark, and the selected URL after scene deletion. Tablet checks exercise canceled touches, a single saved Courier in Sluice Walk with Pump House unchanged, and a suspended rename at narrow widths. A second writer can remove a scene while its staged sprite remains downloadable.
 
 ### R3 scrolling renderer benchmark
 

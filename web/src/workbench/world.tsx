@@ -129,13 +129,15 @@ export function WorldWorkbench() {
   const busy = savingScene || !!pendingMove;
   const hasDraft =
     w &&
-    (w.detachedBlockouts.size > 0 ||
-      [...w.documents.values()].some((doc) => doc.hasSceneDraft || doc.stagedSprite));
+    (w.detachedBlockouts.size > 0 || [...w.documents.values()].some((doc) => doc.hasSceneDraft));
   const sceneHeading = useRef<HTMLHeadingElement>(null);
   const activeStroke = useRef(false);
   const workbench = useRef<HTMLDivElement>(null);
   const editingAvailable = useSyncExternalStore(subscribeToSceneWidth, canEditScene);
-  const suspended = useRef<{ dialogs: HTMLDialogElement[]; focus: HTMLElement | null }>(undefined);
+  const [suspended, setSuspended] = useState<{
+    dialogs: HTMLDialogElement[];
+    focus: HTMLElement | null;
+  }>();
   const draftHeading = useRef<HTMLHeadingElement>(null);
   const mapArea = useRef<HTMLDivElement>(null);
   const inspectorHeading = useRef<HTMLHeadingElement>(null);
@@ -163,9 +165,12 @@ export function WorldWorkbench() {
   const onHistory = useEffectEvent((event: PopStateEvent) => {
     const current = entry.current;
     if (!w || !current) return;
-    const index = historyIndex(event.state);
+    // Native fragment navigation adds a history entry without our state.
+    const index = historyIndex(event.state) ?? current.index + 1;
+    if (historyIndex(event.state) === undefined)
+      history.replaceState({ cartquiltIndex: index }, "", visibleURL());
     if (current.url === visibleURL()) {
-      if (index !== undefined) current.index = index;
+      current.index = index;
       return;
     }
     if (
@@ -173,10 +178,10 @@ export function WorldWorkbench() {
       activeStroke.current ||
       target ||
       workbench.current?.querySelector("dialog[open]") ||
-      suspended.current?.dialogs.length
+      suspended?.dialogs.length
     ) {
       // Keep the open form and its draft. Undo the history traversal without rewriting its entries.
-      if (index !== undefined && index !== current.index) history.go(current.index - index);
+      if (index !== current.index) history.go(current.index - index);
       else history.replaceState({ cartquiltIndex: current.index }, "", current.url);
       return;
     }
@@ -316,7 +321,10 @@ export function WorldWorkbench() {
     }
     setTarget(undefined);
     if (saved) setStatus("Changes saved");
-    if (saved && target?.kind === "delete") returnFocus.current = null;
+    if (saved && w && target?.kind === "delete") {
+      returnFocus.current = null;
+      recordRoute({ desk: "world", sceneId: w.selected }, "replace");
+    }
     if (saved && w && target?.kind === "create") {
       setDestinationSetup(
         target.sourceSceneId
@@ -351,7 +359,7 @@ export function WorldWorkbench() {
     }
   }
   function back() {
-    if (w && !savingScene && !activeStroke.current) {
+    if (w && !savingScene && !activeStroke.current && !suspended?.dialogs.length) {
       setTarget(undefined);
       returnFocus.current = undefined;
       navigate(w, { desk: "world", sceneId: w.selected }, "push");
@@ -434,29 +442,29 @@ export function WorldWorkbench() {
   const inScene = w?.desk === "scene";
   useLayoutEffect(() => {
     if (!inScene) {
-      suspended.current = undefined;
+      if (suspended) setSuspended(undefined);
       return;
     }
     if (!editingAvailable) {
+      if (suspended) return;
       // Close the native modal surface while keeping its form and draft mounted.
       const dialogs = Array.from(
         workbench.current?.querySelectorAll<HTMLDialogElement>("dialog[open]") ?? [],
       );
       const focus = document.activeElement;
-      suspended.current = { dialogs, focus: focus instanceof HTMLElement ? focus : null };
+      setSuspended({ dialogs, focus: focus instanceof HTMLElement ? focus : null });
       for (const dialog of dialogs.slice().reverse()) dialog.close();
       sceneHeading.current?.focus({ preventScroll: true });
       return;
     }
-    const previous = suspended.current;
-    suspended.current = undefined;
-    if (!previous) return;
-    for (const dialog of previous.dialogs) if (dialog.isConnected) dialog.showModal();
-    const focus = previous.focus;
+    if (!suspended) return;
+    setSuspended(undefined);
+    for (const dialog of suspended.dialogs) if (dialog.isConnected) dialog.showModal();
+    const focus = suspended.focus;
     (focus?.isConnected && focus !== document.body ? focus : sceneHeading.current)?.focus({
       preventScroll: true,
     });
-  }, [editingAvailable, inScene]);
+  }, [editingAvailable, inScene, suspended]);
   const destinations = scenes.filter((other) => other.id !== scene?.id);
   const exitAvailable = destinations.some((other) => other.entrances.length);
   const connectionSource =
@@ -622,7 +630,7 @@ export function WorldWorkbench() {
                       type="button"
                       aria-label="World map"
                       onClick={back}
-                      disabled={savingScene}
+                      disabled={savingScene || !!suspended?.dialogs.length}
                     >
                       <ArrowLeft size={16} aria-hidden="true" />
                     </button>
@@ -633,6 +641,9 @@ export function WorldWorkbench() {
                   <p id="scene-width-message">
                     Scene editing needs a wider window. Rotate your tablet or widen this window.
                   </p>
+                  {!!suspended?.dialogs.length && (
+                    <p>Widen the window to finish the open dialog before returning to World.</p>
+                  )}
                 </section>
               )}
             </section>
@@ -970,6 +981,7 @@ function DetachedBlockouts({
       height,
       blockout,
       tileLayers: scene.tileLayers,
+      stagedSprite: doc.stagedSprite,
       unconfirmedBlockout: pendingLayers.blockout?.value,
       unconfirmedArtwork: pendingLayers.tileLayers?.value,
     };
@@ -983,9 +995,9 @@ function DetachedBlockouts({
     setTimeout(() => URL.revokeObjectURL(url), 30_000);
   }
   const draftKind = (doc: SceneDocument) =>
-    doc.hasLayerChanges("tileLayers") ? "scene" : "blockout";
-  const anyArtwork = [...workspace.detachedBlockouts.values()].some((doc) =>
-    doc.hasLayerChanges("tileLayers"),
+    doc.hasLayerChanges("tileLayers") || doc.stagedSprite ? "scene" : "blockout";
+  const anyArtwork = [...workspace.detachedBlockouts.values()].some(
+    (doc) => draftKind(doc) === "scene",
   );
   const draft = discardId === undefined ? undefined : workspace.detachedBlockouts.get(discardId);
   return (

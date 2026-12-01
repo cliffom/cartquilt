@@ -603,7 +603,9 @@ export class SceneDocument {
     return this.layerDirty(layer) || !!this.pendingLayers[layer];
   }
   get hasSceneDraft() {
-    return this.hasLayerChanges("blockout") || this.hasLayerChanges("tileLayers");
+    return (
+      !!this.stagedSprite || this.hasLayerChanges("blockout") || this.hasLayerChanges("tileLayers")
+    );
   }
   refreshSceneLayers(saved: Scene, accepted?: SceneLayer) {
     const retain = (layer: SceneLayer) => layer !== accepted && this.hasLayerChanges(layer);

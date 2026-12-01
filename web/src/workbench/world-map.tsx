@@ -149,10 +149,18 @@ export function WorldMap({
     redraw((n) => n + 1);
   }
   // The map stays mounted while viewing a scene, preserving camera and keyboard focus target.
-  const fitOnMount = useRef(fit);
+  const initialFitDone = useRef(false);
   useLayoutEffect(() => {
-    fitOnMount.current();
-  }, []);
+    if (
+      initialFitDone.current ||
+      w.desk !== "world" ||
+      !map.current?.clientWidth ||
+      !map.current.clientHeight
+    )
+      return;
+    initialFitDone.current = true;
+    fit();
+  });
   useLayoutEffect(() => {
     if (!revealScene || !map.current) return;
     const card = map.current.querySelector<HTMLButtonElement>(
