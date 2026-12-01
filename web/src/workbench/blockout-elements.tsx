@@ -140,12 +140,13 @@ function ElementDialog({
         cancel();
       }}
     >
-      <form onSubmit={submit}>
+      <form onSubmit={submit} autoComplete="off">
         <h2>{title}</h2>
         <fieldset>
           <label>
             Marker or guide type
             <select
+              data-1p-ignore=""
               value={kind}
               onChange={(event) => {
                 const value = event.currentTarget.value;
@@ -161,7 +162,12 @@ function ElementDialog({
           </label>
           <label>
             Label
-            <input name="label" defaultValue={element?.label} />
+            <input
+              name="label"
+              autoComplete="off"
+              data-1p-ignore=""
+              defaultValue={element?.label}
+            />
           </label>
           <div className="world-fields">
             <label>
@@ -169,6 +175,7 @@ function ElementDialog({
               <input
                 required
                 type="number"
+                data-1p-ignore=""
                 name="x"
                 min={0}
                 max={scene.width - 1}
@@ -180,6 +187,7 @@ function ElementDialog({
               <input
                 required
                 type="number"
+                data-1p-ignore=""
                 name="y"
                 min={0}
                 max={scene.height - 1}
@@ -193,6 +201,7 @@ function ElementDialog({
                   <input
                     required
                     type="number"
+                    data-1p-ignore=""
                     name="width"
                     min={1}
                     max={scene.width}
@@ -204,6 +213,7 @@ function ElementDialog({
                   <input
                     required
                     type="number"
+                    data-1p-ignore=""
                     name="height"
                     min={1}
                     max={scene.height}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { maxFootprintPixels, type Exit, type Scene, type Workspace } from "../model.js";
+import { maxFootprintPixels, type Exit, type Point, type Scene, type Workspace } from "../model.js";
 import { gbcViewportTiles, maxSceneTilesPerAxis, pixelsPerTile } from "../project-constants.js";
 import {
   loadWorld,
@@ -52,11 +52,13 @@ export function EditDialog({
   target,
   close,
   refresh,
+  placementForScene,
 }: {
   w: Workspace;
   target: EditTarget;
   close: (saved?: boolean, newEntranceId?: string) => void;
   refresh: (w: Workspace) => void;
+  placementForScene: (size: { width: number; height: number }) => Point | undefined;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const saving = useRef(false);
@@ -75,8 +77,8 @@ export function EditDialog({
   const creating = target.kind === "create";
   const sourceScene =
     creating && w.snapshot.project.scenes.find(({ id }) => id === target.sourceSceneId);
-  const nameField = creating ? "scene-name" : "name";
-  const ignoreAutofill = creating ? "" : undefined;
+  const nameField =
+    target.kind === "entrance" || target.kind === "exit" ? "connection-label" : "scene-name";
   const alreadyCreated = creating && !!scene;
   const stored = savedFields(w, target);
   const missing = (target.kind !== "create" && !scene) || (!!target.objectId && !stored);
@@ -125,15 +127,17 @@ export function EditDialog({
       case "delete":
         edit = { action: "delete" };
         break;
-      case "create":
+      case "create": {
+        const size = { width: n("width"), height: n("height") };
         edit = {
           action: "create",
           sceneId: target.sceneId,
           name,
-          width: n("width"),
-          height: n("height"),
+          ...size,
+          world: placementForScene(size),
         };
         break;
+      }
       case "rename":
         edit = { action: "rename", name };
         break;
@@ -283,7 +287,7 @@ export function EditDialog({
         max={max}
         step={1}
         required
-        data-1p-ignore={ignoreAutofill}
+        data-1p-ignore=""
       />
     </label>
   );
@@ -304,7 +308,7 @@ export function EditDialog({
     >
       <form
         ref={form}
-        autoComplete={creating ? "off" : undefined}
+        autoComplete="off"
         onSubmit={submit}
         onChange={(e) => {
           setDirty(formValues(e.currentTarget) !== initialValues.current);
@@ -335,8 +339,8 @@ export function EditDialog({
                 name={nameField}
                 ref={creating ? sceneName : undefined}
                 defaultValue={stored?.name ?? ""}
-                autoComplete={creating ? "off" : undefined}
-                data-1p-ignore={ignoreAutofill}
+                autoComplete="off"
+                data-1p-ignore=""
               />
             </label>
           )}
@@ -367,6 +371,7 @@ export function EditDialog({
                 <input
                   type="checkbox"
                   name="blocksMovement"
+                  data-1p-ignore=""
                   checked={blocksMovement}
                   onChange={(e) => setBlocksMovement(e.currentTarget.checked)}
                 />
@@ -447,6 +452,7 @@ export function EditDialog({
               <select
                 required
                 name="destination"
+                data-1p-ignore=""
                 value={destination}
                 onChange={(e) => setDestination(e.target.value)}
               >

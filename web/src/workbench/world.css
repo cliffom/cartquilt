@@ -44,7 +44,20 @@
 .map-card[aria-pressed="true"] { outline: 2px solid var(--accent); }
 .map-card:focus-visible { outline: 3px solid #e5daa3; }
 .map-card strong, .map-card small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.map-empty { text-align: center; margin: 64px 12px; color: var(--muted); }
+.world-first-scene {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  background: var(--editor-panel);
+  border-color: var(--editor-edge);
+  color: var(--editor-leaf);
+}
+.world-first-scene:hover { background: var(--editor-active); }
 .world-image-frame { container-type: size; display: grid; place-items: center; min-height: 0; overflow: hidden; background: #192027; }
 .world-image { width: var(--artwork-width); display: block; position: relative; background: #37444b; overflow: hidden; pointer-events: none; }
 .world-image img, .world-image .artwork-tile { image-rendering: pixelated; }
@@ -172,6 +185,7 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 .world-desk .world-sidebar .world-list-item[aria-pressed="true"] svg { color: inherit; }
 .world-map-toolbar {
   min-width: 0;
+  min-height: 47px;
   background: var(--editor-raised);
   border-color: var(--editor-edge);
 }
@@ -283,6 +297,7 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   .world-desk .world-sidebar { padding: 8px; }
   .world-panel-heading { padding-inline: 4px; }
   .world-desk .world-sidebar .world-add { width: auto; }
+  .world-map-toolbar { min-height: 41px; }
   .world-map-toolbar h2 { width: auto; }
 }
 @media (max-width: 600px) {

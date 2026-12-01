@@ -74,12 +74,13 @@ export function ArtworkImport({
         if (!importing) close();
       }}
     >
-      <form onSubmit={submit}>
+      <form onSubmit={submit} autoComplete="off">
         <h2 id="scene-import-title">Import PNG artwork</h2>
         <fieldset disabled={importing}>
           <label>
             Import format
             <select
+              data-1p-ignore=""
               value={kind}
               aria-describedby="scene-import-guidance"
               onChange={(event) => {
@@ -98,13 +99,21 @@ export function ArtworkImport({
           <span id="scene-import-guidance">{guidance[kind]}</span>
           <label>
             PNG image
-            <input type="file" name="png" accept="image/png,.png" required onChange={changeFiles} />
+            <input
+              type="file"
+              data-1p-ignore=""
+              name="png"
+              accept="image/png,.png"
+              required
+              onChange={changeFiles}
+            />
           </label>
           {kind === "gbc-atlas" && (
             <label>
               Atlas manifest
               <input
                 type="file"
+                data-1p-ignore=""
                 name="manifest"
                 accept=".json,application/json"
                 required

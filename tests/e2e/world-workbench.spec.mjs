@@ -260,9 +260,12 @@ test("creates a destination and follows the first World connection", async ({
   ).toBeVisible();
   await button("Add entrance").click();
   const entrance = page.getByRole("dialog", { name: "Add entrance in Pump House" });
+  await expect(page.locator("body")).toHaveAttribute("data-1p-ignore", "");
+  await expectEditingFormAutofillDisabled(entrance);
   await entrance.getByLabel("Name", { exact: true }).fill("South door");
   await save(entrance);
   const exit = page.getByRole("dialog", { name: "Add exit" });
+  await expectEditingFormAutofillDisabled(exit);
   await expect(exit.getByLabel("Destination entrance").locator("option:checked")).toHaveText(
     "Pump House · South door",
   );
@@ -286,6 +289,12 @@ test("creates a destination and follows the first World connection", async ({
     entranceId: pump.entrances[0].id,
   });
 });
+
+async function expectEditingFormAutofillDisabled(dialog) {
+  await expect(dialog.locator("form")).toHaveAttribute("autocomplete", "off");
+  await expect(dialog.getByLabel("Name", { exact: true })).toHaveAttribute("autocomplete", "off");
+  await expect(dialog.locator(":is(input, select):not([data-1p-ignore])")).toHaveCount(0);
+}
 
 test("New scene fits at 390 px, preserves a rejected draft, and restores focus", async ({
   page,
@@ -1053,16 +1062,42 @@ test("creates a saved project and first scene from the workbench", async ({ page
   await page.getByLabel("New project folder").fill(join(workspace.folder, "forest"));
   await page.getByRole("button", { name: "Create project", exact: true }).click();
   await expect(page).toHaveURL(`${workspace.origin}/projects/forest-path/`);
-  await page.getByRole("button", { name: "New scene" }).click();
+  const map = page.getByLabel("World map canvas");
+  const first = map.getByRole("button", { name: "Create first scene", exact: true });
+  const sidebarCreate = page.getByRole("button", { name: "New scene", exact: true });
+  const tools = page.getByRole("group", { name: "Map view controls" });
+  const hint = page.getByText("Select a scene to see its details.", { exact: true });
+  await expect(first).toBeVisible();
+  await expect(sidebarCreate).toBeVisible();
+  await expect(tools).toHaveCount(0);
+  await expect(hint).toHaveCount(0);
+  await expectCenteredInMap(first, map);
   const dialog = page.getByRole("dialog", { name: "New scene" });
   const name = dialog.getByLabel("Scene name", { exact: true });
-  await expect(name).toBeFocused();
+  for (const opener of [sidebarCreate, first]) {
+    await opener.press("Enter");
+    await expect(name).toBeFocused();
+    await name.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(opener).toBeFocused();
+  }
+  await first.press("Enter");
   await expect(name).toHaveAttribute("name", "scene-name");
   await expect(name).toHaveAttribute("autocomplete", "off");
   await expect(dialog.locator("form")).toHaveAttribute("autocomplete", "off");
   await expect(dialog.locator("input[data-1p-ignore]")).toHaveCount(3);
   await name.fill("Forest entryway");
   await save(dialog);
+  const card = map.getByRole("button", { name: "Forest entryway", exact: true });
+  await expect(card).toBeFocused();
+  await expect(card).toHaveAttribute("aria-pressed", "true");
+  await expect(tools).toBeVisible();
+  await expect(
+    page
+      .getByRole("complementary", { name: "World inspector" })
+      .getByRole("heading", { name: "Forest entryway" }),
+  ).toBeVisible();
+  await expectCenteredInMap(card, map);
   await page.reload();
   await expect(
     page.getByLabel("World map canvas").getByRole("button", { name: "Forest entryway" }),
@@ -1074,12 +1109,77 @@ test("creates a saved project and first scene from the workbench", async ({ page
   await expect(
     page.getByRole("button", { name: "Forest entryway", exact: true }).first(),
   ).toBeVisible();
+  const inspector = page.getByRole("complementary", { name: "World inspector" });
+  await revealDelete(inspector);
+  await inspector.getByRole("button", { name: "Delete scene", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "Delete scene" })
+    .getByRole("button", { name: "Delete scene", exact: true })
+    .click();
+  await expect(first).toBeFocused();
+  await expect(tools).toHaveCount(0);
+  await expect(hint).toHaveCount(0);
+  await expectCenteredInMap(first, map);
+  expect((await snapshot(page)).project.scenes).toHaveLength(0);
   await page.getByRole("link", { name: "Switch project" }).click();
   await recent
     .getByRole("button", { name: "Remove Forest Path from recent projects" })
     .press("Enter");
   await expect(recent).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Open project", exact: true })).toBeFocused();
+});
+
+async function expectCenteredInMap(item, map) {
+  const [bounds, viewport] = await Promise.all([item.boundingBox(), map.boundingBox()]);
+  expect(
+    Math.abs(bounds.x + bounds.width / 2 - viewport.x - viewport.width / 2),
+  ).toBeLessThanOrEqual(1);
+  expect(
+    Math.abs(bounds.y + bounds.height / 2 - viewport.y - viewport.height / 2),
+  ).toBeLessThanOrEqual(1);
+}
+
+test("places new scenes beside a visible selection and at the center of an empty view", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openWorld(page, workspace, undefined, "lockkeepers-crossing");
+  const map = page.getByLabel("World map canvas");
+  const plane = map.locator(".world-plane");
+  const card = (name) => map.getByRole("button", { name, exact: true });
+  const create = async (label) => {
+    await page.getByRole("button", { name: "New scene", exact: true }).click();
+    const name = page.getByRole("dialog", { name: "New scene" }).getByLabel("Scene name");
+    await name.fill(label);
+    await name.press("Enter");
+    await expect(card(label)).toBeFocused();
+    await expect(card(label)).toHaveAttribute("aria-pressed", "true");
+  };
+  await card("Sluice Walk").click();
+  await page.getByRole("button", { name: "Zoom out", exact: true }).click();
+  const transform = await plane.getAttribute("style");
+  const start = (await snapshot(page)).project.scenes[0];
+  await create("Pump House");
+  await expect(plane).toHaveAttribute("style", transform);
+  const joined = (await snapshot(page)).project.scenes;
+  expect(joined[0]).toEqual(start);
+  expect(joined[1].world).toEqual({ x: start.world.x + 232, y: start.world.y });
+
+  const bounds = await map.boundingBox();
+  await page.mouse.move(bounds.x + 40, bounds.y + 40);
+  await page.mouse.down({ button: "middle" });
+  await page.mouse.move(bounds.x + 670, bounds.y + 40);
+  await page.mouse.up({ button: "middle" });
+  const panned = await plane.getAttribute("style");
+  expect(panned).not.toEqual(transform);
+  await create("Spillway");
+  await expect(plane).toHaveAttribute("style", panned);
+  await expectCenteredInMap(card("Spillway"), map);
+  const finished = await snapshot(page);
+  expect(finished.project.scenes.slice(0, 2)).toEqual(joined);
+  await page.reload();
+  expect(await snapshot(page)).toEqual(finished);
 });
 
 test("persists pointer and keyboard card moves without changing connections", async ({
@@ -2448,6 +2548,9 @@ test("paints and undoes a project tile stroke without changing saved blockout or
 
   await page.reload();
   await page.getByRole("button", { name: "Open scene" }).click();
+  await expect(
+    page.locator(".scene-desk").getByRole("heading", { name: "Willow Bank" }),
+  ).toBeFocused();
   const target = page.getByRole("button", { name: "Artwork", exact: true });
   await target.focus();
   await target.press("Enter");

@@ -7,6 +7,8 @@ import { connectionLabel, drawConnectionMarkers, sceneConnections } from "../con
 import type { Point, Scene, Workspace } from "../model.js";
 import { pixelsPerTile } from "../project-constants.js";
 
+import { cardHeight, cardWidth } from "./world-placement.js";
+
 export function SceneImage({
   scene,
   showTerrain = true,
@@ -74,11 +76,6 @@ export function SceneImage({
   );
 }
 
-const cardWidth = 208;
-function cardHeight(scene: Scene) {
-  const imageHeight = Math.round(((cardWidth - 14) * scene.height) / scene.width);
-  return 40 + Math.min(144, Math.max(64, imageHeight));
-}
 function revealOffset(start: number, end: number, viewStart: number, viewEnd: number) {
   // Center an oversized card. Otherwise move only the edge that is clipped.
   if (end - start > viewEnd - viewStart) return (viewStart + viewEnd - start - end) / 2;
@@ -99,6 +96,7 @@ export function WorldMap({
   keyboardMove,
   previewKeyboardMove,
   finishKeyboardMove,
+  createScene,
 }: {
   w: Workspace;
   select: (id: string) => void;
@@ -112,6 +110,7 @@ export function WorldMap({
   keyboardMove?: { id: string; point: Point };
   previewKeyboardMove: (point: Point) => void;
   finishKeyboardMove: (apply: boolean, reveal?: boolean) => void;
+  createScene: (trigger: HTMLElement) => void;
 }) {
   const map = useRef<HTMLFieldSetElement>(null);
   const drag = useRef<Drag | undefined>(undefined);
@@ -185,23 +184,25 @@ export function WorldMap({
     <div className="world-map-pane">
       <div className="world-toolbar world-map-toolbar">
         <h2 tabIndex={-1}>World map</h2>
-        <fieldset className="world-view-controls" aria-label="Map view controls">
-          <button type="button" onClick={() => zoom(0.8)} aria-label="Zoom out" title="Zoom out">
-            <Minus size={15} aria-hidden="true" />
-          </button>
-          <span>{Math.round(camera.zoom * 100)}%</span>
-          <button type="button" onClick={() => zoom(1.25)} aria-label="Zoom in" title="Zoom in">
-            <Plus size={15} aria-hidden="true" />
-          </button>
-          <div className="world-fit-control">
-            <button type="button" onClick={fit} aria-label={fitLabel}>
-              <Maximize size={15} aria-hidden="true" />
+        {scenes.length > 0 && (
+          <fieldset className="world-view-controls" aria-label="Map view controls">
+            <button type="button" onClick={() => zoom(0.8)} aria-label="Zoom out" title="Zoom out">
+              <Minus size={15} aria-hidden="true" />
             </button>
-            <div className="world-fit-tooltip" role="tooltip">
-              {fitLabel}
+            <span>{Math.round(camera.zoom * 100)}%</span>
+            <button type="button" onClick={() => zoom(1.25)} aria-label="Zoom in" title="Zoom in">
+              <Plus size={15} aria-hidden="true" />
+            </button>
+            <div className="world-fit-control">
+              <button type="button" onClick={fit} aria-label={fitLabel}>
+                <Maximize size={15} aria-hidden="true" />
+              </button>
+              <div className="world-fit-tooltip" role="tooltip">
+                {fitLabel}
+              </div>
             </div>
-          </div>
-        </fieldset>
+          </fieldset>
+        )}
       </div>
       <fieldset
         ref={map}
@@ -239,7 +240,7 @@ export function WorldMap({
             if (!e.repeat) open(focused.dataset.scene);
             return;
           }
-          if (step) {
+          if (step && scenes.length) {
             e.preventDefault();
             camera.x -= step.x * 32;
             camera.y -= step.y * 32;
@@ -247,7 +248,7 @@ export function WorldMap({
           }
         }}
         onPointerDown={(e) => {
-          if ((e.button !== 0 && e.button !== 1) || drag.current) return;
+          if (!scenes.length || (e.button !== 0 && e.button !== 1) || drag.current) return;
           if (e.button === 1) e.preventDefault();
           if (keyboardMove) finishKeyboardMove(false, false);
           const card =
@@ -358,7 +359,15 @@ export function WorldMap({
             );
           })}
         </div>
-        {!scenes.length && <p className="map-empty">Create the first scene to start this world.</p>}
+        {scenes.length === 0 && (
+          <button
+            type="button"
+            className="world-first-scene"
+            onClick={(event) => createScene(event.currentTarget)}
+          >
+            <Plus size={15} aria-hidden="true" /> Create first scene
+          </button>
+        )}
       </fieldset>
     </div>
   );

@@ -23,3 +23,9 @@ Drag a card to arrange the map. For keyboard placement, choose **Move on map** f
 [Keyboard move mode at 1024 × 768](after-move-mode-1024x768.png) · [Keyboard move mode at 390 px](after-move-mode-390x844.png)
 
 [World toolbar and Scene actions at 1024 × 768](after-controls-1024x768.png) shows the Fit tooltip, the compact Open control, the scene actions popover, and Switch project in the shared header.
+
+## Empty worlds and new card placement
+
+Create first scene is centered in the empty map. After saving, the map reveals and focuses the new card. New rooms are placed in visible free space near the selection when possible, or near the center of the current view when no anchor is visible. The placement is saved with the scene.
+
+[Empty map at 1024 × 768](empty-1024x768.png) · [Empty map at 390 px](empty-390x844.png) · [Pump House placed beside Sluice Walk](adjacent-new-scene-1440x900.png)

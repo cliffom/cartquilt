@@ -76,6 +76,20 @@ func TestSceneCreationRetryPreservesIdentityAndRevision(t *testing.T) {
 	}
 }
 
+func TestSceneCreationRejectsAnUnsafeInitialPosition(t *testing.T) {
+	saved, err := Create(CreateInput{Name: "Forest", Path: filepath.Join(t.TempDir(), "forest")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = AddScene(saved.Path, AddSceneInput{
+		BaseRevision: saved.Revision, Name: "Gate", Width: 20, Height: 18,
+		World: &Point{X: maxBrowserInteger + 1},
+	})
+	if !errors.Is(err, ErrInvalidInput) {
+		t.Fatalf("invalid world position: %v", err)
+	}
+}
+
 func TestSceneDimensionBoundaries(t *testing.T) {
 	saved, err := Create(CreateInput{Name: "Bounds", Path: filepath.Join(t.TempDir(), "world")})
 	if err != nil {

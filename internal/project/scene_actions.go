@@ -52,8 +52,7 @@ func ApplySceneAction(path, id string, input SceneActionInput) (SceneResult, err
 			return SceneResult{}, fmt.Errorf("%w: choose a six-digit hex color", ErrInvalidInput)
 		}
 	case "position":
-		if input.World == nil || int64(input.World.X) < -maxBrowserInteger || int64(input.World.X) > maxBrowserInteger ||
-			int64(input.World.Y) < -maxBrowserInteger || int64(input.World.Y) > maxBrowserInteger {
+		if !validWorldPosition(input.World) {
 			return SceneResult{}, fmt.Errorf("%w: enter a valid world position", ErrInvalidInput)
 		}
 	case "duplicate", "delete":

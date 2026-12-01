@@ -234,3 +234,7 @@ Reserve the view bar for zoom and inspection so the readout can change without m
 **Proposed · Interaction design · Post-R5.** Start a connection from the source scene’s Exits section. Offer scene creation when the source is alone. Name each scene that can receive a new entrance, then open the source’s exit form with the new entrance selected. Give each saved exit a separate action to reveal its destination card at the current zoom. Keep scene deletion and keyboard placement in the title menu.
 
 Choose a card’s preview height from its scene proportions within a fixed range. A square room can use more height, and a wide room uses the card width. Fit and connection lines use the same card bounds as the rendered previews.
+
+### D32 · Place new cards in the current World view
+
+**Proposed · Interaction design · Post-R5.** Prefer a visible, unobstructed position near the selected or source scene. Start from the viewport center when there is no visible anchor. Persist the placement with the creation write through Go. In an empty world, put Create first scene in the center of the map and reveal the selected card when it is saved.

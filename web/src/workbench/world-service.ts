@@ -27,7 +27,14 @@ export async function loadWorld() {
 }
 
 export type WorldEdit =
-  | { action: "create"; sceneId: string; name: string; width: number; height: number }
+  | {
+      action: "create";
+      sceneId: string;
+      name: string;
+      width: number;
+      height: number;
+      world?: Point;
+    }
   | { action: "rename"; name: string }
   | { action: "position"; world: Point }
   | { action: "delete" }

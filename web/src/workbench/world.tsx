@@ -16,6 +16,7 @@ import { connectionLabel, sceneConnections } from "../connections.js";
 import type { Point, SceneDocument, Workspace } from "../model.js";
 import { ProjectPicker } from "./project-picker.js";
 import { EditDialog, type EditTarget } from "./world-edit.js";
+import { placeSceneCard } from "./world-placement.js";
 import { WorldMap } from "./world-map.js";
 import { SceneDesk } from "./scene-desk.js";
 import { loadWorld, saveWorldEdit } from "./world-service.js";
@@ -55,6 +56,7 @@ export function WorldWorkbench() {
         ? trigger
         : (sceneHeading.current ??
           inspectorHeading.current ??
+          mapArea.current?.querySelector<HTMLButtonElement>(".world-first-scene") ??
           mapArea.current?.querySelector("h2"));
       focus?.focus({ preventScroll: true });
     });
@@ -188,6 +190,21 @@ export function WorldWorkbench() {
   function createScene(trigger: HTMLElement, sourceSceneId?: string) {
     edit({ kind: "create", sceneId: `scene-${crypto.randomUUID()}`, sourceSceneId }, trigger);
   }
+  function placementForScene(size: { width: number; height: number }) {
+    const viewport = mapArea.current?.querySelector<HTMLElement>(".real-world-map");
+    if (!w || !viewport) return;
+    return placeSceneCard(
+      size,
+      w.snapshot.project.scenes.map((scene) => ({
+        id: scene.id,
+        position: w.positionFor(scene.id),
+        size: scene,
+      })),
+      w.camera,
+      { width: viewport.clientWidth, height: viewport.clientHeight },
+      target?.sourceSceneId ?? w.selected,
+    );
+  }
   function editCurrent(kind: EditTarget["kind"], objectId?: string) {
     if (scene) edit({ kind, sceneId: scene.id, objectId });
   }
@@ -295,6 +312,7 @@ export function WorldWorkbench() {
                   keyboardMove={keyboardMove}
                   previewKeyboardMove={previewKeyboardMove}
                   finishKeyboardMove={finishKeyboardMove}
+                  createScene={createScene}
                 />
               </div>
               {scene && w.desk === "scene" && (
@@ -565,9 +583,9 @@ export function WorldWorkbench() {
                       </section>
                     </section>
                   </>
-                ) : (
+                ) : scenes.length > 0 ? (
                   <p className="world-inspector-empty">Select a scene to see its details.</p>
-                )}
+                ) : null}
                 {connections.length > 0 && (
                   <details className="world-link-list">
                     <summary>World connections</summary>
@@ -605,6 +623,7 @@ export function WorldWorkbench() {
               target={target}
               close={close}
               refresh={refresh}
+              placementForScene={placementForScene}
             />
           )}
         </>
