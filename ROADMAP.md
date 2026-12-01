@@ -72,7 +72,7 @@ See [vision](VISION.md), [architecture](ARCHITECTURE.md), [UX specification](doc
 
 - Scene editing starts at 1024 CSS px of viewport width. Tests cover touch painting at 1024 × 768, retaining an unsaved stroke and camera at 1023 → 1024 px, Fit scene and dialog actions at 1280 × 720, and returning to World at 390 px.
 
-- The tablet Sprites workflow displays Courier over Willow Bank’s artwork, chooses a position by touch, and adjusts it with the keyboard. Tests distinguish moving the cursor, staging a preview, saving a scene actor, and importing a project asset. They verify undo and redo, draft and camera continuity across modes, and reopening the saved placement.
+- The tablet Sprites workflow displays Courier over Willow Bank’s artwork, chooses a position by touch, and adjusts it with the keyboard. Tests verify that pointer preview highlights the sprite anchor, the tile cursor appears for keyboard input, and the staged anchor stays put as the pointer moves. They distinguish staging, saving a scene actor, and importing a project asset, and verify undo and redo, draft and camera continuity, and reopening.
 
 - The [World workflow design review](docs/design/reviews/world-connections/README.md) covers recognizable square and wide previews, creating and following the first connection, and the responsive New scene dialog on a temporary copy of Lockkeeper’s Crossing.
 

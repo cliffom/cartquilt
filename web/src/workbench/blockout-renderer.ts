@@ -26,7 +26,7 @@ export function drawSceneViewport(
   scene: Scene,
   offset: Point,
   zoom: number,
-  selected: number,
+  selected: number | undefined,
   target: SceneLayer,
   images: ReadonlyMap<string, HTMLImageElement>,
   hover?: number,
@@ -128,8 +128,10 @@ export function drawSceneViewport(
   for (let y = (tile - (offset.y % tile)) % tile; y < height; y += tile)
     ctx.fillRect(0, y, width, 1);
 
-  ctx.strokeStyle = "#f6e6a0";
-  ctx.strokeRect(xAt(selected) + 0.5, yAt(selected) + 0.5, tile - 1, tile - 1);
+  if (selected !== undefined) {
+    ctx.strokeStyle = "#f6e6a0";
+    ctx.strokeRect(xAt(selected) + 0.5, yAt(selected) + 0.5, tile - 1, tile - 1);
+  }
   if (hover !== undefined && !stroke) {
     ctx.strokeStyle = "#e7fbff";
     ctx.strokeRect(xAt(hover) + 0.5, yAt(hover) + 0.5, tile - 1, tile - 1);

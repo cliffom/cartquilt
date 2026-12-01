@@ -494,6 +494,28 @@ test.describe("landscape tablet scene editing", () => {
     const stage = page.locator(".blockout-viewport");
     const candidate = stage.locator(".scene-sprite-candidate");
     const preview = stage.locator(".scene-sprite-preview");
+    const anchor = stage.locator(".scene-sprite-anchor");
+    const coordinates = page.locator(".scene-coordinates");
+    const cursorColor = [246, 230, 160, 255];
+    const tileEdge = (x, y) =>
+      canvas.evaluate(
+        (node, [x, y]) => {
+          const room = node.parentElement.getBoundingClientRect();
+          const surface = node.getBoundingClientRect();
+          const tile = room.width / 20;
+          return Array.from(
+            node
+              .getContext("2d")
+              .getImageData(
+                Math.round(room.x - surface.x + x * tile) + 2,
+                Math.round(room.y - surface.y + y * tile),
+                1,
+                1,
+              ).data,
+          );
+        },
+        [x, y],
+      );
     const zoom = page.getByRole("group", { name: "Scene view controls" }).locator(".zoom-level");
     await page.getByRole("button", { name: "Zoom in" }).tap();
     const stageBounds = await stage.boundingBox();
@@ -507,7 +529,15 @@ test.describe("landscape tablet scene editing", () => {
     await expect(courier).toHaveAttribute("aria-pressed", "true");
     await expect(courier.locator("img")).toHaveCSS("image-rendering", "pixelated");
     await expect(page.locator(".scene-options")).toContainText("Preview · Courier");
+    const hover = await tilePoint(page, 5, 4);
+    await page.mouse.move(hover.x, hover.y);
+    await expect(coordinates).toHaveText("Tile 5, 4");
+    await expect(anchor).toBeVisible();
+    expect(await tileEdge(4, 4)).not.toEqual(cursorColor);
     await canvas.press("ArrowRight");
+    await expect(coordinates).toHaveText("Tile 6, 4");
+    await expect(anchor).toHaveCount(0);
+    expect(await tileEdge(6, 4)).toEqual(cursorColor);
     await expect(candidate).toHaveCount(1);
     await expect(preview).toHaveCount(0);
     await expect(savePlacement).toBeDisabled();
@@ -522,6 +552,14 @@ test.describe("landscape tablet scene editing", () => {
     );
     await expect(page.getByText("Sprite preview at (56, 48) px")).toBeVisible();
     const initialPreview = await preview.boundingBox();
+    const stagedAnchor = await anchor.boundingBox();
+    const otherTile = await tilePoint(page, 10, 6);
+    await page.mouse.move(otherTile.x, otherTile.y);
+    await expect(coordinates).toHaveText("Tile 10, 6");
+    expect(await anchor.boundingBox()).toEqual(stagedAnchor);
+    expect(await preview.boundingBox()).toEqual(initialPreview);
+    expect(await tileEdge(6, 4)).not.toEqual(cursorColor);
+    await page.mouse.move(4, 4);
     await canvas.press("ArrowRight");
     expect(await preview.boundingBox()).toEqual(initialPreview);
     await expect(page.getByText("Sprite preview at (56, 48) px")).toBeVisible();

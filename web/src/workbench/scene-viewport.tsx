@@ -96,6 +96,7 @@ export function SceneViewport({
   const [size, setSize] = useState({ width: 0, height: 0, outerWidth: 0, outerHeight: 0 });
   const [hover, setHover] = useState<number | null>();
   const [selected, setSelected] = useState(0);
+  const [spriteKeyboard, setSpriteKeyboard] = useState(false);
   const [selectionAnchor, setSelectionAnchor] = useState<{ layerId: string; cell: number }>();
   const selectedArea = tileMove?.selection;
   const anchor = selectionAnchor?.layerId === tileMove?.layerId ? selectionAnchor?.cell : undefined;
@@ -213,10 +214,10 @@ export function SceneViewport({
         preview,
         offset,
         zoom,
-        selected,
+        !placeSprite || spriteKeyboard ? selected : undefined,
         target,
         images.current,
-        hover ?? undefined,
+        placeSprite ? undefined : (hover ?? undefined),
         active?.kind === "stroke" ? active : undefined,
         area ? { area, blocked } : undefined,
       );
@@ -322,10 +323,12 @@ export function SceneViewport({
     setPanning(false);
   }
   function moveSelection(delta: Point) {
-    const x = Math.max(0, Math.min(scene.width - 1, (selected % scene.width) + delta.x));
-    const y = Math.max(0, Math.min(scene.height - 1, Math.floor(selected / scene.width) + delta.y));
+    const from = point(placeSprite ? (hover ?? selected) : selected);
+    const x = Math.max(0, Math.min(scene.width - 1, from.x + delta.x));
+    const y = Math.max(0, Math.min(scene.height - 1, from.y + delta.y));
     setSelected(y * scene.width + x);
     setHover(undefined);
+    if (placeSprite) setSpriteKeyboard(true);
     const view = scroll.current;
     if (!view) return;
     const left = x * tile + (freePan ? size.outerWidth : 0),
@@ -341,6 +344,11 @@ export function SceneViewport({
     (selectedSprite && fitsScene(selectedSprite, inspected, scene)
       ? { asset: selectedSprite, point: inspected }
       : undefined);
+  const spriteAnchor =
+    spriteImage &&
+    (!spriteKeyboard || spriteImage.point.y * scene.width + spriteImage.point.x !== selected)
+      ? spriteImage.point
+      : undefined;
   const exit =
     hover === null
       ? undefined
@@ -446,6 +454,9 @@ export function SceneViewport({
                 .join(" ") || undefined
             }
             tabIndex={0}
+            onBlur={() => {
+              if (placeSprite) setSpriteKeyboard(false);
+            }}
             onKeyDown={(e) => {
               if (e.key === "Escape") {
                 if (gesture.current) cancel();
@@ -478,7 +489,13 @@ export function SceneViewport({
               } else if (e.key === "Enter" && !disabled && (brush || activateTile)) {
                 e.preventDefault();
                 if (brush) commit({ cells: new Set([selected]), brush });
-                else activate(selected);
+                else if (placeSprite) {
+                  const cell = hover ?? selected;
+                  setSelected(cell);
+                  setHover(undefined);
+                  setSpriteKeyboard(true);
+                  activate(cell);
+                } else activate(selected);
               }
             }}
             onPointerDown={(e) => {
@@ -487,6 +504,7 @@ export function SceneViewport({
               if (target === undefined) return;
               setSelected(target);
               setHover(target);
+              if (placeSprite) setSpriteKeyboard(false);
               const pointer = { pointer: e.pointerId, last: target };
               if (tileMove) {
                 setSelectionAnchor(undefined);
@@ -505,6 +523,7 @@ export function SceneViewport({
             onPointerMove={(e) => {
               const target = index(e);
               setHover(target);
+              if (placeSprite) setSpriteKeyboard(false);
               const active = gesture.current;
               if (active?.pointer !== e.pointerId || target === undefined || target === active.last)
                 return;
@@ -533,7 +552,9 @@ export function SceneViewport({
             onClick={(e) => {
               if (disabled || !activateTile || pan.current) return;
               const cell = index(e);
-              if (cell !== undefined) activate(cell);
+              if (cell === undefined) return;
+              if (placeSprite) setSelected(cell);
+              activate(cell);
             }}
           />
           {(overlay.actors.length > 0 ||
@@ -554,6 +575,18 @@ export function SceneViewport({
                 top: spriteImage.point.y * tile,
                 width: spriteImage.asset.width * zoom,
                 height: spriteImage.asset.height * zoom,
+              }}
+            />
+          )}
+          {spriteAnchor && (
+            <span
+              className="scene-sprite-anchor"
+              aria-hidden="true"
+              style={{
+                left: spriteAnchor.x * tile,
+                top: spriteAnchor.y * tile,
+                width: tile,
+                height: tile,
               }}
             />
           )}
