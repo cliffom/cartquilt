@@ -38,6 +38,7 @@ import {
 
 export type Point = { x: number; y: number };
 type Camera = Point & { zoom: number };
+export type SceneCamera = Camera & { freePan?: boolean };
 const fittedSceneCamera = { x: 0, y: 0, zoom: 1 } as const;
 const maxBlockoutUndoSteps = 50;
 export type ActorFootprint = Point & { width: number; height: number };
@@ -925,8 +926,8 @@ export class Workspace {
   detachedBlockouts = new Map<number, SceneDocument>();
   private nextDetachedBlockout = 0;
   camera: Camera = { x: 0, y: 0, zoom: 1 };
-  private retainedSceneCameras = new Map<string, Camera>();
-  private sceneCamera: Camera = { ...fittedSceneCamera };
+  private retainedSceneCameras = new Map<string, SceneCamera>();
+  private sceneCamera: SceneCamera = { ...fittedSceneCamera };
   constructor(private saved: Snapshot) {
     const snapshot = this.saved;
     this.selected = snapshot.project.scenes[0]?.id;

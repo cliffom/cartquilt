@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -11,7 +12,7 @@ import { artworkImage, type ArtworkAsset } from "../artwork-model.js";
 import { terrainKinds, collisionOverrideKinds } from "../blockout-model.js";
 import type { sceneConnections } from "../connections.js";
 import { containsTile, tileArea, traceTiles, type TileArea } from "../grid-geometry.js";
-import type { Point, Scene, SceneLayer } from "../model.js";
+import type { Point, Scene, SceneCamera, SceneLayer } from "../model.js";
 import { resolvePlatformerCollision } from "../platformer-collision.js";
 import { pixelsPerTile } from "../project-constants.js";
 import { resolveTopDownCollision } from "../top-down-collision.js";
@@ -58,7 +59,7 @@ export function SceneViewport({
   scene: Scene;
   artwork: Scene;
   exits: ReturnType<typeof sceneConnections>;
-  camera: Point & { zoom: number };
+  camera: SceneCamera;
   brush?: SceneBrush;
   target: SceneLayer;
   disabled: boolean;
@@ -83,7 +84,9 @@ export function SceneViewport({
   const canvas = useRef<HTMLCanvasElement>(null);
   const collisionCanvas = useRef<HTMLCanvasElement>(null);
   const gesture = useRef<Gesture | null>(null);
-  const [size, setSize] = useState({ width: 0, height: 0 });
+  const pan = useRef<{ pointer: number; start: Point; origin: Point }>(undefined);
+  const [panning, setPanning] = useState(false);
+  const [size, setSize] = useState({ width: 0, height: 0, outerWidth: 0, outerHeight: 0 });
   const [hover, setHover] = useState<number | null>();
   const [selected, setSelected] = useState(0);
   const [selectionAnchor, setSelectionAnchor] = useState<{ layerId: string; cell: number }>();
@@ -145,6 +148,7 @@ export function SceneViewport({
       Math.floor(size.height / (scene.height * pixelsPerTile)),
     ),
   );
+  const freePan = !!camera.freePan;
   const zoom = camera.zoom || fit;
   const tile = pixelsPerTile * zoom;
   const width = scene.width * tile;
@@ -153,24 +157,31 @@ export function SceneViewport({
   useLayoutEffect(() => {
     const view = scroll.current;
     if (!view) return;
-    function resize() {
-      if (view) setSize({ width: view.clientWidth, height: view.clientHeight });
-    }
+    const resize = () => {
+      setSize({
+        width: view.clientWidth,
+        height: view.clientHeight,
+        outerWidth: view.offsetWidth,
+        outerHeight: view.offsetHeight,
+      });
+    };
     const observer = new ResizeObserver(resize);
     observer.observe(view);
     resize();
     return () => observer.disconnect();
   }, []);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Apply the camera after the scroll bounds change with zoom or panning.
   useLayoutEffect(() => {
     const view = scroll.current;
     if (view && size.width && size.height) view.scrollTo(camera.x, camera.y);
-  }, [camera, size.width, size.height]);
+  }, [camera, freePan, zoom, size.width, size.height]);
 
   useLayoutEffect(() => {
     const node = canvas.current,
       view = scroll.current;
-    if (node && view) {
+    const surface = plane.current;
+    if (node && view && surface) {
       const active = gesture.current;
       let preview = scene;
       let area = anchor === undefined ? selectedArea : tileArea(point(anchor), point(selected));
@@ -186,7 +197,9 @@ export function SceneViewport({
           }
         }
       }
-      const offset = { x: view.scrollLeft, y: view.scrollTop };
+      const origin = surface.getBoundingClientRect();
+      const drawn = node.getBoundingClientRect();
+      const offset = { x: drawn.left - origin.left, y: drawn.top - origin.top };
       drawSceneViewport(
         node,
         preview,
@@ -252,12 +265,53 @@ export function SceneViewport({
     redraw((n) => n + 1);
   }
   const cancel = () => finishStroke("canceled");
-  function changeZoom(value: number) {
-    if (gesture.current) return;
+  function anchorCamera(nextZoom: number, anchor?: Point) {
+    const view = scroll.current;
+    const surface = plane.current;
+    if (!view || !surface) return;
+    const viewport = view.getBoundingClientRect();
+    const origin = surface.getBoundingClientRect();
+    const { x, y } = anchor ?? {
+      x: viewport.left + view.clientWidth / 2,
+      y: viewport.top + view.clientHeight / 2,
+    };
+    camera.freePan = true;
+    camera.x = size.outerWidth + ((x - origin.left) * nextZoom) / zoom - (x - viewport.left);
+    camera.y = size.outerHeight + ((y - origin.top) * nextZoom) / zoom - (y - viewport.top);
+  }
+
+  function changeZoom(value: number, anchor?: Point) {
+    if (gesture.current || pan.current) return;
+    if (!value) {
+      camera.freePan = false;
+      camera.x = camera.y = 0;
+      scroll.current?.scrollTo(0, 0);
+    } else if (anchor || freePan) {
+      anchorCamera(value, anchor);
+    }
     camera.zoom = value;
-    if (!value) scroll.current?.scrollTo(0, 0);
     setHover(undefined);
     redraw((n) => n + 1);
+  }
+
+  const zoomFromWheel = useEffectEvent((event: WheelEvent) => {
+    if (!event.deltaY || event.ctrlKey || event.metaKey) return;
+    event.preventDefault();
+    const next = Math.max(1, Math.min(8, zoom - Math.sign(event.deltaY)));
+    if (next !== zoom) changeZoom(next, { x: event.clientX, y: event.clientY });
+  });
+  useEffect(() => {
+    const view = scroll.current;
+    if (!view) return;
+    const wheel = (event: WheelEvent) => zoomFromWheel(event);
+    view.addEventListener("wheel", wheel, { passive: false });
+    return () => view.removeEventListener("wheel", wheel);
+  }, []);
+
+  function finishPan(pointer: number) {
+    if (pan.current?.pointer !== pointer) return;
+    pan.current = undefined;
+    setPanning(false);
   }
   function moveSelection(delta: Point) {
     const x = Math.max(0, Math.min(scene.width - 1, (selected % scene.width) + delta.x));
@@ -266,8 +320,8 @@ export function SceneViewport({
     setHover(undefined);
     const view = scroll.current;
     if (!view) return;
-    const left = x * tile,
-      top = y * tile;
+    const left = x * tile + (freePan ? size.outerWidth : 0),
+      top = y * tile + (freePan ? size.outerHeight : 0);
     view.scrollTo(
       Math.min(left, Math.max(view.scrollLeft, left + tile - view.clientWidth)),
       Math.min(top, Math.max(view.scrollTop, top + tile - view.clientHeight)),
@@ -305,14 +359,61 @@ export function SceneViewport({
       <div
         className="blockout-viewport"
         ref={scroll}
+        data-panning={panning || undefined}
+        onAuxClick={(event) => {
+          if (event.button === 1) event.preventDefault();
+        }}
+        onPointerDown={(event) => {
+          if (event.button !== 1) return;
+          event.preventDefault();
+          if (gesture.current || pan.current) return;
+          const view = event.currentTarget;
+          if (!freePan) anchorCamera(zoom);
+          pan.current = {
+            pointer: event.pointerId,
+            start: { x: event.clientX, y: event.clientY },
+            origin: {
+              x: freePan ? view.scrollLeft : camera.x,
+              y: freePan ? view.scrollTop : camera.y,
+            },
+          };
+          view.setPointerCapture(event.pointerId);
+          setHover(null);
+          setPanning(true);
+        }}
+        onPointerMove={(event) => {
+          const active = pan.current;
+          if (active?.pointer !== event.pointerId) return;
+          if (!(event.buttons & 4)) {
+            finishPan(event.pointerId);
+            return;
+          }
+          event.currentTarget.scrollTo(
+            active.origin.x - (event.clientX - active.start.x),
+            active.origin.y - (event.clientY - active.start.y),
+          );
+        }}
+        onPointerUp={(event) => {
+          if (event.button === 1) finishPan(event.pointerId);
+        }}
+        onPointerCancel={(event) => finishPan(event.pointerId)}
+        onLostPointerCapture={(event) => finishPan(event.pointerId)}
         onScroll={(e) => {
           camera.x = e.currentTarget.scrollLeft;
           camera.y = e.currentTarget.scrollTop;
-          setHover(undefined);
+          setHover(pan.current ? null : undefined);
           redraw((n) => n + 1);
         }}
       >
-        <div className="blockout-plane" ref={plane} style={{ width, height }}>
+        <div
+          className="blockout-plane"
+          ref={plane}
+          style={{
+            width,
+            height,
+            margin: freePan ? `${size.outerHeight}px ${size.outerWidth}px` : undefined,
+          }}
+        >
           <SceneImage scene={artwork} content="backdrop" />
           <canvas
             ref={canvas}
@@ -338,7 +439,7 @@ export function SceneViewport({
                 }
                 return;
               }
-              if (gesture.current) return;
+              if (gesture.current || pan.current) return;
               const delta = offsets[e.key];
               if (delta) {
                 if (tileMove && (e.altKey || e.ctrlKey || e.metaKey)) return;
@@ -365,7 +466,7 @@ export function SceneViewport({
               }
             }}
             onPointerDown={(e) => {
-              if (e.button !== 0 || disabled || gesture.current) return;
+              if (e.button !== 0 || disabled || gesture.current || pan.current) return;
               const target = index(e);
               if (target === undefined) return;
               setSelected(target);
@@ -414,7 +515,7 @@ export function SceneViewport({
             onPointerCancel={cancel}
             onLostPointerCapture={cancel}
             onClick={(e) => {
-              if (disabled || !activateTile) return;
+              if (disabled || !activateTile || pan.current) return;
               const cell = index(e);
               if (cell !== undefined) activate(cell);
             }}

@@ -2167,6 +2167,74 @@ async function stroke(page, x, y, endX, endY) {
   await page.mouse.move(to.x, to.y);
 }
 
+test("zooms and middle-drags the Scene canvas without shifting tile targeting", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openWorld(page, workspace, ({ scenes: [scene] }) => {
+    scene.blockout = { profile: "top-down", terrain: [], elements: [] };
+  });
+  const start = await snapshot(page);
+  const open = page.getByRole("button", { name: "Open scene", exact: true });
+  await open.click();
+  const view = page.locator(".blockout-viewport");
+  const plane = page.locator(".blockout-plane");
+  const zoom = page.getByRole("group", { name: "Scene view controls" }).locator(".zoom-level");
+  const fit = page.getByRole("button", { name: "Fit scene", exact: true });
+  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  await fit.click();
+  const original = await plane.boundingBox();
+  const initialZoom = await zoom.textContent();
+  const bounds = await view.boundingBox();
+  const startPan = { x: bounds.x + 20, y: bounds.y + 20 };
+  await page.mouse.move(startPan.x, startPan.y);
+  await page.mouse.down({ button: "middle" });
+  await expect(view).toHaveCSS("cursor", "grabbing");
+  await page.mouse.move(startPan.x + 85, startPan.y + 42, { steps: 4 });
+  await page.mouse.up({ button: "middle" });
+  await expect(view).not.toHaveAttribute("data-panning");
+  const panned = await plane.boundingBox();
+  expect(Math.abs(panned.x - original.x - 85)).toBeLessThanOrEqual(1);
+  expect(Math.abs(panned.y - original.y - 42)).toBeLessThanOrEqual(1);
+  await expect(zoom).toHaveText(initialZoom);
+  await expect(undo).toBeDisabled();
+
+  const cell = await tilePoint(page, 8, 7);
+  await page.mouse.move(cell.x, cell.y);
+  await page.mouse.wheel(0, -120);
+  await expect(zoom).not.toHaveText(initialZoom);
+  await expect.poll(async () => (await plane.boundingBox()).width).toBeGreaterThan(original.width);
+  const zoomedCell = await tilePoint(page, 8, 7);
+  expect(Math.abs(zoomedCell.x - cell.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(zoomedCell.y - cell.y)).toBeLessThanOrEqual(1);
+  await page.mouse.wheel(0, 120);
+  await expect(zoom).toHaveText(initialZoom);
+  const restoredCell = await tilePoint(page, 8, 7);
+  expect(Math.abs(restoredCell.x - cell.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(restoredCell.y - cell.y)).toBeLessThanOrEqual(1);
+  expect(await snapshot(page)).toEqual(start);
+  await expect(undo).toBeDisabled();
+
+  await page.mouse.wheel(0, -120);
+  await expect(zoom).not.toHaveText(initialZoom);
+  const beforeReturn = await tilePoint(page, 8, 7);
+  await page.getByRole("button", { name: "World map", exact: true }).click();
+  await open.click();
+  const returned = await tilePoint(page, 8, 7);
+  expect(Math.abs(returned.x - beforeReturn.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(returned.y - beforeReturn.y)).toBeLessThanOrEqual(1);
+  await page.mouse.click(returned.x, returned.y);
+  await expect(undo).toBeEnabled();
+  await page.getByRole("button", { name: "Save blockout", exact: true }).click();
+  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  expect((await snapshot(page)).project.scenes[0].blockout.terrain).toEqual([
+    { kind: "blocked", x: 8, y: 7, width: 1, height: 1 },
+  ]);
+  await fit.click();
+  await expect.poll(() => plane.boundingBox()).toEqual(original);
+});
+
 test("paints a Pump House wall from the named Blockout palette", async ({
   page,
   workspace,

@@ -122,6 +122,8 @@
   scrollbar-color: #59616c var(--editor-ink);
   background: radial-gradient(#364242 1px, transparent 1px) 0 0 / 16px 16px, var(--editor-ink);
 }
+.scene-desk .blockout-viewport[data-panning],
+.scene-desk .blockout-viewport[data-panning] canvas { cursor: grabbing; }
 .scene-desk .blockout-plane {
   flex: none;
   position: relative;
