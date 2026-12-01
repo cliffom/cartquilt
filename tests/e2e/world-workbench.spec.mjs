@@ -8727,6 +8727,39 @@ test("jumps on Space press with a gameplay button focused", async ({ page, works
   await expect(player).toHaveCSS("--player-x", "40");
 });
 
+test("clicking either resume control returns focus for a Space jump", async ({
+  page,
+  workspace,
+}) => {
+  await mockStandardGamepad(page);
+  await openWorld(page, workspace, undefined, "forest-path");
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  await sceneCommands(page).getByRole("button", { name: "Play", exact: true }).press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Playtest Forest Entryway" });
+  const view = dialog.getByRole("region", { name: "Playtest view" });
+  const player = dialog.getByRole("img", { name: "Player" });
+  const button = (name) => dialog.getByRole("button", { name, exact: true });
+
+  for (const [pause, resume] of [
+    ["Pause", "Resume"],
+    ["Start (Pause)", "Start (Resume)"],
+  ]) {
+    await button("Restart").click();
+    await expect(player).toHaveCSS("--player-y", "104");
+    await button(pause).click();
+    await button(resume).click();
+    await expect(view).toBeFocused();
+    await page.keyboard.down("Space");
+    await expect.poll(() => playtestPosition(player, "y")).toBeLessThan(104);
+    await page.keyboard.up("Space");
+
+    await button(pause).press("Space");
+    await expect(button(resume)).toBeFocused();
+    await button(resume).press("Space");
+    await expect(button(pause)).toBeFocused();
+  }
+});
+
 test.describe("simultaneous platformer touch controls", () => {
   test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true });
 

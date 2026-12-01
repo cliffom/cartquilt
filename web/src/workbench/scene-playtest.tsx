@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type MouseEvent,
   type ReactNode,
 } from "react";
 import type { PlatformerInput } from "../platformer.js";
@@ -293,6 +294,11 @@ export function ScenePlaytest({
     close(openBlockout);
   }
 
+  function togglePauseFromControl(event: MouseEvent<HTMLButtonElement>) {
+    pressButton("start");
+    if (paused && event.detail > 0) viewport.current?.focus();
+  }
+
   return (
     <dialog
       className="modal world-styled-dialog scene-playtest"
@@ -335,10 +341,7 @@ export function ScenePlaytest({
         <div className="scene-playtest-actions">
           {run && (
             <fieldset className="scene-playtest-playback" aria-label="Playback">
-              <TooltipButton
-                label={paused ? "Resume" : "Pause"}
-                onClick={() => pressButton("start")}
-              >
+              <TooltipButton label={paused ? "Resume" : "Pause"} onClick={togglePauseFromControl}>
                 {paused ? (
                   <Play size={18} aria-hidden="true" />
                 ) : (
@@ -403,7 +406,7 @@ export function ScenePlaytest({
                   aria-label={paused ? "Start (Resume)" : "Start (Pause)"}
                   data-paused={paused || undefined}
                   data-controller-pressed={controllerInput?.buttons.includes("start") || undefined}
-                  onClick={() => pressButton("start")}
+                  onClick={togglePauseFromControl}
                 >
                   Start
                 </button>

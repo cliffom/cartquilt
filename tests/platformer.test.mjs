@@ -31,6 +31,20 @@ test("Forest Path lands on solid ground and on a one-way platform after jumping 
   assert.equal(run.player.y, 104);
 });
 
+test("a jump still launches when movement leaves the edge on the same tick", () => {
+  const run = startPlatformer(forest);
+  step(run, 60);
+  run.step({ jump: true });
+  step(run, 60);
+  step(run, 31, { horizontal: "right" });
+  assert.equal(run.player.x, 71);
+  assert.equal(run.player.y, 80);
+
+  run.step({ horizontal: "right", jump: true });
+  assert.equal(run.player.x, 72);
+  assert(run.player.y < 80);
+});
+
 test("platformer hits solid ceilings and restart restores spawn and clears jump velocity", () => {
   const scene = structuredClone(forest);
   scene.blockout.terrain.push({ kind: "blocked", x: 5, y: 10, width: 1, height: 1 });

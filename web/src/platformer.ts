@@ -28,11 +28,12 @@ export function startPlatformer(scene: Scene) {
     scene,
     player,
     step({ horizontal, jump }: PlatformerInput) {
+      const canJump =
+        jump && verticalSpeed >= 0 && sweepPlatformerAxis(collision, player, "y", 1) === 0;
       const dx = horizontal === "left" ? -1 : horizontal === "right" ? 1 : 0;
       player.x += sweepPlatformerAxis(collision, player, "x", dx);
 
-      if (jump && verticalSpeed >= 0 && sweepPlatformerAxis(collision, player, "y", 1) === 0)
-        verticalSpeed = -jumpSpeed;
+      if (canJump) verticalSpeed = -jumpSpeed;
       else verticalSpeed = Math.min(maxFallSpeed, verticalSpeed + gravity);
 
       const dy = sweepPlatformerAxis(collision, player, "y", verticalSpeed);
