@@ -8,6 +8,20 @@
   grid-template: auto 48px minmax(0, 1fr) / minmax(0, 1fr) clamp(226px, 19vw, 278px);
   background: var(--editor-ink);
 }
+.scene-desk[hidden] { display: none; }
+.scene-width-gate { height: 100%; overflow: auto; background: var(--editor-ink); }
+.scene-width-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  background: var(--editor-panel);
+  border-bottom: 1px solid var(--editor-edge);
+}
+.scene-width-header button { flex: none; border: 1px solid var(--editor-edge); }
+.scene-width-header h2 { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.scene-width-gate p { max-width: 40ch; margin: 32px auto; padding: 0 16px; line-height: 1.5; }
+.scene-workspace .modal { max-height: calc(100dvh - clamp(48px, 7vh, 80px) - 12px); overflow-y: auto; }
 .scene-desk :is(button, select, summary):focus-visible { outline: 2px solid var(--editor-leaf); outline-offset: 2px; }
 .scene-desk button[aria-pressed="true"] {
   background: var(--editor-active);
@@ -232,6 +246,7 @@
 
 .scene-inspector {
   min-inline-size: 0;
+  min-block-size: 0;
   overflow: auto;
   background: var(--editor-panel);
   border-inline-start: 1px solid var(--editor-edge);
@@ -257,27 +272,6 @@
 .scene-io button { text-align: start; }
 .scene-desk .detached-blockouts { padding: 8px 14px; }
 
-@media (max-width: 950px) {
-  .scene-options, .scene-brush { gap: 6px; }
-  .scene-action { padding-inline-end: 5px; }
-  .scene-brush .scene-terrain { flex: 1; max-width: 19em; }
-}
-@media (max-width: 760px) {
-  .scene-desk { grid-template: auto 48px auto auto / minmax(0, 1fr); overflow-y: auto; align-content: start; }
-  .scene-editor { grid-template-rows: min(50dvh, 420px) 72px; min-block-size: calc(72px + min(50dvh, 420px)); }
-  .scene-options { padding-inline: 8px; }
-  .scene-desk .scene-target button { padding-inline: 6px; font-size: 11px; }
-  .scene-target::after { margin-inline-start: 4px; }
-  .scene-action { display: none; }
-  .scene-viewbar { display: grid; grid-template-rows: 30px 34px; align-content: center; gap: 2px; }
-  .scene-inspection { text-align: start; }
-  .scene-workspace .app-header { padding-inline: 9px; }
-  .scene-command-bar .scene-title h2 { font-size: 16px; }
-  .scene-desk .scene-command-bar { gap: 5px; padding: 6px 8px; }
-  .scene-command-bar button { padding: 4px 5px; font-size: 12px; }
-  .scene-save-state { flex: 0 1 auto; min-width: 0; font-size: 11px; }
-  .scene-inspector { overflow: visible; border: 0; }
-}
 .scene-inspector .scene-feedback[data-idle="true"] { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
 .scene-terrain-palette {
   display: grid;
@@ -330,21 +324,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-@media (max-width: 540px) {
-  .scene-brush label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .scene-brush button { padding-inline: 5px; font-size: 11px; }
-}
-@media (max-width: 360px) {
-  .scene-desk .scene-target button { padding-inline: 4px; }
-  .scene-paint-tools { gap: 0; }
-  .scene-desk .scene-paint-tools button { inline-size: 38px; }
-}
 .scene-desk .scene-command-bar { flex-wrap: nowrap; }
-@media (max-width: 540px) {
-  .scene-desk .scene-command-bar { flex-wrap: wrap; justify-content: space-between; }
-  .scene-header-leading { flex-basis: 100%; gap: 5px; }
-  .scene-title .world-title-menu-items { inset-block-start: calc(100% + 42px); }
-}
 .scene-save-state { min-width: 7ch; }
 .scene-command-actions { flex: none; }
 
@@ -374,10 +354,6 @@
 }
 .blockout-elements ul { max-height: 120px; overflow: auto; margin: 4px 0; padding-inline-start: 16px; }
 .blockout-elements li button { text-align: left; overflow-wrap: anywhere; }
-@media (max-width: 440px) {
-  .scene-view-controls { gap: 4px; }
-  .blockout-elements summary span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-}
 .blockout-plane > .world-image-frame { position: absolute; inset: 0; }
 .blockout-plane .world-image { width: 100%; height: 100%; }
 .blockout-plane .background { opacity: 0.75; }

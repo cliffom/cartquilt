@@ -62,37 +62,20 @@ async function save(dialog, name = /^(Save|Create scene)$/) {
   await expect(dialog).toBeHidden();
 }
 
+const sceneWidthMessage =
+  "Scene editing needs a wider window. Rotate your tablet or widen this window.";
+
 for (const [width, height] of [
   [1440, 900],
   [1024, 768],
-  [390, 844],
+  [1280, 720],
 ]) {
   test(`authors Sluice Walk in the Scene workspace at ${width}×${height}`, async ({
     page,
     workspace,
-  }, testInfo) => {
+  }) => {
     await page.setViewportSize({ width, height });
     await openWorld(page, workspace, undefined, "lockkeepers-crossing");
-    const header = page.locator(".app-header");
-    const projectName = header.locator(".project-name");
-    const switchProject = header.getByRole("link", { name: "Switch project", exact: true });
-    async function expectHeaderFits() {
-      await expect(switchProject).toBeInViewport();
-      for (const item of [header, projectName]) {
-        expect(
-          await item.evaluate((element) => element.scrollWidth - element.clientWidth),
-        ).toBeLessThanOrEqual(1);
-      }
-    }
-    if (width === 390) {
-      await expectHeaderFits();
-      await page.getByRole("button", { name: "New scene", exact: true }).focus();
-      await page.keyboard.press("Shift+Tab");
-      await expect(switchProject).toBeFocused();
-      await expect(switchProject).toHaveCSS("outline-style", "solid");
-      await expect(switchProject).toHaveCSS("text-decoration-line", "none");
-      await expect(switchProject).toHaveAttribute("href", "/?open");
-    }
     const map = page.getByLabel("World map canvas");
     const card = map.getByRole("button", { name: "Sluice Walk", exact: true });
     await page
@@ -120,11 +103,9 @@ for (const [width, height] of [
         await panel.evaluate((node) => node.scrollWidth - node.clientWidth),
       ).toBeLessThanOrEqual(1);
     }
-    if (width === 390) await card.press("Enter");
-    else await open.click();
+    await open.click();
     await expect(page.getByRole("heading", { name: "Sluice Walk", exact: true })).toBeFocused();
     await expect(sceneCommands(page).getByRole("button", { name: /^Switch scene/ })).toHaveCount(0);
-    if (width === 390) await expectHeaderFits();
     const canvas = page.getByLabel("Blockout canvas", { exact: true });
     const fit = page.getByRole("button", { name: "Fit scene", exact: true });
     await fit.click();
@@ -147,11 +128,8 @@ for (const [width, height] of [
     expect(stageBounds.y).toBe(toolbarBounds.y + toolbarBounds.height);
     expect(footerBounds.y).toBe(stageBounds.y + stageBounds.height);
     expect(footerBounds.width).toBe(stageBounds.width);
-    if (width === 390) expect(inspectorBounds.y).toBe(footerBounds.y + footerBounds.height);
-    else {
-      expect(inspectorBounds.y).toBe(stageBounds.y);
-      expect(inspectorBounds.x).toBe(stageBounds.x + stageBounds.width);
-    }
+    expect(inspectorBounds.y).toBe(stageBounds.y);
+    expect(inspectorBounds.x).toBe(stageBounds.x + stageBounds.width);
     await expect(sceneInspector.getByText("Inspector", { exact: true })).toHaveCount(0);
     await expect(sceneInspector.getByRole("heading").first()).toHaveText("Terrain");
     await expect(footer.getByRole("button", { name: "Fit scene", exact: true })).toBeVisible();
@@ -159,6 +137,20 @@ for (const [width, height] of [
       footer.getByRole("button", { name: "Collision overlay", exact: true }),
     ).toBeVisible();
     await expect(footer.getByText(/^Tile \d+, \d+$/)).toBeVisible();
+    if (width === 1280) {
+      const room = await stage.locator(".blockout-plane").boundingBox();
+      expect(room.x).toBeGreaterThanOrEqual(stageBounds.x);
+      expect(room.y).toBeGreaterThanOrEqual(stageBounds.y);
+      expect(room.x + room.width).toBeLessThanOrEqual(stageBounds.x + stageBounds.width);
+      expect(room.y + room.height).toBeLessThanOrEqual(stageBounds.y + stageBounds.height);
+      await expect(footer.getByRole("button", { name: "Zoom in" })).toBeInViewport();
+      await expect(footer.getByRole("button", { name: "Fit scene" })).toBeInViewport();
+      await sceneActionsMenu(page).click();
+      await editor.getByRole("button", { name: "Rename scene…" }).click();
+      const dialog = page.getByRole("dialog", { name: "Rename scene" });
+      await expect(dialog.getByRole("button", { name: "Save", exact: true })).toBeInViewport();
+      await dialog.getByRole("button", { name: "Cancel" }).click();
+    }
     await expect(modes.getByRole("button", { name: "Blockout" })).toHaveCSS(
       "border-bottom-width",
       "2px",
@@ -204,18 +196,6 @@ for (const [width, height] of [
       toolbarBounds.x + toolbarBounds.width,
     );
     expect(toolsBounds.y).toBeLessThan(toolbarBounds.y + toolbarBounds.height);
-    if (width === 390) {
-      const palette = sceneInspector.getByRole("group", { name: "Tile palette" });
-      await expect(palette.locator("img")).toHaveCount(4);
-      await expect
-        .poll(() =>
-          palette
-            .locator("img")
-            .evaluateAll((images) => images.every((image) => image.naturalWidth > 0)),
-        )
-        .toBe(true);
-      await page.screenshot({ path: testInfo.outputPath("scene-mode-tabs-390x844.png") });
-    }
     await modes.getByRole("button", { name: "Sprites", exact: true }).press("Enter");
     await expect(toolbar.getByLabel("Project sprite", { exact: true })).toBeVisible();
     expect(await modes.boundingBox()).toEqual(modeBounds);
@@ -308,12 +288,177 @@ test("keeps the compact Open scene action reachable beside a long title at 390 p
   );
   await open.press("Enter");
   await expect(
-    page.locator(".scene-desk").getByRole("heading", { name: title, exact: true }),
+    page.locator(".scene-width-gate").getByRole("heading", { name: title, exact: true }),
   ).toBeFocused();
+  await expect(page.getByText(sceneWidthMessage, { exact: true })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Editing target" })).toHaveCount(0);
   await page.getByRole("button", { name: "World map", exact: true }).click();
   await expect(
     page.getByLabel("World map canvas").getByRole("button", { name: title, exact: true }),
   ).toBeFocused();
+});
+
+test("preserves the scene draft and camera across the 1024 px breakpoint", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await openWorld(page, workspace);
+  await page.getByRole("button", { name: "Open scene" }).click();
+  const before = await snapshot(page);
+  const modes = page.getByRole("group", { name: "Editing target" });
+  const artwork = modes.getByRole("button", { name: "Artwork" });
+  await artwork.click();
+  await page.getByRole("button", { name: "Add artwork layer" }).click();
+  await page.getByRole("button", { name: "Save artwork" }).click();
+  await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+  const saved = await snapshot(page);
+  await artworkTile(page, "rug").click();
+  const stage = page.locator(".blockout-viewport");
+  const canvas = page.getByLabel("Artwork canvas", { exact: true });
+  const zoom = page.getByRole("group", { name: "Scene view controls" }).locator(".zoom-level");
+  const fitZoom = await zoom.textContent();
+  const origin = await tilePoint(page, 4, 4);
+  await page.mouse.move(origin.x, origin.y);
+  await page.mouse.wheel(0, -100);
+  await expect(zoom).not.toHaveText(fitZoom);
+  const beforePan = await tilePoint(page, 4, 4);
+  const viewport = await stage.boundingBox();
+  await page.mouse.move(viewport.x + 30, viewport.y + 30);
+  await page.mouse.down({ button: "middle" });
+  await page.mouse.move(viewport.x + 65, viewport.y + 52);
+  await page.mouse.up({ button: "middle" });
+  const tile = await tilePoint(page, 4, 4);
+  expect(tile).not.toEqual(beforePan);
+  await page.mouse.click(tile.x, tile.y);
+  const canvasTools = page.getByRole("group", { name: "Canvas tools" });
+  const eraser = canvasTools.getByRole("button", { name: "Eraser", exact: true });
+  await eraser.click();
+  const activeLayer = activeArtworkLayer(page);
+  const layerId = await activeLayer.getAttribute("data-layer-id");
+  const currentZoom = await zoom.textContent();
+  const previousPosition = await tilePoint(page, 4, 4);
+  const draftPixel = await sceneCellPixel(page, 4, 4);
+  await expect(page.getByText("Unsaved artwork", { exact: true })).toBeVisible();
+  const writes = [];
+  page.on("request", (request) => {
+    if (request.method() === "PUT" || request.method() === "POST") writes.push(request.url());
+  });
+
+  await page.setViewportSize({ width: 1023, height: 768 });
+  await expect(page.getByText(sceneWidthMessage, { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "World map", exact: true })).toBeEnabled();
+  await expect(canvas).toBeHidden();
+  expect(await snapshot(page)).toEqual(saved);
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect(page.getByText(sceneWidthMessage, { exact: true })).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: before.project.scenes[0].name, exact: true }),
+  ).toBeVisible();
+  await expect(artwork).toHaveAttribute("aria-pressed", "true");
+  await expect(eraser).toHaveAttribute("aria-pressed", "true");
+  await expect(activeLayer).toHaveAttribute("data-layer-id", layerId);
+  await expect(artworkTile(page, "rug")).toHaveAttribute("aria-pressed", "true");
+  await expect(zoom).toHaveText(currentZoom);
+  expect(await tilePoint(page, 4, 4)).toEqual(previousPosition);
+  expect(await sceneCellPixel(page, 4, 4)).toEqual(draftPixel);
+  await expect(page.getByText("Unsaved artwork", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Save artwork", exact: true })).toBeDisabled();
+  expect(await sceneCellPixel(page, 4, 4)).not.toEqual(draftPixel);
+
+  await sceneActionsMenu(page).click();
+  await sceneCommands(page).getByRole("button", { name: "Rename scene…" }).click();
+  const rename = page.getByRole("dialog", { name: "Rename scene" });
+  await rename.getByLabel("Name", { exact: true }).fill("Unsaved rename");
+  await page.setViewportSize({ width: 1023, height: 768 });
+  await expect(page.getByText(sceneWidthMessage, { exact: true })).toBeVisible();
+  await expect(rename).toBeHidden();
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect(rename.getByLabel("Name", { exact: true })).toHaveValue("Unsaved rename");
+  await rename.getByRole("button", { name: "Cancel", exact: true }).click();
+  expect(await snapshot(page)).toEqual(saved);
+  expect(writes).toEqual([]);
+});
+
+test.describe("landscape tablet scene editing", () => {
+  test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true });
+
+  test("paints terrain and populated artwork with touch", async ({
+    page,
+    workspace,
+    context,
+  }, testInfo) => {
+    await openWorld(page, workspace, undefined, "lockkeepers-crossing");
+    await page.getByRole("button", { name: "Open scene" }).tap();
+    const client = await context.newCDPSession(page);
+    async function touchStroke(fromX, toX, y) {
+      for (let x = fromX; x <= toX; x++) {
+        const point = await tilePoint(page, x, y);
+        await client.send("Input.dispatchTouchEvent", {
+          type: x === fromX ? "touchStart" : "touchMove",
+          touchPoints: [point],
+        });
+      }
+      await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    }
+    const modes = page.getByRole("group", { name: "Editing target" });
+    const editor = page.locator(".scene-desk");
+    const tools = editor.getByRole("group", { name: "Canvas tools" });
+    const initialPixel = await sceneCellPixel(page, 3, 3);
+    await touchStroke(2, 4, 3);
+    const paintedPixel = await sceneCellPixel(page, 3, 3);
+    expect(paintedPixel).not.toEqual(initialPixel);
+    await tools.getByRole("button", { name: "Eraser", exact: true }).tap();
+    await touchStroke(2, 4, 3);
+    expect(await sceneCellPixel(page, 3, 3)).not.toEqual(paintedPixel);
+    await page.getByRole("button", { name: "Save blockout" }).tap();
+    await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+
+    const position = await tilePoint(page, 3, 3);
+    await modes.getByRole("button", { name: "Sprites", exact: true }).tap();
+    expect(await tilePoint(page, 3, 3)).toEqual(position);
+    await modes.getByRole("button", { name: "Artwork", exact: true }).tap();
+    expect(await tilePoint(page, 3, 3)).toEqual(position);
+    const layers = artworkStack(page);
+    await layers.getByRole("button", { name: "Add artwork layer" }).tap();
+    const layer = activeArtworkLayer(page).getByRole("button", { name: "Select layer Artwork" });
+    await layer.tap();
+    await artworkTile(page, "rug").tap();
+    const modeBounds = await modes.boundingBox();
+    for (const name of ["Brush", "Eraser", "Eyedropper", "Move"]) {
+      const tool = tools.getByRole("button", { name, exact: true });
+      await expect(tool).toBeInViewport();
+      const bounds = await tool.boundingBox();
+      expect(bounds.height).toBeGreaterThanOrEqual(44);
+      expect(bounds.width).toBeGreaterThanOrEqual(44);
+      expect(bounds.y).toBeLessThan(modeBounds.y + modeBounds.height);
+    }
+    await touchStroke(8, 10, 6);
+    await expect
+      .poll(() => sceneCellPixel(page, 9, 6))
+      .toEqual(await starterLayerPixel(page, "rug"));
+    await page.getByRole("button", { name: "Save artwork" }).tap();
+    await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+    expect((await snapshot(page)).project.scenes[0].tileLayers[0].tiles).toEqual([
+      { tile: "rug", x: 8, y: 6, width: 3, height: 1 },
+    ]);
+    await expect(editor.locator(".scene-viewbar")).toBeInViewport();
+    await expect(layers).toBeInViewport();
+    await page.screenshot({ path: testInfo.outputPath("artwork-tablet-1024x768.png") });
+
+    const brush = tools.getByRole("button", { name: "Brush", exact: true });
+    const brushBounds = await brush.boundingBox();
+    await activeArtworkLayer(page).getByLabel("Actions for Artwork", { exact: true }).tap();
+    await layers.getByRole("button", { name: "Rename layer", exact: true }).tap();
+    const rename = page.getByRole("dialog", { name: "Rename layer", exact: true });
+    await rename.getByLabel("Layer name").fill("Sluice Walk detail ".repeat(12).trim());
+    await rename.getByRole("button", { name: "Rename layer", exact: true }).tap();
+    const actionLabel = editor.locator(".scene-artwork-action span");
+    await expect(actionLabel).toHaveCSS("text-overflow", "ellipsis");
+    expect(await actionLabel.evaluate((label) => label.scrollWidth > label.clientWidth)).toBe(true);
+    expect(await brush.boundingBox()).toEqual(brushBounds);
+  });
 });
 
 test("switches rooms and opens scene actions from the shared Scene header", async ({
@@ -412,12 +557,12 @@ test("switches rooms and opens scene actions from the shared Scene header", asyn
   await pump.press("Enter");
   const heading = header.getByRole("heading", { name: "Pump House", exact: true });
   await expect(heading).toBeFocused();
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 768 });
   await actions.press("Enter");
   const bounds = await header.locator(".scene-header-actions").boundingBox();
   expect(bounds.x).toBeGreaterThanOrEqual(0);
-  expect(bounds.x + bounds.width).toBeLessThanOrEqual(390);
-  await page.screenshot({ path: testInfo.outputPath("scene-header-actions-390x844.png") });
+  expect(bounds.x + bounds.width).toBeLessThanOrEqual(1024);
+  await page.screenshot({ path: testInfo.outputPath("scene-header-actions-1024x768.png") });
   await rename.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Rename scene", exact: true });
   await dialog.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
@@ -1073,7 +1218,7 @@ test("inspects draft terrain collision independently of artwork and reopens the 
   await inspectBlocker();
   await expect(collision).toHaveText(blocker);
   expect(await snapshot(page)).toEqual(saved);
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 768 });
   await expect(overlay).toBeVisible();
   expect(
     await overlay.evaluate(
@@ -1217,7 +1362,7 @@ test("edits and moves a blocking footprint with undo and reopens the saved crate
   await expect(collision).toHaveText(`Tile 5, 3 · Blocked Actor · ${name}`);
   await expect(crate).toHaveAccessibleName(/\(40, 24\) px/);
   expect(await readScene()).toEqual(saved);
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 768 });
   await expect(overlay).toBeVisible();
   await crate.click();
   await expect(enabled).toBeChecked();
@@ -1403,7 +1548,7 @@ test("paints collision overrides, reveals their sources, and reopens the saved g
   await verify(3, `Blocked · ${terrain}`);
   await expect(saveBlockout).toBeEnabled();
 
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 768 });
   await tool.focus();
   await expect(tool).toBeFocused();
   await expect(tool).toBeVisible();
@@ -1562,7 +1707,7 @@ test("inspects one-way platforms from the draft through undo, redo, and reopenin
   await inspect(5, blocked);
   expect(await snapshot(page)).toEqual(saved);
 
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 768 });
   await overlay.focus();
   await expect(overlay).toBeFocused();
   await expect(overlay).toBeVisible();
@@ -2786,13 +2931,13 @@ test("builds and reopens an Artwork stack from the empty Layers state", async ({
   await inspectStroke(floorPixel);
   expect(await snapshot(page)).toEqual(saved);
 
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 768 });
   await layerMenu.press("Enter");
   await upper.getByRole("button", { name: "Rename layer" }).press("Enter");
   await expect(layerName).toBeFocused();
   const dialogBounds = await rename.boundingBox();
   expect(dialogBounds.x).toBeGreaterThanOrEqual(0);
-  expect(dialogBounds.x + dialogBounds.width).toBeLessThanOrEqual(390);
+  expect(dialogBounds.x + dialogBounds.width).toBeLessThanOrEqual(1024);
   await layerName.fill("Discard this name");
   await layerName.press("Escape");
   await expect(rename).toBeHidden();
@@ -3678,7 +3823,7 @@ test("places a project sprite on a zoomed and scrolled scene and undoes just tha
   expect(second.id).not.toBe(first.id);
   expect(second.id).not.toBe(before.actors[0].id);
 
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 768 });
   await page.reload();
   await page.getByRole("button", { name: "Open scene" }).click();
   await expect(actorImage(second.id)).toBeVisible();
@@ -3760,7 +3905,7 @@ for (const loseResponse of [false, true]) {
         },
         { times: 1 },
       );
-    } else await page.setViewportSize({ width: 390, height: 844 });
+    } else await page.setViewportSize({ width: 1024, height: 768 });
 
     await actorButton.click();
     const dialog = page.getByRole("dialog", { name: "Move actor" });
@@ -5336,7 +5481,7 @@ test("imports a tilesheet and sprite over an unsaved artwork stroke", async ({
     mimeType: "image/png",
     buffer: await readFile(new URL("../../web/static/starter/courier.png", import.meta.url)),
   };
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 768 });
   await importButton.press("Enter");
   await expect(format).toBeFocused();
   expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
@@ -5484,7 +5629,7 @@ test("imports a GBC Atlas over an unsaved stroke and reopens its placed tile and
   const atlasPNG = new URL("../fixtures/atlas/room.png", import.meta.url);
   const atlasManifest = new URL("../fixtures/atlas/room.atlas.json", import.meta.url);
   const expectedManifest = JSON.parse(await readFile(atlasManifest, "utf8"));
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 768 });
   const openImport = page.getByRole("button", { name: "Import PNG artwork", exact: true });
   await openImport.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Import PNG artwork" });
@@ -5814,7 +5959,7 @@ test("exports the last saved workbench scene to a Tiled ZIP and keeps the curren
   await clickTile(4, 3);
   const unsaved = page.getByText("Unsaved artwork", { exact: true });
   await expect(unsaved).toBeVisible();
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 768 });
   await sceneCommands(page).getByRole("button", { name: "Scene actions", exact: true }).click();
   const exportButton = page.getByRole("button", { name: "Export to Tiled", exact: true });
   await expect(exportButton).toHaveAccessibleDescription("Exports the last saved scene");
@@ -6056,7 +6201,7 @@ test("samples and erases only the active artwork layer across undo, redo, and re
   expect(reopened.blockout).toEqual(original.blockout);
   expect(reopened.actors).toEqual(original.actors);
 
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 768 });
   await expect(sample).toBeVisible();
   expect(
     await sample.evaluate((button) => {
@@ -6212,7 +6357,7 @@ test("moves selected tiles across their source and protects unrelated artwork on
   await canvas.press("Shift+ArrowUp");
   await expect.poll(readRow).toEqual(moved);
   await expect(saveArtwork).toBeDisabled();
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 768 });
   await expect(tool).toBeVisible();
   expect(
     await tool.evaluate(
@@ -6343,7 +6488,7 @@ test("raises and lowers the active artwork layer without changing its selection 
   expect(reopened.blockout).toEqual(original.blockout);
   expect(reopened.actors).toEqual(original.actors);
 
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 768 });
   await menu.press("Enter");
   await expect(raise).toBeVisible();
   await expect(lower).toBeVisible();
@@ -6413,7 +6558,7 @@ test("shows a saved hidden layer and undoes visibility without changing its artw
   page,
   workspace,
 }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 768 });
   const decor = {
     id: "decor",
     name: "Decor",
@@ -6533,10 +6678,10 @@ test("deletes the selected artwork layer and restores its ID, tiles, and order i
     "Delete “Artwork” and its painted tiles? You can undo this in Artwork.",
   );
   await page.screenshot({ path: testInfo.outputPath("delete-artwork-layer-1440x900.png") });
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 768 });
   const bounds = await confirmation.boundingBox();
   expect(bounds.x).toBeGreaterThanOrEqual(0);
-  expect(bounds.x + bounds.width).toBeLessThanOrEqual(390);
+  expect(bounds.x + bounds.width).toBeLessThanOrEqual(1024);
   await cancel.press("Escape");
   await expect(confirmation).toBeHidden();
   await expect(menu).toBeFocused();
@@ -6934,7 +7079,7 @@ test("isolates a conflicted lower artwork layer in both previews under an opaque
   expect(await snapshot(page)).toEqual(external);
 });
 
-test("keeps artwork comparison inside the scene pane at 390 px with duplicate layer names", async ({
+test("keeps artwork comparison inside the scene pane at 1024 px with duplicate layer names", async ({
   page,
   context,
   workspace,
@@ -6969,7 +7114,7 @@ test("keeps artwork comparison inside the scene pane at 390 px with duplicate la
   await page.getByRole("button", { name: "Save artwork" }).click();
   await expect(page.getByRole("alert")).toContainText("Another writer saved this artwork.");
 
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1024, height: 768 });
   await page.getByText("Review latest artwork", { exact: true }).press("Enter");
   const selector = page.getByRole("combobox", { name: "Compare artwork layer" });
   await expect(

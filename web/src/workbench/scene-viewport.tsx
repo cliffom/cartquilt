@@ -43,6 +43,7 @@ export function SceneViewport({
   artwork,
   exits,
   camera,
+  editingAvailable,
   brush,
   target,
   disabled,
@@ -61,6 +62,7 @@ export function SceneViewport({
   artwork: Scene;
   exits: ReturnType<typeof sceneConnections>;
   camera: SceneCamera;
+  editingAvailable: boolean;
   brush?: SceneBrush;
   target: SceneLayer;
   disabled: boolean;
@@ -158,7 +160,7 @@ export function SceneViewport({
 
   useLayoutEffect(() => {
     const view = scroll.current;
-    if (!view) return;
+    if (!view || !editingAvailable) return;
     const resize = () => {
       setSize({
         width: view.clientWidth,
@@ -171,15 +173,16 @@ export function SceneViewport({
     observer.observe(view);
     resize();
     return () => observer.disconnect();
-  }, []);
+  }, [editingAvailable]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: Apply the camera after the scroll bounds change with zoom or panning.
   useLayoutEffect(() => {
     const view = scroll.current;
-    if (view && size.width && size.height) view.scrollTo(camera.x, camera.y);
-  }, [camera, freePan, zoom, size.width, size.height]);
+    if (editingAvailable && view?.clientWidth) view.scrollTo(camera.x, camera.y);
+  }, [camera, editingAvailable, freePan, zoom, size.width, size.height]);
 
   useLayoutEffect(() => {
+    if (!editingAvailable) return;
     const node = canvas.current,
       view = scroll.current;
     const surface = plane.current;
@@ -401,6 +404,7 @@ export function SceneViewport({
         onPointerCancel={(event) => finishPan(event.pointerId)}
         onLostPointerCapture={(event) => finishPan(event.pointerId)}
         onScroll={(e) => {
+          if (!editingAvailable || !e.currentTarget.clientWidth) return;
           camera.x = e.currentTarget.scrollLeft;
           camera.y = e.currentTarget.scrollTop;
           setHover(pan.current ? null : undefined);

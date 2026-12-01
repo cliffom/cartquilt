@@ -223,7 +223,9 @@ Reserve the view bar for zoom and inspection so the readout can change without m
 
 **Accepted · Interaction design · 2026-12-01 · Post-R5.** Use the Scene title to switch rooms and place Rename, Movement profile, and saved-scene export beside it. Inspector disclosures made scene-wide commands depend on scrolling past the active editing tools. Profile selection stages a Blockout edit from any editing target. Keep Save, Undo, and Redo in view across editing targets, and keep the back arrow dedicated to World. Browser coverage checks the picker, keyboard focus, narrow layout, profile persistence, and export with unsaved edits.
 
-**Accepted · Interaction design · 2026-12-01 · Post-R5.** Give the canvas the width previously occupied by the mode rail. Keep Blockout, Artwork, and Sprites labeled at the start of a toolbar spanning the canvas and inspector, separated from their tools by a short divider. The tabs and canvas stay in place as the tools and inspector change. The inspector opens directly with the mode’s controls, and the view controls stay beneath the canvas. Browser coverage checks the arrangement at 1440, 1024, and 390 px.
+**Accepted · Interaction design · 2026-12-01 · Post-R5.** Give the canvas the width previously occupied by the mode rail. Keep Blockout, Artwork, and Sprites labeled at the start of a toolbar spanning the canvas and inspector, separated from their tools by a short divider. The tabs and canvas stay in place as the tools and inspector change. The inspector opens directly with the mode’s controls, and the view controls stay beneath the canvas.
+
+**Accepted · Interaction design · 2026-12-01 · Post-R5.** Scene editing requires a viewport at least 1024 CSS px wide. Below that width, the scene shows guidance and a way back to World. Retain the mounted editor, draft, history, selection, and camera across resizing. World remains usable at narrow widths. Verify touch authoring at 1024 × 768, preservation at 1023 → 1024 px, and Fit scene and dialog access at 1280 × 720.
 
 ### D29 · Save a scene card on drop
 

@@ -60,15 +60,17 @@ See [vision](VISION.md), [architecture](ARCHITECTURE.md), [UX specification](doc
 
 - The R5 exit audit on `b65d7b7` passed `npm run check` and all 95 browser tests. The merged coverage exercises terrain diagnostics, actor footprints, override painting and clearing, and platformer terrain classification. The shared resolver tests verify movement rules and the browser tests check that artwork and collision edits remain independent across undo, save, and reopen.
 
-- The [post-R5 Scene design review](docs/design/reviews/scene-workspace/README.md) compares the production Sluice Walk workspace at 1440 × 900 and 1024 × 768. Service-backed coverage exercises the same authoring flow at those sizes and 390 px before interactive playtest returns in R6.
+- The [post-R5 Scene design review](docs/design/reviews/scene-workspace/README.md) compares the production Sluice Walk workspace at 1440 × 900 and 1024 × 768. Service-backed coverage exercises the same authoring flow at those sizes and 1280 × 720 before interactive playtest returns in R6.
 
-- The service-backed Sluice Walk Artwork test renames an inactive layer, drags it above another layer, verifies the resulting tile composition through Undo and Redo, and reopens the saved layer stack. At 390 px, Escape cancels renaming and returns focus to the layer menu.
+- The service-backed Sluice Walk Artwork test renames an inactive layer, drags it above another layer, verifies the resulting tile composition through Undo and Redo, and reopens the saved layer stack. At 1024 × 768, Escape cancels renaming and returns focus to the layer menu.
 
-- Workbench removal and draft-discard confirmations use the editor’s dialog style. Browser coverage checks Escape and focus return, a 390 px layer confirmation, connection validation after confirmation, and draft discard without a project revision change.
+- Workbench removal and draft-discard confirmations use the editor’s dialog style. Browser coverage checks Escape and focus return, a tablet-width layer confirmation, connection validation after confirmation, and draft discard without a project revision change.
 
-- Scene switching, Rename, Movement profile, and Tiled export share a header across Blockout, Artwork, and Sprites. Browser coverage switches from Sluice Walk to Pump House, checks keyboard focus and 390 px layout, and verifies that the export note appears with a draft and the ZIP uses the last saved scene. It also changes Movement profile from Artwork and saves it with Blockout.
+- Scene switching, Rename, Movement profile, and Tiled export share a header across Blockout, Artwork, and Sprites. Browser coverage switches from Sluice Walk to Pump House, checks keyboard focus and the tablet layout, and verifies that the export note appears with a draft and the ZIP uses the last saved scene. It also changes Movement profile from Artwork and saves it with Blockout.
 
-- Blockout, Artwork, and Sprites share a toolbar above both panes. The Sluice Walk workflow checks keyboard switching, stable tab and canvas bounds, the canvas footer, and the inspector’s Terrain and Layers sections at desktop and narrow widths.
+- Blockout, Artwork, and Sprites share a toolbar above both panes. The Sluice Walk workflow checks keyboard switching, stable tab and canvas bounds, the canvas footer, and the inspector’s Terrain and Layers sections at desktop and tablet widths.
+
+- Scene editing starts at 1024 CSS px of viewport width. Tests cover touch painting at 1024 × 768, retaining an unsaved stroke and camera at 1023 → 1024 px, Fit scene and dialog actions at 1280 × 720, and returning to World at 390 px.
 
 - The [World workflow design review](docs/design/reviews/world-connections/README.md) covers recognizable square and wide previews, creating and following the first connection, and the responsive New scene dialog on a temporary copy of Lockkeeper’s Crossing.
 

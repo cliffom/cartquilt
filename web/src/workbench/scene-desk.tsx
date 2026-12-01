@@ -72,6 +72,7 @@ export function SceneDesk({
   workspace,
   sceneId,
   heading,
+  editingAvailable,
   back,
   saving,
   setSaving,
@@ -84,7 +85,8 @@ export function SceneDesk({
 }: {
   workspace: Workspace;
   sceneId: string;
-  heading: Ref<HTMLHeadingElement>;
+  heading?: Ref<HTMLHeadingElement>;
+  editingAvailable: boolean;
   back: () => void;
   saving: boolean;
   setSaving: (saving: boolean) => void;
@@ -563,6 +565,7 @@ export function SceneDesk({
     // biome-ignore lint/a11y/noStaticElementInteractions: Desk shortcuts are delegated from its focusable controls.
     <div
       className="world-detail scene-desk"
+      hidden={!editingAvailable}
       onKeyDown={(e) => {
         if (
           importOpen ||
@@ -604,7 +607,7 @@ export function SceneDesk({
           <SceneHeaderNavigation
             scene={doc.scene}
             scenes={project.scenes}
-            heading={heading}
+            heading={heading ?? null}
             disabled={saving}
             openScene={openScene}
             renameScene={renameScene}
@@ -785,6 +788,7 @@ export function SceneDesk({
             )
           }
           camera={workspace.viewportCamera}
+          editingAvailable={editingAvailable}
           brush={brush}
           target={target === "sprites" ? "tileLayers" : target}
           disabled={saving}

@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type Ref } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type Ref,
+} from "react";
 import {
   ArrowDownLeft,
   ArrowLeft,
@@ -24,6 +31,18 @@ import { SceneDesk } from "./scene-desk.js";
 import { loadWorld, saveWorldEdit } from "./world-service.js";
 import "./world.css";
 import "./scene.css";
+
+const sceneEditingWidth = "(min-width: 1024px)";
+
+function subscribeToSceneWidth(changed: () => void) {
+  const query = window.matchMedia(sceneEditingWidth);
+  query.addEventListener("change", changed);
+  return () => query.removeEventListener("change", changed);
+}
+
+function canEditScene() {
+  return window.matchMedia(sceneEditingWidth).matches;
+}
 
 function ConnectionEntry({
   name,
@@ -88,6 +107,9 @@ export function WorldWorkbench() {
     w &&
     (w.detachedBlockouts.size > 0 || [...w.documents.values()].some((doc) => doc.hasSceneDraft));
   const sceneHeading = useRef<HTMLHeadingElement>(null);
+  const workbench = useRef<HTMLDivElement>(null);
+  const editingAvailable = useSyncExternalStore(subscribeToSceneWidth, canEditScene);
+  const suspended = useRef<{ dialogs: HTMLDialogElement[]; focus: HTMLElement | null }>(undefined);
   const draftHeading = useRef<HTMLHeadingElement>(null);
   const mapArea = useRef<HTMLDivElement>(null);
   const inspectorHeading = useRef<HTMLHeadingElement>(null);
@@ -216,6 +238,8 @@ export function WorldWorkbench() {
   }
   function back() {
     if (w && !savingScene) {
+      setTarget(undefined);
+      returnFocus.current = undefined;
       w.desk = "world";
       changed();
       requestAnimationFrame(() =>
@@ -299,6 +323,31 @@ export function WorldWorkbench() {
     return workspace.positionFor(id);
   }
   const inScene = w?.desk === "scene";
+  useLayoutEffect(() => {
+    if (!inScene) {
+      suspended.current = undefined;
+      return;
+    }
+    if (!editingAvailable) {
+      // Close the native modal surface while keeping its form and draft mounted.
+      const dialogs = Array.from(
+        workbench.current?.querySelectorAll<HTMLDialogElement>("dialog[open]") ?? [],
+      );
+      const focus = document.activeElement;
+      suspended.current = { dialogs, focus: focus instanceof HTMLElement ? focus : null };
+      for (const dialog of dialogs.slice().reverse()) dialog.close();
+      sceneHeading.current?.focus({ preventScroll: true });
+      return;
+    }
+    const previous = suspended.current;
+    suspended.current = undefined;
+    if (!previous) return;
+    for (const dialog of previous.dialogs) if (dialog.isConnected) dialog.showModal();
+    const focus = previous.focus;
+    (focus?.isConnected && focus !== document.body ? focus : sceneHeading.current)?.focus({
+      preventScroll: true,
+    });
+  }, [editingAvailable, inScene]);
   const destinations = scenes.filter((other) => other.id !== scene?.id);
   const exitAvailable = destinations.some((other) => other.entrances.length);
   const connectionSource =
@@ -322,7 +371,7 @@ export function WorldWorkbench() {
       : " project-workspace world-workspace"
     : "";
   return (
-    <div className={`workbench real-world${workspaceClass}`}>
+    <div className={`workbench real-world${workspaceClass}`} ref={workbench}>
       <header className="app-header">
         <div className="brand">
           <img src="/cartquilt-32.png" alt="" />
@@ -404,7 +453,8 @@ export function WorldWorkbench() {
                   key={`${scene.id}/${scene.width}/${scene.height}`}
                   workspace={w}
                   sceneId={scene.id}
-                  heading={sceneHeading}
+                  heading={editingAvailable ? sceneHeading : undefined}
+                  editingAvailable={editingAvailable}
                   back={back}
                   saving={savingScene}
                   setSaving={setSavingScene}
@@ -449,6 +499,26 @@ export function WorldWorkbench() {
                     requestAnimationFrame(() => draftHeading.current?.focus());
                   }}
                 />
+              )}
+              {scene && inScene && !editingAvailable && (
+                <section className="scene-width-gate">
+                  <div className="scene-width-header">
+                    <button
+                      type="button"
+                      aria-label="World map"
+                      onClick={back}
+                      disabled={savingScene}
+                    >
+                      <ArrowLeft size={16} aria-hidden="true" />
+                    </button>
+                    <h2 ref={sceneHeading} tabIndex={-1} aria-describedby="scene-width-message">
+                      {scene.name}
+                    </h2>
+                  </div>
+                  <p id="scene-width-message">
+                    Scene editing needs a wider window. Rotate your tablet or widen this window.
+                  </p>
+                </section>
               )}
             </section>
             {!inScene && (

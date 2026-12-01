@@ -275,6 +275,11 @@ function RenameLayer({
   const field = useRef<HTMLInputElement>(null);
   const [error, setError] = useState("");
 
+  function dismiss() {
+    dialog.current?.close();
+    close();
+  }
+
   useEffect(() => {
     dialog.current?.showModal();
     field.current?.select();
@@ -285,7 +290,10 @@ function RenameLayer({
       className="modal world-dialog world-styled-dialog"
       ref={dialog}
       aria-label="Rename layer"
-      onClose={close}
+      onCancel={(event) => {
+        event.preventDefault();
+        dismiss();
+      }}
     >
       <form
         autoComplete="off"
@@ -293,7 +301,7 @@ function RenameLayer({
           event.preventDefault();
           try {
             if (rename(layer.id, String(new FormData(event.currentTarget).get("layer-name"))))
-              dialog.current?.close();
+              dismiss();
           } catch (err) {
             setError((err as Error).message);
             field.current?.focus();
@@ -321,7 +329,7 @@ function RenameLayer({
           </p>
         )}
         <div className="world-actions">
-          <button type="button" onClick={() => dialog.current?.close()}>
+          <button type="button" onClick={dismiss}>
             Cancel
           </button>
           <button type="submit" className="world-primary">
