@@ -14,7 +14,10 @@ export function captureTopDownPlaytest(
   const scenes = [scene];
   const visited = new Set([scene.id]);
   for (let index = 0; index < scenes.length; index++) {
-    for (const { destination } of scenes[index].exits) {
+    const room = scenes[index];
+    // Keep unsupported destinations for the blocked-entry message.
+    if (room.blockout.profile !== "top-down") continue;
+    for (const { destination } of room.exits) {
       if (visited.has(destination.sceneId)) continue;
       visited.add(destination.sceneId);
       scenes.push(sceneFor(destination.sceneId));
