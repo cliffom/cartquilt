@@ -77,7 +77,8 @@ func AddScene(path string, input AddSceneInput) (SceneResult, error) {
 		}
 		if i := slices.IndexFunc(current.Project.Scenes, find); i >= 0 {
 			scene := current.Project.Scenes[i]
-			if scene.Name == name && scene.Width == input.Width && scene.Height == input.Height {
+			if scene.Name == name && scene.Width == input.Width && scene.Height == input.Height &&
+				(input.World == nil || scene.World == *input.World) {
 				return SceneResult{Snapshot: current, SceneID: id}, nil
 			}
 		}

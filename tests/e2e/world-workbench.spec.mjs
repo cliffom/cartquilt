@@ -3038,6 +3038,32 @@ test("recovers a committed create after a lost response and reveals the saved ca
   expect(await snapshot(page)).toEqual(committed);
 });
 
+test("retries a lost create at its original position after the World viewport resizes", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await openWorld(page, workspace, (project) => {
+    project.scenes = [];
+  });
+  await loseCreateResponse(page);
+  await page.getByRole("button", { name: "Create first scene", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "New scene" });
+  await dialog.getByLabel("Scene name", { exact: true }).fill("Gate");
+  await dialog.getByRole("button", { name: "Create scene", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  const committed = await snapshot(page);
+  expect(committed.project.scenes).toHaveLength(1);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const retry = page.waitForRequest(
+    (request) => request.method() === "POST" && request.url().endsWith("/api/project/scenes"),
+  );
+  await save(dialog);
+  expect((await retry).postDataJSON().world).toEqual(committed.project.scenes[0].world);
+  expect(await snapshot(page)).toEqual(committed);
+});
+
 test("compares a revised draft with the scene saved before its response was lost", async ({
   page,
   workspace,
@@ -3381,6 +3407,44 @@ test("paints a Pump House wall from the named Blockout palette", async ({
   await page.mouse.move(overridePoint.x, overridePoint.y);
   await expect(exitArea).toBeEmpty();
   await expect(collision).toHaveText(overrideResult);
+  expect(await snapshot(page)).toEqual(saved);
+});
+
+test("protects an unfinished layer rename on refresh in a clean scene", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace, (project) => {
+    project.scenes[0].tileLayers = [{ id: "ground", name: "Ground", tiles: [] }];
+  });
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  await page.getByRole("button", { name: "Artwork", exact: true }).click();
+  const saved = await snapshot(page);
+  const menu = artworkLayerMenu(page, "ground");
+  await menu.press("Enter");
+  await artworkLayerRow(page, "ground")
+    .getByRole("button", { name: "Rename layer" })
+    .press("Enter");
+  const rename = page.getByRole("dialog", { name: "Rename layer" });
+  const field = rename.getByRole("textbox", { name: "Layer name" });
+  const canUnload = () =>
+    page.evaluate(() => window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
+  expect(await canUnload()).toBe(true);
+  await field.fill("Meadow");
+  const prompt = page.waitForEvent("dialog", { timeout: 5000 });
+  await page.evaluate(() => window.setTimeout(() => location.reload(), 0));
+  const warning = await prompt;
+  expect(warning.type()).toBe("beforeunload");
+  await warning.dismiss();
+  await expect(field).toHaveValue("Meadow");
+  expect(await snapshot(page)).toEqual(saved);
+  await field.fill("Ground");
+  expect(await canUnload()).toBe(true);
+  await field.fill("Meadow");
+  await field.press("Escape");
+  await expect(rename).toBeHidden();
+  await expect(menu).toBeFocused();
+  expect(await canUnload()).toBe(true);
   expect(await snapshot(page)).toEqual(saved);
 });
 

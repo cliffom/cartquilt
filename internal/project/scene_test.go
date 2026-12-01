@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"sync"
 	"testing"
 )
@@ -76,14 +77,50 @@ func TestSceneCreationRetryPreservesIdentityAndRevision(t *testing.T) {
 	}
 }
 
+func TestSceneCreationRetryChecksExplicitPosition(t *testing.T) {
+	saved, err := Create(CreateInput{Name: "Forest", Path: filepath.Join(t.TempDir(), "world")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := AddSceneInput{BaseRevision: saved.Revision, SceneID: "gate", Name: "Gate", Width: 20, Height: 18, World: &Point{X: -16, Y: 32}}
+	first, err := AddScene(saved.Path, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, revision := range []string{saved.Revision, first.Revision} {
+		input.BaseRevision = revision
+		for _, position := range []*Point{{X: -16, Y: 32}, nil} {
+			input.World = position
+			replay, err := AddScene(saved.Path, input)
+			if err != nil || !reflect.DeepEqual(replay, first) {
+				t.Fatalf("retry at %v: %+v, %v", position, replay, err)
+			}
+		}
+		for _, position := range []Point{{X: 0, Y: 32}, {X: -16, Y: 0}, {}} {
+			input.World = &position
+			if _, err := AddScene(saved.Path, input); !errors.Is(err, ErrStaleRevision) {
+				t.Fatalf("expected conflict at %+v, got %v", position, err)
+			}
+		}
+	}
+	current, err := Load(saved.Path)
+	if err != nil || !reflect.DeepEqual(current, first.Snapshot) {
+		t.Fatalf("retries changed the saved project: %+v, %v", current, err)
+	}
+}
+
 func TestSceneCreationRejectsAnUnsafeInitialPosition(t *testing.T) {
+	if strconv.IntSize == 32 {
+		t.Skip("all representable world coordinates fit within the browser's safe integer range")
+	}
+	unsafeX := int64(maxBrowserInteger) + 1
 	saved, err := Create(CreateInput{Name: "Forest", Path: filepath.Join(t.TempDir(), "forest")})
 	if err != nil {
 		t.Fatal(err)
 	}
 	_, err = AddScene(saved.Path, AddSceneInput{
 		BaseRevision: saved.Revision, Name: "Gate", Width: 20, Height: 18,
-		World: &Point{X: maxBrowserInteger + 1},
+		World: &Point{X: int(unsafeX)},
 	})
 	if !errors.Is(err, ErrInvalidInput) {
 		t.Fatalf("invalid world position: %v", err)

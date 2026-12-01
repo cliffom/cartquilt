@@ -28,6 +28,17 @@ jobs:
           node-version: '24'
           cache: npm
 
+      - name: Compile Go tests for 32-bit Linux
+        env:
+          GOOS: linux
+          CGO_ENABLED: "0"
+        run: |
+          for arch in 386 arm; do
+            output="$RUNNER_TEMP/cartquilt-tests-$arch"
+            mkdir -p "$output"
+            GOARCH="$arch" go test -c -o "$output/" ./...
+          done
+
       - run: npm ci
       - run: npm run check
       - run: npx playwright install --with-deps chromium

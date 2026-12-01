@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState, type DragEvent, type MouseEvent } from "react";
 import { artworkImage, type ArtworkAsset, type TileLayer } from "../artwork-model.js";
+import { useBeforeUnload } from "./use-before-unload.js";
 import { ConfirmationDialog } from "./confirmation-dialog.js";
 import { TooltipButton } from "./tooltip-button.js";
 
@@ -274,7 +275,9 @@ function RenameLayer({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const field = useRef<HTMLInputElement>(null);
+  const [name, setName] = useState(layer.name);
   const [error, setError] = useState("");
+  useBeforeUnload(name !== layer.name);
 
   function dismiss() {
     dialog.current?.close();
@@ -301,8 +304,7 @@ function RenameLayer({
         onSubmit={(event) => {
           event.preventDefault();
           try {
-            if (rename(layer.id, String(new FormData(event.currentTarget).get("layer-name"))))
-              dismiss();
+            if (rename(layer.id, name)) dismiss();
           } catch (err) {
             setError((err as Error).message);
             field.current?.focus();
@@ -315,13 +317,16 @@ function RenameLayer({
           <input
             ref={field}
             name="layer-name"
-            defaultValue={layer.name}
+            value={name}
             autoComplete="off"
             data-1p-ignore
             required
             aria-invalid={!!error}
             aria-describedby={error ? "artwork-layer-name-error" : undefined}
-            onChange={() => setError("")}
+            onChange={(event) => {
+              setName(event.currentTarget.value);
+              setError("");
+            }}
           />
         </label>
         {error && (

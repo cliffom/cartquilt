@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { maxFootprintPixels, type Exit, type Point, type Scene, type Workspace } from "../model.js";
 import { gbcViewportTiles, maxSceneTilesPerAxis, pixelsPerTile } from "../project-constants.js";
 import { ConnectionTilePicker, type TilePlacement } from "./connection-tile-picker.js";
+import { useBeforeUnload } from "./use-before-unload.js";
 import { ConfirmationDialog } from "./confirmation-dialog.js";
 import {
   loadWorld,
@@ -77,6 +78,7 @@ export function EditDialog({
   const form = useRef<HTMLFormElement>(null);
   const sceneName = useRef<HTMLInputElement>(null);
   const [createSize, setCreateSize] = useState<{ width: number; height: number }>(gbcViewportTiles);
+  const lastCreate = useRef<Extract<WorldEdit, { action: "create" }>>(undefined);
   const initialValues = useRef("");
   const [dirty, setDirty] = useState(false);
   const [confirmRemoval, setConfirmRemoval] = useState(false);
@@ -131,15 +133,7 @@ export function EditDialog({
     sceneName.current?.focus();
     if (deleting) cancelButton.current?.focus();
   }, [connection, deleting]);
-  useEffect(() => {
-    if (!dirty && !coordinatesChanged && !busy) return;
-    function guard(event: BeforeUnloadEvent) {
-      event.preventDefault();
-      event.returnValue = "";
-    }
-    window.addEventListener("beforeunload", guard);
-    return () => window.removeEventListener("beforeunload", guard);
-  }, [dirty, coordinatesChanged, busy]);
+  useBeforeUnload(dirty || coordinatesChanged || busy);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -156,13 +150,19 @@ export function EditDialog({
         break;
       case "create": {
         const size = { width: n("width"), height: n("height") };
+        const previous = lastCreate.current;
         edit = {
           action: "create",
           sceneId: target.sceneId,
           name,
           ...size,
-          world: placementForScene(size),
+          // Keep the requested position on retry even if the viewport was resized.
+          world:
+            previous?.width === size.width && previous.height === size.height
+              ? previous.world
+              : placementForScene(size),
         };
+        lastCreate.current = edit;
         break;
       }
       case "rename":
@@ -285,6 +285,7 @@ export function EditDialog({
       if (!next || next.snapshot.project.id !== w.snapshot.project.id)
         throw Error("Reopen this project to continue.");
       refresh(next);
+      lastCreate.current = undefined;
       setReview(true);
       setConflict(false);
       setError("");

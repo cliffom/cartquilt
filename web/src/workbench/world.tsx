@@ -30,6 +30,7 @@ import {
   readEditorRoute,
 } from "../editor-route.js";
 import type { Point, SceneDocument, Workspace } from "../model.js";
+import { useBeforeUnload } from "./use-before-unload.js";
 import { ConfirmationDialog } from "./confirmation-dialog.js";
 import { ProjectPicker } from "./project-picker.js";
 import { EditDialog, type EditTarget } from "./world-edit.js";
@@ -218,15 +219,7 @@ export function WorldWorkbench() {
       active = false;
     };
   }, []);
-  useEffect(() => {
-    if (!hasDraft) return;
-    function warn(event: BeforeUnloadEvent) {
-      event.preventDefault();
-      event.returnValue = "";
-    }
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [hasDraft]);
+  useBeforeUnload(!!hasDraft);
   function recordRoute(route: EditorRoute, action: "push" | "replace", index?: number) {
     const url = editorURL(projectRoot(location.pathname), route);
     const previousIndex = index ?? entry.current?.index ?? historyIndex(history.state) ?? 0;
