@@ -2509,7 +2509,41 @@ test("builds and reopens an Artwork stack from the empty Layers state", async ({
   await upper.getByRole("button", { name: "Lower layer" }).click();
   await expect(active).toHaveAttribute("data-layer-id", lowerId);
   await inspectStroke(floorPixel);
-  await upper.getByRole("button", { name: "Hide Artwork 2" }).click();
+  const layerMenu = artworkLayerMenu(page, upperId);
+  await layerMenu.press("Enter");
+  await upper.getByRole("button", { name: "Rename layer" }).press("Enter");
+  const rename = page.getByRole("dialog", { name: "Rename layer" });
+  const layerName = rename.getByRole("textbox", { name: "Layer name" });
+  await expect(layerName).toBeFocused();
+  await layerName.fill("   ");
+  await layerName.press("Enter");
+  await expect(rename.getByRole("alert")).toHaveText("Enter a layer name.");
+  await layerName.fill("  Rug detail  ");
+  await layerName.press("Enter");
+  await expect(rename).toBeHidden();
+  await expect(layerMenu).toBeFocused();
+  const renamed = upper.getByRole("button", { name: "Select layer Rug detail" });
+  await expect(renamed).toBeVisible();
+  await expect(active).toHaveAttribute("data-layer-id", lowerId);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(upper.getByRole("button", { name: "Select layer Artwork 2" })).toBeVisible();
+  await page.getByRole("button", { name: "Redo", exact: true }).click();
+  await expect(renamed).toBeVisible();
+
+  const rows = stack.locator("[data-layer-id]");
+  await upper.locator(".artwork-layer-grip").dragTo(artworkLayerRow(page, lowerId), {
+    targetPosition: { x: 24, y: 6 },
+  });
+  await expect(rows.first()).toHaveAttribute("data-layer-id", upperId);
+  await expect(active).toHaveAttribute("data-layer-id", lowerId);
+  await inspectStroke(rugPixel);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(rows.first()).toHaveAttribute("data-layer-id", lowerId);
+  await inspectStroke(floorPixel);
+  await page.getByRole("button", { name: "Redo", exact: true }).click();
+  await expect(rows.first()).toHaveAttribute("data-layer-id", upperId);
+  await inspectStroke(rugPixel);
+  await upper.getByRole("button", { name: "Hide Rug detail" }).click();
   expect(await canvas.boundingBox()).toEqual(bounds);
   await page.getByRole("button", { name: "Save artwork", exact: true }).click();
   await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
@@ -2517,19 +2551,37 @@ test("builds and reopens an Artwork stack from the empty Layers state", async ({
   const scene = saved.project.scenes.find(({ id }) => id === original.id);
   expect(scene.blockout).toEqual(original.blockout);
   expect(scene.tileLayers).toMatchObject([
-    { id: upperId, hidden: true, tiles: [{ tile: "rug", x: 10, y: 4, width: 3, height: 1 }] },
     { id: lowerId, tiles: [{ tile: "floor", x: 8, y: 3, width: 7, height: 4 }] },
+    {
+      id: upperId,
+      name: "Rug detail",
+      hidden: true,
+      tiles: [{ tile: "rug", x: 10, y: 4, width: 3, height: 1 }],
+    },
   ]);
 
   await page.reload();
   await open.click();
   await artwork.click();
-  const rows = stack.locator("[data-layer-id]");
-  await expect(rows.first()).toHaveAttribute("data-layer-id", lowerId);
-  await expect(rows.last()).toHaveAttribute("data-layer-id", upperId);
-  await expect(rows.last()).toHaveAttribute("data-hidden", "true");
+  await expect(rows.first()).toHaveAttribute("data-layer-id", upperId);
+  await expect(rows.first()).toHaveAttribute("data-hidden", "true");
+  await expect(renamed).toBeVisible();
   await inspectStroke(floorPixel);
   expect(await snapshot(page)).toEqual(saved);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await layerMenu.press("Enter");
+  await upper.getByRole("button", { name: "Rename layer" }).press("Enter");
+  await expect(layerName).toBeFocused();
+  const dialogBounds = await rename.boundingBox();
+  expect(dialogBounds.x).toBeGreaterThanOrEqual(0);
+  expect(dialogBounds.x + dialogBounds.width).toBeLessThanOrEqual(390);
+  await layerName.fill("Discard this name");
+  await layerName.press("Escape");
+  await expect(rename).toBeHidden();
+  await expect(layerMenu).toBeFocused();
+  await expect(renamed).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save artwork", exact: true })).toBeDisabled();
 });
 
 test("paints and undoes an entire real stroke, retains a failed save, and reopens the saved geometry", async ({

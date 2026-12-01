@@ -240,15 +240,19 @@ export function SceneDesk({
   }
 
   function reorderLayer(id: string, above: boolean) {
-    if (saving || inFlight.current || activeStroke.current) return;
     const index = layers.findIndex((item) => item.id === id);
     const neighbor = layers[index + (above ? 1 : -1)];
     if (index < 0 || !neighbor) return;
+    moveLayer(id, neighbor.id, above);
+  }
+
+  function moveLayer(id: string, targetId: string, above: boolean) {
+    if (saving || inFlight.current || activeStroke.current) return;
     if (
       doc.reorderTileLayer({
         op: "reorder-layer",
         layerId: id,
-        adjacentLayerId: neighbor.id,
+        adjacentLayerId: targetId,
         above,
       })
     ) {
@@ -256,6 +260,13 @@ export function SceneDesk({
       setError("");
       changed();
     }
+  }
+
+  function renameLayer(id: string, name: string) {
+    if (saving || inFlight.current || activeStroke.current) return false;
+    doc.renameTileLayer(id, name);
+    changed();
+    return true;
   }
 
   function editLayer(id: string, op: "toggle-layer" | "remove-layer") {
@@ -885,6 +896,8 @@ export function SceneDesk({
               select={selectLayer}
               add={addLayer}
               reorder={reorderLayer}
+              move={moveLayer}
+              rename={renameLayer}
               toggle={(id) => editLayer(id, "toggle-layer")}
               remove={(id) => editLayer(id, "remove-layer")}
             />

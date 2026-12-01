@@ -645,6 +645,17 @@ export class SceneDocument {
       { id: layerId, name: name.trim(), hidden: false, tiles: [] },
     ]);
   }
+  renameTileLayer(layerId: string, name: string) {
+    const layers = this.scene.tileLayers;
+    const layer = layers.find(({ id }) => id === layerId);
+    if (!layer) throw Error("The tile layer no longer exists.");
+    const trimmed = name.trim();
+    if (!trimmed) throw Error("Enter a layer name.");
+    if (trimmed !== layer.name)
+      this.changeTileLayers(
+        layers.map((entry) => (entry === layer ? { ...layer, name: trimmed } : entry)),
+      );
+  }
   editTileLayer({ op, layerId }: Extract<ArtworkEdit, { op: "toggle-layer" | "remove-layer" }>) {
     const layers = this.scene.tileLayers;
     const layer = layers.find(({ id }) => id === layerId);

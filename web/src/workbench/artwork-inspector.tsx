@@ -1,5 +1,16 @@
-import { ArrowDown, ArrowUp, Ellipsis, Eye, EyeOff, Plus, Trash2, Upload } from "lucide-react";
-import { useRef, useState, type MouseEvent } from "react";
+import {
+  ArrowDown,
+  ArrowUp,
+  Ellipsis,
+  Eye,
+  EyeOff,
+  GripVertical,
+  Pencil,
+  Plus,
+  Trash2,
+  Upload,
+} from "lucide-react";
+import { useEffect, useRef, useState, type DragEvent, type MouseEvent } from "react";
 import { artworkImage, type ArtworkAsset, type TileLayer } from "../artwork-model.js";
 import { TooltipButton } from "./tooltip-button.js";
 
@@ -10,6 +21,8 @@ export function ArtworkLayers({
   select,
   add,
   reorder,
+  move,
+  rename,
   toggle,
   remove,
 }: {
@@ -19,11 +32,26 @@ export function ArtworkLayers({
   select: (id: string) => void;
   add: () => void;
   reorder: (id: string, above: boolean) => void;
+  move: (id: string, targetId: string, above: boolean) => void;
+  rename: (id: string, name: string) => boolean;
   toggle: (id: string) => void;
   remove: (id: string) => void;
 }) {
   const stack = useRef<HTMLUListElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
+  const [renaming, setRenaming] = useState<TileLayer>();
+  const [dragged, setDragged] = useState<string>();
+  const [dropTarget, setDropTarget] = useState<{ id: string; above: boolean }>();
+
+  function endDrag() {
+    setDragged(undefined);
+    setDropTarget(undefined);
+  }
+
+  function dropAbove(event: DragEvent<HTMLLIElement>) {
+    const { top, height } = event.currentTarget.getBoundingClientRect();
+    return event.clientY < top + height / 2;
+  }
 
   function runAction(event: MouseEvent<HTMLButtonElement>, action: () => void) {
     const menu = event.currentTarget.closest("details");
@@ -71,9 +99,58 @@ export function ArtworkLayers({
           <Plus size={15} aria-hidden="true" /> Add artwork layer
         </button>
       ) : (
-        <ul className="artwork-layer-stack" ref={stack}>
+        <ul className="artwork-layer-stack" ref={stack} onDragEnd={endDrag}>
           {layers.map((layer, index) => (
-            <li key={layer.id} data-layer-id={layer.id} data-hidden={layer.hidden || undefined}>
+            <li
+              key={layer.id}
+              data-layer-id={layer.id}
+              data-hidden={layer.hidden || undefined}
+              data-dragging={layer.id === dragged || undefined}
+              data-drop-edge={
+                dropTarget?.id === layer.id ? (dropTarget.above ? "above" : "below") : undefined
+              }
+              onDragOver={(event) => {
+                if (disabled || !dragged || dragged === layer.id) return;
+                event.preventDefault();
+                event.dataTransfer.dropEffect = "move";
+                const above = dropAbove(event);
+                if (dropTarget?.id !== layer.id || dropTarget.above !== above)
+                  setDropTarget({ id: layer.id, above });
+              }}
+              onDragLeave={(event) => {
+                if (
+                  dropTarget?.id === layer.id &&
+                  !(
+                    event.relatedTarget instanceof Node &&
+                    event.currentTarget.contains(event.relatedTarget)
+                  )
+                )
+                  setDropTarget(undefined);
+              }}
+              onDrop={(event) => {
+                if (disabled || !dragged || dragged === layer.id) return;
+                event.preventDefault();
+                move(dragged, layer.id, dropAbove(event));
+                endDrag();
+              }}
+            >
+              {layers.length > 1 && (
+                <span
+                  className="artwork-layer-grip"
+                  title="Drag to reorder layer"
+                  aria-hidden="true"
+                  draggable={!disabled}
+                  onDragStart={(event) => {
+                    event.dataTransfer.setData("text/plain", layer.id);
+                    event.dataTransfer.effectAllowed = "move";
+                    const row = event.currentTarget.parentElement;
+                    if (row) event.dataTransfer.setDragImage(row, 12, 16);
+                    setDragged(layer.id);
+                  }}
+                >
+                  <GripVertical size={14} />
+                </span>
+              )}
               <button
                 type="button"
                 className="artwork-layer-select"
@@ -116,6 +193,19 @@ export function ArtworkLayers({
                 <div className="world-title-menu-items">
                   <button
                     type="button"
+                    aria-haspopup="dialog"
+                    disabled={disabled}
+                    onClick={(event) => {
+                      const menu = event.currentTarget.closest("details");
+                      if (menu) menu.open = false;
+                      menu?.querySelector("summary")?.focus();
+                      setRenaming(layer);
+                    }}
+                  >
+                    <Pencil size={14} aria-hidden="true" /> Rename layer
+                  </button>
+                  <button
+                    type="button"
                     disabled={disabled || index === 0}
                     onClick={(event) => runAction(event, () => reorder(layer.id, true))}
                   >
@@ -142,7 +232,81 @@ export function ArtworkLayers({
           ))}
         </ul>
       )}
+      {renaming && (
+        <RenameLayer layer={renaming} rename={rename} close={() => setRenaming(undefined)} />
+      )}
     </section>
+  );
+}
+
+function RenameLayer({
+  layer,
+  rename,
+  close,
+}: {
+  layer: TileLayer;
+  rename: (id: string, name: string) => boolean;
+  close: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    dialog.current?.showModal();
+    field.current?.select();
+  }, []);
+
+  return (
+    <dialog
+      className="modal world-dialog world-styled-dialog"
+      ref={dialog}
+      aria-label="Rename layer"
+      onClose={close}
+    >
+      <form
+        autoComplete="off"
+        onSubmit={(event) => {
+          event.preventDefault();
+          try {
+            if (rename(layer.id, String(new FormData(event.currentTarget).get("layer-name"))))
+              dialog.current?.close();
+          } catch (err) {
+            setError((err as Error).message);
+            field.current?.focus();
+          }
+        }}
+      >
+        <h2>Rename layer</h2>
+        <label>
+          Layer name
+          <input
+            ref={field}
+            name="layer-name"
+            defaultValue={layer.name}
+            autoComplete="off"
+            data-1p-ignore
+            required
+            aria-invalid={!!error}
+            aria-describedby={error ? "artwork-layer-name-error" : undefined}
+            onChange={() => setError("")}
+          />
+        </label>
+        {error && (
+          <p role="alert" id="artwork-layer-name-error">
+            {error}
+          </p>
+        )}
+        <div className="world-actions">
+          <button type="button" onClick={() => dialog.current?.close()}>
+            Cancel
+          </button>
+          <button type="submit" className="world-primary">
+            Rename layer
+          </button>
+        </div>
+      </form>
+    </dialog>
   );
 }
 

@@ -62,6 +62,8 @@ See [vision](VISION.md), [architecture](ARCHITECTURE.md), [UX specification](doc
 
 - The [post-R5 Scene design review](docs/design/reviews/scene-workspace/README.md) compares the production Sluice Walk workspace at 1440 × 900 and 1024 × 768. Service-backed coverage exercises the same authoring flow at those sizes and 390 px before interactive playtest returns in R6.
 
+- The service-backed Sluice Walk Artwork test renames an inactive layer, drags it above another layer, verifies the resulting tile composition through Undo and Redo, and reopens the saved layer stack. At 390 px, Escape cancels renaming and returns focus to the layer menu.
+
 - The [World workflow design review](docs/design/reviews/world-connections/README.md) covers recognizable square and wide previews, creating and following the first connection, and the responsive New scene dialog on a temporary copy of Lockkeeper’s Crossing.
 
 ### R3 scrolling renderer benchmark

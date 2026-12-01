@@ -355,6 +355,7 @@
 .artwork-section-heading button, .artwork-layers > button { display: flex; align-items: center; gap: 5px; padding: 5px 7px; }
 .artwork-layer-stack { list-style: none; display: grid; gap: 4px; margin: 0; padding: 0; }
 .artwork-layer-stack > li {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
@@ -364,6 +365,20 @@
   border-radius: 5px;
   background: var(--editor-ink);
 }
+.artwork-layer-stack > li:has(.artwork-layer-grip) { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+.artwork-layer-grip { display: grid; place-items: center; width: 18px; height: 28px; color: var(--editor-muted); }
+.artwork-layer-grip[draggable="true"] { cursor: grab; }
+.artwork-layer-stack > li[data-dragging] { opacity: .5; }
+.artwork-layer-stack > li[data-drop-edge]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  height: 2px;
+  background: var(--editor-leaf);
+  pointer-events: none;
+}
+.artwork-layer-stack > li[data-drop-edge="above"]::after { top: -4px; }
+.artwork-layer-stack > li[data-drop-edge="below"]::after { bottom: -4px; }
 .artwork-layer-stack > li:has(.artwork-layer-select[aria-pressed="true"]) { background: var(--editor-active); border-color: #657e56; }
 .scene-desk .artwork-layer-select {
   display: flex;
