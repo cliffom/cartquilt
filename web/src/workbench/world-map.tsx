@@ -223,7 +223,7 @@ export function WorldMap({
               ? (e.target as Element).closest<HTMLButtonElement>("[data-scene]")
               : null;
           const id = card?.dataset.scene;
-          if (id && pendingMove) return;
+          if (e.button === 0 && (!id || pendingMove)) return;
           if (id) select(id);
           drag.current = {
             pointer: e.pointerId,
@@ -237,6 +237,10 @@ export function WorldMap({
         onPointerMove={(e) => {
           const g = drag.current;
           if (!g || g.pointer !== e.pointerId) return;
+          if (!(e.buttons & (g.scene ? 1 : 4))) {
+            end();
+            return;
+          }
           const p = moved(e, g);
           if (g.scene) setGhost({ id: g.scene, point: p });
           else {
@@ -248,7 +252,11 @@ export function WorldMap({
           const g = drag.current;
           if (!g || g.pointer !== e.pointerId) return;
           end();
-          if (g.scene && Math.hypot(e.clientX - g.start.x, e.clientY - g.start.y) > 4)
+          if (
+            g.scene &&
+            e.button === 0 &&
+            Math.hypot(e.clientX - g.start.x, e.clientY - g.start.y) > 4
+          )
             move(g.scene, moved(e, g));
         }}
         onPointerCancel={end}

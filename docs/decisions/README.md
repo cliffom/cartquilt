@@ -223,7 +223,7 @@ Reserve the view bar for zoom and inspection so the readout can change without m
 
 ### D29 · Save a scene card on drop
 
-**Proposed · Interaction design · Post-R5.** Persist a World card’s position when a drag ends. Keep the card at its new position while saving and show the result in the World status bar. If the save is unconfirmed, read back the saved position before reporting the outcome. The inspector’s coordinate form supports precise moves by keyboard.
+**Proposed · Interaction design · Post-R5.** Persist a World card’s position when a primary-button drag ends. Reserve pointer panning for the middle button. Keep the card at its new position while saving and show the result in the World status bar. If the save is unconfirmed, read back the saved position before reporting the outcome. The inspector’s coordinate form supports precise moves by keyboard, and arrow keys pan the map.
 
 ### D30 · Give the World map a clear primary action
 

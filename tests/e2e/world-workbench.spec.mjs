@@ -885,7 +885,7 @@ test("creates a saved project and first scene from the workbench", async ({ page
   await expect(page.getByRole("button", { name: "Open project", exact: true })).toBeFocused();
 });
 
-test("middle-drag pans and a card drop saves its position without a dialog", async ({
+test("only middle-drag pans and a card drop saves its position without a dialog", async ({
   page,
   workspace,
 }) => {
@@ -897,7 +897,23 @@ test("middle-drag pans and a card drop saves its position without a dialog", asy
   await willow.click();
   const before = await snapshot(page);
   const transform = await plane.getAttribute("style");
+  const empty = await map.evaluate((element) => {
+    const { left, top } = element.getBoundingClientRect();
+    return { x: left + 12, y: top + 12 };
+  });
+  await page.mouse.move(empty.x, empty.y);
+  const cursorAt = (point) =>
+    page.evaluate(({ x, y }) => getComputedStyle(document.elementFromPoint(x, y)).cursor, point);
+  expect(await cursorAt(empty)).toBe("default");
+  await page.mouse.down();
+  await page.mouse.move(empty.x + 20, empty.y + 20);
+  await expect(plane).toHaveAttribute("style", transform);
+  expect(await cursorAt({ x: empty.x + 20, y: empty.y + 20 })).toBe("default");
+  await page.mouse.up();
+  expect(await snapshot(page)).toEqual(before);
+
   const card = await loom.boundingBox();
+  expect(await cursorAt({ x: card.x + card.width / 2, y: card.y + card.height / 2 })).toBe("grab");
   await page.mouse.move(card.x + card.width / 2, card.y + card.height / 2);
   await page.mouse.down({ button: "middle" });
   await page.mouse.move(card.x + card.width / 2 - 30, card.y + card.height / 2 + 40);

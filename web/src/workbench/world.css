@@ -38,8 +38,7 @@
 .world-map-pane, .world-detail { display: flex; flex-direction: column; }
 .world-toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 8px 12px; background: #252b32; border-bottom: 1px solid var(--border); }
 .world-toolbar h2 { margin-right: auto; }
-.real-world-map { flex: 1; min-height: 0; overflow: hidden; position: relative; cursor: grab; touch-action: none; background-color: #1a2026; background-image: radial-gradient(#354049 1px, transparent 1px); background-size: 16px 16px; }
-.real-world-map:active { cursor: grabbing; }
+.real-world-map { flex: 1; min-height: 0; overflow: hidden; position: relative; cursor: default; touch-action: none; background-color: #1a2026; background-image: radial-gradient(#354049 1px, transparent 1px); background-size: 16px 16px; }
 .world-plane { position: absolute; transform-origin: 0 0; }
 .map-line { position: absolute; height: 2px; background: #92afb0; transform-origin: left center; pointer-events: none; }
 .map-card { position: absolute; display: grid; grid-template-rows: minmax(0,1fr) auto auto; gap: 3px; padding: 6px; background: #2c3339; border: 1px solid #64727c; border-radius: 5px; text-align: left; user-select: none; touch-action: none; }
