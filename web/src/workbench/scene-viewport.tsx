@@ -9,6 +9,7 @@ import {
 } from "react";
 import { artworkImage, type ArtworkAsset } from "../artwork-model.js";
 import { terrainKinds, collisionOverrideKinds } from "../blockout-model.js";
+import type { sceneConnections } from "../connections.js";
 import { containsTile, tileArea, traceTiles, type TileArea } from "../grid-geometry.js";
 import type { Point, Scene, SceneLayer } from "../model.js";
 import { resolvePlatformerCollision } from "../platformer-collision.js";
@@ -39,6 +40,7 @@ export type StrokeState = "active" | "committed" | "canceled";
 export function SceneViewport({
   scene,
   artwork,
+  exits,
   camera,
   brush,
   target,
@@ -55,6 +57,7 @@ export function SceneViewport({
 }: {
   scene: Scene;
   artwork: Scene;
+  exits: ReturnType<typeof sceneConnections>;
   camera: Point & { zoom: number };
   brush?: SceneBrush;
   target: SceneLayer;
@@ -81,7 +84,7 @@ export function SceneViewport({
   const collisionCanvas = useRef<HTMLCanvasElement>(null);
   const gesture = useRef<Gesture | null>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
-  const [hover, setHover] = useState<number>();
+  const [hover, setHover] = useState<number | null>();
   const [selected, setSelected] = useState(0);
   const [selectionAnchor, setSelectionAnchor] = useState<{ layerId: string; cell: number }>();
   const selectedArea = tileMove?.selection;
@@ -192,7 +195,7 @@ export function SceneViewport({
         selected,
         target,
         images.current,
-        hover,
+        hover ?? undefined,
         active?.kind === "stroke" ? active : undefined,
         area ? { area, blocked } : undefined,
       );
@@ -271,6 +274,11 @@ export function SceneViewport({
     );
   }
   const inspected = point(hover ?? selected);
+  const exit =
+    hover === null
+      ? undefined
+      : exits.find((link) => containsTile(link.exit, inspected.x, inspected.y));
+  const exitDetail = exit ? `${exit.exit.name} → ${exit.target.name} · ${exit.entrance.name}` : "";
   const coordinates = `Tile ${inspected.x}, ${inspected.y}`;
   const blocker = collisionAt?.(inspected.x, inspected.y);
   const sources = [
@@ -361,6 +369,7 @@ export function SceneViewport({
               const target = index(e);
               if (target === undefined) return;
               setSelected(target);
+              setHover(target);
               const pointer = { pointer: e.pointerId, last: target };
               if (tileMove) {
                 setSelectionAnchor(undefined);
@@ -385,7 +394,7 @@ export function SceneViewport({
               extend(active, target);
               redraw((n) => n + 1);
             }}
-            onPointerLeave={() => setHover(undefined)}
+            onPointerLeave={() => setHover(null)}
             onPointerUp={(e) => {
               const active = gesture.current;
               if (active?.pointer !== e.pointerId) return;
@@ -463,35 +472,44 @@ export function SceneViewport({
           </button>
           {markers}
         </div>
-        {collisionEnabled ? (
-          <div className="scene-collision-inspection">
-            <output
-              aria-label="Cell collision"
-              title={[`${coordinates} · ${effective}`, explanation].filter(Boolean).join("\n")}
-            >
-              {coordinates} · {effective}
-              {blocker?.override ? (
-                <span className="collision-source" title={underlying}>
-                  {" "}
-                  {underlying}
-                </span>
-              ) : (
-                blocker?.actor && (
-                  <span
-                    className="collision-source"
-                    title={`${blocker.actor.name} (${blocker.actor.id})`}
-                  >
+        <div className="scene-inspection">
+          {collisionEnabled ? (
+            <>
+              <output
+                aria-label="Cell collision"
+                title={[`${coordinates} · ${effective}`, explanation].filter(Boolean).join("\n")}
+              >
+                {coordinates} · {effective}
+                {blocker?.override ? (
+                  <span className="collision-source" title={underlying}>
                     {" "}
-                    Actor · {blocker.actor.name}
+                    {underlying}
                   </span>
-                )
-              )}
-            </output>
-            <small id="collision-inspect-help">Hover or use arrow keys to inspect.</small>
-          </div>
-        ) : (
-          <span className="scene-coordinates">{coordinates}</span>
-        )}
+                ) : (
+                  blocker?.actor && (
+                    <span
+                      className="collision-source"
+                      title={`${blocker.actor.name} (${blocker.actor.id})`}
+                    >
+                      {" "}
+                      Actor · {blocker.actor.name}
+                    </span>
+                  )
+                )}
+              </output>
+              <small id="collision-inspect-help">Hover or use arrow keys to inspect.</small>
+            </>
+          ) : (
+            <span className="scene-coordinates">{coordinates}</span>
+          )}
+          <output
+            aria-label="Exit area"
+            className="scene-exit-inspection"
+            title={exitDetail || undefined}
+          >
+            {exitDetail}
+          </output>
+        </div>
       </div>
     </>
   );

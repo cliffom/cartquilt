@@ -31,9 +31,7 @@ export function SceneImage({
     !scene.blockout.elements.length &&
     !scene.blockout.collisionOverrides?.length &&
     !scene.tileLayers.some((layer) => layer.tiles.length) &&
-    !scene.actors.length &&
-    !scene.entrances.length &&
-    !scene.exits.length;
+    !scene.actors.length;
   useLayoutEffect(() => {
     const art = image.current;
     if (!art) return;

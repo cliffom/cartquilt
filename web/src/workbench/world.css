@@ -206,9 +206,9 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   gap: 4px;
 }
 .viewport-zoom button { display: grid; place-items: center; width: 30px; height: 30px; justify-content: center; padding: 0; border-color: var(--editor-edge); }
-.viewport-zoom span { min-width: 5ch; text-align: center; font: 11px var(--mono); color: var(--editor-muted); }
-.viewport-fit-control { position: relative; display: flex; }
-.viewport-fit-tooltip {
+.viewport-zoom .zoom-level { min-width: 5ch; text-align: center; font: 11px var(--mono); color: var(--editor-muted); }
+.tooltip-control { position: relative; display: flex; }
+.control-tooltip {
   display: none;
   position: absolute;
   inset-block-start: 100%;
@@ -222,8 +222,8 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   white-space: nowrap;
   font-size: 12px;
 }
-.viewport-fit-control:hover .viewport-fit-tooltip,
-.viewport-fit-control button:focus-visible + .viewport-fit-tooltip { display: block; }
+.tooltip-control:hover .control-tooltip,
+.tooltip-control button:focus-visible + .control-tooltip { display: block; }
 .world-desk .real-world-map {
   background-color: var(--editor-ink);
   background-image: radial-gradient(var(--editor-edge) 1px, transparent 1px);

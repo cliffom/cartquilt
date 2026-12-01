@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import {
   ArrowLeft,
   Box,
@@ -37,6 +37,7 @@ import {
   terrainKinds,
   type TerrainKind,
 } from "../blockout-model.js";
+import { sceneConnections } from "../connections.js";
 import type { TileArea } from "../grid-geometry.js";
 import type { HistoryDirection, Point, Scene, SceneLayer, Workspace } from "../model.js";
 import { pixelsPerTile } from "../project-constants.js";
@@ -45,6 +46,7 @@ import { ArtworkImport } from "./artwork-import.js";
 import { BlockoutElements } from "./blockout-elements.js";
 import { terrainColors, type Stroke } from "./blockout-renderer.js";
 import { SceneViewport, type StrokeState } from "./scene-viewport.js";
+import { TooltipButton } from "./tooltip-button.js";
 import { SceneImage } from "./world-map.js";
 import {
   ActorHistoryConflict,
@@ -87,6 +89,11 @@ export function SceneDesk({
   actors: ReactNode;
 }) {
   const doc = workspace.documentFor(sceneId);
+  const project = workspace.snapshot.project;
+  const sceneExits = useMemo(
+    () => sceneConnections(project).filter((link) => link.source.id === sceneId),
+    [project, sceneId],
+  );
   const [terrain, setTerrain] = useState<TerrainKind>("blocked");
   const [erase, setErase] = useState(false);
   const [overrideBrush, setOverrideBrush] = useState<CollisionOverrideBrush>();
@@ -493,7 +500,7 @@ export function SceneDesk({
           ? collisionOverrideKinds[override]
           : erase
             ? "Erase terrain"
-            : terrainKinds[terrain]
+            : `Paint · ${terrainKinds[terrain]}`
       : target === "sprites"
         ? sprite
           ? "Preview sprite"
@@ -702,24 +709,24 @@ export function SceneDesk({
           {target === "blockout" ? (
             <>
               <fieldset className="scene-blockout-tools" aria-label="Canvas tools">
-                <button
-                  type="button"
+                <TooltipButton
+                  label="Brush"
+                  tooltip="Brush (B)"
                   aria-pressed={!override && !erase}
                   disabled={saving}
                   onClick={() => chooseTerrainBrush(false)}
-                  title="Brush (B)"
                 >
-                  <Paintbrush size={14} aria-hidden="true" /> Brush
-                </button>
-                <button
-                  type="button"
+                  <Paintbrush size={16} aria-hidden="true" />
+                </TooltipButton>
+                <TooltipButton
+                  label="Eraser"
+                  tooltip="Eraser (E)"
                   aria-pressed={!override && erase}
                   disabled={saving}
                   onClick={() => chooseTerrainBrush(true)}
-                  title="Eraser (E)"
                 >
-                  <Eraser size={14} aria-hidden="true" /> Eraser
-                </button>
+                  <Eraser size={16} aria-hidden="true" />
+                </TooltipButton>
               </fieldset>
               <span className="scene-blockout-action" title={canvasAction}>
                 {canvasAction}
@@ -814,6 +821,7 @@ export function SceneDesk({
         <SceneViewport
           scene={doc.scene}
           artwork={doc.baseline}
+          exits={sceneExits}
           showCollision={showCollision}
           toggleCollision={toggleCollision}
           markers={
@@ -895,7 +903,7 @@ export function SceneDesk({
                     if (tool) setShowCollision(true);
                   }}
                 >
-                  <option value="">Terrain tool</option>
+                  <option value="">{erase ? "Erase terrain" : "Paint terrain"}</option>
                   {Object.entries(collisionOverrideKinds).map(([kind, label]) => (
                     <option key={kind} value={kind}>
                       {label}

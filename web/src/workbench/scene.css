@@ -135,7 +135,7 @@
 
 .scene-viewbar { border-top: 1px solid var(--editor-edge); }
 .scene-view-controls { display: flex; align-items: center; gap: 6px; flex: none; }
-.scene-viewbar .viewport-fit-tooltip { inset-block-start: auto; inset-block-end: 100%; }
+.scene-viewbar .control-tooltip { inset-block-start: auto; inset-block-end: 100%; }
 .scene-collision-toggle {
   min-height: 30px;
   display: inline-flex;
@@ -147,15 +147,18 @@
 }
 .scene-collision-toggle span { min-width: 3ch; color: var(--editor-muted); font: 11px var(--mono); }
 .scene-collision-toggle[aria-pressed="true"] span { color: var(--editor-leaf); }
-.scene-coordinates, .scene-collision-inspection {
+.scene-inspection {
+  flex: 1;
   min-width: 0;
-  margin-inline-start: auto;
+  display: grid;
+  grid-template-rows: repeat(2, 1lh);
   color: var(--editor-muted);
   font: 11px/1.45 var(--mono);
+  text-align: end;
 }
-.scene-collision-inspection { flex: 1; text-align: end; }
-.scene-collision-inspection output { display: block; min-block-size: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.scene-collision-inspection small {
+.scene-inspection output { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scene-exit-inspection { color: var(--editor-leaf); }
+.scene-inspection small {
   position: absolute;
   clip-path: inset(50%);
   width: 1px;
@@ -221,8 +224,8 @@
   .scene-action { white-space: normal; border: 0; }
   .scene-brush label { white-space: normal; line-height: 1; }
   .scene-brush .scene-terrain { align-items: center; }
-  .scene-viewbar { display: grid; grid-template-rows: 30px 26px; align-content: center; gap: 2px; }
-  .scene-coordinates, .scene-collision-inspection { margin: 0; text-align: start; }
+  .scene-viewbar { display: grid; grid-template-rows: 30px 34px; align-content: center; gap: 2px; }
+  .scene-inspection { text-align: start; }
   .scene-workspace .app-header { padding-inline: 9px; }
   .scene-command-bar .scene-title span { display: none; }
   .scene-command-bar .scene-title h2 { font-size: 16px; }
@@ -255,14 +258,27 @@
 .scene-blockout-help { padding: 0 14px 10px; }
 .scene-options.scene-blockout-options { display: flex; gap: 12px; }
 .scene-blockout-tools { display: flex; gap: 3px; border: 0; padding: 0; margin: 0; }
-.scene-blockout-tools button {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 30px;
-  border-color: var(--editor-edge);
-  white-space: nowrap;
+.scene-desk .scene-blockout-tools button {
+  display: grid;
+  place-items: center;
+  inline-size: 48px;
+  block-size: 48px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
 }
+.scene-blockout-tools svg {
+  inline-size: 34px;
+  block-size: 34px;
+  padding: 8px;
+  border: 1px solid var(--editor-edge);
+  border-radius: 4px;
+}
+.scene-blockout-tools button:hover svg { background: var(--editor-panel); }
+.scene-blockout-tools button[aria-pressed="true"] svg { background: var(--editor-active); border-color: #657e56; }
+.scene-desk .scene-blockout-tools button:focus-visible { outline: none; }
+.scene-blockout-tools button:focus-visible svg { outline: 2px solid var(--editor-leaf); outline-offset: 2px; }
+.scene-blockout-tools .control-tooltip { inset-inline: 0 auto; }
 .scene-blockout-action {
   color: var(--editor-muted);
   font-size: 12px;

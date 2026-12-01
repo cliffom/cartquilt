@@ -1,4 +1,5 @@
 import { Maximize, Minus, Plus } from "lucide-react";
+import { TooltipButton } from "./tooltip-button.js";
 
 export function ViewportZoom({
   label,
@@ -26,7 +27,7 @@ export function ViewportZoom({
       >
         <Minus size={15} aria-hidden="true" />
       </button>
-      <span>{percent}%</span>
+      <span className="zoom-level">{percent}%</span>
       <button
         type="button"
         onClick={zoomIn}
@@ -36,14 +37,9 @@ export function ViewportZoom({
       >
         <Plus size={15} aria-hidden="true" />
       </button>
-      <div className="viewport-fit-control">
-        <button type="button" onClick={fit} aria-label={fitLabel}>
-          <Maximize size={15} aria-hidden="true" />
-        </button>
-        <div className="viewport-fit-tooltip" role="tooltip">
-          {fitLabel}
-        </div>
-      </div>
+      <TooltipButton label={fitLabel} onClick={fit}>
+        <Maximize size={15} aria-hidden="true" />
+      </TooltipButton>
     </fieldset>
   );
 }

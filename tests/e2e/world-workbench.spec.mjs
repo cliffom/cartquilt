@@ -228,7 +228,7 @@ test("creates a destination and follows the first World connection", async ({
   const button = (name) => inspector.getByRole("button", { name, exact: true });
   await card("Sluice Walk").click();
   await page.getByRole("button", { name: "Zoom in", exact: true }).click();
-  const zoom = page.getByRole("group", { name: "Map view controls" }).locator("span");
+  const zoom = page.getByRole("group", { name: "Map view controls" }).locator(".zoom-level");
   const scale = await zoom.textContent();
   const create = button("Create destination scene…");
   await expect(button("Add exit")).toHaveCount(0);
@@ -297,7 +297,8 @@ test("creates a destination and follows the first World connection", async ({
   };
   const afterEntrance = await sceneRecords();
   const southDoor = afterEntrance.pump.entrances[0];
-  await expect(pumpPreview).not.toHaveAttribute("data-empty-grid");
+  await expect(pumpPreview).toHaveAttribute("data-empty-grid", "true");
+  await expect(pumpPreview.locator(".scene-marker-entrance")).toBeVisible();
   await expect(exit.getByLabel("Destination entrance")).toHaveValue(
     `${afterEntrance.pump.id}/${southDoor.id}`,
   );
@@ -2174,10 +2175,34 @@ test("paints a Pump House wall from the named Blockout palette", async ({
 }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openWorld(page, workspace, undefined, "lockkeepers-crossing");
+  const sidebar = page.locator(".world-sidebar");
+  const worldInspector = page.getByRole("complementary", { name: "World inspector" });
+  await sidebar.getByRole("button", { name: "Sluice Walk", exact: true }).click();
+  await worldInspector.getByRole("button", { name: "Add entrance", exact: true }).click();
+  const entrance = page.getByRole("dialog", { name: "Add entrance", exact: true });
+  await entrance.getByLabel("Name", { exact: true }).fill("A");
+  await save(entrance, "Add entrance");
+
   await page.getByRole("button", { name: "New scene", exact: true }).click();
   const create = page.getByRole("dialog", { name: "New scene", exact: true });
   await create.getByLabel("Scene name").fill("Pump House");
   await save(create);
+  await worldInspector.getByRole("button", { name: "Add exit", exact: true }).click();
+  const exit = page.getByRole("dialog", { name: "Add exit", exact: true });
+  await exit.getByLabel("Name", { exact: true }).fill("Exit B");
+  await exit.getByLabel("X (tiles)", { exact: true }).fill("15");
+  await exit.getByLabel("Y (tiles)", { exact: true }).fill("7");
+  await exit.getByLabel("Width (tiles)", { exact: true }).fill("2");
+  await expect(exit.getByLabel("Destination entrance").locator("option:checked")).toHaveText(
+    "Sluice Walk · A",
+  );
+  await save(exit, "Create exit");
+  const pumpPreview = page
+    .getByLabel("World map canvas")
+    .getByRole("button", { name: "Pump House", exact: true })
+    .locator(".world-image");
+  await expect(pumpPreview).toHaveAttribute("data-empty-grid", "true");
+  await expect(pumpPreview.locator(".scene-marker-exit")).toBeVisible();
   const open = page.getByRole("button", { name: "Open scene", exact: true });
   await open.click();
   const inspector = page.getByRole("complementary", { name: "Scene inspector" });
@@ -2201,10 +2226,27 @@ test("paints a Pump House wall from the named Blockout palette", async ({
   await page.getByRole("button", { name: "Fit scene", exact: true }).press("Enter");
   await expect(page.getByRole("tooltip", { name: "Fit scene", exact: true })).toBeVisible();
   const canvasBounds = await canvas.boundingBox();
-  await eraser.click();
+  const action = page.locator(".scene-blockout-action");
+  await expect(brush).toHaveText("");
+  await expect(eraser).toHaveText("");
+  for (const tool of [brush, eraser]) {
+    const { width, height } = await tool.boundingBox();
+    expect(width).toBe(48);
+    expect(height).toBe(width);
+  }
+  await brush.hover();
+  await expect(page.getByRole("tooltip", { name: "Brush (B)", exact: true })).toBeVisible();
+  await brush.press("Tab");
+  await expect(eraser).toBeFocused();
+  await expect(page.getByRole("tooltip", { name: "Eraser (E)", exact: true })).toBeVisible();
+  await eraser.press("Enter");
   await expect(eraser).toHaveAttribute("aria-pressed", "true");
-  await wall.click();
+  await expect(brush).toHaveAttribute("aria-pressed", "false");
+  await expect(action).toHaveText("Erase terrain");
+  await brush.click();
   await expect(brush).toHaveAttribute("aria-pressed", "true");
+  await expect(eraser).toHaveAttribute("aria-pressed", "false");
+  await expect(action).toHaveText("Paint · Blocked / solid ground");
   await overlay.click();
   await expect(overlay).toHaveText("Collision overlay On");
   await expect(overlay).toHaveAttribute("aria-pressed", "true");
@@ -2240,25 +2282,69 @@ test("paints a Pump House wall from the named Blockout palette", async ({
   await canvas.press("Enter");
   await expect(collision).toContainText("Tile 4, 8 · Blocked");
   await inspect(4, 7, false);
-  await inspect(10, 6, true);
+  const exitArea = page.getByLabel("Exit area", { exact: true });
+  const exitText = "Exit B → Sluice Walk · A";
+  const exitPoint = await tilePoint(page, 16, 7);
+  const overridePoint = await tilePoint(page, 12, 7);
+  await override.selectOption("open");
+  await expect(action).toHaveText("Force open");
+  await page.mouse.click(overridePoint.x, overridePoint.y);
+  const overrideResult = "Tile 12, 7 · Open · Override · Force open Underlying · Open";
+  await expect(collision).toHaveText(overrideResult);
+  await expect(override.locator("option[value='']")).toHaveText("Paint terrain");
+  await override.selectOption({ label: "Paint terrain" });
+  await palette.getByRole("button", { name: "Walkable", exact: true }).click();
+  await expect(action).toHaveText("Paint · Walkable");
+  await stroke(page, 4, 7, 16, 7);
+  await page.mouse.up();
+  await page.mouse.move(overridePoint.x, overridePoint.y);
+  await expect(collision).toHaveText(overrideResult);
+  await page.mouse.move(exitPoint.x, exitPoint.y);
+  await expect(collision).toContainText("Tile 16, 7 · Open");
+  await expect(exitArea).toHaveText(exitText);
+  expect(await canvas.boundingBox()).toEqual(canvasBounds);
+  await page.mouse.move(canvasBounds.x - 5, canvasBounds.y);
+  await expect(exitArea).toBeEmpty();
+  const beforeExit = await tilePoint(page, 14, 7);
+  await page.mouse.click(beforeExit.x, beforeExit.y);
+  await expect(exitArea).toBeEmpty();
+  await canvas.press("ArrowRight");
+  await expect(collision).toContainText("Tile 15, 7 · Open");
+  await expect(exitArea).toHaveText(exitText);
+  await canvas.press("ArrowDown");
+  await expect(exitArea).toBeEmpty();
+  await wall.click();
+  await canvas.press("ArrowUp");
+  await expect(exitArea).toHaveText(exitText);
+  expect(await canvas.boundingBox()).toEqual(canvasBounds);
   await page.screenshot({ path: testInfo.outputPath("pump-house-blockout-1440x900.png") });
 
   await page.getByRole("button", { name: "Save blockout", exact: true }).click();
   await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
   const saved = await snapshot(page);
-  expect(saved.project.scenes.find(({ name }) => name === "Pump House").blockout.terrain).toEqual([
+  const blockout = saved.project.scenes.find(({ name }) => name === "Pump House").blockout;
+  expect(blockout.terrain).toEqual([
     { kind: "blocked", x: 4, y: 6, width: 12, height: 1 },
     { kind: "blocked", x: 4, y: 8, width: 1, height: 1 },
+    { kind: "walkable", x: 4, y: 7, width: 13, height: 1 },
   ]);
+  expect(blockout.collisionOverrides).toEqual([{ kind: "open", x: 12, y: 7, width: 1, height: 1 }]);
   await page.reload();
   await page
     .locator(".world-sidebar")
     .getByRole("button", { name: "Pump House", exact: true })
     .click();
+  await expect(pumpPreview).not.toHaveAttribute("data-empty-grid");
+  await expect(pumpPreview.locator(".scene-marker-exit")).toBeVisible();
   await open.click();
   await overlay.click();
   await inspectWall(true);
   await inspect(4, 8, true);
+  await page.mouse.move(exitPoint.x, exitPoint.y);
+  await expect(exitArea).toHaveText(exitText);
+  await page.mouse.move(overridePoint.x, overridePoint.y);
+  await expect(exitArea).toBeEmpty();
+  await expect(collision).toHaveText(overrideResult);
   expect(await snapshot(page)).toEqual(saved);
 });
 
