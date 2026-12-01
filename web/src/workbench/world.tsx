@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type Ref } from "react";
 import {
   ArrowDownLeft,
+  ArrowLeft,
   ArrowRight,
   ArrowUpRight,
   ChevronRight,
@@ -22,6 +23,52 @@ import { SceneDesk } from "./scene-desk.js";
 import { loadWorld, saveWorldEdit } from "./world-service.js";
 import "./world.css";
 import "./scene.css";
+
+function ConnectionEntry({
+  name,
+  position,
+  direction,
+  routes,
+  edit,
+  reveal,
+}: {
+  name: string;
+  position?: Point;
+  direction: "incoming" | "outgoing";
+  routes: { id: string; sceneId: string; label: string; accessibleName?: string }[];
+  edit: () => void;
+  reveal: (id: string) => void;
+}) {
+  const Arrow = direction === "incoming" ? ArrowLeft : ArrowRight;
+  return (
+    <div className="world-connection-entry">
+      <button className="world-connection-name" type="button" onClick={edit}>
+        <span>{name}</span>
+        {position && (
+          <small>
+            ({position.x}, {position.y})
+          </small>
+        )}
+      </button>
+      {routes.length > 0 && (
+        <ul className="world-connection-routes">
+          {routes.map((route) => (
+            <li key={route.id}>
+              <button
+                type="button"
+                aria-label={route.accessibleName}
+                onClick={() => reveal(route.sceneId)}
+              >
+                <Arrow size={14} aria-hidden="true" />
+                <span>{route.label}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 export function WorldWorkbench() {
   const [w, setWorld] = useState<Workspace>(),
@@ -527,34 +574,23 @@ export function WorldWorkbench() {
                             </button>
                           </>
                         )}
-                        {scene.entrances.map((p) => {
-                          const arrivals = incoming.filter((link) => link.entrance.id === p.id);
-                          return (
-                            <div className="world-entrance" key={p.id}>
-                              <button
-                                className="world-list-item"
-                                type="button"
-                                onClick={() => editCurrent("entrance", p.id)}
-                              >
-                                <span>{p.name}</span>
-                                <small>
-                                  ({p.x}, {p.y})
-                                </small>
-                              </button>
-                              {arrivals.length > 0 && (
-                                <ul className="world-incoming">
-                                  {arrivals.map((link) => (
-                                    <li key={`${link.source.id}/${link.exit.id}`}>
-                                      <button type="button" onClick={() => reveal(link.source.id)}>
-                                        From {link.source.name} · {link.exit.name}
-                                      </button>
-                                    </li>
-                                  ))}
-                                </ul>
-                              )}
-                            </div>
-                          );
-                        })}
+                        {scene.entrances.map((entrance) => (
+                          <ConnectionEntry
+                            key={entrance.id}
+                            name={entrance.name}
+                            position={entrance}
+                            direction="incoming"
+                            routes={incoming
+                              .filter((link) => link.entrance.id === entrance.id)
+                              .map((link) => ({
+                                id: `${link.source.id}/${link.exit.id}`,
+                                sceneId: link.source.id,
+                                label: `From ${link.source.name} · ${link.exit.name}`,
+                              }))}
+                            edit={() => editCurrent("entrance", entrance.id)}
+                            reveal={reveal}
+                          />
+                        ))}
                         {scene.entrances.length === 0 && !connectionSource && (
                           <p>No entrances yet</p>
                         )}
@@ -582,26 +618,21 @@ export function WorldWorkbench() {
                         {connections
                           .filter((link) => link.source.id === scene.id)
                           .map((link) => (
-                            <div className="world-exit" key={link.exit.id}>
-                              <button
-                                type="button"
-                                className="world-exit-name"
-                                onClick={() => editCurrent("exit", link.exit.id)}
-                              >
-                                {link.exit.name}
-                              </button>
-                              <button
-                                type="button"
-                                className="world-follow-exit"
-                                aria-label={`Go to ${link.target.name} · ${link.entrance.name}`}
-                                onClick={() => reveal(link.target.id)}
-                              >
-                                <ArrowRight size={14} aria-hidden="true" />
-                                <span>
-                                  {link.target.name} · {link.entrance.name}
-                                </span>
-                              </button>
-                            </div>
+                            <ConnectionEntry
+                              key={link.exit.id}
+                              name={link.exit.name}
+                              direction="outgoing"
+                              routes={[
+                                {
+                                  id: link.exit.id,
+                                  sceneId: link.target.id,
+                                  label: `${link.target.name} · ${link.entrance.name}`,
+                                  accessibleName: `Go to ${link.target.name} · ${link.entrance.name}`,
+                                },
+                              ]}
+                              edit={() => editCurrent("exit", link.exit.id)}
+                              reveal={reveal}
+                            />
                           ))}
                         {destinations.length === 0 && (
                           <button

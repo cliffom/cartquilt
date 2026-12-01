@@ -418,20 +418,27 @@ test("inspects the same saved one-way route from either room", async ({ page, wo
   await expect(line).toHaveCount(1);
   await expect(line).toHaveAttribute("title", "Sluice Walk · Exit B → Pump House · Entrance A");
   const lineStyle = await line.getAttribute("style");
-  const outgoing = exits.locator(".world-exit");
+  const outgoing = exits.locator(".world-connection-entry");
   const exitB = outgoing.getByRole("button", { name: "Exit B", exact: true });
   await expect(exitB).toBeVisible();
   const follow = outgoing.getByRole("button", { name: "Go to Pump House · Entrance A" });
   await expect(follow).toHaveText("Pump House · Entrance A");
-  expect((await follow.boundingBox()).y).toBeCloseTo((await exitB.boundingBox()).y);
+  const routeIndent = (await follow.boundingBox()).x - (await exitB.boundingBox()).x;
+  expect(routeIndent).toBeGreaterThan(0);
+  expect((await follow.boundingBox()).y).toBeGreaterThan((await exitB.boundingBox()).y);
   const saved = await snapshot(page);
   await follow.click();
   await expect(inspector.getByRole("heading", { name: "Pump House", exact: true })).toBeVisible();
-  const arrival = entrances.locator(".world-entrance").filter({ hasText: "Entrance A" });
-  const spare = entrances.locator(".world-entrance").filter({ hasText: "Spare entrance" });
-  await expect(arrival.getByRole("button", { name: "Entrance A (0, 14)" })).toBeVisible();
+  const arrival = entrances.locator(".world-connection-entry").filter({ hasText: "Entrance A" });
+  const spare = entrances.locator(".world-connection-entry").filter({ hasText: "Spare entrance" });
+  const entranceA = arrival.getByRole("button", { name: "Entrance A (0, 14)" });
+  await expect(entranceA).toBeVisible();
   const traceSource = arrival.getByRole("button", { name: "From Sluice Walk · Exit B" });
   await expect(traceSource).toBeVisible();
+  expect((await traceSource.boundingBox()).y).toBeGreaterThan((await entranceA.boundingBox()).y);
+  expect((await traceSource.boundingBox()).x - (await entranceA.boundingBox()).x).toBeCloseTo(
+    routeIndent,
+  );
   await expect(spare.getByRole("list")).toHaveCount(0);
   await expect(line).toHaveAttribute("style", lineStyle);
   await traceSource.click();
