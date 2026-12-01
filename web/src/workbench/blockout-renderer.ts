@@ -1,5 +1,5 @@
 import type { TerrainKind } from "../blockout-model.js";
-import type { TerrainBrush } from "../blockout-paint.js";
+import type { TerrainBrush, CollisionOverrideBrush } from "../blockout-paint.js";
 import type { TileArea } from "../grid-geometry.js";
 import type { Point, Scene, SceneLayer } from "../model.js";
 import { pixelsPerTile } from "../project-constants.js";
@@ -16,7 +16,8 @@ const terrainColors: Record<TerrainKind, string> = {
 };
 
 export type SceneBrush =
-  | { target: "blockout"; terrain: TerrainBrush }
+  | { target: "blockout"; terrain: TerrainBrush; override?: never }
+  | { target: "blockout"; override: CollisionOverrideBrush; terrain?: never }
   | { target: "tileLayers"; layerId: string; tile: string | undefined };
 export type Stroke = { cells: Set<number>; brush: SceneBrush };
 
@@ -40,7 +41,8 @@ export function drawSceneViewport(
   const xAt = (index: number) => (index % scene.width) * tile - offset.x;
   const yAt = (index: number) => Math.floor(index / scene.width) * tile - offset.y;
 
-  const blockoutStroke = stroke?.brush.target === "blockout" ? stroke : undefined;
+  const blockoutStroke =
+    stroke?.brush.target === "blockout" && stroke.brush.terrain !== undefined ? stroke : undefined;
   const artworkBrush = stroke?.brush.target === "tileLayers" ? stroke.brush : undefined;
   const drawTiles = () => {
     ctx.imageSmoothingEnabled = false;
@@ -114,7 +116,7 @@ export function drawSceneViewport(
       const x = xAt(index),
         y = yAt(index);
       if (x >= width || y >= height || x + tile <= 0 || y + tile <= 0) continue;
-      if (blockoutStroke.brush.terrain !== "erase") {
+      if (blockoutStroke.brush.terrain && blockoutStroke.brush.terrain !== "erase") {
         ctx.fillStyle = `${terrainColors[blockoutStroke.brush.terrain]}a6`;
         ctx.fillRect(x, y, tile, tile);
       }
@@ -128,11 +130,18 @@ export function drawSceneViewport(
     const endRow = Math.min(scene.height, Math.ceil((offset.y + height) / tile));
     const inset = Math.max(1, Math.floor(tile / 8));
     const interior = tile - 2 * inset;
-    ctx.fillStyle = "#ffc85760";
-    ctx.strokeStyle = "#ffc857";
     for (let row = firstRow; row < endRow; row++) {
       for (let column = firstColumn; column < endColumn; column++) {
-        if (!collisionAt(column, row)) continue;
+        const cell = collisionAt(column, row);
+        if (!cell?.blocked && !cell?.override) continue;
+        const color =
+          cell.override === "open"
+            ? "#63dac5"
+            : cell.override === "blocked"
+              ? "#ff9169"
+              : "#ffc857";
+        ctx.fillStyle = `${color}60`;
+        ctx.strokeStyle = color;
         const x = column * tile - offset.x + inset;
         const y = row * tile - offset.y + inset;
         ctx.fillRect(x, y, interior, interior);

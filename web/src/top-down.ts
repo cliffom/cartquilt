@@ -29,8 +29,9 @@ export function startTopDown(
     scene.height,
     scene.blockout.terrain,
     scene.actors ?? [],
+    scene.blockout.collisionOverrides,
   );
-  if (blockerAt(spawn.x, spawn.y))
+  if (blockerAt(spawn.x, spawn.y)?.blocked)
     throw Error(
       "The player spawn is on a blocked tile. Move the spawn or remove the blocker before playing.",
     );
@@ -52,7 +53,7 @@ export function startTopDown(
     if (left < 0 || top < 0 || right >= scene.width || bottom >= scene.height) return;
     // A one-tile player can straddle as many as four terrain cells between grid lines.
     for (let row = top; row <= bottom; row++)
-      for (let col = left; col <= right; col++) if (blockerAt(col, row)) return;
+      for (let col = left; col <= right; col++) if (blockerAt(col, row)?.blocked) return;
     player.x = x;
     player.y = y;
   }

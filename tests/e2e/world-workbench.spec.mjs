@@ -170,7 +170,7 @@ test("inspects draft terrain collision independently of artwork and reopens the 
   await expect(page.locator(".scene-desk h2")).toBeFocused();
   await page.getByRole("button", { name: "Zoom out", exact: true }).click();
   const overlay = page.getByRole("button", { name: "Collision overlay", exact: true });
-  const collision = page.getByRole("status", { name: "Terrain collision", exact: true });
+  const collision = page.getByRole("status", { name: "Cell collision", exact: true });
   const blockout = page.getByRole("button", { name: "Blockout", exact: true });
   const blockoutCanvas = page.getByLabel("Blockout canvas");
   const artworkCanvas = page.getByLabel("Artwork canvas");
@@ -294,7 +294,7 @@ test("edits and moves a blocking footprint with undo and reopens the saved crate
   await page.getByRole("button", { name: "Zoom out", exact: true }).click();
   const overlay = page.getByRole("button", { name: "Collision overlay", exact: true });
   await overlay.click();
-  const collision = page.getByRole("status", { name: "Terrain collision", exact: true });
+  const collision = page.getByRole("status", { name: "Cell collision", exact: true });
   const canvas = page.getByLabel("Blockout canvas");
   const inspect = async (x, y = 3) => {
     const point = await tilePoint(page, x, y);
@@ -399,6 +399,170 @@ test("edits and moves a blocking footprint with undo and reopens the saved crate
   await expect(enabled).toBeChecked();
   await expect(dialog.getByLabel("Footprint width (px)")).toHaveValue("6");
   await expect(dialog.getByLabel("Footprint Y offset (px)")).toHaveValue("2");
+});
+
+test("paints collision overrides, reveals their sources, and reopens the saved geometry", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openWorld(page, workspace, ({ scenes: [scene] }) => {
+    scene.blockout = {
+      profile: "top-down",
+      terrain: [{ kind: "blocked", x: 2, y: 2, width: 2, height: 1 }],
+    };
+    scene.tileLayers = [
+      { id: "floor", name: "Floor", tiles: [{ tile: "floor", x: 2, y: 2, width: 4, height: 1 }] },
+    ];
+    scene.actors.push({
+      id: "crate",
+      name: "Crate",
+      sprite: "starter:courier",
+      width: 12,
+      height: 16,
+      x: 32,
+      y: 24,
+      footprint: { x: 0, y: 0, width: 8, height: 8 },
+    });
+  });
+  const original = (await snapshot(page)).project.scenes[0];
+  const open = page.getByRole("button", { name: "Open scene", exact: true });
+  await open.click();
+  await expect(page.locator(".scene-desk h2")).toBeFocused();
+  await page.getByRole("button", { name: "Zoom in", exact: true }).click();
+  const tool = page.getByLabel("Collision override", { exact: true });
+  const overlay = page.getByRole("button", { name: "Collision overlay", exact: true });
+  const collision = page.getByRole("status", { name: "Cell collision", exact: true });
+  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  const redo = page.getByRole("button", { name: "Redo", exact: true });
+  const saveBlockout = page.getByRole("button", { name: "Save blockout", exact: true });
+  const canvas = page.getByLabel("Blockout canvas", { exact: true });
+  const terrain = "Terrain · Blocked / solid ground";
+  const hover = async (x) => {
+    const point = await tilePoint(page, x, 2);
+    await page.mouse.move(point.x, point.y);
+  };
+  const verify = async (x, readout) => {
+    await hover(x);
+    await expect(collision).toHaveText(`Tile ${x}, 2 · ${readout}`);
+  };
+  const clickCell = async (x) => {
+    const point = await tilePoint(page, x, 2);
+    await page.mouse.click(point.x, point.y);
+  };
+  const pixel = (x) =>
+    canvas.evaluate((node, column) => {
+      const plane = node.parentElement;
+      const viewport = plane.parentElement;
+      const tile = plane.offsetWidth / 20;
+      return Array.from(
+        node
+          .getContext("2d")
+          .getImageData(
+            (column + 0.5) * tile - viewport.scrollLeft,
+            2.5 * tile - viewport.scrollTop,
+            1,
+            1,
+          ).data,
+      );
+    }, x);
+
+  await tool.selectOption("open");
+  await expect(overlay).toHaveAttribute("aria-pressed", "true");
+  await verify(2, `Blocked · ${terrain}`);
+  const blockedPixel = await pixel(2);
+  await stroke(page, 2, 2, 3, 2);
+  await expect(collision).toHaveText(
+    `Tile 3, 2 · Open · Override · Force open Underlying · ${terrain}`,
+  );
+  await page.mouse.up();
+  for (const x of [2, 3]) await verify(x, `Open · Override · Force open Underlying · ${terrain}`);
+  await expect.poll(() => pixel(2)).not.toEqual(blockedPixel);
+
+  await undo.click();
+  await expect(saveBlockout).toBeDisabled();
+  for (const x of [2, 3]) await verify(x, `Blocked · ${terrain}`);
+  await redo.click();
+  for (const x of [2, 3]) await verify(x, `Open · Override · Force open Underlying · ${terrain}`);
+
+  await tool.selectOption("blocked");
+  await clickCell(5);
+  await verify(5, "Blocked · Override · Force blocked Underlying · Open");
+  const crate = page.getByRole("button", { name: /^Crate \(/ });
+  const moveDialog = page.getByRole("dialog", { name: "Move actor" });
+  const move = async (x) => {
+    await crate.click();
+    await moveDialog.getByLabel("X (pixels)", { exact: true }).fill(String(x));
+    await moveDialog.getByLabel("Y (pixels)", { exact: true }).fill("16");
+    await save(moveDialog);
+  };
+  await move(24);
+  await verify(3, `Open · Override · Force open Underlying · ${terrain} · Actor · Crate`);
+  await move(40);
+  await verify(3, `Open · Override · Force open Underlying · ${terrain}`);
+  await verify(5, "Blocked · Override · Force blocked Underlying · Actor · Crate");
+
+  await tool.selectOption("clear");
+  await hover(2);
+  await page.mouse.down();
+  await expect(collision).toHaveText(`Tile 2, 2 · Blocked · ${terrain}`);
+  await canvas.press("Escape");
+  await expect(collision).toHaveText(
+    `Tile 2, 2 · Open · Override · Force open Underlying · ${terrain}`,
+  );
+  await page.mouse.up();
+  await clickCell(2);
+  await verify(2, `Blocked · ${terrain}`);
+  const beforeSave = await snapshot(page);
+  expect(beforeSave.project.scenes[0].blockout).toEqual(original.blockout);
+  await page.route(
+    "**/scenes/willow-bank/blockout",
+    (route) =>
+      route.fulfill({
+        status: 500,
+        body: "Blockout write failed",
+      }),
+    { times: 1 },
+  );
+  await saveBlockout.click();
+  await expect(page.getByRole("alert")).toContainText("Blockout write failed");
+  await verify(3, `Open · Override · Force open Underlying · ${terrain}`);
+  expect(await snapshot(page)).toEqual(beforeSave);
+  await saveBlockout.click();
+  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+
+  const saved = await snapshot(page);
+  expect(saved.project.scenes[0]).toEqual({
+    ...original,
+    blockout: {
+      ...original.blockout,
+      collisionOverrides: [
+        { kind: "open", x: 3, y: 2, width: 1, height: 1 },
+        { kind: "blocked", x: 5, y: 2, width: 1, height: 1 },
+      ],
+    },
+    actors: [original.actors[0], { ...original.actors[1], x: 40, y: 16 }],
+  });
+  await page.reload();
+  await open.click();
+  await page.getByRole("button", { name: "Zoom in", exact: true }).click();
+  await overlay.click();
+  await verify(2, `Blocked · ${terrain}`);
+  await verify(3, `Open · Override · Force open Underlying · ${terrain}`);
+  await verify(5, "Blocked · Override · Force blocked Underlying · Actor · Crate");
+  expect(await snapshot(page)).toEqual(saved);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await tool.focus();
+  await expect(tool).toBeFocused();
+  await expect(tool).toBeVisible();
+  expect(
+    await tool.evaluate(
+      (node) =>
+        node.getBoundingClientRect().right <=
+        node.closest(".scene-desk").getBoundingClientRect().right,
+    ),
+  ).toBe(true);
 });
 
 test("creates a saved project and first scene from the workbench", async ({ page, workspace }) => {

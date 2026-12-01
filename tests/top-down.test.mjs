@@ -96,3 +96,31 @@ test("an off-grid actor footprint blocks both touched cells, independent of its 
   passable.step("up");
   assert.deepEqual(passable.player, { x: 16, y: 7 });
 });
+
+test("top-down collision overrides take precedence over terrain and actor footprints", () => {
+  const scene = room();
+  scene.actors = [
+    {
+      id: "crate",
+      name: "Crate",
+      x: 32,
+      y: 8,
+      footprint: { x: 0, y: 0, width: 8, height: 8 },
+    },
+  ];
+  scene.blockout.collisionOverrides = [
+    { kind: "open", x: 3, y: 1, width: 2, height: 1 },
+    { kind: "blocked", x: 5, y: 1, width: 1, height: 1 },
+  ];
+  const overridden = startTopDown(scene);
+  steps(overridden, "right", 40);
+  assert.deepEqual(overridden.player, { x: 32, y: 8 });
+
+  scene.blockout.collisionOverrides.shift();
+  const derived = startTopDown(scene);
+  steps(derived, "right", 40);
+  assert.deepEqual(derived.player, { x: 16, y: 8 });
+
+  scene.blockout.elements[0].x = 5;
+  assert.throws(() => startTopDown(scene), /blocked tile/);
+});

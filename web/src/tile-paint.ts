@@ -90,7 +90,7 @@ export function paintRegions<Key extends string, Value extends string>(
   height: number,
   stroke: ReadonlySet<number>,
   brush?: Value,
-  limit?: number,
+  limit?: { count: number; region: string },
 ): Region<Key, Value>[] {
   const regionAt = new Uint32Array(width * height);
   regions.forEach((region, index) => {
@@ -137,10 +137,10 @@ export function paintRegions<Key extends string, Value extends string>(
 
   // Leave untouched rectangles alone unless the region cap requires more compaction.
   let compacted = mergeRegions(mergeRegions(runs, key, false), key, true);
-  while (limit !== undefined && compacted.length > limit) {
+  while (limit && compacted.length > limit.count) {
     const merged = mergeRegions(mergeRegions(compacted, key, false, true), key, true, true);
     if (merged.length === compacted.length) {
-      throw Error(`A blockout supports up to ${limit} terrain regions.`);
+      throw Error(`A blockout supports up to ${limit.count} ${limit.region} regions.`);
     }
     compacted = merged;
   }

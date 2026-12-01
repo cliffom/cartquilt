@@ -23,7 +23,13 @@ import {
   type ArtworkAsset,
 } from "../artwork-model.js";
 import { fitsScene } from "../artwork-preview.js";
-import { isKeyOf, terrainKinds, type TerrainKind } from "../blockout-model.js";
+import type { CollisionOverrideBrush } from "../blockout-paint.js";
+import {
+  collisionOverrideKinds,
+  isKeyOf,
+  terrainKinds,
+  type TerrainKind,
+} from "../blockout-model.js";
 import type { TileArea } from "../grid-geometry.js";
 import type { HistoryDirection, Point, Scene, SceneLayer, Workspace } from "../model.js";
 import { pixelsPerTile } from "../project-constants.js";
@@ -70,6 +76,10 @@ export function SceneDesk({
   const doc = workspace.documentFor(sceneId);
   const [terrain, setTerrain] = useState<TerrainKind>("blocked");
   const [erase, setErase] = useState(false);
+  const [overrideBrush, setOverrideBrush] = useState<CollisionOverrideBrush>();
+  const [showCollision, setShowCollision] = useState(false);
+  const canEditOverrides = doc.scene.blockout.profile === "top-down";
+  const override = canEditOverrides ? overrideBrush : undefined;
   const [artworkTool, setArtworkTool] = useState<ArtworkTool>("paint");
   const [sampleFeedback, setSampleFeedback] = useState("");
   const [error, setError] = useState("");
@@ -108,7 +118,9 @@ export function SceneDesk({
   const layerBelow = layer && layers[layerIndex - 1];
   const brush =
     target === "blockout"
-      ? { target, terrain: erase ? ("erase" as const) : terrain }
+      ? override
+        ? { target, override }
+        : { target, terrain: erase ? ("erase" as const) : terrain }
       : target === "tileLayers" &&
           editableLayer &&
           (artworkTool === "erase" || (artworkTool === "paint" && tile))
@@ -227,11 +239,18 @@ export function SceneDesk({
     changed();
   }
 
+  function chooseTerrainBrush(eraseTerrain: boolean) {
+    setOverrideBrush(undefined);
+    setErase(eraseTerrain);
+  }
+
   function commit({ cells, brush }: Stroke) {
     if (inFlight.current) return false;
     try {
-      if (brush.target === "blockout") doc.paintBlockout(cells, brush.terrain);
-      else doc.paintTiles(brush.layerId, brush.tile, cells);
+      if (brush.target === "blockout") {
+        if (brush.override) doc.paintCollisionOverrides(cells, brush.override);
+        else doc.paintBlockout(cells, brush.terrain);
+      } else doc.paintTiles(brush.layerId, brush.tile, cells);
       changed();
       return true;
     } catch (err) {
@@ -442,7 +461,8 @@ export function SceneDesk({
         } else if (key === "escape" && target === "sprites") {
           cancelPlacement();
         } else if (!e.metaKey && !e.ctrlKey && !e.altKey) {
-          if (target === "blockout" && (key === "b" || key === "e")) setErase(key === "e");
+          if (target === "blockout" && (key === "b" || key === "e"))
+            chooseTerrainBrush(key === "e");
           if (target === "tileLayers" && editableLayer) {
             if (key === "b") chooseArtworkTool("paint");
             if (key === "e") chooseArtworkTool("erase");
@@ -571,8 +591,8 @@ export function SceneDesk({
         <div className="world-toolbar scene-brush">
           <button
             type="button"
-            aria-pressed={!erase}
-            onClick={() => setErase(false)}
+            aria-pressed={!override && !erase}
+            onClick={() => chooseTerrainBrush(false)}
             title="Brush (B)"
           >
             <Paintbrush size={14} />
@@ -580,8 +600,8 @@ export function SceneDesk({
           </button>
           <button
             type="button"
-            aria-pressed={erase}
-            onClick={() => setErase(true)}
+            aria-pressed={!override && erase}
+            onClick={() => chooseTerrainBrush(true)}
             title="Erase (E)"
           >
             <Eraser size={14} />
@@ -596,7 +616,7 @@ export function SceneDesk({
                 const value = e.currentTarget.value;
                 if (isKeyOf(terrainKinds, value)) {
                   setTerrain(value);
-                  setErase(false);
+                  chooseTerrainBrush(false);
                 }
               }}
             >
@@ -605,6 +625,31 @@ export function SceneDesk({
                   {label}
                 </option>
               ))}
+            </select>
+          </div>
+          <div className="scene-terrain">
+            <label htmlFor="scene-collision-override">Collision override</label>
+            <select
+              id="scene-collision-override"
+              value={override ?? ""}
+              disabled={saving || !canEditOverrides}
+              title={canEditOverrides ? undefined : "Available for top-down scenes"}
+              onChange={(event) => {
+                if (activeStroke.current) return;
+                const value = event.currentTarget.value;
+                const tool =
+                  value === "clear" || isKeyOf(collisionOverrideKinds, value) ? value : undefined;
+                setOverrideBrush(tool);
+                if (tool) setShowCollision(true);
+              }}
+            >
+              <option value="">Use terrain tool</option>
+              {Object.entries(collisionOverrideKinds).map(([kind, label]) => (
+                <option key={kind} value={kind}>
+                  {label}
+                </option>
+              ))}
+              <option value="clear">Clear override</option>
             </select>
           </div>
         </div>
@@ -790,6 +835,8 @@ export function SceneDesk({
       <SceneViewport
         scene={doc.scene}
         artwork={doc.baseline}
+        showCollision={showCollision}
+        toggleCollision={() => setShowCollision((visible) => !visible)}
         camera={workspace.viewportCamera}
         brush={brush}
         target={target === "sprites" ? "tileLayers" : target}
@@ -956,6 +1003,7 @@ function SceneLayerComparison({
     <figure>
       <figcaption>{label}</figcaption>
       <SceneImage
+        showOverrides={blockout}
         scene={{
           ...scene,
           art: "",
@@ -974,6 +1022,9 @@ function SceneLayerComparison({
         <div>
           {scene.blockout.terrain.length} terrain regions · {scene.blockout.elements.length} markers
           and guides
+          {scene.blockout.collisionOverrides?.length
+            ? ` · ${scene.blockout.collisionOverrides.length} override regions`
+            : ""}
         </div>
       ) : layers.length ? (
         <ul className="scene-comparison-layers" aria-label="Artwork layers">

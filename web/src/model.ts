@@ -1,5 +1,10 @@
 import { paintRegions } from "./tile-paint.js";
-import { paintBlockout, type TerrainBrush } from "./blockout-paint.js";
+import {
+  paintBlockout,
+  paintCollisionOverrides,
+  type CollisionOverrideBrush,
+  type TerrainBrush,
+} from "./blockout-paint.js";
 import { containsTile, type TileArea } from "./grid-geometry.js";
 import { moveTileRegions } from "./tile-move.js";
 import {
@@ -14,6 +19,7 @@ import {
   type TileLayer,
 } from "./artwork-model.js";
 import {
+  collisionOverrideKinds,
   defaultMovementProfile,
   elementKinds,
   isKeyOf,
@@ -153,24 +159,35 @@ function decodeBlockout(value: unknown, width: number, height: number): Blockout
       height: integer(entry.height, 1, height - y),
     };
   };
-  const regions = layer.terrain ?? [];
-  if (!Array.isArray(regions) || regions.length > maxBlockoutEntries)
-    throw Error("Invalid blockout terrain list");
-  const occupied = new Uint8Array(regions.length ? width * height : 0);
-  const terrain = regions.map((value) => {
-    const entry = record(value);
-    const kind = entry.kind;
-    if (!isKeyOf(terrainKinds, kind)) throw Error("Invalid blockout terrain kind");
-    const bounds = area(entry);
-    for (let y = bounds.y; y < bounds.y + bounds.height; y++) {
-      for (let x = bounds.x; x < bounds.x + bounds.width; x++) {
-        const index = y * width + x;
-        if (occupied[index]) throw Error("Overlapping blockout terrain");
-        occupied[index] = 1;
+  const decodeRegions = <T extends Record<string, string>>(
+    regions: unknown,
+    kinds: T,
+    name: string,
+  ) => {
+    if (!Array.isArray(regions) || regions.length > maxBlockoutEntries)
+      throw Error(`Invalid blockout ${name} list`);
+    const occupied = new Uint8Array(regions.length ? width * height : 0);
+    return regions.map((value) => {
+      const entry = record(value);
+      const kind = entry.kind;
+      if (!isKeyOf(kinds, kind)) throw Error(`Invalid blockout ${name} kind`);
+      const bounds = area(entry);
+      for (let y = bounds.y; y < bounds.y + bounds.height; y++) {
+        for (let x = bounds.x; x < bounds.x + bounds.width; x++) {
+          const index = y * width + x;
+          if (occupied[index]) throw Error(`Overlapping blockout ${name}`);
+          occupied[index] = 1;
+        }
       }
-    }
-    return { kind, ...bounds };
-  });
+      return { kind, ...bounds };
+    });
+  };
+  const terrain = decodeRegions(layer.terrain ?? [], terrainKinds, "terrain");
+  const collisionOverrides = decodeRegions(
+    layer.collisionOverrides ?? [],
+    collisionOverrideKinds,
+    "collision override",
+  );
   let hasSpawn = false;
   const elements = items(layer.elements ?? [], (entry) => {
     const kind = entry.kind;
@@ -190,7 +207,7 @@ function decodeBlockout(value: unknown, width: number, height: number): Blockout
     };
   });
   if (elements.length > maxBlockoutEntries) throw Error("Too many blockout elements");
-  return { profile, terrain, elements };
+  return { profile, terrain, elements, ...(collisionOverrides.length && { collisionOverrides }) };
 }
 export function decode(value: unknown): Snapshot {
   const snapshot = record(value),
@@ -703,6 +720,11 @@ export class SceneDocument {
     const next = paintBlockout(blockout, width, height, stroke, brush);
     if (next === blockout) return;
     this.changeBlockout(next);
+  }
+  paintCollisionOverrides(stroke: ReadonlySet<number>, brush: CollisionOverrideBrush) {
+    const { blockout, width, height } = this.scene;
+    const next = paintCollisionOverrides(blockout, width, height, stroke, brush);
+    if (next !== blockout) this.changeBlockout(next);
   }
   editBlockoutElement(edit: BlockoutElementEdit) {
     const { blockout, width, height } = this.scene;

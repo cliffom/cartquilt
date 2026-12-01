@@ -95,7 +95,9 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 .scene-coordinates { margin-inline-start: auto; color: var(--muted); }
 .scene-collision-inspection { flex: 0 0 100%; min-inline-size: 0; display: grid; color: var(--muted); }
 .scene-collision-inspection output { min-inline-size: 0; min-block-size: 2lh; overflow-wrap: anywhere; }
-.collision-actor { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.collision-source { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.blockout-override { position: absolute; border: 1px solid #63dac5; background: #63dac560; }
+.blockout-override[data-override="blocked"] { border-color: #ff9169; background: #ff916960; }
 @media (max-width: 760px) {
   .scene-collision-inspection output { min-block-size: 3lh; }
 }
