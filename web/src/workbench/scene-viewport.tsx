@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { artworkImage, type ArtworkAsset } from "../artwork-model.js";
+import { fitsScene } from "../artwork-preview.js";
 import { terrainKinds, collisionOverrideKinds } from "../blockout-model.js";
 import type { sceneConnections } from "../connections.js";
 import { containsTile, tileArea, traceTiles, type TileArea } from "../grid-geometry.js";
@@ -53,6 +54,7 @@ export function SceneViewport({
   placeSprite,
   sampleTile,
   tileMove,
+  selectedSprite,
   spritePreview,
   showCollision,
   toggleCollision,
@@ -78,6 +80,7 @@ export function SceneViewport({
     preview: (area: TileArea, destination: Point) => Scene["tileLayers"];
     commit: (area: TileArea, destination: Point) => boolean;
   };
+  selectedSprite?: ArtworkAsset;
   spritePreview?: { asset: ArtworkAsset; point: Point };
   showCollision: boolean;
   toggleCollision: () => void;
@@ -333,6 +336,11 @@ export function SceneViewport({
     );
   }
   const inspected = point(hover ?? selected);
+  const spriteImage =
+    spritePreview ??
+    (selectedSprite && fitsScene(selectedSprite, inspected, scene)
+      ? { asset: selectedSprite, point: inspected }
+      : undefined);
   const exit =
     hover === null
       ? undefined
@@ -536,16 +544,16 @@ export function SceneViewport({
               <SceneImage scene={overlay} content="overlay" showTerrain={false} />
             </div>
           )}
-          {spritePreview && (
+          {spriteImage && (
             <img
-              className="scene-sprite-preview"
-              src={artworkImage("sprite", spritePreview.asset.id)}
+              className={`scene-sprite-image ${spritePreview ? "scene-sprite-preview" : "scene-sprite-candidate"}`}
+              src={artworkImage("sprite", spriteImage.asset.id)}
               alt=""
               style={{
-                left: spritePreview.point.x * tile,
-                top: spritePreview.point.y * tile,
-                width: spritePreview.asset.width * zoom,
-                height: spritePreview.asset.height * zoom,
+                left: spriteImage.point.x * tile,
+                top: spriteImage.point.y * tile,
+                width: spriteImage.asset.width * zoom,
+                height: spriteImage.asset.height * zoom,
               }}
             />
           )}

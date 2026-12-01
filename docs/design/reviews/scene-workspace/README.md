@@ -16,6 +16,8 @@ Scene editing now requires 1024 CSS px of viewport width. The 390 px comparison 
 
 The service-backed Playwright regression exercises the editing flow at 1440 × 900, 1024 × 768, and 1280 × 720. It checks focus, toolbar and canvas position, the saved artwork layer and exact painted cell, and restored World camera and selection. The tablet test uses touch to paint and erase terrain and save artwork. The breakpoint test checks that resizing preserves the unsaved stroke, tools, selection, camera, and undo history without a write. [Populated Artwork at 1024 × 768](artwork-tablet-1024x768.png)
 
+The Sprites tablet flow selects Courier in Project sprites, stages a preview by touch, and adjusts it with the keyboard. It switches modes while preserving the artwork draft and pre-save preview, then saves and reopens the actor placement. [Courier preview over Willow Bank at 1024 × 768](courier-placement-1024x768.png)
+
 ## World workspace follow-up
 
 The World layout uses the same palette and compact project header as Scene. The inspector prioritizes Open scene, then shows size and map position. Rename and Delete sit by the title. The entrance and exit groups have matching add buttons, and Add exit stays visible when disabled. Shift+Enter on a map card opens the exact coordinates form. The map stays above the inspector on narrow screens.

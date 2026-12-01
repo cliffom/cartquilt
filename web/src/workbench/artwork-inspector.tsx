@@ -1,6 +1,7 @@
 import {
   ArrowDown,
   ArrowUp,
+  Check,
   Ellipsis,
   Eye,
   EyeOff,
@@ -402,6 +403,63 @@ export function ArtworkTiles({
         </>
       ) : (
         <p>{loading ? "Loading tiles…" : "Import tiles to start painting."}</p>
+      )}
+    </section>
+  );
+}
+
+export function ProjectSprites({
+  sprites,
+  selected,
+  disabled,
+  loading,
+  choose,
+  openImport,
+}: {
+  sprites: ArtworkAsset[];
+  selected: string;
+  disabled: boolean;
+  loading: boolean;
+  choose: (id: string) => void;
+  openImport: () => void;
+}) {
+  return (
+    <section className="scene-inspector-section project-sprites" aria-label="Project sprites">
+      <div className="artwork-section-heading">
+        <h3>Project sprites</h3>
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          aria-label="Import sprite"
+          disabled={disabled}
+          className={!sprites.length && !loading ? "world-primary" : undefined}
+          onClick={openImport}
+        >
+          <Upload size={14} aria-hidden="true" /> Import
+        </button>
+      </div>
+      {sprites.length ? (
+        <fieldset className="project-sprite-list" aria-label="Sprite palette">
+          {sprites.map(({ id, name }) => (
+            <button
+              key={id}
+              type="button"
+              data-sprite-id={id}
+              aria-pressed={id === selected}
+              title={name}
+              disabled={disabled}
+              onClick={() => choose(id)}
+            >
+              <span className="project-sprite-thumbnail">
+                <img src={artworkImage("sprite", id)} alt="" loading="lazy" />
+              </span>
+              <span className="project-sprite-name">{name}</span>
+              {id === selected && <Check size={14} aria-hidden="true" />}
+            </button>
+          ))}
+        </fieldset>
+      ) : (
+        <p>{loading ? "Loading sprites…" : "Import a PNG sprite to start placing it."}</p>
       )}
     </section>
   );

@@ -227,6 +227,8 @@ Reserve the view bar for zoom and inspection so the readout can change without m
 
 **Accepted · Interaction design · 2026-12-01 · Post-R5.** Scene editing requires a viewport at least 1024 CSS px wide. Below that width, the scene shows guidance and a way back to World. Retain the mounted editor, draft, history, selection, and camera across resizing. World remains usable at narrow widths. Verify touch authoring at 1024 × 768, preservation at 1023 → 1024 px, and Fit scene and dialog access at 1280 × 720.
 
+**Accepted · Interaction design · 2026-12-01 · Post-R5.** Choose a sprite in the Project sprites inspector. Show a translucent candidate at the current tile and a separately outlined preview once the author chooses a position. Only Save placement starts the scene actor write. Import adds a project asset and the existing actor history handles saved placements. Verify the separation with a pending artwork draft and a sprite placement in the same scene.
+
 ### D29 · Save a scene card on drop
 
 **Proposed · Interaction design · Post-R5.** Persist a World card’s position when a primary-button drag ends. Reserve pointer panning for the middle button. Keep the card at its new position while saving and show the result in the World status bar. If the save is unconfirmed, read back the saved position before reporting the outcome. Scene actions opens Move on map. In that mode, arrow keys preview placement in 16-unit steps, Enter saves once, and Escape restores the starting position. Outside move mode, arrow keys pan the map.

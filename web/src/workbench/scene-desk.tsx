@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "
 import {
   ArrowLeft,
   Check,
-  Upload,
   Eraser,
   Move,
   Paintbrush,
@@ -32,7 +31,7 @@ import type { TileArea } from "../grid-geometry.js";
 import type { HistoryDirection, Point, Scene, SceneLayer, Workspace } from "../model.js";
 import { pixelsPerTile } from "../project-constants.js";
 import { downloadTiledScene } from "../tiled-export.js";
-import { ArtworkLayers, ArtworkTiles } from "./artwork-inspector.js";
+import { ArtworkLayers, ArtworkTiles, ProjectSprites } from "./artwork-inspector.js";
 import { ArtworkImport } from "./artwork-import.js";
 import { BlockoutElements } from "./blockout-elements.js";
 import { terrainColors, type Stroke } from "./blockout-renderer.js";
@@ -134,7 +133,7 @@ export function SceneDesk({
   for (const asset of importedAssets) library.set(asset.id, asset);
   const sprite = library.get(spriteId);
   const spritePreview = sprite && placement ? { asset: sprite, ...placement } : undefined;
-  const label = target === "blockout" ? "blockout" : target === "sprites" ? "sprite" : "artwork";
+  const label = target === "blockout" ? "blockout" : target === "sprites" ? "placement" : "artwork";
   const selectedLayer = workspace.tileLayerSelections.get(sceneId);
   const layers = doc.scene.tileLayers;
   const layer =
@@ -362,7 +361,7 @@ export function SceneDesk({
       setReviewActorSave(false);
       changed();
     } catch (err) {
-      setError(`Could not ${direction ?? "save sprite"}. ${(err as Error).message}`);
+      setError(`Could not ${direction ?? "save placement"}. ${(err as Error).message}`);
       setReviewActorSave(err instanceof RevisionConflict || err instanceof TypeError);
       if (
         edit.op === "place-sprite" &&
@@ -522,7 +521,7 @@ export function SceneDesk({
   const sceneDraft = [
     doc.hasLayerChanges("blockout") && "blockout",
     doc.hasLayerChanges("tileLayers") && "artwork",
-    spritePreview && "sprite",
+    spritePreview && "sprite placement",
   ]
     .filter(Boolean)
     .join(", ");
@@ -536,9 +535,7 @@ export function SceneDesk({
             ? "Erase terrain"
             : `Paint · ${terrainKinds[terrain]}`
       : target === "sprites"
-        ? sprite
-          ? "Preview sprite"
-          : "Choose a sprite"
+        ? sprite && `Preview · ${sprite.name}`
         : !editableLayer
           ? layer
             ? "Layer hidden"
@@ -555,7 +552,8 @@ export function SceneDesk({
   const keyboardHelp = saving
     ? undefined
     : target === "sprites"
-      ? sprite && "Click or use arrow keys and Enter to preview a position."
+      ? sprite &&
+        "Click or tap a tile, or use the arrow keys and Enter. Save placement adds the sprite to this scene."
       : moving
         ? "Drag to select, then drag inside to move. Use Enter to mark corners and Shift + arrows to move."
         : sampling
@@ -662,7 +660,7 @@ export function SceneDesk({
             disabled={
               saving || (target === "sprites" ? !spritePreview : !doc.hasLayerChanges(target))
             }
-            title="Save (Ctrl/⌘+S)"
+            title={`Save ${label} (Ctrl/⌘+S)`}
           >
             <Save size={14} />
             Save {label}
@@ -685,7 +683,6 @@ export function SceneDesk({
             </button>
           ))}
         </fieldset>
-        {target === "sprites" && <span className="scene-action">{canvasAction}</span>}
         {target === "blockout" ? (
           <>
             <fieldset className="scene-paint-tools" aria-label="Canvas tools">
@@ -741,38 +738,18 @@ export function SceneDesk({
             )}
           </>
         ) : (
-          <div className="scene-brush">
-            <div className="scene-terrain">
-              <label htmlFor="scene-project-sprite">Project sprite</label>
-              <select
-                id="scene-project-sprite"
-                value={spriteId}
-                disabled={saving || !spriteAssets.length}
-                onChange={(event) => {
-                  setSpriteId(event.currentTarget.value);
-                  cancelPlacement();
-                }}
-              >
-                <option value="">
-                  {spriteAssets.length || assets
-                    ? "Choose sprite"
-                    : assetError
-                      ? "Sprites unavailable"
-                      : "Loading sprites…"}
-                </option>
-                {spriteAssets.map((asset) => (
-                  <option key={asset.id} value={asset.id}>
-                    {asset.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+          <>
+            {canvasAction && (
+              <span className="scene-sprite-action" title={canvasAction}>
+                {canvasAction}
+              </span>
+            )}
             {spritePreview && (
               <button type="button" disabled={saving} onClick={cancelPlacement}>
                 Cancel preview
               </button>
             )}
-          </div>
+          </>
         )}
       </div>
       <div className="scene-editor">
@@ -813,6 +790,7 @@ export function SceneDesk({
                 }
               : undefined
           }
+          selectedSprite={target === "sprites" ? sprite : undefined}
           spritePreview={target === "sprites" ? spritePreview : undefined}
         />
       </div>
@@ -898,6 +876,20 @@ export function SceneDesk({
             />
           </>
         )}
+        {target === "sprites" && (
+          <ProjectSprites
+            sprites={spriteAssets}
+            selected={spriteId}
+            disabled={saving}
+            loading={!assets && !assetError}
+            choose={(id) => {
+              if (inFlight.current || spriteId === id) return;
+              setSpriteId(id);
+              cancelPlacement();
+            }}
+            openImport={openArtworkImport}
+          />
+        )}
         <div
           className="scene-feedback"
           data-idle={!saving && !importStatus && !sceneDraft && saved !== target}
@@ -953,34 +945,12 @@ export function SceneDesk({
             <SceneConflictComparison saved={conflict.scene} draft={doc.scene} target={target} />
           )}
         </div>
-        {(target === "sprites" || keyboardHelp) && (
-          <section
-            className={target === "sprites" ? "scene-inspector-section" : "scene-blockout-help"}
-          >
-            {target === "sprites" && <h3>Sprite placement</h3>}
-            {target === "sprites" && sprite && (
-              <div className="scene-sprite-choice">
-                <img className="scene-tile-swatch" src={artworkImage("sprite", sprite.id)} alt="" />
-                <span>{sprite.name}</span>
-              </div>
-            )}
-            {keyboardHelp && <span id="blockout-keys">{keyboardHelp}</span>}
+        {keyboardHelp && (
+          <section className="scene-blockout-help">
+            <span id="blockout-keys">{keyboardHelp}</span>
           </section>
         )}
         {actors}
-        {target === "sprites" && (
-          <section className="scene-inspector-section scene-io" aria-label="Import artwork">
-            <button
-              type="button"
-              aria-haspopup="dialog"
-              aria-disabled={saving}
-              onClick={openArtworkImport}
-            >
-              <Upload size={15} />
-              Import PNG artwork
-            </button>
-          </section>
-        )}
         {detachedDrafts}
       </aside>
       {importOpen && (

@@ -75,7 +75,9 @@ export function ArtworkImport({
       }}
     >
       <form onSubmit={submit} autoComplete="off">
-        <h2 id="scene-import-title">Import PNG artwork</h2>
+        <h2 id="scene-import-title">
+          {initialKind === "sprite" && kind === "sprite" ? "Import sprite" : "Import PNG artwork"}
+        </h2>
         <fieldset disabled={importing}>
           <label>
             Import format

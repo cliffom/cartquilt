@@ -30,6 +30,12 @@ async function confirmAction(page, name) {
     .click();
 }
 
+function projectSprite(page, id) {
+  return page
+    .getByRole("region", { name: "Project sprites", exact: true })
+    .locator(`[data-sprite-id="${id}"]`);
+}
+
 function sceneCommands(page) {
   return page.locator(".scene-command-bar");
 }
@@ -197,7 +203,7 @@ for (const [width, height] of [
     );
     expect(toolsBounds.y).toBeLessThan(toolbarBounds.y + toolbarBounds.height);
     await modes.getByRole("button", { name: "Sprites", exact: true }).press("Enter");
-    await expect(toolbar.getByLabel("Project sprite", { exact: true })).toBeVisible();
+    await expect(sceneInspector.getByRole("region", { name: "Project sprites" })).toBeVisible();
     expect(await modes.boundingBox()).toEqual(modeBounds);
     expect(await toolbar.boundingBox()).toEqual(toolbarBounds);
     expect(await stage.boundingBox()).toEqual(view);
@@ -459,6 +465,130 @@ test.describe("landscape tablet scene editing", () => {
     expect(await actionLabel.evaluate((label) => label.scrollWidth > label.clientWidth)).toBe(true);
     expect(await brush.boundingBox()).toEqual(brushBounds);
   });
+
+  test("previews, positions, and saves Courier over artwork", async ({
+    page,
+    workspace,
+  }, testInfo) => {
+    await openWorld(page, workspace, ({ scenes: [scene] }) => {
+      scene.actors = [];
+    });
+    await page.getByRole("button", { name: "Open scene" }).tap();
+    const modes = page.getByRole("group", { name: "Editing target" });
+    const artwork = modes.getByRole("button", { name: "Artwork", exact: true });
+    const sprites = modes.getByRole("button", { name: "Sprites", exact: true });
+    const before = await snapshot(page);
+    await artwork.tap();
+    await page.getByRole("button", { name: "Add artwork layer", exact: true }).tap();
+    await artworkTile(page, "floor").tap();
+    const paint = await tilePoint(page, 4, 4);
+    await page.touchscreen.tap(paint.x, paint.y);
+    const floor = await starterLayerPixel(page, "floor");
+    await expect.poll(() => sceneCellPixel(page, 4, 4)).toEqual(floor);
+
+    await sprites.tap();
+    const picker = page.getByRole("region", { name: "Project sprites", exact: true });
+    const courier = picker.getByRole("button", { name: "Courier", exact: true });
+    const savePlacement = page.getByRole("button", { name: "Save placement", exact: true });
+    const canvas = page.getByLabel("Sprite canvas", { exact: true });
+    const stage = page.locator(".blockout-viewport");
+    const candidate = stage.locator(".scene-sprite-candidate");
+    const preview = stage.locator(".scene-sprite-preview");
+    const zoom = page.getByRole("group", { name: "Scene view controls" }).locator(".zoom-level");
+    await page.getByRole("button", { name: "Zoom in" }).tap();
+    const stageBounds = await stage.boundingBox();
+    await page.mouse.move(stageBounds.x + 50, stageBounds.y + 50);
+    await page.mouse.down({ button: "middle" });
+    await page.mouse.move(stageBounds.x + 65, stageBounds.y + 65);
+    await page.mouse.up({ button: "middle" });
+    const zoomLevel = await zoom.textContent();
+
+    await courier.tap();
+    await expect(courier).toHaveAttribute("aria-pressed", "true");
+    await expect(courier.locator("img")).toHaveCSS("image-rendering", "pixelated");
+    await expect(page.locator(".scene-options")).toContainText("Preview · Courier");
+    await canvas.press("ArrowRight");
+    await expect(candidate).toHaveCount(1);
+    await expect(preview).toHaveCount(0);
+    await expect(savePlacement).toBeDisabled();
+    expect(await snapshot(page)).toEqual(before);
+
+    const point = await tilePoint(page, 7, 6);
+    await page.touchscreen.tap(point.x, point.y);
+    await expect(preview).toBeInViewport();
+    await expect(preview).toHaveCSS("image-rendering", "pixelated");
+    expect(await preview.evaluate((image) => image.decode().then(() => image.naturalWidth))).toBe(
+      12,
+    );
+    await expect(page.getByText("Sprite preview at (56, 48) px")).toBeVisible();
+    const initialPreview = await preview.boundingBox();
+    await canvas.press("ArrowRight");
+    expect(await preview.boundingBox()).toEqual(initialPreview);
+    await expect(page.getByText("Sprite preview at (56, 48) px")).toBeVisible();
+    await canvas.press("Enter");
+    await expect(page.getByText("Sprite preview at (64, 48) px")).toBeVisible();
+    const adjustedPreview = await preview.boundingBox();
+    const camera = await stage.evaluate((view) => [view.scrollLeft, view.scrollTop]);
+    expect(adjustedPreview.x).toBeGreaterThan(initialPreview.x);
+    expect(adjustedPreview.y).toBe(initialPreview.y);
+    expect(await snapshot(page)).toEqual(before);
+
+    await artwork.tap();
+    await expect(page.getByText("Unsaved artwork", { exact: true })).toBeVisible();
+    await expect.poll(() => sceneCellPixel(page, 4, 4)).toEqual(floor);
+    await sprites.tap();
+    await expect(courier).toHaveAttribute("aria-pressed", "true");
+    expect(await preview.boundingBox()).toEqual(adjustedPreview);
+    await expect(zoom).toHaveText(zoomLevel);
+    expect(await stage.evaluate((view) => [view.scrollLeft, view.scrollTop])).toEqual(camera);
+    await page.screenshot({ path: testInfo.outputPath("courier-placement-1024x768.png") });
+
+    await canvas.press("Control+z");
+    await expect(preview).toHaveCount(0);
+    await expect(savePlacement).toBeDisabled();
+    expect(await snapshot(page)).toEqual(before);
+    await canvas.press("Enter");
+    await savePlacement.tap();
+    await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+    const saved = (await snapshot(page)).project.scenes[0];
+    expect(saved.tileLayers).toEqual(before.project.scenes[0].tileLayers);
+    expect(saved.actors).toEqual([
+      expect.objectContaining({ sprite: "starter:courier", x: 64, y: 48, width: 12, height: 16 }),
+    ]);
+    const actor = stage.locator(`[data-actor="${saved.actors[0].id}"]`);
+    await expect(actor).toBeVisible();
+    await canvas.press("Control+z");
+    await expect(actor).toHaveCount(0);
+    await canvas.press("Control+Shift+z");
+    await expect(actor).toBeVisible();
+    expect((await snapshot(page)).project.scenes[0]).toEqual(saved);
+    await artwork.tap();
+    await expect(page.getByText("Unsaved artwork", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Save artwork", exact: true }).tap();
+    await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+
+    await page.reload();
+    await page.getByRole("button", { name: "Open scene" }).tap();
+    await expect(actor).toBeVisible();
+    await sprites.tap();
+    await picker.getByRole("button", { name: "Import sprite", exact: true }).tap();
+    const importSprite = page.getByRole("dialog", { name: "Import sprite", exact: true });
+    await expect(importSprite.getByLabel("Import format")).toHaveValue("sprite");
+    await importSprite
+      .getByLabel("PNG image")
+      .setInputFiles(
+        fileURLToPath(new URL("../../examples/threadvale/courier.png", import.meta.url)),
+      );
+    const scenesBeforeImport = (await snapshot(page)).project.scenes;
+    await importSprite.getByRole("button", { name: "Import", exact: true }).tap();
+    await expect(importSprite).toBeHidden();
+    await expect(page.getByText("Imported 1 sprite.", { exact: true })).toBeVisible();
+    const afterImport = (await snapshot(page)).project;
+    const imported = afterImport.artworkImports.at(-1).assets[0];
+    await expect(projectSprite(page, imported.id)).toBeVisible();
+    expect(afterImport.scenes).toEqual(scenesBeforeImport);
+    await expect(savePlacement).toBeDisabled();
+  });
 });
 
 test("switches rooms and opens scene actions from the shared Scene header", async ({
@@ -490,7 +620,7 @@ test("switches rooms and opens scene actions from the shared Scene header", asyn
   for (const [mode, saveLabel] of [
     ["Blockout", "Save blockout"],
     ["Artwork", "Save artwork"],
-    ["Sprites", "Save sprite"],
+    ["Sprites", "Save placement"],
   ]) {
     await editing.getByRole("button", { name: mode, exact: true }).click();
     for (const name of [saveLabel, "Undo", "Redo"])
@@ -1050,11 +1180,11 @@ test("composes a layered room, reopens the bookmarked project, and exports throu
   await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Sprites", exact: true }).click();
-  await page.getByLabel("Project sprite").selectOption("starter:courier");
+  await projectSprite(page, "starter:courier").click();
   const sprite = await tilePoint(page, 6, 5);
   await page.mouse.click(sprite.x, sprite.y);
   await expect(page.getByText("Sprite preview at (48, 40) px", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Save sprite", exact: true }).click();
+  await page.getByRole("button", { name: "Save placement", exact: true }).click();
   await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
   const saved = await snapshot(page);
   const [room] = saved.project.scenes;
@@ -3768,7 +3898,7 @@ test("places a project sprite on a zoomed and scrolled scene and undoes just tha
   const spritesTarget = page.getByRole("button", { name: "Sprites", exact: true });
   await spritesTarget.press("Enter");
   await expect(spritesTarget).toHaveAttribute("aria-pressed", "true");
-  await page.getByLabel("Project sprite").selectOption("sprite:scout.png");
+  await projectSprite(page, "sprite:scout.png").click();
   const viewport = page.locator(".blockout-viewport");
   const zoom = page.getByRole("button", { name: "Zoom in" });
   await zoom.click();
@@ -3780,7 +3910,7 @@ test("places a project sprite on a zoomed and scrolled scene and undoes just tha
     .toEqual([180, 125]);
 
   const canvas = page.getByLabel("Sprite canvas");
-  const save = page.getByRole("button", { name: "Save sprite" });
+  const save = page.getByRole("button", { name: "Save placement" });
   const preview = viewport.locator(".scene-sprite-preview");
   const actorImage = (id) => viewport.locator(`[data-actor="${id}"]`);
   const place = async (x, y) => {
@@ -4262,7 +4392,7 @@ async function previewWillowSprite(page, workspace) {
   await page.getByRole("button", { name: "Open scene" }).click();
   const target = page.getByRole("button", { name: "Sprites", exact: true });
   await target.click();
-  await page.getByLabel("Project sprite").selectOption("starter:courier");
+  await projectSprite(page, "starter:courier").click();
   const point = await tilePoint(page, 2, 3);
   await page.mouse.click(point.x, point.y);
   const preview = page.getByText("Sprite preview at (16, 24) px");
@@ -4271,7 +4401,7 @@ async function previewWillowSprite(page, workspace) {
     target,
     preview,
     actions: new URL("./api/project/scenes/willow-bank/actions", page.url()).href,
-    save: page.getByRole("button", { name: "Save sprite" }),
+    save: page.getByRole("button", { name: "Save placement" }),
   };
 }
 
@@ -4293,7 +4423,7 @@ for (const committed of [true, false]) {
       { times: 1 },
     );
     await save.click();
-    await expect(page.getByRole("alert")).toContainText("Could not save sprite");
+    await expect(page.getByRole("alert")).toContainText("Could not save placement");
     await expect(preview).toBeVisible();
     const placed = (await snapshot(page)).project.scenes[0].actors[1];
     if (committed) expect(placed.id).toBe(delayed.artwork.actorId);
@@ -4344,7 +4474,7 @@ test("undo resolves a live sprite placement after its recent receipt rolls out o
     { times: 1 },
   );
   await save.click();
-  await expect(page.getByRole("alert")).toContainText("Could not save sprite");
+  await expect(page.getByRole("alert")).toContainText("Could not save placement");
   let latest = await snapshot(page);
   const placed = latest.project.scenes[0].actors[1];
   for (let index = 0; index < 32; index++) {
@@ -4399,7 +4529,7 @@ test("settling a placement undo does not consume a later redo that also lost its
     { times: 1 },
   );
   await save.click();
-  await expect(page.getByRole("alert")).toContainText("Could not save sprite");
+  await expect(page.getByRole("alert")).toContainText("Could not save placement");
   const second = (await actors())[1];
   await page.getByRole("button", { name: "Review latest", exact: true }).click();
   await expect(page.getByRole("alert")).toHaveCount(0);
@@ -4443,7 +4573,7 @@ test("canceling a placement that never reached Go preserves an older redo", asyn
   await expect(page.getByText("Sprite preview at (24, 24) px")).toBeVisible();
   await page.route(actions, (route) => route.abort("connectionreset"), { times: 1 });
   await save.click();
-  await expect(page.getByRole("alert")).toContainText("Could not save sprite");
+  await expect(page.getByRole("alert")).toContainText("Could not save placement");
   await undo.click();
   await expect(page.locator(".scene-sprite-preview")).toHaveCount(0);
   await expect(redo).toBeEnabled();
@@ -4454,7 +4584,7 @@ test("canceling a placement that never reached Go preserves an older redo", asyn
   expect((await snapshot(page)).project.scenes[0].actors).toEqual([original, first]);
 });
 
-test("Save sprite places the actor after Go cancels its earlier write and loses the response", async ({
+test("Save placement places the actor after Go cancels its earlier write and loses the response", async ({
   page,
   workspace,
 }) => {
@@ -4470,7 +4600,7 @@ test("Save sprite places the actor after Go cancels its earlier write and loses 
     { times: 1 },
   );
   await save.click();
-  await expect(page.getByRole("alert")).toContainText("Could not save sprite");
+  await expect(page.getByRole("alert")).toContainText("Could not save placement");
   await page.route(
     actions,
     async (route) => {
@@ -4507,7 +4637,7 @@ test("places a retried sprite after the intervening stroke in undo history if th
   const original = (await snapshot(page)).project.scenes[0];
   await page.route(actions, (route) => route.abort("connectionreset"), { times: 1 });
   await save.click();
-  await expect(page.getByRole("alert")).toContainText("Could not save sprite");
+  await expect(page.getByRole("alert")).toContainText("Could not save placement");
   await saveWillowBlockoutStroke(page);
   const afterStroke = (await snapshot(page)).project.scenes[0];
   expect(afterStroke.actors).toEqual(original.actors);
@@ -4540,7 +4670,7 @@ test("retains placement undo after dismissing and replacing an unconfirmed sprit
     { times: 1 },
   );
   await save.click();
-  await expect(page.getByRole("alert")).toContainText("Could not save sprite");
+  await expect(page.getByRole("alert")).toContainText("Could not save placement");
   const first = (await snapshot(page)).project.scenes[0].actors[1];
   const canvas = page.getByLabel("Sprite canvas");
   await canvas.press("Escape");
@@ -4588,7 +4718,7 @@ test("recovers a saved sprite without duplicating it after the response is lost"
     { times: 1 },
   );
   await save.click();
-  await expect(page.getByRole("alert")).toContainText("Could not save sprite");
+  await expect(page.getByRole("alert")).toContainText("Could not save placement");
   await expect(preview).toBeVisible();
   const actors = (await snapshot(page)).project.scenes[0].actors;
   expect(actors).toHaveLength(2);
@@ -4633,7 +4763,7 @@ test("a footprint added by another writer prevents undoing an unconfirmed sprite
   );
   await save.click();
   const alert = page.getByRole("alert");
-  await expect(alert).toContainText("Could not save sprite");
+  await expect(alert).toContainText("Could not save placement");
   const placed = (await snapshot(page)).project.scenes[0].actors[1];
   const footprint = { x: 2, y: 4, width: 5, height: 3 };
   await writeActorFromAnotherClient(page, actions, {
@@ -5547,20 +5677,18 @@ test("imports a tilesheet and sprite over an unsaved artwork stroke", async ({
   await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Sprites", exact: true }).click();
-  const spriteSelect = page.getByLabel("Project sprite");
-  await expect(
-    spriteSelect.getByRole("option", { name: "Test courier", exact: true }),
-  ).toHaveAttribute("value", importedSprite.id);
-  await spriteSelect.selectOption(importedSprite.id);
+  const spriteChoice = projectSprite(page, importedSprite.id);
+  await expect(spriteChoice).toHaveAccessibleName("Test courier");
+  await spriteChoice.click();
   const placement = await tilePoint(page, 6, 5);
   await page.mouse.click(placement.x, placement.y);
-  await page.getByRole("button", { name: "Save sprite", exact: true }).click();
+  await page.getByRole("button", { name: "Save placement", exact: true }).click();
   await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
   const saved = sceneIn(await snapshot(page));
   await page.reload();
   await openWillowArtwork(page, importedTile.id);
   await page.getByRole("button", { name: "Sprites", exact: true }).click();
-  await spriteSelect.selectOption(importedSprite.id);
+  await spriteChoice.click();
   const placedImage = page.locator(
     `.scene-desk .world-sprite[data-actor="${saved.actors.at(-1).id}"]`,
   );
@@ -5689,9 +5817,8 @@ test("imports a GBC Atlas over an unsaved stroke and reopens its placed tile and
   await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
 
   const sprites = page.getByRole("button", { name: "Sprites", exact: true });
-  const spritePicker = page.getByLabel("Project sprite");
   await sprites.click();
-  await spritePicker.selectOption(sprite.id);
+  await projectSprite(page, sprite.id).click();
   // Keep fit zoom from changing while the sprite toolbar and viewport settle.
   await page.getByRole("button", { name: "Zoom out", exact: true }).click();
   const spriteCanvas = page.getByLabel("Sprite canvas");
@@ -5703,14 +5830,14 @@ test("imports a GBC Atlas over an unsaved stroke and reopens its placed tile and
   });
   await spriteCanvas.click({ position });
   await expect(page.getByText("Sprite preview at (48, 40) px", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Save sprite", exact: true }).click();
+  await page.getByRole("button", { name: "Save placement", exact: true }).click();
   await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
   const saved = savedScene(await snapshot(page));
 
   await page.reload();
   await openWillowArtwork(page, tile.id);
   await sprites.click();
-  await spritePicker.selectOption(sprite.id);
+  await projectSprite(page, sprite.id).click();
   const reloaded = await snapshot(page);
   const reopened = savedScene(reloaded);
   const placed = reopened.actors.at(-1);
@@ -5943,9 +6070,9 @@ test("exports the last saved workbench scene to a Tiled ZIP and keeps the curren
   await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Sprites", exact: true }).click();
-  await page.getByLabel("Project sprite").selectOption("starter:courier");
+  await projectSprite(page, "starter:courier").click();
   await clickTile(6, 5);
-  await page.getByRole("button", { name: "Save sprite", exact: true }).click();
+  await page.getByRole("button", { name: "Save placement", exact: true }).click();
   await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
   const saved = await snapshot(page);
   const scene = saved.project.scenes.find(({ id }) => id === sceneId);
