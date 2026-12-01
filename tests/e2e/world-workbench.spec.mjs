@@ -419,7 +419,7 @@ test("inspects the same saved one-way route from either room", async ({ page, wo
   await expect(line).toHaveAttribute("title", "Sluice Walk · Exit B → Pump House · Entrance A");
   const lineStyle = await line.getAttribute("style");
   const outgoing = exits.locator(".world-connection-entry");
-  const exitB = outgoing.getByRole("button", { name: "Exit B", exact: true });
+  const exitB = outgoing.getByRole("button", { name: "Exit B (3, 0)", exact: true });
   await expect(exitB).toBeVisible();
   const follow = outgoing.getByRole("button", { name: "Go to Pump House · Entrance A" });
   await expect(follow).toHaveText("Pump House · Entrance A");

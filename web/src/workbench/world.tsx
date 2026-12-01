@@ -33,7 +33,7 @@ function ConnectionEntry({
   reveal,
 }: {
   name: string;
-  position?: Point;
+  position: Point;
   direction: "incoming" | "outgoing";
   routes: { id: string; sceneId: string; label: string; accessibleName?: string }[];
   edit: () => void;
@@ -44,11 +44,9 @@ function ConnectionEntry({
     <div className="world-connection-entry">
       <button className="world-connection-name" type="button" onClick={edit}>
         <span>{name}</span>
-        {position && (
-          <small>
-            ({position.x}, {position.y})
-          </small>
-        )}
+        <small>
+          ({position.x}, {position.y})
+        </small>
       </button>
       {routes.length > 0 && (
         <ul className="world-connection-routes">
@@ -621,6 +619,7 @@ export function WorldWorkbench() {
                             <ConnectionEntry
                               key={link.exit.id}
                               name={link.exit.name}
+                              position={link.exit}
                               direction="outgoing"
                               routes={[
                                 {
