@@ -103,12 +103,18 @@ export function WorldWorkbench() {
     setTarget(t);
   }
   function close(saved = false, newEntranceId?: string) {
+    if (
+      target?.kind === "entrance" &&
+      target.sceneId === destinationSetup?.sceneId &&
+      target.connectFrom === destinationSetup.sourceId
+    ) {
+      setDestinationSetup(undefined);
+    }
     if (saved && newEntranceId && target?.connectFrom) {
       if (w?.selected !== target.connectFrom) {
         select(target.connectFrom);
         returnFocus.current = null;
       }
-      if (destinationSetup?.sceneId === target.sceneId) setDestinationSetup(undefined);
       setStatus("Entrance saved");
       setTarget({
         kind: "exit",
@@ -121,9 +127,11 @@ export function WorldWorkbench() {
     if (saved) setStatus("Changes saved");
     if (saved && target?.kind === "delete") returnFocus.current = null;
     if (saved && w && target?.kind === "create") {
-      if (target.sourceSceneId) {
-        setDestinationSetup({ sourceId: target.sourceSceneId, sceneId: target.sceneId });
-      }
+      setDestinationSetup(
+        target.sourceSceneId
+          ? { sourceId: target.sourceSceneId, sceneId: target.sceneId }
+          : undefined,
+      );
       returnFocus.current = undefined;
       w.selected = target.sceneId;
       w.desk = "world";
@@ -235,7 +243,7 @@ export function WorldWorkbench() {
   const needsEntrance = destinations.filter((other) => !other.entrances.length);
   const exitAvailable = destinations.some((other) => other.entrances.length);
   const connectionSource =
-    destinationSetup?.sceneId === scene?.id && !scene?.entrances.length
+    destinationSetup?.sceneId === scene?.id
       ? scenes.find(({ id }) => id === destinationSetup?.sourceId)
       : undefined;
   const connections = w ? sceneConnections(w.snapshot.project) : [];
@@ -465,21 +473,38 @@ export function WorldWorkbench() {
                           <h4>
                             <ArrowDownLeft size={14} aria-hidden="true" /> Entrances
                           </h4>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              edit({
-                                kind: "entrance",
-                                sceneId: scene.id,
-                                connectFrom: connectionSource?.id,
-                              })
-                            }
-                            aria-label="Add entrance"
-                            title="Add entrance"
-                          >
-                            <Plus size={15} aria-hidden="true" />
-                          </button>
+                          {!connectionSource && (
+                            <button
+                              type="button"
+                              onClick={() => editCurrent("entrance")}
+                              aria-label="Add entrance"
+                              title="Add entrance"
+                            >
+                              <Plus size={15} aria-hidden="true" />
+                            </button>
+                          )}
                         </div>
+                        {connectionSource && (
+                          <>
+                            <p>From {connectionSource.name}</p>
+                            <button
+                              type="button"
+                              className="world-destination-action world-primary"
+                              onClick={(event) =>
+                                edit(
+                                  {
+                                    kind: "entrance",
+                                    sceneId: scene.id,
+                                    connectFrom: connectionSource.id,
+                                  },
+                                  event.currentTarget,
+                                )
+                              }
+                            >
+                              <Plus size={14} aria-hidden="true" /> Add entrance in {scene.name}
+                            </button>
+                          </>
+                        )}
                         {scene.entrances.map((p) => (
                           <button
                             className="world-list-item"
@@ -493,12 +518,8 @@ export function WorldWorkbench() {
                             </small>
                           </button>
                         ))}
-                        {scene.entrances.length === 0 && (
-                          <p>
-                            {connectionSource
-                              ? `Add an entrance here to connect an exit from ${connectionSource.name}.`
-                              : "No entrances yet"}
-                          </p>
+                        {scene.entrances.length === 0 && !connectionSource && (
+                          <p>No entrances yet</p>
                         )}
                       </section>
                       <section className="world-connection-group" aria-label="Exits">
@@ -557,7 +578,11 @@ export function WorldWorkbench() {
                         {needsEntrance.length === 1 && (
                           <button
                             type="button"
-                            className="world-destination-action"
+                            className={
+                              needsEntrance[0].id === connectionSource?.id
+                                ? "world-destination-action world-reverse-action"
+                                : "world-destination-action"
+                            }
                             onClick={(event) =>
                               edit(
                                 {

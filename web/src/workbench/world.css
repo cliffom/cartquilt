@@ -416,6 +416,11 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   font-size: 12px;
 }
 .world-destination-action:hover { background: var(--editor-active); }
+.world-connection-group .world-reverse-action {
+  border-color: transparent;
+  color: var(--editor-muted);
+}
+.world-reverse-action:hover { background: var(--editor-raised); color: var(--editor-text); }
 .world-exit-setup { margin-block: 6px 2px; font-size: 12px; }
 .world-exit-setup label { display: grid; gap: 4px; color: var(--editor-muted); }
 .world-exit-setup select {
@@ -463,12 +468,14 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   color: var(--editor-text);
 }
 .world-create-dialog :is(input, button):focus-visible { outline: 2px solid var(--editor-leaf); }
-.world-create-dialog .world-primary {
+.world-create-dialog .world-primary,
+.world-connection-group .world-primary {
   background: var(--editor-leaf);
   border-color: var(--editor-leaf);
   color: #1a2518;
 }
-.world-create-dialog .world-primary:not(:disabled):hover { background: #d3ecb5; }
+.world-create-dialog .world-primary:not(:disabled):hover,
+.world-connection-group .world-primary:hover { background: #d3ecb5; }
 .world-create-size {
   color: var(--editor-muted);
   font: 12px/1.5 var(--mono);

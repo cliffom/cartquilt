@@ -255,18 +255,20 @@ test("creates a destination and follows the first World connection", async ({
   expect(cardBounds.x + cardBounds.width).toBeLessThanOrEqual(viewport.x + viewport.width + 1);
   expect(cardBounds.y).toBeGreaterThanOrEqual(viewport.y - 1);
   expect(cardBounds.y + cardBounds.height).toBeLessThanOrEqual(viewport.y + viewport.height + 1);
-  await expect(
-    inspector.getByText("Add an entrance here to connect an exit from Sluice Walk."),
-  ).toBeVisible();
+  const entrances = inspector.getByRole("region", { name: "Entrances", exact: true });
+  await expect(entrances.getByText("From Sluice Walk", { exact: true })).toBeVisible();
+  await expect(button("Add entrance")).toHaveCount(0);
+  const guided = entrances.getByRole("button", { name: "Add entrance in Pump House" });
+  await expect(guided).toHaveCSS("background-color", "rgb(196, 223, 160)");
+  await expect(button("Add entrance in Sluice Walk")).toHaveCSS(
+    "border-top-color",
+    "rgba(0, 0, 0, 0)",
+  );
   const pumpPreview = pumpHouse.locator(".world-image");
   await expect(pumpPreview).toHaveAttribute("data-empty-grid", "true");
   await expect(pumpPreview).toHaveCSS("aspect-ratio", "1.11111 / 1");
   await expect(card("Sluice Walk").locator(".world-image")).not.toHaveAttribute("data-empty-grid");
-  await card("Sluice Walk").click();
-  const exits = inspector.getByRole("region", { name: "Exits", exact: true });
-  await expect(exits.getByRole("button")).toHaveCount(1);
-  await expect(exits.locator("summary, p")).toHaveCount(0);
-  await button("Add entrance in Pump House").click();
+  await guided.click();
   const entrance = page.getByRole("dialog", { name: "Add entrance in Pump House" });
   await expect(page.locator("body")).toHaveAttribute("data-1p-ignore", "");
   await expectEditingFormAutofillDisabled(entrance);
@@ -291,14 +293,6 @@ test("creates a destination and follows the first World connection", async ({
   await expect(exit.getByLabel("Destination entrance").locator("option:checked")).toHaveText(
     "Pump House · South door",
   );
-  await exit.getByLabel("Name", { exact: true }).fill("Canceled exit");
-  await exit.getByLabel("X (tiles)").fill("18");
-  await exit.getByRole("button", { name: "Cancel" }).click();
-  await expect(exit).toBeHidden();
-  expect(await sceneRecords()).toEqual(afterEntrance);
-  expect(afterEntrance.sluice.exits ?? []).toEqual([]);
-  await expect(button("Add exit")).toBeEnabled();
-  await button("Add exit").click();
   await exit.getByLabel("Name", { exact: true }).fill("To Pump House");
   await exit.getByLabel("X (tiles)").fill("18");
   await exit.getByLabel("Y (tiles)").fill("8");
@@ -327,6 +321,53 @@ test("creates a destination and follows the first World connection", async ({
   });
 });
 
+for (const cancelAt of ["entrance", "exit"]) {
+  test(`leaves the World inspector in its normal state after canceling the guided ${cancelAt}`, async ({
+    page,
+    workspace,
+  }) => {
+    await openWorld(page, workspace, undefined, "lockkeepers-crossing");
+    const sidebar = page.locator(".world-sidebar");
+    const inspector = page.getByRole("complementary", { name: "World inspector" });
+    const entrances = inspector.getByRole("region", { name: "Entrances", exact: true });
+    const select = (name) => sidebar.getByRole("button", { name, exact: true }).click();
+    await select("Sluice Walk");
+    await inspector.getByRole("button", { name: "Create destination scene…" }).click();
+    const create = page.getByRole("dialog", { name: "New destination scene" });
+    await create.getByLabel("Scene name").fill("Pump House");
+    await save(create);
+    await entrances.getByRole("button", { name: "Add entrance in Pump House" }).click();
+    const entrance = page.getByRole("dialog", { name: "Add entrance in Pump House" });
+    await entrance.getByLabel("Name", { exact: true }).fill("South door");
+    if (cancelAt === "exit") {
+      await save(entrance);
+      const exit = page.getByRole("dialog", { name: "Add exit" });
+      await expect(exit).toHaveAccessibleDescription("From Sluice Walk");
+      await exit.getByLabel("Name", { exact: true }).fill("Canceled exit");
+      await exit.getByRole("button", { name: "Cancel", exact: true }).click();
+      await expect(exit).toBeHidden();
+      await expect(inspector.getByRole("heading", { name: "Sluice Walk" })).toBeVisible();
+      await expect(inspector.getByRole("button", { name: "Add exit", exact: true })).toBeEnabled();
+      await select("Pump House");
+    } else {
+      await entrance.getByRole("button", { name: "Cancel", exact: true }).click();
+      await expect(entrance).toBeHidden();
+      await expect(inspector.getByRole("heading", { name: "Pump House" })).toBeVisible();
+    }
+    await expect(
+      entrances.getByRole("button", { name: "Add entrance", exact: true }),
+    ).toBeVisible();
+    await expect(entrances.getByText("From Sluice Walk")).toHaveCount(0);
+    const { project } = await snapshot(page);
+    const sluice = project.scenes.find(({ name }) => name === "Sluice Walk");
+    const pump = project.scenes.find(({ name }) => name === "Pump House");
+    expect(sluice.exits ?? []).toEqual([]);
+    expect((pump.entrances ?? []).map(({ name }) => name)).toEqual(
+      cancelAt === "exit" ? ["South door"] : [],
+    );
+  });
+}
+
 test("chooses a room when multiple World destinations need entrances", async ({
   page,
   workspace,
@@ -337,6 +378,13 @@ test("chooses a room when multiple World destinations need entrances", async ({
     const dialog = page.getByRole("dialog", { name: "New scene" });
     await dialog.getByLabel("Scene name").fill(name);
     await save(dialog);
+    const inspector = page.getByRole("complementary", { name: "World inspector" });
+    const entrances = inspector.getByRole("region", { name: "Entrances", exact: true });
+    await expect(inspector.getByRole("heading", { name, exact: true })).toBeVisible();
+    await expect(
+      entrances.getByRole("button", { name: "Add entrance", exact: true }),
+    ).toBeVisible();
+    await expect(entrances.getByText(/^From /)).toHaveCount(0);
   }
   await page
     .locator(".world-sidebar")
