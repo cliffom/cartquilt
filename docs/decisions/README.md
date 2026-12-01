@@ -252,3 +252,7 @@ Choose a card’s preview height from its scene proportions within a fixed range
 **Accepted · Navigation.** Keep the existing project root and bookmark convention. A World selection uses `#scene=<scene-id>`. Scene editing uses `scenes/<scene-id>/` under the project root with `#blockout`, `#artwork`, or `#sprites`. The service serves the same editor entry at each scene path. The client resolves the route against the loaded project before showing a view.
 
 Opening a scene, changing modes, and returning to World add browser history entries. Selecting cards replaces the current World entry. Scene IDs survive renames. The URL identifies the view, while the workspace and its scene documents hold drafts, cameras, and tools.
+
+### D34 · Playtest the current working scene
+
+**Accepted · Interaction and architecture · 2026-12-01 · R6.** Play captures a read-only copy of the working scene from SceneDocument, including draft terrain, overrides, and artwork. Sprite placement stays a tool preview until Save placement. The single-room session uses the existing top-down simulator and the R5 collision resolver. Restart uses the captured spawn and geometry. The playtest modal leaves the Scene desk mounted, and returning restores focus to Play with the current tool, camera, draft, and undo history.

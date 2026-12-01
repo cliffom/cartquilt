@@ -15,6 +15,7 @@ import {
   Move,
   Paintbrush,
   Pipette,
+  Play,
   Redo2,
   Save,
   Undo2,
@@ -46,6 +47,7 @@ import { ArtworkImport } from "./artwork-import.js";
 import { BlockoutElements } from "./blockout-elements.js";
 import { terrainColors, type Stroke } from "./blockout-renderer.js";
 import { SceneHeaderNavigation } from "./scene-header-navigation.js";
+import { ScenePlaytest } from "./scene-playtest.js";
 import { SceneViewport, type StrokeState } from "./scene-viewport.js";
 import { TooltipButton } from "./tooltip-button.js";
 import { SceneImage } from "./world-map.js";
@@ -179,6 +181,8 @@ export function SceneDesk({
     () => sceneConnections(project).filter((link) => link.source.id === sceneId),
     [project, sceneId],
   );
+  const playButton = useRef<HTMLButtonElement>(null);
+  const [playScene, setPlayScene] = useState<Scene>();
   const [terrain, setTerrain] = useState<TerrainKind>("blocked");
   const [erase, setErase] = useState(false);
   const [overrideBrush, setOverrideBrush] = useState<CollisionOverrideBrush>();
@@ -250,6 +254,17 @@ export function SceneDesk({
   const sampling = target === "tileLayers" && artworkTool === "sample" && !!editableLayer;
   const moving = target === "tileLayers" && artworkTool === "move" && editableLayer;
   const areaSelection = workspace.tileAreaSelections.get(sceneId);
+
+  function startPlaytest() {
+    if (!editingAvailable || saving || inFlight.current || activeStroke.current) return;
+    setPlayScene(structuredClone(doc.scene));
+  }
+
+  function finishPlaytest(openBlockout = false) {
+    setPlayScene(undefined);
+    if (openBlockout) setTarget("blockout");
+    playButton.current?.focus({ preventScroll: true });
+  }
 
   function chooseArtworkTool(tool: ArtworkTool) {
     if (inFlight.current || activeStroke.current) return;
@@ -702,6 +717,18 @@ export function SceneDesk({
           {saving ? "Saving…" : sceneDraft ? "Draft" : "Saved"}
         </span>
         <div className="scene-command-actions">
+          {canEditOverrides && (
+            <button
+              type="button"
+              ref={playButton}
+              aria-haspopup="dialog"
+              disabled={saving}
+              onClick={startPlaytest}
+            >
+              <Play size={14} aria-hidden="true" />
+              Play
+            </button>
+          )}
           <button
             type="button"
             data-history="undo"
@@ -745,6 +772,14 @@ export function SceneDesk({
           </button>
         </div>
       </div>
+      {playScene && (
+        <ScenePlaytest
+          scene={playScene}
+          editingAvailable={editingAvailable}
+          close={finishPlaytest}
+          canOpenBlockout={target !== "blockout"}
+        />
+      )}
       <div className="scene-options">
         <fieldset className="scene-target" aria-label="Editing target">
           {sceneModes.map(({ id, label }) => (

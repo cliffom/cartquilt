@@ -7874,3 +7874,250 @@ test("keeps artwork comparison inside the scene pane at 1024 px with duplicate l
     expect(fits, `${node} should fit inside the scene pane`).toBe(true);
   expect(await snapshot(page)).toEqual(external);
 });
+
+test("plays an unsaved Sluice Walk wall, returns to the same editing context, and undoes it", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openWorld(
+    page,
+    workspace,
+    ({ scenes: [scene] }) => {
+      scene.tileLayers = [
+        {
+          id: "ground",
+          name: "Ground",
+          tiles: [{ tile: "floor", x: 1, y: 7, width: 3, height: 3 }],
+        },
+      ];
+      scene.actors = [
+        {
+          id: "crate",
+          name: "Crate",
+          sprite: "starter:courier",
+          x: 40,
+          y: 64,
+          width: 8,
+          height: 8,
+          footprint: { x: 0, y: 0, width: 8, height: 8 },
+        },
+      ];
+    },
+    "lockkeepers-crossing",
+  );
+  const before = await snapshot(page);
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  const editorURL = page.url();
+  const play = sceneCommands(page).getByRole("button", { name: "Play", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Playtest Sluice Walk" });
+  const player = dialog.getByRole("img", { name: "Player" });
+  const view = page.locator(".blockout-viewport");
+  const playView = dialog.getByRole("region", { name: "Playtest view" });
+  const zoom = page.getByRole("group", { name: "Scene view controls" }).locator(".zoom-level");
+  const camera = () => view.evaluate((node) => [node.scrollLeft, node.scrollTop]);
+  const collision = page.getByLabel("Cell collision");
+  const tool = page.locator(".scene-blockout-action");
+  const undo = sceneCommands(page).getByRole("button", { name: "Undo", exact: true });
+  const pause = dialog.getByRole("button", { name: "Pause", exact: true });
+  const resume = dialog.getByRole("button", { name: "Resume", exact: true });
+  const restart = dialog.getByRole("button", { name: "Restart", exact: true });
+  const exit = dialog.getByRole("button", { name: "Return to editor", exact: true });
+  const inspect = async (x, y) => {
+    const point = await tilePoint(page, x, y);
+    await page.mouse.move(point.x, point.y);
+    return point;
+  };
+  const moveRightTo = async (x, key) => {
+    await page.keyboard.down(key);
+    await expect(player).toHaveCSS("--player-x", String(x));
+    // Wait for more simulation frames at the edge.
+    await page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          let frames = 6;
+          function next() {
+            if (--frames === 0) resolve();
+            else requestAnimationFrame(next);
+          }
+          requestAnimationFrame(next);
+        }),
+    );
+    await page.keyboard.up(key);
+    await expect(player).toHaveCSS("--player-x", String(x));
+  };
+
+  await page.getByRole("button", { name: "Collision overlay", exact: true }).click();
+  await page.getByRole("button", { name: "Zoom in", exact: true }).click();
+  const viewportBounds = await view.boundingBox();
+  const panStart = { x: viewportBounds.x + 200, y: viewportBounds.y + 200 };
+  await page.mouse.move(panStart.x, panStart.y);
+  await page.mouse.down({ button: "middle" });
+  await page.mouse.move(panStart.x - 45, panStart.y - 64, { steps: 3 });
+  await page.mouse.up({ button: "middle" });
+  const cameraBefore = await camera();
+  expect(cameraBefore[0]).toBeGreaterThan(0);
+  expect(cameraBefore[1]).toBeGreaterThan(0);
+  const scale = await zoom.textContent();
+  await stroke(page, 4, 7, 4, 9);
+  await page.mouse.up();
+  await inspect(4, 8);
+  await expect(collision).toContainText("Tile 4, 8 · Blocked · Terrain");
+  await expect(undo).toBeEnabled();
+
+  await play.press("Enter");
+  await expect(playView).toBeFocused();
+  await expect(player).toHaveCSS("--player-x", "16");
+  await expect(player).toHaveCSS("--player-y", "64");
+  await expect(dialog.locator('[data-tile="floor"]')).toHaveCSS("image-rendering", "pixelated");
+  await expect(dialog.locator('[data-actor="crate"]')).toHaveCSS("image-rendering", "pixelated");
+  await moveRightTo(24, "ArrowRight");
+  await pause.press("Enter");
+  await expect(resume).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await expect(player).toHaveCSS("--player-y", "64");
+  await resume.press("Enter");
+  await page.keyboard.press("s");
+  await expect(player).toHaveCSS("--player-y", "65");
+  await restart.press("Enter");
+  await expect(playView).toBeFocused();
+  await expect(player).toHaveCSS("--player-x", "16");
+  await expect(player).toHaveCSS("--player-y", "64");
+  await moveRightTo(24, "d");
+  expect(await snapshot(page)).toEqual(before);
+
+  await exit.press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(play).toBeFocused();
+  await expect(page).toHaveURL(editorURL);
+  await expect(page.getByRole("button", { name: "Blockout", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(zoom).toHaveText(scale);
+  expect(await camera()).toEqual(cameraBefore);
+  await expect(tool).toHaveText("Paint · Blocked / solid ground");
+  await page.keyboard.press("Control+z");
+  await expect(undo).toBeDisabled();
+  for (const y of [7, 8, 9]) {
+    await inspect(4, y);
+    await expect(collision).toContainText(`Tile 4, ${y} · Open`);
+  }
+
+  await sceneCommands(page).getByRole("button", { name: "Redo", exact: true }).click();
+  await page.getByLabel("Brush action", { exact: true }).selectOption({ label: "Force open" });
+  const point = await inspect(4, 8);
+  await page.mouse.click(point.x, point.y);
+  await expect(collision).toContainText("Open · Override · Force open Underlying · Terrain");
+  await inspect(5, 8);
+  await expect(collision).toContainText("Blocked Actor · Crate");
+
+  await page.getByRole("button", { name: "Artwork", exact: true }).click();
+  await artworkTile(page, "rug").click();
+  const rug = await tilePoint(page, 2, 10);
+  await page.mouse.click(rug.x, rug.y);
+  await expect(page.getByText("Unsaved artwork", { exact: true })).toBeVisible();
+  await play.press("Enter");
+  await expect(dialog.locator('[data-tile="rug"]')).toBeVisible();
+  await moveRightTo(32, "ArrowRight");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(play).toBeFocused();
+  await expect(page.getByRole("button", { name: "Artwork", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+
+  await page.getByRole("button", { name: "Sprites", exact: true }).click();
+  await projectSprite(page, "starter:courier").click();
+  const staged = await tilePoint(page, 3, 8);
+  await page.mouse.click(staged.x, staged.y);
+  const savePlacement = sceneCommands(page).getByRole("button", { name: "Save placement" });
+  await expect(savePlacement).toBeEnabled();
+  await play.click();
+  await expect(dialog.locator("[data-actor]")).toHaveCount(1);
+  await moveRightTo(32, "ArrowRight");
+  await exit.click();
+  await expect(play).toBeFocused();
+  await expect(savePlacement).toBeEnabled();
+  await expect(page.getByText("Sprite preview at (24, 64) px")).toBeVisible();
+  expect(await snapshot(page)).toEqual(before);
+});
+
+test.describe("touch playtest", () => {
+  test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true });
+
+  test("plays and returns from Sluice Walk at the minimum Scene size", async ({
+    page,
+    workspace,
+  }) => {
+    await openWorld(page, workspace, undefined, "lockkeepers-crossing");
+    const before = await snapshot(page);
+    await page.getByRole("button", { name: "Open scene", exact: true }).tap();
+    const play = sceneCommands(page).getByRole("button", { name: "Play", exact: true });
+    const dialog = page.getByRole("dialog", { name: "Playtest Sluice Walk" });
+    const player = dialog.getByRole("img", { name: "Player" });
+    const exit = dialog.getByRole("button", { name: "Return to editor", exact: true });
+    const point = await tilePoint(page, 4, 8);
+    await page.touchscreen.tap(point.x, point.y);
+    await play.tap();
+    await expect(player).toHaveCSS("--player-x", "16");
+    await expect(dialog).toBeInViewport({ ratio: 1 });
+    await expect(dialog.getByRole("button", { name: "Restart" })).toBeInViewport({ ratio: 1 });
+    const move = await dialog.getByRole("button", { name: "Move right" }).boundingBox();
+    const client = await page.context().newCDPSession(page);
+    await client.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x: move.x + move.width / 2, y: move.y + move.height / 2 }],
+    });
+    await expect(player).toHaveCSS("--player-x", "24");
+    await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await client.detach();
+    await dialog.getByRole("button", { name: "Pause", exact: true }).tap();
+    await expect(dialog.getByRole("button", { name: "Resume", exact: true })).toBeVisible();
+    await dialog.getByRole("button", { name: "Restart", exact: true }).tap();
+    await expect(player).toHaveCSS("--player-x", "16");
+    await dialog.getByRole("button", { name: "Move down" }).tap();
+    await expect(player).toHaveCSS("--player-y", "65");
+    await exit.tap();
+    await expect(dialog).toBeHidden();
+    await expect(play).toBeFocused();
+    await sceneCommands(page).getByRole("button", { name: "Undo", exact: true }).tap();
+    await expect(
+      sceneCommands(page).getByRole("button", { name: "Redo", exact: true }),
+    ).toBeEnabled();
+    expect(await snapshot(page)).toEqual(before);
+  });
+});
+
+test("offers Blockout recovery when a top-down scene lacks a spawn", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(
+    page,
+    workspace,
+    ({ scenes: [scene] }) => {
+      scene.blockout.elements = [];
+    },
+    "lockkeepers-crossing",
+  );
+  const before = await snapshot(page);
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  await page.getByRole("button", { name: "Artwork", exact: true }).click();
+  const play = sceneCommands(page).getByRole("button", { name: "Play", exact: true });
+  await play.click();
+  const dialog = page.getByRole("dialog", { name: "Playtest Sluice Walk" });
+  await expect(dialog.getByRole("alert")).toContainText(
+    "Markers and guides and add a Player spawn",
+  );
+  await dialog.getByRole("button", { name: "Open Blockout", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(play).toBeFocused();
+  await expect(page.getByRole("button", { name: "Blockout", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.getByText("Markers and guides", { exact: true })).toBeVisible();
+  expect(await snapshot(page)).toEqual(before);
+});

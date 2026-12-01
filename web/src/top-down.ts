@@ -20,9 +20,7 @@ export function startTopDown(
     );
   const spawn = scene.blockout.elements.find((element) => element.kind === "player-spawn");
   if (!spawn)
-    throw Error(
-      "In Blockout, choose the Player spawn brush and click a tile to set your starting position.",
-    );
+    throw Error("In Blockout, open Markers and guides and add a Player spawn on an open tile.");
 
   const blockerAt = resolveTopDownCollision(
     scene.width,
