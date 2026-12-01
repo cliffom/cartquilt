@@ -135,8 +135,8 @@ export function SceneDesk({
   const [importStatus, setImportStatus] = useState("");
   const [assetError, setAssetError] = useState("");
   const [tile, setTile] = useState("");
-  const [spriteId, setSpriteId] = useState("");
-  const [placement, setPlacement] = useState<{ point: Point; actorId: string }>();
+  const placement = doc.stagedSprite;
+  const [spriteId, setSpriteId] = useState(placement?.spriteId ?? "");
   const [reviewActorSave, setReviewActorSave] = useState(false);
   const [blockedHistory, setBlockedHistory] = useState<{
     direction: HistoryDirection;
@@ -337,20 +337,20 @@ export function SceneDesk({
     const pending = doc.pendingSpritePlacement(
       ({ sprite: id, area }) => id === sprite.id && area.x === point.x && area.y === point.y,
     );
-    setPlacement((current) =>
-      current?.point.x === point.x && current.point.y === point.y
-        ? current
-        : {
-            point,
-            actorId: pending?.actorId ?? `actor-${crypto.randomUUID().replaceAll("-", "")}`,
-          },
-    );
+    if (placement?.point.x === point.x && placement.point.y === point.y) return;
+    doc.stagedSprite = {
+      spriteId: sprite.id,
+      point,
+      actorId: pending?.actorId ?? `actor-${crypto.randomUUID().replaceAll("-", "")}`,
+    };
+    changed();
   }
   function cancelPlacement() {
     if (inFlight.current) return;
-    setPlacement(undefined);
+    doc.stagedSprite = undefined;
     setError("");
     setReviewActorSave(false);
+    changed();
   }
   async function changeActor(
     edit: ActorHistoryEdit | ActorGeometryEdit,
@@ -366,8 +366,8 @@ export function SceneDesk({
           ? await saveActorGeometry(workspace, sceneId, edit, direction)
           : await saveSceneActorEdit(workspace, sceneId, edit, direction);
       setSaved("sprites");
-      if (edit.op === "place-sprite")
-        setPlacement((current) => (current?.actorId === edit.actorId ? undefined : current));
+      if (edit.op === "place-sprite" && doc.stagedSprite?.actorId === edit.actorId)
+        doc.stagedSprite = undefined;
       if (outcome === "placement-changed")
         setError("This sprite was saved and then changed on disk. Its saved actor was kept.");
       setReviewActorSave(false);
@@ -378,9 +378,12 @@ export function SceneDesk({
       if (
         edit.op === "place-sprite" &&
         direction === "undo" &&
+        doc.stagedSprite?.actorId === edit.actorId &&
         !doc.pendingSpritePlacement(({ actorId }) => actorId === edit.actorId)
-      )
-        setPlacement((current) => (current?.actorId === edit.actorId ? undefined : current));
+      ) {
+        doc.stagedSprite = undefined;
+        changed();
+      }
       if (err instanceof ActorHistoryConflict && direction) {
         // Recovering an unconfirmed removal can replace the pending entry with its inverse.
         const current = doc.artworkHistory(direction);
@@ -402,8 +405,8 @@ export function SceneDesk({
     if (inFlight.current || activeStroke.current || !doc.skipActorHistory(direction, edit)) return;
     setBlockedHistory(undefined);
     setError("");
-    if (edit.op === "place-sprite")
-      setPlacement((current) => (current?.actorId === edit.actorId ? undefined : current));
+    if (edit.op === "place-sprite" && doc.stagedSprite?.actorId === edit.actorId)
+      doc.stagedSprite = undefined;
     changed();
     requestAnimationFrame(() => {
       const toolbar = historyToolbar.current;
@@ -533,7 +536,7 @@ export function SceneDesk({
   const sceneDraft = [
     doc.hasLayerChanges("blockout") && "blockout",
     doc.hasLayerChanges("tileLayers") && "artwork",
-    spritePreview && "sprite placement",
+    placement && "sprite placement",
   ]
     .filter(Boolean)
     .join(", ");

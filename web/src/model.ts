@@ -336,6 +336,7 @@ export class SceneDocument {
   private nextHistoryOrder = 0;
   private group?: symbol;
   private restoringBlockout = false;
+  stagedSprite?: { spriteId: string; point: Point; actorId: string };
   pendingLayers: Partial<Record<SceneLayer, LayerSubmission>> = {};
   pendingActorHistory = new WeakMap<ActorHistoryEdit | ActorGeometryEdit, ActorHistoryWrite>();
   pendingActorRemovals = new Map<string, Extract<ActorHistoryEdit, { op: "remove-actor" }>>();

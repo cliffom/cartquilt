@@ -563,6 +563,7 @@ test.describe("landscape tablet scene editing", () => {
     await openWorld(page, workspace, undefined, "lockkeepers-crossing");
     await page.getByRole("button", { name: "Open scene" }).tap();
     const client = await context.newCDPSession(page);
+    const coordinates = page.locator(".scene-coordinates");
     async function touchStroke(fromX, toX, y) {
       for (let x = fromX; x <= toX; x++) {
         const point = await tilePoint(page, x, y);
@@ -570,8 +571,10 @@ test.describe("landscape tablet scene editing", () => {
           type: x === fromX ? "touchStart" : "touchMove",
           touchPoints: [point],
         });
+        await expect(coordinates).toHaveText(`Tile ${x}, ${y}`);
       }
       await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await expect(coordinates).toBeEmpty();
     }
     const modes = page.getByRole("group", { name: "Editing target" });
     const editor = page.locator(".scene-desk");
@@ -580,11 +583,19 @@ test.describe("landscape tablet scene editing", () => {
     await touchStroke(2, 4, 3);
     const paintedPixel = await sceneCellPixel(page, 3, 3);
     expect(paintedPixel).not.toEqual(initialPixel);
-    await tools.getByRole("button", { name: "Eraser", exact: true }).tap();
+    const eraser = tools.getByRole("button", { name: "Eraser", exact: true });
+    await eraser.tap();
+    await expect(eraser).toHaveAttribute("aria-pressed", "true");
     await touchStroke(2, 4, 3);
-    expect(await sceneCellPixel(page, 3, 3)).not.toEqual(paintedPixel);
+    for (const x of [2, 3, 4]) await expect.poll(() => blockoutPixel(page, x, 3)).toBe(0);
     await page.getByRole("button", { name: "Save blockout" }).tap();
     await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+    const { terrain } = (await snapshot(page)).project.scenes[0].blockout;
+    expect(
+      terrain.filter(
+        ({ x, y, width, height }) => x <= 4 && x + width > 2 && y <= 3 && y + height > 3,
+      ),
+    ).toEqual([]);
 
     const position = await tilePoint(page, 3, 3);
     await modes.getByRole("button", { name: "Sprites", exact: true }).tap();
@@ -722,6 +733,82 @@ test.describe("landscape tablet scene editing", () => {
     expect(await snapshot(page)).toEqual(baseline);
   });
 
+  test("keeps Sluice Walk’s staged Courier through navigation and retargets the next click", async ({
+    page,
+    workspace,
+  }) => {
+    await openWorld(page, workspace, undefined, "lockkeepers-crossing");
+    await page.getByRole("button", { name: "New scene", exact: true }).click();
+    const create = page.getByRole("dialog", { name: "New scene", exact: true });
+    await create.getByLabel("Scene name").fill("Pump House");
+    await save(create, "Create scene");
+    await page.locator(".world-sidebar").getByRole("button", { name: "Sluice Walk" }).tap();
+    const open = page.getByRole("button", { name: "Open scene", exact: true });
+    await open.tap();
+    await page.getByRole("button", { name: "Sprites", exact: true }).tap();
+    const courier = page.getByRole("button", { name: "Courier", exact: true });
+    await courier.tap();
+
+    const coords = page.locator(".scene-coordinates");
+    const preview = page.locator(".scene-sprite-preview");
+    const candidate = page.locator(".scene-sprite-candidate");
+    const savedBefore = await snapshot(page);
+    const first = await tilePoint(page, 5, 4);
+    await page.touchscreen.tap(first.x, first.y);
+    await expect(page.getByText("Sprite preview at (40, 32) px")).toBeVisible();
+    const stagedBounds = await preview.boundingBox();
+    const next = await tilePoint(page, 8, 6);
+    await page.mouse.move(next.x, next.y);
+    await expect(coords).toHaveText("Tile 8, 6");
+    await expect(candidate).toBeVisible();
+    expect(await preview.boundingBox()).toEqual(stagedBounds);
+    await page.mouse.click(next.x, next.y);
+    await expect(page.getByText("Sprite preview at (64, 48) px")).toBeVisible();
+    await expect(candidate).toHaveCount(0);
+
+    const edge = await tilePoint(page, 19, 17);
+    await page.mouse.move(edge.x, edge.y);
+    await expect(coords).toHaveText("Tile 19, 17 · Sprite won’t fit");
+    await expect(candidate).toHaveCount(0);
+    await page.mouse.click(edge.x, edge.y);
+    await expect(
+      page.getByText("The sprite needs room for its full image inside the scene."),
+    ).toBeVisible();
+    await expect(preview).toBeVisible();
+
+    await page.getByRole("button", { name: "World map", exact: true }).tap();
+    await expect(open).toBeVisible();
+    await page.evaluate(() => history.back());
+    await expect(page.getByText("Sprite preview at (64, 48) px")).toBeVisible();
+    await expect(courier).toHaveAttribute("aria-pressed", "true");
+    await switchScene(page, "Pump House");
+    await expect(sceneCommands(page).getByRole("heading", { name: "Pump House" })).toBeVisible();
+    await expect(preview).toHaveCount(0);
+    await switchScene(page, "Sluice Walk");
+    await expect(page.getByText("Sprite preview at (64, 48) px")).toBeVisible();
+    expect(await snapshot(page)).toEqual(savedBefore);
+
+    const url = page.url();
+    const prompt = page.waitForEvent("dialog");
+    await page.evaluate(() => window.setTimeout(() => location.reload(), 0));
+    const warning = await prompt;
+    expect(warning.type()).toBe("beforeunload");
+    await warning.dismiss();
+    await expect(page).toHaveURL(url);
+    await expect(page.getByText("Sprite preview at (64, 48) px")).toBeVisible();
+
+    await page.getByRole("button", { name: "Save placement", exact: true }).tap();
+    await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+    const saved = (await snapshot(page)).project.scenes.find(({ name }) => name === "Sluice Walk");
+    expect(saved.actors.at(-1)).toMatchObject({ sprite: "starter:courier", x: 64, y: 48 });
+    await page.reload();
+    await expect(page.getByLabel("Sprite canvas", { exact: true })).toBeVisible();
+    await expect(
+      page.locator(`.scene-desk [data-actor="${saved.actors.at(-1).id}"]`),
+    ).toBeVisible();
+    await expect(preview).toHaveCount(0);
+  });
+
   test("previews, positions, and saves Courier over artwork", async ({
     page,
     workspace,
@@ -792,8 +879,9 @@ test.describe("landscape tablet scene editing", () => {
     const stagedAnchor = await anchor.boundingBox();
     const otherTile = await tilePoint(page, 10, 6);
     await page.mouse.move(otherTile.x, otherTile.y);
-    await expect(coordinates).toHaveText("Tile 7, 6");
-    expect(await anchor.boundingBox()).toEqual(stagedAnchor);
+    await expect(coordinates).toHaveText("Tile 10, 6");
+    await expect(candidate).toBeVisible();
+    expect((await anchor.boundingBox()).x).toBeGreaterThan(stagedAnchor.x);
     expect(await preview.boundingBox()).toEqual(initialPreview);
     expect(await tileEdge(canvas, 6, 4)).not.toEqual(cursorColor);
     await page.mouse.move(4, 4);
@@ -824,7 +912,7 @@ test.describe("landscape tablet scene editing", () => {
     expect(await snapshot(page)).toEqual(before);
     await canvas.press("Enter");
     await page.mouse.move(otherTile.x, otherTile.y);
-    await expect(coordinates).toHaveText("Tile 8, 6");
+    await expect(coordinates).toHaveText("Tile 10, 6");
     expect(await preview.boundingBox()).toEqual(adjustedPreview);
     await savePlacement.hover();
     await expect(coordinates).toBeEmpty();

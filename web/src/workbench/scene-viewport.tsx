@@ -226,8 +226,8 @@ export function SceneViewport({
         preview,
         offset,
         zoom,
-        cursorCell !== undefined && (keyboardTarget || !spriteImage)
-          ? { cell: cursorCell, keyboard: keyboardTarget }
+        cursorCell !== undefined && (keyboardTarget || !spriteAnchor)
+          ? { cell: cursorCell, keyboard: keyboardTarget, blocked: spriteBlocked }
           : undefined,
         target === "sprites" ? "tileLayers" : target,
         images.current,
@@ -362,22 +362,27 @@ export function SceneViewport({
   }
   const keyboardOrigin = rememberedCell ?? (placeSprite ? pointerCell : undefined) ?? 0;
   const cursorCell = keyboardTarget ? rememberedCell : pointerCell;
-  const inspectedCell =
-    !keyboardTarget && pointerCell !== undefined && spritePreview
-      ? spritePreview.point.y * scene.width + spritePreview.point.x
-      : cursorCell;
-  const inspected = inspectedCell === undefined ? undefined : point(inspectedCell);
-  const spriteImage =
-    spritePreview ??
-    (selectedSprite && inspected && fitsScene(selectedSprite, inspected, scene)
+  const inspected = cursorCell === undefined ? undefined : point(cursorCell);
+  const spriteFits = selectedSprite && inspected && fitsScene(selectedSprite, inspected, scene);
+  const spriteBlocked = !!(selectedSprite && inspected && !spriteFits);
+  const spriteCandidate =
+    spriteFits && (spritePreview?.point.x !== inspected.x || spritePreview.point.y !== inspected.y)
       ? { asset: selectedSprite, point: inspected }
-      : undefined);
-  const spriteAnchor = keyboardTarget ? undefined : spriteImage?.point;
+      : undefined;
+  const spriteAnchor = keyboardTarget
+    ? undefined
+    : inspected
+      ? spriteFits
+        ? inspected
+        : undefined
+      : spritePreview?.point;
   const exit = inspected
     ? exits.find((link) => containsTile(link.exit, inspected.x, inspected.y))
     : undefined;
   const exitDetail = exit ? `${exit.exit.name} → ${exit.target.name} · ${exit.entrance.name}` : "";
-  const coordinates = inspected ? `Tile ${inspected.x}, ${inspected.y}` : "";
+  const coordinates = inspected
+    ? `Tile ${inspected.x}, ${inspected.y}${spriteBlocked ? " · Sprite won’t fit" : ""}`
+    : "";
   const blocker = inspected && collisionAt?.(inspected.x, inspected.y);
   const sources = [
     blocker?.terrain && `Terrain · ${terrainKinds[blocker.terrain]}`,
@@ -523,7 +528,7 @@ export function SceneViewport({
                 } else selectArea(tileArea(point(anchor), point(rememberedCell)));
               } else if (e.key === "Enter" && !disabled && (brush || activateTile)) {
                 e.preventDefault();
-                const cell = placeSprite ? (inspectedCell ?? rememberedCell) : rememberedCell;
+                const cell = placeSprite ? (cursorCell ?? rememberedCell) : rememberedCell;
                 if (cell === undefined) return;
                 showKeyboardCell(cell);
                 if (brush) commit({ cells: new Set([cell]), brush });
@@ -610,18 +615,25 @@ export function SceneViewport({
               <SceneImage scene={overlay} content="overlay" showTerrain={false} />
             </div>
           )}
-          {spriteImage && (
-            <img
-              className={`scene-sprite-image ${spritePreview ? "scene-sprite-preview" : "scene-sprite-candidate"}`}
-              src={artworkImage("sprite", spriteImage.asset.id)}
-              alt=""
-              style={{
-                left: spriteImage.point.x * tile,
-                top: spriteImage.point.y * tile,
-                width: spriteImage.asset.width * zoom,
-                height: spriteImage.asset.height * zoom,
-              }}
-            />
+          {[
+            { sprite: spritePreview, kind: "preview" },
+            { sprite: spriteCandidate, kind: "candidate" },
+          ].map(
+            ({ sprite, kind }) =>
+              sprite && (
+                <img
+                  key={kind}
+                  className={`scene-sprite-image scene-sprite-${kind}`}
+                  src={artworkImage("sprite", sprite.asset.id)}
+                  alt=""
+                  style={{
+                    left: sprite.point.x * tile,
+                    top: sprite.point.y * tile,
+                    width: sprite.asset.width * zoom,
+                    height: sprite.asset.height * zoom,
+                  }}
+                />
+              ),
           )}
           {spriteAnchor && (
             <span

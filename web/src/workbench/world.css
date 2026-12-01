@@ -146,7 +146,7 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   outline-offset: 2px;
 }
 .world-desk {
-  grid-template-columns: minmax(160px, 15%) minmax(0, 1fr) clamp(226px, 21vw, 302px);
+  grid-template-columns: minmax(160px, 15%) minmax(0, 1fr) clamp(250px, 21vw, 302px);
   color: var(--editor-text);
 }
 .world-desk :is(button, summary):focus-visible {

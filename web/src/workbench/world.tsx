@@ -129,7 +129,8 @@ export function WorldWorkbench() {
   const busy = savingScene || !!pendingMove;
   const hasDraft =
     w &&
-    (w.detachedBlockouts.size > 0 || [...w.documents.values()].some((doc) => doc.hasSceneDraft));
+    (w.detachedBlockouts.size > 0 ||
+      [...w.documents.values()].some((doc) => doc.hasSceneDraft || doc.stagedSprite));
   const sceneHeading = useRef<HTMLHeadingElement>(null);
   const activeStroke = useRef(false);
   const workbench = useRef<HTMLDivElement>(null);
