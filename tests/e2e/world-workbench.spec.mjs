@@ -282,7 +282,8 @@ test("creates a destination and follows the first World connection", async ({
   await page.keyboard.press("ArrowDown");
   await expect(entrance.getByLabel("X (tiles)")).toHaveValue("4");
   await expect(entrance.getByLabel("Y (tiles)")).toHaveValue("5");
-  await expectConnectionMarker(entrance, arrival, 4, 5);
+  await expect(entrance.getByLabel("Selected tile")).toHaveText("Tile 4, 5");
+  await expectConnectionMarker(arrival, 4, 5);
   await save(entrance, "Save entrance & place exit");
   const exit = page.getByRole("dialog", { name: "Add exit" });
   await expectEditingFormAutofillDisabled(exit);
@@ -306,19 +307,42 @@ test("creates a destination and follows the first World connection", async ({
   await exit.getByLabel("Name", { exact: true }).fill("To Pump House");
   const departure = exit.getByRole("button", { name: "Sluice Walk tile grid" });
   await expect(departure.locator(".blockout-terrain").first()).toBeVisible();
-  await clickConnectionTile(departure, 17, 6);
-  await expect(exit.getByLabel("X (tiles)")).toHaveValue("17");
-  await expect(exit.getByLabel("Y (tiles)")).toHaveValue("6");
+  await clickConnectionTile(departure, 17, 16);
   const exitX = exit.getByLabel("X (tiles)");
-  await exitX.fill("20");
-  expect(await exitX.evaluate((input) => input.validity.rangeOverflow)).toBe(true);
-  await expect(departure.locator(".connection-tile-marker")).toHaveCount(0);
+  const exitY = exit.getByLabel("Y (tiles)");
+  const exitWidth = exit.getByLabel("Width (tiles)");
+  const exitHeight = exit.getByLabel("Height (tiles)");
+  const exitArea = exit.getByLabel("Selected exit area");
+  await expect(exitWidth).toHaveValue("1");
+  await expect(exitHeight).toHaveValue("1");
+  await expect(exitArea).toHaveText("(17, 16) · 1 × 1");
+  await exitWidth.fill("2");
+  await exitHeight.fill("2");
+  await expect(exitArea).toHaveText("(17, 16) · 2 × 2");
+  await expectConnectionMarker(departure, 17, 16, 2, 2);
+  await exitHeight.fill("1");
+  await exitY.fill("17");
+  await departure.press("ArrowRight");
+  await expect(exitX).toHaveValue("18");
+  await expect(exitY).toHaveValue("17");
+  await expect(exitWidth).toHaveValue("2");
+  await expect(exitHeight).toHaveValue("1");
+  await expect(exitArea).toHaveText("(18, 17) · 2 × 1");
+  await expectConnectionMarker(departure, 18, 17, 2, 1);
+  await clickConnectionTile(departure, 19, 17);
+  await expect(exitX).toHaveValue("19");
+  await expect(exitArea).toHaveText("Exit area out of bounds");
+  expect(await exitWidth.evaluate((input) => input.validity.rangeOverflow)).toBe(true);
+  await expect(departure.locator(".connection-tile-marker")).toHaveAttribute(
+    "data-invalid",
+    "true",
+  );
   await exit.getByRole("button", { name: "Create exit", exact: true }).click();
   await expect(exit).toBeVisible();
   expect((await sceneRecords()).sluice.exits ?? []).toEqual([]);
   await exitX.fill("18");
-  await exit.getByLabel("Y (tiles)").fill("8");
-  await expectConnectionMarker(exit, departure, 18, 8);
+  await expect(exitArea).toHaveText("(18, 17) · 2 × 1");
+  await expectConnectionMarker(departure, 18, 17, 2, 1);
   await save(exit, "Create exit");
   await expect(card("Sluice Walk")).toHaveAttribute("aria-pressed", "true");
   await expect(button("Add exit")).toBeEnabled();
@@ -342,7 +366,9 @@ test("creates a destination and follows the first World connection", async ({
   expect(southDoor).toMatchObject({ name: "South door", x: 4, y: 5 });
   expect(sluice.exits[0]).toMatchObject({
     x: 18,
-    y: 8,
+    y: 17,
+    width: 2,
+    height: 1,
     destination: { sceneId: pump.id, entranceId: southDoor.id },
   });
 });
@@ -354,14 +380,15 @@ async function clickConnectionTile(grid, x, y) {
   });
 }
 
-async function expectConnectionMarker(dialog, grid, x, y) {
-  await expect(dialog.getByLabel("Selected tile")).toHaveText(`Tile ${x}, ${y}`);
+async function expectConnectionMarker(grid, x, y, width = 1, height = 1) {
   const [bounds, marker] = await Promise.all([
     grid.boundingBox(),
     grid.locator(".connection-tile-marker").boundingBox(),
   ]);
   expect(marker.x - bounds.x).toBeCloseTo((x * bounds.width) / 20, 1);
   expect(marker.y - bounds.y).toBeCloseTo((y * bounds.height) / 18, 1);
+  expect(marker.width).toBeCloseTo((width * bounds.width) / 20, 1);
+  expect(marker.height).toBeCloseTo((height * bounds.height) / 18, 1);
 }
 
 for (const cancelAt of ["entrance", "exit"]) {

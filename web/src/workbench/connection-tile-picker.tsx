@@ -2,7 +2,7 @@ import { useId, type CSSProperties } from "react";
 import type { Point, Scene } from "../model.js";
 import { SceneImage } from "./world-map.js";
 
-export type TileCoordinates = { x: string; y: string };
+export type TilePlacement = { x: string; y: string; width: string; height: string };
 
 const arrowSteps: Record<string, Point> = {
   ArrowLeft: { x: -1, y: 0 },
@@ -23,33 +23,52 @@ export function ConnectionTilePicker({
 }: {
   scene: Scene;
   kind: "entrance" | "exit";
-  coordinates: TileCoordinates;
-  onChange: (coordinates: TileCoordinates) => void;
+  coordinates: TilePlacement;
+  onChange: (coordinates: TilePlacement) => void;
 }) {
   const description = useId();
   const { width, height } = scene;
   const x = Number(coordinates.x);
   const y = Number(coordinates.y);
-  const valid =
-    coordinates.x !== "" &&
-    coordinates.y !== "" &&
-    Number.isInteger(x) &&
-    Number.isInteger(y) &&
-    x >= 0 &&
-    x < width &&
-    y >= 0 &&
-    y < height;
+  const exit = kind === "exit";
+  const areaWidth = exit ? Number(coordinates.width) : 1;
+  const areaHeight = exit ? Number(coordinates.height) : 1;
+  const inRange = (value: string, max: number) =>
+    value !== "" && Number.isInteger(Number(value)) && Number(value) >= 0 && Number(value) < max;
+  const validX = inRange(coordinates.x, width);
+  const validY = inRange(coordinates.y, height);
+  const validSize =
+    Number.isInteger(areaWidth) && Number.isInteger(areaHeight) && areaWidth > 0 && areaHeight > 0;
+  const valid = validX && validY && validSize && x + areaWidth <= width && y + areaHeight <= height;
+  const fields = [
+    { key: "x", label: "X", min: 0, max: width - 1 },
+    { key: "y", label: "Y", min: 0, max: height - 1 },
+  ] as const;
+  const dimensions = [
+    { key: "width", label: "Width", min: 1, max: validX ? width - x : width },
+    { key: "height", label: "Height", min: 1, max: validY ? height - y : height },
+  ] as const;
+  const selection = exit
+    ? valid
+      ? `(${x}, ${y}) · ${areaWidth} × ${areaHeight}`
+      : "Exit area out of bounds"
+    : valid
+      ? `Tile ${x}, ${y}`
+      : "Tile out of range";
 
   function choose(x: number, y: number) {
-    onChange({ x: String(clampTile(x, width)), y: String(clampTile(y, height)) });
+    onChange({ ...coordinates, x: String(clampTile(x, width)), y: String(clampTile(y, height)) });
   }
 
   return (
     <div className="connection-picker">
       <div className="connection-picker-heading">
-        <strong>{kind === "entrance" ? "Arrival tile" : "Departure tile"}</strong>
-        <output aria-label="Selected tile">
-          {valid ? `Tile ${x}, ${y}` : "Tile out of range"}
+        <strong>{exit ? "Exit area" : "Arrival tile"}</strong>
+        <output
+          aria-label={exit ? "Selected exit area" : "Selected tile"}
+          data-invalid={!valid || undefined}
+        >
+          {selection}
         </output>
       </div>
       <button
@@ -82,26 +101,31 @@ export function ConnectionTilePicker({
         }}
       >
         <SceneImage scene={scene} />
-        {valid && (
+        {validX && validY && validSize && (
           <span
             aria-hidden="true"
             className="connection-tile-marker"
-            style={{ left: `${(100 * x) / width}%`, top: `${(100 * y) / height}%` }}
+            data-invalid={!valid || undefined}
+            style={{
+              left: `${(100 * x) / width}%`,
+              top: `${(100 * y) / height}%`,
+              width: `${(100 * Math.min(areaWidth, width - x)) / width}%`,
+              height: `${(100 * Math.min(areaHeight, height - y)) / height}%`,
+            }}
           />
         )}
       </button>
-      <p id={description}>Click a tile or use the arrow keys.</p>
-      <div className="world-fields">
-        {(["x", "y"] as const).map((axis) => (
-          <label key={axis}>
-            {axis.toUpperCase()} (tiles)
+      <div className={exit ? "world-fields connection-area-fields" : "world-fields"}>
+        {(exit ? [...fields, ...dimensions] : fields).map(({ key, label, min, max }) => (
+          <label key={key}>
+            {label} (tiles)
             <input
               type="number"
-              name={axis}
-              value={coordinates[axis]}
-              onChange={(event) => onChange({ ...coordinates, [axis]: event.currentTarget.value })}
-              min={0}
-              max={(axis === "x" ? width : height) - 1}
+              name={key}
+              value={coordinates[key]}
+              onChange={(event) => onChange({ ...coordinates, [key]: event.currentTarget.value })}
+              min={min}
+              max={max}
               step={1}
               required
               data-1p-ignore=""
@@ -109,6 +133,11 @@ export function ConnectionTilePicker({
           </label>
         ))}
       </div>
+      <p id={description}>
+        {exit
+          ? "Click to set the top-left corner or use the arrow keys."
+          : "Click a tile or use the arrow keys."}
+      </p>
     </div>
   );
 }

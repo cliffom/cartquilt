@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { maxFootprintPixels, type Exit, type Point, type Scene, type Workspace } from "../model.js";
 import { gbcViewportTiles, maxSceneTilesPerAxis, pixelsPerTile } from "../project-constants.js";
-import { ConnectionTilePicker, type TileCoordinates } from "./connection-tile-picker.js";
+import { ConnectionTilePicker, type TilePlacement } from "./connection-tile-picker.js";
 import {
   loadWorld,
   removeSceneActor,
@@ -93,9 +93,11 @@ export function EditDialog({
   const nameField = connection ? "connection-label" : "scene-name";
   const alreadyCreated = creating && !!scene;
   const stored = savedFields(w, target);
-  const [coordinates, setCoordinates] = useState<TileCoordinates>(() => ({
+  const [coordinates, setCoordinates] = useState<TilePlacement>(() => ({
     x: String(stored?.x ?? 0),
     y: String(stored?.y ?? 0),
+    width: String(stored?.width ?? 1),
+    height: String(stored?.height ?? 1),
   }));
   const initialCoordinates = useRef(coordinates);
   const coordinatesChanged =
@@ -451,21 +453,21 @@ export function EditDialog({
               )}
             </div>
           )}
-          {(target.kind === "create" || target.kind === "exit") && (
+          {creating && (
             <div className="world-fields">
               {numeric(
                 "Width (tiles)",
                 "width",
-                stored?.width ?? (target.kind === "create" ? gbcViewportTiles.width : 1),
+                stored?.width ?? gbcViewportTiles.width,
                 1,
-                target.kind === "create" ? maxSceneTilesPerAxis : scene?.width,
+                maxSceneTilesPerAxis,
               )}
               {numeric(
                 "Height (tiles)",
                 "height",
-                stored?.height ?? (target.kind === "create" ? gbcViewportTiles.height : 1),
+                stored?.height ?? gbcViewportTiles.height,
                 1,
-                target.kind === "create" ? maxSceneTilesPerAxis : scene?.height,
+                maxSceneTilesPerAxis,
               )}
             </div>
           )}
