@@ -52,6 +52,8 @@ Choose **Play** from the Scene header to try the working scene, including unsave
 
 With a controller that the browser recognizes as a standard gamepad, use the D-pad or left stick to move in either playtest mode. The bottom face button maps to **A** by default. A gamepad identified as an 8BitDo SN30 Pro uses its printed A and B labels. The matching on-screen controls respond as you play.
 
+Choose **Record** to start a timed run at the spawn and **Stop recording** to keep it. **Replay** repeats those inputs and stops at the recorded duration. The timer measures simulation time, and connected top-down routes also show the time at arrival. To compare an artwork change, return to the editor, paint, then open Play again and choose **Replay**. The last recording stays available while you work in the same Scene desk.
+
 ### Import artwork
 
 In the Scene desk, choose **Import PNG artwork**. Use **PNG tilesheet** for 8×8 cells, **PNG sprite** for a single image, or **GBC Atlas pack** for a PNG and its matching v1 `.atlas.json`. The form reports validation errors and imported assets become available in the tile and sprite pickers. Cartquilt preserves atlas animation metadata for future workflows. Existing loose PNGs in `assets/tiles/` and `assets/sprites/` also appear in the pickers.
@@ -69,7 +71,7 @@ For local development, run `npm run dev` from the repository root and open [the 
 Keep project validation and persistence tests with their Go packages. Use TypeScript tests for decoder, workspace, and undo behavior. Use Playwright for workflows that need the browser and service together.
 
 - `npm run check` builds the editor and runs formatting, linting, Go tests, and TypeScript tests. Run `npm run test:go` or `npm run test:ts` for a narrower pass. The TypeScript suite uses Go to capture an actual HTTP response for the shared contract tests.
-- Run `npx playwright install chromium` once, then `npm run test:e2e` for browser flows. The suite starts Cartquilt on an available loopback port and uses disposable project folders. Pull request checks run `npm run check` and the browser suite. Failed browser traces are saved under `.local/playwright-results/` locally.
+- Run `npx playwright install chromium webkit` once, then `npm run test:e2e` for browser flows. The suite starts Cartquilt on an available loopback port and uses disposable project folders. Pull request checks run `npm run check` and the browser suite. Failed browser traces are saved under `.local/playwright-results/` locally.
 
 Air rebuilds and restarts Go on source changes behind the same Vite address. A successful Go rebuild leaves the page open. Reopen a project from **Recent projects** if refreshing after a rebuild invalidates its session URL. CSS updates in place, and TypeScript or HTML changes reload the page and clear tab-only edits.
 

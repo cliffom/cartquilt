@@ -2,24 +2,8 @@ import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import { unzipSync } from "fflate";
-import { expect, test } from "./fixtures.mjs";
+import { expect, openWorld, test } from "./fixtures.mjs";
 
-async function openWorld(page, workspace, prepareProject, example = "threadvale") {
-  const path = join(workspace.folder, example);
-  await cp(fileURLToPath(new URL(`../../examples/${example}`, import.meta.url)), path, {
-    recursive: true,
-  });
-  if (prepareProject) {
-    const manifest = join(path, "project.json");
-    const project = JSON.parse(await readFile(manifest, "utf8"));
-    prepareProject(project);
-    await writeFile(manifest, JSON.stringify(project));
-  }
-  await page.goto(`${workspace.origin}/`);
-  await page.getByLabel("Project folder or JSON file").fill(path);
-  await page.getByRole("button", { name: "Open project", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "World map", exact: true })).toBeVisible();
-}
 function projectURL(page) {
   const url = new URL(page.url());
   return new URL(url.pathname.match(/^\/projects\/[^/]+\//)?.[0] ?? "/", url);
@@ -8760,8 +8744,254 @@ test("clicking either resume control returns focus for a Space jump", async ({
   }
 });
 
+async function paintReplayArtwork(page, width, x, y) {
+  await page.getByRole("button", { name: "Return to editor", exact: true }).click();
+  await page.getByRole("button", { name: "Artwork", exact: true }).click();
+  await artworkTile(page, "rug").click();
+  const tile = await tilePoint(page, x, y, width);
+  await page.mouse.click(tile.x, tile.y);
+  await expect(sceneCommands(page).getByRole("button", { name: "Save artwork" })).toBeEnabled();
+}
+
+test("replays the same timed Sluice Walk exit after an artwork edit", async ({
+  page,
+  workspace,
+}) => {
+  await mockStandardGamepad(page);
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await openWorld(
+    page,
+    workspace,
+    ({ scenes }) => {
+      scenes[0].tileLayers = [{ id: "ground", name: "Ground", tiles: [] }];
+      scenes[0].exits = [
+        {
+          id: "exit-b",
+          name: "Exit B",
+          x: 5,
+          y: 8,
+          width: 1,
+          height: 1,
+          destination: { sceneId: "pump-house", entranceId: "entrance-a" },
+        },
+      ];
+      scenes.push({
+        id: "pump-house",
+        name: "Pump House",
+        width: 16,
+        height: 12,
+        world: { x: 30, y: -98 },
+        art: "",
+        actors: [],
+        entrances: [{ id: "entrance-a", name: "Entrance A", x: 4, y: 5 }],
+      });
+    },
+    "lockkeepers-crossing",
+  );
+  const saved = await snapshot(page);
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await button("Open scene").click();
+  await button("Play").click();
+  const sluice = page.getByRole("dialog", { name: "Playtest Sluice Walk" });
+  const pump = page.getByRole("dialog", { name: "Playtest Pump House" });
+  const timer = page.getByRole("timer", { name: "Elapsed playtest time" });
+  const arrival = pump.getByRole("timer", { name: "Arrival time" });
+  const expectArrival = async () => {
+    await expect(pump.getByRole("status")).toHaveText("Exit B → Pump House · Entrance A");
+    await expect(arrival).toHaveAttribute("data-ticks", "20");
+    await expect(arrival).toHaveText("0.33 s");
+    const player = pump.getByRole("img", { name: "Player" });
+    await expect(player).toHaveCSS("--player-x", "32");
+    await expect(player).toHaveCSS("--player-y", "40");
+  };
+
+  await expect(button("Replay")).toBeDisabled();
+  await button("Record").click();
+  await expect(timer).toHaveAttribute("data-ticks", "0");
+  await page.keyboard.down("ArrowRight");
+  await expectArrival();
+  await page.keyboard.up("ArrowRight");
+  await button("Stop recording").click();
+  const duration = await timer.getAttribute("data-ticks");
+  expect(Number(duration)).toBeGreaterThanOrEqual(20);
+  expect(await timer.textContent()).toBe(`${(Number(duration) / 60).toFixed(2)} s`);
+
+  await button("Replay").click();
+  await expectArrival();
+  await expect(pump.getByText("Replay complete", { exact: true })).toBeVisible();
+  await expect(timer).toHaveAttribute("data-ticks", duration);
+
+  await paintReplayArtwork(page, 20, 3, 8);
+  await button("Play").click();
+  await expect(sluice.locator('[data-tile="rug"]')).toBeVisible();
+  await button("Replay").click();
+  await expectArrival();
+  await expect(pump.getByText("Replay complete", { exact: true })).toBeVisible();
+  await expect(timer).toHaveAttribute("data-ticks", duration);
+  await button("Return to editor").click();
+  await expect(button("Play")).toBeFocused();
+  await expect(button("Save artwork")).toBeEnabled();
+  expect(await snapshot(page)).toEqual(saved);
+});
+
+test("replays the timed Forest Entryway jump with an artwork draft", async ({
+  page,
+  workspace,
+}) => {
+  await mockStandardGamepad(page);
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await openWorld(
+    page,
+    workspace,
+    ({ scenes: [scene] }) => {
+      scene.tileLayers = [{ id: "ground", name: "Ground", tiles: [] }];
+    },
+    "forest-path",
+  );
+  const saved = await snapshot(page);
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await button("Open scene").click();
+  await button("Play").click();
+  const dialog = page.getByRole("dialog", { name: "Playtest Forest Entryway" });
+  const player = dialog.getByRole("img", { name: "Player" });
+  const timer = dialog.getByRole("timer", { name: "Elapsed playtest time" });
+  await expectGbcControlsToFit(dialog, true);
+  await button("Record").click();
+  await expect(player).toHaveCSS("--player-y", "104");
+  await page.keyboard.press("Space");
+  await expect.poll(() => playtestPositionsAcrossFrames(player, "y")).toEqual([80]);
+  await button("Pause").click();
+  const duration = await timer.getAttribute("data-ticks");
+  const finishTime = await timer.textContent();
+  const pausedTicks = await timer.evaluate(async (node) => {
+    for (let frame = 0; frame < 8; frame++) await new Promise(requestAnimationFrame);
+    return node.dataset.ticks;
+  });
+  expect(pausedTicks).toBe(duration);
+  await button("Stop recording").click();
+
+  const expectReplay = async () => {
+    await button("Replay").click();
+    await expect(button("Move right")).toBeDisabled();
+    await expect(dialog.getByText("Replay complete", { exact: true })).toBeVisible();
+    await expect(timer).toHaveAttribute("data-ticks", duration);
+    await expect(timer).toHaveText(finishTime);
+    await expect(player).toHaveCSS("--player-x", "40");
+    await expect(player).toHaveCSS("--player-y", "80");
+  };
+  await expectReplay();
+
+  await paintReplayArtwork(page, 24, 5, 11);
+  await button("Play").click();
+  await expect(dialog.locator('[data-tile="rug"]')).toBeVisible();
+  await expectReplay();
+  await button("Return to editor").click();
+  await expect(button("Save artwork")).toBeEnabled();
+  expect(await snapshot(page)).toEqual(saved);
+});
+
+test("gameplay keys leave the modal scroll position alone during replay", async ({
+  page,
+  workspace,
+}) => {
+  await mockStandardGamepad(page);
+  await page.setViewportSize({ width: 1024, height: 510 });
+  await openWorld(page, workspace, undefined, "forest-path");
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  await sceneCommands(page).getByRole("button", { name: "Play", exact: true }).press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Playtest Forest Entryway" });
+  const timer = dialog.getByRole("timer", { name: "Elapsed playtest time" });
+  const button = (name) => dialog.getByRole("button", { name, exact: true });
+  await button("Record").click();
+  await expect.poll(async () => Number(await timer.getAttribute("data-ticks"))).toBeGreaterThan(90);
+  await button("Stop recording").click();
+  await button("Replay").click();
+  await expect(dialog.getByRole("region", { name: "Playtest view" })).toBeFocused();
+  const bottom = await dialog.evaluate((node) => node.scrollHeight - node.clientHeight);
+  expect(bottom).toBeGreaterThan(0);
+
+  for (const [key, top] of [
+    ["Space", 0],
+    ["ArrowUp", bottom],
+  ]) {
+    await dialog.evaluate((node, top) => {
+      node.scrollTop = top;
+    }, top);
+    await page.keyboard.press(key);
+    const offsets = await dialog.evaluate(async (node) => {
+      const offsets = new Set();
+      for (let frame = 0; frame < 12; frame++) {
+        await new Promise(requestAnimationFrame);
+        offsets.add(node.scrollTop);
+      }
+      return [...offsets];
+    });
+    expect(offsets).toEqual([top]);
+  }
+  await expect(dialog.getByText("Replaying", { exact: true })).toBeVisible();
+});
+
+async function playtestTouches(page, dialog) {
+  const client = await page.context().newCDPSession(page);
+  return {
+    touch: (type, touchPoints) => client.send("Input.dispatchTouchEvent", { type, touchPoints }),
+    center: async (name, id) => {
+      const { x, y, width, height } = await dialog
+        .getByRole("button", { name, exact: true })
+        .boundingBox();
+      return { id, x: x + width / 2, y: y + height / 2 };
+    },
+    detach: () => client.detach(),
+  };
+}
+
 test.describe("simultaneous platformer touch controls", () => {
   test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true });
+
+  test("a second finger stops and saves a recording while Right is held", async ({
+    page,
+    workspace,
+  }) => {
+    await mockStandardGamepad(page);
+    await openWorld(page, workspace, undefined, "forest-path");
+    await page.getByRole("button", { name: "Open scene", exact: true }).tap();
+    await sceneCommands(page).getByRole("button", { name: "Play", exact: true }).tap();
+    const dialog = page.getByRole("dialog", { name: "Playtest Forest Entryway" });
+    const player = dialog.getByRole("img", { name: "Player" });
+    const timer = dialog.getByRole("timer", { name: "Elapsed playtest time" });
+    const button = (name) => dialog.getByRole("button", { name, exact: true });
+    await button("Record").tap();
+    const { touch, center, detach } = await playtestTouches(page, dialog);
+    const right = await center("Move right", 1);
+    const stop = await center("Stop recording", 2);
+    await touch("touchStart", [right]);
+    await expect
+      .poll(() => playtestPosition(player, "x"), { intervals: [16, 32, 50] })
+      .toBeGreaterThan(42);
+    await touch("touchStart", [right, stop]);
+    await expect(button("Replay")).toBeDisabled();
+    await touch("touchEnd", [stop]);
+    await expect(button("Replay")).toBeEnabled();
+    const stoppedX = await playtestPosition(player, "x");
+    const duration = await timer.getAttribute("data-ticks");
+    expect(stoppedX).toBeLessThan(88);
+    expect(await playtestPositionsAcrossFrames(player, "x")).toEqual([stoppedX]);
+    await expect(timer).toHaveAttribute("data-ticks", duration);
+    await touch("touchEnd", [right]);
+    await detach();
+
+    await button("Replay").press("Enter");
+    await expect(dialog.getByText("Replay complete", { exact: true })).toBeVisible();
+    await expect(timer).toHaveAttribute("data-ticks", duration);
+    expect(await playtestPosition(player, "x")).toBe(stoppedX);
+
+    await button("Record").click();
+    await expect
+      .poll(async () => Number(await timer.getAttribute("data-ticks")))
+      .toBeGreaterThan(0);
+    await button("Stop recording").press("Space");
+    await expect(button("Replay")).toBeEnabled();
+  });
 
   test("holds either D-pad direction across a second-finger A press and stops on release or cancellation", async ({
     page,
@@ -8782,13 +9012,7 @@ test.describe("simultaneous platformer touch controls", () => {
     await button("Resume").tap();
     await expect(button("Start (Pause)")).toBeVisible();
     await expect(button("Move right")).toBeEnabled();
-    const client = await page.context().newCDPSession(page);
-    const touch = (type, touchPoints) =>
-      client.send("Input.dispatchTouchEvent", { type, touchPoints });
-    const center = async (name, id) => {
-      const { x, y, width, height } = await button(name).boundingBox();
-      return { id, x: x + width / 2, y: y + height / 2 };
-    };
+    const { touch, center, detach } = await playtestTouches(page, dialog);
     const position = (axis) => playtestPosition(player, axis);
     const pollOptions = { intervals: [16, 32, 50] };
     const a = await center("A", 2);
@@ -8821,7 +9045,7 @@ test.describe("simultaneous platformer touch controls", () => {
       expect(afterMovementRelease).toBeLessThan(88);
       expect(await playtestPositionsAcrossFrames(player, "x")).toEqual([afterMovementRelease]);
     }
-    await client.detach();
+    await detach();
 
     await button("Return to editor").tap();
     await expect(dialog).toBeHidden();

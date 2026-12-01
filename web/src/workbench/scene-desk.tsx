@@ -3,7 +3,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type ComponentPropsWithoutRef,
   type ReactNode,
   type Ref,
   type RefObject,
@@ -40,7 +39,7 @@ import { sceneConnections } from "../connections.js";
 import type { SceneMode } from "../editor-route.js";
 import type { TileArea } from "../grid-geometry.js";
 import type { HistoryDirection, Point, Scene, SceneLayer, Workspace } from "../model.js";
-import { capturePlaytest, type PlaytestSnapshot } from "../playtest.js";
+import { capturePlaytest, type PlaytestRecording, type PlaytestSnapshot } from "../playtest.js";
 import { pixelsPerTile } from "../project-constants.js";
 import { downloadTiledScene } from "../tiled-export.js";
 import { ArtworkLayers, ArtworkTiles, ProjectSprites } from "./artwork-inspector.js";
@@ -51,6 +50,7 @@ import { SceneHeaderNavigation } from "./scene-header-navigation.js";
 import { ScenePlaytest } from "./scene-playtest.js";
 import { SceneViewport, type StrokeState } from "./scene-viewport.js";
 import { TooltipButton } from "./tooltip-button.js";
+import { useTouchButtonAction } from "./touch-button-action.js";
 import { SceneImage } from "./world-map.js";
 import {
   ActorHistoryConflict,
@@ -114,67 +114,7 @@ export function SceneDesk({
   detachedDrafts: ReactNode;
   actors: ReactNode;
 }) {
-  const tapTolerance = 8;
-  const touchButtonPress = useRef<{
-    id: number;
-    button: HTMLButtonElement;
-    x: number;
-    y: number;
-  }>(undefined);
-  function buttonAction(
-    action: () => void,
-  ): Pick<
-    ComponentPropsWithoutRef<"button">,
-    "onPointerDown" | "onPointerMove" | "onPointerUp" | "onPointerCancel" | "onClick"
-  > {
-    return {
-      onPointerDown(event) {
-        if (event.pointerType !== "touch" || !event.isPrimary) return;
-        touchButtonPress.current = {
-          id: event.pointerId,
-          button: event.currentTarget,
-          x: event.clientX,
-          y: event.clientY,
-        };
-      },
-      onPointerMove(event) {
-        const press = touchButtonPress.current;
-        if (
-          press?.id === event.pointerId &&
-          Math.hypot(event.clientX - press.x, event.clientY - press.y) > tapTolerance
-        )
-          touchButtonPress.current = undefined;
-      },
-      onPointerUp(event) {
-        const press = touchButtonPress.current;
-        if (press?.id !== event.pointerId) return;
-        touchButtonPress.current = undefined;
-        const button = event.currentTarget;
-        if (
-          button !== press.button ||
-          button.disabled ||
-          Math.hypot(event.clientX - press.x, event.clientY - press.y) > tapTolerance ||
-          !button.contains(document.elementFromPoint(event.clientX, event.clientY))
-        )
-          return;
-        button.focus({ preventScroll: true });
-        action();
-      },
-      onPointerCancel(event) {
-        if (touchButtonPress.current?.id === event.pointerId) touchButtonPress.current = undefined;
-      },
-      onClick(event) {
-        // A touch release can succeed even when Chromium suppresses the follow-up click after a stroke.
-        if (
-          event.detail &&
-          event.nativeEvent instanceof PointerEvent &&
-          event.nativeEvent.pointerType === "touch"
-        )
-          return;
-        action();
-      },
-    };
-  }
+  const buttonAction = useTouchButtonAction();
 
   const doc = workspace.documentFor(sceneId);
   const project = workspace.snapshot.project;
@@ -184,6 +124,7 @@ export function SceneDesk({
   );
   const playButton = useRef<HTMLButtonElement>(null);
   const [playSnapshot, setPlaySnapshot] = useState<PlaytestSnapshot>();
+  const [playRecording, setPlayRecording] = useState<PlaytestRecording>();
   const [terrain, setTerrain] = useState<TerrainKind>("blocked");
   const [erase, setErase] = useState(false);
   const [overrideBrush, setOverrideBrush] = useState<CollisionOverrideBrush>();
@@ -774,6 +715,8 @@ export function SceneDesk({
       {playSnapshot && (
         <ScenePlaytest
           snapshot={playSnapshot}
+          recording={playRecording}
+          saveRecording={setPlayRecording}
           editingAvailable={editingAvailable}
           close={finishPlaytest}
           canOpenBlockout={target !== "blockout"}

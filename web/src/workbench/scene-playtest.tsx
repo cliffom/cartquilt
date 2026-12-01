@@ -8,8 +8,14 @@ import {
   type MouseEvent,
   type ReactNode,
 } from "react";
-import type { PlatformerInput } from "../platformer.js";
-import { startPlaytest, type PlaytestSnapshot } from "../playtest.js";
+import {
+  playtestTime,
+  startPlaytest,
+  type PlaytestInput,
+  type PlaytestMode,
+  type PlaytestRecording,
+  type PlaytestSnapshot,
+} from "../playtest.js";
 import { gbcViewportTiles, pixelsPerTile } from "../project-constants.js";
 import type { Traversal } from "../top-down-playtest.js";
 import { ticksPerSecond, type Direction } from "../top-down.js";
@@ -22,6 +28,7 @@ import {
   type PlaytestGamepadInput,
 } from "./playtest-gamepad.js";
 import { TooltipButton } from "./tooltip-button.js";
+import { useTouchButtonAction } from "./touch-button-action.js";
 import { SceneImage } from "./world-map.js";
 
 const movementKeys = new Map<string, Direction>([
@@ -44,7 +51,6 @@ const platformerButtons: GbcBindings = { a: "jump", start: "pause" };
 const topDownButtons: GbcBindings = { start: "pause" };
 const viewWidth = gbcViewportTiles.width * pixelsPerTile;
 const viewHeight = gbcViewportTiles.height * pixelsPerTile;
-const tickMs = 1000 / ticksPerSecond;
 const maxFrameGapMs = 250;
 const controllerDirection = Symbol();
 
@@ -57,11 +63,15 @@ export function ScenePlaytest({
   snapshot,
   editingAvailable,
   canOpenBlockout,
+  recording,
+  saveRecording,
   close,
 }: {
   snapshot: PlaytestSnapshot;
   editingAvailable: boolean;
   canOpenBlockout: boolean;
+  recording?: PlaytestRecording;
+  saveRecording: (recording: PlaytestRecording) => void;
   close: (openBlockout?: boolean) => void;
 }) {
   const [{ run, error }] = useState(() => {
@@ -71,26 +81,36 @@ export function ScenePlaytest({
       return { error: (error as Error).message };
     }
   });
-  const [traversal, setTraversal] = useState<Traversal>();
+  const [traversal, setTraversal] = useState<Traversal & { tick: number }>();
+  const [mode, setMode] = useState<PlaytestMode>("live");
+  const recordingAction = useTouchButtonAction(mode === "recording");
   const [paused, setPaused] = useState(false);
   const [controllerInput, setControllerInput] = useState<PlaytestGamepadInput>();
   const dialog = useRef<HTMLDialogElement>(null);
   const viewport = useRef<HTMLElement>(null);
   const room = useRef<HTMLDivElement>(null);
   const player = useRef<HTMLSpanElement>(null);
+  const timer = useRef<HTMLSpanElement>(null);
   const returnButton = useRef<HTMLButtonElement>(null);
   const held = useRef(new Map<string | number | symbol, GbcInput>());
-  const pending = useRef<PlatformerInput>({});
+  const pending = useRef<PlaytestInput>({});
   const controllerJumpPending = useRef(false);
   const lastControllerInput = useRef<PlaytestGamepadInput>(undefined);
+  const resetClock = useRef(false);
   const platformer = snapshot.scene.blockout.profile === "platformer";
   const bindings = platformer ? platformerButtons : topDownButtons;
+  const acceptsInput = mode === "live" || mode === "recording";
   const scene = run?.scene ?? snapshot.scene;
   const width = scene.width * pixelsPerTile;
   const height = scene.height * pixelsPerTile;
 
   const draw = useCallback(() => {
     if (!run || !room.current || !player.current) return;
+    const ticks = String(run.ticks);
+    if (timer.current && timer.current.dataset.ticks !== ticks) {
+      timer.current.dataset.ticks = ticks;
+      timer.current.textContent = playtestTime(run.ticks);
+    }
     const { x, y } = run.player;
     player.current.style.setProperty("--player-x", String(Math.round(x)));
     player.current.style.setProperty("--player-y", String(Math.round(y)));
@@ -113,18 +133,11 @@ export function ScenePlaytest({
   // The room dimensions and artwork must commit before positioning the player on arrival.
   useLayoutEffect(() => draw());
 
-  const step = useCallback(
-    (direction: Direction) => {
-      if (run?.profile !== "top-down") return false;
-      const result = run.step(direction);
-      if (!result) return false;
-      setTraversal(result);
-      if (result.kind !== "arrival") return false;
-      held.current.clear();
-      return true;
-    },
-    [run],
-  );
+  const clearInputs = useCallback(() => {
+    held.current.clear();
+    pending.current = {};
+    controllerJumpPending.current = false;
+  }, []);
 
   const pressButton = useCallback(
     (button: GbcButton, fromController = false) => {
@@ -133,25 +146,24 @@ export function ScenePlaytest({
         setPaused((value) => !value);
         return true;
       }
-      if (action === "jump" && !paused) {
+      if (action === "jump" && !paused && acceptsInput) {
         if (fromController) controllerJumpPending.current = true;
         else pending.current.jump = true;
       }
       return false;
     },
-    [bindings, paused],
+    [acceptsInput, bindings, paused],
   );
 
   useLayoutEffect(() => {
-    if (!run || !editingAvailable) {
+    if (!run || !editingAvailable || mode === "complete") {
       setControllerInput(undefined);
-      if (run) setPaused(true);
+      if (run && !editingAvailable) setPaused(true);
       return;
     }
     const input = held.current;
     function pause() {
-      input.clear();
-      pending.current = {};
+      clearInputs();
       setPaused(true);
     }
     function onVisibilityChange() {
@@ -190,7 +202,9 @@ export function ScenePlaytest({
       return toggledPause;
     }
     function advance(now: number) {
-      const delta = now - previous;
+      const delta = resetClock.current ? 0 : now - previous;
+      if (resetClock.current) remainder = 0;
+      resetClock.current = false;
       previous = now;
       if (!paused && delta > maxFrameGapMs) {
         pause();
@@ -201,57 +215,50 @@ export function ScenePlaytest({
         frame = requestAnimationFrame(advance);
         return;
       }
-      const directions = [...input.values()];
-      const direction = directions.at(-1);
-      if (run?.profile === "platformer") {
-        const horizontal = directions.reverse().find((key) => key === "left" || key === "right");
-        remainder += Math.max(0, delta);
-        while (remainder >= tickMs) {
-          run.step({
-            horizontal: pending.current.horizontal ?? horizontal,
-            jump: pending.current.jump || controllerJumpPending.current,
-          });
-          pending.current = {};
-          controllerJumpPending.current = false;
-          remainder -= tickMs;
+      const direction = [...input.values()]
+        .reverse()
+        .find((key): key is Direction => !isGbcButton(key));
+      remainder += Math.max(0, delta) * ticksPerSecond;
+      let arrived = false;
+      while (run && remainder >= 1000) {
+        remainder -= 1000;
+        const traversal = run.step({
+          direction: pending.current.direction ?? direction,
+          jump: pending.current.jump || controllerJumpPending.current,
+        });
+        pending.current = {};
+        controllerJumpPending.current = false;
+        if (traversal) setTraversal({ ...traversal, tick: run.ticks });
+        if (traversal?.kind === "arrival") {
+          held.current.clear();
+          remainder = 0;
+          arrived = true;
+          break;
         }
-        draw();
-      } else if (direction && !isGbcButton(direction)) {
-        remainder += Math.max(0, delta);
-        let arrived = false;
-        while (remainder >= tickMs) {
-          remainder -= tickMs;
-          if (step(direction)) {
-            remainder = 0;
-            arrived = true;
-            break;
-          }
-        }
-        if (!arrived) draw();
-      } else remainder = 0;
+        if (run.mode === "complete") break;
+      }
+      if (!arrived) draw();
+      if (run?.mode === "complete") setMode("complete");
       frame = requestAnimationFrame(advance);
     }
     window.addEventListener("blur", pause);
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
       cancelAnimationFrame(frame);
-      input.clear();
-      pending.current = {};
-      controllerJumpPending.current = false;
+      clearInputs();
       window.removeEventListener("blur", pause);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [draw, editingAvailable, paused, platformer, pressButton, run, step]);
+  }, [clearInputs, draw, editingAvailable, mode, paused, platformer, pressButton, run]);
 
   function press(input: GbcInput) {
+    if (paused || !acceptsInput) return;
     if (isGbcButton(input)) pressButton(input);
-    else if (platformer) {
-      if (input === "left" || input === "right") pending.current.horizontal = input;
-    } else if (!step(input)) draw();
+    else pending.current.direction = input;
   }
 
   function beginInput(key: string | number, input: GbcInput) {
-    if (!run || paused || held.current.has(key)) return;
+    if (!run || paused || !acceptsInput || held.current.has(key)) return;
     held.current.set(key, input);
     press(input);
   }
@@ -270,8 +277,8 @@ export function ScenePlaytest({
         type="button"
         aria-label={label}
         data-gameplay-input={input}
-        data-controller-pressed={(!paused && pressed) || undefined}
-        disabled={paused || !enabled}
+        data-controller-pressed={(!paused && acceptsInput && pressed) || undefined}
+        disabled={paused || !acceptsInput || !enabled}
         onPointerDown={(event) => {
           if (event.button !== 0) return;
           event.currentTarget.setPointerCapture(event.pointerId);
@@ -290,8 +297,24 @@ export function ScenePlaytest({
   }
 
   function finish(openBlockout = false) {
+    retainRecording();
     dialog.current?.close();
     close(openBlockout);
+  }
+
+  function retainRecording() {
+    const captured = run?.stopRecording();
+    if (captured) saveRecording(captured);
+  }
+
+  function beginRun(nextMode: PlaytestMode) {
+    clearInputs();
+    resetClock.current = true;
+    setMode(nextMode);
+    setTraversal(undefined);
+    setPaused(false);
+    draw();
+    viewport.current?.focus();
   }
 
   function togglePauseFromControl(event: MouseEvent<HTMLButtonElement>) {
@@ -337,11 +360,29 @@ export function ScenePlaytest({
       onKeyUp={(event) => held.current.delete(event.key.toLowerCase())}
     >
       <header>
-        <h2>{scene.name}</h2>
+        <div className="scene-playtest-heading">
+          <h2>{scene.name}</h2>
+          {run && (
+            <div className="scene-playtest-clock">
+              <span role="timer" aria-label="Elapsed playtest time" ref={timer}>
+                0.00 s
+              </span>
+              <span aria-live="polite">
+                {mode === "recording" && "Recording"}
+                {mode === "replaying" && "Replaying"}
+                {mode === "complete" && "Replay complete"}
+              </span>
+            </div>
+          )}
+        </div>
         <div className="scene-playtest-actions">
           {run && (
             <fieldset className="scene-playtest-playback" aria-label="Playback">
-              <TooltipButton label={paused ? "Resume" : "Pause"} onClick={togglePauseFromControl}>
+              <TooltipButton
+                label={paused ? "Resume" : "Pause"}
+                disabled={mode === "complete"}
+                onClick={togglePauseFromControl}
+              >
                 {paused ? (
                   <Play size={18} aria-hidden="true" />
                 ) : (
@@ -351,14 +392,8 @@ export function ScenePlaytest({
               <TooltipButton
                 label="Restart"
                 onClick={() => {
-                  held.current.clear();
-                  pending.current = {};
-                  controllerJumpPending.current = false;
                   run.restart();
-                  setTraversal(undefined);
-                  draw();
-                  setPaused(false);
-                  viewport.current?.focus();
+                  beginRun("live");
                 }}
               >
                 <RotateCcw size={18} aria-hidden="true" />
@@ -404,11 +439,41 @@ export function ScenePlaytest({
                 <button
                   type="button"
                   aria-label={paused ? "Start (Resume)" : "Start (Pause)"}
+                  disabled={mode === "complete"}
                   data-paused={paused || undefined}
                   data-controller-pressed={controllerInput?.buttons.includes("start") || undefined}
                   onClick={togglePauseFromControl}
                 >
                   Start
+                </button>
+              </div>
+              <div className="scene-playtest-replay">
+                <button
+                  type="button"
+                  {...recordingAction(() => {
+                    if (mode === "recording") {
+                      retainRecording();
+                      setMode("live");
+                      setPaused(true);
+                      viewport.current?.focus();
+                    } else {
+                      run.startRecording();
+                      beginRun("recording");
+                    }
+                  })}
+                >
+                  {mode === "recording" ? "Stop recording" : "Record"}
+                </button>
+                <button
+                  type="button"
+                  disabled={mode === "recording" || !run.canReplay(recording)}
+                  onClick={() => {
+                    if (!run.canReplay(recording)) return;
+                    run.startReplay(recording);
+                    beginRun("replaying");
+                  }}
+                >
+                  Replay
                 </button>
               </div>
               <p>
@@ -420,8 +485,18 @@ export function ScenePlaytest({
               {controlButton("a", "A", "A")}
             </fieldset>
           </div>
-          <div className="scene-playtest-route" role="status">
-            {traversal?.message}
+          <div className="scene-playtest-route" data-result={traversal?.kind}>
+            <span role="status">{traversal?.message}</span>
+            {traversal?.kind === "arrival" && (
+              <span
+                className="scene-playtest-arrival"
+                role="timer"
+                aria-label="Arrival time"
+                data-ticks={traversal.tick}
+              >
+                {playtestTime(traversal.tick)}
+              </span>
+            )}
           </div>
         </>
       ) : (
