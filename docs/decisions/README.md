@@ -260,3 +260,7 @@ Opening a scene, changing modes, and returning to World add browser history entr
 ### D35 · Follow authored connections in top-down playtest
 
 **Accepted · Interaction and architecture · 2026-12-01 · R6.** Capture the working starting scene and destinations reachable through top-down rooms when Play starts. Keep unsupported destinations for the blocked-entry message and stop following links there. After a successful movement step, follow an exit when the player's center enters its area. Place the player on the linked entrance using the destination's collision rules, then clear held input so the player can see where they arrived. Report a blocked entrance or unsupported movement profile in the source room. Restart returns to the original spawn and Return to editor restores the original Scene desk.
+
+### D36 · Play a platformer blockout
+
+**Accepted · Interaction and architecture · 2026-12-01 · R6.** Use the shared playtest dialog and a read-only working scene snapshot for platformer movement. Advance gravity and jumping at 60 ticks per second with an 8×8-pixel player and one pixel of horizontal movement per tick. Resolve both axes against R5 terrain. One-way platforms catch the player only on downward crossings. Keyboard and touch controls issue a jump on press. Pause freezes the run, Restart restores the authored spawn and clears velocity, and Return restores the Scene desk. The platformer preview runs within one scene.

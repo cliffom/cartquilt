@@ -8311,3 +8311,123 @@ test("follows a chained playtest route using the final room's unsaved collision 
   await expect(saveBlockout).toBeDisabled();
   expect(await snapshot(page)).toEqual(saved);
 });
+
+test("plays Forest Path with solid ground, walls, and one-way landings", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openWorld(page, workspace, undefined, "forest-path");
+  const saved = await snapshot(page);
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await button("Open scene").click();
+  const editorURL = page.url();
+  const play = sceneCommands(page).getByRole("button", { name: "Play", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Playtest Forest Entryway" });
+  const player = dialog.getByRole("img", { name: "Player" });
+  const viewport = dialog.getByRole("region", { name: "Playtest view" });
+
+  await play.press("Enter");
+  await expect(viewport).toBeFocused();
+  await expect(dialog.locator('[data-terrain="one-way"]').first()).toBeVisible();
+  await expect(player).toHaveCSS("--player-x", "40");
+  // The spawn starts below the branch. With no input the player falls to solid ground.
+  await expect(player).toHaveCSS("--player-y", "104");
+  await page.keyboard.press("Space");
+  // Reaching the resting height above the branch proves the jump passed through it from below.
+  await expect
+    .poll(() =>
+      player.evaluate(async (node) => {
+        for (let frame = 0; frame < 8; frame++) {
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+          if (node.style.getPropertyValue("--player-y") !== "80") return false;
+        }
+        return true;
+      }),
+    )
+    .toBe(true);
+
+  await page.keyboard.down("ArrowRight");
+  await expect(player).toHaveCSS("--player-x", "88");
+  await expect(player).toHaveCSS("--player-y", "104");
+  await expect(dialog).toBeVisible();
+  await page.keyboard.up("ArrowRight");
+  await dialog.getByRole("button", { name: "Pause", exact: true }).press("Space");
+  await expect(dialog.getByRole("button", { name: "Resume", exact: true })).toBeVisible();
+  await page.keyboard.press("ArrowLeft");
+  await expect(player).toHaveCSS("--player-x", "88");
+
+  await dialog.getByRole("button", { name: "Restart", exact: true }).click();
+  await expect(player).toHaveCSS("--player-x", "40");
+  await expect(player).toHaveCSS("--player-y", "104");
+  await expect(viewport).toBeFocused();
+  await dialog.getByRole("button", { name: "Return to editor", exact: true }).click();
+  await expect(play).toBeFocused();
+  await expect(page).toHaveURL(editorURL);
+  const draftWall = await tilePoint(page, 10, 13, 24);
+  await page.mouse.click(draftWall.x, draftWall.y);
+  const saveBlockout = button("Save blockout");
+  await expect(saveBlockout).toBeEnabled();
+  await play.press("Enter");
+  await expect(player).toHaveCSS("--player-y", "104");
+  await page.keyboard.down("ArrowRight");
+  await expect(player).toHaveCSS("--player-x", "72");
+  await page.keyboard.up("ArrowRight");
+  await dialog.getByRole("button", { name: "Return to editor", exact: true }).click();
+  await expect(saveBlockout).toBeEnabled();
+  await button("Undo").click();
+  await expect(saveBlockout).toBeDisabled();
+  expect(await snapshot(page)).toEqual(saved);
+});
+
+test.describe("Forest Path touch playtest", () => {
+  test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true });
+
+  test("jumps through a branch and lands on it at the minimum Scene size", async ({
+    page,
+    workspace,
+  }) => {
+    await openWorld(
+      page,
+      workspace,
+      ({ scenes }) => {
+        scenes[0].exits = [
+          {
+            id: "exit-b",
+            name: "Exit B",
+            x: 5,
+            y: 10,
+            width: 1,
+            height: 1,
+            destination: { sceneId: "trail-end", entranceId: "entrance-a" },
+          },
+        ];
+        scenes.push({
+          id: "trail-end",
+          name: "Trail End",
+          width: 20,
+          height: 18,
+          world: { x: 200, y: 0 },
+          art: "",
+          actors: [],
+          entrances: [{ id: "entrance-a", name: "Entrance A", x: 1, y: 1 }],
+        });
+      },
+      "forest-path",
+    );
+    await page.getByRole("button", { name: "Open scene", exact: true }).tap();
+    const play = sceneCommands(page).getByRole("button", { name: "Play", exact: true });
+    await play.tap();
+    const dialog = page.getByRole("dialog", { name: "Playtest Forest Entryway" });
+    const player = dialog.getByRole("img", { name: "Player" });
+    const jump = dialog.getByRole("button", { name: "Jump", exact: true });
+    await expect(dialog.locator(".scene-marker-exit")).toHaveCount(0);
+    await expect(jump).toBeInViewport({ ratio: 1 });
+    await expect(player).toHaveCSS("--player-y", "104");
+    await jump.tap();
+    await expect(player).toHaveCSS("--player-y", "80");
+    await dialog.getByRole("button", { name: "Return to editor", exact: true }).tap();
+    await expect(dialog).toBeHidden();
+    await expect(play).toBeFocused();
+  });
+});

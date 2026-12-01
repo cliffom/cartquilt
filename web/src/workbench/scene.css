@@ -484,6 +484,7 @@
 .scene-playtest-directions button { height: 44px; justify-content: center; border-color: var(--editor-edge); touch-action: none; user-select: none; }
 .scene-playtest-directions [data-direction="up"] { grid-column: 2; }
 .scene-playtest-directions [data-direction="left"] { grid-column: 1; }
+.scene-playtest-directions [data-direction="jump"] { padding-inline: 4px; }
 @media (max-height: 810px) {
   .scene-desk .scene-playtest { --play-pixel: 3px; }
 }

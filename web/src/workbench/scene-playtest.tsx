@@ -1,13 +1,13 @@
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from "lucide-react";
 import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import type { PlatformerInput } from "../platformer.js";
+import { startPlaytest, type PlaytestSnapshot } from "../playtest.js";
 import { gbcViewportTiles, pixelsPerTile } from "../project-constants.js";
-import {
-  startTopDownPlaytest,
-  type TopDownPlaytestSnapshot,
-  type Traversal,
-} from "../top-down-playtest.js";
+import type { Traversal } from "../top-down-playtest.js";
 import { ticksPerSecond, type Direction } from "../top-down.js";
 import { SceneImage } from "./world-map.js";
+
+type Control = Direction | "jump";
 
 const movementKeys = new Map<string, Direction>([
   ["arrowup", "up"],
@@ -25,6 +25,7 @@ const directions = [
   ["down", ArrowDown],
   ["right", ArrowRight],
 ] as const;
+const platformerControls = [["left", ArrowLeft], ["right", ArrowRight], ["jump"]] as const;
 const viewWidth = gbcViewportTiles.width * pixelsPerTile;
 const viewHeight = gbcViewportTiles.height * pixelsPerTile;
 const tickMs = 1000 / ticksPerSecond;
@@ -41,14 +42,14 @@ export function ScenePlaytest({
   canOpenBlockout,
   close,
 }: {
-  snapshot: TopDownPlaytestSnapshot;
+  snapshot: PlaytestSnapshot;
   editingAvailable: boolean;
   canOpenBlockout: boolean;
   close: (openBlockout?: boolean) => void;
 }) {
   const [{ run, error }] = useState(() => {
     try {
-      return { run: startTopDownPlaytest(snapshot) };
+      return { run: startPlaytest(snapshot) };
     } catch (error) {
       return { error: (error as Error).message };
     }
@@ -60,7 +61,9 @@ export function ScenePlaytest({
   const room = useRef<HTMLDivElement>(null);
   const player = useRef<HTMLSpanElement>(null);
   const returnButton = useRef<HTMLButtonElement>(null);
-  const held = useRef(new Map<string | number, Direction>());
+  const held = useRef(new Map<string | number, Control>());
+  const pending = useRef<PlatformerInput>({});
+  const platformer = snapshot.scene.blockout.profile === "platformer";
   const scene = run?.scene ?? snapshot.scene;
   const width = scene.width * pixelsPerTile;
   const height = scene.height * pixelsPerTile;
@@ -68,16 +71,16 @@ export function ScenePlaytest({
   const draw = useCallback(() => {
     if (!run || !room.current || !player.current) return;
     const { x, y } = run.player;
-    player.current.style.setProperty("--player-x", String(x));
-    player.current.style.setProperty("--player-y", String(y));
+    player.current.style.setProperty("--player-x", String(Math.round(x)));
+    player.current.style.setProperty("--player-y", String(Math.round(y)));
     const { width, height } = run.scene;
     room.current.style.setProperty(
       "--camera-x",
-      String(-camera(x, width * pixelsPerTile, viewWidth)),
+      String(-camera(Math.round(x), width * pixelsPerTile, viewWidth)),
     );
     room.current.style.setProperty(
       "--camera-y",
-      String(-camera(y, height * pixelsPerTile, viewHeight)),
+      String(-camera(Math.round(y), height * pixelsPerTile, viewHeight)),
     );
   }, [run]);
 
@@ -91,7 +94,8 @@ export function ScenePlaytest({
 
   const step = useCallback(
     (direction: Direction) => {
-      const result = run?.step(direction);
+      if (run?.profile !== "top-down") return false;
+      const result = run.step(direction);
       if (!result) return false;
       setTraversal(result);
       if (result.kind !== "arrival") return false;
@@ -106,6 +110,7 @@ export function ScenePlaytest({
     const input = held.current;
     function pause() {
       input.clear();
+      pending.current = {};
       setPaused(true);
     }
     if (!editingAvailable) {
@@ -125,9 +130,22 @@ export function ScenePlaytest({
         pause();
         return;
       }
-      const direction = [...input.values()].at(-1);
-      remainder = direction ? remainder + Math.max(0, delta) : 0;
-      if (direction) {
+      const directions = [...input.values()];
+      const direction = directions.at(-1);
+      if (run?.profile === "platformer") {
+        const horizontal = directions.reverse().find((key) => key === "left" || key === "right");
+        remainder += Math.max(0, delta);
+        while (remainder >= tickMs) {
+          run.step({
+            horizontal: pending.current.horizontal ?? horizontal,
+            jump: pending.current.jump,
+          });
+          pending.current = {};
+          remainder -= tickMs;
+        }
+        draw();
+      } else if (direction && direction !== "jump") {
+        remainder += Math.max(0, delta);
         let arrived = false;
         while (remainder >= tickMs) {
           remainder -= tickMs;
@@ -138,7 +156,7 @@ export function ScenePlaytest({
           }
         }
         if (!arrived) draw();
-      }
+      } else remainder = 0;
       frame = requestAnimationFrame(advance);
     }
     window.addEventListener("blur", pause);
@@ -146,16 +164,20 @@ export function ScenePlaytest({
     return () => {
       cancelAnimationFrame(frame);
       input.clear();
+      pending.current = {};
       window.removeEventListener("blur", pause);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [draw, editingAvailable, paused, run, step]);
 
-  function move(direction: Direction) {
-    if (!step(direction)) draw();
+  function move(direction: Control) {
+    if (platformer) {
+      if (direction === "jump") pending.current.jump = true;
+      if (direction === "left" || direction === "right") pending.current.horizontal = direction;
+    } else if (direction !== "jump" && !step(direction)) draw();
   }
 
-  function beginMove(key: string | number, direction: Direction) {
+  function beginMove(key: string | number, direction: Control) {
     if (!run || paused || held.current.has(key)) return;
     held.current.set(key, direction);
     move(direction);
@@ -184,8 +206,14 @@ export function ScenePlaytest({
       }}
       onKeyDown={(event) => {
         const key = event.key.toLowerCase();
-        const direction = movementKeys.get(key);
-        if (!run || !direction || event.ctrlKey || event.metaKey || event.altKey) return;
+        if (!run || event.ctrlKey || event.metaKey || event.altKey) return;
+        let direction: Control | undefined = movementKeys.get(key);
+        if (platformer) {
+          if (key === " " && !(event.target instanceof HTMLButtonElement)) direction = "jump";
+          if (direction === "up") direction = "jump";
+          if (direction === "down") return;
+        }
+        if (!direction) return;
         event.preventDefault();
         if (!event.repeat) beginMove(key, direction);
       }}
@@ -210,17 +238,17 @@ export function ScenePlaytest({
               ref={room}
               style={{ "--room-width": width, "--room-height": height } as CSSProperties}
             >
-              <SceneImage scene={scene} showBlockoutMarkers={false} />
+              <SceneImage scene={scene} showBlockoutMarkers={false} showConnections={!platformer} />
               <span className="scene-playtest-player" ref={player} role="img" aria-label="Player" />
             </div>
           </section>
           <div className="scene-playtest-controls">
             <fieldset className="scene-playtest-directions" aria-label="Movement">
-              {directions.map(([direction, Icon]) => (
+              {(platformer ? platformerControls : directions).map(([direction, Icon]) => (
                 <button
                   key={direction}
                   type="button"
-                  aria-label={`Move ${direction}`}
+                  aria-label={direction === "jump" ? "Jump" : `Move ${direction}`}
                   data-direction={direction}
                   disabled={paused}
                   onPointerDown={(event) => {
@@ -233,11 +261,13 @@ export function ScenePlaytest({
                     if (!event.detail) move(direction);
                   }}
                 >
-                  <Icon size={18} aria-hidden="true" />
+                  {Icon ? <Icon size={18} aria-hidden="true" /> : "Jump"}
                 </button>
               ))}
             </fieldset>
-            <p>Arrow keys or WASD to move</p>
+            <p>
+              {platformer ? "←/→ or A/D to move · Space to jump" : "Arrow keys or WASD to move"}
+            </p>
             <div className="world-actions">
               <button type="button" onClick={() => setPaused(!paused)}>
                 {paused ? "Resume" : "Pause"}
@@ -246,6 +276,7 @@ export function ScenePlaytest({
                 type="button"
                 onClick={() => {
                   held.current.clear();
+                  pending.current = {};
                   run.restart();
                   setTraversal(undefined);
                   draw();

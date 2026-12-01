@@ -1,31 +1,11 @@
 import { sceneConnections } from "./connections.js";
 import { containsTile } from "./grid-geometry.js";
-import type { Point, Scene } from "./model.js";
+import type { Point } from "./model.js";
+import type { PlaytestSnapshot } from "./playtest.js";
 import { pixelsPerTile } from "./project-constants.js";
 import { startTopDown, type Direction } from "./top-down.js";
 
 export type Traversal = { kind: "arrival" | "blocked"; message: string };
-export type TopDownPlaytestSnapshot = { scene: Scene; scenes: readonly Scene[] };
-
-export function captureTopDownPlaytest(
-  scene: Scene,
-  sceneFor: (id: string) => Scene,
-): TopDownPlaytestSnapshot {
-  const scenes = [scene];
-  const visited = new Set([scene.id]);
-  for (let index = 0; index < scenes.length; index++) {
-    const room = scenes[index];
-    // Keep unsupported destinations for the blocked-entry message.
-    if (room.blockout.profile !== "top-down") continue;
-    for (const { destination } of room.exits) {
-      if (visited.has(destination.sceneId)) continue;
-      visited.add(destination.sceneId);
-      scenes.push(sceneFor(destination.sceneId));
-    }
-  }
-  return structuredClone({ scene, scenes });
-}
-
 function centerTile(player: Point) {
   return {
     x: Math.floor((player.x + pixelsPerTile / 2) / pixelsPerTile),
@@ -33,7 +13,7 @@ function centerTile(player: Point) {
   };
 }
 
-export function startTopDownPlaytest(snapshot: TopDownPlaytestSnapshot) {
+export function startTopDownPlaytest(snapshot: PlaytestSnapshot) {
   const initialScene = snapshot.scene;
   const links = sceneConnections(snapshot);
   const initialRun = startTopDown(initialScene);
@@ -41,6 +21,7 @@ export function startTopDownPlaytest(snapshot: TopDownPlaytestSnapshot) {
   let run = initialRun;
 
   return {
+    profile: "top-down" as const,
     get scene() {
       return scene;
     },

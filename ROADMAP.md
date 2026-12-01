@@ -86,6 +86,10 @@ See [vision](VISION.md), [architecture](ARCHITECTURE.md), [UX specification](doc
 
 - The Go-served browser test authors Exit B in Sluice Walk and links it to Entrance A in Pump House. It checks blocked arrival against a destination draft, exact entrance coordinates, movement in the destination, Restart to Sluice Walk, and Return to editor with the saved revision intact. A second test continues through Pump House into Spillway using an unsaved Force open override in Spillway, then returns to the desk and undoes the override.
 
+### R6 platformer playtest
+
+- Play uses the working scene's movement profile. The original [Forest Path](examples/forest-path/project.json) blockout exercises gravity, solid walls and floors, and jumping through a one-way platform to land on it. The Go-served browser coverage checks keyboard movement, touch jumping at 1024 × 768, Pause, Restart, return with the saved revision intact, and collision against an unsaved wall that remains undoable after play.
+
 ### R3 scrolling renderer benchmark
 
 Measured the legacy DOM scene and Canvas workbench from `1f9aab1` using the same generated **Scrolling Yard** project and the production Go loader. The scene is 384 × 192 tiles (3,072 × 1,536 px) with 3,072 terrain rectangles. It contains terrain and the tile grid only. To reproduce the archived comparison, run `npm run benchmark:renderers` at [6021913](https://github.com/cliffom/cartquilt/commit/6021913) with Playwright Chromium installed.

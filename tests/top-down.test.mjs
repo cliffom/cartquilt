@@ -1,10 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { startTopDown, ticksPerSecond } from "../.local/test-js/top-down.js";
-import {
-  captureTopDownPlaytest,
-  startTopDownPlaytest,
-} from "../.local/test-js/top-down-playtest.js";
+import { capturePlaytest } from "../.local/test-js/playtest.js";
+import { startTopDownPlaytest } from "../.local/test-js/top-down-playtest.js";
 import { terrainKinds } from "../.local/test-js/blockout-model.js";
 
 function room() {
@@ -189,7 +187,7 @@ test("a playtest snapshot reads reachable rooms once and isolates their drafts",
   island.exits = [exitTo(source)];
   const rooms = new Map([source, pump, spillway, island].map((scene) => [scene.id, scene]));
   const reads = [];
-  const snapshot = captureTopDownPlaytest(source, (id) => {
+  const snapshot = capturePlaytest(source, (id) => {
     reads.push(id);
     return rooms.get(id);
   });
@@ -229,7 +227,7 @@ test("a top-down snapshot retains a platformer destination without following its
   const spillway = { ...room(), id: "spillway", entrances: [entrance], exits: [] };
   const rooms = new Map([forest, spillway].map((scene) => [scene.id, scene]));
   const reads = [];
-  const snapshot = captureTopDownPlaytest(source, (id) => {
+  const snapshot = capturePlaytest(source, (id) => {
     reads.push(id);
     return rooms.get(id);
   });

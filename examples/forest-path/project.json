@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "id": "forest-path",
+  "name": "Forest Path",
+  "scenes": [
+    {
+      "id": "forest-entryway",
+      "name": "Forest Entryway",
+      "world": { "x": 0, "y": 0 },
+      "width": 24,
+      "height": 18,
+      "art": "",
+      "actors": [],
+      "blockout": {
+        "profile": "platformer",
+        "terrain": [
+          { "kind": "blocked", "x": 0, "y": 14, "width": 24, "height": 4 },
+          { "kind": "blocked", "x": 12, "y": 9, "width": 1, "height": 5 },
+          { "kind": "blocked", "x": 19, "y": 12, "width": 3, "height": 2 },
+          { "kind": "one-way", "x": 4, "y": 11, "width": 5, "height": 1 },
+          { "kind": "one-way", "x": 9, "y": 9, "width": 3, "height": 1 },
+          { "kind": "one-way", "x": 13, "y": 11, "width": 5, "height": 1 }
+        ],
+        "elements": [
+          { "id": "fern-bed", "kind": "player-spawn", "label": "Fern bed", "x": 5, "y": 12, "width": 1, "height": 1 }
+        ]
+      }
+    }
+  ]
+}

@@ -40,9 +40,9 @@ import { sceneConnections } from "../connections.js";
 import type { SceneMode } from "../editor-route.js";
 import type { TileArea } from "../grid-geometry.js";
 import type { HistoryDirection, Point, Scene, SceneLayer, Workspace } from "../model.js";
+import { capturePlaytest, type PlaytestSnapshot } from "../playtest.js";
 import { pixelsPerTile } from "../project-constants.js";
 import { downloadTiledScene } from "../tiled-export.js";
-import { captureTopDownPlaytest, type TopDownPlaytestSnapshot } from "../top-down-playtest.js";
 import { ArtworkLayers, ArtworkTiles, ProjectSprites } from "./artwork-inspector.js";
 import { ArtworkImport } from "./artwork-import.js";
 import { BlockoutElements } from "./blockout-elements.js";
@@ -183,7 +183,7 @@ export function SceneDesk({
     [project, sceneId],
   );
   const playButton = useRef<HTMLButtonElement>(null);
-  const [playSnapshot, setPlaySnapshot] = useState<TopDownPlaytestSnapshot>();
+  const [playSnapshot, setPlaySnapshot] = useState<PlaytestSnapshot>();
   const [terrain, setTerrain] = useState<TerrainKind>("blocked");
   const [erase, setErase] = useState(false);
   const [overrideBrush, setOverrideBrush] = useState<CollisionOverrideBrush>();
@@ -258,7 +258,7 @@ export function SceneDesk({
 
   function startPlaytest() {
     if (!editingAvailable || saving || inFlight.current || activeStroke.current) return;
-    setPlaySnapshot(captureTopDownPlaytest(doc.scene, (id) => workspace.documentFor(id).scene));
+    setPlaySnapshot(capturePlaytest(doc.scene, (id) => workspace.documentFor(id).scene));
   }
 
   function finishPlaytest(openBlockout = false) {
@@ -718,18 +718,16 @@ export function SceneDesk({
           {saving ? "Saving…" : sceneDraft ? "Draft" : "Saved"}
         </span>
         <div className="scene-command-actions">
-          {canEditOverrides && (
-            <button
-              type="button"
-              ref={playButton}
-              aria-haspopup="dialog"
-              disabled={saving}
-              onClick={startPlaytest}
-            >
-              <Play size={14} aria-hidden="true" />
-              Play
-            </button>
-          )}
+          <button
+            type="button"
+            ref={playButton}
+            aria-haspopup="dialog"
+            disabled={saving}
+            onClick={startPlaytest}
+          >
+            <Play size={14} aria-hidden="true" />
+            Play
+          </button>
           <button
             type="button"
             data-history="undo"
