@@ -48,9 +48,9 @@
 .scene-title .world-title-menu-items {
   z-index: 4;
   inset-inline-end: auto;
-  width: min(228px, calc(100vw - 62px));
 }
-.scene-header-picker {
+.scene-title .scene-header-picker {
+  width: min(228px, calc(100vw - 62px));
   inset-inline-start: 0;
   min-inline-size: 0;
   margin: 0;
@@ -59,10 +59,25 @@
 }
 .scene-header-picker button { justify-content: space-between; text-align: start; }
 .scene-header-picker button[aria-current="true"] { color: var(--editor-leaf); }
-.scene-header-actions { inset-inline-start: max(0px, calc(100% - 228px)); }
+.scene-title .scene-header-actions {
+  width: min(252px, calc(100vw - 62px));
+  inset-inline-start: max(0px, calc(100% - 252px));
+}
 .scene-header-actions button { align-items: start; text-align: start; }
 .scene-header-actions small { display: block; margin-top: 3px; letter-spacing: 0; color: var(--editor-muted); }
 .scene-header-actions button[aria-disabled="true"] { opacity: .6; cursor: default; }
+.scene-header-actions .scene-movement-action { align-items: center; }
+.scene-movement-action span { margin-inline-start: auto; color: var(--editor-muted); font-size: 11px; }
+.scene-movement-action[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
+.scene-movement-choices {
+  min-inline-size: 0;
+  margin: 2px 4px 4px 15px;
+  padding: 2px 0 2px 4px;
+  border: 0;
+  border-inline-start: 1px solid var(--editor-edge);
+}
+.scene-movement-choices button { align-items: center; justify-content: space-between; }
+.scene-movement-choices small { margin: 4px 8px; }
 .scene-command-actions { display: flex; align-items: center; gap: 4px; }
 .scene-command-bar button { min-height: 32px; border-color: var(--editor-edge); }
 .scene-command-bar .world-primary {
@@ -235,7 +250,6 @@
 .scene-actor small { display: block; margin-top: 3px; font-family: var(--mono); }
 .scene-io { display: grid; gap: 8px; }
 .scene-io button { text-align: start; }
-.scene-picker { display: grid; gap: 5px; margin-block-start: 8px; }
 .scene-desk .detached-blockouts { padding: 8px 14px; }
 
 @media (max-width: 950px) {
@@ -283,7 +297,7 @@
 .scene-terrain-palette button:not([aria-pressed="true"]) { border-color: transparent; }
 .scene-terrain-palette .scene-terrain-swatch { width: 15px; height: 15px; }
 .scene-override > div { display: grid; gap: 5px; }
-.scene-override label, .scene-picker { color: var(--editor-muted); }
+.scene-override label { color: var(--editor-muted); }
 .scene-blockout-help { padding: 0 14px 10px; }
 .scene-options.scene-paint-options { display: flex; gap: 12px; }
 .scene-paint-tools { display: flex; gap: 3px; border: 0; padding: 0; margin: 0; }

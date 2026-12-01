@@ -221,7 +221,7 @@ Actor footprints and explicit overrides remain top-down rules for this slice. Th
 
 Reserve the view bar for zoom and inspection so the readout can change without moving the drawing surface. Center fitted scenes and calculate pointer coordinates from that surface. At narrow sizes, put the tools above the same canvas and the inspector below it. Revisit this layout after testing keyboard focus, art selection, and World-to-Scene navigation in the [Sluice Walk design review](../design/reviews/scene-workspace/README.md).
 
-**Accepted · Interaction design · 2026-12-01 · Post-R5.** Use the Scene title to switch rooms and place Rename and saved-scene export beside it. The inspector disclosure made these scene-wide commands depend on scrolling past the active editing tools. Keep Save, Undo, and Redo in view across editing targets, and keep the back arrow dedicated to World. Browser coverage checks the title picker, keyboard focus, narrow layout, and export with unsaved edits.
+**Accepted · Interaction design · 2026-12-01 · Post-R5.** Use the Scene title to switch rooms and place Rename, Movement profile, and saved-scene export beside it. Inspector disclosures made scene-wide commands depend on scrolling past the active editing tools. Profile selection stages a Blockout edit from any editing target. Keep Save, Undo, and Redo in view across editing targets, and keep the back arrow dedicated to World. Browser coverage checks the picker, keyboard focus, narrow layout, profile persistence, and export with unsaved edits.
 
 ### D29 · Save a scene card on drop
 

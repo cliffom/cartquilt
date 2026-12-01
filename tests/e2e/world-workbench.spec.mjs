@@ -34,6 +34,23 @@ function sceneCommands(page) {
   return page.locator(".scene-command-bar");
 }
 
+function sceneActionsMenu(page) {
+  return sceneCommands(page).getByRole("button", { name: "Scene actions", exact: true });
+}
+
+function movementProfile(page) {
+  return sceneCommands(page).getByRole("button", { name: "Movement profile", exact: true });
+}
+
+async function chooseMovementProfile(page, name) {
+  await sceneActionsMenu(page).press("Enter");
+  const profile = movementProfile(page);
+  await profile.press("Enter");
+  await sceneCommands(page).getByRole("button", { name, exact: true }).press("Enter");
+  await expect(profile).toHaveAccessibleDescription(name);
+  await profile.press("Escape");
+}
+
 async function switchScene(page, name) {
   const header = sceneCommands(page);
   await header.getByRole("button", { name: /^Switch scene, current scene/ }).click();
@@ -253,6 +270,10 @@ test("switches rooms and opens scene actions from the shared Scene header", asyn
   const current = rooms.getByRole("button", { name: "Sluice Walk", exact: true });
   const pump = rooms.getByRole("button", { name: "Pump House", exact: true });
   const rename = header.getByRole("button", { name: "Rename scene…", exact: true });
+  const profile = movementProfile(page);
+  const profiles = header.getByRole("group", { name: "Movement profile choices" });
+  const topDown = profiles.getByRole("button", { name: "Top-down", exact: true });
+  const platformer = profiles.getByRole("button", { name: "Platformer", exact: true });
   const editing = page.getByRole("group", { name: "Editing target" });
 
   for (const [mode, saveLabel] of [
@@ -268,6 +289,7 @@ test("switches rooms and opens scene actions from the shared Scene header", asyn
         .getByRole("complementary", { name: "Scene inspector" })
         .getByText("Scene actions", { exact: true }),
     ).toHaveCount(0);
+    await expect(page.getByText("Scene settings", { exact: true })).toHaveCount(0);
     await picker.press("Enter");
     await expect(current).toHaveAttribute("aria-current", "true");
     await expect(current.locator("svg")).toBeVisible();
@@ -280,6 +302,16 @@ test("switches rooms and opens scene actions from the shared Scene header", asyn
 
     await actions.press("Enter");
     await expect(rename).toBeVisible();
+    await expect(profile).toHaveAccessibleDescription("Top-down");
+    await profile.press("Enter");
+    await page.keyboard.press("Tab");
+    await expect(topDown).toBeFocused();
+    await expect(topDown).toHaveAttribute("aria-pressed", "true");
+    await expect(topDown.locator("svg")).toBeVisible();
+    await expect(platformer).toHaveAttribute("aria-pressed", "false");
+    await topDown.press("Escape");
+    await expect(profiles).toBeHidden();
+    await expect(profile).toBeFocused();
     await expect(
       header.getByRole("button", { name: "Export to Tiled", exact: true }),
     ).toHaveAccessibleDescription("Exports the last saved scene");
@@ -287,6 +319,23 @@ test("switches rooms and opens scene actions from the shared Scene header", asyn
     await expect(actions).toBeFocused();
   }
 
+  await editing.getByRole("button", { name: "Artwork", exact: true }).click();
+  await actions.press("Enter");
+  await profile.press("Enter");
+  await page.screenshot({ path: testInfo.outputPath("scene-movement-profile-1440x900.png") });
+  await platformer.press("Enter");
+  await expect(profile).toHaveAccessibleDescription("Platformer");
+  await profile.press("Escape");
+  await expect(editing.getByRole("button", { name: "Artwork", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(header.getByRole("button", { name: "Save artwork", exact: true })).toBeDisabled();
+  expect((await snapshot(page)).project.scenes[0].blockout.profile).toBe("top-down");
+  await editing.getByRole("button", { name: "Blockout", exact: true }).click();
+  await header.getByRole("button", { name: "Save blockout", exact: true }).click();
+  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  expect((await snapshot(page)).project.scenes[0].blockout.profile).toBe("platformer");
   await editing.getByRole("button", { name: "Artwork", exact: true }).click();
   await picker.press("Enter");
   await page.screenshot({ path: testInfo.outputPath("scene-picker-1440x900.png") });
@@ -964,8 +1013,7 @@ test("inspects draft terrain collision independently of artwork and reopens the 
     ),
   ).toBe(true);
 
-  await page.getByText("Scene settings", { exact: true }).click();
-  await page.getByRole("combobox", { name: "Movement profile" }).selectOption("platformer");
+  await chooseMovementProfile(page, "Platformer");
   await expect(overlay).toHaveAttribute("aria-pressed", "true");
   await expect(collision).toBeVisible();
   expect(await snapshot(page)).toEqual(saved);
@@ -1374,7 +1422,6 @@ test("inspects one-way platforms from the draft through undo, redo, and reopenin
   await open.click();
   await expect(page.locator(".scene-desk h2")).toBeFocused();
   await page.getByRole("button", { name: "Zoom in", exact: true }).click();
-  const profile = page.getByRole("combobox", { name: "Movement profile", exact: true });
   const overlay = page.getByRole("button", { name: "Collision overlay", exact: true });
   const collision = page.getByRole("status", { name: "Cell collision", exact: true });
   const override = page.getByLabel("Brush action", { exact: true });
@@ -1393,8 +1440,7 @@ test("inspects one-way platforms from the draft through undo, redo, and reopenin
   await overlay.press("Enter");
   await expect(overlay).toBeFocused();
   await inspect(5, "Open · Override · Force open Underlying · Terrain · Blocked / solid ground");
-  await page.getByText("Scene settings", { exact: true }).click();
-  await profile.selectOption("platformer");
+  await chooseMovementProfile(page, "Platformer");
   await expect(override).toBeDisabled();
   await inspect(5, blocked);
   await page.getByRole("button", { name: "One-way platform", exact: true }).click();
@@ -1439,8 +1485,9 @@ test("inspects one-way platforms from the draft through undo, redo, and reopenin
   await open.click();
   await page.getByRole("button", { name: "Zoom in", exact: true }).click();
   await overlay.click();
-  await page.getByText("Scene settings", { exact: true }).click();
-  await expect(profile).toHaveValue("platformer");
+  await sceneActionsMenu(page).press("Enter");
+  await expect(movementProfile(page)).toHaveAccessibleDescription("Platformer");
+  await movementProfile(page).press("Escape");
   await inspect(3, oneWay);
   await inspect(5, blocked);
   expect(await snapshot(page)).toEqual(saved);
@@ -1982,9 +2029,7 @@ test("authors, edits, and removes saved blockout markers and guides", async ({
   await expect(saved).toBeVisible();
   const terrain = (await snapshot(page)).project.scenes[0].blockout.terrain;
 
-  const profile = page.getByRole("combobox", { name: "Movement profile", exact: true });
-  await page.getByText("Scene settings", { exact: true }).click();
-  await profile.selectOption("platformer");
+  await chooseMovementProfile(page, "Platformer");
   const disclosure = page.getByText("Markers and guides", { exact: true });
   await disclosure.click();
   const add = page.getByRole("button", { name: "Add marker or guide", exact: true });
@@ -2027,8 +2072,9 @@ test("authors, edits, and removes saved blockout markers and guides", async ({
 
   await page.reload();
   await open.click();
-  await page.getByText("Scene settings", { exact: true }).click();
-  await expect(profile).toHaveValue("platformer");
+  await sceneActionsMenu(page).press("Enter");
+  await expect(movementProfile(page)).toHaveAccessibleDescription("Platformer");
+  await movementProfile(page).press("Escape");
   await expect(spawn).toBeVisible();
   await expect(guide).toBeVisible();
   await disclosure.click();

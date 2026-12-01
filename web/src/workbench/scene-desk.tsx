@@ -26,7 +26,6 @@ import type { CollisionOverrideBrush } from "../blockout-paint.js";
 import {
   collisionOverrideKinds,
   isKeyOf,
-  movementProfiles,
   type BlockoutElementEdit,
   terrainKinds,
   type TerrainKind,
@@ -606,6 +605,8 @@ export function SceneDesk({
             disabled={saving}
             openScene={openScene}
             renameScene={renameScene}
+            changeProfile={(profile) => editBlockoutElement({ op: "profile", profile })}
+            editingBlockout={target === "blockout"}
             exportScene={exportScene}
             exporting={exporting}
           />
@@ -996,29 +997,6 @@ export function SceneDesk({
               Import PNG artwork
             </button>
           </section>
-        )}
-        {target === "blockout" && (
-          <details className="scene-inspector-section scene-more">
-            <summary>Scene settings</summary>
-            <label className="scene-picker">
-              Movement profile
-              <select
-                value={doc.scene.blockout.profile}
-                disabled={saving}
-                onChange={(event) => {
-                  const profile = event.currentTarget.value;
-                  if (isKeyOf(movementProfiles, profile))
-                    editBlockoutElement({ op: "profile", profile });
-                }}
-              >
-                {Object.entries(movementProfiles).map(([id, name]) => (
-                  <option key={id} value={id}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </details>
         )}
         {detachedDrafts}
       </aside>
