@@ -52,7 +52,7 @@ In the Scene desk, choose **Import PNG artwork**. Use **PNG tilesheet** for 8×8
 
 ### Export a scene to Tiled
 
-Choose **Export scene to Tiled** in the Scene desk. The ZIP contains the last saved artwork, actors, blockout, connections, and referenced images. Extract it and open the `.tmj` file with its adjacent tileset and images. Turn on **Blockout** and **Connections** in Tiled to inspect their geometry and IDs.
+Choose **Export scene to Tiled** in the Scene desk. The ZIP contains the last saved artwork, actors, blockout, connections, and referenced images. Extract it and open the `.tmj` file with its adjacent tileset and images. Turn on **Blockout** and **Connections** in Tiled to inspect their geometry and IDs. Saved collision overrides appear in **Blockout** as `collision-override` rectangles with an `open` or `blocked` value in `cartquiltKind`.
 
 ## Development and roadmap
 

@@ -54,6 +54,8 @@ See [vision](VISION.md), [architecture](ARCHITECTURE.md), [UX specification](doc
 
 - The second R5 slice adds optional blocking footprints to placed actors. The simulator and overlay use the same cell coverage, and the overlay can show an actor and terrain on the same cell. Browser coverage moves a crate across open and blocked terrain, checks undo and redo, and reopens the saved footprint. The simulator test checks a footprint that straddles two cells.
 
+- The third R5 slice adds per-cell top-down collision overrides. Force open and Force blocked take precedence over terrain and actor footprints, and the overlay identifies both the override and its underlying sources. Browser coverage verifies whole-stroke undo, clearing, failed-save recovery, reopening with unrelated scene content intact, and exporting saved overrides to Tiled. The simulator verifies the same precedence.
+
 ### R3 scrolling renderer benchmark
 
 Measured the legacy DOM scene and Canvas workbench from `1f9aab1` using the same generated **Scrolling Yard** project and the production Go loader. The scene is 384 × 192 tiles (3,072 × 1,536 px) with 3,072 terrain rectangles. It contains terrain and the tile grid only. To reproduce the archived comparison, run `npm run benchmark:renderers` at [6021913](https://github.com/cliffom/cartquilt/commit/6021913) with Playwright Chromium installed.

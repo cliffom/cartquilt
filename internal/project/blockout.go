@@ -13,7 +13,7 @@ const (
 	maxBlockoutEntries     = 4096
 )
 
-type BlockoutTerrain struct {
+type BlockoutRegion struct {
 	Kind string `json:"kind"`
 	TileArea
 }
@@ -26,15 +26,16 @@ type BlockoutElement struct {
 }
 
 type Blockout struct {
-	Profile  string            `json:"profile"`
-	Terrain  []BlockoutTerrain `json:"terrain,omitempty"`
-	Elements []BlockoutElement `json:"elements,omitempty"`
+	Profile            string            `json:"profile"`
+	Terrain            []BlockoutRegion  `json:"terrain,omitempty"`
+	Elements           []BlockoutElement `json:"elements,omitempty"`
+	CollisionOverrides []BlockoutRegion  `json:"collisionOverrides,omitempty"`
 }
 
 type BlockoutEdit struct {
-	Op      string    `json:"op" jsonschema:"paint, erase, place, remove, erase-elements, or profile"`
-	Kind    string    `json:"kind,omitempty" jsonschema:"Terrain or element kind for paint or place"`
-	Area    *TileArea `json:"area,omitempty" jsonschema:"Zero-based scene-local tile rectangle for paint, erase, place, or erase-elements"`
+	Op      string    `json:"op" jsonschema:"paint, erase, paint-override, erase-override, place, remove, erase-elements, or profile"`
+	Kind    string    `json:"kind,omitempty" jsonschema:"Terrain kind, open or blocked override, or element kind"`
+	Area    *TileArea `json:"area,omitempty" jsonschema:"Zero-based scene-local tile rectangle for paint, erase, override, or place"`
 	ID      string    `json:"id,omitempty" jsonschema:"Saved element ID to remove or update"`
 	Label   *string   `json:"label,omitempty" jsonschema:"Element label. Omit to preserve an existing label or pass an empty string to clear it."`
 	Profile string    `json:"profile,omitempty" jsonschema:"top-down or platformer"`
@@ -72,25 +73,14 @@ func validateBlockout(scene Scene, layer Blockout) error {
 	if layer.Profile != DefaultMovementProfile && layer.Profile != "platformer" {
 		return blockoutError("choose a top-down or platformer movement profile")
 	}
-	if len(layer.Terrain) > maxBlockoutEntries || len(layer.Elements) > maxBlockoutEntries {
-		return blockoutError("a blockout supports up to %d terrain regions and %d elements", maxBlockoutEntries, maxBlockoutEntries)
+	if err := validateBlockoutRegions(scene, layer.Terrain, "terrain", terrainKind); err != nil {
+		return err
 	}
-	if len(layer.Terrain) > 0 {
-		occupied := make([]bool, scene.Width*scene.Height)
-		for _, region := range layer.Terrain {
-			if !terrainKind(region.Kind) || !region.inBounds(scene) {
-				return blockoutError("invalid terrain region %q", region.Kind)
-			}
-			for y := region.Y; y < region.Y+region.Height; y++ {
-				for x := region.X; x < region.X+region.Width; x++ {
-					i := y*scene.Width + x
-					if occupied[i] {
-						return blockoutError("terrain regions overlap at tile %d,%d", x, y)
-					}
-					occupied[i] = true
-				}
-			}
-		}
+	if err := validateBlockoutRegions(scene, layer.CollisionOverrides, "collision override", collisionOverrideKind); err != nil {
+		return err
+	}
+	if len(layer.Elements) > maxBlockoutEntries {
+		return blockoutError("a blockout supports up to %d elements", maxBlockoutEntries)
 	}
 	ids := make(map[string]bool, len(layer.Elements))
 	hasSpawn := false
@@ -111,6 +101,35 @@ func validateBlockout(scene Scene, layer Blockout) error {
 	return nil
 }
 
+func collisionOverrideKind(kind string) bool {
+	return kind == "open" || kind == "blocked"
+}
+
+func validateBlockoutRegions(scene Scene, regions []BlockoutRegion, name string, validKind func(string) bool) error {
+	if len(regions) > maxBlockoutEntries {
+		return blockoutError("a blockout supports up to %d %s regions", maxBlockoutEntries, name)
+	}
+	if len(regions) == 0 {
+		return nil
+	}
+	occupied := make([]bool, scene.Width*scene.Height)
+	for _, region := range regions {
+		if !validKind(region.Kind) || !region.inBounds(scene) {
+			return blockoutError("invalid %s region %q", name, region.Kind)
+		}
+		for y := region.Y; y < region.Y+region.Height; y++ {
+			for x := region.X; x < region.X+region.Width; x++ {
+				i := y*scene.Width + x
+				if occupied[i] {
+					return blockoutError("%s regions overlap at tile %d,%d", name, x, y)
+				}
+				occupied[i] = true
+			}
+		}
+	}
+	return nil
+}
+
 func changedBlockout(scene Scene, edits []BlockoutEdit) (Blockout, error) {
 	if len(edits) == 0 || len(edits) > maxBlockoutEdits {
 		return Blockout{}, blockoutError("provide between 1 and %d blockout edits", maxBlockoutEdits)
@@ -125,7 +144,7 @@ func changedBlockout(scene Scene, edits []BlockoutEdit) (Blockout, error) {
 		if err := editBlockout(scene, &layer, edit); err != nil {
 			return Blockout{}, fmt.Errorf("blockout edit %d: %w", index+1, err)
 		}
-		if len(layer.Terrain) > maxBlockoutEntries || len(layer.Elements) > maxBlockoutEntries {
+		if len(layer.Terrain) > maxBlockoutEntries || len(layer.CollisionOverrides) > maxBlockoutEntries || len(layer.Elements) > maxBlockoutEntries {
 			return Blockout{}, blockoutError("reduce the number of blockout regions or elements")
 		}
 	}
@@ -147,7 +166,7 @@ func editBlockout(scene Scene, layer *Blockout, edit BlockoutEdit) error {
 		}
 		layer.Elements = slices.Delete(layer.Elements, index, index+1)
 		return nil
-	case "paint", "erase", "place", "erase-elements":
+	case "paint", "erase", "paint-override", "erase-override", "place", "erase-elements":
 		if edit.Area == nil || !edit.Area.inBounds(scene) {
 			return blockoutError("keep the tile rectangle inside the scene")
 		}
@@ -187,47 +206,59 @@ func editBlockout(scene Scene, layer *Blockout, edit BlockoutEdit) error {
 	case "erase-elements":
 		layer.Elements = slices.DeleteFunc(layer.Elements, func(element BlockoutElement) bool { return element.overlaps(area) })
 	case "paint", "erase":
-		if edit.Op == "paint" {
-			if !terrainKind(edit.Kind) {
-				return blockoutError("unknown terrain kind %q", edit.Kind)
-			}
-			covered := 0
-			for _, existing := range layer.Terrain {
-				if existing.Kind == edit.Kind {
-					covered += existing.overlapTiles(area)
-				}
-			}
-			if covered == area.Width*area.Height {
-				return nil
-			}
-		} else if !slices.ContainsFunc(layer.Terrain, func(region BlockoutTerrain) bool {
-			return region.overlaps(area)
-		}) {
-			return nil
+		if edit.Op == "paint" && !terrainKind(edit.Kind) {
+			return blockoutError("unknown terrain kind %q", edit.Kind)
 		}
-		terrain := make([]BlockoutTerrain, 0, len(layer.Terrain)+1)
-		for _, existing := range layer.Terrain {
-			for _, piece := range existing.subtract(area) {
-				terrain = append(terrain, BlockoutTerrain{existing.Kind, piece})
-			}
+		layer.Terrain = paintBlockoutRegions(layer.Terrain, area, edit.Kind, edit.Op == "erase")
+	case "paint-override", "erase-override":
+		if layer.Profile != DefaultMovementProfile {
+			return blockoutError("choose top-down to edit collision overrides")
 		}
-		if edit.Op == "paint" {
-			terrain = append(terrain, BlockoutTerrain{edit.Kind, area})
+		if edit.Op == "paint-override" && !collisionOverrideKind(edit.Kind) {
+			return blockoutError("unknown collision override kind %q", edit.Kind)
 		}
-		layer.Terrain = mergeTerrain(mergeTerrain(terrain, false), true)
+		layer.CollisionOverrides = paintBlockoutRegions(layer.CollisionOverrides, area, edit.Kind, edit.Op == "erase-override")
 	}
 	return nil
 }
 
+func paintBlockoutRegions(regions []BlockoutRegion, area TileArea, kind string, erase bool) []BlockoutRegion {
+	if erase {
+		if !slices.ContainsFunc(regions, func(region BlockoutRegion) bool { return region.overlaps(area) }) {
+			return regions
+		}
+	} else {
+		covered := 0
+		for _, region := range regions {
+			if region.Kind == kind {
+				covered += region.overlapTiles(area)
+			}
+		}
+		if covered == area.Width*area.Height {
+			return regions
+		}
+	}
+	updated := make([]BlockoutRegion, 0, len(regions)+1)
+	for _, region := range regions {
+		for _, piece := range region.subtract(area) {
+			updated = append(updated, BlockoutRegion{region.Kind, piece})
+		}
+	}
+	if !erase {
+		updated = append(updated, BlockoutRegion{kind, area})
+	}
+	return mergeBlockoutRegions(mergeBlockoutRegions(updated, false), true)
+}
+
 // Merge adjacent regions of the same kind that share a full edge.
-func mergeTerrain(regions []BlockoutTerrain, vertical bool) []BlockoutTerrain {
-	axes := func(r BlockoutTerrain) (line, span, start, length int) {
+func mergeBlockoutRegions(regions []BlockoutRegion, vertical bool) []BlockoutRegion {
+	axes := func(r BlockoutRegion) (line, span, start, length int) {
 		if vertical {
 			return r.X, r.Width, r.Y, r.Height
 		}
 		return r.Y, r.Height, r.X, r.Width
 	}
-	slices.SortFunc(regions, func(a, b BlockoutTerrain) int {
+	slices.SortFunc(regions, func(a, b BlockoutRegion) int {
 		if kind := strings.Compare(a.Kind, b.Kind); kind != 0 {
 			return kind
 		}

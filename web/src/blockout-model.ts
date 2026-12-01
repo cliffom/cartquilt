@@ -10,6 +10,8 @@ export const terrainKinds = {
   climb: "Climb region",
 } as const;
 
+export const collisionOverrideKinds = { open: "Force open", blocked: "Force blocked" } as const;
+
 export const elementKinds = {
   "player-spawn": { label: "Player spawn", symbol: "S", point: true },
   checkpoint: { label: "Checkpoint", symbol: "C", point: true },
@@ -32,15 +34,19 @@ export const defaultMovementProfile = "top-down";
 export const maxBlockoutEntries = 4096;
 
 export type TerrainKind = keyof typeof terrainKinds;
+export type CollisionOverrideKind = keyof typeof collisionOverrideKinds;
 export type ElementKind = keyof typeof elementKinds;
 export type MovementProfile = keyof typeof movementProfiles;
 export type Blockout = {
   profile: MovementProfile;
   terrain: (TileArea & { kind: TerrainKind })[];
   elements: (TileArea & { id: string; kind: ElementKind; label?: string })[];
+  collisionOverrides?: (TileArea & { kind: CollisionOverrideKind })[];
 };
 export type BlockoutEdit =
   | { op: "paint"; kind: TerrainKind; area: TileArea }
+  | { op: "paint-override"; kind: CollisionOverrideKind; area: TileArea }
+  | { op: "erase-override"; area: TileArea }
   | { op: "erase" | "erase-elements"; area: TileArea }
   | { op: "place"; kind: ElementKind; area: TileArea; label?: string; id?: string }
   | { op: "remove"; id: string }

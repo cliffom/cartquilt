@@ -9,10 +9,12 @@ import { pixelsPerTile } from "../project-constants.js";
 export function SceneImage({
   scene,
   showTerrain = true,
+  showOverrides = false,
   content = "all",
 }: {
   scene: Scene;
   showTerrain?: boolean;
+  showOverrides?: boolean;
   content?: "all" | "backdrop" | "overlay";
 }) {
   const image = useRef<HTMLSpanElement>(null);
@@ -32,6 +34,7 @@ export function SceneImage({
     drawBlockout(
       art,
       showTerrain ? scene : { ...scene, blockout: { ...scene.blockout, terrain: [] } },
+      showOverrides,
     );
     if (content === "all") drawTileLayers(art, scene, true);
     for (const actor of scene.actors) {
@@ -53,7 +56,7 @@ export function SceneImage({
       art.append(img);
     }
     drawConnectionMarkers(art, scene);
-  }, [scene, showTerrain, content]);
+  }, [scene, showTerrain, showOverrides, content]);
   return (
     <span className="world-image-frame">
       <span

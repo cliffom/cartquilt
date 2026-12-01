@@ -181,6 +181,10 @@ func exportTiledScene(path string, saved Snapshot, scene Scene, web fs.FS) ([]by
 			blockout = append(blockout, object(marker.Label, "blockout", marker.X*pixelsPerTile, marker.Y*pixelsPerTile, marker.Width*pixelsPerTile, marker.Height*pixelsPerTile,
 				"cartquiltId", marker.ID, "cartquiltKind", marker.Kind))
 		}
+		for _, region := range scene.Blockout.CollisionOverrides {
+			blockout = append(blockout, object(region.Kind, "collision-override", region.X*pixelsPerTile, region.Y*pixelsPerTile, region.Width*pixelsPerTile, region.Height*pixelsPerTile,
+				"cartquiltKind", region.Kind))
+		}
 	}
 	addObjectLayer("Blockout", scene.Art == "" && len(gids) == 0, blockout)
 	for _, entrance := range scene.Entrances {

@@ -71,6 +71,22 @@ test("decodes optional actor footprints with signed pixel offsets and positive s
     assert.throws(() => decode(copy), /Invalid coordinate or dimension/);
   }
 });
+test("decodes collision overrides independently from terrain", () => {
+  const fixture = structuredClone(response);
+  const area = { x: 1, y: 1, width: 2, height: 1 };
+  const blockout = { profile: "top-down", terrain: [{ kind: "blocked", ...area }] };
+  fixture.project.scenes[0].blockout = blockout;
+  assert.equal(decode(fixture).project.scenes[0].blockout.collisionOverrides, undefined);
+  blockout.collisionOverrides = [{ kind: "open", ...area }];
+  assert.deepEqual(
+    decode(fixture).project.scenes[0].blockout.collisionOverrides,
+    blockout.collisionOverrides,
+  );
+  blockout.collisionOverrides.push({ kind: "blocked", ...area });
+  assert.throws(() => decode(fixture), /Overlapping blockout collision override/);
+  blockout.collisionOverrides = [{ kind: "walkable", ...area }];
+  assert.throws(() => decode(fixture), /Invalid blockout collision override kind/);
+});
 test("reject malformed and ambiguous responses before attaching views", () => {
   for (const mutate of [
     (v) => v.project.scenes.push(v.project.scenes[0]),

@@ -1,14 +1,19 @@
-import type { Blockout, TerrainKind } from "./blockout-model.js";
+import type { Blockout, CollisionOverrideKind, TerrainKind } from "./blockout-model.js";
 import type { Actor } from "./model.js";
 import { pixelsPerTile } from "./project-constants.js";
 
 type CollisionActor = Pick<Actor, "id" | "name" | "x" | "y" | "footprint">;
-type Blockers = { terrain?: TerrainKind; actor?: CollisionActor };
+type CollisionCell = {
+  blocked: boolean;
+  terrain?: TerrainKind;
+  actor?: CollisionActor;
+  override?: CollisionOverrideKind;
+};
 export type TopDownCollision = (
   x: number,
   y: number,
-  terrainPreview?: TerrainKind | null,
-) => Blockers | undefined;
+  preview?: { terrain?: TerrainKind | null; override?: CollisionOverrideKind | null },
+) => CollisionCell | undefined;
 
 function topDownTerrainBlocker(terrain: TerrainKind | undefined) {
   return terrain === "blocked" ? terrain : undefined;
@@ -19,6 +24,7 @@ export function resolveTopDownCollision(
   height: number,
   terrain: Blockout["terrain"],
   actors: readonly CollisionActor[],
+  overrides?: Blockout["collisionOverrides"],
 ): TopDownCollision {
   const blocked = new Uint8Array(width * height);
   for (const region of terrain) {
@@ -26,6 +32,15 @@ export function resolveTopDownCollision(
     for (let y = region.y; y < region.y + region.height; y++) {
       const start = y * width + region.x;
       blocked.fill(1, start, start + region.width);
+    }
+  }
+  const overrideAt = overrides?.length ? new Uint8Array(width * height) : undefined;
+  if (overrideAt && overrides) {
+    for (const region of overrides) {
+      for (let y = region.y; y < region.y + region.height; y++) {
+        const start = y * width + region.x;
+        overrideAt.fill(region.kind === "open" ? 1 : 2, start, start + region.width);
+      }
     }
   }
   const physicalActors = actors.filter(({ footprint }) => footprint !== undefined);
@@ -47,16 +62,31 @@ export function resolveTopDownCollision(
     }
   }
 
-  return (x, y, terrainPreview) => {
+  return (x, y, preview) => {
     if (x < 0 || y < 0 || x >= width || y >= height) return;
     const index = y * width + x;
     const terrain =
-      terrainPreview === undefined
+      preview?.terrain === undefined
         ? blocked[index]
           ? "blocked"
           : undefined
-        : topDownTerrainBlocker(terrainPreview ?? undefined);
+        : topDownTerrainBlocker(preview.terrain ?? undefined);
     const actor = actorAt && physicalActors[actorAt[index] - 1];
-    if (terrain || actor) return { terrain, actor };
+    const savedOverride = overrideAt?.[index];
+    const override =
+      preview?.override === undefined
+        ? savedOverride === 1
+          ? "open"
+          : savedOverride === 2
+            ? "blocked"
+            : undefined
+        : (preview.override ?? undefined);
+    if (override || terrain || actor)
+      return {
+        blocked: override ? override === "blocked" : !!(terrain || actor),
+        terrain,
+        actor,
+        override,
+      };
   };
 }

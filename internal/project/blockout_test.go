@@ -172,3 +172,24 @@ func TestBlockoutErasingUnpaintedTerrainKeepsTheSavedRegions(t *testing.T) {
 		t.Fatalf("erasing an unpainted tile changed the terrain: %+v, %v", erased.Terrain, err)
 	}
 }
+
+func TestCollisionOverrideAreasValidateIndependentlyFromTerrain(t *testing.T) {
+	area := TileArea{Point{1, 1}, 2, 1}
+	scene := Scene{Width: 4, Height: 4}
+	layer, err := changedBlockout(scene, []BlockoutEdit{
+		{Op: "paint", Kind: "blocked", Area: &area},
+		{Op: "paint-override", Kind: "open", Area: &area},
+	})
+	if err != nil || len(layer.CollisionOverrides) != 1 {
+		t.Fatalf("paint over terrain: %+v, %v", layer, err)
+	}
+	scene.Blockout = &layer
+	cleared, err := changedBlockout(scene, []BlockoutEdit{{Op: "erase-override", Area: &area}})
+	if err != nil || len(cleared.CollisionOverrides) != 0 || !slices.Equal(layer.Terrain, cleared.Terrain) {
+		t.Fatalf("clear override: %+v, %v", cleared, err)
+	}
+	layer.CollisionOverrides = append(layer.CollisionOverrides, BlockoutRegion{"blocked", area})
+	if err := validateBlockout(scene, layer); !errors.Is(err, ErrInvalidInput) {
+		t.Fatalf("overlapping overrides: %v", err)
+	}
+}
