@@ -1,6 +1,16 @@
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Pause, Play, RotateCcw } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  ChevronUp,
+  Pause,
+  Play,
+  RotateCcw,
+} from "lucide-react";
 import {
   useCallback,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -59,6 +69,59 @@ function camera(position: number, length: number, view: number) {
   return Math.max(0, Math.min(length - view, position + pixelsPerTile / 2 - view / 2));
 }
 
+const runStatuses: Record<PlaytestMode, string> = {
+  live: "Live",
+  recording: "Recording",
+  replaying: "Replaying",
+  complete: "Replay complete",
+};
+
+function KeyboardShortcuts({ platformer }: { platformer: boolean }) {
+  return (
+    <>
+      <dl aria-label="Gameplay">
+        <dt>Move</dt>
+        <dd>
+          {!platformer && (
+            <>
+              <kbd>↑</kbd> <kbd>↓</kbd>{" "}
+            </>
+          )}
+          <kbd>←</kbd> <kbd>→</kbd> or{" "}
+          {!platformer && (
+            <>
+              <kbd>W</kbd> <kbd>S</kbd>{" "}
+            </>
+          )}
+          <kbd>A</kbd> <kbd>D</kbd>
+        </dd>
+        {platformer && (
+          <>
+            <dt>Jump</dt>
+            <dd>
+              <kbd>Space</kbd>
+            </dd>
+          </>
+        )}
+      </dl>
+      <dl aria-label="Modal navigation">
+        <dt>Move focus</dt>
+        <dd>
+          <kbd>Tab</kbd> or <kbd>Shift</kbd> + <kbd>Tab</kbd>
+        </dd>
+        <dt>Activate button</dt>
+        <dd>
+          <kbd>Enter</kbd> or <kbd>Space</kbd>
+        </dd>
+        <dt>Close shortcuts</dt>
+        <dd>
+          <kbd>Esc</kbd>
+        </dd>
+      </dl>
+    </>
+  );
+}
+
 export function ScenePlaytest({
   snapshot,
   editingAvailable,
@@ -83,14 +146,21 @@ export function ScenePlaytest({
   });
   const [traversal, setTraversal] = useState<Traversal & { tick: number }>();
   const [mode, setMode] = useState<PlaytestMode>("live");
+  const [clockStarted, setClockStarted] = useState(false);
   const recordingAction = useTouchButtonAction(mode === "recording");
   const [paused, setPaused] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [controllerInput, setControllerInput] = useState<PlaytestGamepadInput>();
+  const helpId = useId();
+  const helpPanel = useRef<HTMLElement>(null);
+  const helpTrigger = useRef<HTMLButtonElement>(null);
+  const playLiveButton = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const viewport = useRef<HTMLElement>(null);
   const room = useRef<HTMLDivElement>(null);
   const player = useRef<HTMLSpanElement>(null);
   const timer = useRef<HTMLSpanElement>(null);
+  const progress = useRef<HTMLProgressElement>(null);
   const returnButton = useRef<HTMLButtonElement>(null);
   const held = useRef(new Map<string | number | symbol, GbcInput>());
   const pending = useRef<PlaytestInput>({});
@@ -106,11 +176,14 @@ export function ScenePlaytest({
 
   const draw = useCallback(() => {
     if (!run || !room.current || !player.current) return;
-    const ticks = String(run.ticks);
+    const ticks = String(run.elapsedTicks);
     if (timer.current && timer.current.dataset.ticks !== ticks) {
+      const wasStarted = Number(timer.current.dataset.ticks ?? 0) > 0;
       timer.current.dataset.ticks = ticks;
-      timer.current.textContent = playtestTime(run.ticks);
+      timer.current.textContent = playtestTime(run.elapsedTicks);
+      if (wasStarted !== run.elapsedTicks > 0) setClockStarted(run.elapsedTicks > 0);
     }
+    if (progress.current) progress.current.value = run.ticks;
     const { x, y } = run.player;
     player.current.style.setProperty("--player-x", String(Math.round(x)));
     player.current.style.setProperty("--player-y", String(Math.round(y)));
@@ -132,6 +205,12 @@ export function ScenePlaytest({
 
   // The room dimensions and artwork must commit before positioning the player on arrival.
   useLayoutEffect(() => draw());
+
+  useLayoutEffect(() => {
+    if (helpOpen) helpPanel.current?.focus({ preventScroll: true });
+    else if (mode === "complete" && document.activeElement === viewport.current)
+      playLiveButton.current?.focus({ preventScroll: true });
+  }, [helpOpen, mode]);
 
   const clearInputs = useCallback(() => {
     held.current.clear();
@@ -180,7 +259,7 @@ export function ScenePlaytest({
       const changedDirection = changedController || next?.direction !== last?.direction;
       if (firstPoll || changedDirection) {
         input.delete(controllerDirection);
-        if (next?.direction) input.set(controllerDirection, next.direction);
+        if (next?.direction && !helpPanel.current) input.set(controllerDirection, next.direction);
       }
       if (changedController) controllerJumpPending.current = false;
       const buttons = next?.buttons ?? [];
@@ -190,7 +269,7 @@ export function ScenePlaytest({
         buttons.some((button) => !lastButtons.includes(button));
       let toggledPause = false;
       for (const button of buttons) {
-        if (changedController || !lastButtons.includes(button)) {
+        if (!helpPanel.current && (changedController || !lastButtons.includes(button))) {
           toggledPause = pressButton(button, true) || toggledPause;
         }
       }
@@ -211,7 +290,7 @@ export function ScenePlaytest({
         return;
       }
       const toggledPause = !document.hidden && document.hasFocus() && pollController();
-      if (paused || toggledPause) {
+      if (paused || toggledPause || helpPanel.current) {
         frame = requestAnimationFrame(advance);
         return;
       }
@@ -252,13 +331,13 @@ export function ScenePlaytest({
   }, [clearInputs, draw, editingAvailable, mode, paused, platformer, pressButton, run]);
 
   function press(input: GbcInput) {
-    if (paused || !acceptsInput) return;
+    if (helpOpen || paused || !acceptsInput) return;
     if (isGbcButton(input)) pressButton(input);
     else pending.current.direction = input;
   }
 
   function beginInput(key: string | number, input: GbcInput) {
-    if (!run || paused || !acceptsInput || held.current.has(key)) return;
+    if (!run || helpOpen || paused || !acceptsInput || held.current.has(key)) return;
     held.current.set(key, input);
     press(input);
   }
@@ -277,8 +356,8 @@ export function ScenePlaytest({
         type="button"
         aria-label={label}
         data-gameplay-input={input}
-        data-controller-pressed={(!paused && acceptsInput && pressed) || undefined}
-        disabled={paused || !acceptsInput || !enabled}
+        data-controller-pressed={(!helpOpen && !paused && acceptsInput && pressed) || undefined}
+        disabled={helpOpen || paused || !acceptsInput || !enabled}
         onPointerDown={(event) => {
           if (event.button !== 0) return;
           event.currentTarget.setPointerCapture(event.pointerId);
@@ -313,6 +392,7 @@ export function ScenePlaytest({
     setMode(nextMode);
     setTraversal(undefined);
     setPaused(false);
+    setHelpOpen(false);
     draw();
     viewport.current?.focus();
   }
@@ -321,6 +401,14 @@ export function ScenePlaytest({
     pressButton("start");
     if (paused && event.detail > 0) viewport.current?.focus();
   }
+
+  function closeHelp() {
+    setHelpOpen(false);
+    helpTrigger.current?.focus({ preventScroll: true });
+  }
+
+  const replayTicks = run?.replayTicks;
+  const ready = mode === "live" && !clockStarted;
 
   return (
     <dialog
@@ -336,10 +424,16 @@ export function ScenePlaytest({
       ref={dialog}
       onCancel={(event) => {
         event.preventDefault();
-        finish();
+        if (helpOpen) closeHelp();
+        else finish();
       }}
       onKeyDown={(event) => {
         const key = event.key.toLowerCase();
+        if (helpOpen && key === "escape") {
+          event.preventDefault();
+          closeHelp();
+          return;
+        }
         if (!run || event.ctrlKey || event.metaKey || event.altKey) return;
         let input: GbcInput | undefined = movementKeys.get(key);
         if (platformer) {
@@ -360,21 +454,7 @@ export function ScenePlaytest({
       onKeyUp={(event) => held.current.delete(event.key.toLowerCase())}
     >
       <header>
-        <div className="scene-playtest-heading">
-          <h2>{scene.name}</h2>
-          {run && (
-            <div className="scene-playtest-clock">
-              <span role="timer" aria-label="Elapsed playtest time" ref={timer}>
-                0.00 s
-              </span>
-              <span aria-live="polite">
-                {mode === "recording" && "Recording"}
-                {mode === "replaying" && "Replaying"}
-                {mode === "complete" && "Replay complete"}
-              </span>
-            </div>
-          )}
-        </div>
+        <h2>{scene.name}</h2>
         <div className="scene-playtest-actions">
           {run && (
             <fieldset className="scene-playtest-playback" aria-label="Playback">
@@ -408,6 +488,71 @@ export function ScenePlaytest({
       </header>
       {run ? (
         <>
+          <section className="scene-playtest-run" data-mode={mode} aria-label="Run">
+            <div className="scene-playtest-readout">
+              <div className="scene-playtest-run-line">
+                <span className="scene-playtest-run-status" aria-live="polite">
+                  {ready ? "Ready" : runStatuses[mode]}
+                  {!ready && mode !== "complete" && (paused || helpOpen) && " · Paused"}
+                </span>
+                <span className="scene-playtest-clock">
+                  <span aria-hidden="true">{" · "}</span>
+                  <span role="timer" aria-label="Elapsed playtest time" ref={timer}>
+                    0.00 s
+                  </span>
+                  {replayTicks !== undefined && <span> / {playtestTime(replayTicks)}</span>}
+                </span>
+              </div>
+              {replayTicks !== undefined && (
+                <progress
+                  ref={progress}
+                  aria-label="Replay progress"
+                  max={replayTicks}
+                  value={run.ticks}
+                />
+              )}
+            </div>
+            <div className="scene-playtest-run-actions">
+              <button
+                type="button"
+                ref={mode === "complete" ? playLiveButton : undefined}
+                disabled={mode === "replaying"}
+                {...recordingAction(() => {
+                  if (mode === "complete") {
+                    run.restart();
+                    beginRun("live");
+                  } else if (mode === "recording") {
+                    retainRecording();
+                    setMode("live");
+                    setPaused(true);
+                    setHelpOpen(false);
+                    viewport.current?.focus();
+                  } else {
+                    run.startRecording();
+                    beginRun("recording");
+                  }
+                })}
+              >
+                {mode === "complete"
+                  ? "Play live"
+                  : mode === "recording"
+                    ? "Stop recording"
+                    : "Record"}
+              </button>
+              <button
+                type="button"
+                className={mode === "complete" ? "world-primary" : undefined}
+                disabled={mode === "recording" || mode === "replaying" || !run.canReplay(recording)}
+                onClick={() => {
+                  if (!run.canReplay(recording)) return;
+                  run.startReplay(recording);
+                  beginRun("replaying");
+                }}
+              >
+                {mode === "complete" ? "Replay again" : "Replay"}
+              </button>
+            </div>
+          </section>
           <section
             className="scene-playtest-viewport"
             ref={viewport}
@@ -421,6 +566,19 @@ export function ScenePlaytest({
             >
               <SceneImage scene={scene} showBlockoutMarkers={false} showConnections={!platformer} />
               <span className="scene-playtest-player" ref={player} role="img" aria-label="Player" />
+            </div>
+            <div className="scene-playtest-route" data-result={traversal?.kind}>
+              <span role="status">{traversal?.message}</span>
+              {traversal?.kind === "arrival" && (
+                <span
+                  className="scene-playtest-arrival"
+                  role="timer"
+                  aria-label="Arrival time"
+                  data-ticks={traversal.tick}
+                >
+                  {playtestTime(traversal.tick)}
+                </span>
+              )}
             </div>
           </section>
           <div className="scene-playtest-controls">
@@ -447,56 +605,39 @@ export function ScenePlaytest({
                   Start
                 </button>
               </div>
-              <div className="scene-playtest-replay">
-                <button
-                  type="button"
-                  {...recordingAction(() => {
-                    if (mode === "recording") {
-                      retainRecording();
-                      setMode("live");
-                      setPaused(true);
-                      viewport.current?.focus();
-                    } else {
-                      run.startRecording();
-                      beginRun("recording");
-                    }
-                  })}
-                >
-                  {mode === "recording" ? "Stop recording" : "Record"}
-                </button>
-                <button
-                  type="button"
-                  disabled={mode === "recording" || !run.canReplay(recording)}
-                  onClick={() => {
-                    if (!run.canReplay(recording)) return;
-                    run.startReplay(recording);
-                    beginRun("replaying");
-                  }}
-                >
-                  Replay
-                </button>
-              </div>
-              <p>
-                {platformer ? "←/→ or A/D to move · Space to jump" : "Arrow keys or WASD to move"}
-              </p>
+              <button
+                type="button"
+                className="scene-playtest-help-trigger"
+                ref={helpTrigger}
+                aria-expanded={helpOpen}
+                aria-controls={helpId}
+                onClick={() => {
+                  if (helpOpen) closeHelp();
+                  else {
+                    clearInputs();
+                    setHelpOpen(true);
+                  }
+                }}
+              >
+                <span>
+                  Keyboard shortcuts <ChevronUp size={14} aria-hidden="true" />
+                </span>
+              </button>
+              <section
+                id={helpId}
+                className="scene-playtest-help"
+                aria-label="Keyboard shortcuts"
+                tabIndex={-1}
+                hidden={!helpOpen}
+                ref={helpOpen ? helpPanel : undefined}
+              >
+                <KeyboardShortcuts platformer={platformer} />
+              </section>
             </div>
             <fieldset className="scene-playtest-face" aria-label="Face buttons">
               {controlButton("b", "B", "B")}
               {controlButton("a", "A", "A")}
             </fieldset>
-          </div>
-          <div className="scene-playtest-route" data-result={traversal?.kind}>
-            <span role="status">{traversal?.message}</span>
-            {traversal?.kind === "arrival" && (
-              <span
-                className="scene-playtest-arrival"
-                role="timer"
-                aria-label="Arrival time"
-                data-ticks={traversal.tick}
-              >
-                {playtestTime(traversal.tick)}
-              </span>
-            )}
           </div>
         </>
       ) : (

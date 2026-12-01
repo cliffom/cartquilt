@@ -446,12 +446,38 @@
   max-height: calc(100dvh - 24px);
   margin: auto;
   inset-block-start: 0;
+  padding-block: 12px;
   color: var(--editor-text);
 }
-.scene-playtest header { gap: 12px; }
-.scene-playtest-heading { min-width: 0; }
+.scene-playtest > header { gap: 12px; margin-block-end: 6px; }
 .scene-playtest header h2 { min-width: 0; margin: 0; overflow-wrap: anywhere; }
-.scene-playtest-clock { display: flex; flex-wrap: wrap; gap: 0 8px; color: var(--editor-muted); font: 12px/1.4 var(--mono); }
+.scene-playtest-run {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-block-end: 4px;
+}
+.scene-playtest-readout { display: grid; grid-template-rows: auto 3px; width: 260px; gap: 4px; }
+.scene-playtest-run-line { display: grid; grid-template-columns: 132px auto; align-items: baseline; gap: 4px; }
+.scene-playtest-run-status { font-weight: 650; text-align: end; white-space: nowrap; }
+.scene-playtest-run[data-mode="recording"] .scene-playtest-run-status::before {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-inline-end: 6px;
+  border-radius: 50%;
+  background: var(--draft);
+  content: "";
+}
+.scene-playtest-run[data-mode="complete"] .scene-playtest-run-status { color: var(--editor-leaf); }
+.scene-playtest-clock { color: var(--editor-muted); font: 12px/1.4 var(--mono); white-space: nowrap; }
+.scene-playtest-readout progress { width: 100%; height: 3px; appearance: none; border: 0; background: var(--editor-raised); }
+.scene-playtest-readout progress::-webkit-progress-bar { background: var(--editor-raised); }
+.scene-playtest-readout progress::-webkit-progress-value { background: var(--editor-leaf); }
+.scene-playtest-readout progress::-moz-progress-bar { background: var(--editor-leaf); }
+.scene-playtest-run-actions { display: flex; flex: none; gap: 6px; }
+.scene-playtest-run-actions button { min-height: 44px; border-color: var(--editor-edge); white-space: nowrap; }
 .scene-playtest-actions { display: flex; flex: none; align-items: center; gap: 10px; }
 .scene-playtest-playback { display: flex; align-items: center; gap: 4px; min-inline-size: 0; margin: 0; padding: 0; border: 0; }
 .scene-playtest-actions button {
@@ -494,21 +520,94 @@
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
-  margin-top: 12px;
+  margin-top: 6px;
 }
-.scene-playtest-route[data-result] { display: flex; align-items: baseline; gap: 8px; margin-top: 8px; color: var(--editor-text); overflow-wrap: anywhere; }
+.scene-playtest-route[data-result] {
+  position: absolute;
+  inset-block-end: 8px;
+  inset-inline-start: 8px;
+  max-inline-size: calc(100% - 16px);
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 8px;
+  border: 1px solid var(--editor-edge);
+  border-radius: 4px;
+  background: var(--editor-panel);
+  color: var(--editor-text);
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
 .scene-playtest-arrival { flex: none; color: var(--editor-muted); font: 12px var(--mono); }
 .scene-playtest-controls button { border-color: var(--editor-edge); touch-action: none; user-select: none; }
-.scene-playtest-center { display: grid; justify-items: center; gap: 6px; }
-.scene-playtest-center p { margin: 0; color: var(--editor-muted); text-align: center; }
+.scene-playtest-center { display: grid; position: relative; justify-items: center; gap: 8px; }
 .scene-playtest-system { display: flex; gap: 8px; }
 .scene-playtest-system button { min-height: 44px; min-width: 68px; border-radius: 22px; }
 .scene-playtest-system button[data-paused] { background: var(--editor-active); color: var(--editor-leaf); }
-.scene-playtest-replay { display: flex; gap: 6px; }
-.scene-playtest-replay button { min-height: 44px; white-space: nowrap; }
+.scene-playtest-center .scene-playtest-help-trigger {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 0;
+  color: var(--editor-muted);
+  background: transparent;
+  border-color: transparent;
+}
+.scene-playtest-help-trigger > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+.scene-playtest-help-trigger:hover > span,
+.scene-playtest-help-trigger:focus-visible > span,
+.scene-playtest-help-trigger[aria-expanded="true"] > span {
+  color: var(--editor-text);
+  background: var(--editor-raised);
+}
+.scene-playtest-help-trigger[aria-expanded="true"] svg { rotate: 180deg; }
+.scene-playtest-help {
+  position: absolute;
+  z-index: 3;
+  inset-inline-start: 50%;
+  inset-block-end: calc(100% + 8px);
+  translate: -50% 0;
+  width: 344px;
+  padding: 12px;
+  border: 1px solid var(--editor-edge);
+  border-radius: 6px;
+  background: var(--editor-panel);
+  box-shadow: 0 4px 16px #0005;
+}
+.scene-playtest-help:focus-visible { outline: 2px solid var(--editor-leaf); outline-offset: 2px; }
+.scene-playtest-help dl {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 6px 8px;
+  margin: 0;
+}
+.scene-playtest-help dd { margin: 0; }
+.scene-playtest-help dl + dl {
+  margin-block-start: 8px;
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--editor-edge);
+}
+.scene-playtest-help kbd {
+  display: inline-block;
+  min-width: 18px;
+  padding: 2px 4px;
+  border: 1px solid var(--editor-edge);
+  border-radius: 3px;
+  background: var(--editor-ink);
+  font: 11px var(--mono);
+  text-align: center;
+}
 .scene-playtest-controls fieldset { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
 .scene-playtest-directions {
-  --pad-arm: 48px;
+  --pad-arm: 44px;
   display: grid;
   grid-template-areas: ". up ." "left center right" ". down .";
   grid-template-columns: repeat(3, var(--pad-arm));
@@ -544,7 +643,7 @@
 }
 .scene-playtest-face button[data-gameplay-input="b"] { transform: translateY(8px); }
 .scene-playtest-face button[data-gameplay-input="a"] { transform: translateY(-8px); }
-.scene-desk .scene-playtest-controls button:is(:active, [data-controller-pressed="true"]):not(:disabled) {
+.scene-desk .scene-playtest-controls [data-gameplay-input]:is(:active, [data-controller-pressed="true"]):not(:disabled) {
   background: var(--editor-leaf);
   border-color: var(--editor-leaf);
   color: var(--editor-ink);
@@ -552,6 +651,9 @@
 .scene-playtest-controls button[data-controller-pressed="true"]:disabled { border-color: var(--editor-leaf); }
 @media (max-height: 880px) {
   .scene-desk .scene-playtest { --play-pixel: 3px; }
+}
+@media (max-height: 740px) {
+  .scene-desk .scene-playtest { padding-block: 8px; }
 }
 @media (max-height: 600px) {
   .scene-desk .scene-playtest { --play-pixel: 2px; width: calc(var(--view-width) * 3px + 42px); }

@@ -274,3 +274,7 @@ Both playtest profiles accept the D-pad and left stick from a standard-mapped br
 **Accepted · Interaction and architecture · 2026-12-01 · R6.** Record starts from the authored spawn and stores the inputs consumed at 60 simulation ticks per second. Group consecutive ticks with identical inputs. Start counting on the first movement input in top-down play or at spawn in platformer play, where idle ticks can include a fall. Pause freezes the clock. Top-down arrival shows the run time at the entrance and keeps the clock continuous across rooms.
 
 Keep the most recent completed recording in the current Scene desk. Replay uses the working scene snapshot captured when the dialog opened, so reopening after an edit applies the same inputs to the new snapshot. Use the same simulation and collision rules, ignore live movement during playback, and stop at the final recorded tick. Playtest timing and recordings stay in browser memory and leave the saved project revision unchanged.
+
+Show run actions, mode, time, and replay progress above the playfield. Live play has its own elapsed clock. It waits for the first bound gameplay input while the simulation can settle, then runs continuously whenever play is active. Restart and Play live reset it. Record and Replay use their original simulation timeline. At replay completion, show Play live and Replay again.
+
+The Keyboard shortcuts disclosure overlays the playfield, clears held input, and suspends play while open. Escape closes the shortcuts and restores focus to the trigger while preserving the prior pause state.
