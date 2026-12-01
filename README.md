@@ -52,6 +52,8 @@ Choose **Play** from the Scene header to try the working scene, including unsave
 
 With a controller that the browser recognizes as a standard gamepad, use the D-pad or left stick to move in either playtest mode. The bottom face button maps to **A** by default. A gamepad identified as an 8BitDo SN30 Pro uses its printed A and B labels. The matching on-screen controls respond as you play.
 
+Choose **Record** to start a timed run at the spawn and **Stop recording** to keep it. **Replay** repeats those inputs and stops at the recorded duration. The timer measures simulation time, and connected top-down routes also show the time at arrival. To compare an artwork change, return to the editor, paint, then open Play again and choose **Replay**. The last recording stays available while you work in the same Scene desk.
+
 ### Import artwork
 
 In the Scene desk, choose **Import PNG artwork**. Use **PNG tilesheet** for 8×8 cells, **PNG sprite** for a single image, or **GBC Atlas pack** for a PNG and its matching v1 `.atlas.json`. The form reports validation errors and imported assets become available in the tile and sprite pickers. Cartquilt preserves atlas animation metadata for future workflows. Existing loose PNGs in `assets/tiles/` and `assets/sprites/` also appear in the pickers.

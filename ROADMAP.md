@@ -94,6 +94,11 @@ See [vision](VISION.md), [architecture](ARCHITECTURE.md), [UX specification](doc
 
 - The Go-served browser tests simulate standard gamepad input in Forest Entryway and Sluice Walk. They verify D-pad and left-stick movement, simultaneous movement and jumping, matching on-screen button highlights, and clearing held movement on disconnect. Forest Entryway also verifies that pressing Space jumps with A focused, and that Start and the header playback icon share the same pause state. Playback tooltips appear on hover and keyboard focus.
 
+### R6 replay and timing
+
+- The Go-served Sluice Walk test records Exit B to Pump House’s Entrance A. It replays the recorded inputs before and after painting a tile and verifies that arrival is at tick 20 in both runs with the same final position and duration.
+- The Go-served Forest Entryway test records a jump through a one-way branch and its landing. It checks that Pause freezes the clock and that replay ends at the same position and tick on the repainted scene. Both browser tests verify that the draft remains editable and the saved project revision stays the same. The simulator test compares every recorded platformer position through idle time, the jump, both landings, and contact with the wall.
+
 ### R3 scrolling renderer benchmark
 
 Measured the legacy DOM scene and Canvas workbench from `1f9aab1` using the same generated **Scrolling Yard** project and the production Go loader. The scene is 384 × 192 tiles (3,072 × 1,536 px) with 3,072 terrain rectangles. It contains terrain and the tile grid only. To reproduce the archived comparison, run `npm run benchmark:renderers` at [6021913](https://github.com/cliffom/cartquilt/commit/6021913) with Playwright Chromium installed.

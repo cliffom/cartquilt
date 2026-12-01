@@ -8760,6 +8760,152 @@ test("clicking either resume control returns focus for a Space jump", async ({
   }
 });
 
+async function paintReplayArtwork(page, width, x, y) {
+  await page.getByRole("button", { name: "Return to editor", exact: true }).click();
+  await page.getByRole("button", { name: "Artwork", exact: true }).click();
+  await artworkTile(page, "rug").click();
+  const tile = await tilePoint(page, x, y, width);
+  await page.mouse.click(tile.x, tile.y);
+  await expect(sceneCommands(page).getByRole("button", { name: "Save artwork" })).toBeEnabled();
+}
+
+test("replays the same timed Sluice Walk exit after an artwork edit", async ({
+  page,
+  workspace,
+}) => {
+  await mockStandardGamepad(page);
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await openWorld(
+    page,
+    workspace,
+    ({ scenes }) => {
+      scenes[0].tileLayers = [{ id: "ground", name: "Ground", tiles: [] }];
+      scenes[0].exits = [
+        {
+          id: "exit-b",
+          name: "Exit B",
+          x: 5,
+          y: 8,
+          width: 1,
+          height: 1,
+          destination: { sceneId: "pump-house", entranceId: "entrance-a" },
+        },
+      ];
+      scenes.push({
+        id: "pump-house",
+        name: "Pump House",
+        width: 16,
+        height: 12,
+        world: { x: 30, y: -98 },
+        art: "",
+        actors: [],
+        entrances: [{ id: "entrance-a", name: "Entrance A", x: 4, y: 5 }],
+      });
+    },
+    "lockkeepers-crossing",
+  );
+  const saved = await snapshot(page);
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await button("Open scene").click();
+  await button("Play").click();
+  const sluice = page.getByRole("dialog", { name: "Playtest Sluice Walk" });
+  const pump = page.getByRole("dialog", { name: "Playtest Pump House" });
+  const timer = page.getByRole("timer", { name: "Elapsed playtest time" });
+  const arrival = pump.getByRole("timer", { name: "Arrival time" });
+  const expectArrival = async () => {
+    await expect(pump.getByRole("status")).toHaveText("Exit B → Pump House · Entrance A");
+    await expect(arrival).toHaveAttribute("data-ticks", "20");
+    await expect(arrival).toHaveText("0.33 s");
+    const player = pump.getByRole("img", { name: "Player" });
+    await expect(player).toHaveCSS("--player-x", "32");
+    await expect(player).toHaveCSS("--player-y", "40");
+  };
+
+  await expect(button("Replay")).toBeDisabled();
+  await button("Record").click();
+  await expect(timer).toHaveAttribute("data-ticks", "0");
+  await page.keyboard.down("ArrowRight");
+  await expectArrival();
+  await page.keyboard.up("ArrowRight");
+  await button("Stop recording").click();
+  const duration = await timer.getAttribute("data-ticks");
+  expect(Number(duration)).toBeGreaterThanOrEqual(20);
+  expect(await timer.textContent()).toBe(`${(Number(duration) / 60).toFixed(2)} s`);
+
+  await button("Replay").click();
+  await expectArrival();
+  await expect(pump.getByText("Replay complete", { exact: true })).toBeVisible();
+  await expect(timer).toHaveAttribute("data-ticks", duration);
+
+  await paintReplayArtwork(page, 20, 3, 8);
+  await button("Play").click();
+  await expect(sluice.locator('[data-tile="rug"]')).toBeVisible();
+  await button("Replay").click();
+  await expectArrival();
+  await expect(pump.getByText("Replay complete", { exact: true })).toBeVisible();
+  await expect(timer).toHaveAttribute("data-ticks", duration);
+  await button("Return to editor").click();
+  await expect(button("Play")).toBeFocused();
+  await expect(button("Save artwork")).toBeEnabled();
+  expect(await snapshot(page)).toEqual(saved);
+});
+
+test("replays the timed Forest Entryway jump with an artwork draft", async ({
+  page,
+  workspace,
+}) => {
+  await mockStandardGamepad(page);
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await openWorld(
+    page,
+    workspace,
+    ({ scenes: [scene] }) => {
+      scene.tileLayers = [{ id: "ground", name: "Ground", tiles: [] }];
+    },
+    "forest-path",
+  );
+  const saved = await snapshot(page);
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await button("Open scene").click();
+  await button("Play").click();
+  const dialog = page.getByRole("dialog", { name: "Playtest Forest Entryway" });
+  const player = dialog.getByRole("img", { name: "Player" });
+  const timer = dialog.getByRole("timer", { name: "Elapsed playtest time" });
+  await expectGbcControlsToFit(dialog, true);
+  await button("Record").click();
+  await expect(player).toHaveCSS("--player-y", "104");
+  await page.keyboard.press("Space");
+  await expect.poll(() => playtestPositionsAcrossFrames(player, "y")).toEqual([80]);
+  await button("Pause").click();
+  const duration = await timer.getAttribute("data-ticks");
+  const finishTime = await timer.textContent();
+  const pausedTicks = await timer.evaluate(async (node) => {
+    for (let frame = 0; frame < 8; frame++) await new Promise(requestAnimationFrame);
+    return node.dataset.ticks;
+  });
+  expect(pausedTicks).toBe(duration);
+  await button("Stop recording").click();
+
+  const expectReplay = async () => {
+    await button("Replay").click();
+    await expect(button("Move right")).toBeDisabled();
+    await expect(dialog.getByText("Replay complete", { exact: true })).toBeVisible();
+    await expect(timer).toHaveAttribute("data-ticks", duration);
+    await expect(timer).toHaveText(finishTime);
+    await expect(player).toHaveCSS("--player-x", "40");
+    await expect(player).toHaveCSS("--player-y", "80");
+  };
+  await expectReplay();
+
+  await paintReplayArtwork(page, 24, 5, 11);
+  await button("Play").click();
+  await expect(dialog.locator('[data-tile="rug"]')).toBeVisible();
+  await expectReplay();
+  await button("Return to editor").click();
+  await expect(button("Save artwork")).toBeEnabled();
+  expect(await snapshot(page)).toEqual(saved);
+});
+
 test.describe("simultaneous platformer touch controls", () => {
   test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true });
 

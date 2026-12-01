@@ -40,7 +40,7 @@ import { sceneConnections } from "../connections.js";
 import type { SceneMode } from "../editor-route.js";
 import type { TileArea } from "../grid-geometry.js";
 import type { HistoryDirection, Point, Scene, SceneLayer, Workspace } from "../model.js";
-import { capturePlaytest, type PlaytestSnapshot } from "../playtest.js";
+import { capturePlaytest, type PlaytestRecording, type PlaytestSnapshot } from "../playtest.js";
 import { pixelsPerTile } from "../project-constants.js";
 import { downloadTiledScene } from "../tiled-export.js";
 import { ArtworkLayers, ArtworkTiles, ProjectSprites } from "./artwork-inspector.js";
@@ -184,6 +184,7 @@ export function SceneDesk({
   );
   const playButton = useRef<HTMLButtonElement>(null);
   const [playSnapshot, setPlaySnapshot] = useState<PlaytestSnapshot>();
+  const [playRecording, setPlayRecording] = useState<PlaytestRecording>();
   const [terrain, setTerrain] = useState<TerrainKind>("blocked");
   const [erase, setErase] = useState(false);
   const [overrideBrush, setOverrideBrush] = useState<CollisionOverrideBrush>();
@@ -774,6 +775,8 @@ export function SceneDesk({
       {playSnapshot && (
         <ScenePlaytest
           snapshot={playSnapshot}
+          recording={playRecording}
+          saveRecording={setPlayRecording}
           editingAvailable={editingAvailable}
           close={finishPlaytest}
           canOpenBlockout={target !== "blockout"}
