@@ -1,8 +1,11 @@
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from "lucide-react";
 import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import type { Project, Scene } from "../model.js";
 import { gbcViewportTiles, pixelsPerTile } from "../project-constants.js";
-import { startTopDownPlaytest, type Traversal } from "../top-down-playtest.js";
+import {
+  startTopDownPlaytest,
+  type TopDownPlaytestSnapshot,
+  type Traversal,
+} from "../top-down-playtest.js";
 import { ticksPerSecond, type Direction } from "../top-down.js";
 import { SceneImage } from "./world-map.js";
 
@@ -33,21 +36,19 @@ function camera(position: number, length: number, view: number) {
 }
 
 export function ScenePlaytest({
-  scene: initialScene,
-  project,
+  snapshot,
   editingAvailable,
   canOpenBlockout,
   close,
 }: {
-  scene: Scene;
-  project: Project;
+  snapshot: TopDownPlaytestSnapshot;
   editingAvailable: boolean;
   canOpenBlockout: boolean;
   close: (openBlockout?: boolean) => void;
 }) {
   const [{ run, error }] = useState(() => {
     try {
-      return { run: startTopDownPlaytest(initialScene, project) };
+      return { run: startTopDownPlaytest(snapshot) };
     } catch (error) {
       return { error: (error as Error).message };
     }
@@ -60,7 +61,7 @@ export function ScenePlaytest({
   const player = useRef<HTMLSpanElement>(null);
   const returnButton = useRef<HTMLButtonElement>(null);
   const held = useRef(new Map<string | number, Direction>());
-  const scene = run?.scene ?? initialScene;
+  const scene = run?.scene ?? snapshot.scene;
   const width = scene.width * pixelsPerTile;
   const height = scene.height * pixelsPerTile;
 

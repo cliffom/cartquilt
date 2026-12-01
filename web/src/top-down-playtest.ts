@@ -1,10 +1,27 @@
 import { sceneConnections } from "./connections.js";
 import { containsTile } from "./grid-geometry.js";
-import type { Point, Project, Scene } from "./model.js";
+import type { Point, Scene } from "./model.js";
 import { pixelsPerTile } from "./project-constants.js";
 import { startTopDown, type Direction } from "./top-down.js";
 
 export type Traversal = { kind: "arrival" | "blocked"; message: string };
+export type TopDownPlaytestSnapshot = { scene: Scene; scenes: readonly Scene[] };
+
+export function captureTopDownPlaytest(
+  scene: Scene,
+  sceneFor: (id: string) => Scene,
+): TopDownPlaytestSnapshot {
+  const scenes = [scene];
+  const visited = new Set([scene.id]);
+  for (let index = 0; index < scenes.length; index++) {
+    for (const { destination } of scenes[index].exits) {
+      if (visited.has(destination.sceneId)) continue;
+      visited.add(destination.sceneId);
+      scenes.push(sceneFor(destination.sceneId));
+    }
+  }
+  return structuredClone({ scene, scenes });
+}
 
 function centerTile(player: Point) {
   return {
@@ -13,8 +30,9 @@ function centerTile(player: Point) {
   };
 }
 
-export function startTopDownPlaytest(initialScene: Scene, project: Project) {
-  const links = sceneConnections(project);
+export function startTopDownPlaytest(snapshot: TopDownPlaytestSnapshot) {
+  const initialScene = snapshot.scene;
+  const links = sceneConnections(snapshot);
   const initialRun = startTopDown(initialScene);
   let scene = initialScene;
   let run = initialRun;

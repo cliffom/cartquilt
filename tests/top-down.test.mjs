@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { startTopDown, ticksPerSecond } from "../.local/test-js/top-down.js";
-import { startTopDownPlaytest } from "../.local/test-js/top-down-playtest.js";
-
+import {
+  captureTopDownPlaytest,
+  startTopDownPlaytest,
+} from "../.local/test-js/top-down-playtest.js";
 import { terrainKinds } from "../.local/test-js/blockout-model.js";
 
 function room() {
@@ -154,14 +156,14 @@ test("connected top-down play enters an exit after collision and uses the linked
     ],
     exits: [],
   };
-  const project = { scenes: [source, target] };
-  const blocked = startTopDownPlaytest(source, project);
+  const snapshot = { scene: source, scenes: [source, target] };
+  const blocked = startTopDownPlaytest(snapshot);
   steps(blocked, "right", 40);
   assert.equal(blocked.scene, source);
   assert.deepEqual(blocked.player, { x: 16, y: 8 });
 
   source.blockout.collisionOverrides = [{ kind: "open", x: 3, y: 1, width: 1, height: 1 }];
-  const run = startTopDownPlaytest(source, project);
+  const run = startTopDownPlaytest(snapshot);
   steps(run, "right", 11);
   assert.equal(run.scene, source);
   assert.deepEqual(run.step("right"), {
@@ -173,4 +175,33 @@ test("connected top-down play enters an exit after collision and uses the linked
   run.restart();
   assert.equal(run.scene, source);
   assert.deepEqual(run.player, { x: 8, y: 8 });
+});
+
+test("a playtest snapshot reads reachable rooms once and isolates their drafts", () => {
+  const source = { ...room(), id: "sluice-walk" };
+  const pump = { ...room(), id: "pump-house" };
+  const spillway = { ...room(), id: "spillway" };
+  const island = { ...room(), id: "island" };
+  const exitTo = (scene) => ({ destination: { sceneId: scene.id } });
+  source.exits = [exitTo(pump)];
+  pump.exits = [exitTo(spillway), exitTo(source)];
+  spillway.exits = [exitTo(pump)];
+  island.exits = [exitTo(source)];
+  const rooms = new Map([source, pump, spillway, island].map((scene) => [scene.id, scene]));
+  const reads = [];
+  const snapshot = captureTopDownPlaytest(source, (id) => {
+    reads.push(id);
+    return rooms.get(id);
+  });
+
+  assert.deepEqual(reads, ["pump-house", "spillway"]);
+  assert.deepEqual(
+    snapshot.scenes.map(({ id }) => id),
+    ["sluice-walk", "pump-house", "spillway"],
+  );
+  assert.equal(snapshot.scene, snapshot.scenes[0]);
+  spillway.blockout.terrain[0].x = 4;
+  assert.equal(snapshot.scenes[2].blockout.terrain[0].x, 3);
+  snapshot.scene.blockout.elements[0].x = 0;
+  assert.equal(source.blockout.elements[0].x, 1);
 });

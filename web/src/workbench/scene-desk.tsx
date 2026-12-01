@@ -39,9 +39,10 @@ import {
 import { sceneConnections } from "../connections.js";
 import type { SceneMode } from "../editor-route.js";
 import type { TileArea } from "../grid-geometry.js";
-import type { HistoryDirection, Point, Project, Scene, SceneLayer, Workspace } from "../model.js";
+import type { HistoryDirection, Point, Scene, SceneLayer, Workspace } from "../model.js";
 import { pixelsPerTile } from "../project-constants.js";
 import { downloadTiledScene } from "../tiled-export.js";
+import { captureTopDownPlaytest, type TopDownPlaytestSnapshot } from "../top-down-playtest.js";
 import { ArtworkLayers, ArtworkTiles, ProjectSprites } from "./artwork-inspector.js";
 import { ArtworkImport } from "./artwork-import.js";
 import { BlockoutElements } from "./blockout-elements.js";
@@ -182,7 +183,7 @@ export function SceneDesk({
     [project, sceneId],
   );
   const playButton = useRef<HTMLButtonElement>(null);
-  const [playSnapshot, setPlaySnapshot] = useState<{ scene: Scene; project: Project }>();
+  const [playSnapshot, setPlaySnapshot] = useState<TopDownPlaytestSnapshot>();
   const [terrain, setTerrain] = useState<TerrainKind>("blocked");
   const [erase, setErase] = useState(false);
   const [overrideBrush, setOverrideBrush] = useState<CollisionOverrideBrush>();
@@ -257,15 +258,7 @@ export function SceneDesk({
 
   function startPlaytest() {
     if (!editingAvailable || saving || inFlight.current || activeStroke.current) return;
-    setPlaySnapshot(
-      structuredClone({
-        scene: doc.scene,
-        project: {
-          ...project,
-          scenes: project.scenes.map(({ id }) => workspace.documentFor(id).scene),
-        },
-      }),
-    );
+    setPlaySnapshot(captureTopDownPlaytest(doc.scene, (id) => workspace.documentFor(id).scene));
   }
 
   function finishPlaytest(openBlockout = false) {
@@ -782,7 +775,7 @@ export function SceneDesk({
       </div>
       {playSnapshot && (
         <ScenePlaytest
-          {...playSnapshot}
+          snapshot={playSnapshot}
           editingAvailable={editingAvailable}
           close={finishPlaytest}
           canOpenBlockout={target !== "blockout"}

@@ -84,7 +84,7 @@ See [vision](VISION.md), [architecture](ARCHITECTURE.md), [UX specification](doc
 
 ### R6 connected top-down traversal
 
-- The Go-served browser test authors Exit B in Sluice Walk and links it to Entrance A in Pump House. It checks blocked arrival against a destination draft, exact entrance coordinates, movement in the destination, Restart to Sluice Walk, and Return to editor with the saved revision intact.
+- The Go-served browser test authors Exit B in Sluice Walk and links it to Entrance A in Pump House. It checks blocked arrival against a destination draft, exact entrance coordinates, movement in the destination, Restart to Sluice Walk, and Return to editor with the saved revision intact. A second test continues through Pump House into Spillway using an unsaved Force open override in Spillway, then returns to the desk and undoes the override.
 
 ### R3 scrolling renderer benchmark
 
