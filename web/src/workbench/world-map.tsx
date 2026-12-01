@@ -88,6 +88,7 @@ export function WorldMap({
   revealScene,
   onRevealed,
   open,
+  pendingMove,
   move,
 }: {
   w: Workspace;
@@ -95,6 +96,7 @@ export function WorldMap({
   revealScene?: string;
   onRevealed: () => void;
   open: (id: string) => void;
+  pendingMove?: { id: string; point: Point };
   move: (scene: string, point: Point) => void;
 }) {
   const map = useRef<HTMLFieldSetElement>(null);
@@ -149,7 +151,8 @@ export function WorldMap({
     redraw((n) => n + 1);
   }
   function point(id: string) {
-    return ghost?.id === id ? ghost.point : w.positionFor(id);
+    if (ghost?.id === id) return ghost.point;
+    return pendingMove?.id === id ? pendingMove.point : w.positionFor(id);
   }
   function moved(e: PointerEvent<HTMLFieldSetElement>, g: Drag) {
     const dx = e.clientX - g.start.x,
@@ -211,6 +214,7 @@ export function WorldMap({
               ? (e.target as Element).closest<HTMLButtonElement>("[data-scene]")
               : null;
           const id = card?.dataset.scene;
+          if (id && pendingMove) return;
           if (id) select(id);
           drag.current = {
             pointer: e.pointerId,

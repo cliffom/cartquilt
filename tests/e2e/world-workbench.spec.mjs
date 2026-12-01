@@ -877,7 +877,7 @@ test("creates a saved project and first scene from the workbench", async ({ page
   await expect(page.getByRole("button", { name: "Open project", exact: true })).toBeFocused();
 });
 
-test("middle-drag pans over a card without saving its world position", async ({
+test("middle-drag pans and a card drop saves its position without a dialog", async ({
   page,
   workspace,
 }) => {
@@ -897,21 +897,60 @@ test("middle-drag pans over a card without saving its world position", async ({
   await expect(plane).not.toHaveAttribute("style", transform);
   await expect(willow).toHaveAttribute("aria-pressed", "true");
   expect(await snapshot(page)).toEqual(before);
-  const position = await willow.boundingBox();
-  await page.mouse.move(position.x + position.width / 2, position.y + position.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(
-    position.x + position.width / 2 + 48,
-    position.y + position.height / 2 + 24,
+  const zoom = await plane.evaluate(
+    (element) => new DOMMatrix(getComputedStyle(element).transform).a,
   );
+  await dragCard(page, willow);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: "Scene position saved" })).toBeVisible();
+  const expected = {
+    x: before.project.scenes[0].world.x + Math.round(48 / zoom),
+    y: before.project.scenes[0].world.y + Math.round(24 / zoom),
+  };
+  const after = await snapshot(page);
+  expect(after.project.scenes).toEqual([
+    { ...before.project.scenes[0], world: expected },
+    ...before.project.scenes.slice(1),
+  ]);
+  await page.reload();
+  await expect(willow).toHaveCSS("left", `${expected.x}px`);
+  await expect(willow).toHaveCSS("top", `${expected.y}px`);
+});
+
+async function dragCard(page, card) {
+  const position = await card.boundingBox();
+  const x = position.x + position.width / 2;
+  const y = position.y + position.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 48, y + 24, { steps: 4 });
   await page.mouse.up();
-  const move = page.getByRole("dialog", { name: "Move scene" });
-  await expect(move.getByLabel("X (world)")).toHaveValue("38");
-  await expect(move.getByLabel("Y (world)")).toHaveValue("19");
-  await save(move);
-  await expect
-    .poll(async () => (await snapshot(page)).project.scenes[0].world)
-    .not.toEqual(before.project.scenes[0].world);
+}
+
+test("a rejected card drop returns to the saved position and can be retried", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace);
+  const before = await snapshot(page);
+  const card = page
+    .getByLabel("World map canvas")
+    .getByRole("button", { name: "Willow Bank", exact: true });
+  const route = "**/api/project/scenes/willow-bank/actions";
+  await page.route(route, (request) => request.fulfill({ status: 500 }), { times: 1 });
+  await dragCard(page, card);
+  await expect(page.getByRole("alert")).toHaveText(
+    "Could not save the scene position. Showing the latest saved position.",
+  );
+  await expect(card).toHaveCSS("left", `${before.project.scenes[0].world.x}px`);
+  await expect(card).toHaveCSS("top", `${before.project.scenes[0].world.y}px`);
+  expect(await snapshot(page)).toEqual(before);
+  await dragCard(page, card);
+  await expect(page.getByRole("status").filter({ hasText: "Scene position saved" })).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  expect((await snapshot(page)).project.scenes[0].world).not.toEqual(
+    before.project.scenes[0].world,
+  );
 });
 
 test("arranges real scenes and reopens named connections by stable ID", async ({

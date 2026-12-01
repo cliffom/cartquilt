@@ -220,3 +220,7 @@ Actor footprints and explicit overrides remain top-down rules for this slice. Th
 **Proposed · Interaction design · Post-R5.** Give Scene a dedicated layout with the scene title, history, and save state in a compact command bar. Use a tool rail for editing targets and brushes, one contextual strip for brush options, and a separate inspector for the active target. World owns scene placement and connections. Stacking every control above the canvas consumed drawing space and let changing readout content move the pointer target.
 
 Reserve the view bar for zoom and inspection so the readout can change without moving the drawing surface. Center fitted scenes and calculate pointer coordinates from that surface. At narrow sizes, put the tools above the same canvas and the inspector below it. Revisit this layout after testing keyboard focus, art selection, and World-to-Scene navigation in the [Sluice Walk design review](../design/reviews/scene-workspace/README.md).
+
+### D29 · Save a scene card on drop
+
+**Proposed · Interaction design · Post-R5.** Persist a World card’s position when a drag ends. Keep the card at its new position while saving and show the result in the World status bar. If the save is unconfirmed, read back the saved position before reporting the outcome. The inspector’s coordinate form supports precise moves by keyboard.

@@ -2,12 +2,12 @@ import { useEffect, useRef, useState, type Ref } from "react";
 import { Plus } from "lucide-react";
 import { artworkImage } from "../artwork-model.js";
 import { connectionLabel, sceneConnections } from "../connections.js";
-import type { SceneDocument, Workspace } from "../model.js";
+import type { Point, SceneDocument, Workspace } from "../model.js";
 import { ProjectPicker } from "./project-picker.js";
 import { EditDialog, type EditTarget } from "./world-edit.js";
 import { WorldMap } from "./world-map.js";
 import { SceneDesk } from "./scene-desk.js";
-import { loadWorld } from "./world-service.js";
+import { loadWorld, saveWorldEdit } from "./world-service.js";
 import "./world.css";
 import "./scene.css";
 
@@ -20,6 +20,9 @@ export function WorldWorkbench() {
   const [revealScene, setRevealScene] = useState<string>();
   const [status, setStatus] = useState("");
   const [savingScene, setSavingScene] = useState(false);
+  const [pendingMove, setPendingMove] = useState<{ id: string; point: Point }>();
+  const [moveError, setMoveError] = useState("");
+  const busy = savingScene || !!pendingMove;
   const hasDraft =
     w &&
     (w.detachedBlockouts.size > 0 || [...w.documents.values()].some((doc) => doc.hasSceneDraft));
@@ -78,7 +81,7 @@ export function WorldWorkbench() {
     draw((n) => n + 1);
   }
   function edit(t: EditTarget) {
-    if (savingScene) return;
+    if (busy) return;
     returnFocus.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setTarget(t);
@@ -104,7 +107,7 @@ export function WorldWorkbench() {
     }
   }
   function open(id: string) {
-    if (w && !savingScene) {
+    if (w && !busy) {
       w.openScene(id, true);
       changed();
       requestAnimationFrame(() => sceneHeading.current?.focus());
@@ -125,6 +128,31 @@ export function WorldWorkbench() {
     if (!w) return;
     w.refreshSceneSnapshot(next.snapshot);
     changed();
+  }
+  async function moveScene(id: string, point: Point) {
+    if (!w || busy || target) return;
+    const previous = w.positionFor(id);
+    if (previous.x === point.x && previous.y === point.y) return;
+    setPendingMove({ id, point });
+    setMoveError("");
+    setStatus("");
+    try {
+      await saveWorldEdit(w, id, { action: "position", world: point });
+      setStatus("Scene position saved");
+    } catch {
+      try {
+        const latest = await loadWorld();
+        if (!latest) throw Error("The project is unavailable.");
+        refresh(latest);
+        const saved = latest.snapshot.project.scenes.find((scene) => scene.id === id)?.world;
+        if (saved?.x === point.x && saved.y === point.y) setStatus("Scene position saved");
+        else setMoveError("Could not save the scene position. Showing the latest saved position.");
+      } catch {
+        setMoveError("Could not confirm the scene position. Reopen the project to check it.");
+      }
+    } finally {
+      setPendingMove(undefined);
+    }
   }
   function editCurrent(kind: EditTarget["kind"], objectId?: string) {
     if (scene) edit({ kind, sceneId: scene.id, objectId });
@@ -164,7 +192,7 @@ export function WorldWorkbench() {
                 <button
                   type="button"
                   aria-pressed={w.desk === "scene"}
-                  disabled={!scene || savingScene}
+                  disabled={!scene || busy}
                   onClick={() => scene && open(scene.id)}
                 >
                   Scene
@@ -175,7 +203,7 @@ export function WorldWorkbench() {
           )}
           <main className={inScene ? "world-layout scene-layout" : "world-layout"}>
             {!inScene && (
-              <aside className="world-sidebar" inert={savingScene}>
+              <aside className="world-sidebar" inert={busy}>
                 <h2>Scenes</h2>
                 <button
                   type="button"
@@ -209,7 +237,8 @@ export function WorldWorkbench() {
                   select={select}
                   revealScene={revealScene}
                   onRevealed={() => setRevealScene(undefined)}
-                  move={(sceneId, point) => edit({ kind: "position", sceneId, point })}
+                  pendingMove={pendingMove}
+                  move={moveScene}
                 />
               </div>
               {scene && w.desk === "scene" && (
@@ -288,7 +317,7 @@ export function WorldWorkbench() {
               )}
             </section>
             {!inScene && (
-              <aside className="world-inspector" aria-label="World inspector" inert={savingScene}>
+              <aside className="world-inspector" aria-label="World inspector" inert={busy}>
                 {scene && (
                   <>
                     <h2 ref={inspectorHeading} tabIndex={-1}>
@@ -378,10 +407,10 @@ export function WorldWorkbench() {
           {!inScene && (
             <footer>
               <span role="status">
-                {hasDraft && w.desk === "world"
-                  ? "Unsaved scene changes"
-                  : status || "Project open"}
+                {pendingMove ? "Saving scene position…" : status || "Project open"}
+                {hasDraft && " · Unsaved scene changes"}
               </span>
+              {moveError && <span role="alert">{moveError}</span>}
               <span>{scenes.length} scenes</span>
             </footer>
           )}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { maxFootprintPixels, type Exit, type Point, type Scene, type Workspace } from "../model.js";
+import { maxFootprintPixels, type Exit, type Scene, type Workspace } from "../model.js";
 import { gbcViewportTiles, maxSceneTilesPerAxis, pixelsPerTile } from "../project-constants.js";
 import {
   loadWorld,
@@ -14,7 +14,6 @@ export type EditTarget = {
   kind: Exclude<WorldEdit["action"], "remove-entrance" | "remove-exit">;
   sceneId: string;
   objectId?: string;
-  point?: Point;
 };
 function savedFields(w: Workspace, target: EditTarget): Partial<Exit> | undefined {
   const scene = w.snapshot.project.scenes.find((s) => s.id === target.sceneId);
@@ -66,7 +65,7 @@ export function EditDialog({
     [review, setReview] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const initialValues = useRef("");
-  const [dirty, setDirty] = useState(!!target.point);
+  const [dirty, setDirty] = useState(false);
   const scene = w.snapshot.project.scenes.find((s) => s.id === target.sceneId);
   const actor = scene?.actors.find((p) => p.id === target.objectId);
   const [blocksMovement, setBlocksMovement] = useState(!!actor?.footprint);
@@ -240,7 +239,7 @@ export function EditDialog({
       setBusy(false);
     }
   }
-  const point = target.point ?? { x: stored?.x ?? 0, y: stored?.y ?? 0 };
+  const point = { x: stored?.x ?? 0, y: stored?.y ?? 0 };
   const numeric = (label: string, key: string, value: number, min?: number, max?: number) => (
     <label>
       {label}
@@ -261,7 +260,7 @@ export function EditDialog({
         ref={form}
         onSubmit={submit}
         onChange={(e) => {
-          setDirty(!!target.point || formValues(e.currentTarget) !== initialValues.current);
+          setDirty(formValues(e.currentTarget) !== initialValues.current);
         }}
       >
         <h2>{title}</h2>
