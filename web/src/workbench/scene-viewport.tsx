@@ -12,8 +12,9 @@ import { artworkImage, type ArtworkAsset } from "../artwork-model.js";
 import { fitsScene } from "../artwork-preview.js";
 import { terrainKinds, collisionOverrideKinds } from "../blockout-model.js";
 import type { sceneConnections } from "../connections.js";
+import type { SceneMode } from "../editor-route.js";
 import { containsTile, tileArea, traceTiles, type TileArea } from "../grid-geometry.js";
-import type { Point, Scene, SceneCamera, SceneLayer } from "../model.js";
+import type { Point, Scene, SceneCamera } from "../model.js";
 import { resolvePlatformerCollision } from "../platformer-collision.js";
 import { pixelsPerTile } from "../project-constants.js";
 import { resolveTopDownCollision } from "../top-down-collision.js";
@@ -66,7 +67,7 @@ export function SceneViewport({
   camera: SceneCamera;
   editingAvailable: boolean;
   brush?: SceneBrush;
-  target: SceneLayer;
+  target: SceneMode;
   disabled: boolean;
   hasKeyboardHelp: boolean;
   commit: (stroke: Stroke) => boolean;
@@ -95,9 +96,17 @@ export function SceneViewport({
   const [panning, setPanning] = useState(false);
   const [size, setSize] = useState({ width: 0, height: 0, outerWidth: 0, outerHeight: 0 });
   const [hover, setHover] = useState<number | null>();
-  const [selected, setSelected] = useState(0);
+  const [selectedByMode, setSelectedByMode] = useState<Partial<Record<SceneMode, number>>>({});
+  const selected = selectedByMode[target];
+  const [previousTarget, setPreviousTarget] = useState(target);
   const [spriteKeyboard, setSpriteKeyboard] = useState(false);
   const [selectionAnchor, setSelectionAnchor] = useState<{ layerId: string; cell: number }>();
+  if (target !== previousTarget) {
+    setPreviousTarget(target);
+    setHover(undefined);
+    setSpriteKeyboard(false);
+    setSelectionAnchor(undefined);
+  }
   const selectedArea = tileMove?.selection;
   const anchor = selectionAnchor?.layerId === tileMove?.layerId ? selectionAnchor?.cell : undefined;
   const [, redraw] = useState(0);
@@ -193,7 +202,10 @@ export function SceneViewport({
     if (node && view && surface) {
       const active = gesture.current;
       let preview = scene;
-      let area = anchor === undefined ? selectedArea : tileArea(point(anchor), point(selected));
+      let area =
+        anchor === undefined || selected === undefined
+          ? selectedArea
+          : tileArea(point(anchor), point(selected));
       let blocked = false;
       if (active?.kind === "select") area = tileArea(point(active.start), point(active.last));
       if (active?.kind === "move" && tileMove) {
@@ -215,7 +227,7 @@ export function SceneViewport({
         offset,
         zoom,
         !placeSprite || spriteKeyboard ? selected : undefined,
-        target,
+        target === "sprites" ? "tileLayers" : target,
         images.current,
         placeSprite ? undefined : (hover ?? undefined),
         active?.kind === "stroke" ? active : undefined,
@@ -322,8 +334,11 @@ export function SceneViewport({
     pan.current = undefined;
     setPanning(false);
   }
+  function setSelected(cell: number) {
+    setSelectedByMode((previous) => ({ ...previous, [target]: cell }));
+  }
   function moveSelection(delta: Point) {
-    const from = point(placeSprite ? (hover ?? selected) : selected);
+    const from = point((placeSprite ? (hover ?? selected) : selected) ?? 0);
     const x = Math.max(0, Math.min(scene.width - 1, from.x + delta.x));
     const y = Math.max(0, Math.min(scene.height - 1, from.y + delta.y));
     setSelected(y * scene.width + x);
@@ -338,10 +353,11 @@ export function SceneViewport({
       Math.min(top, Math.max(view.scrollTop, top + tile - view.clientHeight)),
     );
   }
-  const inspected = point(hover ?? selected);
+  const inspectedCell = hover ?? selected;
+  const inspected = inspectedCell === undefined ? undefined : point(inspectedCell);
   const spriteImage =
     spritePreview ??
-    (selectedSprite && fitsScene(selectedSprite, inspected, scene)
+    (selectedSprite && inspected && fitsScene(selectedSprite, inspected, scene)
       ? { asset: selectedSprite, point: inspected }
       : undefined);
   const spriteAnchor =
@@ -350,12 +366,12 @@ export function SceneViewport({
       ? spriteImage.point
       : undefined;
   const exit =
-    hover === null
-      ? undefined
-      : exits.find((link) => containsTile(link.exit, inspected.x, inspected.y));
+    inspected && hover !== null
+      ? exits.find((link) => containsTile(link.exit, inspected.x, inspected.y))
+      : undefined;
   const exitDetail = exit ? `${exit.exit.name} → ${exit.target.name} · ${exit.entrance.name}` : "";
-  const coordinates = `Tile ${inspected.x}, ${inspected.y}`;
-  const blocker = collisionAt?.(inspected.x, inspected.y);
+  const coordinates = inspected ? `Tile ${inspected.x}, ${inspected.y}` : "";
+  const blocker = inspected && collisionAt?.(inspected.x, inspected.y);
   const sources = [
     blocker?.terrain && `Terrain · ${terrainKinds[blocker.terrain]}`,
     blocker?.actor && `Actor · ${blocker.actor.name}`,
@@ -370,6 +386,7 @@ export function SceneViewport({
         : blocker?.actor
           ? "Blocked"
           : "Open · No terrain blocker";
+  const collisionDetail = inspected ? `${coordinates} · ${effective}` : "";
   const explanation = blocker?.override
     ? underlying
     : blocker?.actor
@@ -480,7 +497,7 @@ export function SceneViewport({
                   )
                     moveSelection(delta);
                 } else moveSelection(delta);
-              } else if (e.key === "Enter" && tileMove && !disabled) {
+              } else if (e.key === "Enter" && tileMove && !disabled && selected !== undefined) {
                 e.preventDefault();
                 if (anchor === undefined) {
                   setSelectionAnchor({ layerId: tileMove.layerId, cell: selected });
@@ -488,14 +505,15 @@ export function SceneViewport({
                 } else selectArea(tileArea(point(anchor), point(selected)));
               } else if (e.key === "Enter" && !disabled && (brush || activateTile)) {
                 e.preventDefault();
-                if (brush) commit({ cells: new Set([selected]), brush });
+                const cell = placeSprite ? inspectedCell : selected;
+                if (cell === undefined) return;
+                if (brush) commit({ cells: new Set([cell]), brush });
                 else if (placeSprite) {
-                  const cell = hover ?? selected;
                   setSelected(cell);
                   setHover(undefined);
                   setSpriteKeyboard(true);
                   activate(cell);
-                } else activate(selected);
+                } else activate(cell);
               }
             }}
             onPointerDown={(e) => {
@@ -627,9 +645,9 @@ export function SceneViewport({
             <>
               <output
                 aria-label="Cell collision"
-                title={[`${coordinates} · ${effective}`, explanation].filter(Boolean).join("\n")}
+                title={[collisionDetail, explanation].filter(Boolean).join("\n") || undefined}
               >
-                {coordinates} · {effective}
+                {collisionDetail}
                 {blocker?.override ? (
                   <span className="collision-source" title={underlying}>
                     {" "}

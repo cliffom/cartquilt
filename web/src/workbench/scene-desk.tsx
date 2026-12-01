@@ -779,7 +779,7 @@ export function SceneDesk({
           camera={workspace.viewportCamera}
           editingAvailable={editingAvailable}
           brush={brush}
-          target={target === "sprites" ? "tileLayers" : target}
+          target={target}
           disabled={saving}
           hasKeyboardHelp={!!keyboardHelp}
           commit={commit}

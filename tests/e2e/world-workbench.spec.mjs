@@ -306,7 +306,7 @@ for (const [width, height] of [
     await expect(
       footer.getByRole("button", { name: "Collision overlay", exact: true }),
     ).toBeVisible();
-    await expect(footer.getByText(/^Tile \d+, \d+$/)).toBeVisible();
+    await expect(footer.locator(".scene-coordinates")).toBeEmpty();
     if (width === 1280) {
       const room = await stage.locator(".blockout-plane").boundingBox();
       expect(room.x).toBeGreaterThanOrEqual(stageBounds.x);
@@ -661,25 +661,6 @@ test.describe("landscape tablet scene editing", () => {
     const anchor = stage.locator(".scene-sprite-anchor");
     const coordinates = page.locator(".scene-coordinates");
     const cursorColor = [246, 230, 160, 255];
-    const tileEdge = (x, y) =>
-      canvas.evaluate(
-        (node, [x, y]) => {
-          const room = node.parentElement.getBoundingClientRect();
-          const surface = node.getBoundingClientRect();
-          const tile = room.width / 20;
-          return Array.from(
-            node
-              .getContext("2d")
-              .getImageData(
-                Math.round(room.x - surface.x + x * tile) + 2,
-                Math.round(room.y - surface.y + y * tile),
-                1,
-                1,
-              ).data,
-          );
-        },
-        [x, y],
-      );
     const zoom = page.getByRole("group", { name: "Scene view controls" }).locator(".zoom-level");
     await page.getByRole("button", { name: "Zoom in" }).tap();
     const stageBounds = await stage.boundingBox();
@@ -697,11 +678,11 @@ test.describe("landscape tablet scene editing", () => {
     await page.mouse.move(hover.x, hover.y);
     await expect(coordinates).toHaveText("Tile 5, 4");
     await expect(anchor).toBeVisible();
-    expect(await tileEdge(4, 4)).not.toEqual(cursorColor);
+    expect(await tileEdge(canvas, 4, 4)).not.toEqual(cursorColor);
     await canvas.press("ArrowRight");
     await expect(coordinates).toHaveText("Tile 6, 4");
     await expect(anchor).toHaveCount(0);
-    expect(await tileEdge(6, 4)).toEqual(cursorColor);
+    expect(await tileEdge(canvas, 6, 4)).toEqual(cursorColor);
     await expect(candidate).toHaveCount(1);
     await expect(preview).toHaveCount(0);
     await expect(savePlacement).toBeDisabled();
@@ -722,7 +703,7 @@ test.describe("landscape tablet scene editing", () => {
     await expect(coordinates).toHaveText("Tile 10, 6");
     expect(await anchor.boundingBox()).toEqual(stagedAnchor);
     expect(await preview.boundingBox()).toEqual(initialPreview);
-    expect(await tileEdge(6, 4)).not.toEqual(cursorColor);
+    expect(await tileEdge(canvas, 6, 4)).not.toEqual(cursorColor);
     await page.mouse.move(4, 4);
     await canvas.press("ArrowRight");
     expect(await preview.boundingBox()).toEqual(initialPreview);
@@ -2836,6 +2817,68 @@ async function tilePoint(page, x, y, width = 20) {
   const tile = plane.width / width;
   return { x: plane.x + (x + 0.5) * tile, y: plane.y + (y + 0.5) * tile };
 }
+
+function tileEdge(canvas, x, y) {
+  return canvas.evaluate(
+    (node, [x, y]) => {
+      const room = node.parentElement.getBoundingClientRect();
+      const surface = node.getBoundingClientRect();
+      const tile = room.width / 20;
+      return Array.from(
+        node
+          .getContext("2d")
+          .getImageData(
+            Math.round(room.x - surface.x + x * tile) + 2,
+            Math.round(room.y - surface.y + y * tile),
+            1,
+            1,
+          ).data,
+      );
+    },
+    [x, y],
+  );
+}
+
+test("starts Blockout and Artwork with no selected canvas tile", async ({ page, workspace }) => {
+  await openWorld(page, workspace, undefined, "lockkeepers-crossing");
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  const coordinates = page.locator(".scene-coordinates");
+  const blockout = page.getByLabel("Blockout canvas", { exact: true });
+  const artwork = page.getByLabel("Artwork canvas", { exact: true });
+  const cursor = [246, 230, 160, 255];
+  const hover = [231, 251, 255, 255];
+
+  await expect(coordinates).toBeEmpty();
+  expect(await tileEdge(blockout, 0, 0)).not.toEqual(cursor);
+  await blockout.press("Enter");
+  await expect(coordinates).toBeEmpty();
+  await expect(page.getByRole("button", { name: "Save blockout", exact: true })).toBeDisabled();
+  const overlay = page.getByRole("button", { name: "Collision overlay", exact: true });
+  await overlay.click();
+  await expect(page.getByLabel("Cell collision", { exact: true })).toBeEmpty();
+  await overlay.click();
+
+  await blockout.press("ArrowRight");
+  await expect(coordinates).toHaveText("Tile 1, 0");
+  expect(await tileEdge(blockout, 1, 0)).toEqual(cursor);
+
+  await page.getByRole("button", { name: "Artwork", exact: true }).click();
+  await expect(coordinates).toBeEmpty();
+  expect(await tileEdge(artwork, 0, 0)).not.toEqual(cursor);
+  expect(await tileEdge(artwork, 1, 0)).not.toEqual(cursor);
+  const cell = await tilePoint(page, 4, 4);
+  await page.mouse.move(cell.x, cell.y);
+  await expect(coordinates).toHaveText("Tile 4, 4");
+  expect(await tileEdge(artwork, 4, 4)).toEqual(hover);
+  await page.mouse.click(cell.x, cell.y);
+  await page.mouse.move(1, 1);
+  await expect(coordinates).toHaveText("Tile 4, 4");
+  expect(await tileEdge(artwork, 4, 4)).toEqual(cursor);
+
+  await page.getByRole("button", { name: "Blockout", exact: true }).click();
+  await expect(coordinates).toHaveText("Tile 1, 0");
+  expect(await tileEdge(blockout, 1, 0)).toEqual(cursor);
+});
 
 async function sceneCellPixel(page, x, y) {
   const point = await tilePoint(page, x, y);
