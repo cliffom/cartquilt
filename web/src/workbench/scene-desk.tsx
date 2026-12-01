@@ -666,113 +666,113 @@ export function SceneDesk({
           </button>
         </div>
       </div>
-      <div className="scene-editor">
-        <div className="scene-options">
-          <fieldset className="scene-target" aria-label="Editing target">
-            {sceneModes.map(({ id, label }) => (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={target === id}
+      <div className="scene-options">
+        <fieldset className="scene-target" aria-label="Editing target">
+          {sceneModes.map(({ id, label }) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={target === id}
+              disabled={saving}
+              onClick={() => {
+                if (!activeStroke.current) setTarget(id);
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </fieldset>
+        {target === "sprites" && <span className="scene-action">{canvasAction}</span>}
+        {target === "blockout" ? (
+          <>
+            <fieldset className="scene-paint-tools" aria-label="Canvas tools">
+              <TooltipButton
+                label="Brush"
+                tooltip="Brush (B)"
+                aria-pressed={!override && !erase}
                 disabled={saving}
-                onClick={() => {
-                  if (!activeStroke.current) setTarget(id);
+                onClick={() => chooseTerrainBrush(false)}
+              >
+                <Paintbrush size={16} aria-hidden="true" />
+              </TooltipButton>
+              <TooltipButton
+                label="Eraser"
+                tooltip="Eraser (E)"
+                aria-pressed={!override && erase}
+                disabled={saving}
+                onClick={() => chooseTerrainBrush(true)}
+              >
+                <Eraser size={16} aria-hidden="true" />
+              </TooltipButton>
+            </fieldset>
+            <span className="scene-blockout-action" title={canvasAction}>
+              {canvasAction}
+            </span>
+          </>
+        ) : target === "tileLayers" ? (
+          <>
+            <fieldset className="scene-paint-tools" aria-label="Canvas tools">
+              {artworkTools.map(({ id, name, shortcut, Icon }) => (
+                <TooltipButton
+                  key={id}
+                  label={name}
+                  tooltip={`${name} (${shortcut})`}
+                  aria-pressed={artworkTool === id}
+                  disabled={saving || !editableLayer}
+                  onClick={() => chooseArtworkTool(id)}
+                >
+                  <Icon size={16} aria-hidden="true" />
+                </TooltipButton>
+              ))}
+            </fieldset>
+            {canvasAction && (
+              <div className="scene-artwork-action">
+                {artworkTool === "paint" && editableLayer && tile && (
+                  <img className="scene-tile-swatch" src={artworkImage("tile", tile)} alt="" />
+                )}
+                <span title={layer?.name}>
+                  {canvasAction}
+                  {editableLayer && ` · ${editableLayer.name}`}
+                </span>
+              </div>
+            )}
+          </>
+        ) : (
+          <div className="scene-brush">
+            <div className="scene-terrain">
+              <label htmlFor="scene-project-sprite">Project sprite</label>
+              <select
+                id="scene-project-sprite"
+                value={spriteId}
+                disabled={saving || !spriteAssets.length}
+                onChange={(event) => {
+                  setSpriteId(event.currentTarget.value);
+                  cancelPlacement();
                 }}
               >
-                {label}
-              </button>
-            ))}
-          </fieldset>
-          {target === "sprites" && <span className="scene-action">{canvasAction}</span>}
-          {target === "blockout" ? (
-            <>
-              <fieldset className="scene-paint-tools" aria-label="Canvas tools">
-                <TooltipButton
-                  label="Brush"
-                  tooltip="Brush (B)"
-                  aria-pressed={!override && !erase}
-                  disabled={saving}
-                  onClick={() => chooseTerrainBrush(false)}
-                >
-                  <Paintbrush size={16} aria-hidden="true" />
-                </TooltipButton>
-                <TooltipButton
-                  label="Eraser"
-                  tooltip="Eraser (E)"
-                  aria-pressed={!override && erase}
-                  disabled={saving}
-                  onClick={() => chooseTerrainBrush(true)}
-                >
-                  <Eraser size={16} aria-hidden="true" />
-                </TooltipButton>
-              </fieldset>
-              <span className="scene-blockout-action" title={canvasAction}>
-                {canvasAction}
-              </span>
-            </>
-          ) : target === "tileLayers" ? (
-            <>
-              <fieldset className="scene-paint-tools" aria-label="Canvas tools">
-                {artworkTools.map(({ id, name, shortcut, Icon }) => (
-                  <TooltipButton
-                    key={id}
-                    label={name}
-                    tooltip={`${name} (${shortcut})`}
-                    aria-pressed={artworkTool === id}
-                    disabled={saving || !editableLayer}
-                    onClick={() => chooseArtworkTool(id)}
-                  >
-                    <Icon size={16} aria-hidden="true" />
-                  </TooltipButton>
-                ))}
-              </fieldset>
-              {canvasAction && (
-                <div className="scene-artwork-action">
-                  {artworkTool === "paint" && editableLayer && tile && (
-                    <img className="scene-tile-swatch" src={artworkImage("tile", tile)} alt="" />
-                  )}
-                  <span title={layer?.name}>
-                    {canvasAction}
-                    {editableLayer && ` · ${editableLayer.name}`}
-                  </span>
-                </div>
-              )}
-            </>
-          ) : (
-            <div className="scene-brush">
-              <div className="scene-terrain">
-                <label htmlFor="scene-project-sprite">Project sprite</label>
-                <select
-                  id="scene-project-sprite"
-                  value={spriteId}
-                  disabled={saving || !spriteAssets.length}
-                  onChange={(event) => {
-                    setSpriteId(event.currentTarget.value);
-                    cancelPlacement();
-                  }}
-                >
-                  <option value="">
-                    {spriteAssets.length || assets
-                      ? "Choose sprite"
-                      : assetError
-                        ? "Sprites unavailable"
-                        : "Loading sprites…"}
+                <option value="">
+                  {spriteAssets.length || assets
+                    ? "Choose sprite"
+                    : assetError
+                      ? "Sprites unavailable"
+                      : "Loading sprites…"}
+                </option>
+                {spriteAssets.map((asset) => (
+                  <option key={asset.id} value={asset.id}>
+                    {asset.name}
                   </option>
-                  {spriteAssets.map((asset) => (
-                    <option key={asset.id} value={asset.id}>
-                      {asset.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              {spritePreview && (
-                <button type="button" disabled={saving} onClick={cancelPlacement}>
-                  Cancel preview
-                </button>
-              )}
+                ))}
+              </select>
             </div>
-          )}
-        </div>
+            {spritePreview && (
+              <button type="button" disabled={saving} onClick={cancelPlacement}>
+                Cancel preview
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+      <div className="scene-editor">
         <SceneViewport
           scene={doc.scene}
           artwork={doc.baseline}
@@ -813,7 +813,6 @@ export function SceneDesk({
         />
       </div>
       <aside className="scene-inspector" aria-label="Scene inspector">
-        <div className="scene-inspector-title">Inspector</div>
         {target === "blockout" && (
           <>
             <section className="scene-inspector-section">

@@ -68,7 +68,7 @@ See [vision](VISION.md), [architecture](ARCHITECTURE.md), [UX specification](doc
 
 - Scene switching, Rename, Movement profile, and Tiled export share a header across Blockout, Artwork, and Sprites. Browser coverage switches from Sluice Walk to Pump House, checks keyboard focus and 390 px layout, and verifies that the export note appears with a draft and the ZIP uses the last saved scene. It also changes Movement profile from Artwork and saves it with Blockout.
 
-- Blockout, Artwork, and Sprites now share the canvas toolbar with their tools. The Sluice Walk workflow checks keyboard switching, stable tab and canvas bounds, and desktop and narrow toolbar layout.
+- Blockout, Artwork, and Sprites share a toolbar above both panes. The Sluice Walk workflow checks keyboard switching, stable tab and canvas bounds, the canvas footer, and the inspector’s Terrain and Layers sections at desktop and narrow widths.
 
 - The [World workflow design review](docs/design/reviews/world-connections/README.md) covers recognizable square and wide previews, creating and following the first connection, and the responsive New scene dialog on a temporary copy of Lockkeeper’s Crossing.
 

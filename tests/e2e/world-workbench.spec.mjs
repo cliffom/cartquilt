@@ -135,7 +135,30 @@ for (const [width, height] of [
     const modeBounds = await modes.boundingBox();
     const toolbar = editor.locator(".scene-options");
     const toolbarBounds = await toolbar.boundingBox();
-    expect((await stage.boundingBox()).x).toBe((await editor.boundingBox()).x);
+    const editorBounds = await editor.boundingBox();
+    const stageBounds = await stage.boundingBox();
+    const sceneInspector = editor.getByRole("complementary", { name: "Scene inspector" });
+    const inspectorBounds = await sceneInspector.boundingBox();
+    const footer = editor.locator(".scene-viewbar");
+    const footerBounds = await footer.boundingBox();
+    expect(toolbarBounds.x).toBe(editorBounds.x);
+    expect(toolbarBounds.width).toBe(editorBounds.width);
+    expect(stageBounds.x).toBe(editorBounds.x);
+    expect(stageBounds.y).toBe(toolbarBounds.y + toolbarBounds.height);
+    expect(footerBounds.y).toBe(stageBounds.y + stageBounds.height);
+    expect(footerBounds.width).toBe(stageBounds.width);
+    if (width === 390) expect(inspectorBounds.y).toBe(footerBounds.y + footerBounds.height);
+    else {
+      expect(inspectorBounds.y).toBe(stageBounds.y);
+      expect(inspectorBounds.x).toBe(stageBounds.x + stageBounds.width);
+    }
+    await expect(sceneInspector.getByText("Inspector", { exact: true })).toHaveCount(0);
+    await expect(sceneInspector.getByRole("heading").first()).toHaveText("Terrain");
+    await expect(footer.getByRole("button", { name: "Fit scene", exact: true })).toBeVisible();
+    await expect(
+      footer.getByRole("button", { name: "Collision overlay", exact: true }),
+    ).toBeVisible();
+    await expect(footer.getByText(/^Tile \d+, \d+$/)).toBeVisible();
     await expect(modes.getByRole("button", { name: "Blockout" })).toHaveCSS(
       "border-bottom-width",
       "2px",
@@ -170,6 +193,7 @@ for (const [width, height] of [
     await artwork.press("Enter");
     await expect(artwork).toBeFocused();
     await expect(artwork).toHaveAttribute("aria-pressed", "true");
+    await expect(sceneInspector.getByRole("heading").first()).toHaveText("Layers");
     expect(await modes.boundingBox()).toEqual(modeBounds);
     expect(await toolbar.boundingBox()).toEqual(toolbarBounds);
     expect(await stage.boundingBox()).toEqual(view);
@@ -180,8 +204,18 @@ for (const [width, height] of [
       toolbarBounds.x + toolbarBounds.width,
     );
     expect(toolsBounds.y).toBeLessThan(toolbarBounds.y + toolbarBounds.height);
-    if (width === 390)
+    if (width === 390) {
+      const palette = sceneInspector.getByRole("group", { name: "Tile palette" });
+      await expect(palette.locator("img")).toHaveCount(4);
+      await expect
+        .poll(() =>
+          palette
+            .locator("img")
+            .evaluateAll((images) => images.every((image) => image.naturalWidth > 0)),
+        )
+        .toBe(true);
       await page.screenshot({ path: testInfo.outputPath("scene-mode-tabs-390x844.png") });
+    }
     await modes.getByRole("button", { name: "Sprites", exact: true }).press("Enter");
     await expect(toolbar.getByLabel("Project sprite", { exact: true })).toBeVisible();
     expect(await modes.boundingBox()).toEqual(modeBounds);

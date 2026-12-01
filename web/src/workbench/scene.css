@@ -5,7 +5,7 @@
 .scene-layout.world-layout { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 .scene-desk {
   display: grid;
-  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(226px, 19vw, 278px);
+  grid-template: auto 48px minmax(0, 1fr) / minmax(0, 1fr) clamp(226px, 19vw, 278px);
   background: var(--editor-ink);
 }
 .scene-desk :is(button, select, summary):focus-visible { outline: 2px solid var(--editor-leaf); outline-offset: 2px; }
@@ -137,7 +137,7 @@
   min-width: 0;
   min-height: 0;
   display: grid;
-  grid-template-rows: 48px minmax(0, 1fr) 56px;
+  grid-template-rows: minmax(0, 1fr) 56px;
 }
 .scene-options, .scene-viewbar {
   display: flex;
@@ -148,7 +148,7 @@
   background: var(--editor-raised);
   border-color: var(--editor-edge);
 }
-.scene-options { border-bottom: 1px solid var(--editor-edge); }
+.scene-options { grid-column: 1 / -1; border-bottom: 1px solid var(--editor-edge); }
 .scene-action {
   color: var(--editor-leaf);
   font-weight: 650;
@@ -237,12 +237,6 @@
   border-inline-start: 1px solid var(--editor-edge);
   overflow-wrap: anywhere;
 }
-.scene-inspector-title {
-  padding: 14px;
-  background: var(--editor-raised);
-  border-bottom: 1px solid var(--editor-edge);
-  font-weight: 700;
-}
 .scene-inspector-section { padding: 12px 14px; border-bottom: 1px solid var(--editor-edge); min-width: 0; }
 .scene-inspector .scene-inspector-section h3 { margin: 0 0 10px; font-size: 13px; }
 .scene-inspector-section button { border-color: var(--editor-edge); }
@@ -269,8 +263,8 @@
   .scene-brush .scene-terrain { flex: 1; max-width: 19em; }
 }
 @media (max-width: 760px) {
-  .scene-desk { grid-template: auto auto auto / minmax(0, 1fr); overflow-y: auto; align-content: start; }
-  .scene-editor { grid-template-rows: 48px min(50dvh, 420px) 72px; min-block-size: calc(120px + min(50dvh, 420px)); }
+  .scene-desk { grid-template: auto 48px auto auto / minmax(0, 1fr); overflow-y: auto; align-content: start; }
+  .scene-editor { grid-template-rows: min(50dvh, 420px) 72px; min-block-size: calc(72px + min(50dvh, 420px)); }
   .scene-options { padding-inline: 8px; }
   .scene-desk .scene-target button { padding-inline: 6px; font-size: 11px; }
   .scene-target::after { margin-inline-start: 4px; }
