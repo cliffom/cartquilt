@@ -93,6 +93,7 @@ export function WorldMap({
   positionFor,
   previewMove,
   move,
+  editPosition,
 }: {
   w: Workspace;
   select: (id: string) => void;
@@ -103,6 +104,7 @@ export function WorldMap({
   positionFor: (id: string) => Point;
   previewMove: (preview?: { id: string; point: Point }) => void;
   move: (scene: string, point: Point) => void;
+  editPosition: (scene: string) => void;
 }) {
   const map = useRef<HTMLFieldSetElement>(null);
   const drag = useRef<Drag | undefined>(undefined);
@@ -200,7 +202,8 @@ export function WorldMap({
           const focused = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-scene]");
           if (e.key === "Enter" && focused?.dataset.scene) {
             e.preventDefault();
-            open(focused.dataset.scene);
+            if (e.shiftKey) editPosition(focused.dataset.scene);
+            else open(focused.dataset.scene);
             return;
           }
           const steps: Record<string, Point> = {
@@ -298,6 +301,8 @@ export function WorldMap({
                 data-scene={scene.id}
                 key={scene.id}
                 aria-label={scene.name}
+                aria-keyshortcuts="Enter Shift+Enter"
+                title="Enter to open · Shift+Enter to set map position"
                 aria-pressed={w.selected === scene.id}
                 onClick={() => select(scene.id)}
                 onDoubleClick={() => open(scene.id)}

@@ -1,14 +1,5 @@
 import { useEffect, useRef, useState, type Ref } from "react";
-import {
-  ArrowDownLeft,
-  ArrowUpRight,
-  ChevronDown,
-  Grid2X2,
-  Move,
-  Pencil,
-  Plus,
-  Trash2,
-} from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Grid2X2, Pencil, Plus, Trash2 } from "lucide-react";
 import { artworkImage } from "../artwork-model.js";
 import { connectionLabel, sceneConnections } from "../connections.js";
 import type { Point, SceneDocument, Workspace } from "../model.js";
@@ -246,6 +237,7 @@ export function WorldWorkbench() {
                   positionFor={(id) => positionFor(w, id)}
                   previewMove={setDragPreview}
                   move={moveScene}
+                  editPosition={(sceneId) => edit({ kind: "position", sceneId })}
                 />
               </div>
               {scene && w.desk === "scene" && (
@@ -328,9 +320,30 @@ export function WorldWorkbench() {
                 {scene ? (
                   <>
                     <div className="world-scene-header">
-                      <h2 ref={inspectorHeading} tabIndex={-1}>
-                        {scene.name}
-                      </h2>
+                      <div className="world-scene-title">
+                        <h2 ref={inspectorHeading} tabIndex={-1}>
+                          {scene.name}
+                        </h2>
+                        <div className="world-title-actions">
+                          <button
+                            type="button"
+                            onClick={() => editCurrent("rename")}
+                            aria-label="Rename scene"
+                            title="Rename scene"
+                          >
+                            <Pencil size={15} aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            className="world-danger"
+                            onClick={() => editCurrent("delete")}
+                            aria-label="Delete scene"
+                            title="Delete scene"
+                          >
+                            <Trash2 size={15} aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
                       <button type="button" className="world-open" onClick={() => open(scene.id)}>
                         Open scene
                         <ArrowUpRight size={16} aria-hidden="true" />
@@ -349,24 +362,6 @@ export function WorldWorkbench() {
                           </dd>
                         </div>
                       </dl>
-                      <details className="world-scene-actions" key={scene.id}>
-                        <summary>
-                          Scene actions <ChevronDown size={15} aria-hidden="true" />
-                        </summary>
-                        <button type="button" onClick={() => editCurrent("rename")}>
-                          <Pencil size={14} aria-hidden="true" /> Rename
-                        </button>
-                        <button type="button" onClick={() => editCurrent("position")}>
-                          <Move size={14} aria-hidden="true" /> Move scene
-                        </button>
-                        <button
-                          type="button"
-                          className="world-danger"
-                          onClick={() => editCurrent("delete")}
-                        >
-                          <Trash2 size={14} aria-hidden="true" /> Delete scene
-                        </button>
-                      </details>
                     </div>
                     <section className="world-connections" aria-label="Scene connections">
                       <h3>Connections</h3>
@@ -404,16 +399,17 @@ export function WorldWorkbench() {
                           <h4>
                             <ArrowUpRight size={14} aria-hidden="true" /> Exits
                           </h4>
-                          {exitAvailable && (
-                            <button
-                              type="button"
-                              onClick={() => editCurrent("exit")}
-                              aria-label="Add exit"
-                              title="Add exit"
-                            >
-                              <Plus size={15} aria-hidden="true" />
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            onClick={() => editCurrent("exit")}
+                            disabled={!exitAvailable}
+                            aria-label="Add exit"
+                            title={
+                              exitAvailable ? "Add exit" : "Add an entrance in another scene first"
+                            }
+                          >
+                            <Plus size={15} aria-hidden="true" />
+                          </button>
                         </div>
                         {scene.exits.map((p) => (
                           <button

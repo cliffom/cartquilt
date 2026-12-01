@@ -16,6 +16,6 @@ The service-backed Playwright regression exercises the flow at all three widths.
 
 ## World workspace follow-up
 
-The World layout uses the same palette and compact project header as Scene. The inspector prioritizes Open scene, then shows size and map position. Rename, position, and delete are grouped under Scene actions, and entrances and exits share a Connections section. The map stays above the inspector on narrow screens.
+The World layout uses the same palette and compact project header as Scene. The inspector prioritizes Open scene, then shows size and map position. Rename and Delete sit by the title. The entrance and exit groups have matching add buttons, and Add exit stays visible when disabled. Shift+Enter on a map card opens the exact coordinates form. The map stays above the inspector on narrow screens.
 
 [World before at 1024 × 768](world-before-1024x768.png) · [World after at 1024 × 768](world-after-1024x768.png) · [World after at 390 × 844](world-after-390x844.png)

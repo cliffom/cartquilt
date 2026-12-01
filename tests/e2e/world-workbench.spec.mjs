@@ -51,7 +51,12 @@ for (const [width, height] of [
     const original = project.scenes.find((scene) => scene.name === "Sluice Walk");
     const open = page.getByRole("button", { name: "Open scene", exact: true });
     const inspector = page.getByRole("complementary", { name: "World inspector" });
-    await expect(inspector.getByRole("button", { name: "Delete scene" })).toBeHidden();
+    await expect(inspector.getByRole("button", { name: "Delete scene" })).toBeVisible();
+    await expect(inspector.getByRole("button", { name: "Rename scene" })).toBeVisible();
+    const addExit = inspector.getByRole("button", { name: "Add exit" });
+    await expect(addExit).toBeVisible();
+    await expect(addExit).toBeDisabled();
+    await expect(inspector.getByRole("button", { name: "Move scene" })).toHaveCount(0);
     for (const panel of await page.locator(".world-inspector, .world-map-toolbar").all()) {
       expect(
         await panel.evaluate((node) => node.scrollWidth - node.clientWidth),
@@ -1009,11 +1014,6 @@ test("a rejected card drop returns to the saved position and can be retried", as
   );
 });
 
-async function revealWorldSceneActions(page) {
-  const summary = page.locator(".world-scene-actions summary");
-  if (!(await summary.evaluate((node) => node.parentElement.open))) await summary.press("Enter");
-}
-
 test("arranges real scenes and reopens named connections by stable ID", async ({
   page,
   workspace,
@@ -1033,8 +1033,7 @@ test("arranges real scenes and reopens named connections by stable ID", async ({
   await expect(loom).toBeFocused();
   await expect(loom).toHaveAttribute("aria-pressed", "true");
   await expect(map.locator(".world-plane")).toHaveAttribute("style", transform);
-  await revealWorldSceneActions(page);
-  await page.getByRole("button", { name: "Move scene" }).click();
+  await loom.press("Shift+Enter");
   await dialog.getByLabel("X (world)").fill("-24");
   await save(dialog);
   await page.getByRole("button", { name: "Add entrance", exact: true }).click();
@@ -1056,8 +1055,7 @@ test("arranges real scenes and reopens named connections by stable ID", async ({
   await save(dialog);
   await page.getByRole("button", { name: "World map", exact: true }).click();
   await loom.click();
-  await revealWorldSceneActions(page);
-  await page.getByRole("button", { name: "Rename", exact: true }).click();
+  await page.getByRole("button", { name: "Rename scene", exact: true }).click();
   await dialog.getByLabel("Name", { exact: true }).fill("Mill yard");
   await save(dialog);
   await page.reload();
@@ -1101,7 +1099,6 @@ test("removes saved connections and scenes without breaking incoming links", asy
   await removeConnection("Remove entrance");
   await expect(dialog.getByRole("alert")).toContainText("Relink or remove this exit");
   await dialog.getByRole("button", { name: "Cancel" }).click();
-  await revealWorldSceneActions(page);
   await inspector.getByRole("button", { name: "Delete scene", exact: true }).click();
   await dialog.getByRole("button", { name: "Delete scene", exact: true }).click();
   await expect(dialog.getByRole("alert")).toContainText("Relink or remove this exit");
@@ -1120,11 +1117,9 @@ test("removes saved connections and scenes without breaking incoming links", asy
   await page.reload();
   await loom.click();
   await expect(inspector.getByRole("button", { name: /^West gate/ })).toHaveCount(0);
-  await revealWorldSceneActions(page);
   await inspector.getByRole("button", { name: "Delete scene", exact: true }).click();
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(loom).toBeVisible();
-  await revealWorldSceneActions(page);
   await inspector.getByRole("button", { name: "Delete scene", exact: true }).click();
   await dialog.getByRole("button", { name: "Delete scene", exact: true }).click();
   await expect(loom).toHaveCount(0);

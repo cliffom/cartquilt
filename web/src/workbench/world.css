@@ -213,22 +213,16 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 .world-scene-meta div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 8px; }
 .world-scene-meta dt { color: var(--editor-muted); }
 .world-scene-meta dd { margin: 0; font: 11px/1.5 var(--mono); }
-.world-scene-actions { border-top: 1px solid var(--editor-edge); padding-block: 6px; }
-.world-scene-actions summary, .world-scene-actions button {
+.world-scene-title {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  width: 100%;
-  padding: 7px 8px;
-  border-radius: 4px;
-  text-align: start;
 }
-.world-scene-actions summary { cursor: pointer; color: var(--editor-muted); list-style: none; justify-content: space-between; }
-.world-scene-actions summary::-webkit-details-marker { display: none; }
-.world-scene-actions[open] summary svg { transform: rotate(180deg); }
-.world-scene-actions summary:hover { background: var(--editor-raised); }
-.world-scene-actions button { padding-inline-start: 16px; }
-.world-scene-actions .world-danger { color: #ffb9ad; }
+.world-scene-title h2 { min-width: 0; }
+.world-title-actions { display: flex; flex: none; gap: 4px; }
+.world-title-actions button { color: var(--editor-muted); }
+.world-title-actions .world-danger { color: #ffb9ad; }
 .world-connections { border-top: 1px solid var(--editor-edge); margin-top: 6px; }
 .world-inspector .world-connections h3 { margin: 14px 0 10px; }
 .world-connection-group {
@@ -240,8 +234,10 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 }
 .world-group-heading h4 { display: flex; align-items: center; gap: 6px; margin: 3px 0; font-size: 12px; }
 .world-group-heading h4 svg { color: var(--editor-muted); }
-.world-group-heading button { display: grid; place-items: center; padding: 4px; border-color: var(--editor-edge); }
-.world-group-heading button:hover { background: var(--editor-active); color: var(--editor-leaf); }
+:is(.world-group-heading, .world-title-actions) button { display: grid; place-items: center; padding: 4px; border-color: var(--editor-edge); }
+.world-title-actions button:hover,
+.world-group-heading button:not(:disabled):hover { background: var(--editor-active); color: var(--editor-leaf); }
+.world-group-heading button:disabled:hover { background: transparent; }
 .world-connection-group p, .world-inspector-empty { margin: 5px 0; font-size: 12px; }
 .world-connection-group .world-list-item { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 8px; padding-inline: 4px; }
 .world-workspace > footer {
