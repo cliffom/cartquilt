@@ -3,6 +3,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ComponentPropsWithoutRef,
   type ReactNode,
   type Ref,
   type RefObject,
@@ -110,6 +111,59 @@ export function SceneDesk({
   detachedDrafts: ReactNode;
   actors: ReactNode;
 }) {
+  const touchButtonPress = useRef<{
+    id: number;
+    button: HTMLButtonElement;
+    x: number;
+    y: number;
+  }>(undefined);
+  function buttonAction(
+    action: () => void,
+  ): Pick<
+    ComponentPropsWithoutRef<"button">,
+    "onPointerDown" | "onPointerUp" | "onPointerCancel" | "onClick"
+  > {
+    return {
+      onPointerDown(event) {
+        if (event.pointerType !== "touch" || !event.isPrimary) return;
+        touchButtonPress.current = {
+          id: event.pointerId,
+          button: event.currentTarget,
+          x: event.clientX,
+          y: event.clientY,
+        };
+      },
+      onPointerUp(event) {
+        const press = touchButtonPress.current;
+        if (press?.id !== event.pointerId) return;
+        touchButtonPress.current = undefined;
+        const button = event.currentTarget;
+        if (
+          button !== press.button ||
+          button.disabled ||
+          Math.hypot(event.clientX - press.x, event.clientY - press.y) > 8 ||
+          !button.contains(document.elementFromPoint(event.clientX, event.clientY))
+        )
+          return;
+        button.focus({ preventScroll: true });
+        action();
+      },
+      onPointerCancel(event) {
+        if (touchButtonPress.current?.id === event.pointerId) touchButtonPress.current = undefined;
+      },
+      onClick(event) {
+        // A touch release can succeed even when Chromium suppresses the follow-up click after a stroke.
+        if (
+          event.detail &&
+          event.nativeEvent instanceof PointerEvent &&
+          event.nativeEvent.pointerType === "touch"
+        )
+          return;
+        action();
+      },
+    };
+  }
+
   const doc = workspace.documentFor(sceneId);
   const project = workspace.snapshot.project;
   const sceneExits = useMemo(
@@ -671,7 +725,7 @@ export function SceneDesk({
           <button
             type="button"
             className="world-primary"
-            onClick={save}
+            {...buttonAction(save)}
             disabled={
               saving || (target === "sprites" ? !spritePreview : !doc.hasLayerChanges(target))
             }
@@ -706,7 +760,7 @@ export function SceneDesk({
                 tooltip="Brush (B)"
                 aria-pressed={!override && !erase}
                 disabled={saving}
-                onClick={() => chooseTerrainBrush(false)}
+                {...buttonAction(() => chooseTerrainBrush(false))}
               >
                 <Paintbrush size={16} aria-hidden="true" />
               </TooltipButton>
@@ -715,7 +769,7 @@ export function SceneDesk({
                 tooltip="Eraser (E)"
                 aria-pressed={!override && erase}
                 disabled={saving}
-                onClick={() => chooseTerrainBrush(true)}
+                {...buttonAction(() => chooseTerrainBrush(true))}
               >
                 <Eraser size={16} aria-hidden="true" />
               </TooltipButton>
@@ -734,7 +788,7 @@ export function SceneDesk({
                   tooltip={`${name} (${shortcut})`}
                   aria-pressed={artworkTool === id}
                   disabled={saving || !editableLayer}
-                  onClick={() => chooseArtworkTool(id)}
+                  {...buttonAction(() => chooseArtworkTool(id))}
                 >
                   <Icon size={16} aria-hidden="true" />
                 </TooltipButton>

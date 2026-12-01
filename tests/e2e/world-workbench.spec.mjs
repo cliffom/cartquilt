@@ -564,16 +564,6 @@ test.describe("landscape tablet scene editing", () => {
     await page.getByRole("button", { name: "Open scene" }).tap();
     const client = await context.newCDPSession(page);
     const coordinates = page.locator(".scene-coordinates");
-    async function tapControl(control) {
-      await expect(control).toBeEnabled();
-      const { x, y, width, height } = await control.boundingBox();
-      // Send taps and drags through one CDP session, with each event acknowledged in order.
-      await client.send("Input.dispatchTouchEvent", {
-        type: "touchStart",
-        touchPoints: [{ x: x + width / 2, y: y + height / 2 }],
-      });
-      await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-    }
     async function touchStroke(fromX, toX, y) {
       for (let x = fromX; x <= toX; x++) {
         const point = await tilePoint(page, x, y);
@@ -594,11 +584,11 @@ test.describe("landscape tablet scene editing", () => {
     const paintedPixel = await sceneCellPixel(page, 3, 3);
     expect(paintedPixel).not.toEqual(initialPixel);
     const eraser = tools.getByRole("button", { name: "Eraser", exact: true });
-    await tapControl(eraser);
+    await eraser.tap();
     await expect(eraser).toHaveAttribute("aria-pressed", "true");
     await touchStroke(2, 4, 3);
     for (const x of [2, 3, 4]) await expect.poll(() => blockoutPixel(page, x, 3)).toBe(0);
-    await tapControl(page.getByRole("button", { name: "Save blockout" }));
+    await page.getByRole("button", { name: "Save blockout" }).tap();
     await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
     const { terrain } = (await snapshot(page)).project.scenes[0].blockout;
     expect(
