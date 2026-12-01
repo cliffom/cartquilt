@@ -531,7 +531,7 @@ func applyArtwork(path, id, revision string, edit ArtworkEdit) (SceneResult, err
 	}
 	var operation string
 	if edit.HistoryWriteID != "" {
-		if (edit.Op != "place-sprite" && edit.Op != "remove-actor" && edit.Op != "restore-actor") ||
+		if (edit.Op != "place-sprite" && edit.Op != "remove-actor" && edit.Op != "restore-actor" && edit.Op != "edit-actor") ||
 			len(edit.HistoryWriteID) > 64 || !idPattern.MatchString(edit.HistoryWriteID) {
 			return SceneResult{}, artworkError("provide a valid actor history write ID")
 		}

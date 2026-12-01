@@ -225,19 +225,75 @@ export async function saveWorldEdit(w: Workspace, sceneId: string | undefined, e
 export async function saveActorGeometry(
   w: Workspace,
   sceneId: string,
-  { expectedActor, ...artwork }: ActorGeometryEdit,
+  edit: ActorGeometryEdit,
   direction?: HistoryDirection,
 ) {
+  const { expectedActor, ...artwork } = edit;
   const doc = w.documentFor(sceneId);
   const before = doc.baseline.actors.find(({ id }) => id === artwork.actorId);
-  if (!before || (expectedActor && JSON.stringify(before) !== JSON.stringify(expectedActor))) {
+  const pending = doc.pendingActorHistory.get(edit);
+  if (
+    !pending &&
+    (!before || (expectedActor && JSON.stringify(before) !== JSON.stringify(expectedActor)))
+  ) {
     throw new ActorHistoryConflict("The saved actor changed. Its geometry was kept.");
   }
-  const capture = doc.captureArtworkInverse(artwork);
-  await saveWorldEdit(w, sceneId, { action: "artwork", artwork });
-  const inverse = capture();
-  if (direction) doc.acceptArtworkHistory(direction, inverse);
-  else if (inverse) doc.beginArtworkEdit()(inverse);
+  const capture = pending?.captureInverse ?? doc.captureArtworkInverse(artwork);
+  if (!direction) {
+    await saveWorldEdit(w, sceneId, { action: "artwork", artwork });
+    const inverse = capture();
+    if (inverse) doc.beginArtworkEdit()(inverse);
+    return;
+  }
+
+  const write =
+    pending ??
+    doc.beginActorHistoryWrite(
+      edit,
+      {
+        baseRevision: w.snapshot.revision,
+        id: `history-${crypto.randomUUID()}`,
+        captureInverse: capture,
+      },
+      false,
+    );
+  let result: Record<string, unknown>;
+  try {
+    result = await writeWorldEdit(`./api/project/scenes/${encodeURIComponent(sceneId)}/actions`, {
+      baseRevision: write.baseRevision,
+      action: "artwork",
+      artwork: { ...artwork, historyWriteId: write.id },
+    });
+  } catch (err) {
+    if (err instanceof RevisionConflict || err instanceof RejectedWorldWrite) {
+      doc.pendingActorHistory.delete(edit);
+    }
+    throw err;
+  }
+
+  const next = decode(result);
+  if (result.actorHistoryReplayed === true) {
+    const scene = w.compatibleSceneIn(next, sceneId);
+    if (!scene) throw Error("This scene was removed or resized on disk.");
+    const actor = scene.actors.find(({ id }) => id === artwork.actorId);
+    const applied = {
+      ...expectedActor,
+      ...artwork.position,
+      footprint: artwork.footprint ?? undefined,
+    };
+    w.refreshSceneSnapshot(next);
+    if (JSON.stringify(actor) !== JSON.stringify(applied)) {
+      throw new ActorHistoryConflict(
+        "The saved actor changed after the history write. Its geometry was kept.",
+      );
+    }
+  } else {
+    w.acceptSceneAction(next, sceneId, "artwork", artwork, true);
+  }
+  const saved = doc.baseline.actors.find(({ id }) => id === artwork.actorId);
+  if (expectedActor && saved) doc.acceptInspectorActorEdit(expectedActor, saved);
+  doc.pendingActorHistory.delete(edit);
+  doc.acceptArtworkHistory(direction, capture(), write.order, edit);
 }
 
 export async function removeSceneActor(w: Workspace, sceneId: string, actor: Actor) {

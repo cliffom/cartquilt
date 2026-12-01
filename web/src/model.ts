@@ -50,7 +50,8 @@ export function matchesSpritePlacement(actor: Actor | undefined, edit: SpritePla
     actor.id === edit.actorId &&
     (edit.expectedActor
       ? JSON.stringify(actor) === JSON.stringify(edit.expectedActor)
-      : actor.sprite === edit.sprite &&
+      : !actor.footprint &&
+        actor.sprite === edit.sprite &&
         actor.x === edit.area.x * pixelsPerTile &&
         actor.y === edit.area.y * pixelsPerTile)
   );
@@ -317,7 +318,7 @@ export class SceneDocument {
   private group?: symbol;
   private restoringBlockout = false;
   pendingLayers: Partial<Record<SceneLayer, LayerSubmission>> = {};
-  pendingActorHistory = new WeakMap<ActorHistoryEdit, ActorHistoryWrite>();
+  pendingActorHistory = new WeakMap<ActorHistoryEdit | ActorGeometryEdit, ActorHistoryWrite>();
   pendingActorRemovals = new Map<string, Extract<ActorHistoryEdit, { op: "remove-actor" }>>();
   constructor(scene: Scene) {
     this.saved = structuredClone(scene);
@@ -379,7 +380,7 @@ export class SceneDocument {
   skipActorHistory(direction: HistoryDirection, edit: ActorHistoryEdit | ActorGeometryEdit) {
     if (this.artworkHistory(direction) !== edit) return false;
     this.stack(direction).pop();
-    if (edit.op !== "edit-actor") this.pendingActorHistory.delete(edit);
+    this.pendingActorHistory.delete(edit);
     if (edit.op === "remove-actor" && this.pendingActorRemovals.get(edit.actorId) === edit)
       this.pendingActorRemovals.delete(edit.actorId);
     this.group = undefined;
@@ -398,7 +399,7 @@ export class SceneDocument {
     return true;
   }
   beginActorHistoryWrite(
-    edit: ActorHistoryEdit,
+    edit: ActorHistoryEdit | ActorGeometryEdit,
     write: Omit<ActorHistoryWrite, "order">,
     reserveUndo: boolean,
   ) {
@@ -463,7 +464,7 @@ export class SceneDocument {
     direction: HistoryDirection,
     inverse?: ArtworkHistoryEdit,
     order?: number,
-    submitted?: ActorHistoryEdit,
+    submitted?: ActorHistoryEdit | ActorGeometryEdit,
   ) {
     const stack = this.stack(direction);
     const index = submitted
