@@ -1,14 +1,27 @@
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, type LucideIcon } from "lucide-react";
-import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Pause, Play, RotateCcw } from "lucide-react";
+import {
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import type { PlatformerInput } from "../platformer.js";
 import { startPlaytest, type PlaytestSnapshot } from "../playtest.js";
 import { gbcViewportTiles, pixelsPerTile } from "../project-constants.js";
 import type { Traversal } from "../top-down-playtest.js";
 import { ticksPerSecond, type Direction } from "../top-down.js";
-import { readPlaytestGamepad, type PlaytestGamepadInput } from "./playtest-gamepad.js";
+import {
+  isGbcButton,
+  readPlaytestGamepad,
+  type GbcBindings,
+  type GbcButton,
+  type GbcInput,
+  type PlaytestGamepadInput,
+} from "./playtest-gamepad.js";
+import { TooltipButton } from "./tooltip-button.js";
 import { SceneImage } from "./world-map.js";
-
-type Control = Direction | "jump";
 
 const movementKeys = new Map<string, Direction>([
   ["arrowup", "up"],
@@ -26,10 +39,8 @@ const directions = [
   ["down", ArrowDown],
   ["right", ArrowRight],
 ] as const;
-const platformerDirections = [
-  ["left", ArrowLeft],
-  ["right", ArrowRight],
-] as const;
+const platformerButtons: GbcBindings = { a: "jump", start: "pause" };
+const topDownButtons: GbcBindings = { start: "pause" };
 const viewWidth = gbcViewportTiles.width * pixelsPerTile;
 const viewHeight = gbcViewportTiles.height * pixelsPerTile;
 const tickMs = 1000 / ticksPerSecond;
@@ -67,11 +78,12 @@ export function ScenePlaytest({
   const room = useRef<HTMLDivElement>(null);
   const player = useRef<HTMLSpanElement>(null);
   const returnButton = useRef<HTMLButtonElement>(null);
-  const held = useRef(new Map<string | number | symbol, Control>());
+  const held = useRef(new Map<string | number | symbol, GbcInput>());
   const pending = useRef<PlatformerInput>({});
   const controllerJumpPending = useRef(false);
   const lastControllerInput = useRef<PlaytestGamepadInput>(undefined);
   const platformer = snapshot.scene.blockout.profile === "platformer";
+  const bindings = platformer ? platformerButtons : topDownButtons;
   const scene = run?.scene ?? snapshot.scene;
   const width = scene.width * pixelsPerTile;
   const height = scene.height * pixelsPerTile;
@@ -113,9 +125,26 @@ export function ScenePlaytest({
     [run],
   );
 
+  const pressButton = useCallback(
+    (button: GbcButton, fromController = false) => {
+      const action = bindings[button];
+      if (action === "pause") {
+        setPaused((value) => !value);
+        return true;
+      }
+      if (action === "jump" && !paused) {
+        if (fromController) controllerJumpPending.current = true;
+        else pending.current.jump = true;
+      }
+      return false;
+    },
+    [bindings, paused],
+  );
+
   useLayoutEffect(() => {
-    if (!run || paused) {
+    if (!run || !editingAvailable) {
       setControllerInput(undefined);
+      if (run) setPaused(true);
       return;
     }
     const input = held.current;
@@ -123,10 +152,6 @@ export function ScenePlaytest({
       input.clear();
       pending.current = {};
       setPaused(true);
-    }
-    if (!editingAvailable) {
-      pause();
-      return;
     }
     function onVisibilityChange() {
       if (document.hidden) pause();
@@ -145,21 +170,36 @@ export function ScenePlaytest({
         if (next?.direction) input.set(controllerDirection, next.direction);
       }
       if (changedController) controllerJumpPending.current = false;
-      if (next?.jump && (changedController || !last?.jump)) controllerJumpPending.current = true;
-      if (firstPoll || changedDirection || next?.jump !== last?.jump) {
+      const buttons = next?.buttons ?? [];
+      const lastButtons = last?.buttons ?? [];
+      const buttonsChanged =
+        buttons.length !== lastButtons.length ||
+        buttons.some((button) => !lastButtons.includes(button));
+      let toggledPause = false;
+      for (const button of buttons) {
+        if (changedController || !lastButtons.includes(button)) {
+          toggledPause = pressButton(button, true) || toggledPause;
+        }
+      }
+      if (firstPoll || changedDirection || buttonsChanged) {
         lastControllerInput.current = next;
         setControllerInput(next);
       }
       firstPoll = false;
+      return toggledPause;
     }
     function advance(now: number) {
       const delta = now - previous;
       previous = now;
-      if (delta > maxFrameGapMs) {
+      if (!paused && delta > maxFrameGapMs) {
         pause();
         return;
       }
-      pollController();
+      const toggledPause = !document.hidden && document.hasFocus() && pollController();
+      if (paused || toggledPause) {
+        frame = requestAnimationFrame(advance);
+        return;
+      }
       const directions = [...input.values()];
       const direction = directions.at(-1);
       if (run?.profile === "platformer") {
@@ -175,7 +215,7 @@ export function ScenePlaytest({
           remainder -= tickMs;
         }
         draw();
-      } else if (direction && direction !== "jump") {
+      } else if (direction && !isGbcButton(direction)) {
         remainder += Math.max(0, delta);
         let arrived = false;
         while (remainder >= tickMs) {
@@ -200,47 +240,50 @@ export function ScenePlaytest({
       window.removeEventListener("blur", pause);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [draw, editingAvailable, paused, platformer, run, step]);
+  }, [draw, editingAvailable, paused, platformer, pressButton, run, step]);
 
-  function move(direction: Control) {
-    if (platformer) {
-      if (direction === "jump") pending.current.jump = true;
-      if (direction === "left" || direction === "right") pending.current.horizontal = direction;
-    } else if (direction !== "jump" && !step(direction)) draw();
+  function press(input: GbcInput) {
+    if (isGbcButton(input)) pressButton(input);
+    else if (platformer) {
+      if (input === "left" || input === "right") pending.current.horizontal = input;
+    } else if (!step(input)) draw();
   }
 
-  function beginMove(key: string | number, direction: Control) {
+  function beginInput(key: string | number, input: GbcInput) {
     if (!run || paused || held.current.has(key)) return;
-    held.current.set(key, direction);
-    move(direction);
+    held.current.set(key, input);
+    press(input);
   }
 
-  function controlButton(direction: Control, Icon?: LucideIcon) {
+  function controlButton(input: GbcInput, label: string, content: ReactNode) {
+    const isButton = isGbcButton(input);
+    const enabled = isButton
+      ? Boolean(bindings[input])
+      : !platformer || input === "left" || input === "right";
+    const pressed = isButton
+      ? controllerInput?.buttons.includes(input)
+      : controllerInput?.direction === input;
     return (
       <button
-        key={direction}
+        key={input}
         type="button"
-        aria-label={direction === "jump" ? "Jump" : `Move ${direction}`}
-        data-direction={direction}
-        data-controller-pressed={
-          (direction === "jump"
-            ? controllerInput?.jump
-            : controllerInput?.direction === direction) || undefined
-        }
-        disabled={paused}
+        aria-label={label}
+        data-gameplay-input={input}
+        data-controller-pressed={(!paused && pressed) || undefined}
+        disabled={paused || !enabled}
         onPointerDown={(event) => {
           if (event.button !== 0) return;
           event.currentTarget.setPointerCapture(event.pointerId);
-          beginMove(event.pointerId, direction);
+          beginInput(event.pointerId, input);
         }}
         onPointerUp={(event) => held.current.delete(event.pointerId)}
         onPointerCancel={(event) => held.current.delete(event.pointerId)}
         onLostPointerCapture={(event) => held.current.delete(event.pointerId)}
         onClick={(event) => {
-          if (!event.detail) move(direction);
+          if (!event.detail) press(input);
         }}
       >
-        {Icon ? <Icon size={platformer ? 22 : 18} aria-hidden="true" /> : "Jump"}
+        {content}
       </button>
     );
   }
@@ -269,21 +312,21 @@ export function ScenePlaytest({
       onKeyDown={(event) => {
         const key = event.key.toLowerCase();
         if (!run || event.ctrlKey || event.metaKey || event.altKey) return;
-        let direction: Control | undefined = movementKeys.get(key);
+        let input: GbcInput | undefined = movementKeys.get(key);
         if (platformer) {
           const target = event.target;
           if (
             key === " " &&
-            (!(target instanceof HTMLButtonElement) || target.hasAttribute("data-direction"))
+            (!(target instanceof HTMLButtonElement) || target.hasAttribute("data-gameplay-input"))
           ) {
-            direction = "jump";
+            input = "a";
           }
-          if (direction === "up") direction = "jump";
-          if (direction === "down") return;
+          if (input === "up") input = "a";
+          if (input === "down") return;
         }
-        if (!direction) return;
+        if (!input) return;
         event.preventDefault();
-        if (!event.repeat) beginMove(key, direction);
+        if (!event.repeat) beginInput(key, input);
       }}
       onKeyUp={(event) => held.current.delete(event.key.toLowerCase())}
     >
@@ -291,12 +334,19 @@ export function ScenePlaytest({
         <h2>{scene.name}</h2>
         <div className="scene-playtest-actions">
           {run && (
-            <>
-              <button type="button" onClick={() => setPaused(!paused)}>
-                {paused ? "Resume" : "Pause"}
-              </button>
-              <button
-                type="button"
+            <fieldset className="scene-playtest-playback" aria-label="Playback">
+              <TooltipButton
+                label={paused ? "Resume" : "Pause"}
+                onClick={() => pressButton("start")}
+              >
+                {paused ? (
+                  <Play size={18} aria-hidden="true" />
+                ) : (
+                  <Pause size={18} aria-hidden="true" />
+                )}
+              </TooltipButton>
+              <TooltipButton
+                label="Restart"
                 onClick={() => {
                   held.current.clear();
                   pending.current = {};
@@ -308,11 +358,12 @@ export function ScenePlaytest({
                   viewport.current?.focus();
                 }}
               >
-                Restart
-              </button>
-            </>
+                <RotateCcw size={18} aria-hidden="true" />
+              </TooltipButton>
+            </fieldset>
           )}
           <button ref={returnButton} type="button" onClick={() => finish()}>
+            <ArrowLeft size={16} aria-hidden="true" />
             Return to editor
           </button>
         </div>
@@ -334,16 +385,37 @@ export function ScenePlaytest({
               <span className="scene-playtest-player" ref={player} role="img" aria-label="Player" />
             </div>
           </section>
-          <div className="scene-playtest-controls" data-platformer={platformer || undefined}>
-            <fieldset className="scene-playtest-directions" aria-label="Movement">
-              {(platformer ? platformerDirections : directions).map(([direction, Icon]) =>
-                controlButton(direction, Icon),
+          <div className="scene-playtest-controls">
+            <fieldset className="scene-playtest-directions" aria-label="D-pad">
+              {directions.map(([direction, Icon]) =>
+                controlButton(
+                  direction,
+                  `Move ${direction}`,
+                  <Icon size={19} aria-hidden="true" />,
+                ),
               )}
             </fieldset>
-            <p>
-              {platformer ? "←/→ or A/D to move · Space to jump" : "Arrow keys or WASD to move"}
-            </p>
-            {platformer && controlButton("jump")}
+            <div className="scene-playtest-center">
+              <div className="scene-playtest-system">
+                {controlButton("select", "Select", "Select")}
+                <button
+                  type="button"
+                  aria-label={paused ? "Start (Resume)" : "Start (Pause)"}
+                  data-paused={paused || undefined}
+                  data-controller-pressed={controllerInput?.buttons.includes("start") || undefined}
+                  onClick={() => pressButton("start")}
+                >
+                  Start
+                </button>
+              </div>
+              <p>
+                {platformer ? "←/→ or A/D to move · Space to jump" : "Arrow keys or WASD to move"}
+              </p>
+            </div>
+            <fieldset className="scene-playtest-face" aria-label="Face buttons">
+              {controlButton("b", "B", "B")}
+              {controlButton("a", "A", "A")}
+            </fieldset>
           </div>
           <div className="scene-playtest-route" role="status">
             {traversal?.message}

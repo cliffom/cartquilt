@@ -48,9 +48,9 @@ For agent-assisted authoring, use the bundled [Cartquilt blockout skill](docs/co
 
 ### Play a scene
 
-Choose **Play** from the Scene header to try the working scene, including unsaved blockout and artwork. Open the included `examples/forest-path` project to try the platformer. Move with Left and Right or A and D, jump with Space, or use the on-screen controls. Jump through a one-way platform and land on it from above. **Restart** returns to the authored spawn, and **Return to editor** restores the Scene desk.
+Choose **Play** from the Scene header to try the working scene, including unsaved blockout and artwork. Open the included `examples/forest-path` project to try the platformer. Move with the D-pad, Left and Right, or the A and D keys. Jump with the on-screen **A** button or Space. **Start** and the header playback button pause or resume. **Restart** returns to the authored spawn, and **Return to editor** restores the Scene desk.
 
-With a controller that the browser recognizes as a standard gamepad, use the D-pad or left stick to move in either playtest mode. Press the bottom face button to jump in platformer mode. The matching on-screen controls light up as you play.
+With a controller that the browser recognizes as a standard gamepad, use the D-pad or left stick to move in either playtest mode. The bottom face button maps to **A** by default. A gamepad identified as an 8BitDo SN30 Pro uses its printed A and B labels. The matching on-screen controls respond as you play.
 
 ### Import artwork
 
