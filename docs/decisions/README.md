@@ -228,3 +228,9 @@ Reserve the view bar for zoom and inspection so the readout can change without m
 ### D30 · Give the World map a clear primary action
 
 **Proposed · Interaction design · Post-R5.** Keep project identity in the shared header and map controls above the map. Make Open scene the primary action for a selected card and support Enter on the card. Put rename and delete icons beside the scene title. Give entrance and exit groups matching add buttons, with Add exit disabled when no destination is available. Place the inspector below the map on narrow screens so each can use the available width.
+
+### D31 · Guide the first World connection
+
+**Proposed · Interaction design · Post-R5.** Start a connection from the source scene’s Exits section. Offer scene creation when the source is alone. Name each scene that can receive a new entrance, then open the source’s exit form with the new entrance selected. Give each saved exit a separate action to reveal its destination card at the current zoom. Keep precise coordinates under Layout and scene deletion in the title menu.
+
+Choose a card’s preview height from its scene proportions within a fixed range. A square room can use more height, and a wide room uses the card width. Fit and connection lines use the same card bounds as the rendered previews.

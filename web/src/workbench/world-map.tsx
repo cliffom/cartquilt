@@ -74,8 +74,11 @@ export function SceneImage({
   );
 }
 
-const cardWidth = 184,
-  cardHeight = 138;
+const cardWidth = 208;
+function cardHeight(scene: Scene) {
+  const imageHeight = Math.round(((cardWidth - 14) * scene.height) / scene.width);
+  return 40 + Math.min(144, Math.max(64, imageHeight));
+}
 function revealOffset(start: number, end: number, viewStart: number, viewEnd: number) {
   // Center an oversized card. Otherwise move only the edge that is clipped.
   if (end - start > viewEnd - viewStart) return (viewStart + viewEnd - start - end) / 2;
@@ -117,7 +120,7 @@ export function WorldMap({
     const left = Math.min(...scenes.map((s) => s.world.x)),
       top = Math.min(...scenes.map((s) => s.world.y));
     const width = Math.max(...scenes.map((s) => s.world.x)) - left + cardWidth;
-    const height = Math.max(...scenes.map((s) => s.world.y)) - top + cardHeight;
+    const height = Math.max(...scenes.map((s) => s.world.y + cardHeight(s))) - top;
     const { clientWidth, clientHeight } = map.current;
     camera.zoom = Math.max(
       0.000001,
@@ -142,6 +145,7 @@ export function WorldMap({
       const bounds = card.getBoundingClientRect();
       camera.x += revealOffset(bounds.left, bounds.right, viewport.left, viewport.right);
       camera.y += revealOffset(bounds.top, bounds.bottom, viewport.top, viewport.bottom);
+      map.current.scrollIntoView({ block: "nearest" });
       card.focus({ preventScroll: true });
       redraw((n) => n + 1);
     }
@@ -276,7 +280,7 @@ export function WorldMap({
             const from = positionFor(link.source.id),
               to = positionFor(link.target.id),
               dx = to.x - from.x,
-              dy = to.y - from.y;
+              dy = to.y + cardHeight(link.target) / 2 - from.y - cardHeight(link.source) / 2;
             return (
               <span
                 className="map-line"
@@ -285,7 +289,7 @@ export function WorldMap({
                 title={connectionLabel(link)}
                 style={{
                   left: from.x + cardWidth / 2,
-                  top: from.y + cardHeight / 2,
+                  top: from.y + cardHeight(link.source) / 2,
                   width: Math.hypot(dx, dy),
                   transform: `rotate(${Math.atan2(dy, dx)}rad)`,
                 }}
@@ -310,7 +314,7 @@ export function WorldMap({
                   left: p.x,
                   top: p.y,
                   width: cardWidth,
-                  height: cardHeight,
+                  height: cardHeight(scene),
                   borderTopColor: scene.color,
                 }}
               >

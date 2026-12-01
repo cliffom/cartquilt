@@ -14,6 +14,8 @@ export type EditTarget = {
   kind: Exclude<WorldEdit["action"], "remove-entrance" | "remove-exit">;
   sceneId: string;
   objectId?: string;
+  connectFrom?: string;
+  destination?: Exit["destination"];
 };
 function savedFields(w: Workspace, target: EditTarget): Partial<Exit> | undefined {
   const scene = w.snapshot.project.scenes.find((s) => s.id === target.sceneId);
@@ -54,7 +56,7 @@ export function EditDialog({
 }: {
   w: Workspace;
   target: EditTarget;
-  close: (saved?: boolean) => void;
+  close: (saved?: boolean, newEntranceId?: string) => void;
   refresh: (w: Workspace) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -64,6 +66,8 @@ export function EditDialog({
     [conflict, setConflict] = useState(false),
     [review, setReview] = useState(false);
   const form = useRef<HTMLFormElement>(null);
+  const sceneName = useRef<HTMLInputElement>(null);
+  const [createSize, setCreateSize] = useState<{ width: number; height: number }>(gbcViewportTiles);
   const initialValues = useRef("");
   const [dirty, setDirty] = useState(false);
   const scene = w.snapshot.project.scenes.find((s) => s.id === target.sceneId);
@@ -76,7 +80,7 @@ export function EditDialog({
   const stored = savedFields(w, target);
   const missing = (target.kind !== "create" && !scene) || (!!target.objectId && !stored);
   const options = destinations(w.snapshot.project.scenes, target.sceneId);
-  const initial = stored?.destination;
+  const initial = stored?.destination ?? target.destination;
   const [destination, setDestination] = useState(
     initial ? `${initial.sceneId}/${initial.entranceId}` : (options[0]?.value ?? ""),
   );
@@ -86,12 +90,17 @@ export function EditDialog({
     delete: "Delete scene",
     position: "Move scene",
     artwork: "Move actor",
-    entrance: target.objectId ? "Edit entrance" : "Add entrance",
+    entrance: target.objectId
+      ? "Edit entrance"
+      : target.connectFrom
+        ? `Add entrance in ${scene?.name ?? "destination"}`
+        : "Add entrance",
     exit: target.objectId ? "Edit exit" : "Add exit",
   }[target.kind];
   useEffect(() => {
     if (form.current) initialValues.current = formValues(form.current);
     dialog.current?.showModal();
+    sceneName.current?.focus();
   }, []);
   useEffect(() => {
     if (!dirty && !busy) return;
@@ -178,7 +187,19 @@ export function EditDialog({
         break;
       }
     }
-    await write(() => saveWorldEdit(w, target.sceneId, edit));
+    const existingEntrances = target.connectFrom && new Set(scene?.entrances.map(({ id }) => id));
+    await write(
+      () => saveWorldEdit(w, target.sceneId, edit),
+      false,
+      () => {
+        const created =
+          existingEntrances &&
+          w.snapshot.project.scenes
+            .find(({ id }) => id === target.sceneId)
+            ?.entrances.find(({ id }) => !existingEntrances.has(id));
+        close(true, created ? created.id : undefined);
+      },
+    );
   }
   async function removeActor() {
     if (
@@ -206,15 +227,26 @@ export function EditDialog({
       ),
     );
   }
-  async function write(save: () => Promise<unknown>, reviewUnconfirmed = false) {
+  async function write(
+    save: () => Promise<unknown>,
+    reviewUnconfirmed = false,
+    onSaved = () => close(true),
+  ) {
     saving.current = true;
     setBusy(true);
     setError("");
     try {
       await save();
-      close(true);
+      onSaved();
     } catch (err) {
-      setError((err as Error).message);
+      const message = (err as Error).message;
+      setError(
+        creating
+          ? err instanceof TypeError
+            ? "Could not confirm creation. Check that Cartquilt is running, then retry with the same values."
+            : `Could not create scene. ${message}`
+          : message,
+      );
       setConflict(
         err instanceof RevisionConflict || (reviewUnconfirmed && err instanceof TypeError),
       );
@@ -258,9 +290,13 @@ export function EditDialog({
       />
     </label>
   );
+  const { width, height } = createSize;
+  const validSize = [width, height].every(
+    (value) => Number.isInteger(value) && value >= 1 && value <= maxSceneTilesPerAxis,
+  );
   return (
     <dialog
-      className="modal world-dialog"
+      className={creating ? "modal world-dialog world-create-dialog" : "modal world-dialog"}
       ref={dialog}
       aria-label={title}
       onCancel={(e) => {
@@ -274,6 +310,10 @@ export function EditDialog({
         onSubmit={submit}
         onChange={(e) => {
           setDirty(formValues(e.currentTarget) !== initialValues.current);
+          if (creating) {
+            const data = new FormData(e.currentTarget);
+            setCreateSize({ width: Number(data.get("width")), height: Number(data.get("height")) });
+          }
         }}
       >
         <h2>{title}</h2>
@@ -290,6 +330,7 @@ export function EditDialog({
               <input
                 required
                 name={nameField}
+                ref={creating ? sceneName : undefined}
                 defaultValue={stored?.name ?? ""}
                 autoComplete={creating ? "off" : undefined}
                 data-1p-ignore={ignoreAutofill}
@@ -390,6 +431,20 @@ export function EditDialog({
               )}
             </div>
           )}
+          {creating && (
+            <output className="world-create-size" aria-label="Scene size">
+              {validSize ? (
+                <>
+                  {width * pixelsPerTile} × {height * pixelsPerTile} px
+                  {width === gbcViewportTiles.width &&
+                    height === gbcViewportTiles.height &&
+                    " · 1 Game Boy screen"}
+                </>
+              ) : (
+                `Enter whole dimensions from 1 to ${maxSceneTilesPerAxis} tiles.`
+              )}
+            </output>
+          )}
           {target.kind === "exit" && (
             <label>
               Destination entrance
@@ -476,7 +531,13 @@ export function EditDialog({
               (target.kind === "exit" && !options.some((o) => o.value === destination))
             }
           >
-            {busy ? "Working…" : target.kind === "delete" ? "Delete scene" : "Save"}
+            {busy
+              ? "Working…"
+              : target.kind === "delete"
+                ? "Delete scene"
+                : creating
+                  ? "Create scene"
+                  : "Save"}
           </button>
         </div>
       </form>

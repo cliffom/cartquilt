@@ -1,0 +1,13 @@
+# World map and connection review
+
+The captures use temporary copies of Lockkeeper’s Crossing on the production Go service. The baseline is draft PR #23 at `3ae3cac`. Both builds use Fit world before capture. The connected comparison adds the same Pump House and 64 × 18 tile Spillway, with Sluice Walk → Pump House → Spillway and a return exit from Spillway to Pump House.
+
+| View | 1440 × 900 before | 1440 × 900 after | 1024 × 768 before | 1024 × 768 after |
+| --- | --- | --- | --- | --- |
+| Sluice Walk | [Before](before-world-1440x900.png) | [After](after-world-1440x900.png) | [Before](before-world-1024x768.png) | [After](after-world-1024x768.png) |
+| New scene | [Before](before-dialog-1440x900.png) | [After](after-dialog-1440x900.png) | [Before](before-dialog-1024x768.png) | [After](after-dialog-1024x768.png) |
+| Connected world | [Before](before-connected-1440x900.png) | [After](after-connected-1440x900.png) | [Before](before-connected-1024x768.png) | [After](after-connected-1024x768.png) |
+
+[World at 390 px](after-world-390x844.png) · [New scene at 390 px](after-dialog-390x844.png) · [Create and follow the first connection](connect.mp4)
+
+The Chromium workflow verifies Enter to create, card selection and reveal at the current zoom, a named destination entrance, exit persistence by ID, following the exit, and camera and selection restoration after returning from Scene. The narrow test verifies focus, dialog width, live pixel dimensions, rejected-save recovery, and focus return on Escape. The capture also checks the rendered preview aspect ratios for Sluice Walk and Spillway.

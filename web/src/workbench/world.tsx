@@ -1,5 +1,14 @@
 import { useEffect, useRef, useState, type Ref } from "react";
-import { ArrowDownLeft, ArrowUpRight, Grid2X2, Pencil, Plus, Trash2 } from "lucide-react";
+import {
+  ArrowDownLeft,
+  ArrowRight,
+  ArrowUpRight,
+  Ellipsis,
+  Grid2X2,
+  Pencil,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import { artworkImage } from "../artwork-model.js";
 import { connectionLabel, sceneConnections } from "../connections.js";
 import type { Point, SceneDocument, Workspace } from "../model.js";
@@ -87,7 +96,16 @@ export function WorldWorkbench() {
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setTarget(t);
   }
-  function close(saved = false) {
+  function close(saved = false, newEntranceId?: string) {
+    if (saved && newEntranceId && target?.connectFrom) {
+      setStatus("Entrance saved");
+      setTarget({
+        kind: "exit",
+        sceneId: target.connectFrom,
+        destination: { sceneId: target.sceneId, entranceId: newEntranceId },
+      });
+      return;
+    }
     setTarget(undefined);
     if (saved) setStatus("Changes saved");
     if (saved && target?.kind === "delete") returnFocus.current = null;
@@ -155,6 +173,9 @@ export function WorldWorkbench() {
       setPendingMove(undefined);
     }
   }
+  function createScene() {
+    edit({ kind: "create", sceneId: `scene-${crypto.randomUUID()}` });
+  }
   function editCurrent(kind: EditTarget["kind"], objectId?: string) {
     if (scene) edit({ kind, sceneId: scene.id, objectId });
   }
@@ -165,7 +186,9 @@ export function WorldWorkbench() {
   }
   const scenePosition = w && scene && positionFor(w, scene.id);
   const inScene = w?.desk === "scene";
-  const exitAvailable = scenes.some((other) => other.id !== scene?.id && other.entrances.length);
+  const destinations = scenes.filter((other) => other.id !== scene?.id);
+  const needsEntrance = destinations.filter((other) => !other.entrances.length);
+  const exitAvailable = destinations.some((other) => other.entrances.length);
   const connections = w ? sceneConnections(w.snapshot.project) : [];
   const workspaceClass = w
     ? inScene
@@ -199,11 +222,7 @@ export function WorldWorkbench() {
                   <h2>Scenes</h2>
                   <span aria-hidden="true">{scenes.length}</span>
                 </div>
-                <button
-                  type="button"
-                  className="world-add"
-                  onClick={() => edit({ kind: "create", sceneId: `scene-${crypto.randomUUID()}` })}
-                >
+                <button type="button" className="world-add" onClick={createScene}>
                   <Plus size={14} />
                   New scene
                 </button>
@@ -333,15 +352,18 @@ export function WorldWorkbench() {
                           >
                             <Pencil size={15} aria-hidden="true" />
                           </button>
-                          <button
-                            type="button"
-                            className="world-danger"
-                            onClick={() => editCurrent("delete")}
-                            aria-label="Delete scene"
-                            title="Delete scene"
-                          >
-                            <Trash2 size={15} aria-hidden="true" />
-                          </button>
+                          <details className="world-title-menu" key={scene.id}>
+                            <summary aria-label="Scene actions" title="Scene actions">
+                              <Ellipsis size={16} aria-hidden="true" />
+                            </summary>
+                            <button
+                              type="button"
+                              className="world-danger"
+                              onClick={() => editCurrent("delete")}
+                            >
+                              <Trash2 size={14} aria-hidden="true" /> Delete scene
+                            </button>
+                          </details>
                         </div>
                       </div>
                       <button type="button" className="world-open" onClick={() => open(scene.id)}>
@@ -353,12 +375,6 @@ export function WorldWorkbench() {
                           <dt>Size</dt>
                           <dd>
                             {scene.width} × {scene.height} tiles
-                          </dd>
-                        </div>
-                        <div>
-                          <dt>Map position</dt>
-                          <dd>
-                            {scenePosition?.x}, {scenePosition?.y}
                           </dd>
                         </div>
                       </dl>
@@ -411,35 +427,92 @@ export function WorldWorkbench() {
                             <Plus size={15} aria-hidden="true" />
                           </button>
                         </div>
-                        {scene.exits.map((p) => (
-                          <button
-                            className="world-list-item"
-                            type="button"
-                            key={p.id}
-                            onClick={() => editCurrent("exit", p.id)}
-                          >
-                            <span>{p.name}</span>
-                            <small>
-                              ({p.x}, {p.y})
-                            </small>
-                          </button>
-                        ))}
-                        {scene.exits.length === 0 && (
-                          <p>
-                            {exitAvailable
-                              ? "No exits yet"
-                              : "Exits need an entrance in another scene."}
-                          </p>
+                        {connections
+                          .filter((link) => link.source.id === scene.id)
+                          .map((link) => (
+                            <div className="world-exit" key={link.exit.id}>
+                              <button
+                                type="button"
+                                className="world-exit-name"
+                                onClick={() => editCurrent("exit", link.exit.id)}
+                              >
+                                {link.exit.name}
+                              </button>
+                              <button
+                                type="button"
+                                className="world-follow-exit"
+                                aria-label={`Go to ${link.target.name} · ${link.entrance.name}`}
+                                onClick={() => {
+                                  select(link.target.id);
+                                  setRevealScene(link.target.id);
+                                }}
+                              >
+                                <ArrowRight size={14} aria-hidden="true" />
+                                <span>
+                                  {link.target.name}
+                                  <small>{link.entrance.name}</small>
+                                </span>
+                              </button>
+                            </div>
+                          ))}
+                        {scene.exits.length === 0 &&
+                          (destinations.length === 0 ? (
+                            <button
+                              type="button"
+                              className="world-destination-action"
+                              onClick={createScene}
+                            >
+                              <Plus size={14} aria-hidden="true" /> Create destination scene…
+                            </button>
+                          ) : exitAvailable ? (
+                            <p>Choose a destination entrance with Add exit.</p>
+                          ) : (
+                            <p>Add an entrance in another scene to connect an exit.</p>
+                          ))}
+                        {needsEntrance.length > 0 && (
+                          <details className="world-exit-setup" open={!exitAvailable || undefined}>
+                            <summary>Add a destination entrance</summary>
+                            {needsEntrance.map((other) => (
+                              <button
+                                type="button"
+                                className="world-destination-action"
+                                key={other.id}
+                                onClick={() =>
+                                  edit({
+                                    kind: "entrance",
+                                    sceneId: other.id,
+                                    connectFrom: scene.id,
+                                  })
+                                }
+                              >
+                                <Plus size={14} aria-hidden="true" /> Add entrance in {other.name}
+                              </button>
+                            ))}
+                          </details>
                         )}
                       </section>
                     </section>
+                    <details className="world-layout-options">
+                      <summary>Layout</summary>
+                      <dl className="world-scene-meta">
+                        <div>
+                          <dt>Map position</dt>
+                          <dd>
+                            {scenePosition?.x}, {scenePosition?.y}
+                          </dd>
+                        </div>
+                      </dl>
+                      <button type="button" onClick={() => editCurrent("position")}>
+                        Set map position…
+                      </button>
+                    </details>
                   </>
                 ) : (
                   <p className="world-inspector-empty">Select a scene to see its details.</p>
                 )}
                 {connections.length > 0 && (
-                  <>
-                    <h3>World connections</h3>
+                  <details className="world-layout-options">
+                    <summary>World connections</summary>
                     {connections.map((link) => (
                       <button
                         type="button"
@@ -453,7 +526,7 @@ export function WorldWorkbench() {
                         {connectionLabel(link)}
                       </button>
                     ))}
-                  </>
+                  </details>
                 )}
               </aside>
             )}
@@ -467,7 +540,15 @@ export function WorldWorkbench() {
               {moveError && <span role="alert">{moveError}</span>}
             </footer>
           )}
-          {target && <EditDialog w={w} target={target} close={close} refresh={refresh} />}
+          {target && (
+            <EditDialog
+              key={`${target.kind}/${target.sceneId}`}
+              w={w}
+              target={target}
+              close={close}
+              refresh={refresh}
+            />
+          )}
         </>
       )}
     </div>

@@ -24,7 +24,7 @@ function snapshot(page) {
   return page.request.get(new URL("./api/project", page.url()).href).then((r) => r.json());
 }
 async function save(dialog) {
-  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await dialog.getByRole("button", { name: /^(Save|Create scene)$/ }).click();
   await expect(dialog).toBeHidden();
 }
 
@@ -51,7 +51,8 @@ for (const [width, height] of [
     const original = project.scenes.find((scene) => scene.name === "Sluice Walk");
     const open = page.getByRole("button", { name: "Open scene", exact: true });
     const inspector = page.getByRole("complementary", { name: "World inspector" });
-    await expect(inspector.getByRole("button", { name: "Delete scene" })).toBeVisible();
+    await expect(inspector.getByRole("button", { name: "Delete scene" })).toBeHidden();
+    await expect(inspector.getByLabel("Scene actions")).toBeVisible();
     await expect(inspector.getByRole("button", { name: "Rename scene" })).toBeVisible();
     const addExit = inspector.getByRole("button", { name: "Add exit" });
     await expect(addExit).toBeVisible();
@@ -138,6 +139,106 @@ for (const [width, height] of [
     await expect(map.locator(".world-plane")).toHaveAttribute("style", camera);
   });
 }
+
+test("creates a destination and follows the first World connection", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openWorld(page, workspace, undefined, "lockkeepers-crossing");
+  const map = page.getByLabel("World map canvas");
+  const card = (name) => map.getByRole("button", { name, exact: true });
+  const inspector = page.getByRole("complementary", { name: "World inspector" });
+  const button = (name) => inspector.getByRole("button", { name, exact: true });
+  await card("Sluice Walk").click();
+  await page.getByRole("button", { name: "Zoom in", exact: true }).click();
+  const zoom = page.locator(".world-view-controls span");
+  const scale = await zoom.textContent();
+  const create = button("Create destination scene…");
+  await create.click();
+  const dialog = page.getByRole("dialog", { name: "New scene" });
+  const name = dialog.getByLabel("Scene name");
+  await expect(name).toBeFocused();
+  await expect(dialog.getByLabel("Scene size")).toHaveText("160 × 144 px · 1 Game Boy screen");
+  await name.fill("Pump House");
+  await name.press("Enter");
+  await expect(dialog).toBeHidden();
+  const pumpHouse = card("Pump House");
+  await expect(pumpHouse).toBeFocused();
+  await expect(pumpHouse).toHaveAttribute("aria-pressed", "true");
+  await expect(zoom).toHaveText(scale);
+  const [viewport, cardBounds] = await Promise.all([map.boundingBox(), pumpHouse.boundingBox()]);
+  expect(cardBounds.x).toBeGreaterThanOrEqual(viewport.x - 1);
+  expect(cardBounds.x + cardBounds.width).toBeLessThanOrEqual(viewport.x + viewport.width + 1);
+  expect(cardBounds.y).toBeGreaterThanOrEqual(viewport.y - 1);
+  expect(cardBounds.y + cardBounds.height).toBeLessThanOrEqual(viewport.y + viewport.height + 1);
+  await page
+    .locator(".world-sidebar")
+    .getByRole("button", { name: "Sluice Walk", exact: true })
+    .click();
+  await button("Add entrance in Pump House").click();
+  const entrance = page.getByRole("dialog", { name: "Add entrance in Pump House" });
+  await entrance.getByLabel("Name", { exact: true }).fill("South door");
+  await save(entrance);
+  const exit = page.getByRole("dialog", { name: "Add exit" });
+  await expect(exit.getByLabel("Destination entrance").locator("option:checked")).toHaveText(
+    "Pump House · South door",
+  );
+  await exit.getByLabel("Name", { exact: true }).fill("To Pump House");
+  await save(exit);
+  await button("Go to Pump House · South door").click();
+  await expect(pumpHouse).toBeFocused();
+  const transform = await map.locator(".world-plane").getAttribute("style");
+  await button("Open scene").click();
+  await page.getByRole("button", { name: "World map", exact: true }).click();
+  await expect(pumpHouse).toBeFocused();
+  await expect(pumpHouse).toHaveAttribute("aria-pressed", "true");
+  await expect(map.locator(".world-plane")).toHaveAttribute("style", transform);
+  const { project } = await snapshot(page);
+  const sluice = project.scenes.find(({ name }) => name === "Sluice Walk");
+  const pump = project.scenes.find(({ name }) => name === "Pump House");
+  expect(sluice.exits[0].destination).toEqual({
+    sceneId: pump.id,
+    entranceId: pump.entrances[0].id,
+  });
+});
+
+test("New scene fits at 390 px, preserves a rejected draft, and restores focus", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openWorld(page, workspace, undefined, "lockkeepers-crossing");
+  const create = page.getByRole("button", { name: "New scene", exact: true });
+  await create.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "New scene" });
+  const name = dialog.getByLabel("Scene name");
+  const width = dialog.getByLabel("Width (tiles)");
+  await expect(name).toBeFocused();
+  const bounds = await dialog.boundingBox();
+  expect(bounds.x).toBeGreaterThanOrEqual(0);
+  expect(bounds.x + bounds.width).toBeLessThanOrEqual(390);
+  expect(await dialog.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(
+    1,
+  );
+  await name.fill("Spillway");
+  await width.fill("64");
+  await expect(dialog.getByLabel("Scene size")).toHaveText("512 × 144 px");
+  await page.route(
+    "**/api/project/scenes",
+    (route) => route.fulfill({ status: 400, body: "Choose a unique name." }),
+    { times: 1 },
+  );
+  await name.press("Enter");
+  await expect(dialog.getByRole("alert")).toHaveText(
+    "Could not create scene. Choose a unique name.",
+  );
+  await expect(name).toHaveValue("Spillway");
+  await expect(width).toHaveValue("64");
+  await name.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(create).toBeFocused();
+});
 
 test("composes a layered room, reopens the bookmarked project, and exports through the promoted editor", async ({
   page,
@@ -947,6 +1048,7 @@ test("only middle-drag pans and a card drop saves its position without a dialog"
     x: original.x + Math.round(48 / zoom),
     y: original.y + Math.round(24 / zoom),
   };
+  await page.getByText("Layout", { exact: true }).click();
   const coordinates = mapPosition(page);
   await expect(coordinates).toHaveText(`${original.x}, ${original.y}`);
   await beginCardDrag(page, willow);
@@ -1002,6 +1104,7 @@ test("a rejected card drop returns to the saved position and can be retried", as
     .getByRole("button", { name: "Willow Bank", exact: true });
   const route = "**/api/project/scenes/willow-bank/actions";
   await page.route(route, (request) => request.fulfill({ status: 500 }), { times: 1 });
+  await page.getByText("Layout", { exact: true }).click();
   await dragCard(page, card);
   await expect(page.getByRole("alert")).toHaveText(
     "Could not save the scene position. Showing the latest saved position.",
@@ -1054,6 +1157,7 @@ test("arranges real scenes and reopens named connections by stable ID", async ({
   const before = await snapshot(page);
   const exit = before.project.scenes.find((s) => s.id === "willow-bank").exits[0];
   expect(exit).toMatchObject({ width: 2, height: 2 });
+  await page.getByText("World connections", { exact: true }).click();
   await page
     .getByRole("button", { name: "Willow Bank · To the mill → Loom Yard · West door" })
     .click();
@@ -1065,6 +1169,7 @@ test("arranges real scenes and reopens named connections by stable ID", async ({
   await dialog.getByLabel("Name", { exact: true }).fill("Mill yard");
   await save(dialog);
   await page.reload();
+  await page.getByText("World connections", { exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Willow Bank · Mill gate → Mill yard · West door" }),
   ).toBeVisible();
@@ -1075,6 +1180,12 @@ test("arranges real scenes and reopens named connections by stable ID", async ({
     name: "Mill gate",
   });
 });
+
+async function revealDelete(inspector) {
+  const action = inspector.getByRole("button", { name: "Delete scene", exact: true });
+  if (!(await action.isVisible()))
+    await inspector.getByLabel("Scene actions", { exact: true }).press("Enter");
+}
 
 test("removes saved connections and scenes without breaking incoming links", async ({
   page,
@@ -1105,6 +1216,7 @@ test("removes saved connections and scenes without breaking incoming links", asy
   await removeConnection("Remove entrance");
   await expect(dialog.getByRole("alert")).toContainText("Relink or remove this exit");
   await dialog.getByRole("button", { name: "Cancel" }).click();
+  await revealDelete(inspector);
   await inspector.getByRole("button", { name: "Delete scene", exact: true }).click();
   await dialog.getByRole("button", { name: "Delete scene", exact: true }).click();
   await expect(dialog.getByRole("alert")).toContainText("Relink or remove this exit");
@@ -1123,9 +1235,11 @@ test("removes saved connections and scenes without breaking incoming links", asy
   await page.reload();
   await loom.click();
   await expect(inspector.getByRole("button", { name: /^West gate/ })).toHaveCount(0);
+  await revealDelete(inspector);
   await inspector.getByRole("button", { name: "Delete scene", exact: true }).click();
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(loom).toBeVisible();
+  await revealDelete(inspector);
   await inspector.getByRole("button", { name: "Delete scene", exact: true }).click();
   await dialog.getByRole("button", { name: "Delete scene", exact: true }).click();
   await expect(loom).toHaveCount(0);
@@ -1346,7 +1460,7 @@ test("recovers a committed create after a lost response and reveals the saved ca
   await page.getByRole("button", { name: "New scene" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Scene name", { exact: true }).fill("Forest gate");
-  await dialog.getByRole("button", { name: "Save" }).click();
+  await dialog.getByRole("button", { name: "Create scene" }).click();
   await expect(dialog.getByRole("alert")).toBeVisible();
   const committed = await snapshot(page);
   expect(committed.project.scenes).toHaveLength(before.project.scenes.length + 1);
@@ -1375,16 +1489,16 @@ test("compares a revised draft with the scene saved before its response was lost
   const dialog = page.getByRole("dialog"),
     name = dialog.getByLabel("Scene name", { exact: true });
   await name.fill("Forest gate");
-  await dialog.getByRole("button", { name: "Save" }).click();
+  await dialog.getByRole("button", { name: "Create scene" }).click();
   await expect(dialog.getByRole("alert")).toBeVisible();
   const committed = await snapshot(page);
   await name.fill("Revised gate");
-  await dialog.getByRole("button", { name: "Save" }).click();
+  await dialog.getByRole("button", { name: "Create scene" }).click();
   await dialog.getByRole("button", { name: "Review latest" }).click();
   await expect(dialog.getByText("Scene already saved")).toBeVisible();
   await expect(dialog.locator(".world-comparison")).toContainText("Forest gate");
   await expect(name).toHaveValue("Revised gate");
-  await expect(dialog.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "Create scene", exact: true })).toBeDisabled();
   await dialog.getByRole("button", { name: "Show saved scene" }).click();
   await expect(
     page.getByLabel("World map canvas").getByRole("button", { name: "Forest gate" }),
