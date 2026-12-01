@@ -9,6 +9,53 @@ import (
 	"testing"
 )
 
+func TestActorFootprintEditsPreserveRecord(t *testing.T) {
+	created, err := Create(CreateInput{Name: "Room", Path: filepath.Join(t.TempDir(), "room")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	room, err := AddScene(created.Path, AddSceneInput{BaseRevision: created.Revision, Name: "Room", Width: 6, Height: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	apply := func(edit ArtworkEdit) (SceneResult, error) {
+		return ApplySceneAction(created.Path, room.SceneID, SceneActionInput{BaseRevision: room.Revision, Action: "artwork", Artwork: &edit})
+	}
+	placed, err := apply(ArtworkEdit{Op: "place-sprite", Sprite: starterCourier, Area: &TileArea{Point{2, 2}, 1, 1}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	room = placed
+	original := placed.Project.Scenes[0].Actors[0]
+	move := Point{24, 16}
+	update := ArtworkEdit{Op: "edit-actor", ActorID: original.ID, Position: &move, Footprint: &ActorFootprint{Point{-2, 5}, 3, 0}}
+	if _, err := apply(update); !errors.Is(err, ErrInvalidInput) {
+		t.Fatalf("invalid footprint: %v", err)
+	}
+	update.Footprint.Height = 4
+	room, err = apply(update)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := Load(created.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := reopened.Project.Scenes[0].Actors[0]
+	if got.Point != move || got.Footprint == nil || *got.Footprint != *update.Footprint {
+		t.Fatalf("saved actor geometry: %+v", got)
+	}
+	got.Point, got.Footprint = original.Point, nil
+	if got != original {
+		t.Fatalf("unrelated actor fields changed: %+v", got)
+	}
+	update.Footprint = nil
+	cleared, err := apply(update)
+	if err != nil || cleared.Project.Scenes[0].Actors[0].Footprint != nil {
+		t.Fatalf("clear footprint: %v", err)
+	}
+}
+
 func TestArtworkPersistsLayersAndPlacedCourier(t *testing.T) {
 	created, err := Create(CreateInput{Name: "Room demo", Path: filepath.Join(t.TempDir(), "room")})
 	if err != nil {

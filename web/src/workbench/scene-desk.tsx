@@ -19,6 +19,7 @@ import {
   artworkImage,
   loadArtworkAssets,
   type ActorHistoryEdit,
+  type ActorGeometryEdit,
   type ArtworkAsset,
 } from "../artwork-model.js";
 import { fitsScene } from "../artwork-preview.js";
@@ -38,6 +39,7 @@ import {
   reviewLatestScene,
   RevisionConflict,
   SceneLayerConflict,
+  saveActorGeometry,
   saveSceneActorEdit,
   saveSceneLayer,
   type ArtworkImportRequest,
@@ -87,7 +89,7 @@ export function SceneDesk({
   const [reviewActorSave, setReviewActorSave] = useState(false);
   const [blockedHistory, setBlockedHistory] = useState<{
     direction: HistoryDirection;
-    edit: ActorHistoryEdit;
+    edit: ActorHistoryEdit | ActorGeometryEdit;
   }>();
   const library = new Map(assets?.map((asset) => [asset.id, asset]));
   for (const asset of importedAssets) library.set(asset.id, asset);
@@ -263,7 +265,7 @@ export function SceneDesk({
     setReviewActorSave(false);
   }
   async function changeActor(
-    edit: Parameters<typeof saveSceneActorEdit>[2],
+    edit: ActorHistoryEdit | ActorGeometryEdit,
     direction?: HistoryDirection,
   ) {
     inFlight.current = true;
@@ -271,7 +273,10 @@ export function SceneDesk({
     setError("");
     setBlockedHistory(undefined);
     try {
-      const outcome = await saveSceneActorEdit(workspace, sceneId, edit, direction);
+      const outcome =
+        edit.op === "edit-actor"
+          ? await saveActorGeometry(workspace, sceneId, edit, direction)
+          : await saveSceneActorEdit(workspace, sceneId, edit, direction);
       setSaved("sprites");
       if (edit.op === "place-sprite")
         setPlacement((current) => (current?.actorId === edit.actorId ? undefined : current));
@@ -294,7 +299,8 @@ export function SceneDesk({
         if (
           current?.op === "remove-actor" ||
           current?.op === "restore-actor" ||
-          current?.op === "place-sprite"
+          current?.op === "place-sprite" ||
+          current?.op === "edit-actor"
         )
           setBlockedHistory({ direction, edit: current });
         changed();
@@ -304,7 +310,7 @@ export function SceneDesk({
       setSaving(false);
     }
   }
-  function skipHistory(direction: HistoryDirection, edit: ActorHistoryEdit) {
+  function skipHistory(direction: HistoryDirection, edit: ActorHistoryEdit | ActorGeometryEdit) {
     if (inFlight.current || activeStroke.current || !doc.skipActorHistory(direction, edit)) return;
     setBlockedHistory(undefined);
     setError("");
@@ -350,7 +356,8 @@ export function SceneDesk({
     if (
       edit?.op === "remove-actor" ||
       edit?.op === "restore-actor" ||
-      edit?.op === "place-sprite"
+      edit?.op === "place-sprite" ||
+      edit?.op === "edit-actor"
     ) {
       void changeActor(edit, direction);
       return;

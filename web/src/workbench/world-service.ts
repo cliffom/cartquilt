@@ -1,4 +1,8 @@
-import { decodeArtworkAssets, type ActorHistoryEdit } from "../artwork-model.js";
+import {
+  decodeArtworkAssets,
+  type ActorGeometryEdit,
+  type ActorHistoryEdit,
+} from "../artwork-model.js";
 import {
   decode,
   matchesSpritePlacement,
@@ -31,7 +35,12 @@ export type WorldEdit =
   | { action: "exit"; exit: Exit }
   | { action: "remove-entrance"; entrance: Pick<Entrance, "id"> }
   | { action: "remove-exit"; exit: Pick<Exit, "id"> }
-  | { action: "artwork"; artwork: { op: "move-actor"; actorId: string; position: Point } };
+  | {
+      action: "artwork";
+      artwork:
+        | { op: "move-actor"; actorId: string; position: Point }
+        | Omit<ActorGeometryEdit, "expectedActor">;
+    };
 
 export class RevisionConflict extends Error {}
 export class ActorHistoryConflict extends Error {}
@@ -207,10 +216,28 @@ export async function saveWorldEdit(w: Workspace, sceneId: string | undefined, e
     );
     if (previousActor) {
       const savedActor = document.baseline.actors.find(({ id }) => id === actorId);
-      if (savedActor) document.acceptInspectorActorMove(previousActor, savedActor);
+      if (savedActor) document.acceptInspectorActorEdit(previousActor, savedActor);
     }
     if (edit.action === "position") w.positions.set(sceneId, { ...document.scene.world });
   }
+}
+
+export async function saveActorGeometry(
+  w: Workspace,
+  sceneId: string,
+  { expectedActor, ...artwork }: ActorGeometryEdit,
+  direction?: HistoryDirection,
+) {
+  const doc = w.documentFor(sceneId);
+  const before = doc.baseline.actors.find(({ id }) => id === artwork.actorId);
+  if (!before || (expectedActor && JSON.stringify(before) !== JSON.stringify(expectedActor))) {
+    throw new ActorHistoryConflict("The saved actor changed. Its geometry was kept.");
+  }
+  const capture = doc.captureArtworkInverse(artwork);
+  await saveWorldEdit(w, sceneId, { action: "artwork", artwork });
+  const inverse = capture();
+  if (direction) doc.acceptArtworkHistory(direction, inverse);
+  else if (inverse) doc.beginArtworkEdit()(inverse);
 }
 
 export async function removeSceneActor(w: Workspace, sceneId: string, actor: Actor) {

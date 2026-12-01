@@ -29,20 +29,21 @@ type TileLayer struct {
 }
 
 type ArtworkEdit struct {
-	Op                 string    `json:"op"`
-	LayerID            string    `json:"layerId,omitempty"`
-	AdjacentLayerID    string    `json:"adjacentLayerId,omitempty"`
-	Above              bool      `json:"above,omitempty"`
-	Tile               string    `json:"tile,omitempty"`
-	Sprite             string    `json:"sprite,omitempty"`
-	ActorID            string    `json:"actorId,omitempty"`
-	Position           *Point    `json:"position,omitempty"`
-	Area               *TileArea `json:"area,omitempty"`
-	Name               string    `json:"name,omitempty"`
-	ActorRecord        string    `json:"actorRecord,omitempty"`
-	ActorIndex         *int      `json:"actorIndex,omitempty"`
-	HistoryWriteID     string    `json:"historyWriteId,omitempty"`
-	RemovalWriteID     string    `json:"removalWriteId,omitempty"`
+	Op                 string          `json:"op"`
+	LayerID            string          `json:"layerId,omitempty"`
+	AdjacentLayerID    string          `json:"adjacentLayerId,omitempty"`
+	Above              bool            `json:"above,omitempty"`
+	Tile               string          `json:"tile,omitempty"`
+	Sprite             string          `json:"sprite,omitempty"`
+	ActorID            string          `json:"actorId,omitempty"`
+	Position           *Point          `json:"position,omitempty"`
+	Footprint          *ActorFootprint `json:"footprint,omitempty"`
+	Area               *TileArea       `json:"area,omitempty"`
+	Name               string          `json:"name,omitempty"`
+	ActorRecord        string          `json:"actorRecord,omitempty"`
+	ActorIndex         *int            `json:"actorIndex,omitempty"`
+	HistoryWriteID     string          `json:"historyWriteId,omitempty"`
+	RemovalWriteID     string          `json:"removalWriteId,omitempty"`
 	restoreLayers      []TileLayer
 	advanceRevision    bool
 	cancelPendingWrite bool
@@ -368,6 +369,16 @@ func editSceneActors(path string, current Project, scene Scene, saved json.RawMe
 	if err := json.Unmarshal(actors[index], &fields); err != nil {
 		return nil, err
 	}
+	if edit.Op == "edit-actor" {
+		if !edit.Footprint.valid() {
+			return nil, artworkError("provide valid pixel offsets and positive footprint dimensions")
+		}
+		if edit.Footprint == nil {
+			delete(fields, "footprint")
+		} else {
+			fields["footprint"], _ = json.Marshal(edit.Footprint)
+		}
+	}
 	fields["x"], _ = json.Marshal(edit.Position.X)
 	fields["y"], _ = json.Marshal(edit.Position.Y)
 	actors[index], _ = json.Marshal(fields)
@@ -545,7 +556,7 @@ func applyArtwork(path, id, revision string, edit ArtworkEdit) (SceneResult, err
 			return nil, "", err
 		}
 		switch edit.Op {
-		case "place-sprite", "remove-actor", "move-actor", "restore-actor":
+		case "place-sprite", "remove-actor", "move-actor", "edit-actor", "restore-actor":
 			if edit.cancelPendingWrite {
 				break
 			}

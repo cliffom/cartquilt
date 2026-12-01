@@ -1,5 +1,5 @@
 import type { TileArea } from "./grid-geometry.js";
-import type { Actor, Point } from "./model.js";
+import type { Actor, ActorFootprint, Point } from "./model.js";
 
 export const roomTiles = {
   floor: "Floor",
@@ -30,10 +30,14 @@ export type ArtworkEdit =
   | { op: "move-tiles"; layerId: string; area: TileArea; position: Point }
   | { op: "place-sprite"; sprite: string; area: TileArea; actorId?: string }
   | { op: "move-actor"; actorId: string; position: Point }
+  | { op: "edit-actor"; actorId: string; position: Point; footprint: ActorFootprint | null }
   | { op: "remove-actor"; actorId: string }
   | { op: "restore-actor"; actorRecord: string; actorIndex: number; position?: Point };
 
 export type ArtworkMove = Extract<ArtworkEdit, { op: "move-tiles" | "move-actor" }>;
+export type ActorGeometryEdit = Extract<ArtworkEdit, { op: "edit-actor" }> & {
+  expectedActor?: Actor;
+};
 export type SpritePlacement = Extract<ArtworkEdit, { op: "place-sprite" }> & {
   actorId: string;
   expectedActor?: Actor;
@@ -49,6 +53,7 @@ export type ActorHistoryEdit =
   | (Extract<ArtworkEdit, { op: "remove-actor" }> & { expectedActor?: Actor });
 export type ArtworkHistoryEdit =
   | ArtworkMove
+  | ActorGeometryEdit
   | ActorHistoryEdit
   | { op: "restore-layers"; layers: TileLayer[] };
 

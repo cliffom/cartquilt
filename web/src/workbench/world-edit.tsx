@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { Exit, Point, Scene, Workspace } from "../model.js";
+import { maxFootprintPixels, type Exit, type Point, type Scene, type Workspace } from "../model.js";
 import { gbcViewportTiles, maxSceneTilesPerAxis, pixelsPerTile } from "../project-constants.js";
 import {
   loadWorld,
   removeSceneActor,
+  saveActorGeometry,
   RevisionConflict,
   saveWorldEdit,
   type WorldEdit,
@@ -67,6 +68,8 @@ export function EditDialog({
   const initialValues = useRef("");
   const [dirty, setDirty] = useState(!!target.point);
   const scene = w.snapshot.project.scenes.find((s) => s.id === target.sceneId);
+  const actor = scene?.actors.find((p) => p.id === target.objectId);
+  const [blocksMovement, setBlocksMovement] = useState(!!actor?.footprint);
   const alreadyCreated = target.kind === "create" && !!scene;
   const stored = savedFields(w, target);
   const missing = (target.kind !== "create" && !scene) || (!!target.objectId && !stored);
@@ -127,6 +130,29 @@ export function EditDialog({
         edit = { action: "position", world: position };
         break;
       case "artwork":
+        if (
+          blocksMovement ||
+          actor?.footprint ||
+          w.documentFor(target.sceneId).hasActorGeometryHistory(id)
+        ) {
+          const footprint = blocksMovement
+            ? {
+                x: n("footprintX"),
+                y: n("footprintY"),
+                width: n("footprintWidth"),
+                height: n("footprintHeight"),
+              }
+            : null;
+          await write(() =>
+            saveActorGeometry(w, target.sceneId, {
+              op: "edit-actor",
+              actorId: id,
+              position,
+              footprint,
+            }),
+          );
+          return;
+        }
         edit = { action: "artwork", artwork: { op: "move-actor", actorId: id, position } };
         break;
       case "entrance":
@@ -210,7 +236,6 @@ export function EditDialog({
       setBusy(false);
     }
   }
-  const actor = scene?.actors.find((p) => p.id === target.objectId);
   const point = target.point ?? { x: stored?.x ?? 0, y: stored?.y ?? 0 };
   const numeric = (label: string, key: string, value: number, min?: number, max?: number) => (
     <label>
@@ -277,6 +302,54 @@ export function EditDialog({
               })}
             </div>
           )}
+          {target.kind === "artwork" && actor && (
+            <div className="actor-footprint">
+              <label>
+                <input
+                  type="checkbox"
+                  name="blocksMovement"
+                  checked={blocksMovement}
+                  onChange={(e) => setBlocksMovement(e.currentTarget.checked)}
+                />
+                Blocking footprint
+              </label>
+              {blocksMovement && (
+                <>
+                  <small>Top-down collision. Offsets are relative to the actor position.</small>
+                  <div className="world-fields">
+                    {numeric(
+                      "Footprint X offset (px)",
+                      "footprintX",
+                      actor.footprint?.x ?? 0,
+                      -maxFootprintPixels,
+                      maxFootprintPixels,
+                    )}
+                    {numeric(
+                      "Footprint Y offset (px)",
+                      "footprintY",
+                      actor.footprint?.y ?? 0,
+                      -maxFootprintPixels,
+                      maxFootprintPixels,
+                    )}
+                    {numeric(
+                      "Footprint width (px)",
+                      "footprintWidth",
+                      actor.footprint?.width ?? pixelsPerTile,
+                      1,
+                      maxFootprintPixels,
+                    )}
+                    {numeric(
+                      "Footprint height (px)",
+                      "footprintHeight",
+                      actor.footprint?.height ?? pixelsPerTile,
+                      1,
+                      maxFootprintPixels,
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
           {(target.kind === "create" || target.kind === "exit") && (
             <div className="world-fields">
               {numeric(
@@ -336,6 +409,13 @@ export function EditDialog({
                       .join(" · ")
                   : "New item"}
             </p>
+            {target.kind === "artwork" && actor && (
+              <p>
+                {actor.footprint
+                  ? `Footprint ${actor.footprint.width} × ${actor.footprint.height} px at offset (${actor.footprint.x}, ${actor.footprint.y})`
+                  : "No blocking footprint"}
+              </p>
+            )}
           </section>
         )}
         {error && <p role="alert">{error}</p>}

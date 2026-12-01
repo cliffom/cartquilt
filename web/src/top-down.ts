@@ -1,6 +1,6 @@
 import type { Point, Scene } from "./model.js";
 import { pixelsPerTile } from "./project-constants.js";
-import { resolveTopDownTerrainCollision } from "./terrain-collision.js";
+import { resolveTopDownCollision } from "./top-down-collision.js";
 
 export const ticksPerSecond = 60;
 const directionSteps = {
@@ -11,7 +11,9 @@ const directionSteps = {
 } as const;
 export type Direction = keyof typeof directionSteps;
 
-export function startTopDown(scene: Pick<Scene, "width" | "height" | "blockout">) {
+export function startTopDown(
+  scene: Pick<Scene, "width" | "height" | "blockout"> & Partial<Pick<Scene, "actors">>,
+) {
   if (scene.blockout.profile !== "top-down")
     throw Error(
       "This preview supports top-down movement. Choose Top-down in Blockout → Setup to play this scene.",
@@ -22,14 +24,15 @@ export function startTopDown(scene: Pick<Scene, "width" | "height" | "blockout">
       "In Blockout, choose the Player spawn brush and click a tile to set your starting position.",
     );
 
-  const blockerAt = resolveTopDownTerrainCollision(
+  const blockerAt = resolveTopDownCollision(
     scene.width,
     scene.height,
     scene.blockout.terrain,
+    scene.actors ?? [],
   );
   if (blockerAt(spawn.x, spawn.y))
     throw Error(
-      "The player spawn is on a blocked tile. Move the spawn or erase the blocker before playing.",
+      "The player spawn is on a blocked tile. Move the spawn or remove the blocker before playing.",
     );
 
   const start: Point = { x: spawn.x * pixelsPerTile, y: spawn.y * pixelsPerTile };
