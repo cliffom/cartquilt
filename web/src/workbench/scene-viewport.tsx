@@ -1,4 +1,12 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 import { artworkImage, type ArtworkAsset } from "../artwork-model.js";
 import { terrainKinds, collisionOverrideKinds } from "../blockout-model.js";
 import { containsTile, tileArea, traceTiles, type TileArea } from "../grid-geometry.js";
@@ -12,6 +20,7 @@ import {
   type SceneBrush,
   type Stroke,
 } from "./blockout-renderer.js";
+import { ViewportZoom } from "./viewport-zoom.js";
 import { SceneImage } from "./world-map.js";
 
 const offsets: Record<string, Point> = {
@@ -42,6 +51,7 @@ export function SceneViewport({
   spritePreview,
   showCollision,
   toggleCollision,
+  markers,
 }: {
   scene: Scene;
   artwork: Scene;
@@ -63,6 +73,7 @@ export function SceneViewport({
   spritePreview?: { asset: ArtworkAsset; point: Point };
   showCollision: boolean;
   toggleCollision: () => void;
+  markers?: ReactNode;
 }) {
   const scroll = useRef<HTMLDivElement>(null);
   const plane = useRef<HTMLDivElement>(null);
@@ -432,36 +443,26 @@ export function SceneViewport({
         </div>
       </div>
       <div className="scene-viewbar">
-        <fieldset className="scene-zoom" aria-label="Scene view controls">
-          <button
-            type="button"
-            aria-label="Zoom out"
-            onClick={() => changeZoom(zoom - 1)}
-            disabled={zoom === 1}
-          >
-            −
-          </button>
-          <span>{zoom * 100}%</span>
-          <button
-            type="button"
-            aria-label="Zoom in"
-            onClick={() => changeZoom(zoom + 1)}
-            disabled={zoom === 8}
-          >
-            +
-          </button>
-          <button type="button" onClick={() => changeZoom(0)}>
-            Fit scene
-          </button>
+        <div className="scene-view-controls">
+          <ViewportZoom
+            label="Scene view controls"
+            fitLabel="Fit scene"
+            percent={zoom * 100}
+            zoomOut={zoom > 1 ? () => changeZoom(zoom - 1) : undefined}
+            zoomIn={zoom < 8 ? () => changeZoom(zoom + 1) : undefined}
+            fit={() => changeZoom(0)}
+          />
           <button
             type="button"
             aria-pressed={collisionEnabled}
+            className="scene-collision-toggle"
             title="Inspect scene collision"
             onClick={toggleCollision}
           >
-            Collision overlay
+            Collision overlay <span aria-hidden="true">{collisionEnabled ? "On" : "Off"}</span>
           </button>
-        </fieldset>
+          {markers}
+        </div>
         {collisionEnabled ? (
           <div className="scene-collision-inspection">
             <output

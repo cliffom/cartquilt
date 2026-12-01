@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import {
   ArrowLeft,
   Box,
+  Check,
   Grid2X2,
   Layers,
   Upload,
@@ -31,6 +32,8 @@ import type { CollisionOverrideBrush } from "../blockout-paint.js";
 import {
   collisionOverrideKinds,
   isKeyOf,
+  movementProfiles,
+  type BlockoutElementEdit,
   terrainKinds,
   type TerrainKind,
 } from "../blockout-model.js";
@@ -468,6 +471,13 @@ export function SceneDesk({
     setTile(id);
     chooseArtworkTool("paint");
   }
+  function editBlockoutElement(operation: BlockoutElementEdit) {
+    if (inFlight.current || activeStroke.current) return false;
+    doc.editBlockoutElement(operation);
+    setError("");
+    changed();
+    return true;
+  }
   const sceneDraft = [
     doc.hasLayerChanges("blockout") && "blockout",
     doc.hasLayerChanges("tileLayers") && "artwork",
@@ -483,7 +493,7 @@ export function SceneDesk({
           ? collisionOverrideKinds[override]
           : erase
             ? "Erase terrain"
-            : "Paint terrain"
+            : terrainKinds[terrain]
       : target === "sprites"
         ? sprite
           ? "Preview sprite"
@@ -637,130 +647,84 @@ export function SceneDesk({
             Sprites
           </button>
         </fieldset>
-        {target !== "sprites" && (
+        {target === "tileLayers" && (
           <fieldset className="scene-tool-buttons" aria-label="Canvas tools">
-            {target === "blockout" ? (
-              <>
-                <button
-                  type="button"
-                  aria-pressed={!override && !erase}
-                  onClick={() => chooseTerrainBrush(false)}
-                  title="Brush (B)"
-                >
-                  <Paintbrush size={14} />
-                  <span className="scene-icon-label">Brush</span>
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={!override && erase}
-                  onClick={() => chooseTerrainBrush(true)}
-                  title="Erase (E)"
-                >
-                  <Eraser size={14} />
-                  <span className="scene-icon-label">Erase</span>
-                </button>
-              </>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  aria-pressed={artworkTool === "paint"}
-                  disabled={saving || !editableLayer}
-                  onClick={() => chooseArtworkTool("paint")}
-                  title="Brush (B)"
-                >
-                  <Paintbrush size={14} />
-                  <span className="scene-icon-label">Brush</span>
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={artworkTool === "erase"}
-                  disabled={saving || !editableLayer}
-                  onClick={() => chooseArtworkTool("erase")}
-                  title="Erase (E)"
-                >
-                  <Eraser size={14} />
-                  <span className="scene-icon-label">Erase</span>
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={artworkTool === "sample"}
-                  disabled={saving || !editableLayer}
-                  onClick={() => chooseArtworkTool("sample")}
-                  title="Sample tile (I)"
-                >
-                  <Pipette size={14} />
-                  <span className="scene-icon-label">Sample tile</span>
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={artworkTool === "move"}
-                  disabled={saving || !editableLayer}
-                  onClick={() => chooseArtworkTool("move")}
-                  title="Select and move (V)"
-                >
-                  <Move size={14} />
-                  <span className="scene-icon-label">Select and move</span>
-                </button>
-              </>
-            )}
+            <button
+              type="button"
+              aria-pressed={artworkTool === "paint"}
+              disabled={saving || !editableLayer}
+              onClick={() => chooseArtworkTool("paint")}
+              title="Brush (B)"
+            >
+              <Paintbrush size={14} />
+              <span className="scene-icon-label">Brush</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={artworkTool === "erase"}
+              disabled={saving || !editableLayer}
+              onClick={() => chooseArtworkTool("erase")}
+              title="Erase (E)"
+            >
+              <Eraser size={14} />
+              <span className="scene-icon-label">Erase</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={artworkTool === "sample"}
+              disabled={saving || !editableLayer}
+              onClick={() => chooseArtworkTool("sample")}
+              title="Sample tile (I)"
+            >
+              <Pipette size={14} />
+              <span className="scene-icon-label">Sample tile</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={artworkTool === "move"}
+              disabled={saving || !editableLayer}
+              onClick={() => chooseArtworkTool("move")}
+              title="Select and move (V)"
+            >
+              <Move size={14} />
+              <span className="scene-icon-label">Select and move</span>
+            </button>
           </fieldset>
         )}
       </div>
       <div className="scene-editor">
-        <div className="scene-options">
-          <span className="scene-action">{canvasAction}</span>
+        <div
+          className={
+            target === "blockout" ? "scene-options scene-blockout-options" : "scene-options"
+          }
+        >
+          {target !== "blockout" && <span className="scene-action">{canvasAction}</span>}
           {target === "blockout" ? (
-            <div className="scene-brush">
-              <div className="scene-terrain">
-                <label htmlFor="scene-terrain">Terrain</label>
-                <span
-                  className="scene-terrain-swatch"
-                  style={{ backgroundColor: terrainColors[terrain] }}
-                />
-                <select
-                  id="scene-terrain"
-                  value={terrain}
-                  onChange={(e) => {
-                    const value = e.currentTarget.value;
-                    if (isKeyOf(terrainKinds, value)) chooseTerrain(value);
-                  }}
+            <>
+              <fieldset className="scene-blockout-tools" aria-label="Canvas tools">
+                <button
+                  type="button"
+                  aria-pressed={!override && !erase}
+                  disabled={saving}
+                  onClick={() => chooseTerrainBrush(false)}
+                  title="Brush (B)"
                 >
-                  {Object.entries(terrainKinds).map(([kind, label]) => (
-                    <option key={kind} value={kind}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="scene-terrain">
-                <label htmlFor="scene-collision-override">Collision override</label>
-                <select
-                  id="scene-collision-override"
-                  value={override ?? ""}
-                  disabled={saving || !canEditOverrides}
-                  title={canEditOverrides ? undefined : "Available for top-down scenes"}
-                  onChange={(event) => {
-                    if (activeStroke.current) return;
-                    const value = event.currentTarget.value;
-                    const tool =
-                      value === "clear" || isKeyOf(collisionOverrideKinds, value)
-                        ? value
-                        : undefined;
-                    setOverrideBrush(tool);
-                    if (tool) setShowCollision(true);
-                  }}
+                  <Paintbrush size={14} aria-hidden="true" /> Brush
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={!override && erase}
+                  disabled={saving}
+                  onClick={() => chooseTerrainBrush(true)}
+                  title="Eraser (E)"
                 >
-                  <option value="">Terrain tool</option>
-                  {Object.entries(collisionOverrideKinds).map(([kind, label]) => (
-                    <option key={kind} value={kind}>
-                      {label}
-                    </option>
-                  ))}
-                  <option value="clear">Clear override</option>
-                </select>
-              </div>
-            </div>
+                  <Eraser size={14} aria-hidden="true" /> Eraser
+                </button>
+              </fieldset>
+              <span className="scene-blockout-action" title={canvasAction}>
+                {canvasAction}
+              </span>
+            </>
           ) : target === "tileLayers" ? (
             <div className="scene-brush">
               <div className="scene-terrain">
@@ -852,6 +816,11 @@ export function SceneDesk({
           artwork={doc.baseline}
           showCollision={showCollision}
           toggleCollision={toggleCollision}
+          markers={
+            target === "blockout" && (
+              <BlockoutElements scene={doc.scene} disabled={saving} edit={editBlockoutElement} />
+            )
+          }
           camera={workspace.viewportCamera}
           brush={brush}
           target={target === "sprites" ? "tileLayers" : target}
@@ -881,6 +850,63 @@ export function SceneDesk({
       </div>
       <aside className="scene-inspector" aria-label="Scene inspector">
         <div className="scene-inspector-title">Inspector</div>
+        {target === "blockout" && (
+          <>
+            <section className="scene-inspector-section">
+              <h3>Terrain</h3>
+              <fieldset className="scene-terrain-palette" aria-label="Terrain palette">
+                {Object.entries(terrainKinds).map(
+                  ([kind, name]) =>
+                    isKeyOf(terrainColors, kind) && (
+                      <button
+                        type="button"
+                        key={kind}
+                        aria-pressed={terrain === kind}
+                        disabled={saving}
+                        onClick={() => chooseTerrain(kind)}
+                      >
+                        <span
+                          className="scene-terrain-swatch"
+                          style={{ backgroundColor: terrainColors[kind] }}
+                        />
+                        <span>{name}</span>
+                        {terrain === kind && <Check size={14} aria-hidden="true" />}
+                      </button>
+                    ),
+                )}
+              </fieldset>
+            </section>
+            <section className="scene-inspector-section scene-override">
+              <div className="scene-terrain">
+                <label htmlFor="scene-collision-override">Collision override</label>
+                <select
+                  id="scene-collision-override"
+                  value={override ?? ""}
+                  disabled={saving || !canEditOverrides}
+                  title={canEditOverrides ? undefined : "Available for top-down scenes"}
+                  onChange={(event) => {
+                    if (activeStroke.current) return;
+                    const value = event.currentTarget.value;
+                    const tool =
+                      value === "clear" || isKeyOf(collisionOverrideKinds, value)
+                        ? value
+                        : undefined;
+                    setOverrideBrush(tool);
+                    if (tool) setShowCollision(true);
+                  }}
+                >
+                  <option value="">Terrain tool</option>
+                  {Object.entries(collisionOverrideKinds).map(([kind, label]) => (
+                    <option key={kind} value={kind}>
+                      {label}
+                    </option>
+                  ))}
+                  <option value="clear">Clear override</option>
+                </select>
+              </div>
+            </section>
+          </>
+        )}
         <div
           className="scene-feedback"
           data-idle={!saving && !importStatus && !sceneDraft && saved !== target}
@@ -936,51 +962,11 @@ export function SceneDesk({
             <SceneConflictComparison saved={conflict.scene} draft={doc.scene} target={target} />
           )}
         </div>
-        <section className="scene-inspector-section">
-          <h3>
-            {target === "blockout"
-              ? "Geometry"
-              : target === "tileLayers"
-                ? "Artwork"
-                : "Sprite placement"}
-          </h3>
-          {target === "blockout" && (
-            <>
-              <fieldset
-                className="scene-palette scene-terrain-palette"
-                aria-label="Terrain palette"
-              >
-                {Object.keys(terrainColors)
-                  .filter((kind) => isKeyOf(terrainKinds, kind))
-                  .map((kind) => (
-                    <button
-                      type="button"
-                      key={kind}
-                      title={terrainKinds[kind]}
-                      aria-label={`Choose terrain ${terrainKinds[kind]}`}
-                      aria-pressed={!override && !erase && terrain === kind}
-                      disabled={saving}
-                      onClick={() => chooseTerrain(kind)}
-                    >
-                      <span
-                        className="scene-terrain-swatch"
-                        style={{ backgroundColor: terrainColors[kind] }}
-                      />
-                    </button>
-                  ))}
-              </fieldset>
-              <BlockoutElements
-                scene={doc.scene}
-                disabled={saving}
-                edit={(operation) => {
-                  if (inFlight.current || activeStroke.current) return false;
-                  doc.editBlockoutElement(operation);
-                  setError("");
-                  changed();
-                  return true;
-                }}
-              />
-            </>
+        <section
+          className={target === "blockout" ? "scene-blockout-help" : "scene-inspector-section"}
+        >
+          {target !== "blockout" && (
+            <h3>{target === "tileLayers" ? "Artwork" : "Sprite placement"}</h3>
           )}
           {target === "tileLayers" && (
             <>
@@ -1065,20 +1051,49 @@ export function SceneDesk({
           </span>
         </section>
         {actors}
-        <section className="scene-inspector-section scene-io" aria-label="Import and export">
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            aria-disabled={saving}
-            onClick={() => {
-              if (saving || activeStroke.current || inFlight.current) return;
-              setImportStatus("");
-              setImportOpen(true);
-            }}
-          >
-            <Upload size={15} />
-            Import PNG artwork
-          </button>
+        {target !== "blockout" && (
+          <section className="scene-inspector-section scene-io" aria-label="Import artwork">
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              aria-disabled={saving}
+              onClick={() => {
+                if (saving || activeStroke.current || inFlight.current) return;
+                setImportStatus("");
+                setImportOpen(true);
+              }}
+            >
+              <Upload size={15} />
+              Import PNG artwork
+            </button>
+          </section>
+        )}
+        {target === "blockout" && (
+          <details className="scene-inspector-section scene-more">
+            <summary>Scene settings</summary>
+            <label className="scene-picker">
+              Movement profile
+              <select
+                value={doc.scene.blockout.profile}
+                disabled={saving}
+                onChange={(event) => {
+                  const profile = event.currentTarget.value;
+                  if (isKeyOf(movementProfiles, profile))
+                    editBlockoutElement({ op: "profile", profile });
+                }}
+              >
+                {Object.entries(movementProfiles).map(([id, name]) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </details>
+        )}
+        <details className="scene-inspector-section scene-more">
+          <summary>Scene actions</summary>
+          {sceneTools}
           <div className="scene-terrain scene-export">
             <button
               type="button"
@@ -1093,10 +1108,6 @@ export function SceneDesk({
               {exporting ? "Exporting last saved scene…" : "Uses the last saved scene."}
             </small>
           </div>
-        </section>
-        <details className="scene-inspector-section scene-more">
-          <summary>Scene actions</summary>
-          {sceneTools}
         </details>
         {detachedDrafts}
       </aside>

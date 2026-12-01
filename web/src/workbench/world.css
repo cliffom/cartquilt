@@ -196,7 +196,7 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   border-color: var(--editor-edge);
 }
 .world-map-toolbar h2 { font-size: 14px; }
-.world-view-controls {
+.viewport-zoom {
   min-inline-size: 0;
   margin: 0;
   padding: 0;
@@ -205,10 +205,10 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   align-items: center;
   gap: 4px;
 }
-.world-view-controls button { width: 30px; height: 30px; justify-content: center; padding: 0; border-color: var(--editor-edge); }
-.world-view-controls span { min-width: 5ch; text-align: center; font: 11px var(--mono); color: var(--editor-muted); }
-.world-fit-control { position: relative; display: flex; }
-.world-fit-tooltip {
+.viewport-zoom button { display: grid; place-items: center; width: 30px; height: 30px; justify-content: center; padding: 0; border-color: var(--editor-edge); }
+.viewport-zoom span { min-width: 5ch; text-align: center; font: 11px var(--mono); color: var(--editor-muted); }
+.viewport-fit-control { position: relative; display: flex; }
+.viewport-fit-tooltip {
   display: none;
   position: absolute;
   inset-block-start: 100%;
@@ -222,8 +222,8 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   white-space: nowrap;
   font-size: 12px;
 }
-.world-fit-control:hover .world-fit-tooltip,
-.world-fit-control button:focus-visible + .world-fit-tooltip { display: block; }
+.viewport-fit-control:hover .viewport-fit-tooltip,
+.viewport-fit-control button:focus-visible + .viewport-fit-tooltip { display: block; }
 .world-desk .real-world-map {
   background-color: var(--editor-ink);
   background-image: radial-gradient(var(--editor-edge) 1px, transparent 1px);
@@ -448,7 +448,7 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 .world-exit-setup select:focus-visible { outline: 2px solid var(--editor-leaf); outline-offset: 2px; }
 
 @media (forced-colors: none) {
-  :is(.world-dialog, .world-exit-setup) select {
+  .real-world select {
     appearance: none;
     padding-inline-end: 32px;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a1b1ac' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
@@ -456,7 +456,7 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
     background-position: right 10px center;
     background-size: 16px;
   }
-  :is(.world-dialog, .world-exit-setup) select:dir(rtl) { background-position: left 10px center; }
+  .real-world select:dir(rtl) { background-position: left 10px center; }
 }
 
 .world-styled-dialog.modal {

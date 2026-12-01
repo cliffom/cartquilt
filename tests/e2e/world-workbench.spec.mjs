@@ -228,7 +228,7 @@ test("creates a destination and follows the first World connection", async ({
   const button = (name) => inspector.getByRole("button", { name, exact: true });
   await card("Sluice Walk").click();
   await page.getByRole("button", { name: "Zoom in", exact: true }).click();
-  const zoom = page.locator(".world-view-controls span");
+  const zoom = page.getByRole("group", { name: "Map view controls" }).locator("span");
   const scale = await zoom.textContent();
   const create = button("Create destination scene…");
   await expect(button("Add exit")).toHaveCount(0);
@@ -726,6 +726,7 @@ test("composes a layered room, reopens the bookmarked project, and exports throu
   await page.getByRole("button", { name: "Artwork", exact: true }).click();
   await expect.poll(() => artworkLayerPixel(page)).toEqual(rug);
   expect(await snapshot(page)).toEqual(saved);
+  await page.getByText("Scene actions", { exact: true }).click();
   const downloading = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export scene to Tiled", exact: true }).click();
   const archive = unzipSync(await readFile(await (await downloading).path()));
@@ -838,7 +839,7 @@ test("inspects draft terrain collision independently of artwork and reopens the 
   await expect.poll(() => sceneCellPixel(page, 2, 2)).not.toEqual(floor);
 
   await blockout.click();
-  await page.getByRole("button", { name: "Erase", exact: true }).click();
+  await page.getByRole("button", { name: "Eraser", exact: true }).click();
   await inspectBlocker();
   await page.mouse.down();
   await expect(collision).toHaveText(openCell);
@@ -871,6 +872,7 @@ test("inspects draft terrain collision independently of artwork and reopens the 
     ),
   ).toBe(true);
 
+  await page.getByText("Scene settings", { exact: true }).click();
   await page.getByRole("combobox", { name: "Movement profile" }).selectOption("platformer");
   await expect(overlay).toHaveAttribute("aria-pressed", "true");
   await expect(collision).toBeVisible();
@@ -1162,6 +1164,7 @@ test("paints collision overrides, reveals their sources, and reopens the saved g
   await clickCell(3);
   await verify(3, `Blocked · ${terrain}`);
   await expect(saveBlockout).toBeEnabled();
+  await page.getByText("Scene actions", { exact: true }).click();
   const downloading = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export scene to Tiled", exact: true }).click();
   const archive = unzipSync(await readFile(await (await downloading).path()));
@@ -1298,10 +1301,11 @@ test("inspects one-way platforms from the draft through undo, redo, and reopenin
   await overlay.press("Enter");
   await expect(overlay).toBeFocused();
   await inspect(5, "Open · Override · Force open Underlying · Terrain · Blocked / solid ground");
+  await page.getByText("Scene settings", { exact: true }).click();
   await profile.selectOption("platformer");
   await expect(override).toBeDisabled();
   await inspect(5, blocked);
-  await page.getByLabel("Terrain", { exact: true }).selectOption("one-way");
+  await page.getByRole("button", { name: "One-way platform", exact: true }).click();
   await stroke(page, 3, 2, 4, 2);
   await expect(collision).toHaveText(`Tile 4, 2 · ${oneWay}`);
   await page.mouse.up();
@@ -1343,6 +1347,7 @@ test("inspects one-way platforms from the draft through undo, redo, and reopenin
   await open.click();
   await page.getByRole("button", { name: "Zoom in", exact: true }).click();
   await overlay.click();
+  await page.getByText("Scene settings", { exact: true }).click();
   await expect(profile).toHaveValue("platformer");
   await inspect(3, oneWay);
   await inspect(5, blocked);
@@ -1878,6 +1883,7 @@ test("authors, edits, and removes saved blockout markers and guides", async ({
   const terrain = (await snapshot(page)).project.scenes[0].blockout.terrain;
 
   const profile = page.getByRole("combobox", { name: "Movement profile", exact: true });
+  await page.getByText("Scene settings", { exact: true }).click();
   await profile.selectOption("platformer");
   const disclosure = page.getByText("Markers and guides", { exact: true });
   await disclosure.click();
@@ -1921,6 +1927,7 @@ test("authors, edits, and removes saved blockout markers and guides", async ({
 
   await page.reload();
   await open.click();
+  await page.getByText("Scene settings", { exact: true }).click();
   await expect(profile).toHaveValue("platformer");
   await expect(spawn).toBeVisible();
   await expect(guide).toBeVisible();
@@ -2161,6 +2168,100 @@ async function stroke(page, x, y, endX, endY) {
   await page.mouse.move(to.x, to.y);
 }
 
+test("paints a Pump House wall from the named Blockout palette", async ({
+  page,
+  workspace,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openWorld(page, workspace, undefined, "lockkeepers-crossing");
+  await page.getByRole("button", { name: "New scene", exact: true }).click();
+  const create = page.getByRole("dialog", { name: "New scene", exact: true });
+  await create.getByLabel("Scene name").fill("Pump House");
+  await save(create);
+  const open = page.getByRole("button", { name: "Open scene", exact: true });
+  await open.click();
+  const inspector = page.getByRole("complementary", { name: "Scene inspector" });
+  const palette = inspector.getByRole("group", { name: "Terrain palette" });
+  await expect(palette.getByRole("button")).toHaveCount(7);
+  const wall = palette.getByRole("button", { name: "Blocked / solid ground", exact: true });
+  await palette.getByRole("button", { name: "Walkable", exact: true }).click();
+  await expect(wall).toHaveAttribute("aria-pressed", "false");
+  await wall.press("Enter");
+  await expect(wall).toHaveAttribute("aria-pressed", "true");
+  const tools = page.getByRole("group", { name: "Canvas tools" });
+  const brush = tools.getByRole("button", { name: "Brush", exact: true });
+  const eraser = tools.getByRole("button", { name: "Eraser", exact: true });
+  const overlay = page.getByRole("button", { name: "Collision overlay", exact: true });
+  const canvas = page.getByLabel("Blockout canvas", { exact: true });
+  const collision = page.getByLabel("Cell collision", { exact: true });
+  const override = inspector.getByLabel("Collision override", { exact: true });
+  await expect(override).toHaveCSS("padding-inline-end", "32px");
+  await expect(override).toHaveCSS("background-position", "calc(100% - 10px) 50%");
+  await expect(overlay).toHaveText("Collision overlay Off");
+  await page.getByRole("button", { name: "Fit scene", exact: true }).press("Enter");
+  await expect(page.getByRole("tooltip", { name: "Fit scene", exact: true })).toBeVisible();
+  const canvasBounds = await canvas.boundingBox();
+  await eraser.click();
+  await expect(eraser).toHaveAttribute("aria-pressed", "true");
+  await wall.click();
+  await expect(brush).toHaveAttribute("aria-pressed", "true");
+  await overlay.click();
+  await expect(overlay).toHaveText("Collision overlay On");
+  await expect(overlay).toHaveAttribute("aria-pressed", "true");
+
+  const inspect = async (x, y, blocked) => {
+    const point = await tilePoint(page, x, y);
+    await page.mouse.move(point.x, point.y);
+    await expect(collision).toHaveText(
+      `Tile ${x}, ${y} · ${blocked ? "Blocked · Terrain · Blocked / solid ground" : "Open · No terrain blocker"}`,
+    );
+    expect(await canvas.boundingBox()).toEqual(canvasBounds);
+  };
+  const inspectWall = async (blocked) => {
+    for (let x = 4; x <= 15; x++) await inspect(x, 6, blocked);
+  };
+
+  await stroke(page, 4, 6, 15, 6);
+  await page.mouse.up();
+  await inspectWall(true);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await inspectWall(false);
+  await page.getByRole("button", { name: "Redo", exact: true }).click();
+  await inspectWall(true);
+
+  const next = await tilePoint(page, 4, 7);
+  await overlay.click();
+  await overlay.click();
+  expect(await canvas.boundingBox()).toEqual(canvasBounds);
+  await page.mouse.move(next.x, next.y);
+  await expect(collision).toContainText("Tile 4, 7 · Open");
+  await canvas.press("ArrowDown");
+  await canvas.press("ArrowDown");
+  await canvas.press("Enter");
+  await expect(collision).toContainText("Tile 4, 8 · Blocked");
+  await inspect(4, 7, false);
+  await inspect(10, 6, true);
+  await page.screenshot({ path: testInfo.outputPath("pump-house-blockout-1440x900.png") });
+
+  await page.getByRole("button", { name: "Save blockout", exact: true }).click();
+  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  const saved = await snapshot(page);
+  expect(saved.project.scenes.find(({ name }) => name === "Pump House").blockout.terrain).toEqual([
+    { kind: "blocked", x: 4, y: 6, width: 12, height: 1 },
+    { kind: "blocked", x: 4, y: 8, width: 1, height: 1 },
+  ]);
+  await page.reload();
+  await page
+    .locator(".world-sidebar")
+    .getByRole("button", { name: "Pump House", exact: true })
+    .click();
+  await open.click();
+  await overlay.click();
+  await inspectWall(true);
+  await inspect(4, 8, true);
+  expect(await snapshot(page)).toEqual(saved);
+});
+
 test("paints and undoes an entire real stroke, retains a failed save, and reopens the saved geometry", async ({
   page,
   workspace,
@@ -2194,7 +2295,7 @@ test("paints and undoes an entire real stroke, retains a failed save, and reopen
   await page.getByRole("button", { name: "Zoom in" }).click();
   await expect(page.locator(".blockout-viewport")).toBeInViewport();
   await expect.poll(() => blockoutPixel(page, 4, 2)).toBeGreaterThan(0);
-  await page.getByLabel("Terrain", { exact: true }).selectOption("water");
+  await page.getByRole("button", { name: "Water", exact: true }).click();
   await stroke(page, 2, 4, 2, 6);
   await page.mouse.up();
 
@@ -2476,7 +2577,7 @@ test("a scene metadata save keeps the original baseline for a conflicting blocko
     .getByRole("button", { name: "Loom Yard", exact: true })
     .click();
   await other.getByRole("button", { name: "Open scene" }).click();
-  await other.getByLabel("Terrain", { exact: true }).selectOption("water");
+  await other.getByRole("button", { name: "Water", exact: true }).click();
   await stroke(other, 1, 5, 4, 5);
   await other.mouse.up();
   await other.getByRole("button", { name: "Save blockout" }).click();
@@ -2609,7 +2710,7 @@ test("adds one tile to a dense blockout without repartitioning untouched terrain
     height,
     blockout: { profile: "top-down", terrain },
   });
-  await page.getByLabel("Terrain", { exact: true }).selectOption("water");
+  await page.getByRole("button", { name: "Water", exact: true }).click();
   const point = await tilePoint(page, 15, 0, width);
   await page.mouse.click(point.x, point.y);
   const saveBlockout = page.getByRole("button", { name: "Save blockout" });
@@ -2723,7 +2824,7 @@ test("compacts fragmented terrain losslessly when a new stroke exceeds the regio
   const elements = [{ id: "spawn", kind: "player-spawn", x: 1, y: 64, width: 1, height: 1 }];
   const blockout = { profile: "top-down", terrain, elements };
   await seedBlockoutScene(page, { id: "cap-yard", name: "Cap Yard", width, height, blockout });
-  await page.getByLabel("Terrain", { exact: true }).selectOption("water");
+  await page.getByRole("button", { name: "Water", exact: true }).click();
   const viewport = page.locator(".blockout-viewport");
   await page.getByRole("button", { name: "Zoom in", exact: true }).click();
   await expect
@@ -2778,7 +2879,7 @@ test("cancels a queued save when the active stroke exceeds the region cap", asyn
     blockout: { profile: "top-down", terrain },
   });
   const before = await snapshot(page);
-  await page.getByLabel("Terrain", { exact: true }).selectOption("water");
+  await page.getByRole("button", { name: "Water", exact: true }).click();
   const viewport = page.locator(".blockout-viewport");
   await page.getByRole("button", { name: "Zoom in", exact: true }).click();
   await expect
@@ -5171,6 +5272,7 @@ test("exports the last saved workbench scene to a Tiled ZIP and keeps the curren
   const unsaved = page.getByText("Unsaved artwork", { exact: true });
   await expect(unsaved).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByText("Scene actions", { exact: true }).click();
   const exportButton = page.getByRole("button", { name: "Export scene to Tiled", exact: true });
   await expect(exportButton).toHaveAccessibleDescription("Uses the last saved scene.");
   await expect(exportButton).toBeVisible();

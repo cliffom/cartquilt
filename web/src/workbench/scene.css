@@ -106,9 +106,10 @@
   min-inline-size: 0;
   max-inline-size: 100%;
   min-height: 29px;
-  padding: 4px 6px;
+  padding-block: 4px;
+  padding-inline-start: 6px;
   color: inherit;
-  background: var(--editor-ink);
+  background-color: var(--editor-ink);
   border: 1px solid var(--editor-edge);
   border-radius: 4px;
 }
@@ -133,9 +134,19 @@
 .scene-desk .blockout-plane canvas:focus-visible { outline: 2px solid var(--editor-leaf); outline-offset: -2px; }
 
 .scene-viewbar { border-top: 1px solid var(--editor-edge); }
-.scene-zoom { display: flex; align-items: center; gap: 4px; flex: none; }
-.scene-zoom button { border-color: var(--editor-edge); min-height: 29px; padding: 4px 7px; }
-.scene-zoom > span { min-width: 5ch; text-align: center; color: var(--editor-muted); font: 11px var(--mono); }
+.scene-view-controls { display: flex; align-items: center; gap: 6px; flex: none; }
+.scene-viewbar .viewport-fit-tooltip { inset-block-start: auto; inset-block-end: 100%; }
+.scene-collision-toggle {
+  min-height: 30px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 7px;
+  border-color: var(--editor-edge);
+  white-space: nowrap;
+}
+.scene-collision-toggle span { min-width: 3ch; color: var(--editor-muted); font: 11px var(--mono); }
+.scene-collision-toggle[aria-pressed="true"] span { color: var(--editor-leaf); }
 .scene-coordinates, .scene-collision-inspection {
   min-width: 0;
   margin-inline-start: auto;
@@ -174,8 +185,6 @@
 .scene-inspector .scene-feedback:empty { display: none; }
 
 .scene-inspector .scene-feedback p { margin: 0; color: #f3b39f; line-height: 1.4; }
-.scene-inspector .blockout-controls { display: grid; gap: 10px; padding: 0; border: 0; background: none; }
-.scene-inspector .blockout-controls label { display: grid; gap: 5px; color: var(--editor-muted); }
 .scene-inspector summary { width: fit-content; color: var(--editor-muted); }
 .scene-inspector details[open] > summary { margin-block-end: 8px; }
 .scene-inspector #blockout-keys { display: block; color: var(--editor-muted); font-size: 11px; line-height: 1.5; margin-top: 10px; }
@@ -188,9 +197,9 @@
 .scene-sprite-choice, .scene-inspector .scene-actor { display: flex; align-items: center; gap: 8px; }
 .scene-actor small { display: block; margin-top: 3px; font-family: var(--mono); }
 .scene-io { display: grid; gap: 8px; }
-.scene-io .scene-export { display: grid; gap: 4px; }
-.scene-io button { text-align: start; }
-.scene-io small { letter-spacing: 0; font-size: 11px; }
+.scene-export { display: grid; gap: 4px; margin-block-start: 8px; }
+.scene-io button, .scene-export button { text-align: start; }
+.scene-export small { letter-spacing: 0; font-size: 11px; }
 .scene-picker { display: grid; gap: 5px; margin-block-start: 8px; }
 .scene-desk .detached-blockouts { padding: 8px 14px; }
 
@@ -223,23 +232,84 @@
   .scene-inspector { overflow: visible; border: 0; }
 }
 .scene-inspector .scene-feedback[data-idle="true"] { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
-.scene-inspector .scene-terrain-palette { margin-block: 0 10px; }
-.scene-terrain-palette .scene-terrain-swatch { width: 100%; height: 21px; }
-.scene-terrain-palette button { width: 100%; }
+.scene-terrain-palette {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.scene-terrain-palette button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 14px;
+  align-items: center;
+  gap: 8px;
+  text-align: start;
+  padding: 5px 7px;
+}
+.scene-terrain-palette button:not([aria-pressed="true"]) { border-color: transparent; }
+.scene-terrain-palette .scene-terrain-swatch { width: 15px; height: 15px; }
+.scene-override > div { display: grid; gap: 5px; }
+.scene-override label, .scene-picker { color: var(--editor-muted); }
+.scene-blockout-help { padding: 0 14px 10px; }
+.scene-options.scene-blockout-options { display: flex; gap: 12px; }
+.scene-blockout-tools { display: flex; gap: 3px; border: 0; padding: 0; margin: 0; }
+.scene-blockout-tools button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  border-color: var(--editor-edge);
+  white-space: nowrap;
+}
+.scene-blockout-action {
+  color: var(--editor-muted);
+  font-size: 12px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .scene-layer-name { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; color: var(--editor-leaf); }
-.scene-export button { color: var(--editor-text); }
+.scene-export button { display: inline-flex; align-items: center; gap: 5px; color: var(--editor-text); }
 .scene-desk .scene-command-bar { flex-wrap: nowrap; }
 .scene-title h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .scene-save-state { min-width: 7ch; }
 .scene-command-actions { flex: none; }
-.scene-desk :is(.scene-tool-buttons, .scene-palette, .scene-zoom) { border: 0; min-inline-size: 0; }
-.scene-tool-buttons, .scene-zoom { margin-inline: 0; padding: 0; }
-.scene-zoom { margin-block: 0; }
+.scene-desk :is(.scene-tool-buttons, .scene-palette) { border: 0; min-inline-size: 0; }
+.scene-tool-buttons { margin-inline: 0; padding: 0; }
 
-.blockout-elements { min-inline-size: 0; }
-.blockout-elements summary { cursor: pointer; }
-.blockout-elements ul { max-height: 96px; overflow: auto; margin: 4px 0; padding-inline-start: 16px; }
+.blockout-elements { position: relative; min-inline-size: 0; }
+.blockout-elements summary {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 4px 7px;
+  border: 1px solid var(--editor-edge);
+  border-radius: 4px;
+  white-space: nowrap;
+}
+.blockout-elements[open] summary { background: var(--editor-active); color: var(--editor-leaf); }
+.blockout-elements-list {
+  position: absolute;
+  z-index: 3;
+  inset-block-end: calc(100% + 5px);
+  inset-inline-end: 0;
+  width: 210px;
+  padding: 8px;
+  border: 1px solid var(--editor-edge);
+  border-radius: 6px;
+  background: var(--editor-panel);
+  box-shadow: 0 6px 18px #0005;
+}
+.blockout-elements ul { max-height: 120px; overflow: auto; margin: 4px 0; padding-inline-start: 16px; }
 .blockout-elements li button { text-align: left; overflow-wrap: anywhere; }
+@media (max-width: 440px) {
+  .scene-view-controls { gap: 4px; }
+  .blockout-elements summary span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
 .blockout-plane > .world-image-frame { position: absolute; inset: 0; }
 .blockout-plane .world-image { width: 100%; height: 100%; }
 .blockout-plane .background { opacity: 0.75; }

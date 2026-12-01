@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
-import { Maximize, Minus, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { artworkImage, isArtworkReference } from "../artwork-model.js";
 import { drawTileLayers } from "../artwork.js";
 import { drawBlockout } from "../blockout.js";
@@ -7,6 +7,7 @@ import { connectionLabel, drawConnectionMarkers, sceneConnections } from "../con
 import type { Point, Scene, Workspace } from "../model.js";
 import { pixelsPerTile } from "../project-constants.js";
 
+import { ViewportZoom } from "./viewport-zoom.js";
 import { cardHeight, cardWidth } from "./world-placement.js";
 
 export function SceneImage({
@@ -133,7 +134,6 @@ export function WorldMap({
   const [, redraw] = useState(0);
   const { scenes } = w.snapshot.project;
   const camera = w.camera;
-  const fitLabel = "Fit all scenes in view";
   function fit() {
     if (!map.current || !scenes.length) return;
     const left = Math.min(...scenes.map((s) => s.world.x)),
@@ -199,23 +199,14 @@ export function WorldMap({
       <div className="world-toolbar world-map-toolbar">
         <h2 tabIndex={-1}>World map</h2>
         {scenes.length > 0 && (
-          <fieldset className="world-view-controls" aria-label="Map view controls">
-            <button type="button" onClick={() => zoom(0.8)} aria-label="Zoom out" title="Zoom out">
-              <Minus size={15} aria-hidden="true" />
-            </button>
-            <span>{Math.round(camera.zoom * 100)}%</span>
-            <button type="button" onClick={() => zoom(1.25)} aria-label="Zoom in" title="Zoom in">
-              <Plus size={15} aria-hidden="true" />
-            </button>
-            <div className="world-fit-control">
-              <button type="button" onClick={fit} aria-label={fitLabel}>
-                <Maximize size={15} aria-hidden="true" />
-              </button>
-              <div className="world-fit-tooltip" role="tooltip">
-                {fitLabel}
-              </div>
-            </div>
-          </fieldset>
+          <ViewportZoom
+            label="Map view controls"
+            fitLabel="Fit all scenes in view"
+            percent={Math.round(camera.zoom * 100)}
+            zoomOut={() => zoom(0.8)}
+            zoomIn={() => zoom(1.25)}
+            fit={fit}
+          />
         )}
       </div>
       <fieldset
