@@ -404,6 +404,8 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   padding: 4px;
   color: var(--editor-leaf);
 }
+.world-exit :is(.world-exit-name, .world-follow-exit) { line-height: 1.4; }
+.world-follow-exit svg { block-size: 1lh; }
 .world-follow-exit svg, .world-destination-action svg { flex: none; }
 .world-connection-group .world-destination-action {
   display: flex;
