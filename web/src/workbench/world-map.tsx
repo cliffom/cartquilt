@@ -1,3 +1,4 @@
+import { projectPath } from "../editor-route.js";
 import { useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { Plus } from "lucide-react";
 import { artworkImage, isArtworkReference } from "../artwork-model.js";
@@ -41,7 +42,7 @@ export function SceneImage({
       const bg = new Image();
       bg.alt = "";
       bg.className = "background";
-      bg.src = `./assets/${scene.art}`;
+      bg.src = projectPath(`assets/${scene.art}`);
       art.append(bg);
     }
     if (content === "backdrop") return;
@@ -58,7 +59,7 @@ export function SceneImage({
       img.dataset.actor = actor.id;
       img.src = isArtworkReference("sprite", actor.sprite)
         ? artworkImage("sprite", actor.sprite)
-        : `./assets/${actor.sprite}`;
+        : projectPath(`assets/${actor.sprite}`);
       const w = scene.width * pixelsPerTile,
         h = scene.height * pixelsPerTile;
       Object.assign(img.style, {

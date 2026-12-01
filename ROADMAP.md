@@ -76,6 +76,8 @@ See [vision](VISION.md), [architecture](ARCHITECTURE.md), [UX specification](doc
 
 - The [World workflow design review](docs/design/reviews/world-connections/README.md) covers recognizable square and wide previews, creating and following the first connection, and the responsive New scene dialog on a temporary copy of Lockkeeper’s Crossing.
 
+- Service-backed navigation coverage opens a scene bookmark in a fresh browser context, refreshes Sprites, follows browser history between scenes and tabs, and verifies that scene renames preserve links and drafts remain undoable during in-app navigation.
+
 ### R3 scrolling renderer benchmark
 
 Measured the legacy DOM scene and Canvas workbench from `1f9aab1` using the same generated **Scrolling Yard** project and the production Go loader. The scene is 384 × 192 tiles (3,072 × 1,536 px) with 3,072 terrain rectangles. It contains terrain and the tile grid only. To reproduce the archived comparison, run `npm run benchmark:renderers` at [6021913](https://github.com/cliffom/cartquilt/commit/6021913) with Playwright Chromium installed.

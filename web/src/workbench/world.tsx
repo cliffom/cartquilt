@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -21,6 +22,13 @@ import {
 } from "lucide-react";
 import { artworkImage } from "../artwork-model.js";
 import { connectionLabel, sceneConnections } from "../connections.js";
+import {
+  type EditorRoute,
+  type SceneMode,
+  editorURL,
+  projectRoot,
+  readEditorRoute,
+} from "../editor-route.js";
 import type { Point, SceneDocument, Workspace } from "../model.js";
 import { ConfirmationDialog } from "./confirmation-dialog.js";
 import { ProjectPicker } from "./project-picker.js";
@@ -31,6 +39,20 @@ import { SceneDesk } from "./scene-desk.js";
 import { loadWorld, saveWorldEdit } from "./world-service.js";
 import "./world.css";
 import "./scene.css";
+
+function historyIndex(state: unknown) {
+  if (
+    state &&
+    typeof state === "object" &&
+    "cartquiltIndex" in state &&
+    typeof state.cartquiltIndex === "number"
+  )
+    return state.cartquiltIndex;
+}
+
+function visibleURL() {
+  return location.pathname + location.search + location.hash;
+}
 
 const sceneEditingWidth = "(min-width: 1024px)";
 
@@ -97,6 +119,8 @@ export function WorldWorkbench() {
   const [revealScene, setRevealScene] = useState<{ id: string; focusEntrance?: boolean }>();
   const [destinationSetup, setDestinationSetup] = useState<{ sourceId: string; sceneId: string }>();
   const [status, setStatus] = useState("");
+  const [mode, setMode] = useState<SceneMode>("blockout");
+  const entry = useRef<{ route: EditorRoute; url: string; index: number }>(undefined);
   const [savingScene, setSavingScene] = useState(false);
   const [keyboardMove, setKeyboardMove] = useState<{ id: string; point: Point }>();
   const [dragPreview, setDragPreview] = useState<{ id: string; point: Point }>();
@@ -107,6 +131,7 @@ export function WorldWorkbench() {
     w &&
     (w.detachedBlockouts.size > 0 || [...w.documents.values()].some((doc) => doc.hasSceneDraft));
   const sceneHeading = useRef<HTMLHeadingElement>(null);
+  const activeStroke = useRef(false);
   const workbench = useRef<HTMLDivElement>(null);
   const editingAvailable = useSyncExternalStore(subscribeToSceneWidth, canEditScene);
   const suspended = useRef<{ dialogs: HTMLDialogElement[]; focus: HTMLElement | null }>(undefined);
@@ -131,6 +156,39 @@ export function WorldWorkbench() {
     });
     return () => cancelAnimationFrame(frame);
   }, [target]);
+  const applyInitialRoute = useEffectEvent((world: Workspace) => {
+    navigate(world, readEditorRoute(location), "replace");
+  });
+  const onHistory = useEffectEvent((event: PopStateEvent) => {
+    const current = entry.current;
+    if (!w || !current) return;
+    const index = historyIndex(event.state);
+    if (current.url === visibleURL()) {
+      if (index !== undefined) current.index = index;
+      return;
+    }
+    if (
+      busy ||
+      activeStroke.current ||
+      target ||
+      workbench.current?.querySelector("dialog[open]") ||
+      suspended.current?.dialogs.length
+    ) {
+      // Keep the open form and its draft. Undo the history traversal without rewriting its entries.
+      if (index !== undefined && index !== current.index) history.go(current.index - index);
+      else history.replaceState({ cartquiltIndex: current.index }, "", current.url);
+      return;
+    }
+    navigate(w, readEditorRoute(location), "replace", index);
+    changed();
+  });
+  useEffect(() => {
+    function pop(event: PopStateEvent) {
+      onHistory(event);
+    }
+    window.addEventListener("popstate", pop);
+    return () => window.removeEventListener("popstate", pop);
+  }, []);
   useEffect(() => {
     let active = true;
     async function start() {
@@ -138,6 +196,7 @@ export function WorldWorkbench() {
         if (!new URLSearchParams(location.search).has("open")) {
           const world = await loadWorld();
           if (active) {
+            if (world) applyInitialRoute(world);
             setWorld(world);
             if (world) document.title = `${world.snapshot.project.name} · Cartquilt`;
           }
@@ -162,7 +221,56 @@ export function WorldWorkbench() {
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [hasDraft]);
+  function recordRoute(route: EditorRoute, action: "push" | "replace", index?: number) {
+    const url = editorURL(projectRoot(location.pathname), route);
+    const previousIndex = index ?? entry.current?.index ?? historyIndex(history.state) ?? 0;
+    const push = action === "push" && url !== visibleURL();
+    const nextIndex = push ? previousIndex + 1 : previousIndex;
+    const state = { cartquiltIndex: nextIndex };
+    if (push) history.pushState(state, "", url);
+    else if (url !== visibleURL() || historyIndex(history.state) !== nextIndex)
+      history.replaceState(state, "", url);
+    entry.current = { route, url, index: nextIndex };
+  }
+
+  function navigate(
+    world: Workspace,
+    route: EditorRoute,
+    action: "push" | "replace",
+    index?: number,
+  ) {
+    const unavailable = route.sceneId !== undefined && !world.documents.has(route.sceneId);
+    const next: EditorRoute = unavailable ? { desk: "world" } : route;
+    const deskChanged = world.desk !== next.desk;
+    const sceneChanged = world.selected !== next.sceneId;
+    if (next.desk === "scene") {
+      if (deskChanged || sceneChanged) world.openScene(next.sceneId, true);
+      setMode(next.mode);
+      if (deskChanged || sceneChanged) requestAnimationFrame(() => sceneHeading.current?.focus());
+    } else {
+      world.desk = "world";
+      world.selected = next.sceneId ?? world.snapshot.project.scenes[0]?.id;
+      if (deskChanged) {
+        requestAnimationFrame(() =>
+          mapArea.current
+            ?.querySelector<HTMLButtonElement>('.map-card[aria-pressed="true"]')
+            ?.focus({ preventScroll: true }),
+        );
+      }
+    }
+    if (entry.current?.route.desk !== next.desk || sceneChanged) {
+      setRevealScene(undefined);
+      setDestinationSetup(undefined);
+      setKeyboardMove(undefined);
+      setDragPreview(undefined);
+    }
+    setStatus(unavailable ? "This scene is unavailable." : "");
+    recordRoute(next, action, index);
+  }
   function changed() {
+    const id = entry.current?.route.sceneId;
+    if (w?.desk === "world" && id !== undefined && !w.documents.has(id))
+      recordRoute({ desk: "world", sceneId: w.selected }, "replace");
     draw((n) => n + 1);
   }
   function discardDraft(id: number) {
@@ -217,6 +325,7 @@ export function WorldWorkbench() {
       returnFocus.current = undefined;
       w.selected = target.sceneId;
       w.desk = "world";
+      recordRoute({ desk: "world", sceneId: w.selected }, "replace");
       setRevealScene({ id: target.sceneId, focusEntrance: !!target.sourceSceneId });
       return;
     }
@@ -226,27 +335,26 @@ export function WorldWorkbench() {
   function select(id: string) {
     if (w) {
       w.selected = id;
+      recordRoute({ desk: "world", sceneId: id }, "replace");
       changed();
     }
   }
   function open(id: string) {
-    if (w && !busy) {
-      w.openScene(id, true);
+    if (w && !busy && !activeStroke.current) {
+      navigate(
+        w,
+        { desk: "scene", sceneId: id, mode: w.desk === "scene" ? mode : "blockout" },
+        "push",
+      );
       changed();
-      requestAnimationFrame(() => sceneHeading.current?.focus());
     }
   }
   function back() {
-    if (w && !savingScene) {
+    if (w && !savingScene && !activeStroke.current) {
       setTarget(undefined);
       returnFocus.current = undefined;
-      w.desk = "world";
+      navigate(w, { desk: "world", sceneId: w.selected }, "push");
       changed();
-      requestAnimationFrame(() =>
-        mapArea.current
-          ?.querySelector<HTMLButtonElement>('.map-card[aria-pressed="true"]')
-          ?.focus({ preventScroll: true }),
-      );
     }
   }
   function refresh(next: Workspace) {
@@ -453,6 +561,12 @@ export function WorldWorkbench() {
                   key={`${scene.id}/${scene.width}/${scene.height}`}
                   workspace={w}
                   sceneId={scene.id}
+                  target={mode}
+                  activeStroke={activeStroke}
+                  setTarget={(mode) => {
+                    navigate(w, { desk: "scene", sceneId: scene.id, mode }, "push");
+                    changed();
+                  }}
                   heading={editingAvailable ? sceneHeading : undefined}
                   editingAvailable={editingAvailable}
                   back={back}

@@ -1,4 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+  type RefObject,
+} from "react";
 import {
   ArrowLeft,
   Check,
@@ -27,6 +35,7 @@ import {
   type TerrainKind,
 } from "../blockout-model.js";
 import { sceneConnections } from "../connections.js";
+import type { SceneMode } from "../editor-route.js";
 import type { TileArea } from "../grid-geometry.js";
 import type { HistoryDirection, Point, Scene, SceneLayer, Workspace } from "../model.js";
 import { pixelsPerTile } from "../project-constants.js";
@@ -51,7 +60,6 @@ import {
   type ArtworkImportRequest,
 } from "./world-service.js";
 
-type SceneTarget = SceneLayer | "sprites";
 type ArtworkTool = "paint" | "erase" | "sample" | "move";
 
 const sceneModes = [
@@ -70,6 +78,9 @@ const artworkTools = [
 export function SceneDesk({
   workspace,
   sceneId,
+  target,
+  activeStroke,
+  setTarget,
   heading,
   editingAvailable,
   back,
@@ -84,6 +95,9 @@ export function SceneDesk({
 }: {
   workspace: Workspace;
   sceneId: string;
+  target: SceneMode;
+  activeStroke: RefObject<boolean>;
+  setTarget: (target: SceneMode) => void;
   heading?: Ref<HTMLHeadingElement>;
   editingAvailable: boolean;
   back: () => void;
@@ -113,8 +127,7 @@ export function SceneDesk({
   const [error, setError] = useState("");
   const [exportError, setExportError] = useState("");
   const [exporting, setExporting] = useState(false);
-  const [target, setTarget] = useState<SceneTarget>("blockout");
-  const [saved, setSaved] = useState<SceneTarget>();
+  const [saved, setSaved] = useState<SceneMode>();
   const [conflict, setConflict] = useState<{ scene: Scene; target: SceneLayer }>();
   const [assets, setAssets] = useState<ArtworkAsset[]>();
   const [importedAssets, setImportedAssets] = useState<ArtworkAsset[]>([]);
@@ -151,7 +164,6 @@ export function SceneDesk({
           (artworkTool === "erase" || (artworkTool === "paint" && tile))
         ? { target, layerId: editableLayer.id, tile: artworkTool === "erase" ? undefined : tile }
         : undefined;
-  const activeStroke = useRef(false);
   const saveAfterStroke = useRef(false);
   const inFlight = useRef(false);
   const historyToolbar = useRef<HTMLDivElement>(null);

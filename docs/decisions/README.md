@@ -246,3 +246,9 @@ Choose a card’s preview height from its scene proportions within a fixed range
 ### D32 · Place new cards in the current World view
 
 **Proposed · Interaction design · Post-R5.** Prefer a visible, unobstructed position near the selected or source scene. Start from the viewport center when there is no visible anchor. Persist the placement with the creation write through Go. In an empty world, put Create first scene in the center of the map and reveal the selected card when it is saved.
+
+### D33 · Route World and Scene views by stable IDs
+
+**Accepted · Navigation.** Keep the existing project root and bookmark convention. A World selection uses `#scene=<scene-id>`. Scene editing uses `scenes/<scene-id>/` under the project root with `#blockout`, `#artwork`, or `#sprites`. The service serves the same editor entry at each scene path. The client resolves the route against the loaded project before showing a view.
+
+Opening a scene, changing modes, and returning to World add browser history entries. Selecting cards replaces the current World entry. Scene IDs survive renames. The URL identifies the view, while the workspace and its scene documents hold drafts, cameras, and tools.

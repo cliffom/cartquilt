@@ -20,8 +20,20 @@ async function openWorld(page, workspace, prepareProject, example = "threadvale"
   await page.getByRole("button", { name: "Open project", exact: true }).click();
   await expect(page.getByRole("heading", { name: "World map", exact: true })).toBeVisible();
 }
+function projectURL(page) {
+  const url = new URL(page.url());
+  return new URL(url.pathname.match(/^\/projects\/[^/]+\//)?.[0] ?? "/", url);
+}
+
+async function reopenWorld(page) {
+  const url = projectURL(page);
+  const alreadyOnMap = new URL(page.url()).pathname === url.pathname;
+  if (page.url() !== url.href) await page.goto(url.href);
+  if (alreadyOnMap) await page.reload();
+}
+
 function snapshot(page) {
-  return page.request.get(new URL("./api/project", page.url()).href).then((r) => r.json());
+  return page.request.get(new URL("./api/project", projectURL(page)).href).then((r) => r.json());
 }
 async function confirmAction(page, name) {
   await page
@@ -67,6 +79,158 @@ async function save(dialog, name = /^(Save|Create scene)$/) {
   await dialog.getByRole("button", { name, exact: true }).click();
   await expect(dialog).toBeHidden();
 }
+
+test("restores shareable project, scene, and tab URLs with the Go service", async ({
+  page,
+  browser,
+  workspace,
+}) => {
+  await openWorld(page, workspace, undefined, "lockkeepers-crossing");
+  const root = projectURL(page).href;
+  const before = await snapshot(page);
+  const sluice = before.project.scenes.find(({ name }) => name === "Sluice Walk");
+  await page.getByRole("button", { name: "New scene", exact: true }).click();
+  const create = page.getByRole("dialog", { name: "New scene", exact: true });
+  await create.getByLabel("Scene name").fill("Pump House");
+  await save(create, "Create scene");
+  const pump = (await snapshot(page)).project.scenes.find(({ name }) => name === "Pump House");
+  const map = page.getByLabel("World map canvas");
+  const list = page.locator(".world-sidebar");
+  const choose = (name) => list.getByRole("button", { name, exact: true }).click();
+  const editorURL = (id, tab = "") => root + "scenes/" + encodeURIComponent(id) + "/" + tab;
+  const selectedURL = (id) => root + "#scene=" + encodeURIComponent(id);
+  const tab = (name) =>
+    page.getByRole("group", { name: "Editing target" }).getByRole("button", { name });
+  const title = (name) => sceneCommands(page).getByRole("heading", { name, exact: true });
+
+  const historyLength = await page.evaluate(() => history.length);
+  await choose(pump.name);
+  await choose(sluice.name);
+  await choose(pump.name);
+  await choose(sluice.name);
+  await expect(page).toHaveURL(selectedURL(sluice.id));
+  expect(await page.evaluate(() => history.length)).toBe(historyLength);
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  await expect(page).toHaveURL(editorURL(sluice.id, "#blockout"));
+  await expect(tab("Blockout")).toHaveAttribute("aria-pressed", "true");
+  await tab("Artwork").click();
+  await expect(page).toHaveURL(editorURL(sluice.id, "#artwork"));
+  await switchScene(page, pump.name);
+  await expect(title(pump.name)).toBeVisible();
+  const pumpURL = page.url();
+
+  await page.evaluate(() => history.back());
+  await expect(page).toHaveURL(editorURL(sluice.id, "#artwork"));
+  await expect(title(sluice.name)).toBeVisible();
+  await expect(tab("Artwork")).toHaveAttribute("aria-pressed", "true");
+  await page.evaluate(() => history.back());
+  await expect(tab("Blockout")).toHaveAttribute("aria-pressed", "true");
+  await page.evaluate(() => history.forward());
+  await expect(tab("Artwork")).toHaveAttribute("aria-pressed", "true");
+  await page.evaluate(() => history.forward());
+  await expect(page).toHaveURL(pumpURL);
+  await expect(title(pump.name)).toBeVisible();
+
+  await switchScene(page, sluice.name);
+  await tab("Sprites").click();
+  const spritesURL = editorURL(sluice.id, "#sprites");
+  await expect(page).toHaveURL(spritesURL);
+  await page.reload();
+  await expect(title(sluice.name)).toBeVisible();
+  await expect(tab("Sprites")).toHaveAttribute("aria-pressed", "true");
+
+  const freshContext = await browser.newContext();
+  try {
+    const fresh = await freshContext.newPage();
+    expect((await fresh.goto(spritesURL)).ok()).toBe(true);
+    await expect(sceneCommands(fresh).getByRole("heading", { name: sluice.name })).toBeVisible();
+    await expect(fresh.getByRole("button", { name: "Sprites", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await fresh.getByRole("button", { name: "World map", exact: true }).click();
+    await expect(fresh).toHaveURL(selectedURL(sluice.id));
+
+    await fresh.goto(selectedURL(pump.id));
+    await expect(
+      fresh.getByLabel("World map canvas").getByRole("button", { name: pump.name }),
+    ).toHaveAttribute("aria-pressed", "true");
+  } finally {
+    await freshContext.close();
+  }
+
+  await sceneActionsMenu(page).click();
+  await sceneCommands(page).getByRole("button", { name: "Rename scene…", exact: true }).click();
+  const rename = page.getByRole("dialog", { name: "Rename scene" });
+  await rename.getByLabel("Name", { exact: true }).fill("Upper Sluice Walk");
+  await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        window.addEventListener(
+          "popstate",
+          () => {
+            window.addEventListener("popstate", () => resolve(), { once: true });
+          },
+          { once: true },
+        );
+        history.back();
+      }),
+  );
+  await expect(page).toHaveURL(spritesURL);
+  await expect(rename).toBeVisible();
+  await expect(rename.getByLabel("Name", { exact: true })).toHaveValue("Upper Sluice Walk");
+  await save(rename);
+  await page.goto(root);
+  await page.goto(spritesURL);
+  await expect(title("Upper Sluice Walk")).toBeVisible();
+  await expect(tab("Sprites")).toHaveAttribute("aria-pressed", "true");
+
+  for (const hash of ["", "#unknown"]) {
+    await page.goto(editorURL(sluice.id, hash));
+    await expect(page).toHaveURL(editorURL(sluice.id, "#blockout"));
+    await expect(title("Upper Sluice Walk")).toBeVisible();
+    await expect(tab("Blockout")).toHaveAttribute("aria-pressed", "true");
+  }
+
+  await page.goto(editorURL("deleted-room", "#sprites"));
+  await expect(map).toBeVisible();
+  await expect(page).toHaveURL(root);
+  await expect(page.getByText("This scene is unavailable.", { exact: true })).toBeVisible();
+});
+
+test("keeps an unsaved scene stroke when traversing editor history", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace);
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  const baseline = await snapshot(page);
+  await stroke(page, 1, 2, 4, 2);
+  await page.mouse.up();
+  await page.getByRole("button", { name: "Artwork", exact: true }).click();
+  await page.evaluate(() => history.back());
+  await expect(page.getByLabel("Blockout canvas", { exact: true })).toBeVisible();
+  await page.evaluate(() => history.back());
+  await expect(page.getByLabel("World map canvas")).toBeVisible();
+  await page.evaluate(() => history.forward());
+  const canvas = page.getByLabel("Blockout canvas", { exact: true });
+  await expect(canvas).toBeVisible();
+  await expect(page.getByText("Unsaved blockout", { exact: true })).toBeVisible();
+  await expect.poll(() => blockoutPixel(page, 2, 2)).toBeGreaterThan(0);
+  expect((await snapshot(page)).revision).toBe(baseline.revision);
+
+  const url = page.url();
+  const prompt = page.waitForEvent("dialog");
+  const leave = page.getByRole("link", { name: "Switch project" }).click();
+  const warning = await prompt;
+  expect(warning.type()).toBe("beforeunload");
+  await warning.dismiss();
+  await leave;
+  await expect(page).toHaveURL(url);
+  await expect(canvas).toBeVisible();
+  await canvas.press("Control+z");
+  await expect.poll(() => blockoutPixel(page, 2, 2)).toBe(0);
+});
 
 const sceneWidthMessage =
   "Scene editing needs a wider window. Rotate your tablet or widen this window.";
@@ -605,7 +769,7 @@ test.describe("landscape tablet scene editing", () => {
     await page.getByRole("button", { name: "Save artwork", exact: true }).tap();
     await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
 
-    await page.reload();
+    await reopenWorld(page);
     await page.getByRole("button", { name: "Open scene" }).tap();
     await expect(actor).toBeVisible();
     await sprites.tap();
@@ -1379,7 +1543,7 @@ test("inspects draft terrain collision independently of artwork and reopens the 
   ]);
   expect(saved.project.scenes[0].tileLayers).toEqual(withArtwork.tileLayers);
 
-  await page.reload();
+  await reopenWorld(page);
   await open.click();
   await page.getByRole("button", { name: "Zoom out", exact: true }).click();
   await overlay.click();
@@ -1522,7 +1686,7 @@ test("edits and moves a blocking footprint with undo and reopens the saved crate
       },
     ],
   });
-  await page.reload();
+  await reopenWorld(page);
   await open.click();
   await page.getByRole("button", { name: "Zoom out", exact: true }).click();
   await overlay.click();
@@ -1674,7 +1838,7 @@ test("paints collision overrides, reveals their sources, and reopens the saved g
     },
     actors: [original.actors[0], { ...original.actors[1], x: 40, y: 16 }],
   });
-  await page.reload();
+  await reopenWorld(page);
   await open.click();
   await page.getByRole("button", { name: "Zoom in", exact: true }).click();
   await overlay.click();
@@ -1864,7 +2028,7 @@ test("inspects one-way platforms from the draft through undo, redo, and reopenin
       terrain: [...original.blockout.terrain, { kind: "one-way", x: 3, y: 2, width: 2, height: 1 }],
     },
   });
-  await page.reload();
+  await reopenWorld(page);
   await open.click();
   await page.getByRole("button", { name: "Zoom in", exact: true }).click();
   await overlay.click();
@@ -2453,7 +2617,7 @@ test("authors, edits, and removes saved blockout markers and guides", async ({
     height: 2,
   });
 
-  await page.reload();
+  await reopenWorld(page);
   await open.click();
   await sceneActionsMenu(page).press("Enter");
   await expect(movementProfile(page)).toHaveAccessibleDescription("Platformer");
@@ -2481,7 +2645,7 @@ test("authors, edits, and removes saved blockout markers and guides", async ({
   await redo.click();
   await saveBlockout.click();
   await expect(saved).toBeVisible();
-  await page.reload();
+  await reopenWorld(page);
   await open.click();
   await expect(spawn).toBeVisible();
   await expect(guide).toHaveCount(0);
@@ -2521,7 +2685,7 @@ test("moving a player spawn through Add preserves its label while Edit can clear
   const moved = { ...original, x: 2, y: 3 };
   expect((await snapshot(page)).project.scenes[0].blockout.elements).toEqual([moved]);
 
-  await page.reload();
+  await reopenWorld(page);
   await open.click();
   await markers.click();
   await page.getByRole("button", { name: "West landing (2, 3)", exact: true }).click();
@@ -2530,7 +2694,7 @@ test("moving a player spawn through Add preserves its label while Edit can clear
   await dialog.getByRole("button", { name: "Apply changes", exact: true }).click();
   await saveBlockout.click();
   await expect(saved).toBeVisible();
-  await page.reload();
+  await reopenWorld(page);
   await open.click();
   await markers.click();
   await expect(
@@ -2925,7 +3089,7 @@ test("paints a Pump House wall from the named Blockout palette", async ({
     { kind: "walkable", x: 4, y: 7, width: 13, height: 1 },
   ]);
   expect(blockout.collisionOverrides).toEqual([{ kind: "open", x: 12, y: 7, width: 1, height: 1 }]);
-  await page.reload();
+  await reopenWorld(page);
   await page
     .locator(".world-sidebar")
     .getByRole("button", { name: "Pump House", exact: true })
@@ -3090,7 +3254,7 @@ test("builds and reopens an Artwork stack from the empty Layers state", async ({
     },
   ]);
 
-  await page.reload();
+  await reopenWorld(page);
   await open.click();
   await artwork.click();
   await expect(rows.first()).toHaveAttribute("data-layer-id", upperId);
@@ -3183,7 +3347,7 @@ test("paints and undoes an entire real stroke, retains a failed save, and reopen
     },
   });
   expect(saved.project.scenes[1]).toEqual(before.project.scenes[1]);
-  await page.reload();
+  await reopenWorld(page);
   await page.getByRole("button", { name: "Open scene" }).click();
   await expect.poll(() => blockoutPixel(page, 2, 5)).toBeGreaterThan(0);
   await expect(saveBlockout).toBeDisabled();
@@ -3216,7 +3380,7 @@ test("paints and undoes an entire real stroke, retains a failed save, and reopen
   await page.getByRole("button", { name: "Redo", exact: true }).click();
   await saveBlockout.click();
   await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
-  await page.reload();
+  await reopenWorld(page);
   await page.getByRole("button", { name: "Open scene" }).click();
   await expect.poll(() => blockoutPixel(page, 2, 5)).toBeGreaterThan(0);
   await expect.poll(() => blockoutPixel(page, 4, 2)).toBe(0);
@@ -3473,9 +3637,12 @@ test("saves an intact scene and retains a deleted scene's draft for download", a
 
   const before = await snapshot(page);
   await expect(
-    await page.request.post(new URL("./api/project/scenes/loom-yard/actions", page.url()).href, {
-      data: { action: "delete", baseRevision: before.revision },
-    }),
+    await page.request.post(
+      new URL("./api/project/scenes/loom-yard/actions", projectURL(page)).href,
+      {
+        data: { action: "delete", baseRevision: before.revision },
+      },
+    ),
   ).toBeOK();
 
   await page.getByRole("button", { name: "Save blockout" }).click();
@@ -3512,7 +3679,7 @@ test("saves an intact scene and retains a deleted scene's draft for download", a
 
 async function seedBlockoutScene(page, { id, name, width, height, blockout }) {
   const before = await snapshot(page);
-  const api = new URL("./api/project/scenes", page.url()).href;
+  const api = new URL("./api/project/scenes", projectURL(page)).href;
   const created = await page.request.post(api, {
     data: { baseRevision: before.revision, sceneId: id, name, width, height },
   });
@@ -3521,7 +3688,7 @@ async function seedBlockoutScene(page, { id, name, width, height, blockout }) {
     data: { baseRevision: (await created.json()).revision, blockout },
   });
   await expect(seeded).toBeOK();
-  await page.reload();
+  await reopenWorld(page);
   await page.locator(".world-sidebar").getByRole("button", { name, exact: true }).click();
   await page.getByRole("button", { name: "Open scene" }).click();
 }
@@ -3534,7 +3701,7 @@ test("adds one tile to a dense blockout without repartitioning untouched terrain
   const before = await snapshot(page);
   const width = 16,
     height = 1024;
-  const api = new URL("./api/project/scenes", page.url()).href;
+  const api = new URL("./api/project/scenes", projectURL(page)).href;
   const created = await page.request.post(api, {
     data: {
       baseRevision: before.revision,
@@ -3583,7 +3750,7 @@ test("saving a deleted scene exposes the active draft for download", async ({
 
   const before = await snapshot(page);
   const deletion = await page.request.post(
-    new URL("./api/project/scenes/willow-bank/actions", page.url()).href,
+    new URL("./api/project/scenes/willow-bank/actions", projectURL(page)).href,
     {
       data: { action: "delete", baseRevision: before.revision },
     },
@@ -3625,7 +3792,7 @@ test("undo and save fence out a PUT that arrives after its response was lost", a
   workspace,
 }) => {
   await openWorld(page, workspace);
-  const url = new URL("./api/project/scenes/willow-bank/blockout", page.url()).href;
+  const url = new URL("./api/project/scenes/willow-bank/blockout", projectURL(page)).href;
   const base = await snapshot(page);
   // An explicit saved layer makes restoring the starting terrain a byte-identical legacy write.
   const blockout = {
@@ -3635,7 +3802,7 @@ test("undo and save fence out a PUT that arrives after its response was lost", a
   const seed = await page.request.put(url, { data: { baseRevision: base.revision, blockout } });
   await expect(seed).toBeOK();
   const original = await snapshot(page);
-  await page.reload();
+  await reopenWorld(page);
   await page.getByRole("button", { name: "Open scene" }).click();
   await stroke(page, 1, 4, 4, 4);
   await page.mouse.up();
@@ -3798,7 +3965,7 @@ test("paints and undoes a project tile stroke without changing saved blockout or
   );
 
   const starting = await snapshot(page);
-  const sceneURL = new URL("./api/project/scenes/willow-bank/", page.url()).href;
+  const sceneURL = new URL("./api/project/scenes/willow-bank/", projectURL(page)).href;
   const blockout = {
     profile: "top-down",
     terrain: [{ kind: "water", x: 1, y: 2, width: 10, height: 4 }],
@@ -3819,7 +3986,7 @@ test("paints and undoes a project tile stroke without changing saved blockout or
   ).toBeOK();
   const baseline = await snapshot(page);
 
-  await page.reload();
+  await reopenWorld(page);
   await page.getByRole("button", { name: "Open scene" }).click();
   await expect(
     page.locator(".scene-desk").getByRole("heading", { name: "Willow Bank" }),
@@ -3887,7 +4054,7 @@ test("paints and undoes a project tile stroke without changing saved blockout or
   expect(willow.actors).toEqual(before.actors);
   expect(willow.actors.map(({ id }) => id)).toEqual(["courier"]);
 
-  await page.reload();
+  await reopenWorld(page);
   await page.getByRole("button", { name: "Open scene" }).click();
   await target.click();
   await expect.poll(readStroke).toEqual(painted);
@@ -3907,7 +4074,7 @@ test("places a project sprite on a zoomed and scrolled scene and undoes just tha
     fileURLToPath(new URL("../../web/static/starter/courier.png", import.meta.url)),
     join(sprites, "scout.png"),
   );
-  const sceneURL = new URL("./api/project/scenes/willow-bank/", page.url()).href;
+  const sceneURL = new URL("./api/project/scenes/willow-bank/", projectURL(page)).href;
   const blockout = {
     profile: "top-down",
     terrain: [{ kind: "blocked", x: 1, y: 2, width: 10, height: 2 }],
@@ -3930,7 +4097,7 @@ test("places a project sprite on a zoomed and scrolled scene and undoes just tha
   const before = await readScene();
   expect(before.actors.map(({ id }) => id)).toEqual(["courier"]);
 
-  await page.reload();
+  await reopenWorld(page);
   await page.getByRole("button", { name: "Open scene" }).click();
   await expect(page.locator(".scene-desk h2")).toBeFocused();
   const spritesTarget = page.getByRole("button", { name: "Sprites", exact: true });
@@ -3992,7 +4159,7 @@ test("places a project sprite on a zoomed and scrolled scene and undoes just tha
   expect(second.id).not.toBe(before.actors[0].id);
 
   await page.setViewportSize({ width: 1024, height: 768 });
-  await page.reload();
+  await reopenWorld(page);
   await page.getByRole("button", { name: "Open scene" }).click();
   await expect(actorImage(second.id)).toBeVisible();
   await expect(actorImage(second.id)).toHaveCSS("image-rendering", "pixelated");
@@ -4006,7 +4173,7 @@ for (const loseResponse of [false, true]) {
     workspace,
   }) => {
     await openWorld(page, workspace);
-    const endpoint = new URL("./api/project/scenes/willow-bank/", page.url()).href;
+    const endpoint = new URL("./api/project/scenes/willow-bank/", projectURL(page)).href;
     const blockout = {
       profile: "top-down",
       terrain: [{ kind: "blocked", x: 7, y: 5, width: 3, height: 2 }],
@@ -4044,7 +4211,7 @@ for (const loseResponse of [false, true]) {
     ];
     await writeFile(manifestPath, JSON.stringify(manifest).replace(`"${ordinal}"`, ordinal));
     const sceneIn = ({ project }) => project.scenes.find(({ id }) => id === "willow-bank");
-    await page.reload();
+    await reopenWorld(page);
     const before = sceneIn(await snapshot(page));
     await page.getByRole("button", { name: "Open scene", exact: true }).click();
     const heading = page
@@ -4111,7 +4278,7 @@ for (const loseResponse of [false, true]) {
     await expect(actorButton).toHaveCount(0);
     await expect(actorImage).toHaveCount(0);
     expect(sceneIn(await snapshot(page))).toEqual(without);
-    await page.reload();
+    await reopenWorld(page);
     await page.getByRole("button", { name: "Open scene", exact: true }).click();
     await expect(actorButton).toHaveCount(0);
     await expect(actorImage).toHaveCount(0);
@@ -4126,7 +4293,7 @@ for (const committed of [true, false]) {
     workspace,
   }) => {
     await openWorld(page, workspace);
-    const actions = new URL("./api/project/scenes/willow-bank/actions", page.url()).href;
+    const actions = new URL("./api/project/scenes/willow-bank/actions", projectURL(page)).href;
     const original = (await snapshot(page)).project.scenes[0];
     await page.getByRole("button", { name: "Open scene", exact: true }).click();
     const actor = page
@@ -4211,7 +4378,7 @@ for (const scenario of ["committed", "delayed", "receipt rollover"]) {
   }) => {
     const committed = scenario !== "delayed";
     await openWorld(page, workspace);
-    const actions = new URL("./api/project/scenes/willow-bank/actions", page.url()).href;
+    const actions = new URL("./api/project/scenes/willow-bank/actions", projectURL(page)).href;
     const original = (await snapshot(page)).project.scenes[0];
     const [courier] = original.actors;
     await page.getByRole("button", { name: "Open scene", exact: true }).click();
@@ -4331,7 +4498,7 @@ for (const lostResponses of [false, true]) {
     workspace,
   }) => {
     await openWorld(page, workspace);
-    const endpoint = new URL("./api/project/scenes/willow-bank/", page.url()).href;
+    const endpoint = new URL("./api/project/scenes/willow-bank/", projectURL(page)).href;
     const actions = `${endpoint}actions`;
     const artwork = `${endpoint}artwork`;
     await page.getByRole("button", { name: "Open scene", exact: true }).click();
@@ -4438,7 +4605,7 @@ async function previewWillowSprite(page, workspace) {
   return {
     target,
     preview,
-    actions: new URL("./api/project/scenes/willow-bank/actions", page.url()).href,
+    actions: new URL("./api/project/scenes/willow-bank/actions", projectURL(page)).href,
     save: page.getByRole("button", { name: "Save placement" }),
   };
 }
@@ -4832,7 +4999,7 @@ async function openFootprintEditor(page, workspace) {
   return {
     original,
     dialog,
-    actions: new URL("./api/project/scenes/willow-bank/actions", page.url()).href,
+    actions: new URL("./api/project/scenes/willow-bank/actions", projectURL(page)).href,
     undo: page.getByRole("button", { name: "Undo", exact: true }),
     redo: page.getByRole("button", { name: "Redo", exact: true }),
   };
@@ -5609,7 +5776,7 @@ test("imports a tilesheet and sprite over an unsaved artwork stroke", async ({
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openWorld(page, workspace);
-  const endpoint = new URL("./api/project/scenes/willow-bank/", page.url()).href;
+  const endpoint = new URL("./api/project/scenes/willow-bank/", projectURL(page)).href;
   const blockout = {
     profile: "top-down",
     terrain: [{ kind: "blocked", x: 7, y: 5, width: 3, height: 2 }],
@@ -5627,7 +5794,7 @@ test("imports a tilesheet and sprite over an unsaved artwork stroke", async ({
       },
     }),
   ).toBeOK();
-  await page.reload();
+  await reopenWorld(page);
   const sceneIn = ({ project }) => project.scenes.find(({ id }) => id === "willow-bank");
   const before = await snapshot(page);
   const original = sceneIn(before);
@@ -5724,15 +5891,19 @@ test("imports a tilesheet and sprite over an unsaved artwork stroke", async ({
   await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
   const saved = sceneIn(await snapshot(page));
   await page.reload();
-  await openWillowArtwork(page, importedTile.id);
-  await page.getByRole("button", { name: "Sprites", exact: true }).click();
-  await spriteChoice.click();
+  await expect(page.getByRole("button", { name: "Sprites", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   const placedImage = page.locator(
     `.scene-desk .world-sprite[data-actor="${saved.actors.at(-1).id}"]`,
   );
   await expect(placedImage).toHaveAttribute(
     "src",
-    `./api/artwork-assets/sprite/${importedSprite.id.slice("sprite:".length)}`,
+    new URL(
+      `api/artwork-assets/sprite/${importedSprite.id.slice("sprite:".length)}`,
+      projectURL(page),
+    ).pathname,
   );
   expect(
     await placedImage.evaluate(async (image) => {
@@ -5766,7 +5937,7 @@ test("imports a GBC Atlas over an unsaved stroke and reopens its placed tile and
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openWorld(page, workspace);
-  const endpoint = new URL("./api/project/scenes/willow-bank/", page.url()).href;
+  const endpoint = new URL("./api/project/scenes/willow-bank/", projectURL(page)).href;
   const blockout = {
     profile: "top-down",
     terrain: [{ kind: "blocked", x: 7, y: 5, width: 3, height: 2 }],
@@ -5782,7 +5953,7 @@ test("imports a GBC Atlas over an unsaved stroke and reopens its placed tile and
       data: { baseRevision: (await geometry.json()).revision, layers: [layer] },
     }),
   ).toBeOK();
-  await page.reload();
+  await reopenWorld(page);
   const before = await snapshot(page);
   const savedScene = ({ project }) => project.scenes.find(({ id }) => id === "willow-bank");
   const original = savedScene(before);
@@ -5872,7 +6043,7 @@ test("imports a GBC Atlas over an unsaved stroke and reopens its placed tile and
   await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
   const saved = savedScene(await snapshot(page));
 
-  await page.reload();
+  await reopenWorld(page);
   await openWillowArtwork(page, tile.id);
   await sprites.click();
   await projectSprite(page, sprite.id).click();
@@ -5898,9 +6069,9 @@ for (const failedStatusCheck of [false, true]) {
     workspace,
   }) => {
     await openWorld(page, workspace);
-    const projectUrl = new URL("./api/project", page.url()).href;
-    const endpoint = new URL("./api/artwork-assets/import", page.url()).href;
-    const artworkUrl = new URL("./api/project/scenes/willow-bank/artwork", page.url()).href;
+    const projectUrl = new URL("./api/project", projectURL(page)).href;
+    const endpoint = new URL("./api/artwork-assets/import", projectURL(page)).href;
+    const artworkUrl = new URL("./api/project/scenes/willow-bank/artwork", projectURL(page)).href;
     const before = await snapshot(page);
     await expect(
       await page.request.put(artworkUrl, {
@@ -5910,7 +6081,7 @@ for (const failedStatusCheck of [false, true]) {
         },
       }),
     ).toBeOK();
-    await page.reload();
+    await reopenWorld(page);
     await openWillowArtwork(page, "floor");
     await stroke(page, 2, 3, 5, 3);
     await page.mouse.up();
@@ -6001,15 +6172,15 @@ test("retries a stale PNG import after another tab saves and preserves the artwo
   workspace,
 }) => {
   await openWorld(page, workspace);
-  const artworkUrl = new URL("./api/project/scenes/willow-bank/artwork", page.url()).href;
-  const importUrl = new URL("./api/artwork-assets/import", page.url()).href;
+  const artworkUrl = new URL("./api/project/scenes/willow-bank/artwork", projectURL(page)).href;
+  const importUrl = new URL("./api/artwork-assets/import", projectURL(page)).href;
   const layer = { id: "ground", name: "Ground", tiles: [] };
   await expect(
     await page.request.put(artworkUrl, {
       data: { baseRevision: (await snapshot(page)).revision, layers: [layer] },
     }),
   ).toBeOK();
-  await page.reload();
+  await reopenWorld(page);
   const before = await snapshot(page);
   const other = await context.newPage();
   await other.goto(page.url());
@@ -6081,7 +6252,7 @@ test("exports the last saved workbench scene to a Tiled ZIP and keeps the curren
 }) => {
   await openWorld(page, workspace);
   const sceneId = "willow-bank";
-  const endpoint = new URL(`./api/project/scenes/${sceneId}/`, page.url()).href;
+  const endpoint = new URL(`./api/project/scenes/${sceneId}/`, projectURL(page)).href;
   const blockout = {
     profile: "top-down",
     terrain: [{ kind: "blocked", x: 7, y: 5, width: 3, height: 2 }],
@@ -6092,7 +6263,7 @@ test("exports the last saved workbench scene to a Tiled ZIP and keeps the curren
       data: { baseRevision: (await snapshot(page)).revision, blockout },
     }),
   ).toBeOK();
-  await page.reload();
+  await reopenWorld(page);
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
   const artwork = page.getByRole("button", { name: "Artwork", exact: true });
   const saveArtwork = page.getByRole("button", { name: "Save artwork", exact: true });
@@ -6239,7 +6410,7 @@ test("samples and erases only the active artwork layer across undo, redo, and re
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openWorld(page, workspace);
-  const endpoint = new URL("./api/project/scenes/willow-bank/", page.url()).href;
+  const endpoint = new URL("./api/project/scenes/willow-bank/", projectURL(page)).href;
   const geometry = await page.request.put(`${endpoint}blockout`, {
     data: {
       baseRevision: (await snapshot(page)).revision,
@@ -6268,7 +6439,7 @@ test("samples and erases only the active artwork layer across undo, redo, and re
   ).toBeOK();
   const starting = await snapshot(page);
   const original = starting.project.scenes[0];
-  await page.reload();
+  await reopenWorld(page);
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
   await page.getByRole("button", { name: "Artwork", exact: true }).click();
   const canvas = page.getByLabel("Artwork canvas");
@@ -6349,7 +6520,7 @@ test("samples and erases only the active artwork layer across undo, redo, and re
   await saveArtwork.click();
   await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
 
-  await page.reload();
+  await reopenWorld(page);
   await openWillowArtwork(page, "wall");
   await expect.poll(rowPixels).toEqual(erasedPixels);
   const reopened = (await snapshot(page)).project.scenes[0];
@@ -6383,7 +6554,7 @@ test("moves selected tiles across their source and protects unrelated artwork on
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openWorld(page, workspace);
-  const endpoint = new URL("./api/project/scenes/willow-bank/", page.url()).href;
+  const endpoint = new URL("./api/project/scenes/willow-bank/", projectURL(page)).href;
   const geometry = await page.request.put(`${endpoint}blockout`, {
     data: {
       baseRevision: (await snapshot(page)).revision,
@@ -6409,7 +6580,7 @@ test("moves selected tiles across their source and protects unrelated artwork on
   ).toBeOK();
   const starting = await snapshot(page);
   const original = starting.project.scenes[0];
-  await page.reload();
+  await reopenWorld(page);
   await openWillowArtwork(page, "wall");
   await selectArtworkLayer(page, "details");
   const canvas = page.getByLabel("Artwork canvas");
@@ -6485,7 +6656,7 @@ test("moves selected tiles across their source and protects unrelated artwork on
   await saveArtwork.click();
   await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
 
-  await page.reload();
+  await reopenWorld(page);
   await openWillowArtwork(page, "wall");
   await expect.poll(readRow).toEqual(moved);
   const reopened = (await snapshot(page)).project.scenes[0];
@@ -6539,7 +6710,7 @@ test("raises and lowers the active artwork layer without changing its selection 
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openWorld(page, workspace);
-  const endpoint = new URL("./api/project/scenes/willow-bank/", page.url()).href;
+  const endpoint = new URL("./api/project/scenes/willow-bank/", projectURL(page)).href;
   const geometry = await page.request.put(`${endpoint}blockout`, {
     data: {
       baseRevision: (await snapshot(page)).revision,
@@ -6568,7 +6739,7 @@ test("raises and lowers the active artwork layer without changing its selection 
   const original = starting.project.scenes[0];
   expect(original.actors.length).toBeGreaterThan(0);
 
-  await page.reload();
+  await reopenWorld(page);
   await openWillowArtwork(page, "wall");
   const layer = activeArtworkLayer(page);
   const canvas = page.getByLabel("Artwork canvas");
@@ -6640,7 +6811,7 @@ test("raises and lowers the active artwork layer without changing its selection 
   await saveArtwork.click();
   await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
 
-  await page.reload();
+  await reopenWorld(page);
   await openWillowArtwork(page, "wall");
   expect(
     await artworkStack(page)
@@ -6669,7 +6840,7 @@ test("raises and lowers the active artwork layer without changing its selection 
 async function seedArtworkLayerControls(page, workspace, layers) {
   await openWorld(page, workspace);
   const starting = await snapshot(page);
-  const endpoint = new URL("./api/project/scenes/willow-bank/", page.url()).href;
+  const endpoint = new URL("./api/project/scenes/willow-bank/", projectURL(page)).href;
   const terrain = await page.request.put(`${endpoint}blockout`, {
     data: {
       baseRevision: starting.revision,
@@ -6686,7 +6857,7 @@ async function seedArtworkLayerControls(page, workspace, layers) {
       data: { baseRevision: (await terrain.json()).revision, layers },
     }),
   ).toBeOK();
-  await page.reload();
+  await reopenWorld(page);
   await openWillowArtwork(page, "wall");
   return snapshot(page);
 }
@@ -6797,7 +6968,7 @@ test("shows a saved hidden layer and undoes visibility without changing its artw
   await expect(
     page.getByLabel("World map canvas").getByRole("button", { name: "Willow Bank" }),
   ).toBeFocused();
-  await page.reload();
+  await reopenWorld(page);
   await openWillowArtwork(page, "wall");
   await expect(pick).toHaveAttribute("data-layer-id", decor.id);
   await expect(show).toBeEnabled();
@@ -6871,7 +7042,7 @@ test("deletes the selected artwork layer and restores its ID, tiles, and order i
   await redo.click();
   await saveArtwork.click();
   await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
-  await page.reload();
+  await reopenWorld(page);
   await openWillowArtwork(page, "wall");
   await expect(pick).toHaveAttribute("data-layer-id", ground.id);
   await expect(rows).toHaveCount(1);
@@ -6927,7 +7098,7 @@ test("saves undo of a deleted layer with a missing PNG without accepting new mis
 
   // The deleted layer only authorizes the saved cell, even if a request expands its region.
   const rejected = await page.request.put(
-    new URL("./api/project/scenes/willow-bank/artwork", page.url()).href,
+    new URL("./api/project/scenes/willow-bank/artwork", projectURL(page)).href,
     {
       data: {
         baseRevision: deleted.revision,
@@ -6945,7 +7116,7 @@ test("saves undo of a deleted layer with a missing PNG without accepting new mis
   await expect(artworkLayerRow(page, decor.id)).toHaveAttribute("data-hidden", "true");
   await saveArtwork.click();
   await expect(savedStatus).toBeVisible();
-  await page.reload();
+  await reopenWorld(page);
   await openWillowArtwork(page, "wall");
   await expect(artworkLayerRow(page, decor.id)).toHaveAttribute("data-hidden", "true");
   expect((await snapshot(page)).project.scenes).toEqual(starting.project.scenes);
@@ -6998,7 +7169,7 @@ test("rejects new cells for a removed tile and retains the existing references",
   const path = join(tiles, "mosaic.png");
   await cp(fileURLToPath(new URL("../../web/static/starter/floor.png", import.meta.url)), path);
 
-  const endpoint = new URL("./api/project/scenes/willow-bank/artwork", page.url()).href;
+  const endpoint = new URL("./api/project/scenes/willow-bank/artwork", projectURL(page)).href;
   const oldTile = { tile: "tile:mosaic.png", x: 2, y: 3, width: 1, height: 1 };
   const layer = { id: "ground", name: "Ground", tiles: [oldTile] };
   await expect(
@@ -7007,7 +7178,7 @@ test("rejects new cells for a removed tile and retains the existing references",
     }),
   ).toBeOK();
   const before = await snapshot(page);
-  await page.reload();
+  await reopenWorld(page);
   await openWillowArtwork(page, oldTile.tile);
   await rm(path);
 
@@ -7044,7 +7215,7 @@ for (const originalArrivesFirst of [false, true]) {
     const source = fileURLToPath(new URL("../../web/static/starter/floor.png", import.meta.url));
     await cp(source, path);
 
-    const endpoint = new URL("./api/project/scenes/willow-bank/artwork", page.url()).href;
+    const endpoint = new URL("./api/project/scenes/willow-bank/artwork", projectURL(page)).href;
     const layer = { id: "ground", name: "Ground", tiles: [] };
     await expect(
       await page.request.put(endpoint, {
@@ -7052,7 +7223,7 @@ for (const originalArrivesFirst of [false, true]) {
       }),
     ).toBeOK();
     const before = await snapshot(page);
-    await page.reload();
+    await reopenWorld(page);
     await openWillowArtwork(page, "tile:mosaic.png");
     await stroke(page, 3, 3, 5, 3);
     await page.mouse.up();
@@ -7128,14 +7299,14 @@ test("shows saved and draft artwork separately after a conflict without writing 
 }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   await openWorld(page, workspace);
-  const endpoint = new URL("./api/project/scenes/willow-bank/artwork", page.url()).href;
+  const endpoint = new URL("./api/project/scenes/willow-bank/artwork", projectURL(page)).href;
   const layer = { id: "ground", name: "Ground", tiles: [] };
   await expect(
     await page.request.put(endpoint, {
       data: { baseRevision: (await snapshot(page)).revision, layers: [layer] },
     }),
   ).toBeOK();
-  await page.reload();
+  await reopenWorld(page);
   const other = await context.newPage();
   await other.goto(page.url());
 
@@ -7175,7 +7346,7 @@ test("isolates a conflicted lower artwork layer in both previews under an opaque
 }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   await openWorld(page, workspace);
-  const endpoint = new URL("./api/project/scenes/willow-bank/artwork", page.url()).href;
+  const endpoint = new URL("./api/project/scenes/willow-bank/artwork", projectURL(page)).href;
   const layer = { id: "ground", name: "Ground", tiles: [] };
   const cover = {
     id: "cover",
@@ -7201,7 +7372,7 @@ test("isolates a conflicted lower artwork layer in both previews under an opaque
   });
   expect(opaque).toBe(true);
 
-  await page.reload();
+  await reopenWorld(page);
   const other = await context.newPage();
   await other.goto(page.url());
   for (const [tab, tile] of [
@@ -7251,7 +7422,7 @@ test("keeps artwork comparison inside the scene pane at 1024 px with duplicate l
 }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   await openWorld(page, workspace);
-  const endpoint = new URL("./api/project/scenes/willow-bank/artwork", page.url()).href;
+  const endpoint = new URL("./api/project/scenes/willow-bank/artwork", projectURL(page)).href;
   const ground = "layer-2b159fc9-65a4-45f4-bbe7-9a59daa03d6b";
   const upper = "layer-2d80daca-5912-4df2-babf-d3c6778cd733";
   const layers = [ground, upper].map((id) => ({ id, name: "Artwork", tiles: [] }));
@@ -7261,7 +7432,7 @@ test("keeps artwork comparison inside the scene pane at 1024 px with duplicate l
     }),
   ).toBeOK();
 
-  await page.reload();
+  await reopenWorld(page);
   const other = await context.newPage();
   await other.goto(page.url());
   for (const [tab, tile] of [

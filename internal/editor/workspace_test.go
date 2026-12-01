@@ -99,7 +99,10 @@ func TestWorkbenchEntryRoutes(t *testing.T) {
 	handler := New(nil, fstest.MapFS{
 		"index.html": &fstest.MapFile{Data: []byte("<title>Cartquilt editor</title>")},
 	})
-	for _, path := range []string{"/", "/projects/reopen-from-picker/"} {
+	for _, path := range []string{
+		"/", "/projects/reopen-from-picker/", "/scenes/startup-room/",
+		"/projects/reopen-from-picker/scenes/saved-room/",
+	} {
 		out := httptest.NewRecorder()
 		handler.ServeHTTP(out, httptest.NewRequest("GET", path, nil))
 		if out.Code != http.StatusOK || !strings.Contains(out.Body.String(), "Cartquilt editor") {
