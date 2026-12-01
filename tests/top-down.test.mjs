@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { startTopDown, ticksPerSecond } from "../.local/test-js/top-down.js";
+import {
+  captureTopDownPlaytest,
+  startTopDownPlaytest,
+} from "../.local/test-js/top-down-playtest.js";
 import { terrainKinds } from "../.local/test-js/blockout-model.js";
 
 function room() {
@@ -123,4 +127,123 @@ test("top-down collision overrides take precedence over terrain and actor footpr
 
   scene.blockout.elements[0].x = 5;
   assert.throws(() => startTopDown(scene), /blocked tile/);
+});
+
+test("connected top-down play enters an exit after collision and uses the linked entrance", () => {
+  const source = {
+    ...room(),
+    id: "sluice-walk",
+    entrances: [],
+    exits: [
+      {
+        id: "exit-b",
+        name: "Exit B",
+        x: 3,
+        y: 1,
+        width: 1,
+        height: 1,
+        destination: { sceneId: "pump-house", entranceId: "entrance-a" },
+      },
+    ],
+  };
+  const target = {
+    ...room(),
+    id: "pump-house",
+    name: "Pump House",
+    entrances: [
+      { id: "spare", name: "Spare", x: 1, y: 1 },
+      { id: "entrance-a", name: "Entrance A", x: 4, y: 2 },
+    ],
+    exits: [],
+  };
+  const snapshot = { scene: source, scenes: [source, target] };
+  const blocked = startTopDownPlaytest(snapshot);
+  steps(blocked, "right", 40);
+  assert.equal(blocked.scene, source);
+  assert.deepEqual(blocked.player, { x: 16, y: 8 });
+
+  source.blockout.collisionOverrides = [{ kind: "open", x: 3, y: 1, width: 1, height: 1 }];
+  const run = startTopDownPlaytest(snapshot);
+  steps(run, "right", 11);
+  assert.equal(run.scene, source);
+  assert.deepEqual(run.step("right"), {
+    kind: "arrival",
+    message: "Exit B → Pump House · Entrance A",
+  });
+  assert.equal(run.scene, target);
+  assert.deepEqual(run.player, { x: 32, y: 16 });
+  run.restart();
+  assert.equal(run.scene, source);
+  assert.deepEqual(run.player, { x: 8, y: 8 });
+});
+
+test("a playtest snapshot reads reachable rooms once and isolates their drafts", () => {
+  const source = { ...room(), id: "sluice-walk" };
+  const pump = { ...room(), id: "pump-house" };
+  const spillway = { ...room(), id: "spillway" };
+  const island = { ...room(), id: "island" };
+  const exitTo = (scene) => ({ destination: { sceneId: scene.id } });
+  source.exits = [exitTo(pump)];
+  pump.exits = [exitTo(spillway), exitTo(source)];
+  spillway.exits = [exitTo(pump)];
+  island.exits = [exitTo(source)];
+  const rooms = new Map([source, pump, spillway, island].map((scene) => [scene.id, scene]));
+  const reads = [];
+  const snapshot = captureTopDownPlaytest(source, (id) => {
+    reads.push(id);
+    return rooms.get(id);
+  });
+
+  assert.deepEqual(reads, ["pump-house", "spillway"]);
+  assert.deepEqual(
+    snapshot.scenes.map(({ id }) => id),
+    ["sluice-walk", "pump-house", "spillway"],
+  );
+  assert.equal(snapshot.scene, snapshot.scenes[0]);
+  spillway.blockout.terrain[0].x = 4;
+  assert.equal(snapshot.scenes[2].blockout.terrain[0].x, 3);
+  snapshot.scene.blockout.elements[0].x = 0;
+  assert.equal(source.blockout.elements[0].x, 1);
+});
+
+test("a top-down snapshot retains a platformer destination without following its exits", () => {
+  const exitTo = (sceneId) => ({
+    id: "exit-b",
+    name: "Exit B",
+    x: 2,
+    y: 1,
+    width: 1,
+    height: 1,
+    destination: { sceneId, entranceId: "entrance-a" },
+  });
+  const source = { ...room(), id: "sluice-walk", entrances: [], exits: [exitTo("forest")] };
+  const entrance = { id: "entrance-a", name: "Entrance A", x: 1, y: 1 };
+  const forest = {
+    ...room(),
+    id: "forest",
+    name: "Forest",
+    entrances: [entrance],
+    exits: [exitTo("spillway")],
+  };
+  forest.blockout.profile = "platformer";
+  const spillway = { ...room(), id: "spillway", entrances: [entrance], exits: [] };
+  const rooms = new Map([forest, spillway].map((scene) => [scene.id, scene]));
+  const reads = [];
+  const snapshot = captureTopDownPlaytest(source, (id) => {
+    reads.push(id);
+    return rooms.get(id);
+  });
+
+  assert.deepEqual(reads, ["forest"]);
+  assert.deepEqual(
+    snapshot.scenes.map(({ id }) => id),
+    ["sluice-walk", "forest"],
+  );
+  const run = startTopDownPlaytest(snapshot);
+  steps(run, "right", 3);
+  assert.deepEqual(run.step("right"), {
+    kind: "blocked",
+    message: "Exit B leads to Forest, which needs Top-down movement for this playtest.",
+  });
+  assert.equal(run.scene, snapshot.scene);
 });

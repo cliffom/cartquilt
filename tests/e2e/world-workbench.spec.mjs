@@ -8121,3 +8121,193 @@ test("offers Blockout recovery when a top-down scene lacks a spawn", async ({
   await expect(page.getByText("Markers and guides", { exact: true })).toBeVisible();
   expect(await snapshot(page)).toEqual(before);
 });
+
+test("walks through Sluice Walk Exit B and arrives at Pump House Entrance A", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await openWorld(page, workspace, undefined, "lockkeepers-crossing");
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const sidebar = page.locator(".world-sidebar");
+  const select = (name) => sidebar.getByRole("button", { name, exact: true }).click();
+  const addEntrance = page.getByRole("dialog", { name: "Add entrance", exact: true });
+
+  await sidebar.getByRole("button", { name: "New scene", exact: true }).click();
+  const create = page.getByRole("dialog", { name: "New scene", exact: true });
+  await create.getByLabel("Scene name").fill("Pump House");
+  await create.getByLabel("Width (tiles)").fill("16");
+  await create.getByLabel("Height (tiles)").fill("12");
+  await save(create);
+  for (const [name, x, y] of [
+    ["Spare entrance", "2", "2"],
+    ["Entrance A", "4", "5"],
+  ]) {
+    await button("Add entrance").click();
+    await addEntrance.getByLabel("Name", { exact: true }).fill(name);
+    await addEntrance.getByLabel("X (tiles)").fill(x);
+    await addEntrance.getByLabel("Y (tiles)").fill(y);
+    await save(addEntrance, "Add entrance");
+  }
+  await select("Sluice Walk");
+  await button("Add exit").click();
+  const addExit = page.getByRole("dialog", { name: "Add exit", exact: true });
+  await addExit.getByLabel("Name", { exact: true }).fill("Exit B");
+  await addExit.getByLabel("X (tiles)").fill("5");
+  await addExit.getByLabel("Y (tiles)").fill("8");
+  await addExit
+    .getByLabel("Destination entrance")
+    .selectOption({ label: "Pump House · Entrance A" });
+  await save(addExit, "Create exit");
+  const before = await snapshot(page);
+  const pump = before.project.scenes.find(({ name }) => name === "Pump House");
+
+  await select("Pump House");
+  await button("Open scene").click();
+  const entranceTile = await tilePoint(page, 4, 5, pump.width);
+  await page.mouse.click(entranceTile.x, entranceTile.y);
+  await expect(button("Save blockout")).toBeEnabled();
+  await switchScene(page, "Sluice Walk");
+  await expect(sceneCommands(page).getByRole("heading", { name: "Sluice Walk" })).toBeVisible();
+  const editorURL = page.url();
+  const play = sceneCommands(page).getByRole("button", { name: "Play", exact: true });
+  const sluice = page.getByRole("dialog", { name: "Playtest Sluice Walk" });
+  const pumpHouse = page.getByRole("dialog", { name: "Playtest Pump House" });
+  const returnToEditor = () => button("Return to editor").click();
+  await play.click();
+  await expect(sluice.locator(".scene-marker-exit")).toHaveCount(1);
+  await page.keyboard.down("ArrowRight");
+  await expect(sluice.getByRole("status")).toHaveText(
+    "Cannot enter Pump House. Entrance A is on a blocked tile.",
+  );
+  await page.keyboard.up("ArrowRight");
+  await returnToEditor();
+  expect(await snapshot(page)).toEqual(before);
+
+  await switchScene(page, "Pump House");
+  await sceneCommands(page).getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(button("Save blockout")).toBeDisabled();
+  await switchScene(page, "Sluice Walk");
+  await play.press("Enter");
+
+  const arrive = async () => {
+    await page.keyboard.down("ArrowRight");
+    await expect(pumpHouse.getByRole("status")).toHaveText("Exit B → Pump House · Entrance A");
+    const player = pumpHouse.getByRole("img", { name: "Player" });
+    await expect(player).toHaveCSS("--player-x", "32");
+    await expect(player).toHaveCSS("--player-y", "40");
+    await expect(pumpHouse.locator(".scene-playtest-room")).toHaveCSS("width", "384px");
+    await expect(pumpHouse.locator(".scene-marker-entrance")).toHaveCount(2);
+    await expect(pumpHouse.locator(".scene-marker-exit")).toHaveCount(0);
+    await expect(pumpHouse.getByRole("region", { name: "Playtest view" })).toBeFocused();
+    await page.keyboard.up("ArrowRight");
+  };
+  await arrive();
+  await page.keyboard.press("ArrowDown");
+  await expect
+    .poll(() =>
+      pumpHouse
+        .getByRole("img", { name: "Player" })
+        .evaluate((node) => Number(node.style.getPropertyValue("--player-y"))),
+    )
+    .toBeGreaterThan(40);
+  await pumpHouse.getByRole("button", { name: "Restart" }).click();
+  await expect(sluice.getByRole("img", { name: "Player" })).toHaveCSS("--player-x", "16");
+  await expect(sluice.getByRole("img", { name: "Player" })).toHaveCSS("--player-y", "64");
+  await expect(sluice.getByRole("status")).toBeEmpty();
+  await arrive();
+  await returnToEditor();
+  await expect(pumpHouse).toBeHidden();
+  await expect(play).toBeFocused();
+  await expect(page).toHaveURL(editorURL);
+  await expect(button("Blockout")).toHaveAttribute("aria-pressed", "true");
+  expect(await snapshot(page)).toEqual(before);
+});
+
+test("follows a chained playtest route using the final room's unsaved collision edit", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(
+    page,
+    workspace,
+    ({ scenes }) => {
+      const exit = (x, y, sceneId) => ({
+        id: "exit-b",
+        name: "Exit B",
+        x,
+        y,
+        width: 1,
+        height: 1,
+        destination: { sceneId, entranceId: "entrance-a" },
+      });
+      scenes[0].exits = [exit(5, 8, "pump-house")];
+      scenes.push(
+        {
+          id: "pump-house",
+          name: "Pump House",
+          width: 16,
+          height: 12,
+          world: { x: 30, y: -98 },
+          art: "",
+          actors: [],
+          entrances: [{ id: "entrance-a", name: "Entrance A", x: 1, y: 2 }],
+          exits: [exit(3, 2, "spillway")],
+        },
+        {
+          id: "spillway",
+          name: "Spillway",
+          width: 16,
+          height: 12,
+          world: { x: 220, y: -98 },
+          art: "",
+          actors: [],
+          entrances: [{ id: "entrance-a", name: "Entrance A", x: 2, y: 3 }],
+          blockout: {
+            profile: "top-down",
+            terrain: [{ kind: "blocked", x: 2, y: 3, width: 1, height: 1 }],
+          },
+        },
+      );
+    },
+    "lockkeepers-crossing",
+  );
+
+  const saved = await snapshot(page);
+  await page
+    .locator(".world-sidebar")
+    .getByRole("button", { name: "Spillway", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  await page.getByLabel("Brush action", { exact: true }).selectOption({ label: "Force open" });
+  const entrance = await tilePoint(page, 2, 3, 16);
+  await page.mouse.click(entrance.x, entrance.y);
+  const saveBlockout = sceneCommands(page).getByRole("button", { name: "Save blockout" });
+  await expect(saveBlockout).toBeEnabled();
+
+  await switchScene(page, "Sluice Walk");
+  const editorURL = page.url();
+  const play = sceneCommands(page).getByRole("button", { name: "Play", exact: true });
+  await play.press("Enter");
+  for (const [name, x, y] of [
+    ["Pump House", "8", "16"],
+    ["Spillway", "16", "24"],
+  ]) {
+    await page.keyboard.down("ArrowRight");
+    const dialog = page.getByRole("dialog", { name: `Playtest ${name}` });
+    await expect(dialog.getByRole("status")).toHaveText(`Exit B → ${name} · Entrance A`);
+    const player = dialog.getByRole("img", { name: "Player" });
+    await expect(player).toHaveCSS("--player-x", x);
+    await expect(player).toHaveCSS("--player-y", y);
+    await page.keyboard.up("ArrowRight");
+  }
+
+  await page.getByRole("button", { name: "Return to editor", exact: true }).click();
+  await expect(page).toHaveURL(editorURL);
+  await expect(play).toBeFocused();
+  await switchScene(page, "Spillway");
+  await expect(saveBlockout).toBeEnabled();
+  await sceneCommands(page).getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(saveBlockout).toBeDisabled();
+  expect(await snapshot(page)).toEqual(saved);
+});

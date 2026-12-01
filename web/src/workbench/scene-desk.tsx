@@ -42,6 +42,7 @@ import type { TileArea } from "../grid-geometry.js";
 import type { HistoryDirection, Point, Scene, SceneLayer, Workspace } from "../model.js";
 import { pixelsPerTile } from "../project-constants.js";
 import { downloadTiledScene } from "../tiled-export.js";
+import { captureTopDownPlaytest, type TopDownPlaytestSnapshot } from "../top-down-playtest.js";
 import { ArtworkLayers, ArtworkTiles, ProjectSprites } from "./artwork-inspector.js";
 import { ArtworkImport } from "./artwork-import.js";
 import { BlockoutElements } from "./blockout-elements.js";
@@ -182,7 +183,7 @@ export function SceneDesk({
     [project, sceneId],
   );
   const playButton = useRef<HTMLButtonElement>(null);
-  const [playScene, setPlayScene] = useState<Scene>();
+  const [playSnapshot, setPlaySnapshot] = useState<TopDownPlaytestSnapshot>();
   const [terrain, setTerrain] = useState<TerrainKind>("blocked");
   const [erase, setErase] = useState(false);
   const [overrideBrush, setOverrideBrush] = useState<CollisionOverrideBrush>();
@@ -257,11 +258,11 @@ export function SceneDesk({
 
   function startPlaytest() {
     if (!editingAvailable || saving || inFlight.current || activeStroke.current) return;
-    setPlayScene(structuredClone(doc.scene));
+    setPlaySnapshot(captureTopDownPlaytest(doc.scene, (id) => workspace.documentFor(id).scene));
   }
 
   function finishPlaytest(openBlockout = false) {
-    setPlayScene(undefined);
+    setPlaySnapshot(undefined);
     if (openBlockout) setTarget("blockout");
     playButton.current?.focus({ preventScroll: true });
   }
@@ -772,9 +773,9 @@ export function SceneDesk({
           </button>
         </div>
       </div>
-      {playScene && (
+      {playSnapshot && (
         <ScenePlaytest
-          scene={playScene}
+          snapshot={playSnapshot}
           editingAvailable={editingAvailable}
           close={finishPlaytest}
           canOpenBlockout={target !== "blockout"}

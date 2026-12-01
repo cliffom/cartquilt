@@ -1,8 +1,8 @@
 import { el, positionTileArea } from "./dom.js";
 import { tileArea } from "./grid-geometry.js";
-import type { Project, Scene } from "./model.js";
+import type { Scene } from "./model.js";
 
-export function sceneConnections(project: Project) {
+export function sceneConnections(project: { scenes: readonly Scene[] }) {
   const scenes = new Map(project.scenes.map((scene) => [scene.id, scene]));
   return project.scenes.flatMap((source) =>
     source.exits.flatMap((exit) => {
