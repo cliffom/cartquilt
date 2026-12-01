@@ -931,13 +931,27 @@ test("only middle-drag pans and a card drop saves its position without a dialog"
   const zoom = await plane.evaluate(
     (element) => new DOMMatrix(getComputedStyle(element).transform).a,
   );
-  await dragCard(page, willow);
+  const original = before.project.scenes[0].world;
+  const expected = {
+    x: original.x + Math.round(48 / zoom),
+    y: original.y + Math.round(24 / zoom),
+  };
+  const coordinates = mapPosition(page);
+  await expect(coordinates).toHaveText(`${original.x}, ${original.y}`);
+  await beginCardDrag(page, willow);
+  await expect(coordinates).toHaveText(`${expected.x}, ${expected.y}`);
+  expect(await snapshot(page)).toEqual(before);
+  await page.keyboard.press("Escape");
+  await expect(coordinates).toHaveText(`${original.x}, ${original.y}`);
+  await page.mouse.up();
+  expect(await snapshot(page)).toEqual(before);
+
+  await beginCardDrag(page, willow);
+  await expect(coordinates).toHaveText(`${expected.x}, ${expected.y}`);
+  await page.mouse.up();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByRole("status").filter({ hasText: "Scene position saved" })).toBeVisible();
-  const expected = {
-    x: before.project.scenes[0].world.x + Math.round(48 / zoom),
-    y: before.project.scenes[0].world.y + Math.round(24 / zoom),
-  };
+  await expect(coordinates).toHaveText(`${expected.x}, ${expected.y}`);
   const after = await snapshot(page);
   expect(after.project.scenes).toEqual([
     { ...before.project.scenes[0], world: expected },
@@ -948,14 +962,22 @@ test("only middle-drag pans and a card drop saves its position without a dialog"
   await expect(willow).toHaveCSS("top", `${expected.y}px`);
 });
 
+function mapPosition(page) {
+  return page.locator(".world-scene-meta div").filter({ hasText: "Map position" }).locator("dd");
+}
+
 async function dragCard(page, card) {
+  await beginCardDrag(page, card);
+  await page.mouse.up();
+}
+
+async function beginCardDrag(page, card) {
   const position = await card.boundingBox();
   const x = position.x + position.width / 2;
   const y = position.y + position.height / 2;
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x + 48, y + 24, { steps: 4 });
-  await page.mouse.up();
 }
 
 test("a rejected card drop returns to the saved position and can be retried", async ({
@@ -975,6 +997,9 @@ test("a rejected card drop returns to the saved position and can be retried", as
   );
   await expect(card).toHaveCSS("left", `${before.project.scenes[0].world.x}px`);
   await expect(card).toHaveCSS("top", `${before.project.scenes[0].world.y}px`);
+  await expect(mapPosition(page)).toHaveText(
+    `${before.project.scenes[0].world.x}, ${before.project.scenes[0].world.y}`,
+  );
   expect(await snapshot(page)).toEqual(before);
   await dragCard(page, card);
   await expect(page.getByRole("status").filter({ hasText: "Scene position saved" })).toBeVisible();

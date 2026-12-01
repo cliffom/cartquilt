@@ -29,6 +29,7 @@ export function WorldWorkbench() {
   const [revealScene, setRevealScene] = useState<string>();
   const [status, setStatus] = useState("");
   const [savingScene, setSavingScene] = useState(false);
+  const [dragPreview, setDragPreview] = useState<{ id: string; point: Point }>();
   const [pendingMove, setPendingMove] = useState<{ id: string; point: Point }>();
   const [moveError, setMoveError] = useState("");
   const busy = savingScene || !!pendingMove;
@@ -166,6 +167,12 @@ export function WorldWorkbench() {
   function editCurrent(kind: EditTarget["kind"], objectId?: string) {
     if (scene) edit({ kind, sceneId: scene.id, objectId });
   }
+  function positionFor(workspace: Workspace, id: string) {
+    if (dragPreview?.id === id) return dragPreview.point;
+    if (pendingMove?.id === id) return pendingMove.point;
+    return workspace.positionFor(id);
+  }
+  const scenePosition = w && scene && positionFor(w, scene.id);
   const inScene = w?.desk === "scene";
   const exitAvailable = scenes.some((other) => other.id !== scene?.id && other.entrances.length);
   const connections = w ? sceneConnections(w.snapshot.project) : [];
@@ -235,7 +242,9 @@ export function WorldWorkbench() {
                   select={select}
                   revealScene={revealScene}
                   onRevealed={() => setRevealScene(undefined)}
-                  pendingMove={pendingMove}
+                  savingPosition={!!pendingMove}
+                  positionFor={(id) => positionFor(w, id)}
+                  previewMove={setDragPreview}
                   move={moveScene}
                 />
               </div>
@@ -336,7 +345,7 @@ export function WorldWorkbench() {
                         <div>
                           <dt>Map position</dt>
                           <dd>
-                            {scene.world.x}, {scene.world.y}
+                            {scenePosition?.x}, {scenePosition?.y}
                           </dd>
                         </div>
                       </dl>

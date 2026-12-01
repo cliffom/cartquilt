@@ -89,7 +89,9 @@ export function WorldMap({
   revealScene,
   onRevealed,
   open,
-  pendingMove,
+  savingPosition,
+  positionFor,
+  previewMove,
   move,
 }: {
   w: Workspace;
@@ -97,13 +99,14 @@ export function WorldMap({
   revealScene?: string;
   onRevealed: () => void;
   open: (id: string) => void;
-  pendingMove?: { id: string; point: Point };
+  savingPosition: boolean;
+  positionFor: (id: string) => Point;
+  previewMove: (preview?: { id: string; point: Point }) => void;
   move: (scene: string, point: Point) => void;
 }) {
   const map = useRef<HTMLFieldSetElement>(null);
   const drag = useRef<Drag | undefined>(undefined);
   const [panning, setPanning] = useState(false);
-  const [ghost, setGhost] = useState<{ id: string; point: Point }>();
   const [, redraw] = useState(0);
   const { scenes } = w.snapshot.project;
   const camera = w.camera;
@@ -152,10 +155,6 @@ export function WorldMap({
     camera.zoom = scale;
     redraw((n) => n + 1);
   }
-  function point(id: string) {
-    if (ghost?.id === id) return ghost.point;
-    return pendingMove?.id === id ? pendingMove.point : w.positionFor(id);
-  }
   function moved(e: PointerEvent<HTMLFieldSetElement>, g: Drag) {
     const dx = e.clientX - g.start.x,
       dy = e.clientY - g.start.y;
@@ -169,7 +168,7 @@ export function WorldMap({
   function end() {
     drag.current = undefined;
     setPanning(false);
-    setGhost(undefined);
+    previewMove();
   }
   return (
     <div className="world-map-pane">
@@ -226,7 +225,7 @@ export function WorldMap({
               ? (e.target as Element).closest<HTMLButtonElement>("[data-scene]")
               : null;
           const id = card?.dataset.scene;
-          if (e.button === 0 && (!id || pendingMove)) return;
+          if (e.button === 0 && (!id || savingPosition)) return;
           if (id) select(id);
           else setPanning(true);
           drag.current = {
@@ -246,7 +245,7 @@ export function WorldMap({
             return;
           }
           const p = moved(e, g);
-          if (g.scene) setGhost({ id: g.scene, point: p });
+          if (g.scene) previewMove({ id: g.scene, point: p });
           else {
             Object.assign(camera, p);
             redraw((n) => n + 1);
@@ -271,8 +270,8 @@ export function WorldMap({
           style={{ transform: `translate(${camera.x}px,${camera.y}px) scale(${camera.zoom})` }}
         >
           {sceneConnections(w.snapshot.project).map((link) => {
-            const from = point(link.source.id),
-              to = point(link.target.id),
+            const from = positionFor(link.source.id),
+              to = positionFor(link.target.id),
               dx = to.x - from.x,
               dy = to.y - from.y;
             return (
@@ -291,7 +290,7 @@ export function WorldMap({
             );
           })}
           {scenes.map((scene) => {
-            const p = point(scene.id);
+            const p = positionFor(scene.id);
             return (
               <button
                 type="button"
