@@ -347,7 +347,7 @@ test("creates a destination and follows the first World connection", async ({
   await expect(card("Sluice Walk")).toHaveAttribute("aria-pressed", "true");
   await expect(button("Add exit")).toBeEnabled();
   await pumpHouse.click();
-  await expect(button("Add entrance in Sluice Walk")).toBeVisible();
+  await expect(button("Set up return to Sluice Walk…")).toBeVisible();
   await page.reload();
   await card("Sluice Walk").click();
   await expect(map.locator(".map-line")).toHaveCount(1);
@@ -371,6 +371,111 @@ test("creates a destination and follows the first World connection", async ({
     height: 1,
     destination: { sceneId: pump.id, entranceId: southDoor.id },
   });
+});
+
+test("inspects the same saved one-way route from either room", async ({ page, workspace }) => {
+  await openWorld(page, workspace, undefined, "lockkeepers-crossing");
+  const sidebar = page.locator(".world-sidebar");
+  const inspector = page.getByRole("complementary", { name: "World inspector" });
+  const entrances = inspector.getByRole("region", { name: "Entrances", exact: true });
+  const exits = inspector.getByRole("region", { name: "Exits", exact: true });
+  const addEntrance = page.getByRole("dialog", { name: "Add entrance", exact: true });
+  const addExit = page.getByRole("dialog", { name: "Add exit", exact: true });
+  const select = (name) => sidebar.getByRole("button", { name, exact: true }).click();
+  const returnAction = exits.getByRole("button", { name: "Set up return to Sluice Walk…" });
+
+  await sidebar.getByRole("button", { name: "New scene", exact: true }).click();
+  const create = page.getByRole("dialog", { name: "New scene", exact: true });
+  await create.getByLabel("Scene name").fill("Pump House");
+  await save(create);
+  for (const [name, y] of [
+    ["Entrance A", "14"],
+    ["Spare entrance", "15"],
+  ]) {
+    await entrances.getByRole("button", { name: "Add entrance", exact: true }).click();
+    await addEntrance.getByLabel("Name", { exact: true }).fill(name);
+    await addEntrance.getByLabel("Y (tiles)").fill(y);
+    await save(addEntrance, "Add entrance");
+  }
+  await expect(returnAction).toHaveCount(0);
+  await expect(exits.getByRole("button", { name: "Add entrance in Sluice Walk" })).toBeVisible();
+
+  async function createExit(name, x) {
+    await exits.getByRole("button", { name: "Add exit", exact: true }).click();
+    await addExit.getByLabel("Name", { exact: true }).fill(name);
+    await addExit.getByLabel("X (tiles)").fill(x);
+    await addExit
+      .getByLabel("Destination entrance")
+      .selectOption({ label: "Pump House · Entrance A" });
+    await save(addExit, "Create exit");
+  }
+
+  await select("Sluice Walk");
+  await createExit("Exit B", "3");
+  await page.reload();
+  await select("Sluice Walk");
+  const line = page.getByLabel("World map canvas").locator(".map-line");
+  await expect(line).toHaveCount(1);
+  await expect(line).toHaveAttribute("title", "Sluice Walk · Exit B → Pump House · Entrance A");
+  const lineStyle = await line.getAttribute("style");
+  const outgoing = exits.locator(".world-exit");
+  const exitB = outgoing.getByRole("button", { name: "Exit B", exact: true });
+  await expect(exitB).toBeVisible();
+  const follow = outgoing.getByRole("button", { name: "Go to Pump House · Entrance A" });
+  await expect(follow).toHaveText("Pump House · Entrance A");
+  expect((await follow.boundingBox()).y).toBeCloseTo((await exitB.boundingBox()).y);
+  const saved = await snapshot(page);
+  await follow.click();
+  await expect(inspector.getByRole("heading", { name: "Pump House", exact: true })).toBeVisible();
+  const arrival = entrances.locator(".world-entrance").filter({ hasText: "Entrance A" });
+  const spare = entrances.locator(".world-entrance").filter({ hasText: "Spare entrance" });
+  await expect(arrival.getByRole("button", { name: "Entrance A (0, 14)" })).toBeVisible();
+  const traceSource = arrival.getByRole("button", { name: "From Sluice Walk · Exit B" });
+  await expect(traceSource).toBeVisible();
+  await expect(spare.getByRole("list")).toHaveCount(0);
+  await expect(line).toHaveAttribute("style", lineStyle);
+  await traceSource.click();
+  await expect(inspector.getByRole("heading", { name: "Sluice Walk", exact: true })).toBeVisible();
+  await expect(line).toHaveAttribute("style", lineStyle);
+  await follow.click();
+
+  await returnAction.click();
+  const returnEntrance = page.getByRole("dialog", { name: "Add entrance in Sluice Walk" });
+  await expect(returnEntrance).toHaveAccessibleDescription("From Pump House");
+  await returnEntrance.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(returnAction).toBeFocused();
+  expect(await snapshot(page)).toEqual(saved);
+  await expect(line).toHaveCount(1);
+
+  // A second incoming exit appears under the same saved entrance only.
+  await select("Sluice Walk");
+  await createExit("Exit C", "4");
+  await select("Pump House");
+  await expect(arrival.getByRole("listitem")).toHaveText([
+    "From Sluice Walk · Exit B",
+    "From Sluice Walk · Exit C",
+  ]);
+  await expect(spare.getByRole("list")).toHaveCount(0);
+  await expect(returnAction).toHaveCount(1);
+
+  await select("Sluice Walk");
+  await entrances.getByRole("button", { name: "Add entrance", exact: true }).click();
+  await addEntrance.getByLabel("Name", { exact: true }).fill("Return dock");
+  await save(addEntrance, "Add entrance");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await select("Pump House");
+  expect(
+    await inspector.evaluate((panel) => panel.scrollWidth - panel.clientWidth),
+  ).toBeLessThanOrEqual(1);
+  const beforeReturn = await snapshot(page);
+  await returnAction.press("Enter");
+  await expect(addExit).toHaveAccessibleDescription("From Pump House");
+  await expect(addExit.getByLabel("Destination entrance").locator("option:checked")).toHaveText(
+    "Sluice Walk · Return dock",
+  );
+  await addExit.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(returnAction).toBeFocused();
+  expect(await snapshot(page)).toEqual(beforeReturn);
 });
 
 async function clickConnectionTile(grid, x, y) {

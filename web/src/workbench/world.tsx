@@ -250,10 +250,17 @@ export function WorldWorkbench() {
     destinationSetup?.sceneId === scene?.id
       ? scenes.find(({ id }) => id === destinationSetup?.sourceId)
       : undefined;
-  const needsEntrance = destinations.filter(
-    (other) => other.id !== connectionSource?.id && !other.entrances.length,
-  );
   const connections = w ? sceneConnections(w.snapshot.project) : [];
+  const incoming = connections.filter((link) => link.target.id === scene?.id);
+  const returnRooms = new Map(incoming.map((link) => [link.source.id, link.source]));
+  const needsEntrance = destinations.filter(
+    (other) =>
+      other.id !== connectionSource?.id && !returnRooms.has(other.id) && !other.entrances.length,
+  );
+  function reveal(id: string) {
+    select(id);
+    setRevealScene({ id });
+  }
   const workspaceClass = w
     ? inScene
       ? " project-workspace scene-workspace"
@@ -520,19 +527,34 @@ export function WorldWorkbench() {
                             </button>
                           </>
                         )}
-                        {scene.entrances.map((p) => (
-                          <button
-                            className="world-list-item"
-                            type="button"
-                            key={p.id}
-                            onClick={() => editCurrent("entrance", p.id)}
-                          >
-                            <span>{p.name}</span>
-                            <small>
-                              ({p.x}, {p.y})
-                            </small>
-                          </button>
-                        ))}
+                        {scene.entrances.map((p) => {
+                          const arrivals = incoming.filter((link) => link.entrance.id === p.id);
+                          return (
+                            <div className="world-entrance" key={p.id}>
+                              <button
+                                className="world-list-item"
+                                type="button"
+                                onClick={() => editCurrent("entrance", p.id)}
+                              >
+                                <span>{p.name}</span>
+                                <small>
+                                  ({p.x}, {p.y})
+                                </small>
+                              </button>
+                              {arrivals.length > 0 && (
+                                <ul className="world-incoming">
+                                  {arrivals.map((link) => (
+                                    <li key={`${link.source.id}/${link.exit.id}`}>
+                                      <button type="button" onClick={() => reveal(link.source.id)}>
+                                        From {link.source.name} · {link.exit.name}
+                                      </button>
+                                    </li>
+                                  ))}
+                                </ul>
+                              )}
+                            </div>
+                          );
+                        })}
                         {scene.entrances.length === 0 && !connectionSource && (
                           <p>No entrances yet</p>
                         )}
@@ -572,15 +594,11 @@ export function WorldWorkbench() {
                                 type="button"
                                 className="world-follow-exit"
                                 aria-label={`Go to ${link.target.name} · ${link.entrance.name}`}
-                                onClick={() => {
-                                  select(link.target.id);
-                                  setRevealScene({ id: link.target.id });
-                                }}
+                                onClick={() => reveal(link.target.id)}
                               >
                                 <ArrowRight size={14} aria-hidden="true" />
                                 <span>
-                                  {link.target.name}
-                                  <small>{link.entrance.name}</small>
+                                  {link.target.name} · {link.entrance.name}
                                 </span>
                               </button>
                             </div>
@@ -594,6 +612,29 @@ export function WorldWorkbench() {
                             <Plus size={14} aria-hidden="true" /> Create destination scene…
                           </button>
                         )}
+                        {[...returnRooms.values()].map((source) => (
+                          <button
+                            key={source.id}
+                            type="button"
+                            className="world-destination-action"
+                            onClick={(event) => {
+                              const entrance = source.entrances[0];
+                              edit(
+                                entrance
+                                  ? {
+                                      kind: "exit",
+                                      sceneId: scene.id,
+                                      destination: { sceneId: source.id, entranceId: entrance.id },
+                                    }
+                                  : { kind: "entrance", sceneId: source.id, connectFrom: scene.id },
+                                event.currentTarget,
+                              );
+                            }}
+                          >
+                            <ArrowRight size={14} aria-hidden="true" /> Set up return to{" "}
+                            {source.name}…
+                          </button>
+                        ))}
                         {needsEntrance.length === 1 && (
                           <button
                             type="button"
@@ -650,7 +691,8 @@ export function WorldWorkbench() {
                         )}
                         {scene.exits.length === 0 &&
                           exitAvailable &&
-                          needsEntrance.length === 0 && (
+                          needsEntrance.length === 0 &&
+                          returnRooms.size === 0 && (
                             <p>Choose a destination entrance with Add exit.</p>
                           )}
                       </section>

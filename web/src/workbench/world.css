@@ -390,19 +390,21 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 .world-link-list summary { cursor: pointer; color: var(--editor-muted); }
 .world-link-list > button { border-color: var(--editor-edge); text-align: start; }
 .world-link-list > .world-list-item { margin-top: 6px; }
-.world-exit { padding: 5px 0; border-top: 1px solid var(--editor-edge); margin-top: 4px; }
-.world-exit-name { display: block; text-align: start; width: 100%; padding: 4px; overflow-wrap: anywhere; }
+.world-incoming { list-style: none; margin: 0 0 4px 4px; padding: 0 0 0 8px; border-inline-start: 1px solid var(--editor-edge); }
+.world-incoming button { display: block; text-align: start; padding: 3px 4px; color: var(--editor-leaf); font-size: 12px; overflow-wrap: anywhere; }
+.world-exit { display: grid; grid-template-columns: fit-content(40%) minmax(0, 1fr); align-items: start; padding: 5px 0; border-top: 1px solid var(--editor-edge); margin-top: 4px; }
+.world-exit-name { text-align: start; min-width: 0; padding: 4px; overflow-wrap: anywhere; }
 .world-follow-exit {
   display: flex;
-  width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
   gap: 7px;
-  align-items: center;
+  align-items: start;
   text-align: start;
   padding: 4px;
   color: var(--editor-leaf);
 }
 .world-follow-exit svg, .world-destination-action svg { flex: none; }
-.world-follow-exit small { display: block; margin-top: 2px; letter-spacing: 0; }
 .world-connection-group .world-destination-action {
   display: flex;
   align-items: center;
