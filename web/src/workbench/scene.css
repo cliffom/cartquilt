@@ -383,5 +383,5 @@
 .artwork-tiles .scene-palette img { width: 32px; height: 32px; }
 .artwork-tiles p, .artwork-tile-name { color: var(--editor-muted); font-size: 12px; margin: 6px 0 0; }
 .artwork-tile-name { min-height: 1lh; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.artwork-tiles .world-primary { background: var(--editor-leaf); border-color: var(--editor-leaf); color: #1a2518; }
-.artwork-tiles .world-primary:hover { background: #d3ecb5; }
+:is(.artwork-layers, .artwork-tiles) .world-primary { background: var(--editor-leaf); border-color: var(--editor-leaf); color: #1a2518; }
+:is(.artwork-layers, .artwork-tiles) .world-primary:not(:disabled):hover { background: #d3ecb5; }

@@ -2432,6 +2432,12 @@ test("builds and reopens an Artwork stack from the empty Layers state", async ({
   const stack = artworkStack(page);
   const add = stack.getByRole("button", { name: "Add artwork layer", exact: true });
   await expect(stack.getByRole("button")).toHaveCount(1);
+  await expect(add).toHaveCSS("background-color", "rgb(196, 223, 160)");
+  await expect(page.getByText("Add a layer", { exact: true })).toHaveCount(0);
+  const keyboardHelp = page.getByText("Arrow keys select a tile. Enter applies the brush.", {
+    exact: true,
+  });
+  await expect(keyboardHelp).toHaveCount(0);
   const tiles = page.getByRole("region", { name: "Tiles", exact: true });
   const floor = tiles.getByRole("button", { name: "Use tile Floor (floor)", exact: true });
   const rug = tiles.getByRole("button", { name: "Use tile Rug (rug)", exact: true });
@@ -2447,8 +2453,11 @@ test("builds and reopens an Artwork stack from the empty Layers state", async ({
   await expect(
     active.getByRole("button", { name: "Select layer Artwork", exact: true }),
   ).toBeFocused();
+  await expect(add).toHaveText("");
+  await expect(keyboardHelp).toHaveCount(0);
   await floor.press("Enter");
   await expect(floor).toHaveAttribute("aria-pressed", "true");
+  await expect(keyboardHelp).toBeVisible();
   const bounds = await canvas.boundingBox();
   for (const y of [3, 4, 5, 6]) {
     await stroke(page, 8, y, 14, y);

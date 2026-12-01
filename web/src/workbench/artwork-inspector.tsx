@@ -61,7 +61,13 @@ export function ArtworkLayers({
         )}
       </div>
       {layers.length === 0 ? (
-        <button type="button" ref={addButton} disabled={disabled} onClick={addLayer}>
+        <button
+          type="button"
+          className="world-primary"
+          ref={addButton}
+          disabled={disabled}
+          onClick={addLayer}
+        >
           <Plus size={15} aria-hidden="true" /> Add artwork layer
         </button>
       ) : (

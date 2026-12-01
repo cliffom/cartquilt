@@ -46,6 +46,7 @@ export function SceneViewport({
   brush,
   target,
   disabled,
+  hasKeyboardHelp,
   commit,
   onStrokeStateChange,
   placeSprite,
@@ -63,6 +64,7 @@ export function SceneViewport({
   brush?: SceneBrush;
   target: SceneLayer;
   disabled: boolean;
+  hasKeyboardHelp: boolean;
   commit: (stroke: Stroke) => boolean;
   onStrokeStateChange: (state: StrokeState) => void;
   placeSprite?: (point: Point) => void;
@@ -427,7 +429,9 @@ export function SceneViewport({
                   : "Artwork canvas"
             }
             aria-describedby={
-              collisionEnabled ? "blockout-keys collision-inspect-help" : "blockout-keys"
+              [hasKeyboardHelp && "blockout-keys", collisionEnabled && "collision-inspect-help"]
+                .filter(Boolean)
+                .join(" ") || undefined
             }
             tabIndex={0}
             onKeyDown={(e) => {

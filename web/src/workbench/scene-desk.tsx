@@ -528,7 +528,7 @@ export function SceneDesk({
         : !editableLayer
           ? layer
             ? "Layer hidden"
-            : "Add a layer"
+            : ""
           : artworkTool === "erase"
             ? "Erase tiles"
             : artworkTool === "sample"
@@ -538,6 +538,15 @@ export function SceneDesk({
                 : tile
                   ? (library.get(tile)?.name ?? tile)
                   : "Choose a tile";
+  const keyboardHelp = saving
+    ? undefined
+    : target === "sprites"
+      ? sprite && "Click or use arrow keys and Enter to preview a position."
+      : moving
+        ? "Drag to select, then drag inside to move. Use Enter to mark corners and Shift + arrows to move."
+        : sampling
+          ? "Click or use arrow keys and Enter to sample from the active layer."
+          : brush && "Arrow keys select a tile. Enter applies the brush.";
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: Desk shortcuts are delegated from its focusable controls.
     <div
@@ -722,15 +731,17 @@ export function SceneDesk({
                   </TooltipButton>
                 ))}
               </fieldset>
-              <div className="scene-artwork-action">
-                {artworkTool === "paint" && editableLayer && tile && (
-                  <img className="scene-tile-swatch" src={artworkImage("tile", tile)} alt="" />
-                )}
-                <span title={layer?.name}>
-                  {canvasAction}
-                  {editableLayer && ` · ${editableLayer.name}`}
-                </span>
-              </div>
+              {canvasAction && (
+                <div className="scene-artwork-action">
+                  {artworkTool === "paint" && editableLayer && tile && (
+                    <img className="scene-tile-swatch" src={artworkImage("tile", tile)} alt="" />
+                  )}
+                  <span title={layer?.name}>
+                    {canvasAction}
+                    {editableLayer && ` · ${editableLayer.name}`}
+                  </span>
+                </div>
+              )}
             </>
           ) : (
             <div className="scene-brush">
@@ -782,6 +793,7 @@ export function SceneDesk({
           brush={brush}
           target={target === "sprites" ? "tileLayers" : target}
           disabled={saving}
+          hasKeyboardHelp={!!keyboardHelp}
           commit={commit}
           onStrokeStateChange={strokeStateChanged}
           placeSprite={target === "sprites" ? selectSpritePosition : undefined}
@@ -941,28 +953,20 @@ export function SceneDesk({
             <SceneConflictComparison saved={conflict.scene} draft={doc.scene} target={target} />
           )}
         </div>
-        <section
-          className={target === "sprites" ? "scene-inspector-section" : "scene-blockout-help"}
-        >
-          {target === "sprites" && <h3>Sprite placement</h3>}
-          {target === "sprites" && sprite && (
-            <div className="scene-sprite-choice">
-              <img className="scene-tile-swatch" src={artworkImage("sprite", sprite.id)} alt="" />
-              <span>{sprite.name}</span>
-            </div>
-          )}
-          <span id="blockout-keys">
-            {target === "sprites"
-              ? "Click or use arrow keys and Enter to preview a position."
-              : target === "tileLayers" && layer?.hidden
-                ? "Show the active layer to edit its tiles."
-                : moving
-                  ? "Drag to select, then drag inside to move. Use Enter to mark corners and Shift + arrows to move."
-                  : sampling
-                    ? "Click or use arrow keys and Enter to sample from the active layer."
-                    : "Arrow keys select a tile. Enter applies the brush."}
-          </span>
-        </section>
+        {(target === "sprites" || keyboardHelp) && (
+          <section
+            className={target === "sprites" ? "scene-inspector-section" : "scene-blockout-help"}
+          >
+            {target === "sprites" && <h3>Sprite placement</h3>}
+            {target === "sprites" && sprite && (
+              <div className="scene-sprite-choice">
+                <img className="scene-tile-swatch" src={artworkImage("sprite", sprite.id)} alt="" />
+                <span>{sprite.name}</span>
+              </div>
+            )}
+            {keyboardHelp && <span id="blockout-keys">{keyboardHelp}</span>}
+          </section>
+        )}
         {actors}
         {target === "sprites" && (
           <section className="scene-inspector-section scene-io" aria-label="Import artwork">
