@@ -116,7 +116,7 @@ export function WorldMap({
   w: Workspace;
   select: (id: string) => void;
   revealScene?: string;
-  onRevealed: () => void;
+  onRevealed: (card: HTMLButtonElement | null) => void;
   open: (id: string) => void;
   savingPosition: boolean;
   positionFor: (id: string) => Point;
@@ -165,10 +165,9 @@ export function WorldMap({
       camera.x += revealOffset(bounds.left, bounds.right, viewport.left, viewport.right);
       camera.y += revealOffset(bounds.top, bounds.bottom, viewport.top, viewport.bottom);
       map.current.scrollIntoView({ block: "nearest" });
-      card.focus({ preventScroll: true });
       redraw((n) => n + 1);
     }
-    onRevealed();
+    onRevealed(card);
   }, [revealScene, onRevealed, camera]);
   function zoom(factor: number) {
     if (!map.current) return;

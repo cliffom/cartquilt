@@ -29,7 +29,7 @@ export function WorldWorkbench() {
     [error, setError] = useState("");
   const [target, setTarget] = useState<EditTarget>(),
     [, draw] = useState(0);
-  const [revealScene, setRevealScene] = useState<string>();
+  const [revealScene, setRevealScene] = useState<{ id: string; focusEntrance?: boolean }>();
   const [destinationSetup, setDestinationSetup] = useState<{ sourceId: string; sceneId: string }>();
   const [status, setStatus] = useState("");
   const [savingScene, setSavingScene] = useState(false);
@@ -45,6 +45,7 @@ export function WorldWorkbench() {
   const draftHeading = useRef<HTMLHeadingElement>(null);
   const mapArea = useRef<HTMLDivElement>(null);
   const inspectorHeading = useRef<HTMLHeadingElement>(null);
+  const guidedEntrance = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef<HTMLElement | null>(undefined);
   useEffect(() => {
     if (target || returnFocus.current === undefined) return;
@@ -103,13 +104,6 @@ export function WorldWorkbench() {
     setTarget(t);
   }
   function close(saved = false, newEntranceId?: string) {
-    if (
-      target?.kind === "entrance" &&
-      target.sceneId === destinationSetup?.sceneId &&
-      target.connectFrom === destinationSetup.sourceId
-    ) {
-      setDestinationSetup(undefined);
-    }
     if (saved && newEntranceId && target?.connectFrom) {
       if (w?.selected !== target.connectFrom) {
         select(target.connectFrom);
@@ -123,6 +117,17 @@ export function WorldWorkbench() {
       });
       return;
     }
+    if (
+      destinationSetup &&
+      ((target?.kind === "entrance" &&
+        target.sceneId === destinationSetup.sceneId &&
+        target.connectFrom === destinationSetup.sourceId) ||
+        (target?.kind === "exit" &&
+          target.sceneId === destinationSetup.sourceId &&
+          target.destination?.sceneId === destinationSetup.sceneId))
+    ) {
+      setDestinationSetup(undefined);
+    }
     setTarget(undefined);
     if (saved) setStatus("Changes saved");
     if (saved && target?.kind === "delete") returnFocus.current = null;
@@ -135,7 +140,7 @@ export function WorldWorkbench() {
       returnFocus.current = undefined;
       w.selected = target.sceneId;
       w.desk = "world";
-      setRevealScene(target.sceneId);
+      setRevealScene({ id: target.sceneId, focusEntrance: !!target.sourceSceneId });
       return;
     }
   }
@@ -219,18 +224,18 @@ export function WorldWorkbench() {
   function beginKeyboardMove(id: string) {
     if (!w || busy) return;
     setKeyboardMove({ id, point: w.positionFor(id) });
-    setRevealScene(id);
+    setRevealScene({ id });
   }
   function previewKeyboardMove(point: Point) {
     if (!keyboardMove) return;
     setKeyboardMove({ id: keyboardMove.id, point });
-    setRevealScene(keyboardMove.id);
+    setRevealScene({ id: keyboardMove.id });
   }
   function finishKeyboardMove(apply: boolean, reveal = true) {
     if (!keyboardMove) return;
     setKeyboardMove(undefined);
     if (apply) void moveScene(keyboardMove.id, keyboardMove.point);
-    if (reveal) setRevealScene(keyboardMove.id);
+    if (reveal) setRevealScene({ id: keyboardMove.id });
   }
   function positionFor(workspace: Workspace, id: string) {
     if (keyboardMove?.id === id) return keyboardMove.point;
@@ -240,12 +245,14 @@ export function WorldWorkbench() {
   }
   const inScene = w?.desk === "scene";
   const destinations = scenes.filter((other) => other.id !== scene?.id);
-  const needsEntrance = destinations.filter((other) => !other.entrances.length);
   const exitAvailable = destinations.some((other) => other.entrances.length);
   const connectionSource =
     destinationSetup?.sceneId === scene?.id
       ? scenes.find(({ id }) => id === destinationSetup?.sourceId)
       : undefined;
+  const needsEntrance = destinations.filter(
+    (other) => other.id !== connectionSource?.id && !other.entrances.length,
+  );
   const connections = w ? sceneConnections(w.snapshot.project) : [];
   const workspaceClass = w
     ? inScene
@@ -311,8 +318,15 @@ export function WorldWorkbench() {
                   w={w}
                   open={open}
                   select={select}
-                  revealScene={revealScene}
-                  onRevealed={() => setRevealScene(undefined)}
+                  revealScene={revealScene?.id}
+                  onRevealed={(card) => {
+                    if (revealScene?.focusEntrance) {
+                      requestAnimationFrame(() => (guidedEntrance.current ?? card)?.focus());
+                    } else {
+                      card?.focus({ preventScroll: true });
+                    }
+                    setRevealScene(undefined);
+                  }}
                   savingPosition={!!pendingMove}
                   positionFor={(id) => positionFor(w, id)}
                   previewMove={setDragPreview}
@@ -489,6 +503,7 @@ export function WorldWorkbench() {
                             <p>From {connectionSource.name}</p>
                             <button
                               type="button"
+                              ref={guidedEntrance}
                               className="world-destination-action world-primary"
                               onClick={(event) =>
                                 edit(
@@ -522,7 +537,11 @@ export function WorldWorkbench() {
                           <p>No entrances yet</p>
                         )}
                       </section>
-                      <section className="world-connection-group" aria-label="Exits">
+                      <section
+                        className="world-connection-group"
+                        aria-label="Exits"
+                        hidden={!!connectionSource && scene.exits.length === 0}
+                      >
                         <div className="world-group-heading">
                           <h4>
                             <ArrowUpRight size={14} aria-hidden="true" /> Exits
@@ -555,7 +574,7 @@ export function WorldWorkbench() {
                                 aria-label={`Go to ${link.target.name} · ${link.entrance.name}`}
                                 onClick={() => {
                                   select(link.target.id);
-                                  setRevealScene(link.target.id);
+                                  setRevealScene({ id: link.target.id });
                                 }}
                               >
                                 <ArrowRight size={14} aria-hidden="true" />
@@ -578,11 +597,7 @@ export function WorldWorkbench() {
                         {needsEntrance.length === 1 && (
                           <button
                             type="button"
-                            className={
-                              needsEntrance[0].id === connectionSource?.id
-                                ? "world-destination-action world-reverse-action"
-                                : "world-destination-action"
-                            }
+                            className="world-destination-action"
                             onClick={(event) =>
                               edit(
                                 {

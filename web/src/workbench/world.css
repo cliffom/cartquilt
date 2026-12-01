@@ -416,11 +416,6 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   font-size: 12px;
 }
 .world-destination-action:hover { background: var(--editor-active); }
-.world-connection-group .world-reverse-action {
-  border-color: transparent;
-  color: var(--editor-muted);
-}
-.world-reverse-action:hover { background: var(--editor-raised); color: var(--editor-text); }
 .world-exit-setup { margin-block: 6px 2px; font-size: 12px; }
 .world-exit-setup label { display: grid; gap: 4px; color: var(--editor-muted); }
 .world-exit-setup select {
