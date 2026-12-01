@@ -44,7 +44,13 @@ In **Blockout**, choose a **Movement profile** and expand **Markers and guides**
 
 The Canvas uses 8×8-pixel tiles. Use the zoom buttons or **Fit scene** to adjust the view. Arrow keys select a cell and Enter applies the current tool. A completed paint or erase stroke, artwork move, layer action, or sprite placement is one Undo step. Blockout and artwork drafts stay in the current tab when switching desks, and failed saves preserve them. When another writer changes the same layer, the workbench shows the saved and draft versions for comparison.
 
-For agent-assisted authoring, use the bundled [Cartquilt blockout skill](docs/codex-plugin.md#author-a-blockout). Interactive top-down playtest returns in R6.
+For agent-assisted authoring, use the bundled [Cartquilt blockout skill](docs/codex-plugin.md#author-a-blockout).
+
+### Play a scene
+
+Choose **Play** from the Scene header to try the working scene, including unsaved blockout and artwork. Open the included `examples/forest-path` project to try the platformer. Move with the D-pad, Left and Right, or the A and D keys. Jump with the on-screen **A** button or Space. **Start** and the header playback button pause or resume. **Restart** returns to the authored spawn, and **Return to editor** restores the Scene desk.
+
+With a controller that the browser recognizes as a standard gamepad, use the D-pad or left stick to move in either playtest mode. The bottom face button maps to **A** by default. A gamepad identified as an 8BitDo SN30 Pro uses its printed A and B labels. The matching on-screen controls respond as you play.
 
 ### Import artwork
 

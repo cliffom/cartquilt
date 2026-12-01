@@ -449,7 +449,19 @@
   color: var(--editor-text);
 }
 .scene-playtest header { gap: 12px; }
-.scene-playtest header button { flex: none; border-color: var(--editor-edge); }
+.scene-playtest header h2 { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.scene-playtest-actions { display: flex; flex: none; align-items: center; gap: 10px; }
+.scene-playtest-playback { display: flex; align-items: center; gap: 4px; min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.scene-playtest-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  border-color: var(--editor-edge);
+  white-space: nowrap;
+}
 .scene-playtest-viewport {
   width: calc(var(--view-width) * var(--play-pixel));
   height: calc(var(--view-height) * var(--play-pixel));
@@ -475,19 +487,68 @@
   border: var(--play-pixel) solid var(--editor-ink);
   clip-path: polygon(25% 0, 75% 0, 75% 25%, 100% 25%, 100% 87.5%, 75% 87.5%, 75% 100%, 25% 100%, 25% 87.5%, 0 87.5%, 0 25%, 25% 25%);
 }
-.scene-playtest-controls { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.scene-playtest-controls {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
 .scene-playtest-route:not(:empty) { margin-top: 8px; color: var(--editor-text); overflow-wrap: anywhere; }
-.scene-playtest-controls p { flex: 1; margin: 0; color: var(--editor-muted); }
-.scene-playtest-controls .world-actions { flex-wrap: nowrap; }
-.scene-playtest-controls button, .scene-playtest header button { min-height: 36px; }
-.scene-playtest-directions { display: grid; grid-template-columns: repeat(3, 44px); gap: 4px; margin: 0; padding: 0; border: 0; }
-.scene-playtest-directions button { height: 44px; justify-content: center; border-color: var(--editor-edge); touch-action: none; user-select: none; }
-.scene-playtest-directions [data-direction="up"] { grid-column: 2; }
-.scene-playtest-directions [data-direction="left"] { grid-column: 1; }
-@media (max-height: 810px) {
+.scene-playtest-controls button { border-color: var(--editor-edge); touch-action: none; user-select: none; }
+.scene-playtest-center { display: grid; justify-items: center; gap: 6px; }
+.scene-playtest-center p { margin: 0; color: var(--editor-muted); text-align: center; }
+.scene-playtest-system { display: flex; gap: 8px; }
+.scene-playtest-system button { min-height: 44px; min-width: 68px; border-radius: 22px; }
+.scene-playtest-system button[data-paused] { background: var(--editor-active); color: var(--editor-leaf); }
+.scene-playtest-controls fieldset { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.scene-playtest-directions {
+  --pad-arm: 48px;
+  display: grid;
+  grid-template-areas: ". up ." "left center right" ". down .";
+  grid-template-columns: repeat(3, var(--pad-arm));
+  grid-template-rows: repeat(3, var(--pad-arm));
+}
+.scene-playtest-directions::before {
+  content: "";
+  grid-area: center;
+  background: var(--editor-raised);
+}
+.scene-playtest-directions button {
+  display: grid;
+  place-items: center;
+  width: var(--pad-arm);
+  height: var(--pad-arm);
+  padding: 0;
+  background: var(--editor-raised);
+}
+.scene-playtest-directions button[data-gameplay-input="up"] { grid-area: up; border-radius: 8px 8px 0 0; }
+.scene-playtest-directions button[data-gameplay-input="left"] { grid-area: left; border-radius: 8px 0 0 8px; }
+.scene-playtest-directions button[data-gameplay-input="down"] { grid-area: down; border-radius: 0 0 8px 8px; }
+.scene-playtest-directions button[data-gameplay-input="right"] { grid-area: right; border-radius: 0 8px 8px 0; }
+.scene-playtest-directions button:focus-visible { z-index: 1; }
+.scene-playtest-face { display: flex; align-items: center; gap: 10px; }
+.scene-playtest-face button {
+  width: 60px;
+  height: 60px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--editor-active);
+  color: var(--editor-leaf);
+  font: 700 18px var(--mono);
+}
+.scene-playtest-face button[data-gameplay-input="b"] { transform: translateY(8px); }
+.scene-playtest-face button[data-gameplay-input="a"] { transform: translateY(-8px); }
+.scene-desk .scene-playtest-controls button:is(:active, [data-controller-pressed="true"]):not(:disabled) {
+  background: var(--editor-leaf);
+  border-color: var(--editor-leaf);
+  color: var(--editor-ink);
+}
+.scene-playtest-controls button[data-controller-pressed="true"]:disabled { border-color: var(--editor-leaf); }
+@media (max-height: 880px) {
   .scene-desk .scene-playtest { --play-pixel: 3px; }
 }
 @media (max-height: 600px) {
-  .scene-desk .scene-playtest { --play-pixel: 2px; }
-  .scene-playtest-controls { flex-wrap: wrap; }
+  .scene-desk .scene-playtest { --play-pixel: 2px; width: calc(var(--view-width) * 3px + 42px); }
+  .scene-playtest-viewport { margin-inline: auto; }
 }
