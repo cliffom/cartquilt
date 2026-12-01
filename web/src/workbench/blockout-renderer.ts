@@ -5,7 +5,7 @@ import type { Point, Scene, SceneLayer } from "../model.js";
 import { pixelsPerTile } from "../project-constants.js";
 import type { SceneCollision } from "../terrain-collision.js";
 
-const terrainColors: Record<TerrainKind, string> = {
+export const terrainColors: Record<TerrainKind, string> = {
   walkable: "#8cbf82",
   blocked: "#df8077",
   "one-way": "#d3bf75",

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type Ref } from "react";
 import { Plus } from "lucide-react";
+import { artworkImage } from "../artwork-model.js";
 import { connectionLabel, sceneConnections } from "../connections.js";
 import type { SceneDocument, Workspace } from "../model.js";
 import { ProjectPicker } from "./project-picker.js";
@@ -8,6 +9,7 @@ import { WorldMap } from "./world-map.js";
 import { SceneDesk } from "./scene-desk.js";
 import { loadWorld } from "./world-service.js";
 import "./world.css";
+import "./scene.css";
 
 export function WorldWorkbench() {
   const [w, setWorld] = useState<Workspace>(),
@@ -127,8 +129,9 @@ export function WorldWorkbench() {
   function editCurrent(kind: EditTarget["kind"], objectId?: string) {
     if (scene) edit({ kind, sceneId: scene.id, objectId });
   }
+  const inScene = w?.desk === "scene";
   return (
-    <div className="workbench real-world">
+    <div className={inScene ? "workbench real-world scene-workspace" : "workbench real-world"}>
       <header className="app-header">
         <div className="brand">
           <img src="/cartquilt-32.png" alt="" />
@@ -147,55 +150,57 @@ export function WorldWorkbench() {
         <ProjectPicker error={error} />
       ) : (
         <>
-          <div className="workspace-bar">
-            <nav aria-label="Workspaces">
-              <button
-                type="button"
-                aria-pressed={w.desk === "world"}
-                disabled={savingScene}
-                onClick={back}
-              >
-                World
-              </button>
-              <button
-                type="button"
-                aria-pressed={w.desk === "scene"}
-                disabled={!scene || savingScene}
-                onClick={() => scene && open(scene.id)}
-              >
-                Scene
-              </button>
-            </nav>
-            <span className="breadcrumb">
-              {w.snapshot.project.name} / {w.desk === "world" ? "World map" : scene?.name}
-            </span>
-          </div>
-          <main className="world-layout">
-            <aside className="world-sidebar" inert={savingScene}>
-              <h2>Scenes</h2>
-              <button
-                type="button"
-                className="world-add"
-                onClick={() => edit({ kind: "create", sceneId: `scene-${crypto.randomUUID()}` })}
-              >
-                <Plus size={14} />
-                New scene
-              </button>
-              {scenes.map((s) => (
+          {!inScene && (
+            <div className="workspace-bar">
+              <nav aria-label="Workspaces">
                 <button
                   type="button"
-                  className="world-list-item"
-                  key={s.id}
-                  aria-pressed={s.id === scene?.id}
-                  onClick={() => (w.desk === "scene" ? open(s.id) : select(s.id))}
+                  aria-pressed={w.desk === "world"}
+                  disabled={savingScene}
+                  onClick={back}
                 >
-                  {s.name}
+                  World
                 </button>
-              ))}
-              {w.detachedBlockouts.size > 0 && (
-                <DetachedBlockouts workspace={w} changed={changed} heading={draftHeading} />
-              )}
-            </aside>
+                <button
+                  type="button"
+                  aria-pressed={w.desk === "scene"}
+                  disabled={!scene || savingScene}
+                  onClick={() => scene && open(scene.id)}
+                >
+                  Scene
+                </button>
+              </nav>
+              <span className="breadcrumb">{w.snapshot.project.name} / World map</span>
+            </div>
+          )}
+          <main className={inScene ? "world-layout scene-layout" : "world-layout"}>
+            {!inScene && (
+              <aside className="world-sidebar" inert={savingScene}>
+                <h2>Scenes</h2>
+                <button
+                  type="button"
+                  className="world-add"
+                  onClick={() => edit({ kind: "create", sceneId: `scene-${crypto.randomUUID()}` })}
+                >
+                  <Plus size={14} />
+                  New scene
+                </button>
+                {scenes.map((s) => (
+                  <button
+                    type="button"
+                    className="world-list-item"
+                    key={s.id}
+                    aria-pressed={s.id === scene?.id}
+                    onClick={() => select(s.id)}
+                  >
+                    {s.name}
+                  </button>
+                ))}
+                {w.detachedBlockouts.size > 0 && (
+                  <DetachedBlockouts workspace={w} changed={changed} heading={draftHeading} />
+                )}
+              </aside>
+            )}
             <section className="world-center">
               <div className="world-map-holder" ref={mapArea} hidden={w.desk !== "world"}>
                 <WorldMap
@@ -217,6 +222,64 @@ export function WorldWorkbench() {
                   saving={savingScene}
                   setSaving={setSavingScene}
                   changed={changed}
+                  actors={
+                    scene.actors.length > 0 && (
+                      <section className="scene-inspector-section" aria-label="Actors">
+                        <h3>Actors</h3>
+                        {scene.actors.map((actor) => (
+                          <button
+                            type="button"
+                            className="scene-actor world-list-item"
+                            key={actor.id}
+                            disabled={savingScene}
+                            onClick={() => editCurrent("artwork", actor.id)}
+                          >
+                            <img src={artworkImage("sprite", actor.sprite)} alt="" loading="lazy" />
+                            <span>
+                              {actor.name}
+                              <small>
+                                ({actor.x}, {actor.y}) px
+                              </small>
+                            </span>
+                          </button>
+                        ))}
+                      </section>
+                    )
+                  }
+                  sceneTools={
+                    <>
+                      <div className="world-actions">
+                        <button
+                          type="button"
+                          onClick={() => editCurrent("rename")}
+                          disabled={savingScene}
+                        >
+                          Rename
+                        </button>
+                      </div>
+                      {scenes.length > 1 && (
+                        <label className="scene-picker">
+                          Open another scene
+                          <select
+                            value={scene.id}
+                            disabled={savingScene}
+                            onChange={(event) => open(event.currentTarget.value)}
+                          >
+                            {scenes.map((item) => (
+                              <option key={item.id} value={item.id}>
+                                {item.name}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      )}
+                    </>
+                  }
+                  detachedDrafts={
+                    w.detachedBlockouts.size > 0 && (
+                      <DetachedBlockouts workspace={w} changed={changed} heading={draftHeading} />
+                    )
+                  }
                   onDraftDetached={() => {
                     changed();
                     requestAnimationFrame(() => draftHeading.current?.focus());
@@ -224,115 +287,104 @@ export function WorldWorkbench() {
                 />
               )}
             </section>
-            <aside className="world-inspector" aria-label="World inspector" inert={savingScene}>
-              {scene && (
-                <>
-                  <h2 ref={inspectorHeading} tabIndex={-1}>
-                    {scene.name}
-                  </h2>
-                  <p>
-                    {scene.width} × {scene.height} tiles · World ({scene.world.x}, {scene.world.y})
-                  </p>
-                  <div className="world-actions">
-                    {w.desk === "world" && (
-                      <button type="button" onClick={() => open(scene.id)}>
-                        Open scene
-                      </button>
-                    )}
-                    <button type="button" onClick={() => editCurrent("rename")}>
-                      Rename
-                    </button>
-                    <button type="button" onClick={() => editCurrent("position")}>
-                      Move scene
-                    </button>
-                    <button type="button" onClick={() => editCurrent("delete")}>
-                      Delete scene
-                    </button>
-                  </div>
-                  <h3>Entrances</h3>
-                  {scene.entrances.map((p) => (
-                    <button
-                      className="world-list-item"
-                      type="button"
-                      key={p.id}
-                      onClick={() => editCurrent("entrance", p.id)}
-                    >
-                      {p.name}{" "}
-                      <small>
-                        ({p.x}, {p.y})
-                      </small>
-                    </button>
-                  ))}
-                  <button type="button" onClick={() => editCurrent("entrance")}>
-                    Add entrance
-                  </button>
-                  <h3>Exits</h3>
-                  {scene.exits.map((p) => (
-                    <button
-                      className="world-list-item"
-                      type="button"
-                      key={p.id}
-                      onClick={() => editCurrent("exit", p.id)}
-                    >
-                      {p.name}{" "}
-                      <small>
-                        ({p.x}, {p.y})
-                      </small>
-                    </button>
-                  ))}
-                  {scenes.some((s) => s.id !== scene.id && s.entrances.length) ? (
-                    <button type="button" onClick={() => editCurrent("exit")}>
-                      Add exit
-                    </button>
-                  ) : (
-                    <p>Add an entrance in another scene to connect an exit.</p>
-                  )}
-                  {w.desk === "scene" && scene.actors.length > 0 && (
-                    <>
-                      <h3>Actors</h3>
-                      {scene.actors.map((a) => (
-                        <button
-                          type="button"
-                          className="world-list-item"
-                          key={a.id}
-                          onClick={() => editCurrent("artwork", a.id)}
-                        >
-                          {a.name}{" "}
-                          <small>
-                            ({a.x}, {a.y}) px
-                          </small>
+            {!inScene && (
+              <aside className="world-inspector" aria-label="World inspector" inert={savingScene}>
+                {scene && (
+                  <>
+                    <h2 ref={inspectorHeading} tabIndex={-1}>
+                      {scene.name}
+                    </h2>
+                    <p>
+                      {scene.width} × {scene.height} tiles · World ({scene.world.x}, {scene.world.y}
+                      )
+                    </p>
+                    <div className="world-actions">
+                      {w.desk === "world" && (
+                        <button type="button" onClick={() => open(scene.id)}>
+                          Open scene
                         </button>
-                      ))}
-                    </>
-                  )}
-                </>
-              )}
-              {sceneConnections(w.snapshot.project).length > 0 && (
-                <>
-                  <h3>World connections</h3>
-                  {sceneConnections(w.snapshot.project).map((link) => (
-                    <button
-                      type="button"
-                      key={`${link.source.id}/${link.exit.id}`}
-                      className="world-list-item"
-                      onClick={() => {
-                        open(link.source.id);
-                        edit({ kind: "exit", sceneId: link.source.id, objectId: link.exit.id });
-                      }}
-                    >
-                      {connectionLabel(link)}
+                      )}
+                      <button type="button" onClick={() => editCurrent("rename")}>
+                        Rename
+                      </button>
+                      <button type="button" onClick={() => editCurrent("position")}>
+                        Move scene
+                      </button>
+                      <button type="button" onClick={() => editCurrent("delete")}>
+                        Delete scene
+                      </button>
+                    </div>
+                    <h3>Entrances</h3>
+                    {scene.entrances.map((p) => (
+                      <button
+                        className="world-list-item"
+                        type="button"
+                        key={p.id}
+                        onClick={() => editCurrent("entrance", p.id)}
+                      >
+                        {p.name}{" "}
+                        <small>
+                          ({p.x}, {p.y})
+                        </small>
+                      </button>
+                    ))}
+                    <button type="button" onClick={() => editCurrent("entrance")}>
+                      Add entrance
                     </button>
-                  ))}
-                </>
-              )}
-            </aside>
+                    <h3>Exits</h3>
+                    {scene.exits.map((p) => (
+                      <button
+                        className="world-list-item"
+                        type="button"
+                        key={p.id}
+                        onClick={() => editCurrent("exit", p.id)}
+                      >
+                        {p.name}{" "}
+                        <small>
+                          ({p.x}, {p.y})
+                        </small>
+                      </button>
+                    ))}
+                    {scenes.some((s) => s.id !== scene.id && s.entrances.length) ? (
+                      <button type="button" onClick={() => editCurrent("exit")}>
+                        Add exit
+                      </button>
+                    ) : (
+                      <p>Add an entrance in another scene to connect an exit.</p>
+                    )}
+                  </>
+                )}
+                {sceneConnections(w.snapshot.project).length > 0 && (
+                  <>
+                    <h3>World connections</h3>
+                    {sceneConnections(w.snapshot.project).map((link) => (
+                      <button
+                        type="button"
+                        key={`${link.source.id}/${link.exit.id}`}
+                        className="world-list-item"
+                        onClick={() => {
+                          open(link.source.id);
+                          edit({ kind: "exit", sceneId: link.source.id, objectId: link.exit.id });
+                        }}
+                      >
+                        {connectionLabel(link)}
+                      </button>
+                    ))}
+                  </>
+                )}
+              </aside>
+            )}
           </main>
-          <footer>
-            <span role="status">
-              {hasDraft && w.desk === "world" ? "Unsaved scene changes" : status || "Project open"}
-            </span>
-            <span>{scenes.length} scenes</span>
-          </footer>
+          {!inScene && (
+            <footer>
+              <span role="status">
+                {hasDraft && w.desk === "world"
+                  ? "Unsaved scene changes"
+                  : status || "Project open"}
+              </span>
+              <span>{scenes.length} scenes</span>
+            </footer>
+          )}
           {target && <EditDialog w={w} target={target} close={close} refresh={refresh} />}
         </>
       )}

@@ -65,6 +65,7 @@ export function SceneViewport({
   toggleCollision: () => void;
 }) {
   const scroll = useRef<HTMLDivElement>(null);
+  const plane = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const collisionCanvas = useRef<HTMLCanvasElement>(null);
   const gesture = useRef<Gesture | null>(null);
@@ -191,15 +192,17 @@ export function SceneViewport({
   });
 
   function index(e: MouseEvent<HTMLCanvasElement>) {
-    const view = scroll.current;
-    if (!view) return;
+    const view = scroll.current,
+      surface = plane.current;
+    if (!view || !surface) return;
     const bounds = view.getBoundingClientRect();
     const localX = e.clientX - bounds.left;
     const localY = e.clientY - bounds.top;
     if (localX < 0 || localY < 0 || localX >= view.clientWidth || localY >= view.clientHeight)
       return;
-    const x = Math.floor((localX + view.scrollLeft) / tile);
-    const y = Math.floor((localY + view.scrollTop) / tile);
+    const origin = surface.getBoundingClientRect();
+    const x = Math.floor((e.clientX - origin.left) / tile);
+    const y = Math.floor((e.clientY - origin.top) / tile);
     if (x >= 0 && x < scene.width && y >= 0 && y < scene.height) return y * scene.width + x;
   }
   function point(cell: number): Point {
@@ -264,73 +267,22 @@ export function SceneViewport({
     blocker?.actor && `Actor · ${blocker.actor.name}`,
   ].filter(Boolean);
   const underlying = `Underlying · ${sources.join(" · ") || "Open"}`;
+  const effective = blocker?.override
+    ? `${blocker.blocked ? "Blocked" : "Open"} · Override · ${collisionOverrideKinds[blocker.override]}`
+    : blocker?.terrain === "one-way"
+      ? "Landing only · Terrain · One-way platform"
+      : blocker?.terrain
+        ? `Blocked · Terrain · ${terrainKinds[blocker.terrain]}`
+        : blocker?.actor
+          ? "Blocked"
+          : "Open · No terrain blocker";
+  const explanation = blocker?.override
+    ? underlying
+    : blocker?.actor
+      ? `Actor · ${blocker.actor.name}`
+      : "";
   return (
     <>
-      <div className="world-toolbar scene-zoom">
-        <button
-          type="button"
-          aria-label="Zoom out"
-          onClick={() => changeZoom(zoom - 1)}
-          disabled={zoom === 1}
-        >
-          −
-        </button>
-        <span>{zoom * 100}%</span>
-        <button
-          type="button"
-          aria-label="Zoom in"
-          onClick={() => changeZoom(zoom + 1)}
-          disabled={zoom === 8}
-        >
-          +
-        </button>
-        <button type="button" onClick={() => changeZoom(0)}>
-          Fit scene
-        </button>
-        <button
-          type="button"
-          aria-pressed={collisionEnabled}
-          title="Inspect scene collision"
-          onClick={toggleCollision}
-        >
-          Collision overlay
-        </button>
-        {collisionEnabled ? (
-          <div className="scene-collision-inspection">
-            <output aria-label="Cell collision">
-              {coordinates} ·{" "}
-              {blocker?.override
-                ? `${blocker.blocked ? "Blocked" : "Open"} · Override · ${collisionOverrideKinds[blocker.override]}`
-                : blocker?.terrain === "one-way"
-                  ? "Landing only · Terrain · One-way platform"
-                  : blocker?.terrain
-                    ? `Blocked · Terrain · ${terrainKinds[blocker.terrain]}`
-                    : blocker?.actor
-                      ? "Blocked"
-                      : "Open · No terrain blocker"}
-              {blocker?.override ? (
-                <span className="collision-source" title={underlying}>
-                  {" "}
-                  {underlying}
-                </span>
-              ) : (
-                blocker?.actor && (
-                  <span
-                    className="collision-source"
-                    title={`${blocker.actor.name} (${blocker.actor.id})`}
-                  >
-                    {" "}
-                    Actor · {blocker.actor.name}
-                  </span>
-                )
-              )}
-            </output>
-            <small id="collision-inspect-help">Hover or use arrow keys to inspect.</small>
-          </div>
-        ) : (
-          <span className="scene-coordinates">{coordinates}</span>
-        )}
-      </div>
       <div
         className="blockout-viewport"
         ref={scroll}
@@ -341,7 +293,7 @@ export function SceneViewport({
           redraw((n) => n + 1);
         }}
       >
-        <div className="blockout-plane" style={{ width, height }}>
+        <div className="blockout-plane" ref={plane} style={{ width, height }}>
           <SceneImage scene={artwork} content="backdrop" />
           <canvas
             ref={canvas}
@@ -478,6 +430,67 @@ export function SceneViewport({
             </div>
           )}
         </div>
+      </div>
+      <div className="scene-viewbar">
+        <fieldset className="scene-zoom" aria-label="Scene view controls">
+          <button
+            type="button"
+            aria-label="Zoom out"
+            onClick={() => changeZoom(zoom - 1)}
+            disabled={zoom === 1}
+          >
+            −
+          </button>
+          <span>{zoom * 100}%</span>
+          <button
+            type="button"
+            aria-label="Zoom in"
+            onClick={() => changeZoom(zoom + 1)}
+            disabled={zoom === 8}
+          >
+            +
+          </button>
+          <button type="button" onClick={() => changeZoom(0)}>
+            Fit scene
+          </button>
+          <button
+            type="button"
+            aria-pressed={collisionEnabled}
+            title="Inspect scene collision"
+            onClick={toggleCollision}
+          >
+            Collision overlay
+          </button>
+        </fieldset>
+        {collisionEnabled ? (
+          <div className="scene-collision-inspection">
+            <output
+              aria-label="Cell collision"
+              title={[`${coordinates} · ${effective}`, explanation].filter(Boolean).join("\n")}
+            >
+              {coordinates} · {effective}
+              {blocker?.override ? (
+                <span className="collision-source" title={underlying}>
+                  {" "}
+                  {underlying}
+                </span>
+              ) : (
+                blocker?.actor && (
+                  <span
+                    className="collision-source"
+                    title={`${blocker.actor.name} (${blocker.actor.id})`}
+                  >
+                    {" "}
+                    Actor · {blocker.actor.name}
+                  </span>
+                )
+              )}
+            </output>
+            <small id="collision-inspect-help">Hover or use arrow keys to inspect.</small>
+          </div>
+        ) : (
+          <span className="scene-coordinates">{coordinates}</span>
+        )}
       </div>
     </>
   );

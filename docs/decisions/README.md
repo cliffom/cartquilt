@@ -214,3 +214,9 @@ The collision overlay uses a viewport-sized canvas above actor artwork so opaque
 **Implemented for review · R5 fourth slice.** Solid terrain blocks a swept pixel rectangle at the first crossed face. A one-way platform blocks only a downward crossing of its top edge. An actor can touch the edge without intersecting the cell. The Canvas overlay uses the same terrain classification and draws one-way contacts as top-edge marks.
 
 Actor footprints and explicit overrides remain top-down rules for this slice. The project retains that data when switching profiles. Interactive controls, gravity, timing, and replay belong to R6.
+
+### D28 · Give Scene tools a stable canvas and inspection layout
+
+**Proposed · Interaction design · Post-R5.** Give Scene a dedicated layout with the scene title, history, and save state in a compact command bar. Use a tool rail for editing targets and brushes, one contextual strip for brush options, and a separate inspector for the active target. World owns scene placement and connections. Stacking every control above the canvas consumed drawing space and let changing readout content move the pointer target.
+
+Reserve the view bar for zoom and inspection so the readout can change without moving the drawing surface. Center fitted scenes and calculate pointer coordinates from that surface. At narrow sizes, put the tools above the same canvas and the inspector below it. Revisit this layout after testing keyboard focus, art selection, and World-to-Scene navigation in the [Sluice Walk design review](../design/reviews/scene-workspace/README.md).

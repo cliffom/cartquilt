@@ -4,9 +4,9 @@ import { fileURLToPath } from "node:url";
 import { unzipSync } from "fflate";
 import { expect, test } from "./fixtures.mjs";
 
-async function openWorld(page, workspace, prepareProject) {
-  const path = join(workspace.folder, "threadvale");
-  await cp(fileURLToPath(new URL("../../examples/threadvale", import.meta.url)), path, {
+async function openWorld(page, workspace, prepareProject, example = "threadvale") {
+  const path = join(workspace.folder, example);
+  await cp(fileURLToPath(new URL(`../../examples/${example}`, import.meta.url)), path, {
     recursive: true,
   });
   if (prepareProject) {
@@ -26,6 +26,104 @@ function snapshot(page) {
 async function save(dialog) {
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(dialog).toBeHidden();
+}
+
+for (const [width, height] of [
+  [1440, 900],
+  [1024, 768],
+  [390, 844],
+]) {
+  test(`authors Sluice Walk in the Scene workspace at ${width}×${height}`, async ({
+    page,
+    workspace,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await openWorld(page, workspace, undefined, "lockkeepers-crossing");
+    const map = page.getByLabel("World map canvas");
+    const card = map.getByRole("button", { name: "Sluice Walk", exact: true });
+    await page
+      .locator(".world-sidebar")
+      .getByRole("button", { name: "Sluice Walk", exact: true })
+      .click();
+    await page.getByRole("button", { name: "Zoom out", exact: true }).click();
+    const camera = await map.locator(".world-plane").getAttribute("style");
+    const { project } = await snapshot(page);
+    const original = project.scenes.find((scene) => scene.name === "Sluice Walk");
+    const open = page.getByRole("button", { name: "Open scene", exact: true });
+    await open.click();
+    await expect(page.getByRole("heading", { name: "Sluice Walk", exact: true })).toBeFocused();
+    const canvas = page.getByLabel("Blockout canvas", { exact: true });
+    const fit = page.getByRole("button", { name: "Fit scene", exact: true });
+    await fit.click();
+    const stage = page.locator(".blockout-viewport");
+    const editor = page.locator(".scene-desk");
+    const overflow = editor.locator(".scene-options, .scene-inspector, .scene-command-bar");
+    for (const panel of await overflow.all()) {
+      expect(
+        await panel.evaluate((node) => node.scrollWidth - node.clientWidth),
+      ).toBeLessThanOrEqual(1);
+    }
+    await canvas.focus();
+    await canvas.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    await expect(canvas).toBeFocused();
+    expect(await canvas.evaluate((node) => getComputedStyle(node).outlineStyle)).toBe("solid");
+    const overlay = page.getByRole("button", { name: "Collision overlay", exact: true });
+    const view = await stage.boundingBox();
+    await overlay.click();
+    expect(await stage.boundingBox()).toEqual(view);
+    const cell = await tilePoint(page, 2, 2);
+    await page.mouse.move(cell.x, cell.y);
+    const collision = page.getByLabel("Cell collision");
+    await expect(collision).toContainText("Tile 2, 2 · Open");
+    await page.mouse.click(cell.x, cell.y);
+    await expect(page.getByText("Unsaved blockout", { exact: true })).toBeVisible();
+    await expect(collision).toContainText("Tile 2, 2 · Blocked · Terrain · Blocked / solid ground");
+    expect(await stage.boundingBox()).toEqual(view);
+    await canvas.press("Control+z");
+    await expect(collision).toContainText("Tile 2, 2 · Open");
+    await overlay.click();
+    const artwork = page.getByRole("button", { name: "Artwork", exact: true });
+    await artwork.click();
+    expect(await stage.boundingBox()).toEqual(view);
+    const artworkCanvas = page.getByLabel("Artwork canvas", { exact: true });
+    const add = page.getByRole("button", { name: "Add artwork layer", exact: true });
+    await add.click();
+    const layer = page.getByLabel("Artwork layer", { exact: true });
+    const layerId = await layer.inputValue();
+    await layer.selectOption(layerId);
+    await page
+      .getByRole("group", { name: "Tile palette" })
+      .getByRole("button", { name: /^Use tile .* \(floor\)$/ })
+      .click();
+    await expect(page.getByLabel("Project tile", { exact: true })).toHaveValue("floor");
+    await artworkCanvas.scrollIntoViewIfNeeded();
+    const brush = await tilePoint(page, 2, 2);
+    await page.mouse.click(brush.x, brush.y);
+    await expect(page.getByText("Unsaved artwork", { exact: true })).toBeVisible();
+    await artworkCanvas.press("Control+s");
+    await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+    const saved = (await snapshot(page)).project.scenes.find((scene) => scene.id === original.id);
+    expect(saved.blockout).toEqual(original.blockout);
+    expect(saved.actors).toEqual(original.actors);
+    expect(saved.tileLayers.find(({ id }) => id === layerId)?.tiles).toEqual([
+      { tile: "floor", x: 2, y: 2, width: 1, height: 1 },
+    ]);
+
+    const back = page.getByRole("button", { name: "World map", exact: true });
+    await back.click();
+    await expect(card).toBeFocused();
+    await expect(card).toHaveAttribute("aria-pressed", "true");
+    await expect(map.locator(".world-plane")).toHaveAttribute("style", camera);
+    await open.click();
+    await artwork.click();
+    await expect(layer).toHaveValue(layerId);
+    await expect
+      .poll(() => sceneCellPixel(page, 2, 2))
+      .toEqual(await starterLayerPixel(page, "floor"));
+    await back.click();
+    await expect(map.locator(".world-plane")).toHaveAttribute("style", camera);
+  });
 }
 
 test("composes a layered room, reopens the bookmarked project, and exports through the promoted editor", async ({
@@ -270,7 +368,7 @@ test("edits and moves a blocking footprint with undo and reopens the saved crate
   workspace,
 }) => {
   await page.setViewportSize({ width: 1024, height: 900 });
-  const name = "Crate " + "with a long inventory description ".repeat(7).trim();
+  const name = `Crate ${"with a long inventory description ".repeat(7).trim()}`;
   await openWorld(page, workspace, ({ scenes: [scene] }) => {
     scene.actors.push({
       id: "crate",
@@ -1537,11 +1635,13 @@ test("a scene metadata save keeps the original baseline for a conflicting blocko
   await openWorld(page, workspace);
   const other = await context.newPage();
   await other.goto(page.url());
-  const mine = page.locator(".world-sidebar");
+  const mine = () => page.getByLabel("Open another scene");
+  const sceneActions = page.getByText("Scene actions", { exact: true });
   await page.getByRole("button", { name: "Open scene" }).click();
   await stroke(page, 1, 2, 4, 2);
   await page.mouse.up();
-  await mine.getByRole("button", { name: "Loom Yard", exact: true }).click();
+  await sceneActions.click();
+  await mine().selectOption("loom-yard");
   await stroke(page, 1, 3, 4, 3);
   await page.mouse.up();
 
@@ -1550,17 +1650,20 @@ test("a scene metadata save keeps the original baseline for a conflicting blocko
     .getByRole("button", { name: "Loom Yard", exact: true })
     .click();
   await other.getByRole("button", { name: "Open scene" }).click();
-  await other.getByLabel("Terrain").selectOption("water");
+  await other.getByLabel("Terrain", { exact: true }).selectOption("water");
   await stroke(other, 1, 5, 4, 5);
   await other.mouse.up();
   await other.getByRole("button", { name: "Save blockout" }).click();
   await expect(other.getByText("Blockout saved", { exact: true })).toBeVisible();
   const external = (await snapshot(other)).project.scenes[1].blockout;
 
-  await mine.getByRole("button", { name: "Willow Bank", exact: true }).click();
+  await sceneActions.click();
+  await mine().selectOption("willow-bank");
   await page.getByRole("button", { name: "Save blockout" }).click();
   await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
-  await mine.getByRole("button", { name: "Loom Yard", exact: true }).click();
+  await sceneActions.click();
+  await mine().selectOption("loom-yard");
+  await sceneActions.click();
   await page.getByRole("button", { name: "Rename", exact: true }).click();
   const rename = page.getByRole("dialog", { name: "Rename scene" });
   await rename.getByLabel("Name", { exact: true }).fill("Loom Court");
@@ -1582,14 +1685,16 @@ test("saves an intact scene and retains a deleted scene's draft for download", a
   workspace,
 }) => {
   await openWorld(page, workspace);
-  const sidebar = page.locator(".world-sidebar");
+  const sceneActions = page.getByText("Scene actions", { exact: true });
   await page.getByRole("button", { name: "Open scene" }).click();
   await stroke(page, 1, 2, 4, 2);
   await page.mouse.up();
-  await sidebar.getByRole("button", { name: "Loom Yard", exact: true }).click();
+  await sceneActions.click();
+  await page.getByLabel("Open another scene").selectOption("loom-yard");
   await stroke(page, 2, 4, 5, 4);
   await page.mouse.up();
-  await sidebar.getByRole("button", { name: "Willow Bank", exact: true }).click();
+  await sceneActions.click();
+  await page.getByLabel("Open another scene").selectOption("willow-bank");
 
   const before = await snapshot(page);
   await expect(
@@ -1678,7 +1783,7 @@ test("adds one tile to a dense blockout without repartitioning untouched terrain
     height,
     blockout: { profile: "top-down", terrain },
   });
-  await page.getByLabel("Terrain").selectOption("water");
+  await page.getByLabel("Terrain", { exact: true }).selectOption("water");
   const point = await tilePoint(page, 15, 0, width);
   await page.mouse.click(point.x, point.y);
   const saveBlockout = page.getByRole("button", { name: "Save blockout" });
@@ -1792,8 +1897,12 @@ test("compacts fragmented terrain losslessly when a new stroke exceeds the regio
   const elements = [{ id: "spawn", kind: "player-spawn", x: 1, y: 64, width: 1, height: 1 }];
   const blockout = { profile: "top-down", terrain, elements };
   await seedBlockoutScene(page, { id: "cap-yard", name: "Cap Yard", width, height, blockout });
-  await page.getByLabel("Terrain").selectOption("water");
+  await page.getByLabel("Terrain", { exact: true }).selectOption("water");
   const viewport = page.locator(".blockout-viewport");
+  await page.getByRole("button", { name: "Zoom in", exact: true }).click();
+  await expect
+    .poll(() => viewport.evaluate((view) => view.scrollHeight - view.clientHeight))
+    .toBeGreaterThan(0);
   await viewport.evaluate((view) => {
     view.scrollTop = view.scrollHeight;
   });
@@ -1843,8 +1952,12 @@ test("cancels a queued save when the active stroke exceeds the region cap", asyn
     blockout: { profile: "top-down", terrain },
   });
   const before = await snapshot(page);
-  await page.getByLabel("Terrain").selectOption("water");
+  await page.getByLabel("Terrain", { exact: true }).selectOption("water");
   const viewport = page.locator(".blockout-viewport");
+  await page.getByRole("button", { name: "Zoom in", exact: true }).click();
+  await expect
+    .poll(() => viewport.evaluate((view) => view.scrollHeight - view.clientHeight))
+    .toBeGreaterThan(0);
   await viewport.evaluate((view) => {
     view.scrollTop = view.scrollHeight;
   });
@@ -2148,7 +2261,7 @@ for (const loseResponse of [false, true]) {
     const heading = page
       .locator(".scene-desk")
       .getByRole("heading", { name: "Willow Bank", exact: true });
-    const inspector = page.getByRole("complementary", { name: "World inspector" });
+    const inspector = page.getByRole("complementary", { name: "Scene inspector" });
     const actorButton = inspector.getByRole("button", { name: /^Courier/ });
     const sprites = page.locator(".scene-desk .world-sprite");
     const actorImage = sprites.and(page.locator('[data-actor="courier"]'));
@@ -2228,7 +2341,7 @@ for (const committed of [true, false]) {
     const original = (await snapshot(page)).project.scenes[0];
     await page.getByRole("button", { name: "Open scene", exact: true }).click();
     const actor = page
-      .getByRole("complementary", { name: "World inspector" })
+      .getByRole("complementary", { name: "Scene inspector" })
       .getByRole("button", { name: /^Courier/ });
     const image = page.locator('.scene-desk .world-sprite[data-actor="courier"]');
     const undo = page.getByRole("button", { name: "Undo", exact: true });
@@ -2314,7 +2427,7 @@ for (const scenario of ["committed", "delayed", "receipt rollover"]) {
     const [courier] = original.actors;
     await page.getByRole("button", { name: "Open scene", exact: true }).click();
     const actor = page
-      .getByRole("complementary", { name: "World inspector" })
+      .getByRole("complementary", { name: "Scene inspector" })
       .getByRole("button", { name: `Courier (${courier.x}, ${courier.y}) px`, exact: true });
     const image = page.locator('.scene-desk .world-sprite[data-actor="courier"]');
     const undo = page.getByRole("button", { name: "Undo", exact: true });
@@ -2434,7 +2547,7 @@ for (const lostResponses of [false, true]) {
     const artwork = `${endpoint}artwork`;
     await page.getByRole("button", { name: "Open scene", exact: true }).click();
     const actor = page
-      .getByRole("complementary", { name: "World inspector" })
+      .getByRole("complementary", { name: "Scene inspector" })
       .getByRole("button", { name: /^Courier/ });
     const image = page.locator('.scene-desk .world-sprite[data-actor="courier"]');
     const undo = page.getByRole("button", { name: "Undo", exact: true });

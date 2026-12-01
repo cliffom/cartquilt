@@ -58,6 +58,10 @@ See [vision](VISION.md), [architecture](ARCHITECTURE.md), [UX specification](doc
 
 - The fourth R5 slice classifies platformer terrain as solid, one-way landing, or open. The axis sweep stops at solid faces and catches downward crossings of one-way top edges. Service-backed browser coverage checks directional classification during painting, Undo, Redo, and reopening.
 
+- The R5 exit audit on `b65d7b7` passed `npm run check` and all 95 browser tests. The merged coverage exercises terrain diagnostics, actor footprints, override painting and clearing, and platformer terrain classification. The shared resolver tests verify movement rules and the browser tests check that artwork and collision edits remain independent across undo, save, and reopen.
+
+- The [post-R5 Scene design review](docs/design/reviews/scene-workspace/README.md) compares the production Sluice Walk workspace at 1440 × 900 and 1024 × 768. Service-backed coverage exercises the same authoring flow at those sizes and 390 px before interactive playtest returns in R6.
+
 ### R3 scrolling renderer benchmark
 
 Measured the legacy DOM scene and Canvas workbench from `1f9aab1` using the same generated **Scrolling Yard** project and the production Go loader. The scene is 384 × 192 tiles (3,072 × 1,536 px) with 3,072 terrain rectangles. It contains terrain and the tile grid only. To reproduce the archived comparison, run `npm run benchmark:renderers` at [6021913](https://github.com/cliffom/cartquilt/commit/6021913) with Playwright Chromium installed.
