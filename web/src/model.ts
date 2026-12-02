@@ -391,14 +391,6 @@ export class SceneDocument {
     const entry = this.stack(direction).at(-1);
     return entry && "artwork" in entry ? entry.artwork : undefined;
   }
-  hasActorGeometryHistory(actorId: string) {
-    return [...this.past, ...this.future].some(
-      (entry) =>
-        "artwork" in entry &&
-        entry.artwork?.op === "edit-actor" &&
-        entry.artwork.actorId === actorId,
-    );
-  }
   skipActorHistory(direction: HistoryDirection, edit: ActorHistoryEdit | ActorGeometryEdit) {
     if (this.artworkHistory(direction) !== edit) return false;
     this.stack(direction).pop();
@@ -935,6 +927,7 @@ export class Workspace {
   objects = new Map<string, string>();
   positions = new Map<string, Point>();
   documents = new Map<string, SceneDocument>();
+  gbcCameras = new Map<string, Point>();
   tileLayerSelections = new Map<string, string>();
   tileAreaSelections = new Map<string, { layerId: string; area: TileArea }>();
   detachedBlockouts = new Map<number, SceneDocument>();
@@ -1080,6 +1073,7 @@ export class Workspace {
     if (action === "delete") {
       this.documents.delete(target);
       this.retainedSceneCameras.delete(target);
+      this.gbcCameras.delete(target);
       this.positions.delete(target);
       this.objects.delete(target);
       this.tileLayerSelections.delete(target);
@@ -1134,6 +1128,7 @@ export class Workspace {
         this.detachedBlockouts.set(this.nextDetachedBlockout++, document);
       }
       this.objects.delete(id);
+      this.gbcCameras.delete(id);
       this.tileLayerSelections.delete(id);
       this.tileAreaSelections.delete(id);
       if (

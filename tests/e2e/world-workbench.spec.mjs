@@ -5867,20 +5867,30 @@ for (const branched of [true, false]) {
     expect(moved.actors).toEqual([original, { ...placed, x: 32 }]);
 
     const undo = page.getByRole("button", { name: "Undo", exact: true });
+    await expect(redo).toBeDisabled();
+    await undo.click();
+    await expect(page.getByRole("button", { name: /Courier.*16, 24/ })).toBeVisible();
+    const beforeMove = { ...moved, actors: [original, placed] };
+    expect((await snapshot(page)).project.scenes[0]).toEqual(beforeMove);
+
     if (branched) {
       await undo.click();
       await expect(page.getByText("Unsaved blockout", { exact: true })).toBeVisible();
-    } else {
-      await redo.click();
-      await expect(undo).toBeEnabled();
     }
-    expect((await snapshot(page)).project.scenes[0]).toEqual(moved);
     const actor = page.locator(`.blockout-viewport [data-actor="${placed.id}"]`);
     await undo.click();
     await expect(actor).toHaveCount(0);
     expect((await snapshot(page)).project.scenes[0]).toEqual({ ...moved, actors: [original] });
+
     await redo.click();
     await expect(actor).toBeVisible();
+    expect((await snapshot(page)).project.scenes[0]).toEqual(beforeMove);
+    if (branched) {
+      await redo.click();
+      await expect(page.getByText("Unsaved blockout", { exact: true })).toHaveCount(0);
+    }
+    await redo.click();
+    await expect(page.getByRole("button", { name: /Courier.*32, 24/ })).toBeVisible();
     expect((await snapshot(page)).project.scenes[0]).toEqual(moved);
   });
 }
@@ -6053,7 +6063,7 @@ test("skips a recovered redo whose actor was moved after the write", async ({
   expect(await snapshot(page)).toEqual(latest);
 });
 
-test("undo and redo preserve the last saved position after a same-tab inspector move", async ({
+test("undo and redo treat an inspector move and sprite placement as separate edits", async ({
   page,
   workspace,
 }) => {
@@ -6068,11 +6078,22 @@ test("undo and redo preserve the last saved position after a same-tab inspector 
   await save(inspector);
 
   const actor = page.locator(`.blockout-viewport [data-actor="${placed.id}"]`);
-  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  const redo = page.getByRole("button", { name: "Redo", exact: true });
+  const placedScene = { ...initial, actors: [...initial.actors, placed] };
+
+  await undo.click();
+  await expect(page.getByRole("button", { name: /Courier.*16, 24/ })).toBeVisible();
+  expect((await snapshot(page)).project.scenes[0]).toEqual(placedScene);
+  await undo.click();
   await expect(actor).toHaveCount(0);
   expect((await snapshot(page)).project.scenes[0]).toEqual(initial);
-  await page.getByRole("button", { name: "Redo", exact: true }).click();
+
+  await redo.click();
   await expect(actor).toHaveCount(1);
+  expect((await snapshot(page)).project.scenes[0]).toEqual(placedScene);
+  await redo.click();
+  await expect(page.getByRole("button", { name: /Courier.*32, 24/ })).toBeVisible();
   expect((await snapshot(page)).project.scenes[0]).toEqual({
     ...initial,
     actors: [...initial.actors, { ...placed, x: 32 }],

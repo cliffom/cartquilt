@@ -1,3 +1,4 @@
+import { sceneExportFormats, type SceneExportFormat } from "../scene-export.js";
 import { Check, ChevronDown, Download, Ellipsis, Footprints, Pencil } from "lucide-react";
 import { useEffect, useRef, useState, type Ref } from "react";
 import { isKeyOf, movementProfiles, type MovementProfile } from "../blockout-model.js";
@@ -27,8 +28,8 @@ export function SceneHeaderNavigation({
   changeProfile: (profile: MovementProfile) => void;
   editingBlockout: boolean;
   hasDraft: boolean;
-  exportScene: () => Promise<boolean>;
-  exporting: boolean;
+  exportScene: (format: SceneExportFormat) => Promise<boolean>;
+  exporting?: SceneExportFormat;
 }) {
   const [panel, setPanel] = useState<"picker" | "actions" | "profile">();
   const actionsOpen = panel === "actions" || panel === "profile";
@@ -181,25 +182,32 @@ export function SceneHeaderNavigation({
               {!editingBlockout && <small>Save changes in Blockout.</small>}
             </fieldset>
           )}
-          <button
-            type="button"
-            aria-label="Export to Tiled"
-            aria-describedby={hasDraft ? "scene-export-note" : undefined}
-            aria-disabled={disabled || exporting}
-            aria-busy={exporting || undefined}
-            onClick={async (event) => {
-              const button = event.currentTarget;
-              if (!(await exportScene()) || !button.isConnected) return;
-              if (document.activeElement === button) actionsButton.current?.focus();
-              setPanel(undefined);
-            }}
-          >
-            <Download size={14} aria-hidden="true" />
-            <span>
-              {exporting ? "Exporting…" : "Export to Tiled"}
-              {hasDraft && <small id="scene-export-note">Exports the last saved scene</small>}
-            </span>
-          </button>
+          {(["tiled", "gbdk"] as const).map((format) => {
+            const label = `Export to ${sceneExportFormats[format]}`;
+            const note = `scene-export-note-${format}`;
+            return (
+              <button
+                key={format}
+                type="button"
+                aria-label={label}
+                aria-describedby={hasDraft ? note : undefined}
+                aria-disabled={disabled || !!exporting}
+                aria-busy={exporting === format || undefined}
+                onClick={async (event) => {
+                  const button = event.currentTarget;
+                  if (!(await exportScene(format)) || !button.isConnected) return;
+                  if (document.activeElement === button) actionsButton.current?.focus();
+                  setPanel(undefined);
+                }}
+              >
+                <Download size={14} aria-hidden="true" />
+                <span>
+                  {exporting === format ? "Exporting…" : label}
+                  {hasDraft && <small id={note}>Exports the last saved scene</small>}
+                </span>
+              </button>
+            );
+          })}
         </div>
       )}
     </div>

@@ -282,3 +282,16 @@ The playtest toolbar puts the run status and time on the left and groups Pause, 
 ### D38 · Choose a playtest entrance for one session
 
 **Accepted · Interaction · 2026-12-01 · R6.** Play starts at the authored spawn. Choosing a named entrance beside Play launches that session there and returns focus to the picker on exit. Restart, Play live and Record use the session’s starting point. Recordings carry the optional entrance ID so Replay can resolve it against the current working snapshot after an edit. An absent ID selects the authored spawn. Both profiles check their usual collision rules before placing the player.
+
+
+### Inspect the GBC sprite budget at a selected camera position
+
+**Accepted · Interaction and architecture · 2026-12-01 · R7.** The Scene inspector marks a 160 × 144 px frame at an integer pixel origin. Estimate 8 × 8 objects from the current actor rectangles and count objects intersecting the viewport and each of its scanlines. Apply the 40-object and 10-per-line limits to those estimates. The model assumes that the engine culls individual objects outside the viewport. Transparent pixels, runtime actors and engine-specific reservations require target evidence. [Game Boy object attribute memory](https://github.com/gbdev/pandocs/blob/master/src/OAM.md)
+
+**Refined · Interaction · 2026-12-01 · R7.** A split control in the canvas footer toggles the viewport and opens diagnostics across scene tabs. The panel links an over-budget scanline to its contributing actors. While the guide is on, the chevron shows an over-budget indicator even with the panel closed. Camera and highlight changes are read-only editor state. Actor position edits use the same revision-checked undo path as footprint edits, so moving an actor creates its own history entry.
+
+**Refined · Interaction · 2026-12-01 · R7.** The top handle and desktop frame border move the diagnostic camera in scene pixels with pointer capture. The handle also supports pixel and tile nudges. The guide shares its camera with the diagnostic sliders, and the active tool continues to receive interactions in the frame interior.
+
+### Export a saved top-down blockout to a standalone GBDK runtime
+
+**Accepted · Architecture and distribution · 2026-12-01 · R7.** Ship a source ZIP with the saved revision and generated tile and effective collision grids. The bundled runtime uses one 32 × 32 tile background map, four placeholder terrain tiles and one 8 × 8 player sprite. It runs one top-down scene from its saved spawn and clamps the following camera to scene bounds. Authoring retains browser artwork, actor rendering, transitions, entrance selection, timing and replay. Keep compilation outside the Go service. Record compiled behavior separately from the Scene inspector estimates. [GBDK toolchain](https://gbdk.org/docs/api/docs_toolchain.html)

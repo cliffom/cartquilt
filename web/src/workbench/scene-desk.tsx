@@ -40,15 +40,17 @@ import {
 } from "../blockout-model.js";
 import { sceneConnections } from "../connections.js";
 import type { SceneMode } from "../editor-route.js";
+import { estimateGbcSprites, gbcCameraBounds, gbcSpriteLimits } from "../gbc-diagnostics.js";
 import type { TileArea } from "../grid-geometry.js";
 import type { HistoryDirection, Point, Scene, SceneLayer, Workspace } from "../model.js";
 import { capturePlaytest, type PlaytestRecording, type PlaytestSnapshot } from "../playtest.js";
 import { pixelsPerTile } from "../project-constants.js";
-import { downloadTiledScene } from "../tiled-export.js";
+import { downloadScene, sceneExportFormats, type SceneExportFormat } from "../scene-export.js";
 import { ArtworkLayers, ArtworkTiles, ProjectSprites } from "./artwork-inspector.js";
 import { ArtworkImport } from "./artwork-import.js";
 import { BlockoutElements } from "./blockout-elements.js";
 import { terrainColors, type Stroke } from "./blockout-renderer.js";
+import { GbcViewportControl } from "./gbc-viewport-control.js";
 import { SceneHeaderNavigation } from "./scene-header-navigation.js";
 import { ScenePlaytest } from "./scene-playtest.js";
 import { SceneViewport, type StrokeState } from "./scene-viewport.js";
@@ -135,13 +137,37 @@ export function SceneDesk({
   const [erase, setErase] = useState(false);
   const [overrideBrush, setOverrideBrush] = useState<CollisionOverrideBrush>();
   const [showCollision, setShowCollision] = useState(false);
+  const [showGbcViewport, setShowGbcViewport] = useState(false);
+  const [showPeak, setShowPeak] = useState(false);
+  const [, redrawGbcCamera] = useState(0);
+  const gbcOrigin = workspace.gbcCameras.get(sceneId) ?? { x: 0, y: 0 };
+  const gbcBounds = gbcCameraBounds(doc.scene);
+  const gbcCamera = {
+    x: Math.min(gbcOrigin.x, gbcBounds.x),
+    y: Math.min(gbcOrigin.y, gbcBounds.y),
+  };
+  function changeGbcOrigin(origin: Point) {
+    const x = Math.max(0, Math.min(origin.x, gbcBounds.x));
+    const y = Math.max(0, Math.min(origin.y, gbcBounds.y));
+    if (x === gbcCamera.x && y === gbcCamera.y) return;
+    workspace.gbcCameras.set(sceneId, { x, y });
+    redrawGbcCamera((revision) => revision + 1);
+  }
+  const gbcActors = doc.scene.actors;
+  const gbcEstimate = useMemo(
+    () => estimateGbcSprites(gbcActors, { x: gbcCamera.x, y: gbcCamera.y }),
+    [gbcActors, gbcCamera.x, gbcCamera.y],
+  );
+  const overScanlineBudget = gbcEstimate.peak > gbcSpriteLimits.perScanline;
+  if (showPeak && !overScanlineBudget) setShowPeak(false);
+  const highlightPeak = showPeak && overScanlineBudget;
   const canEditOverrides = doc.scene.blockout.profile === "top-down";
   const override = canEditOverrides ? overrideBrush : undefined;
   const [artworkTool, setArtworkTool] = useState<ArtworkTool>("paint");
   const [sampleFeedback, setSampleFeedback] = useState("");
   const [error, setError] = useState("");
   const [exportError, setExportError] = useState("");
-  const [exporting, setExporting] = useState(false);
+  const [exporting, setExporting] = useState<SceneExportFormat>();
   const [saved, setSaved] = useState<SceneMode>();
   const [conflict, setConflict] = useState<{ scene: Scene; target: SceneLayer }>();
   const [assets, setAssets] = useState<ArtworkAsset[]>();
@@ -538,18 +564,20 @@ export function SceneDesk({
     saveAfterStroke.current = false;
     if (state === "committed") void save();
   }
-  async function exportScene() {
+  async function exportScene(format: SceneExportFormat) {
     if (exporting || inFlight.current || saving) return false;
-    setExporting(true);
+    setExporting(format);
     setExportError("");
     try {
-      await downloadTiledScene(sceneId);
+      await downloadScene(sceneId, format);
       return true;
     } catch (err) {
-      setExportError(`Could not export to Tiled. ${(err as Error).message}`);
+      setExportError(
+        `Could not export to ${sceneExportFormats[format]}. ${(err as Error).message}`,
+      );
       return false;
     } finally {
-      setExporting(false);
+      setExporting(undefined);
     }
   }
   function chooseTerrain(kind: TerrainKind) {
@@ -865,6 +893,29 @@ export function SceneDesk({
           artwork={doc.baseline}
           exits={sceneExits}
           showCollision={showCollision}
+          gbcFrame={showGbcViewport ? gbcCamera : undefined}
+          gbcPeak={highlightPeak ? gbcEstimate : undefined}
+          changeGbcOrigin={changeGbcOrigin}
+          gbcControl={
+            <GbcViewportControl
+              guide={showGbcViewport}
+              toggleGuide={() => {
+                if (showGbcViewport) setShowPeak(false);
+                setShowGbcViewport(!showGbcViewport);
+              }}
+              diagnostics={{
+                bounds: gbcBounds,
+                origin: gbcCamera,
+                estimate: gbcEstimate,
+                highlightPeak,
+                changeOrigin: changeGbcOrigin,
+                togglePeak: () => {
+                  if (!highlightPeak) setShowGbcViewport(true);
+                  setShowPeak(!highlightPeak);
+                },
+              }}
+            />
+          }
           toggleCollision={toggleCollision}
           markers={
             target === "blockout" && (

@@ -168,34 +168,27 @@ export function EditDialog({
       case "rename":
         edit = { action: "rename", name };
         break;
-      case "artwork":
-        if (
-          blocksMovement ||
-          actor?.footprint ||
-          w.documentFor(target.sceneId).hasActorGeometryHistory(id)
-        ) {
-          const footprint = blocksMovement
-            ? {
-                x: n("footprintX"),
-                y: n("footprintY"),
-                width: n("footprintWidth"),
-                height: n("footprintHeight"),
-              }
-            : null;
-          await write(
-            () =>
-              saveActorGeometry(w, target.sceneId, {
-                op: "edit-actor",
-                actorId: id,
-                position,
-                footprint,
-              }),
-            true,
-          );
-          return;
-        }
-        edit = { action: "artwork", artwork: { op: "move-actor", actorId: id, position } };
-        break;
+      case "artwork": {
+        const footprint = blocksMovement
+          ? {
+              x: n("footprintX"),
+              y: n("footprintY"),
+              width: n("footprintWidth"),
+              height: n("footprintHeight"),
+            }
+          : null;
+        await write(
+          () =>
+            saveActorGeometry(w, target.sceneId, {
+              op: "edit-actor",
+              actorId: id,
+              position,
+              footprint,
+            }),
+          true,
+        );
+        return;
+      }
       case "entrance":
         edit = { action: "entrance", entrance: { id, name, ...position } };
         break;

@@ -13,6 +13,7 @@ import { fitsScene } from "../artwork-preview.js";
 import { terrainKinds, collisionOverrideKinds } from "../blockout-model.js";
 import type { sceneConnections } from "../connections.js";
 import type { SceneMode } from "../editor-route.js";
+import type { GbcSpriteEstimate } from "../gbc-diagnostics.js";
 import { containsTile, tileArea, traceTiles, type TileArea } from "../grid-geometry.js";
 import type { Point, Scene, SceneCamera } from "../model.js";
 import { resolvePlatformerCollision } from "../platformer-collision.js";
@@ -24,6 +25,7 @@ import {
   type SceneBrush,
   type Stroke,
 } from "./blockout-renderer.js";
+import { GbcViewportGuide } from "./gbc-viewport-guide.js";
 import { ViewportZoom } from "./viewport-zoom.js";
 import { SceneImage } from "./world-map.js";
 
@@ -58,6 +60,10 @@ export function SceneViewport({
   selectedSprite,
   spritePreview,
   showCollision,
+  gbcFrame,
+  gbcPeak,
+  gbcControl,
+  changeGbcOrigin,
   toggleCollision,
   markers,
 }: {
@@ -84,11 +90,16 @@ export function SceneViewport({
   selectedSprite?: ArtworkAsset;
   spritePreview?: { asset: ArtworkAsset; point: Point };
   showCollision: boolean;
+  gbcFrame?: Point;
+  gbcPeak?: GbcSpriteEstimate;
+  gbcControl: ReactNode;
+  changeGbcOrigin: (origin: Point) => void;
   toggleCollision: () => void;
   markers?: ReactNode;
 }) {
   const scroll = useRef<HTMLDivElement>(null);
   const plane = useRef<HTMLDivElement>(null);
+  const [viewbar, setViewbar] = useState<HTMLDivElement | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const collisionCanvas = useRef<HTMLCanvasElement>(null);
   const gesture = useRef<Gesture | null>(null);
@@ -656,9 +667,20 @@ export function SceneViewport({
               />
             </div>
           )}
+          {gbcFrame && viewbar && (
+            <GbcViewportGuide
+              origin={gbcFrame}
+              readoutHost={viewbar}
+              zoom={zoom}
+              columns={columns}
+              rows={rows}
+              peak={gbcPeak}
+              changeOrigin={changeGbcOrigin}
+            />
+          )}
         </div>
       </div>
-      <div className="scene-viewbar">
+      <div className="scene-viewbar" ref={setViewbar}>
         <div className="scene-view-controls">
           <ViewportZoom
             label="Scene view controls"
@@ -671,12 +693,13 @@ export function SceneViewport({
           <button
             type="button"
             aria-pressed={collisionEnabled}
-            className="scene-collision-toggle"
+            className="scene-overlay-toggle"
             title="Inspect scene collision"
             onClick={toggleCollision}
           >
             Collision overlay <span aria-hidden="true">{collisionEnabled ? "On" : "Off"}</span>
           </button>
+          {gbcControl}
           {markers}
         </div>
         <div className="scene-inspection">
