@@ -3109,6 +3109,7 @@ test("removes saved connections and scenes without breaking incoming links", asy
   page,
   workspace,
 }) => {
+  await page.clock.install();
   await openWorld(page, workspace);
   const map = page.getByLabel("World map canvas");
   const willow = map.getByRole("button", { name: "Willow Bank", exact: true });
@@ -3130,7 +3131,8 @@ test("removes saved connections and scenes without breaking incoming links", asy
     await confirmAction(page, name);
   };
   await loom.click();
-  await inspector.getByRole("button", { name: /^West gate/ }).click();
+  const entrance = inspector.getByRole("button", { name: /^West gate/ });
+  await entrance.press("Enter");
   const removeEntrance = dialog.getByRole("button", { name: "Remove entrance", exact: true });
   await removeEntrance.press("Enter");
   const removal = page.getByRole("alertdialog", { name: "Remove entrance" });
@@ -3141,8 +3143,16 @@ test("removes saved connections and scenes without breaking incoming links", asy
   expect(await snapshot(page)).toEqual(connected);
   await removeConnection("Remove entrance");
   await expect(dialog.getByRole("alert")).toContainText("Relink or remove this exit");
-  await dialog.getByRole("button", { name: "Cancel" }).click();
-  await revealDelete(inspector);
+  // Close and focus the next control before the browser paints another frame.
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)));
+  await dialog.getByRole("button", { name: "Cancel" }).press("Enter");
+  await expect(entrance).toBeFocused();
+  const actions = inspector.getByLabel("Scene actions", { exact: true });
+  await actions.focus();
+  await page.clock.runFor(32);
+  await expect(actions).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.clock.resume();
   await inspector.getByRole("button", { name: "Delete scene", exact: true }).click();
   await dialog.getByRole("button", { name: "Delete scene", exact: true }).click();
   await expect(dialog.getByRole("alert")).toContainText("Relink or remove this exit");
