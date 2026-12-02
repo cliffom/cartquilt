@@ -149,11 +149,22 @@ export function SceneDesk({
       if (menu?.open && event.target instanceof Node && !menu.contains(event.target))
         menu.open = false;
     }
+    function dismissOnEscape(event: KeyboardEvent) {
+      const menu = viewMenu.current;
+      if (event.key !== "Escape" || !menu?.open || menu.querySelector("dialog[open]")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      menu.open = false;
+      menu.querySelector("summary")?.focus();
+    }
     document.addEventListener("pointerdown", dismissOutside, true);
     document.addEventListener("focusin", dismissOutside, true);
+    // WebKit may leave focus on the page after a label activates its checkbox.
+    document.addEventListener("keydown", dismissOnEscape, true);
     return () => {
       document.removeEventListener("pointerdown", dismissOutside, true);
       document.removeEventListener("focusin", dismissOutside, true);
+      document.removeEventListener("keydown", dismissOnEscape, true);
     };
   }, []);
   const view = references[target];
@@ -944,23 +955,7 @@ export function SceneDesk({
           }
           toggleCollision={toggleCollision}
           viewMenu={
-            <details
-              key={target}
-              ref={viewMenu}
-              className="scene-view-menu"
-              onKeyDown={(event) => {
-                if (
-                  event.key !== "Escape" ||
-                  !event.currentTarget.open ||
-                  (event.target instanceof Element && event.target.closest("dialog"))
-                )
-                  return;
-                event.preventDefault();
-                event.stopPropagation();
-                event.currentTarget.open = false;
-                event.currentTarget.querySelector("summary")?.focus();
-              }}
-            >
+            <details key={target} ref={viewMenu} className="scene-view-menu">
               <summary>
                 <Eye size={15} aria-hidden="true" />
                 View
