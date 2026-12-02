@@ -933,6 +933,10 @@ export function SceneDesk({
             <details
               key={target}
               className="scene-view-menu"
+              onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget))
+                  event.currentTarget.open = false;
+              }}
               onKeyDown={(event) => {
                 if (
                   event.key !== "Escape" ||

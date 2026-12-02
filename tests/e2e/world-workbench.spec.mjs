@@ -987,6 +987,12 @@ test.describe("landscape tablet scene editing", () => {
     await expect(blockout).toBeChecked();
     await blockout.press("Escape");
     await expect(view).toBeFocused();
+    await view.press("Enter");
+    const artworkReference = page.getByRole("checkbox", { name: "Artwork", exact: true });
+    await artworkReference.press("Tab");
+    await expect(picker.getByRole("button", { name: "Import sprite", exact: true })).toBeFocused();
+    await expect(artworkReference).toBeHidden();
+    await expect(savePlacement).toBeEnabled();
     await expect(courier).toHaveAttribute("aria-pressed", "true");
     expect(await preview.boundingBox()).toEqual(adjustedPreview);
     await expect(zoom).toHaveText(zoomLevel);
@@ -2993,6 +2999,47 @@ test("removes saved connections and scenes without breaking incoming links", asy
   expect(remaining.exits ?? []).toEqual([]);
 });
 
+test("hides blockout markers and guides independently of connections and the GBC viewport", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace, ({ scenes: [scene] }) => {
+    scene.entrances = [{ id: "entry", name: "Entry", x: 1, y: 1 }];
+    scene.blockout = {
+      profile: "top-down",
+      terrain: [],
+      elements: [
+        { id: "start", kind: "player-spawn", x: 2, y: 2, width: 1, height: 1 },
+        { id: "patrol", kind: "patrol", x: 3, y: 3, width: 3, height: 1 },
+      ],
+    };
+  });
+  const before = await snapshot(page);
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await button("Open scene").click();
+  await button("GBC viewport").click();
+  const plane = page.locator(".blockout-plane");
+  const spawn = plane.locator('[data-element="player-spawn"]');
+  const patrol = plane.locator('[data-element="patrol"]');
+  for (const tab of ["Artwork", "Sprites"]) {
+    await button(tab).click();
+    await expect(spawn).toBeVisible();
+    await expect(patrol).toBeVisible();
+    await setSceneReference(page, "Blockout", false);
+    await expect(spawn).toBeHidden();
+    await expect(patrol).toBeHidden();
+    await expect(plane.locator(".scene-marker-entrance")).toBeVisible();
+    await expect(plane.locator(".scene-gbc-frame")).toBeVisible();
+  }
+  await button("Artwork").click();
+  await expect(spawn).toBeHidden();
+  await setSceneReference(page, "Blockout", true);
+  await expect(spawn).toBeVisible();
+  await expect(patrol).toBeVisible();
+  await expect(button("Undo")).toBeDisabled();
+  expect(await snapshot(page)).toEqual(before);
+});
+
 test("authors, edits, and removes saved blockout markers and guides", async ({
   page,
   workspace,
@@ -3070,6 +3117,7 @@ test("authors, edits, and removes saved blockout markers and guides", async ({
     terrain,
     elements: [spawnRecord, { ...patrol, x: 4 }],
   });
+  await disclosure.click();
   await page.getByRole("button", { name: "East patrol (4, 5)", exact: true }).click();
   await dialog.getByRole("button", { name: "Remove", exact: true }).click();
   await expect(add).toBeFocused();
@@ -3109,6 +3157,7 @@ test("moving a player spawn through Add preserves its label while Edit can clear
   const [original] = (await snapshot(page)).project.scenes[0].blockout.elements;
   expect(original).toMatchObject({ kind: "player-spawn", label: "West landing" });
 
+  await markers.click();
   await add.click();
   await expect(label).toHaveValue("");
   await dialog.getByLabel("Tile X").fill("2");

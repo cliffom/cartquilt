@@ -40,11 +40,13 @@ for (const [width, height, hasTouch] of [
 
       const view = desk.getByText("View", { exact: true });
       const actors = desk.getByRole("checkbox", { name: "Actors", exact: true });
-      const dockhand = desk.locator('.blockout-plane [data-actor="dockhand-1"]');
+      const plane = desk.locator(".blockout-plane");
+      const dockhand = plane.locator('[data-actor="dockhand-1"]');
       const dockhandY = () =>
-        dockhand.evaluate(
-          (node) => node.offsetTop / (node.closest(".blockout-plane").offsetHeight / 192),
-        );
+        plane.evaluate((surface) => {
+          const actor = surface.querySelector('[data-actor="dockhand-1"]');
+          if (actor) return (actor.offsetTop * 192) / surface.offsetHeight;
+        });
       await expect(dockhand).toBeHidden();
       await view.press("Enter");
       await expect(actors).not.toBeChecked();

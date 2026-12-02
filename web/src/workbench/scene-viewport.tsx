@@ -153,9 +153,9 @@ export function SceneViewport({
     () => ({
       ...artwork,
       actors: showActors ? actors : [],
-      blockout: { ...artwork.blockout, elements },
+      blockout: { ...artwork.blockout, elements: visibility.blockout ? elements : [] },
     }),
-    [artwork, actors, elements, showActors],
+    [artwork, actors, elements, showActors, visibility.blockout],
   );
   const selectedTile = brush?.target === "tileLayers" ? brush.tile : undefined;
   useEffect(() => {
