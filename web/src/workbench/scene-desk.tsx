@@ -940,6 +940,8 @@ export function SceneDesk({
                   (event.target instanceof Element && event.target.closest("dialog"))
                 )
                   return;
+                event.preventDefault();
+                event.stopPropagation();
                 event.currentTarget.open = false;
                 event.currentTarget.querySelector("summary")?.focus();
               }}
@@ -949,7 +951,7 @@ export function SceneDesk({
                 View
               </summary>
               <div className="scene-view-menu-panel">
-                {target === "tileLayers" && (
+                {target !== "blockout" && (
                   <label>
                     <input
                       type="checkbox"

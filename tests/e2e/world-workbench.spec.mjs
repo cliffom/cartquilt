@@ -880,6 +880,10 @@ test.describe("landscape tablet scene editing", () => {
   }, testInfo) => {
     await openWorld(page, workspace, ({ scenes: [scene] }) => {
       scene.actors = [];
+      scene.blockout = {
+        profile: "top-down",
+        terrain: [{ kind: "walkable", x: 4, y: 4, width: 6, height: 3 }],
+      };
     });
     await page.getByRole("button", { name: "Open scene" }).tap();
     const modes = page.getByRole("group", { name: "Editing target" });
@@ -895,6 +899,17 @@ test.describe("landscape tablet scene editing", () => {
     await expect.poll(() => sceneCellPixel(page, 4, 4)).toEqual(floor);
 
     await sprites.tap();
+    const view = page.getByText("View", { exact: true });
+    const blockout = page.getByRole("checkbox", { name: "Blockout", exact: true });
+    await view.tap();
+    await expect(blockout).not.toBeChecked();
+    await blockout.tap();
+    await view.tap();
+    await expect(
+      page.getByRole("button", { name: "Collision overlay", exact: true }),
+    ).toHaveAttribute("aria-pressed", "false");
+    await expect.poll(() => sceneCellPixel(page, 4, 4)).not.toEqual(floor);
+    const tintedFloor = await sceneCellPixel(page, 4, 4);
     const picker = page.getByRole("region", { name: "Project sprites", exact: true });
     const courier = picker.getByRole("button", { name: "Courier", exact: true });
     const savePlacement = page.getByRole("button", { name: "Save placement", exact: true });
@@ -965,6 +980,11 @@ test.describe("landscape tablet scene editing", () => {
     await expect(page.getByText("Unsaved artwork", { exact: true })).toBeVisible();
     await expect.poll(() => sceneCellPixel(page, 4, 4)).toEqual(floor);
     await sprites.tap();
+    await expect.poll(() => sceneCellPixel(page, 4, 4)).toEqual(tintedFloor);
+    await view.press("Enter");
+    await expect(blockout).toBeChecked();
+    await blockout.press("Escape");
+    await expect(view).toBeFocused();
     await expect(courier).toHaveAttribute("aria-pressed", "true");
     expect(await preview.boundingBox()).toEqual(adjustedPreview);
     await expect(zoom).toHaveText(zoomLevel);
