@@ -4,13 +4,14 @@ import { startPlatformer } from "./platformer.js";
 import { startTopDownPlaytest } from "./top-down-playtest.js";
 import { ticksPerSecond, type Direction } from "./top-down.js";
 
-export type PlaytestSnapshot = { scene: Scene; scenes: readonly Scene[] };
+export type PlaytestSnapshot = { scene: Scene; scenes: readonly Scene[]; entranceId?: string };
 export type PlaytestInput = { direction?: Direction; jump?: boolean };
 export type PlaytestMode = "live" | "recording" | "replaying" | "complete";
 type InputSpan = PlaytestInput & { ticks: number };
 export type PlaytestRecording = {
   sceneId: string;
   profile: MovementProfile;
+  entranceId?: string;
   inputs: readonly Readonly<InputSpan>[];
 };
 
@@ -18,7 +19,11 @@ export function playtestTime(ticks: number) {
   return `${(ticks / ticksPerSecond).toFixed(2)} s`;
 }
 
-export function capturePlaytest(scene: Scene, sceneFor: (id: string) => Scene): PlaytestSnapshot {
+export function capturePlaytest(
+  scene: Scene,
+  sceneFor: (id: string) => Scene,
+  entranceId?: string,
+): PlaytestSnapshot {
   const scenes = [scene];
   const visited = new Set([scene.id]);
   for (let index = 0; index < scenes.length; index++) {
@@ -31,15 +36,35 @@ export function capturePlaytest(scene: Scene, sceneFor: (id: string) => Scene): 
       scenes.push(sceneFor(destination.sceneId));
     }
   }
-  return structuredClone({ scene, scenes });
+  return structuredClone({ scene, scenes, entranceId });
+}
+
+export function canReplay(
+  scene: Scene,
+  recording: PlaytestRecording | undefined,
+): recording is PlaytestRecording {
+  return Boolean(
+    recording?.sceneId === scene.id &&
+      recording.profile === scene.blockout.profile &&
+      recording.inputs.length,
+  );
 }
 
 export function startPlaytest(snapshot: PlaytestSnapshot) {
   const { scene } = snapshot;
-  const run =
-    scene.blockout.profile === "platformer"
-      ? startPlatformer(scene)
-      : startTopDownPlaytest(snapshot);
+  function createRun(entranceId?: string) {
+    const entrance =
+      entranceId === undefined
+        ? undefined
+        : scene.entrances.find((entry) => entry.id === entranceId);
+    if (entranceId !== undefined && !entrance)
+      throw Error("The recorded entrance is no longer in this scene.");
+    return scene.blockout.profile === "platformer"
+      ? startPlatformer(scene, entrance)
+      : startTopDownPlaytest(snapshot, entrance);
+  }
+  const liveRun = createRun(snapshot.entranceId);
+  let run = liveRun;
   let ticks = 0;
   let liveTicks = 0;
   let captured: InputSpan[] | undefined;
@@ -48,19 +73,12 @@ export function startPlaytest(snapshot: PlaytestSnapshot) {
     | undefined;
 
   function restart() {
+    run = liveRun;
     run.restart();
     ticks = 0;
     liveTicks = 0;
     captured = undefined;
     replay = undefined;
-  }
-
-  function canReplay(recording: PlaytestRecording | undefined): recording is PlaytestRecording {
-    return Boolean(
-      recording?.sceneId === scene.id &&
-        recording.profile === run.profile &&
-        recording.inputs.length,
-    );
   }
 
   return {
@@ -94,14 +112,17 @@ export function startPlaytest(snapshot: PlaytestSnapshot) {
       captured = undefined;
       if (inputs?.length) {
         liveTicks = ticks;
-        return { sceneId: scene.id, profile: run.profile, inputs };
+        return { sceneId: scene.id, profile: run.profile, entranceId: snapshot.entranceId, inputs };
       }
     },
-    canReplay,
     startReplay(recording: PlaytestRecording) {
-      if (!canReplay(recording))
+      if (!canReplay(scene, recording))
         throw Error("This recording uses a different scene or movement profile.");
+      // Validate a different recorded entrance before replacing the current run.
+      const playbackRun =
+        recording.entranceId === snapshot.entranceId ? liveRun : createRun(recording.entranceId);
       restart();
+      run = playbackRun;
       replay = {
         inputs: recording.inputs,
         index: 0,

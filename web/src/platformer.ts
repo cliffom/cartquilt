@@ -1,5 +1,6 @@
-import type { Scene } from "./model.js";
+import type { Entrance, Scene } from "./model.js";
 import { resolvePlatformerCollision, sweepPlatformerAxis } from "./platformer-collision.js";
+import { playtestSpawn } from "./playtest-spawn.js";
 import { pixelsPerTile } from "./project-constants.js";
 
 const gravity = 0.25;
@@ -8,18 +9,9 @@ const maxFallSpeed = 4;
 
 export type PlatformerInput = { horizontal?: "left" | "right"; jump?: boolean };
 
-export function startPlatformer(scene: Scene) {
-  const spawn = scene.blockout.elements.find((element) => element.kind === "player-spawn");
-  if (!spawn)
-    throw Error("In Blockout, open Markers and guides and add a Player spawn on an open tile.");
-
+export function startPlatformer(scene: Scene, entrance?: Entrance) {
   const collision = resolvePlatformerCollision(scene.width, scene.height, scene.blockout.terrain);
-  if (collision.cellAt(spawn.x, spawn.y)?.blocked)
-    throw Error(
-      "The player spawn is on a blocked tile. Move the spawn or remove the blocker before playing.",
-    );
-
-  const start = { x: spawn.x * pixelsPerTile, y: spawn.y * pixelsPerTile };
+  const start = playtestSpawn(scene.blockout, collision.cellAt, entrance);
   const player = { ...start, width: pixelsPerTile, height: pixelsPerTile };
   let verticalSpeed = 0;
 
