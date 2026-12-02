@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"time"
 
-	"cartquilt/examples/threadvale"
 	"cartquilt/internal/editor"
 	"cartquilt/internal/mcpserver"
 	"cartquilt/internal/project"
@@ -50,7 +49,7 @@ func main() {
 	}
 	var initial *project.Saved
 	if *starter != "" {
-		saved, err := project.CreateStarter(*starter, threadvale.Files)
+		saved, err := project.CreateStarter(*starter)
 		if err != nil {
 			log.Fatal(err)
 		}

@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 
 // gofmt -l lists files that need formatting but still exits successfully.
-const files = execFileSync("gofmt", ["-l", "cmd", "internal", "web", "examples"], {
+const files = execFileSync("gofmt", ["-l", "cmd", "internal", "web"], {
   encoding: "utf8",
 }).trim();
 if (files) {
