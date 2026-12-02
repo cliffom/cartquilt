@@ -26,7 +26,8 @@ type leaveGuard struct {
 	creating int
 	eval     func(string)
 	confirm  func(leaveAction) bool
-	perform  func(leaveAction)
+	quit     func()
+	reload   func(force bool, settled func())
 }
 
 // Native menu callbacks return immediately so the webview can answer on the main thread.
@@ -54,24 +55,34 @@ func (g *leaveGuard) check(action leaveAction, id uint64, answer <-chan bool) {
 	select {
 	case dirty := <-answer:
 		if !dirty {
-			g.finish(action, true)
+			g.finish(action, id, true)
 			return
 		}
 	case <-time.After(2 * time.Second):
 	}
-	g.finish(action, g.confirm(action))
+	g.finish(action, id, g.confirm(action))
 }
 
-func (g *leaveGuard) finish(action leaveAction, allow bool) {
-	g.mu.Lock()
-	g.quitting = allow && action == quitApp
-	g.mu.Unlock()
-	if allow {
-		g.perform(action)
+func (g *leaveGuard) finish(action leaveAction, id uint64, allow bool) {
+	if allow && action != quitApp {
+		// WebKit starts navigation asynchronously. The outgoing picker can
+		// still submit requests until this particular reload commits or fails.
+		g.reload(action == forceReloadWindow, func() {
+			g.mu.Lock()
+			defer g.mu.Unlock()
+			if g.id == id {
+				g.answer = nil
+			}
+		})
+		return
 	}
 	g.mu.Lock()
 	g.answer = nil
+	g.quitting = allow
 	g.mu.Unlock()
+	if allow {
+		g.quit()
+	}
 }
 
 func (g *leaveGuard) reply(w http.ResponseWriter, r *http.Request) {

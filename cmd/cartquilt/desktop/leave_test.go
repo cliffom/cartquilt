@@ -4,9 +4,14 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
+
+	"cartquilt/internal/editor"
 )
 
 // Run check synchronously so assertions cover the entire requested operation.
@@ -43,7 +48,7 @@ func TestGuardedWindowActions(t *testing.T) {
 					}
 					return tc.discard
 				}
-				g.perform = func(got leaveAction) {
+				perform := func(got leaveAction) {
 					performed = true
 					if got != action {
 						t.Fatal("wrong native action")
@@ -51,6 +56,15 @@ func TestGuardedWindowActions(t *testing.T) {
 					if got == quitApp && !g.request(quitApp) {
 						t.Fatal("confirmed quit vetoed")
 					}
+				}
+				g.quit = func() { perform(quitApp) }
+				g.reload = func(force bool, settled func()) {
+					if force {
+						perform(forceReloadWindow)
+					} else {
+						perform(reloadWindow)
+					}
+					settled()
 				}
 				g.check(action, 2, answer)
 				if !checked || prompted != tc.dirty || performed != tc.perform || g.answer != nil || g.quitting != (tc.perform && action == quitApp) {
@@ -97,7 +111,7 @@ func TestProjectCreationBlocksWindowActions(t *testing.T) {
 			g.eval = func(string) {
 				g.reply(httptest.NewRecorder(), httptest.NewRequest("POST", "/desktop/leave-check", strings.NewReader(`{"id":1,"dirty":false}`)))
 			}
-			g.perform = func(a leaveAction) { perform <- a }
+			g.quit = func() { perform <- quitApp }
 			if g.request(quitApp) {
 				t.Fatal("quit skipped its check")
 			}
@@ -111,6 +125,65 @@ func TestProjectCreationBlocksWindowActions(t *testing.T) {
 			}
 			if code := send(); code != 409 {
 				t.Fatalf("creation during quit returned %d", code)
+			}
+		})
+	}
+}
+
+func TestProjectCreationDuringPendingReload(t *testing.T) {
+	for _, action := range []leaveAction{reloadWindow, forceReloadWindow} {
+		t.Run(fmt.Sprint(action), func(t *testing.T) {
+			parent := t.TempDir()
+			var settled func()
+			pickerCalls := 0
+			guard := &leaveGuard{reload: func(force bool, done func()) {
+				if force != (action == forceReloadWindow) {
+					t.Fatal("wrong reload mode")
+				}
+				settled = done // WebKit returns before it commits or cancels the navigation.
+			}}
+			dialogs := desktopDialogs{folder: func() (string, error) {
+				pickerCalls++
+				return parent, nil
+			}}
+			handler := desktopHandler(editor.New(nil, fstest.MapFS{}), dialogs, guard)
+			post := func(path, body string, want int) {
+				t.Helper()
+				r := httptest.NewRequest("POST", "http://localhost"+path, strings.NewReader(body))
+				r.Header.Set("Content-Type", "application/json")
+				r.Header.Set("X-Cartquilt-Desktop", "1")
+				w := httptest.NewRecorder()
+				handler.ServeHTTP(w, r)
+				if w.Code != want {
+					t.Fatalf("%s returned %d, want %d: %s", path, w.Code, want, w.Body)
+				}
+			}
+			guard.eval = func(string) {
+				post("/desktop/leave-check", fmt.Sprintf(`{"id":%d,"dirty":false}`, guard.id), 204)
+			}
+			begin := func() {
+				guard.id++
+				guard.answer = make(chan bool, 1)
+				guard.check(action, guard.id, guard.answer)
+			}
+			begin()
+			firstReload := settled
+			body := fmt.Sprintf(`{"name":"River","path":%q}`, filepath.Join(parent, "River"))
+			post("/api/projects", body, 409)
+			post("/desktop/starter", "", 409)
+			if entries, err := os.ReadDir(parent); err != nil || len(entries) != 0 || pickerCalls != 0 {
+				t.Fatalf("creation started while reload was pending: entries=%v picker calls=%d error=%v", entries, pickerCalls, err)
+			}
+
+			firstReload()
+			begin()
+			firstReload() // A stale callback must not release the next reload.
+			post("/api/projects", body, 409)
+			settled()
+			post("/api/projects", body, 201)
+			post("/desktop/starter", "", 200)
+			if pickerCalls != 1 {
+				t.Fatalf("starter opened %d folder pickers, want 1", pickerCalls)
 			}
 		})
 	}

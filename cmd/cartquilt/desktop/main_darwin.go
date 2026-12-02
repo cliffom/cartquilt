@@ -18,17 +18,9 @@ func main() {
 	var app *application.App
 	var window *application.WebviewWindow
 	guard := &leaveGuard{
-		eval: func(js string) { window.ExecJS(js) },
-		perform: func(action leaveAction) {
-			switch action {
-			case quitApp:
-				app.Quit()
-			case reloadWindow:
-				window.Reload()
-			case forceReloadWindow:
-				window.ForceReload()
-			}
-		},
+		eval:    func(js string) { window.ExecJS(js) },
+		quit:    func() { app.Quit() },
+		reload:  func(force bool, settled func()) { reloadWebView(window, force, settled) },
 		confirm: func(action leaveAction) bool { return confirmDiscard(window, action) },
 	}
 	dialogs := desktopDialogs{
