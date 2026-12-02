@@ -594,6 +594,25 @@ export class SceneDocument {
   hasLayerChanges(layer: SceneLayer) {
     return this.layerDirty(layer) || !!this.pendingLayers[layer];
   }
+  get hasPendingActorWrite() {
+    const pending = (entry: SceneHistory) => {
+      const edit = "artwork" in entry && entry.artwork;
+      return (
+        edit &&
+        (edit.op === "restore-actor" ||
+          edit.op === "place-sprite" ||
+          edit.op === "edit-actor" ||
+          edit.op === "remove-actor") &&
+        this.pendingActorHistory.has(edit)
+      );
+    };
+    return (
+      this.pendingActorRemovals.size > 0 ||
+      this.pendingActorGeometry.size > 0 ||
+      this.past.some(pending) ||
+      this.future.some(pending)
+    );
+  }
   get hasSceneDraft() {
     return (
       !!this.stagedSprite || this.hasLayerChanges("blockout") || this.hasLayerChanges("tileLayers")

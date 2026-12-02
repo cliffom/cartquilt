@@ -468,6 +468,9 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   border-color: var(--editor-edge);
   color: var(--editor-text);
 }
+.project-switch-dialog { overflow-wrap: anywhere; }
+.project-switch-dialog .project-switch-actions { margin-top: 16px; }
+.project-switch-dialog #recent-projects-title { font-size: 15px; }
 .world-styled-dialog.modal::backdrop { background: #0c121370; }
 @media (min-width: 761px) {
   .world-styled-dialog.modal { inset-block-start: clamp(48px, 7vh, 80px); margin-block: 0 auto; }

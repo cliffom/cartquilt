@@ -13,6 +13,8 @@ A compact, restrained creative application with original Cartquilt branding. Pri
 
 Playtest is directly accessible from Scene; it may be modal initially.
 
+Switch project opens a cancellable dialog over the current workspace. Choosing a destination keeps the current project open until the author confirms and the service opens the destination. Resolve unsaved edits and detached drafts in the current project before switching.
+
 ## Scene layout
 
 - Global shell: project menu, World/Scene/Assets navigation, scene identity, Play action.

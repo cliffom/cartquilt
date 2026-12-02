@@ -239,13 +239,23 @@ test("keeps an unsaved scene stroke when traversing editor history", async ({
   await expect.poll(() => blockoutPixel(page, 2, 2)).toBeGreaterThan(0);
   expect((await snapshot(page)).revision).toBe(baseline.revision);
 
+  await switchScene(page, "Loom Yard");
+  const trigger = page.getByRole("button", { name: "Switch project", exact: true });
+  await trigger.press("Enter");
+  const switcher = page.getByRole("dialog", { name: "Switch project" });
+  await expect(switcher.getByText("Willow Bank", { exact: true })).toBeVisible();
+  await expect(switcher.getByLabel("Project folder or JSON file")).toHaveCount(0);
+  await switcher.getByRole("button", { name: "Return to project" }).click();
+  await expect(trigger).toBeFocused();
+  await switchScene(page, "Willow Bank");
   const url = page.url();
   const prompt = page.waitForEvent("dialog");
-  const leave = page.getByRole("link", { name: "Switch project" }).click();
+  await page.evaluate(() => {
+    setTimeout(() => location.reload(), 0);
+  });
   const warning = await prompt;
   expect(warning.type()).toBe("beforeunload");
   await warning.dismiss();
-  await leave;
   await expect(page).toHaveURL(url);
   await expect(canvas).toBeVisible();
   await canvas.press("Control+z");
@@ -2538,9 +2548,15 @@ test("creates a saved project and first scene from the workbench", async ({ page
   await expect(
     page.getByLabel("World map canvas").getByRole("button", { name: "Forest entryway" }),
   ).toBeVisible();
-  await page.getByRole("link", { name: "Switch project" }).click();
+  await page.getByRole("button", { name: "Switch project", exact: true }).click();
   const recent = page.getByRole("region", { name: "Recent projects" });
   await recent.getByRole("button", { name: "Forest Path", exact: true }).click();
+  const switcher = page.getByRole("dialog", { name: "Switch project" });
+  await expect(switcher.getByLabel("Project folder or JSON file")).toHaveValue(
+    join(workspace.folder, "forest", "project.json"),
+  );
+  await switcher.getByRole("button", { name: "Switch project", exact: true }).click();
+  await expect(switcher).toBeHidden();
   await expect(page).toHaveURL(`${workspace.origin}/projects/forest-path/`);
   await expect(
     page.getByRole("button", { name: "Forest entryway", exact: true }).first(),
@@ -2557,13 +2573,179 @@ test("creates a saved project and first scene from the workbench", async ({ page
   await expect(hint).toHaveCount(0);
   await expectCenteredInMap(first, map);
   expect((await snapshot(page)).project.scenes).toHaveLength(0);
-  await page.getByRole("link", { name: "Switch project" }).click();
+  await page.getByRole("button", { name: "Switch project", exact: true }).click();
   await recent
     .getByRole("button", { name: "Remove Forest Path from recent projects" })
     .press("Enter");
   await expect(recent).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Open project", exact: true })).toBeFocused();
+  await expect(switcher.getByRole("button", { name: "Switch project", exact: true })).toBeFocused();
 });
+
+test("confirms a project switch and returns to the current scene after cancel or failure", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace);
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  await page.getByRole("button", { name: "Artwork", exact: true }).click();
+  const url = page.url();
+  const trigger = page.getByRole("button", { name: "Switch project", exact: true });
+  const switcher = page.getByRole("dialog", { name: "Switch project" });
+  const path = switcher.getByLabel("Project folder or JSON file");
+  await trigger.press("Enter");
+  await expect(path).toBeFocused();
+  await expect(switcher).toHaveAccessibleDescription(/will close Threadvale/);
+  await path.fill(join(workspace.folder, "missing"));
+  await switcher.getByRole("button", { name: "Switch project" }).click();
+  await expect(switcher.getByRole("alert")).toBeVisible();
+  await expect(page).toHaveURL(url);
+  await page.setViewportSize({ width: 390, height: 800 });
+  await expect(path).toHaveValue(join(workspace.folder, "missing"));
+  await expect(switcher.getByRole("button", { name: "Cancel" })).toBeInViewport();
+  await page.keyboard.press("Escape");
+  await expect(switcher).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect(page.getByLabel("Artwork canvas", { exact: true })).toBeVisible();
+  await trigger.click();
+  await switcher.getByRole("button", { name: "Create new project" }).click();
+  const destination = join(workspace.folder, "canal");
+  await switcher.getByLabel("Project name").fill("Canal");
+  await switcher.getByLabel("New project folder").fill(destination);
+  await switcher.getByRole("button", { name: "Cancel" }).click();
+  await expect(page).toHaveURL(url);
+  await expect(switcher).toBeHidden();
+  await trigger.click();
+  await switcher.getByRole("button", { name: "Create new project" }).click();
+  await switcher.getByLabel("Project name").fill("Canal");
+  await switcher.getByLabel("New project folder").fill(destination);
+  await switcher.getByRole("button", { name: "Create and switch" }).click();
+  await expect(page).toHaveURL(workspace.origin + "/projects/canal/");
+  await expect(page.locator(".project-name")).toHaveText("Canal");
+});
+
+test("canceling a pending project open keeps the original workspace", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace);
+  const url = page.url();
+  const trigger = page.getByRole("button", { name: "Switch project", exact: true });
+  await trigger.click();
+  const switcher = page.getByRole("dialog", { name: "Switch project" });
+  await switcher.getByRole("button", { name: "Threadvale", exact: true }).click();
+  const endpoint = workspace.origin + "/api/project-open";
+  let release;
+  const responseGate = new Promise((resolve) => {
+    release = resolve;
+  });
+  await page.route(endpoint, async (route) => {
+    await responseGate;
+    await route.continue();
+  });
+  const started = page.waitForRequest(endpoint);
+  await switcher.getByRole("button", { name: "Switch project", exact: true }).click();
+  await started;
+  const canceled = page.waitForEvent("requestfailed", {
+    predicate: (request) => request.url() === endpoint,
+  });
+  try {
+    await switcher.getByRole("button", { name: "Cancel", exact: true }).click();
+  } finally {
+    release();
+  }
+  await canceled;
+  await expect(trigger).toBeFocused();
+  await expect(page).toHaveURL(url);
+  await expect(page.getByLabel("World map canvas")).toBeVisible();
+});
+
+for (const create of [false, true]) {
+  test(`stays in the workspace while a ${create ? "new" : "recent"} project's page is loading`, async ({
+    page,
+    workspace,
+  }) => {
+    await openWorld(page, workspace);
+    await page.getByRole("button", { name: "Open scene", exact: true }).click();
+    const originalURL = page.url();
+    const trigger = page.getByRole("button", { name: "Switch project", exact: true });
+    await trigger.click();
+    const switcher = page.getByRole("dialog", { name: "Switch project" });
+    const cancel = switcher.getByRole("button", { name: "Cancel", exact: true });
+    const folder = join(workspace.folder, "canal");
+    if (create) {
+      await switcher.getByRole("button", { name: "Create new project" }).click();
+      await switcher.getByLabel("Project name").fill("Canal");
+      await switcher.getByLabel("New project folder").fill(folder);
+    } else {
+      await switcher.getByRole("button", { name: "Threadvale", exact: true }).click();
+    }
+
+    const endpoint = workspace.origin + (create ? "/api/projects" : "/api/project-open");
+    let releaseResponse;
+    const responseGate = new Promise((resolve) => {
+      releaseResponse = resolve;
+    });
+    await page.route(endpoint, async (route) => {
+      const response = await route.fetch();
+      await responseGate;
+      await route.fulfill({ response });
+    });
+    const destination = workspace.origin + (create ? "/projects/canal/" : "/projects/threadvale/");
+    let releasePage;
+    const pageGate = new Promise((resolve) => {
+      releasePage = resolve;
+    });
+    await page.route(destination, async (route) => {
+      await pageGate;
+      await route.continue();
+    });
+
+    try {
+      await switcher
+        .getByRole("button", { name: create ? "Create and switch" : "Switch project", exact: true })
+        .click();
+      await expect(switcher.getByRole("status")).toHaveText(
+        create ? "Creating project…" : "Opening project…",
+      );
+      if (create) {
+        // The server has already written the project, but the picker still has no receipt.
+        await expect
+          .poll(
+            async () =>
+              JSON.parse(await readFile(join(folder, "project.json"), "utf8").catch(() => "null"))
+                ?.name,
+          )
+          .toBe("Canal");
+        await expect(cancel).toBeDisabled();
+        await page.keyboard.press("Escape");
+        await expect(switcher).toBeVisible();
+      }
+      // Locator actions wait for an in-progress navigation. Use the button's screen
+      // coordinates to click the still-visible picker while the HTML is delayed.
+      const bounds = await cancel.boundingBox();
+      const loading = page.waitForRequest(destination);
+      releaseResponse();
+      await loading;
+      const stopped = page.waitForEvent("requestfailed", {
+        predicate: (req) => req.isNavigationRequest() && req.url() === destination,
+      });
+      await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+      releasePage();
+      await stopped;
+    } finally {
+      releaseResponse();
+      releasePage();
+    }
+    await expect(switcher).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await expect(page).toHaveURL(originalURL);
+    if (create) {
+      await trigger.click();
+      await expect(switcher.getByRole("button", { name: "Canal", exact: true })).toBeVisible();
+    }
+  });
+}
 
 async function expectCenteredInMap(item, map) {
   const [bounds, viewport] = await Promise.all([item.boundingBox(), map.boundingBox()]);
@@ -4238,6 +4420,11 @@ test("saves an intact scene and retains a deleted scene's draft for download", a
   ]);
   const drafts = page.getByRole("region", { name: "Detached blockout drafts" });
   await expect(drafts.getByText("Loom Yard", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Switch project", exact: true }).click();
+  const switcher = page.getByRole("dialog", { name: "Switch project" });
+  await expect(switcher).toContainText("Review Detached drafts");
+  await expect(switcher.getByRole("button", { name: "Switch project" })).toHaveCount(0);
+  await switcher.getByRole("button", { name: "Return to project" }).click();
   const downloaded = page.waitForEvent("download");
   await drafts.getByRole("button", { name: "Download Loom Yard blockout draft" }).click();
   const file = await downloaded;
@@ -4963,6 +5150,11 @@ for (const committed of [true, false]) {
       committed ? [] : original.actors,
     );
     await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+
+    await page.getByRole("button", { name: "Switch project", exact: true }).click();
+    const switcher = page.getByRole("dialog", { name: "Switch project" });
+    await expect(switcher.getByText("Willow Bank", { exact: true })).toBeVisible();
+    await switcher.getByRole("button", { name: "Return to project" }).click();
 
     await saveWillowBlockoutStroke(page);
     const afterStroke = (await snapshot(page)).project.scenes[0];
