@@ -146,21 +146,18 @@ export function WorldWorkbench() {
   const inspectorHeading = useRef<HTMLHeadingElement>(null);
   const guidedEntrance = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef<HTMLElement | null>(undefined);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (target || returnFocus.current === undefined) return;
-    // Resolve the focus target after React has removed the modal and any deleted actor button.
-    const frame = requestAnimationFrame(() => {
-      const trigger = returnFocus.current;
-      returnFocus.current = undefined;
-      const focus = trigger?.isConnected
-        ? trigger
-        : (sceneHeading.current ??
-          inspectorHeading.current ??
-          mapArea.current?.querySelector<HTMLButtonElement>(".world-first-scene") ??
-          mapArea.current?.querySelector("h2"));
-      focus?.focus({ preventScroll: true });
-    });
-    return () => cancelAnimationFrame(frame);
+    // Restore focus after the modal unmounts, before the next keyboard action.
+    const trigger = returnFocus.current;
+    returnFocus.current = undefined;
+    const focus = trigger?.isConnected
+      ? trigger
+      : (sceneHeading.current ??
+        inspectorHeading.current ??
+        mapArea.current?.querySelector<HTMLButtonElement>(".world-first-scene") ??
+        mapArea.current?.querySelector("h2"));
+    focus?.focus({ preventScroll: true });
   }, [target]);
   const applyInitialRoute = useEffectEvent((world: Workspace) => {
     navigate(world, readEditorRoute(location), "replace");
