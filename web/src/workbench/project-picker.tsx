@@ -1,6 +1,12 @@
+import { inDesktop, editorWrite } from "../desktop.js";
 import { useLayoutEffect, useRef, useState, type FormEvent, type Ref } from "react";
 import type { Workspace } from "../model.js";
-import { accessProject, recentProjects, saveRecentProjects } from "../project-access.js";
+import {
+  accessProject,
+  createDesktopStarter,
+  recentProjects,
+  saveRecentProjects,
+} from "../project-access.js";
 
 function projectPath(folder: string, name: string) {
   const basename = name
@@ -101,6 +107,12 @@ export function ProjectPicker({
   const [parent, setParent] = useState("");
   const nextRecentFocus = useRef<number>(undefined);
   const form = useRef<HTMLFormElement>(null);
+  const panelTrigger = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (busy || browsing) return;
+    panelTrigger.current?.focus();
+    panelTrigger.current = null;
+  }, [busy, browsing]);
 
   const [destination, setDestination] = useState<Awaited<ReturnType<typeof accessProject>>>();
   const createdProject = create && destination?.name;
@@ -144,13 +156,14 @@ export function ProjectPicker({
     e.preventDefault();
     void openProject(path, create ? name : undefined);
   }
-  async function browse() {
+  async function browse(trigger: HTMLButtonElement) {
+    panelTrigger.current = trigger;
     setBrowsing(true);
     setError("");
     const controller = new AbortController();
     request.current = controller;
     try {
-      const response = await fetch("/api/project-folder-picker", {
+      const response = await editorWrite("/api/project-folder-picker", {
         signal: controller.signal,
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -166,6 +179,22 @@ export function ProjectPicker({
       setError((err as Error).message);
     } finally {
       setBrowsing(false);
+    }
+  }
+  async function startThreadvale(trigger: HTMLButtonElement) {
+    panelTrigger.current = trigger;
+    setBusy(true);
+    setError("");
+    const controller = new AbortController();
+    request.current = controller;
+    try {
+      const project = await createDesktopStarter(controller.signal);
+      if (controller.signal.aborted) return;
+      if (project) setDestination(project);
+      else setBusy(false);
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
     }
   }
   function removeRecent(index: number) {
@@ -228,8 +257,13 @@ export function ProjectPicker({
           >
             {create ? "Open existing project" : "Create new project"}
           </button>
+          {inDesktop() && !switchDialog && !create && (
+            <button type="button" onClick={(event) => void startThreadvale(event.currentTarget)}>
+              Create Threadvale in folder…
+            </button>
+          )}
           {/Mac/.test(navigator.platform) && (
-            <button type="button" onClick={browse}>
+            <button type="button" onClick={(event) => void browse(event.currentTarget)}>
               Browse
             </button>
           )}

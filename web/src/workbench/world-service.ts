@@ -1,3 +1,4 @@
+import { editorWrite } from "../desktop.js";
 import { projectPath } from "../editor-route.js";
 import {
   decodeArtworkAssets,
@@ -118,7 +119,7 @@ export async function importSceneArtwork(w: Workspace, request: ArtworkImportReq
   data.set("png", png);
   if (request.kind === "gbc-atlas") data.set("manifest", request.manifest);
   try {
-    const response = await fetch(projectPath("api/artwork-assets/import"), {
+    const response = await editorWrite(projectPath("api/artwork-assets/import"), {
       method: "POST",
       body: data,
     });
@@ -157,7 +158,7 @@ export async function reviewLatestScene(w: Workspace, sceneId: string) {
 }
 
 async function writeWorldEdit(path: string, body: object, method = "POST") {
-  const response = await fetch(path, {
+  const response = await editorWrite(path, {
     method,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -650,7 +651,7 @@ export async function saveSceneLayer<K extends SceneLayer>(
   }
 
   function submit({ baseRevision, value }: LayerSubmission) {
-    return fetch(
+    return editorWrite(
       projectPath(
         `api/project/scenes/${encodeURIComponent(sceneId)}/${layer === "blockout" ? "blockout" : "artwork"}`,
       ),

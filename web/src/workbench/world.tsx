@@ -132,7 +132,8 @@ export function WorldWorkbench() {
   const busy = savingScene || !!pendingMove;
   const hasDraft =
     w &&
-    (w.detachedBlockouts.size > 0 || [...w.documents.values()].some((doc) => doc.hasSceneDraft));
+    (w.detachedBlockouts.size > 0 ||
+      [...w.documents.values()].some((doc) => doc.hasSceneDraft || doc.hasPendingActorWrite));
   const sceneHeading = useRef<HTMLHeadingElement>(null);
   const activeStroke = useRef(false);
   const workbench = useRef<HTMLDivElement>(null);
@@ -218,7 +219,7 @@ export function WorldWorkbench() {
       active = false;
     };
   }, []);
-  useBeforeUnload(!!hasDraft);
+  useBeforeUnload(!!hasDraft || busy);
   function recordRoute(route: EditorRoute, action: "push" | "replace", index?: number) {
     const url = editorURL(projectRoot(location.pathname), route);
     const previousIndex = index ?? entry.current?.index ?? historyIndex(history.state) ?? 0;
