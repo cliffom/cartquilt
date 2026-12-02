@@ -1,4 +1,4 @@
-import { defineConfig } from "vite";
+import { defineConfig, normalizePath } from "vite";
 
 const servicePort = process.env.CARTQUILT_SERVICE_PORT ?? "4173";
 const service = `http://127.0.0.1:${servicePort}`;
@@ -22,6 +22,18 @@ export default defineConfig({
   build: {
     // The Go editor already uses /assets for project artwork.
     assetsDir: "bundles",
+    rolldownOptions: {
+      onwarn(warning, warn) {
+        // The whole editor runs in the browser, including Lucide's client components.
+        if (
+          warning.code === "MODULE_LEVEL_DIRECTIVE" &&
+          normalizePath(warning.id ?? "").includes("/node_modules/lucide-react/") &&
+          warning.message.includes('directive "use client"')
+        )
+          return;
+        warn(warning);
+      },
+    },
   },
   server: {
     host: "127.0.0.1",
