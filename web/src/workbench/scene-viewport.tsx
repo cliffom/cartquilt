@@ -59,9 +59,7 @@ export function SceneViewport({
   tileMove,
   selectedSprite,
   spritePreview,
-  showActors,
-  showArtwork,
-  showCollision,
+  visibility,
   gbcFrame,
   gbcPeak,
   gbcControl,
@@ -91,9 +89,7 @@ export function SceneViewport({
   };
   selectedSprite?: ArtworkAsset;
   spritePreview?: { asset: ArtworkAsset; point: Point };
-  showActors: boolean;
-  showArtwork: boolean;
-  showCollision: boolean;
+  visibility: { blockout: boolean; artwork: boolean; actors: boolean; collision: boolean };
   gbcFrame?: Point;
   gbcPeak?: GbcSpriteEstimate;
   gbcControl: ReactNode;
@@ -129,7 +125,7 @@ export function SceneViewport({
   const elements = scene.blockout.elements;
   const { terrain, profile, collisionOverrides } = scene.blockout;
   const { width: columns, height: rows, actors } = scene;
-  const collisionEnabled = showCollision;
+  const { actors: showActors, artwork: showArtwork, collision: collisionEnabled } = visibility;
   const draftCollision = useMemo(() => {
     if (!collisionEnabled) return;
     return profile === "platformer"
@@ -250,7 +246,7 @@ export function SceneViewport({
           ? { cell: cursorCell, keyboard: keyboardTarget, blocked: spriteBlocked }
           : undefined,
         target,
-        showArtwork,
+        visibility,
         images.current,
         active?.kind === "stroke" ? active : undefined,
         area ? { area, blocked } : undefined,

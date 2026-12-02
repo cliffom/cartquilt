@@ -29,7 +29,7 @@ export function drawSceneViewport(
   zoom: number,
   cursor: { cell: number; keyboard: boolean; blocked: boolean } | undefined,
   target: SceneMode,
-  showArtwork: boolean,
+  visibility: { artwork: boolean; blockout: boolean },
   images: ReadonlyMap<string, HTMLImageElement>,
   stroke?: Stroke,
   selection?: { area: TileArea; blocked: boolean },
@@ -87,7 +87,7 @@ export function drawSceneViewport(
     }
   };
   ctx.clearRect(0, 0, width, height);
-  if (showArtwork) {
+  if (visibility.artwork) {
     drawTiles();
     if (target === "blockout") {
       // Fade the composed artwork so opaque upper tiles still cover lower layers.
@@ -97,13 +97,14 @@ export function drawSceneViewport(
       ctx.globalCompositeOperation = "source-over";
     }
   }
-  for (const region of target === "blockout" ? scene.blockout.terrain : []) {
+  const terrainAlpha = target === "blockout" ? "a6" : "59";
+  for (const region of visibility.blockout ? scene.blockout.terrain : []) {
     const x = region.x * tile - offset.x;
     const y = region.y * tile - offset.y;
     const w = region.width * tile;
     const h = region.height * tile;
     if (x >= width || y >= height || x + w <= 0 || y + h <= 0) continue;
-    ctx.fillStyle = `${terrainColors[region.kind]}a6`;
+    ctx.fillStyle = `${terrainColors[region.kind]}${terrainAlpha}`;
     if (!blockoutStroke) ctx.fillRect(x, y, w, h);
     else {
       // Keep the underlying tile artwork visible where the blockout stroke erases terrain.

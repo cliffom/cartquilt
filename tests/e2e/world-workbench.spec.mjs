@@ -1780,6 +1780,69 @@ test.describe("scene references on a landscape touch screen", () => {
   });
 });
 
+for (const [width, height, hasTouch] of [
+  [1024, 768, true],
+  [1440, 900, false],
+]) {
+  test.describe(`Artwork blockout reference at ${width} × ${height}`, () => {
+    test.use({ viewport: { width, height }, hasTouch });
+    test("paints artwork over draft terrain with collision inspection off", async ({
+      page,
+      workspace,
+    }) => {
+      await openWorld(page, workspace, ({ scenes: [scene] }) => {
+        scene.tileLayers = [
+          {
+            id: "ground",
+            name: "Ground",
+            tiles: [{ x: 2, y: 2, width: 1, height: 1, tile: "floor" }],
+          },
+        ];
+      });
+      const before = await snapshot(page);
+      const button = (name) => page.getByRole("button", { name, exact: true });
+      await button("Open scene").click();
+      await button("Walkable").click();
+      const point = await tilePoint(page, 2, 2);
+      const paint = () =>
+        hasTouch ? page.touchscreen.tap(point.x, point.y) : page.mouse.click(point.x, point.y);
+      await paint();
+      await button("Artwork").click();
+      const floor = await starterLayerPixel(page, "floor");
+      await expect.poll(() => artworkLayerPixel(page)).toEqual(floor);
+      const view = page.getByText("View", { exact: true });
+      const blockout = page.getByRole("checkbox", { name: "Blockout", exact: true });
+      await view.press("Enter");
+      await expect(blockout).not.toBeChecked();
+      await blockout.press("Space");
+      await blockout.press("Escape");
+      await expect(view).toBeFocused();
+      await expect(button("Collision overlay")).toHaveAttribute("aria-pressed", "false");
+      await expect.poll(() => artworkLayerPixel(page)).not.toEqual(floor);
+      await expect(button("Save artwork")).toBeDisabled();
+
+      await artworkTile(page, "rug").click();
+      await paint();
+      await expect(page.getByText("Unsaved artwork", { exact: true })).toBeVisible();
+      await button("Blockout").click();
+      await expect(page.getByText("Unsaved blockout", { exact: true })).toBeVisible();
+      await button("Artwork").click();
+      await view.click();
+      await expect(blockout).toBeChecked();
+      const rug = await starterLayerPixel(page, "rug");
+      await expect.poll(() => artworkLayerPixel(page)).not.toEqual(rug);
+      if (hasTouch) await blockout.tap();
+      else await blockout.click();
+      await view.click();
+      await expect.poll(() => artworkLayerPixel(page)).toEqual(rug);
+      await button("Undo").click();
+      await expect.poll(() => artworkLayerPixel(page)).toEqual(floor);
+      await expect(button("Save artwork")).toBeDisabled();
+      expect(await snapshot(page)).toEqual(before);
+    });
+  });
+}
+
 test("inspects draft terrain collision independently of artwork and reopens the saved blocker", async ({
   page,
   workspace,

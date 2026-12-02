@@ -40,7 +40,7 @@ To remove a connection, open its entrance or exit in the Inspector and choose **
 3. Choose **Sample tile** or **Erase** to correct the active layer. With **Select and move**, drag a selection rectangle, then drag inside it to move the tiles. Painted cells on that layer block an overlapping drop unless they are part of the selection. Choose **Save artwork**.
 4. Choose **Sprites**, select **Courier**, and click the canvas to preview its position. Choose **Save sprite** to place the actor. Select an existing actor in the Inspector to edit its pixel coordinates or remove it.
 
-The canvas footer’s **View** menu remembers references for each scene editing tab. In **Blockout**, toggle faded artwork and actor references while painting terrain. **Artwork** can show actors, and **Sprites** can show artwork. Each tab has its own **Collision overlay** toggle.
+The canvas footer’s **View** menu remembers references for each scene editing tab. In **Blockout**, toggle faded artwork and actor references while painting terrain. In **Artwork**, enable **View → Blockout** to see terrain colors over your tiles while painting. You can also show actors for alignment. **Sprites** can show artwork. Each tab has its own **Collision overlay** toggle.
 
 In **Blockout**, choose a **Movement profile** and open **View**. Under **Markers and guides**, place player spawns, checkpoints, and rectangular guides. Select a saved marker or guide from the list to edit or remove it. These changes use the same Undo and **Save blockout** controls as terrain edits.
 

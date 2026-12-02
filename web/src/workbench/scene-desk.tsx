@@ -138,9 +138,9 @@ export function SceneDesk({
   const [erase, setErase] = useState(false);
   const [overrideBrush, setOverrideBrush] = useState<CollisionOverrideBrush>();
   const [references, setReferences] = useState({
-    blockout: { artwork: false, actors: true, collision: false },
-    tileLayers: { artwork: true, actors: true, collision: false },
-    sprites: { artwork: true, actors: true, collision: false },
+    blockout: { blockout: true, artwork: false, actors: true, collision: false },
+    tileLayers: { blockout: false, artwork: true, actors: true, collision: false },
+    sprites: { blockout: false, artwork: true, actors: true, collision: false },
   });
   const view = references[target];
   function setReference(reference: keyof typeof view, visible: boolean) {
@@ -904,9 +904,7 @@ export function SceneDesk({
           scene={doc.scene}
           artwork={doc.baseline}
           exits={sceneExits}
-          showCollision={view.collision}
-          showActors={view.actors}
-          showArtwork={view.artwork}
+          visibility={view}
           gbcFrame={showGbcViewport ? gbcCamera : undefined}
           gbcPeak={highlightPeak ? gbcEstimate : undefined}
           changeGbcOrigin={changeGbcOrigin}
@@ -951,6 +949,16 @@ export function SceneDesk({
                 View
               </summary>
               <div className="scene-view-menu-panel">
+                {target === "tileLayers" && (
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={view.blockout}
+                      onChange={(event) => setReference("blockout", event.currentTarget.checked)}
+                    />
+                    Blockout
+                  </label>
+                )}
                 {target !== "tileLayers" && (
                   <label>
                     <input
