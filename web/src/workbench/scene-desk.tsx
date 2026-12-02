@@ -138,9 +138,9 @@ export function SceneDesk({
   const [erase, setErase] = useState(false);
   const [overrideBrush, setOverrideBrush] = useState<CollisionOverrideBrush>();
   const [references, setReferences] = useState({
-    blockout: { blockout: true, artwork: false, actors: true, collision: false },
-    tileLayers: { blockout: false, artwork: true, actors: true, collision: false },
-    sprites: { blockout: false, artwork: true, actors: true, collision: false },
+    blockout: { blockout: true, artwork: false, actors: false, collision: false },
+    tileLayers: { blockout: true, artwork: true, actors: false, collision: false },
+    sprites: { blockout: true, artwork: true, actors: true, collision: false },
   });
   const view = references[target];
   function setReference(reference: keyof typeof view, visible: boolean) {

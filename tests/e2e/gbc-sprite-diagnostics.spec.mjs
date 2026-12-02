@@ -45,10 +45,9 @@ for (const [width, height, hasTouch] of [
         dockhand.evaluate(
           (node) => node.offsetTop / (node.closest(".blockout-plane").offsetHeight / 192),
         );
-      await expect(dockhand).toHaveCSS("opacity", "0.4");
+      await expect(dockhand).toBeHidden();
       await view.press("Enter");
-      await expect(actors).toBeChecked();
-      await actors.press("Space");
+      await expect(actors).not.toBeChecked();
       await actors.press("Escape");
       await expect(view).toBeFocused();
       await expect(dockhand).toBeHidden();
@@ -189,7 +188,7 @@ for (const [width, height, hasTouch] of [
       await expect(actors).not.toBeChecked();
       await activate(actors);
       await activate(view);
-      await expect(dockhand).toBeVisible();
+      await expect(dockhand).toHaveCSS("opacity", "0.4");
       await expect.poll(dockhandY).toBe(104);
       await expect(tabs.getByRole("button", { name: "Blockout", exact: true })).toHaveAttribute(
         "aria-pressed",

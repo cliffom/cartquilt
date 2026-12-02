@@ -426,6 +426,7 @@ for (const [width, height] of [
     await expect(map.locator(".world-plane")).toHaveAttribute("style", camera);
     await open.click();
     await artwork.click();
+    await setSceneReference(page, "Blockout", false);
     await expect(layer).toHaveAttribute("data-layer-id", layerId);
     await expect
       .poll(() => sceneCellPixel(page, 2, 2))
@@ -641,6 +642,7 @@ test.describe("landscape tablet scene editing", () => {
       expect(bounds.width).toBeGreaterThanOrEqual(44);
       expect(bounds.y).toBeLessThan(modeBounds.y + modeBounds.height);
     }
+    await setSceneReference(page, "Blockout", false);
     await touchStroke(8, 10, 6);
     await expect
       .poll(() => sceneCellPixel(page, 9, 6))
@@ -893,6 +895,7 @@ test.describe("landscape tablet scene editing", () => {
     await artwork.tap();
     await page.getByRole("button", { name: "Add artwork layer", exact: true }).tap();
     await artworkTile(page, "floor").tap();
+    await setSceneReference(page, "Blockout", false);
     const paint = await tilePoint(page, 4, 4);
     await page.touchscreen.tap(paint.x, paint.y);
     const floor = await starterLayerPixel(page, "floor");
@@ -902,8 +905,7 @@ test.describe("landscape tablet scene editing", () => {
     const view = page.getByText("View", { exact: true });
     const blockout = page.getByRole("checkbox", { name: "Blockout", exact: true });
     await view.tap();
-    await expect(blockout).not.toBeChecked();
-    await blockout.tap();
+    await expect(blockout).toBeChecked();
     await view.tap();
     await expect(
       page.getByRole("button", { name: "Collision overlay", exact: true }),
@@ -1023,8 +1025,9 @@ test.describe("landscape tablet scene editing", () => {
 
     await reopenWorld(page);
     await page.getByRole("button", { name: "Open scene" }).tap();
-    await expect(actor).toBeVisible();
+    await expect(actor).toBeHidden();
     await sprites.tap();
+    await expect(actor).toBeVisible();
     await picker.getByRole("button", { name: "Import sprite", exact: true }).tap();
     const importSprite = page.getByRole("dialog", { name: "Import sprite", exact: true });
     await expect(importSprite.getByLabel("Import format")).toHaveValue("sprite");
@@ -1609,6 +1612,7 @@ test("composes a layered room, reopens the bookmarked project, and exports throu
   expect(geometry.terrain).toEqual([{ kind: "blocked", x: 2, y: 2, width: 4, height: 1 }]);
 
   await page.getByRole("button", { name: "Artwork", exact: true }).click();
+  await setSceneReference(page, "Blockout", false);
   const addLayer = page.getByRole("button", { name: "Add artwork layer", exact: true });
   const saveArtwork = page.getByRole("button", { name: "Save artwork", exact: true });
   await addLayer.click();
@@ -1664,6 +1668,7 @@ test("composes a layered room, reopens the bookmarked project, and exports throu
   await expect(page).toHaveURL(bookmark);
   await open.click();
   await page.getByRole("button", { name: "Artwork", exact: true }).click();
+  await setSceneReference(page, "Blockout", false);
   await expect.poll(() => artworkLayerPixel(page)).toEqual(rug);
   expect(await snapshot(page)).toEqual(saved);
   await sceneCommands(page).getByRole("button", { name: "Scene actions", exact: true }).click();
@@ -1741,7 +1746,9 @@ test.describe("scene references on a landscape touch screen", () => {
     expect(await blockoutPixel(page, 2, 2)).toBe(0);
     await view.tap();
     await expect(art).not.toBeChecked();
-    await expect(actors).toBeChecked();
+    await expect(actors).not.toBeChecked();
+    await expect(courier).toBeHidden();
+    await actors.tap();
     await art.tap();
     await view.tap();
     await expect(background).toBeVisible();
@@ -1774,17 +1781,21 @@ test.describe("scene references on a landscape touch screen", () => {
     });
 
     await button("Artwork").tap();
+    await expect(courier).toBeHidden();
+    await setSceneReference(page, "Blockout", false);
     await expect
       .poll(() => artworkLayerPixel(page))
       .toEqual(await starterLayerPixel(page, "floor"));
     await view.tap();
     await expect(art).toHaveCount(0);
+    await expect(actors).not.toBeChecked();
     await actors.tap();
-    await expect(courier).toBeHidden();
+    await expect(courier).toBeVisible();
     await button("Sprites").tap();
     await expect(courier).toBeVisible();
     await view.tap();
     await expect(actors).toHaveCount(0);
+    await expect(desk.getByRole("checkbox", { name: "Blockout", exact: true })).toBeChecked();
     await expect(art).toBeChecked();
     await art.tap();
     await expect(background).toBeHidden();
@@ -1793,7 +1804,7 @@ test.describe("scene references on a landscape touch screen", () => {
     await expect(courier).toBeVisible();
     await expect(button("Undo")).toBeEnabled();
     await button("Artwork").tap();
-    await expect(courier).toBeHidden();
+    await expect(courier).toBeVisible();
     await button("Sprites").tap();
     await expect(background).toBeHidden();
     expect(await snapshot(page)).toEqual(after);
@@ -1829,12 +1840,10 @@ for (const [width, height, hasTouch] of [
       await paint();
       await button("Artwork").click();
       const floor = await starterLayerPixel(page, "floor");
-      await expect.poll(() => artworkLayerPixel(page)).toEqual(floor);
       const view = page.getByText("View", { exact: true });
       const blockout = page.getByRole("checkbox", { name: "Blockout", exact: true });
       await view.press("Enter");
-      await expect(blockout).not.toBeChecked();
-      await blockout.press("Space");
+      await expect(blockout).toBeChecked();
       await blockout.press("Escape");
       await expect(view).toBeFocused();
       await expect(button("Collision overlay")).toHaveAttribute("aria-pressed", "false");
@@ -1910,6 +1919,7 @@ test("inspects draft terrain collision independently of artwork and reopens the 
   expect(await snapshot(page)).toEqual(original);
 
   await page.getByRole("button", { name: "Artwork", exact: true }).click();
+  await setSceneReference(page, "Blockout", false);
   await expect(overlay).toHaveAttribute("aria-pressed", "false");
   await overlay.click();
   await page.getByRole("button", { name: "Add artwork layer", exact: true }).click();
@@ -2343,6 +2353,7 @@ test("renders collision override previews above a faded actor when zoomed and sc
   await expect
     .poll(() => viewport.evaluate((node) => [node.scrollLeft, node.scrollTop]))
     .toEqual([240, 160]);
+  await setSceneReference(page, "Actors", true);
   await viewport.locator('[data-actor="crate"]').evaluate(async (image) => {
     await image.decode();
   });
@@ -3281,6 +3292,13 @@ async function blockoutPixel(page, x, y) {
   );
 }
 
+async function setSceneReference(page, name, visible) {
+  const view = page.locator(".scene-viewbar").getByText("View", { exact: true });
+  await view.click();
+  await page.getByRole("checkbox", { name, exact: true }).setChecked(visible);
+  await view.click();
+}
+
 async function tilePoint(page, x, y, width = 20) {
   const plane = await page.locator(".blockout-plane").boundingBox();
   const tile = plane.width / width;
@@ -3634,6 +3652,7 @@ test("builds and reopens an Artwork stack from the empty Layers state", async ({
   const editingTarget = page.getByRole("group", { name: "Editing target" });
   const artwork = editingTarget.getByRole("button", { name: "Artwork", exact: true });
   await artwork.click();
+  await setSceneReference(page, "Blockout", false);
   const stack = artworkStack(page);
   const add = stack.getByRole("button", { name: "Add artwork layer", exact: true });
   await expect(stack.getByRole("button")).toHaveCount(1);
@@ -3768,6 +3787,7 @@ test("builds and reopens an Artwork stack from the empty Layers state", async ({
   await reopenWorld(page);
   await open.click();
   await artwork.click();
+  await setSceneReference(page, "Blockout", false);
   await expect(rows.first()).toHaveAttribute("data-layer-id", upperId);
   await expect(rows.first()).toHaveAttribute("data-hidden", "true");
   await expect(renamed).toBeVisible();
@@ -4554,6 +4574,7 @@ test("paints and undoes a project tile stroke without changing saved blockout or
   await target.focus();
   await target.press("Enter");
   await expect(target).toHaveAttribute("aria-pressed", "true");
+  await setSceneReference(page, "Blockout", false);
   await selectArtworkLayer(page, "ground");
   await artworkTile(page, "tile:mosaic.png").click();
   await expect(page.locator(".scene-tile-swatch")).toHaveCSS("image-rendering", "pixelated");
@@ -4616,6 +4637,7 @@ test("paints and undoes a project tile stroke without changing saved blockout or
   await reopenWorld(page);
   await page.getByRole("button", { name: "Open scene" }).click();
   await target.click();
+  await setSceneReference(page, "Blockout", false);
   await expect.poll(readStroke).toEqual(painted);
   await expect(saveArtwork).toBeDisabled();
   expect(await snapshot(page)).toEqual(saved);
@@ -4720,9 +4742,9 @@ test("places a project sprite on a zoomed and scrolled scene and undoes just tha
   await page.setViewportSize({ width: 1024, height: 768 });
   await reopenWorld(page);
   await page.getByRole("button", { name: "Open scene" }).click();
+  await page.getByRole("button", { name: "Sprites", exact: true }).click();
   await expect(actorImage(second.id)).toBeVisible();
   await expect(actorImage(second.id)).toHaveCSS("image-rendering", "pixelated");
-  await page.getByRole("button", { name: "Sprites", exact: true }).click();
   await expect(page.getByRole("button", { name: /scout.*\(104, 56\) px/i })).toBeVisible();
   expect(await readScene()).toEqual({ ...before, actors: [...before.actors, second] });
 });
@@ -4774,6 +4796,7 @@ for (const loseResponse of [false, true]) {
     await reopenWorld(page);
     const before = sceneIn(await snapshot(page));
     await page.getByRole("button", { name: "Open scene", exact: true }).click();
+    await page.getByRole("button", { name: "Sprites", exact: true }).click();
     const heading = page
       .locator(".scene-desk")
       .getByRole("heading", { name: "Willow Bank", exact: true });
@@ -4802,7 +4825,6 @@ for (const loseResponse of [false, true]) {
       );
     } else await page.setViewportSize({ width: 1024, height: 768 });
 
-    await page.getByRole("button", { name: "Sprites", exact: true }).click();
     await actorButton.click();
     const dialog = page.getByRole("dialog", { name: "Move actor" });
     const remove = dialog.getByRole("button", { name: "Remove actor", exact: true });
@@ -4841,6 +4863,7 @@ for (const loseResponse of [false, true]) {
     expect(sceneIn(await snapshot(page))).toEqual(without);
     await reopenWorld(page);
     await page.getByRole("button", { name: "Open scene", exact: true }).click();
+    await page.getByRole("button", { name: "Sprites", exact: true }).click();
     await expect(actorButton).toHaveCount(0);
     await expect(actorImage).toHaveCount(0);
     expect(await order()).toEqual(["behind", "front"]);
@@ -5465,6 +5488,7 @@ test("retains placement undo after dismissing and replacing an unconfirmed sprit
 
 async function saveWillowBlockoutStroke(page) {
   await page.getByRole("button", { name: "Blockout", exact: true }).click();
+  await setSceneReference(page, "Actors", true);
   await stroke(page, 1, 1, 2, 1);
   await page.mouse.up();
   await page.getByRole("button", { name: "Save blockout" }).click();
@@ -7450,6 +7474,7 @@ async function seedArtworkLayerControls(page, workspace, layers) {
   ).toBeOK();
   await reopenWorld(page);
   await openWillowArtwork(page, "wall");
+  await setSceneReference(page, "Blockout", false);
   return snapshot(page);
 }
 
@@ -7561,6 +7586,7 @@ test("shows a saved hidden layer and undoes visibility without changing its artw
   ).toBeFocused();
   await reopenWorld(page);
   await openWillowArtwork(page, "wall");
+  await setSceneReference(page, "Blockout", false);
   await expect(pick).toHaveAttribute("data-layer-id", decor.id);
   await expect(show).toBeEnabled();
   await expect.poll(() => artworkLayerPixel(page)).toEqual(covered);
@@ -7635,6 +7661,7 @@ test("deletes the selected artwork layer and restores its ID, tiles, and order i
   await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
   await reopenWorld(page);
   await openWillowArtwork(page, "wall");
+  await setSceneReference(page, "Blockout", false);
   await expect(pick).toHaveAttribute("data-layer-id", ground.id);
   await expect(rows).toHaveCount(1);
   await expect.poll(() => artworkLayerPixel(page)).toEqual(wall);
