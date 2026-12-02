@@ -8697,7 +8697,7 @@ test("uses a standard gamepad to move and jump in Forest Entryway and stops on d
   const setGamepad = await mockStandardGamepad(page);
   await openWorld(page, workspace, undefined, "forest-path");
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
-  await sceneCommands(page).getByRole("button", { name: "Play", exact: true }).press("Enter");
+  await sceneCommands(page).getByRole("button", { name: "Play", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Playtest Forest Entryway" });
   const player = dialog.getByRole("img", { name: "Player" });
   const button = (name) => dialog.getByRole("button", { name, exact: true });
@@ -8740,14 +8740,22 @@ test("uses a standard gamepad to move and jump in Forest Entryway and stops on d
 
   await setGamepad({ held: [9] });
   await expect(button("Resume")).toBeVisible();
-  await expect(button("Start (Resume)")).toHaveAttribute("data-controller-pressed", "true");
+  const startPaused = button("Start (Resume)");
+  await expect(startPaused).toHaveAttribute("data-controller-pressed", "true");
+  await expect(startPaused).toHaveCSS("background-color", "rgb(196, 223, 160)");
   const pausedX = await playtestPosition(player, "x");
   expect(await playtestPositionsAcrossFrames(player, "x")).toEqual([pausedX]);
   await setGamepad({});
   await expect(active).toHaveCount(0);
+  await expect(startPaused).toHaveCSS("background-color", "rgb(52, 70, 52)");
   await setGamepad({ held: [9] });
   await expect(button("Pause")).toBeVisible();
-  await expect(button("Start (Pause)")).toHaveAttribute("data-controller-pressed", "true");
+  const startRunning = button("Start (Pause)");
+  await expect(startRunning).toHaveAttribute("data-controller-pressed", "true");
+  await expect(startRunning).toHaveCSS("background-color", "rgb(196, 223, 160)");
+  await setGamepad({});
+  await expect(startRunning).not.toHaveAttribute("data-controller-pressed");
+  await expect(startRunning).not.toHaveCSS("background-color", "rgb(196, 223, 160)");
 });
 
 test("uses the left stick and D-pad for top-down gamepad movement in Sluice Walk", async ({
@@ -9042,8 +9050,12 @@ test("gameplay keys leave the modal scroll position alone during replay", async 
   await expect(dialog.getByText("Replaying", { exact: true })).toBeVisible();
 });
 
-test("focuses Play live when replay completes from Pause or Start", async ({ page, workspace }) => {
+test("focuses Play live and scrolls it into view when replay completes", async ({
+  page,
+  workspace,
+}) => {
   await mockStandardGamepad(page);
+  await page.setViewportSize({ width: 1024, height: 390 });
   await openWorld(page, workspace, undefined, "forest-path");
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
   await sceneCommands(page).getByRole("button", { name: "Play", exact: true }).click();
@@ -9064,8 +9076,10 @@ test("focuses Play live when replay completes from Pause or Start", async ({ pag
     await expect(button(resume)).toBeFocused();
     await button(resume).press("Enter");
     await expect(button(pause)).toBeFocused();
+    if (pause === "Start (Pause)") await expect(button("Restart")).not.toBeInViewport();
     await expect(dialog.getByText("Replay complete", { exact: true })).toBeVisible();
     await expect(button("Play live")).toBeFocused();
+    await expect(button("Play live")).toBeInViewport({ ratio: 1 });
   }
 });
 
@@ -9200,8 +9214,12 @@ for (const [width, height] of [
     expect(await playtestPositionsAcrossFrames(player, "x")).toEqual([stoppedX]);
     expect(await playtestPositionsAcrossFrames(player, "y")).toEqual([stoppedY]);
     await expect(time).toHaveAttribute("data-ticks", stoppedTime);
-    await page.keyboard.press("Escape");
+    await page.keyboard.down("Escape");
     await expect(help).toBeHidden();
+    await expect(controls).toBeFocused();
+    await page.keyboard.down("Escape");
+    await page.keyboard.up("Escape");
+    await expect(dialog).toBeVisible();
     await expect(controls).toBeFocused();
     expect(await playtestPositionsAcrossFrames(player, "x")).toEqual([stoppedX]);
     await page.keyboard.up("ArrowRight");

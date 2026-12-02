@@ -665,7 +665,7 @@
 }
 .scene-playtest-face button[data-gameplay-input="b"] { transform: translateY(8px); }
 .scene-playtest-face button[data-gameplay-input="a"] { transform: translateY(-8px); }
-.scene-desk .scene-playtest-controls [data-gameplay-input]:is(:active, [data-controller-pressed="true"]):not(:disabled) {
+.scene-desk .scene-playtest-controls :is([data-gameplay-input]:active, [data-controller-pressed="true"]):not(:disabled) {
   background: var(--editor-leaf);
   border-color: var(--editor-leaf);
   color: var(--editor-ink);

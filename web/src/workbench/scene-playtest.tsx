@@ -216,7 +216,7 @@ export function ScenePlaytest({
     if (helpOpen) helpPanel.current?.focus({ preventScroll: true });
     else if (mode === "complete" && focusPlayLive.current) {
       focusPlayLive.current = false;
-      playLiveButton.current?.focus({ preventScroll: true });
+      playLiveButton.current?.focus();
     }
   }, [helpOpen, mode]);
 
@@ -466,9 +466,9 @@ export function ScenePlaytest({
       }}
       onKeyDown={(event) => {
         const key = event.key.toLowerCase();
-        if (helpOpen && key === "escape") {
+        if (key === "escape" && (helpOpen || event.repeat)) {
           event.preventDefault();
-          closeHelp();
+          if (!event.repeat) closeHelp();
           return;
         }
         if (!run || event.ctrlKey || event.metaKey || event.altKey) return;
