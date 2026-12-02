@@ -331,19 +331,21 @@
 .scene-save-state { min-width: 7ch; }
 .scene-command-actions { flex: none; }
 
-.blockout-elements { position: relative; min-inline-size: 0; }
-.blockout-elements summary {
+.scene-view-menu { position: relative; min-inline-size: 0; }
+.scene-view-menu summary {
   display: flex;
   align-items: center;
   gap: 5px;
-  min-height: 30px;
+  min-height: 44px;
   padding: 4px 7px;
   border: 1px solid var(--editor-edge);
   border-radius: 4px;
   white-space: nowrap;
 }
-.blockout-elements[open] summary { background: var(--editor-active); color: var(--editor-leaf); }
-.blockout-elements-list {
+.scene-view-menu[open] summary { background: var(--editor-active); color: var(--editor-leaf); }
+.scene-view-menu-panel {
+  display: grid;
+  gap: 4px;
   position: absolute;
   z-index: 3;
   inset-block-end: calc(100% + 5px);
@@ -355,11 +357,14 @@
   background: var(--editor-panel);
   box-shadow: 0 6px 18px #0005;
 }
-.blockout-elements ul { max-height: 120px; overflow: auto; margin: 4px 0; padding-inline-start: 16px; }
-.blockout-elements li button { text-align: left; overflow-wrap: anywhere; }
+.scene-view-menu-panel label { display: flex; gap: 6px; align-items: center; min-height: 44px; cursor: pointer; }
+.scene-view-menu-panel strong { margin-top: 4px; }
+.scene-view-menu ul { max-height: 120px; overflow: auto; margin: 4px 0; padding-inline-start: 16px; }
+.scene-view-menu li button { text-align: left; overflow-wrap: anywhere; }
 .blockout-plane > .world-image-frame { position: absolute; inset: 0; }
 .blockout-plane .world-image { width: 100%; height: 100%; }
 .blockout-plane .background { opacity: 0.75; }
+.blockout-plane[data-target="blockout"] :is(.background, .world-sprite) { opacity: .4; }
 .scene-comparison { min-inline-size: 0; max-inline-size: 100%; }
 .scene-comparison summary { cursor: pointer; width: fit-content; }
 .scene-comparison-controls { margin-block: 6px; max-inline-size: 100%; }

@@ -38,6 +38,21 @@ for (const [width, height, hasTouch] of [
         else await button.click();
       };
 
+      const view = desk.getByText("View", { exact: true });
+      const actors = desk.getByRole("checkbox", { name: "Actors", exact: true });
+      const dockhand = desk.locator('.blockout-plane [data-actor="dockhand-1"]');
+      const dockhandY = () =>
+        dockhand.evaluate(
+          (node) => node.offsetTop / (node.closest(".blockout-plane").offsetHeight / 192),
+        );
+      await expect(dockhand).toHaveCSS("opacity", "0.4");
+      await view.press("Enter");
+      await expect(actors).toBeChecked();
+      await actors.press("Space");
+      await actors.press("Escape");
+      await expect(view).toBeFocused();
+      await expect(dockhand).toBeHidden();
+
       await diagnostics.press("Enter");
       await expect(diagnostics).toHaveAttribute("aria-expanded", "true");
       await expect(panel).toBeInViewport();
@@ -156,6 +171,9 @@ for (const [width, height, hasTouch] of [
       await expect(desk.getByText("Unsaved blockout", { exact: true })).toHaveCount(0);
       expect(await snapshot()).toEqual(before);
       const actor = desk.getByRole("button", { name: /^Dockhand 1 / });
+      await expect(actor).toHaveCount(0);
+      await activate(tabs.getByRole("button", { name: "Sprites", exact: true }));
+      await expect(dockhand).toBeVisible();
       await activate(actor);
       const dialog = page.getByRole("dialog", { name: "Move actor", exact: true });
       await expect(dialog.getByLabel("X (pixels)", { exact: true })).toHaveValue("168");
@@ -164,6 +182,15 @@ for (const [width, height, hasTouch] of [
       await actorY.fill("104");
       await activate(dialog.getByRole("button", { name: "Save", exact: true }));
       await expect(dialog).toBeHidden();
+      await expect(actor).toContainText("(168, 104)");
+      await activate(tabs.getByRole("button", { name: "Blockout", exact: true }));
+      await expect(dockhand).toBeHidden();
+      await activate(view);
+      await expect(actors).not.toBeChecked();
+      await activate(actors);
+      await activate(view);
+      await expect(dockhand).toBeVisible();
+      await expect.poll(dockhandY).toBe(104);
       await expect(tabs.getByRole("button", { name: "Blockout", exact: true })).toHaveAttribute(
         "aria-pressed",
         "true",
@@ -178,7 +205,6 @@ for (const [width, height, hasTouch] of [
       await expect(warning).toHaveCount(0);
       await expect(line).toHaveCount(0);
       await expect(contributors).toHaveCount(0);
-      await expect(actor).toContainText("(168, 104)");
       await diagnostics.scrollIntoViewIfNeeded();
       await page.screenshot({ path: testInfo.outputPath("at-limit.png"), animations: "disabled" });
 
@@ -188,7 +214,7 @@ for (const [width, height, hasTouch] of [
       await expect(frame).toBeVisible();
       await expect(undo).toBeEnabled();
       await activate(undo);
-      await expect(actor).toContainText("(168, 120)");
+      await expect.poll(dockhandY).toBe(120);
       await expect(panel).toHaveCount(0);
       await expect(diagnostics).toHaveAccessibleDescription("Over sprite budget");
       await activate(diagnostics);

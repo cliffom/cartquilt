@@ -14,6 +14,7 @@ import {
   Check,
   ChevronDown,
   Eraser,
+  Eye,
   Move,
   Paintbrush,
   Pipette,
@@ -136,7 +137,18 @@ export function SceneDesk({
   const [terrain, setTerrain] = useState<TerrainKind>("blocked");
   const [erase, setErase] = useState(false);
   const [overrideBrush, setOverrideBrush] = useState<CollisionOverrideBrush>();
-  const [showCollision, setShowCollision] = useState(false);
+  const [references, setReferences] = useState({
+    blockout: { artwork: false, actors: true, collision: false },
+    tileLayers: { artwork: true, actors: true, collision: false },
+    sprites: { artwork: true, actors: true, collision: false },
+  });
+  const view = references[target];
+  function setReference(reference: keyof typeof view, visible: boolean) {
+    setReferences((current) => ({
+      ...current,
+      [target]: { ...current[target], [reference]: visible },
+    }));
+  }
   const [showGbcViewport, setShowGbcViewport] = useState(false);
   const [showPeak, setShowPeak] = useState(false);
   const [, redrawGbcCamera] = useState(0);
@@ -371,8 +383,8 @@ export function SceneDesk({
 
   function toggleCollision() {
     if (activeStroke.current) return;
-    if (showCollision) setOverrideBrush(undefined);
-    setShowCollision(!showCollision);
+    if (target === "blockout" && view.collision) setOverrideBrush(undefined);
+    setReference("collision", !view.collision);
   }
 
   function commit({ cells, brush }: Stroke) {
@@ -892,7 +904,9 @@ export function SceneDesk({
           scene={doc.scene}
           artwork={doc.baseline}
           exits={sceneExits}
-          showCollision={showCollision}
+          showCollision={view.collision}
+          showActors={view.actors}
+          showArtwork={view.artwork}
           gbcFrame={showGbcViewport ? gbcCamera : undefined}
           gbcPeak={highlightPeak ? gbcEstimate : undefined}
           changeGbcOrigin={changeGbcOrigin}
@@ -917,10 +931,55 @@ export function SceneDesk({
             />
           }
           toggleCollision={toggleCollision}
-          markers={
-            target === "blockout" && (
-              <BlockoutElements scene={doc.scene} disabled={saving} edit={editBlockoutElement} />
-            )
+          viewMenu={
+            <details
+              key={target}
+              className="scene-view-menu"
+              onKeyDown={(event) => {
+                if (
+                  event.key !== "Escape" ||
+                  !event.currentTarget.open ||
+                  (event.target instanceof Element && event.target.closest("dialog"))
+                )
+                  return;
+                event.currentTarget.open = false;
+                event.currentTarget.querySelector("summary")?.focus();
+              }}
+            >
+              <summary>
+                <Eye size={15} aria-hidden="true" />
+                View
+              </summary>
+              <div className="scene-view-menu-panel">
+                {target !== "tileLayers" && (
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={view.artwork}
+                      onChange={(event) => setReference("artwork", event.currentTarget.checked)}
+                    />
+                    Artwork
+                  </label>
+                )}
+                {target !== "sprites" && (
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={view.actors}
+                      onChange={(event) => setReference("actors", event.currentTarget.checked)}
+                    />
+                    Actors
+                  </label>
+                )}
+                {target === "blockout" && (
+                  <BlockoutElements
+                    scene={doc.scene}
+                    disabled={saving}
+                    edit={editBlockoutElement}
+                  />
+                )}
+              </div>
+            </details>
           }
           camera={workspace.viewportCamera}
           editingAvailable={editingAvailable}
@@ -995,7 +1054,7 @@ export function SceneDesk({
                         ? value
                         : undefined;
                     setOverrideBrush(tool);
-                    if (tool) setShowCollision(true);
+                    if (tool) setReference("collision", true);
                   }}
                 >
                   <option value="">{erase ? "Erase terrain" : "Paint terrain"}</option>
@@ -1108,7 +1167,7 @@ export function SceneDesk({
             <span id="blockout-keys">{keyboardHelp}</span>
           </section>
         )}
-        {actors}
+        {target === "sprites" && actors}
         {detachedDrafts}
       </aside>
       {importOpen && (
