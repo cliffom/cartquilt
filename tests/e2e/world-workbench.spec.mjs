@@ -8753,6 +8753,7 @@ test("plays Forest Path with solid ground, walls, and one-way landings", async (
   const saved = await snapshot(page);
   const button = (name) => page.getByRole("button", { name, exact: true });
   await button("Open scene").click();
+  await expect(page.getByRole("heading", { name: "Forest Entryway", exact: true })).toBeFocused();
   const editorURL = page.url();
   const play = sceneCommands(page).getByRole("button", { name: "Play", exact: true });
   const dialog = page.getByRole("dialog", { name: "Playtest Forest Entryway" });
