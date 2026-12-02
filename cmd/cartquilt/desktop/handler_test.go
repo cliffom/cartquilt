@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"testing/iotest"
 
 	"cartquilt/internal/editor"
 	"cartquilt/internal/project"
@@ -38,7 +39,7 @@ func TestDesktopBoundary(t *testing.T) {
 					t.Fatal("unexpected editor origin")
 				}
 			})
-			h := desktopHandler(inner, desktopDialogs{}, http.NotFound)
+			h := desktopHandler(inner, desktopDialogs{}, &leaveGuard{})
 			r := httptest.NewRequest(test.method, "http://"+test.host+"/api/project", nil)
 			r.Header.Set("Origin", test.origin)
 			r.Header.Set("X-Cartquilt-Desktop", test.marker)
@@ -64,7 +65,7 @@ func TestDesktopFileWorkflow(t *testing.T) {
 		},
 	}
 	files := fstest.MapFS{"index.html": &fstest.MapFile{Data: []byte("editor")}}
-	h := desktopHandler(editor.New(nil, files), dialogs, http.NotFound)
+	h := desktopHandler(editor.New(nil, files), dialogs, &leaveGuard{})
 	request := func(method, path, body string, status int) *httptest.ResponseRecorder {
 		t.Helper()
 		r := httptest.NewRequest(method, "http://localhost"+path, strings.NewReader(body))
@@ -125,7 +126,7 @@ func TestDesktopFileWorkflow(t *testing.T) {
 		t.Fatal("invalid Tiled map")
 	}
 	// A new process has to reopen the stored path before using the scoped API.
-	h = desktopHandler(editor.New(nil, files), dialogs, http.NotFound)
+	h = desktopHandler(editor.New(nil, files), dialogs, &leaveGuard{})
 	request("GET", base+"api/project", "", 404)
 	data, _ := json.Marshal(project.OpenInput{Path: saved.Path})
 	reopened := request("POST", "/api/project-open", string(data), 200)
@@ -135,5 +136,46 @@ func TestDesktopFileWorkflow(t *testing.T) {
 	persisted, err := os.ReadFile(saved.Path)
 	if err != nil || !bytes.Contains(persisted, []byte(`"water"`)) {
 		t.Fatal("saved terrain missing from disk")
+	}
+}
+
+func TestDetachedDraftSave(t *testing.T) {
+	const name = "willow-bank-blockout-draft.json"
+	const data = `{"projectId":"threadvale","sceneId":"willow-bank","blockout":{"terrain":[]},"unconfirmedArtwork":[]}`
+	dir := t.TempDir()
+	path := filepath.Join(dir, name)
+	selectedPath := ""
+	h := desktopHandler(http.NotFoundHandler(), desktopDialogs{save: func(filename string) (string, error) {
+		if filename != name {
+			t.Fatalf("unexpected filename %q", filename)
+		}
+		return selectedPath, nil
+	}}, &leaveGuard{})
+	post := func(filename string, reader io.Reader) int {
+		r := httptest.NewRequest("POST", "http://localhost/desktop/drafts/"+filename, reader)
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("X-Cartquilt-Desktop", "1")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code
+	}
+	if code := post("other.txt", strings.NewReader(data)); code != 400 {
+		t.Fatalf("invalid name returned %d", code)
+	}
+	if code := post(name, strings.NewReader(data)); code != 204 {
+		t.Fatalf("cancel returned %d", code)
+	}
+	if entries, err := os.ReadDir(dir); err != nil || len(entries) != 0 {
+		t.Fatal("cancel created a file")
+	}
+	selectedPath = path
+	if code := post(name, strings.NewReader(data)); code != 204 {
+		t.Fatalf("save returned %d", code)
+	}
+	if code := post(name, io.MultiReader(strings.NewReader("{"), iotest.ErrReader(io.ErrUnexpectedEOF))); code != 500 {
+		t.Fatalf("interrupted save returned %d", code)
+	}
+	if contents, err := os.ReadFile(path); err != nil || string(contents) != data {
+		t.Fatal("recovery copy lost or truncated")
 	}
 }

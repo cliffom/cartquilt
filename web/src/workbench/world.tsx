@@ -1,3 +1,4 @@
+import { editorWrite, inDesktop } from "../desktop.js";
 import {
   useEffect,
   useEffectEvent,
@@ -985,7 +986,9 @@ function DetachedBlockouts({
   heading: Ref<HTMLHeadingElement>;
 }) {
   const [discardId, setDiscardId] = useState<number>();
-  function download(doc: SceneDocument) {
+  const [downloadError, setDownloadError] = useState("");
+  async function download(doc: SceneDocument) {
+    setDownloadError("");
     const { scene, pendingLayers } = doc;
     const { id, name, width, height, blockout } = scene;
     const data = {
@@ -1000,12 +1003,25 @@ function DetachedBlockouts({
       unconfirmedBlockout: pendingLayers.blockout?.value,
       unconfirmedArtwork: pendingLayers.tileLayers?.value,
     };
-    const url = URL.createObjectURL(
-      new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
-    );
+    const filename = `${id}-${draftKind(doc)}-draft.json`;
+    const json = JSON.stringify(data, null, 2);
+    if (inDesktop()) {
+      try {
+        const response = await editorWrite(`/desktop/drafts/${encodeURIComponent(filename)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: json,
+        });
+        if (!response.ok) throw Error((await response.text()).trim());
+      } catch (err) {
+        setDownloadError(`Could not save the draft. ${(err as Error).message}`);
+      }
+      return;
+    }
+    const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
     const link = document.createElement("a");
     link.href = url;
-    link.download = `${id}-${draftKind(doc)}-draft.json`;
+    link.download = filename;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 30_000);
   }
@@ -1024,6 +1040,7 @@ function DetachedBlockouts({
         Detached drafts
       </h3>
       <p>These scenes were removed or resized on disk.</p>
+      {downloadError && <p role="alert">{downloadError}</p>}
       {[...workspace.detachedBlockouts].map(([id, document]) => (
         <div key={id}>
           <strong>{document.scene.name}</strong>

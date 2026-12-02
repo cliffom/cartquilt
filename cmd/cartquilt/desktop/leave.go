@@ -1,0 +1,116 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"sync"
+	"time"
+)
+
+type leaveAction int
+
+const (
+	quitApp leaveAction = iota
+	reloadWindow
+	forceReloadWindow
+)
+
+// Check the active document before quitting or replacing it. A lost response
+// or unresponsive webview falls back to the same explicit native confirmation.
+type leaveGuard struct {
+	mu       sync.Mutex
+	id       uint64
+	answer   chan bool
+	quitting bool
+	creating int
+	eval     func(string)
+	confirm  func(leaveAction) bool
+	perform  func(leaveAction)
+}
+
+// Native menu callbacks return immediately so the webview can answer on the main thread.
+func (g *leaveGuard) request(action leaveAction) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.quitting {
+		return action == quitApp
+	}
+	if g.answer != nil || g.creating > 0 {
+		return false
+	}
+	g.id++
+	answer := make(chan bool, 1)
+	g.answer = answer
+	go g.check(action, g.id, answer)
+	return false
+}
+
+func (g *leaveGuard) check(action leaveAction, id uint64, answer <-chan bool) {
+	g.eval(fmt.Sprintf(`if (location.origin === "wails://localhost") {
+		const dirty = !window.dispatchEvent(new Event("beforeunload", {cancelable:true}));
+		fetch("/desktop/leave-check", {method:"POST", headers:{"Content-Type":"application/json","X-Cartquilt-Desktop":"1"}, body:JSON.stringify({id:%d,dirty})});
+	}`, id))
+	select {
+	case dirty := <-answer:
+		if !dirty {
+			g.finish(action, true)
+			return
+		}
+	case <-time.After(2 * time.Second):
+	}
+	g.finish(action, g.confirm(action))
+}
+
+func (g *leaveGuard) finish(action leaveAction, allow bool) {
+	g.mu.Lock()
+	g.quitting = allow && action == quitApp
+	g.mu.Unlock()
+	if allow {
+		g.perform(action)
+	}
+	g.mu.Lock()
+	g.answer = nil
+	g.mu.Unlock()
+}
+
+func (g *leaveGuard) reply(w http.ResponseWriter, r *http.Request) {
+	var result struct {
+		ID    uint64
+		Dirty *bool
+	}
+	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&result) != nil || result.Dirty == nil {
+		http.Error(w, "Invalid document response.", http.StatusBadRequest)
+		return
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.answer != nil && result.ID == g.id {
+		select {
+		case g.answer <- *result.Dirty:
+		default:
+		}
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// Creation and the decision to leave must not overlap: a quit between mkdir
+// and manifest publication would leave a destination that cannot be retried.
+func (g *leaveGuard) protectCreation(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		g.mu.Lock()
+		if g.quitting || g.answer != nil {
+			g.mu.Unlock()
+			http.Error(w, "Wait for the current window action before creating a project.", http.StatusConflict)
+			return
+		}
+		g.creating++
+		g.mu.Unlock()
+		defer func() {
+			g.mu.Lock()
+			g.creating--
+			g.mu.Unlock()
+		}()
+		next(w, r)
+	}
+}

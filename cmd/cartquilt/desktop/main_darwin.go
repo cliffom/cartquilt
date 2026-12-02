@@ -2,6 +2,7 @@ package main
 
 import (
 	"log"
+	"path/filepath"
 
 	"cartquilt/internal/editor"
 	"cartquilt/web"
@@ -16,27 +17,37 @@ func main() {
 	}
 	var app *application.App
 	var window *application.WebviewWindow
-	guard := &quitGuard{
+	guard := &leaveGuard{
 		eval: func(js string) { window.ExecJS(js) },
-		quit: func() { app.Quit() },
-		confirm: func(stay, discard func()) {
-			dialog := app.Dialog.Question().SetTitle("Quit Cartquilt?").SetMessage("Unsaved changes or pending saves may be lost.").AttachToWindow(window)
-			dialog.AddButton("Keep Editing").SetAsDefault().SetAsCancel().OnClick(stay)
-			dialog.AddButton("Discard and Quit").OnClick(discard)
-			dialog.Show()
+		perform: func(action leaveAction) {
+			switch action {
+			case quitApp:
+				app.Quit()
+			case reloadWindow:
+				window.Reload()
+			case forceReloadWindow:
+				window.ForceReload()
+			}
 		},
+		confirm: func(action leaveAction) bool { return confirmDiscard(window, action) },
 	}
 	dialogs := desktopDialogs{
 		folder: func() (string, error) {
 			return app.Dialog.OpenFile().CanChooseFiles(false).CanChooseDirectories(true).AttachToWindow(window).PromptForSingleSelection()
 		},
 		save: func(name string) (string, error) {
-			return app.Dialog.SaveFile().SetFilename(name).AddFilter("ZIP archive", "*.zip").AttachToWindow(window).PromptForSingleSelection()
+			panel := app.Dialog.SaveFile().SetFilename(name).AttachToWindow(window)
+			if filepath.Ext(name) == ".json" {
+				panel.AddFilter("JSON draft", "*.json")
+			} else {
+				panel.AddFilter("ZIP archive", "*.zip")
+			}
+			return panel.PromptForSingleSelection()
 		},
 	}
 	app = application.New(application.Options{
-		Name: "Cartquilt", ShouldQuit: guard.shouldQuit,
-		Assets: application.AssetOptions{Handler: desktopHandler(editor.New(nil, files), dialogs, guard.reply)},
+		Name: "Cartquilt", ShouldQuit: func() bool { return guard.request(quitApp) },
+		Assets: application.AssetOptions{Handler: desktopHandler(editor.New(nil, files), dialogs, guard)},
 		Mac:    application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
 	})
 	window = app.Window.NewWithOptions(application.WebviewWindowOptions{
@@ -50,10 +61,14 @@ func main() {
 		}`,
 	})
 	window.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
-		if !guard.shouldQuit() {
+		if !guard.request(quitApp) {
 			event.Cancel()
 		}
 	})
+	menu := application.DefaultApplicationMenu()
+	menu.FindByRole(application.Reload).OnClick(func(*application.Context) { guard.request(reloadWindow) })
+	menu.FindByRole(application.ForceReload).OnClick(func(*application.Context) { guard.request(forceReloadWindow) })
+	app.Menu.Set(menu)
 	if err := app.Run(); err != nil {
 		log.Fatal(err)
 	}

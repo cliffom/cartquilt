@@ -150,7 +150,7 @@ The proof-of-concept editor remained available until the R4 exit audit passed. M
 
 ## macOS desktop prototype
 
-The Wails prototype packages the existing editor and Threadvale for Finder launch. On Apple silicon, the packaged window created a writable starter, saved Willow Bank terrain, reopened it from Recents, imported PNG artwork, and exported a Tiled ZIP. Canceling quit preserved the draft. A tester reported that their 8BitDo controller worked perfectly during native playtesting. [Native acceptance procedure](docs/macos-prototype.md) · [Issue #44](https://github.com/cliffom/cartquilt/issues/44)
+The Wails prototype packages the existing editor and Threadvale for Finder launch. On Apple silicon, the packaged window created a writable starter, saved Willow Bank terrain, reopened it from Recents, imported PNG artwork, and exported a Tiled ZIP. Native quit and reload share draft protection. Detached drafts can be recovered through a native JSON save panel. A tester reported that their 8BitDo controller worked perfectly during native playtesting. [Native acceptance procedure](docs/macos-prototype.md) · [Issue #44](https://github.com/cliffom/cartquilt/issues/44)
 
 ## Release acceptance
 
