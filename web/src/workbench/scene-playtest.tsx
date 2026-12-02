@@ -22,6 +22,7 @@ import {
   type ReactNode,
 } from "react";
 import {
+  canReplay,
   playtestTime,
   startPlaytest,
   type PlaytestInput,
@@ -140,13 +141,15 @@ export function ScenePlaytest({
   saveRecording: (recording: PlaytestRecording) => void;
   close: (openBlockout?: boolean) => void;
 }) {
-  const [{ run, error }] = useState(() => {
+  const [{ run: liveRun, error }] = useState(() => {
     try {
       return { run: startPlaytest(snapshot) };
     } catch (error) {
       return { error: (error as Error).message };
     }
   });
+  const [recoveredReplay, setRecoveredReplay] = useState<ReturnType<typeof startPlaytest>>();
+  const run = liveRun ?? recoveredReplay;
   const [traversal, setTraversal] = useState<Traversal & { tick: number }>();
   const [mode, setMode] = useState<PlaytestMode>("live");
   const [clockStarted, setClockStarted] = useState(false);
@@ -159,8 +162,8 @@ export function ScenePlaytest({
   const helpTrigger = useRef<HTMLButtonElement>(null);
   const pauseButton = useRef<HTMLButtonElement>(null);
   const startButton = useRef<HTMLButtonElement>(null);
-  const playLiveButton = useRef<HTMLButtonElement>(null);
-  const focusPlayLive = useRef(false);
+  const completionButton = useRef<HTMLButtonElement>(null);
+  const focusCompletion = useRef(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const viewport = useRef<HTMLElement>(null);
   const room = useRef<HTMLDivElement>(null);
@@ -206,17 +209,20 @@ export function ScenePlaytest({
 
   useLayoutEffect(() => {
     dialog.current?.showModal();
-    (viewport.current ?? returnButton.current)?.focus();
   }, []);
+
+  useLayoutEffect(() => {
+    (run ? viewport.current : returnButton.current)?.focus();
+  }, [run]);
 
   // The room dimensions and artwork must commit before positioning the player on arrival.
   useLayoutEffect(() => draw());
 
   useLayoutEffect(() => {
     if (helpOpen) helpPanel.current?.focus({ preventScroll: true });
-    else if (mode === "complete" && focusPlayLive.current) {
-      focusPlayLive.current = false;
-      playLiveButton.current?.focus();
+    else if (mode === "complete" && focusCompletion.current) {
+      focusCompletion.current = false;
+      completionButton.current?.focus();
     }
   }, [helpOpen, mode]);
 
@@ -328,7 +334,7 @@ export function ScenePlaytest({
       if (run?.mode === "complete") {
         // Disabling the playback controls can blur them before the completion layout effect.
         const focused = document.activeElement;
-        focusPlayLive.current =
+        focusCompletion.current =
           focused === viewport.current ||
           focused === pauseButton.current ||
           focused === startButton.current;
@@ -429,11 +435,13 @@ export function ScenePlaytest({
   }
 
   function replayRecording() {
-    if (!run?.canReplay(recording)) return;
+    if (!canReplay(snapshot.scene, recording)) return;
     try {
-      run.startReplay(recording);
+      const playback = run ?? startPlaytest({ ...snapshot, entranceId: recording.entranceId });
+      playback.startReplay(recording);
+      if (!run) setRecoveredReplay(playback);
     } catch (error) {
-      setTraversal({ kind: "blocked", message: (error as Error).message, tick: run.ticks });
+      setTraversal({ kind: "blocked", message: (error as Error).message, tick: run?.ticks ?? 0 });
       setPaused(true);
       return;
     }
@@ -540,6 +548,7 @@ export function ScenePlaytest({
                 </TooltipButton>
                 <TooltipButton
                   label="Restart"
+                  disabled={!liveRun}
                   onClick={() => {
                     run.restart();
                     beginRun("live");
@@ -553,7 +562,8 @@ export function ScenePlaytest({
                   <>
                     <button
                       type="button"
-                      ref={playLiveButton}
+                      disabled={!liveRun}
+                      ref={liveRun ? completionButton : undefined}
                       onClick={() => {
                         run.restart();
                         beginRun("live");
@@ -563,6 +573,7 @@ export function ScenePlaytest({
                     </button>
                     <button
                       type="button"
+                      ref={liveRun ? undefined : completionButton}
                       className="scene-playtest-replay-again"
                       onClick={replayRecording}
                     >
@@ -585,7 +596,9 @@ export function ScenePlaytest({
                     <TooltipButton
                       label="Replay"
                       disabled={
-                        mode === "recording" || mode === "replaying" || !run.canReplay(recording)
+                        mode === "recording" ||
+                        mode === "replaying" ||
+                        !canReplay(snapshot.scene, recording)
                       }
                       onClick={replayRecording}
                     >
@@ -693,6 +706,12 @@ export function ScenePlaytest({
       ) : (
         <>
           <p role="alert">{error}</p>
+          {canReplay(snapshot.scene, recording) && recording.entranceId !== snapshot.entranceId && (
+            <button type="button" onClick={replayRecording}>
+              Replay
+            </button>
+          )}
+          {traversal && <p role="status">{traversal.message}</p>}
           {canOpenBlockout && (
             <button type="button" onClick={() => finish(true)}>
               Open Blockout

@@ -9002,6 +9002,71 @@ test.describe("Pump House playtest entry selection", () => {
   });
 });
 
+for (const spawn of ["missing", "blocked"]) {
+  test(`replays an entrance recording after repainting with a ${spawn} live spawn`, async ({
+    page,
+    workspace,
+  }) => {
+    await page.setViewportSize(
+      spawn === "missing" ? { width: 1024, height: 768 } : { width: 1440, height: 900 },
+    );
+    await page.clock.install();
+    await openWorld(
+      page,
+      workspace,
+      ({ scenes: [scene] }) => {
+        scene.entrances = [{ id: "entrance-a", name: "Entrance A", x: 4, y: 5 }];
+        scene.tileLayers = [{ id: "ground", name: "Ground", tiles: [] }];
+        if (spawn === "missing") scene.blockout.elements = [];
+        else
+          scene.blockout.collisionOverrides = [
+            { kind: "blocked", x: 2, y: 8, width: 1, height: 1 },
+          ];
+      },
+      "lockkeepers-crossing",
+    );
+    const saved = await snapshot(page);
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    await button("Open scene").click();
+    await button("Play from entrance").click();
+    await button("Entrance A").click();
+    const dialog = page.getByRole("dialog", { name: "Playtest Sluice Walk" });
+    const timer = dialog.getByRole("timer", { name: "Elapsed playtest time" });
+    const player = dialog.getByRole("img", { name: "Player" });
+    await button("Record").click();
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(() => playtestPosition(player, "x")).toBeGreaterThan(32);
+    await button("Stop recording").click();
+    const endX = await playtestPosition(player, "x");
+    const duration = Number(await timer.getAttribute("data-ticks"));
+    await paintReplayArtwork(page, 20, 4, 5);
+    await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)));
+    await button("Play").press("Enter");
+    const spawnError = spawn === "missing" ? /add a Player spawn/ : /spawn is on a blocked tile/;
+    await expect(dialog.getByRole("alert")).toContainText(spawnError);
+    await button("Replay").press("Enter");
+    await expect(dialog.getByRole("region", { name: "Playtest view" })).toBeFocused();
+    await expect(dialog.locator('[data-tile="rug"]')).toBeVisible();
+    await expect(timer).toHaveAttribute("data-ticks", "0");
+    await expect(player).toHaveCSS("--player-x", "32");
+    await expect(player).toHaveCSS("--player-y", "40");
+    await expect(button("Restart")).toBeDisabled();
+    for (let pass = 0; pass < 2; pass++) {
+      if (pass) await button("Replay again").press("Enter");
+      await page.clock.runFor(Math.ceil((duration * 1000) / 60) + 64);
+      await expect(button("Replay again")).toBeFocused();
+      await expect(button("Play live")).toBeDisabled();
+      await expect(timer).toHaveAttribute("data-ticks", String(duration));
+      await expect(player).toHaveCSS("--player-x", String(endX));
+      await expect(player).toHaveCSS("--player-y", "40");
+    }
+    await button("Return to editor").press("Enter");
+    await expect(button("Play")).toBeFocused();
+    await expect(button("Save artwork")).toBeEnabled();
+    expect(await snapshot(page)).toEqual(saved);
+  });
+}
+
 test("replays the same timed Sluice Walk exit after an artwork edit", async ({
   page,
   workspace,

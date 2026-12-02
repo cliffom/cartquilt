@@ -39,6 +39,17 @@ export function capturePlaytest(
   return structuredClone({ scene, scenes, entranceId });
 }
 
+export function canReplay(
+  scene: Scene,
+  recording: PlaytestRecording | undefined,
+): recording is PlaytestRecording {
+  return Boolean(
+    recording?.sceneId === scene.id &&
+      recording.profile === scene.blockout.profile &&
+      recording.inputs.length,
+  );
+}
+
 export function startPlaytest(snapshot: PlaytestSnapshot) {
   const { scene } = snapshot;
   function createRun(entranceId?: string) {
@@ -68,14 +79,6 @@ export function startPlaytest(snapshot: PlaytestSnapshot) {
     liveTicks = 0;
     captured = undefined;
     replay = undefined;
-  }
-
-  function canReplay(recording: PlaytestRecording | undefined): recording is PlaytestRecording {
-    return Boolean(
-      recording?.sceneId === scene.id &&
-        recording.profile === run.profile &&
-        recording.inputs.length,
-    );
   }
 
   return {
@@ -112,9 +115,8 @@ export function startPlaytest(snapshot: PlaytestSnapshot) {
         return { sceneId: scene.id, profile: run.profile, entranceId: snapshot.entranceId, inputs };
       }
     },
-    canReplay,
     startReplay(recording: PlaytestRecording) {
-      if (!canReplay(recording))
+      if (!canReplay(scene, recording))
         throw Error("This recording uses a different scene or movement profile.");
       // Validate a different recorded entrance before replacing the current run.
       const playbackRun =
