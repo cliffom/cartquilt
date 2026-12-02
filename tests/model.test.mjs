@@ -129,6 +129,7 @@ test("changing desk and scene preserves selection, placement, camera and history
   const w = new Workspace(decode(response));
   w.camera.x += 23;
   assert.equal(w.layoutDirty, false);
+  const initialX = w.positions.get("willow-bank").x;
   w.positions.get("willow-bank").x += 8;
   assert.equal(w.layoutDirty, true);
   const willow = w.active;
@@ -146,7 +147,7 @@ test("changing desk and scene preserves selection, placement, camera and history
   w.active.undo();
   assert.equal(w.active.dirty, false);
   assert.equal(w.camera.x, 23);
-  assert.equal(w.positions.get(w.selected).x, 8);
+  assert.equal(w.positions.get(w.selected).x, initialX + 8);
 });
 test("an empty saved project opens on the world desk", () => {
   const empty = structuredClone(response);

@@ -1,13 +1,16 @@
 import { projectPath } from "./editor-route.js";
-export async function downloadTiledScene(sceneId: string) {
+export const sceneExportFormats = { tiled: "Tiled", gbdk: "GBDK blockout" };
+export type SceneExportFormat = keyof typeof sceneExportFormats;
+
+export async function downloadScene(sceneId: string, format: SceneExportFormat) {
   const response = await fetch(
-    projectPath(`api/project/scenes/${encodeURIComponent(sceneId)}/tiled`),
+    projectPath(`api/project/scenes/${encodeURIComponent(sceneId)}/${format}`),
   );
   if (!response.ok) throw Error((await response.text()).trim());
   const url = URL.createObjectURL(await response.blob());
   const download = document.createElement("a");
   download.href = url;
-  download.download = `${sceneId}-tiled.zip`;
+  download.download = `${sceneId}-${format}.zip`;
   download.click();
   // Leave the URL available until the browser starts consuming the download.
   setTimeout(() => URL.revokeObjectURL(url), 30_000);

@@ -66,6 +66,22 @@ In the Scene desk, choose **Import PNG artwork**. Use **PNG tilesheet** for 8×8
 
 Choose **Export scene to Tiled** in the Scene desk. The ZIP contains the last saved artwork, actors, blockout, connections, and referenced images. Extract it and open the `.tmj` file with its adjacent tileset and images. Turn on **Blockout** and **Connections** in Tiled to inspect their geometry and IDs. Saved collision overrides appear in **Blockout** as `collision-override` rectangles with an `open` or `blocked` value in `cartquiltKind`.
 
+### Inspect a scrolling GBC viewport
+
+Open `examples/reedwater-quay` and enter **Towpath**. Turn on **GBC viewport** beside **Collision overlay**, then drag the frame’s top handle with mouse or touch. You can also drag the frame border with a mouse. Focus the handle and press the arrow keys to move one pixel, or hold Shift to move one tile. The **GBC diagnostics** chevron opens the camera sliders and sprite estimates. Move Camera X to 96 px to see the dockhands exceed the scanline budget. Activate **Peak objects per scanline** to mark the first peak and outline the contributors. Move Dockhand 1 to Y 104 px through the **Actors** list. The estimate falls to **10 / 10 · At limit**, and Undo restores the previous position and count.
+
+### Export a playable GBDK blockout
+
+From **Scene actions**, choose **Export to GBDK blockout**. The ZIP contains a standalone C runtime and the last saved scene’s tile and collision grids. It supports one top-down scene up to 32 × 32 tiles with a clear player spawn. The runtime draws placeholder terrain and uses the saved collision rules, including actor footprints and overrides.
+
+Extract the ZIP, then build it with [GBDK-2020](https://gbdk.org/docs/api/docs_toolchain.html).
+
+```sh
+lcc -Wm-yC -o scene.gbc main.c
+```
+
+Run `scene.gbc` in a Game Boy Color emulator and move with the D-pad. The camera follows the player. The browser playtest remains the place to review current drafts, artwork, connected scenes, and replay.
+
 ## Development and roadmap
 
 For local development, run `npm run dev` from the repository root and open [the Vite editor](http://127.0.0.1:5173). It starts Air and Vite in the same terminal. Press Ctrl+C to stop both. The first run downloads the pinned Air version and may fetch its Go toolchain.

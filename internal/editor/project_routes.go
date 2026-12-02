@@ -111,18 +111,12 @@ func projectRoutes(path string, files http.Handler, web fs.FS) http.Handler {
 		}
 		writeSceneResult(w, project.SceneResult{Snapshot: snapshot}, err, http.StatusCreated)
 	})
-	mux.HandleFunc("GET /api/project/scenes/{scene}/tiled", func(w http.ResponseWriter, r *http.Request) {
-		id := r.PathValue("scene")
-		data, err := project.ExportTiledScene(path, id, web)
-		if err != nil {
-			writeSceneResult(w, project.SceneResult{}, err, http.StatusOK)
-			return
-		}
-		w.Header().Set("Content-Type", "application/zip")
-		w.Header().Set("Content-Disposition", "attachment; filename="+id+"-tiled.zip")
-		w.Header().Set("Cache-Control", "no-store")
-		w.Write(data)
-	})
+	mux.HandleFunc("GET /api/project/scenes/{scene}/tiled", sceneDownload("tiled", func(id string) ([]byte, error) {
+		return project.ExportTiledScene(path, id, web)
+	}))
+	mux.HandleFunc("GET /api/project/scenes/{scene}/gbdk", sceneDownload("gbdk", func(id string) ([]byte, error) {
+		return project.ExportGBDKScene(path, id)
+	}))
 	mux.HandleFunc("POST /api/project/scenes", func(w http.ResponseWriter, r *http.Request) {
 		var input project.AddSceneInput
 		if !decodeLocalRequest(w, r, &input) {
@@ -180,6 +174,21 @@ func hasAsset(scenes []project.Scene, name string) bool {
 		}
 	}
 	return false
+}
+
+func sceneDownload(format string, export func(string) ([]byte, error)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id := r.PathValue("scene")
+		data, err := export(id)
+		if err != nil {
+			writeSceneResult(w, project.SceneResult{}, err, http.StatusOK)
+			return
+		}
+		w.Header().Set("Content-Type", "application/zip")
+		w.Header().Set("Content-Disposition", "attachment; filename="+id+"-"+format+".zip")
+		w.Header().Set("Cache-Control", "no-store")
+		w.Write(data)
+	}
 }
 
 func writeSceneResult(w http.ResponseWriter, updated project.SceneResult, err error, success int) {
