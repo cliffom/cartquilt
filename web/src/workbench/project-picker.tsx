@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { useLayoutEffect, useRef, useState, type FormEvent, type Ref } from "react";
 import type { Workspace } from "../model.js";
 import { accessProject, recentProjects, saveRecentProjects } from "../project-access.js";
 
@@ -18,6 +18,7 @@ export function SwitchProjectDialog({
   close: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const cancelButton = useRef<HTMLButtonElement>(null);
   const unsaved = [...workspace.documents.values()].filter(
     (doc) => doc.hasSceneDraft || doc.hasPendingActorWrite,
   );
@@ -39,7 +40,7 @@ export function SwitchProjectDialog({
       aria-describedby="switch-project-description"
       onCancel={(event) => {
         event.preventDefault();
-        dismiss();
+        cancelButton.current?.click();
       }}
     >
       <h2 id="switch-project-title">Switch project</h2>
@@ -66,7 +67,7 @@ export function SwitchProjectDialog({
             </p>
           )}
           <div className="world-actions">
-            <button type="button" onClick={dismiss}>
+            <button ref={cancelButton} type="button" onClick={dismiss}>
               Return to project
             </button>
           </div>
@@ -76,7 +77,7 @@ export function SwitchProjectDialog({
           <p id="switch-project-description">
             Opening another project will close <strong>{workspace.snapshot.project.name}</strong>.
           </p>
-          <ProjectPicker error="" onCancel={dismiss} />
+          <ProjectPicker error="" switchDialog={{ dismiss, cancelButton }} />
         </>
       )}
     </dialog>
@@ -85,10 +86,10 @@ export function SwitchProjectDialog({
 
 export function ProjectPicker({
   error: loadError,
-  onCancel,
+  switchDialog,
 }: {
   error: string;
-  onCancel?: () => void;
+  switchDialog?: { dismiss: () => void; cancelButton: Ref<HTMLButtonElement> };
 }) {
   const [create, setCreate] = useState(false);
   const [error, setError] = useState(loadError);
@@ -101,6 +102,18 @@ export function ProjectPicker({
   const nextRecentFocus = useRef<number>(undefined);
   const form = useRef<HTMLFormElement>(null);
 
+  const [destination, setDestination] = useState<Awaited<ReturnType<typeof accessProject>>>();
+  const createdProject = create && destination?.name;
+  useLayoutEffect(() => {
+    if (!destination) return;
+    try {
+      location.assign(destination.url);
+    } catch (err) {
+      setDestination(undefined);
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  }, [destination]);
   const request = useRef<AbortController>(null);
   useLayoutEffect(() => () => request.current?.abort(), []);
 
@@ -121,7 +134,7 @@ export function ProjectPicker({
       request.current = controller;
       const project = await accessProject(folder.trim(), projectName?.trim(), controller.signal);
       if (controller.signal.aborted) return;
-      location.assign(project.url);
+      setDestination(project);
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);
@@ -168,7 +181,7 @@ export function ProjectPicker({
 
   return (
     <form ref={form} onSubmit={submit} className="world-dialog" autoComplete="off">
-      {!onCancel && <h1>{create ? "Create project" : "Open project"}</h1>}
+      {!switchDialog && <h1>{create ? "Create project" : "Open project"}</h1>}
       <fieldset disabled={busy || browsing}>
         {create && (
           <label>
@@ -220,14 +233,22 @@ export function ProjectPicker({
               Browse
             </button>
           )}
-          {!onCancel && (
+          {!switchDialog && (
             <button type="submit" className="world-primary">
               {create ? "Create project" : "Open project"}
             </button>
           )}
         </div>
       </fieldset>
-      {busy && onCancel && <p role="status">{create ? "Creating project…" : "Opening project…"}</p>}
+      {busy && switchDialog && (
+        <p role="status">
+          {createdProject
+            ? `Created ${createdProject}. Opening project…`
+            : create
+              ? "Creating project…"
+              : "Opening project…"}
+        </p>
+      )}
       {browsing && <p role="status">Choose a folder in the macOS dialog.</p>}
       {error && <p role="alert">{error}</p>}
       {recent.length > 0 && (
@@ -241,7 +262,7 @@ export function ProjectPicker({
                   title={project.path}
                   disabled={busy || browsing}
                   onClick={() => {
-                    if (!onCancel) {
+                    if (!switchDialog) {
                       void openProject(project.path);
                       return;
                     }
@@ -268,10 +289,19 @@ export function ProjectPicker({
           </ul>
         </section>
       )}
-      {onCancel && (
+      {switchDialog && (
         <div className="world-actions project-switch-actions">
-          <button type="button" onClick={onCancel}>
-            Cancel
+          <button
+            ref={switchDialog.cancelButton}
+            type="button"
+            disabled={busy && create && !createdProject}
+            onClick={() => {
+              // Aborting the API request alone cannot stop the subsequent document load.
+              if (destination) window.stop();
+              switchDialog.dismiss();
+            }}
+          >
+            {createdProject ? "Stay in current project" : "Cancel"}
           </button>
           <button type="submit" className="world-primary" disabled={busy || browsing}>
             {create ? "Create and switch" : "Switch project"}

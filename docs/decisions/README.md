@@ -302,4 +302,4 @@ The playtest toolbar puts the run status and time on the left and groups Pause, 
 
 ### Keep the current workspace open during a project switch
 
-**Accepted · Interaction.** Switching projects uses an in-place dialog. Selecting a recent project or browsing for a folder selects the destination. The author explicitly confirms the switch, and the editor navigates after the service accepts the destination. Cancel and Escape return to the same workspace. Unsaved scene edits, unconfirmed actor writes, and detached drafts require resolution before switching.
+**Accepted · Interaction.** Switching projects uses an in-place dialog. Selecting a recent project or browsing for a folder selects the destination. The author explicitly confirms the switch, and the editor navigates after the service accepts the destination. Cancel and Escape stop a pending open, including the destination page load. Creation must finish before dismissal becomes available again. Staying in the workspace then leaves the created project in Recents. Unsaved scene edits, unconfirmed actor writes, and detached drafts require resolution before switching.
