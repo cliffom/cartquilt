@@ -4,18 +4,18 @@ import (
 	"context"
 	"flag"
 	"fmt"
-	"io/fs"
 	"log"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 
+	"cartquilt/examples/threadvale"
 	"cartquilt/internal/editor"
 	"cartquilt/internal/mcpserver"
 	"cartquilt/internal/project"
+	"cartquilt/web"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -25,18 +25,9 @@ const (
 	readHeaderTimeout = 5 * time.Second
 )
 
-type editorFiles struct{ fs.FS }
-
-func (files editorFiles) Open(name string) (fs.File, error) {
-	file, err := files.FS.Open(name)
-	if os.IsNotExist(err) && strings.HasPrefix(name, "starter/") {
-		return os.DirFS("web/static").Open(name)
-	}
-	return file, err
-}
-
 func main() {
 	path := flag.String("project", os.Getenv("CARTQUILT_PROJECT"), "saved project file to open at startup")
+	starter := flag.String("starter", "", "create and open a Threadvale starter in a new project folder")
 	port := flag.Int("port", defaultHTTPPort, "local HTTP port")
 	mcpMode := flag.Bool("mcp", false, "serve Cartquilt MCP over standard input and output")
 	flag.Parse()
@@ -46,8 +37,25 @@ func main() {
 		}
 		return
 	}
+	if *starter != "" && *path != "" {
+		log.Fatal("choose either -starter or -project (including CARTQUILT_PROJECT)")
+	}
+	files, err := web.Files()
+	if err != nil {
+		log.Fatal(err)
+	}
+	listener, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", *port))
+	if err != nil {
+		log.Fatal(err)
+	}
 	var initial *project.Saved
-	if *path != "" {
+	if *starter != "" {
+		saved, err := project.CreateStarter(*starter, threadvale.Files)
+		if err != nil {
+			log.Fatal(err)
+		}
+		initial = &saved
+	} else if *path != "" {
 		absolutePath, err := filepath.Abs(*path)
 		if err != nil {
 			log.Fatal(err)
@@ -58,11 +66,7 @@ func main() {
 		}
 		initial = &project.Saved{Snapshot: snapshot, Path: absolutePath}
 	}
-	listener, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", *port))
-	if err != nil {
-		log.Fatal(err)
-	}
 	log.Printf("Cartquilt at http://%s", listener.Addr())
-	server := http.Server{Handler: editor.New(initial, editorFiles{os.DirFS("web/dist")}), ReadHeaderTimeout: readHeaderTimeout}
+	server := http.Server{Handler: editor.New(initial, files), ReadHeaderTimeout: readHeaderTimeout}
 	log.Fatal(server.Serve(listener))
 }

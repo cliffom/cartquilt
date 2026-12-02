@@ -303,3 +303,7 @@ The playtest toolbar puts the run status and time on the left and groups Pause, 
 ### Keep the current workspace open during a project switch
 
 **Accepted · Interaction.** Switching projects uses an in-place dialog. Selecting a recent project or browsing for a folder selects the destination. The author explicitly confirms the switch, and the editor navigates after the service accepts the destination. Cancel and Escape stop a pending open, including the destination page load. Creation must finish before dismissal becomes available again. Staying in the workspace then leaves the created project in Recents. Unsaved scene edits, unconfirmed actor writes, and detached drafts require resolution before switching.
+
+### Package the browser editor as one executable
+
+**Accepted · Distribution · 2026-12-02.** The release build embeds Vite’s production output and the Threadvale starter in the Go executable. The loopback server serves the browser UI directly. The `-starter` option creates an editable copy in a new user-selected folder and opens it through the ordinary project loader. The development build keeps Vite and Air live reload. Revisit a native launcher if a desktop window becomes a product requirement. [Issue #37](https://github.com/cliffom/cartquilt/issues/37)

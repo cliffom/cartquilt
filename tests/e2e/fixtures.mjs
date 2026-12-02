@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,10 +9,22 @@ const root = fileURLToPath(new URL("../../", import.meta.url));
 const binary = join(root, ".local", "cartquilt-e2e.exe");
 
 export const test = base.extend({
-  workspace: async ({ request }, use) => {
+  standalone: [false, { option: true }],
+  workspace: async ({ request, standalone }, use) => {
     const folder = await mkdtemp(join(tmpdir(), "cartquilt-e2e-"));
-    const child = spawn(binary, ["-port", "0", "-project", ""], {
-      cwd: root,
+    let executable = binary;
+    let cwd = root;
+    const args = ["-port", "0", "-project", ""];
+    if (standalone) {
+      cwd = join(folder, "bin");
+      await mkdir(cwd);
+      executable = join(cwd, "cartquilt.exe");
+      await cp(binary, executable);
+      args.push("-starter", join(folder, "Threadvale"));
+    }
+    const child = spawn(executable, args, {
+      cwd,
+      env: standalone ? { ...process.env, PATH: cwd } : process.env,
       stdio: ["ignore", "ignore", "pipe"],
     });
     const closed = new Promise((resolve) => child.once("close", resolve));

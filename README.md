@@ -6,12 +6,27 @@ Cartquilt is a local-first Game Boy Color world and scene editor for developers,
 
 ## Get started
 
+### Run the standalone executable
+
+Run `cartquilt` (`cartquilt.exe` on Windows) from any directory and open the loopback URL it prints. To start with Threadvale, give `-starter` a new folder inside an existing writable directory. Cartquilt copies the project and its artwork there and opens it. On later runs, use `-project` to reopen the saved copy.
+
+```sh
+./cartquilt -starter "$HOME/Threadvale"
+# After stopping Cartquilt with Ctrl+C
+./cartquilt -project "$HOME/Threadvale/project.json"
+```
+
+### Build from source
+
 Install Go 1.25 or later and Node.js 20.19+ on the Node 20 line, or Node.js 22.12+ with npm. Start Cartquilt from the repository root.
 
 ```sh
 npm ci
-npm start
+npm run build:release
+./cartquilt
 ```
+
+The release build compiles the frontend and embeds it in the executable at the repository root. You can copy that one file to another location on the same OS and architecture. The browser and executable handle the entire editing session.
 
 Open [Cartquilt on your computer](http://127.0.0.1:4173). In **Open project**, enter the path to the included `examples/threadvale` folder or its `project.json`. On macOS, **Browse** opens the system folder picker. Choose **Create new project** to start an empty world. **Browse** in that form picks the parent folder and suggests a path based on the project name.
 

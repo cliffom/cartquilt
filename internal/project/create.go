@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -51,6 +52,27 @@ func Create(input CreateInput) (Saved, error) {
 		_ = os.Remove(dir)
 	}
 	return result, err
+}
+
+// CreateStarter copies a bundled project into a new folder and opens it as a
+// regular saved project. An existing destination always belongs to the user.
+func CreateStarter(path string, files fs.FS) (Saved, error) {
+	dir, err := filepath.Abs(path)
+	if err != nil {
+		return Saved{}, err
+	}
+	if err := os.Mkdir(dir, privateFolderMode); err != nil {
+		return Saved{}, fmt.Errorf("create starter in a new folder: %w", err)
+	}
+	if err := os.CopyFS(dir, files); err != nil {
+		_ = os.RemoveAll(dir)
+		return Saved{}, fmt.Errorf("copy starter project: %w", err)
+	}
+	saved, err := Open(OpenInput{Path: dir})
+	if err != nil {
+		_ = os.RemoveAll(dir)
+	}
+	return saved, err
 }
 
 func saveNewProject(dir string, project Project) (Saved, error) {

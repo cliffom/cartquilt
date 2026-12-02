@@ -6,6 +6,8 @@ The proof of concept ends at [1aafe99](https://github.com/cliffom/cartquilt/comm
 
 See [vision](VISION.md), [architecture](ARCHITECTURE.md), [UX specification](docs/design/UX.md) and [decision log](docs/decisions/README.md).
 
+The standalone browser release includes the editor and an editable Threadvale starter. The [release smoke test](tests/e2e/standalone.spec.mjs) launches a copied executable outside the checkout, loads project and palette artwork, saves a scene rename, and reloads its deep link.
+
 ## Incremental milestones
 
 | Milestone | Deliverable | Exit evidence |
