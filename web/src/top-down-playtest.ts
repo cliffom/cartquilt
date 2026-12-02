@@ -1,6 +1,6 @@
 import { sceneConnections } from "./connections.js";
 import { containsTile } from "./grid-geometry.js";
-import type { Point } from "./model.js";
+import type { Entrance, Point } from "./model.js";
 import type { PlaytestSnapshot } from "./playtest.js";
 import { pixelsPerTile } from "./project-constants.js";
 import { startTopDown, type Direction } from "./top-down.js";
@@ -13,10 +13,10 @@ function centerTile(player: Point) {
   };
 }
 
-export function startTopDownPlaytest(snapshot: PlaytestSnapshot) {
+export function startTopDownPlaytest(snapshot: PlaytestSnapshot, entrance?: Entrance) {
   const initialScene = snapshot.scene;
   const links = sceneConnections(snapshot);
-  const initialRun = startTopDown(initialScene);
+  const initialRun = startTopDown(initialScene, entrance);
   let scene = initialScene;
   let run = initialRun;
 

@@ -430,7 +430,13 @@ export function ScenePlaytest({
 
   function replayRecording() {
     if (!run?.canReplay(recording)) return;
-    run.startReplay(recording);
+    try {
+      run.startReplay(recording);
+    } catch (error) {
+      setTraversal({ kind: "blocked", message: (error as Error).message, tick: run.ticks });
+      setPaused(true);
+      return;
+    }
     beginRun("replaying");
   }
 

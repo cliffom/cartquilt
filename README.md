@@ -48,11 +48,13 @@ For agent-assisted authoring, use the bundled [Cartquilt blockout skill](docs/co
 
 ### Play a scene
 
-Choose **Play** from the Scene header to try the working scene, including unsaved blockout and artwork. Open the included `examples/forest-path` project to try the platformer. Move with the D-pad, Left and Right, or the A and D keys. Jump with the on-screen **A** button or Space. **Start** and the header playback button pause or resume. **Restart** returns to the authored spawn, and **Return to editor** restores the Scene desk.
+Choose **Play** from the Scene header to start at the authored player spawn with your current blockout and artwork drafts. If the scene has named entrances, open **Play from entrance** (the arrow beside Play) and choose a name to launch there. If an edit blocks that entrance, return to the editor to adjust or undo it. Opening **Play** starts a fresh session at the authored spawn.
+
+Open the included `examples/forest-path` project to try the platformer. Move with the D-pad, Left and Right, or the A and D keys. Jump with the on-screen **A** button or Space. **Start** and the header playback button pause or resume. **Restart** returns to the starting point you chose for this session, and **Return to editor** restores the Scene desk.
 
 With a controller that the browser recognizes as a standard gamepad, use the D-pad or left stick to move in either playtest mode. The bottom face button maps to **A** by default. A gamepad identified as an 8BitDo SN30 Pro uses its printed A and B labels. The matching on-screen controls respond as you play.
 
-Choose the **Record** dot to start a timed run at the spawn and the **Stop recording** square to keep it. The circular **Replay** arrow repeats those inputs and stops at the recorded duration. Hover or focus an icon to see its label. The timer measures simulation time, and connected top-down routes also show the time at arrival. To compare an artwork change, return to the editor, paint, then open Play again and choose **Replay**. The last recording stays available while you work in the same Scene desk.
+Choose the **Record** dot to start a timed run at the same starting point and the **Stop recording** square to keep it. The circular **Replay** arrow starts at the recorded spawn or entrance, repeats those inputs, and stops at the recorded duration. Hover or focus an icon to see its label. The timer measures simulation time, and connected top-down routes also show the time at arrival. To compare an artwork change, return to the editor, paint, then open Play again and choose **Replay**. The last recording stays available while you work in the same Scene desk.
 
 Live play shows **Ready · 0.00 s** until you first move or use a bound gameplay action. The clock keeps running after you release the controls, freezes on pause, and resets on restart. At the end of a replay, choose **Replay again** or **Play live**. Use the circled **?** between **Select** and **Start** to see the current scene’s keyboard shortcuts and suspend play. Escape closes the shortcuts and returns focus to **?**. A second Escape returns to the editor.
 

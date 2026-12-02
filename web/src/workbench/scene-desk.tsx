@@ -1,8 +1,10 @@
 import {
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
+  type FocusEvent,
   type ReactNode,
   type Ref,
   type RefObject,
@@ -10,6 +12,7 @@ import {
 import {
   ArrowLeft,
   Check,
+  ChevronDown,
   Eraser,
   Move,
   Paintbrush,
@@ -123,6 +126,9 @@ export function SceneDesk({
     [project, sceneId],
   );
   const playButton = useRef<HTMLButtonElement>(null);
+  const entrancePickerId = useId();
+  const entranceButton = useRef<HTMLButtonElement>(null);
+  const entrancePicker = useRef<HTMLFieldSetElement>(null);
   const [playSnapshot, setPlaySnapshot] = useState<PlaytestSnapshot>();
   const [playRecording, setPlayRecording] = useState<PlaytestRecording>();
   const [terrain, setTerrain] = useState<TerrainKind>("blocked");
@@ -197,15 +203,25 @@ export function SceneDesk({
   const moving = target === "tileLayers" && artworkTool === "move" && editableLayer;
   const areaSelection = workspace.tileAreaSelections.get(sceneId);
 
-  function startPlaytest() {
+  function dismissEntrancePicker(event: FocusEvent<HTMLButtonElement>) {
+    const next = event.relatedTarget;
+    if (next && next !== entranceButton.current && !entrancePicker.current?.contains(next))
+      entrancePicker.current?.hidePopover();
+  }
+
+  function startPlaytest(entranceId?: string) {
     if (!editingAvailable || saving || inFlight.current || activeStroke.current) return;
-    setPlaySnapshot(capturePlaytest(doc.scene, (id) => workspace.documentFor(id).scene));
+    entrancePicker.current?.hidePopover();
+    setPlaySnapshot(
+      capturePlaytest(doc.scene, (id) => workspace.documentFor(id).scene, entranceId),
+    );
   }
 
   function finishPlaytest(openBlockout = false) {
     setPlaySnapshot(undefined);
     if (openBlockout) setTarget("blockout");
-    playButton.current?.focus({ preventScroll: true });
+    const trigger = playSnapshot?.entranceId ? entranceButton.current : playButton.current;
+    (trigger ?? playButton.current)?.focus({ preventScroll: true });
   }
 
   function chooseArtworkTool(tool: ArtworkTool) {
@@ -602,6 +618,7 @@ export function SceneDesk({
       onKeyDown={(e) => {
         if (
           importOpen ||
+          entrancePicker.current?.matches(":popover-open") ||
           e.target instanceof HTMLSelectElement ||
           (e.target instanceof HTMLElement && e.target.closest("dialog"))
         )
@@ -664,11 +681,46 @@ export function SceneDesk({
             ref={playButton}
             aria-haspopup="dialog"
             disabled={saving}
-            onClick={startPlaytest}
+            onClick={() => startPlaytest()}
           >
             <Play size={14} aria-hidden="true" />
             Play
           </button>
+          {editingAvailable && doc.scene.entrances.length > 0 && (
+            <>
+              <button
+                type="button"
+                className="scene-play-entrance-trigger"
+                ref={entranceButton}
+                aria-label="Play from entrance"
+                title="Play from entrance"
+                popoverTarget={entrancePickerId}
+                onBlur={dismissEntrancePicker}
+                disabled={saving}
+              >
+                <ChevronDown size={15} aria-hidden="true" />
+              </button>
+              <fieldset
+                id={entrancePickerId}
+                ref={entrancePicker}
+                popover="auto"
+                className="world-title-menu-items scene-play-entrances"
+                aria-label="Play from entrance"
+              >
+                {doc.scene.entrances.map(({ id, name }) => (
+                  <button
+                    type="button"
+                    key={id}
+                    disabled={saving}
+                    onBlur={dismissEntrancePicker}
+                    onClick={() => startPlaytest(id)}
+                  >
+                    {name}
+                  </button>
+                ))}
+              </fieldset>
+            </>
+          )}
           <button
             type="button"
             data-history="undo"

@@ -16,7 +16,7 @@ See [vision](VISION.md), [architecture](ARCHITECTURE.md), [UX specification](doc
 | R3 Scene workbench | Shared viewport, Canvas 2D renderer, selection, tools and transaction path | Zoom-aligned painting/selection, local previews, one gesture/undo, failed save retains draft; benchmark DOM baseline and Canvas on same fixture |
 | R4 Artwork and assets | Restore imports, tile painting, sprites, sampling, erase, move, layer ordering, visibility and deletion; add stamps and stable replacement incrementally | Compose and reopen a layered room, preserve actor IDs and unrelated edits; export to Tiled |
 | R5 Geometry and collision | Semantic geometry, shared collision resolver, object footprints, overrides and diagnostics | Inspect and identify blockers, paint override, move object, revise terrain; art changes preserve effective collision |
-| R6 Playable scenes | Restore top-down preview and add platformer preview, replay and entry selection | Restore interactive top-down playtest in the workbench. Lockkeeper’s Crossing and an original platformer fixture pass traversal, timing and replay checks without changing saved data. |
+| R6 Playable scenes | Top-down and platformer preview, replay and entry selection | Complete. [R6 exit audit](#r6-exit-audit) |
 | R7 Hardware and integration | GBC viewport and resource diagnostics, engine adapters and optional ROM build/playtest | Diagnose scrolling scene limits and export a playable fixture to a selected engine; distinguish preview and target behavior |
 
 ## Milestone evidence
@@ -99,6 +99,12 @@ See [vision](VISION.md), [architecture](ARCHITECTURE.md), [UX specification](doc
 - The Go-served Sluice Walk test records Exit B to Pump House’s Entrance A. It replays the recorded inputs before and after painting a tile and verifies that arrival is at tick 20 in both runs with the same final position and duration.
 - The Go-served Forest Entryway test records a jump through a one-way branch and its landing. It checks that Pause freezes the clock and that replay ends at the same position and tick on the repainted scene. Both browser tests verify that the draft remains editable and the saved project revision stays the same. The simulator test compares every recorded platformer position through idle time, the jump, both landings, and contact with the wall.
 - Forest Entryway browser coverage exercises the live clock, keyboard shortcuts, Record, Replay, Replay again, and Play live at 1024 × 768 and 1280 × 720. It checks that live timing begins with keyboard, emulated touch, or simulated controller input, that pause and restart work, and that the playfield and controller stay in place. [Forest Entryway ready to play](docs/design/reviews/scene-workspace/forest-entryway-ready-1024x768.png) · [Forest Entryway at replay completion](docs/design/reviews/scene-workspace/forest-entryway-replay-complete-1024x768.png)
+
+### R6 exit audit
+
+- **Entry selection.** In a disposable Lockkeeper’s Crossing, keyboard and touch at 1024 × 768 launch Pump House at Entrance A (tile 4, 5). Restart and Record use pixel (32, 40). After repainting a tile, ordinary Play uses the authored spawn and Replay reproduces the entrance, final position and tick. Blocking Entrance A with an unsaved wall produces a named error. One Undo removes the wall after returning to the editor. [Pump House browser test](tests/e2e/world-workbench.spec.mjs#L8875) · [Recording compatibility tests](tests/playtest.test.mjs)
+- **Movement and timing.** Connected top-down traversal checks destination collision and multi-room arrival. Forest Entryway covers gravity, walls, jumps and one-way landings. Both profiles have first-input live timing and fixed-step replay coverage. [Connected traversal](https://github.com/cliffom/cartquilt/pull/28) · [Platformer movement](https://github.com/cliffom/cartquilt/pull/29) · [First-input timing](https://github.com/cliffom/cartquilt/pull/31)
+- **Draft and saved data.** Sluice Walk and Forest Entryway replay after artwork edits with the original endpoint and tick. Returning to the desk preserves the draft and its undo history, and the saved project snapshot and revision match the pre-play values. [Replay after repainting](https://github.com/cliffom/cartquilt/pull/30) · [Draft and revision preservation](https://github.com/cliffom/cartquilt/pull/27)
 
 ### R3 scrolling renderer benchmark
 

@@ -79,3 +79,41 @@ test("replays every platformer tick through idle, jump, landing, and wall contac
     assert.deepEqual(replay.player, positions.at(-1));
   }
 });
+
+test("recordings resolve entrance IDs in the working scene and legacy inputs at the spawn", () => {
+  const entrance = { id: "west", name: "West gate", x: 2, y: 5 };
+  const scene = { ...structuredClone(forest), entrances: [entrance] };
+  const capture = (id) => capturePlaytest(scene, () => assert.fail("unexpected linked room"), id);
+  const live = startPlaytest(capture(entrance.id));
+  live.startRecording();
+  assert.equal(live.player.x, 16);
+  assert.equal(live.player.y, 40);
+  live.step({ direction: "right" });
+  const recording = live.stopRecording();
+  assert.equal(recording.entranceId, entrance.id);
+
+  const { entranceId, ...legacy } = recording;
+  live.startReplay(legacy);
+  assert.equal(live.player.x, 40);
+  assert.equal(live.player.y, 96);
+  live.restart();
+  assert.equal(live.player.x, 16);
+  assert.equal(live.player.y, 40);
+
+  entrance.x = 3;
+  entrance.name = "Upper gate";
+  const reopened = startPlaytest(capture());
+  reopened.startReplay(recording);
+  assert.equal(reopened.player.x, 24);
+  assert.equal(reopened.player.y, 40);
+
+  scene.blockout.terrain.push({ kind: "blocked", x: 3, y: 5, width: 1, height: 1 });
+  const blocked = startPlaytest(capture());
+  blocked.step({ direction: "right" });
+  const before = { ...blocked.player };
+  assert.throws(() => blocked.startReplay(recording), /Upper gate is on a blocked tile/);
+  assert.deepEqual(blocked.player, before);
+  assert.equal(blocked.ticks, 1);
+  scene.entrances = [];
+  assert.throws(() => startPlaytest(capture()).startReplay(recording), /entrance is no longer/);
+});

@@ -94,6 +94,24 @@
 .scene-movement-choices small { margin: 4px 8px; }
 .scene-command-actions { display: flex; align-items: center; gap: 4px; }
 .scene-command-bar button { min-height: 32px; border-color: var(--editor-edge); }
+.scene-command-bar .scene-play-entrance-trigger {
+  anchor-name: --play-entrance-trigger;
+  padding-inline: 7px;
+  min-width: 32px;
+}
+.scene-command-bar .scene-play-entrances {
+  position: fixed;
+  position-anchor: --play-entrance-trigger;
+  inset: auto;
+  top: calc(anchor(bottom) + 4px);
+  right: anchor(right);
+  margin: 0;
+  min-inline-size: 9rem;
+  max-inline-size: min(18rem, 90vw);
+  max-block-size: 45dvh;
+  overflow: auto;
+}
+.scene-play-entrances button { white-space: normal; overflow-wrap: anywhere; text-align: start; }
 .scene-command-bar .world-primary {
   border-color: #b6d293;
   background: var(--editor-leaf);

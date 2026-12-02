@@ -8872,6 +8872,136 @@ async function paintReplayArtwork(page, width, x, y) {
   await expect(sceneCommands(page).getByRole("button", { name: "Save artwork" })).toBeEnabled();
 }
 
+test.describe("Pump House playtest entry selection", () => {
+  test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true });
+
+  test("starts, restarts and replays from Entrance A across an artwork edit", async ({
+    page,
+    workspace,
+  }) => {
+    await page.clock.install();
+    await openWorld(
+      page,
+      workspace,
+      ({ scenes }) => {
+        scenes.push({
+          id: "pump-house",
+          name: "Pump House",
+          width: 16,
+          height: 12,
+          world: { x: 30, y: -98 },
+          art: "",
+          actors: [],
+          entrances: [
+            { id: "side", name: "Side door", x: 1, y: 1 },
+            { id: "entrance-a", name: "Entrance A", x: 4, y: 5 },
+          ],
+          blockout: {
+            profile: "top-down",
+            terrain: [],
+            elements: [
+              {
+                id: "spawn",
+                kind: "player-spawn",
+                label: "Landing",
+                x: 2,
+                y: 2,
+                width: 1,
+                height: 1,
+              },
+            ],
+          },
+          tileLayers: [{ id: "ground", name: "Ground", tiles: [] }],
+        });
+      },
+      "lockkeepers-crossing",
+    );
+    const saved = await snapshot(page);
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    await button("Open scene").click();
+    const picker = button("Play from entrance");
+    await expect(picker).toHaveCount(0);
+    await switchScene(page, "Pump House");
+    const entry = button("Entrance A");
+    const dialog = page.getByRole("dialog", { name: "Playtest Pump House" });
+    const player = dialog.getByRole("img", { name: "Player" });
+    const timer = dialog.getByRole("timer", { name: "Elapsed playtest time" });
+    const expectPosition = async (x, y) => {
+      await expect(player).toHaveCSS("--player-x", String(x));
+      await expect(player).toHaveCSS("--player-y", String(y));
+    };
+
+    // Block the entrance on the working copy and launch it by touch.
+    const tile = await tilePoint(page, 4, 5, 16);
+    await page.touchscreen.tap(tile.x, tile.y);
+    await picker.tap();
+    await expect(entry).toBeInViewport();
+    const triggerBounds = await picker.boundingBox();
+    const menuBounds = await page.getByRole("group", { name: "Play from entrance" }).boundingBox();
+    expect(menuBounds.y).toBeCloseTo(triggerBounds.y + triggerBounds.height + 4, 0);
+    expect(menuBounds.x + menuBounds.width).toBeCloseTo(triggerBounds.x + triggerBounds.width, 0);
+    await entry.tap();
+    await expect(dialog.getByRole("alert")).toContainText("Entrance A is on a blocked tile.");
+    await button("Return to editor").tap();
+    await expect(picker).toBeFocused();
+    await expect(button("Save blockout")).toBeEnabled();
+    await button("Play").tap();
+    await expectPosition(16, 16);
+    await button("Return to editor").tap();
+    await sceneCommands(page).getByRole("button", { name: "Undo", exact: true }).tap();
+    await expect(button("Save blockout")).toBeDisabled();
+
+    await picker.press("Enter");
+    await page.keyboard.press("Tab");
+    await expect(button("Side door")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(entry).toBeHidden();
+    await expect(picker).toBeFocused();
+    await picker.press("Space");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await expect(entry).toBeFocused();
+    await expect(entry).toHaveCSS("outline-style", "solid");
+    await page.keyboard.press("Enter");
+    await expectPosition(32, 40);
+    await expect(timer).toHaveAttribute("data-ticks", "0");
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(() => playtestPosition(player, "x")).toBeGreaterThan(32);
+    await button("Restart").click();
+    await expectPosition(32, 40);
+    await expect(timer).toHaveAttribute("data-ticks", "0");
+
+    await button("Record").click();
+    await expectPosition(32, 40);
+    await page.keyboard.down("ArrowDown");
+    await expect.poll(() => playtestPosition(player, "y")).toBeGreaterThan(44);
+    await page.keyboard.up("ArrowDown");
+    await button("Stop recording").click();
+    const endY = await playtestPosition(player, "y");
+    const duration = Number(await timer.getAttribute("data-ticks"));
+    await paintReplayArtwork(page, 16, 4, 5);
+    // Hold animation frames to inspect the recorded origin at tick zero.
+    await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)));
+    await button("Play").press("Enter");
+    await expectPosition(16, 16);
+    await expect(dialog.locator('[data-tile="rug"]')).toBeVisible();
+
+    await button("Replay").press("Enter");
+    await expectPosition(32, 40);
+    await expect(timer).toHaveAttribute("data-ticks", "0");
+    await page.clock.runFor(Math.ceil((duration * 1000) / 60) + 64);
+    await expect(dialog.getByText("Replay complete", { exact: true })).toBeVisible();
+    await expect(timer).toHaveAttribute("data-ticks", String(duration));
+    await expectPosition(32, endY);
+    await button("Return to editor").press("Enter");
+    await expect(button("Play")).toBeFocused();
+    await expect(button("Save artwork")).toBeEnabled();
+    await sceneCommands(page).getByRole("button", { name: "Undo", exact: true }).press("Enter");
+    await expect(button("Save artwork")).toBeDisabled();
+    expect(await snapshot(page)).toEqual(saved);
+  });
+});
+
 test("replays the same timed Sluice Walk exit after an artwork edit", async ({
   page,
   workspace,
@@ -9279,6 +9409,9 @@ test.describe("live playtest clock", () => {
       await page.setViewportSize({ width, height });
       await openWorld(page, workspace, undefined, "forest-path");
       await page.getByRole("button", { name: "Open scene", exact: true }).click();
+      await expect(
+        sceneCommands(page).getByRole("heading", { name: "Forest Entryway" }),
+      ).toBeFocused();
       await sceneCommands(page).getByRole("button", { name: "Play", exact: true }).press("Enter");
       const dialog = page.getByRole("dialog", { name: "Playtest Forest Entryway" });
       const timer = dialog.getByRole("timer");
