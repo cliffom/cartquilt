@@ -1,5 +1,5 @@
 import { GripHorizontal } from "lucide-react";
-import { type PointerEvent, useRef, useState } from "react";
+import { type PointerEvent, useLayoutEffect, useRef, useState } from "react";
 import type { GbcSpriteEstimate } from "../gbc-diagnostics.js";
 import type { Point } from "../model.js";
 import { gbcViewportTiles, pixelsPerTile } from "../project-constants.js";
@@ -28,6 +28,7 @@ export function GbcViewportGuide({
 }) {
   const guide = useRef<HTMLDivElement>(null);
   const handle = useRef<HTMLButtonElement>(null);
+  const readout = useRef<HTMLOutputElement>(null);
   const drag = useRef<{ pointerId: number; offset: Point }>(undefined);
   const [dragging, setDragging] = useState(false);
   const [nudging, setNudging] = useState(false);
@@ -36,6 +37,16 @@ export function GbcViewportGuide({
   const tile = pixelsPerTile * zoom;
   const width = Math.min(columns, gbcViewportTiles.width) * tile;
   const height = Math.min(rows, gbcViewportTiles.height) * tile;
+
+  const movable = columns > gbcViewportTiles.width || rows > gbcViewportTiles.height;
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Reveal the new position after each keyboard move.
+  useLayoutEffect(() => {
+    if (!nudging) return;
+    const nearest = { block: "nearest", inline: "nearest" } as const;
+    handle.current?.scrollIntoView(nearest);
+    readout.current?.scrollIntoView(nearest);
+  }, [nudging, left, top]);
 
   function startDrag(event: PointerEvent<HTMLDivElement>) {
     if (drag.current || event.button !== 0 || !event.isPrimary) return;
@@ -94,37 +105,42 @@ export function GbcViewportGuide({
         <span className="scene-gbc-corner" />
         <span className="scene-gbc-corner" />
         <span className="scene-gbc-corner" />
-        <span className="scene-gbc-edge scene-gbc-edge-top" />
-        <span className="scene-gbc-edge scene-gbc-edge-bottom" />
-        <span className="scene-gbc-edge scene-gbc-edge-left" />
-        <span className="scene-gbc-edge scene-gbc-edge-right" />
-        <button
-          type="button"
-          ref={handle}
-          className="scene-gbc-handle"
-          aria-label="Move GBC viewport"
-          title="Drag or use arrow keys. Hold Shift to move by a tile."
-          onBlur={() => setNudging(false)}
-          onKeyDown={(event) => {
-            const step = arrowSteps.get(event.key);
-            if (!step) return;
-            event.preventDefault();
-            event.stopPropagation();
-            if (drag.current) return;
-            const distance = event.shiftKey ? pixelsPerTile : 1;
-            changeOrigin({ x: origin.x + step.x * distance, y: origin.y + step.y * distance });
-            setNudging(true);
-          }}
-        >
-          <GripHorizontal aria-hidden="true" size={16} />
-        </button>
-        <output
-          className="scene-gbc-position"
-          aria-live={dragging ? "off" : "polite"}
-          hidden={!dragging && !nudging}
-        >
-          X {origin.x}, Y {origin.y} px
-        </output>
+        {movable && (
+          <>
+            <span className="scene-gbc-edge scene-gbc-edge-top" />
+            <span className="scene-gbc-edge scene-gbc-edge-bottom" />
+            <span className="scene-gbc-edge scene-gbc-edge-left" />
+            <span className="scene-gbc-edge scene-gbc-edge-right" />
+            <button
+              type="button"
+              ref={handle}
+              className="scene-gbc-handle"
+              aria-label="Move GBC viewport"
+              title="Drag or use arrow keys. Hold Shift to move by a tile."
+              onBlur={() => setNudging(false)}
+              onKeyDown={(event) => {
+                const step = arrowSteps.get(event.key);
+                if (!step) return;
+                event.preventDefault();
+                event.stopPropagation();
+                if (drag.current) return;
+                const distance = event.shiftKey ? pixelsPerTile : 1;
+                changeOrigin({ x: origin.x + step.x * distance, y: origin.y + step.y * distance });
+                setNudging(true);
+              }}
+            >
+              <GripHorizontal aria-hidden="true" size={16} />
+            </button>
+            <output
+              ref={readout}
+              className="scene-gbc-position"
+              aria-live={dragging ? "off" : "polite"}
+              hidden={!dragging && !nudging}
+            >
+              X {origin.x}, Y {origin.y} px
+            </output>
+          </>
+        )}
         {peak && <span className="scene-gbc-scanline" style={{ top: peak.scanline * zoom }} />}
       </div>
       {peak?.contributors.map((actor) => (

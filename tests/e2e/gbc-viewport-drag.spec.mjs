@@ -133,6 +133,54 @@ test.describe("GBC viewport movement at 1024 × 768", () => {
     await expect(desk.getByText("10 / 10 · At limit", { exact: true })).toBeVisible();
   });
 
+  test("keeps the keyboard grip and coordinates visible at 800% zoom", async ({
+    page,
+    workspace,
+  }) => {
+    const desk = await openTowpath(page, workspace);
+    const zoom = desk.getByRole("button", { name: "Zoom in", exact: true });
+    for (let level = 3; level < 8; level++) await zoom.click();
+    const handle = desk.getByRole("button", { name: "Move GBC viewport" });
+    const diagnostics = desk.getByRole("button", { name: "GBC diagnostics" });
+    await diagnostics.click();
+    await handle.click();
+    await expect(diagnostics).toHaveAttribute("aria-expanded", "false");
+    await expect(handle).toBeFocused();
+
+    for (let i = 0; i < 12; i++) await page.keyboard.press("Shift+ArrowRight");
+    for (let i = 0; i < 6; i++) await page.keyboard.press("Shift+ArrowDown");
+    const readout = desk.locator(".scene-gbc-position");
+    await expect(readout).toHaveText("X 96, Y 48 px");
+    await expect(handle).toBeInViewport({ ratio: 1 });
+    await expect(readout).toBeInViewport({ ratio: 1 });
+    await expect(handle).toBeFocused();
+  });
+
+  test("paints through the fixed guide in a one-tile room", async ({ page, workspace }) => {
+    await openWorld(
+      page,
+      workspace,
+      (project) => {
+        Object.assign(project.scenes[0], {
+          width: 1,
+          height: 1,
+          actors: [],
+          blockout: { profile: "top-down" },
+        });
+      },
+      "reedwater-quay",
+    );
+    await page.getByRole("button", { name: "Open scene", exact: true }).click();
+    const desk = page.locator(".scene-desk");
+    const zoom = desk.getByRole("button", { name: "Zoom out", exact: true });
+    for (let level = 8; level > 1; level--) await zoom.click();
+    await desk.getByRole("button", { name: "GBC viewport", exact: true }).click();
+    await expect(desk.locator(".scene-gbc-frame")).toHaveCSS("width", "8px");
+    await expect(desk.getByRole("button", { name: "Move GBC viewport" })).toHaveCount(0);
+    await desk.getByLabel("Blockout canvas", { exact: true }).click({ position: { x: 0, y: 0 } });
+    await expect(desk.getByText("Unsaved blockout", { exact: true })).toBeVisible();
+  });
+
   test.describe("touch", () => {
     test.use({ hasTouch: true });
 

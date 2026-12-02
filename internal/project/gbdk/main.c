@@ -58,7 +58,8 @@ void main(void) {
     DISPLAY_OFF;
     VBK_REG = 0;
     set_bkg_data(0, 4, background_tiles);
-    fill_bkg_rect(0, 0, 32, 32, 0);
+    // Tiles outside a small room share the visible wall tile.
+    fill_bkg_rect(0, 0, 32, 32, 1);
     set_bkg_tiles(0, 0, MAP_WIDTH, MAP_HEIGHT, tilemap);
     VBK_REG = 1;
     fill_bkg_rect(0, 0, 32, 32, 0);
@@ -79,10 +80,11 @@ void main(void) {
         const uint8_t buttons = joypad();
         int16_t next_x = x;
         int16_t next_y = y;
-        if (buttons & J_UP) --next_y;
-        else if (buttons & J_DOWN) ++next_y;
-        else if (buttons & J_LEFT) --next_x;
-        else if (buttons & J_RIGHT) ++next_x;
+        // The browser D-pad cancels opposing buttons and breaks diagonal ties horizontally.
+        const int8_t dx = !!(buttons & J_RIGHT) - !!(buttons & J_LEFT);
+        const int8_t dy = !!(buttons & J_DOWN) - !!(buttons & J_UP);
+        if (dx) next_x += dx;
+        else next_y += dy;
         if ((next_x != x || next_y != y) && is_open(next_x, next_y)) {
             x = next_x;
             y = next_y;

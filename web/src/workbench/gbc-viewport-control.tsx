@@ -26,8 +26,8 @@ export function GbcViewportControl({
     function dismissOutside(event: PointerEvent) {
       if (event.target instanceof Node && !root.current?.contains(event.target)) setOpen(false);
     }
-    document.addEventListener("pointerdown", dismissOutside);
-    return () => document.removeEventListener("pointerdown", dismissOutside);
+    document.addEventListener("pointerdown", dismissOutside, true);
+    return () => document.removeEventListener("pointerdown", dismissOutside, true);
   }, [open]);
 
   return (
@@ -35,6 +35,10 @@ export function GbcViewportControl({
     <div
       ref={root}
       className="scene-gbc-control"
+      onBlur={(event) => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget))
+          setOpen(false);
+      }}
       onKeyDown={(event) => {
         if (!open || event.key !== "Escape") return;
         event.preventDefault();

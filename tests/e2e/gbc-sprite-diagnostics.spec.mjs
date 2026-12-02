@@ -57,6 +57,8 @@ for (const [width, height, hasTouch] of [
       await expect(usage.getByText("0 / 10", { exact: true })).toBeVisible();
       await expect(frame).toHaveCount(0);
 
+      await y.press("Tab");
+      await expect(panel).toHaveCount(0);
       await collision.press("Tab");
       await expect(guide).toBeFocused();
       expect(await guide.evaluate((element) => element.matches(":focus-visible"))).toBe(true);
@@ -64,6 +66,7 @@ for (const [width, height, hasTouch] of [
       await activate(guide);
       await expect(guide).toHaveAttribute("aria-pressed", "true");
       await expect(frame.locator(".scene-gbc-corner")).toHaveCount(4);
+      await activate(diagnostics);
       await x.press("End");
       await expect(x).toHaveValue("96");
       await expect(y).toHaveValue("0");

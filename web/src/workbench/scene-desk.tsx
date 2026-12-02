@@ -139,6 +139,7 @@ export function SceneDesk({
   const [showCollision, setShowCollision] = useState(false);
   const [showGbcViewport, setShowGbcViewport] = useState(false);
   const [showPeak, setShowPeak] = useState(false);
+  const [, redrawGbcCamera] = useState(0);
   const gbcOrigin = workspace.gbcCameras.get(sceneId) ?? { x: 0, y: 0 };
   const gbcBounds = gbcCameraBounds(doc.scene);
   const gbcCamera = {
@@ -150,7 +151,7 @@ export function SceneDesk({
     const y = Math.max(0, Math.min(origin.y, gbcBounds.y));
     if (x === gbcCamera.x && y === gbcCamera.y) return;
     workspace.gbcCameras.set(sceneId, { x, y });
-    changed();
+    redrawGbcCamera((revision) => revision + 1);
   }
   const gbcActors = doc.scene.actors;
   const gbcEstimate = useMemo(
