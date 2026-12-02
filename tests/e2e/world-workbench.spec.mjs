@@ -9240,6 +9240,30 @@ for (const [width, height] of [
   });
 }
 
+test("reveals Keyboard shortcuts when Escape restores focus in a short dialog", async ({
+  page,
+  workspace,
+}) => {
+  await mockStandardGamepad(page);
+  await page.setViewportSize({ width: 1024, height: 390 });
+  await openWorld(page, workspace, undefined, "forest-path");
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  await sceneCommands(page).getByRole("button", { name: "Play", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Playtest Forest Entryway" });
+  const shortcuts = dialog.getByRole("button", { name: "Keyboard shortcuts", exact: true });
+  const help = dialog.getByRole("region", { name: "Keyboard shortcuts" });
+
+  await shortcuts.press("Enter");
+  await expect(help).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(shortcuts).not.toBeInViewport();
+
+  await page.keyboard.press("Escape");
+  await expect(help).toBeHidden();
+  await expect(shortcuts).toBeFocused();
+  await expect(shortcuts).toBeInViewport({ ratio: 1 });
+});
+
 test.describe("live playtest clock", () => {
   test.use({ hasTouch: true });
 

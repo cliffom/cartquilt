@@ -441,7 +441,7 @@ export function ScenePlaytest({
 
   function closeHelp() {
     setHelpOpen(false);
-    helpTrigger.current?.focus({ preventScroll: true });
+    helpTrigger.current?.focus();
   }
 
   const replayTicks = run?.replayTicks;
