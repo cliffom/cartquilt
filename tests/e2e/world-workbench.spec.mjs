@@ -903,9 +903,9 @@ test.describe("landscape tablet scene editing", () => {
 
     await sprites.tap();
     const view = page.getByText("View", { exact: true });
-    const blockout = page.getByRole("checkbox", { name: "Blockout", exact: true });
+    const blockout = page.getByRole("button", { name: "Blockout reference", exact: true });
     await view.tap();
-    await expect(blockout).toBeChecked();
+    await expect(blockout).toHaveAttribute("aria-pressed", "true");
     await view.tap();
     await expect(
       page.getByRole("button", { name: "Collision overlay", exact: true }),
@@ -984,11 +984,11 @@ test.describe("landscape tablet scene editing", () => {
     await sprites.tap();
     await expect.poll(() => sceneCellPixel(page, 4, 4)).toEqual(tintedFloor);
     await view.press("Enter");
-    await expect(blockout).toBeChecked();
+    await expect(blockout).toHaveAttribute("aria-pressed", "true");
     await blockout.press("Escape");
     await expect(view).toBeFocused();
     await view.press("Enter");
-    const artworkReference = page.getByRole("checkbox", { name: "Artwork", exact: true });
+    const artworkReference = page.getByRole("button", { name: "Artwork reference", exact: true });
     await artworkReference.press("Tab");
     await expect(picker.getByRole("button", { name: "Import sprite", exact: true })).toBeFocused();
     await expect(artworkReference).toBeHidden();
@@ -1744,15 +1744,15 @@ test.describe("scene references on a landscape touch screen", () => {
     const desk = page.locator(".scene-desk");
     const button = (name) => desk.getByRole("button", { name, exact: true });
     const view = desk.getByText("View", { exact: true });
-    const art = desk.getByRole("checkbox", { name: "Artwork", exact: true });
-    const actors = desk.getByRole("checkbox", { name: "Actors", exact: true });
+    const art = desk.getByRole("button", { name: "Artwork reference", exact: true });
+    const actors = desk.getByRole("button", { name: "Actors reference", exact: true });
     const courier = desk.locator('.blockout-plane [data-actor="courier"]');
     const background = desk.locator(".blockout-plane .background");
     await expect(background).toBeHidden();
     expect(await blockoutPixel(page, 2, 2)).toBe(0);
     await view.tap();
-    await expect(art).not.toBeChecked();
-    await expect(actors).not.toBeChecked();
+    await expect(art).toHaveAttribute("aria-pressed", "false");
+    await expect(actors).toHaveAttribute("aria-pressed", "false");
     await expect(courier).toBeHidden();
     await actors.tap();
     await art.tap();
@@ -1794,15 +1794,17 @@ test.describe("scene references on a landscape touch screen", () => {
       .toEqual(await starterLayerPixel(page, "floor"));
     await view.tap();
     await expect(art).toHaveCount(0);
-    await expect(actors).not.toBeChecked();
+    await expect(actors).toHaveAttribute("aria-pressed", "false");
     await actors.tap();
     await expect(courier).toBeVisible();
     await button("Sprites").tap();
     await expect(courier).toBeVisible();
     await view.tap();
     await expect(actors).toHaveCount(0);
-    await expect(desk.getByRole("checkbox", { name: "Blockout", exact: true })).toBeChecked();
-    await expect(art).toBeChecked();
+    await expect(
+      desk.getByRole("button", { name: "Blockout reference", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await expect(art).toHaveAttribute("aria-pressed", "true");
     await art.tap();
     await expect(background).toBeHidden();
     await button("Blockout").tap();
@@ -1847,9 +1849,9 @@ for (const [width, height, hasTouch] of [
       await button("Artwork").click();
       const floor = await starterLayerPixel(page, "floor");
       const view = page.getByText("View", { exact: true });
-      const blockout = page.getByRole("checkbox", { name: "Blockout", exact: true });
+      const blockout = page.getByRole("button", { name: "Blockout reference", exact: true });
       await view.press("Enter");
-      await expect(blockout).toBeChecked();
+      await expect(blockout).toHaveAttribute("aria-pressed", "true");
       await blockout.press("Escape");
       await expect(view).toBeFocused();
       await expect(button("Collision overlay")).toHaveAttribute("aria-pressed", "false");
@@ -1863,7 +1865,7 @@ for (const [width, height, hasTouch] of [
       await expect(page.getByText("Unsaved blockout", { exact: true })).toBeVisible();
       await button("Artwork").click();
       await view.click();
-      await expect(blockout).toBeChecked();
+      await expect(blockout).toHaveAttribute("aria-pressed", "true");
       const rug = await starterLayerPixel(page, "rug");
       await expect.poll(() => artworkLayerPixel(page)).not.toEqual(rug);
       if (hasTouch) await blockout.tap();
@@ -3344,7 +3346,9 @@ async function blockoutPixel(page, x, y) {
 async function setSceneReference(page, name, visible) {
   const view = page.locator(".scene-viewbar").getByText("View", { exact: true });
   await view.click();
-  await page.getByRole("checkbox", { name, exact: true }).setChecked(visible);
+  const toggle = page.getByRole("button", { name: `${name} reference`, exact: true });
+  if ((await toggle.getAttribute("aria-pressed")) !== String(visible)) await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", String(visible));
   await view.click();
 }
 

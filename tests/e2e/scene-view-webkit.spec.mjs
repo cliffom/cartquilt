@@ -11,10 +11,12 @@ test("activates View labels and marker controls before dismissing outside", asyn
   await expect(page.locator(".scene-desk h2")).toBeFocused();
   const menu = page.locator(".scene-view-menu");
   const view = menu.locator("summary");
-  const actors = menu.getByRole("checkbox", { name: "Actors", exact: true });
+  const actors = menu.getByRole("button", { name: "Actors reference", exact: true });
   await view.press("Enter");
+  await expect(actors.locator(".lucide-eye-off")).toBeVisible();
   await menu.getByText("Actors", { exact: true }).click();
-  await expect(actors).toBeChecked();
+  await expect(actors.locator(".lucide-eye")).toBeVisible();
+  await expect(actors).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("Escape");
   await expect(actors).toBeHidden();
   await expect(view).toBeFocused();

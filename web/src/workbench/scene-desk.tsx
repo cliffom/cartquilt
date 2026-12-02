@@ -15,6 +15,7 @@ import {
   ChevronDown,
   Eraser,
   Eye,
+  EyeOff,
   Move,
   Paintbrush,
   Pipette,
@@ -76,6 +77,12 @@ const sceneModes = [
   { id: "blockout", label: "Blockout" },
   { id: "tileLayers", label: "Artwork" },
   { id: "sprites", label: "Sprites" },
+] as const;
+
+const sceneReferences = [
+  { mode: "blockout", key: "blockout", label: "Blockout" },
+  { mode: "tileLayers", key: "artwork", label: "Artwork" },
+  { mode: "sprites", key: "actors", label: "Actors" },
 ] as const;
 
 const artworkTools = [
@@ -159,7 +166,7 @@ export function SceneDesk({
     }
     document.addEventListener("pointerdown", dismissOutside, true);
     document.addEventListener("focusin", dismissOutside, true);
-    // WebKit may leave focus on the page after a label activates its checkbox.
+    // WebKit may leave focus on the page after a pointer activates a View button.
     document.addEventListener("keydown", dismissOnEscape, true);
     return () => {
       document.removeEventListener("pointerdown", dismissOutside, true);
@@ -961,36 +968,24 @@ export function SceneDesk({
                 View
               </summary>
               <div className="scene-view-menu-panel">
-                {target !== "blockout" && (
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={view.blockout}
-                      onChange={(event) => setReference("blockout", event.currentTarget.checked)}
-                    />
-                    Blockout
-                  </label>
-                )}
-                {target !== "tileLayers" && (
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={view.artwork}
-                      onChange={(event) => setReference("artwork", event.currentTarget.checked)}
-                    />
-                    Artwork
-                  </label>
-                )}
-                {target !== "sprites" && (
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={view.actors}
-                      onChange={(event) => setReference("actors", event.currentTarget.checked)}
-                    />
-                    Actors
-                  </label>
-                )}
+                {sceneReferences
+                  .filter(({ mode }) => mode !== target)
+                  .map(({ key, label }) => {
+                    const Icon = view[key] ? Eye : EyeOff;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        className="scene-reference-toggle"
+                        aria-label={`${label} reference`}
+                        aria-pressed={view[key]}
+                        onClick={() => setReference(key, !view[key])}
+                      >
+                        <Icon size={15} aria-hidden="true" />
+                        <span>{label}</span>
+                      </button>
+                    );
+                  })}
                 {target === "blockout" && (
                   <BlockoutElements
                     scene={doc.scene}

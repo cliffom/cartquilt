@@ -39,7 +39,7 @@ for (const [width, height, hasTouch] of [
       };
 
       const view = desk.getByText("View", { exact: true });
-      const actors = desk.getByRole("checkbox", { name: "Actors", exact: true });
+      const actors = desk.getByRole("button", { name: "Actors reference", exact: true });
       const plane = desk.locator(".blockout-plane");
       const dockhand = plane.locator('[data-actor="dockhand-1"]');
       const dockhandY = () =>
@@ -49,7 +49,7 @@ for (const [width, height, hasTouch] of [
         });
       await expect(dockhand).toBeHidden();
       await view.press("Enter");
-      await expect(actors).not.toBeChecked();
+      await expect(actors).toHaveAttribute("aria-pressed", "false");
       await actors.press("Escape");
       await expect(view).toBeFocused();
       await expect(dockhand).toBeHidden();
@@ -187,7 +187,7 @@ for (const [width, height, hasTouch] of [
       await activate(tabs.getByRole("button", { name: "Blockout", exact: true }));
       await expect(dockhand).toBeHidden();
       await activate(view);
-      await expect(actors).not.toBeChecked();
+      await expect(actors).toHaveAttribute("aria-pressed", "false");
       await activate(actors);
       await activate(view);
       await expect(dockhand).toHaveCSS("opacity", "0.4");

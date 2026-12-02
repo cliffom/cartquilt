@@ -357,7 +357,7 @@
   background: var(--editor-panel);
   box-shadow: 0 6px 18px #0005;
 }
-.scene-view-menu-panel label { display: flex; gap: 6px; align-items: center; min-height: 44px; cursor: pointer; }
+.scene-reference-toggle { display: flex; align-items: center; gap: 8px; min-height: 44px; }
 .scene-view-menu-panel strong { margin-top: 4px; }
 .scene-view-menu ul { max-height: 120px; overflow: auto; margin: 4px 0; padding-inline-start: 16px; }
 .scene-view-menu li button { text-align: left; overflow-wrap: anywhere; }
