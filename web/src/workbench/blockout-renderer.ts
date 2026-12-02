@@ -1,7 +1,8 @@
 import type { TerrainKind } from "../blockout-model.js";
 import type { TerrainBrush, CollisionOverrideBrush } from "../blockout-paint.js";
 import type { TileArea } from "../grid-geometry.js";
-import type { Point, Scene, SceneLayer } from "../model.js";
+import type { SceneMode } from "../editor-route.js";
+import type { Point, Scene } from "../model.js";
 import { pixelsPerTile } from "../project-constants.js";
 import type { SceneCollision } from "../terrain-collision.js";
 
@@ -27,7 +28,8 @@ export function drawSceneViewport(
   offset: Point,
   zoom: number,
   cursor: { cell: number; keyboard: boolean; blocked: boolean } | undefined,
-  target: SceneLayer,
+  target: SceneMode,
+  visibility: { artwork: boolean; blockout: boolean },
   images: ReadonlyMap<string, HTMLImageElement>,
   stroke?: Stroke,
   selection?: { area: TileArea; blocked: boolean },
@@ -85,14 +87,24 @@ export function drawSceneViewport(
     }
   };
   ctx.clearRect(0, 0, width, height);
-  if (target === "blockout") drawTiles();
-  for (const region of scene.blockout.terrain) {
+  if (visibility.artwork) {
+    drawTiles();
+    if (target === "blockout") {
+      // Fade the composed artwork so opaque upper tiles still cover lower layers.
+      ctx.globalCompositeOperation = "destination-in";
+      ctx.fillStyle = "rgba(0, 0, 0, 0.4)";
+      ctx.fillRect(0, 0, width, height);
+      ctx.globalCompositeOperation = "source-over";
+    }
+  }
+  const terrainAlpha = target === "blockout" ? "a6" : "59";
+  for (const region of visibility.blockout ? scene.blockout.terrain : []) {
     const x = region.x * tile - offset.x;
     const y = region.y * tile - offset.y;
     const w = region.width * tile;
     const h = region.height * tile;
     if (x >= width || y >= height || x + w <= 0 || y + h <= 0) continue;
-    ctx.fillStyle = `${terrainColors[region.kind]}a6`;
+    ctx.fillStyle = `${terrainColors[region.kind]}${terrainAlpha}`;
     if (!blockoutStroke) ctx.fillRect(x, y, w, h);
     else {
       // Keep the underlying tile artwork visible where the blockout stroke erases terrain.
@@ -120,7 +132,6 @@ export function drawSceneViewport(
       }
     }
   }
-  if (target === "tileLayers") drawTiles();
   ctx.fillStyle = "#151c26a6";
   for (let x = (tile - (offset.x % tile)) % tile; x < width; x += tile)
     ctx.fillRect(x, 0, 1, height);

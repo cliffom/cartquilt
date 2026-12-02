@@ -1,4 +1,3 @@
-import { MapPin } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { elementKinds, isKeyOf, type BlockoutElementEdit } from "../blockout-model.js";
 import type { Scene } from "../model.js";
@@ -26,28 +25,21 @@ export function BlockoutElements({
 
   return (
     <>
-      <details className="blockout-elements">
-        <summary title="Markers and guides">
-          <MapPin size={14} aria-hidden="true" />
-          <span>Markers and guides</span>
-        </summary>
-        <div className="blockout-elements-list">
-          <button ref={add} type="button" disabled={disabled} onClick={() => setSelected("new")}>
-            Add marker or guide
-          </button>
-          {scene.blockout.elements.length > 0 && (
-            <ul>
-              {scene.blockout.elements.map((element) => (
-                <li key={element.id}>
-                  <button type="button" disabled={disabled} onClick={() => setSelected(element)}>
-                    {element.label || elementKinds[element.kind].label} ({element.x}, {element.y})
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </details>
+      <strong>Markers and guides</strong>
+      <button ref={add} type="button" disabled={disabled} onClick={() => setSelected("new")}>
+        Add marker or guide
+      </button>
+      {scene.blockout.elements.length > 0 && (
+        <ul>
+          {scene.blockout.elements.map((element) => (
+            <li key={element.id}>
+              <button type="button" disabled={disabled} onClick={() => setSelected(element)}>
+                {element.label || elementKinds[element.kind].label} ({element.x}, {element.y})
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       {selected && (
         <ElementDialog
           scene={scene}

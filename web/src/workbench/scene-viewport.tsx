@@ -59,13 +59,13 @@ export function SceneViewport({
   tileMove,
   selectedSprite,
   spritePreview,
-  showCollision,
+  visibility,
   gbcFrame,
   gbcPeak,
   gbcControl,
   changeGbcOrigin,
   toggleCollision,
-  markers,
+  viewMenu,
 }: {
   scene: Scene;
   artwork: Scene;
@@ -89,13 +89,13 @@ export function SceneViewport({
   };
   selectedSprite?: ArtworkAsset;
   spritePreview?: { asset: ArtworkAsset; point: Point };
-  showCollision: boolean;
+  visibility: { blockout: boolean; artwork: boolean; actors: boolean; collision: boolean };
   gbcFrame?: Point;
   gbcPeak?: GbcSpriteEstimate;
   gbcControl: ReactNode;
   changeGbcOrigin: (origin: Point) => void;
   toggleCollision: () => void;
-  markers?: ReactNode;
+  viewMenu: ReactNode;
 }) {
   const scroll = useRef<HTMLDivElement>(null);
   const plane = useRef<HTMLDivElement>(null);
@@ -125,7 +125,7 @@ export function SceneViewport({
   const elements = scene.blockout.elements;
   const { terrain, profile, collisionOverrides } = scene.blockout;
   const { width: columns, height: rows, actors } = scene;
-  const collisionEnabled = showCollision;
+  const { actors: showActors, artwork: showArtwork, collision: collisionEnabled } = visibility;
   const draftCollision = useMemo(() => {
     if (!collisionEnabled) return;
     return profile === "platformer"
@@ -150,11 +150,16 @@ export function SceneViewport({
       return draftCollision(x, y);
     });
   const overlay = useMemo(
-    () => ({ ...artwork, blockout: { ...artwork.blockout, elements } }),
-    [artwork, elements],
+    () => ({
+      ...artwork,
+      actors: showActors ? actors : [],
+      blockout: { ...artwork.blockout, elements: visibility.blockout ? elements : [] },
+    }),
+    [artwork, actors, elements, showActors, visibility.blockout],
   );
   const selectedTile = brush?.target === "tileLayers" ? brush.tile : undefined;
   useEffect(() => {
+    if (!showArtwork) return;
     const needed = new Set<string>();
     if (selectedTile) needed.add(selectedTile);
     for (const layer of scene.tileLayers) {
@@ -167,7 +172,7 @@ export function SceneViewport({
       image.src = artworkImage("tile", id);
       images.current.set(id, image);
     }
-  }, [scene.tileLayers, selectedTile]);
+  }, [scene.tileLayers, selectedTile, showArtwork]);
   const fit = Math.max(
     1,
     Math.min(
@@ -240,7 +245,8 @@ export function SceneViewport({
         cursorCell !== undefined && (keyboardTarget || !spriteAnchor)
           ? { cell: cursorCell, keyboard: keyboardTarget, blocked: spriteBlocked }
           : undefined,
-        target === "sprites" ? "tileLayers" : target,
+        target,
+        visibility,
         images.current,
         active?.kind === "stroke" ? active : undefined,
         area ? { area, blocked } : undefined,
@@ -470,6 +476,7 @@ export function SceneViewport({
       >
         <div
           className="blockout-plane"
+          data-target={target}
           ref={plane}
           style={{
             width,
@@ -477,7 +484,7 @@ export function SceneViewport({
             margin: freePan ? `${size.outerHeight}px ${size.outerWidth}px` : undefined,
           }}
         >
-          <SceneImage scene={artwork} content="backdrop" />
+          {showArtwork && <SceneImage scene={artwork} content="backdrop" />}
           <canvas
             ref={canvas}
             width={Math.min(width, size.width)}
@@ -700,7 +707,7 @@ export function SceneViewport({
             Collision overlay <span aria-hidden="true">{collisionEnabled ? "On" : "Off"}</span>
           </button>
           {gbcControl}
-          {markers}
+          {viewMenu}
         </div>
         <div className="scene-inspection">
           {collisionEnabled ? (

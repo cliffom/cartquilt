@@ -14,6 +14,8 @@ import {
   Check,
   ChevronDown,
   Eraser,
+  Eye,
+  EyeOff,
   Move,
   Paintbrush,
   Pipette,
@@ -77,6 +79,12 @@ const sceneModes = [
   { id: "sprites", label: "Sprites" },
 ] as const;
 
+const sceneReferences = [
+  { mode: "blockout", key: "blockout", label: "Blockout" },
+  { mode: "tileLayers", key: "artwork", label: "Artwork" },
+  { mode: "sprites", key: "actors", label: "Actors" },
+] as const;
+
 const artworkTools = [
   { id: "paint", name: "Brush", shortcut: "B", Icon: Paintbrush },
   { id: "erase", name: "Eraser", shortcut: "E", Icon: Eraser },
@@ -136,7 +144,43 @@ export function SceneDesk({
   const [terrain, setTerrain] = useState<TerrainKind>("blocked");
   const [erase, setErase] = useState(false);
   const [overrideBrush, setOverrideBrush] = useState<CollisionOverrideBrush>();
-  const [showCollision, setShowCollision] = useState(false);
+  const [references, setReferences] = useState({
+    blockout: { blockout: true, artwork: false, actors: false, collision: false },
+    tileLayers: { blockout: true, artwork: true, actors: false, collision: false },
+    sprites: { blockout: true, artwork: true, actors: true, collision: false },
+  });
+  const viewMenu = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    function dismissOutside(event: Event) {
+      const menu = viewMenu.current;
+      if (menu?.open && event.target instanceof Node && !menu.contains(event.target))
+        menu.open = false;
+    }
+    function dismissOnEscape(event: KeyboardEvent) {
+      const menu = viewMenu.current;
+      if (event.key !== "Escape" || !menu?.open || menu.querySelector("dialog[open]")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      menu.open = false;
+      menu.querySelector("summary")?.focus();
+    }
+    document.addEventListener("pointerdown", dismissOutside, true);
+    document.addEventListener("focusin", dismissOutside, true);
+    // WebKit may leave focus on the page after a pointer activates a View button.
+    document.addEventListener("keydown", dismissOnEscape, true);
+    return () => {
+      document.removeEventListener("pointerdown", dismissOutside, true);
+      document.removeEventListener("focusin", dismissOutside, true);
+      document.removeEventListener("keydown", dismissOnEscape, true);
+    };
+  }, []);
+  const view = references[target];
+  function setReference(reference: keyof typeof view, visible: boolean) {
+    setReferences((current) => ({
+      ...current,
+      [target]: { ...current[target], [reference]: visible },
+    }));
+  }
   const [showGbcViewport, setShowGbcViewport] = useState(false);
   const [showPeak, setShowPeak] = useState(false);
   const [, redrawGbcCamera] = useState(0);
@@ -371,8 +415,8 @@ export function SceneDesk({
 
   function toggleCollision() {
     if (activeStroke.current) return;
-    if (showCollision) setOverrideBrush(undefined);
-    setShowCollision(!showCollision);
+    if (target === "blockout" && view.collision) setOverrideBrush(undefined);
+    setReference("collision", !view.collision);
   }
 
   function commit({ cells, brush }: Stroke) {
@@ -892,7 +936,7 @@ export function SceneDesk({
           scene={doc.scene}
           artwork={doc.baseline}
           exits={sceneExits}
-          showCollision={showCollision}
+          visibility={view}
           gbcFrame={showGbcViewport ? gbcCamera : undefined}
           gbcPeak={highlightPeak ? gbcEstimate : undefined}
           changeGbcOrigin={changeGbcOrigin}
@@ -917,10 +961,40 @@ export function SceneDesk({
             />
           }
           toggleCollision={toggleCollision}
-          markers={
-            target === "blockout" && (
-              <BlockoutElements scene={doc.scene} disabled={saving} edit={editBlockoutElement} />
-            )
+          viewMenu={
+            <details key={target} ref={viewMenu} className="scene-view-menu">
+              <summary>
+                <Eye size={15} aria-hidden="true" />
+                View
+              </summary>
+              <div className="scene-view-menu-panel">
+                {sceneReferences
+                  .filter(({ mode }) => mode !== target)
+                  .map(({ key, label }) => {
+                    const Icon = view[key] ? Eye : EyeOff;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        className="scene-reference-toggle"
+                        aria-label={`${label} reference`}
+                        aria-pressed={view[key]}
+                        onClick={() => setReference(key, !view[key])}
+                      >
+                        <Icon size={15} aria-hidden="true" />
+                        <span>{label}</span>
+                      </button>
+                    );
+                  })}
+                {target === "blockout" && (
+                  <BlockoutElements
+                    scene={doc.scene}
+                    disabled={saving}
+                    edit={editBlockoutElement}
+                  />
+                )}
+              </div>
+            </details>
           }
           camera={workspace.viewportCamera}
           editingAvailable={editingAvailable}
@@ -995,7 +1069,7 @@ export function SceneDesk({
                         ? value
                         : undefined;
                     setOverrideBrush(tool);
-                    if (tool) setShowCollision(true);
+                    if (tool) setReference("collision", true);
                   }}
                 >
                   <option value="">{erase ? "Erase terrain" : "Paint terrain"}</option>
@@ -1108,7 +1182,7 @@ export function SceneDesk({
             <span id="blockout-keys">{keyboardHelp}</span>
           </section>
         )}
-        {actors}
+        {target === "sprites" && actors}
         {detachedDrafts}
       </aside>
       {importOpen && (
