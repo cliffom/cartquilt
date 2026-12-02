@@ -4,9 +4,14 @@ tmp_dir = ".local/air"
 [build]
 cmd = "go build -o ./.local/air/cartquilt ./cmd/cartquilt"
 entrypoint = ["./.local/air/cartquilt"]
-include_dir = ["cmd", "internal"]
+include_dir = ["cmd", "internal", "web"]
+exclude_dir = ["web/src", "web/dist", "web/static", "web/public"]
 include_ext = ["go"]
-include_file = ["go.mod", "go.sum", "internal/project/gbdk/main.c"]
+include_file = [
+  "go.mod", "go.sum", "internal/project/gbdk/main.c",
+  "internal/project/threadvale/project.json", "internal/project/threadvale/courier.png",
+  "internal/project/threadvale/loom.png", "internal/project/threadvale/willow.png",
+]
 exclude_regex = ["_test\\.go$"]
 exclude_unchanged = true
 stop_on_error = false
