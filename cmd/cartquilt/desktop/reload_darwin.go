@@ -1,9 +1,7 @@
 package main
 
 /*
-#include <stdbool.h>
-#include <stdint.h>
-void startWebViewReload(void *window, bool force, uintptr_t result);
+#include "reload_darwin.h"
 */
 import "C"
 

@@ -66,7 +66,7 @@ func (g *leaveGuard) check(action leaveAction, id uint64, answer <-chan bool) {
 func (g *leaveGuard) finish(action leaveAction, id uint64, allow bool) {
 	if allow && action != quitApp {
 		// WebKit starts navigation asynchronously. The outgoing picker can
-		// still submit requests until this particular reload commits or fails.
+		// still submit requests until the reload or its replacement commits or fails.
 		g.reload(action == forceReloadWindow, func() {
 			g.mu.Lock()
 			defer g.mu.Unlock()
