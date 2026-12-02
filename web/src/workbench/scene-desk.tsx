@@ -142,6 +142,20 @@ export function SceneDesk({
     tileLayers: { blockout: true, artwork: true, actors: false, collision: false },
     sprites: { blockout: true, artwork: true, actors: true, collision: false },
   });
+  const viewMenu = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    function dismissOutside(event: Event) {
+      const menu = viewMenu.current;
+      if (menu?.open && event.target instanceof Node && !menu.contains(event.target))
+        menu.open = false;
+    }
+    document.addEventListener("pointerdown", dismissOutside, true);
+    document.addEventListener("focusin", dismissOutside, true);
+    return () => {
+      document.removeEventListener("pointerdown", dismissOutside, true);
+      document.removeEventListener("focusin", dismissOutside, true);
+    };
+  }, []);
   const view = references[target];
   function setReference(reference: keyof typeof view, visible: boolean) {
     setReferences((current) => ({
@@ -932,11 +946,8 @@ export function SceneDesk({
           viewMenu={
             <details
               key={target}
+              ref={viewMenu}
               className="scene-view-menu"
-              onBlur={(event) => {
-                if (!event.currentTarget.contains(event.relatedTarget))
-                  event.currentTarget.open = false;
-              }}
               onKeyDown={(event) => {
                 if (
                   event.key !== "Escape" ||
