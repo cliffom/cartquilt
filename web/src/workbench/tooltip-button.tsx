@@ -1,11 +1,11 @@
-import type { ComponentPropsWithoutRef } from "react";
+import type { ComponentPropsWithRef } from "react";
 
 export function TooltipButton({
   label,
   tooltip = label,
   children,
   ...props
-}: Omit<ComponentPropsWithoutRef<"button">, "type" | "aria-label"> & {
+}: Omit<ComponentPropsWithRef<"button">, "type" | "aria-label"> & {
   label: string;
   tooltip?: string;
 }) {

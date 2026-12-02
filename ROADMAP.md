@@ -98,6 +98,7 @@ See [vision](VISION.md), [architecture](ARCHITECTURE.md), [UX specification](doc
 
 - The Go-served Sluice Walk test records Exit B to Pump House’s Entrance A. It replays the recorded inputs before and after painting a tile and verifies that arrival is at tick 20 in both runs with the same final position and duration.
 - The Go-served Forest Entryway test records a jump through a one-way branch and its landing. It checks that Pause freezes the clock and that replay ends at the same position and tick on the repainted scene. Both browser tests verify that the draft remains editable and the saved project revision stays the same. The simulator test compares every recorded platformer position through idle time, the jump, both landings, and contact with the wall.
+- Forest Entryway browser coverage exercises the live clock, keyboard shortcuts, Record, Replay, Replay again, and Play live at 1024 × 768 and 1280 × 720. It checks that live timing begins with keyboard, emulated touch, or simulated controller input, that pause and restart work, and that the playfield and controller stay in place. [Forest Entryway ready to play](docs/design/reviews/scene-workspace/forest-entryway-ready-1024x768.png) · [Forest Entryway at replay completion](docs/design/reviews/scene-workspace/forest-entryway-replay-complete-1024x768.png)
 
 ### R3 scrolling renderer benchmark
 

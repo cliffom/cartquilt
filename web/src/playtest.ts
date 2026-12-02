@@ -41,12 +41,16 @@ export function startPlaytest(snapshot: PlaytestSnapshot) {
       ? startPlatformer(scene)
       : startTopDownPlaytest(snapshot);
   let ticks = 0;
+  let liveTicks = 0;
   let captured: InputSpan[] | undefined;
-  let replay: { inputs: PlaytestRecording["inputs"]; index: number; offset: number } | undefined;
+  let replay:
+    | { inputs: PlaytestRecording["inputs"]; index: number; offset: number; ticks: number }
+    | undefined;
 
   function restart() {
     run.restart();
     ticks = 0;
+    liveTicks = 0;
     captured = undefined;
     replay = undefined;
   }
@@ -70,6 +74,12 @@ export function startPlaytest(snapshot: PlaytestSnapshot) {
     get ticks() {
       return ticks;
     },
+    get elapsedTicks() {
+      return captured || replay ? ticks : liveTicks;
+    },
+    get replayTicks() {
+      return replay?.ticks;
+    },
     get mode(): PlaytestMode {
       if (replay) return replay.index < replay.inputs.length ? "replaying" : "complete";
       return captured ? "recording" : "live";
@@ -82,14 +92,22 @@ export function startPlaytest(snapshot: PlaytestSnapshot) {
     stopRecording(): PlaytestRecording | undefined {
       const inputs = captured;
       captured = undefined;
-      if (inputs?.length) return { sceneId: scene.id, profile: run.profile, inputs };
+      if (inputs?.length) {
+        liveTicks = ticks;
+        return { sceneId: scene.id, profile: run.profile, inputs };
+      }
     },
     canReplay,
     startReplay(recording: PlaytestRecording) {
       if (!canReplay(recording))
         throw Error("This recording uses a different scene or movement profile.");
       restart();
-      replay = { inputs: recording.inputs, index: 0, offset: 0 };
+      replay = {
+        inputs: recording.inputs,
+        index: 0,
+        offset: 0,
+        ticks: recording.inputs.reduce((total, span) => total + span.ticks, 0),
+      };
     },
     step(input: PlaytestInput = {}) {
       if (replay) {
@@ -102,17 +120,19 @@ export function startPlaytest(snapshot: PlaytestSnapshot) {
         }
       }
       const { direction } = input;
+      const horizontal = direction === "left" || direction === "right" ? direction : undefined;
       const jump = run.profile === "platformer" && Boolean(input.jump);
-      // Top-down play starts timing on first movement. Platformer gravity runs from spawn.
+      // Preserve the recorded timeline. Platformer gravity runs from spawn.
       if (run.profile === "top-down" && ticks === 0 && !direction) return;
       ticks++;
+      const gameplayInput = run.profile === "platformer" ? horizontal || jump : direction;
+      if (!captured && !replay && (liveTicks > 0 || gameplayInput)) liveTicks++;
       if (captured) {
         const last = captured.at(-1);
         if (last && last.direction === direction && last.jump === jump) last.ticks++;
         else captured.push({ direction, jump, ticks: 1 });
       }
       if (run.profile === "platformer") {
-        const horizontal = direction === "left" || direction === "right" ? direction : undefined;
         run.step({ horizontal, jump });
       } else if (direction) return run.step(direction);
     },
