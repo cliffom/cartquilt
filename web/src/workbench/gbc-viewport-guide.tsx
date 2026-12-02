@@ -1,5 +1,6 @@
 import { GripHorizontal } from "lucide-react";
 import { type PointerEvent, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { GbcSpriteEstimate } from "../gbc-diagnostics.js";
 import type { Point } from "../model.js";
 import { gbcViewportTiles, pixelsPerTile } from "../project-constants.js";
@@ -18,17 +19,18 @@ export function GbcViewportGuide({
   rows,
   peak,
   changeOrigin,
+  readoutHost,
 }: {
   origin: Point;
   zoom: number;
   columns: number;
   rows: number;
   peak?: GbcSpriteEstimate;
+  readoutHost: HTMLDivElement;
   changeOrigin: (origin: Point) => void;
 }) {
   const guide = useRef<HTMLDivElement>(null);
   const handle = useRef<HTMLButtonElement>(null);
-  const readout = useRef<HTMLOutputElement>(null);
   const drag = useRef<{ pointerId: number; offset: Point }>(undefined);
   const [dragging, setDragging] = useState(false);
   const [nudging, setNudging] = useState(false);
@@ -43,9 +45,7 @@ export function GbcViewportGuide({
   // biome-ignore lint/correctness/useExhaustiveDependencies: Reveal the new position after each keyboard move.
   useLayoutEffect(() => {
     if (!nudging) return;
-    const nearest = { block: "nearest", inline: "nearest" } as const;
-    handle.current?.scrollIntoView(nearest);
-    readout.current?.scrollIntoView(nearest);
+    handle.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [nudging, left, top]);
 
   function startDrag(event: PointerEvent<HTMLDivElement>) {
@@ -131,18 +131,21 @@ export function GbcViewportGuide({
             >
               <GripHorizontal aria-hidden="true" size={16} />
             </button>
-            <output
-              ref={readout}
-              className="scene-gbc-position"
-              aria-live={dragging ? "off" : "polite"}
-              hidden={!dragging && !nudging}
-            >
-              X {origin.x}, Y {origin.y} px
-            </output>
           </>
         )}
         {peak && <span className="scene-gbc-scanline" style={{ top: peak.scanline * zoom }} />}
       </div>
+      {movable &&
+        createPortal(
+          <output
+            className="scene-gbc-position"
+            aria-live={dragging ? "off" : "polite"}
+            hidden={!dragging && !nudging}
+          >
+            X {origin.x}, Y {origin.y} px
+          </output>,
+          readoutHost,
+        )}
       {peak?.contributors.map((actor) => (
         <span
           key={actor.id}

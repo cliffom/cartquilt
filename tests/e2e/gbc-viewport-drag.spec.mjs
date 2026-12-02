@@ -16,6 +16,35 @@ function framePosition(frame) {
   });
 }
 
+function clippedCanvasPixels(element) {
+  const canvas = element
+    .closest(".scene-editor")
+    .querySelector(".blockout-viewport")
+    .getBoundingClientRect();
+  return new Promise((resolve) => {
+    const observer = new IntersectionObserver(([entry]) => {
+      observer.disconnect();
+      const box = entry.boundingClientRect;
+      const visible = entry.intersectionRect;
+      resolve(
+        Math.max(
+          Math.max(visible.left, canvas.left) - box.left,
+          Math.max(visible.top, canvas.top) - box.top,
+          box.right - Math.min(visible.right, canvas.right),
+          box.bottom - Math.min(visible.bottom, canvas.bottom),
+        ),
+      );
+    });
+    observer.observe(element);
+  });
+}
+
+async function expectVisibleOnCanvas(locator) {
+  await expect(locator).toBeVisible();
+  // Scrolling to a fractional boundary can leave a subpixel outside the scrollport.
+  await expect.poll(() => locator.evaluate(clippedCanvasPixels)).toBeLessThanOrEqual(1);
+}
+
 test.describe("GBC viewport movement at 1024 × 768", () => {
   test.use({ viewport: { width: 1024, height: 768 } });
 
@@ -151,10 +180,47 @@ test.describe("GBC viewport movement at 1024 × 768", () => {
     for (let i = 0; i < 6; i++) await page.keyboard.press("Shift+ArrowDown");
     const readout = desk.locator(".scene-gbc-position");
     await expect(readout).toHaveText("X 96, Y 48 px");
-    await expect(handle).toBeInViewport({ ratio: 1 });
-    await expect(readout).toBeInViewport({ ratio: 1 });
+    await expectVisibleOnCanvas(handle);
+    await expectVisibleOnCanvas(readout);
     await expect(handle).toBeFocused();
   });
+
+  for (const width of [32, 4]) {
+    test(`shows full coordinates at 100% zoom in a ${width}-tile-wide room`, async ({
+      page,
+      workspace,
+    }) => {
+      await openWorld(
+        page,
+        workspace,
+        (project) => {
+          Object.assign(project.scenes[0], {
+            width,
+            height: 32,
+            actors: [],
+            blockout: { profile: "top-down" },
+          });
+        },
+        "reedwater-quay",
+      );
+      const button = (name) => page.getByRole("button", { name, exact: true });
+      await button("Open scene").click();
+      const zoom = button("Zoom out");
+      while (await zoom.isEnabled()) await zoom.click();
+      await button("GBC viewport").click();
+      const handle = button("Move GBC viewport");
+      const readout = page.locator(".scene-gbc-position");
+      await handle.hover();
+      await page.mouse.down();
+      await expect(readout).toHaveText("X 0, Y 0 px");
+      await expectVisibleOnCanvas(readout);
+      await page.mouse.up();
+      await handle.press("Shift+ArrowDown");
+      await expect(readout).toHaveText("X 0, Y 8 px");
+      await expectVisibleOnCanvas(readout);
+      await expect(handle).toBeFocused();
+    });
+  }
 
   test("paints through the fixed guide in a one-tile room", async ({ page, workspace }) => {
     await openWorld(

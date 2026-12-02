@@ -214,7 +214,7 @@
 }
 .scene-desk .blockout-plane canvas:focus-visible { outline: 2px solid var(--editor-leaf); outline-offset: -2px; }
 
-.scene-viewbar { border-top: 1px solid var(--editor-edge); }
+.scene-viewbar { position: relative; border-top: 1px solid var(--editor-edge); }
 .scene-view-controls { display: flex; align-items: center; gap: 6px; flex: none; }
 .scene-viewbar .control-tooltip { inset-block-start: auto; inset-block-end: 100%; }
 .scene-overlay-toggle {
@@ -771,8 +771,9 @@
 .scene-gbc-position {
   position: absolute;
   z-index: 1;
-  top: 5px;
-  left: calc(50% + 26px);
+  bottom: calc(100% + 8px);
+  left: 8px;
+  pointer-events: none;
   padding: 3px 5px;
   border-radius: 4px;
   background: var(--editor-ink);

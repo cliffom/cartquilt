@@ -99,6 +99,7 @@ export function SceneViewport({
 }) {
   const scroll = useRef<HTMLDivElement>(null);
   const plane = useRef<HTMLDivElement>(null);
+  const [viewbar, setViewbar] = useState<HTMLDivElement | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const collisionCanvas = useRef<HTMLCanvasElement>(null);
   const gesture = useRef<Gesture | null>(null);
@@ -666,9 +667,10 @@ export function SceneViewport({
               />
             </div>
           )}
-          {gbcFrame && (
+          {gbcFrame && viewbar && (
             <GbcViewportGuide
               origin={gbcFrame}
+              readoutHost={viewbar}
               zoom={zoom}
               columns={columns}
               rows={rows}
@@ -678,7 +680,7 @@ export function SceneViewport({
           )}
         </div>
       </div>
-      <div className="scene-viewbar">
+      <div className="scene-viewbar" ref={setViewbar}>
         <div className="scene-view-controls">
           <ViewportZoom
             label="Scene view controls"

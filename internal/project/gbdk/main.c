@@ -48,8 +48,10 @@ static uint8_t camera_position(int16_t player, int16_t map_size, int16_t screen_
 static void render(int16_t x, int16_t y) {
     const uint8_t camera_x = camera_position(x, MAP_PX_WIDTH, SCREEN_WIDTH);
     const uint8_t camera_y = camera_position(y, MAP_PX_HEIGHT, SCREEN_HEIGHT);
-    move_bkg(camera_x, camera_y);
     move_sprite(0, x - camera_x + 8, y - camera_y + 16);
+    // VBlank copies the staged sprite to OAM. Apply its matching scroll before scanout.
+    vsync();
+    move_bkg(camera_x, camera_y);
 }
 
 void main(void) {
@@ -76,7 +78,6 @@ void main(void) {
     DISPLAY_ON;
 
     while (1) {
-        vsync();
         const uint8_t buttons = joypad();
         int16_t next_x = x;
         int16_t next_y = y;
@@ -88,7 +89,7 @@ void main(void) {
         if ((next_x != x || next_y != y) && is_open(next_x, next_y)) {
             x = next_x;
             y = next_y;
-            render(x, y);
         }
+        render(x, y);
     }
 }
