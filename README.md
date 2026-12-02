@@ -15,7 +15,7 @@ npm start
 
 Open [Cartquilt on your computer](http://127.0.0.1:4173). In **Open project**, enter the path to the included `examples/threadvale` folder or its `project.json`. On macOS, **Browse** opens the system folder picker. Choose **Create new project** to start an empty world. **Browse** in that form picks the parent folder and suggests a path based on the project name.
 
-**Switch project** returns to the launcher. **Recent projects** reopens a saved project in the same browser, including after a service restart. Bookmarks such as `/projects/threadvale/` open the project during the server session that registered it. After a restart, select the project from Recents or enter its path again. Keep referenced PNGs beside `project.json` and give the plugin the same path to work on the saved project.
+**Switch project** opens a dialog over the current workspace. Choose a recent project or enter a path, then confirm with **Switch project**. **Cancel** or **Escape** returns to the current workspace. Resolve any unsaved changes before switching. **Recent projects** remembers saved projects in the same browser, including after a service restart. Bookmarks such as `/projects/threadvale/` open the project during the server session that registered it. After a restart, select the project from Recents or enter its path again. Keep referenced PNGs beside `project.json` and give the plugin the same path to work on the saved project.
 
 You can start the service with a specific saved file.
 

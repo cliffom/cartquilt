@@ -25,8 +25,9 @@ export function saveRecentProjects(projects: RecentProject[]): boolean {
   }
 }
 
-export async function accessProject(path: string, name?: string) {
+export async function accessProject(path: string, name?: string, signal?: AbortSignal) {
   const response = await fetch(name === undefined ? "/api/project-open" : "/api/projects", {
+    signal,
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(name === undefined ? { path } : { path, name }),

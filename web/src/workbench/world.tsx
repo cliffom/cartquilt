@@ -32,7 +32,7 @@ import {
 import type { Point, SceneDocument, Workspace } from "../model.js";
 import { useBeforeUnload } from "./use-before-unload.js";
 import { ConfirmationDialog } from "./confirmation-dialog.js";
-import { ProjectPicker } from "./project-picker.js";
+import { ProjectPicker, SwitchProjectDialog } from "./project-picker.js";
 import { EditDialog, type EditTarget } from "./world-edit.js";
 import { placeSceneCard } from "./world-placement.js";
 import { WorldMap } from "./world-map.js";
@@ -122,6 +122,8 @@ export function WorldWorkbench() {
   const [status, setStatus] = useState("");
   const [mode, setMode] = useState<SceneMode>("blockout");
   const entry = useRef<{ route: EditorRoute; url: string; index: number }>(undefined);
+  const [switchingProject, setSwitchingProject] = useState(false);
+  const switchButton = useRef<HTMLButtonElement>(null);
   const [savingScene, setSavingScene] = useState(false);
   const [keyboardMove, setKeyboardMove] = useState<{ id: string; point: Point }>();
   const [dragPreview, setDragPreview] = useState<{ id: string; point: Point }>();
@@ -442,7 +444,9 @@ export function WorldWorkbench() {
       if (suspended) return;
       // Close the native modal surface while keeping its form and draft mounted.
       const dialogs = Array.from(
-        workbench.current?.querySelectorAll<HTMLDialogElement>("dialog[open]") ?? [],
+        workbench.current?.querySelectorAll<HTMLDialogElement>(
+          "dialog[open]:not(.project-switch-dialog)",
+        ) ?? [],
       );
       const focus = document.activeElement;
       setSuspended({ dialogs, focus: focus instanceof HTMLElement ? focus : null });
@@ -489,15 +493,26 @@ export function WorldWorkbench() {
         </div>
         <strong className="project-name">{w?.snapshot.project.name}</strong>
         {w && (
-          <a className="project-switch" href="/?open">
+          <button
+            className="project-switch"
+            type="button"
+            ref={switchButton}
+            aria-haspopup="dialog"
+            disabled={busy || !!suspended?.dialogs.length || !!keyboardMove || !!dragPreview}
+            onClick={() => {
+              if (!activeStroke.current) setSwitchingProject(true);
+            }}
+          >
             Switch project
-          </a>
+          </button>
         )}
       </header>
       {loading ? (
         <p role="status">Opening workspace…</p>
       ) : !w ? (
-        <ProjectPicker error={error} />
+        <main className="world-picker">
+          <ProjectPicker error={error} />
+        </main>
       ) : (
         <>
           <main className={inScene ? "world-layout scene-layout" : "world-layout world-desk"}>
@@ -936,6 +951,15 @@ export function WorldWorkbench() {
               </span>
               {moveError && <span role="alert">{moveError}</span>}
             </footer>
+          )}
+          {switchingProject && (
+            <SwitchProjectDialog
+              workspace={w}
+              close={() => {
+                setSwitchingProject(false);
+                switchButton.current?.focus({ preventScroll: true });
+              }}
+            />
           )}
           {target && (
             <EditDialog
