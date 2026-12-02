@@ -17,7 +17,7 @@ See [vision](VISION.md), [architecture](ARCHITECTURE.md), [UX specification](doc
 | R4 Artwork and assets | Restore imports, tile painting, sprites, sampling, erase, move, layer ordering, visibility and deletion; add stamps and stable replacement incrementally | Compose and reopen a layered room, preserve actor IDs and unrelated edits; export to Tiled |
 | R5 Geometry and collision | Semantic geometry, shared collision resolver, object footprints, overrides and diagnostics | Inspect and identify blockers, paint override, move object, revise terrain; art changes preserve effective collision |
 | R6 Playable scenes | Top-down and platformer preview, replay and entry selection | Complete. [R6 exit audit](#r6-exit-audit) |
-| R7 Hardware and integration | GBC viewport and resource diagnostics, engine adapters and optional ROM build/playtest | Diagnose scrolling scene limits and export a playable fixture to a selected engine; distinguish preview and target behavior. [R7 evidence](#r7-hardware-and-integration) |
+| R7 Hardware and integration | GBC viewport and resource diagnostics, engine adapters and optional ROM build/playtest | Complete. [R7 test evidence](#r7-hardware-and-integration) · [PR #33](https://github.com/cliffom/cartquilt/pull/33) |
 
 ## Milestone evidence
 
