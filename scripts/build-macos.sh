@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+if [ "$(uname -s)" != Darwin ]; then
+  echo 'Build the Cartquilt macOS app on macOS.' >&2
+  exit 1
+fi
+app=".local/Cartquilt.app"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+export MACOSX_DEPLOYMENT_TARGET=13.0
+export CGO_CFLAGS="${CGO_CFLAGS:--O2 -g} -mmacosx-version-min=$MACOSX_DEPLOYMENT_TARGET"
+go -C cmd/cartquilt/desktop build -ldflags "-extldflags=-mmacosx-version-min=$MACOSX_DEPLOYMENT_TARGET" -tags production,release -o "../../../$app/Contents/MacOS/Cartquilt" .
+cp cmd/cartquilt/desktop/Info.plist "$app/Contents/"
+sips -s format icns web/static/cartquilt-512.png --out "$app/Contents/Resources/Cartquilt.icns" >/dev/null
+codesign --force --sign - "$app"
+echo "Built $app"

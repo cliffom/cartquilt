@@ -18,7 +18,7 @@ Run `cartquilt` (`cartquilt.exe` on Windows) from any directory and open the loo
 
 ### Build from source
 
-Install Go 1.25 or later and Node.js 20.19+ on the Node 20 line, or Node.js 22.12+ with npm. Start Cartquilt from the repository root.
+Install Go 1.27.4 or later and Node.js 20.19+ on the Node 20 line, or Node.js 22.12+ with npm. Start Cartquilt from the repository root.
 
 ```sh
 npm ci
@@ -38,6 +38,12 @@ You can start the service with a specific saved file.
 npm run build
 go run ./cmd/cartquilt -project examples/threadvale/project.json
 ```
+
+### Build the macOS desktop prototype
+
+On a Mac with Xcode Command Line Tools, Go 1.27.4 and the Node dependencies installed, run `npm run build:desktop` from the repository root. Open `.local/Cartquilt.app` in Finder. You can copy the whole app elsewhere and run it without Node, Go, a terminal or a separate asset folder.
+
+Choose **Create Threadvale in folder…** and select a writable parent folder. Cartquilt creates a new `Threadvale` inside it. After quitting, double-click the app and choose the project from **Recent projects**. See the [native smoke-test procedure](docs/macos-prototype.md) for editing, export and controller checks.
 
 ## Arrange and connect scenes
 

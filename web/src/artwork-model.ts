@@ -69,6 +69,7 @@ export function isArtworkReference(kind: ArtworkKind, value: unknown): value is 
 }
 
 export function artworkImage(kind: ArtworkKind, id: string) {
+  if (kind === "sprite" && projectPNG.test(id)) return projectPath(`assets/${id}`);
   if (id.startsWith(`${kind}:`))
     return projectPath(`api/artwork-assets/${kind}/${id.slice(kind.length + 1)}`);
   return `/starter/${id === courierSprite ? "courier" : id}.png`;

@@ -1,3 +1,4 @@
+import { editorWrite } from "./desktop.js";
 import { decode } from "./model.js";
 const recentProjectsKey = "cartquilt.recentProjects";
 const recentProjectLimit = 8;
@@ -26,12 +27,22 @@ export function saveRecentProjects(projects: RecentProject[]): boolean {
 }
 
 export async function accessProject(path: string, name?: string, signal?: AbortSignal) {
-  const response = await fetch(name === undefined ? "/api/project-open" : "/api/projects", {
+  const response = await editorWrite(name === undefined ? "/api/project-open" : "/api/projects", {
     signal,
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(name === undefined ? { path } : { path, name }),
   });
+  return openedProject(response);
+}
+
+export async function createDesktopStarter(signal: AbortSignal) {
+  const response = await editorWrite("/desktop/starter", { method: "POST", signal });
+  if (response.status === 204) return;
+  return openedProject(response);
+}
+
+async function openedProject(response: Response) {
   if (!response.ok) throw Error((await response.text()).trim());
   const url = response.headers.get("Location");
   if (!url)

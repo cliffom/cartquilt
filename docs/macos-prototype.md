@@ -1,0 +1,20 @@
+# Test the macOS desktop prototype
+
+Build on macOS with Xcode Command Line Tools, Go 1.27.4 and Node.js with npm.
+
+```sh
+npm ci
+npm run build:desktop
+go -C cmd/cartquilt/desktop test -race -tags production,release ./...
+codesign --verify --strict .local/Cartquilt.app
+```
+
+1. Copy the whole app from `.local/Cartquilt.app` to a folder outside the checkout and double-click it in Finder. The project picker opens without starting a server or asking for a port.
+2. Tab to **Browse**, open the folder chooser, then press Escape. Verify that focus returns to **Browse**. Choose **Create Threadvale in folder…** and select an empty writable parent. Check that the new `Threadvale` folder contains `project.json` and the PNGs. Choosing the same parent twice should leave the existing project intact.
+3. Open **Willow Bank**. Check its art in **Artwork** and its actor in **Sprites**. Resize the window from desktop width to a narrow column and back. At 410 points, the scene offers a wider-window message and a way back to the world map. Widen the window and verify that editing resumes with crisp artwork.
+4. In **Blockout**, paint a tile. Try ⌘R, ⌘⇧R, the window close button and ⌘Q. Press Escape or Return on each confirmation. The draft and Undo should still be available. Use ⌘S to save. Reload the scoped scene using the View menu, then quit with ⌘Q. Relaunch the same app and open Threadvale from **Recent projects**. Confirm the terrain in Willow Bank and in the saved manifest.
+5. In **Artwork**, choose **Import PNG artwork**. Choose an 8 × 8 PNG as a tilesheet and import it. Confirm its tile appears in the palette after reload. Under **Scene actions**, choose **Export to Tiled**, select a writable destination, and open the ZIP. It should contain `willow-bank.tmj` and the referenced artwork. Repeat with Cancel and verify no file is created.
+6. In a disposable project, paint a draft, then remove its scene from the manifest with a second editor. Click **Save blockout**. Under **Detached drafts**, choose **Download**, cancel the native save panel, then download again. Open the JSON and verify the scene ID and painted terrain. The detached draft stays available until you explicitly discard it.
+7. Use a writable copy of `examples/forest-path`. Open **Forest Entryway** and choose **Play**. Press a controller button to activate it. Try movement with the D-pad and stick and jump with the primary face button. Disconnect while moving, verify movement stops and keyboard input works, then reconnect and try the controls again. Record the controller model, connection type and macOS version.
+
+The app uses ad-hoc signing for local testing. Keep the browser release and MCP smoke checks in the root module. The macOS PR job builds the bundle and tests its desktop adapter.

@@ -1,7 +1,7 @@
 import { projectPath } from "../editor-route.js";
 import { useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { Plus } from "lucide-react";
-import { artworkImage, isArtworkReference } from "../artwork-model.js";
+import { artworkImage } from "../artwork-model.js";
 import { drawTileLayers } from "../artwork.js";
 import { drawBlockout } from "../blockout.js";
 import { connectionLabel, drawConnectionMarkers, sceneConnections } from "../connections.js";
@@ -68,9 +68,7 @@ export function SceneImage({
       img.alt = "";
       img.className = "world-sprite";
       img.dataset.actor = actor.id;
-      img.src = isArtworkReference("sprite", actor.sprite)
-        ? artworkImage("sprite", actor.sprite)
-        : projectPath(`assets/${actor.sprite}`);
+      img.src = artworkImage("sprite", actor.sprite);
       const w = scene.width * pixelsPerTile,
         h = scene.height * pixelsPerTile;
       Object.assign(img.style, {

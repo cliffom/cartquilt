@@ -148,6 +148,10 @@ Introduce unified operations, history and persistence across R2–R5, beginning 
 
 The proof-of-concept editor remained available until the R4 exit audit passed. Maintain Go, model, and browser checks for the supported workflows. Link implementing PRs and test evidence before marking milestones complete. Review actual browser interactions, keyboard workflows and visuals alongside tests.
 
+## macOS desktop prototype
+
+The Wails prototype packages the existing editor and Threadvale for Finder launch. On Apple silicon, the packaged window created a writable starter, saved Willow Bank terrain, reopened it from Recents, imported PNG artwork, and exported a Tiled ZIP. Native quit and reload share draft protection. Detached drafts can be recovered through a native JSON save panel. A tester reported that their 8BitDo controller worked perfectly during native playtesting. [Native acceptance procedure](docs/macos-prototype.md) · [Issue #44](https://github.com/cliffom/cartquilt/issues/44)
+
 ## Release acceptance
 
 Design and play a top-down river crossing and an original GBC platformer forest scene using placeholder geometry; compose final artwork from imported assets, verify identical collision and traversal, connect scenes, inspect hardware constraints and export to a developer-owned engine.

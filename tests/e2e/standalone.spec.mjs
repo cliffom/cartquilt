@@ -29,6 +29,8 @@ test("a copied executable serves the editor and edits its bundled starter", asyn
       await image.decode();
     }
   });
+  await page.getByRole("button", { name: "Sprites", exact: true }).click();
+  await page.locator(".scene-actor img").evaluate((image) => image.decode());
   await page.getByRole("button", { name: "Scene actions", exact: true }).click();
   await page.getByRole("button", { name: "Rename scene…", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Rename scene" });

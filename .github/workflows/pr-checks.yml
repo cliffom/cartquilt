@@ -55,3 +55,25 @@ jobs:
             .local/playwright-results/**/error-context.md
           include-hidden-files: true
           retention-days: 7
+
+  desktop:
+    name: Build and test macOS prototype
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: cmd/cartquilt/desktop/go.mod
+          cache-dependency-path: cmd/cartquilt/desktop/go.sum
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build:desktop
+      - run: go -C cmd/cartquilt/desktop vet -tags production,release ./...
+      - run: go -C cmd/cartquilt/desktop test -race -tags production,release ./...
+      - run: plutil -lint .local/Cartquilt.app/Contents/Info.plist
+      - run: codesign --verify --strict .local/Cartquilt.app
