@@ -30,6 +30,13 @@ security unlock-keychain -p "$password" "$keychain"
 printf '%s' "$MACOS_CERTIFICATE_P12_BASE64" | base64 -D > "$work/identity.p12"
 security import "$work/identity.p12" -k "$keychain" -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
 security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" >/dev/null
+# codesign uses the user search list to resolve the certificate chain. Keep
+# the runner's existing keychains available for Apple's intermediates.
+search_list=("$keychain")
+while IFS= read -r path; do
+  if [[ "$path" != "$keychain" ]]; then search_list+=("$path"); fi
+done < <(security list-keychains -d user | sed -E 's/^[[:space:]]*"//; s/"[[:space:]]*$//')
+security list-keychains -d user -s "${search_list[@]}"
 identity=$(security find-identity -v -p codesigning "$keychain" |
   awk -v team="($APPLE_TEAM_ID)\"" '/"Developer ID Application: / && $NF == team {print $2}')
 if ! [[ "$identity" =~ ^[[:xdigit:]]{40}$ ]]; then
@@ -37,7 +44,7 @@ if ! [[ "$identity" =~ ^[[:xdigit:]]{40}$ ]]; then
   exit 1
 fi
 
-codesign --force --sign "$identity" --keychain "$keychain" --options runtime --timestamp "$app"
+codesign --force --sign "$identity" --options runtime --timestamp "$app"
 codesign --verify --deep --strict "$app"
 ditto -c -k --keepParent "$app" "$work/submission.zip"
 auth=(--apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_SPECIFIC_PASSWORD")
