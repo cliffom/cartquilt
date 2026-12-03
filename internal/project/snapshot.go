@@ -1,6 +1,7 @@
 package project
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
@@ -85,23 +86,43 @@ func snapshotDecodeError(data []byte, err error) error {
 		return err
 	}
 	path := strings.ToLower(field.Field)
-	if !strings.HasSuffix(path, ".world.x") && !strings.HasSuffix(path, ".world.y") {
+	if !strings.HasPrefix(path, "scenes.") || (!strings.HasSuffix(path, ".world.x") && !strings.HasSuffix(path, ".world.y")) {
 		return err
 	}
-	var manifest struct {
-		Scenes []struct {
-			ID    string
-			World json.RawMessage
-		}
-	}
-	if json.Unmarshal(data, &manifest) == nil {
-		for _, scene := range manifest.Scenes {
-			if len(scene.World) > 0 && json.Unmarshal(scene.World, &Point{}) != nil {
-				return fmt.Errorf("scene %q: invalid World position: %w", scene.ID, err)
-			}
-		}
+	if id := sceneIDAtOffset(data, field.Offset); id != "" {
+		return fmt.Errorf("scene %q: invalid World position: %w", id, err)
 	}
 	return err
+}
+
+// The error is inside a scene's World position. Locate the enclosing scene
+// object in the original bytes, before duplicate JSON members are collapsed.
+func sceneIDAtOffset(data []byte, offset int64) string {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.UseNumber()
+	depth := 0
+	var sceneStart int64
+	for decoder.InputOffset() < offset {
+		token, err := decoder.Token()
+		if err != nil {
+			return ""
+		}
+		switch token {
+		case json.Delim('{'), json.Delim('['):
+			// A scene object is directly inside the manifest's scenes array.
+			if depth == 2 && token == json.Delim('{') {
+				sceneStart = decoder.InputOffset() - 1
+			}
+			depth++
+		case json.Delim('}'), json.Delim(']'):
+			depth--
+		}
+	}
+	var scene struct{ ID string }
+	if sceneStart == 0 || json.NewDecoder(bytes.NewReader(data[sceneStart:])).Decode(&scene) != nil {
+		return ""
+	}
+	return scene.ID
 }
 
 func decodeSnapshot(data []byte) (Snapshot, error) {

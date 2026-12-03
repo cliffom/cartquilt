@@ -1,6 +1,7 @@
 package project
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -160,6 +161,28 @@ func TestOpenIdentifiesSceneWithInvalidWorldPosition(t *testing.T) {
 				t.Errorf("open with %s=%s: got %v", axis, value, err)
 			}
 		}
+	}
+
+	// A later spelling of "world" or "scenes" can hide the bad value on a
+	// second decode. The original overflow still belongs to Harbor.
+	const harbor = `{"World":{"x":9223372036854775808},"world":{"x":0},"id":"harbor","name":"Harbor","width":1,"height":1,"actors":[]}`
+	const loft = `{"id":"loft","name":"Loft","width":1,"height":1,"actors":[],"world":{"y":9223372036854775808}}`
+	for name, fields := range map[string]string{
+		"overwritten world":     `"scenes":[` + harbor + `]`,
+		"another invalid scene": `"scenes":[` + harbor + `,` + loft + `]`,
+		"overwritten scenes":    `"Scenes":[` + harbor + `],"scenes":[` + loft + `]`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			data := `{"version":1,"id":"world","name":"World",` + fields + `}`
+			if err := os.WriteFile(path, []byte(data), privateFileMode); err != nil {
+				t.Fatal(err)
+			}
+			_, err := Open(OpenInput{Path: path})
+			var field *json.UnmarshalTypeError
+			if !errors.As(err, &field) || !strings.Contains(err.Error(), `scene "harbor": invalid World position`) {
+				t.Fatalf("expected Harbor's original coordinate error, got %v", err)
+			}
+		})
 	}
 }
 
