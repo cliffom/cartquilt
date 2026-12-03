@@ -228,7 +228,18 @@ func ImportArtwork(path string, input ImportArtworkInput) (Snapshot, error) {
 		if err := writeArtworkBlobs(path, blobs); err != nil {
 			return "", err
 		}
-		fields["artworkImports"], err = json.Marshal(imports)
+		// Keep existing packs opaque so producer-specific fields survive the append.
+		var entries []json.RawMessage
+		if raw := fields["artworkImports"]; raw != nil {
+			if err := json.Unmarshal(raw, &entries); err != nil {
+				return "", err
+			}
+		}
+		entry, err := json.Marshal(pack)
+		if err != nil {
+			return "", err
+		}
+		fields["artworkImports"], err = json.Marshal(append(entries, entry))
 		return "", err
 	})
 	return result.Snapshot, err
