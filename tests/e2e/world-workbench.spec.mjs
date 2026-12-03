@@ -2501,6 +2501,44 @@ test("inspects one-way platforms from the draft through undo, redo, and reopenin
   ).toBe(true);
 });
 
+test("browser Browse preserves the field on cancel and selects a parent for Create", async ({
+  page,
+  workspace,
+}) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, "platform", { value: "MacIntel" }),
+  );
+  const picker = "/api/project-folder-picker";
+  let selected = "";
+  await page.route(`**${picker}`, (route) => {
+    expect(route.request().method()).toBe("POST");
+    return selected ? route.fulfill({ json: { path: selected } }) : route.fulfill({ status: 204 });
+  });
+  await page.goto(workspace.origin);
+  const browse = page.getByRole("button", { name: "Browse", exact: true });
+  const choose = async (folder) => {
+    selected = folder;
+    const response = page.waitForResponse((r) => new URL(r.url()).pathname === picker);
+    await browse.press("Enter");
+    await response;
+    await expect(browse).toBeFocused();
+  };
+  const open = page.getByLabel("Project folder or JSON file");
+  await open.fill("/typed-path");
+  await choose("");
+  await expect(open).toHaveValue("/typed-path");
+  await choose("/Projects");
+  await expect(open).toHaveValue("/Projects");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Create new project" }).click();
+  await page.getByLabel("Project name").fill("Willow Landing");
+  await choose("/Projects");
+  const destination = page.getByLabel("New project folder");
+  await expect(destination).toHaveValue("/Projects/Willow Landing");
+  await choose("");
+  await expect(destination).toHaveValue("/Projects/Willow Landing");
+});
+
 test("creates a saved project and first scene from the workbench", async ({ page, workspace }) => {
   await page.goto(`${workspace.origin}/`);
   await page.getByRole("button", { name: "Create new project" }).click();

@@ -1,4 +1,4 @@
-import { editorWrite } from "./desktop.js";
+import { createDesktopStarter, editorWrite, inDesktop, pickDesktopFolder } from "./desktop.js";
 import { decode } from "./model.js";
 const recentProjectsKey = "cartquilt.recentProjects";
 const recentProjectLimit = 8;
@@ -36,10 +36,24 @@ export async function accessProject(path: string, name?: string, signal?: AbortS
   return openedProject(response);
 }
 
-export async function createDesktopStarter(signal: AbortSignal) {
-  const response = await editorWrite("/desktop/starter", { method: "POST", signal });
-  if (response.status === 204) return;
-  return openedProject(response);
+export async function pickProjectFolder(signal: AbortSignal): Promise<string> {
+  if (inDesktop()) return pickDesktopFolder(signal);
+  const response = await editorWrite("/api/project-folder-picker", {
+    signal,
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: "{}",
+  });
+  if (!response.ok) throw Error((await response.text()).trim());
+  if (response.status === 204) return "";
+  const { path }: { path: string } = await response.json();
+  return path;
+}
+
+export async function startThreadvaleProject(signal: AbortSignal) {
+  const opened = await createDesktopStarter(signal);
+  if (!opened || signal.aborted) return;
+  return projectDestination(opened.url, opened.name, opened.path);
 }
 
 async function openedProject(response: Response) {
@@ -49,10 +63,14 @@ async function openedProject(response: Response) {
     throw Error("Cartquilt did not return a project URL. Choose Open project to try again.");
   const saved = await response.json();
   const { project } = decode(saved);
-  if (typeof saved.path === "string" && saved.path) {
-    const entry = { name: project.name, path: saved.path };
+  return projectDestination(url, project.name, saved.path);
+}
+
+function projectDestination(url: string, name: string, path: unknown) {
+  if (typeof path === "string" && path) {
+    const entry = { name, path };
     const recent = [entry, ...recentProjects().filter((item) => item.path !== entry.path)];
     saveRecentProjects(recent);
   }
-  return { url, name: project.name };
+  return { url, name };
 }

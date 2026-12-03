@@ -1,9 +1,10 @@
-import { inDesktop, editorWrite } from "../desktop.js";
+import { inDesktop } from "../desktop.js";
 import { useLayoutEffect, useRef, useState, type FormEvent, type Ref } from "react";
 import type { Workspace } from "../model.js";
 import {
   accessProject,
-  createDesktopStarter,
+  startThreadvaleProject,
+  pickProjectFolder,
   recentProjects,
   saveRecentProjects,
 } from "../project-access.js";
@@ -163,15 +164,8 @@ export function ProjectPicker({
     const controller = new AbortController();
     request.current = controller;
     try {
-      const response = await editorWrite("/api/project-folder-picker", {
-        signal: controller.signal,
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: "{}",
-      });
-      if (!response.ok) throw Error((await response.text()).trim());
-      if (response.status !== 204) {
-        const { path: folder }: { path: string } = await response.json();
+      const folder = await pickProjectFolder(controller.signal);
+      if (folder && !controller.signal.aborted) {
         if (create) setParent(folder);
         setPath(create ? projectPath(folder, name) : folder);
       }
@@ -188,7 +182,7 @@ export function ProjectPicker({
     const controller = new AbortController();
     request.current = controller;
     try {
-      const project = await createDesktopStarter(controller.signal);
+      const project = await startThreadvaleProject(controller.signal);
       if (controller.signal.aborted) return;
       if (project) setDestination(project);
       else setBusy(false);

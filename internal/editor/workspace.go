@@ -42,6 +42,8 @@ type sessionProject struct {
 
 type Workspace struct {
 	handler  http.Handler
+	web      fs.FS
+	files    http.Handler
 	projects sync.Map
 }
 
@@ -58,30 +60,35 @@ func (ws *Workspace) OpenProjectPath(slug string) (string, bool) {
 	return entry.(sessionProject).path, true
 }
 
+// RegisterProject returns the session URL for a project opened by the ordinary loader.
+func (ws *Workspace) RegisterProject(saved project.Saved) string {
+	path := saved.Path
+	if resolved, err := filepath.EvalSymlinks(filepath.Dir(path)); err == nil {
+		path = filepath.Join(resolved, filepath.Base(path))
+	}
+	entry := sessionProject{path: path, handler: projectRoutes(path, ws.files, ws.web)}
+	base := projectSlug(saved.Project.Name)
+	slug := base
+	for suffix := 2; ; suffix++ {
+		previous, exists := ws.projects.LoadOrStore(slug, entry)
+		if !exists {
+			break
+		}
+		if previous.(sessionProject).path == path {
+			ws.projects.Store(slug, entry)
+			break
+		}
+		slug = base + "-" + strconv.Itoa(suffix)
+	}
+	return "/projects/" + slug + "/"
+}
+
 func New(initial *project.Saved, web fs.FS) *Workspace {
 	editorFiles := http.FileServerFS(web)
 	mux := http.NewServeMux()
-	ws := &Workspace{handler: mux}
+	ws := &Workspace{handler: mux, web: web, files: editorFiles}
 	serveProject := func(w http.ResponseWriter, saved project.Saved, status int) {
-		path := saved.Path
-		if resolved, err := filepath.EvalSymlinks(filepath.Dir(path)); err == nil {
-			path = filepath.Join(resolved, filepath.Base(path))
-		}
-		entry := sessionProject{path: path, handler: projectRoutes(path, editorFiles, web)}
-		base := projectSlug(saved.Project.Name)
-		slug := base
-		for suffix := 2; ; suffix++ {
-			previous, exists := ws.projects.LoadOrStore(slug, entry)
-			if !exists {
-				break
-			}
-			if previous.(sessionProject).path == path {
-				ws.projects.Store(slug, entry)
-				break
-			}
-			slug = base + "-" + strconv.Itoa(suffix)
-		}
-		w.Header().Set("Location", "/projects/"+slug+"/")
+		w.Header().Set("Location", ws.RegisterProject(saved))
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
 		w.WriteHeader(status)

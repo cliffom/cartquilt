@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -76,21 +77,34 @@ func TestGuardedWindowActions(t *testing.T) {
 }
 
 func TestProjectCreationBlocksWindowActions(t *testing.T) {
-	for _, path := range []string{"/api/projects", "/desktop/starter"} {
-		t.Run(path, func(t *testing.T) {
+	for _, operation := range []string{"blank", "starter"} {
+		t.Run(operation, func(t *testing.T) {
 			entered, release := make(chan struct{}), make(chan struct{})
 			block := func() { close(entered); <-release }
 			inner := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { block(); w.WriteHeader(201) })
 			g := &leaveGuard{}
-			h := desktopHandler(inner, &desktopDialogs{folder: func() (string, error) { block(); return "", nil }}, g)
-			send := func() int {
-				r := httptest.NewRequest("POST", "http://localhost"+path, nil)
+			dialogs := &desktopDialogs{folder: func() (string, error) { block(); return "", nil }}
+			h := desktopHandler(inner, dialogs, g)
+			service := ProjectDialogService{dialogs: dialogs, guard: g}
+			send := func() error {
+				if operation == "starter" {
+					_, err := service.CreateStarter(t.Context())
+					return err
+				}
+				r := httptest.NewRequest("POST", "http://localhost/api/projects", nil)
 				r.Header.Set("X-Cartquilt-Desktop", "1")
 				w := httptest.NewRecorder()
 				h.ServeHTTP(w, r)
-				return w.Code
+				switch w.Code {
+				case 201:
+					return nil
+				case 409:
+					return errWindowAction
+				default:
+					return fmt.Errorf("creation returned %d", w.Code)
+				}
 			}
-			done := make(chan int, 1)
+			done := make(chan error, 1)
 			go func() { done <- send() }()
 			select {
 			case <-entered:
@@ -103,8 +117,8 @@ func TestProjectCreationBlocksWindowActions(t *testing.T) {
 				}
 			}
 			close(release)
-			if code := <-done; code != 201 && code != 204 {
-				t.Fatalf("creation returned %d", code)
+			if err := <-done; err != nil {
+				t.Fatal(err)
 			}
 			// A quit that wins the race must also exclude later create requests.
 			perform := make(chan leaveAction, 1)
@@ -123,8 +137,8 @@ func TestProjectCreationBlocksWindowActions(t *testing.T) {
 			case <-time.After(time.Second):
 				t.Fatal("quit still blocked after creation")
 			}
-			if code := send(); code != 409 {
-				t.Fatalf("creation during quit returned %d", code)
+			if err := send(); !errors.Is(err, errWindowAction) {
+				t.Fatalf("creation during quit: %v", err)
 			}
 		})
 	}
@@ -146,7 +160,9 @@ func TestProjectCreationDuringPendingReload(t *testing.T) {
 				pickerCalls++
 				return parent, nil
 			}}
-			handler := desktopHandler(editor.New(nil, fstest.MapFS{}), dialogs, guard)
+			workspace := editor.New(nil, fstest.MapFS{})
+			handler := desktopHandler(workspace, dialogs, guard)
+			service := ProjectDialogService{workspace: workspace, dialogs: dialogs, guard: guard}
 			post := func(path, body string, want int) {
 				t.Helper()
 				r := httptest.NewRequest("POST", "http://localhost"+path, strings.NewReader(body))
@@ -170,7 +186,9 @@ func TestProjectCreationDuringPendingReload(t *testing.T) {
 			firstReload := settled
 			body := fmt.Sprintf(`{"name":"River","path":%q}`, filepath.Join(parent, "River"))
 			post("/api/projects", body, 409)
-			post("/desktop/starter", "", 409)
+			if _, err := service.CreateStarter(t.Context()); !errors.Is(err, errWindowAction) {
+				t.Fatalf("starter during reload: %v", err)
+			}
 			if entries, err := os.ReadDir(parent); err != nil || len(entries) != 0 || pickerCalls != 0 {
 				t.Fatalf("creation started while reload was pending: entries=%v picker calls=%d error=%v", entries, pickerCalls, err)
 			}
@@ -181,7 +199,9 @@ func TestProjectCreationDuringPendingReload(t *testing.T) {
 			post("/api/projects", body, 409)
 			settled()
 			post("/api/projects", body, 201)
-			post("/desktop/starter", "", 200)
+			if _, err := service.CreateStarter(t.Context()); err != nil {
+				t.Fatal(err)
+			}
 			if pickerCalls != 1 {
 				t.Fatalf("starter opened %d folder pickers, want 1", pickerCalls)
 			}
