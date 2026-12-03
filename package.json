@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "tsc --noEmit && vite build web --config web/vite.config.mjs",
-    "build:desktop": "npm run build && sh scripts/build-macos.sh",
+    "build:desktop": "sh scripts/build-macos.sh",
     "build:release": "npm run build && go build -tags release ./cmd/cartquilt",
     "start": "npm run build && go run ./cmd/cartquilt",
     "dev": "node scripts/dev.mjs",
@@ -23,6 +23,7 @@
     "@playwright/test": "1.64.1",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "@wailsio/runtime": "3.1.0",
     "fflate": "0.8.3",
     "typescript": "5.9.3",
     "vite": "8.4.0"

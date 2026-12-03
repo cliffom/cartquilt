@@ -82,7 +82,7 @@ func TestProjectCreationBlocksWindowActions(t *testing.T) {
 			block := func() { close(entered); <-release }
 			inner := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { block(); w.WriteHeader(201) })
 			g := &leaveGuard{}
-			h := desktopHandler(inner, desktopDialogs{folder: func() (string, error) { block(); return "", nil }}, g)
+			h := desktopHandler(inner, &desktopDialogs{folder: func() (string, error) { block(); return "", nil }}, g)
 			send := func() int {
 				r := httptest.NewRequest("POST", "http://localhost"+path, nil)
 				r.Header.Set("X-Cartquilt-Desktop", "1")
@@ -142,7 +142,7 @@ func TestProjectCreationDuringPendingReload(t *testing.T) {
 				}
 				settled = done // WebKit returns before it commits or cancels the navigation.
 			}}
-			dialogs := desktopDialogs{folder: func() (string, error) {
+			dialogs := &desktopDialogs{folder: func() (string, error) {
 				pickerCalls++
 				return parent, nil
 			}}

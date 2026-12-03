@@ -35,29 +35,48 @@ func projectSlug(name string) string {
 	return slug
 }
 
-func New(initial *project.Saved, web fs.FS) http.Handler {
+type sessionProject struct {
+	path    string
+	handler http.Handler
+}
+
+type Workspace struct {
+	handler  http.Handler
+	projects sync.Map
+}
+
+func (ws *Workspace) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	ws.handler.ServeHTTP(w, r)
+}
+
+// OpenProjectPath resolves only slugs registered in this editor session.
+func (ws *Workspace) OpenProjectPath(slug string) (string, bool) {
+	entry, ok := ws.projects.Load(slug)
+	if !ok {
+		return "", false
+	}
+	return entry.(sessionProject).path, true
+}
+
+func New(initial *project.Saved, web fs.FS) *Workspace {
 	editorFiles := http.FileServerFS(web)
 	mux := http.NewServeMux()
-	type sessionProject struct {
-		path    string
-		handler http.Handler
-	}
-	var projects sync.Map
+	ws := &Workspace{handler: mux}
 	serveProject := func(w http.ResponseWriter, saved project.Saved, status int) {
 		path := saved.Path
 		if resolved, err := filepath.EvalSymlinks(filepath.Dir(path)); err == nil {
 			path = filepath.Join(resolved, filepath.Base(path))
 		}
-		entry := sessionProject{path: path, handler: projectRoutes(saved.Path, editorFiles, web)}
+		entry := sessionProject{path: path, handler: projectRoutes(path, editorFiles, web)}
 		base := projectSlug(saved.Project.Name)
 		slug := base
 		for suffix := 2; ; suffix++ {
-			previous, exists := projects.LoadOrStore(slug, entry)
+			previous, exists := ws.projects.LoadOrStore(slug, entry)
 			if !exists {
 				break
 			}
 			if previous.(sessionProject).path == path {
-				projects.Store(slug, entry)
+				ws.projects.Store(slug, entry)
 				break
 			}
 			slug = base + "-" + strconv.Itoa(suffix)
@@ -70,7 +89,7 @@ func New(initial *project.Saved, web fs.FS) http.Handler {
 	}
 	serveOpenedProject := func(w http.ResponseWriter, r *http.Request) {
 		slug := r.PathValue("slug")
-		handler, ok := projects.Load(slug)
+		handler, ok := ws.projects.Load(slug)
 		if !ok {
 			if r.URL.Path == "/projects/"+slug+"/" {
 				http.StripPrefix("/projects/"+slug, editorFiles).ServeHTTP(w, r)
@@ -155,7 +174,7 @@ func New(initial *project.Saved, web fs.FS) http.Handler {
 	} else {
 		mux.Handle("/", projectRoutes(initial.Path, editorFiles, web))
 	}
-	return mux
+	return ws
 }
 
 func decodeLocalRequest(w http.ResponseWriter, r *http.Request, input any) bool {

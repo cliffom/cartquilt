@@ -1,3 +1,7 @@
+import { projectRoot } from "./editor-route.js";
+import type { SceneExportFormat } from "./scene-export.js";
+import { ExportOutcome } from "./desktop-bindings/cartquilt/cmd/cartquilt/desktop/models.js";
+
 export function inDesktop() {
   return typeof location !== "undefined" && location.origin === "wails://localhost";
 }
@@ -8,4 +12,23 @@ export function editorWrite(path: string, options: RequestInit) {
   const headers = new Headers(options.headers);
   headers.set("X-Cartquilt-Desktop", "1");
   return fetch(path, { ...options, headers, mode: "same-origin" });
+}
+
+export async function exportDesktopScene(sceneID: string, format: SceneExportFormat) {
+  const { ExportScene } = await import(
+    "./desktop-bindings/cartquilt/cmd/cartquilt/desktop/sceneexportservice.js"
+  );
+  const slug = projectRoot(location.pathname).split("/")[2];
+  if (!slug) throw Error("Open a project to export its scene.");
+  const outcome = await ExportScene(slug, sceneID, format);
+  switch (outcome) {
+    case ExportOutcome.ExportSaved:
+      return true;
+    case ExportOutcome.ExportCancelled:
+      return false;
+    case ExportOutcome.$zero:
+      throw Error("Native export returned an empty outcome.");
+    default:
+      throw Error(`Unexpected native export outcome: ${outcome satisfies never}`);
+  }
 }

@@ -23,6 +23,8 @@ export default defineConfig({
     // The Go editor already uses /assets for project artwork.
     assetsDir: "bundles",
     rolldownOptions: {
+      // The native WebView serves the runtime imported by lazy-loaded Wails bindings.
+      external: ["/wails/runtime.js"],
       onwarn(warning, warn) {
         // The whole editor runs in the browser, including Lucide's client components.
         if (

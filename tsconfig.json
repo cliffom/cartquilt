@@ -6,6 +6,9 @@
     "target": "ES2022",
     "module": "ES2022",
     "moduleResolution": "Bundler",
+    "paths": {
+      "/wails/runtime.js": ["./node_modules/@wailsio/runtime"]
+    },
     "lib": [
       "ES2022",
       "DOM",

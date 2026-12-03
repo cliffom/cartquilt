@@ -1,7 +1,6 @@
 package main
 
 import (
-	"archive/zip"
 	"bytes"
 	"encoding/json"
 	"fmt"
@@ -39,7 +38,7 @@ func TestDesktopBoundary(t *testing.T) {
 					t.Fatal("unexpected editor origin")
 				}
 			})
-			h := desktopHandler(inner, desktopDialogs{}, &leaveGuard{})
+			h := desktopHandler(inner, &desktopDialogs{}, &leaveGuard{})
 			r := httptest.NewRequest(test.method, "http://"+test.host+"/api/project", nil)
 			r.Header.Set("Origin", test.origin)
 			r.Header.Set("X-Cartquilt-Desktop", test.marker)
@@ -54,15 +53,9 @@ func TestDesktopBoundary(t *testing.T) {
 
 func TestDesktopFileWorkflow(t *testing.T) {
 	dir := t.TempDir()
-	var folder, output string
-	dialogs := desktopDialogs{
+	var folder string
+	dialogs := &desktopDialogs{
 		folder: func() (string, error) { return folder, nil },
-		save: func(filename string) (string, error) {
-			if filename != "willow-bank-tiled.zip" {
-				t.Fatalf("save dialog name %q", filename)
-			}
-			return output, nil
-		},
 	}
 	files := fstest.MapFS{"index.html": &fstest.MapFile{Data: []byte("editor")}}
 	h := desktopHandler(editor.New(nil, files), dialogs, &leaveGuard{})
@@ -108,23 +101,6 @@ func TestDesktopFileWorkflow(t *testing.T) {
 	if stale.Header().Get("Cartquilt-Conflict") != "stale-revision" {
 		t.Fatal("missing revision conflict")
 	}
-	request("POST", scene+"tiled/save", "", 204) // Cancel the native save panel.
-	output = filepath.Join(dir, "scene.zip")
-	request("POST", scene+"tiled/save", "", 204)
-	archive, err := zip.OpenReader(output)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer archive.Close()
-	tilemap, err := archive.Open("willow-bank.tmj")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer tilemap.Close()
-	contents, err := io.ReadAll(tilemap)
-	if err != nil || !json.Valid(contents) {
-		t.Fatal("invalid Tiled map")
-	}
 	// A new process has to reopen the stored path before using the scoped API.
 	h = desktopHandler(editor.New(nil, files), dialogs, &leaveGuard{})
 	request("GET", base+"api/project", "", 404)
@@ -145,7 +121,7 @@ func TestDetachedDraftSave(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, name)
 	selectedPath := ""
-	h := desktopHandler(http.NotFoundHandler(), desktopDialogs{save: func(filename string) (string, error) {
+	h := desktopHandler(http.NotFoundHandler(), &desktopDialogs{save: func(filename string) (string, error) {
 		if filename != name {
 			t.Fatalf("unexpected filename %q", filename)
 		}

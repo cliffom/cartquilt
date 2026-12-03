@@ -6,7 +6,8 @@
       "web/src/**/*.tsx",
       "web/vite.config.mjs",
       "tests/**/*.mjs",
-      "scripts/**/*.mjs"
+      "scripts/**/*.mjs",
+      "!!web/src/desktop-bindings"
     ]
   },
   "formatter": {

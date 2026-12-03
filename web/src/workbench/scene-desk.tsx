@@ -613,8 +613,7 @@ export function SceneDesk({
     setExporting(format);
     setExportError("");
     try {
-      await downloadScene(sceneId, format);
-      return true;
+      return await downloadScene(sceneId, format);
     } catch (err) {
       setExportError(
         `Could not export to ${sceneExportFormats[format]}. ${(err as Error).message}`,
