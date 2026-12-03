@@ -144,6 +144,7 @@ export function WorldWorkbench() {
     focus: HTMLElement | null;
   }>();
   const draftHeading = useRef<HTMLHeadingElement>(null);
+  const [draftFocus, setDraftFocus] = useState<"detached" | "discarded">();
   const mapArea = useRef<HTMLDivElement>(null);
   const inspectorHeading = useRef<HTMLHeadingElement>(null);
   const guidedEntrance = useRef<HTMLButtonElement>(null);
@@ -277,11 +278,7 @@ export function WorldWorkbench() {
   function discardDraft(id: number) {
     w?.detachedBlockouts.delete(id);
     changed();
-    requestAnimationFrame(() => {
-      const focus =
-        draftHeading.current ?? sceneHeading.current ?? mapArea.current?.querySelector("h2");
-      focus?.focus({ preventScroll: true });
-    });
+    setDraftFocus("discarded");
   }
   function edit(t: EditTarget, trigger?: HTMLElement) {
     if (busy) return;
@@ -367,8 +364,7 @@ export function WorldWorkbench() {
     w.refreshSceneSnapshot(next);
     if (actorDocument && w.documents.get(actorDocument.scene.id) !== actorDocument) {
       close();
-      if (actorDocument.hasUnresolvedEdits)
-        requestAnimationFrame(() => draftHeading.current?.focus());
+      if (actorDocument.hasUnresolvedEdits) setDraftFocus("detached");
     }
     changed();
   }
@@ -468,6 +464,15 @@ export function WorldWorkbench() {
       preventScroll: true,
     });
   }, [editingAvailable, inScene, suspended]);
+  // The recovery heading can move between desks while the saving sidebar is still inert.
+  useLayoutEffect(() => {
+    if (!draftFocus || busy || target) return;
+    const heading = inScene && !editingAvailable ? sceneHeading.current : draftHeading.current;
+    (heading ?? sceneHeading.current ?? mapArea.current?.querySelector("h2"))?.focus({
+      preventScroll: draftFocus === "discarded",
+    });
+    setDraftFocus(undefined);
+  }, [busy, draftFocus, editingAvailable, inScene, target]);
   const destinations = scenes.filter((other) => other.id !== scene?.id);
   const exitAvailable = destinations.some((other) => other.entrances.length);
   const connectionSource =
@@ -633,7 +638,7 @@ export function WorldWorkbench() {
                   }
                   onDraftDetached={() => {
                     changed();
-                    requestAnimationFrame(() => draftHeading.current?.focus());
+                    setDraftFocus("detached");
                   }}
                 />
               )}
