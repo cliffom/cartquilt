@@ -2,7 +2,9 @@
 
 ## Configure the release environment
 
-In [Cartquilt’s repository settings](https://github.com/cliffom/cartquilt/settings/environments), create the environment `macos-release`. Under **Deployment branches and tags**, choose **Selected branches and tags**. Keep the **Tag** rule for `v*.*.*-preview.*` and add an exact **Tag** rule for the final version being published, starting with `v0.1.0`. Configure the final rule before pushing the tag. Limit creation of matching tags to release maintainers using a [tag ruleset](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository).
+In the `macos-release` environment, choose **Selected branches and tags**. Add a deployment rule with ref type **Tag** and pattern `v[0-9]*.[0-9]*.[0-9]*`. This one rule covers finals such as `v0.1.0` and previews such as `v12.10.3-preview.4`. Configure it once for all versions. [Repository environments](https://github.com/cliffom/cartquilt/settings/environments)
+
+Environment rules use Ruby glob syntax. Each `[0-9]` requires a digit, but each `*` can also match letters or punctuation. For example, the environment rule also matches `v1.2.3-rc.1`. The release workflow filters and build script enforce the two supported tag formats. Limit creation of matching tags to release maintainers with a tag ruleset. [GitHub environment pattern syntax](https://docs.github.com/en/rest/deployments/branch-policies#create-a-deployment-branch-policy) · [Release workflow](../.github/workflows/macos-preview.yml) · [Tag rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository)
 
 Add these five entries under **Environment secrets**. The workflow uses an Apple Developer Program team and a Developer ID Application signing identity whose private key can be exported.
 
