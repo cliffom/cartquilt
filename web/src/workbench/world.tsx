@@ -134,7 +134,7 @@ export function WorldWorkbench() {
   const hasDraft =
     w &&
     (w.detachedBlockouts.size > 0 ||
-      [...w.documents.values()].some((doc) => doc.hasSceneDraft || doc.hasPendingActorWrite));
+      [...w.documents.values()].some((doc) => doc.hasUnresolvedEdits));
   const sceneHeading = useRef<HTMLHeadingElement>(null);
   const activeStroke = useRef(false);
   const workbench = useRef<HTMLDivElement>(null);
@@ -362,7 +362,13 @@ export function WorldWorkbench() {
   }
   function refresh(next: Workspace) {
     if (!w) return;
+    const actorDocument = target?.kind === "artwork" ? w.documents.get(target.sceneId) : undefined;
     w.refreshSceneSnapshot(next.snapshot);
+    if (actorDocument && w.documents.get(actorDocument.scene.id) !== actorDocument) {
+      close();
+      if (actorDocument.hasUnresolvedEdits)
+        requestAnimationFrame(() => draftHeading.current?.focus());
+    }
     changed();
   }
   async function moveScene(id: string, point: Point) {
@@ -976,6 +982,13 @@ export function WorldWorkbench() {
   );
 }
 
+const actorWriteLabels = {
+  "edit-actor": "actor geometry",
+  "remove-actor": "actor removal",
+  "place-sprite": "sprite placement",
+  "restore-actor": "actor restoration",
+};
+
 function DetachedBlockouts({
   workspace,
   discard,
@@ -1000,6 +1013,7 @@ function DetachedBlockouts({
       blockout,
       tileLayers: scene.tileLayers,
       stagedSprite: doc.stagedSprite,
+      unconfirmedActorWrites: doc.unconfirmedActorWrites,
       unconfirmedBlockout: pendingLayers.blockout?.value,
       unconfirmedArtwork: pendingLayers.tileLayers?.value,
     };
@@ -1026,7 +1040,9 @@ function DetachedBlockouts({
     setTimeout(() => URL.revokeObjectURL(url), 30_000);
   }
   const draftKind = (doc: SceneDocument) =>
-    doc.hasLayerChanges("tileLayers") || doc.stagedSprite ? "scene" : "blockout";
+    doc.hasLayerChanges("tileLayers") || doc.stagedSprite || doc.pendingActorHistory.size
+      ? "scene"
+      : "blockout";
   const anyArtwork = [...workspace.detachedBlockouts.values()].some(
     (doc) => draftKind(doc) === "scene",
   );
@@ -1044,6 +1060,12 @@ function DetachedBlockouts({
       {[...workspace.detachedBlockouts].map(([id, document]) => (
         <div key={id}>
           <strong>{document.scene.name}</strong>
+          {document.unconfirmedActorWrites.map((write) => (
+            <details key={write.historyWriteId}>
+              <summary>Unconfirmed {actorWriteLabels[write.edit.op]}</summary>
+              <pre>{JSON.stringify(write, null, 2)}</pre>
+            </details>
+          ))}
           <div className="world-actions">
             <button
               type="button"

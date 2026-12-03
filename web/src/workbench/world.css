@@ -102,6 +102,7 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 .blockout-override { position: absolute; border: 1px solid #63dac5; background: #63dac560; }
 .blockout-override[data-override="blocked"] { border-color: #ff9169; background: #ff916960; }
 .detached-blockouts { margin-block: 12px; }
+.detached-blockouts pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .detached-blockouts p { color: var(--muted); }
 .detached-blockouts .world-actions { margin-block: 4px 8px; }
 

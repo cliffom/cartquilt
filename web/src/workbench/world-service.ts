@@ -152,9 +152,9 @@ export async function importSceneArtwork(w: Workspace, request: ArtworkImportReq
 export async function reviewLatestScene(w: Workspace, sceneId: string) {
   const latest = await loadWorld();
   if (!latest) throw Error("The open project is unavailable.");
-  if (!w.compatibleSceneIn(latest.snapshot, sceneId))
-    throw Error("This scene was removed or resized on disk.");
+  const scene = w.compatibleSceneIn(latest.snapshot, sceneId);
   w.refreshSceneSnapshot(latest.snapshot);
+  return scene;
 }
 
 async function writeWorldEdit(path: string, body: object, method = "POST") {

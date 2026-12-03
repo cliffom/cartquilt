@@ -527,7 +527,11 @@ export function SceneDesk({
     inFlight.current = true;
     setSaving(true);
     try {
-      await reviewLatestScene(workspace, sceneId);
+      const savedScene = await reviewLatestScene(workspace, sceneId);
+      if (!savedScene && doc.hasUnresolvedEdits) {
+        onDraftDetached();
+        return;
+      }
       setReviewActorSave(false);
       setError("");
       changed();

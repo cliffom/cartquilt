@@ -5914,6 +5914,58 @@ async function dropGeometryResponse(page, actions, commit = true) {
   return () => submission;
 }
 
+for (const replacement of ["delete", "resize"]) {
+  test(`recovers an unconfirmed footprint after an external scene ${replacement}`, async ({
+    page,
+    workspace,
+  }) => {
+    await page.setViewportSize(
+      replacement === "resize" ? { width: 1024, height: 768 } : { width: 1440, height: 900 },
+    );
+    const { original, dialog, actions } = await openFootprintEditor(page, workspace);
+    const lost = await dropGeometryResponse(page, actions);
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(dialog.getByRole("alert")).toContainText("Failed to fetch");
+    const path = join(workspace.folder, "threadvale", "project.json");
+    const project = JSON.parse(await readFile(path, "utf8"));
+    if (replacement === "delete") project.scenes.shift();
+    else project.scenes[0].width++;
+    await writeFile(path, JSON.stringify(project));
+    const saved = await snapshot(page);
+    await dialog.getByRole("button", { name: "Review latest" }).click();
+    await expect(dialog).toBeHidden();
+    const drafts = page.getByRole("region", { name: "Detached scene drafts" });
+    await expect(drafts.getByRole("heading", { name: "Detached drafts" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(drafts.locator("summary")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(drafts.locator("pre")).toContainText("courier");
+    const download = page.waitForEvent("download");
+    await drafts.getByRole("button", { name: "Download Willow Bank scene draft" }).click();
+    const data = JSON.parse(await readFile(await (await download).path(), "utf8"));
+    expect(data).toMatchObject({
+      sceneId: original.id,
+      width: original.width,
+      unconfirmedActorWrites: [
+        {
+          historyWriteId: lost().artwork.historyWriteId,
+          baseRevision: lost().baseRevision,
+          edit: { op: "edit-actor", actorId: original.actors[0].id, footprint: { width: 5 } },
+        },
+      ],
+    });
+    await drafts.getByRole("button", { name: "Discard Willow Bank scene draft" }).click();
+    await page.keyboard.press("Escape");
+    await expect(
+      drafts.getByRole("button", { name: "Discard Willow Bank scene draft" }),
+    ).toBeFocused();
+    await page.keyboard.press("Enter");
+    await confirmAction(page, "Discard draft");
+    await expect(drafts).toHaveCount(0);
+    expect(await snapshot(page)).toEqual(saved);
+  });
+}
+
 test("recovers an initial footprint Save and records one Undo after a lost response", async ({
   page,
   workspace,

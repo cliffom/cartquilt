@@ -338,7 +338,7 @@ export class SceneDocument {
   private restoringBlockout = false;
   stagedSprite?: { spriteId: string; point: Point; actorId: string };
   pendingLayers: Partial<Record<SceneLayer, LayerSubmission>> = {};
-  pendingActorHistory = new WeakMap<ActorHistoryEdit | ActorGeometryEdit, ActorHistoryWrite>();
+  pendingActorHistory = new Map<ActorHistoryEdit | ActorGeometryEdit, ActorHistoryWrite>();
   pendingActorRemovals = new Map<string, Extract<ActorHistoryEdit, { op: "remove-actor" }>>();
   pendingActorGeometry = new Map<string, ActorGeometryEdit>();
   confirmedActorGeometryWrites = new Set<string>();
@@ -594,28 +594,21 @@ export class SceneDocument {
   hasLayerChanges(layer: SceneLayer) {
     return this.layerDirty(layer) || !!this.pendingLayers[layer];
   }
-  get hasPendingActorWrite() {
-    const pending = (entry: SceneHistory) => {
-      const edit = "artwork" in entry && entry.artwork;
-      return (
-        edit &&
-        (edit.op === "restore-actor" ||
-          edit.op === "place-sprite" ||
-          edit.op === "edit-actor" ||
-          edit.op === "remove-actor") &&
-        this.pendingActorHistory.has(edit)
-      );
-    };
-    return (
-      this.pendingActorRemovals.size > 0 ||
-      this.pendingActorGeometry.size > 0 ||
-      this.past.some(pending) ||
-      this.future.some(pending)
-    );
+  get unconfirmedActorWrites() {
+    return Array.from(this.pendingActorHistory, ([edit, write]) => ({
+      edit,
+      historyWriteId: write.id,
+      baseRevision: write.baseRevision,
+      actorIndex: write.actorIndex,
+      acknowledgedGeometryWrites: write.acknowledgedGeometryWrites,
+    }));
   }
-  get hasSceneDraft() {
+  get hasUnresolvedEdits() {
     return (
-      !!this.stagedSprite || this.hasLayerChanges("blockout") || this.hasLayerChanges("tileLayers")
+      !!this.stagedSprite ||
+      this.hasLayerChanges("blockout") ||
+      this.hasLayerChanges("tileLayers") ||
+      this.pendingActorHistory.size > 0
     );
   }
   refreshSceneLayers(saved: Scene, accepted?: SceneLayer) {
@@ -1143,7 +1136,7 @@ export class Workspace {
     for (const [id, document] of this.documents) {
       const replacement = documents.get(id);
       if (replacement === document) continue;
-      if (document.hasSceneDraft) {
+      if (document.hasUnresolvedEdits) {
         this.detachedBlockouts.set(this.nextDetachedBlockout++, document);
       }
       this.objects.delete(id);

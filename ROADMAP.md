@@ -173,3 +173,7 @@ Design and play a top-down river crossing and an original GBC platformer forest 
 ## Deferred
 
 Full visual scripting, native tracker/audio production, full pixel-art application, general-purpose runtime/debugger, broad GB Studio parity and cloud collaboration. Reconsider only when the core authoring loop proves valuable and a concrete workflow warrants expansion.
+
+## Foundation cleanup
+
+- [Actor draft recovery (#55)](https://github.com/cliffom/cartquilt/issues/55). The [browser regressions](tests/e2e/world-workbench.spec.mjs) lose a footprint save response, then delete or resize Willow Bank on disk. They inspect and download the original actor edit with its write ID and base revision, cancel discard, and explicitly discard it. The [model tests](tests/model.test.mjs) exercise pending and confirmed removals across both kinds of scene replacement.

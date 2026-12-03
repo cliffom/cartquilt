@@ -481,3 +481,40 @@ test("accepting a saved Courier placement keeps an existing actor draft and hist
   assert.deepEqual(doc.scene.actors, [original, placed]);
   assert.equal(doc.dirty, false);
 });
+
+test("scene replacement isolates pending actor writes and skips confirmed edits", () => {
+  for (const change of ["resize", "delete"]) {
+    for (const confirmed of [false, true]) {
+      const original = decode(response);
+      const workspace = new Workspace(original);
+      const scene = original.project.scenes[0];
+      const doc = workspace.documentFor(scene.id);
+      const edit = {
+        op: "remove-actor",
+        actorId: scene.actors[0].id,
+        expectedActor: scene.actors[0],
+      };
+      doc.beginActorHistoryWrite(
+        edit,
+        { id: "receipt-a", baseRevision: original.revision, captureInverse: () => undefined },
+        true,
+      );
+      if (confirmed) doc.finishPendingActorEdit(edit);
+      const next = structuredClone(original);
+      if (change === "resize") next.project.scenes[0].width++;
+      else next.project.scenes.shift();
+      workspace.refreshSceneSnapshot(next);
+      assert.equal(workspace.detachedBlockouts.size, confirmed ? 0 : 1);
+      assert.equal(
+        [...workspace.documents.values()].some((d) => d.hasUnresolvedEdits),
+        false,
+      );
+      if (!confirmed) {
+        const [detached] = workspace.detachedBlockouts.values();
+        assert.equal(detached.scene.id, scene.id);
+        assert.deepEqual(detached.unconfirmedActorWrites[0].edit, edit);
+        assert.equal(detached.unconfirmedActorWrites[0].historyWriteId, "receipt-a");
+      }
+    }
+  }
+});
