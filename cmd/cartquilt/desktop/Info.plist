@@ -7,7 +7,7 @@
   <key>CFBundleName</key><string>Cartquilt</string>
   <key>CFBundleIdentifier</key><string>io.github.cliffom.cartquilt</string>
   <key>CFBundleShortVersionString</key><string>0.1.0</string>
-  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleVersion</key><string>5</string>
   <key>CFBundleIconFile</key><string>Cartquilt.icns</string>
   <key>NSHighResolutionCapable</key><true/>
 </dict>

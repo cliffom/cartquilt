@@ -1,19 +1,18 @@
 #!/bin/bash
 # Run on a disposable macOS release runner after the versioned build and tests.
 set -euo pipefail
+. scripts/macos-release.sh
+tag=${GITHUB_REF_NAME:?Missing release tag}
+app=.local/Cartquilt.app
+archive=".local/Cartquilt-$tag-macos-arm64.zip"
+verify_release_plist "$tag" "$app/Contents/Info.plist"
+test "$(lipo -archs "$app/Contents/MacOS/Cartquilt")" = arm64
+
 : "${MACOS_CERTIFICATE_P12_BASE64:?Missing signing identity}"
 : "${MACOS_CERTIFICATE_PASSWORD:?Missing P12 password}"
 : "${APPLE_ID:?Missing Apple Account}"
 : "${APPLE_TEAM_ID:?Missing Apple Developer Team ID}"
 : "${APPLE_APP_SPECIFIC_PASSWORD:?Missing notarization password}"
-
-app=.local/Cartquilt.app
-tag=${GITHUB_REF_NAME:?Missing preview tag}
-archive=".local/Cartquilt-$tag-macos-arm64.zip"
-test "$(lipo -archs "$app/Contents/MacOS/Cartquilt")" = arm64
-version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
-build=$(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist")
-test "$tag" = "v$version-preview.$build"
 
 umask 077
 work=$(mktemp -d "${RUNNER_TEMP:?}/cartquilt-signing.XXXXXX")
@@ -59,6 +58,7 @@ fi
 
 xcrun stapler staple "$app"
 verify() {
+  verify_release_plist "$tag" "$1/Contents/Info.plist"
   codesign --verify --deep --strict "$1"
   xcrun stapler validate "$1"
   spctl --assess --type execute --verbose=2 "$1"

@@ -335,3 +335,7 @@ The desktop starter command holds the creation guard from the folder prompt thro
 ### Name new project manifests cartquilt.json
 
 **Accepted · Project compatibility · 2026-12-02.** Create projects with a visible, top-level `cartquilt.json`. Opening a folder prefers that filename. Existing Cartquilt projects keep their original `project.json` path for edits and Recents. An existing folder can hold another tool’s `project.json` alongside Cartquilt’s manifest. Creation recognizes a legacy manifest by its version, project ID, name, and scenes array, so a scene validation error still reserves the folder. Opening the manifest performs full validation. Creation publishes the new manifest without replacing an existing entry. [Issue #53](https://github.com/cliffom/cartquilt/issues/53)
+
+### Identify final macOS builds by their release tag
+
+**Proposed for v0.1.0 · Distribution · 2026-12-03.** Final tags use the version and build number committed in the desktop plist. For v0.1.0 the build is 5, following preview build 4. Preview tags continue to supply their own build number. The app records the exact tag so signing can distinguish a final from a preview even when their numeric bundle versions coincide. Both use the same Developer ID and notarization checks. [Release procedure](../macos-preview.md)

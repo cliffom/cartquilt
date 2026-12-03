@@ -168,6 +168,8 @@ The first published preview passed the desktop tests and Gatekeeper assessment o
 | --- | --- | --- | --- | --- | --- |
 | `v0.1.0-preview.2` | [Apple silicon ZIP](https://github.com/cliffom/cartquilt/releases/download/v0.1.0-preview.2/Cartquilt-v0.1.0-preview.2-macos-arm64.zip) | MacBook Pro (M1 Max) | 27.2.1 | Passed | Passed. The Willow Bank edit persisted after quitting Cartquilt and reopening Threadvale from Recents. |
 
+The macOS release regression builds both a preview and the configured final app, checks their bundle versions and signatures, and exercises the GitHub publication flags. The v0.1.0 final is configured as build 5. [Release regression](tests/macos-release.sh) · [Release procedure](docs/macos-preview.md)
+
 ## Release acceptance
 
 Design and play a top-down river crossing and an original GBC platformer forest scene using placeholder geometry; compose final artwork from imported assets, verify identical collision and traversal, connect scenes, inspect hardware constraints and export to a developer-owned engine.

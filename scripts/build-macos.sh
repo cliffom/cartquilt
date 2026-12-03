@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/bin/bash
 set -eu
 if [ "$(uname -s)" != Darwin ]; then
   echo 'Build the Cartquilt macOS app on macOS.' >&2
@@ -6,13 +6,8 @@ if [ "$(uname -s)" != Darwin ]; then
 fi
 app=".local/Cartquilt.app"
 if [ "$#" -gt 0 ]; then
-  if [ "$#" -ne 1 ] || ! printf '%s\n' "$1" | LC_ALL=C grep -Eq '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-preview\.[1-9][0-9]*$'; then
-    echo 'Expected one preview tag, e.g. v0.1.0-preview.1' >&2
-    exit 1
-  fi
-  version=${1#v}
-  version=${version%-preview.*}
-  build=${1##*.}
+  . scripts/macos-release.sh
+  read_release_tag "$@"
 fi
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 export MACOSX_DEPLOYMENT_TARGET=13.0
@@ -25,8 +20,9 @@ npm run build
 go -C "$desktop" build -ldflags "-extldflags=-mmacosx-version-min=$MACOSX_DEPLOYMENT_TARGET" -tags production,release -o "../../../$app/Contents/MacOS/Cartquilt" .
 cp cmd/cartquilt/desktop/Info.plist "$app/Contents/"
 if [ "$#" -eq 1 ]; then
-  plutil -replace CFBundleShortVersionString -string "$version" "$app/Contents/Info.plist"
-  plutil -replace CFBundleVersion -string "$build" "$app/Contents/Info.plist"
+  plutil -insert CartquiltReleaseTag -string "$1" "$app/Contents/Info.plist"
+  plutil -replace CFBundleShortVersionString -string "$release_version" "$app/Contents/Info.plist"
+  plutil -replace CFBundleVersion -string "$release_build" "$app/Contents/Info.plist"
 fi
 sips -s format icns web/static/cartquilt-512.png --out "$app/Contents/Resources/Cartquilt.icns" >/dev/null
 codesign --force --sign - "$app"

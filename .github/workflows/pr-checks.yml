@@ -83,13 +83,7 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - run: npm run build:desktop -- v1.2.3-preview.4
+      - name: Test final and preview release builds
+        run: bash tests/macos-release.sh
       - run: go -C cmd/cartquilt/desktop vet -tags production,release ./...
       - run: go -C cmd/cartquilt/desktop test -race -tags production,release ./...
-      - run: plutil -lint .local/Cartquilt.app/Contents/Info.plist
-      - name: Check preview bundle versions
-        run: |
-          plist=.local/Cartquilt.app/Contents/Info.plist
-          test "$(plutil -extract CFBundleShortVersionString raw "$plist")" = 1.2.3
-          test "$(plutil -extract CFBundleVersion raw "$plist")" = 4
-      - run: codesign --verify --strict .local/Cartquilt.app

@@ -1,15 +1,16 @@
-name: Publish macOS preview
+name: Publish macOS release
 
 on:
   push:
     tags:
-      - 'v*.*.*-preview.*'
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+      - 'v[0-9]+.[0-9]+.[0-9]+-preview.[0-9]+'
 
 permissions:
   contents: write
 
 jobs:
-  preview:
+  release:
     if: github.event.created && !github.event.deleted
     runs-on: macos-26
     environment: macos-release
@@ -36,22 +37,9 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
-        run: bash scripts/notarize-macos-preview.sh
+        run: bash scripts/notarize-macos-release.sh
 
       - name: Publish the verified ZIP
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          asset="Cartquilt-$GITHUB_REF_NAME-macos-arm64.zip"
-          cat > "$RUNNER_TEMP/preview.md" <<EOF_NOTES
-          Download **$asset** for an Apple silicon Mac (arm64). The desktop tests, signature, stapled ticket and Gatekeeper assessment passed on macOS $(sw_vers -productVersion).
-
-          1. Download the ZIP in your browser and double-click it in Finder if needed to extract Cartquilt.
-          2. Drag Cartquilt to Applications, double-click it in Finder and confirm Open if prompted.
-          3. Choose **Create Threadvale in folder…** and select a writable folder. Open **Willow Bank**, paint a tile in **Blockout**, and save with ⌘S.
-          4. Quit with ⌘Q, relaunch from Finder, and open Threadvale from **Recent projects**. Check that Willow Bank still contains the edit.
-
-          [Record the second-Mac result](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/macos-preview.md#test-the-download-on-a-second-mac).
-          EOF_NOTES
-          gh release create "$GITHUB_REF_NAME" ".local/$asset" --verify-tag --prerelease --latest=false \
-            --title "Cartquilt $GITHUB_REF_NAME for Apple silicon" --notes-file "$RUNNER_TEMP/preview.md"
+        run: bash scripts/publish-macos-release.sh

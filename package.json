@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "tsc --noEmit && vite build web --config web/vite.config.mjs",
-    "build:desktop": "sh scripts/build-macos.sh",
+    "build:desktop": "bash scripts/build-macos.sh",
     "build:release": "npm run build && go build -tags release ./cmd/cartquilt",
     "start": "npm run build && go run ./cmd/cartquilt",
     "dev": "node scripts/dev.mjs",
