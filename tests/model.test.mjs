@@ -10,12 +10,23 @@ import { moveTileRegions } from "../.local/test-js/tile-move.js";
 
 const temp = mkdtempSync(join(tmpdir(), "cartquilt-contract-"));
 let response;
+let worldResponse;
 try {
   const output = join(temp, "response.json");
-  execFileSync("go", ["test", "-count=1", "-run", "^TestSnapshotResponse$", "./internal/editor"], {
-    env: { ...process.env, CARTQUILT_CONTRACT_OUTPUT: output },
-  });
+  const worldOutput = join(temp, "world.json");
+  execFileSync(
+    "go",
+    ["test", "-count=1", "-run", "^Test(WorldPosition)?SnapshotResponse$", "./internal/editor"],
+    {
+      env: {
+        ...process.env,
+        CARTQUILT_CONTRACT_OUTPUT: output,
+        CARTQUILT_WORLD_CONTRACT_OUTPUT: worldOutput,
+      },
+    },
+  );
   response = JSON.parse(readFileSync(output, "utf8"));
+  worldResponse = JSON.parse(readFileSync(worldOutput, "utf8"));
 } finally {
   rmSync(temp, { recursive: true, force: true });
 }
@@ -58,6 +69,29 @@ test("service snapshot decodes with stable scene and actor IDs", () => {
     ["willow-bank", "loom-yard"],
   );
   assert.equal(snapshot.project.scenes[0].actors[0].id, "courier");
+});
+test("the browser reads saved World positions at both limits after rejected placements", () => {
+  const scenes = decode(worldResponse).project.scenes;
+  const high = scenes[1].world.x;
+  assert.ok(high === Number.MAX_SAFE_INTEGER || high === 2 ** 31 - 1);
+  const low = high === Number.MAX_SAFE_INTEGER ? Number.MIN_SAFE_INTEGER : -(2 ** 31);
+  assert.deepEqual(
+    scenes.map((scene) => scene.world),
+    [
+      { x: high - 280, y: low },
+      { x: high, y: 0 },
+      { x: low, y: high },
+    ],
+  );
+  for (const axis of ["x", "y"]) {
+    for (const value of [Number.MIN_SAFE_INTEGER - 1, Number.MAX_SAFE_INTEGER + 1]) {
+      const bad = structuredClone(worldResponse);
+      bad.project.scenes[1].world[axis] = value;
+      assert.throws(() => decode(bad), {
+        message: `Invalid World position for scene "${scenes[1].id}"`,
+      });
+    }
+  }
 });
 test("decodes optional actor footprints with signed pixel offsets and positive sizes", () => {
   const fixture = structuredClone(response);

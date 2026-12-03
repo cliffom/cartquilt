@@ -3,9 +3,11 @@ package project
 import (
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"regexp"
+	"strings"
 )
 
 type Point struct {
@@ -75,10 +77,37 @@ func validProjectHeader(version int, id, name string, hasScenes bool) bool {
 	return version == projectVersion && idPattern.MatchString(id) && name != "" && hasScenes
 }
 
+// A coordinate outside the native int range fails during unmarshalling, before
+// scene validation. Recover the owning ID for that diagnostic on the error path.
+func snapshotDecodeError(data []byte, err error) error {
+	var field *json.UnmarshalTypeError
+	if !errors.As(err, &field) {
+		return err
+	}
+	path := strings.ToLower(field.Field)
+	if !strings.HasSuffix(path, ".world.x") && !strings.HasSuffix(path, ".world.y") {
+		return err
+	}
+	var manifest struct {
+		Scenes []struct {
+			ID    string
+			World json.RawMessage
+		}
+	}
+	if json.Unmarshal(data, &manifest) == nil {
+		for _, scene := range manifest.Scenes {
+			if len(scene.World) > 0 && json.Unmarshal(scene.World, &Point{}) != nil {
+				return fmt.Errorf("scene %q: invalid World position: %w", scene.ID, err)
+			}
+		}
+	}
+	return err
+}
+
 func decodeSnapshot(data []byte) (Snapshot, error) {
 	var p Project
 	if err := json.Unmarshal(data, &p); err != nil {
-		return Snapshot{}, err
+		return Snapshot{}, snapshotDecodeError(data, err)
 	}
 	if !validProjectHeader(p.Version, p.ID, p.Name, p.Scenes != nil) {
 		return Snapshot{}, fmt.Errorf("invalid project header")
@@ -98,6 +127,9 @@ func decodeSnapshot(data []byte) (Snapshot, error) {
 			(s.Art != "" && !assetPattern.MatchString(s.Art)) || (s.Color != "" && !sceneColorPattern.MatchString(s.Color)) ||
 			!validSceneDimensions(s.Width, s.Height) || s.Actors == nil {
 			return Snapshot{}, fmt.Errorf("invalid scene %q", s.ID)
+		}
+		if !validWorldPosition(&s.World) {
+			return Snapshot{}, fmt.Errorf("scene %q: World position must have coordinates from %d to %d", s.ID, minWorldCoordinate, maxWorldCoordinate)
 		}
 		if s.Blockout != nil {
 			if err := validateBlockout(s, *s.Blockout); err != nil {

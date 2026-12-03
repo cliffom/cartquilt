@@ -39,6 +39,12 @@ jobs:
             GOARCH="$arch" go test -c -o "$output/" ./...
           done
 
+      - name: Test World position boundaries on 32-bit Linux
+        env:
+          GOARCH: '386'
+          CGO_ENABLED: "0"
+        run: go test -run '^Test(OpenIdentifiesSceneWithInvalidWorldPosition|WorldPositionSnapshotResponse)$' ./internal/project ./internal/editor
+
       - run: npm ci
       - run: npm run check
       - run: npx playwright install --with-deps chromium webkit

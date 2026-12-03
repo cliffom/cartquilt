@@ -59,14 +59,18 @@ func AddScene(path string, input AddSceneInput) (SceneResult, error) {
 		if slices.ContainsFunc(current.Scenes, find) {
 			return nil, "", ErrStaleRevision
 		}
-		world := nextScenePosition(current)
-		if input.World != nil {
-			world = *input.World
+		world := input.World
+		if world == nil {
+			position, err := nextScenePosition(current)
+			if err != nil {
+				return nil, "", err
+			}
+			world = &position
 		}
 		scene := Scene{
 			ID:   id,
 			Name: name, Width: input.Width, Height: input.Height,
-			World: world, Actors: []Actor{},
+			World: *world, Actors: []Actor{},
 		}
 		entry, err := json.Marshal(scene)
 		return append(entries, entry), scene.ID, err
@@ -89,16 +93,19 @@ func AddScene(path string, input AddSceneInput) (SceneResult, error) {
 
 func validWorldPosition(point *Point) bool {
 	return point != nil &&
-		int64(point.X) >= -maxBrowserInteger && int64(point.X) <= maxBrowserInteger &&
-		int64(point.Y) >= -maxBrowserInteger && int64(point.Y) <= maxBrowserInteger
+		point.X >= minWorldCoordinate && point.X <= maxWorldCoordinate &&
+		point.Y >= minWorldCoordinate && point.Y <= maxWorldCoordinate
 }
 
-func nextScenePosition(current Project) Point {
+func nextScenePosition(current Project) (Point, error) {
 	last := -newSceneSpacing
 	for _, scene := range current.Scenes {
 		last = max(last, scene.World.X)
 	}
-	return Point{X: last + newSceneSpacing}
+	if last > maxWorldCoordinate-newSceneSpacing {
+		return Point{}, fmt.Errorf("%w: move the rightmost scene left to make room for another scene", ErrInvalidInput)
+	}
+	return Point{X: last + newSceneSpacing}, nil
 }
 
 func newObjectID(kind string) string {
