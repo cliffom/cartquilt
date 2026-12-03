@@ -9,7 +9,7 @@ import {
   decode,
   matchesSpritePlacement,
   sameSceneLayer,
-  Workspace,
+  type Workspace,
   type Actor,
   type Entrance,
   type Exit,
@@ -21,11 +21,11 @@ import {
   type Snapshot,
 } from "../model.js";
 
-export async function loadWorld() {
+export async function readProjectSnapshot() {
   const response = await fetch(projectPath("api/project"), { cache: "no-store" });
   if (response.status === 204 || response.status === 404) return;
   if (!response.ok) throw Error((await response.text()).trim());
-  return new Workspace(decode(await response.json()));
+  return decode(await response.json());
 }
 
 export type WorldEdit =
@@ -150,10 +150,10 @@ export async function importSceneArtwork(w: Workspace, request: ArtworkImportReq
 }
 
 export async function reviewLatestScene(w: Workspace, sceneId: string) {
-  const latest = await loadWorld();
+  const latest = await readProjectSnapshot();
   if (!latest) throw Error("The open project is unavailable.");
-  const scene = w.compatibleSceneIn(latest.snapshot, sceneId);
-  w.refreshSceneSnapshot(latest.snapshot);
+  const scene = w.compatibleSceneIn(latest, sceneId);
+  w.refreshSceneSnapshot(latest);
   return scene;
 }
 
@@ -645,9 +645,9 @@ export async function saveSceneLayer<K extends SceneLayer>(
   }
 
   async function latestSnapshot() {
-    const latest = await loadWorld();
+    const latest = await readProjectSnapshot();
     if (!latest) throw Error("The open project is unavailable. Your draft is still here.");
-    return latest.snapshot;
+    return latest;
   }
 
   function submit({ baseRevision, value }: LayerSubmission) {

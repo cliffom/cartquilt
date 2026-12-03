@@ -30,7 +30,7 @@ import {
   projectRoot,
   readEditorRoute,
 } from "../editor-route.js";
-import type { Point, SceneDocument, Workspace } from "../model.js";
+import { type Point, type SceneDocument, type Snapshot, Workspace } from "../model.js";
 import { useBeforeUnload } from "./use-before-unload.js";
 import { ConfirmationDialog } from "./confirmation-dialog.js";
 import { ProjectPicker, SwitchProjectDialog } from "./project-picker.js";
@@ -38,7 +38,7 @@ import { EditDialog, type EditTarget } from "./world-edit.js";
 import { placeSceneCard } from "./world-placement.js";
 import { WorldMap } from "./world-map.js";
 import { SceneDesk } from "./scene-desk.js";
-import { loadWorld, saveWorldEdit } from "./world-service.js";
+import { readProjectSnapshot, saveWorldEdit } from "./world-service.js";
 import "./world.css";
 import "./scene.css";
 
@@ -202,8 +202,9 @@ export function WorldWorkbench() {
     async function start() {
       try {
         if (!new URLSearchParams(location.search).has("open")) {
-          const world = await loadWorld();
+          const snapshot = await readProjectSnapshot();
           if (active) {
+            const world = snapshot && new Workspace(snapshot);
             if (world) applyInitialRoute(world);
             setWorld(world);
             if (world) document.title = `${world.snapshot.project.name} · Cartquilt`;
@@ -360,10 +361,10 @@ export function WorldWorkbench() {
       changed();
     }
   }
-  function refresh(next: Workspace) {
+  function refresh(next: Snapshot) {
     if (!w) return;
     const actorDocument = target?.kind === "artwork" ? w.documents.get(target.sceneId) : undefined;
-    w.refreshSceneSnapshot(next.snapshot);
+    w.refreshSceneSnapshot(next);
     if (actorDocument && w.documents.get(actorDocument.scene.id) !== actorDocument) {
       close();
       if (actorDocument.hasUnresolvedEdits)
@@ -383,10 +384,10 @@ export function WorldWorkbench() {
       setStatus("Scene position saved");
     } catch {
       try {
-        const latest = await loadWorld();
+        const latest = await readProjectSnapshot();
         if (!latest) throw Error("The project is unavailable.");
         refresh(latest);
-        const saved = latest.snapshot.project.scenes.find((scene) => scene.id === id)?.world;
+        const saved = latest.project.scenes.find((scene) => scene.id === id)?.world;
         if (saved?.x === point.x && saved.y === point.y) setStatus("Scene position saved");
         else setMoveError("Could not save the scene position. Showing the latest saved position.");
       } catch {
