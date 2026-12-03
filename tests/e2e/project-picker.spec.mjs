@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, openWorld, test } from "./fixtures.mjs";
 import { save } from "./helpers/dialogs.mjs";
@@ -99,7 +99,7 @@ test("creates a saved project and first scene from the workbench", async ({ page
   await recent.getByRole("button", { name: "Forest Path", exact: true }).click();
   const switcher = page.getByRole("dialog", { name: "Switch project" });
   await expect(switcher.getByLabel("Project folder or JSON file")).toHaveValue(
-    join(folder, "cartquilt.json"),
+    await realpath(join(folder, "cartquilt.json")),
   );
   await switcher.getByRole("button", { name: "Switch project", exact: true }).click();
   await expect(switcher).toBeHidden();

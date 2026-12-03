@@ -70,5 +70,52 @@ func New() *mcp.Server {
 		project, err := project.Open(input)
 		return nil, project, err
 	})
+	addConnectionTools(server)
 	return server
+}
+
+type inspectSceneInput struct {
+	project.OpenInput
+	SceneID string `json:"sceneId"`
+}
+
+type connectionInput struct {
+	project.OpenInput
+	project.ConnectionInput
+}
+
+func addConnectionTools(server *mcp.Server) {
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "inspect_scene", Description: "Read a saved scene by stable ID, its project revision, and incoming exits referencing its entrances.",
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
+	}, func(_ context.Context, _ *mcp.CallToolRequest, input inspectSceneInput) (*mcp.CallToolResult, project.SceneInspection, error) {
+		saved, err := project.Open(input.OpenInput)
+		if err != nil {
+			return nil, project.SceneInspection{}, err
+		}
+		result, err := project.InspectScene(saved.Snapshot, input.SceneID)
+		return nil, result, err
+	})
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "preview_connection", Description: "Preview a new one-way exit and a new entrance in another saved room, in tile coordinates. Returns both stable endpoint IDs. Revise or discard without writing.",
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
+	}, func(_ context.Context, _ *mcp.CallToolRequest, input connectionInput) (*mcp.CallToolResult, project.ConnectionResult, error) {
+		saved, err := project.Open(input.OpenInput)
+		if err != nil {
+			return nil, project.ConnectionResult{}, err
+		}
+		result, err := project.PreviewConnection(saved.Snapshot, input.ConnectionInput)
+		return nil, result, err
+	})
+	mcp.AddTool(server, &mcp.Tool{
+		Name: "apply_connection", Description: "Save both ends of an approved preview_connection together. Send the same arguments, including the reviewed baseRevision. An exact retry returns the saved endpoints if both are still present.",
+		Annotations: &mcp.ToolAnnotations{DestructiveHint: new(bool), IdempotentHint: true},
+	}, func(_ context.Context, _ *mcp.CallToolRequest, input connectionInput) (*mcp.CallToolResult, project.ConnectionResult, error) {
+		saved, err := project.Open(input.OpenInput)
+		if err != nil {
+			return nil, project.ConnectionResult{}, err
+		}
+		result, err := project.ApplyConnection(saved.Path, input.ConnectionInput)
+		return nil, result, err
+	})
 }

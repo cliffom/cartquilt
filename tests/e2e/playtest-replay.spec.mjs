@@ -598,7 +598,7 @@ test("reveals Keyboard shortcuts when Escape restores focus in a short dialog", 
 
   await shortcuts.press("Enter");
   await expect(help).toBeFocused();
-  await page.keyboard.press("Home");
+  await dialog.evaluate((node) => node.scrollTo({ top: 0, behavior: "instant" }));
   await expect(shortcuts).not.toBeInViewport();
 
   await page.keyboard.press("Escape");

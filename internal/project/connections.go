@@ -1,6 +1,7 @@
 package project
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -100,10 +101,6 @@ func applyConnectionAction(path, sceneID string, input SceneActionInput) (SceneR
 		if index < 0 {
 			return nil, "", ErrSceneNotFound
 		}
-		var fields map[string]json.RawMessage
-		if err := json.Unmarshal(entries[index], &fields); err != nil {
-			return nil, "", err
-		}
 		scene := current.Scenes[index]
 		var err error
 		switch input.Action {
@@ -123,7 +120,8 @@ func applyConnectionAction(path, sceneID string, input SceneActionInput) (SceneR
 			if add {
 				value.ID = newObjectID("entrance")
 			}
-			fields["entrances"], err = editConnection(fields["entrances"], scene.Entrances, value, value.ID, add, remove, func(e Entrance) string { return e.ID })
+			pointIndex := slices.IndexFunc(scene.Entrances, func(e Entrance) bool { return e.ID == value.ID })
+			entries[index], err = editConnection(entries[index], "entrances", value, pointIndex, add, remove)
 		case "exit", "remove-exit":
 			if input.Exit == nil {
 				return nil, "", fmt.Errorf("%w: exit is required", ErrInvalidInput)
@@ -140,49 +138,95 @@ func applyConnectionAction(path, sceneID string, input SceneActionInput) (SceneR
 			if add {
 				value.ID = newObjectID("exit")
 			}
-			fields["exits"], err = editConnection(fields["exits"], scene.Exits, value, value.ID, add, remove, func(e Exit) string { return e.ID })
+			pointIndex := slices.IndexFunc(scene.Exits, func(e Exit) bool { return e.ID == value.ID })
+			entries[index], err = editConnection(entries[index], "exits", value, pointIndex, add, remove)
 		}
-		if err != nil {
-			return nil, "", err
-		}
-		entry, err := json.Marshal(fields)
-		entries[index] = entry
 		return entries, sceneID, err
 	})
 }
 
-func editConnection[T Entrance | Exit](raw json.RawMessage, points []T, value T, id string, add, remove bool, getID func(T) string) (json.RawMessage, error) {
-	var entries []json.RawMessage
-	if len(raw) > 0 {
-		if err := json.Unmarshal(raw, &entries); err != nil {
-			return nil, err
+// When decoding repeated scenes arrays, encoding/json reuses scene structs by
+// index. An omitted endpoint array can therefore come from an earlier member.
+// Carry its original JSON into the writable scene, including endpoint metadata.
+func preserveInheritedConnections(data []byte, scenes []json.RawMessage) error {
+	var saved struct {
+		Scenes []struct {
+			Entrances json.RawMessage
+			Exits     json.RawMessage
 		}
 	}
-	index := slices.IndexFunc(points, func(item T) bool { return getID(item) == id })
+	if err := json.Unmarshal(data, &saved); err != nil {
+		return err
+	}
+	for i, points := range saved.Scenes {
+		if bytes.Equal(scenes[i], []byte("null")) {
+			scenes[i] = []byte("{}")
+		}
+		for _, member := range []struct {
+			name string
+			raw  json.RawMessage
+		}{{"entrances", points.Entrances}, {"exits", points.Exits}} {
+			if len(member.raw) == 0 {
+				continue
+			}
+			start, end, _, err := manifestFieldSpan(scenes[i], member.name)
+			if err != nil {
+				return err
+			}
+			if start == end {
+				scenes[i] = replaceManifestField(scenes[i], member.name, start, end, member.raw)
+			}
+		}
+	}
+	return nil
+}
+
+// Edit only the effective array member so legacy key casing and unknown fields
+// on the scene and its other endpoints survive both editor and MCP saves.
+func editConnection[T Entrance | Exit](scene json.RawMessage, field string, value T, index int, add, remove bool) (json.RawMessage, error) {
 	if !add && index < 0 {
 		return nil, fmt.Errorf("%w: connection point no longer exists", ErrInvalidInput)
 	}
-	if remove {
-		return json.Marshal(slices.Delete(entries, index, index+1))
-	}
-	entry, err := json.Marshal(value)
+	start, end, _, err := manifestFieldSpan(scene, field)
 	if err != nil {
 		return nil, err
 	}
-	if add {
-		return json.Marshal(append(entries, entry))
+	var entries []json.RawMessage
+	if start != end {
+		if err := json.Unmarshal(scene[start:end], &entries); err != nil {
+			return nil, err
+		}
 	}
-	// Merge the authored fields over the saved record, keeping extra manifest fields.
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(entries[index], &fields); err != nil {
-		return nil, err
+	switch {
+	case remove:
+		entries = slices.Delete(entries, index, index+1)
+	case add:
+		entry, err := json.Marshal(value)
+		if err != nil {
+			return nil, err
+		}
+		entries = append(entries, entry)
+	default:
+		// Merge the authored fields over the saved point, retaining extra fields.
+		var fields map[string]json.RawMessage
+		if err := json.Unmarshal(entries[index], &fields); err != nil {
+			return nil, err
+		}
+		entry, err := json.Marshal(value)
+		if err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal(entry, &fields); err != nil {
+			return nil, err
+		}
+		entries[index], err = json.Marshal(fields)
+		if err != nil {
+			return nil, err
+		}
 	}
-	if err := json.Unmarshal(entry, &fields); err != nil {
-		return nil, err
-	}
-	entries[index], err = json.Marshal(fields)
+	array, err := json.Marshal(entries)
 	if err != nil {
 		return nil, err
 	}
-	return json.Marshal(entries)
+	return replaceManifestField(scene, field, start, end, array), nil
 }
