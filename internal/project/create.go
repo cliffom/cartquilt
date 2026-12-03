@@ -11,17 +11,17 @@ import (
 
 var (
 	ErrInvalidInput = errors.New("invalid project input")
-	ErrExists       = errors.New("project folder already exists")
+	ErrExists       = errors.New("project already exists")
 )
 
 type CreateInput struct {
 	Name string `json:"name" jsonschema:"Display name for the new project"`
-	Path string `json:"path" jsonschema:"Absolute local path for a new project folder whose parent already exists"`
+	Path string `json:"path" jsonschema:"Absolute project folder path; the folder may already exist and its parent must exist"`
 }
 
 type Saved struct {
 	Snapshot
-	Path string `json:"path" jsonschema:"Absolute path to the saved project.json file"`
+	Path string `json:"path" jsonschema:"Absolute path to the saved project manifest"`
 }
 
 func Create(input CreateInput) (Saved, error) {
@@ -34,10 +34,13 @@ func Create(input CreateInput) (Saved, error) {
 	}
 
 	dir := filepath.Clean(input.Path)
-	if err := os.Mkdir(dir, privateFolderMode); err != nil {
-		if errors.Is(err, os.ErrExist) {
-			return Saved{}, fmt.Errorf("%w: %s", ErrExists, dir)
+	err := os.Mkdir(dir, privateFolderMode)
+	createdDir := err == nil
+	if errors.Is(err, os.ErrExist) {
+		if err := checkExistingProjectFolder(dir); err != nil {
+			return Saved{}, err
 		}
+	} else if err != nil {
 		return Saved{}, fmt.Errorf("create project folder (its parent must exist): %w", err)
 	}
 
@@ -47,10 +50,53 @@ func Create(input CreateInput) (Saved, error) {
 		Name:    name,
 		Scenes:  []Scene{},
 	})
-	if err != nil {
+	if err != nil && createdDir {
 		_ = os.Remove(dir)
 	}
 	return result, err
+}
+
+func checkExistingProjectFolder(dir string) error {
+	info, err := os.Stat(dir)
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("%w: %s is not a directory", ErrInvalidInput, dir)
+	}
+	path, err := manifestInFolder(dir)
+	if err != nil {
+		return err
+	}
+	if filepath.Base(path) == manifestFilename {
+		return fmt.Errorf("%w: %s", ErrExists, path)
+	}
+	// The generic legacy filename can also belong to another application.
+	info, err = os.Stat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() {
+		return nil
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	// Scene and asset errors belong to Open. A damaged project still owns this folder.
+	var header struct {
+		Version int               `json:"version"`
+		ID      string            `json:"id"`
+		Name    string            `json:"name"`
+		Scenes  []json.RawMessage `json:"scenes"`
+	}
+	if json.Unmarshal(data, &header) == nil && validProjectHeader(header.Version, header.ID, header.Name, header.Scenes != nil) {
+		return fmt.Errorf("%w: %s", ErrExists, path)
+	}
+	return nil
 }
 
 func saveNewProject(dir string, project Project) (Saved, error) {
@@ -71,6 +117,9 @@ func saveNewProject(dir string, project Project) (Saved, error) {
 	path := filepath.Join(dir, manifestFilename)
 	// Publish a complete file without replacing any file already at the destination.
 	if err := os.Link(temp, path); err != nil {
+		if errors.Is(err, os.ErrExist) {
+			return Saved{}, fmt.Errorf("%w: %s", ErrExists, path)
+		}
 		return Saved{}, err
 	}
 	return Saved{Snapshot: snapshot, Path: path}, nil

@@ -2549,10 +2549,14 @@ test("browser Browse preserves the field on cancel and selects a parent for Crea
 });
 
 test("creates a saved project and first scene from the workbench", async ({ page, workspace }) => {
+  const folder = join(workspace.folder, "forest");
+  const unrelated = '{ "tool": "forest atlas" }\n';
+  await mkdir(folder);
+  await writeFile(join(folder, "project.json"), unrelated);
   await page.goto(`${workspace.origin}/`);
   await page.getByRole("button", { name: "Create new project" }).click();
   await page.getByLabel("Project name").fill("Forest Path");
-  await page.getByLabel("New project folder").fill(join(workspace.folder, "forest"));
+  await page.getByLabel("New project folder").fill(folder);
   await page.getByRole("button", { name: "Create project", exact: true }).click();
   await expect(page).toHaveURL(`${workspace.origin}/projects/forest-path/`);
   const map = page.getByLabel("World map canvas");
@@ -2600,7 +2604,7 @@ test("creates a saved project and first scene from the workbench", async ({ page
   await recent.getByRole("button", { name: "Forest Path", exact: true }).click();
   const switcher = page.getByRole("dialog", { name: "Switch project" });
   await expect(switcher.getByLabel("Project folder or JSON file")).toHaveValue(
-    join(workspace.folder, "forest", "project.json"),
+    join(folder, "cartquilt.json"),
   );
   await switcher.getByRole("button", { name: "Switch project", exact: true }).click();
   await expect(switcher).toBeHidden();
@@ -2608,6 +2612,7 @@ test("creates a saved project and first scene from the workbench", async ({ page
   await expect(
     page.getByRole("button", { name: "Forest entryway", exact: true }).first(),
   ).toBeVisible();
+  expect(await readFile(join(folder, "project.json"), "utf8")).toBe(unrelated);
   const inspector = page.getByRole("complementary", { name: "World inspector" });
   await revealDelete(inspector);
   await inspector.getByRole("button", { name: "Delete scene", exact: true }).click();
@@ -2760,7 +2765,7 @@ for (const create of [false, true]) {
         await expect
           .poll(
             async () =>
-              JSON.parse(await readFile(join(folder, "project.json"), "utf8").catch(() => "null"))
+              JSON.parse(await readFile(join(folder, "cartquilt.json"), "utf8").catch(() => "null"))
                 ?.name,
           )
           .toBe("Canal");

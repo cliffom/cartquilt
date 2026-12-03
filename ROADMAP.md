@@ -8,6 +8,8 @@ See [vision](VISION.md), [architecture](ARCHITECTURE.md), [UX specification](doc
 
 The standalone browser release includes the editor and an editable Threadvale starter. The [release smoke test](tests/e2e/standalone.spec.mjs) launches a copied executable outside the checkout, loads project and palette artwork, saves a scene rename, and reloads its deep link. [Starter creation tests](internal/project/starter_test.go) check that two copies reject each other’s edits and that competing creators preserve the winning project.
 
+New blank projects and Threadvale starters use a top-level `cartquilt.json`. The workbench exercises creating and editing a project alongside an unrelated `project.json`; project tests cover concurrent creation, conflicts, and reopening a legacy edit in place. [Manifest tests](internal/project/manifest_test.go) · [Issue #53](https://github.com/cliffom/cartquilt/issues/53)
+
 ## Incremental milestones
 
 | Milestone | Deliverable | Exit evidence |

@@ -40,7 +40,7 @@ test("a copied executable serves the editor and edits its bundled starter", asyn
   await page.reload();
   await expect(page.getByRole("heading", { name: "Willow Landing", exact: true })).toBeVisible();
   const manifest = JSON.parse(
-    await readFile(join(workspace.folder, "Threadvale", "project.json"), "utf8"),
+    await readFile(join(workspace.folder, "Threadvale", "cartquilt.json"), "utf8"),
   );
   expect(manifest.scenes.find(({ id }) => id === "willow-bank").name).toBe("Willow Landing");
   expect(await readdir(join(workspace.folder, "bin"))).toEqual(["cartquilt.exe"]);

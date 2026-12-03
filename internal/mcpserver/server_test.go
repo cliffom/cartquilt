@@ -2,7 +2,6 @@ package mcpserver
 
 import (
 	"context"
-	"os"
 	"path/filepath"
 	"testing"
 
@@ -32,7 +31,7 @@ func TestCreateProjectMCP(t *testing.T) {
 	if err != nil || out.IsError {
 		t.Fatalf("create_project: %+v %v", out, err)
 	}
-	saved, err := project.Load(filepath.Join(path, "project.json"))
+	saved, err := project.Load(filepath.Join(path, "cartquilt.json"))
 	if err != nil || saved.Project.Name != "MCP Project" || len(saved.Project.Scenes) != 0 {
 		t.Fatalf("reopen: %+v %v", saved, err)
 	}
@@ -48,16 +47,12 @@ func TestCreateProjectMCP(t *testing.T) {
 		t.Fatalf("unexpected open_project result: %+v", opened.StructuredContent)
 	}
 
-	existing := filepath.Join(path, "existing")
-	if err := os.Mkdir(existing, 0700); err != nil {
-		t.Fatal(err)
-	}
 	out, err = conn.CallTool(ctx, &mcp.CallToolParams{
 		Name:      "create_project",
-		Arguments: project.CreateInput{Name: "Existing", Path: existing},
+		Arguments: project.CreateInput{Name: "Existing", Path: path},
 	})
 	if err != nil || !out.IsError {
-		t.Fatalf("existing folder: %+v %v", out, err)
+		t.Fatalf("existing project: %+v %v", out, err)
 	}
 }
 

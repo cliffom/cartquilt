@@ -71,12 +71,16 @@ func Load(path string) (Snapshot, error) {
 	return decodeSnapshot(data)
 }
 
+func validProjectHeader(version int, id, name string, hasScenes bool) bool {
+	return version == projectVersion && idPattern.MatchString(id) && name != "" && hasScenes
+}
+
 func decodeSnapshot(data []byte) (Snapshot, error) {
 	var p Project
 	if err := json.Unmarshal(data, &p); err != nil {
 		return Snapshot{}, err
 	}
-	if p.Version != projectVersion || !idPattern.MatchString(p.ID) || p.Name == "" || p.Scenes == nil {
+	if !validProjectHeader(p.Version, p.ID, p.Name, p.Scenes != nil) {
 		return Snapshot{}, fmt.Errorf("invalid project header")
 	}
 	if err := validateArtworkImports(p.ArtworkImports); err != nil {
