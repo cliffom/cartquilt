@@ -5914,6 +5914,20 @@ async function dropGeometryResponse(page, actions, commit = true) {
   return () => submission;
 }
 
+async function replaceWillowScene(workspace, replacement) {
+  const path = join(workspace.folder, "threadvale", "project.json");
+  const project = JSON.parse(await readFile(path, "utf8"));
+  if (replacement === "delete") project.scenes.shift();
+  else project.scenes[0].width++;
+  await writeFile(path, JSON.stringify(project));
+}
+
+async function downloadWillowDraft(page, drafts) {
+  const download = page.waitForEvent("download");
+  await drafts.getByRole("button", { name: "Download Willow Bank scene draft" }).click();
+  return JSON.parse(await readFile(await (await download).path(), "utf8"));
+}
+
 for (const replacement of ["delete", "resize"]) {
   test(`recovers an unconfirmed footprint after an external scene ${replacement}`, async ({
     page,
@@ -5926,23 +5940,20 @@ for (const replacement of ["delete", "resize"]) {
     const lost = await dropGeometryResponse(page, actions);
     await dialog.getByRole("button", { name: "Save", exact: true }).click();
     await expect(dialog.getByRole("alert")).toContainText("Failed to fetch");
-    const path = join(workspace.folder, "threadvale", "project.json");
-    const project = JSON.parse(await readFile(path, "utf8"));
-    if (replacement === "delete") project.scenes.shift();
-    else project.scenes[0].width++;
-    await writeFile(path, JSON.stringify(project));
+    await replaceWillowScene(workspace, replacement);
     const saved = await snapshot(page);
     await dialog.getByRole("button", { name: "Review latest" }).click();
     await expect(dialog).toBeHidden();
     const drafts = page.getByRole("region", { name: "Detached scene drafts" });
     await expect(drafts.getByRole("heading", { name: "Detached drafts" })).toBeFocused();
     await page.keyboard.press("Tab");
-    await expect(drafts.locator("summary")).toBeFocused();
+    const write = drafts
+      .locator("details")
+      .filter({ has: page.getByText("Unconfirmed actor geometry", { exact: true }) });
+    await expect(write.locator("summary")).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(drafts.locator("pre")).toContainText("courier");
-    const download = page.waitForEvent("download");
-    await drafts.getByRole("button", { name: "Download Willow Bank scene draft" }).click();
-    const data = JSON.parse(await readFile(await (await download).path(), "utf8"));
+    await expect(write.locator("pre")).toContainText("courier");
+    const data = await downloadWillowDraft(page, drafts);
     expect(data).toMatchObject({
       sceneId: original.id,
       width: original.width,
@@ -5962,6 +5973,101 @@ for (const replacement of ["delete", "resize"]) {
     await page.keyboard.press("Enter");
     await confirmAction(page, "Discard draft");
     await expect(drafts).toHaveCount(0);
+    expect(await snapshot(page)).toEqual(saved);
+  });
+}
+
+test("keeps the actor form after a rejected Save when the scene was resized", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const { dialog, original } = await openFootprintEditor(page, workspace);
+  await dialog.getByLabel("X (pixels)").fill("48");
+  await replaceWillowScene(workspace, "resize");
+  const saved = await snapshot(page);
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Another writer saved");
+  await dialog.getByLabel("Footprint width (px)").fill("7");
+  await dialog.getByRole("button", { name: "Review latest" }).click();
+  const drafts = page.getByRole("region", { name: "Detached scene drafts" });
+  await expect(drafts.getByRole("heading", { name: "Detached drafts" })).toBeFocused();
+  await drafts.getByText("Actor form entries", { exact: true }).press("Enter");
+  const form = {
+    actorId: original.actors[0].id,
+    fields: {
+      x: "48",
+      y: String(original.actors[0].y),
+      blocksMovement: "on",
+      footprintX: "0",
+      footprintY: "0",
+      footprintWidth: "7",
+      footprintHeight: "8",
+    },
+  };
+  await expect(drafts.locator("pre")).toBeVisible();
+  expect(JSON.parse(await drafts.locator("pre").textContent())).toEqual(form);
+  const data = await downloadWillowDraft(page, drafts);
+  expect(data).toMatchObject({
+    sceneId: original.id,
+    width: original.width,
+    actorFormDraft: form,
+    unconfirmedActorWrites: [],
+  });
+  expect(await snapshot(page)).toEqual(saved);
+});
+
+for (const committed of [true, false]) {
+  test(`exports the cancellation revision after lost actor Save and Undo responses (${committed ? "committed" : "delayed"} Save)`, async ({
+    page,
+    workspace,
+  }) => {
+    const { dialog, actions, undo, original } = await openFootprintEditor(page, workspace);
+    const first = await dropGeometryResponse(page, actions, committed);
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(dialog.getByRole("alert")).toContainText("Failed to fetch");
+    if (!committed) {
+      const rename = await page.request.post(
+        new URL("./api/project/scenes/loom-yard/actions", projectURL(page)).href,
+        {
+          data: { baseRevision: first().baseRevision, action: "rename", name: "Loom Court" },
+        },
+      );
+      await expect(rename).toBeOK();
+    }
+    await dialog.getByRole("button", { name: "Review latest" }).click();
+    await expect(dialog.getByRole("alert")).toHaveCount(0);
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+
+    const cancel = await dropGeometryResponse(page, actions);
+    await undo.click();
+    await expect(page.getByRole("alert")).toContainText("Could not undo");
+    expect(cancel().cancelPendingGeometry).toBe(true);
+    expect(cancel().baseRevision).not.toEqual(first().baseRevision);
+    expect(cancel().artwork.historyWriteId).toEqual(first().artwork.historyWriteId);
+    const replay = await page.request.post(actions, { data: first() });
+    await expect(replay).toBeOK();
+    expect(await replay.json()).toMatchObject(
+      committed ? { actorHistoryReplayed: true } : { actorHistoryCanceled: true },
+    );
+    await replaceWillowScene(workspace, "delete");
+    const saved = await snapshot(page);
+    await page.getByRole("button", { name: "Review latest", exact: true }).click();
+    const drafts = page.getByRole("region", { name: "Detached scene drafts" });
+    await drafts.getByText("Unconfirmed undo of actor geometry", { exact: true }).press("Enter");
+    await expect(drafts.locator("pre")).toBeVisible();
+    const record = JSON.parse(await drafts.locator("pre").textContent());
+    expect(record).toMatchObject({
+      edit: { op: "edit-actor", actorId: original.actors[0].id, footprint: { width: 5 } },
+      historyWriteId: first().artwork.historyWriteId,
+      baseRevision: first().baseRevision,
+      submissions: [
+        { intent: "save", baseRevision: first().baseRevision },
+        { intent: "undo", baseRevision: cancel().baseRevision, cancelPendingGeometry: true },
+      ],
+    });
+    const data = await downloadWillowDraft(page, drafts);
+    expect(data.unconfirmedActorWrites).toEqual([record]);
     expect(await snapshot(page)).toEqual(saved);
   });
 }

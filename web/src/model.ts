@@ -306,7 +306,16 @@ export function sameSceneLayer(a: Scene[SceneLayer], b: Scene[SceneLayer]) {
 
 export type HistoryDirection = "undo" | "redo";
 type TileMoveHistory = { layerId: string; from: TileArea; to: TileArea };
+type ActorSubmission = {
+  intent: HistoryDirection | "save";
+  baseRevision: string;
+  cancelPendingGeometry?: boolean;
+  cancelPendingPlacement?: boolean;
+  cancelPendingRemoval?: boolean;
+  cancelPendingRedo?: boolean;
+};
 type ActorHistoryWrite = {
+  submissions: ActorSubmission[];
   baseRevision: string;
   id: string;
   order: number;
@@ -336,6 +345,7 @@ export class SceneDocument {
   private nextHistoryOrder = 0;
   private group?: symbol;
   private restoringBlockout = false;
+  actorFormDraft?: { actorId: string; fields: Record<string, string> };
   stagedSprite?: { spriteId: string; point: Point; actorId: string };
   pendingLayers: Partial<Record<SceneLayer, LayerSubmission>> = {};
   pendingActorHistory = new Map<ActorHistoryEdit | ActorGeometryEdit, ActorHistoryWrite>();
@@ -415,13 +425,25 @@ export class SceneDocument {
   }
   beginActorHistoryWrite(
     edit: ActorHistoryEdit | ActorGeometryEdit,
-    write: Omit<ActorHistoryWrite, "order">,
+    write: Omit<ActorHistoryWrite, "order" | "submissions">,
     reserveUndo: boolean,
   ) {
-    const pending = { ...write, order: this.nextHistoryOrder++ };
+    const pending: ActorHistoryWrite = {
+      ...write,
+      order: this.nextHistoryOrder++,
+      submissions: [],
+    };
     this.pendingActorHistory.set(edit, pending);
     if (reserveUndo) this.recordHistory({ artwork: edit }, pending.order);
     return pending;
+  }
+  recordActorSubmission(write: ActorHistoryWrite, submission: ActorSubmission) {
+    if (JSON.stringify(write.submissions.at(-1)) !== JSON.stringify(submission))
+      write.submissions.push(submission);
+    // A definitive rejection of a retry cannot resolve an earlier lost response.
+    return () => {
+      if (write.submissions.at(-1) === submission) write.submissions.pop();
+    };
   }
   pendingSpritePlacement(match: (edit: SpritePlacement) => boolean) {
     for (const entry of this.past) {
@@ -598,6 +620,7 @@ export class SceneDocument {
     return Array.from(this.pendingActorHistory, ([edit, write]) => ({
       edit,
       historyWriteId: write.id,
+      submissions: write.submissions,
       baseRevision: write.baseRevision,
       actorIndex: write.actorIndex,
       acknowledgedGeometryWrites: write.acknowledgedGeometryWrites,
@@ -605,6 +628,7 @@ export class SceneDocument {
   }
   get hasUnresolvedEdits() {
     return (
+      !!this.actorFormDraft ||
       !!this.stagedSprite ||
       this.hasLayerChanges("blockout") ||
       this.hasLayerChanges("tileLayers") ||

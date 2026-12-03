@@ -62,6 +62,14 @@ class RejectedWorldWrite extends Error {
   }
 }
 
+function actorRequestRejected(error: unknown) {
+  return (
+    error instanceof RevisionConflict ||
+    error instanceof ActorHistoryConflict ||
+    error instanceof RejectedWorldWrite
+  );
+}
+
 export type ArtworkImportSource =
   | { kind: "tiles" | "sprite" }
   | { kind: "gbc-atlas"; manifest: File };
@@ -295,22 +303,30 @@ async function writeActorGeometry(
       initialSave,
     );
   if (initialSave) doc.pendingActorGeometry.set(edit.actorId, edit);
+  const submission = {
+    baseRevision: cancel ? w.snapshot.revision : write.baseRevision,
+    ...(cancel ? { cancelPendingGeometry: true } : {}),
+  };
+  const rejectSubmission = doc.recordActorSubmission(write, {
+    intent: direction ?? "save",
+    ...submission,
+  });
   let result: Record<string, unknown>;
   try {
     result = await writeWorldEdit(
       projectPath(`api/project/scenes/${encodeURIComponent(sceneId)}/actions`),
       {
-        baseRevision: cancel ? w.snapshot.revision : write.baseRevision,
+        ...submission,
         action: "artwork",
         artwork: {
           ...artwork,
           historyWriteId: write.id,
           acknowledgedGeometryWrites: write.acknowledgedGeometryWrites,
         },
-        ...(cancel ? { cancelPendingGeometry: true } : {}),
       },
     );
   } catch (err) {
+    if (actorRequestRejected(err)) rejectSubmission();
     if (!cancel && (err instanceof RevisionConflict || err instanceof RejectedWorldWrite)) {
       if (initialSave) doc.finishPendingActorEdit(edit);
       else doc.pendingActorHistory.delete(edit);
@@ -463,6 +479,16 @@ export async function saveSceneActorEdit(
       edit.op === "place-sprite" || inspectorRemoval,
     );
   const historyWriteId = write.id;
+  const submission = {
+    baseRevision,
+    ...(submittedEdit.op === "restore-actor" && branchedRedo ? { cancelPendingRedo: true } : {}),
+    ...(cancelPlacement ? { cancelPendingPlacement: true } : {}),
+    ...(cancelRemoval ? { cancelPendingRemoval: true } : {}),
+  };
+  const rejectSubmission = doc.recordActorSubmission(write, {
+    intent: direction ?? "save",
+    ...submission,
+  });
   let result: Record<string, unknown>;
   try {
     if (submittedEdit.op === "restore-actor") {
@@ -470,23 +496,21 @@ export async function saveSceneActorEdit(
       result = await writeWorldEdit(
         `${path}/artwork`,
         {
-          baseRevision,
+          ...submission,
           actor: { ...actor, historyWriteId },
-          ...(branchedRedo ? { cancelPendingRedo: true } : {}),
         },
         "PUT",
       );
     } else {
       const { expectedActor, ...actor } = submittedEdit;
       result = await writeWorldEdit(`${path}/actions`, {
-        baseRevision,
+        ...submission,
         action: "artwork",
         artwork: { ...actor, historyWriteId },
-        ...(cancelPlacement ? { cancelPendingPlacement: true } : {}),
-        ...(cancelRemoval ? { cancelPendingRemoval: true } : {}),
       });
     }
   } catch (err) {
+    if (actorRequestRejected(err)) rejectSubmission();
     if (edit.op === "place-sprite") {
       const actorId = edit.actorId;
       const retryPlacement =

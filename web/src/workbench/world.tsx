@@ -1014,6 +1014,7 @@ function DetachedBlockouts({
       blockout,
       tileLayers: scene.tileLayers,
       stagedSprite: doc.stagedSprite,
+      actorFormDraft: doc.actorFormDraft,
       unconfirmedActorWrites: doc.unconfirmedActorWrites,
       unconfirmedBlockout: pendingLayers.blockout?.value,
       unconfirmedArtwork: pendingLayers.tileLayers?.value,
@@ -1041,7 +1042,10 @@ function DetachedBlockouts({
     setTimeout(() => URL.revokeObjectURL(url), 30_000);
   }
   const draftKind = (doc: SceneDocument) =>
-    doc.hasLayerChanges("tileLayers") || doc.stagedSprite || doc.pendingActorHistory.size
+    doc.hasLayerChanges("tileLayers") ||
+    doc.stagedSprite ||
+    doc.actorFormDraft ||
+    doc.pendingActorHistory.size
       ? "scene"
       : "blockout";
   const anyArtwork = [...workspace.detachedBlockouts.values()].some(
@@ -1063,10 +1067,24 @@ function DetachedBlockouts({
           <strong>{document.scene.name}</strong>
           {document.unconfirmedActorWrites.map((write) => (
             <details key={write.historyWriteId}>
-              <summary>Unconfirmed {actorWriteLabels[write.edit.op]}</summary>
+              <summary>
+                Unconfirmed{" "}
+                {write.submissions.at(-1)?.intent === "undo"
+                  ? "undo of "
+                  : write.submissions.at(-1)?.intent === "redo"
+                    ? "redo of "
+                    : ""}
+                {actorWriteLabels[write.edit.op]}
+              </summary>
               <pre>{JSON.stringify(write, null, 2)}</pre>
             </details>
           ))}
+          {document.actorFormDraft && (
+            <details>
+              <summary>Actor form entries</summary>
+              <pre>{JSON.stringify(document.actorFormDraft, null, 2)}</pre>
+            </details>
+          )}
           <div className="world-actions">
             <button
               type="button"
