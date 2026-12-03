@@ -1,0 +1,57 @@
+name: Publish macOS preview
+
+on:
+  push:
+    tags:
+      - 'v*.*.*-preview.*'
+
+permissions:
+  contents: write
+
+jobs:
+  preview:
+    if: github.event.created && !github.event.deleted
+    runs-on: macos-26
+    environment: macos-preview
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: cmd/cartquilt/desktop/go.mod
+          cache-dependency-path: cmd/cartquilt/desktop/go.sum
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build:desktop -- "$GITHUB_REF_NAME"
+      - run: go -C cmd/cartquilt/desktop test -race -tags production,release ./...
+
+      - name: Sign, notarize and verify the download
+        env:
+          MACOS_CERTIFICATE_P12_BASE64: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+        run: bash scripts/notarize-macos-preview.sh
+
+      - name: Publish the verified ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          asset="Cartquilt-$GITHUB_REF_NAME-macos-arm64.zip"
+          cat > "$RUNNER_TEMP/preview.md" <<EOF_NOTES
+          Download **$asset** for an Apple silicon Mac (arm64). The desktop tests, signature, stapled ticket and Gatekeeper assessment passed on macOS $(sw_vers -productVersion).
+
+          1. Download the ZIP in your browser and double-click it in Finder if needed to extract Cartquilt.
+          2. Drag Cartquilt to Applications, double-click it in Finder and confirm Open if prompted.
+          3. Choose **Create Threadvale in folder…** and select a writable folder. Open **Willow Bank**, paint a tile in **Blockout**, and save with ⌘S.
+          4. Quit with ⌘Q, relaunch from Finder, and open Threadvale from **Recent projects**. Check that Willow Bank still contains the edit.
+
+          [Record the second-Mac result](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/macos-preview.md#test-the-download-on-a-second-mac).
+          EOF_NOTES
+          gh release create "$GITHUB_REF_NAME" ".local/$asset" --verify-tag --prerelease --latest=false \
+            --title "Cartquilt $GITHUB_REF_NAME for Apple silicon" --notes-file "$RUNNER_TEMP/preview.md"

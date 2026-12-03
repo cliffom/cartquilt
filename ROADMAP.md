@@ -156,6 +156,14 @@ The native scene export pilot uses a generated Wails binding. The desktop race s
 
 In the signed macOS 27.2.1 app, Browse selected a folder for Open and combined a selected parent with the name in Create. Escape preserved each draft path and returned focus to Browse. Cancelling starter creation returned focus to its button. A new Threadvale opened Willow Bank with its artwork and reopened from Recents after relaunch. Choosing the same parent again produced a visible error and preserved the manifest digest. The desktop race suite covers quit and reload during creation, creation during a pending window action, and cancellation during folder selection. [Desktop workflow tests](cmd/cartquilt/desktop/handler_test.go) · [Window guard tests](cmd/cartquilt/desktop/leave_test.go)
 
+### Apple silicon preview distribution
+
+The [preview workflow](.github/workflows/macos-preview.yml) builds a tagged app, signs it with Developer ID, submits it for notarization, and verifies the stapled app again after extracting the final ZIP. The first public download and second-Mac test are pending. [Release procedure](docs/macos-preview.md) · [Issue #50](https://github.com/cliffom/cartquilt/issues/50)
+
+| Tag | Prerelease ZIP link | Second Mac model and chip | macOS version | Finder launch | Willow Bank edit after relaunch from Recents |
+| --- | --- | --- | --- | --- | --- |
+| Pending | Pending | Pending | Pending | Untested | Untested |
+
 ## Release acceptance
 
 Design and play a top-down river crossing and an original GBC platformer forest scene using placeholder geometry; compose final artwork from imported assets, verify identical collision and traversal, connect scenes, inspect hardware constraints and export to a developer-owned engine.
