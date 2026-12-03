@@ -156,6 +156,14 @@ The native scene export pilot uses a generated Wails binding. The desktop race s
 
 In the signed macOS 27.2.1 app, Browse selected a folder for Open and combined a selected parent with the name in Create. Escape preserved each draft path and returned focus to Browse. Cancelling starter creation returned focus to its button. A new Threadvale opened Willow Bank with its artwork and reopened from Recents after relaunch. Choosing the same parent again produced a visible error and preserved the manifest digest. The desktop race suite covers quit and reload during creation, creation during a pending window action, and cancellation during folder selection. [Desktop workflow tests](cmd/cartquilt/desktop/handler_test.go) · [Window guard tests](cmd/cartquilt/desktop/leave_test.go)
 
+### Apple silicon preview distribution
+
+The first published preview passed the desktop tests and Gatekeeper assessment on macOS 26.7.2. A separate download matched GitHub’s SHA-256 digest. Its extracted arm64 app passed strict signature verification and ticket validation, and Gatekeeper accepted it as Notarized Developer ID. A tester confirmed the Finder launch and saved edit on a second Mac. [Release run](https://github.com/cliffom/cartquilt/actions/runs/47030543092) · [Release procedure](docs/macos-preview.md) · [Issue #50](https://github.com/cliffom/cartquilt/issues/50)
+
+| Tag | Prerelease ZIP link | Second Mac model and chip | macOS version | Finder launch | Willow Bank edit after relaunch from Recents |
+| --- | --- | --- | --- | --- | --- |
+| `v0.1.0-preview.2` | [Apple silicon ZIP](https://github.com/cliffom/cartquilt/releases/download/v0.1.0-preview.2/Cartquilt-v0.1.0-preview.2-macos-arm64.zip) | MacBook Pro (M1 Max) | 27.2.1 | Passed | Passed. The Willow Bank edit persisted after quitting Cartquilt and reopening Threadvale from Recents. |
+
 ## Release acceptance
 
 Design and play a top-down river crossing and an original GBC platformer forest scene using placeholder geometry; compose final artwork from imported assets, verify identical collision and traversal, connect scenes, inspect hardware constraints and export to a developer-owned engine.

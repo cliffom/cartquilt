@@ -503,8 +503,11 @@ export function SceneViewport({
             }
             tabIndex={0}
             onFocus={(e) => {
-              if (!e.currentTarget.matches(":focus-visible")) return;
-              showKeyboardCell(keyboardOrigin);
+              if (e.currentTarget.matches(":focus-visible")) showKeyboardCell(keyboardOrigin);
+              else if (placeSprite && rememberedCell === undefined && pointerCell !== undefined) {
+                // Focus can scroll the viewport and clear the hover before the first arrow key.
+                rememberCell(pointerCell);
+              }
             }}
             onBlur={() => setKeyboardTarget(false)}
             onKeyDown={(e) => {

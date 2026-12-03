@@ -1,0 +1,44 @@
+# Release an Apple silicon macOS preview
+
+## Configure the release environment
+
+In [Cartquilt’s repository settings](https://github.com/cliffom/cartquilt/settings/environments), create the environment `macos-release`. Under **Deployment branches and tags**, choose **Selected branches and tags** and add a **Tag** rule for `v*.*.*-preview.*`. Limit creation of matching tags to release maintainers using a [tag ruleset](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository).
+
+Add these five entries under **Environment secrets**. The workflow uses an Apple Developer Program team and a Developer ID Application signing identity whose private key can be exported.
+
+| Secret | Where to get the value |
+| --- | --- |
+| `MACOS_CERTIFICATE_P12_BASE64` | Use an existing **Developer ID Application** identity, or have the team Account Holder [create one](https://developer.apple.com/help/account/certificates/create-developer-id-certificates). On the Mac with the private key, export the identity and key together as a password-protected `.p12` from Xcode or Keychain Access → My Certificates. Encode the exported file with the command below. [Export a signing identity](https://developer.apple.com/documentation/xcode/sharing-your-teams-signing-certificates) |
+| `MACOS_CERTIFICATE_PASSWORD` | The password you choose when exporting that `.p12`. |
+| `APPLE_ID` | The sign-in email of the Apple Account authorized to submit software for this developer team. [Developer account](https://developer.apple.com/account/) |
+| `APPLE_TEAM_ID` | The ten-character Team ID in **Membership details** for the team that issued the certificate. [Apple Developer membership](https://developer.apple.com/account/#/membership) |
+| `APPLE_APP_SPECIFIC_PASSWORD` | Sign in with the same Apple Account at **account.apple.com → Sign-In and Security → App-Specific Passwords**, generate one for Cartquilt notarization, and copy it when shown. The account needs two-factor authentication. [Apple instructions](https://support.apple.com/en-us/102654) |
+
+On the exporting Mac, copy the value for `MACOS_CERTIFICATE_P12_BASE64` to the clipboard:
+
+```sh
+base64 -i Cartquilt.p12 | pbcopy
+```
+
+GitHub supplies the workflow token used to publish the release. The signing step generates a temporary keychain password on the runner.
+
+## Publish a tag
+
+From the reviewed commit on `main`, push a new tag of the form `vMAJOR.MINOR.PATCH-preview.N`. For example, to release the first preview of 0.1.0 from the current commit:
+
+```sh
+git tag -a v0.1.0-preview.1 -m "Cartquilt 0.1.0 preview 1"
+git push origin refs/tags/v0.1.0-preview.1
+```
+
+The [release workflow](../.github/workflows/macos-preview.yml) sets the app's short version to `MAJOR.MINOR.PATCH` and its build number to `N`. It tests the desktop adapter on Apple silicon, signs with hardened runtime and a secure timestamp, and submits a temporary ZIP to Apple. After acceptance it staples the app, verifies the signature, ticket and Gatekeeper assessment, and repeats verification on an extracted copy of the final ZIP. The prerelease records the runner's tested macOS version and publishes `Cartquilt-<tag>-macos-arm64.zip`. If a credential needs correction before publication, fix the environment secret and re-run the failed job for the same tag. Use a new preview number for a changed commit.
+
+## Test the download on a second Mac
+
+Use a second Apple silicon Mac with normal Gatekeeper settings, no checkout and no development tools. Record the Mac model, chip and exact macOS version from **About This Mac**.
+
+1. Visit the tagged GitHub prerelease in a browser. Download the named arm64 ZIP from **Assets** and copy its direct download link for the roadmap.
+2. In Finder, double-click the ZIP if the browser hasn't expanded it. Drag **Cartquilt** to **Applications** and double-click it there. Confirm the standard downloaded-app prompt if shown. If launch requires a security override, record the message and mark launch as failed.
+3. Choose **Create Threadvale in folder…** and select a writable parent such as Documents. In **Willow Bank → Blockout**, paint one identifiable tile, note its location, and press ⌘S.
+4. Quit with ⌘Q, relaunch Cartquilt from Applications, open Threadvale from **Recent projects**, and confirm that the same tile is still painted in Willow Bank.
+5. Update the [roadmap evidence row](../ROADMAP.md#apple-silicon-preview-distribution) with the tag, direct ZIP link, Mac model and chip, macOS version, Finder launch result and saved-edit result. Record the failing step and observed message if either check fails.
