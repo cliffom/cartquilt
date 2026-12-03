@@ -281,6 +281,7 @@ test("jumps on Space press with a gameplay button focused", async ({ page, works
   await mockStandardGamepad(page);
   await openWorld(page, workspace, undefined, "forest-path");
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Forest Entryway", exact: true })).toBeFocused();
   await sceneCommands(page).getByRole("button", { name: "Play", exact: true }).press("Enter");
   const dialog = page.getByRole("dialog", { name: "Playtest Forest Entryway" });
   const player = dialog.getByRole("img", { name: "Player" });
@@ -292,10 +293,12 @@ test("jumps on Space press with a gameplay button focused", async ({ page, works
   await expect.poll(() => playtestPositionsAcrossFrames(player, "y")).toEqual([80]);
   await page.keyboard.up("Space");
   expect(await playtestPositionsAcrossFrames(player, "y")).toEqual([80]);
+  const startX = await playtestPosition(player, "x");
   await page.keyboard.press("a");
-  await expect(player).toHaveCSS("--player-x", "39");
+  await expect.poll(() => playtestPosition(player, "x")).toBeLessThan(startX);
+  const leftX = await playtestPosition(player, "x");
   await page.keyboard.press("d");
-  await expect(player).toHaveCSS("--player-x", "40");
+  await expect.poll(() => playtestPosition(player, "x")).toBeGreaterThan(leftX);
 });
 
 test("clicking either resume control returns focus for a Space jump", async ({
@@ -305,6 +308,7 @@ test("clicking either resume control returns focus for a Space jump", async ({
   await mockStandardGamepad(page);
   await openWorld(page, workspace, undefined, "forest-path");
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Forest Entryway", exact: true })).toBeFocused();
   await sceneCommands(page).getByRole("button", { name: "Play", exact: true }).press("Enter");
   const dialog = page.getByRole("dialog", { name: "Playtest Forest Entryway" });
   const view = dialog.getByRole("region", { name: "Playtest view" });

@@ -66,18 +66,17 @@ for (const loseResponse of [false, true]) {
 
     const writeIds = [];
     if (loseResponse) {
-      page.on("request", (request) => {
-        if (request.url() !== `${endpoint}actions` || request.method() !== "POST") return;
-        const { artwork } = request.postDataJSON();
-        if (artwork.op === "remove-actor") writeIds.push(artwork.historyWriteId);
-      });
       await page.route(
         `${endpoint}actions`,
         async (route) => {
+          const { artwork } = route.request().postDataJSON();
+          expect(artwork.op).toBe("remove-actor");
+          writeIds.push(artwork.historyWriteId);
+          if (writeIds.length === 2) return route.continue();
           await expect(await route.fetch()).toBeOK();
           await route.abort("connectionreset");
         },
-        { times: 1 },
+        { times: 2 },
       );
     } else await page.setViewportSize({ width: 1024, height: 768 });
 
