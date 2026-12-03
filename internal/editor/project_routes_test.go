@@ -3,6 +3,8 @@ package editor
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -46,6 +48,55 @@ func TestSnapshotResponse(t *testing.T) {
 		handler.ServeHTTP(rec, httptest.NewRequest(tc.method, tc.path, nil))
 		if rec.Code != tc.status {
 			t.Errorf("%s %s: got %d", tc.method, tc.path, rec.Code)
+		}
+	}
+}
+
+func TestWorldPositionSnapshotResponse(t *testing.T) {
+	const high = min(math.MaxInt, 1<<53-1)
+	const low = max(math.MinInt, -(1<<53 - 1))
+	saved, err := project.Create(project.CreateInput{Name: "World", Path: filepath.Join(t.TempDir(), "world")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	add := project.AddSceneInput{Name: "Gate", Width: 4, Height: 4, BaseRevision: saved.Revision,
+		World: &project.Point{X: high - 280, Y: low}}
+	first, err := project.AddScene(saved.Path, add)
+	if err != nil {
+		t.Fatal(err)
+	}
+	duplicate := project.SceneActionInput{Action: "duplicate", BaseRevision: first.Revision}
+	edge, err := project.ApplySceneAction(saved.Path, first.SceneID, duplicate)
+	if err != nil || edge.Project.Scenes[1].World != (project.Point{X: high}) {
+		t.Fatalf("automatic placement at the last valid coordinate: %+v, %v", edge, err)
+	}
+
+	add.BaseRevision, add.World = edge.Revision, nil
+	if _, err := project.AddScene(saved.Path, add); !errors.Is(err, project.ErrInvalidInput) {
+		t.Fatalf("automatic add past the boundary: %v", err)
+	}
+	duplicate.BaseRevision = edge.Revision
+	if _, err := project.ApplySceneAction(saved.Path, first.SceneID, duplicate); !errors.Is(err, project.ErrInvalidInput) {
+		t.Fatalf("duplicate past the boundary: %v", err)
+	}
+	reopened, err := project.Open(project.OpenInput{Path: saved.Path})
+	if err != nil || reopened.Revision != edge.Revision {
+		t.Fatalf("reopen after rejected writes: revision %q, want %q, error %v", reopened.Revision, edge.Revision, err)
+	}
+	add.World = &project.Point{X: low, Y: high}
+	placed, err := project.AddScene(saved.Path, add)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+	New(&reopened, fstest.MapFS{}).ServeHTTP(rec, httptest.NewRequest("GET", "/api/project", nil))
+	var got project.Snapshot
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &got) != nil || got.Revision != placed.Revision {
+		t.Fatalf("boundary snapshot: %d %s", rec.Code, rec.Body)
+	}
+	if output := os.Getenv("CARTQUILT_WORLD_CONTRACT_OUTPUT"); output != "" {
+		if err := os.WriteFile(output, rec.Body.Bytes(), 0600); err != nil {
+			t.Fatal(err)
 		}
 	}
 }

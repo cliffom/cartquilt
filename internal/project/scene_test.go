@@ -1,11 +1,14 @@
 package project
 
 import (
+	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 
@@ -135,6 +138,51 @@ func TestSceneCreationRejectsAnUnsafeInitialPosition(t *testing.T) {
 	})
 	if !errors.Is(err, ErrInvalidInput) {
 		t.Fatalf("invalid world position: %v", err)
+	}
+}
+
+func TestOpenIdentifiesSceneWithInvalidWorldPosition(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "cartquilt.json")
+	for _, value := range []string{
+		strconv.FormatInt(int64(minWorldCoordinate)-1, 10),
+		strconv.FormatInt(int64(maxWorldCoordinate)+1, 10),
+		"9223372036854775808", // Too large to decode into an int on either architecture.
+	} {
+		for _, axis := range []string{"x", "y"} {
+			data := fmt.Sprintf(`{"version":1,"id":"world","name":"World","scenes":[
+				{"id":"good","name":"Good","width":1,"height":1,"actors":[]},
+				{"world":{%q:%s},"id":"bad","name":"Bad","width":1,"height":1,"actors":[]}
+			]}`, axis, value)
+			if err := os.WriteFile(path, []byte(data), privateFileMode); err != nil {
+				t.Fatal(err)
+			}
+			_, err := Open(OpenInput{Path: path})
+			if err == nil || !strings.Contains(err.Error(), `scene "bad"`) || !strings.Contains(err.Error(), "World position") {
+				t.Errorf("open with %s=%s: got %v", axis, value, err)
+			}
+		}
+	}
+
+	// A later spelling of "world" or "scenes" can hide the bad value on a
+	// second decode. The original overflow still belongs to Harbor.
+	const harbor = `{"World":{"x":9223372036854775808},"world":{"x":0},"id":"harbor","name":"Harbor","width":1,"height":1,"actors":[]}`
+	const loft = `{"id":"loft","name":"Loft","width":1,"height":1,"actors":[],"world":{"y":9223372036854775808}}`
+	for name, fields := range map[string]string{
+		"overwritten world":     `"scenes":[` + harbor + `]`,
+		"another invalid scene": `"scenes":[` + harbor + `,` + loft + `]`,
+		"overwritten scenes":    `"Scenes":[` + harbor + `],"scenes":[` + loft + `]`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			data := `{"version":1,"id":"world","name":"World",` + fields + `}`
+			if err := os.WriteFile(path, []byte(data), privateFileMode); err != nil {
+				t.Fatal(err)
+			}
+			_, err := Open(OpenInput{Path: path})
+			var field *json.UnmarshalTypeError
+			if !errors.As(err, &field) || !strings.Contains(err.Error(), `scene "harbor": invalid World position`) {
+				t.Fatalf("expected Harbor's original coordinate error, got %v", err)
+			}
+		})
 	}
 }
 

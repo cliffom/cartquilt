@@ -105,6 +105,14 @@ function integer(
     throw Error("Invalid coordinate or dimension");
   return value;
 }
+function worldPosition(value: unknown, sceneID: string): Point {
+  try {
+    const point = record(value);
+    return { x: integer(point.x), y: integer(point.y) };
+  } catch {
+    throw Error(`Invalid World position for scene "${sceneID}"`);
+  }
+}
 function items<T extends { id: string }>(
   value: unknown,
   decode: (entry: Record<string, unknown>) => T,
@@ -215,9 +223,9 @@ export function decode(value: unknown): Snapshot {
     p = record(snapshot.project);
   if (p.version !== projectVersion) throw Error("Unsupported project version");
   const scenes = items(p.scenes, (s) => {
+    const sceneID = str(s.id, id);
     const width = integer(s.width, minSceneTilesPerAxis, maxSceneTilesPerAxis),
-      height = integer(s.height, minSceneTilesPerAxis, maxSceneTilesPerAxis),
-      world = record(s.world);
+      height = integer(s.height, minSceneTilesPerAxis, maxSceneTilesPerAxis);
     const actors = items(s.actors, (a) => {
       const w = integer(a.width, 1, width * pixelsPerTile),
         h = integer(a.height, 1, height * pixelsPerTile);
@@ -241,13 +249,13 @@ export function decode(value: unknown): Snapshot {
       };
     });
     return {
-      id: str(s.id, id),
+      id: sceneID,
       name: str(s.name),
       art: s.art === "" ? "" : str(s.art, asset),
       color: s.color === undefined || s.color === "" ? undefined : str(s.color, sceneColor),
       width,
       height,
-      world: { x: integer(world.x), y: integer(world.y) },
+      world: worldPosition(s.world, sceneID),
       actors,
       blockout: decodeBlockout(s.blockout, width, height),
       tileLayers: decodeTileLayers(s.tileLayers, width, height),

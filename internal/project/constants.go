@@ -1,5 +1,7 @@
 package project
 
+import "math"
+
 const (
 	projectVersion         = 1
 	manifestFilename       = "cartquilt.json"
@@ -12,6 +14,8 @@ const (
 	privateFileMode        = 0o600
 	privateFolderMode      = 0o700
 	maxBrowserInteger      = 1<<53 - 1
+	minWorldCoordinate     = max(math.MinInt, -maxBrowserInteger)
+	maxWorldCoordinate     = min(math.MaxInt, maxBrowserInteger)
 )
 
 func validSceneDimensions(width, height int) bool {

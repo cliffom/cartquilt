@@ -1,11 +1,14 @@
 package project
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"regexp"
+	"strings"
 )
 
 type Point struct {
@@ -75,10 +78,57 @@ func validProjectHeader(version int, id, name string, hasScenes bool) bool {
 	return version == projectVersion && idPattern.MatchString(id) && name != "" && hasScenes
 }
 
+// A coordinate outside the native int range fails during unmarshalling, before
+// scene validation. Recover the owning ID for that diagnostic on the error path.
+func snapshotDecodeError(data []byte, err error) error {
+	var field *json.UnmarshalTypeError
+	if !errors.As(err, &field) {
+		return err
+	}
+	path := strings.ToLower(field.Field)
+	if !strings.HasPrefix(path, "scenes.") || (!strings.HasSuffix(path, ".world.x") && !strings.HasSuffix(path, ".world.y")) {
+		return err
+	}
+	if id := sceneIDAtOffset(data, field.Offset); id != "" {
+		return fmt.Errorf("scene %q: invalid World position: %w", id, err)
+	}
+	return err
+}
+
+// The error is inside a scene's World position. Locate the enclosing scene
+// object in the original bytes, before duplicate JSON members are collapsed.
+func sceneIDAtOffset(data []byte, offset int64) string {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.UseNumber()
+	depth := 0
+	var sceneStart int64
+	for decoder.InputOffset() < offset {
+		token, err := decoder.Token()
+		if err != nil {
+			return ""
+		}
+		switch token {
+		case json.Delim('{'), json.Delim('['):
+			// A scene object is directly inside the manifest's scenes array.
+			if depth == 2 && token == json.Delim('{') {
+				sceneStart = decoder.InputOffset() - 1
+			}
+			depth++
+		case json.Delim('}'), json.Delim(']'):
+			depth--
+		}
+	}
+	var scene struct{ ID string }
+	if sceneStart == 0 || json.NewDecoder(bytes.NewReader(data[sceneStart:])).Decode(&scene) != nil {
+		return ""
+	}
+	return scene.ID
+}
+
 func decodeSnapshot(data []byte) (Snapshot, error) {
 	var p Project
 	if err := json.Unmarshal(data, &p); err != nil {
-		return Snapshot{}, err
+		return Snapshot{}, snapshotDecodeError(data, err)
 	}
 	if !validProjectHeader(p.Version, p.ID, p.Name, p.Scenes != nil) {
 		return Snapshot{}, fmt.Errorf("invalid project header")
@@ -98,6 +148,9 @@ func decodeSnapshot(data []byte) (Snapshot, error) {
 			(s.Art != "" && !assetPattern.MatchString(s.Art)) || (s.Color != "" && !sceneColorPattern.MatchString(s.Color)) ||
 			!validSceneDimensions(s.Width, s.Height) || s.Actors == nil {
 			return Snapshot{}, fmt.Errorf("invalid scene %q", s.ID)
+		}
+		if !validWorldPosition(&s.World) {
+			return Snapshot{}, fmt.Errorf("scene %q: World position must have coordinates from %d to %d", s.ID, minWorldCoordinate, maxWorldCoordinate)
 		}
 		if s.Blockout != nil {
 			if err := validateBlockout(s, *s.Blockout); err != nil {
