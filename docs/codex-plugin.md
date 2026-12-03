@@ -1,6 +1,6 @@
 # Cartquilt in Codex
 
-Cartquilt can create and open local projects, create scenes, and preview and save editable blockouts. Connected world authoring and playable review remain future integration work across R2–R6; the existing tools remain supported. [Current roadmap](../ROADMAP.md) · [Historical POC milestones](archive/ROADMAP-poc.md)
+Cartquilt can create local projects and scenes, inspect saved rooms, and preview and save blockouts and one-way connections. [Current roadmap](../ROADMAP.md) · [Historical POC milestones](archive/ROADMAP-poc.md)
 
 ## Create a project
 
@@ -15,6 +15,27 @@ In a new chat, ask **“Use @cartquilt to open /absolute/path/to/threadvale-draf
 Try **“Use @cartquilt-blockout to lay out Willow Bank as a top-down scene. Put a wall along the north edge, a walkable path through the center, and a player spawn near the west gate. Show me the proposed layout before saving.”** Use the updated local `cartquilt` binary with the bundled skill.
 
 `create_scene` adds a scene when needed. `preview_blockout` checks an ordered edit batch against the saved revision and returns candidate terrain and elements. `apply_blockout` saves that batch atomically if the revision still matches. Open the project in Cartquilt to inspect the saved result. [Bundled skill](../plugins/cartquilt/skills/cartquilt-blockout/SKILL.md)
+
+## Connect two rooms
+
+Ask **“Connect Willow Bank to Dye Garden. Show me where I leave the first room and where I arrive before you save.”** Use `open_project` to find the two scene IDs. Call `inspect_scene` with `path` and `sceneId` to read a room’s saved revision, its geometry and connection points, and the incoming exits that reference it.
+
+Call `preview_connection` with the source exit rectangle and the new destination entrance, both in tiles. For example, with the IDs and revision from inspection:
+
+```json
+{
+  "path": "/absolute/path/to/threadvale-draft",
+  "baseRevision": "<saved revision>",
+  "sourceSceneId": "willow-bank",
+  "exitName": "Garden gate",
+  "trigger": { "x": 8, "y": 4, "width": 1, "height": 2 },
+  "destinationSceneId": "dye-garden",
+  "entranceName": "West landing",
+  "arrival": { "x": 2, "y": 3 }
+}
+```
+
+Review the returned coordinates and endpoint IDs with the creator. Revising or discarding a preview leaves the manifest untouched. On approval, pass the same arguments to `apply_connection`. The save returns both endpoints and the new project revision. An exact retry recognizes the saved pair. After a conflicting edit, inspect the latest revision and preview again. Open the saved rooms in World to follow the reference, or walk through the trigger in a top-down playtest.
 
 ## Future connected-world authoring demonstration
 

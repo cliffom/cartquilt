@@ -198,15 +198,9 @@ func writeManifestArray(path, baseRevision, field string, edit func(string, Proj
 	if err != nil {
 		return SceneResult{}, err
 	}
-	var candidate bytes.Buffer
-	candidate.Write(data[:start])
-	if start == end {
-		fmt.Fprintf(&candidate, ",%q:", field)
-	}
-	candidate.Write(array)
-	candidate.Write(data[end:])
+	candidate := replaceManifestField(data, field, start, end, array)
 	var formatted bytes.Buffer
-	if err := json.Indent(&formatted, candidate.Bytes(), "", "  "); err != nil {
+	if err := json.Indent(&formatted, candidate, "", "  "); err != nil {
 		return SceneResult{}, err
 	}
 	formatted.WriteByte('\n')
@@ -232,4 +226,15 @@ func writeManifestArray(path, baseRevision, field string, edit func(string, Proj
 		return SceneResult{}, err
 	}
 	return SceneResult{Snapshot: next, SceneID: id}, nil
+}
+
+func replaceManifestField(data []byte, field string, start, end int, array []byte) []byte {
+	var candidate bytes.Buffer
+	candidate.Write(data[:start])
+	if start == end {
+		fmt.Fprintf(&candidate, ",%q:", field)
+	}
+	candidate.Write(array)
+	candidate.Write(data[end:])
+	return candidate.Bytes()
 }

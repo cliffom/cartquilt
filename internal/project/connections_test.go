@@ -1,6 +1,7 @@
 package project
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"os"
@@ -131,5 +132,89 @@ func TestConnectionWritesPreserveSavedAnnotationsAndAllowOverlapRepair(t *testin
 	points := raw.Scenes[0].Entrances
 	if len(points) != 2 || points[0].Entrance != point || points[0].Note != "first" || points[1].Note != "second" {
 		t.Fatalf("unexpected saved entrances: %+v", points)
+	}
+}
+
+func TestConnectionPairValidatesBeforeWritingEitherRoom(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "project.json")
+	before := []byte(`{"version":1,"id":"rooms","name":"Rooms","scenes":[
+		{"id":"west","name":"West","width":8,"height":6,"actors":[],"Exits":null,"custom":{"large":9007199254740993}},
+		{"id":"east","name":"East","width":8,"height":6,"actors":[],"Entrances":[{"id":"other","name":"Other","x":0,"y":0,"custom":true}]}
+	]}`)
+	if err := os.WriteFile(path, before, 0600); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	valid := ConnectionInput{BaseRevision: saved.Revision, SourceSceneID: "west", DestinationSceneID: "east", ExitName: "Gate", EntranceName: "Landing", Trigger: TileArea{Point{4, 3}, 2, 1}, Arrival: Point{1, 1}}
+	for _, tc := range []struct {
+		name   string
+		change func(*ConnectionInput)
+		want   string
+	}{
+		{"missing source", func(c *ConnectionInput) { c.SourceSceneID = "lost" }, "source exit in scene \"lost\""},
+		{"missing destination", func(c *ConnectionInput) { c.DestinationSceneID = "lost" }, "destination entrance in scene \"lost\""},
+		{"same room", func(c *ConnectionInput) { c.DestinationSceneID = "west" }, "different scene"},
+		{"exit outside", func(c *ConnectionInput) { c.Trigger.X = 7 }, "source exit in scene \"west\""},
+		{"arrival outside", func(c *ConnectionInput) { c.Arrival.Y = 6 }, "destination entrance in scene \"east\""},
+		{"occupied arrival", func(c *ConnectionInput) { c.Arrival = Point{} }, "overlaps entrance"},
+		{"empty exit name", func(c *ConnectionInput) { c.ExitName = " " }, "invalid exit"},
+		{"empty entrance name", func(c *ConnectionInput) { c.EntranceName = " " }, "invalid entrance"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			input := valid
+			tc.change(&input)
+			_, previewErr := PreviewConnection(saved, input)
+			_, applyErr := ApplyConnection(path, input)
+			for _, err := range []error{previewErr, applyErr} {
+				if err == nil || !strings.Contains(err.Error(), tc.want) {
+					t.Fatalf("want %q, got %v", tc.want, err)
+				}
+			}
+			got, err := os.ReadFile(path)
+			if err != nil || !bytes.Equal(got, before) {
+				t.Fatalf("rejected connection changed manifest: %v", err)
+			}
+		})
+	}
+	preview, err := PreviewConnection(saved, valid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	applied, err := ApplyConnection(path, valid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if applied.Revision == preview.Revision {
+		t.Fatal("apply did not advance revision")
+	}
+	preview.Revision = applied.Revision
+	if applied != preview {
+		t.Fatalf("applied %+v, previewed %+v", applied, preview)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"large": 9007199254740993`, `"custom": true`, `"Exits": [`, `"Entrances": [`} {
+		if !bytes.Contains(raw, []byte(want)) {
+			t.Fatalf("lost existing field %s", want)
+		}
+	}
+	// A lost response cannot authorize restoring an endpoint later moved by the editor.
+	moved := applied.Entrance
+	moved.X++
+	edited, err := ApplySceneAction(path, "east", SceneActionInput{BaseRevision: applied.Revision, Action: "entrance", Entrance: &moved})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ApplyConnection(path, valid); !errors.Is(err, ErrStaleRevision) {
+		t.Fatalf("retry after move: %v", err)
+	}
+	current, err := Load(path)
+	if err != nil || current.Revision != edited.Revision {
+		t.Fatalf("retry changed editor save: %v", err)
 	}
 }

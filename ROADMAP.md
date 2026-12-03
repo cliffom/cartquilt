@@ -150,6 +150,8 @@ Introduce unified operations, history and persistence across R2–R5, beginning 
 
 The proof-of-concept editor remained available until the R4 exit audit passed. Maintain Go, model, and browser checks for the supported workflows. Link implementing PRs and test evidence before marking milestones complete. Review actual browser interactions, keyboard workflows and visuals alongside tests.
 
+The two-room MCP workflow previews both endpoints at a saved revision and commits them together. The browser regression creates both rooms over stdio, rejects a proposal after an editor save, saves an outstanding blockout draft across a successful apply, then reopens the scene and walks to the reviewed entrance. [Issue #49](https://github.com/cliffom/cartquilt/issues/49) · [Plugin workflow](docs/codex-plugin.md#connect-two-rooms) · [Regression](tests/e2e/mcp-connections.spec.mjs)
+
 ## macOS desktop prototype
 
 The Wails prototype packages the existing editor and Threadvale for Finder launch. On Apple silicon, the packaged window created a writable starter, saved Willow Bank terrain, reopened it from Recents, imported PNG artwork, and exported a Tiled ZIP. Native quit and reload share draft protection. Detached drafts can be recovered through a native JSON save panel. A tester reported that their 8BitDo controller worked perfectly during native playtesting. [Native acceptance procedure](docs/macos-prototype.md) · [Issue #44](https://github.com/cliffom/cartquilt/issues/44)
