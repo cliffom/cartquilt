@@ -4,11 +4,17 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+
+	"cartquilt/internal/testutil"
 )
 
 func TestLegacyManifestStaysInPlace(t *testing.T) {
-	dir := t.TempDir()
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	path := filepath.Join(dir, "project.json")
 	original := []byte(`{"version":1,"id":"dovers-quest","name":"Dover's Quest","scenes":[]}`)
 	if err := os.WriteFile(path, original, privateFileMode); err != nil {
@@ -85,7 +91,11 @@ func TestExistingCanonicalManifestIsNeverReplaced(t *testing.T) {
 }
 
 func TestConcurrentCreateInExistingFolder(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "Dover's Quest")
+	parent, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(parent, "Dover's Quest")
 	if err := os.Mkdir(dir, privateFolderMode); err != nil {
 		t.Fatal(err)
 	}
@@ -117,5 +127,92 @@ func TestConcurrentCreateInExistingFolder(t *testing.T) {
 	}
 	if data, err := os.ReadFile(filepath.Join(dir, "notes.txt")); err != nil || string(data) != "keep this" {
 		t.Fatalf("lost existing notes: %q, %v", data, err)
+	}
+}
+
+func TestReopenResolvedManifestWithoutFilenameExtension(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "manifest")
+	if err := os.WriteFile(target, []byte(`{"version":1,"id":"room","name":"Room","scenes":[]}`), privateFileMode); err != nil {
+		t.Fatal(err)
+	}
+	alias := filepath.Join(dir, "cartquilt.json")
+	testutil.Symlink(t, "manifest", alias)
+	first, err := Open(OpenInput{Path: alias})
+	if err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := Open(OpenInput{Path: first.Path})
+	if err != nil || filepath.Base(first.Path) != "manifest" || reopened.Path != first.Path || reopened.Revision != first.Revision {
+		t.Fatalf("reopen resolved manifest %q: %+v, %v", first.Path, reopened, err)
+	}
+}
+
+func TestParentAfterDirectoryAliasSelectsTheTargetProject(t *testing.T) {
+	dir := t.TempDir()
+	saved, err := CreateStarter(filepath.Join(dir, "project"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	subdir := filepath.Join(filepath.Dir(saved.Path), "rooms")
+	if err := os.Mkdir(subdir, privateFolderMode); err != nil {
+		t.Fatal(err)
+	}
+	testutil.Symlink(t, subdir, filepath.Join(dir, "link"))
+	// The lexical parent contains an identical manifest, but no artwork.
+	data, err := os.ReadFile(saved.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := filepath.Join(dir, manifestFilename)
+	if err := os.WriteFile(other, data, privateFileMode); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+	relativeFolder := filepath.FromSlash("link/..")
+	relativeFile := relativeFolder + string(os.PathSeparator) + manifestFilename
+	for _, path := range []string{relativeFolder, relativeFile} {
+		opened, err := OpenPath(path)
+		if err != nil || opened.Path != saved.Path {
+			t.Fatalf("open %s: got %q, %v", path, opened.Path, err)
+		}
+		absolute := dir + string(os.PathSeparator) + path
+		opened, err = Open(OpenInput{Path: absolute})
+		if err != nil || opened.Path != saved.Path {
+			t.Fatalf("open %s: got %q, %v", absolute, opened.Path, err)
+		}
+	}
+	if _, err := ExportTiledScene(relativeFile, "willow-bank", nil); err != nil {
+		t.Fatalf("export from target project: %v", err)
+	}
+	edit, err := AddScene(relativeFile, AddSceneInput{BaseRevision: saved.Revision, Name: "Harbor", Width: 10, Height: 8})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for path, revision := range map[string]string{other: saved.Revision, saved.Path: edit.Revision} {
+		got, err := Load(path)
+		if err != nil || got.Revision != revision {
+			t.Errorf("%s: revision %q, want %q, error %v", path, got.Revision, revision, err)
+		}
+	}
+}
+
+func TestManifestProbeStopsAtBinaryHeaderAndPreservesJSONWhitespace(t *testing.T) {
+	binary := strings.NewReader("PK" + strings.Repeat("x", 64*1024))
+	if _, err := loadManifestCandidate(binary); err == nil || binary.Len() == 0 {
+		t.Fatalf("binary input: %d unread bytes, error %v", binary.Len(), err)
+	}
+	data := strings.Repeat(" \t\r\n", 2048) + `{"version":1,"id":"room","name":"Room","scenes":[]}` + "\n"
+	want, err := decodeSnapshot([]byte(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "manifest")
+	if err := os.WriteFile(path, []byte(data), privateFileMode); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Open(OpenInput{Path: path})
+	if err != nil || got.Revision != want.Revision {
+		t.Fatalf("extensionless manifest: revision %q, want %q, error %v", got.Revision, want.Revision, err)
 	}
 }

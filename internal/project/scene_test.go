@@ -8,41 +8,52 @@ import (
 	"strconv"
 	"sync"
 	"testing"
+
+	"cartquilt/internal/testutil"
 )
 
 func TestSceneCreationAllowsOneWriterPerRevision(t *testing.T) {
-	saved, err := Create(CreateInput{Name: "Loom Yard", Path: filepath.Join(t.TempDir(), "world")})
-	if err != nil {
-		t.Fatal(err)
-	}
-	var writers sync.WaitGroup
-	results := make(chan error, 2)
-	start := make(chan struct{})
-	for _, name := range []string{"Riverbank", "Loft"} {
-		writers.Go(func() {
-			<-start
-			_, err := AddScene(saved.Path, AddSceneInput{
-				BaseRevision: saved.Revision, Name: name, Width: 20, Height: 18,
-			})
-			results <- err
+	for _, route := range []string{"same path", "manifest alias"} {
+		t.Run(route, func(t *testing.T) {
+			saved, err := Create(CreateInput{Name: "Loom Yard", Path: filepath.Join(t.TempDir(), "world")})
+			if err != nil {
+				t.Fatal(err)
+			}
+			secondPath := saved.Path
+			if route == "manifest alias" {
+				secondPath = filepath.Join(t.TempDir(), "same-world.json")
+				testutil.Symlink(t, saved.Path, secondPath)
+			}
+			var writers sync.WaitGroup
+			results := make(chan error, 2)
+			start := make(chan struct{})
+			for name, manifest := range map[string]string{"Riverbank": saved.Path, "Loft": secondPath} {
+				writers.Go(func() {
+					<-start
+					_, err := AddScene(manifest, AddSceneInput{
+						BaseRevision: saved.Revision, Name: name, Width: 20, Height: 18,
+					})
+					results <- err
+				})
+			}
+			close(start)
+			writers.Wait()
+			close(results)
+			writes := 0
+			for err := range results {
+				switch {
+				case err == nil:
+					writes++
+				case errors.Is(err, ErrStaleRevision), errors.Is(err, ErrProjectBusy):
+				default:
+					t.Fatal(err)
+				}
+			}
+			latest, err := Load(saved.Path)
+			if err != nil || writes != 1 || len(latest.Project.Scenes) != 1 {
+				t.Fatalf("expected one scene saved: %d writes, %+v (%v)", writes, latest, err)
+			}
 		})
-	}
-	close(start)
-	writers.Wait()
-	close(results)
-	writes := 0
-	for err := range results {
-		switch {
-		case err == nil:
-			writes++
-		case errors.Is(err, ErrStaleRevision), errors.Is(err, ErrProjectBusy):
-		default:
-			t.Fatal(err)
-		}
-	}
-	latest, err := Load(saved.Path)
-	if err != nil || writes != 1 || len(latest.Project.Scenes) != 1 {
-		t.Fatalf("expected one scene saved: %d writes, %+v (%v)", writes, latest, err)
 	}
 }
 

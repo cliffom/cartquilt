@@ -100,6 +100,10 @@ func checkExistingProjectFolder(dir string) error {
 }
 
 func saveNewProject(dir string, project Project) (Saved, error) {
+	dir, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return Saved{}, err
+	}
 	data, err := json.MarshalIndent(project, "", "  ")
 	if err != nil {
 		return Saved{}, err

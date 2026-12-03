@@ -9,7 +9,6 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"strings"
 )
 
@@ -36,33 +35,28 @@ func exportAssetPNG(path string, saved Project, web fs.FS, kind, id string) ([]b
 	if asset, ok := findImportedArtwork(saved, id); ok {
 		return readArtworkBlob(path, asset.Image)
 	}
+	var file *os.File
+	var err error
 	if name, ok := strings.CutPrefix(id, kind+":"); ok {
-		file, err := OpenArtworkFile(path, kind, name)
-		if err != nil {
-			return nil, err
-		}
-		defer file.Close()
-		return io.ReadAll(file)
+		file, err = openLooseArtwork(path, kind, name)
+	} else {
+		file, err = openProjectPNG(path, "", id)
 	}
-	if !assetPattern.MatchString(id) {
-		return nil, fs.ErrNotExist
-	}
-	root, err := os.OpenRoot(filepath.Dir(path))
 	if err != nil {
 		return nil, err
 	}
-	defer root.Close()
-	return root.ReadFile(id)
+	defer file.Close()
+	return io.ReadAll(file)
 }
 
 func ExportTiledScene(path, id string, web fs.FS) ([]byte, error) {
-	saved, err := Load(path)
+	saved, err := loadManifest(path)
 	if err != nil {
 		return nil, err
 	}
 	for _, scene := range saved.Project.Scenes {
 		if scene.ID == id {
-			return exportTiledScene(path, saved, scene, web)
+			return exportTiledScene(saved.Path, saved.Snapshot, scene, web)
 		}
 	}
 	return nil, ErrSceneNotFound

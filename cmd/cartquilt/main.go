@@ -8,7 +8,6 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"path/filepath"
 	"time"
 
 	"cartquilt/internal/editor"
@@ -25,7 +24,7 @@ const (
 )
 
 func main() {
-	path := flag.String("project", os.Getenv("CARTQUILT_PROJECT"), "saved project file to open at startup")
+	path := flag.String("project", os.Getenv("CARTQUILT_PROJECT"), "saved project folder or file to open at startup")
 	starter := flag.String("starter", "", "create and open a Threadvale starter in a new project folder")
 	port := flag.Int("port", defaultHTTPPort, "local HTTP port")
 	mcpMode := flag.Bool("mcp", false, "serve Cartquilt MCP over standard input and output")
@@ -55,15 +54,11 @@ func main() {
 		}
 		initial = &saved
 	} else if *path != "" {
-		absolutePath, err := filepath.Abs(*path)
+		saved, err := project.OpenPath(*path)
 		if err != nil {
 			log.Fatal(err)
 		}
-		snapshot, err := project.Load(absolutePath)
-		if err != nil {
-			log.Fatal(err)
-		}
-		initial = &project.Saved{Snapshot: snapshot, Path: absolutePath}
+		initial = &saved
 	}
 	log.Printf("Cartquilt at http://%s", listener.Addr())
 	server := http.Server{Handler: editor.New(initial, files), ReadHeaderTimeout: readHeaderTimeout}
