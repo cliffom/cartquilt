@@ -7919,24 +7919,16 @@ test("raises and lowers the active artwork layer without changing its selection 
 
 async function seedArtworkLayerControls(page, workspace, layers) {
   await openWorld(page, workspace);
-  const starting = await snapshot(page);
-  const endpoint = new URL("./api/project/scenes/willow-bank/", projectURL(page)).href;
-  const terrain = await page.request.put(`${endpoint}blockout`, {
-    data: {
-      baseRevision: starting.revision,
-      blockout: {
-        profile: "top-down",
-        terrain: [{ kind: "blocked", x: 2, y: 2, width: 1, height: 1 }],
-        elements: [],
-      },
-    },
-  });
-  await expect(terrain).toBeOK();
-  await expect(
-    await page.request.put(`${endpoint}artwork`, {
-      data: { baseRevision: (await terrain.json()).revision, layers },
-    }),
-  ).toBeOK();
+  const manifestPath = join(workspace.folder, "threadvale", "project.json");
+  const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
+  const willow = manifest.scenes.find(({ id }) => id === "willow-bank");
+  willow.blockout = {
+    profile: "top-down",
+    terrain: [{ kind: "blocked", x: 2, y: 2, width: 1, height: 1 }],
+    elements: [],
+  };
+  willow.tileLayers = layers;
+  await writeFile(manifestPath, JSON.stringify(manifest));
   await reopenWorld(page);
   await openWillowArtwork(page, "wall");
   await setSceneReference(page, "Blockout", false);

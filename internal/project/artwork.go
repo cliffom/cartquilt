@@ -660,7 +660,7 @@ func applyArtwork(path, id, revision string, edit ArtworkEdit) (SceneResult, err
 			if deletedTiles == nil {
 				deletedTiles = make(map[string][]PaintedTile)
 			}
-			if edit.advanceRevision {
+			if edit.Op == "restore-layers" {
 				if err := validateNewTileCoverage(path, current, scene, layers, deletedTiles); err != nil {
 					return nil, "", err
 				}

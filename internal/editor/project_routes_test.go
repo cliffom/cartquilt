@@ -105,3 +105,71 @@ func TestBlockoutRestoreAdvancesRevisionWithoutChangingTerrain(t *testing.T) {
 		t.Fatalf("previous revision can still write: %d, %s", delayed.Code, delayed.Body)
 	}
 }
+
+func TestArtworkRestoreRequiresLooseTileForNewCoverage(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		flag any
+	}{{"omitted", nil}, {"false", false}, {"true", true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			saved, err := project.Create(project.CreateInput{Name: "Room", Path: filepath.Join(t.TempDir(), "room")})
+			if err != nil {
+				t.Fatal(err)
+			}
+			room, err := project.AddScene(saved.Path, project.AddSceneInput{
+				BaseRevision: saved.Revision, SceneID: "hall", Name: "Hall", Width: 4, Height: 4,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			cell := project.PaintedTile{Tile: "tile:mosaic.png", TileArea: project.TileArea{Width: 1, Height: 1}}
+			input := map[string]any{
+				"baseRevision": room.Revision,
+				"layers":       []project.TileLayer{{ID: "ground", Name: "Ground", Tiles: []project.PaintedTile{cell}}},
+			}
+			if tc.flag != nil {
+				input["advanceRevision"] = tc.flag
+			}
+			body, err := json.Marshal(input)
+			if err != nil {
+				t.Fatal(err)
+			}
+			handler := New(&saved, fstest.MapFS{})
+			put := func(want int) {
+				t.Helper()
+				req := httptest.NewRequest(http.MethodPut, "http://127.0.0.1/api/project/scenes/hall/artwork", bytes.NewReader(body))
+				req.Header.Set("Content-Type", "application/json")
+				rec := httptest.NewRecorder()
+				handler.ServeHTTP(rec, req)
+				if rec.Code != want {
+					t.Fatalf("restore status %d, want %d: %s", rec.Code, want, rec.Body)
+				}
+			}
+			put(http.StatusBadRequest)
+			unchanged, err := project.Load(saved.Path)
+			if err != nil || unchanged.Revision != room.Revision {
+				t.Fatalf("rejected restore changed revision: %s, %v", unchanged.Revision, err)
+			}
+			tiles := filepath.Join(filepath.Dir(saved.Path), "assets", "tiles")
+			if err := os.MkdirAll(tiles, 0700); err != nil {
+				t.Fatal(err)
+			}
+			png, err := os.ReadFile("../../web/static/starter/floor.png")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(tiles, "mosaic.png"), png, 0600); err != nil {
+				t.Fatal(err)
+			}
+			put(http.StatusOK)
+			reopened, err := project.Load(saved.Path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			layers := reopened.Project.Scenes[0].TileLayers
+			if len(layers) != 1 || len(layers[0].Tiles) != 1 || layers[0].Tiles[0] != cell {
+				t.Fatalf("loose tile placement after reopen: %+v", layers)
+			}
+		})
+	}
+}
