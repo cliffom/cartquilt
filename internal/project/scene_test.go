@@ -207,12 +207,8 @@ func TestSceneDimensionBoundaries(t *testing.T) {
 }
 
 func TestSceneActionsPersistUnderRevisionChecks(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join("..", "..", "examples", "threadvale", "project.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
 	path := filepath.Join(t.TempDir(), "project.json")
-	if err := os.WriteFile(path, data, 0600); err != nil {
+	if err := os.WriteFile(path, threadvaleManifest, 0600); err != nil {
 		t.Fatal(err)
 	}
 	initial, err := Load(path)

@@ -7,7 +7,7 @@ import (
 )
 
 func TestGBDKResolvesSavedTerrainFootprintsAndOverrides(t *testing.T) {
-	path := filepath.Join("..", "..", "examples", "reedwater-quay", "project.json")
+	path := filepath.Join("..", "..", "tests", "fixtures", "reedwater-quay", "project.json")
 	saved, err := Load(path)
 	if err != nil {
 		t.Fatal(err)

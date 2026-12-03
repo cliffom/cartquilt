@@ -10,6 +10,16 @@ import (
 	"cartquilt/internal/testutil"
 )
 
+func TestShippedExamplesOpen(t *testing.T) {
+	for _, name := range []string{"forest-path", "lockkeepers-crossing", "reedwater-quay", "threadvale"} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := OpenPath(filepath.Join("..", "..", "examples", name)); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
 func TestLegacyManifestStaysInPlace(t *testing.T) {
 	dir, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {

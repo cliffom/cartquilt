@@ -6,7 +6,7 @@ import { capturePlaytest, startPlaytest } from "../.local/test-js/playtest.js";
 const {
   scenes: [forest],
 } = JSON.parse(
-  readFileSync(new URL("../examples/forest-path/project.json", import.meta.url), "utf8"),
+  readFileSync(new URL("./fixtures/forest-path/project.json", import.meta.url), "utf8"),
 );
 
 test("live timing starts with a blocked movement attempt and continues through idle ticks", () => {

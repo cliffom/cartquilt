@@ -1,0 +1,162 @@
+{
+  "id": "reedwater-quay",
+  "name": "Reedwater Quay",
+  "scenes": [
+    {
+      "actors": [
+        {
+          "height": 16,
+          "id": "dockhand-1",
+          "name": "Dockhand 1",
+          "sprite": "starter:courier",
+          "width": 12,
+          "x": 168,
+          "y": 120
+        },
+        {
+          "id": "dockhand-2",
+          "name": "Dockhand 2",
+          "sprite": "starter:courier",
+          "x": 182,
+          "y": 120,
+          "width": 12,
+          "height": 16
+        },
+        {
+          "id": "dockhand-3",
+          "name": "Dockhand 3",
+          "sprite": "starter:courier",
+          "x": 196,
+          "y": 120,
+          "width": 12,
+          "height": 16
+        },
+        {
+          "id": "dockhand-4",
+          "name": "Dockhand 4",
+          "sprite": "starter:courier",
+          "x": 210,
+          "y": 120,
+          "width": 12,
+          "height": 16
+        },
+        {
+          "id": "dockhand-5",
+          "name": "Dockhand 5",
+          "sprite": "starter:courier",
+          "x": 224,
+          "y": 120,
+          "width": 12,
+          "height": 16
+        },
+        {
+          "id": "dockhand-6",
+          "name": "Dockhand 6",
+          "sprite": "starter:courier",
+          "x": 238,
+          "y": 120,
+          "width": 12,
+          "height": 16
+        }
+      ],
+      "art": "",
+      "blockout": {
+        "profile": "top-down",
+        "terrain": [
+          {
+            "kind": "water",
+            "x": 0,
+            "y": 0,
+            "width": 32,
+            "height": 5
+          },
+          {
+            "kind": "walkable",
+            "x": 0,
+            "y": 6,
+            "width": 25,
+            "height": 5
+          },
+          {
+            "kind": "walkable",
+            "x": 26,
+            "y": 6,
+            "width": 6,
+            "height": 5
+          },
+          {
+            "kind": "blocked",
+            "x": 0,
+            "y": 5,
+            "width": 32,
+            "height": 1
+          },
+          {
+            "kind": "blocked",
+            "x": 25,
+            "y": 6,
+            "width": 1,
+            "height": 5
+          },
+          {
+            "kind": "blocked",
+            "x": 10,
+            "y": 11,
+            "width": 1,
+            "height": 9
+          },
+          {
+            "kind": "blocked",
+            "x": 23,
+            "y": 15,
+            "width": 9,
+            "height": 1
+          },
+          {
+            "kind": "water",
+            "x": 0,
+            "y": 22,
+            "width": 32,
+            "height": 2
+          }
+        ],
+        "collisionOverrides": [
+          {
+            "kind": "open",
+            "x": 25,
+            "y": 9,
+            "width": 1,
+            "height": 1
+          },
+          {
+            "kind": "blocked",
+            "x": 0,
+            "y": 22,
+            "width": 32,
+            "height": 2
+          }
+        ],
+        "elements": [
+          {
+            "id": "west-quay",
+            "kind": "player-spawn",
+            "label": "West quay",
+            "x": 2,
+            "y": 8,
+            "width": 1,
+            "height": 1
+          }
+        ]
+      },
+      "height": 24,
+      "id": "towpath",
+      "name": "Towpath",
+      "width": 32,
+      "world": {
+        "x": 0,
+        "y": 0
+      }
+    }
+  ],
+  "version": 1
+}

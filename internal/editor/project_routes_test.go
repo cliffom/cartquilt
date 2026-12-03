@@ -16,20 +16,18 @@ import (
 )
 
 func TestSnapshotResponse(t *testing.T) {
-	dir := filepath.Join("..", "..", "examples", "threadvale")
-	path := filepath.Join(dir, "project.json")
-	snap, err := project.Load(path)
+	saved, err := project.OpenPath(filepath.Join("..", "project", "threadvale"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler := New(&project.Saved{Snapshot: snap, Path: path}, fstest.MapFS{})
+	handler := New(&saved, fstest.MapFS{})
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, httptest.NewRequest("GET", "/api/project", nil))
 	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "application/json" {
 		t.Fatal(rec.Result())
 	}
 	var got project.Snapshot
-	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil || got.Revision != snap.Revision || len(got.Project.Scenes) != 2 {
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil || got.Revision != saved.Revision || len(got.Project.Scenes) != 2 {
 		t.Fatalf("unexpected response: %s", rec.Body.String())
 	}
 	// The browser contract test decodes the bytes emitted by the real HTTP handler.

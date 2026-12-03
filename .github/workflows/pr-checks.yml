@@ -47,6 +47,11 @@ jobs:
 
       - run: npm ci
       - run: npm run check
+      - name: Verify regression fixtures work without editable examples
+        run: |
+          mv examples "$RUNNER_TEMP/cartquilt-examples"
+          go test -count=1 -skip '^TestShippedExamplesOpen$' ./...
+          node --test tests/*.test.mjs
       - run: npx playwright install --with-deps chromium webkit
       - id: e2e
         run: npm run test:e2e
