@@ -30,7 +30,7 @@ import {
   projectRoot,
   readEditorRoute,
 } from "../editor-route.js";
-import type { Point, SceneDocument, Workspace } from "../model.js";
+import { type Point, type SceneDocument, type Snapshot, Workspace } from "../model.js";
 import { useBeforeUnload } from "./use-before-unload.js";
 import { ConfirmationDialog } from "./confirmation-dialog.js";
 import { ProjectPicker, SwitchProjectDialog } from "./project-picker.js";
@@ -38,7 +38,7 @@ import { EditDialog, type EditTarget } from "./world-edit.js";
 import { placeSceneCard } from "./world-placement.js";
 import { WorldMap } from "./world-map.js";
 import { SceneDesk } from "./scene-desk.js";
-import { loadWorld, saveWorldEdit } from "./world-service.js";
+import { readProjectSnapshot, saveWorldEdit } from "./world-service.js";
 import "./world.css";
 import "./scene.css";
 
@@ -134,7 +134,7 @@ export function WorldWorkbench() {
   const hasDraft =
     w &&
     (w.detachedBlockouts.size > 0 ||
-      [...w.documents.values()].some((doc) => doc.hasSceneDraft || doc.hasPendingActorWrite));
+      [...w.documents.values()].some((doc) => doc.hasUnresolvedEdits));
   const sceneHeading = useRef<HTMLHeadingElement>(null);
   const activeStroke = useRef(false);
   const workbench = useRef<HTMLDivElement>(null);
@@ -144,6 +144,7 @@ export function WorldWorkbench() {
     focus: HTMLElement | null;
   }>();
   const draftHeading = useRef<HTMLHeadingElement>(null);
+  const [draftFocus, setDraftFocus] = useState<"detached" | "discarded">();
   const mapArea = useRef<HTMLDivElement>(null);
   const inspectorHeading = useRef<HTMLHeadingElement>(null);
   const guidedEntrance = useRef<HTMLButtonElement>(null);
@@ -202,8 +203,9 @@ export function WorldWorkbench() {
     async function start() {
       try {
         if (!new URLSearchParams(location.search).has("open")) {
-          const world = await loadWorld();
+          const snapshot = await readProjectSnapshot();
           if (active) {
+            const world = snapshot && new Workspace(snapshot);
             if (world) applyInitialRoute(world);
             setWorld(world);
             if (world) document.title = `${world.snapshot.project.name} · Cartquilt`;
@@ -276,11 +278,7 @@ export function WorldWorkbench() {
   function discardDraft(id: number) {
     w?.detachedBlockouts.delete(id);
     changed();
-    requestAnimationFrame(() => {
-      const focus =
-        draftHeading.current ?? sceneHeading.current ?? mapArea.current?.querySelector("h2");
-      focus?.focus({ preventScroll: true });
-    });
+    setDraftFocus("discarded");
   }
   function edit(t: EditTarget, trigger?: HTMLElement) {
     if (busy) return;
@@ -360,9 +358,14 @@ export function WorldWorkbench() {
       changed();
     }
   }
-  function refresh(next: Workspace) {
+  function refresh(next: Snapshot) {
     if (!w) return;
-    w.refreshSceneSnapshot(next.snapshot);
+    const actorDocument = target?.kind === "artwork" ? w.documents.get(target.sceneId) : undefined;
+    w.refreshSceneSnapshot(next);
+    if (actorDocument && w.documents.get(actorDocument.scene.id) !== actorDocument) {
+      close();
+      if (actorDocument.hasUnresolvedEdits) setDraftFocus("detached");
+    }
     changed();
   }
   async function moveScene(id: string, point: Point) {
@@ -377,10 +380,10 @@ export function WorldWorkbench() {
       setStatus("Scene position saved");
     } catch {
       try {
-        const latest = await loadWorld();
+        const latest = await readProjectSnapshot();
         if (!latest) throw Error("The project is unavailable.");
         refresh(latest);
-        const saved = latest.snapshot.project.scenes.find((scene) => scene.id === id)?.world;
+        const saved = latest.project.scenes.find((scene) => scene.id === id)?.world;
         if (saved?.x === point.x && saved.y === point.y) setStatus("Scene position saved");
         else setMoveError("Could not save the scene position. Showing the latest saved position.");
       } catch {
@@ -461,6 +464,15 @@ export function WorldWorkbench() {
       preventScroll: true,
     });
   }, [editingAvailable, inScene, suspended]);
+  // The recovery heading can move between desks while the saving sidebar is still inert.
+  useLayoutEffect(() => {
+    if (!draftFocus || busy || target) return;
+    const heading = inScene && !editingAvailable ? sceneHeading.current : draftHeading.current;
+    (heading ?? sceneHeading.current ?? mapArea.current?.querySelector("h2"))?.focus({
+      preventScroll: draftFocus === "discarded",
+    });
+    setDraftFocus(undefined);
+  }, [busy, draftFocus, editingAvailable, inScene, target]);
   const destinations = scenes.filter((other) => other.id !== scene?.id);
   const exitAvailable = destinations.some((other) => other.entrances.length);
   const connectionSource =
@@ -626,7 +638,7 @@ export function WorldWorkbench() {
                   }
                   onDraftDetached={() => {
                     changed();
-                    requestAnimationFrame(() => draftHeading.current?.focus());
+                    setDraftFocus("detached");
                   }}
                 />
               )}
@@ -976,6 +988,13 @@ export function WorldWorkbench() {
   );
 }
 
+const actorWriteLabels = {
+  "edit-actor": "actor geometry",
+  "remove-actor": "actor removal",
+  "place-sprite": "sprite placement",
+  "restore-actor": "actor restoration",
+};
+
 function DetachedBlockouts({
   workspace,
   discard,
@@ -1000,6 +1019,8 @@ function DetachedBlockouts({
       blockout,
       tileLayers: scene.tileLayers,
       stagedSprite: doc.stagedSprite,
+      actorFormDraft: doc.actorFormDraft,
+      unconfirmedActorWrites: doc.unconfirmedActorWrites,
       unconfirmedBlockout: pendingLayers.blockout?.value,
       unconfirmedArtwork: pendingLayers.tileLayers?.value,
     };
@@ -1026,7 +1047,12 @@ function DetachedBlockouts({
     setTimeout(() => URL.revokeObjectURL(url), 30_000);
   }
   const draftKind = (doc: SceneDocument) =>
-    doc.hasLayerChanges("tileLayers") || doc.stagedSprite ? "scene" : "blockout";
+    doc.hasLayerChanges("tileLayers") ||
+    doc.stagedSprite ||
+    doc.actorFormDraft ||
+    doc.pendingActorHistory.size
+      ? "scene"
+      : "blockout";
   const anyArtwork = [...workspace.detachedBlockouts.values()].some(
     (doc) => draftKind(doc) === "scene",
   );
@@ -1044,6 +1070,26 @@ function DetachedBlockouts({
       {[...workspace.detachedBlockouts].map(([id, document]) => (
         <div key={id}>
           <strong>{document.scene.name}</strong>
+          {document.unconfirmedActorWrites.map((write) => (
+            <details key={write.historyWriteId}>
+              <summary>
+                Unconfirmed{" "}
+                {write.submissions.at(-1)?.intent === "undo"
+                  ? "undo of "
+                  : write.submissions.at(-1)?.intent === "redo"
+                    ? "redo of "
+                    : ""}
+                {actorWriteLabels[write.edit.op]}
+              </summary>
+              <pre>{JSON.stringify(write, null, 2)}</pre>
+            </details>
+          ))}
+          {document.actorFormDraft && (
+            <details>
+              <summary>Actor form entries</summary>
+              <pre>{JSON.stringify(document.actorFormDraft, null, 2)}</pre>
+            </details>
+          )}
           <div className="world-actions">
             <button
               type="button"

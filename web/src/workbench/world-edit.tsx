@@ -1,11 +1,18 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { maxFootprintPixels, type Exit, type Point, type Scene, type Workspace } from "../model.js";
+import {
+  maxFootprintPixels,
+  type Exit,
+  type Point,
+  type Scene,
+  type Snapshot,
+  type Workspace,
+} from "../model.js";
 import { gbcViewportTiles, maxSceneTilesPerAxis, pixelsPerTile } from "../project-constants.js";
 import { ConnectionTilePicker, type TilePlacement } from "./connection-tile-picker.js";
 import { useBeforeUnload } from "./use-before-unload.js";
 import { ConfirmationDialog } from "./confirmation-dialog.js";
 import {
-  loadWorld,
+  readProjectSnapshot,
   removeSceneActor,
   saveActorGeometry,
   RevisionConflict,
@@ -65,7 +72,7 @@ export function EditDialog({
   w: Workspace;
   target: EditTarget;
   close: (saved?: boolean, newEntranceId?: string) => void;
-  refresh: (w: Workspace) => void;
+  refresh: (snapshot: Snapshot) => void;
   placementForScene: (size: { width: number; height: number }) => Point | undefined;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -271,12 +278,25 @@ export function EditDialog({
   }
   async function compare() {
     if (saving.current) return;
+    // Disabled controls are omitted from FormData while Review latest is fetching.
+    const actorDoc = target.kind === "artwork" && actor ? w.documentFor(target.sceneId) : undefined;
+    const actorForm =
+      actorDoc && actor && form.current && (dirty || actorDoc.pendingActorGeometry.has(actor.id))
+        ? {
+            actorId: actor.id,
+            fields: Object.fromEntries(
+              Array.from(new FormData(form.current), ([key, value]) => [key, String(value)]),
+            ),
+          }
+        : undefined;
     saving.current = true;
     setBusy(true);
     try {
-      const next = await loadWorld();
-      if (!next || next.snapshot.project.id !== w.snapshot.project.id)
+      const next = await readProjectSnapshot();
+      if (!next || next.project.id !== w.snapshot.project.id)
         throw Error("Reopen this project to continue.");
+      if (actorForm && actorDoc && !w.compatibleSceneIn(next, target.sceneId))
+        actorDoc.actorFormDraft = actorForm;
       refresh(next);
       lastCreate.current = undefined;
       setReview(true);

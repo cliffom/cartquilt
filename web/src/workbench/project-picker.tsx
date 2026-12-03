@@ -26,9 +26,7 @@ export function SwitchProjectDialog({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const cancelButton = useRef<HTMLButtonElement>(null);
-  const unsaved = [...workspace.documents.values()].filter(
-    (doc) => doc.hasSceneDraft || doc.hasPendingActorWrite,
-  );
+  const unsaved = [...workspace.documents.values()].filter((doc) => doc.hasUnresolvedEdits);
   const detached = workspace.detachedBlockouts.size > 0;
   const blocked = unsaved.length > 0 || detached;
   useLayoutEffect(() => {

@@ -306,7 +306,16 @@ export function sameSceneLayer(a: Scene[SceneLayer], b: Scene[SceneLayer]) {
 
 export type HistoryDirection = "undo" | "redo";
 type TileMoveHistory = { layerId: string; from: TileArea; to: TileArea };
+type ActorSubmission = {
+  intent: HistoryDirection | "save";
+  baseRevision: string;
+  cancelPendingGeometry?: boolean;
+  cancelPendingPlacement?: boolean;
+  cancelPendingRemoval?: boolean;
+  cancelPendingRedo?: boolean;
+};
 type ActorHistoryWrite = {
+  submissions: ActorSubmission[];
   baseRevision: string;
   id: string;
   order: number;
@@ -336,9 +345,10 @@ export class SceneDocument {
   private nextHistoryOrder = 0;
   private group?: symbol;
   private restoringBlockout = false;
+  actorFormDraft?: { actorId: string; fields: Record<string, string> };
   stagedSprite?: { spriteId: string; point: Point; actorId: string };
   pendingLayers: Partial<Record<SceneLayer, LayerSubmission>> = {};
-  pendingActorHistory = new WeakMap<ActorHistoryEdit | ActorGeometryEdit, ActorHistoryWrite>();
+  pendingActorHistory = new Map<ActorHistoryEdit | ActorGeometryEdit, ActorHistoryWrite>();
   pendingActorRemovals = new Map<string, Extract<ActorHistoryEdit, { op: "remove-actor" }>>();
   pendingActorGeometry = new Map<string, ActorGeometryEdit>();
   confirmedActorGeometryWrites = new Set<string>();
@@ -415,13 +425,25 @@ export class SceneDocument {
   }
   beginActorHistoryWrite(
     edit: ActorHistoryEdit | ActorGeometryEdit,
-    write: Omit<ActorHistoryWrite, "order">,
+    write: Omit<ActorHistoryWrite, "order" | "submissions">,
     reserveUndo: boolean,
   ) {
-    const pending = { ...write, order: this.nextHistoryOrder++ };
+    const pending: ActorHistoryWrite = {
+      ...write,
+      order: this.nextHistoryOrder++,
+      submissions: [],
+    };
     this.pendingActorHistory.set(edit, pending);
     if (reserveUndo) this.recordHistory({ artwork: edit }, pending.order);
     return pending;
+  }
+  recordActorSubmission(write: ActorHistoryWrite, submission: ActorSubmission) {
+    if (JSON.stringify(write.submissions.at(-1)) !== JSON.stringify(submission))
+      write.submissions.push(submission);
+    // A definitive rejection of a retry cannot resolve an earlier lost response.
+    return () => {
+      if (write.submissions.at(-1) === submission) write.submissions.pop();
+    };
   }
   pendingSpritePlacement(match: (edit: SpritePlacement) => boolean) {
     for (const entry of this.past) {
@@ -594,28 +616,23 @@ export class SceneDocument {
   hasLayerChanges(layer: SceneLayer) {
     return this.layerDirty(layer) || !!this.pendingLayers[layer];
   }
-  get hasPendingActorWrite() {
-    const pending = (entry: SceneHistory) => {
-      const edit = "artwork" in entry && entry.artwork;
-      return (
-        edit &&
-        (edit.op === "restore-actor" ||
-          edit.op === "place-sprite" ||
-          edit.op === "edit-actor" ||
-          edit.op === "remove-actor") &&
-        this.pendingActorHistory.has(edit)
-      );
-    };
-    return (
-      this.pendingActorRemovals.size > 0 ||
-      this.pendingActorGeometry.size > 0 ||
-      this.past.some(pending) ||
-      this.future.some(pending)
-    );
+  get unconfirmedActorWrites() {
+    return Array.from(this.pendingActorHistory, ([edit, write]) => ({
+      edit,
+      historyWriteId: write.id,
+      submissions: write.submissions,
+      baseRevision: write.baseRevision,
+      actorIndex: write.actorIndex,
+      acknowledgedGeometryWrites: write.acknowledgedGeometryWrites,
+    }));
   }
-  get hasSceneDraft() {
+  get hasUnresolvedEdits() {
     return (
-      !!this.stagedSprite || this.hasLayerChanges("blockout") || this.hasLayerChanges("tileLayers")
+      !!this.actorFormDraft ||
+      !!this.stagedSprite ||
+      this.hasLayerChanges("blockout") ||
+      this.hasLayerChanges("tileLayers") ||
+      this.pendingActorHistory.size > 0
     );
   }
   refreshSceneLayers(saved: Scene, accepted?: SceneLayer) {
@@ -1143,7 +1160,7 @@ export class Workspace {
     for (const [id, document] of this.documents) {
       const replacement = documents.get(id);
       if (replacement === document) continue;
-      if (document.hasSceneDraft) {
+      if (document.hasUnresolvedEdits) {
         this.detachedBlockouts.set(this.nextDetachedBlockout++, document);
       }
       this.objects.delete(id);

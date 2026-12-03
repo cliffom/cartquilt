@@ -173,3 +173,9 @@ Design and play a top-down river crossing and an original GBC platformer forest 
 ## Deferred
 
 Full visual scripting, native tracker/audio production, full pixel-art application, general-purpose runtime/debugger, broad GB Studio parity and cloud collaboration. Reconsider only when the core authoring loop proves valuable and a concrete workflow warrants expansion.
+
+## Foundation cleanup
+
+- [Actor draft recovery (#55)](https://github.com/cliffom/cartquilt/issues/55). The [browser regressions](tests/e2e/world-workbench.spec.mjs) lose a footprint save response, then delete or resize Willow Bank on disk. They inspect and download the original actor edit with its write ID and base revision, cancel discard, and explicitly discard it. A stale Save followed by resize retains the current actor form entries, including corrections typed after rejection. When Save and Undo both lose their responses, inspection and download preserve each submission’s intent and revision, including the cancellation flag. The browser checks cover both arrival orders at the service. The [model tests](tests/model.test.mjs) exercise pending and confirmed removals across both kinds of scene replacement.
+
+- [Snapshot refresh (#61)](https://github.com/cliffom/cartquilt/issues/61). Layer retries, actor review, and World position recovery read a decoded snapshot into the open workspace. The [refresh benchmark](scripts/benchmark-snapshot-refresh.mjs) exercises Review latest with 40 rooms of 32 × 32 cells and 1,024 single-cell terrain regions per room. On Node 26.13.1, macOS arm64, the median of seven runs after three warmups fell from 47.1 ms to 14.6 ms. Full-scene clones per refresh fell from 80 to zero, and all 40 live documents retained their identity. Timing includes parsing an in-memory JSON response, decoding, and reconciliation. Run `npx tsc` and `node scripts/benchmark-snapshot-refresh.mjs` to repeat the measurement.

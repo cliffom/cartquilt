@@ -9,7 +9,7 @@ import {
   decode,
   matchesSpritePlacement,
   sameSceneLayer,
-  Workspace,
+  type Workspace,
   type Actor,
   type Entrance,
   type Exit,
@@ -21,11 +21,11 @@ import {
   type Snapshot,
 } from "../model.js";
 
-export async function loadWorld() {
+export async function readProjectSnapshot() {
   const response = await fetch(projectPath("api/project"), { cache: "no-store" });
   if (response.status === 204 || response.status === 404) return;
   if (!response.ok) throw Error((await response.text()).trim());
-  return new Workspace(decode(await response.json()));
+  return decode(await response.json());
 }
 
 export type WorldEdit =
@@ -60,6 +60,14 @@ class RejectedWorldWrite extends Error {
   ) {
     super(message);
   }
+}
+
+function actorRequestRejected(error: unknown) {
+  return (
+    error instanceof RevisionConflict ||
+    error instanceof ActorHistoryConflict ||
+    error instanceof RejectedWorldWrite
+  );
 }
 
 export type ArtworkImportSource =
@@ -150,11 +158,11 @@ export async function importSceneArtwork(w: Workspace, request: ArtworkImportReq
 }
 
 export async function reviewLatestScene(w: Workspace, sceneId: string) {
-  const latest = await loadWorld();
+  const latest = await readProjectSnapshot();
   if (!latest) throw Error("The open project is unavailable.");
-  if (!w.compatibleSceneIn(latest.snapshot, sceneId))
-    throw Error("This scene was removed or resized on disk.");
-  w.refreshSceneSnapshot(latest.snapshot);
+  const scene = w.compatibleSceneIn(latest, sceneId);
+  w.refreshSceneSnapshot(latest);
+  return scene;
 }
 
 async function writeWorldEdit(path: string, body: object, method = "POST") {
@@ -295,22 +303,30 @@ async function writeActorGeometry(
       initialSave,
     );
   if (initialSave) doc.pendingActorGeometry.set(edit.actorId, edit);
+  const submission = {
+    baseRevision: cancel ? w.snapshot.revision : write.baseRevision,
+    ...(cancel ? { cancelPendingGeometry: true } : {}),
+  };
+  const rejectSubmission = doc.recordActorSubmission(write, {
+    intent: direction ?? "save",
+    ...submission,
+  });
   let result: Record<string, unknown>;
   try {
     result = await writeWorldEdit(
       projectPath(`api/project/scenes/${encodeURIComponent(sceneId)}/actions`),
       {
-        baseRevision: cancel ? w.snapshot.revision : write.baseRevision,
+        ...submission,
         action: "artwork",
         artwork: {
           ...artwork,
           historyWriteId: write.id,
           acknowledgedGeometryWrites: write.acknowledgedGeometryWrites,
         },
-        ...(cancel ? { cancelPendingGeometry: true } : {}),
       },
     );
   } catch (err) {
+    if (actorRequestRejected(err)) rejectSubmission();
     if (!cancel && (err instanceof RevisionConflict || err instanceof RejectedWorldWrite)) {
       if (initialSave) doc.finishPendingActorEdit(edit);
       else doc.pendingActorHistory.delete(edit);
@@ -463,6 +479,16 @@ export async function saveSceneActorEdit(
       edit.op === "place-sprite" || inspectorRemoval,
     );
   const historyWriteId = write.id;
+  const submission = {
+    baseRevision,
+    ...(submittedEdit.op === "restore-actor" && branchedRedo ? { cancelPendingRedo: true } : {}),
+    ...(cancelPlacement ? { cancelPendingPlacement: true } : {}),
+    ...(cancelRemoval ? { cancelPendingRemoval: true } : {}),
+  };
+  const rejectSubmission = doc.recordActorSubmission(write, {
+    intent: direction ?? "save",
+    ...submission,
+  });
   let result: Record<string, unknown>;
   try {
     if (submittedEdit.op === "restore-actor") {
@@ -470,23 +496,21 @@ export async function saveSceneActorEdit(
       result = await writeWorldEdit(
         `${path}/artwork`,
         {
-          baseRevision,
+          ...submission,
           actor: { ...actor, historyWriteId },
-          ...(branchedRedo ? { cancelPendingRedo: true } : {}),
         },
         "PUT",
       );
     } else {
       const { expectedActor, ...actor } = submittedEdit;
       result = await writeWorldEdit(`${path}/actions`, {
-        baseRevision,
+        ...submission,
         action: "artwork",
         artwork: { ...actor, historyWriteId },
-        ...(cancelPlacement ? { cancelPendingPlacement: true } : {}),
-        ...(cancelRemoval ? { cancelPendingRemoval: true } : {}),
       });
     }
   } catch (err) {
+    if (actorRequestRejected(err)) rejectSubmission();
     if (edit.op === "place-sprite") {
       const actorId = edit.actorId;
       const retryPlacement =
@@ -645,9 +669,9 @@ export async function saveSceneLayer<K extends SceneLayer>(
   }
 
   async function latestSnapshot() {
-    const latest = await loadWorld();
+    const latest = await readProjectSnapshot();
     if (!latest) throw Error("The open project is unavailable. Your draft is still here.");
-    return latest.snapshot;
+    return latest;
   }
 
   function submit({ baseRevision, value }: LayerSubmission) {
