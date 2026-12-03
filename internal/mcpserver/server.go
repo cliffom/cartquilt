@@ -42,7 +42,7 @@ func New() *mcp.Server {
 		return nil, result, err
 	})
 	mcp.AddTool(server, &mcp.Tool{
-		Name: "preview_blockout", Description: "Validate and preview an ordered batch of blockout edits against a saved scene revision. Returns candidate terrain and elements without writing. Terrain: walkable, blocked, one-way, water, pit, hazard, climb. Elements: enemy, patrol, flying-approach, reward, discoverable, detour, player-spawn, checkpoint, boss-entrance, boss-arena, stage-exit, section, note, camera.",
+		Name: "preview_blockout", Description: "Validate and preview an ordered batch of blockout edits against a saved scene revision. Returns candidate terrain and elements without writing. Applying the same edits at the same revision preserves the previewed element IDs. Terrain: walkable, blocked, one-way, water, pit, hazard, climb. Elements: enemy, patrol, flying-approach, reward, discoverable, detour, player-spawn, checkpoint, boss-entrance, boss-arena, stage-exit, section, note, camera.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input blockoutInput) (*mcp.CallToolResult, project.BlockoutPreview, error) {
 		saved, err := project.Open(input.OpenInput)

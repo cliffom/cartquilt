@@ -1,6 +1,7 @@
 package project
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -130,7 +131,7 @@ func validateBlockoutRegions(scene Scene, regions []BlockoutRegion, name string,
 	return nil
 }
 
-func changedBlockout(scene Scene, edits []BlockoutEdit) (Blockout, error) {
+func changedBlockout(scene Scene, revision string, edits []BlockoutEdit) (Blockout, error) {
 	if len(edits) == 0 || len(edits) > maxBlockoutEdits {
 		return Blockout{}, blockoutError("provide between 1 and %d blockout edits", maxBlockoutEdits)
 	}
@@ -141,7 +142,7 @@ func changedBlockout(scene Scene, edits []BlockoutEdit) (Blockout, error) {
 		layer.Elements = slices.Clone(layer.Elements)
 	}
 	for index, edit := range edits {
-		if err := editBlockout(scene, &layer, edit); err != nil {
+		if err := editBlockout(scene, &layer, edit, revision, index); err != nil {
 			return Blockout{}, fmt.Errorf("blockout edit %d: %w", index+1, err)
 		}
 		if len(layer.Terrain) > maxBlockoutEntries || len(layer.CollisionOverrides) > maxBlockoutEntries || len(layer.Elements) > maxBlockoutEntries {
@@ -151,7 +152,7 @@ func changedBlockout(scene Scene, edits []BlockoutEdit) (Blockout, error) {
 	return layer, validateBlockout(scene, layer)
 }
 
-func editBlockout(scene Scene, layer *Blockout, edit BlockoutEdit) error {
+func editBlockout(scene Scene, layer *Blockout, edit BlockoutEdit, revision string, editIndex int) error {
 	switch edit.Op {
 	case "profile":
 		if edit.Profile != DefaultMovementProfile && edit.Profile != "platformer" {
@@ -200,7 +201,14 @@ func editBlockout(scene Scene, layer *Blockout, edit BlockoutEdit) error {
 		if index >= 0 {
 			layer.Elements[index] = entry
 		} else {
-			entry.ID = newObjectID("element")
+			// Preview and apply share the same revision and normalized placement.
+			// The edit index distinguishes identical placements in a single batch.
+			key, err := json.Marshal([]any{revision, scene.ID, editIndex, entry})
+			if err != nil {
+				return err
+			}
+			digest := sha256.Sum256(key)
+			entry.ID = fmt.Sprintf("element-%x", digest[:objectIDBytes])
 			layer.Elements = append(layer.Elements, entry)
 		}
 	case "erase-elements":
@@ -302,7 +310,7 @@ func PreviewBlockout(path, sceneID, revision string, edits []BlockoutEdit) (Bloc
 	}
 	for _, scene := range snapshot.Project.Scenes {
 		if scene.ID == sceneID {
-			blockout, err := changedBlockout(scene, edits)
+			blockout, err := changedBlockout(scene, revision, edits)
 			return BlockoutPreview{snapshot.Revision, sceneID, blockout}, err
 		}
 	}
@@ -311,7 +319,7 @@ func PreviewBlockout(path, sceneID, revision string, edits []BlockoutEdit) (Bloc
 
 func applyBlockout(path, sceneID, revision string, edits []BlockoutEdit) (SceneResult, error) {
 	return writeBlockout(path, sceneID, revision, false, func(scene Scene) (Blockout, error) {
-		return changedBlockout(scene, edits)
+		return changedBlockout(scene, revision, edits)
 	})
 }
 

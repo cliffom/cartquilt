@@ -99,7 +99,7 @@ func TestBlockoutElementsCanBeUpdatedAndRemoved(t *testing.T) {
 		}
 		batch = append(batch, edit)
 	}
-	layer, err := changedBlockout(scene, batch)
+	layer, err := changedBlockout(scene, "base", batch)
 	if err != nil || len(layer.Elements) != len(kinds) {
 		t.Fatalf("catalog placement: %+v, %v", layer, err)
 	}
@@ -107,7 +107,7 @@ func TestBlockoutElementsCanBeUpdatedAndRemoved(t *testing.T) {
 	note := layer.Elements[len(layer.Elements)-2]
 	camera := layer.Elements[len(layer.Elements)-1]
 	noteLabel := "Camera reveal"
-	updated, err := changedBlockout(scene, []BlockoutEdit{
+	updated, err := changedBlockout(scene, "base", []BlockoutEdit{
 		{Op: "place", Kind: "note", ID: note.ID, Label: &noteLabel, Area: &TileArea{Point{2, 1}, 1, 1}},
 		{Op: "remove", ID: camera.ID},
 		{Op: "place", Kind: "player-spawn", Area: &TileArea{Point{3, 1}, 1, 1}},
@@ -127,7 +127,7 @@ func TestBlockoutElementsCanBeUpdatedAndRemoved(t *testing.T) {
 	}
 	clearLabel := ""
 	scene.Blockout = &updated
-	cleared, err := changedBlockout(scene, []BlockoutEdit{
+	cleared, err := changedBlockout(scene, "base", []BlockoutEdit{
 		{Op: "place", Kind: "player-spawn", Area: &area, Label: &clearLabel},
 	})
 	if err != nil || slices.ContainsFunc(cleared.Elements, func(element BlockoutElement) bool {
@@ -137,12 +137,43 @@ func TestBlockoutElementsCanBeUpdatedAndRemoved(t *testing.T) {
 	}
 }
 
+func TestNewBlockoutElementIDsDistinguishRevisionSceneAndPlacement(t *testing.T) {
+	scene := Scene{ID: "loft", Width: 5, Height: 4}
+	note := BlockoutEdit{Op: "place", Kind: "note", Area: &TileArea{Point{1, 1}, 1, 1}}
+	placed, err := changedBlockout(scene, "first", []BlockoutEdit{note})
+	if err != nil {
+		t.Fatal(err)
+	}
+	otherScene := Scene{ID: "dock", Width: 5, Height: 4}
+	moved := note
+	moved.Area = &TileArea{Point{2, 1}, 1, 1}
+	savedScene := scene
+	savedScene.Blockout = &placed
+	for _, tc := range []struct {
+		revision string
+		scene    Scene
+		edit     BlockoutEdit
+	}{
+		{"first", otherScene, note},
+		{"first", scene, moved},
+		{"next", savedScene, note},
+	} {
+		layer, err := changedBlockout(tc.scene, tc.revision, []BlockoutEdit{tc.edit})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if layer.Elements[len(layer.Elements)-1].ID == placed.Elements[0].ID {
+			t.Errorf("reused the original ID for %+v", tc)
+		}
+	}
+}
+
 func TestBlockoutRepaintingSameTerrainKeepsTheSavedRegions(t *testing.T) {
 	scene := Scene{Width: 4, Height: 4}
 	row := TileArea{Point{0, 0}, 2, 1}
 	extraTile := TileArea{Point{0, 1}, 1, 1}
 	column := TileArea{Point{0, 0}, 1, 2}
-	saved, err := changedBlockout(scene, []BlockoutEdit{
+	saved, err := changedBlockout(scene, "base", []BlockoutEdit{
 		{Op: "paint", Kind: "walkable", Area: &row},
 		{Op: "paint", Kind: "walkable", Area: &extraTile},
 	})
@@ -150,7 +181,7 @@ func TestBlockoutRepaintingSameTerrainKeepsTheSavedRegions(t *testing.T) {
 		t.Fatal(err)
 	}
 	scene.Blockout = &saved
-	repainted, err := changedBlockout(scene, []BlockoutEdit{{Op: "paint", Kind: "walkable", Area: &column}})
+	repainted, err := changedBlockout(scene, "base", []BlockoutEdit{{Op: "paint", Kind: "walkable", Area: &column}})
 	if err != nil || !slices.Equal(repainted.Terrain, saved.Terrain) {
 		t.Fatalf("identical paint changed terrain regions: %+v, %v", repainted.Terrain, err)
 	}
@@ -158,7 +189,7 @@ func TestBlockoutRepaintingSameTerrainKeepsTheSavedRegions(t *testing.T) {
 
 func TestBlockoutErasingUnpaintedTerrainKeepsTheSavedRegions(t *testing.T) {
 	scene := Scene{Width: 4, Height: 4}
-	saved, err := changedBlockout(scene, []BlockoutEdit{
+	saved, err := changedBlockout(scene, "base", []BlockoutEdit{
 		{Op: "paint", Kind: "walkable", Area: &TileArea{Point{0, 0}, 1, 3}},
 		{Op: "paint", Kind: "walkable", Area: &TileArea{Point{1, 0}, 1, 1}},
 		{Op: "paint", Kind: "walkable", Area: &TileArea{Point{1, 1}, 1, 2}},
@@ -167,7 +198,7 @@ func TestBlockoutErasingUnpaintedTerrainKeepsTheSavedRegions(t *testing.T) {
 		t.Fatalf("expected two adjacent saved rectangles: %+v, %v", saved.Terrain, err)
 	}
 	scene.Blockout = &saved
-	erased, err := changedBlockout(scene, []BlockoutEdit{{Op: "erase", Area: &TileArea{Point{3, 3}, 1, 1}}})
+	erased, err := changedBlockout(scene, "base", []BlockoutEdit{{Op: "erase", Area: &TileArea{Point{3, 3}, 1, 1}}})
 	if err != nil || !slices.Equal(erased.Terrain, saved.Terrain) {
 		t.Fatalf("erasing an unpainted tile changed the terrain: %+v, %v", erased.Terrain, err)
 	}
@@ -176,7 +207,7 @@ func TestBlockoutErasingUnpaintedTerrainKeepsTheSavedRegions(t *testing.T) {
 func TestCollisionOverrideAreasValidateIndependentlyFromTerrain(t *testing.T) {
 	area := TileArea{Point{1, 1}, 2, 1}
 	scene := Scene{Width: 4, Height: 4}
-	layer, err := changedBlockout(scene, []BlockoutEdit{
+	layer, err := changedBlockout(scene, "base", []BlockoutEdit{
 		{Op: "paint", Kind: "blocked", Area: &area},
 		{Op: "paint-override", Kind: "open", Area: &area},
 	})
@@ -184,7 +215,7 @@ func TestCollisionOverrideAreasValidateIndependentlyFromTerrain(t *testing.T) {
 		t.Fatalf("paint over terrain: %+v, %v", layer, err)
 	}
 	scene.Blockout = &layer
-	cleared, err := changedBlockout(scene, []BlockoutEdit{{Op: "erase-override", Area: &area}})
+	cleared, err := changedBlockout(scene, "base", []BlockoutEdit{{Op: "erase-override", Area: &area}})
 	if err != nil || len(cleared.CollisionOverrides) != 0 || !slices.Equal(layer.Terrain, cleared.Terrain) {
 		t.Fatalf("clear override: %+v, %v", cleared, err)
 	}
