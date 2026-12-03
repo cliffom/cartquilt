@@ -26,7 +26,8 @@ const snapshot = {
 };
 const live = new Workspace(decode(snapshot));
 const documents = [...live.documents.values()];
-const body = JSON.stringify({ ...snapshot, revision: "b".repeat(64) });
+const savedRevision = "b".repeat(64);
+const body = JSON.stringify({ ...snapshot, revision: savedRevision });
 globalThis.location = new URL("http://localhost/projects/benchmark/");
 globalThis.fetch = async () => ({ status: 200, ok: true, json: async () => JSON.parse(body) });
 
@@ -43,6 +44,8 @@ for (let i = 0; i < 10; i++) {
   const start = performance.now();
   await reviewLatestScene(live, "room-0");
   if (i >= 3) times.push(performance.now() - start);
+  assert.equal(live.snapshot.revision, savedRevision, "refresh must accept the saved revision");
+  assert.equal(sceneClones, 0, "refresh must not deep-clone unchanged scenes");
   for (const doc of documents) assert.equal(live.documentFor(doc.scene.id), doc);
 }
 times.sort((a, b) => a - b);
