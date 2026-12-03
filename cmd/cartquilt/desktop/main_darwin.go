@@ -40,9 +40,12 @@ func main() {
 	workspace := editor.New(nil, files)
 	app = application.New(application.Options{
 		Name: "Cartquilt", ShouldQuit: func() bool { return guard.request(quitApp) },
-		Assets:   application.AssetOptions{Handler: desktopHandler(workspace, dialogs, guard)},
-		Services: []application.Service{application.NewService(&SceneExportService{workspace: workspace, files: files, dialogs: dialogs})},
-		Mac:      application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
+		Assets: application.AssetOptions{Handler: desktopHandler(workspace, dialogs, guard)},
+		Services: []application.Service{
+			application.NewService(&SceneExportService{workspace: workspace, files: files, dialogs: dialogs}),
+			application.NewService(&ProjectDialogService{workspace: workspace, dialogs: dialogs, guard: guard}),
+		},
+		Mac: application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
 	})
 	window = app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title: "Cartquilt", Width: 1200, Height: 800, MinWidth: 390, MinHeight: 480,

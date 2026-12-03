@@ -1,8 +1,6 @@
 package main
 
 import (
-	"bytes"
-	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -10,8 +8,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"sync"
-
-	"cartquilt/internal/project"
 )
 
 var draftFilename = regexp.MustCompile(`^[a-z][a-z0-9-]*-(blockout|scene)-draft\.json$`)
@@ -24,45 +20,15 @@ type desktopDialogs struct {
 
 func desktopHandler(editor http.Handler, dialogs *desktopDialogs, guard *leaveGuard) http.Handler {
 	mux := http.NewServeMux()
-	withPanel := func(action func(http.ResponseWriter, *http.Request)) http.HandlerFunc {
-		return func(w http.ResponseWriter, r *http.Request) {
-			if !dialogs.panel.TryLock() {
-				http.Error(w, errPanelBusy.Error(), http.StatusConflict)
-				return
-			}
-			defer dialogs.panel.Unlock()
-			action(w, r)
-		}
-	}
-	mux.HandleFunc("POST /api/project-folder-picker", withPanel(func(w http.ResponseWriter, r *http.Request) {
-		path, err := dialogs.folder()
-		if !selected(w, path, err) {
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]string{"path": path})
-	}))
+	// The browser picker launches its own dialog outside the desktop panel lock.
+	mux.HandleFunc("POST /api/project-folder-picker", http.NotFound)
 	mux.HandleFunc("POST /api/projects", guard.protectCreation(editor.ServeHTTP))
-	mux.HandleFunc("POST /desktop/starter", withPanel(guard.protectCreation(func(w http.ResponseWriter, r *http.Request) {
-		folder, err := dialogs.folder()
-		if !selected(w, folder, err) {
+	mux.HandleFunc("POST /desktop/drafts/{filename}", func(w http.ResponseWriter, r *http.Request) {
+		if !dialogs.panel.TryLock() {
+			http.Error(w, errPanelBusy.Error(), http.StatusConflict)
 			return
 		}
-		if r.Context().Err() != nil {
-			return
-		}
-		saved, err := project.CreateStarter(filepath.Join(folder, "Threadvale"))
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusUnprocessableEntity)
-			return
-		}
-		// Register the new path using the same project-open route and Location header as Recents.
-		data, _ := json.Marshal(project.OpenInput{Path: saved.Path})
-		open, _ := http.NewRequestWithContext(r.Context(), http.MethodPost, "http://localhost/api/project-open", bytes.NewReader(data))
-		open.Header.Set("Content-Type", "application/json")
-		editor.ServeHTTP(w, open)
-	})))
-	mux.HandleFunc("POST /desktop/drafts/{filename}", withPanel(func(w http.ResponseWriter, r *http.Request) {
+		defer dialogs.panel.Unlock()
 		name := r.PathValue("filename")
 		if !draftFilename.MatchString(name) {
 			http.Error(w, "Invalid draft filename.", http.StatusBadRequest)
@@ -75,7 +41,7 @@ func desktopHandler(editor http.Handler, dialogs *desktopDialogs, guard *leaveGu
 		// A detached scene can have unconfirmed layers in addition to its current
 		// layers. Stream the full recovery document to the user-selected file.
 		dialogs.saveToFile(w, name, r.Body)
-	}))
+	})
 	mux.HandleFunc("POST /desktop/leave-check", guard.reply)
 	mux.Handle("/", editor)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

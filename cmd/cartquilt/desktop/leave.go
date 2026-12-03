@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"sync"
@@ -107,21 +108,31 @@ func (g *leaveGuard) reply(w http.ResponseWriter, r *http.Request) {
 
 // Creation and the decision to leave must not overlap: a quit between mkdir
 // and manifest publication would leave a destination that cannot be retried.
+func (g *leaveGuard) beginCreation() error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.quitting || g.answer != nil {
+		return errWindowAction
+	}
+	g.creating++
+	return nil
+}
+
+var errWindowAction = errors.New("Wait for the current window action before creating a project.")
+
+func (g *leaveGuard) endCreation() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.creating--
+}
+
 func (g *leaveGuard) protectCreation(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		g.mu.Lock()
-		if g.quitting || g.answer != nil {
-			g.mu.Unlock()
-			http.Error(w, "Wait for the current window action before creating a project.", http.StatusConflict)
+		if err := g.beginCreation(); err != nil {
+			http.Error(w, err.Error(), http.StatusConflict)
 			return
 		}
-		g.creating++
-		g.mu.Unlock()
-		defer func() {
-			g.mu.Lock()
-			g.creating--
-			g.mu.Unlock()
-		}()
+		defer g.endCreation()
 		next(w, r)
 	}
 }

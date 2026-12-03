@@ -10,3 +10,9 @@ export enum ExportOutcome {
     ExportSaved = "saved",
     ExportCancelled = "cancelled",
 };
+
+export interface StarterDestination {
+    "url": string;
+    "name": string;
+    "path": string;
+}

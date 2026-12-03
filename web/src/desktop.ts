@@ -32,3 +32,19 @@ export async function exportDesktopScene(sceneID: string, format: SceneExportFor
       throw Error(`Unexpected native export outcome: ${outcome satisfies never}`);
   }
 }
+
+export async function pickDesktopFolder(signal: AbortSignal) {
+  const { PickFolder } = await import(
+    "./desktop-bindings/cartquilt/cmd/cartquilt/desktop/projectdialogservice.js"
+  );
+  signal.throwIfAborted();
+  return PickFolder().cancelOn(signal);
+}
+
+export async function createDesktopStarter(signal: AbortSignal) {
+  const { CreateStarter } = await import(
+    "./desktop-bindings/cartquilt/cmd/cartquilt/desktop/projectdialogservice.js"
+  );
+  signal.throwIfAborted();
+  return CreateStarter().cancelOn(signal);
+}
