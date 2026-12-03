@@ -1,8 +1,13 @@
 package mcpserver
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
+	"os"
 	"path/filepath"
+	"reflect"
+	"strings"
 	"testing"
 
 	"cartquilt/internal/project"
@@ -74,44 +79,111 @@ func TestBlockoutMCPUsesSavedRevisions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	call := func(name string, arguments any, wantError bool) map[string]any {
+	call := func(name string, arguments any) *mcp.CallToolResult {
 		t.Helper()
 		result, err := client.CallTool(ctx, &mcp.CallToolParams{Name: name, Arguments: arguments})
-		if err != nil || result.IsError != wantError {
-			t.Fatalf("%s: %+v, %v", name, result, err)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
 		}
-		if wantError {
-			return nil
-		}
-		value, ok := result.StructuredContent.(map[string]any)
-		if !ok {
-			t.Fatalf("%s returned %+v", name, result.StructuredContent)
-		}
-		return value
+		return result
 	}
-	created := call("create_scene", createSceneInput{
+	decode := func(result *mcp.CallToolResult, output any) {
+		t.Helper()
+		if result.IsError {
+			t.Fatalf("unexpected tool error: %+v", result.Content)
+		}
+		data, err := json.Marshal(result.StructuredContent)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal(data, output); err != nil {
+			t.Fatal(err)
+		}
+	}
+	readManifest := func() []byte {
+		t.Helper()
+		data, err := os.ReadFile(saved.Path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+
+	var created project.SceneResult
+	decode(call("create_scene", createSceneInput{
 		OpenInput:     project.OpenInput{Path: path},
 		AddSceneInput: project.AddSceneInput{BaseRevision: saved.Revision, Name: "Loft", Width: 8, Height: 6},
-	}, false)
+	}), &created)
+	area := &project.TileArea{Point: project.Point{X: 2, Y: 3}, Width: 1, Height: 1}
+	label := "Ladder"
+	note := project.BlockoutEdit{Op: "place", Kind: "note", Area: area, Label: &label}
 	input := blockoutInput{
-		OpenInput:    project.OpenInput{Path: path},
-		SceneID:      created["sceneId"].(string),
-		BaseRevision: created["revision"].(string),
-		Edits:        []project.BlockoutEdit{{Op: "paint", Kind: "one-way", Area: &project.TileArea{Point: project.Point{X: 1, Y: 3}, Width: 4, Height: 1}}},
+		OpenInput: project.OpenInput{Path: path},
+		SceneID:   created.SceneID, BaseRevision: created.Revision,
+		Edits: []project.BlockoutEdit{
+			{Op: "paint", Kind: "one-way", Area: &project.TileArea{Point: project.Point{X: 1, Y: 3}, Width: 4, Height: 1}},
+			note, note,
+		},
 	}
-	call("preview_blockout", input, false)
-	unchanged, err := project.Load(saved.Path)
-	if err != nil || unchanged.Revision != input.BaseRevision || unchanged.Project.Scenes[0].Blockout != nil {
-		t.Fatalf("preview wrote to disk: %+v, %v", unchanged, err)
+	before := readManifest()
+	var preview, repeated project.BlockoutPreview
+	decode(call("preview_blockout", input), &preview)
+	decode(call("preview_blockout", input), &repeated)
+	if preview.Revision != input.BaseRevision || preview.SceneID != input.SceneID || !reflect.DeepEqual(preview, repeated) {
+		t.Fatalf("repeated previews at %s differ: %+v, %+v", input.BaseRevision, preview, repeated)
 	}
-	call("apply_blockout", input, false)
-	call("apply_blockout", input, true)
-	updated, err := project.Load(saved.Path)
-	if err != nil {
-		t.Fatal(err)
+	elements := preview.Blockout.Elements
+	if len(elements) != 2 || elements[0].ID == "" || elements[1].ID == "" || elements[0].ID == elements[1].ID {
+		t.Fatalf("identical placements need distinct IDs: %+v", elements)
 	}
-	terrain := updated.Project.Scenes[0].Blockout.Terrain
+
+	other := input
+	other.Edits = []project.BlockoutEdit{{Op: "profile", Profile: "platformer"}}
+	var otherPreview project.BlockoutPreview
+	decode(call("preview_blockout", other), &otherPreview)
+	if !bytes.Equal(before, readManifest()) {
+		t.Fatal("preview changed the manifest")
+	}
+	var applied project.SceneResult
+	decode(call("apply_blockout", input), &applied)
+	if !reflect.DeepEqual(applied.Project.Scenes[0].Blockout, &preview.Blockout) {
+		t.Fatalf("apply differs from preview: %+v, %+v", applied, preview)
+	}
+	terrain := preview.Blockout.Terrain
 	if len(terrain) != 1 || terrain[0].Kind != "one-way" || terrain[0].Width != 4 {
-		t.Fatalf("unexpected saved terrain: %+v", terrain)
+		t.Fatalf("unexpected terrain: %+v", terrain)
+	}
+
+	// Retry the original request as if the apply response was lost. A competing
+	// proposal reviewed against the same revision must also leave the save intact.
+	committed := readManifest()
+	for _, stale := range []blockoutInput{input, other} {
+		result := call("apply_blockout", stale)
+		if !result.IsError || len(result.Content) == 0 {
+			t.Fatalf("expected stale revision: %+v", result)
+		}
+		message, ok := result.Content[0].(*mcp.TextContent)
+		if !ok || !strings.Contains(message.Text, project.ErrStaleRevision.Error()) {
+			t.Fatalf("unexpected tool error: %+v", result.Content)
+		}
+	}
+	var reopened project.Saved
+	decode(call("open_project", input.OpenInput), &reopened)
+	if !bytes.Equal(committed, readManifest()) || reopened.Revision != applied.Revision ||
+		!reflect.DeepEqual(reopened.Project.Scenes[0].Blockout, &preview.Blockout) {
+		t.Fatal("stale apply changed the reviewed markers or revision")
+	}
+
+	input.BaseRevision = reopened.Revision
+	note.ID = elements[1].ID
+	note.Area = &project.TileArea{Point: project.Point{X: 4, Y: 2}, Width: 1, Height: 1}
+	note.Label = nil
+	input.Edits = []project.BlockoutEdit{note}
+	var updated project.SceneResult
+	decode(call("apply_blockout", input), &updated)
+	want := []project.BlockoutElement{elements[0], elements[1]}
+	want[1].TileArea = *note.Area
+	if got := updated.Project.Scenes[0].Blockout.Elements; !reflect.DeepEqual(got, want) {
+		t.Fatalf("edit by previewed ID: got %+v, want %+v", got, want)
 	}
 }

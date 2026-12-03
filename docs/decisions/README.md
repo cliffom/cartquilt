@@ -86,6 +86,8 @@ The editor and world map previews share tile hover, rectangle selection, and the
 
 The browser and MCP apply the same ordered edit batch through the project revision and atomic write path. MCP can validate and inspect a candidate without saving. The movement profile records design intent for the runtime and Tiled mapping work. Terrain visibility stays an editor setting. Browser history includes actor drafts and blockout changes. Restoring a blockout checks the current project revision and updates only the saved blockout layer.
 
+**Implemented for review · 2026-12-03.** For a new blockout element, derive its ID from the base revision, scene ID, index in the ordered edit batch, and normalized placement. This lets preview and apply agree across processes. Existing elements keep their IDs on update. Repeating an apply with its original revision uses the existing stale-write check. [Issue #60](https://github.com/cliffom/cartquilt/issues/60)
+
 ### D14 · Scene artwork layers
 
 **Accepted · Architecture · M3/M6.** Save scene tile layers in bottom-to-top order with stable IDs, names, and visibility. Each layer stores non-overlapping rectangles referencing reusable 8×8 tiles. A brush replaces the selected layer inside its rectangle. The player spawn, terrain, and scene connections keep their own saved geometry.
