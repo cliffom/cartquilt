@@ -1,6 +1,7 @@
 package project
 
 import (
+	"bytes"
 	"crypto/rand"
 	"encoding/json"
 	"errors"
@@ -107,21 +108,38 @@ func newObjectID(kind string) string {
 }
 
 func writeScenes(path, baseRevision string, edit func(Project, []json.RawMessage) ([]json.RawMessage, string, error)) (SceneResult, error) {
-	return writeManifest(path, baseRevision, func(_ string, current Project, manifest map[string]json.RawMessage) (string, error) {
-		var entries []json.RawMessage
-		if err := json.Unmarshal(manifest["scenes"], &entries); err != nil {
-			return "", err
-		}
-		entries, id, err := edit(current, entries)
-		if err != nil {
-			return "", err
-		}
-		manifest["scenes"], err = json.Marshal(entries)
-		return id, err
+	return writeManifestArray(path, baseRevision, "scenes", func(_ string, current Project, entries []json.RawMessage) ([]json.RawMessage, string, error) {
+		return edit(current, entries)
 	})
 }
 
-func writeManifest(path, baseRevision string, edit func(string, Project, map[string]json.RawMessage) (string, error)) (SceneResult, error) {
+// Find the value the project decoder uses, retaining member order when older
+// manifests contain more than one spelling of the same field. For an absent
+// field, both offsets point to the closing brace of the validated project object.
+func manifestFieldSpan(data []byte, field string) (int, int, error) {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	if _, err := decoder.Token(); err != nil {
+		return 0, 0, err
+	}
+	start, end := len(data)-1, len(data)-1
+	var value json.RawMessage
+	for decoder.More() {
+		key, err := decoder.Token()
+		if err != nil {
+			return 0, 0, err
+		}
+		if err := decoder.Decode(&value); err != nil {
+			return 0, 0, err
+		}
+		if strings.EqualFold(key.(string), field) {
+			end = int(decoder.InputOffset())
+			start = end - len(value)
+		}
+	}
+	return start, end, nil
+}
+
+func writeManifestArray(path, baseRevision, field string, edit func(string, Project, []json.RawMessage) ([]json.RawMessage, string, error)) (SceneResult, error) {
 	path, err := filepath.EvalSymlinks(path)
 	if err != nil {
 		return SceneResult{}, err
@@ -154,20 +172,38 @@ func writeManifest(path, baseRevision string, edit func(string, Project, map[str
 		return SceneResult{}, ErrStaleRevision
 	}
 
-	// Preserve additional manifest fields and the full JSON of unchanged scenes.
-	var manifest map[string]json.RawMessage
-	if err := json.Unmarshal(data, &manifest); err != nil {
-		return SceneResult{}, err
-	}
-	id, err := edit(path, current.Project, manifest)
+	data = bytes.TrimSpace(data)
+	start, end, err := manifestFieldSpan(data, field)
 	if err != nil {
 		return SceneResult{}, err
 	}
-	updated, err := json.MarshalIndent(manifest, "", "  ")
+	var entries []json.RawMessage
+	if start < end {
+		if err := json.Unmarshal(data[start:end], &entries); err != nil {
+			return SceneResult{}, err
+		}
+	}
+	entries, id, err := edit(path, current.Project, entries)
 	if err != nil {
 		return SceneResult{}, err
 	}
-	updated = append(updated, '\n')
+	array, err := json.Marshal(entries)
+	if err != nil {
+		return SceneResult{}, err
+	}
+	var candidate bytes.Buffer
+	candidate.Write(data[:start])
+	if start == end {
+		fmt.Fprintf(&candidate, ",%q:", field)
+	}
+	candidate.Write(array)
+	candidate.Write(data[end:])
+	var formatted bytes.Buffer
+	if err := json.Indent(&formatted, candidate.Bytes(), "", "  "); err != nil {
+		return SceneResult{}, err
+	}
+	formatted.WriteByte('\n')
+	updated := formatted.Bytes()
 
 	next, err := decodeSnapshot(updated)
 	if err != nil {

@@ -1,8 +1,10 @@
 package project
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -330,10 +332,15 @@ func TestMissingTileMayRetainOnlyItsPreviouslySavedCells(t *testing.T) {
 	layer := func(id string, tiles ...PaintedTile) TileLayer {
 		return TileLayer{ID: id, Name: id, Tiles: tiles}
 	}
-	seeded, err := RestoreArtwork(created.Path, room.SceneID, RestoreArtworkInput{
-		BaseRevision: room.Revision,
-		Layers:       []TileLayer{layer("ground", missing(1, 1), missing(2, 2))},
-	})
+	room.Project.Scenes[0].TileLayers = []TileLayer{layer("ground", missing(1, 1), missing(2, 2))}
+	data, err := json.Marshal(room.Project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(created.Path, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	seeded, err := Load(created.Path)
 	if err != nil {
 		t.Fatal(err)
 	}
