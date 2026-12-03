@@ -2,7 +2,7 @@
 
 ## Configure the release environment
 
-In [Cartquilt’s repository settings](https://github.com/cliffom/cartquilt/settings/environments), create the environment `macos-preview`. Under **Deployment branches and tags**, choose **Selected branches and tags** and add a **Tag** rule for `v*.*.*-preview.*`. Limit creation of matching tags to release maintainers using a [tag ruleset](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository).
+In [Cartquilt’s repository settings](https://github.com/cliffom/cartquilt/settings/environments), create the environment `macos-release`. Under **Deployment branches and tags**, choose **Selected branches and tags** and add a **Tag** rule for `v*.*.*-preview.*`. Limit creation of matching tags to release maintainers using a [tag ruleset](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository).
 
 Add these five entries under **Environment secrets**. The workflow uses an Apple Developer Program team and a Developer ID Application signing identity whose private key can be exported.
 

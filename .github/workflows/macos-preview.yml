@@ -12,7 +12,7 @@ jobs:
   preview:
     if: github.event.created && !github.event.deleted
     runs-on: macos-26
-    environment: macos-preview
+    environment: macos-release
     steps:
       - uses: actions/checkout@v7
         with:
