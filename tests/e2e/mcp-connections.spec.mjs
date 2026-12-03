@@ -5,6 +5,7 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "./fixtures.mjs";
 import { stroke } from "./helpers/canvas.mjs";
+import { mockStandardGamepad } from "./helpers/playtest.mjs";
 import { snapshot } from "./helpers/project.mjs";
 
 // Exercise the same newline-delimited stdio transport as the installed plugin.
@@ -56,6 +57,7 @@ const mcpTest = test.extend({
 mcpTest(
   "previews a door, preserves concurrent browser edits, and walks to the reviewed entrance",
   async ({ page, workspace, callTool }) => {
+    await mockStandardGamepad(page);
     const path = join(workspace.folder, "Two rooms");
     const call = (name, args) => callTool(name, { path, ...args });
     const created = await call("create_project", { name: "Two rooms" });

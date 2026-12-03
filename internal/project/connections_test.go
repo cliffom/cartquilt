@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -86,6 +87,62 @@ func TestSceneConnectionsSurviveRenameAndPreventDanglingExits(t *testing.T) {
 	})
 	if err != nil || len(unlinked.Project.Scenes[0].Exits) != 0 {
 		t.Fatalf("remove exit: %+v (%v)", unlinked, err)
+	}
+}
+
+func TestConnectionPairPreservesEndpointsFromEarlierScenesMember(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "cartquilt.json")
+	const manifest = `{"version":1,"id":"rooms","name":"Rooms",
+		"Scenes":[
+			{"id":"west","name":"West","width":8,"height":6,"actors":[],"Exits":[
+				{"id":"gate","name":"Gate","x":0,"y":0,"width":1,"height":1,"destination":{"sceneId":"east","entranceId":"landing"},"ordinal":9007199254740993}]},
+			{"id":"east","name":"East","width":8,"height":6,"actors":[],"Entrances":[
+				{"id":"landing","name":"Landing","x":0,"y":0,"credit":"maker"}]}],
+		"scenes":[{"name":"West bank"},{}]}`
+	if err := os.WriteFile(path, []byte(manifest), privateFileMode); err != nil {
+		t.Fatal(err)
+	}
+	before, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := ConnectionInput{BaseRevision: before.Revision, SourceSceneID: "west", DestinationSceneID: "east",
+		ExitName: "Bridge", EntranceName: "Bridge landing", Trigger: TileArea{Point{2, 3}, 1, 2}, Arrival: Point{2, 3}}
+	preview, err := PreviewConnection(before, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	applied, err := ApplyConnection(path, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	after, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantExits := append(slices.Clone(before.Project.Scenes[0].Exits), preview.Exit)
+	wantEntrances := append(slices.Clone(before.Project.Scenes[1].Entrances), preview.Entrance)
+	if len(wantExits) != 2 || !slices.Equal(after.Project.Scenes[0].Exits, wantExits) {
+		t.Errorf("reopened exits = %+v, want %+v", after.Project.Scenes[0].Exits, wantExits)
+	}
+	if len(wantEntrances) != 2 || !slices.Equal(after.Project.Scenes[1].Entrances, wantEntrances) {
+		t.Errorf("reopened entrances = %+v, want %+v", after.Project.Scenes[1].Entrances, wantEntrances)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var members map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &members); err != nil {
+		t.Fatal(err)
+	}
+	for _, metadata := range []string{`"ordinal": 9007199254740993`, `"credit": "maker"`} {
+		if !bytes.Contains(members["scenes"], []byte(metadata)) {
+			t.Errorf("saved endpoint lost metadata %s", metadata)
+		}
+	}
+	if retry, err := ApplyConnection(path, input); err != nil || retry != applied || retry.Revision != after.Revision {
+		t.Fatalf("retry = %+v, %v; first apply = %+v", retry, err, applied)
 	}
 }
 

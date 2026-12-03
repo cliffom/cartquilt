@@ -1,6 +1,7 @@
 package project
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -144,13 +145,49 @@ func applyConnectionAction(path, sceneID string, input SceneActionInput) (SceneR
 	})
 }
 
+// When decoding repeated scenes arrays, encoding/json reuses scene structs by
+// index. An omitted endpoint array can therefore come from an earlier member.
+// Carry its original JSON into the writable scene, including endpoint metadata.
+func preserveInheritedConnections(data []byte, scenes []json.RawMessage) error {
+	var saved struct {
+		Scenes []struct {
+			Entrances json.RawMessage
+			Exits     json.RawMessage
+		}
+	}
+	if err := json.Unmarshal(data, &saved); err != nil {
+		return err
+	}
+	for i, points := range saved.Scenes {
+		if bytes.Equal(scenes[i], []byte("null")) {
+			scenes[i] = []byte("{}")
+		}
+		for _, member := range []struct {
+			name string
+			raw  json.RawMessage
+		}{{"entrances", points.Entrances}, {"exits", points.Exits}} {
+			if len(member.raw) == 0 {
+				continue
+			}
+			start, end, _, err := manifestFieldSpan(scenes[i], member.name)
+			if err != nil {
+				return err
+			}
+			if start == end {
+				scenes[i] = replaceManifestField(scenes[i], member.name, start, end, member.raw)
+			}
+		}
+	}
+	return nil
+}
+
 // Edit only the effective array member so legacy key casing and unknown fields
 // on the scene and its other endpoints survive both editor and MCP saves.
 func editConnection[T Entrance | Exit](scene json.RawMessage, field string, value T, index int, add, remove bool) (json.RawMessage, error) {
 	if !add && index < 0 {
 		return nil, fmt.Errorf("%w: connection point no longer exists", ErrInvalidInput)
 	}
-	start, end, err := manifestFieldSpan(scene, field)
+	start, end, _, err := manifestFieldSpan(scene, field)
 	if err != nil {
 		return nil, err
 	}

@@ -120,30 +120,30 @@ func writeScenes(path, baseRevision string, edit func(Project, []json.RawMessage
 	})
 }
 
-// Find the value the project decoder uses, retaining member order when older
-// manifests contain more than one spelling of the same field. For an absent
+// Locate the last matching member and count case-insensitive matches. For an absent
 // field, both offsets point to the closing brace of the validated project object.
-func manifestFieldSpan(data []byte, field string) (int, int, error) {
+func manifestFieldSpan(data []byte, field string) (start, end, matches int, err error) {
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	if _, err := decoder.Token(); err != nil {
-		return 0, 0, err
+		return 0, 0, 0, err
 	}
-	start, end := len(data)-1, len(data)-1
+	start, end = len(data)-1, len(data)-1
 	var value json.RawMessage
 	for decoder.More() {
 		key, err := decoder.Token()
 		if err != nil {
-			return 0, 0, err
+			return 0, 0, 0, err
 		}
 		if err := decoder.Decode(&value); err != nil {
-			return 0, 0, err
+			return 0, 0, 0, err
 		}
 		if strings.EqualFold(key.(string), field) {
+			matches++
 			end = int(decoder.InputOffset())
 			start = end - len(value)
 		}
 	}
-	return start, end, nil
+	return start, end, matches, nil
 }
 
 func writeManifestArray(path, baseRevision, field string, edit func(string, Project, []json.RawMessage) ([]json.RawMessage, string, error)) (SceneResult, error) {
@@ -180,13 +180,18 @@ func writeManifestArray(path, baseRevision, field string, edit func(string, Proj
 	}
 
 	data = bytes.TrimSpace(data)
-	start, end, err := manifestFieldSpan(data, field)
+	start, end, matches, err := manifestFieldSpan(data, field)
 	if err != nil {
 		return SceneResult{}, err
 	}
 	var entries []json.RawMessage
 	if start < end {
 		if err := json.Unmarshal(data[start:end], &entries); err != nil {
+			return SceneResult{}, err
+		}
+	}
+	if field == "scenes" && matches > 1 {
+		if err := preserveInheritedConnections(data, entries); err != nil {
 			return SceneResult{}, err
 		}
 	}
@@ -232,7 +237,10 @@ func replaceManifestField(data []byte, field string, start, end int, array []byt
 	var candidate bytes.Buffer
 	candidate.Write(data[:start])
 	if start == end {
-		fmt.Fprintf(&candidate, ",%q:", field)
+		if len(bytes.TrimSpace(data[1:start])) > 0 {
+			candidate.WriteByte(',')
+		}
+		fmt.Fprintf(&candidate, "%q:", field)
 	}
 	candidate.Write(array)
 	candidate.Write(data[end:])
