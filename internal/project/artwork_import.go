@@ -220,27 +220,18 @@ func ImportArtwork(path string, input ImportArtworkInput) (Snapshot, error) {
 		asset := ArtworkAsset{ID: cut.kind + ":" + newObjectID("asset"), Name: cut.name, Kind: cut.kind, Width: cut.bounds.Dx(), Height: cut.bounds.Dy()}
 		pack.Assets = append(pack.Assets, ImportedArtwork{ArtworkAsset: asset, Image: digest, Region: cut.region})
 	}
-	result, err := writeManifest(path, input.BaseRevision, func(path string, current Project, fields map[string]json.RawMessage) (string, error) {
-		imports := append(current.ArtworkImports, pack)
-		if err := validateArtworkImports(imports); err != nil {
-			return "", err
-		}
-		if err := writeArtworkBlobs(path, blobs); err != nil {
-			return "", err
-		}
-		// Keep existing packs opaque so producer-specific fields survive the append.
-		var entries []json.RawMessage
-		if raw := fields["artworkImports"]; raw != nil {
-			if err := json.Unmarshal(raw, &entries); err != nil {
-				return "", err
-			}
+	result, err := writeManifestArray(path, input.BaseRevision, "artworkImports", func(path string, current Project, entries []json.RawMessage) ([]json.RawMessage, string, error) {
+		if err := validateArtworkImports(append(current.ArtworkImports, pack)); err != nil {
+			return nil, "", err
 		}
 		entry, err := json.Marshal(pack)
 		if err != nil {
-			return "", err
+			return nil, "", err
 		}
-		fields["artworkImports"], err = json.Marshal(append(entries, entry))
-		return "", err
+		if err := writeArtworkBlobs(path, blobs); err != nil {
+			return nil, "", err
+		}
+		return append(entries, entry), "", nil
 	})
 	return result.Snapshot, err
 }

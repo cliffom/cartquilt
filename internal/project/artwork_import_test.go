@@ -12,6 +12,19 @@ import (
 )
 
 func TestAppendArtworkImportPreservesCatalogMetadata(t *testing.T) {
+	for _, tc := range []struct{ key, earlierKey string }{
+		{"artworkImports", ""},
+		{"ArtworkImports", ""},
+		{"ARTWORKIMPORTS", "artworkImports"},
+	} {
+		t.Run(tc.key, func(t *testing.T) {
+			checkAppendArtworkImport(t, tc.key, tc.earlierKey)
+		})
+	}
+}
+
+func checkAppendArtworkImport(t *testing.T, catalogKey, earlierKey string) {
+	t.Helper()
 	dir := t.TempDir()
 	path := filepath.Join(dir, "project.json")
 	floor, err := os.ReadFile("../../web/static/starter/floor.png")
@@ -34,7 +47,11 @@ func TestAppendArtworkImportPreservesCatalogMetadata(t *testing.T) {
 	firstPack := fmt.Sprintf(`{"id":%q,"name":"Floor","source":%q,"credit":{"artist":"Weaver"},"assets":[
 		{"id":%q,"name":"Floor","kind":"tile","width":8,"height":8,"image":%q,"ordinal":9007199254740993}
 	]}`, firstID, digest, floorID, digest)
-	manifest := `{"version":1,"id":"room","name":"Room","scenes":[],"artworkImports":[` + firstPack + `]}`
+	var earlier string
+	if earlierKey != "" {
+		earlier = fmt.Sprintf(`%q:[],`, earlierKey)
+	}
+	manifest := fmt.Sprintf(`{"version":1,"id":"room","name":"Room","scenes":[],%s%q:[%s]}`, earlier, catalogKey, firstPack)
 	if err := os.WriteFile(path, []byte(manifest), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -65,12 +82,16 @@ func TestAppendArtworkImportPreservesCatalogMetadata(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	room, err := AddScene(path, AddSceneInput{BaseRevision: written.Revision, Name: "Hall", Width: 4, Height: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
 	reopened, err := Load(path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	packs := reopened.Project.ArtworkImports
-	if reopened.Revision != written.Revision || reopened.Revision == before.Revision || len(packs) != 2 ||
+	if reopened.Revision != room.Revision || written.Revision == before.Revision || len(packs) != 2 ||
 		packs[0].ID != firstID || len(packs[0].Assets) != 1 || packs[0].Assets[0].ID != floorID ||
 		packs[1].Name != "wall" || len(packs[1].Assets) != 1 {
 		t.Fatalf("unexpected catalog after reopen: %+v", reopened)
@@ -86,16 +107,26 @@ func TestAppendArtworkImportPreservesCatalogMetadata(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var saved struct {
-		ArtworkImports []struct {
-			Credit struct{ Artist string }
-			Assets []struct{ Ordinal json.Number }
-		}
-	}
-	if err := json.Unmarshal(data, &saved); err != nil {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
 		t.Fatal(err)
 	}
-	first := saved.ArtworkImports[0]
+	for key := range fields {
+		if key != catalogKey && key != earlierKey && strings.EqualFold(key, catalogKey) {
+			t.Fatalf("unexpected second catalog key %q", key)
+		}
+	}
+	if earlierKey != "" && string(fields[earlierKey]) != "[]" {
+		t.Fatalf("earlier catalog %q changed: %s", earlierKey, fields[earlierKey])
+	}
+	var saved []struct {
+		Credit struct{ Artist string }
+		Assets []struct{ Ordinal json.Number }
+	}
+	if err := json.Unmarshal(fields[catalogKey], &saved); err != nil {
+		t.Fatal(err)
+	}
+	first := saved[0]
 	if first.Credit.Artist != "Weaver" || first.Assets[0].Ordinal.String() != "9007199254740993" {
 		t.Fatalf("lost import or asset metadata: %+v", first)
 	}
