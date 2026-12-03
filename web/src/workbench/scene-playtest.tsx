@@ -160,6 +160,7 @@ export function ScenePlaytest({
   const helpId = useId();
   const helpPanel = useRef<HTMLElement>(null);
   const helpTrigger = useRef<HTMLButtonElement>(null);
+  const restoreHelpFocus = useRef(false);
   const pauseButton = useRef<HTMLButtonElement>(null);
   const startButton = useRef<HTMLButtonElement>(null);
   const completionButton = useRef<HTMLButtonElement>(null);
@@ -220,7 +221,15 @@ export function ScenePlaytest({
 
   useLayoutEffect(() => {
     if (helpOpen) helpPanel.current?.focus({ preventScroll: true });
-    else if (mode === "complete" && focusCompletion.current) {
+    else if (restoreHelpFocus.current) {
+      restoreHelpFocus.current = false;
+      helpTrigger.current?.focus({ preventScroll: true });
+      helpTrigger.current?.scrollIntoView({
+        block: "center",
+        inline: "nearest",
+        behavior: "instant",
+      });
+    } else if (mode === "complete" && focusCompletion.current) {
       focusCompletion.current = false;
       completionButton.current?.focus();
     }
@@ -454,8 +463,8 @@ export function ScenePlaytest({
   }
 
   function closeHelp() {
+    restoreHelpFocus.current = true;
     setHelpOpen(false);
-    helpTrigger.current?.focus();
   }
 
   const replayTicks = run?.replayTicks;

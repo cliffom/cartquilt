@@ -950,6 +950,15 @@ test.describe("landscape tablet scene editing", () => {
     await expect(coordinates).toHaveText("Tile 5, 4");
     await expect(anchor).toBeVisible();
     expect(await tileEdge(canvas, 4, 4)).not.toEqual(cursorColor);
+    await canvas.focus();
+    // Focusing the canvas can scroll its viewport before the next keydown.
+    await stage.evaluate(
+      (view) =>
+        new Promise((resolve) => {
+          view.addEventListener("scroll", () => resolve(), { once: true });
+          view.scrollTop += 1;
+        }),
+    );
     await canvas.press("ArrowRight");
     await expect(coordinates).toHaveText("Tile 6, 4");
     await expect(anchor).toHaveCount(0);
