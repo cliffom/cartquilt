@@ -20,6 +20,15 @@ export async function exportDesktopScene(sceneID: string, format: SceneExportFor
   );
   const slug = projectRoot(location.pathname).split("/")[2];
   if (!slug) throw Error("Open a project to export its scene.");
-  const outcome: ExportOutcome = await ExportScene(slug, sceneID, format);
-  return outcome === ExportOutcome.ExportSaved;
+  const outcome = await ExportScene(slug, sceneID, format);
+  switch (outcome) {
+    case ExportOutcome.ExportSaved:
+      return true;
+    case ExportOutcome.ExportCancelled:
+      return false;
+    case ExportOutcome.$zero:
+      throw Error("Native export returned an empty outcome.");
+    default:
+      throw Error(`Unexpected native export outcome: ${outcome satisfies never}`);
+  }
 }
