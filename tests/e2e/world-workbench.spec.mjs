@@ -2527,16 +2527,16 @@ test("browser Browse preserves the field on cancel and selects a parent for Crea
   await open.fill("/typed-path");
   await choose("");
   await expect(open).toHaveValue("/typed-path");
-  await choose(workspace.folder);
-  await expect(open).toHaveValue(workspace.folder);
+  await choose("/Projects");
+  await expect(open).toHaveValue("/Projects");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Create new project" }).click();
   await page.getByLabel("Project name").fill("Willow Landing");
-  await choose(workspace.folder);
+  await choose("/Projects");
   const destination = page.getByLabel("New project folder");
-  await expect(destination).toHaveValue(join(workspace.folder, "Willow Landing"));
+  await expect(destination).toHaveValue("/Projects/Willow Landing");
   await choose("");
-  await expect(destination).toHaveValue(join(workspace.folder, "Willow Landing"));
+  await expect(destination).toHaveValue("/Projects/Willow Landing");
 });
 
 test("creates a saved project and first scene from the workbench", async ({ page, workspace }) => {
