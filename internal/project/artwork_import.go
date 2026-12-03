@@ -96,10 +96,6 @@ func readArtworkBlob(path, digest string) ([]byte, error) {
 	if !pngDigest.MatchString(digest) {
 		return nil, fs.ErrNotExist
 	}
-	path, err := filepath.EvalSymlinks(path)
-	if err != nil {
-		return nil, err
-	}
 	root, err := os.OpenRoot(filepath.Dir(path))
 	if err != nil {
 		return nil, err

@@ -39,8 +39,32 @@ func Open(input OpenInput) (Saved, error) {
 			return Saved{}, fmt.Errorf("open project manifest: %w", err)
 		}
 	}
-	if !info.Mode().IsRegular() || filepath.Ext(path) != ".json" {
+	if !info.Mode().IsRegular() {
 		return Saved{}, fmt.Errorf("%w: choose a folder containing %s or a saved JSON file", ErrInvalidInput, manifestFilename)
+	}
+	// A JSON alias may point at a manifest without a filename extension.
+	// Its resolved path must also work when reopened from Recents.
+	saved, err := loadManifest(path)
+	if err != nil && filepath.Ext(path) != ".json" {
+		return Saved{}, fmt.Errorf("%w: choose a saved project JSON file: %w", ErrInvalidInput, err)
+	}
+	return saved, err
+}
+
+// Resolve the complete filename before deriving a project directory. A manifest
+// symlink may live in a different directory from the project it opens.
+func canonicalManifest(path string) (string, error) {
+	absolute, err := filepath.Abs(path)
+	if err != nil {
+		return "", err
+	}
+	return filepath.EvalSymlinks(absolute)
+}
+
+func loadManifest(path string) (Saved, error) {
+	path, err := canonicalManifest(path)
+	if err != nil {
+		return Saved{}, err
 	}
 	snapshot, err := Load(path)
 	if err != nil {

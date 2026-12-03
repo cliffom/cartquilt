@@ -7,7 +7,7 @@ import (
 	"io"
 	"io/fs"
 	"net/http"
-	"path/filepath"
+	"os"
 	"strings"
 	"time"
 
@@ -52,19 +52,7 @@ func projectRoutes(path string, files http.Handler, web fs.FS) http.Handler {
 			return
 		}
 		file, err := project.OpenArtworkFile(path, r.PathValue("kind"), r.PathValue("name"))
-		if err != nil {
-			http.NotFound(w, r)
-			return
-		}
-		defer file.Close()
-		info, err := file.Stat()
-		if err != nil {
-			http.NotFound(w, r)
-			return
-		}
-		w.Header().Set("Content-Type", "image/png")
-		w.Header().Set("X-Content-Type-Options", "nosniff")
-		http.ServeContent(w, r, info.Name(), info.ModTime(), file)
+		serveProjectPNG(w, r, file, err)
 	})
 	mux.HandleFunc("POST /api/artwork-assets/import", func(w http.ResponseWriter, r *http.Request) {
 		if !requireLocalEditor(w, r) {
@@ -150,30 +138,27 @@ func projectRoutes(path string, files http.Handler, web fs.FS) http.Handler {
 		writeSceneResult(w, updated, err, http.StatusOK)
 	})
 	mux.HandleFunc("GET /assets/{name}", func(w http.ResponseWriter, r *http.Request) {
-		name := r.PathValue("name")
-		snapshot, err := project.Load(path)
-		if err != nil || filepath.Ext(name) != ".png" || !hasAsset(snapshot.Project.Scenes, name) {
-			http.NotFound(w, r)
-			return
-		}
-		http.ServeFile(w, r, filepath.Join(filepath.Dir(path), name))
+		file, err := project.OpenSceneImage(path, r.PathValue("name"))
+		serveProjectPNG(w, r, file, err)
 	})
 	mux.Handle("GET /", files)
 	return mux
 }
 
-func hasAsset(scenes []project.Scene, name string) bool {
-	for _, scene := range scenes {
-		if scene.Art != "" && scene.Art == name {
-			return true
-		}
-		for _, actor := range scene.Actors {
-			if actor.Sprite == name {
-				return true
-			}
-		}
+func serveProjectPNG(w http.ResponseWriter, r *http.Request, file *os.File, err error) {
+	if err != nil {
+		http.NotFound(w, r)
+		return
 	}
-	return false
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "image/png")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	http.ServeContent(w, r, info.Name(), info.ModTime(), file)
 }
 
 func sceneDownload(format string, export func(string) ([]byte, error)) http.HandlerFunc {

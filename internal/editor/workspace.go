@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -63,9 +62,6 @@ func (ws *Workspace) OpenProjectPath(slug string) (string, bool) {
 // RegisterProject returns the session URL for a project opened by the ordinary loader.
 func (ws *Workspace) RegisterProject(saved project.Saved) string {
 	path := saved.Path
-	if resolved, err := filepath.EvalSymlinks(filepath.Dir(path)); err == nil {
-		path = filepath.Join(resolved, filepath.Base(path))
-	}
 	entry := sessionProject{path: path, handler: projectRoutes(path, ws.files, ws.web)}
 	base := projectSlug(saved.Project.Name)
 	slug := base

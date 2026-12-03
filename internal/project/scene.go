@@ -140,7 +140,7 @@ func manifestFieldSpan(data []byte, field string) (int, int, error) {
 }
 
 func writeManifestArray(path, baseRevision, field string, edit func(string, Project, []json.RawMessage) ([]json.RawMessage, string, error)) (SceneResult, error) {
-	path, err := filepath.EvalSymlinks(path)
+	path, err := canonicalManifest(path)
 	if err != nil {
 		return SceneResult{}, err
 	}

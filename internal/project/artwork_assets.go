@@ -35,7 +35,24 @@ func artworkReference(kind, id string) bool {
 }
 
 func OpenArtworkFile(manifest, kind, name string) (*os.File, error) {
-	if (kind != "tile" && kind != "sprite") || !assetPattern.MatchString(name) {
+	path, err := canonicalManifest(manifest)
+	if err != nil {
+		return nil, err
+	}
+	return openLooseArtwork(path, kind, name)
+}
+
+func openLooseArtwork(manifest, kind, name string) (*os.File, error) {
+	if kind != "tile" && kind != "sprite" {
+		return nil, fs.ErrNotExist
+	}
+	return openProjectPNG(manifest, filepath.Join("assets", kind+"s"), name)
+}
+
+// Legacy scene images live alongside the resolved manifest. Loose library
+// entries must be regular files; legacy links may resolve within the project.
+func openProjectPNG(manifest, directory, name string) (*os.File, error) {
+	if !assetPattern.MatchString(name) {
 		return nil, fs.ErrNotExist
 	}
 	root, err := os.OpenRoot(filepath.Dir(manifest))
@@ -43,8 +60,12 @@ func OpenArtworkFile(manifest, kind, name string) (*os.File, error) {
 		return nil, err
 	}
 	defer root.Close()
-	path := filepath.Join("assets", kind+"s", name)
-	before, err := root.Lstat(path)
+	path := filepath.Join(directory, name)
+	stat := root.Lstat
+	if directory == "" {
+		stat = root.Stat
+	}
+	before, err := stat(path)
 	if err != nil || !before.Mode().IsRegular() {
 		return nil, fs.ErrNotExist
 	}
@@ -78,7 +99,7 @@ func resolveArtworkAsset(manifest string, current Project, kind, id string) (Art
 	if !ok {
 		return ArtworkAsset{}, artworkError("choose an asset from the project library")
 	}
-	file, err := OpenArtworkFile(manifest, kind, name)
+	file, err := openLooseArtwork(manifest, kind, name)
 	if err != nil {
 		return ArtworkAsset{}, artworkError("the artwork file is unavailable")
 	}
@@ -94,7 +115,7 @@ func resolveArtworkAsset(manifest string, current Project, kind, id string) (Art
 }
 
 func ListArtworkAssets(manifest string) ([]ArtworkAsset, error) {
-	current, err := Load(manifest)
+	current, err := loadManifest(manifest)
 	if err != nil {
 		return nil, err
 	}
@@ -104,13 +125,13 @@ func ListArtworkAssets(manifest string) ([]ArtworkAsset, error) {
 			assets = append(assets, asset.ArtworkAsset)
 		}
 	}
-	root, err := os.OpenRoot(filepath.Dir(manifest))
+	root, err := os.OpenRoot(filepath.Dir(current.Path))
 	if err != nil {
 		return nil, err
 	}
 	defer root.Close()
 	for _, kind := range []string{"tile", "sprite"} {
-		entries, err := fs.ReadDir(root.FS(), filepath.Join("assets", kind+"s"))
+		entries, err := fs.ReadDir(root.FS(), "assets/"+kind+"s")
 		if os.IsNotExist(err) {
 			continue
 		}
@@ -119,7 +140,7 @@ func ListArtworkAssets(manifest string) ([]ArtworkAsset, error) {
 		}
 		for _, entry := range entries {
 			if entry.Type().IsRegular() && assetPattern.MatchString(entry.Name()) {
-				if asset, err := resolveArtworkAsset(manifest, current.Project, kind, kind+":"+entry.Name()); err == nil {
+				if asset, err := resolveArtworkAsset(current.Path, current.Project, kind, kind+":"+entry.Name()); err == nil {
 					assets = append(assets, asset)
 				}
 			}
@@ -133,7 +154,7 @@ func ReadImportedArtwork(path, kind, name string) ([]byte, bool, error) {
 	if (kind != "tile" && kind != "sprite") || !managedArtworkID(kind, id) {
 		return nil, false, nil
 	}
-	saved, err := Load(path)
+	saved, err := loadManifest(path)
 	if err != nil {
 		return nil, true, err
 	}
@@ -141,6 +162,25 @@ func ReadImportedArtwork(path, kind, name string) ([]byte, bool, error) {
 	if !ok {
 		return nil, true, fs.ErrNotExist
 	}
-	data, err := readArtworkBlob(path, asset.Image)
+	data, err := readArtworkBlob(saved.Path, asset.Image)
 	return data, true, err
+}
+
+// OpenSceneImage serves only legacy images referenced by the saved scenes.
+func OpenSceneImage(manifest, name string) (*os.File, error) {
+	saved, err := loadManifest(manifest)
+	if err != nil {
+		return nil, err
+	}
+	for _, scene := range saved.Project.Scenes {
+		if scene.Art == name {
+			return openProjectPNG(saved.Path, "", name)
+		}
+		for _, actor := range scene.Actors {
+			if actor.Sprite == name {
+				return openProjectPNG(saved.Path, "", name)
+			}
+		}
+	}
+	return nil, fs.ErrNotExist
 }

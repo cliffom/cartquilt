@@ -573,7 +573,7 @@ func applyArtwork(path, id, revision string, edit ArtworkEdit) (SceneResult, err
 		}
 	}
 	var removedActor string
-	result, err := writeScenes(path, revision, func(current Project, entries []json.RawMessage) ([]json.RawMessage, string, error) {
+	result, err := writeManifestArray(path, revision, "scenes", func(path string, current Project, entries []json.RawMessage) ([]json.RawMessage, string, error) {
 		index := slices.IndexFunc(current.Scenes, func(scene Scene) bool { return scene.ID == id })
 		if index < 0 {
 			return nil, "", ErrSceneNotFound

@@ -23,7 +23,12 @@ func CreateStarter(path string) (Saved, error) {
 	if err != nil {
 		return Saved{}, err
 	}
-	stage, err := os.MkdirTemp(filepath.Dir(dir), ".cartquilt-starter-*")
+	parent, err := filepath.EvalSymlinks(filepath.Dir(dir))
+	if err != nil {
+		return Saved{}, err
+	}
+	dir = filepath.Join(parent, filepath.Base(dir))
+	stage, err := os.MkdirTemp(parent, ".cartquilt-starter-*")
 	if err != nil {
 		return Saved{}, fmt.Errorf("prepare starter project: %w", err)
 	}

@@ -8,7 +8,10 @@ import (
 )
 
 func TestLegacyManifestStaysInPlace(t *testing.T) {
-	dir := t.TempDir()
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	path := filepath.Join(dir, "project.json")
 	original := []byte(`{"version":1,"id":"dovers-quest","name":"Dover's Quest","scenes":[]}`)
 	if err := os.WriteFile(path, original, privateFileMode); err != nil {
@@ -85,7 +88,11 @@ func TestExistingCanonicalManifestIsNeverReplaced(t *testing.T) {
 }
 
 func TestConcurrentCreateInExistingFolder(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "Dover's Quest")
+	parent, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(parent, "Dover's Quest")
 	if err := os.Mkdir(dir, privateFolderMode); err != nil {
 		t.Fatal(err)
 	}
@@ -117,5 +124,25 @@ func TestConcurrentCreateInExistingFolder(t *testing.T) {
 	}
 	if data, err := os.ReadFile(filepath.Join(dir, "notes.txt")); err != nil || string(data) != "keep this" {
 		t.Fatalf("lost existing notes: %q, %v", data, err)
+	}
+}
+
+func TestReopenResolvedManifestWithoutFilenameExtension(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "manifest")
+	if err := os.WriteFile(target, []byte(`{"version":1,"id":"room","name":"Room","scenes":[]}`), privateFileMode); err != nil {
+		t.Fatal(err)
+	}
+	alias := filepath.Join(dir, "cartquilt.json")
+	if err := os.Symlink("manifest", alias); err != nil {
+		t.Fatal(err)
+	}
+	first, err := Open(OpenInput{Path: alias})
+	if err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := Open(OpenInput{Path: first.Path})
+	if err != nil || filepath.Base(first.Path) != "manifest" || reopened.Path != first.Path || reopened.Revision != first.Revision {
+		t.Fatalf("reopen resolved manifest %q: %+v, %v", first.Path, reopened, err)
 	}
 }

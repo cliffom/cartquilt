@@ -54,7 +54,10 @@ func TestDesktopBoundary(t *testing.T) {
 }
 
 func TestDesktopFileWorkflow(t *testing.T) {
-	dir := t.TempDir()
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	var folder string
 	dialogs := &desktopDialogs{
 		folder: func() (string, error) { return folder, nil },

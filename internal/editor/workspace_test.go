@@ -14,7 +14,10 @@ import (
 )
 
 func TestCreateProjectHTTP(t *testing.T) {
-	dir := t.TempDir()
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	path := filepath.Join(dir, "new project")
 	input, err := json.Marshal(project.CreateInput{Name: "New Project", Path: path})
 	if err != nil {

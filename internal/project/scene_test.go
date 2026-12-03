@@ -15,13 +15,17 @@ func TestSceneCreationAllowsOneWriterPerRevision(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	alias := filepath.Join(t.TempDir(), "same-world.json")
+	if err := os.Symlink(saved.Path, alias); err != nil {
+		t.Fatal(err)
+	}
 	var writers sync.WaitGroup
 	results := make(chan error, 2)
 	start := make(chan struct{})
-	for _, name := range []string{"Riverbank", "Loft"} {
+	for name, manifest := range map[string]string{"Riverbank": saved.Path, "Loft": alias} {
 		writers.Go(func() {
 			<-start
-			_, err := AddScene(saved.Path, AddSceneInput{
+			_, err := AddScene(manifest, AddSceneInput{
 				BaseRevision: saved.Revision, Name: name, Width: 20, Height: 18,
 			})
 			results <- err
