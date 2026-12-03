@@ -24,7 +24,7 @@ func New() *mcp.Server {
 	server := mcp.NewServer(&mcp.Implementation{Name: "cartquilt", Version: "0.1.0"}, nil)
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "create_project",
-		Description: "Create an empty Cartquilt project at an explicitly chosen new local folder. Returns the saved project.json path and revision.",
+		Description: "Create an empty Cartquilt project in the chosen local folder. Returns the saved cartquilt.json path and revision.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: new(bool)},
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input project.CreateInput) (*mcp.CallToolResult, project.Saved, error) {
 		project, err := project.Create(input)

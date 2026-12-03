@@ -92,7 +92,7 @@ func TestDesktopFileWorkflow(t *testing.T) {
 		t.Fatal(err)
 	}
 	base := opened.URL
-	if base != "/projects/threadvale/" || opened.Path != filepath.Join(dir, "Threadvale", "project.json") || opened.Name != "Threadvale" {
+	if base != "/projects/threadvale/" || opened.Path != filepath.Join(dir, "Threadvale", "cartquilt.json") || opened.Name != "Threadvale" {
 		t.Fatalf("starter destination: %+v", opened)
 	}
 	var saved project.Saved

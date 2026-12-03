@@ -44,7 +44,7 @@ func TestCreateProjectHTTP(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
 		t.Fatal(err)
 	}
-	if created.Path != filepath.Join(path, "project.json") || created.Project.Name != "New Project" ||
+	if created.Path != filepath.Join(path, "cartquilt.json") || created.Project.Name != "New Project" ||
 		created.Project.Scenes == nil || len(created.Project.Scenes) != 0 {
 		t.Fatalf("unexpected project: %+v", created)
 	}

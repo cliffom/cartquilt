@@ -329,3 +329,7 @@ The desktop starter command holds the creation guard from the folder prompt thro
 ### Distribute Apple silicon previews as notarized ZIPs
 
 **Proposed for the first public preview · Distribution · 2026-12-02.** A preview tag identifies one app version, build number and GitHub prerelease asset. A ZIP preserves the Finder drag-to-Applications workflow and avoids a separate installer identity. Sign the self-contained app with Developer ID and hardened runtime, staple Apple's ticket to the bundle, then verify the extracted download. Accept the distribution path once a second Mac opens that browser download under normal Gatekeeper settings and retains a saved Willow Bank edit after relaunch. [Release procedure and credentials](../macos-preview.md) · [Issue #50](https://github.com/cliffom/cartquilt/issues/50)
+
+### Name new project manifests cartquilt.json
+
+**Accepted · Project compatibility · 2026-12-02.** Create projects with a visible, top-level `cartquilt.json`. Opening a folder prefers that filename. Existing Cartquilt projects keep their original `project.json` path for edits and Recents. An existing folder can hold another tool’s `project.json` alongside Cartquilt’s manifest. Creation checks the legacy file with Cartquilt’s project decoder and publishes the new manifest without replacing an existing entry. [Issue #53](https://github.com/cliffom/cartquilt/issues/53)
