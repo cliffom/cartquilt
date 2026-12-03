@@ -40,6 +40,35 @@ func TestLegacyManifestStaysInPlace(t *testing.T) {
 	}
 }
 
+func TestInvalidLegacySceneStillBlocksCreation(t *testing.T) {
+	const scene = `{"id":"harbor","name":"Harbor","width":10,"height":8,"actors":[]}`
+	for name, scenes := range map[string]string{
+		"duplicate scene ID": "[" + scene + "," + scene + "]",
+		"wrong field type":   `[{"id":"harbor","name":"Harbor","width":"ten","height":8,"actors":[]}]`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			path := filepath.Join(dir, "project.json")
+			original := `{"version":1,"id":"dovers-quest","name":"Dover's Quest","scenes":` + scenes + "}"
+			if err := os.WriteFile(path, []byte(original), privateFileMode); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := Open(OpenInput{Path: dir}); err == nil {
+				t.Fatal("opened a legacy project with an invalid scene")
+			}
+			if _, err := Create(CreateInput{Name: "New", Path: dir}); !errors.Is(err, ErrExists) {
+				t.Errorf("want a project conflict, got %v", err)
+			}
+			if _, err := os.Lstat(filepath.Join(dir, "cartquilt.json")); !errors.Is(err, os.ErrNotExist) {
+				t.Errorf("unexpected canonical manifest: %v", err)
+			}
+			if data, err := os.ReadFile(path); err != nil || string(data) != original {
+				t.Errorf("legacy manifest changed: %q, %v", data, err)
+			}
+		})
+	}
+}
+
 func TestExistingCanonicalManifestIsNeverReplaced(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "cartquilt.json")

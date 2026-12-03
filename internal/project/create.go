@@ -86,7 +86,14 @@ func checkExistingProjectFolder(dir string) error {
 	if err != nil {
 		return err
 	}
-	if _, err := decodeSnapshot(data); err == nil {
+	// Scene and asset errors belong to Open. A damaged project still owns this folder.
+	var header struct {
+		Version int               `json:"version"`
+		ID      string            `json:"id"`
+		Name    string            `json:"name"`
+		Scenes  []json.RawMessage `json:"scenes"`
+	}
+	if json.Unmarshal(data, &header) == nil && validProjectHeader(header.Version, header.ID, header.Name, header.Scenes != nil) {
 		return fmt.Errorf("%w: %s", ErrExists, path)
 	}
 	return nil
