@@ -6,11 +6,9 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"regexp"
-	"strings"
 	"sync"
 
 	"cartquilt/internal/project"
@@ -19,20 +17,20 @@ import (
 var draftFilename = regexp.MustCompile(`^[a-z][a-z0-9-]*-(blockout|scene)-draft\.json$`)
 
 type desktopDialogs struct {
+	panel  sync.Mutex
 	folder func() (string, error)
 	save   func(filename string) (string, error)
 }
 
-func desktopHandler(editor http.Handler, dialogs desktopDialogs, guard *leaveGuard) http.Handler {
+func desktopHandler(editor http.Handler, dialogs *desktopDialogs, guard *leaveGuard) http.Handler {
 	mux := http.NewServeMux()
-	var panel sync.Mutex
 	withPanel := func(action func(http.ResponseWriter, *http.Request)) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
-			if !panel.TryLock() {
-				http.Error(w, "A file dialog is already open.", http.StatusConflict)
+			if !dialogs.panel.TryLock() {
+				http.Error(w, errPanelBusy.Error(), http.StatusConflict)
 				return
 			}
-			defer panel.Unlock()
+			defer dialogs.panel.Unlock()
 			action(w, r)
 		}
 	}
@@ -64,28 +62,6 @@ func desktopHandler(editor http.Handler, dialogs desktopDialogs, guard *leaveGua
 		open.Header.Set("Content-Type", "application/json")
 		editor.ServeHTTP(w, open)
 	})))
-	mux.HandleFunc("POST /projects/{slug}/api/project/scenes/{scene}/{format}/save", withPanel(func(w http.ResponseWriter, r *http.Request) {
-		format := r.PathValue("format")
-		if format != "tiled" && format != "gbdk" {
-			http.NotFound(w, r)
-			return
-		}
-		get := r.Clone(r.Context())
-		get.Method = http.MethodGet
-		get.URL.Path = strings.TrimSuffix(get.URL.Path, "/save")
-		get.URL.RawPath = ""
-		result := httptest.NewRecorder()
-		editor.ServeHTTP(result, get)
-		if result.Code != http.StatusOK {
-			http.Error(w, result.Body.String(), result.Code)
-			return
-		}
-		if result.Header().Get("Content-Type") != "application/zip" {
-			http.Error(w, "Scene export unavailable.", http.StatusUnprocessableEntity)
-			return
-		}
-		dialogs.saveToFile(w, r.PathValue("scene")+"-"+format+".zip", result.Body)
-	}))
 	mux.HandleFunc("POST /desktop/drafts/{filename}", withPanel(func(w http.ResponseWriter, r *http.Request) {
 		name := r.PathValue("filename")
 		if !draftFilename.MatchString(name) {
@@ -130,7 +106,7 @@ func selected(w http.ResponseWriter, path string, err error) bool {
 	return true
 }
 
-func (d desktopDialogs) saveToFile(w http.ResponseWriter, name string, data io.Reader) {
+func (d *desktopDialogs) saveToFile(w http.ResponseWriter, name string, data io.Reader) {
 	path, err := d.save(name)
 	if !selected(w, path, err) {
 		return

@@ -18,3 +18,10 @@ codesign --verify --strict .local/Cartquilt.app
 7. Use a writable copy of `examples/forest-path`. Open **Forest Entryway** and choose **Play**. Press a controller button to activate it. Try movement with the D-pad and stick and jump with the primary face button. Disconnect while moving, verify movement stops and keyboard input works, then reconnect and try the controls again. Record the controller model, connection type and macOS version.
 
 The app uses ad-hoc signing for local testing. Keep the browser release and MCP smoke checks in the root module. The macOS PR job builds the bundle and tests its desktop adapter.
+
+## Native scene export pilot
+
+1. Make two writable copies of Reedwater Quay in separate folders. Open each in the packaged app and give Towpath a different saved terrain edit in each copy. Keep the player spawn clear.
+2. Open those same copies in the browser editor. From **Scene actions**, export Towpath as Tiled and GBDK in both clients. Save each archive in a folder named for its client, project copy and format.
+3. Extract each ZIP into its own empty folder. For each project and format, use `diff -r` on the browser and desktop extraction folders. The directories should match. The two project copies should have different terrain in their Tiled maps and GBDK scene headers.
+4. Start another native export and press Escape. The export action should remain available and the destination folder should have no new file. In a disposable copy, remove the saved player spawn and retry the GBDK export. Verify that the UI explains the missing spawn and that the previous ZIP still opens with its original contents.
