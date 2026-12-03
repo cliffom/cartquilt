@@ -50,9 +50,10 @@ export const test = base.extend({
   },
 });
 
-export async function openWorld(page, workspace, prepareProject, example = "threadvale") {
-  const path = join(workspace.folder, example);
-  await cp(join(root, "examples", example), path, { recursive: true });
+export async function openWorld(page, workspace, prepareProject, fixture = "threadvale") {
+  const source = fixture === "threadvale" ? "internal/project" : "tests/fixtures";
+  const path = join(workspace.folder, fixture);
+  await cp(join(root, source, fixture), path, { recursive: true });
   if (prepareProject) {
     const manifest = join(path, "project.json");
     const project = JSON.parse(await readFile(manifest, "utf8"));

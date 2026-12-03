@@ -1,7 +1,10 @@
 package project
 
 import (
+	"bytes"
 	"errors"
+	"fmt"
+	"image/png"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,6 +12,70 @@ import (
 
 	"cartquilt/internal/testutil"
 )
+
+func TestShippedExamplesOpen(t *testing.T) {
+	for _, name := range []string{"forest-path", "lockkeepers-crossing", "reedwater-quay", "threadvale"} {
+		t.Run(name, func(t *testing.T) {
+			if err := checkExampleProject(filepath.Join("..", "..", "examples", name)); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func checkExampleProject(path string) error {
+	saved, err := OpenPath(path)
+	if err != nil {
+		return err
+	}
+	type reference struct{ kind, id string }
+	// A tile or sprite may be used many times. Read each referenced image once.
+	assets := make(map[reference]string)
+	for _, scene := range saved.Project.Scenes {
+		if scene.Art != "" {
+			assets[reference{"background", scene.Art}] = scene.ID
+		}
+		for _, actor := range scene.Actors {
+			assets[reference{"sprite", actor.Sprite}] = scene.ID
+		}
+		for _, layer := range scene.TileLayers {
+			for _, region := range layer.Tiles {
+				assets[reference{"tile", region.Tile}] = scene.ID
+			}
+		}
+	}
+	web := os.DirFS(filepath.Join("..", "..", "web", "static"))
+	for asset, sceneID := range assets {
+		data, err := exportAssetPNG(saved.Path, saved.Project, web, asset.kind, asset.id)
+		if err == nil {
+			_, err = png.Decode(bytes.NewReader(data))
+		}
+		if err != nil {
+			return fmt.Errorf("scene %q %s %q: %w", sceneID, asset.kind, asset.id, err)
+		}
+	}
+	return nil
+}
+
+func TestExampleProjectRejectsMissingReferencedArtwork(t *testing.T) {
+	for _, name := range []string{"loom.png", "courier.png"} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			if err := os.CopyFS(dir, os.DirFS("threadvale")); err != nil {
+				t.Fatal(err)
+			}
+			if err := checkExampleProject(dir); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Remove(filepath.Join(dir, name)); err != nil {
+				t.Fatal(err)
+			}
+			if err := checkExampleProject(dir); !errors.Is(err, os.ErrNotExist) || !strings.Contains(err.Error(), name) {
+				t.Fatalf("expected missing %s, got %v", name, err)
+			}
+		})
+	}
+}
 
 func TestLegacyManifestStaysInPlace(t *testing.T) {
 	dir, err := filepath.EvalSymlinks(t.TempDir())

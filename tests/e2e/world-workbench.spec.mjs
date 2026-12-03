@@ -1058,9 +1058,7 @@ test.describe("landscape tablet scene editing", () => {
     await expect(importSprite.getByLabel("Import format")).toHaveValue("sprite");
     await importSprite
       .getByLabel("PNG image")
-      .setInputFiles(
-        fileURLToPath(new URL("../../examples/threadvale/courier.png", import.meta.url)),
-      );
+      .setInputFiles(join(workspace.folder, "threadvale", "courier.png"));
     const scenesBeforeImport = (await snapshot(page)).project.scenes;
     await importSprite.getByRole("button", { name: "Import", exact: true }).tap();
     await expect(importSprite).toBeHidden();

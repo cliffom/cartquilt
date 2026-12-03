@@ -1,0 +1,139 @@
+{
+  "id": "project-6ec5585e6a8ab3ce575e14aad4b1acfd",
+  "name": "Lockkeeper’s Crossing",
+  "scenes": [
+    {
+      "actors": [],
+      "art": "",
+      "blockout": {
+        "profile": "top-down",
+        "terrain": [
+          {
+            "kind": "blocked",
+            "x": 0,
+            "y": 1,
+            "width": 1,
+            "height": 16
+          },
+          {
+            "kind": "blocked",
+            "x": 0,
+            "y": 0,
+            "width": 20,
+            "height": 1
+          },
+          {
+            "kind": "blocked",
+            "x": 0,
+            "y": 17,
+            "width": 20,
+            "height": 1
+          },
+          {
+            "kind": "blocked",
+            "x": 6,
+            "y": 1,
+            "width": 2,
+            "height": 11
+          },
+          {
+            "kind": "blocked",
+            "x": 12,
+            "y": 6,
+            "width": 2,
+            "height": 11
+          },
+          {
+            "kind": "blocked",
+            "x": 19,
+            "y": 1,
+            "width": 1,
+            "height": 16
+          },
+          {
+            "kind": "walkable",
+            "x": 1,
+            "y": 1,
+            "width": 5,
+            "height": 11
+          },
+          {
+            "kind": "walkable",
+            "x": 1,
+            "y": 12,
+            "width": 11,
+            "height": 5
+          },
+          {
+            "kind": "walkable",
+            "x": 8,
+            "y": 6,
+            "width": 4,
+            "height": 6
+          },
+          {
+            "kind": "walkable",
+            "x": 8,
+            "y": 1,
+            "width": 11,
+            "height": 5
+          },
+          {
+            "kind": "walkable",
+            "x": 14,
+            "y": 6,
+            "width": 5,
+            "height": 11
+          }
+        ],
+        "elements": [
+          {
+            "id": "element-5921bdb55f28aa04622fd772aa2dc864",
+            "kind": "player-spawn",
+            "label": "West landing",
+            "x": 2,
+            "y": 8,
+            "width": 1,
+            "height": 1
+          },
+          {
+            "id": "element-7423fb944d67a37cb4b30a7f808f90ff",
+            "kind": "checkpoint",
+            "label": "Gauge house",
+            "x": 10,
+            "y": 9,
+            "width": 1,
+            "height": 1
+          },
+          {
+            "id": "element-62ac67208ce3da4ca23072254d3491bd",
+            "kind": "stage-exit",
+            "label": "East gate",
+            "x": 17,
+            "y": 8,
+            "width": 1,
+            "height": 1
+          },
+          {
+            "id": "element-a81ff2956df0386bfd6f91b0baca90c0",
+            "kind": "reward",
+            "label": "Lost brass key",
+            "x": 9,
+            "y": 15,
+            "width": 1,
+            "height": 1
+          }
+        ]
+      },
+      "height": 18,
+      "id": "scene-696163c84b4775cc26d1d61282745605",
+      "name": "Sluice Walk",
+      "width": 20,
+      "world": {
+        "x": -163,
+        "y": -98
+      }
+    }
+  ],
+  "version": 1
+}

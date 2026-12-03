@@ -6,7 +6,7 @@ import { startPlatformer } from "../.local/test-js/platformer.js";
 const {
   scenes: [forest],
 } = JSON.parse(
-  readFileSync(new URL("../examples/forest-path/project.json", import.meta.url), "utf8"),
+  readFileSync(new URL("./fixtures/forest-path/project.json", import.meta.url), "utf8"),
 );
 
 function step(run, count, input = {}) {
