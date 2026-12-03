@@ -1,0 +1,60 @@
+import { expect } from "../fixtures.mjs";
+import { setSceneReference } from "./scene-controls.mjs";
+
+export async function blockoutPixel(page, x, y) {
+  return page.getByLabel("Blockout canvas").evaluate(
+    (canvas, [x, y]) => {
+      const plane = canvas.parentElement;
+      const scroller = plane.parentElement;
+      const tile = plane.offsetWidth / 20;
+      return canvas
+        .getContext("2d")
+        .getImageData(
+          x * tile + tile / 2 - scroller.scrollLeft,
+          y * tile + tile / 2 - scroller.scrollTop,
+          1,
+          1,
+        ).data[3];
+    },
+    [x, y],
+  );
+}
+
+export async function tilePoint(page, x, y, width = 20) {
+  const plane = await page.locator(".blockout-plane").boundingBox();
+  const tile = plane.width / width;
+  return { x: plane.x + (x + 0.5) * tile, y: plane.y + (y + 0.5) * tile };
+}
+
+export async function sceneCellPixel(page, x, y) {
+  const point = await tilePoint(page, x, y);
+  const image = await page.screenshot({
+    clip: { x: Math.floor(point.x), y: Math.floor(point.y), width: 1, height: 1 },
+  });
+  return page.evaluate(async (data) => {
+    const pixel = new Image();
+    pixel.src = `data:image/png;base64,${data}`;
+    await pixel.decode();
+    const canvas = new OffscreenCanvas(1, 1);
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(pixel, 0, 0);
+    return Array.from(ctx.getImageData(0, 0, 1, 1).data);
+  }, image.toString("base64"));
+}
+
+export async function stroke(page, x, y, endX, endY) {
+  const from = await tilePoint(page, x, y);
+  const to = await tilePoint(page, endX, endY);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y);
+}
+
+export async function saveWillowBlockoutStroke(page) {
+  await page.getByRole("button", { name: "Blockout", exact: true }).click();
+  await setSceneReference(page, "Actors", true);
+  await stroke(page, 1, 1, 2, 1);
+  await page.mouse.up();
+  await page.getByRole("button", { name: "Save blockout" }).click();
+  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+}
