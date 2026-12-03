@@ -158,11 +158,11 @@ In the signed macOS 27.2.1 app, Browse selected a folder for Open and combined a
 
 ### Apple silicon preview distribution
 
-The first published preview passed the desktop tests and Gatekeeper assessment on macOS 26.7.2. A separate download matched GitHub’s SHA-256 digest. Its extracted arm64 app passed strict signature verification and ticket validation, and Gatekeeper accepted it as Notarized Developer ID. The second-Mac Finder and save/reopen checks are pending. [Release run](https://github.com/cliffom/cartquilt/actions/runs/47030543092) · [Release procedure](docs/macos-preview.md) · [Issue #50](https://github.com/cliffom/cartquilt/issues/50)
+The first published preview passed the desktop tests and Gatekeeper assessment on macOS 26.7.2. A separate download matched GitHub’s SHA-256 digest. Its extracted arm64 app passed strict signature verification and ticket validation, and Gatekeeper accepted it as Notarized Developer ID. A tester confirmed the Finder launch and saved edit on a second Mac. [Release run](https://github.com/cliffom/cartquilt/actions/runs/47030543092) · [Release procedure](docs/macos-preview.md) · [Issue #50](https://github.com/cliffom/cartquilt/issues/50)
 
 | Tag | Prerelease ZIP link | Second Mac model and chip | macOS version | Finder launch | Willow Bank edit after relaunch from Recents |
 | --- | --- | --- | --- | --- | --- |
-| `v0.1.0-preview.2` | [Apple silicon ZIP](https://github.com/cliffom/cartquilt/releases/download/v0.1.0-preview.2/Cartquilt-v0.1.0-preview.2-macos-arm64.zip) | Pending | Pending | Untested | Untested |
+| `v0.1.0-preview.2` | [Apple silicon ZIP](https://github.com/cliffom/cartquilt/releases/download/v0.1.0-preview.2/Cartquilt-v0.1.0-preview.2-macos-arm64.zip) | MacBook Pro (M1 Max) | 27.2.1 | Passed | Passed. The Willow Bank edit persisted after quitting Cartquilt and reopening Threadvale from Recents. |
 
 ## Release acceptance
 
