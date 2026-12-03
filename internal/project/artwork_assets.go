@@ -35,7 +35,7 @@ func artworkReference(kind, id string) bool {
 }
 
 func OpenArtworkFile(manifest, kind, name string) (*os.File, error) {
-	path, err := canonicalManifest(manifest)
+	path, err := canonicalPath(manifest)
 	if err != nil {
 		return nil, err
 	}
@@ -61,11 +61,19 @@ func openProjectPNG(manifest, directory, name string) (*os.File, error) {
 	}
 	defer root.Close()
 	path := filepath.Join(directory, name)
-	stat := root.Lstat
 	if directory == "" {
-		stat = root.Stat
+		// Root cannot follow absolute links, including ones into this project.
+		// Only open the resolved target via the already-open project root.
+		target, err := filepath.EvalSymlinks(filepath.Join(root.Name(), name))
+		if err != nil {
+			return nil, err
+		}
+		path, err = filepath.Rel(root.Name(), target)
+		if err != nil || !filepath.IsLocal(path) {
+			return nil, fs.ErrNotExist
+		}
 	}
-	before, err := stat(path)
+	before, err := root.Lstat(path)
 	if err != nil || !before.Mode().IsRegular() {
 		return nil, fs.ErrNotExist
 	}

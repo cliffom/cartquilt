@@ -8,7 +8,6 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"path/filepath"
 	"time"
 
 	"cartquilt/internal/editor"
@@ -55,11 +54,7 @@ func main() {
 		}
 		initial = &saved
 	} else if *path != "" {
-		absolutePath, err := filepath.Abs(*path)
-		if err != nil {
-			log.Fatal(err)
-		}
-		saved, err := project.Open(project.OpenInput{Path: absolutePath})
+		saved, err := project.OpenPath(*path)
 		if err != nil {
 			log.Fatal(err)
 		}

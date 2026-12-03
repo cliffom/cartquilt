@@ -16,6 +16,7 @@ import (
 	"testing/fstest"
 
 	"cartquilt/internal/project"
+	"cartquilt/internal/testutil"
 )
 
 func TestProjectAliasesShareArtworkEditsAndExport(t *testing.T) {
@@ -27,12 +28,8 @@ func TestProjectAliasesShareArtworkEditsAndExport(t *testing.T) {
 	}
 	folderAlias := filepath.Join(parent, "linked-folder")
 	fileAlias := filepath.Join(parent, "linked-manifest.json")
-	if err := os.Symlink(realDir, folderAlias); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink(saved.Path, fileAlias); err != nil {
-		t.Fatal(err)
-	}
+	testutil.Symlink(t, realDir, folderAlias)
+	testutil.Symlink(t, saved.Path, fileAlias)
 	read := func(path string) []byte {
 		t.Helper()
 		data, err := os.ReadFile(path)

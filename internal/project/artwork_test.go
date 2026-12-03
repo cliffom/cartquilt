@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"cartquilt/internal/testutil"
 )
 
 func TestActorFootprintEditsPreserveRecord(t *testing.T) {
@@ -367,35 +369,45 @@ func TestMissingTileMayRetainOnlyItsPreviouslySavedCells(t *testing.T) {
 }
 
 func TestSceneImagesStayWithinTheProjectDirectory(t *testing.T) {
-	dir := t.TempDir()
-	saved, err := CreateStarter(filepath.Join(dir, "project"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	projectDir := filepath.Dir(saved.Path)
 	for _, tc := range []struct {
-		name, target string
-		inside       bool
+		name             string
+		absolute, inside bool
 	}{
-		{"willow.png", "room-background.png", true},
-		{"courier.png", filepath.Join("..", "other-sprite.png"), false},
+		{"relative inside", false, true},
+		{"absolute inside", true, true},
+		{"relative outside", false, false},
+		{"absolute outside", true, false},
 	} {
-		path := filepath.Join(projectDir, tc.name)
-		if err := os.Rename(path, filepath.Join(projectDir, tc.target)); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.Symlink(tc.target, path); err != nil {
-			t.Fatal(err)
-		}
-		f, err := OpenSceneImage(saved.Path, tc.name)
-		if f != nil {
-			f.Close()
-		}
-		if (err == nil) != tc.inside {
-			t.Errorf("open scene image %s: %v", tc.name, err)
-		}
-	}
-	if _, err := ExportTiledScene(saved.Path, "willow-bank", nil); err == nil {
-		t.Fatal("export accepted a scene sprite outside the project")
+		t.Run(tc.name, func(t *testing.T) {
+			saved, err := CreateStarter(filepath.Join(t.TempDir(), "project"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			dir := filepath.Dir(saved.Path)
+			image := filepath.Join(dir, "willow.png")
+			target := "room-background.png"
+			if !tc.inside {
+				target = filepath.Join("..", target)
+			}
+			targetPath := filepath.Join(dir, target)
+			if err := os.Rename(image, targetPath); err != nil {
+				t.Fatal(err)
+			}
+			if tc.absolute {
+				target = targetPath
+			}
+			testutil.Symlink(t, target, image)
+			file, err := OpenSceneImage(saved.Path, "willow.png")
+			if file != nil {
+				file.Close()
+			}
+			if (err == nil) != tc.inside {
+				t.Errorf("open backdrop: %v", err)
+			}
+			_, err = ExportTiledScene(saved.Path, "willow-bank", nil)
+			if (err == nil) != tc.inside {
+				t.Errorf("export scene: %v", err)
+			}
+		})
 	}
 }
