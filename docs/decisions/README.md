@@ -359,3 +359,9 @@ Review this proposal after the inheritance, doorway and legacy traversal checks 
 ### Platformer collision overrides
 
 **Accepted · Playtest and authoring · 2026-12-03.** Platformer uses the same per-tile override records as Top Down 2D. Force open allows passage through every face of the tile. Force blocked makes every face solid. Clearing the override restores the painted terrain, including landing only on downward crossings of a one-way platform. The collision overlay previews these rules during a brush stroke and the playtest uses the working blockout. This extends the terrain-only platformer rules from R5. Actor footprints still apply only to Top Down 2D.
+
+### Edit and reuse areas in the production Scene desk
+
+**Proposed for merge · Interaction and project format · 2026-12-04.** A canvas marquee belongs to one room and editing target. The project workspace owns the clipboard so a motif can cross rooms. Each placement, move, rectangle or fill uses one document history entry. Pasting requires an empty destination rectangle. A sheet brush paints its populated source cells and preserves sparse gaps. Imported tiles carry optional source coordinates. Older imports with unknown coordinates stay individually selectable.
+
+Artwork saves include layer locks. A locked, visible layer remains available to the eyedropper. Room resizing fixes one corner and translates authored objects, including pixel-positioned actors. A shrink that would clip an object is rejected, preserving its ID and incoming links. Authors can reposition objects and review the preview again. The resize action uses the saved project revision. [Milestone 3](https://github.com/cliffom/cartquilt/milestone/3)

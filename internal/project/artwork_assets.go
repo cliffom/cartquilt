@@ -9,19 +9,22 @@ import (
 )
 
 type ArtworkAsset struct {
-	ID     string `json:"id"`
-	Name   string `json:"name"`
-	Kind   string `json:"kind"`
-	Width  int    `json:"width"`
-	Height int    `json:"height"`
+	PackID     string `json:"packId,omitempty"`
+	PackName   string `json:"packName,omitempty"`
+	SourceCell *Point `json:"sourceCell,omitempty"`
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	Kind       string `json:"kind"`
+	Width      int    `json:"width"`
+	Height     int    `json:"height"`
 }
 
 var starterArtwork = []ArtworkAsset{
-	{"floor", "Floor", "tile", pixelsPerTile, pixelsPerTile},
-	{"wall", "Wall", "tile", pixelsPerTile, pixelsPerTile},
-	{"doorway", "Doorway", "tile", pixelsPerTile, pixelsPerTile},
-	{"rug", "Rug", "tile", pixelsPerTile, pixelsPerTile},
-	{starterCourier, "Courier", "sprite", courierWidth, courierHeight},
+	{ID: "floor", Name: "Floor", Kind: "tile", Width: pixelsPerTile, Height: pixelsPerTile},
+	{ID: "wall", Name: "Wall", Kind: "tile", Width: pixelsPerTile, Height: pixelsPerTile},
+	{ID: "doorway", Name: "Doorway", Kind: "tile", Width: pixelsPerTile, Height: pixelsPerTile},
+	{ID: "rug", Name: "Rug", Kind: "tile", Width: pixelsPerTile, Height: pixelsPerTile},
+	{ID: starterCourier, Name: "Courier", Kind: "sprite", Width: courierWidth, Height: courierHeight},
 }
 
 func artworkReference(kind, id string) bool {
@@ -119,7 +122,7 @@ func resolveArtworkAsset(manifest string, current Project, kind, id string) (Art
 		return ArtworkAsset{}, artworkError("use an 8×8 PNG for a tile or a PNG within the scene size for a sprite")
 	}
 	label := strings.NewReplacer("-", " ", "_", " ").Replace(strings.TrimSuffix(name, ".png"))
-	return ArtworkAsset{id, label, kind, config.Width, config.Height}, nil
+	return ArtworkAsset{ID: id, Name: label, Kind: kind, Width: config.Width, Height: config.Height}, nil
 }
 
 func ListArtworkAssets(manifest string) ([]ArtworkAsset, error) {
@@ -130,7 +133,9 @@ func ListArtworkAssets(manifest string) ([]ArtworkAsset, error) {
 	assets := append([]ArtworkAsset(nil), starterArtwork...)
 	for _, pack := range current.Project.ArtworkImports {
 		for _, asset := range pack.Assets {
-			assets = append(assets, asset.ArtworkAsset)
+			entry := asset.ArtworkAsset
+			entry.PackID, entry.PackName = pack.ID, pack.Name
+			assets = append(assets, entry)
 		}
 	}
 	root, err := os.OpenRoot(filepath.Dir(current.Path))

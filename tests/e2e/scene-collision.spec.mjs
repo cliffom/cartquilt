@@ -122,7 +122,8 @@ test("inspects draft terrain collision independently of artwork and reopens the 
 
   await chooseSceneType(page, "Platformer");
   await expect(overlay).toHaveAttribute("aria-pressed", "true");
-  await expect(collision).toBeVisible();
+  await inspectBlocker();
+  await expect(collision).toHaveAttribute("title", blocker);
   expect(await snapshot(page)).toEqual(saved);
 });
 
@@ -336,14 +337,17 @@ test("paints collision overrides, reveals their sources, and reopens the saved g
   await expect(overlay).toHaveAttribute("aria-pressed", "true");
   await overlay.press("Enter");
   await expect(overlay).toHaveAttribute("aria-pressed", "false");
-  await expect(tool).toHaveText("Choose override…");
+  await expect(tool).toHaveText("Force open");
   await expect(page.getByRole("button", { name: "Brush", exact: true })).toHaveAttribute(
     "aria-pressed",
-    "true",
+    "false",
   );
-  await clickCell(2);
   await expect(saveBlockout).toBeDisabled();
-  await chooseCollisionBrush(page, "Force open");
+  await clickCell(2);
+  await expect(saveBlockout).toBeEnabled();
+  await canvas.press("Control+z");
+  await expect(saveBlockout).toBeDisabled();
+  await overlay.click();
   await expect(overlay).toHaveAttribute("aria-pressed", "true");
   await verify(2, `Blocked · ${terrain}`);
   const blockedPixel = await sceneCellPixel(page, 2, 2);

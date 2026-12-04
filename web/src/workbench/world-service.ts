@@ -18,6 +18,7 @@ import {
   type Point,
   type Scene,
   type SceneLayer,
+  type RoomSize,
   type LayerSubmission,
   type Snapshot,
 } from "../model.js";
@@ -85,7 +86,7 @@ export type ArtworkImportRequest = ArtworkImportSource & {
 export async function importSceneArtwork(w: Workspace, request: ArtworkImportRequest) {
   const { id, kind, png, retry } = request;
   function importedAssets(result: {
-    project: { artworkImports?: { id: string; assets: unknown[] }[] };
+    project: { artworkImports?: { id: string; name: string; assets: unknown[] }[] };
   }) {
     const pack = result.project.artworkImports?.find((entry) => entry.id === id);
     if (!pack) return;
@@ -96,7 +97,7 @@ export async function importSceneArtwork(w: Workspace, request: ArtworkImportReq
     if (!assets.length || assets.length !== pack.assets.length || wrongKind) {
       throw Error("Could not confirm the imported assets.");
     }
-    return assets;
+    return assets.map((asset) => ({ ...asset, packId: pack.id, packName: pack.name }));
   }
 
   async function checkImport() {
@@ -186,6 +187,27 @@ async function writeWorldEdit(path: string, body: object, method = "POST") {
     throw Error(message);
   }
   return response.json();
+}
+
+export async function resizeScene(
+  w: Workspace,
+  id: string,
+  size: RoomSize,
+  direction?: HistoryDirection,
+) {
+  const doc = w.documentFor(id);
+  if (doc.hasUnresolvedEdits || doc.dirty)
+    throw Error("Save or undo this room’s drafts before resizing.");
+  const result = await writeWorldEdit(
+    projectPath(`api/project/scenes/${encodeURIComponent(id)}/actions`),
+    { baseRevision: w.snapshot.revision, action: "resize", size },
+  );
+  const next = decode(result);
+  const room = next.project.scenes.find((s) => s.id === id);
+  if (room?.width !== size.width || room.height !== size.height)
+    throw Error("Could not confirm the room dimensions.");
+  w.refreshSceneSnapshot(next);
+  w.documentFor(id).acceptResize(doc, size.anchor, direction);
 }
 
 export async function saveWorldEdit(w: Workspace, sceneId: string | undefined, edit: WorldEdit) {
@@ -642,8 +664,14 @@ export async function saveSceneLayer<K extends SceneLayer>(
   w: Workspace,
   sceneId: string,
   layer: K,
+  settingsOnly = false,
 ) {
   const doc = w.documentFor(sceneId);
+  function desired(): Scene[SceneLayer] {
+    return settingsOnly
+      ? { ...doc.baseline.blockout, profile: doc.scene.blockout.profile }
+      : doc.scene[layer];
+  }
   function reconcile(latest: Snapshot) {
     const saved = w.compatibleSceneIn(latest, sceneId);
     if (!saved) {
@@ -659,7 +687,7 @@ export async function saveSceneLayer<K extends SceneLayer>(
         pending.earlierValues?.some((earlier) => sameSceneLayer(value, earlier)));
     if (
       !sameSceneLayer(value, doc.baseline[layer]) &&
-      !sameSceneLayer(value, doc.scene[layer]) &&
+      !sameSceneLayer(value, desired()) &&
       !matchesSubmission
     ) {
       throw new SceneLayerConflict(saved, layer);
@@ -700,21 +728,21 @@ export async function saveSceneLayer<K extends SceneLayer>(
     // A GET at the original revision cannot tell whether the earlier PUT is still on its way.
     // Replay that submission at the same revision before saving a newer draft or undo.
     const replay = pending?.baseRevision === latest.revision ? pending : undefined;
-    const needsFence = pending && !sameSceneLayer(pending.value, doc.scene[layer]);
-    if (!replay && !doc.layerDirty(layer) && !needsFence) {
+    const needsFence = pending && !sameSceneLayer(pending.value, desired());
+    if (!replay && sameSceneLayer(doc.baseline[layer], desired()) && !needsFence) {
       doc.pendingLayers[layer] = undefined;
       return "saved";
     }
     let submission: LayerSubmission = replay ?? {
       baseRevision: latest.revision,
-      value: doc.scene[layer],
+      value: desired(),
     };
     doc.pendingLayers[layer] = submission;
     let response = await submit(submission);
     if (layer === "tileLayers" && replay && needsFence && response.status === 400) {
       // The tile may have disappeared since the original PUT. Save the corrected draft
       // at the same revision so either write can win, but both cannot commit.
-      const value = doc.scene[layer];
+      const value = desired();
       submission = {
         baseRevision: replay.baseRevision,
         value,
@@ -750,7 +778,7 @@ export async function saveSceneLayer<K extends SceneLayer>(
     }
     w.refreshSceneSnapshot(next, sceneId, layer);
     doc.pendingLayers[layer] = undefined;
-    if (!doc.layerDirty(layer)) return "saved";
+    if (sameSceneLayer(doc.baseline[layer], desired())) return "saved";
     latest = next;
   }
   throw Error("The project changed again. Save again to retry.");

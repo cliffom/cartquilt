@@ -29,7 +29,7 @@ export function drawSceneViewport(
   zoom: number,
   cursor: { cell: number; keyboard: boolean; blocked: boolean } | undefined,
   target: SceneMode,
-  visibility: { artwork: boolean; blockout: boolean },
+  visibility: { artwork: boolean; blockout: boolean; grid?: boolean },
   images: ReadonlyMap<string, HTMLImageElement>,
   stroke?: Stroke,
   selection?: { area: TileArea; blocked: boolean },
@@ -132,12 +132,13 @@ export function drawSceneViewport(
       }
     }
   }
-  ctx.fillStyle = "#151c26a6";
-  for (let x = (tile - (offset.x % tile)) % tile; x < width; x += tile)
-    ctx.fillRect(x, 0, 1, height);
-  for (let y = (tile - (offset.y % tile)) % tile; y < height; y += tile)
-    ctx.fillRect(0, y, width, 1);
-
+  if (visibility.grid !== false) {
+    ctx.fillStyle = "#151c26a6";
+    for (let x = (tile - (offset.x % tile)) % tile; x < width; x += tile)
+      ctx.fillRect(x, 0, 1, height);
+    for (let y = (tile - (offset.y % tile)) % tile; y < height; y += tile)
+      ctx.fillRect(0, y, width, 1);
+  }
   if (cursor) {
     ctx.strokeStyle = cursor.blocked
       ? terrainColors.blocked

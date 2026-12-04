@@ -89,3 +89,58 @@ export function CellContents({
     </dl>
   );
 }
+
+export function CellActions({
+  scene,
+  point,
+  disabled,
+  editObject,
+  editMarker,
+}: {
+  scene: Scene;
+  point: Point;
+  disabled: boolean;
+  editObject: (kind: "artwork" | "entrance" | "exit", id: string, trigger: HTMLElement) => void;
+  editMarker: (id?: string) => void;
+}) {
+  const { x, y } = point;
+  const cell = {
+    x: x * pixelsPerTile,
+    y: y * pixelsPerTile,
+    width: pixelsPerTile,
+    height: pixelsPerTile,
+  };
+  const covers = (area: TileArea) => containsTile(area, x, y);
+  const items = [
+    ...scene.actors
+      .filter((actor) => areasOverlap(actor, cell))
+      .map((a) => ({ kind: "artwork" as const, id: a.id, name: a.name })),
+    ...scene.exits.filter(covers).map((e) => ({ kind: "exit" as const, id: e.id, name: e.name })),
+    ...scene.entrances
+      .filter((e) => e.x === x && e.y === y)
+      .map((e) => ({ kind: "entrance" as const, id: e.id, name: e.name })),
+  ];
+  return (
+    <div className="scene-area-controls">
+      {items.map(({ kind, id, name }) => (
+        <button
+          type="button"
+          key={kind + id}
+          title={`Edit ${kind === "artwork" ? "actor" : kind} · ${id}`}
+          disabled={disabled}
+          onClick={(event) => editObject(kind, id, event.currentTarget)}
+        >
+          Edit {name}
+        </button>
+      ))}
+      {scene.blockout.elements.filter(covers).map((item) => (
+        <button type="button" key={item.id} disabled={disabled} onClick={() => editMarker(item.id)}>
+          Edit {item.label || elementKinds[item.kind].label}
+        </button>
+      ))}
+      <button type="button" disabled={disabled} onClick={() => editMarker()}>
+        Place marker here
+      </button>
+    </div>
+  );
+}

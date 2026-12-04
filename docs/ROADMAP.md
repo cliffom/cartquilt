@@ -28,6 +28,12 @@ The native macOS development window supports Vite updates and Air rebuilds. On m
 | R7 Hardware and integration | GBC viewport and resource diagnostics, engine adapters and optional ROM build/playtest | Complete. [R7 test evidence](#r7-hardware-and-integration) · [PR #33](https://github.com/cliffom/cartquilt/pull/33) |
 | [R8 World Map options](#r8-world-map-options) | World start, reusable movement and camera profiles, scene creation defaults, transitions and World checks | Planned. [GitHub milestone](https://github.com/cliffom/cartquilt/milestone/2). Verify inheritance, local choices and legacy traversal in playtest. |
 
+## Pre-R8 Scene editing tools and correctness
+
+On disposable copies of Threadvale, the production Go service and Chromium exercised a six-tile doorway across Willow Bank and Loom Yard. The author imported two sheets, selected a 2 × 3 brush by keyboard, placed it by touch, sampled the upper artwork with the ground layer locked, and pasted the motif in the other room. Reopening preserved tile and actor IDs, the ground layer lock and the saved scene type. Saving the type from Artwork retained the terrain and artwork drafts. A competing blockout save retained all three tab drafts.
+
+Five Playwright scenarios also cover anchored resizing with an incoming link, canceled clipping, resize undo and redo, object edits at an overlapping cell, pan with a staged sprite, and zoomed keyboard rectangle paint, erase and fill. All five passed at 1024 × 768 with touch emulation. The existing Sluice Walk regressions cover desktop editing, pixel rendering and the narrow-screen boundary. The project checks passed with 52 TypeScript tests and the Go package suites. Repeatable jump tuning continues in R8. [Authoring exercise](../tests/e2e/scene-authoring.spec.mjs) · [Area and decoder tests](../tests/scene-area.test.mjs) · [Milestone 3](https://github.com/cliffom/cartquilt/milestone/3) · [R8 tuning exercise](https://github.com/cliffom/cartquilt/issues/80)
+
 ## R8 World Map options
 
 The [R8 GitHub milestone](https://github.com/cliffom/cartquilt/milestone/2) tracks the World settings below. The [shared settings contract](https://github.com/cliffom/cartquilt/issues/78) defines persistence and profile inheritance. The Scene inspector shows the effective settings and where they come from. [Proposed ownership decision](decisions/README.md#world-defaults-and-scene-overrides)

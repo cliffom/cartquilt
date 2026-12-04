@@ -10,6 +10,7 @@ import {
 import { defaultMovementProfile, sceneTypes, type SceneType } from "../blockout-model.js";
 import { SceneTypeField } from "./scene-type-field.js";
 import { gbcViewportTiles, maxSceneTilesPerAxis, pixelsPerTile } from "../project-constants.js";
+import { ObjectPosition } from "./object-position.js";
 import { ConnectionTilePicker, type TilePlacement } from "./connection-tile-picker.js";
 import { useBeforeUnload } from "./use-before-unload.js";
 import { ConfirmationDialog } from "./confirmation-dialog.js";
@@ -317,14 +318,20 @@ export function EditDialog({
       setBusy(false);
     }
   }
-  const point = { x: stored?.x ?? 0, y: stored?.y ?? 0 };
+  const point = { x: Number(coordinates.x), y: Number(coordinates.y) };
   const numeric = (label: string, key: string, value: number, min?: number, max?: number) => (
     <label>
       {label}
       <input
         type="number"
         name={key}
-        defaultValue={value}
+        {...(target.kind === "artwork" && (key === "x" || key === "y")
+          ? {
+              value: coordinates[key],
+              onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+                setCoordinates({ ...coordinates, [key]: e.target.value }),
+            }
+          : { defaultValue: value })}
         min={min}
         max={max}
         step={1}
@@ -407,6 +414,22 @@ export function EditDialog({
               kind={connectionKind}
               coordinates={coordinates}
               onChange={setCoordinates}
+            />
+          )}
+          {target.kind === "artwork" && actor && scene && (
+            <ObjectPosition
+              scene={{
+                ...scene,
+                actors: scene.actors.map((entry) =>
+                  entry.id === actor.id ? { ...entry, ...point } : entry,
+                ),
+              }}
+              kind="actor"
+              area={{ ...point, width: actor.width, height: actor.height }}
+              change={(p) => {
+                setCoordinates({ ...coordinates, x: String(p.x), y: String(p.y) });
+                setDirty(true);
+              }}
             />
           )}
           {target.kind === "artwork" && (

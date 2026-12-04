@@ -622,6 +622,9 @@ export function WorldWorkbench() {
                   saving={savingScene}
                   setSaving={setSavingScene}
                   changed={changed}
+                  editObject={(kind, objectId, trigger) =>
+                    edit({ kind, objectId, sceneId: scene.id }, trigger)
+                  }
                   actors={
                     scene.actors.length > 0 && (
                       <section className="scene-inspector-section" aria-label="Actors">

@@ -11,6 +11,7 @@ import (
 var ErrSceneNotFound = errors.New("scene no longer exists")
 
 type SceneActionInput struct {
+	Size                   *RoomSize      `json:"size,omitempty"`
 	BaseRevision           string         `json:"baseRevision"`
 	Action                 string         `json:"action"`
 	Name                   string         `json:"name,omitempty"`
@@ -55,7 +56,7 @@ func ApplySceneAction(path, id string, input SceneActionInput) (SceneResult, err
 		if !validWorldPosition(input.World) {
 			return SceneResult{}, fmt.Errorf("%w: enter a valid world position", ErrInvalidInput)
 		}
-	case "duplicate", "delete":
+	case "duplicate", "delete", "resize":
 	case "blockout":
 		return applyBlockout(path, id, input.BaseRevision, input.Blockout)
 	case "artwork":
@@ -75,6 +76,14 @@ func ApplySceneAction(path, id string, input SceneActionInput) (SceneResult, err
 		index := slices.IndexFunc(current.Scenes, func(scene Scene) bool { return scene.ID == id })
 		if index < 0 {
 			return nil, "", ErrSceneNotFound
+		}
+		if input.Action == "resize" {
+			entry, err := resizeRoom(entries[index], current.Scenes[index], input.Size)
+			if err != nil {
+				return nil, "", err
+			}
+			entries[index] = entry
+			return entries, id, nil
 		}
 		if input.Action == "delete" {
 			return slices.Delete(entries, index, index+1), id, nil

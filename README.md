@@ -67,7 +67,11 @@ To remove a connection, open its entrance or exit in the Inspector and choose **
 
 **Blockout** opens with terrain alone. **Artwork** shows terrain and artwork. **Sprites** shows terrain, artwork, and actors. Use **View** in the canvas footer to change references for the active tab. Each tab remembers its choices and has a separate **Collision overlay** toggle.
 
-In **Blockout**, choose a **Movement profile** and open **View**. Under **Markers and guides**, place player spawns, checkpoints, and rectangular guides. Select a saved marker or guide from the list to edit or remove it. These changes use the same Undo and **Save blockout** controls as terrain edits.
+Use **Scene actions → Scene type** to choose how the room plays. **Save scene settings** writes the type from any tab. In **Blockout**, use **Markers and guides** to place player spawns, checkpoints, and rectangular guides. Select a saved marker or guide from the list to edit or remove it. These changes use the same Undo and **Save blockout** controls as terrain edits.
+
+Use **Move (V)** to select a rectangle in Artwork or Blockout. Drag inside to move it, or use the selection commands to copy cells between rooms. **Area tool** offers rectangle painting, contiguous fill, and fill inside the current selection. Choose **Eraser** before choosing an area tool to clear cells. In Artwork, **Sheet pattern** retains tile positions from the source PNG. A layer’s actions menu can lock reference artwork, which remains available for sampling.
+
+**View → Tile grid** toggles the grid. Press **H** to pan and **H** again to return to the previous tool. **Scene actions → Resize room** previews an anchored change in dimensions and identifies objects that would be clipped.
 
 The Canvas uses 8×8-pixel tiles. Use the zoom buttons or **Fit scene** to adjust the view. Arrow keys select a cell and Enter applies the current tool. A completed paint or erase stroke, artwork move, layer action, or sprite placement is one Undo step. Blockout and artwork drafts stay in the current tab when switching desks, and failed saves preserve them. When another writer changes the same layer, the workbench shows the saved and draft versions for comparison.
 

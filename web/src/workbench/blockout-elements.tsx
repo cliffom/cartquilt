@@ -1,3 +1,4 @@
+import { ObjectPosition } from "./object-position.js";
 import { Plus } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { elementKinds, isKeyOf, type BlockoutElementEdit } from "../blockout-model.js";
@@ -68,13 +69,15 @@ export function BlockoutElements({
   );
 }
 
-function ElementDialog({
+export function ElementDialog({
+  origin,
   scene,
   element,
   edit,
   close,
 }: {
   scene: Scene;
+  origin?: { x: number; y: number };
   element?: BlockoutElement;
   edit: (operation: BlockoutElementEdit) => boolean;
   close: (removed?: boolean) => void;
@@ -84,6 +87,18 @@ function ElementDialog({
   const [error, setError] = useState("");
   const title = element ? "Edit marker or guide" : "Add marker or guide";
   const point = elementKinds[kind].point;
+  const [fields, setFields] = useState({
+    x: String(element?.x ?? origin?.x ?? 0),
+    y: String(element?.y ?? origin?.y ?? 0),
+    width: String(element?.width ?? 1),
+    height: String(element?.height ?? 1),
+  });
+  const area = {
+    x: Number(fields.x),
+    y: Number(fields.y),
+    width: Number(fields.width),
+    height: Number(fields.height),
+  };
   useEffect(() => {
     dialog.current?.showModal();
   }, []);
@@ -158,59 +173,56 @@ function ElementDialog({
               defaultValue={element?.label}
             />
           </label>
+          {!point && (
+            <ObjectPosition
+              kind="guide"
+              scene={{
+                ...scene,
+                blockout: {
+                  ...scene.blockout,
+                  elements: scene.blockout.elements.filter((e) => e.id !== element?.id),
+                },
+              }}
+              area={area}
+              change={(next) =>
+                setFields({
+                  x: String(next.x),
+                  y: String(next.y),
+                  width: String(next.width),
+                  height: String(next.height),
+                })
+              }
+            />
+          )}
           <div className="world-fields">
-            <label>
-              Tile X
-              <input
-                required
-                type="number"
-                data-1p-ignore=""
-                name="x"
-                min={0}
-                max={scene.width - 1}
-                defaultValue={element?.x ?? 0}
-              />
-            </label>
-            <label>
-              Tile Y
-              <input
-                required
-                type="number"
-                data-1p-ignore=""
-                name="y"
-                min={0}
-                max={scene.height - 1}
-                defaultValue={element?.y ?? 0}
-              />
-            </label>
-            {!point && (
-              <>
-                <label>
-                  Width (tiles)
+            {(["x", "y", "width", "height"] as const)
+              .filter((key) => !point || key === "x" || key === "y")
+              .map((key) => (
+                <label key={key}>
+                  {
+                    { x: "Tile X", y: "Tile Y", width: "Width (tiles)", height: "Height (tiles)" }[
+                      key
+                    ]
+                  }
                   <input
                     required
                     type="number"
                     data-1p-ignore=""
-                    name="width"
-                    min={1}
-                    max={scene.width}
-                    defaultValue={element?.width ?? 1}
+                    name={key}
+                    min={key === "x" || key === "y" ? 0 : 1}
+                    max={
+                      {
+                        x: scene.width - 1,
+                        y: scene.height - 1,
+                        width: scene.width,
+                        height: scene.height,
+                      }[key]
+                    }
+                    value={fields[key]}
+                    onChange={(e) => setFields({ ...fields, [key]: e.target.value })}
                   />
                 </label>
-                <label>
-                  Height (tiles)
-                  <input
-                    required
-                    type="number"
-                    data-1p-ignore=""
-                    name="height"
-                    min={1}
-                    max={scene.height}
-                    defaultValue={element?.height ?? 1}
-                  />
-                </label>
-              </>
-            )}
+              ))}
           </div>
         </fieldset>
         {error && <p role="alert">{error}</p>}

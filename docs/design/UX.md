@@ -36,7 +36,7 @@ Separate editing target (tiles, geometry, actors, connections) from visualizatio
 
 Suggested shortcuts: V select, B brush, E erase, R rectangle, G fill, I sample, H pan, F fit; standard undo/redo. Avoid intercepting text inputs and leave keyboard equivalents for every essential pointer action.
 
-New scene offers **Logo**, **Platformer**, and **Top Down 2D** below the scene name. Standalone scenes default to Top Down 2D. A destination starts with the source scene’s type, which the creator can override. Change an existing scene’s type in **Scene actions** and save the blockout. Play previews a Logo’s backdrop and visible tile layers.
+New scene offers **Logo**, **Platformer**, and **Top Down 2D** below the scene name. Standalone scenes default to Top Down 2D. A destination starts with the source scene’s type, which the creator can override. Change an existing scene’s type in **Scene actions** and choose **Save scene settings** from any tab. This writes the scene type alone. **Save blockout** includes the type and working geometry. The R8 movement profile will supply tuning for the chosen type. Play previews a Logo’s backdrop and visible tile layers.
 
 ## Quality and acceptance
 

@@ -24,6 +24,7 @@ type PaintedTile struct {
 type TileLayer struct {
 	ID     string        `json:"id"`
 	Name   string        `json:"name"`
+	Locked bool          `json:"locked,omitempty"`
 	Hidden bool          `json:"hidden,omitempty"`
 	Tiles  []PaintedTile `json:"tiles"`
 }
@@ -93,7 +94,7 @@ func validateTileLayers(scene Scene) error {
 
 // Move the painted portions of the selection together, keeping the rest of each stroke in place.
 func moveSelectedTiles(scene Scene, layer TileLayer, edit ArtworkEdit) ([]PaintedTile, error) {
-	if layer.Hidden || edit.Area == nil || edit.Position == nil || !edit.Area.inBounds(scene) {
+	if layer.Hidden || layer.Locked || edit.Area == nil || edit.Position == nil || !edit.Area.inBounds(scene) {
 		return nil, artworkError("select cells inside a visible tile layer")
 	}
 	source := *edit.Area
@@ -217,7 +218,12 @@ func editTileLayers(path string, current Project, scene Scene, edit ArtworkEdit)
 		return nil, artworkError("the tile layer no longer exists")
 	}
 	layer := &layers[index]
+	if layer.Locked && (edit.Op == "paint" || edit.Op == "erase" || edit.Op == "move-tiles" || edit.Op == "move-tile" || edit.Op == "remove-layer") {
+		return nil, artworkError("unlock the layer before editing")
+	}
 	switch edit.Op {
+	case "toggle-lock":
+		layer.Locked = !layer.Locked
 	case "remove-layer":
 		return slices.Delete(layers, index, index+1), nil
 	case "toggle-layer":

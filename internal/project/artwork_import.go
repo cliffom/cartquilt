@@ -73,6 +73,9 @@ func validateArtworkImports(imports []ArtworkImport) error {
 				(asset.Kind == "tile" && (asset.Width != pixelsPerTile || asset.Height != pixelsPerTile)) {
 				return artworkError("invalid imported artwork entry")
 			}
+			if p := asset.SourceCell; p != nil && (asset.Kind != "tile" || p.X < 0 || p.Y < 0 || p.X >= maxSceneTiles || p.Y >= maxSceneTiles) {
+				return artworkError("invalid tile source coordinates")
+			}
 			ids[asset.ID] = true
 		}
 	}
@@ -214,6 +217,9 @@ func ImportArtwork(path string, input ImportArtworkInput) (Snapshot, error) {
 			blobs[digest] = encoded.Bytes()
 		}
 		asset := ArtworkAsset{ID: cut.kind + ":" + newObjectID("asset"), Name: cut.name, Kind: cut.kind, Width: cut.bounds.Dx(), Height: cut.bounds.Dy()}
+		if asset.Kind == "tile" && cut.bounds.Min.X%pixelsPerTile == 0 && cut.bounds.Min.Y%pixelsPerTile == 0 {
+			asset.SourceCell = &Point{X: cut.bounds.Min.X / pixelsPerTile, Y: cut.bounds.Min.Y / pixelsPerTile}
+		}
 		pack.Assets = append(pack.Assets, ImportedArtwork{ArtworkAsset: asset, Image: digest, Region: cut.region})
 	}
 	result, err := writeManifestArray(path, input.BaseRevision, "artworkImports", func(path string, current Project, entries []json.RawMessage) ([]json.RawMessage, string, error) {

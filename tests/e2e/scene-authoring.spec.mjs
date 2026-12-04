@@ -1,0 +1,449 @@
+import { expect, openWorld, test } from "./fixtures.mjs";
+import { artworkLayerMenu, artworkTile, selectArtworkLayer } from "./helpers/artwork-layers.mjs";
+import { stroke, tilePoint } from "./helpers/canvas.mjs";
+import { snapshot, reopenWorld, projectURL } from "./helpers/project.mjs";
+import { sceneActionsMenu, switchScene } from "./helpers/scene-controls.mjs";
+
+test.use({ hasTouch: true, viewport: { width: 1024, height: 768 } });
+
+test("authors, copies and reopens a six-tile doorway with independent terrain, settings and layer drafts", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace, (project) => {
+    const [room, other] = project.scenes;
+    room.tileLayers = [
+      { id: "ground", name: "Ground", tiles: [{ tile: "floor", x: 2, y: 2, width: 2, height: 3 }] },
+      { id: "doors", name: "Doors", tiles: [] },
+    ];
+    other.tileLayers = [{ id: "decor", name: "Decor", tiles: [] }];
+  });
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const tap = async (x, y) => {
+    const p = await tilePoint(page, x, y);
+    await page.touchscreen.tap(p.x, p.y);
+  };
+  const drag = async (x, y, toX, toY) => {
+    await stroke(page, x, y, toX, toY);
+    await page.mouse.up();
+  };
+  await button("Open scene").click();
+  await button("Artwork").click();
+  const image = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 16;
+    canvas.height = 24;
+    const ctx = canvas.getContext("2d");
+    for (let i = 0; i < 6; i++) {
+      ctx.fillStyle = `hsl(${i * 60} 100% 50%)`;
+      ctx.fillRect((i % 2) * 8, Math.floor(i / 2) * 8, 8, 8);
+    }
+    return canvas.toDataURL().split(",")[1];
+  });
+  await button("Import PNG artwork").click();
+  const dialog = page.getByRole("dialog", { name: "Import PNG artwork" });
+  await dialog.getByLabel("PNG image").setInputFiles({
+    name: "Quay doorway.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(image, "base64"),
+  });
+  await dialog.getByRole("button", { name: "Import", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await button("Import PNG artwork").click();
+  await dialog.getByLabel("PNG image").setInputFiles({
+    name: "Quay lintel.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(image, "base64"),
+  });
+  await dialog.getByRole("button", { name: "Import", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  const imported = await snapshot(page);
+  const pack = imported.project.artworkImports[0];
+  expect(new Set(pack.assets.map((a) => a.image)).size).toBe(6);
+  await artworkLayerMenu(page, "ground").click();
+  await button("Lock layer").click();
+  await page.getByText("Sheet pattern", { exact: true }).click();
+  await page.getByLabel("Source sheet").selectOption(pack.id);
+  await page.locator('[data-sheet-x="0"][data-sheet-y="0"]').press("Enter");
+  await page.locator('[data-sheet-x="1"][data-sheet-y="2"]').press("Enter");
+  await expect(page.locator(".scene-artwork-action")).toContainText("2 × 3");
+  const search = page.getByRole("searchbox", { name: "Search tiles by name or pack" });
+  await search.fill("Quay lintel");
+  await expect(page.locator("[data-tile-id]")).toHaveCount(6);
+  await search.fill("missing pack");
+  await expect(page.getByText("No matching tiles.")).toBeVisible();
+  await expect(page.locator(".scene-artwork-action")).toContainText("2 × 3");
+  await search.fill("");
+  await tap(19, 13);
+  await expect(page.getByRole("alert")).toContainText("inside the scene");
+  await tap(2, 2);
+  await button("Undo").click();
+  await button("Redo").click();
+  await button("Save artwork").click();
+  await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+  const saved = await snapshot(page);
+  const motif = pack.assets.map((a) => ({
+    tile: a.id,
+    x: 2 + a.sourceCell.x,
+    y: 2 + a.sourceCell.y,
+    width: 1,
+    height: 1,
+  }));
+  expect(saved.project.scenes[0].tileLayers[1].tiles).toEqual(motif);
+  expect(saved.project.scenes[0].tileLayers[0]).toMatchObject({
+    locked: true,
+    tiles: imported.project.scenes[0].tileLayers[0].tiles,
+  });
+  await selectArtworkLayer(page, "ground");
+  await expect(button("Eraser")).toBeDisabled();
+  await button("Eyedropper").click();
+  await page.getByLabel("Sample source").selectOption("visible");
+  await tap(2, 2);
+  await expect(artworkTile(page, pack.assets[0].id)).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText(/Source layer · Doors/)).toBeVisible();
+  await selectArtworkLayer(page, "doors");
+  const canvas = page.getByLabel("Artwork canvas", { exact: true });
+  await canvas.press("v");
+  await drag(2, 2, 3, 4);
+  await canvas.press("Control+c");
+  await canvas.press("Control+v");
+  await canvas.press("Escape");
+  expect((await snapshot(page)).revision).toBe(saved.revision);
+  await switchScene(page, "Loom Yard");
+  await button("Artwork").click();
+  await canvas.press("Control+v");
+  await tap(6, 4);
+  await button("Save artwork").click();
+  await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+  expect((await snapshot(page)).project.scenes[1].tileLayers[0].tiles).toEqual(
+    motif.map((r) => ({ ...r, x: r.x + 4, y: r.y + 2 })),
+  );
+  await switchScene(page, "Willow Bank");
+  await button("Blockout").click();
+  await page.getByLabel("Area tool").selectOption("rectangle");
+  await drag(6, 6, 3, 5);
+  await button("Move").click();
+  await drag(3, 5, 6, 6);
+  await button("Water").click();
+  await page.getByLabel("Area tool").selectOption("fill");
+  await tap(4, 6);
+  await button("Artwork").click();
+  await selectArtworkLayer(page, "doors");
+  await artworkTile(page, "rug").click();
+  await tap(1, 1);
+  await sceneActionsMenu(page).click();
+  await page.getByRole("combobox", { name: "Scene type", exact: true }).selectOption("platformer");
+  await button("Save scene settings").click();
+  await expect(sceneActionsMenu(page)).toBeFocused();
+  const settings = await snapshot(page);
+  expect(settings.project.scenes[0].blockout).toEqual({ profile: "platformer" });
+  expect(settings.project.scenes[0].tileLayers).toEqual(saved.project.scenes[0].tileLayers);
+  await expect(button("Save artwork")).toBeEnabled();
+  await button("Blockout").click();
+  await button("Save blockout").click();
+  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  expect((await snapshot(page)).project.scenes[0].blockout.terrain).toEqual([
+    { kind: "water", x: 3, y: 5, width: 4, height: 2 },
+  ]);
+  await button("Sprites").click();
+  await tap(9, 8);
+  await button("Edit Courier").click();
+  const actor = page.getByRole("dialog", { name: "Move actor" });
+  await actor
+    .getByRole("button", { name: "Drag actor or nudge with arrow keys" })
+    .press("ArrowRight");
+  await actor.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(actor).toBeHidden();
+  await button("Artwork").click();
+  await button("Save artwork").click();
+  await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+  const final = await snapshot(page);
+  expect(final.project.scenes[0].actors[0]).toMatchObject({ id: "courier", x: 74 });
+  await reopenWorld(page);
+  await button("Open scene").click();
+  await button("Artwork").click();
+  await selectArtworkLayer(page, "ground");
+  await expect(button("Eraser")).toBeDisabled();
+  expect(await snapshot(page)).toEqual(final);
+});
+
+test("previews clipping and preserves connected geometry through anchored resize, undo and reopen", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace, (p) => {
+    const [room, other] = p.scenes;
+    room.entrances = [{ id: "entry", name: "Arrival", x: 0, y: 0 }];
+    room.actors[0].footprint = { x: 1, y: 2, width: 8, height: 8 };
+    other.exits = [
+      {
+        id: "gate",
+        name: "Gate",
+        x: 0,
+        y: 0,
+        width: 1,
+        height: 1,
+        destination: { sceneId: room.id, entranceId: "entry" },
+      },
+    ];
+  });
+  const baseline = await snapshot(page);
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  async function openResize() {
+    await sceneActionsMenu(page).click();
+    await page.getByRole("button", { name: "Resize room…" }).click();
+    return page.getByRole("dialog", { name: "Resize room" });
+  }
+  let d = await openResize();
+  await d.getByLabel("Keep corner fixed").selectOption("bottom-right");
+  await d.getByLabel("Width (tiles)").fill("18");
+  await expect(d.getByRole("status")).toContainText("Entrances");
+  await expect(d.getByRole("button", { name: "Resize room" })).toBeDisabled();
+  await d.getByRole("button", { name: "Cancel" }).click();
+  expect(await snapshot(page)).toEqual(baseline);
+  d = await openResize();
+  await d.getByLabel("Keep corner fixed").selectOption("bottom-right");
+  await d.getByLabel("Width (tiles)").fill("23");
+  await d.getByLabel("Height (tiles)").fill("16");
+  await d.getByRole("button", { name: "Resize room" }).click();
+  await expect(d).toBeHidden();
+  const grown = await snapshot(page);
+  expect(grown.project.scenes[0].entrances[0]).toMatchObject({ id: "entry", x: 3, y: 2 });
+  expect(grown.project.scenes[0].actors[0]).toMatchObject({
+    id: "courier",
+    x: 97,
+    y: 82,
+    footprint: baseline.project.scenes[0].actors[0].footprint,
+  });
+  expect(grown.project.scenes[1]).toEqual(baseline.project.scenes[1]);
+  const endpoint = new URL("./api/project/scenes/willow-bank/actions", projectURL(page));
+  const stale = await page.request.post(endpoint.href, {
+    data: {
+      baseRevision: baseline.revision,
+      action: "resize",
+      size: { width: 17, height: 16, anchor: "top-left" },
+    },
+  });
+  expect(stale.status()).toBe(409);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect.poll(async () => (await snapshot(page)).project).toEqual(baseline.project);
+  await page.getByRole("button", { name: "Redo", exact: true }).click();
+  await expect.poll(async () => (await snapshot(page)).project).toEqual(grown.project);
+  await reopenWorld(page);
+  expect((await snapshot(page)).project).toEqual(grown.project);
+});
+
+test("pans a staged selection and sprite, then edits a guide and actor at a shared tile", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace, (p) => {
+    const [room, other] = p.scenes;
+    other.entrances = [{ id: "landing", name: "Landing", x: 1, y: 1 }];
+    room.exits = [
+      {
+        id: "gate",
+        name: "Gate",
+        x: 9,
+        y: 8,
+        width: 1,
+        height: 1,
+        destination: { sceneId: other.id, entranceId: "landing" },
+      },
+    ];
+    room.blockout = {
+      profile: "top-down",
+      elements: [
+        { id: "patrol", kind: "patrol", label: "Patrol", x: 9, y: 8, width: 2, height: 1 },
+      ],
+    };
+  });
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await button("Open scene").click();
+  const baseline = await snapshot(page);
+  const canvas = page.getByLabel("Blockout canvas", { exact: true });
+  await canvas.press("v");
+  await stroke(page, 9, 8, 10, 8);
+  await page.mouse.up();
+  await canvas.press("h");
+  const p = await tilePoint(page, 9, 8);
+  await page.mouse.move(p.x, p.y);
+  await page.mouse.down();
+  await page.mouse.move(p.x - 32, p.y - 24);
+  await page.mouse.up();
+  await canvas.press("Escape");
+  await expect(button("Move")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("Selection 9, 8 · 2 × 1")).toBeVisible();
+  await page.getByText("View", { exact: true }).click();
+  await button("Tile grid").click();
+  await expect(button("Tile grid")).toHaveAttribute("aria-pressed", "false");
+  await button("Tile grid").press("Escape");
+  await button("Fit scene").click();
+  await canvas.press("Escape");
+  const tile = await tilePoint(page, 9, 8);
+  await page.mouse.click(tile.x, tile.y);
+  // Cell info offers all overlapping objects using their individual stable IDs.
+  await expect(button("Edit Courier")).toBeVisible();
+  await expect(button("Edit Gate")).toBeVisible();
+  await button("Edit Patrol").click();
+  const guide = page.getByRole("dialog", { name: "Edit marker or guide" });
+  const moveGuide = guide.getByRole("button", { name: "Drag or use arrows to move guide" });
+  await moveGuide.press("ArrowLeft");
+  await moveGuide.press("ArrowLeft");
+  await guide.getByLabel("Resize guide").check();
+  await guide
+    .getByRole("button", { name: "Drag or use arrows to resize guide" })
+    .press("ArrowRight");
+  await expect(guide.getByLabel("Tile X")).toHaveValue("7");
+  await expect(guide.getByLabel("Width (tiles)")).toHaveValue("3");
+  await guide.getByRole("button", { name: "Apply changes" }).click();
+  await button("Place marker here").click();
+  const marker = page.getByRole("dialog", { name: "Add marker or guide" });
+  await expect(marker.getByLabel("Tile X")).toHaveValue("9");
+  await expect(marker.getByLabel("Tile Y")).toHaveValue("8");
+  await marker.getByRole("button", { name: "Add to blockout" }).click();
+  expect((await snapshot(page)).revision).toBe(baseline.revision);
+  await button("Save blockout").click();
+  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  const [room] = (await snapshot(page)).project.scenes;
+  expect(room.blockout.elements[0]).toMatchObject({ id: "patrol", x: 7, width: 3 });
+  expect(room.blockout.elements[1]).toMatchObject({ kind: "player-spawn", x: 9, y: 8 });
+  await button("Sprites").click();
+  await page.locator('[data-sprite-id="starter:courier"]').click();
+  await page.touchscreen.tap(tile.x, tile.y);
+  const preview = page.getByText("Sprite preview at (72, 64) px", { exact: true });
+  await expect(preview).toBeVisible();
+  const spriteCanvas = page.getByLabel("Sprite canvas");
+  await spriteCanvas.press("h");
+  await spriteCanvas.press("ArrowRight");
+  await spriteCanvas.press("Escape");
+  await expect(preview).toBeVisible();
+  await expect(button("Save placement")).toBeEnabled();
+});
+
+test("a stale settings save keeps terrain, placement and artwork drafts available", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace, (p) => {
+    p.scenes[0].tileLayers = [{ id: "ground", name: "Ground", tiles: [] }];
+  });
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const cell = async () => {
+    const p = await tilePoint(page, 2, 2);
+    await page.mouse.click(p.x, p.y);
+  };
+  await button("Open scene").click();
+  await cell();
+  await button("Sprites").click();
+  await page.locator('[data-sprite-id="starter:courier"]').click();
+  await cell();
+  await button("Artwork").click();
+  await artworkTile(page, "floor").click();
+  await cell();
+  await sceneActionsMenu(page).click();
+  await page.getByRole("combobox", { name: "Scene type", exact: true }).selectOption("logo");
+  const baseline = await snapshot(page);
+  const response = await page.request.put(
+    new URL("./api/project/scenes/willow-bank/blockout", projectURL(page)).href,
+    {
+      data: {
+        baseRevision: baseline.revision,
+        blockout: {
+          profile: "top-down",
+          terrain: [{ kind: "pit", x: 4, y: 4, width: 1, height: 1 }],
+        },
+      },
+    },
+  );
+  await expect(response).toBeOK();
+  await button("Save scene settings").click();
+  await expect(page.getByRole("alert")).toContainText("Another writer saved this blockout");
+  await expect(button("Save artwork")).toBeEnabled();
+  await button("Sprites").click();
+  await expect(button("Save placement")).toBeEnabled();
+  await button("Blockout").click();
+  await expect(button("Save blockout")).toBeEnabled();
+  await sceneActionsMenu(page).click();
+  await expect(page.getByRole("combobox", { name: "Scene type", exact: true })).toHaveValue("logo");
+  expect((await snapshot(page)).project.scenes[0].blockout.terrain[0].kind).toBe("pit");
+});
+
+test("previews keyboard rectangles and selected fills on one artwork layer at zoom", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace, (p) => {
+    p.scenes[0].tileLayers = [
+      {
+        id: "reference",
+        name: "Reference",
+        locked: true,
+        tiles: [{ tile: "floor", x: 0, y: 0, width: 6, height: 4 }],
+      },
+      { id: "surface", name: "Surface", tiles: [] },
+    ];
+  });
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await button("Open scene").click();
+  await button("Artwork").click();
+  await artworkTile(page, "wall").click();
+  await button("Zoom in").click();
+  const canvas = page.getByLabel("Artwork canvas");
+  const save = button("Save artwork");
+  await canvas.focus();
+  await canvas.press("r");
+  await canvas.press("Enter");
+  await canvas.press("ArrowRight");
+  await canvas.press("ArrowDown");
+  await canvas.press("Escape");
+  await expect(save).toBeDisabled();
+  await canvas.press("Enter");
+  await canvas.press("ArrowLeft");
+  await canvas.press("ArrowUp");
+  await canvas.press("Enter");
+  await expect(save).toBeEnabled();
+  await canvas.press("Control+z");
+  await expect(save).toBeDisabled();
+  await canvas.press("Control+Shift+z");
+  await save.click();
+  await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+  const baseline = await snapshot(page);
+  expect(baseline.project.scenes[0].tileLayers[1].tiles).toEqual([
+    { tile: "wall", x: 0, y: 0, width: 2, height: 2 },
+  ]);
+  await canvas.press("v");
+  await canvas.press("Enter");
+  await canvas.press("ArrowRight");
+  await canvas.press("Enter");
+  await artworkTile(page, "rug").click();
+  await page.getByLabel("Area tool").selectOption("selection");
+  await canvas.press("Enter");
+  await canvas.press("Enter");
+  await save.click();
+  await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+  const filled = await snapshot(page);
+  expect(filled.project.scenes[0].tileLayers[1].tiles).toContainEqual({
+    tile: "rug",
+    x: 0,
+    y: 0,
+    width: 2,
+    height: 1,
+  });
+  await canvas.press("e");
+  await canvas.press("r");
+  await canvas.press("Enter");
+  await canvas.press("ArrowDown");
+  await canvas.press("Enter");
+  await save.click();
+  await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+  const room = (await snapshot(page)).project.scenes[0];
+  expect(room.tileLayers[1].tiles).toEqual(
+    expect.arrayContaining([
+      { tile: "wall", x: 0, y: 1, width: 1, height: 1 },
+      { tile: "rug", x: 0, y: 0, width: 1, height: 1 },
+    ]),
+  );
+  expect(room.tileLayers[1].tiles).toHaveLength(2);
+  expect(room.tileLayers[0]).toEqual(baseline.project.scenes[0].tileLayers[0]);
+});

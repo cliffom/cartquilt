@@ -14,7 +14,9 @@ export function SceneHeaderNavigation({
   openScene,
   renameScene,
   changeSceneType,
-  editingBlockout,
+  saveSettings,
+  settingsDirty,
+  resize,
   hasDraft,
   exportScene,
   exporting,
@@ -26,7 +28,9 @@ export function SceneHeaderNavigation({
   openScene: (id: string) => void;
   renameScene: (trigger: HTMLButtonElement) => void;
   changeSceneType: (profile: SceneType) => void;
-  editingBlockout: boolean;
+  saveSettings: () => Promise<boolean>;
+  settingsDirty: boolean;
+  resize: (trigger: HTMLElement) => void;
   hasDraft: boolean;
   exportScene: (format: SceneExportFormat) => Promise<boolean>;
   exporting?: SceneExportFormat;
@@ -142,8 +146,29 @@ export function SceneHeaderNavigation({
               onChange={changeSceneType}
               disabled={disabled}
             />
-            {!editingBlockout && <small>Save changes in Blockout.</small>}
+            <small>Save scene type only. Other drafts stay in their tabs.</small>
+            <button
+              type="button"
+              disabled={disabled || !settingsDirty}
+              onClick={async () => {
+                await saveSettings();
+                setPanel(undefined);
+                requestAnimationFrame(() => actionsButton.current?.focus());
+              }}
+            >
+              Save scene settings
+            </button>
           </div>
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => {
+              setPanel(undefined);
+              if (actionsButton.current) resize(actionsButton.current);
+            }}
+          >
+            Resize room…
+          </button>
           {(["tiled", "gbdk"] as const).map((format) => {
             const label = `Export to ${sceneExportFormats[format]}`;
             const note = `scene-export-note-${format}`;
