@@ -337,9 +337,7 @@ export function SceneDesk({
     [selectedArea, paintRegions],
   );
   function selectionCommandAvailable(command: string) {
-    if (command === "paste") return !!workspace.clipboard;
-    if (command === "clear") return !!selectedArea;
-    return hasSelectedPaint;
+    return command === "paste" ? !!workspace.clipboard : hasSelectedPaint;
   }
   function selectionCommand(command: string) {
     if (

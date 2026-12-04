@@ -6,7 +6,7 @@ import { sceneActionsMenu, switchScene } from "./helpers/scene-controls.mjs";
 
 test.use({ hasTouch: true, viewport: { width: 1024, height: 768 } });
 
-test("enables clipboard commands only for paint on the selected target", async ({
+test("enables Copy, Cut, Duplicate, and Clear only for paint on the selected target", async ({
   page,
   workspace,
 }, testInfo) => {
@@ -25,17 +25,18 @@ test("enables clipboard commands only for paint on the selected target", async (
     await stroke(page, x, y, endX, endY);
     await page.mouse.up();
   };
-  const expectClipboardActions = async (enabled) => {
-    for (const name of ["Copy", "Cut", "Duplicate"]) {
+  const expectPaintActions = async (enabled) => {
+    for (const name of ["Copy", "Cut", "Duplicate", "Clear"]) {
       await expect(button(name)).toBeEnabled({ enabled });
     }
   };
   await button("Open scene").click();
   await button("Move").click();
   await select(1, 1, 2, 2);
-  await expectClipboardActions(false);
+  await expectPaintActions(false);
   const canvas = page.getByLabel("Blockout canvas", { exact: true });
-  for (const key of ["c", "x", "d"]) await canvas.press(`Control+${key}`);
+  for (const key of ["Control+c", "Control+x", "Control+d", "Delete", "Backspace"])
+    await canvas.press(key);
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(button("Paste")).toBeDisabled();
   await expect(button("Save blockout")).toBeDisabled();
@@ -60,21 +61,25 @@ test("enables clipboard commands only for paint on the selected target", async (
   await expect(marker.getByLabel("Tile X")).toHaveValue("2");
   await marker.getByRole("button", { name: "Cancel" }).press("Enter");
   await select(5, 4, 4, 3);
-  await expectClipboardActions(true);
+  await expectPaintActions(true);
   await button("Cut").click();
-  await expectClipboardActions(false);
+  await expectPaintActions(false);
   await expect(button("Paste")).toBeEnabled();
   await button("Undo").click();
-  await expectClipboardActions(true);
+  await expectPaintActions(true);
   await button("Artwork").click();
   await selectArtworkLayer(page, "detail");
   await button("Move").click();
   await select(1, 1, 2, 2);
-  await expectClipboardActions(false);
+  await expectPaintActions(false);
   await selectArtworkLayer(page, "ground");
   await button("Move").click();
   await select(1, 1, 2, 2);
-  await expectClipboardActions(true);
+  await expectPaintActions(true);
+  await button("Clear").click();
+  await expectPaintActions(false);
+  await button("Undo").click();
+  await expectPaintActions(true);
 });
 
 test("shows a grab cursor for the selected area and keeps keyboard cells visible", async ({
