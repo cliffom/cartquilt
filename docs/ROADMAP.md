@@ -30,7 +30,7 @@ The native macOS development window supports Vite updates and Air rebuilds. On m
 
 ## Pre-R8 Scene editing tools and correctness
 
-Blockout groups marker creation under Markers and guides, where Add at selection uses the selected area. Cell info offers edit actions for existing objects. The Collision override heading labels the brush picker, and its dropdown opens the menu.
+Blockout groups marker creation under Markers and guides, where Add at selection uses the selected area. Cell info shows values for the hovered tile and keeps Edit buttons anchored to the tile selected by pointer or keyboard. The Collision override heading labels the brush picker, and its dropdown opens the menu.
 
 Cell info keeps its rows in place. Tile details show a hyphen until a tile is inspected, and Selection shows a hyphen until an area is selected. Actors, Markers and guides, Entrances, and Artwork also show a hyphen when the inspected tile contains none. Browser tests cover hovering and leaving the canvas in all three tabs at 1024 and 1200 px, and returning to a keyboard-selected tile after hovering elsewhere. [Inspector checks](../tests/e2e/blockout-editing.spec.mjs) · [Keyboard and pointer checks](../tests/e2e/scene-touch-editing.spec.mjs)
 

@@ -668,7 +668,7 @@ test("inspects overlapping cell contents independently of visibility and without
     await page.mouse.move(cell.x, cell.y);
     await expect(info.locator(".scene-coordinates")).toHaveText("Tile 4, 3");
     await expect(info.getByRole("button", { name: "Place marker here" })).toHaveCount(0);
-    await expect(info.getByRole("button", { name: "Edit Bridge" })).toBeVisible();
+    await expect(info.getByRole("button", { name: /^Edit / })).toHaveCount(0);
     await expect(info.locator("dt")).toHaveText([
       "Terrain",
       "Collision",
@@ -693,5 +693,25 @@ test("inspects overlapping cell contents independently of visibility and without
     await expect(info.locator("dd")).toHaveText(["Unpainted", "Open", "None", "-", "-", "-", "-"]);
   }
   await page.getByRole("button", { name: "Blockout", exact: true }).click();
+  await page.getByRole("button", { name: "Move", exact: true }).click();
+  const selected = await tilePoint(page, 4, 3);
+  await page.mouse.click(selected.x, selected.y);
+  const actions = info.getByRole("button", { name: /^Edit / });
+  await expect(actions).toHaveText(["Edit Courier", "Edit East gate", "Edit Bridge"]);
+  const empty = await tilePoint(page, 0, 0);
+  await page.mouse.move(empty.x, empty.y);
+  await expect(info.locator(".scene-coordinates")).toHaveText("Tile 0, 0");
+  await expect(info.locator("dd")).toHaveText(["Unpainted", "Open", "None", "-", "-", "-", "-"]);
+  await expect(actions).toHaveText(["Edit Courier", "Edit East gate", "Edit Bridge"]);
+  await info.getByRole("button", { name: "Edit Bridge" }).click();
+  const dialog = page.getByRole("dialog", { name: "Edit marker or guide" });
+  await expect(dialog).toBeVisible();
+  await dialog.press("Escape");
+  await expect(info.locator(".scene-coordinates")).toHaveText("Tile 4, 3");
+  await page.getByLabel("Blockout canvas", { exact: true }).press("ArrowUp");
+  await expect(info.locator(".scene-coordinates")).toHaveText("Tile 4, 2");
+  await page.mouse.move(selected.x, selected.y);
+  await expect(info.locator(".scene-coordinates")).toHaveText("Tile 4, 3");
+  await expect(actions).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Save blockout", exact: true })).toBeDisabled();
 });

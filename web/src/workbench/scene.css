@@ -954,7 +954,7 @@
 .sheet-grid [aria-pressed=true] { outline: 2px solid currentColor; outline-offset: -2px; }
 .sheet-palette { margin-block: 0.4rem; }
 .scene-inspector input[type=search], .sheet-palette select { max-width: 100%; width: 100%; }
-.cell-actions { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-block-start: 8px; }
+.cell-actions { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-block-end: 8px; }
 .object-position-map { display: block; position: relative; overflow: hidden; padding: 0; touch-action: none; }
 .object-position-map .world-image-frame { position: absolute; inset: 0; pointer-events: none; }
 .object-position-outline { position: absolute; outline: 1px solid var(--editor-leaf); pointer-events: none; }

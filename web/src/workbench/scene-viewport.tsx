@@ -875,6 +875,7 @@ export function SceneViewport({
         createPortal(
           <>
             <h3>Cell info</h3>
+            {rememberedCell !== undefined && cellActions(point(rememberedCell))}
             {readout}
             {stampError && <small>{stampError}</small>}
             <CellContents
@@ -898,7 +899,6 @@ export function SceneViewport({
                   : undefined
               }
             />
-            {inspected && cellActions(inspected)}
           </>,
           cellInfoHost,
         )}
