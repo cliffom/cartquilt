@@ -14,7 +14,7 @@ Download **$asset** for an Apple silicon Mac (arm64). The desktop tests, signatu
 [Record the second-Mac result](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/macos-preview.md#test-the-download-on-a-second-mac).
 EOF_NOTES
 args=("$GITHUB_REF_NAME" ".local/$asset" --verify-tag
-  --title "Cartquilt $GITHUB_REF_NAME for Apple silicon" --notes-file "$RUNNER_TEMP/release.md")
+  --title "Cartquilt $GITHUB_REF_NAME for Apple silicon" --notes-file "$RUNNER_TEMP/release.md" --generate-notes)
 if [[ $GITHUB_REF_NAME == *-preview.* ]]; then
   args+=(--prerelease --latest=false)
 fi

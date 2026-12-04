@@ -50,7 +50,7 @@ for tag in "$preview" "$final"; do
   RUNNER_TEMP="$work" GITHUB_REF_NAME="$tag" GITHUB_REPOSITORY=cliffom/cartquilt \
     PATH="$work:$PATH" bash scripts/publish-macos-release.sh
   expected=(release create "$tag" ".local/Cartquilt-$tag-macos-arm64.zip" --verify-tag
-    --title "Cartquilt $tag for Apple silicon" --notes-file "$work/release.md")
+    --title "Cartquilt $tag for Apple silicon" --notes-file "$work/release.md" --generate-notes)
   if [[ $tag == "$preview" ]]; then expected+=(--prerelease --latest=false); fi
   diff -u <(printf '%s\n' "${expected[@]}") "$work/gh-args"
   grep -Fq "Cartquilt-$tag-macos-arm64.zip" "$work/release.md"
