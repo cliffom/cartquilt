@@ -281,6 +281,11 @@ export function SceneDesk({
   for (const asset of importedAssets) library.set(asset.id, asset);
   const sprite = library.get(spriteId);
   const spritePreview = sprite && placement ? { asset: sprite, ...placement } : undefined;
+  const cancelPreviewReason = !spritePreview
+    ? "Place a sprite preview first."
+    : saving
+      ? "Wait for the save to finish."
+      : undefined;
   const label = target === "blockout" ? "blockout" : target === "sprites" ? "placement" : "artwork";
   const selectedLayer = workspace.tileLayerSelections.get(sceneId);
   const layers = doc.scene.tileLayers;
@@ -1226,8 +1231,10 @@ export function SceneDesk({
             <fieldset className="scene-paint-tools" aria-label="Sprite preview actions">
               <TooltipButton
                 label="Cancel preview"
-                disabled={saving || !spritePreview}
-                onClick={cancelPlacement}
+                tooltip={cancelPreviewReason && `Cancel preview · ${cancelPreviewReason}`}
+                aria-description={cancelPreviewReason}
+                aria-disabled={!!cancelPreviewReason}
+                onClick={cancelPreviewReason ? undefined : cancelPlacement}
               >
                 <X size={16} aria-hidden="true" />
               </TooltipButton>

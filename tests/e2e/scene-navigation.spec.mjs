@@ -456,6 +456,20 @@ for (const [width, height] of [
     const cancelIcon = cancelPreview.locator("svg");
     await expect(cancelPreview).toBeVisible();
     await expect(cancelPreview).toBeDisabled();
+    const emptyHint = "Place a sprite preview first.";
+    const disabledTooltip = toolbar.getByRole("tooltip", {
+      name: `Cancel preview · ${emptyHint}`,
+      exact: true,
+    });
+    await expect(cancelPreview).toHaveAccessibleDescription(emptyHint);
+    await cancelPreview.hover();
+    await expect(disabledTooltip).toBeInViewport({ ratio: 1 });
+    await page.mouse.move(cell.x, cell.y);
+    await sprites.press(tabKey);
+    await expect(cancelPreview).toBeFocused();
+    await expect(disabledTooltip).toBeVisible();
+    await cancelPreview.press("Enter");
+    await expect(cancelPreview).toBeDisabled();
     expect(await cancelIcon.boundingBox()).toEqual(moveBorder);
     await sceneInspector.getByRole("button", { name: "Courier", exact: true }).click();
     await expect(cancelPreview).toBeDisabled();
@@ -474,6 +488,7 @@ for (const [width, height] of [
     await expect(cancelTooltip).toBeVisible();
     await cancelPreview.press("Enter");
     await expect(cancelPreview).toBeDisabled();
+    await expect(cancelPreview).toHaveAccessibleDescription(emptyHint);
     expect(await cancelIcon.boundingBox()).toEqual(moveBorder);
     expect(await toolbar.boundingBox()).toEqual(toolbarBounds);
     expect(await stage.boundingBox()).toEqual(view);

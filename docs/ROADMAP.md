@@ -30,7 +30,7 @@ The native macOS development window supports Vite updates and Air rebuilds. On m
 
 ## Pre-R8 Scene editing tools and correctness
 
-The canvas tools and brush shapes share a 6 px icon gap on desktop, with 9 px between a tool icon and an adjacent divider. Blockout, Artwork and Sprites share the same horizontal padding. The first divider has equal gaps between the Sprites tab and the visible border of either Move or Cancel preview. The X button stays in place and enables when a sprite preview is staged. Its tooltip reads “Cancel preview”. Touch devices use 44 px wide tool targets. [Toolbar layout checks](../tests/e2e/scene-navigation.spec.mjs)
+The canvas tools and brush shapes share a 6 px icon gap on desktop, with 9 px between a tool icon and an adjacent divider. Blockout, Artwork and Sprites share the same horizontal padding. The first divider has equal gaps between the Sprites tab and the visible border of either Move or Cancel preview. The X button stays in place and enables when a sprite preview is staged. Before placement, its tooltip prompts the user to place a sprite preview first. Touch devices use 44 px wide tool targets. [Toolbar layout checks](../tests/e2e/scene-navigation.spec.mjs)
 
 Blockout and Artwork keep their selection actions in place across tool changes. Copy, Cut, Duplicate and Clear require painted cells in the current selection. Paste requires a matching clipboard and an editable target. Hovering or focusing a disabled selection action explains how to enable it. [Selection action checks](../tests/e2e/scene-authoring.spec.mjs)
 
