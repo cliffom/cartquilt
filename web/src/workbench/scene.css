@@ -133,6 +133,7 @@
   min-inline-size: 0;
   border: 0;
   padding: 0;
+  padding-inline-end: 3px;
 }
 .scene-tool-divider {
   flex: 0 0 1px;
@@ -150,10 +151,6 @@
   border-radius: 0;
   font-weight: 600;
   white-space: nowrap;
-}
-.scene-desk .scene-target button:last-child {
-  margin-inline: 3px;
-  padding-inline: calc(var(--tab-padding) - 3px);
 }
 .scene-desk .scene-target button[aria-pressed="true"] {
   background: transparent;

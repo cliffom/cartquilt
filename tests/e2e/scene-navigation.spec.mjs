@@ -293,7 +293,12 @@ for (const [width, height] of [
     await expect(freehand).toHaveAttribute("aria-pressed", "true");
     await fit.focus();
     const sprites = modes.getByRole("button", { name: "Sprites", exact: true });
-    await sprites.hover();
+    const tabPadding = width <= 1100 ? 6 : 9;
+    for (const tab of await modes.getByRole("button").all()) {
+      await tab.hover();
+      await expect(tab).toHaveCSS("padding-inline-start", `${tabPadding}px`);
+      await expect(tab).toHaveCSS("padding-inline-end", `${tabPadding}px`);
+    }
     const spritesBounds = await sprites.boundingBox();
     const firstDivider = await toolbar.locator(".scene-tool-divider").first().boundingBox();
     expect(firstDivider.x - (spritesBounds.x + spritesBounds.width)).toBeGreaterThanOrEqual(3);
@@ -352,7 +357,7 @@ for (const [width, height] of [
       }),
     );
     expect(dividerGaps).toEqual([
-      [9, 9],
+      [12, 9],
       [9, 9],
       [9, 9],
     ]);
