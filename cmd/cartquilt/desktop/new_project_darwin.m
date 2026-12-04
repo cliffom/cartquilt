@@ -8,6 +8,18 @@
 @end
 
 @implementation CartquiltProjectName
+- (void)focusNameOnPresentation:(NSNotification *)notification {
+    NSOpenPanel *panel = notification.object;
+    [NSNotificationCenter.defaultCenter removeObserver:self name:NSWindowDidBecomeKeyNotification object:panel];
+    // AppKit assigns focus to the folder list as the sheet becomes key.
+    // After that handoff, edit the name in the accessory's own window.
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (panel.delegate == self && [self.field.window makeFirstResponder:self.field]) {
+            [self.field selectText:nil];
+        }
+    });
+}
+
 - (BOOL)panel:(id)sender validateURL:(NSURL *)url error:(NSError **)error {
     NSString *name = [self.field.stringValue stringByTrimmingCharactersInSet:
                       [NSCharacterSet whitespaceAndNewlineCharacterSet]];
@@ -52,7 +64,8 @@ void showNewProjectPanel(void *window, const char *previousPath, const char *mes
     panel.accessoryView = row;
     panel.accessoryViewDisclosed = YES;
     panel.delegate = entry;
-    panel.initialFirstResponder = entry.field;
+    [NSNotificationCenter.defaultCenter addObserver:entry selector:@selector(focusNameOnPresentation:)
+                                               name:NSWindowDidBecomeKeyNotification object:panel];
     [panel beginSheetModalForWindow:(NSWindow *)window completionHandler:^(NSModalResponse response) {
         NSURL *path = nil;
         if (response == NSModalResponseOK) {
@@ -60,9 +73,9 @@ void showNewProjectPanel(void *window, const char *previousPath, const char *mes
                               [NSCharacterSet whitespaceAndNewlineCharacterSet]];
             path = [panel.URL URLByAppendingPathComponent:name isDirectory:YES];
         }
+        [NSNotificationCenter.defaultCenter removeObserver:entry name:NSWindowDidBecomeKeyNotification object:panel];
         panel.delegate = nil;
         cartquiltNewProjectSelection(result, (char *)path.fileSystemRepresentation);
     }];
-    [entry.field selectText:nil];
     [entry release];
 }
