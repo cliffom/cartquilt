@@ -452,6 +452,15 @@ for (const [width, height] of [
     expect(Math.abs(labelOffset)).toBeLessThan(0.5);
     await expect(sceneInspector.getByRole("region", { name: "Project sprites" })).toBeVisible();
     expect(await modes.boundingBox()).toEqual(modeBounds);
+    await sceneInspector.getByRole("button", { name: "Courier", exact: true }).click();
+    await page.mouse.click(cell.x, cell.y);
+    const cancelPreview = toolbar.getByRole("button", { name: "Cancel preview", exact: true });
+    await expect(cancelPreview).toBeVisible();
+    expect(await toolbar.locator(".scene-tool-divider").boundingBox()).toEqual(firstDivider);
+    expect((await cancelPreview.boundingBox()).x).toBe(moveBorder.x);
+    await toolbar.screenshot({ path: testInfo.outputPath("sprite-preview-tools.png") });
+    await cancelPreview.press("Enter");
+    await expect(cancelPreview).toBeHidden();
     expect(await toolbar.boundingBox()).toEqual(toolbarBounds);
     expect(await stage.boundingBox()).toEqual(view);
     expect(
