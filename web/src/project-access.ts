@@ -1,4 +1,10 @@
-import { createDesktopStarter, editorWrite, inDesktop, pickDesktopFolder } from "./desktop.js";
+import {
+  createDesktopProject,
+  editorWrite,
+  inDesktop,
+  pickDesktopProject,
+  pickDesktopFolder,
+} from "./desktop.js";
 import { decode } from "./model.js";
 const recentProjectsKey = "cartquilt.recentProjects";
 const recentProjectLimit = 8;
@@ -50,8 +56,13 @@ export async function pickProjectFolder(signal: AbortSignal): Promise<string> {
   return path;
 }
 
-export async function startThreadvaleProject(signal: AbortSignal) {
-  const opened = await createDesktopStarter(signal);
+export async function launchDesktopProject(action: "open" | "new", signal: AbortSignal) {
+  if (action === "open") {
+    const path = await pickDesktopProject(signal);
+    if (path && !signal.aborted) return accessProject(path, undefined, signal);
+    return;
+  }
+  const opened = await createDesktopProject(signal);
   if (!opened || signal.aborted) return;
   return projectDestination(opened.url, opened.name, opened.path);
 }

@@ -13,6 +13,8 @@ A compact, restrained creative application with original Cartquilt branding. Pri
 
 Playtest is directly accessible from Scene; it may be modal initially.
 
+With no project open, center the Cartquilt mark, **Open Project…**, and **New Project…** in the main window. Show Recent projects by name once a project has been opened. The desktop buttons open native sheets and return focus to their initiating button on cancellation. On success the workbench takes over the same window. Getting Started links the Threadvale sample.
+
 Switch project opens a cancellable dialog over the current workspace. Choosing a destination keeps the current project open until the author confirms and the service opens the destination. Resolve unsaved edits and detached drafts in the current project before switching.
 
 ## Scene layout

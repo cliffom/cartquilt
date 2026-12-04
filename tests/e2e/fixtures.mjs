@@ -61,6 +61,7 @@ export async function openWorld(page, workspace, prepareProject, fixture = "thre
     await writeFile(manifest, JSON.stringify(project));
   }
   await page.goto(`${workspace.origin}/`);
+  await page.getByRole("button", { name: "Open Project…", exact: true }).click();
   await page.getByLabel("Project folder or JSON file").fill(path);
   await page.getByRole("button", { name: "Open project", exact: true }).click();
   await expect(page.getByRole("heading", { name: "World map", exact: true })).toBeVisible();

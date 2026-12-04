@@ -41,10 +41,18 @@ export async function pickDesktopFolder(signal: AbortSignal) {
   return PickFolder().cancelOn(signal);
 }
 
-export async function createDesktopStarter(signal: AbortSignal) {
-  const { CreateStarter } = await import(
+export async function pickDesktopProject(signal: AbortSignal) {
+  const { PickProject } = await import(
     "./desktop-bindings/cartquilt/cmd/cartquilt/desktop/projectdialogservice.js"
   );
   signal.throwIfAborted();
-  return CreateStarter().cancelOn(signal);
+  return PickProject().cancelOn(signal);
+}
+
+export async function createDesktopProject(signal: AbortSignal) {
+  const { NewProject } = await import(
+    "./desktop-bindings/cartquilt/cmd/cartquilt/desktop/projectdialogservice.js"
+  );
+  signal.throwIfAborted();
+  return NewProject().cancelOn(signal);
 }

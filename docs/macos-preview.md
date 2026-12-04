@@ -31,15 +31,15 @@ Choose the reviewed commit on `main`. The release tag determines the bundle iden
 | Tag | macOS version | macOS build | GitHub release |
 | --- | --- | --- | --- |
 | `v0.1.0-preview.4` | `0.1.0` | `4`, from the preview suffix | Prerelease, excluded from Latest |
-| `v0.1.0` | `0.1.0` | `5`, from the checked-in app plist | Full release, eligible for Latest |
+| `v0.2.0` | `0.2.0` | `6`, from the checked-in app plist | Full release, eligible for Latest |
 
 For a final release, set the short version in the app plist to the version in the tag and choose a build number higher than the distributed previews. If another preview ships before the final, check the build number again. Run `bash tests/macos-release.sh` on a Mac to build and check both release types. [App plist](../cmd/cartquilt/desktop/Info.plist)
 
-For the reviewed 0.1.0 final, run the following commands.
+To publish the reviewed 0.2.0 final, run the following commands.
 
 ```sh
-git tag -a v0.1.0 -m "Cartquilt 0.1.0"
-git push origin refs/tags/v0.1.0
+git tag -a v0.2.0 -m "Cartquilt 0.2.0"
+git push origin refs/tags/v0.2.0
 ```
 
 For a preview, use the next `vMAJOR.MINOR.PATCH-preview.N` tag in both commands. Each tagged build embeds its exact tag. The workflow tests the desktop adapter on Apple silicon, verifies the tag and bundle versions, signs with hardened runtime and a secure timestamp, and submits the ZIP to Apple. After acceptance, it staples the ticket and checks the signature, ticket, and Gatekeeper assessment on both the app and an extracted copy of the download. GitHub publishes `Cartquilt-<tag>-macos-arm64.zip` and records the runner’s macOS version. A failed job can be rerun for the same tag after correcting credentials. Use a new tag for a changed commit. [Release workflow](../.github/workflows/macos-preview.yml)
@@ -50,6 +50,6 @@ Use a second Apple silicon Mac with normal Gatekeeper settings, no checkout and 
 
 1. Visit the tagged GitHub release in a browser. Download the named arm64 ZIP from **Assets** and copy its direct download link for the roadmap.
 2. In Finder, double-click the ZIP if the browser hasn't expanded it. Drag **Cartquilt** to **Applications** and double-click it there. Confirm the standard downloaded-app prompt if shown. If launch requires a security override, record the message and mark launch as failed.
-3. Choose **Create Threadvale in folder…** and select a writable parent such as Documents. In **Willow Bank → Blockout**, paint one identifiable tile, note its location, and press ⌘S.
+3. Download and extract the release’s source ZIP, then choose **Open Project…** and select its extracted examples/threadvale folder. Open **Willow Bank → Blockout**, paint one identifiable tile, note its location, and press ⌘S.
 4. Quit with ⌘Q, relaunch Cartquilt from Applications, open Threadvale from **Recent projects**, and confirm that the same tile is still painted in Willow Bank.
 5. Update the [roadmap evidence row](../ROADMAP.md#apple-silicon-preview-distribution) with the tag, direct ZIP link, Mac model and chip, macOS version, Finder launch result and saved-edit result. Record the failing step and observed message if either check fails.

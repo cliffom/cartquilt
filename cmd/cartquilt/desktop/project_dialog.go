@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"path/filepath"
+	"errors"
 
 	"cartquilt/internal/editor"
 	"cartquilt/internal/project"
@@ -15,37 +15,57 @@ type ProjectDialogService struct {
 }
 
 func (s *ProjectDialogService) PickFolder() (string, error) {
+	return s.pick(s.dialogs.folder)
+}
+
+func (s *ProjectDialogService) PickProject() (string, error) {
+	return s.pick(s.dialogs.openProject)
+}
+
+func (s *ProjectDialogService) pick(choose func() (string, error)) (string, error) {
 	if !s.dialogs.panel.TryLock() {
 		return "", errPanelBusy
 	}
 	defer s.dialogs.panel.Unlock()
-	return s.dialogs.folder()
+	return choose()
 }
 
-type StarterDestination struct {
+type ProjectDestination struct {
 	URL  string `json:"url"`
 	Name string `json:"name"`
 	Path string `json:"path"`
 }
 
-func (s *ProjectDialogService) CreateStarter(ctx context.Context) (*StarterDestination, error) {
+func (s *ProjectDialogService) NewProject(ctx context.Context) (*ProjectDestination, error) {
 	if err := s.guard.beginCreation(); err != nil {
 		return nil, err
 	}
 	defer s.guard.endCreation()
-	if err := ctx.Err(); err != nil {
-		return nil, err
+	if !s.dialogs.panel.TryLock() {
+		return nil, errPanelBusy
 	}
-	folder, err := s.PickFolder()
-	if err != nil || folder == "" {
-		return nil, err
+	defer s.dialogs.panel.Unlock()
+	var previousPath string
+	message := "Name your project and choose the folder to create it in."
+	for {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		path, err := s.dialogs.newProject(previousPath, message)
+		if err != nil || path == "" {
+			return nil, err
+		}
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		saved, err := project.CreateNewFolder(path)
+		if errors.Is(err, project.ErrExists) {
+			previousPath, message = path, err.Error()
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		return &ProjectDestination{URL: s.workspace.RegisterProject(saved), Name: saved.Project.Name, Path: saved.Path}, nil
 	}
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	saved, err := project.CreateStarter(filepath.Join(folder, "Threadvale"))
-	if err != nil {
-		return nil, err
-	}
-	return &StarterDestination{URL: s.workspace.RegisterProject(saved), Name: saved.Project.Name, Path: saved.Path}, nil
 }

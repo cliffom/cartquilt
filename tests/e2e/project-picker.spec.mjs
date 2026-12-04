@@ -5,6 +5,48 @@ import { save } from "./helpers/dialogs.mjs";
 import { snapshot } from "./helpers/project.mjs";
 import { expectCenteredInMap, revealDelete } from "./helpers/world-map.mjs";
 
+test("the main window launches projects and restores keyboard focus on cancel", async ({
+  page,
+  workspace,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await page.goto(workspace.origin);
+  const open = page.getByRole("button", { name: "Open Project…", exact: true });
+  const create = page.getByRole("button", { name: "New Project…", exact: true });
+  const recents = page.getByRole("region", { name: "Recent projects" });
+  await expect(open).toBeFocused();
+  await expect(page.getByRole("button")).toHaveCount(2);
+  await expect(page.getByRole("textbox")).toHaveCount(0);
+  await expect(recents).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator(".launcher-brand img")).toHaveCSS("image-rendering", "pixelated");
+  await page.screenshot({ path: testInfo.outputPath("first-launch.png") });
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("Project folder or JSON file")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(open).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(create).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(page.getByLabel("Project name")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(create).toBeFocused();
+
+  await openWorld(page, workspace);
+  await page.goto(workspace.origin);
+  await page.setViewportSize({ width: 390, height: 480 });
+  const project = recents.getByRole("button", { name: "Threadvale", exact: true });
+  await expect(project).toBeInViewport();
+  await expect(create).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await page.screenshot({ path: testInfo.outputPath("recent-narrow.png") });
+  await open.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(project).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("World map canvas")).toBeVisible();
+});
+
 test("browser Browse preserves the field on cancel and selects a parent for Create", async ({
   page,
   workspace,
@@ -27,6 +69,7 @@ test("browser Browse preserves the field on cancel and selects a parent for Crea
     await response;
     await expect(browse).toBeFocused();
   };
+  await page.getByRole("button", { name: "Open Project…" }).press("Enter");
   const open = page.getByLabel("Project folder or JSON file");
   await open.fill("/typed-path");
   await choose("");
@@ -34,7 +77,8 @@ test("browser Browse preserves the field on cancel and selects a parent for Crea
   await choose("/Projects");
   await expect(open).toHaveValue("/Projects");
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole("button", { name: "Create new project" }).click();
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page.getByRole("button", { name: "New Project…" }).press("Enter");
   await page.getByLabel("Project name").fill("Willow Landing");
   await choose("/Projects");
   const destination = page.getByLabel("New project folder");
@@ -49,7 +93,7 @@ test("creates a saved project and first scene from the workbench", async ({ page
   await mkdir(folder);
   await writeFile(join(folder, "project.json"), unrelated);
   await page.goto(`${workspace.origin}/`);
-  await page.getByRole("button", { name: "Create new project" }).click();
+  await page.getByRole("button", { name: "New Project…" }).press("Enter");
   await page.getByLabel("Project name").fill("Forest Path");
   await page.getByLabel("New project folder").fill(folder);
   await page.getByRole("button", { name: "Create project", exact: true }).click();

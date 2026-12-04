@@ -96,6 +96,7 @@ mcpTest(
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(workspace.origin);
+    await page.getByRole("button", { name: "Open Project…", exact: true }).click();
     await page.getByLabel("Project folder or JSON file").fill(path);
     const button = (name) => page.getByRole("button", { name, exact: true });
     await button("Open project").click();

@@ -77,18 +77,18 @@ func TestGuardedWindowActions(t *testing.T) {
 }
 
 func TestProjectCreationBlocksWindowActions(t *testing.T) {
-	for _, operation := range []string{"blank", "starter"} {
+	for _, operation := range []string{"http", "native"} {
 		t.Run(operation, func(t *testing.T) {
 			entered, release := make(chan struct{}), make(chan struct{})
 			block := func() { close(entered); <-release }
 			inner := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { block(); w.WriteHeader(201) })
 			g := &leaveGuard{}
-			dialogs := &desktopDialogs{folder: func() (string, error) { block(); return "", nil }}
+			dialogs := &desktopDialogs{newProject: func(string, string) (string, error) { block(); return "", nil }}
 			h := desktopHandler(inner, dialogs, g)
 			service := ProjectDialogService{dialogs: dialogs, guard: g}
 			send := func() error {
-				if operation == "starter" {
-					_, err := service.CreateStarter(t.Context())
+				if operation == "native" {
+					_, err := service.NewProject(t.Context())
 					return err
 				}
 				r := httptest.NewRequest("POST", "http://localhost/api/projects", nil)
@@ -156,9 +156,9 @@ func TestProjectCreationDuringPendingReload(t *testing.T) {
 				}
 				settled = done // WebKit returns before it commits or cancels the navigation.
 			}}
-			dialogs := &desktopDialogs{folder: func() (string, error) {
+			dialogs := &desktopDialogs{newProject: func(string, string) (string, error) {
 				pickerCalls++
-				return parent, nil
+				return filepath.Join(parent, "Harbor"), nil
 			}}
 			workspace := editor.New(nil, fstest.MapFS{})
 			handler := desktopHandler(workspace, dialogs, guard)
@@ -186,8 +186,8 @@ func TestProjectCreationDuringPendingReload(t *testing.T) {
 			firstReload := settled
 			body := fmt.Sprintf(`{"name":"River","path":%q}`, filepath.Join(parent, "River"))
 			post("/api/projects", body, 409)
-			if _, err := service.CreateStarter(t.Context()); !errors.Is(err, errWindowAction) {
-				t.Fatalf("starter during reload: %v", err)
+			if _, err := service.NewProject(t.Context()); !errors.Is(err, errWindowAction) {
+				t.Fatalf("native creation during reload: %v", err)
 			}
 			if entries, err := os.ReadDir(parent); err != nil || len(entries) != 0 || pickerCalls != 0 {
 				t.Fatalf("creation started while reload was pending: entries=%v picker calls=%d error=%v", entries, pickerCalls, err)
@@ -199,11 +199,11 @@ func TestProjectCreationDuringPendingReload(t *testing.T) {
 			post("/api/projects", body, 409)
 			settled()
 			post("/api/projects", body, 201)
-			if _, err := service.CreateStarter(t.Context()); err != nil {
+			if _, err := service.NewProject(t.Context()); err != nil {
 				t.Fatal(err)
 			}
 			if pickerCalls != 1 {
-				t.Fatalf("starter opened %d folder pickers, want 1", pickerCalls)
+				t.Fatalf("New Project opened %d sheets, want 1", pickerCalls)
 			}
 		})
 	}

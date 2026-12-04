@@ -27,6 +27,14 @@ func main() {
 		folder: func() (string, error) {
 			return app.Dialog.OpenFile().CanChooseFiles(false).CanChooseDirectories(true).AttachToWindow(window).PromptForSingleSelection()
 		},
+		openProject: func() (string, error) {
+			return app.Dialog.OpenFile().CanChooseFiles(true).CanChooseDirectories(true).
+				SetMessage("Choose a project folder or manifest file.").
+				SetButtonText("Open").AttachToWindow(window).PromptForSingleSelection()
+		},
+		newProject: func(previousPath, message string) (string, error) {
+			return chooseNewProject(window, previousPath, message)
+		},
 		save: func(name string) (string, error) {
 			panel := app.Dialog.SaveFile().SetFilename(name).AttachToWindow(window)
 			if filepath.Ext(name) == ".json" {
@@ -47,8 +55,10 @@ func main() {
 		},
 		Mac: application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
 	})
+	var mac application.MacWindow
+	mac.WebviewPreferences.TabFocusesLinks.Set(true)
 	window = app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title: "Cartquilt", Width: 1200, Height: 800, MinWidth: 390, MinHeight: 480,
+		Mac: mac, Title: "Cartquilt", Width: 1200, Height: 800, MinWidth: 390, MinHeight: 480,
 		// ExecJS waits for the Wails runtime to register this document.
 		JS: `if (location.origin === "wails://localhost") {
 			const script = document.createElement("script");

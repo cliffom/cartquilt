@@ -28,7 +28,7 @@ npm run build:release
 
 The release build compiles the frontend and embeds it in the executable at the repository root. You can copy that one file to another location on the same OS and architecture. The browser and executable handle the entire editing session.
 
-Open [Cartquilt on your computer](http://127.0.0.1:4173). In **Open project**, enter the path to the included `examples/threadvale` folder or its `project.json`. On macOS, **Browse** opens the system folder picker. Choose **Create new project** to start an empty world. **Browse** in that form picks the parent folder and suggests a path based on the project name. New projects store their manifest in `cartquilt.json`. You can use an existing folder containing artwork, notes, or another tool’s `project.json`. Existing Cartquilt projects continue to open and save in their original `project.json`.
+Open [Cartquilt on your computer](http://127.0.0.1:4173). Choose **Open Project…**, then enter the path to the included `examples/threadvale` folder or its `project.json`. On macOS, **Browse** opens the system folder picker. Choose **New Project…** on the start screen to start an empty world. **Browse** in that form picks the parent folder and suggests a path based on the project name. New projects store their manifest in `cartquilt.json`. You can use an existing folder containing artwork, notes, or another tool’s `project.json`. Existing Cartquilt projects continue to open and save in their original `project.json`.
 
 **Switch project** opens a dialog over the current workspace. Choose a recent project or enter a path, then confirm with **Switch project**. **Cancel** or **Escape** returns to the current workspace. **Create and switch** commits the new folder before opening it. Once creation succeeds, **Stay in current project** can cancel the switch while the new project loads. Resolve any unsaved changes before switching. **Recent projects** remembers saved projects in the same browser, including after a service restart. Bookmarks such as `/projects/threadvale/` open the project during the server session that registered it. After a restart, select the project from Recents or enter its path again. Keep referenced PNGs beside the project manifest and give the plugin the same path to work on the saved project.
 
@@ -45,7 +45,9 @@ For Apple silicon, download the versioned `macos-arm64.zip` asset and follow the
 
 On a Mac with Xcode Command Line Tools, Go 1.27.4 and the Node dependencies installed, run `npm run build:desktop` from the repository root. Open `.local/Cartquilt.app` in Finder. You can copy the whole app elsewhere and run it without Node, Go, a terminal or a separate asset folder.
 
-Choose **Create Threadvale in folder…** and select a writable parent folder. Cartquilt creates a new `Threadvale` inside it. After quitting, double-click the app and choose the project from **Recent projects**. See the [native smoke-test procedure](docs/macos-prototype.md) for editing, export and controller checks.
+Choose **New Project…**, name your project, choose its location, and click **Create**. Cartquilt opens the empty world in the same window. **Open Project…** accepts a project folder or its JSON manifest. On your next launch, choose the project by name under **Recent projects**.
+
+To try the [Threadvale sample](examples/threadvale), download and extract the repository’s source ZIP from the release page or use a local checkout. Copy the entire `examples/threadvale` folder to a writable location and choose that copy with **Open Project…**. The sample includes Willow Bank and its artwork. [Native smoke test](docs/macos-prototype.md)
 
 ## Arrange and connect scenes
 

@@ -72,8 +72,24 @@
 .world-image :is(.artwork-tile,.world-sprite,.scene-marker) { position: absolute; }
 .world-image .scene-marker { border: 1px solid #add6d3; background: #82b9ae66; }
 .world-image .scene-marker-exit { border-color: #e1b27a; background: #e1b27a66; }
-.world-picker { flex: 1; display: grid; place-items: center; overflow: auto; padding: 12px; }
-.world-picker form { width: min(100%, 410px); padding: 22px; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; }
+.world-picker { flex: 1; min-height: 0; display: flex; overflow: auto; padding: 24px; }
+.world-picker form { width: min(100%, 416px); margin: auto; min-width: 0; overflow-wrap: anywhere; }
+.launcher-brand { display: flex; align-items: center; gap: 12px; font-size: 28px; letter-spacing: -.04em; }
+.launcher-brand img { image-rendering: pixelated; }
+.launcher-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 144px), 1fr)); gap: 12px; margin-top: 24px; }
+.launcher-actions button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; background: var(--panel); border-color: var(--border); font-weight: 600; }
+.launcher-actions button:hover { background: var(--selected); }
+.world-picker section { margin-top: 30px; }
+.world-picker h2 { font-size: 14px; }
+.world-picker .project-recents { margin: 8px 0 0; gap: 0; }
+.world-picker .project-recents li + li { border-top: 1px solid var(--border); }
+.world-picker .project-recents li > button:first-child { display: flex; align-items: center; gap: 10px; padding: 10px 6px; min-width: 0; }
+.world-picker .project-recents svg { color: var(--muted); flex-shrink: 0; }
+.world-picker .project-recents small { display: block; color: var(--muted); }
+.world-picker [data-remove-recent] { color: var(--muted); }
+@media (hover: hover) {
+  .world-picker li:not(:hover):not(:focus-within) [data-remove-recent] { opacity: 0; }
+}
 .world-dialog fieldset { margin: 14px 0; border: 0; padding: 0; min-width: 0; display: grid; gap: 12px; }
 .world-dialog label { display: grid; gap: 5px; }
 .world-dialog input, .world-dialog select { width: 100%; padding: 7px 8px; border: 1px solid #63717b; background: #1b2128; border-radius: 3px; }

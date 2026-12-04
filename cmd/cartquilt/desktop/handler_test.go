@@ -60,7 +60,9 @@ func TestDesktopFileWorkflow(t *testing.T) {
 	}
 	var folder string
 	dialogs := &desktopDialogs{
-		folder: func() (string, error) { return folder, nil },
+		folder:      func() (string, error) { return folder, nil },
+		openProject: func() (string, error) { return folder, nil },
+		newProject:  func(previousPath, message string) (string, error) { return "", nil },
 	}
 	files := fstest.MapFS{"index.html": &fstest.MapFile{Data: []byte("editor")}}
 	workspace := editor.New(nil, files)
@@ -83,27 +85,41 @@ func TestDesktopFileWorkflow(t *testing.T) {
 	if path, err := service.PickFolder(); path != "" || err != nil {
 		t.Fatalf("cancel folder: %q, %v", path, err)
 	}
-	if dest, err := service.CreateStarter(t.Context()); dest != nil || err != nil {
-		t.Fatalf("cancel starter: %v, %v", dest, err)
+	if dest, err := service.NewProject(t.Context()); dest != nil || err != nil {
+		t.Fatalf("cancel new project: %v, %v", dest, err)
 	}
 	folder = dir
 	if path, err := service.PickFolder(); path != dir || err != nil {
 		t.Fatalf("choose folder: %q, %v", path, err)
 	}
-	opened, err := service.CreateStarter(t.Context())
+	sample, err := project.CreateStarter(filepath.Join(dir, "Threadvale"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	base := opened.URL
-	if base != "/projects/threadvale/" || opened.Path != filepath.Join(dir, "Threadvale", "cartquilt.json") || opened.Name != "Threadvale" {
-		t.Fatalf("starter destination: %+v", opened)
+	// A manifest can be selected directly regardless of its filename.
+	extensionless := filepath.Join(filepath.Dir(sample.Path), "manifest")
+	if err := os.Link(sample.Path, extensionless); err != nil {
+		t.Fatal(err)
 	}
+	for _, choice := range []string{filepath.Dir(sample.Path), sample.Path, extensionless} {
+		folder = choice
+		path, err := service.PickProject()
+		if path != choice || err != nil {
+			t.Fatalf("open panel returned %q, %v", path, err)
+		}
+		body, _ := json.Marshal(project.OpenInput{Path: path})
+		want := "/projects/threadvale/"
+		if choice == extensionless {
+			want = "/projects/threadvale-2/"
+		}
+		if got := request("POST", "/api/project-open", string(body), 200).Header().Get("Location"); got != want {
+			t.Fatalf("opening %q returned %q", path, got)
+		}
+	}
+	base := "/projects/threadvale/"
 	var saved project.Saved
 	if err := json.Unmarshal(request("GET", base+"api/project", "", 200).Body.Bytes(), &saved); err != nil {
 		t.Fatal(err)
-	}
-	if _, err := service.CreateStarter(t.Context()); err == nil {
-		t.Fatal("overwrote existing starter")
 	}
 	request("GET", base+"scenes/willow-bank/", "", 200)
 	artwork := request("GET", base+"assets/willow.png", "", 200)
@@ -120,12 +136,12 @@ func TestDesktopFileWorkflow(t *testing.T) {
 	// A new process has to reopen the stored path before using the scoped API.
 	h = desktopHandler(editor.New(nil, files), dialogs, &leaveGuard{})
 	request("GET", base+"api/project", "", 404)
-	data, _ := json.Marshal(project.OpenInput{Path: opened.Path})
+	data, _ := json.Marshal(project.OpenInput{Path: sample.Path})
 	reopened := request("POST", "/api/project-open", string(data), 200)
 	if reopened.Header().Get("Location") != base {
 		t.Fatal("reopened project lost its scope")
 	}
-	persisted, err := os.ReadFile(opened.Path)
+	persisted, err := os.ReadFile(sample.Path)
 	if err != nil || !bytes.Contains(persisted, []byte(`"water"`)) {
 		t.Fatal("saved terrain missing from disk")
 	}
@@ -172,23 +188,78 @@ func TestDetachedDraftSave(t *testing.T) {
 	}
 }
 
-func TestCancelledStarterAndBusyPanels(t *testing.T) {
+func TestCancelledCreationAndBusyPanels(t *testing.T) {
 	dir := t.TempDir()
 	ctx, cancel := context.WithCancel(t.Context())
-	dialogs := &desktopDialogs{folder: func() (string, error) { cancel(); return dir, nil }}
+	dialogs := &desktopDialogs{newProject: func(string, string) (string, error) { cancel(); return filepath.Join(dir, "River"), nil }}
 	service := ProjectDialogService{dialogs: dialogs, guard: &leaveGuard{}}
-	if got, err := service.CreateStarter(ctx); got != nil || !errors.Is(err, context.Canceled) {
+	if got, err := service.NewProject(ctx); got != nil || !errors.Is(err, context.Canceled) {
 		t.Fatalf("aborted during selection: %v %v", got, err)
 	}
 	if entries, err := os.ReadDir(dir); err != nil || len(entries) != 0 {
-		t.Fatalf("cancelled starter left %v: %v", entries, err)
+		t.Fatalf("cancelled creation left %v: %v", entries, err)
 	}
 	dialogs.panel.Lock()
 	defer dialogs.panel.Unlock()
 	if _, err := service.PickFolder(); !errors.Is(err, errPanelBusy) {
 		t.Fatalf("busy picker: %v", err)
 	}
-	if _, err := service.CreateStarter(t.Context()); !errors.Is(err, errPanelBusy) {
-		t.Fatalf("busy starter: %v", err)
+	if _, err := service.NewProject(t.Context()); !errors.Is(err, errPanelBusy) {
+		t.Fatalf("busy creation: %v", err)
+	}
+}
+
+func TestNewProjectRetriesWithSameNameAndLocation(t *testing.T) {
+	parent := t.TempDir()
+	taken := filepath.Join(parent, "Taken")
+	if err := os.Mkdir(taken, 0700); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(parent, "Notes")
+	if err := os.WriteFile(file, []byte("keep"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(parent, "Moon Orchard")
+	calls := 0
+	dialogs := &desktopDialogs{newProject: func(previous, message string) (string, error) {
+		calls++
+		switch calls {
+		case 1:
+			if previous != "" {
+				t.Fatalf("initial destination: %q", previous)
+			}
+			return taken, nil
+		case 2:
+			if previous != taken || !strings.Contains(message, "already in use") {
+				t.Fatalf("retry: %q %q", previous, message)
+			}
+			return file, nil
+		case 3:
+			if previous != file || !strings.Contains(message, "already in use") {
+				t.Fatalf("file retry: %q %q", previous, message)
+			}
+			return path, nil
+		default:
+			t.Fatal("unexpected sheet")
+			return "", nil
+		}
+	}}
+	service := ProjectDialogService{workspace: editor.New(nil, fstest.MapFS{}), dialogs: dialogs, guard: &leaveGuard{}}
+	got, err := service.NewProject(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved, err := project.OpenPath(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got == nil || got.Path != saved.Path || got.URL != "/projects/moon-orchard/" || saved.Project.Name != "Moon Orchard" || len(saved.Project.Scenes) != 0 {
+		t.Fatalf("created project: %+v", got)
+	}
+	if data, err := os.ReadFile(file); err != nil || string(data) != "keep" {
+		t.Fatalf("occupied file changed: %q %v", data, err)
+	}
+	if entries, err := os.ReadDir(taken); err != nil || len(entries) != 0 {
+		t.Fatalf("occupied folder changed: %v %v", entries, err)
 	}
 }
