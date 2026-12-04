@@ -120,12 +120,12 @@ test("authors, copies and reopens a six-tile doorway with independent terrain, s
   );
   await switchScene(page, "Willow Bank");
   await button("Blockout").click();
-  await page.getByLabel("Area tool").selectOption("rectangle");
+  await button("Rectangle").click();
   await drag(6, 6, 3, 5);
   await button("Move").click();
   await drag(3, 5, 6, 6);
   await button("Water").click();
-  await page.getByLabel("Area tool").selectOption("fill");
+  await button("Contiguous fill").click();
   await tap(4, 6);
   await button("Artwork").click();
   await selectArtworkLayer(page, "doors");
@@ -417,7 +417,7 @@ test("previews keyboard rectangles and selected fills on one artwork layer at zo
   await canvas.press("ArrowRight");
   await canvas.press("Enter");
   await artworkTile(page, "rug").click();
-  await page.getByLabel("Area tool").selectOption("selection");
+  await button("Fill selection").click();
   await canvas.press("Enter");
   await canvas.press("Enter");
   await save.click();

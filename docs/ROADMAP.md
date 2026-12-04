@@ -34,6 +34,8 @@ On disposable copies of Threadvale, the production Go service and Chromium exerc
 
 Five Playwright scenarios also cover anchored resizing with an incoming link, canceled clipping, resize undo and redo, object edits at an overlapping cell, pan with a staged sprite, and zoomed keyboard rectangle paint, erase and fill. All five passed at 1024 × 768 with touch emulation. The existing Sluice Walk regressions cover desktop editing, pixel rendering and the narrow-screen boundary. The project checks passed with 52 TypeScript tests and the Go package suites. Repeatable jump tuning continues in R8. [Authoring exercise](../tests/e2e/scene-authoring.spec.mjs) · [Area and decoder tests](../tests/scene-area.test.mjs) · [Milestone 3](https://github.com/cliffom/cartquilt/milestone/3) · [R8 tuning exercise](https://github.com/cliffom/cartquilt/issues/80)
 
+The Sluice Walk checks verify that opening Terrain help and showing the selection commands preserve the inspector and canvas positions at 1024, 1280 and 1440 px. A WebKit regression verifies the terrain palette keeps the same bounds when a 14 px scrollbar becomes necessary. [Scene layout checks](../tests/e2e/scene-navigation.spec.mjs) · [WebKit scrollbar check](../tests/e2e/scene-view-webkit.spec.mjs)
+
 ## R8 World Map options
 
 The [R8 GitHub milestone](https://github.com/cliffom/cartquilt/milestone/2) tracks the World settings below. The [shared settings contract](https://github.com/cliffom/cartquilt/issues/78) defines persistence and profile inheritance. The Scene inspector shows the effective settings and where they come from. [Proposed ownership decision](decisions/README.md#world-defaults-and-scene-overrides)

@@ -69,7 +69,7 @@ To remove a connection, open its entrance or exit in the Inspector and choose **
 
 Use **Scene actions → Scene type** to choose how the room plays. **Save scene settings** writes the type from any tab. In **Blockout**, use **Markers and guides** to place player spawns, checkpoints, and rectangular guides. Select a saved marker or guide from the list to edit or remove it. These changes use the same Undo and **Save blockout** controls as terrain edits.
 
-Use **Move (V)** to select a rectangle in Artwork or Blockout. Drag inside to move it, or use the selection commands to copy cells between rooms. **Area tool** offers rectangle painting, contiguous fill, and fill inside the current selection. Choose **Eraser** before choosing an area tool to clear cells. In Artwork, **Sheet pattern** retains tile positions from the source PNG. A layer’s actions menu can lock reference artwork, which remains available for sampling.
+Use **Move (V)** to select a rectangle in Artwork or Blockout. Drag inside to move it, or use the selection commands to copy cells between rooms. The canvas toolbar offers freehand painting, rectangles, contiguous fill, and fill inside the current selection. Open **Terrain help** beside the Terrain heading for the selected terrain’s behavior in Play. Choose **Eraser** before choosing an area tool to clear cells. In Artwork, **Sheet pattern** retains tile positions from the source PNG. A layer’s actions menu can lock reference artwork, which remains available for sampling.
 
 **View → Tile grid** toggles the grid. Press **H** to pan and **H** again to return to the previous tool. **Scene actions → Resize room** previews an anchored change in dimensions and identifies objects that would be clipped.
 

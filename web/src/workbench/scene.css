@@ -230,7 +230,9 @@
 .scene-inspector {
   min-inline-size: 0;
   min-block-size: 0;
-  overflow: auto;
+  /* Reserve classic scrollbar width even in WebKit with custom scrollbars. */
+  overflow-x: auto;
+  overflow-y: scroll;
   background: var(--editor-panel);
   border-inline-start: 1px solid var(--editor-edge);
   overflow-wrap: anywhere;
@@ -334,6 +336,34 @@
 .scene-desk .scene-paint-tools button:focus-visible { outline: none; }
 .scene-paint-tools button:focus-visible svg { outline: 2px solid var(--editor-leaf); outline-offset: 2px; }
 .scene-paint-tools .control-tooltip { inset-inline: 0 auto; }
+.scene-area-toolbar {
+  margin-inline-start: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.scene-area-toolbar fieldset { gap: 0; padding-inline-start: 8px; border-inline-start: 1px solid var(--editor-edge); }
+.scene-area-toolbar .scene-paint-tools button { inline-size: 40px; }
+.scene-area-toolbar .control-tooltip { inset-inline: auto 0; }
+.scene-terrain-help-trigger { anchor-name: --terrain-help; }
+.scene-terrain-help {
+  position: fixed;
+  position-anchor: --terrain-help;
+  inset: auto;
+  top: calc(anchor(bottom) + 4px);
+  right: anchor(right);
+  position-try-fallbacks: flip-block;
+  width: min(32ch, calc(100vw - 24px));
+  margin: 0;
+  padding: 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--editor-text);
+  background: var(--editor-panel);
+  border: 1px solid var(--editor-edge);
+  border-radius: 4px;
+  box-shadow: 0 4px 12px #0005;
+}
 .scene-blockout-action {
   color: var(--editor-muted);
   font-size: 12px;

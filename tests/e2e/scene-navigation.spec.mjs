@@ -281,7 +281,26 @@ for (const [width, height] of [
     expect(inspectorBounds.y).toBe(stageBounds.y);
     expect(inspectorBounds.x).toBe(stageBounds.x + stageBounds.width);
     await expect(sceneInspector.getByText("Inspector", { exact: true })).toHaveCount(0);
-    await expect(sceneInspector.getByRole("heading").first()).toHaveText("Terrain");
+    const terrainHeading = sceneInspector.getByRole("heading").first();
+    await expect(terrainHeading).toHaveText("Terrain");
+    const terrainBounds = await terrainHeading.boundingBox();
+    const help = sceneInspector.getByRole("button", { name: "Terrain help" });
+    const note = sceneInspector.getByRole("note", { name: "Terrain behavior in Play" });
+    await expect(note).toBeHidden();
+    await help.press("Enter");
+    await expect(note).toContainText("Solid terrain blocks movement.");
+    await expect(note).toBeInViewport({ ratio: 1 });
+    expect(await terrainHeading.boundingBox()).toEqual(terrainBounds);
+    await page.keyboard.press("Escape");
+    await expect(note).toBeHidden();
+    await expect(help).toBeFocused();
+    await toolbar.getByRole("button", { name: "Move", exact: true }).click();
+    const commands = toolbar.getByRole("group", { name: "Selection actions" });
+    await expect(commands.getByRole("button")).toHaveCount(5);
+    await expect(commands.getByRole("button", { name: "Clear" })).toBeInViewport({ ratio: 1 });
+    expect(await terrainHeading.boundingBox()).toEqual(terrainBounds);
+    expect(await stage.boundingBox()).toEqual(stageBounds);
+    await toolbar.getByRole("button", { name: "Brush", exact: true }).click();
     await expect(footer.getByRole("button", { name: "Fit scene", exact: true })).toBeVisible();
     await expect(
       footer.getByRole("button", { name: "Collision overlay", exact: true }),

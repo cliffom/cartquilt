@@ -92,3 +92,36 @@ test("activates View labels and marker controls before dismissing outside", asyn
   await expect(add).toBeFocused();
   await expect(actors).toBeHidden();
 });
+
+test("keeps the terrain palette aligned when the inspector starts scrolling", async ({
+  page,
+  workspace,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1200, height: 1300 });
+  await openWorld(page, workspace);
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await button("Open scene").click();
+  // Exercise a space-consuming scrollbar even on hosts that default to overlay scrollbars.
+  await page.addStyleTag({ content: ".scene-inspector::-webkit-scrollbar { width: 14px; }" });
+  await button("Move").click();
+  const inspector = page.getByRole("complementary", { name: "Scene inspector" });
+  const overflows = () => inspector.evaluate((node) => node.scrollHeight > node.clientHeight);
+  await expect.poll(overflows).toBe(false);
+  const palette = inspector.getByRole("group", { name: "Terrain palette" });
+  const bounds = await palette.boundingBox();
+  await page.setViewportSize({ width: 1200, height: 550 });
+  await expect.poll(overflows).toBe(true);
+  expect(await inspector.evaluate((node) => node.offsetWidth - node.clientWidth)).toBeGreaterThan(
+    1,
+  );
+  expect(await palette.boundingBox()).toEqual(bounds);
+  const help = button("Terrain help");
+  await help.press("Enter");
+  const note = inspector.getByRole("note");
+  await expect(note).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: testInfo.outputPath("terrain-help.png") });
+  await page.keyboard.press("Escape");
+  await expect(note).toBeHidden();
+  await expect(help).toBeFocused();
+  await page.screenshot({ path: testInfo.outputPath("area-toolbar.png") });
+});

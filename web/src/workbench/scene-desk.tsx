@@ -12,16 +12,26 @@ import {
 import {
   ArrowLeft,
   Check,
+  ClipboardPaste,
+  Copy,
+  CopyPlus,
   ChevronDown,
   Eraser,
   Eye,
   EyeOff,
+  Info,
   Move,
+  PaintBucket,
   Paintbrush,
+  PencilLine,
   Pipette,
   Play,
+  RectangleHorizontal,
   Redo2,
   Save,
+  Scissors,
+  SquareDashed,
+  Trash2,
   Undo2,
 } from "lucide-react";
 import {
@@ -96,6 +106,21 @@ const artworkTools = [
   { id: "move", name: "Move", shortcut: "V", Icon: Move },
 ] as const;
 
+const areaTools = [
+  { id: "freehand", name: "Freehand", Icon: PencilLine },
+  { id: "rectangle", name: "Rectangle", shortcut: "R", Icon: RectangleHorizontal },
+  { id: "fill", name: "Contiguous fill", shortcut: "G", Icon: PaintBucket },
+  { id: "selection", name: "Fill selection", Icon: SquareDashed },
+] as const;
+
+const selectionActions = [
+  { id: "copy", name: "Copy", shortcut: "Ctrl/⌘+C", Icon: Copy },
+  { id: "cut", name: "Cut", shortcut: "Ctrl/⌘+X", Icon: Scissors },
+  { id: "duplicate", name: "Duplicate", shortcut: "Ctrl/⌘+D", Icon: CopyPlus },
+  { id: "paste", name: "Paste", shortcut: "Ctrl/⌘+V", Icon: ClipboardPaste },
+  { id: "clear", name: "Clear", shortcut: "Delete", Icon: Trash2 },
+] as const;
+
 export function SceneDesk({
   workspace,
   sceneId,
@@ -143,6 +168,8 @@ export function SceneDesk({
   );
   const playButton = useRef<HTMLButtonElement>(null);
   const entrancePickerId = useId();
+  const terrainHelpId = useId();
+  const terrainHelp = useRef<HTMLParagraphElement>(null);
   const entranceButton = useRef<HTMLButtonElement>(null);
   const entrancePicker = useRef<HTMLFieldSetElement>(null);
   const [playSnapshot, setPlaySnapshot] = useState<PlaytestSnapshot>();
@@ -854,6 +881,7 @@ export function SceneDesk({
         if (
           importOpen ||
           entrancePicker.current?.matches(":popover-open") ||
+          (e.key === "Escape" && terrainHelp.current?.matches(":popover-open")) ||
           e.target instanceof HTMLSelectElement ||
           (e.target instanceof HTMLElement &&
             e.target.closest(
@@ -1158,6 +1186,41 @@ export function SceneDesk({
             )}
           </>
         )}
+        {target !== "sprites" && (
+          <div className="scene-area-toolbar">
+            {(moving || pasting) && (
+              <fieldset className="scene-paint-tools" aria-label="Selection actions">
+                {selectionActions.map(({ id, name, shortcut, Icon }) => (
+                  <TooltipButton
+                    key={id}
+                    label={name}
+                    tooltip={`${name} (${shortcut})`}
+                    disabled={saving || (id === "paste" ? !workspace.clipboard : !selectedArea)}
+                    onClick={() => selectionCommand(id)}
+                  >
+                    <Icon size={16} aria-hidden="true" />
+                  </TooltipButton>
+                ))}
+              </fieldset>
+            )}
+            <fieldset className="scene-paint-tools" aria-label="Area tool">
+              {areaTools.map((tool) => (
+                <TooltipButton
+                  key={tool.id}
+                  label={tool.name}
+                  tooltip={"shortcut" in tool ? `${tool.name} (${tool.shortcut})` : tool.name}
+                  aria-pressed={
+                    !!brush && (target !== "blockout" || !override) && !hand && shape === tool.id
+                  }
+                  disabled={saving || !writable || (tool.id === "selection" && !selectedArea)}
+                  {...buttonAction(() => chooseShape(tool.id))}
+                >
+                  <tool.Icon size={16} aria-hidden="true" />
+                </TooltipButton>
+              ))}
+            </fieldset>
+          </div>
+        )}
       </div>
       <div className="scene-editor">
         <SceneViewport
@@ -1290,60 +1353,61 @@ export function SceneDesk({
         />
       </div>
       <aside className="scene-inspector" aria-label="Scene inspector">
-        {target !== "sprites" && (
+        {sampling && target === "tileLayers" && (
           <section className="scene-inspector-section">
-            {sampling && target === "tileLayers" && (
-              <label>
-                Sample source{" "}
-                <select
-                  value={topVisible ? "visible" : "active"}
-                  onChange={(e) => setTopVisible(e.target.value === "visible")}
-                >
-                  <option value="active">Active layer</option>
-                  <option value="visible">Top visible artwork tile</option>
-                </select>
-              </label>
-            )}
             <label>
-              Area tool{" "}
+              Sample source{" "}
               <select
-                disabled={!writable || saving}
-                value={shape}
-                onChange={(e) => chooseShape(e.target.value as typeof shape)}
+                value={topVisible ? "visible" : "active"}
+                onChange={(e) => setTopVisible(e.target.value === "visible")}
               >
-                <option value="freehand">Freehand</option>
-                <option value="rectangle">Rectangle</option>
-                <option value="fill">Contiguous fill</option>
-                {selectedArea && <option value="selection">Fill selection</option>}
+                <option value="active">Active layer</option>
+                <option value="visible">Top visible artwork tile</option>
               </select>
             </label>
-            {shape !== "freehand" && (
-              <small>
-                {canvasAction} · Hold and release to apply, or use Enter twice. Escape cancels.
-              </small>
-            )}
-            {(moving || pasting) && (
-              <div className="scene-area-controls">
-                {["copy", "cut", "duplicate", "paste", "clear"].map((command) => (
-                  <button
-                    type="button"
-                    key={command}
-                    disabled={
-                      saving || (command === "paste" ? !workspace.clipboard : !selectedArea)
-                    }
-                    onClick={() => selectionCommand(command)}
-                  >
-                    {command[0].toUpperCase() + command.slice(1)}
-                  </button>
-                ))}
-              </div>
-            )}
           </section>
         )}
         {target === "blockout" && (
           <>
             <section className="scene-inspector-section">
-              <h3>Terrain</h3>
+              <div className="artwork-section-heading">
+                <h3>Terrain</h3>
+                <TooltipButton
+                  label="Terrain help"
+                  className="scene-terrain-help-trigger"
+                  popoverTarget={terrainHelpId}
+                >
+                  <Info size={16} aria-hidden="true" />
+                </TooltipButton>
+              </div>
+              <p
+                id={terrainHelpId}
+                ref={terrainHelp}
+                className="scene-terrain-help"
+                popover="auto"
+                role="note"
+                aria-label="Terrain behavior in Play"
+              >
+                {doc.scene.blockout.profile === "logo" ? (
+                  "Logo previews artwork only."
+                ) : (
+                  <>
+                    {terrain === "blocked"
+                      ? "Solid terrain blocks movement."
+                      : terrain === "one-way" && doc.scene.blockout.profile === "platformer"
+                        ? "Land on this surface while descending. Jump through from below."
+                        : `${terrainKinds[terrain]} leaves movement open.`}{" "}
+                    Collision overrides take precedence.{" "}
+                    {doc.scene.blockout.profile === "top-down"
+                      ? "Actor footprints block traversal."
+                      : "Actor footprints do not block platformer movement."}{" "}
+                    Stage-exit markers are planning notes.{" "}
+                    {doc.scene.blockout.profile === "top-down"
+                      ? "Enter a linked exit to travel to a valid top-down destination."
+                      : "Platformer Play stays in this room, including at linked exits."}
+                  </>
+                )}
+              </p>
               <fieldset className="scene-brush-palette" aria-label="Terrain palette">
                 {Object.entries(terrainKinds).map(
                   ([kind, name]) =>
@@ -1365,27 +1429,6 @@ export function SceneDesk({
                     ),
                 )}
               </fieldset>
-              <small>
-                {doc.scene.blockout.profile === "logo" ? (
-                  "Logo previews artwork only."
-                ) : (
-                  <>
-                    {terrain === "blocked"
-                      ? "Solid terrain blocks movement."
-                      : terrain === "one-way" && doc.scene.blockout.profile === "platformer"
-                        ? "Land on this surface while descending. Jump through from below."
-                        : `${terrainKinds[terrain]} leaves movement open.`}{" "}
-                    Collision overrides take precedence.{" "}
-                    {doc.scene.blockout.profile === "top-down"
-                      ? "Actor footprints block traversal."
-                      : "Actor footprints do not block platformer movement."}{" "}
-                    Stage-exit markers are planning notes.{" "}
-                    {doc.scene.blockout.profile === "top-down"
-                      ? "Enter a linked exit to travel to a valid top-down destination."
-                      : "Platformer Play stays in this room, including at linked exits."}
-                  </>
-                )}
-              </small>
             </section>
             {canEditOverrides && (
               <CollisionOverridePicker
