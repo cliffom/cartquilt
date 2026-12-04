@@ -62,7 +62,6 @@ export function BlockoutElements({
         {picking ? <X size={14} aria-hidden="true" /> : <Plus size={14} aria-hidden="true" />}{" "}
         {picking ? "Cancel placement" : selection ? "Add at selection" : "Add marker or guide"}
       </button>
-      {picking && <p id="marker-grid-help">Click a tile or drag a guide.</p>}
       {scene.blockout.elements.length > 0 && (
         <ul>
           {scene.blockout.elements.map((element) => (
@@ -140,7 +139,7 @@ export function MarkerPlacementGrid({
       type="button"
       className="marker-placement-grid"
       aria-label="Place marker or guide on scene grid"
-      aria-describedby="marker-grid-help marker-grid-keys marker-grid-position"
+      aria-describedby="marker-grid-keys marker-grid-position"
       onPointerDown={(e) => {
         if (e.button !== 0 || pointer.current !== undefined) return;
         e.stopPropagation();
