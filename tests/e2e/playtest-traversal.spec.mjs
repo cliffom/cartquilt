@@ -56,7 +56,6 @@ test("plays an unsaved Sluice Walk wall, returns to the same editing context, an
   const zoom = page.getByRole("group", { name: "Scene view controls" }).locator(".zoom-level");
   const camera = () => view.evaluate((node) => [node.scrollLeft, node.scrollTop]);
   const collision = page.getByLabel("Cell collision");
-  const tool = page.locator(".scene-blockout-action");
   const undo = sceneCommands(page).getByRole("button", { name: "Undo", exact: true });
   const pause = dialog.getByRole("button", { name: "Start (Pause)", exact: true });
   const resume = dialog.getByRole("button", { name: "Start (Resume)", exact: true });
@@ -136,7 +135,13 @@ test("plays an unsaved Sluice Walk wall, returns to the same editing context, an
   );
   await expect(zoom).toHaveText(scale);
   expect(await camera()).toEqual(cameraBefore);
-  await expect(tool).toHaveText("Paint · Blocked / solid ground");
+  await expect(page.getByRole("button", { name: "Brush", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(
+    page.getByRole("button", { name: "Blocked / solid ground", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("Control+z");
   await expect(undo).toBeDisabled();
   for (const y of [7, 8, 9]) {

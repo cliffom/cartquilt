@@ -273,7 +273,8 @@ test("paints a Pump House wall from the named Blockout palette", async ({
   await brush.click();
   await expect(brush).toHaveAttribute("aria-pressed", "true");
   await expect(eraser).toHaveAttribute("aria-pressed", "false");
-  await expect(action).toHaveText("Paint · Blocked / solid ground");
+  await expect(action).toHaveCount(0);
+  await expect(wall).toHaveAttribute("aria-pressed", "true");
   await overlay.click();
   await expect(overlay.locator(".lucide-eye")).toBeVisible();
   await expect(overlay).toHaveAttribute("aria-pressed", "true");
@@ -329,7 +330,11 @@ test("paints a Pump House wall from the named Blockout palette", async ({
   await expect(override).toHaveText("Choose override…");
   await expect(brush).toHaveAttribute("aria-pressed", "true");
   await palette.getByRole("button", { name: "Walkable", exact: true }).click();
-  await expect(action).toHaveText("Paint · Walkable");
+  await expect(action).toHaveCount(0);
+  await expect(palette.getByRole("button", { name: "Walkable", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await stroke(page, 4, 7, 16, 7);
   await page.mouse.up();
   await page.mouse.move(overridePoint.x, overridePoint.y);

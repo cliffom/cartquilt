@@ -874,6 +874,7 @@ export function SceneDesk({
     return tile ? (library.get(tile)?.name ?? tile) : "Choose a tile";
   }
   const canvasAction = describeAction();
+  const paintingTerrain = !hand && brush?.target === "blockout" && brush.terrain === terrain;
   function describeKeys() {
     if (saving) return;
     if (hand) return "Drag or use the arrow keys to pan. H restores the previous tool.";
@@ -1169,22 +1170,21 @@ export function SceneDesk({
                 ))}
               </fieldset>
             </div>
-            {target === "blockout" ? (
+            {target === "blockout" && !paintingTerrain && (
               <span className="scene-blockout-action" title={canvasAction}>
                 {canvasAction}
               </span>
-            ) : (
-              canvasAction && (
-                <div className="scene-artwork-action">
-                  {artworkTool === "paint" && editableLayer && tile && (
-                    <img className="scene-tile-swatch" src={artworkImage("tile", tile)} alt="" />
-                  )}
-                  <span title={layer?.name}>
-                    {canvasAction}
-                    {editableLayer && ` · ${editableLayer.name}`}
-                  </span>
-                </div>
-              )
+            )}
+            {target === "tileLayers" && canvasAction && (
+              <div className="scene-artwork-action">
+                {artworkTool === "paint" && editableLayer && tile && (
+                  <img className="scene-tile-swatch" src={artworkImage("tile", tile)} alt="" />
+                )}
+                <span title={layer?.name}>
+                  {canvasAction}
+                  {editableLayer && ` · ${editableLayer.name}`}
+                </span>
+              </div>
             )}
             {(moving || pasting) && (
               <fieldset
