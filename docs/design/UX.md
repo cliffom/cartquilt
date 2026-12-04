@@ -11,7 +11,7 @@ A compact, restrained creative application with original Cartquilt branding. Pri
 | Assets | Import, search and manage tilesets, sprites, palettes and reusable brushes |
 | Playtest | Start, pause, restart and return to the same editing context |
 
-Playtest is directly accessible from Scene; it may be modal initially.
+The production editor opens World and Scene. Tile and sprite import and search live in the Scene inspector. The standalone Assets workspace is part of the fixture prototype. Play opens from the Scene header.
 
 On the World map, click empty canvas to clear the scene selection, or press Escape while a scene card has focus. Middle-drag pans the map and keeps the selection. Right-click a scene card or its entry in the Scenes list for Open scene, Rename scene, Move on map, and Delete scene. Shift+F10 opens the same menu from the keyboard.
 
@@ -21,20 +21,18 @@ Switch project opens a cancellable dialog over the current workspace. It offers 
 
 ## Scene layout
 
-- Global shell: project menu, World/Scene/Assets navigation, scene identity, Play action.
-- Left: project navigator and persistent layer list with selection, visibility, locking and reorder where applicable.
-- Viewport toolbar: select/move, paint, erase, rectangle, fill, sample, stamp, pan and zoom. Expose only supported actions; unimplemented tools must not masquerade as functional.
-- Context bar: active target, brush, size, snapping, grid and applicable transforms.
-- Central viewport: pixel-crisp scene, hover preview, selection, optional grid, collision and GBC viewport overlays.
-- Asset palette: persistent, searchable tiles/sprites/materials/stamps with selection feedback.
-- The right inspector holds contextual controls and collapsible hardware diagnostics. It starts directly below the scene header and extends to the bottom of the workspace. The tool row, canvas, and view controls share the column beside it.
-- The scene header shows saving, saved, and draft states for all editing tabs. The inspector explains conflicts and unconfirmed saves. Cell info and the view controls show cursor coordinates and zoom.
+The production Scene desk supports editing at widths of 1024 CSS px and above. At smaller widths it offers a return to World and retains the scene draft.
+
+- The scene header provides the return to World, scene actions, Play, Undo, Redo and Save. Its save state covers drafts across all three editing tabs.
+- Blockout, Artwork and Sprites share one tool row above the canvas. Blockout has Select and Marquee. Artwork has Move and Eyedropper. Both painting tabs group Brush and Eraser with the brush shapes and selection actions. Disabled actions explain their prerequisites.
+- The right inspector extends from the scene header to the bottom of the workspace. It holds terrain and collision controls, artwork layers and tiles, or sprites and actors according to the active tab. Cell info keeps its rows in place as the pointer moves. Selecting a tile anchors its object-editing actions.
+- The canvas footer holds zoom, Fit scene and View. View toggles tile grid, scene references, collision in playable scenes, and the GBC viewport. The chevron beside View opens the camera controls and estimated sprite counts independently of frame visibility.
 
 ## Editing semantics
 
 Separate editing target (tiles, geometry, actors, connections) from visualization (artwork, blockout, collision, guides). Each scene tab remembers its reference choices. Blockout opens with terrain alone. Artwork adds visible artwork layers, and Sprites adds actor placements. Each tab controls its collision overlay independently. Visibility changes never alter gameplay. Geometry brushes cover semantic terrain; collision inspection identifies the source of a blocker and permits explicit overrides. Actor movement uses pixel coordinates with optional grid snapping. Provide predictable selection, brush previews, cancel, sample and undo behavior. One gesture is one transaction. Preserve camera and selection when switching scenes and returning from play.
 
-Suggested shortcuts: V select, B brush, E erase, R rectangle, G fill, I sample, H pan, F fit; standard undo/redo. Avoid intercepting text inputs and leave keyboard equivalents for every essential pointer action.
+In Blockout, V selects a painted cell and M starts a marquee. In Artwork, V activates Move. In both painting tabs, B selects Brush, E selects Eraser, R chooses Rectangle, G chooses Contiguous fill, and I selects Eyedropper. H toggles pan. Avoid intercepting text inputs and leave keyboard equivalents for every essential pointer action.
 
 New scene offers **Logo**, **Platformer**, and **Top Down 2D** below the scene name. Standalone scenes default to Top Down 2D. A destination starts with the source scene’s type, which the creator can override. Change an existing scene’s type in **Scene actions** and choose **Save scene settings** from any tab. This writes the scene type alone. **Save blockout** includes the type and working geometry. The R8 movement profile will supply tuning for the chosen type. Play previews a Logo’s backdrop and visible tile layers.
 

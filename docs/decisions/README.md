@@ -342,7 +342,7 @@ The desktop starter command holds the creation guard from the folder prompt thro
 
 ### Identify final macOS builds by their release tag
 
-**Proposed for v0.1.0 · Distribution · 2026-12-03.** Final tags use the version and build number committed in the desktop plist. For v0.1.0 the build is 5, following preview build 4. Preview tags continue to supply their own build number. The app records the exact tag so signing can distinguish a final from a preview even when their numeric bundle versions coincide. Both use the same Developer ID and notarization checks. [Release procedure](../macos-preview.md)
+**Implemented in v0.1.0 · Distribution · 2026-12-03.** Final tags use the version and build number committed in the desktop plist. For v0.1.0 the build is 5, following preview build 4. Preview tags continue to supply their own build number. The app records the exact tag so signing can distinguish a final from a preview even when their numeric bundle versions coincide. Both use the same Developer ID and notarization checks. [Release procedure](../macos-preview.md)
 
 ### World defaults and scene overrides
 
@@ -364,6 +364,6 @@ Review this proposal after the inheritance, doorway and legacy traversal checks 
 
 ### Edit and reuse areas in the production Scene desk
 
-**Proposed for merge · Interaction and project format · 2026-12-04.** A canvas marquee belongs to one room and editing target. The project workspace owns the clipboard so a motif can cross rooms. Each placement, move, rectangle or fill uses one document history entry. Pasting requires an empty destination rectangle for rectangular selections. A painted Blockout marquee checks only the cells it places. A sheet brush paints its populated source cells and preserves sparse gaps. Imported tiles carry optional source coordinates. Older imports with unknown coordinates stay individually selectable.
+**Accepted · Interaction and project format · 2026-12-04.** A canvas marquee belongs to one room and editing target. The project workspace owns the clipboard so a motif can cross rooms. Each placement, move, rectangle or fill uses one document history entry. Pasting requires an empty destination rectangle for rectangular selections. A painted Blockout marquee checks only the cells it places. A sheet brush paints its populated source cells and preserves sparse gaps. Imported tiles carry optional source coordinates. Older imports with unknown coordinates stay individually selectable.
 
 Artwork saves include layer locks. A locked, visible layer remains available to the eyedropper. Room resizing fixes one corner and translates authored objects, including pixel-positioned actors. A shrink that would clip an object is rejected, preserving its ID and incoming links. Authors can reposition objects and review the preview again. The resize action uses the saved project revision. The service records a receipt with each editor resize. A retry recovers its Undo step only when the write ID, original revision, requested bounds and anchor, and resulting room still match. [Milestone 3](https://github.com/cliffom/cartquilt/milestone/3)

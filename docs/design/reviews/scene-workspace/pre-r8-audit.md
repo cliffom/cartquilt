@@ -1,0 +1,60 @@
+# Scene editing audit before R8
+
+Reviewed the production Scene desk at `63a58d9` on December 4, 2026. Twenty-two selected Chromium scenarios passed against the Go service on disposable project copies. They cover mouse, keyboard, emulated tablet touch, the 1024 CSS px editing boundary, and Top Down 2D, Platformer and Logo scenes. Tool availability was checked against the production entry point. This review covers the browser editor. Usability with first-time creators and physical tablet input still needs observation.
+
+## Outcome in v0.3.0
+
+The following changes shipped in the Scene tools milestone. The observations below this table describe the editor at the original review commit. [Merged PR #106](https://github.com/cliffom/cartquilt/pull/106) · [Release](https://github.com/cliffom/cartquilt/releases/tag/v0.3.0)
+
+| Area reviewed | Shipped behavior |
+| --- | --- |
+| Painting and selection | Both painting tabs support rectangles, contiguous fill, selection commands, and Shift-click lines with Brush or Eraser. Blockout Select picks one painted cell. Marquee moves the fully enclosed painted cells together and preserves gaps. Artwork Move works on the active layer. [Authoring regressions](../../../../tests/e2e/scene-authoring.spec.mjs) |
+| Sampling and assets | Blockout samples authored terrain. Artwork samples the active layer or the top visible tile, including visible locked layers. Tile and sprite pickers search by name or pack. Sheet pattern preserves the arrangement of imported tiles with known source coordinates. [Artwork inspector](../../../../web/src/workbench/artwork-inspector.tsx) · [Sheet palette](../../../../web/src/workbench/sheet-palette.tsx) |
+| Settings and collision | Save scene settings writes the scene type from any tab and preserves other drafts. Terrain help explains the chosen terrain’s behavior in Play. Choosing an override shows the collision overlay. Toggling its visibility keeps the override brush selected. [Scene desk](../../../../web/src/workbench/scene-desk.tsx) |
+| Object editing | Cell info offers Edit for objects on the selected tile. Markers and guides can be placed or repositioned on the scene grid. The actor editor supports dragging, arrow-key nudging, tile snapping and exact pixel coordinates. [Cell actions](../../../../web/src/workbench/cell-info.tsx) · [Actor position control](../../../../web/src/workbench/object-position.tsx) |
+| Room and view | Resize room keeps a chosen corner fixed and rejects dimensions that would clip authored content. The footer’s View menu toggles grid and overlay visibility. Its chevron opens GBC diagnostics even with the frame hidden. H toggles pan. [Resize tests](../../../../internal/project/resize_test.go) · [Viewport controls](../../../../web/src/workbench/gbc-viewport-control.tsx) |
+
+Play starts at the authored spawn or a named entrance. Starting a tuning run at an arbitrary tile remains a follow-up for R8. The sheet picker creates a working pattern brush. A library of saved, named stamps remains a separate proposal. The original review used emulated touch and left physical-tablet and first-time-creator usability open. [R8 tuning issue](https://github.com/cliffom/cartquilt/issues/80)
+
+## Observed workflows at the review commit
+
+| Creator task | Observed behavior |
+| --- | --- |
+| Rough out and test a room | Blockout paints interpolated, one-cell-wide strokes and erases terrain. A stroke is one undo step. Play uses the working geometry, and returning preserves the draft. Platformer play supports solid and one-way surfaces. Logo Play previews artwork. |
+| Dress the room | Artwork supports editable layers, brush, eraser and active-layer eyedropper. Move selects a rectangle, previews its destination and protects unrelated occupied cells. Keyboard users can mark corners with Enter and move with Shift + arrows. Layer changes and accepted moves can be undone. |
+| Place and inspect actors | A canvas click or tap stages a sprite on a tile. Save placement creates the actor. The Actors list provides pixel coordinates and a blocking-footprint editor. GBC diagnostics can highlight contributors to an overloaded scanline, and moving an actor updates the estimate. |
+| Inspect, play and export | Cell info identifies overlapping contents. Each tab remembers its reference visibility. The collision overlay explains blockers. Play supports an authored spawn or named entrance, restart and replay. Tiled export uses the saved revision and retains the draft. |
+
+## Findings at the review commit
+
+The [pre-R8 GitHub milestone](https://github.com/cliffom/cartquilt/milestone/3) tracks these changes, including separate issues for the [canvas marquee](https://github.com/cliffom/cartquilt/issues/94), [selection commands](https://github.com/cliffom/cartquilt/issues/95) and [tileset palette marquee](https://github.com/cliffom/cartquilt/issues/96).
+
+| Priority | Finding | Proposed improvement and acceptance check |
+| --- | --- | --- |
+| Before expanding brush tools | **Eyedropper samples the active layer.** Sampling a floor underneath an upper wall already works as designed. Clicking an empty cell on the active layer can report a miss even when another layer has a tile there. | Keep the current default and label the source. Add a top-visible-tile option and terrain sampling for Blockout. Check the asset ID and destination layer of the next stroke, including after using a pattern brush. [Eyedropper issue](https://github.com/cliffom/cartquilt/issues/90) |
+| Before R8 profile UI | **A scene-wide change can be saved only from Blockout.** Change Scene type from Artwork with no artwork edits. The header says Draft, Save artwork stays disabled, and the type remains unsaved until the author switches to Blockout. The menu does explain this. Logo, Platformer and Top Down 2D currently share the same selector and stored field. | Give scene-wide settings an explicit save action reachable where the edit is made. From Artwork, change a profile, save it, reopen, and verify an unrelated artwork draft is still recoverable. Define how Logo handles movement inheritance before adding the R8 selector. |
+| Before R8 playtest UX | **Some palette names promise more than Play simulates.** Water, Pit, Damaging terrain and Climb region can be painted, but currently supply no swimming, falling, damage or climbing behavior of their own. One-way landing is platformer-specific. Placed actor footprints block top-down traversal only. A Stage exit marker and a linked exit are separate objects. | Show what the selected scene type actually simulates in the palette or inspector. With a hazard, crate or stage-exit marker selected, the author should be able to predict what will happen in Play. This can be addressed through feedback without adding runtime mechanics. |
+| Next Scene pass | **Looking at an object and editing it are separate workflows.** Cell info lists an actor, marker or entrance at the cursor. To move a saved actor, find it again in Actors and enter pixel coordinates. A new marker dialog starts at (0, 0). World has a visual connection picker, but the Scene canvas only inspects exits. | Start with an Edit action on Cell info entries and “Place spawn here” at the inspected cell. Then support actor drag/nudge with optional tile snap, and selecting a guide to move or resize it. Keep exact fields and keyboard access. Test an overlapping actor, guide and exit so the author can choose the intended object. |
+| Next Scene pass | **Collision visibility changes the active tool.** Choose Force open, hide the collision overlay, then show it again. The override picker has reset and the next stroke uses the terrain tool. Brush and Eraser also explicitly return to terrain. | Make the change of editing target unmistakable when hiding the overlay. Verify the author can tell whether the next stroke changes terrain or an override, including with keyboard focus on the overlay toggle. |
+
+## Tools proposed at the review commit
+
+| Priority | Tool | First useful workflow |
+| --- | --- | --- |
+| First | **Rectangle paint/erase and contiguous fill** | Fill a room floor and draw a solid platform in one gesture each. Support semantic terrain and the active artwork layer, define what counts as a matching cell, preview the affected area, allow Escape, and undo the whole edit. Rectangle and Fill exist in the fixture workbench. Production Artwork’s rectangular selection only moves existing tiles. |
+| First | **Marquee selection on the scene canvas** | Artwork → Move (V) already lets authors drag a rectangle on the active layer and move its painted tiles together. Promote that selection to a tool with move, duplicate, cut/copy/paste, delete and fill. Selecting or clearing the rectangle should leave the scene clean. Each applied edit should take one Undo. Verify a two-tile doorway can be duplicated while the ground layer beneath it stays intact. Extend the same interaction to Blockout terrain. |
+| Next | **Multi-tile selection in the tileset palette** | The current picker chooses one tile at a time. Preserve sheet layout so an author can marquee a 2 × 3 doorway in an imported sheet, preview all six tiles on the canvas and place them in their original arrangement with one click and one Undo. A saved stamp can reuse the same pattern later. |
+| Next | **Room resizing** | Grow an existing room on one edge while preserving the relative positions of terrain, art, actors, markers and links. Dimensions are currently supplied at creation and displayed in the Scene header. Preview anything a shrink would clip, including referenced entrances. |
+| Next | **Asset search and layer locking** | After importing a tilesheet or GBC Atlas, find a tile or sprite by name or pack. Keep a reference layer visible while protecting it from edits. Today’s palettes enumerate individual assets, and hiding a layer also makes it uneditable. |
+| Alongside R8 movement tuning | **Temporary Play from here** | Start beside a gap, tune the jump and retry from that same valid position. Keep the authored spawn, named entrances and World start intact. Build on current restart and replay support. |
+| Smaller viewport improvements | **Grid toggle and hand pan** | Hide the always-drawn grid to judge finished artwork. Pan a zoomed scene with a hand tool or temporary keyboard modifier while keeping the brush selected. Fit, zoom and middle-drag already work. Below 1024 CSS px the current product deliberately offers return to World and retains drafts. |
+
+## Original proposed sequence
+
+Resolve scene type versus movement profile and the save interaction before shipping the R8 inspector. Use the current collision feedback and a repeatable playtest start to validate profile changes. For Scene tooling, start with the existing Artwork marquee and rectangle paint/erase, then add fill and direct object selection. Tileset marquee placement, saved stamps, asset browsing and room resizing can proceed independently of World settings.
+
+## Evidence
+
+- Production wiring and tool dispatch. [Editor entry](../../../../web/src/workbench/editor-entry.tsx) · [Scene desk](../../../../web/src/workbench/scene-desk.tsx) · [Scene viewport](../../../../web/src/workbench/scene-viewport.tsx) · [Fixture viewport](../../../../web/src/workbench/viewport.tsx)
+- Painting, object editing and navigation. [Blockout](../../../../tests/e2e/blockout-editing.spec.mjs) · [Artwork](../../../../tests/e2e/artwork-painting.spec.mjs) · [Layers](../../../../tests/e2e/artwork-layers.spec.mjs) · [Touch placement](../../../../tests/e2e/scene-touch-editing.spec.mjs) · [Scene actions and breakpoint](../../../../tests/e2e/scene-navigation.spec.mjs)
+- Gameplay and interchange. [Collision](../../../../tests/e2e/scene-collision.spec.mjs) · [Traversal](../../../../tests/e2e/playtest-traversal.spec.mjs) · [Replay](../../../../tests/e2e/playtest-replay.spec.mjs) · [World connections](../../../../tests/e2e/world-connections.spec.mjs) · [Hardware diagnostics](../../../../tests/e2e/gbc-sprite-diagnostics.spec.mjs) · [Import and export](../../../../tests/e2e/artwork-import-export.spec.mjs)

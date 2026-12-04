@@ -30,7 +30,7 @@ The release build compiles the frontend and embeds it in the executable at the r
 
 Open [Cartquilt on your computer](http://127.0.0.1:4173). Choose **Open Project…**, then enter the path to the included `examples/threadvale` folder or its `project.json`. On macOS, **Browse** opens the system folder picker. Choose **New Project…** on the start screen to start an empty world. **Browse** in that form picks the parent folder and suggests a path based on the project name. New projects store their manifest in `cartquilt.json`. You can use an existing folder containing artwork, notes, or another tool’s `project.json`. Existing Cartquilt projects continue to open and save in their original `project.json`.
 
-**Switch project** opens a dialog over the current workspace. Choose a recent project or enter a path, then confirm with **Switch project**. **Cancel** or **Escape** returns to the current workspace. **Create and switch** commits the new folder before opening it. Once creation succeeds, **Stay in current project** can cancel the switch while the new project loads. Resolve any unsaved changes before switching. **Recent projects** remembers saved projects in the same browser, including after a service restart. Bookmarks such as `/projects/threadvale/` open the project during the server session that registered it. After a restart, select the project from Recents or enter its path again. Keep referenced PNGs beside the project manifest and give the plugin the same path to work on the saved project.
+**Switch project** opens a dialog over the current workspace. Choose a recent project to open it directly, or choose **Open Project…** and confirm the folder or manifest. **Cancel** or **Escape** returns to the current workspace. **Create and switch** commits the new folder before opening it. Once creation succeeds, **Stay in current project** can cancel the switch while the new project loads. Resolve any unsaved changes before switching. **Recent projects** remembers saved projects in the same browser, including after a service restart. Bookmarks such as `/projects/threadvale/` open the project during the server session that registered it. After a restart, select the project from Recents or enter its path again. Keep referenced PNGs beside the project manifest and give the plugin the same path to work on the saved project.
 
 You can start the service with a specific saved file.
 
@@ -41,7 +41,7 @@ go run ./cmd/cartquilt -project examples/threadvale/project.json
 
 ### Build the macOS desktop prototype
 
-For Apple silicon, download the versioned `macos-arm64.zip` asset and follow the Finder instructions on its release page. [GitHub Releases](https://github.com/cliffom/cartquilt/releases) · [Release and test procedure](docs/macos-preview.md)
+For Apple silicon, download the signed and notarized ZIP and follow the Finder instructions on the release page. [Latest Apple silicon release](https://github.com/cliffom/cartquilt/releases/latest) · [Release and test procedure](docs/macos-preview.md)
 
 On a Mac with Xcode Command Line Tools, Go 1.27.4 and the Node dependencies installed, run `npm run build:desktop` from the repository root. Open `.local/Cartquilt.app` in Finder. You can copy the whole app elsewhere and run it without Node, Go, a terminal or a separate asset folder.
 
@@ -52,7 +52,7 @@ To try the [Threadvale sample](examples/threadvale), download and extract the re
 ## Arrange and connect scenes
 
 1. Choose **New scene**, enter a name and its dimensions in tiles, then save.
-2. Drag a scene card or choose **Move scene** to set its world coordinates, then save. Drag the map background or middle-drag over a card to pan. Use the zoom buttons to adjust the view.
+2. Drag a scene card or choose **Move on map** from its context menu to set its world coordinates, then save. Drag the map background or middle-drag over a card to pan. Use the zoom buttons to adjust the view.
 3. Select the destination scene and choose **Add entrance** in the Inspector. Select the source scene and choose **Add exit** to set its trigger rectangle and destination entrance. Choose a named connection in the Inspector to edit its source trigger.
 4. Double-click a card or choose **Open scene**. **World map** returns to the same camera and selected scene.
 
@@ -62,8 +62,8 @@ To remove a connection, open its entrance or exit in the Inspector and choose **
 
 1. Choose **Blockout**, select a terrain type, and drag across the grid. Choose **Save blockout** to write the geometry.
 2. Choose **Artwork** and **Add artwork layer**. Select a **Project tile** and paint it on the grid. Add a second layer for decoration. **Raise layer**, **Lower layer**, **Show layer**, **Hide layer**, and **Delete layer** act on the selected layer, including saved hidden layers.
-3. Choose **Sample tile** or **Erase** to correct the active layer. With **Select and move**, drag a selection rectangle, then drag inside it to move the tiles. Painted cells on that layer block an overlapping drop unless they are part of the selection. Choose **Save artwork**.
-4. Choose **Sprites**, select **Courier**, and click the canvas to preview its position. Choose **Save sprite** to place the actor. Select an existing actor in the Inspector to edit its pixel coordinates or remove it.
+3. Choose **Eyedropper** to sample the active layer or the top visible tile. Use **Eraser** to remove tiles from the active layer. With **Move**, drag a selection rectangle, then drag inside it to move the tiles. Painted cells on that layer block an overlapping drop unless they are part of the selection. Choose **Save artwork**.
+4. Choose **Sprites**, select **Courier**, and click the canvas to preview its position. Choose **Save placement** to add the actor. Open an existing actor from the Actors list or the selected tile’s **Cell info**. Drag or nudge it in the actor editor, or enter exact pixel coordinates.
 
 **Blockout** opens with terrain alone. **Artwork** shows terrain and artwork. **Sprites** shows terrain, artwork, and actors. Use **View** in the canvas footer to change references for the active tab. Each tab remembers its visibility settings, including **View → Collision overlay** in playable scenes.
 

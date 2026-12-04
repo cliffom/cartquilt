@@ -30,7 +30,9 @@ The native macOS development window supports Vite updates and Air rebuilds. On m
 
 ## Pre-R8 Scene editing tools and correctness
 
-The canvas tools and brush shapes share a 6 px icon gap on desktop, with 9 px between a tool icon and an adjacent divider. Blockout, Artwork and Sprites share the same horizontal padding. The first divider has equal gaps between the Sprites tab and the visible border of either Move or Cancel preview. The X button stays in place and enables when a sprite preview is staged. Before placement, its tooltip prompts the user to place a sprite preview first. Touch devices use 44 px wide tool targets. [Toolbar layout checks](../tests/e2e/scene-navigation.spec.mjs)
+Shipped in v0.3.0. The design audit traces the original findings to the released tools and records the remaining follow-ups. [Scene editing audit](design/reviews/scene-workspace/pre-r8-audit.md#outcome-in-v030) · [PR #106](https://github.com/cliffom/cartquilt/pull/106)
+
+The canvas tools and brush shapes share a 6 px icon gap on desktop, with 9 px between a tool icon and an adjacent divider. Blockout, Artwork and Sprites share the same horizontal padding. The first divider has equal gaps between the Sprites tab and the visible border of Select in Blockout, Move in Artwork, or Cancel preview in Sprites. The X button stays in place and enables when a sprite preview is staged. Before placement, its tooltip prompts the user to place a sprite preview first. Touch devices use 44 px wide tool targets. [Toolbar layout checks](../tests/e2e/scene-navigation.spec.mjs)
 
 Blockout and Artwork keep their selection actions in place across tool changes. Copy, Cut, Duplicate and Clear require painted cells in the current selection. Paste requires a matching clipboard and an editable target. Hovering or focusing a disabled selection action explains how to enable it. In Artwork, Move, Brush, Eraser and the brush shapes explain when the active layer needs to be shown or unlocked. The eyedropper prompts the user to show a layer when all layers are hidden, and can sample a visible locked layer. Blockout offers Select for a single painted cell and Marquee for painted cells fully enclosed by a free-drag rectangle. Both move a selection in one undo step. Marquee selections leave empty gaps untouched. Contiguous fill keeps its shape when the palette changes. Escape clears a selection that limits the fill. [Selection action checks](../tests/e2e/scene-authoring.spec.mjs)
 
@@ -54,7 +56,7 @@ Escape clears the editable selection from the canvas and toolbar in both paintin
 
 ## R8 World Map options
 
-The [R8 GitHub milestone](https://github.com/cliffom/cartquilt/milestone/2) tracks the World settings below. The [shared settings contract](https://github.com/cliffom/cartquilt/issues/78) defines persistence and profile inheritance. The Scene inspector shows the effective settings and where they come from. [Proposed ownership decision](decisions/README.md#world-defaults-and-scene-overrides)
+The [R8 GitHub milestone](https://github.com/cliffom/cartquilt/milestone/2) tracks the World settings below. The [shared settings contract](https://github.com/cliffom/cartquilt/issues/78) defines persistence and profile inheritance. The proposed Scene inspector would show the effective settings and where they come from. [Proposed ownership decision](decisions/README.md#world-defaults-and-scene-overrides)
 
 | Option | Authored in World | Scene or connection control | Issues |
 | --- | --- | --- | --- |
@@ -228,7 +230,7 @@ The first published preview passed the desktop tests and Gatekeeper assessment o
 | --- | --- | --- | --- | --- | --- |
 | `v0.1.0-preview.2` | [Apple silicon ZIP](https://github.com/cliffom/cartquilt/releases/download/v0.1.0-preview.2/Cartquilt-v0.1.0-preview.2-macos-arm64.zip) | MacBook Pro (M1 Max) | 27.2.1 | Passed | Passed. The Willow Bank edit persisted after quitting Cartquilt and reopening Threadvale from Recents. |
 
-The macOS release regression builds both a preview and the configured final app, checks their bundle versions and signatures, and exercises the GitHub publication flags. The v0.3.0 final uses build 8, following build 7 for v0.2.1. [Release regression](../tests/macos-release.sh) · [Release procedure](macos-preview.md)
+The macOS release regression builds both a preview and the configured final app, checks their bundle versions and signatures, and exercises the GitHub publication flags. The v0.3.0 release workflow signed and notarized build 8, verified the extracted app with Gatekeeper, and published the Apple silicon ZIP. [Published release](https://github.com/cliffom/cartquilt/releases/tag/v0.3.0) · [Release run](https://github.com/cliffom/cartquilt/actions/runs/47439853472) · [Release regression](../tests/macos-release.sh) · [Release procedure](macos-preview.md)
 
 ## Release acceptance
 

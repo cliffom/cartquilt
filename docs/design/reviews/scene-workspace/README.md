@@ -1,5 +1,7 @@
 # Scene workspace design review
 
+The pre-R8 audit records the December 4 baseline, the Scene tools delivered in v0.3.0, and the remaining playtest and usability questions. [Audit and release outcomes](pre-r8-audit.md#outcome-in-v030)
+
 Both versions use the checked-in Lockkeeper’s Crossing project, opened in Chromium through the production Go service. Each comparison starts in Sluice Walk with **Fit scene**, the Blockout brush selected, and an untouched copy of the project. The baseline is main at `b65d7b7`.
 
 | Viewport | Before | Proposed |
