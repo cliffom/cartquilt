@@ -366,6 +366,8 @@ export function SceneDesk({
       if (layer.hidden) return "Show the active layer.";
       return "Unlock the active layer.";
     }
+    if (command === "selection")
+      return selectedArea ? undefined : "Use Move to select an area first.";
     if (command === "paste") {
       const kind = target === "blockout" ? "terrain" : "artwork";
       if (!workspace.clipboard) return `Copy or cut ${kind} cells first.`;
@@ -1178,20 +1180,27 @@ export function SceneDesk({
             </fieldset>
             <span className="scene-tool-divider" aria-hidden="true" />
             <fieldset className="scene-paint-tools" aria-label="Area tool">
-              {areaTools.map((tool) => (
-                <TooltipButton
-                  key={tool.id}
-                  label={tool.name}
-                  tooltip={"shortcut" in tool ? `${tool.name} (${tool.shortcut})` : tool.name}
-                  aria-pressed={
-                    !!brush && (target !== "blockout" || !override) && !hand && shape === tool.id
-                  }
-                  disabled={saving || !writable || (tool.id === "selection" && !selectedArea)}
-                  {...buttonAction(() => chooseShape(tool.id))}
-                >
-                  <tool.Icon size={16} aria-hidden="true" />
-                </TooltipButton>
-              ))}
+              {areaTools.map((tool) => {
+                const reason =
+                  tool.id === "selection" ? selectionDisabledReason(tool.id) : undefined;
+                const tooltip = "shortcut" in tool ? `${tool.name} (${tool.shortcut})` : tool.name;
+                return (
+                  <TooltipButton
+                    key={tool.id}
+                    label={tool.name}
+                    tooltip={reason ? `${tool.name} · ${reason}` : tooltip}
+                    aria-description={reason}
+                    aria-disabled={reason ? true : undefined}
+                    aria-pressed={
+                      !!brush && (target !== "blockout" || !override) && !hand && shape === tool.id
+                    }
+                    disabled={tool.id !== "selection" && (saving || !writable)}
+                    {...(!reason && buttonAction(() => chooseShape(tool.id)))}
+                  >
+                    <tool.Icon size={16} aria-hidden="true" />
+                  </TooltipButton>
+                );
+              })}
             </fieldset>
             <span className="scene-tool-divider" aria-hidden="true" />
             <fieldset

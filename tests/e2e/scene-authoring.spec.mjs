@@ -32,6 +32,13 @@ test("enables Copy, Cut, Duplicate, and Clear only for paint on the selected tar
   };
   await button("Open scene").click();
   const commands = page.getByRole("group", { name: "Selection actions" });
+  const fillSelection = button("Fill selection");
+  const areaTools = page.getByRole("group", { name: "Area tool" });
+  const fillHint = "Use Move to select an area first.";
+  const fillTooltip = areaTools.getByRole("tooltip", {
+    name: `Fill selection · ${fillHint}`,
+    exact: true,
+  });
   const expectDisabledHint = async (name, reason) => {
     const action = commands.getByRole("button", { name, exact: true });
     await expect(action).toBeDisabled();
@@ -42,6 +49,16 @@ test("enables Copy, Cut, Duplicate, and Clear only for paint on the selected tar
     });
   };
   await expect(commands).toBeVisible();
+  await expect(fillSelection).toBeDisabled();
+  await expect(fillSelection).toHaveAccessibleDescription(fillHint);
+  await fillSelection.hover();
+  await expect(fillTooltip).toBeInViewport({ ratio: 1 });
+  await page.mouse.move(0, 0);
+  await button("Contiguous fill").press("Tab");
+  await expect(fillSelection).toBeFocused();
+  await expect(fillTooltip).toBeVisible();
+  await fillSelection.press("Enter");
+  await expect(button("Freehand")).toHaveAttribute("aria-pressed", "true");
   const commandBounds = await commands.boundingBox();
   await expectPaintActions(false);
   await expect(button("Paste")).toBeDisabled();
@@ -58,6 +75,11 @@ test("enables Copy, Cut, Duplicate, and Clear only for paint on the selected tar
   await button("Move").click();
   expect(await commands.boundingBox()).toEqual(commandBounds);
   await select(1, 1, 2, 2);
+  await expect(fillSelection).toBeEnabled();
+  await fillSelection.hover();
+  await expect(
+    areaTools.getByRole("tooltip", { name: "Fill selection", exact: true }),
+  ).toBeVisible();
   await expectPaintActions(false);
   await expectDisabledHint("Clear", "Select an area that contains painted cells.");
   const canvas = page.getByLabel("Blockout canvas", { exact: true });
@@ -104,12 +126,14 @@ test("enables Copy, Cut, Duplicate, and Clear only for paint on the selected tar
   expect(await commands.boundingBox()).toEqual(commandBounds);
   await expect(button("Paste")).toBeEnabled();
   await button("Artwork").click();
+  await expect(fillSelection).toHaveAccessibleDescription(fillHint);
   expect(await commands.boundingBox()).toEqual(commandBounds);
   await expectDisabledHint("Paste", "The clipboard contains terrain. Copy or cut artwork cells.");
   await expectPaintActions(false);
   await selectArtworkLayer(page, "detail");
   await button("Move").click();
   await select(1, 1, 2, 2);
+  await expect(fillSelection).toBeEnabled();
   await expectPaintActions(false);
   await selectArtworkLayer(page, "ground");
   await button("Move").click();
