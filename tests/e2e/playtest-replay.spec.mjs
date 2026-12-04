@@ -360,6 +360,7 @@ test("gameplay keys leave the modal scroll position alone during replay", async 
   await page.setViewportSize({ width: 1024, height: 510 });
   await openWorld(page, workspace, undefined, "forest-path");
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Forest Entryway", exact: true })).toBeFocused();
   await sceneCommands(page).getByRole("button", { name: "Play", exact: true }).press("Enter");
   const dialog = page.getByRole("dialog", { name: "Playtest Forest Entryway" });
   const timer = dialog.getByRole("timer", { name: "Elapsed playtest time" });
@@ -438,6 +439,7 @@ for (const [width, height] of [
     await page.setViewportSize({ width, height });
     await openWorld(page, workspace, undefined, "forest-path");
     await page.getByRole("button", { name: "Open scene", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Forest Entryway", exact: true })).toBeFocused();
     const play = sceneCommands(page).getByRole("button", { name: "Play", exact: true });
     await play.press("Enter");
     const dialog = page.getByRole("dialog", { name: "Playtest Forest Entryway" });
