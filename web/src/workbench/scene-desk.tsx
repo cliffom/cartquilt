@@ -857,9 +857,7 @@ export function SceneDesk({
     if (hand) return "";
     if (activePattern)
       return `${pasting ? "Paste" : "Pattern"} · ${activePattern.width} × ${activePattern.height}`;
-    if (target === "blockout" || moving || sampling) return "";
-    if (target === "sprites") return sprite && `Preview · ${sprite.name}`;
-    if (!layer) return "";
+    if (target !== "tileLayers" || moving || sampling || !layer) return "";
     if (!editableLayer) return layer.locked ? "Layer locked" : "Layer hidden";
     return artworkTool === "paint" && !tile ? "Choose a tile" : "";
   }
@@ -1203,18 +1201,11 @@ export function SceneDesk({
             )}
           </>
         ) : (
-          <>
-            {canvasAction && (
-              <span className="scene-sprite-action" title={canvasAction}>
-                {canvasAction}
-              </span>
-            )}
-            {spritePreview && (
-              <button type="button" disabled={saving} onClick={cancelPlacement}>
-                Cancel preview
-              </button>
-            )}
-          </>
+          spritePreview && (
+            <button type="button" disabled={saving} onClick={cancelPlacement}>
+              Cancel preview
+            </button>
+          )
         )}
       </div>
       <div className="scene-editor">

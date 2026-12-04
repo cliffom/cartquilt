@@ -172,7 +172,6 @@
   border-color: var(--editor-edge);
 }
 .scene-options { grid-column: 1 / -1; border-bottom: 1px solid var(--editor-edge); }
-.scene-sprite-action { min-width: 0; color: var(--editor-leaf); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .scene-desk select {
   min-inline-size: 0;
   max-inline-size: 100%;

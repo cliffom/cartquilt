@@ -374,7 +374,8 @@ test.describe("landscape tablet scene editing", () => {
     await courier.tap();
     await expect(courier).toHaveAttribute("aria-pressed", "true");
     await expect(courier.locator("img")).toHaveCSS("image-rendering", "pixelated");
-    await expect(page.locator(".scene-options")).toContainText("Preview · Courier");
+    const toolbar = page.locator(".scene-options");
+    await expect(toolbar).not.toContainText("Courier");
     const hover = await tilePoint(page, 5, 4);
     await page.mouse.move(hover.x, hover.y);
     await expect(coordinates).toHaveText("Tile 5, 4");
@@ -406,6 +407,8 @@ test.describe("landscape tablet scene editing", () => {
       12,
     );
     await expect(page.getByText("Sprite preview at (56, 48) px")).toBeVisible();
+    await expect(toolbar).not.toContainText("Courier");
+    await expect(toolbar.getByRole("button", { name: "Cancel preview" })).toBeVisible();
     const initialPreview = await preview.boundingBox();
     const stagedAnchor = await anchor.boundingBox();
     const otherTile = await tilePoint(page, 10, 6);
