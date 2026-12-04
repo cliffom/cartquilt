@@ -1,6 +1,6 @@
 # Cartquilt in Codex
 
-Cartquilt can create local projects and scenes, inspect saved rooms, and preview and save blockouts and one-way connections. [Current roadmap](../ROADMAP.md) · [Historical POC milestones](archive/ROADMAP-poc.md)
+Cartquilt can create local projects and scenes, inspect saved rooms, and preview and save blockouts and one-way connections. [Current roadmap](ROADMAP.md) · [Historical POC milestones](archive/ROADMAP-poc.md)
 
 ## Create a project
 
