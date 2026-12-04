@@ -1284,8 +1284,10 @@ export function SceneDesk({
               point={point}
               disabled={saving}
               editObject={editObject}
-              editMarker={(id) => setMarker({ id, point })}
-              addMarker={target === "blockout" ? undefined : () => setMarker({ point })}
+              editMarker={(id, location) => setMarker({ id, point: location })}
+              addMarker={
+                target === "blockout" ? undefined : (location) => setMarker({ point: location })
+              }
             />
           )}
           stamp={

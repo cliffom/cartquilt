@@ -240,7 +240,6 @@
 }
 .cell-readout { font-size: 12px; line-height: 1.45; }
 .cell-readout .scene-exit-inspection:not(:empty) { display: block; margin-top: 4px; }
-.cell-info-hint { margin: 0; color: var(--editor-muted); font-size: 12px; }
 .cell-contents, .cell-readout-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 4px 8px; font-size: 12px; line-height: 1.45; }
 .cell-readout-row + .cell-readout-row { margin-block-start: 4px; }
 .cell-contents { margin: 4px 0 0; }

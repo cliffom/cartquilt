@@ -30,6 +30,8 @@ The native macOS development window supports Vite updates and Air rebuilds. On m
 
 ## Pre-R8 Scene editing tools and correctness
 
+Cell info keeps its rows in place and shows a hyphen for each value until a tile is inspected. Browser tests cover hovering and leaving the canvas in all three tabs at 1024 and 1200 px, and returning to a keyboard-selected tile after hovering elsewhere. [Inspector checks](../tests/e2e/blockout-editing.spec.mjs) · [Keyboard and pointer checks](../tests/e2e/scene-touch-editing.spec.mjs)
+
 The scene header reports save progress across Blockout, Artwork, and Sprites. Saving one tab leaves the header on Draft when another tab has pending edits. Browser tests cover that transition in both painting tabs and verify that an interrupted save still reports an unconfirmed outcome. [Mixed draft checks](../tests/e2e/scene-collision.spec.mjs) · [Save recovery checks](../tests/e2e/blockout-saving.spec.mjs)
 
 On disposable copies of Threadvale, the production Go service and Chromium exercised a six-tile doorway across Willow Bank and Loom Yard. The author imported two sheets, selected a 2 × 3 brush by keyboard, placed it by touch, sampled the upper artwork with the ground layer locked, and pasted the motif in the other room. Reopening preserved tile and actor IDs, the ground layer lock and the saved scene type. Saving the type from Artwork retained the terrain and artwork drafts. A competing blockout save retained all three tab drafts.

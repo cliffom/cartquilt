@@ -105,7 +105,7 @@ export function SceneViewport({
     commit: (point: Point) => void;
   };
   cancelStamp: () => void;
-  cellActions: (cell: Point) => ReactNode;
+  cellActions: (cell: Point | undefined) => ReactNode;
   rememberedCell?: number;
   rememberCell: (cell: number) => void;
   tileMove?: {
@@ -516,11 +516,7 @@ export function SceneViewport({
   const readout = (
     <div className="cell-readout">
       <span className="cell-readout-row scene-coordinates">
-        {inspected && (
-          <>
-            <span>Tile</span> <span>{tilePosition}</span>
-          </>
-        )}
+        <span>Tile</span> <span>{tilePosition || "-"}</span>
       </span>
       {area && (
         <output className="cell-readout-row" aria-label="Selection">
@@ -880,32 +876,28 @@ export function SceneViewport({
             <h3>Cell info</h3>
             {readout}
             {stampError && <small>{stampError}</small>}
-            {inspected ? (
-              <CellContents
-                scene={preview}
-                cell={inspected}
-                previewTerrain={
-                  previewBrush?.target === "blockout" ? previewBrush.terrain : undefined
-                }
-                previewArtwork={previewBrush?.target === "tileLayers" ? previewBrush : undefined}
-                collision={
-                  inspectCollision
-                    ? {
-                        state: isLandingOnly(blocker)
-                          ? "Landing only"
-                          : blocker?.blocked
-                            ? "Blocked"
-                            : "Open",
-                        detail: collisionTitle,
-                        override: blocker?.override,
-                      }
-                    : undefined
-                }
-              />
-            ) : (
-              <p className="cell-info-hint">No tile selected.</p>
-            )}
-            {inspected && cellActions(inspected)}
+            <CellContents
+              scene={preview}
+              cell={inspected}
+              previewTerrain={
+                previewBrush?.target === "blockout" ? previewBrush.terrain : undefined
+              }
+              previewArtwork={previewBrush?.target === "tileLayers" ? previewBrush : undefined}
+              collision={
+                inspectCollision
+                  ? {
+                      state: isLandingOnly(blocker)
+                        ? "Landing only"
+                        : blocker?.blocked
+                          ? "Blocked"
+                          : "Open",
+                      detail: collisionTitle,
+                      override: blocker?.override,
+                    }
+                  : undefined
+              }
+            />
+            {cellActions(inspected)}
           </>,
           cellInfoHost,
         )}

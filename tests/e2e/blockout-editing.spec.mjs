@@ -581,7 +581,10 @@ test("cancels a queued save when the active stroke exceeds the region cap", asyn
   ).toEqual([...terrain, { kind: "water", x: 0, y: 64, width: 1, height: 1 }]);
 });
 
-test("uses the same spacing above Cell info across scene tabs", async ({ page, workspace }) => {
+test("keeps Cell info in place when inspecting or leaving a tile across scene tabs", async ({
+  page,
+  workspace,
+}) => {
   await openWorld(page, workspace, ({ scenes: [scene] }) => {
     scene.tileLayers = [];
     scene.actors = [];
@@ -592,6 +595,18 @@ test("uses the same spacing above Cell info across scene tabs", async ({ page, w
     await page.setViewportSize({ width, height: 800 });
     for (const tab of ["Blockout", "Artwork", "Sprites"]) {
       await page.getByRole("button", { name: tab, exact: true }).click();
+      await expect(info.locator(".scene-coordinates")).toHaveText("Tile -");
+      await expect(info.locator("dd")).toHaveText(["-", "-", "-"]);
+      if (tab === "Artwork")
+        await expect(page.getByRole("group", { name: "Tile palette" })).toBeVisible();
+      if (tab === "Sprites")
+        await expect(page.getByText("Loading sprites…", { exact: true })).toBeHidden();
+      const emptyBounds = await info.boundingBox();
+      const tile = await tilePoint(page, 0, 0);
+      await page.mouse.move(tile.x, tile.y);
+      await expect(info.locator(".scene-coordinates")).toHaveText("Tile 0, 0");
+      await expect(info.locator("dd")).toHaveText(["Unpainted", "Open", "None"]);
+      expect(await info.boundingBox()).toEqual(emptyBounds);
       const spacing = await info.evaluate((section) => {
         const sections = Array.from(
           section.parentElement.querySelectorAll(":scope > section.scene-inspector-section"),
@@ -605,6 +620,9 @@ test("uses the same spacing above Cell info across scene tabs", async ({ page, w
         };
       });
       expect(spacing.gap, `${tab} at ${width}px`).toBeCloseTo(spacing.inset);
+      await page.mouse.move(1, 1);
+      await expect(info.locator(".scene-coordinates")).toHaveText("Tile -");
+      await expect(info.locator("dd")).toHaveText(["-", "-", "-"]);
     }
   }
 });

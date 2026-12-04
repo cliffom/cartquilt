@@ -334,7 +334,7 @@ for (const [width, height] of [
     await expect(
       footer.getByRole("button", { name: "Collision overlay", exact: true }),
     ).toBeVisible();
-    await expect(sceneInspector.locator(".scene-coordinates")).toBeEmpty();
+    await expect(sceneInspector.locator(".scene-coordinates")).toHaveText("Tile -");
     if (width === 1280) {
       const room = await stage.locator(".blockout-plane").boundingBox();
       expect(room.x).toBeGreaterThanOrEqual(stageBounds.x);

@@ -132,11 +132,11 @@ test.describe("landscape tablet scene editing", () => {
     const hover = [231, 251, 255, 255];
     const baseline = await snapshot(page);
 
-    await expect(coordinates).toBeEmpty();
+    await expect(coordinates).toHaveText("Tile -");
     expect(await tileEdge(blockout, 0, 0)).not.toEqual(cursor);
     await blockout.focus();
     await blockout.press("Tab");
-    await expect(coordinates).toBeEmpty();
+    await expect(coordinates).toHaveText("Tile -");
     await expect(page.locator(".scene-viewbar :focus-visible")).toBeVisible();
     await page.keyboard.press("Shift+Tab");
     await expect(blockout).toBeFocused();
@@ -166,7 +166,7 @@ test.describe("landscape tablet scene editing", () => {
     await expect(saveBlockout).toBeDisabled();
 
     await page.getByRole("button", { name: "Artwork", exact: true }).click();
-    await expect(coordinates).toBeEmpty();
+    await expect(coordinates).toHaveText("Tile -");
     expect(await tileEdge(artwork, 0, 0)).not.toEqual(cursor);
     await page.mouse.click(otherTile.x, otherTile.y);
     await expect(artwork).toBeFocused();

@@ -13,19 +13,13 @@ import {
 import type { TerrainBrush } from "../blockout-paint.js";
 import { pixelsPerTile } from "../project-constants.js";
 
-export function CellContents({
-  scene,
-  cell,
-  previewTerrain,
-  previewArtwork,
-  collision,
-}: {
-  scene: Scene;
-  cell: Point;
-  previewTerrain?: TerrainBrush;
-  previewArtwork?: { layerId: string; tile: string | undefined };
-  collision?: { state: string; detail: string; override?: CollisionOverrideKind };
-}) {
+type ArtworkPreview = { layerId: string; tile: string | undefined };
+
+function cellEntries(
+  scene: Scene,
+  cell: Point,
+  previewArtwork?: ArtworkPreview,
+): [string, string[]][] {
   const { x, y } = cell;
   const covers = (area: TileArea) => containsTile(area, x, y);
   const pixelArea = {
@@ -35,8 +29,7 @@ export function CellContents({
     height: pixelsPerTile,
   };
   const { blockout } = scene;
-  const terrain = previewTerrain ?? blockout.terrain.find(covers)?.kind;
-  const entries: [string, string[]][] = [
+  return [
     [
       "Actors",
       scene.actors.filter((actor) => areasOverlap(pixelArea, actor)).map((actor) => actor.name),
@@ -62,20 +55,42 @@ export function CellContents({
       }),
     ],
   ];
+}
+
+export function CellContents({
+  scene,
+  cell,
+  previewTerrain,
+  previewArtwork,
+  collision,
+}: {
+  scene: Scene;
+  cell: Point | undefined;
+  previewTerrain?: TerrainBrush;
+  previewArtwork?: ArtworkPreview;
+  collision?: { state: string; detail: string; override?: CollisionOverrideKind };
+}) {
+  const terrain =
+    cell &&
+    (previewTerrain ??
+      scene.blockout.terrain.find((area) => containsTile(area, cell.x, cell.y))?.kind);
+  const entries = cell ? cellEntries(scene, cell, previewArtwork) : [];
   return (
     <dl className="cell-contents">
       <dt>Terrain</dt>
-      <dd>{terrain && terrain !== "erase" ? terrainKinds[terrain] : "Unpainted"}</dd>
+      <dd>{!cell ? "-" : terrain && terrain !== "erase" ? terrainKinds[terrain] : "Unpainted"}</dd>
       {collision && (
         <>
           <dt>Collision</dt>
           <dd>
-            <output aria-label="Cell collision" title={collision.detail}>
-              {collision.state}
+            <output aria-label="Cell collision" title={collision.detail || undefined}>
+              {cell ? collision.state : "-"}
             </output>
           </dd>
           <dt>Override</dt>
-          <dd>{collision.override ? collisionOverrideKinds[collision.override] : "None"}</dd>
+          <dd>
+            {!cell ? "-" : collision.override ? collisionOverrideKinds[collision.override] : "None"}
+          </dd>
         </>
       )}
       {entries.map(
@@ -91,21 +106,7 @@ export function CellContents({
   );
 }
 
-export function CellActions({
-  scene,
-  point,
-  disabled,
-  editObject,
-  editMarker,
-  addMarker,
-}: {
-  scene: Scene;
-  point: Point;
-  disabled: boolean;
-  editObject: (kind: "artwork" | "entrance" | "exit", id: string, trigger: HTMLElement) => void;
-  editMarker: (id: string) => void;
-  addMarker?: () => void;
-}) {
+function cellEditTargets(scene: Scene, point: Point) {
   const { x, y } = point;
   const cell = {
     x: x * pixelsPerTile,
@@ -124,6 +125,25 @@ export function CellActions({
       .map((e) => ({ kind: "entrance" as const, id: e.id, name: e.name })),
   ];
   const markers = scene.blockout.elements.filter(covers);
+  return { items, markers };
+}
+
+export function CellActions({
+  scene,
+  point,
+  disabled,
+  editObject,
+  editMarker,
+  addMarker,
+}: {
+  scene: Scene;
+  point: Point | undefined;
+  disabled: boolean;
+  editObject: (kind: "artwork" | "entrance" | "exit", id: string, trigger: HTMLElement) => void;
+  editMarker: (id: string, point: Point) => void;
+  addMarker?: (point: Point) => void;
+}) {
+  const { items, markers } = point ? cellEditTargets(scene, point) : { items: [], markers: [] };
   if (!items.length && !markers.length && !addMarker) return null;
   return (
     <div className="cell-actions">
@@ -145,7 +165,7 @@ export function CellActions({
           key={item.id}
           aria-haspopup="dialog"
           disabled={disabled}
-          onClick={() => editMarker(item.id)}
+          onClick={() => point && editMarker(item.id, point)}
         >
           Edit {item.label || elementKinds[item.kind].label}
         </button>
@@ -155,8 +175,8 @@ export function CellActions({
           type="button"
           className="scene-inspector-add"
           aria-haspopup="dialog"
-          disabled={disabled}
-          onClick={addMarker}
+          disabled={disabled || !point}
+          onClick={() => point && addMarker(point)}
         >
           <Plus size={14} aria-hidden="true" /> Place marker here
         </button>
