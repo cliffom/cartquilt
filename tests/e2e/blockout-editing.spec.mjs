@@ -269,7 +269,7 @@ test("paints a Pump House wall from the named Blockout palette", async ({
   await eraser.press("Enter");
   await expect(eraser).toHaveAttribute("aria-pressed", "true");
   await expect(brush).toHaveAttribute("aria-pressed", "false");
-  await expect(action).toHaveText("Erase terrain");
+  await expect(action).toHaveCount(0);
   await brush.click();
   await expect(brush).toHaveAttribute("aria-pressed", "true");
   await expect(eraser).toHaveAttribute("aria-pressed", "false");

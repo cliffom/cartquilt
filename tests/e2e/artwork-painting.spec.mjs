@@ -341,6 +341,7 @@ test("moves selected tiles across their source and protects unrelated artwork on
   await expect.poll(readRow).toEqual(before);
   await tool.click();
   await expect(tool).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".scene-artwork-action")).toHaveCount(0);
   await stroke(page, 2, 3, 3, 3);
   await page.mouse.up();
   await expect(canvas).toHaveCSS("cursor", "grab");

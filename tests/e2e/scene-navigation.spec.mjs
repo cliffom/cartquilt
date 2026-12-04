@@ -313,7 +313,10 @@ for (const [width, height] of [
     await page.keyboard.press("Escape");
     await expect(note).toBeHidden();
     await expect(help).toBeFocused();
-    await toolbar.getByRole("button", { name: "Move", exact: true }).click();
+    const move = toolbar.getByRole("button", { name: "Move", exact: true });
+    await move.click();
+    await expect(move).toHaveAttribute("aria-pressed", "true");
+    await expect(toolbar.getByText("Select and move", { exact: true })).toHaveCount(0);
     const commands = toolbar.getByRole("group", { name: "Selection actions" });
     await expect(commands.getByRole("button")).toHaveCount(5);
     expect(await freehand.boundingBox()).toEqual(freehandBounds);

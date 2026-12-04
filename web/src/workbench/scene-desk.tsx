@@ -862,11 +862,8 @@ export function SceneDesk({
       if (target === "blockout") return "Sample authored terrain";
       return topVisible ? "Sample top visible tile" : "Sample active layer";
     }
-    if (moving) return "Select and move";
-    if (target === "blockout") {
-      if (override) return overrideLabels[override];
-      return erase ? "Erase terrain" : `Paint · ${terrainKinds[terrain]}`;
-    }
+    if (moving) return "";
+    if (target === "blockout") return override ? overrideLabels[override] : "";
     if (target === "sprites") return sprite && `Preview · ${sprite.name}`;
     if (!layer) return "";
     if (!editableLayer) return layer.locked ? "Layer locked" : "Layer hidden";
@@ -874,7 +871,6 @@ export function SceneDesk({
     return tile ? (library.get(tile)?.name ?? tile) : "Choose a tile";
   }
   const canvasAction = describeAction();
-  const paintingTerrain = !hand && brush?.target === "blockout" && brush.terrain === terrain;
   function describeKeys() {
     if (saving) return;
     if (hand) return "Drag or use the arrow keys to pan. H restores the previous tool.";
@@ -889,8 +885,10 @@ export function SceneDesk({
     if (activePattern)
       return `${canvasAction}. Use arrows to preview, Enter to place or Escape to cancel.`;
     if (!brush) return;
-    if (shape !== "freehand")
-      return `${canvasAction}. Use arrows and Enter twice to preview and apply. Escape cancels.`;
+    if (shape !== "freehand") {
+      const action = canvasAction || (erase ? "Erase terrain" : `Paint · ${terrainKinds[terrain]}`);
+      return `${action}. Use arrows and Enter twice to preview and apply. Escape cancels.`;
+    }
     if (target === "blockout" && override)
       return `Arrow keys select a tile. Enter applies ${overrideLabels[override]}.`;
     return "Arrow keys select a tile. Enter applies the brush.";
@@ -1170,7 +1168,7 @@ export function SceneDesk({
                 ))}
               </fieldset>
             </div>
-            {target === "blockout" && !paintingTerrain && (
+            {target === "blockout" && canvasAction && (
               <span className="scene-blockout-action" title={canvasAction}>
                 {canvasAction}
               </span>
