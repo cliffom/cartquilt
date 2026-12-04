@@ -337,15 +337,18 @@
 .scene-desk .scene-paint-tools button:focus-visible { outline: none; }
 .scene-paint-tools button:focus-visible svg { outline: 2px solid var(--editor-leaf); outline-offset: 2px; }
 .scene-paint-tools .control-tooltip { inset-inline: 0 auto; }
-.scene-area-toolbar {
-  margin-inline-start: auto;
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.scene-tool-groups { display: flex; flex: none; align-items: center; gap: 4px; }
+.scene-brush-shapes, .scene-selection-actions { gap: 0; }
+.scene-brush-shapes::before, .scene-selection-actions::before {
+  content: "";
+  align-self: center;
+  height: 20px;
+  margin-inline-end: 6px;
+  border-inline-start: 1px solid var(--editor-edge);
 }
-.scene-area-toolbar fieldset { gap: 0; padding-inline-start: 8px; border-inline-start: 1px solid var(--editor-edge); }
-.scene-area-toolbar .scene-paint-tools button { inline-size: 40px; }
-.scene-area-toolbar .control-tooltip { inset-inline: auto 0; }
+.scene-selection-actions { margin-inline-start: auto; }
+.scene-desk :is(.scene-brush-shapes, .scene-selection-actions) button { inline-size: 40px; }
+.scene-selection-actions .control-tooltip { inset-inline: auto 0; }
 .scene-terrain-help-trigger { anchor-name: --terrain-help; }
 .scene-terrain-help {
   position: fixed;

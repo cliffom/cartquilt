@@ -223,7 +223,8 @@ for (const [width, height] of [
   test(`authors Sluice Walk in the Scene workspace at ${width}×${height}`, async ({
     page,
     workspace,
-  }) => {
+    browserName,
+  }, testInfo) => {
     await page.setViewportSize({ width, height });
     await openWorld(page, workspace, undefined, "lockkeepers-crossing");
     const map = page.getByLabel("World map canvas");
@@ -266,6 +267,24 @@ for (const [width, height] of [
     const modeBounds = await modes.boundingBox();
     const toolbar = editor.locator(".scene-options");
     const toolbarBounds = await toolbar.boundingBox();
+    const eraser = toolbar.getByRole("button", { name: "Eraser", exact: true });
+    const freehand = toolbar.getByRole("button", { name: "Freehand", exact: true });
+    // Option+Tab includes buttons in macOS WebKit’s default keyboard navigation.
+    const tabKey = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+    await eraser.press(tabKey);
+    await expect(freehand).toBeFocused();
+    const eraserBounds = await eraser.boundingBox();
+    const freehandBounds = await freehand.boundingBox();
+    const gap = freehandBounds.x - (eraserBounds.x + eraserBounds.width);
+    expect(gap).toBeGreaterThan(0);
+    expect(gap).toBeLessThan(20);
+    expect(freehandBounds.y).toBe(eraserBounds.y);
+    const shapes = await toolbar.getByRole("group", { name: "Area tool" }).boundingBox();
+    const status = await toolbar.locator(".scene-blockout-action").boundingBox();
+    expect(status.x).toBeGreaterThanOrEqual(shapes.x + shapes.width);
+    expect(status.y + status.height).toBeLessThanOrEqual(shapes.y + shapes.height);
+    await fit.focus();
+    await toolbar.screenshot({ path: testInfo.outputPath("scene-tools.png") });
     const editorBounds = await editor.boundingBox();
     const stageBounds = await stage.boundingBox();
     const sceneInspector = editor.getByRole("complementary", { name: "Scene inspector" });
@@ -297,6 +316,7 @@ for (const [width, height] of [
     await toolbar.getByRole("button", { name: "Move", exact: true }).click();
     const commands = toolbar.getByRole("group", { name: "Selection actions" });
     await expect(commands.getByRole("button")).toHaveCount(5);
+    expect(await freehand.boundingBox()).toEqual(freehandBounds);
     await expect(commands.getByRole("button", { name: "Clear" })).toBeInViewport({ ratio: 1 });
     expect(await terrainHeading.boundingBox()).toEqual(terrainBounds);
     expect(await stage.boundingBox()).toEqual(stageBounds);
@@ -332,8 +352,8 @@ for (const [width, height] of [
       ).toBeLessThanOrEqual(1);
     }
     await canvas.focus();
-    await canvas.press("Shift+Tab");
-    await page.keyboard.press("Tab");
+    await canvas.press(`Shift+${tabKey}`);
+    await page.keyboard.press(tabKey);
     await expect(canvas).toBeFocused();
     expect(await canvas.evaluate((node) => getComputedStyle(node).outlineStyle)).toBe("solid");
     const overlay = page.getByRole("button", { name: "Collision overlay", exact: true });

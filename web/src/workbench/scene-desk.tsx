@@ -99,11 +99,11 @@ const sceneReferences = [
   { mode: "sprites", key: "actors", label: "Actors" },
 ] as const;
 
-const artworkTools = [
+const canvasTools = [
+  { id: "move", name: "Move", shortcut: "V", Icon: Move },
+  { id: "sample", name: "Eyedropper", shortcut: "I", Icon: Pipette },
   { id: "paint", name: "Brush", shortcut: "B", Icon: Paintbrush },
   { id: "erase", name: "Eraser", shortcut: "E", Icon: Eraser },
-  { id: "sample", name: "Eyedropper", shortcut: "I", Icon: Pipette },
-  { id: "move", name: "Move", shortcut: "V", Icon: Move },
 ] as const;
 
 const areaTools = [
@@ -1127,72 +1127,82 @@ export function SceneDesk({
             </button>
           ))}
         </fieldset>
-        {target === "blockout" ? (
+        {target !== "sprites" ? (
           <>
-            <fieldset className="scene-paint-tools" aria-label="Canvas tools">
-              <TooltipButton
-                label="Brush"
-                tooltip="Brush (B)"
-                aria-pressed={!override && terrainTool === "paint"}
-                disabled={saving}
-                {...buttonAction(() => chooseTerrainBrush(false))}
+            <div className="scene-tool-groups">
+              <fieldset className="scene-paint-tools" aria-label="Canvas tools">
+                {canvasTools.map(({ id, name, shortcut, Icon }) => (
+                  <TooltipButton
+                    key={id}
+                    label={name}
+                    tooltip={`${name} (${shortcut})`}
+                    aria-pressed={activeTool === id && (target !== "blockout" || !override)}
+                    disabled={
+                      saving ||
+                      (target === "tileLayers" &&
+                        (id === "sample" ? !layers.some((l) => !l.hidden) : !editableLayer))
+                    }
+                    {...buttonAction(() => {
+                      if (target === "blockout" && (id === "paint" || id === "erase"))
+                        chooseTerrainBrush(id === "erase");
+                      else chooseArtworkTool(id);
+                    })}
+                  >
+                    <Icon size={16} aria-hidden="true" />
+                  </TooltipButton>
+                ))}
+              </fieldset>
+              <fieldset className="scene-paint-tools scene-brush-shapes" aria-label="Area tool">
+                {areaTools.map((tool) => (
+                  <TooltipButton
+                    key={tool.id}
+                    label={tool.name}
+                    tooltip={"shortcut" in tool ? `${tool.name} (${tool.shortcut})` : tool.name}
+                    aria-pressed={
+                      !!brush && (target !== "blockout" || !override) && !hand && shape === tool.id
+                    }
+                    disabled={saving || !writable || (tool.id === "selection" && !selectedArea)}
+                    {...buttonAction(() => chooseShape(tool.id))}
+                  >
+                    <tool.Icon size={16} aria-hidden="true" />
+                  </TooltipButton>
+                ))}
+              </fieldset>
+            </div>
+            {target === "blockout" ? (
+              <span className="scene-blockout-action" title={canvasAction}>
+                {canvasAction}
+              </span>
+            ) : (
+              canvasAction && (
+                <div className="scene-artwork-action">
+                  {artworkTool === "paint" && editableLayer && tile && (
+                    <img className="scene-tile-swatch" src={artworkImage("tile", tile)} alt="" />
+                  )}
+                  <span title={layer?.name}>
+                    {canvasAction}
+                    {editableLayer && ` · ${editableLayer.name}`}
+                  </span>
+                </div>
+              )
+            )}
+            {(moving || pasting) && (
+              <fieldset
+                className="scene-paint-tools scene-selection-actions"
+                aria-label="Selection actions"
               >
-                <Paintbrush size={16} aria-hidden="true" />
-              </TooltipButton>
-              <TooltipButton
-                label="Eraser"
-                tooltip="Eraser (E)"
-                aria-pressed={!override && terrainTool === "erase"}
-                disabled={saving}
-                {...buttonAction(() => chooseTerrainBrush(true))}
-              >
-                <Eraser size={16} aria-hidden="true" />
-              </TooltipButton>
-              {artworkTools.slice(2).map(({ id, name, shortcut, Icon }) => (
-                <TooltipButton
-                  key={id}
-                  label={name}
-                  tooltip={`${name} (${shortcut})`}
-                  aria-pressed={terrainTool === id}
-                  disabled={saving}
-                  {...buttonAction(() => chooseArtworkTool(id))}
-                >
-                  <Icon size={16} />
-                </TooltipButton>
-              ))}
-            </fieldset>
-            <span className="scene-blockout-action" title={canvasAction}>
-              {canvasAction}
-            </span>
-          </>
-        ) : target === "tileLayers" ? (
-          <>
-            <fieldset className="scene-paint-tools" aria-label="Canvas tools">
-              {artworkTools.map(({ id, name, shortcut, Icon }) => (
-                <TooltipButton
-                  key={id}
-                  label={name}
-                  tooltip={`${name} (${shortcut})`}
-                  aria-pressed={artworkTool === id}
-                  disabled={
-                    saving || (id === "sample" ? !layers.some((l) => !l.hidden) : !editableLayer)
-                  }
-                  {...buttonAction(() => chooseArtworkTool(id))}
-                >
-                  <Icon size={16} aria-hidden="true" />
-                </TooltipButton>
-              ))}
-            </fieldset>
-            {canvasAction && (
-              <div className="scene-artwork-action">
-                {artworkTool === "paint" && editableLayer && tile && (
-                  <img className="scene-tile-swatch" src={artworkImage("tile", tile)} alt="" />
-                )}
-                <span title={layer?.name}>
-                  {canvasAction}
-                  {editableLayer && ` · ${editableLayer.name}`}
-                </span>
-              </div>
+                {selectionActions.map(({ id, name, shortcut, Icon }) => (
+                  <TooltipButton
+                    key={id}
+                    label={name}
+                    tooltip={`${name} (${shortcut})`}
+                    disabled={saving || !selectionCommandAvailable(id)}
+                    onClick={() => selectionCommand(id)}
+                  >
+                    <Icon size={16} aria-hidden="true" />
+                  </TooltipButton>
+                ))}
+              </fieldset>
             )}
           </>
         ) : (
@@ -1208,41 +1218,6 @@ export function SceneDesk({
               </button>
             )}
           </>
-        )}
-        {target !== "sprites" && (
-          <div className="scene-area-toolbar">
-            {(moving || pasting) && (
-              <fieldset className="scene-paint-tools" aria-label="Selection actions">
-                {selectionActions.map(({ id, name, shortcut, Icon }) => (
-                  <TooltipButton
-                    key={id}
-                    label={name}
-                    tooltip={`${name} (${shortcut})`}
-                    disabled={saving || !selectionCommandAvailable(id)}
-                    onClick={() => selectionCommand(id)}
-                  >
-                    <Icon size={16} aria-hidden="true" />
-                  </TooltipButton>
-                ))}
-              </fieldset>
-            )}
-            <fieldset className="scene-paint-tools" aria-label="Area tool">
-              {areaTools.map((tool) => (
-                <TooltipButton
-                  key={tool.id}
-                  label={tool.name}
-                  tooltip={"shortcut" in tool ? `${tool.name} (${tool.shortcut})` : tool.name}
-                  aria-pressed={
-                    !!brush && (target !== "blockout" || !override) && !hand && shape === tool.id
-                  }
-                  disabled={saving || !writable || (tool.id === "selection" && !selectedArea)}
-                  {...buttonAction(() => chooseShape(tool.id))}
-                >
-                  <tool.Icon size={16} aria-hidden="true" />
-                </TooltipButton>
-              ))}
-            </fieldset>
-          </div>
         )}
       </div>
       <div className="scene-editor">
