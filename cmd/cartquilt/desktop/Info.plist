@@ -6,8 +6,8 @@
   <key>CFBundleExecutable</key><string>Cartquilt</string>
   <key>CFBundleName</key><string>Cartquilt</string>
   <key>CFBundleIdentifier</key><string>io.github.cliffom.cartquilt</string>
-  <key>CFBundleShortVersionString</key><string>0.2.1</string>
-  <key>CFBundleVersion</key><string>7</string>
+  <key>CFBundleShortVersionString</key><string>0.3.0</string>
+  <key>CFBundleVersion</key><string>8</string>
   <key>CFBundleIconFile</key><string>Cartquilt.icns</string>
   <key>NSHighResolutionCapable</key><true/>
 </dict>

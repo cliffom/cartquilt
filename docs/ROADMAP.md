@@ -228,7 +228,7 @@ The first published preview passed the desktop tests and Gatekeeper assessment o
 | --- | --- | --- | --- | --- | --- |
 | `v0.1.0-preview.2` | [Apple silicon ZIP](https://github.com/cliffom/cartquilt/releases/download/v0.1.0-preview.2/Cartquilt-v0.1.0-preview.2-macos-arm64.zip) | MacBook Pro (M1 Max) | 27.2.1 | Passed | Passed. The Willow Bank edit persisted after quitting Cartquilt and reopening Threadvale from Recents. |
 
-The macOS release regression builds both a preview and the configured final app, checks their bundle versions and signatures, and exercises the GitHub publication flags. The v0.2.1 final uses build 7, following build 6 for v0.2.0. [Release regression](../tests/macos-release.sh) · [Release procedure](macos-preview.md)
+The macOS release regression builds both a preview and the configured final app, checks their bundle versions and signatures, and exercises the GitHub publication flags. The v0.3.0 final uses build 8, following build 7 for v0.2.1. [Release regression](../tests/macos-release.sh) · [Release procedure](macos-preview.md)
 
 ## Release acceptance
 
