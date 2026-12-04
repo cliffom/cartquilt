@@ -69,13 +69,18 @@ test("restores shareable project, scene, and tab URLs with the Go service", asyn
   await expect(page).toHaveURL(spritesURL);
   await page.reload();
   await expect(title(sluice.name)).toBeVisible();
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+  await expect(title(sluice.name)).not.toBeFocused();
   await expect(tab("Sprites")).toHaveAttribute("aria-pressed", "true");
 
   const freshContext = await browser.newContext();
   try {
     const fresh = await freshContext.newPage();
     expect((await fresh.goto(spritesURL)).ok()).toBe(true);
-    await expect(sceneCommands(fresh).getByRole("heading", { name: sluice.name })).toBeVisible();
+    const freshHeading = sceneCommands(fresh).getByRole("heading", { name: sluice.name });
+    await expect(freshHeading).toBeVisible();
+    await fresh.evaluate(() => new Promise(requestAnimationFrame));
+    await expect(freshHeading).not.toBeFocused();
     await expect(fresh.getByRole("button", { name: "Sprites", exact: true })).toHaveAttribute(
       "aria-pressed",
       "true",

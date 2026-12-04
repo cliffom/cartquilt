@@ -3,19 +3,32 @@ import type { ComponentPropsWithRef } from "react";
 export function TooltipButton({
   label,
   tooltip = label,
+  disabledReason,
   children,
   ...props
 }: Omit<ComponentPropsWithRef<"button">, "type" | "aria-label"> & {
   label: string;
   tooltip?: string;
+  disabledReason?: string;
 }) {
   return (
     <span className="tooltip-control">
-      <button type="button" aria-label={label} {...props}>
+      <button
+        type="button"
+        aria-label={label}
+        {...props}
+        {...(disabledReason && {
+          "aria-disabled": true,
+          "aria-description": disabledReason,
+          onClick: undefined,
+          onPointerDown: undefined,
+          onPointerUp: undefined,
+        })}
+      >
         {children}
       </button>
       <span className="control-tooltip" role="tooltip">
-        {tooltip}
+        {disabledReason ? `${label} · ${disabledReason}` : tooltip}
       </span>
     </span>
   );

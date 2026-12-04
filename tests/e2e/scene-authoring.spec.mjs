@@ -175,6 +175,7 @@ test("enables Copy, Cut, Duplicate, and Clear only for paint on the selected tar
   ).toBeVisible();
   await button("Rectangle").press("Enter");
   await button("Hide Ground").click();
+  await expect(button("Eyedropper")).toBeEnabled();
   await expectDisabledHint("Move", "Show and unlock the active layer.", canvasTools);
   await expectDisabledHint("Rectangle", "Show and unlock the active layer.", areaTools);
   await artworkLayerMenu(page, "ground").click();

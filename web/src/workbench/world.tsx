@@ -255,7 +255,9 @@ export function WorldWorkbench() {
     if (next.desk === "scene") {
       if (deskChanged || sceneChanged) world.openScene(next.sceneId, true);
       setMode(next.mode);
-      if (deskChanged || sceneChanged) requestAnimationFrame(() => sceneHeading.current?.focus());
+      // Let the browser manage initial focus when opening a scene URL.
+      if (entry.current && (deskChanged || sceneChanged))
+        requestAnimationFrame(() => sceneHeading.current?.focus());
     } else {
       world.desk = "world";
       world.selected = next.sceneId ?? world.snapshot.project.scenes[0]?.id;

@@ -337,7 +337,6 @@ export function SceneDesk({
 
   const tileAssets = [...library.values()].filter((asset) => asset.kind === "tile");
   const spriteAssets = [...library.values()].filter((asset) => asset.kind === "sprite");
-  const sampling = target !== "sprites" && activeTool === "sample";
   const moving = target !== "sprites" && activeTool === "move" && writable && !pasting && targetId;
   const areaSelection = workspace.tileAreaSelections.get(sceneId);
 
@@ -368,6 +367,19 @@ export function SceneDesk({
     }
   }
   const editingReason = editingDisabledReason();
+  function canvasToolDisabledReason(tool: ArtworkTool): string | undefined {
+    if (tool !== "sample" || saving) return editingReason;
+    if (target === "tileLayers" && !layers.some((item) => !item.hidden))
+      return layers.length ? "Show a layer first." : "Add an artwork layer first.";
+  }
+  const sampling =
+    target !== "sprites" && activeTool === "sample" && !canvasToolDisabledReason("sample");
+  function chooseCanvasTool(tool: ArtworkTool) {
+    if (target === "sprites" || canvasToolDisabledReason(tool)) return;
+    if (target === "blockout" && (tool === "paint" || tool === "erase"))
+      chooseTerrainBrush(tool === "erase");
+    else chooseArtworkTool(tool);
+  }
   function selectionDisabledReason(command: string): string | undefined {
     if (editingReason) return editingReason;
     if (command === "paste") {
@@ -972,18 +984,8 @@ export function SceneDesk({
           if (key === "h" && !activeStroke.current) setHand(!hand);
           if (target !== "sprites" && writable && (key === "g" || key === "r"))
             chooseShape(key === "g" ? "fill" : "rectangle");
-          if (target === "blockout" && (key === "i" || key === "v"))
-            chooseArtworkTool(key === "i" ? "sample" : "move");
-          if (target === "blockout" && (key === "b" || key === "e"))
-            chooseTerrainBrush(key === "e");
-          if (target === "tileLayers" && key === "i" && layers.some((l) => !l.hidden))
-            chooseArtworkTool("sample");
-          if (target === "tileLayers" && editableLayer) {
-            if (key === "b") chooseArtworkTool("paint");
-            if (key === "e") chooseArtworkTool("erase");
-
-            if (key === "v") chooseArtworkTool("move");
-          }
+          const tool = canvasTools.find(({ shortcut }) => shortcut.toLowerCase() === key);
+          if (tool) chooseCanvasTool(tool.id);
         }
       }}
     >
@@ -1159,31 +1161,18 @@ export function SceneDesk({
           <>
             <span className="scene-tool-divider" aria-hidden="true" />
             <fieldset className="scene-paint-tools" aria-label="Canvas tools">
-              {canvasTools.map(({ id, name, shortcut, Icon }) => {
-                const reason = id === "sample" ? undefined : editingReason;
-                return (
-                  <TooltipButton
-                    key={id}
-                    label={name}
-                    tooltip={reason ? `${name} · ${reason}` : `${name} (${shortcut})`}
-                    aria-description={reason}
-                    aria-disabled={reason ? true : undefined}
-                    aria-pressed={activeTool === id && (target !== "blockout" || !override)}
-                    disabled={
-                      id === "sample" &&
-                      (saving || (target === "tileLayers" && !layers.some((l) => !l.hidden)))
-                    }
-                    {...(!reason &&
-                      buttonAction(() => {
-                        if (target === "blockout" && (id === "paint" || id === "erase"))
-                          chooseTerrainBrush(id === "erase");
-                        else chooseArtworkTool(id);
-                      }))}
-                  >
-                    <Icon size={16} aria-hidden="true" />
-                  </TooltipButton>
-                );
-              })}
+              {canvasTools.map(({ id, name, shortcut, Icon }) => (
+                <TooltipButton
+                  key={id}
+                  label={name}
+                  tooltip={`${name} (${shortcut})`}
+                  disabledReason={canvasToolDisabledReason(id)}
+                  aria-pressed={activeTool === id && (target !== "blockout" || !override)}
+                  {...buttonAction(() => chooseCanvasTool(id))}
+                >
+                  <Icon size={16} aria-hidden="true" />
+                </TooltipButton>
+              ))}
             </fieldset>
             <span className="scene-tool-divider" aria-hidden="true" />
             <fieldset className="scene-paint-tools" aria-label="Area tool">
@@ -1198,13 +1187,12 @@ export function SceneDesk({
                   <TooltipButton
                     key={tool.id}
                     label={tool.name}
-                    tooltip={reason ? `${tool.name} · ${reason}` : tooltip}
-                    aria-description={reason}
-                    aria-disabled={reason ? true : undefined}
+                    tooltip={tooltip}
+                    disabledReason={reason}
                     aria-pressed={
                       !!brush && (target !== "blockout" || !override) && !hand && shape === tool.id
                     }
-                    {...(!reason && buttonAction(() => chooseShape(tool.id)))}
+                    {...buttonAction(() => chooseShape(tool.id))}
                   >
                     <tool.Icon size={16} aria-hidden="true" />
                   </TooltipButton>
@@ -1216,21 +1204,17 @@ export function SceneDesk({
               className="scene-paint-tools scene-selection-actions"
               aria-label="Selection actions"
             >
-              {selectionActions.map(({ id, name, shortcut, Icon }) => {
-                const reason = selectionDisabledReason(id);
-                return (
-                  <TooltipButton
-                    key={id}
-                    label={name}
-                    tooltip={reason ? `${name} · ${reason}` : `${name} (${shortcut})`}
-                    aria-disabled={!!reason}
-                    aria-description={reason}
-                    onClick={() => selectionCommand(id)}
-                  >
-                    <Icon size={16} aria-hidden="true" />
-                  </TooltipButton>
-                );
-              })}
+              {selectionActions.map(({ id, name, shortcut, Icon }) => (
+                <TooltipButton
+                  key={id}
+                  label={name}
+                  tooltip={`${name} (${shortcut})`}
+                  disabledReason={selectionDisabledReason(id)}
+                  onClick={() => selectionCommand(id)}
+                >
+                  <Icon size={16} aria-hidden="true" />
+                </TooltipButton>
+              ))}
             </fieldset>
             {target === "blockout" && canvasAction && (
               <span className="scene-blockout-action" title={canvasAction}>
@@ -1249,10 +1233,8 @@ export function SceneDesk({
             <fieldset className="scene-paint-tools" aria-label="Sprite preview actions">
               <TooltipButton
                 label="Cancel preview"
-                tooltip={cancelPreviewReason && `Cancel preview · ${cancelPreviewReason}`}
-                aria-description={cancelPreviewReason}
-                aria-disabled={!!cancelPreviewReason}
-                onClick={cancelPreviewReason ? undefined : cancelPlacement}
+                disabledReason={cancelPreviewReason}
+                onClick={cancelPlacement}
               >
                 <X size={16} aria-hidden="true" />
               </TooltipButton>

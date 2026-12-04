@@ -71,6 +71,9 @@ test("builds and reopens an Artwork stack from the empty Layers state", async ({
   await setSceneReference(page, "Blockout", false);
   const stack = artworkStack(page);
   const add = stack.getByRole("button", { name: "Add artwork layer", exact: true });
+  await expect(
+    page.getByRole("button", { name: "Eyedropper", exact: true }),
+  ).toHaveAccessibleDescription("Add an artwork layer first.");
   await expect(stack.getByRole("button")).toHaveCount(1);
   await expect(add).toHaveCSS("background-color", "rgb(196, 223, 160)");
   await expect(page.getByText("Add a layer", { exact: true })).toHaveCount(0);
@@ -392,6 +395,18 @@ test("shows a saved hidden layer and undoes visibility without changing its artw
   await expect(pick).toHaveAttribute("data-layer-id", decor.id);
   await expect(artworkLayerRow(page, decor.id)).toHaveAttribute("data-hidden", "true");
   await expect(sample).toBeDisabled();
+  const hint = "Show a layer first.";
+  const tooltip = page.getByRole("tooltip", { name: `Eyedropper · ${hint}`, exact: true });
+  await expect(sample).toHaveAccessibleDescription(hint);
+  await sample.hover();
+  await expect(tooltip).toBeInViewport({ ratio: 1 });
+  await page.mouse.move(0, 0);
+  await page.getByRole("button", { name: "Move", exact: true }).press("Tab");
+  await expect(sample).toBeFocused();
+  await expect(tooltip).toBeVisible();
+  await sample.press("Enter");
+  await sample.press("i");
+  await expect(sample).toHaveAttribute("aria-pressed", "false");
   expect(
     await show.evaluate((button) => {
       const bounds = button.getBoundingClientRect();
@@ -404,6 +419,8 @@ test("shows a saved hidden layer and undoes visibility without changing its artw
   await show.press("Enter");
   await expect(hide).toBeFocused();
   await expect(sample).toBeEnabled();
+  await sample.hover();
+  await expect(page.getByRole("tooltip", { name: "Eyedropper (I)", exact: true })).toBeVisible();
   await expect.poll(() => artworkLayerPixel(page)).toEqual(rug);
   await undo.click();
   await expect(pick).toHaveAttribute("data-layer-id", decor.id);
