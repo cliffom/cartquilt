@@ -1,8 +1,10 @@
 import { chooseCollisionBrush } from "./helpers/scene-controls.mjs";
 import { expect, openWorld, test } from "./fixtures.mjs";
-import { tilePoint } from "./helpers/canvas.mjs";
+import { checkToolbarEscape, tilePoint } from "./helpers/canvas.mjs";
 
 test.use({ browserName: "webkit" });
+
+test("Escape after clicking Copy clears the selection in both tabs", checkToolbarEscape);
 
 test("applies the chosen collision brush on the first canvas click", async ({
   page,

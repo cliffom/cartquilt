@@ -1,4 +1,4 @@
-import { expect } from "../fixtures.mjs";
+import { expect, openWorld } from "../fixtures.mjs";
 import { setSceneReference } from "./scene-controls.mjs";
 
 export async function blockoutPixel(page, x, y) {
@@ -83,4 +83,30 @@ export async function saveWillowBlockoutStroke(page) {
     "title",
     /blockout/,
   );
+}
+
+export async function checkToolbarEscape({ page, workspace }) {
+  await openWorld(page, workspace, ({ scenes: [room] }) => {
+    const cell = { x: 2, y: 2, width: 1, height: 1 };
+    room.blockout = { profile: "top-down", terrain: [{ kind: "water", ...cell }] };
+    room.tileLayers = [{ id: "floor", name: "Floor", tiles: [{ tile: "rug", ...cell }] }];
+  });
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await button("Open scene").click();
+  for (const [tab, tool, save] of [
+    ["Blockout", "Select", "Save blockout"],
+    ["Artwork", "Move", "Save artwork"],
+  ]) {
+    await button(tab).click();
+    await button(tool).click();
+    await stroke(page, 2, 2, 2, 2);
+    await page.mouse.up();
+    await button("Copy").click();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("status", { name: "Selection" })).toHaveText("Selection -");
+    await expect(button("Clear")).toBeDisabled();
+    await page.keyboard.press("Delete");
+    await expect(button(save)).toBeDisabled();
+    await expect(button("Paste")).toBeEnabled();
+  }
 }

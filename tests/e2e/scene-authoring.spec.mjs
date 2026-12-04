@@ -1,6 +1,12 @@
 import { expect, openWorld, test } from "./fixtures.mjs";
 import { artworkLayerMenu, artworkTile, selectArtworkLayer } from "./helpers/artwork-layers.mjs";
-import { placeMarkerArea, stroke, tileEdgePixel, tilePoint } from "./helpers/canvas.mjs";
+import {
+  checkToolbarEscape,
+  placeMarkerArea,
+  stroke,
+  tileEdgePixel,
+  tilePoint,
+} from "./helpers/canvas.mjs";
 import { snapshot, reopenWorld, projectURL } from "./helpers/project.mjs";
 import { sceneActionsMenu, switchScene } from "./helpers/scene-controls.mjs";
 
@@ -270,39 +276,7 @@ test("stops selection erasing when the last selected terrain disappears", async 
     .toEqual([{ kind: "pit", x: 8, y: 2, width: 1, height: 1 }]);
 });
 
-for (const browserName of ["chromium", "webkit"]) {
-  test.describe(`Selection toolbar in ${browserName}`, () => {
-    test.use({ browserName });
-    test("Escape from a toolbar action clears the editable selection in both tabs", async ({
-      page,
-      workspace,
-    }) => {
-      await openWorld(page, workspace, ({ scenes: [room] }) => {
-        const cell = { x: 2, y: 2, width: 1, height: 1 };
-        room.blockout = { profile: "top-down", terrain: [{ kind: "water", ...cell }] };
-        room.tileLayers = [{ id: "floor", name: "Floor", tiles: [{ tile: "rug", ...cell }] }];
-      });
-      const button = (name) => page.getByRole("button", { name, exact: true });
-      await button("Open scene").click();
-      for (const [tab, tool, save] of [
-        ["Blockout", "Select", "Save blockout"],
-        ["Artwork", "Move", "Save artwork"],
-      ]) {
-        await button(tab).click();
-        await button(tool).click();
-        await stroke(page, 2, 2, 2, 2);
-        await page.mouse.up();
-        await button("Copy").click();
-        await page.keyboard.press("Escape");
-        await expect(page.getByRole("status", { name: "Selection" })).toHaveText("Selection -");
-        await expect(button("Clear")).toBeDisabled();
-        await page.keyboard.press("Delete");
-        await expect(button(save)).toBeDisabled();
-        await expect(button("Paste")).toBeEnabled();
-      }
-    });
-  });
-}
+test("Escape after clicking Copy clears the selection in both tabs", checkToolbarEscape);
 
 test("keeps contiguous fill active when choosing terrain and respects connected cells", async ({
   page,
