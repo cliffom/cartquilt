@@ -16,7 +16,7 @@ for (const [width, height, hasTouch] of [
       const desk = page.locator(".scene-desk");
       await expect(desk.getByRole("heading", { name: "Towpath", exact: true })).toBeFocused();
       const guide = desk.getByRole("button", { name: "GBC viewport", exact: true });
-      const collision = desk.getByRole("button", { name: "Collision overlay", exact: true });
+      const fit = desk.getByRole("button", { name: "Fit scene", exact: true });
       const diagnostics = desk.getByRole("button", { name: "GBC diagnostics", exact: true });
       const panel = desk.getByRole("region", { name: "GBC diagnostics", exact: true });
       const inspector = desk.getByRole("complementary", { name: "Scene inspector" });
@@ -75,7 +75,7 @@ for (const [width, height, hasTouch] of [
 
       await y.press("Tab");
       await expect(panel).toHaveCount(0);
-      await collision.press("Tab");
+      await fit.press("Tab");
       await expect(guide).toBeFocused();
       expect(await guide.evaluate((element) => element.matches(":focus-visible"))).toBe(true);
       expect((await guide.boundingBox()).height).toBeGreaterThanOrEqual(44);

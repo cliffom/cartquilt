@@ -1,7 +1,6 @@
 import { areaCells, contiguousCells, terrainTarget, type ScenePattern } from "../scene-area.js";
 import { createPortal } from "react-dom";
 import { CellContents } from "./cell-info.js";
-import { Eye, EyeOff } from "lucide-react";
 import {
   useEffect,
   useEffectEvent,
@@ -92,7 +91,6 @@ export function SceneViewport({
   gbcPeak,
   gbcControl,
   changeGbcOrigin,
-  toggleCollision,
   viewMenu,
   cellInfoHost,
 }: {
@@ -138,7 +136,6 @@ export function SceneViewport({
   gbcPeak?: GbcSpriteEstimate;
   gbcControl: ReactNode;
   changeGbcOrigin: (origin: Point) => void;
-  toggleCollision: () => void;
   viewMenu: ReactNode;
   cellInfoHost: HTMLElement | null;
 }) {
@@ -187,7 +184,6 @@ export function SceneViewport({
   const { width: columns, height: rows, actors } = scene;
   const { actors: showActors, artwork: showArtwork } = visibility;
   const collisionEnabled = profile !== "logo" && visibility.collision;
-  const CollisionVisibilityIcon = collisionEnabled ? Eye : EyeOff;
   const inspectCollision = profile !== "logo";
   const draftCollision = useMemo(() => {
     if (!inspectCollision) return;
@@ -1029,18 +1025,6 @@ export function SceneViewport({
             zoomIn={zoom < 8 ? () => changeZoom(zoom + 1) : undefined}
             fit={() => changeZoom(0)}
           />
-          {profile !== "logo" && (
-            <button
-              type="button"
-              aria-pressed={collisionEnabled}
-              className="scene-overlay-toggle"
-              title="Inspect scene collision"
-              onClick={toggleCollision}
-            >
-              <CollisionVisibilityIcon size={15} aria-hidden="true" />
-              Collision overlay
-            </button>
-          )}
           {gbcControl}
           {viewMenu}
         </div>

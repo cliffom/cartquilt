@@ -8,6 +8,8 @@ import {
   sceneTypeField,
   sceneActionsMenu,
   setSceneReference,
+  openSceneView,
+  toggleCollisionOverlay,
 } from "./helpers/scene-controls.mjs";
 
 test("hides blockout markers and guides independently of connections and the GBC viewport", async ({
@@ -268,7 +270,9 @@ test("paints a Pump House wall from the named Blockout palette", async ({
   const canvas = page.getByLabel("Blockout canvas", { exact: true });
   const collision = page.getByLabel("Cell collision", { exact: true });
   const override = inspector.getByLabel("Collision override", { exact: true });
+  await openSceneView(page);
   await expect(overlay.locator(".lucide-eye-off")).toBeVisible();
+  await overlay.press("Escape");
   await page.getByRole("button", { name: "Fit scene", exact: true }).press("Enter");
   await expect(page.getByRole("tooltip", { name: "Fit scene", exact: true })).toBeVisible();
   const canvasBounds = await canvas.boundingBox();
@@ -294,9 +298,11 @@ test("paints a Pump House wall from the named Blockout palette", async ({
   await expect(eraser).toHaveAttribute("aria-pressed", "false");
   await expect(action).toHaveCount(0);
   await expect(wall).toHaveAttribute("aria-pressed", "true");
+  await openSceneView(page);
   await overlay.click();
   await expect(overlay.locator(".lucide-eye")).toBeVisible();
   await expect(overlay).toHaveAttribute("aria-pressed", "true");
+  await overlay.press("Escape");
 
   const inspect = async (x, y, blocked) => {
     const point = await tilePoint(page, x, y);
@@ -320,8 +326,8 @@ test("paints a Pump House wall from the named Blockout palette", async ({
   await inspectWall(true);
 
   const next = await tilePoint(page, 4, 7);
-  await overlay.click();
-  await overlay.click();
+  await toggleCollisionOverlay(page);
+  await toggleCollisionOverlay(page);
   expect(await canvas.boundingBox()).toEqual(canvasBounds);
   const wallStart = await tilePoint(page, 4, 6);
   await palette.getByRole("button", { name: "Walkable", exact: true }).click();
@@ -410,7 +416,7 @@ test("paints a Pump House wall from the named Blockout palette", async ({
   await expect(pumpPreview).not.toHaveAttribute("data-empty-grid");
   await expect(pumpPreview.locator(".scene-marker-exit")).toBeVisible();
   await open.click();
-  await overlay.click();
+  await toggleCollisionOverlay(page);
   await inspectWall(true);
   await inspect(4, 8, true);
   await page.mouse.move(exitPoint.x, exitPoint.y);

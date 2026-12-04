@@ -9,6 +9,7 @@ import {
   sceneCommands,
   setSceneReference,
   switchScene,
+  toggleCollisionOverlay,
 } from "./helpers/scene-controls.mjs";
 
 // Option+Tab includes buttons in macOS WebKit’s default keyboard navigation.
@@ -430,7 +431,7 @@ for (const [width, height] of [
     await expect(footer.getByRole("button", { name: "Fit scene", exact: true })).toBeVisible();
     await expect(
       footer.getByRole("button", { name: "Collision overlay", exact: true }),
-    ).toBeVisible();
+    ).toBeHidden();
     await expect(sceneInspector.locator(".scene-coordinates")).toHaveText("Tile -");
     if (width === 1280) {
       const room = await stage.locator(".blockout-plane").boundingBox();
@@ -462,9 +463,8 @@ for (const [width, height] of [
     await page.keyboard.press(tabKey);
     await expect(canvas).toBeFocused();
     expect(await canvas.evaluate((node) => getComputedStyle(node).outlineStyle)).toBe("solid");
-    const overlay = page.getByRole("button", { name: "Collision overlay", exact: true });
     const view = await stage.boundingBox();
-    await overlay.click();
+    await toggleCollisionOverlay(page);
     expect(await stage.boundingBox()).toEqual(view);
     const cell = await tilePoint(page, 2, 2);
     await page.mouse.move(cell.x, cell.y);
@@ -481,7 +481,7 @@ for (const [width, height] of [
     await canvas.press("Control+z");
     await expect(page.locator(".scene-cell-info .scene-coordinates")).toHaveText("Tile 2, 2");
     await expect(collision).toHaveText("Open");
-    await overlay.click();
+    await toggleCollisionOverlay(page);
     const artwork = modes.getByRole("button", { name: "Artwork", exact: true });
     await artwork.press("Enter");
     await expect(artwork).toBeFocused();

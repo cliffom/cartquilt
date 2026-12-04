@@ -10,7 +10,12 @@ import {
   playtestPositionsAcrossFrames,
 } from "./helpers/playtest.mjs";
 import { snapshot } from "./helpers/project.mjs";
-import { chooseCollisionBrush, sceneCommands, switchScene } from "./helpers/scene-controls.mjs";
+import {
+  chooseCollisionBrush,
+  sceneCommands,
+  switchScene,
+  toggleCollisionOverlay,
+} from "./helpers/scene-controls.mjs";
 import { projectSprite } from "./helpers/sprites.mjs";
 
 test("plays an unsaved Sluice Walk wall, returns to the same editing context, and undoes it", async ({
@@ -85,7 +90,7 @@ test("plays an unsaved Sluice Walk wall, returns to the same editing context, an
     await expect(player).toHaveCSS("--player-x", String(x));
   };
 
-  await page.getByRole("button", { name: "Collision overlay", exact: true }).click();
+  await toggleCollisionOverlay(page);
   await page.getByRole("button", { name: "Zoom in", exact: true }).click();
   const viewportBounds = await view.boundingBox();
   const panStart = { x: viewportBounds.x + 200, y: viewportBounds.y + 200 };

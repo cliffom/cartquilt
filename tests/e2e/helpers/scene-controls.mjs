@@ -26,13 +26,24 @@ export async function switchScene(page, name) {
   await header.getByRole("button", { name, exact: true }).click();
 }
 
+export async function openSceneView(page) {
+  const menu = page.locator(".scene-view-menu");
+  await menu.locator("summary").click();
+  return menu;
+}
+
+export async function toggleCollisionOverlay(page) {
+  const menu = await openSceneView(page);
+  await menu.getByRole("button", { name: "Collision overlay", exact: true }).click();
+  await menu.locator("summary").click();
+}
+
 export async function setSceneReference(page, name, visible) {
-  const view = page.locator(".scene-viewbar").getByText("View", { exact: true });
-  await view.click();
-  const toggle = page.getByRole("button", { name: `${name} reference`, exact: true });
+  const menu = await openSceneView(page);
+  const toggle = menu.getByRole("button", { name: `${name} reference`, exact: true });
   if ((await toggle.getAttribute("aria-pressed")) !== String(visible)) await toggle.click();
   await expect(toggle).toHaveAttribute("aria-pressed", String(visible));
-  await view.click();
+  await menu.locator("summary").click();
 }
 
 export async function chooseCollisionBrush(page, name) {

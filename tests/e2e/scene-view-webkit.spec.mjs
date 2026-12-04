@@ -78,7 +78,7 @@ test("activates View labels and marker controls before dismissing outside", asyn
   await expect(menu.getByRole("button", { name: /Hand pan/ })).toHaveCount(0);
   await expect(grid.locator(".lucide-eye")).toBeVisible();
   const gridLabel = await grid.locator("span").boundingBox();
-  for (const label of ["Actors", "Artwork"]) {
+  for (const label of ["Actors", "Artwork", "Collision overlay"]) {
     expect((await menu.getByText(label, { exact: true }).boundingBox()).x).toBe(gridLabel.x);
   }
   await grid.press("Enter");
@@ -86,6 +86,14 @@ test("activates View labels and marker controls before dismissing outside", asyn
   await expect(grid.locator(".lucide-eye-off")).toBeVisible();
   await grid.click();
   await expect(grid.locator(".lucide-eye")).toBeVisible();
+  const collision = menu.getByRole("button", { name: "Collision overlay", exact: true });
+  const layer = page.locator(".scene-collision-layer");
+  await expect(collision.locator(".lucide-eye-off")).toBeVisible();
+  await collision.click();
+  await expect(collision.locator(".lucide-eye")).toBeVisible();
+  await expect(layer).toBeVisible();
+  await collision.press("Enter");
+  await expect(layer).toBeHidden();
   await expect(actors.locator(".lucide-eye-off")).toBeVisible();
   await menu.getByText("Actors", { exact: true }).click();
   await expect(actors.locator(".lucide-eye")).toBeVisible();

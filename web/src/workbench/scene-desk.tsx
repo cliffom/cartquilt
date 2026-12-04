@@ -1375,7 +1375,6 @@ export function SceneDesk({
               }}
             />
           }
-          toggleCollision={toggleCollision}
           viewMenu={
             <details key={target} ref={viewMenu} className="scene-view-menu">
               <summary>
@@ -1384,6 +1383,13 @@ export function SceneDesk({
               </summary>
               <div className="scene-view-menu-panel">
                 <ViewToggle label="Tile grid" visible={grid} toggle={() => setGrid(!grid)} />
+                {canEditOverrides && (
+                  <ViewToggle
+                    label="Collision overlay"
+                    visible={view.collision}
+                    toggle={toggleCollision}
+                  />
+                )}
                 {sceneReferences
                   .filter(({ mode }) => mode !== target)
                   .map(({ key, label }) => (

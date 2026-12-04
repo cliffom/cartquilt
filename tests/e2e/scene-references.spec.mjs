@@ -136,9 +136,9 @@ for (const [width, height, hasTouch] of [
       const blockout = page.getByRole("button", { name: "Blockout reference", exact: true });
       await view.press("Enter");
       await expect(blockout).toHaveAttribute("aria-pressed", "true");
+      await expect(button("Collision overlay")).toHaveAttribute("aria-pressed", "false");
       await blockout.press("Escape");
       await expect(view).toBeFocused();
-      await expect(button("Collision overlay")).toHaveAttribute("aria-pressed", "false");
       await expect.poll(() => artworkLayerPixel(page)).not.toEqual(floor);
       await expect(button("Save artwork")).toBeDisabled();
 

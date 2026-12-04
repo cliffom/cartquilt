@@ -359,10 +359,10 @@ test.describe("landscape tablet scene editing", () => {
     const blockout = page.getByRole("button", { name: "Blockout reference", exact: true });
     await view.tap();
     await expect(blockout).toHaveAttribute("aria-pressed", "true");
-    await view.tap();
     await expect(
       page.getByRole("button", { name: "Collision overlay", exact: true }),
     ).toHaveAttribute("aria-pressed", "false");
+    await view.tap();
     await expect.poll(() => sceneCellPixel(page, 4, 4)).not.toEqual(floor);
     const tintedFloor = await sceneCellPixel(page, 4, 4);
     const picker = page.getByRole("region", { name: "Project sprites", exact: true });

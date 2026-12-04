@@ -14,6 +14,8 @@ import {
   sceneActionsMenu,
   sceneCommands,
   setSceneReference,
+  openSceneView,
+  toggleCollisionOverlay,
 } from "./helpers/scene-controls.mjs";
 
 test("inspects draft terrain collision independently of artwork and reopens the saved blocker", async ({
@@ -45,10 +47,12 @@ test("inspects draft terrain collision independently of artwork and reopens the 
     await canvas.hover({ position: await blockerPosition(canvas) });
   };
 
+  await openSceneView(page);
   await expect(overlay).toHaveAttribute("aria-pressed", "false");
   await overlay.press("Enter");
   await expect(overlay).toBeFocused();
   await expect(overlay).toHaveAttribute("aria-pressed", "true");
+  await overlay.press("Escape");
   const canvasTop = () => blockoutCanvas.evaluate((node) => node.getBoundingClientRect().top);
   const initialTop = await canvasTop();
   await inspectBlocker();
@@ -64,8 +68,10 @@ test("inspects draft terrain collision independently of artwork and reopens the 
 
   await page.getByRole("button", { name: "Artwork", exact: true }).click();
   await setSceneReference(page, "Blockout", false);
+  await openSceneView(page);
   await expect(overlay).toHaveAttribute("aria-pressed", "false");
   await overlay.click();
+  await overlay.press("Escape");
   await page.getByRole("button", { name: "Add artwork layer", exact: true }).click();
   await artworkTile(page, "floor").click();
   await artworkCanvas.click({ position: await blockerPosition(artworkCanvas) });
@@ -80,10 +86,10 @@ test("inspects draft terrain collision independently of artwork and reopens the 
     { tile: "floor", x: 2, y: 2, width: 1, height: 1 },
   ]);
   const floor = await starterLayerPixel(page, "floor");
-  await overlay.click();
+  await toggleCollisionOverlay(page);
   await expect(collision).toHaveText("Blocked");
   await expect.poll(() => artworkLayerPixel(page)).toEqual(floor);
-  await overlay.click();
+  await toggleCollisionOverlay(page);
   await inspectBlocker(artworkCanvas);
   await expect(collision).toHaveAttribute("title", blocker);
   await expect.poll(() => sceneCellPixel(page, 2, 2)).not.toEqual(floor);
@@ -108,11 +114,12 @@ test("inspects draft terrain collision independently of artwork and reopens the 
   await reopenWorld(page);
   await open.click();
   await page.getByRole("button", { name: "Zoom out", exact: true }).click();
-  await overlay.click();
+  await toggleCollisionOverlay(page);
   await inspectBlocker();
   await expect(collision).toHaveAttribute("title", blocker);
   expect(await snapshot(page)).toEqual(saved);
   await page.setViewportSize({ width: 1024, height: 768 });
+  await openSceneView(page);
   await expect(overlay).toBeVisible();
   expect(
     await overlay.evaluate(
@@ -121,9 +128,12 @@ test("inspects draft terrain collision independently of artwork and reopens the 
         button.closest(".scene-desk").getBoundingClientRect().right,
     ),
   ).toBe(true);
+  await overlay.press("Escape");
 
   await chooseSceneType(page, "Platformer");
+  await openSceneView(page);
   await expect(overlay).toHaveAttribute("aria-pressed", "true");
+  await overlay.press("Escape");
   await inspectBlocker();
   await expect(collision).toHaveAttribute("title", blocker);
   expect(await snapshot(page)).toEqual(saved);
@@ -157,7 +167,7 @@ test("edits and moves a blocking footprint with undo and reopens the saved crate
   await open.click();
   await page.getByRole("button", { name: "Zoom out", exact: true }).click();
   const overlay = page.getByRole("button", { name: "Collision overlay", exact: true });
-  await overlay.click();
+  await toggleCollisionOverlay(page);
   const collision = page.getByRole("status", { name: "Cell collision", exact: true });
   const canvas = page.getByLabel("Blockout canvas");
   const inspect = async (x, y = 3) => {
@@ -260,14 +270,16 @@ test("edits and moves a blocking footprint with undo and reopens the saved crate
   await reopenWorld(page);
   await open.click();
   await page.getByRole("button", { name: "Zoom out", exact: true }).click();
-  await overlay.click();
+  await toggleCollisionOverlay(page);
   await inspect(5);
   await expect(collision).toHaveAttribute("title", `Tile 5, 3 · Blocked Actor · ${name}`);
   await page.getByRole("button", { name: "Sprites", exact: true }).click();
   await expect(crate).toHaveAccessibleName(/\(40, 24\) px/);
   expect(await readScene()).toEqual(saved);
   await page.setViewportSize({ width: 1024, height: 768 });
+  await openSceneView(page);
   await expect(overlay).toBeVisible();
+  await overlay.press("Escape");
   await crate.click();
   await expect(enabled).toBeChecked();
   await expect(dialog.getByLabel("Footprint width (px)")).toHaveValue("6");
@@ -333,9 +345,11 @@ test("paints collision overrides, reveals their sources, and reopens the saved g
     await page.mouse.click(point.x, point.y);
   };
   await chooseCollisionBrush(page, "Force open");
+  await openSceneView(page);
   await expect(overlay).toHaveAttribute("aria-pressed", "true");
   await overlay.press("Enter");
   await expect(overlay).toHaveAttribute("aria-pressed", "false");
+  await overlay.press("Escape");
   await expect(tool).toHaveText("Force open");
   await expect(page.getByRole("button", { name: "Brush", exact: true })).toHaveAttribute(
     "aria-pressed",
@@ -346,8 +360,10 @@ test("paints collision overrides, reveals their sources, and reopens the saved g
   await expect(saveBlockout).toBeEnabled();
   await canvas.press("Control+z");
   await expect(saveBlockout).toBeDisabled();
+  await openSceneView(page);
   await overlay.click();
   await expect(overlay).toHaveAttribute("aria-pressed", "true");
+  await overlay.press("Escape");
   await verify(2, `Blocked · ${terrain}`);
   const blockedPixel = await sceneCellPixel(page, 2, 2);
   await stroke(page, 2, 2, 3, 2);
@@ -423,7 +439,7 @@ test("paints collision overrides, reveals their sources, and reopens the saved g
   await reopenWorld(page);
   await open.click();
   await page.getByRole("button", { name: "Zoom in", exact: true }).click();
-  await overlay.click();
+  await toggleCollisionOverlay(page);
   await verify(2, `Blocked · ${terrain}`);
   await verifyOverride(3, "Force open", "Solid ground");
   await verifyOverride(5, "Force blocked", "Unpainted", true);
@@ -530,7 +546,7 @@ test("renders collision override previews above a faded actor when zoomed and sc
   ).toBeVisible();
   expect(await sceneCellPixel(page, cell.x, cell.y)).toEqual(preview);
 
-  await page.getByRole("button", { name: "Collision overlay", exact: true }).click();
+  await toggleCollisionOverlay(page);
   await expect(collision).toHaveText("Open");
   const faded = await sceneCellPixel(page, cell.x, cell.y);
   expect(faded).not.toEqual(preview);
@@ -586,8 +602,10 @@ test("inspects one-way platforms from the draft through undo, redo, and reopenin
     await expectCell(x, description);
   };
 
+  await openSceneView(page);
   await overlay.press("Enter");
   await expect(overlay).toBeFocused();
+  await overlay.press("Escape");
   await inspect(5, openFloor);
   await chooseSceneType(page, "Platformer");
   await expect(override).toBeEnabled();
@@ -667,7 +685,7 @@ test("inspects one-way platforms from the draft through undo, redo, and reopenin
   await reopenWorld(page);
   await open.click();
   await page.getByRole("button", { name: "Zoom in", exact: true }).click();
-  await overlay.click();
+  await toggleCollisionOverlay(page);
   await sceneActionsMenu(page).press("Enter");
   await expect(sceneTypeField(page)).toHaveValue("platformer");
   await sceneTypeField(page).press("Escape");
@@ -677,6 +695,7 @@ test("inspects one-way platforms from the draft through undo, redo, and reopenin
   expect(await snapshot(page)).toEqual(saved);
 
   await page.setViewportSize({ width: 1024, height: 768 });
+  await openSceneView(page);
   await overlay.focus();
   await expect(overlay).toBeFocused();
   await expect(overlay).toBeVisible();
