@@ -1,26 +1,43 @@
 import { ChevronDown, TriangleAlert, X } from "lucide-react";
-import { type ComponentProps, type MouseEvent, useId, useRef, useState } from "react";
+import {
+  type ComponentProps,
+  type MouseEvent,
+  type RefObject,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { gbcSpriteLimits } from "../gbc-diagnostics.js";
 import { GbcDiagnosticsPanel } from "./gbc-diagnostics-panel.js";
 
-function onBackdrop(event: MouseEvent<HTMLDialogElement>) {
-  if (event.target !== event.currentTarget) return false;
-  const { left, top, right, bottom } = event.currentTarget.getBoundingClientRect();
-  return (
-    event.clientX < left || event.clientX >= right || event.clientY < top || event.clientY >= bottom
-  );
+function backdropTarget(event: MouseEvent<HTMLDialogElement>, viewMenu: HTMLDetailsElement | null) {
+  if (event.target !== event.currentTarget) return null;
+  const containsClick = (element: Element) => {
+    const { left, top, right, bottom } = element.getBoundingClientRect();
+    return (
+      event.clientX >= left &&
+      event.clientX < right &&
+      event.clientY >= top &&
+      event.clientY < bottom
+    );
+  };
+  if (containsClick(event.currentTarget)) return null;
+  const summary = viewMenu?.querySelector("summary");
+  return summary && containsClick(summary) ? "view" : "backdrop";
 }
 
 export function GbcViewportControl({
   guide,
+  viewMenu,
   diagnostics,
 }: {
   guide: boolean;
+  viewMenu: RefObject<HTMLDetailsElement | null>;
   diagnostics: ComponentProps<typeof GbcDiagnosticsPanel>;
 }) {
   const [open, setOpen] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
-  const pressedBackdrop = useRef(false);
+  const pressedBackdrop = useRef<ReturnType<typeof backdropTarget>>(null);
   const panelId = useId();
   const headingId = useId();
   const warningId = useId();
@@ -59,11 +76,18 @@ export function GbcViewportControl({
         className="scene-gbc-dialog"
         aria-labelledby={headingId}
         onPointerDownCapture={(event) => {
-          pressedBackdrop.current = onBackdrop(event);
+          pressedBackdrop.current = backdropTarget(event, viewMenu.current);
         }}
         onClick={(event) => {
-          // While modal, the backdrop receives pointer clicks over the footer chevron.
-          if (pressedBackdrop.current && onBackdrop(event)) event.currentTarget.close();
+          // The modal backdrop receives clicks on both halves of the footer control.
+          const menu = viewMenu.current;
+          const released = backdropTarget(event, menu);
+          if (!pressedBackdrop.current || !released) return;
+          event.currentTarget.close();
+          if (menu && pressedBackdrop.current === "view" && released === "view") {
+            menu.open = true;
+            menu.querySelector("summary")?.focus({ preventScroll: true });
+          }
         }}
         onToggle={(event) => setOpen(event.currentTarget.open)}
       >

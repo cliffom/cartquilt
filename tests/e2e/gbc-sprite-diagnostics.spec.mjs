@@ -54,9 +54,11 @@ for (const [width, height, hasTouch] of [
       await expect(dockhand).toBeHidden();
 
       const chevron = await diagnostics.boundingBox();
-      const clickChevron = () => {
-        const x = chevron.x + chevron.width / 2;
-        const y = chevron.y + chevron.height / 2;
+      const viewBounds = await view.boundingBox();
+      // The modal backdrop receives pointer events over the footer.
+      const clickCenter = (bounds) => {
+        const x = bounds.x + bounds.width / 2;
+        const y = bounds.y + bounds.height / 2;
         return hasTouch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
       };
       await diagnostics.press("Enter");
@@ -78,10 +80,14 @@ for (const [width, height, hasTouch] of [
       await expect(usage.getByText("24 / 40", { exact: true })).toBeVisible();
       await expect(frame).toHaveCount(0);
       await x.press("Home");
-      await clickChevron();
+      await clickCenter(chevron);
       await expect(panel).toBeHidden();
       await expect(diagnostics).toBeFocused();
-      await view.press("Enter");
+      await activate(diagnostics);
+      await expect(panel).toBeVisible();
+      await clickCenter(viewBounds);
+      await expect(panel).toBeHidden();
+      await expect(view).toBeFocused();
       await desk.getByRole("button", { name: "Collision overlay", exact: true }).press("Tab");
       await expect(guide).toBeFocused();
       expect(await guide.evaluate((element) => element.matches(":focus-visible"))).toBe(true);

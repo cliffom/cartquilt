@@ -188,4 +188,17 @@ test("toggles anchored GBC diagnostics from the footer chevron with the viewport
   await page.mouse.click(trigger.x + trigger.width / 2, trigger.y + trigger.height / 2);
   await expect(dialog).toBeHidden();
   await expect(chevron).toBeFocused();
+  await expect(menu).not.toHaveAttribute("open");
+
+  await chevron.click();
+  await expect(dialog).toBeVisible();
+  const summary = menu.locator("summary");
+  const view = await summary.boundingBox();
+  await page.mouse.click(view.x + view.width / 2, view.y + view.height / 2);
+  await expect(dialog).toBeHidden();
+  await expect(summary).toBeFocused();
+  const grid = menu.getByRole("button", { name: "Tile grid" });
+  await expect(grid).toBeVisible();
+  await grid.press("Escape");
+  await expect(summary).toBeFocused();
 });

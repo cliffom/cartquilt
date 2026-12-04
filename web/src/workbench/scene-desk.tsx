@@ -1393,6 +1393,7 @@ export function SceneDesk({
                 </div>
               </details>
               <GbcViewportControl
+                viewMenu={viewMenu}
                 guide={showGbcViewport}
                 diagnostics={{
                   bounds: gbcBounds,
