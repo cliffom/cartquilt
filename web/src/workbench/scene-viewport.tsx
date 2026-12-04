@@ -385,6 +385,9 @@ export function SceneViewport({
   function point(cell: number): Point {
     return { x: cell % scene.width, y: Math.floor(cell / scene.width) };
   }
+  function paintedCell(cell: number) {
+    return paintedSelection(tileArea(point(cell)), terrain);
+  }
   function moveDestination(active: Extract<Gesture, { kind: "move" }>, cell: number): Point {
     const start = point(active.start);
     const end = point(cell);
@@ -791,7 +794,7 @@ export function SceneViewport({
               ) {
                 e.preventDefault();
                 showKeyboardCell(rememberedCell);
-                if (tileMove.mode === "single") selectArea(tileArea(point(rememberedCell)));
+                if (tileMove.mode === "single") selectArea(paintedCell(rememberedCell));
                 else if (anchor === undefined) {
                   setSelectionAnchor({ layerId: tileMove.layerId, cell: rememberedCell });
                   tileMove.select(undefined);
@@ -816,24 +819,31 @@ export function SceneViewport({
               if (hand || e.button !== 0 || disabled || gesture.current || pan.current) return;
               const target = index(e);
               if (target === undefined) return;
-              if (tileMove?.mode === "marquee") {
-                const cell = point(target);
-                if (!selectedArea || !selectionContains(selectedArea, cell.x, cell.y)) return;
-              }
+              const cell = point(target);
+              const inside = selectedArea && selectionContains(selectedArea, cell.x, cell.y);
+              if (tileMove?.mode === "marquee" && !inside) return;
               setCorner(undefined);
-              rememberCell(target);
               setPointerCell(target);
+              const dragArea = inside
+                ? selectedArea
+                : tileMove?.mode === "single"
+                  ? paintedCell(target)
+                  : undefined;
+              if (tileMove?.mode === "single" && !dragArea) {
+                rememberCell(undefined);
+                selectArea(undefined);
+                return;
+              }
+              rememberCell(target);
               const pointer = { pointer: e.pointerId, pointerType: e.pointerType, last: target };
               if (tileMove) {
                 setSelectionAnchor(undefined);
-                const cell = point(target);
-                const inside = selectedArea && selectionContains(selectedArea, cell.x, cell.y);
-                if (inside || tileMove.mode === "single") {
+                if (dragArea) {
                   gesture.current = {
                     ...pointer,
                     kind: "move",
                     start: target,
-                    area: inside ? selectedArea : tileArea(cell),
+                    area: dragArea,
                   };
                 } else gesture.current = { ...pointer, kind: "select", start: target };
               } else if (brush) {
@@ -881,7 +891,7 @@ export function SceneViewport({
                 finishStroke("canceled");
               } else if (active.kind === "move") {
                 if (tileMove?.mode === "single" && target === active.start)
-                  selectArea(tileArea(point(target)));
+                  selectArea(paintedCell(target));
                 const moved =
                   target !== undefined &&
                   target !== active.start &&

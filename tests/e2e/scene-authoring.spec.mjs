@@ -254,11 +254,21 @@ test("selects one Blockout cell or moves a marquee together in one undo step", a
   expect(await saveTerrain()).toEqual(
     expect.arrayContaining([cell("water", 4, 3), cell("blocked", 3, 2)]),
   );
+  // Clicking the empty gap drops the whole group and releases the inspected tile.
+  await page.mouse.click(gap.x, gap.y);
+  await expect(selection).toHaveText("Selection -");
+  await expect(button("Copy")).toBeDisabled();
+  await expect(page.locator(".scene-selected-tile")).toHaveCount(0);
+  await drag(4, 2, 4, 3);
+  await expect(selection).toHaveText("Selection -");
   await drag(4, 3, 4, 3);
   await expect(selection).toHaveText("Selection 4, 3 · 1 × 1");
   await canvas.press("ArrowLeft");
   await canvas.press("Enter");
-  await expect(selection).toHaveText("Selection 3, 3 · 1 × 1");
+  await expect(selection).toHaveText("Selection -");
+  await canvas.press("ArrowUp");
+  await canvas.press("Enter");
+  await expect(selection).toHaveText("Selection 3, 2 · 1 × 1");
   await expect(button("Save blockout")).toBeDisabled();
 });
 

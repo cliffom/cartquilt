@@ -123,7 +123,7 @@ const blockoutTools = [
     name: "Select",
     shortcut: "V",
     Icon: MousePointer2,
-    hint: "Click a cell or drag it to move.",
+    hint: "Click a painted cell or drag it to move.",
   },
   {
     id: "marquee",
@@ -376,7 +376,7 @@ export function SceneDesk({
   const terrainRegions = doc.scene.blockout.terrain;
   const selectedArea = useMemo(
     () =>
-      storedArea?.parts || activeTool === "marquee"
+      storedArea?.parts || activeTool === "select" || activeTool === "marquee"
         ? paintedSelection(storedArea, terrainRegions)
         : storedArea,
     [storedArea, activeTool, terrainRegions],
@@ -946,7 +946,7 @@ export function SceneDesk({
         "Click or tap a tile, or use the arrow keys and Enter. Save placement adds the sprite to this scene."
       );
     if (moving && activeTool === "select")
-      return "Click a cell or press Enter to select it. Drag the selection or use Shift + arrows to move it.";
+      return "Click a painted cell or press Enter to select it. An empty cell clears the selection. Drag the selection or use Shift + arrows to move it.";
     if (moving)
       return "Drag to select, then drag inside to move. Use Enter to mark corners and Shift + arrows to move.";
     if (sampling) {
