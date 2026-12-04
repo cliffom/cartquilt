@@ -859,7 +859,7 @@ export function SceneDesk({
     if (activePattern)
       return `${pasting ? "Paste" : "Pattern"} · ${activePattern.width} × ${activePattern.height}`;
     if (sampling) {
-      if (target === "blockout") return "Sample authored terrain";
+      if (target === "blockout") return "";
       return topVisible ? "Sample top visible tile" : "Sample active layer";
     }
     if (moving) return "";
@@ -881,7 +881,11 @@ export function SceneDesk({
       );
     if (moving)
       return "Drag to select, then drag inside to move. Use Enter to mark corners and Shift + arrows to move.";
-    if (sampling) return `Click or use arrow keys and Enter. ${canvasAction}.`;
+    if (sampling) {
+      if (target === "blockout")
+        return "Click or use arrow keys and Enter to sample authored terrain.";
+      return `Click or use arrow keys and Enter. ${canvasAction}.`;
+    }
     if (activePattern)
       return `${canvasAction}. Use arrows to preview, Enter to place or Escape to cancel.`;
     if (!brush) return;

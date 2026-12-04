@@ -305,7 +305,17 @@ test("paints a Pump House wall from the named Blockout palette", async ({
   await overlay.click();
   expect(await canvas.boundingBox()).toEqual(canvasBounds);
   const wallStart = await tilePoint(page, 4, 6);
+  await palette.getByRole("button", { name: "Walkable", exact: true }).click();
+  await canvas.press("i");
+  await expect(tools.getByRole("button", { name: "Eyedropper", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(action).toHaveCount(0);
+  await expect(canvas).toHaveAccessibleDescription(/Enter to sample authored terrain/);
   await page.mouse.click(wallStart.x, wallStart.y);
+  await expect(wall).toHaveAttribute("aria-pressed", "true");
+  await expect(brush).toHaveAttribute("aria-pressed", "true");
   await page.mouse.move(next.x, next.y);
   await expect(page.locator(".scene-cell-info .scene-coordinates")).toHaveText("Tile 4, 7");
   await expect(collision).toHaveText("Open");
