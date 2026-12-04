@@ -154,6 +154,18 @@ test("enables Copy, Cut, Duplicate, and Clear only for paint on the selected tar
   await expectDisabledHint("Duplicate", "Unlock the active layer.");
   await expectDisabledHint("Paste", "Unlock the active layer.");
   const shapes = ["Freehand", "Rectangle", "Contiguous fill"];
+  const canvasTools = page.getByRole("group", { name: "Canvas tools" });
+  const editingTools = ["Move", "Brush", "Eraser"];
+  for (const name of editingTools)
+    await expectDisabledHint(name, "Unlock the active layer.", canvasTools);
+  await page.mouse.move(0, 0);
+  await button("Eyedropper").press("Tab");
+  await expect(button("Brush")).toBeFocused();
+  await expect(
+    canvasTools.getByRole("tooltip", { name: "Brush · Unlock the active layer." }),
+  ).toBeVisible();
+  await button("Brush").press("Enter");
+  await expect(button("Brush")).toHaveAttribute("aria-pressed", "false");
   for (const name of shapes) await expectDisabledHint(name, "Unlock the active layer.", areaTools);
   await page.mouse.move(0, 0);
   await button("Freehand").press("Tab");
@@ -163,12 +175,17 @@ test("enables Copy, Cut, Duplicate, and Clear only for paint on the selected tar
   ).toBeVisible();
   await button("Rectangle").press("Enter");
   await button("Hide Ground").click();
+  await expectDisabledHint("Move", "Show and unlock the active layer.", canvasTools);
   await expectDisabledHint("Rectangle", "Show and unlock the active layer.", areaTools);
   await artworkLayerMenu(page, "ground").click();
   await button("Unlock layer").click();
+  for (const name of editingTools)
+    await expectDisabledHint(name, "Show the active layer.", canvasTools);
   for (const name of shapes) await expectDisabledHint(name, "Show the active layer.", areaTools);
   await button("Show Ground").click();
-  for (const name of shapes) await expect(button(name)).toBeEnabled();
+  for (const name of [...shapes, ...editingTools]) await expect(button(name)).toBeEnabled();
+  await button("Brush").hover();
+  await expect(canvasTools.getByRole("tooltip", { name: "Brush (B)", exact: true })).toBeVisible();
   await expect(button("Rectangle")).toHaveAttribute("aria-pressed", "false");
   await button("Rectangle").hover();
   await expect(

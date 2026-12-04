@@ -1159,26 +1159,31 @@ export function SceneDesk({
           <>
             <span className="scene-tool-divider" aria-hidden="true" />
             <fieldset className="scene-paint-tools" aria-label="Canvas tools">
-              {canvasTools.map(({ id, name, shortcut, Icon }) => (
-                <TooltipButton
-                  key={id}
-                  label={name}
-                  tooltip={`${name} (${shortcut})`}
-                  aria-pressed={activeTool === id && (target !== "blockout" || !override)}
-                  disabled={
-                    saving ||
-                    (target === "tileLayers" &&
-                      (id === "sample" ? !layers.some((l) => !l.hidden) : !editableLayer))
-                  }
-                  {...buttonAction(() => {
-                    if (target === "blockout" && (id === "paint" || id === "erase"))
-                      chooseTerrainBrush(id === "erase");
-                    else chooseArtworkTool(id);
-                  })}
-                >
-                  <Icon size={16} aria-hidden="true" />
-                </TooltipButton>
-              ))}
+              {canvasTools.map(({ id, name, shortcut, Icon }) => {
+                const reason = id === "sample" ? undefined : editingReason;
+                return (
+                  <TooltipButton
+                    key={id}
+                    label={name}
+                    tooltip={reason ? `${name} · ${reason}` : `${name} (${shortcut})`}
+                    aria-description={reason}
+                    aria-disabled={reason ? true : undefined}
+                    aria-pressed={activeTool === id && (target !== "blockout" || !override)}
+                    disabled={
+                      id === "sample" &&
+                      (saving || (target === "tileLayers" && !layers.some((l) => !l.hidden)))
+                    }
+                    {...(!reason &&
+                      buttonAction(() => {
+                        if (target === "blockout" && (id === "paint" || id === "erase"))
+                          chooseTerrainBrush(id === "erase");
+                        else chooseArtworkTool(id);
+                      }))}
+                  >
+                    <Icon size={16} aria-hidden="true" />
+                  </TooltipButton>
+                );
+              })}
             </fieldset>
             <span className="scene-tool-divider" aria-hidden="true" />
             <fieldset className="scene-paint-tools" aria-label="Area tool">
