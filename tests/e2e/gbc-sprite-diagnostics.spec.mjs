@@ -16,10 +16,9 @@ for (const [width, height, hasTouch] of [
       const desk = page.locator(".scene-desk");
       await expect(desk.getByRole("heading", { name: "Towpath", exact: true })).toBeFocused();
       const guide = desk.getByRole("button", { name: "GBC viewport", exact: true });
-      const fit = desk.getByRole("button", { name: "Fit scene", exact: true });
       const diagnostics = desk.getByRole("button", { name: "GBC diagnostics", exact: true });
-      const panel = desk.getByRole("region", { name: "GBC diagnostics", exact: true });
-      const inspector = desk.getByRole("complementary", { name: "Scene inspector" });
+      const panel = desk.getByRole("dialog", { name: "GBC diagnostics", exact: true });
+      const close = panel.getByRole("button", { name: "Close GBC diagnostics" });
       const usage = desk.getByRole("region", { name: "Estimated sprite usage", exact: true });
       const x = desk.getByRole("slider", { name: "Camera X" });
       const y = desk.getByRole("slider", { name: "Camera Y" });
@@ -54,18 +53,20 @@ for (const [width, height, hasTouch] of [
       await expect(view).toBeFocused();
       await expect(dockhand).toBeHidden();
 
+      const chevron = await diagnostics.boundingBox();
+      const clickChevron = () => {
+        const x = chevron.x + chevron.width / 2;
+        const y = chevron.y + chevron.height / 2;
+        return hasTouch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
+      };
       await diagnostics.press("Enter");
-      await expect(diagnostics).toHaveAttribute("aria-expanded", "true");
+      await expect(close).toBeFocused();
       await expect(panel).toBeInViewport();
-      expect(
-        await panel.evaluate((element) => {
-          const panelBounds = element.getBoundingClientRect();
-          const control = element.parentElement.getBoundingClientRect();
-          return panelBounds.bottom < control.top && panelBounds.right === control.right;
-        }),
-      ).toBe(true);
-      await expect(inspector.getByRole("region", { name: "GBC diagnostics" })).toHaveCount(0);
-      await diagnostics.press("Tab");
+      const bounds = await panel.boundingBox();
+      expect(bounds.y + bounds.height).toBeCloseTo(chevron.y - 6, 0);
+      expect(bounds.x).toBeGreaterThanOrEqual(0);
+      expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
+      await close.press("Tab");
       await expect(x).toBeFocused();
       await expect(x).toHaveValue("0");
       await expect(y).toHaveValue("0");
@@ -73,26 +74,31 @@ for (const [width, height, hasTouch] of [
       await expect(usage.getByText("0 / 10", { exact: true })).toBeVisible();
       await expect(frame).toHaveCount(0);
 
-      await y.press("Tab");
-      await expect(panel).toHaveCount(0);
-      await fit.press("Tab");
+      await x.press("End");
+      await expect(usage.getByText("24 / 40", { exact: true })).toBeVisible();
+      await expect(frame).toHaveCount(0);
+      await x.press("Home");
+      await clickChevron();
+      await expect(panel).toBeHidden();
+      await expect(diagnostics).toBeFocused();
+      await view.press("Enter");
+      await desk.getByRole("button", { name: "Collision overlay", exact: true }).press("Tab");
       await expect(guide).toBeFocused();
       expect(await guide.evaluate((element) => element.matches(":focus-visible"))).toBe(true);
       expect((await guide.boundingBox()).height).toBeGreaterThanOrEqual(44);
       await activate(guide);
       await expect(guide).toHaveAttribute("aria-pressed", "true");
       await expect(frame.locator(".scene-gbc-corner")).toHaveCount(4);
+      await guide.press("Escape");
       await activate(diagnostics);
       await x.press("End");
       await expect(x).toHaveValue("96");
       await expect(y).toHaveValue("0");
       await expect(usage.getByText("24 / 40", { exact: true })).toBeVisible();
-      await expect(diagnostics).toHaveAccessibleDescription("Over sprite budget");
       await expect(warning).toContainText("12 / 10 · 2 over");
       await expect(warning).toContainText("Scene Y 120 px");
       await expect(warning).toHaveAttribute("aria-pressed", "false");
-      await expect(undo).toBeDisabled();
-      await expect(redo).toBeDisabled();
+
       expect(await snapshot()).toEqual(before);
 
       await y.press("Tab");
@@ -129,6 +135,9 @@ for (const [width, height, hasTouch] of [
         animations: "disabled",
       });
 
+      await close.press("Escape");
+      await expect(undo).toBeDisabled();
+      await expect(redo).toBeDisabled();
       for (const [name, control] of [
         ["Artwork", desk.getByRole("button", { name: "Add artwork layer" })],
         ["Sprites", desk.getByRole("button", { name: "Import sprite", exact: true })],
@@ -138,6 +147,7 @@ for (const [width, height, hasTouch] of [
         await activate(tab);
         await expect(tab).toHaveAttribute("aria-pressed", "true");
         await expect(control).toBeInViewport();
+        await activate(view);
         await expect(guide).toHaveAttribute("aria-pressed", "true");
         await expect(panel).toHaveCount(0);
         await expect(diagnostics).toHaveAccessibleDescription("Over sprite budget");
@@ -145,11 +155,10 @@ for (const [width, height, hasTouch] of [
         await expect(x).toHaveValue("96");
         await expect(y).toHaveValue("0");
         await expect(contributors).toHaveCount(6);
+        await warning.press("Escape");
       }
-      await warning.press("Escape");
       await expect(panel).toHaveCount(0);
       await expect(diagnostics).toBeFocused();
-      await expect(guide).toHaveAttribute("aria-pressed", "true");
       await expect(line).toBeVisible();
       await page.screenshot({ path: testInfo.outputPath("closed-warning.png") });
       const paintPoint = await frame.evaluate((element) => {
@@ -166,7 +175,7 @@ for (const [width, height, hasTouch] of [
       await activate(diagnostics);
       await expect(x).toHaveValue("96");
       await expect(y).toHaveValue("0");
-      await activate(diagnostics);
+      await activate(close);
       await expect(panel).toHaveCount(0);
       await expect(
         desk.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
@@ -212,9 +221,11 @@ for (const [width, height, hasTouch] of [
       await expect(warning).toHaveCount(0);
       await expect(line).toHaveCount(0);
       await expect(contributors).toHaveCount(0);
-      await diagnostics.scrollIntoViewIfNeeded();
+      await close.scrollIntoViewIfNeeded();
       await page.screenshot({ path: testInfo.outputPath("at-limit.png"), animations: "disabled" });
 
+      await activate(close);
+      await activate(view);
       await activate(guide);
       await expect(frame).toHaveCount(0);
       await activate(guide);
@@ -244,6 +255,7 @@ for (const [width, height, hasTouch] of [
       await expect(line).toHaveCount(0);
       await x.press("End");
       await expect(warning).toHaveAttribute("aria-pressed", "false");
+      await close.press("Escape");
       await expect(undo).toBeDisabled();
       await expect(redo).toBeEnabled();
       expect((await snapshot()).project).toEqual(before.project);

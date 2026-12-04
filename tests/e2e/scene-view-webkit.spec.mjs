@@ -157,3 +157,31 @@ test("keeps the terrain palette aligned when the inspector starts scrolling", as
   await expect(help).toBeFocused();
   await page.screenshot({ path: testInfo.outputPath("area-toolbar.png") });
 });
+
+test("toggles anchored GBC diagnostics from the footer chevron with the viewport hidden", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 600 });
+  await openWorld(page, workspace);
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  const menu = page.locator(".scene-view-menu");
+  const chevron = page.getByRole("button", { name: "GBC diagnostics", exact: true });
+  const dialog = page.getByRole("dialog", { name: "GBC diagnostics" });
+  await menu.locator("summary").click();
+  const labels = menu.getByRole("button");
+  await expect(labels.nth(1)).toHaveAccessibleName("Collision overlay");
+  await expect(labels.nth(2)).toHaveAccessibleName("GBC viewport");
+  await expect(labels.nth(2).locator(".lucide-eye-off")).toBeVisible();
+  await chevron.click();
+  await expect(dialog).toBeInViewport({ ratio: 1 });
+  await expect(menu).not.toHaveAttribute("open");
+  await expect(dialog.getByRole("heading", { name: "Estimated sprite usage" })).toBeVisible();
+  await expect(page.locator(".scene-gbc-frame")).toHaveCount(0);
+  const trigger = await page.locator(".scene-gbc-trigger").boundingBox();
+  const bounds = await dialog.boundingBox();
+  expect(bounds.y + bounds.height).toBeCloseTo(trigger.y - 6, 0);
+  await page.mouse.click(trigger.x + trigger.width / 2, trigger.y + trigger.height / 2);
+  await expect(dialog).toBeHidden();
+  await expect(chevron).toBeFocused();
+});

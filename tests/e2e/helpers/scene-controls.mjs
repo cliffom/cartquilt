@@ -32,10 +32,14 @@ export async function openSceneView(page) {
   return menu;
 }
 
-export async function toggleCollisionOverlay(page) {
+export async function toggleSceneViewOption(page, name) {
   const menu = await openSceneView(page);
-  await menu.getByRole("button", { name: "Collision overlay", exact: true }).click();
+  await menu.getByRole("button", { name, exact: true }).click();
   await menu.locator("summary").click();
+}
+
+export function toggleCollisionOverlay(page) {
+  return toggleSceneViewOption(page, "Collision overlay");
 }
 
 export async function setSceneReference(page, name, visible) {

@@ -30,6 +30,7 @@ test("hides blockout markers and guides independently of connections and the GBC
   const before = await snapshot(page);
   const button = (name) => page.getByRole("button", { name, exact: true });
   await button("Open scene").click();
+  await openSceneView(page);
   const guide = button("GBC viewport");
   await expect(guide.locator(".lucide-eye-off")).toBeVisible();
   await guide.press("Enter");

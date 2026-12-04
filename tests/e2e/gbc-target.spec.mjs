@@ -1,3 +1,4 @@
+import { toggleSceneViewOption } from "./helpers/scene-controls.mjs";
 import { readFile } from "node:fs/promises";
 import { unzipSync } from "fflate";
 import { expect, openWorld, test } from "./fixtures.mjs";
@@ -16,13 +17,13 @@ for (const viewport of [
     const desk = page.locator(".scene-desk");
     await expect(desk.getByRole("heading", { name: "Towpath", exact: true })).toBeFocused();
     const diagnostics = desk.getByRole("button", { name: "GBC diagnostics", exact: true });
+    await toggleSceneViewOption(page, "GBC viewport");
     await diagnostics.press("Enter");
-    await desk.getByRole("button", { name: "GBC viewport", exact: true }).click();
     const frame = desk.locator(".scene-gbc-frame");
     await expect(frame).toBeVisible();
     await expect(desk.getByText("0 / 10", { exact: true })).toBeVisible();
     const x = desk.getByRole("slider", { name: "Camera X" });
-    await diagnostics.press("Tab");
+    await desk.getByRole("button", { name: "Close GBC diagnostics" }).press("Tab");
     await expect(x).toBeFocused();
     expect(await x.evaluate((element) => element.matches(":focus-visible"))).toBe(true);
     await x.press("End");
@@ -53,6 +54,7 @@ for (const viewport of [
     ).toEqual([96, 48, 160, 144, "none", "pixelated"]);
     await page.screenshot({ path: testInfo.outputPath("gbc-diagnostics.png") });
 
+    await y.press("Escape");
     const endpoint = new URL("../../api/project", page.url()).href;
     const saved = await page.request.get(endpoint).then((response) => response.json());
     const canvas = desk.locator("canvas[aria-label='Blockout canvas']");

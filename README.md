@@ -99,7 +99,7 @@ Choose **Export scene to Tiled** in the Scene desk. The ZIP contains the last sa
 
 ### Inspect a scrolling GBC viewport
 
-Open `examples/reedwater-quay` and enter **Towpath**. Turn on **GBC viewport** in the canvas footer, then drag the frame’s top handle with mouse or touch. You can also drag the frame border with a mouse. Focus the handle and press the arrow keys to move one pixel, or hold Shift to move one tile. The **GBC diagnostics** chevron opens the camera sliders and sprite estimates. Move Camera X to 96 px to see the dockhands exceed the scanline budget. Activate **Peak objects per scanline** to mark the first peak and outline the contributors. Move Dockhand 1 to Y 104 px through the **Actors** list. The estimate falls to **10 / 10 · At limit**, and Undo restores the previous position and count.
+Open `examples/reedwater-quay` and enter **Towpath**. Turn on **View → GBC viewport**, then drag the frame’s top handle with mouse or touch. You can also drag the frame border with a mouse. Focus the handle and press the arrow keys to move one pixel, or hold Shift to move one tile. The chevron beside **View** opens **GBC diagnostics**, including camera sliders and sprite counts for the current camera position, even with the frame hidden. Move Camera X to 96 px to see the dockhands exceed the scanline budget. Activate **Peak objects per scanline** to mark the first peak and outline the contributors. Move Dockhand 1 to Y 104 px through the **Actors** list. The estimate falls to **10 / 10 · At limit**, and Undo restores the previous position and count.
 
 ### Export a playable GBDK blockout
 

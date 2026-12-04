@@ -463,6 +463,9 @@ test.describe("landscape tablet scene editing", () => {
     await view.press("Enter");
     const artworkReference = page.getByRole("button", { name: "Artwork reference", exact: true });
     await artworkReference.press("Tab");
+    const diagnostics = page.getByRole("button", { name: "GBC diagnostics", exact: true });
+    await expect(diagnostics).toBeFocused();
+    await diagnostics.press("Tab");
     await expect(picker.getByRole("button", { name: "Import sprite", exact: true })).toBeFocused();
     await expect(artworkReference).toBeHidden();
     await expect(savePlacement).toBeEnabled();

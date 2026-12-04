@@ -1355,54 +1355,58 @@ export function SceneDesk({
           gbcFrame={showGbcViewport ? gbcCamera : undefined}
           gbcPeak={highlightPeak ? gbcEstimate : undefined}
           changeGbcOrigin={changeGbcOrigin}
-          gbcControl={
-            <GbcViewportControl
-              guide={showGbcViewport}
-              toggleGuide={() => {
-                if (showGbcViewport) setShowPeak(false);
-                setShowGbcViewport(!showGbcViewport);
-              }}
-              diagnostics={{
-                bounds: gbcBounds,
-                origin: gbcCamera,
-                estimate: gbcEstimate,
-                highlightPeak,
-                changeOrigin: changeGbcOrigin,
-                togglePeak: () => {
-                  if (!highlightPeak) setShowGbcViewport(true);
-                  setShowPeak(!highlightPeak);
-                },
-              }}
-            />
-          }
           viewMenu={
-            <details key={target} ref={viewMenu} className="scene-view-menu">
-              <summary>
-                <Eye size={15} aria-hidden="true" />
-                View
-              </summary>
-              <div className="scene-view-menu-panel">
-                <ViewToggle label="Tile grid" visible={grid} toggle={() => setGrid(!grid)} />
-                {canEditOverrides && (
-                  <ViewToggle
-                    label="Collision overlay"
-                    visible={view.collision}
-                    toggle={toggleCollision}
-                  />
-                )}
-                {sceneReferences
-                  .filter(({ mode }) => mode !== target)
-                  .map(({ key, label }) => (
+            <div className="scene-view-buttons">
+              <details key={target} ref={viewMenu} className="scene-view-menu">
+                <summary>
+                  <Eye size={15} aria-hidden="true" />
+                  View
+                </summary>
+                <div className="scene-view-menu-panel">
+                  <ViewToggle label="Tile grid" visible={grid} toggle={() => setGrid(!grid)} />
+                  {canEditOverrides && (
                     <ViewToggle
-                      key={key}
-                      label={label}
-                      accessibleLabel={`${label} reference`}
-                      visible={view[key]}
-                      toggle={() => setReference(key, !view[key])}
+                      label="Collision overlay"
+                      visible={view.collision}
+                      toggle={toggleCollision}
                     />
-                  ))}
-              </div>
-            </details>
+                  )}
+                  <ViewToggle
+                    label="GBC viewport"
+                    visible={showGbcViewport}
+                    toggle={() => {
+                      if (showGbcViewport) setShowPeak(false);
+                      setShowGbcViewport(!showGbcViewport);
+                    }}
+                  />
+                  {sceneReferences
+                    .filter(({ mode }) => mode !== target)
+                    .map(({ key, label }) => (
+                      <ViewToggle
+                        key={key}
+                        label={label}
+                        accessibleLabel={`${label} reference`}
+                        visible={view[key]}
+                        toggle={() => setReference(key, !view[key])}
+                      />
+                    ))}
+                </div>
+              </details>
+              <GbcViewportControl
+                guide={showGbcViewport}
+                diagnostics={{
+                  bounds: gbcBounds,
+                  origin: gbcCamera,
+                  estimate: gbcEstimate,
+                  highlightPeak,
+                  changeOrigin: changeGbcOrigin,
+                  togglePeak: () => {
+                    if (!highlightPeak) setShowGbcViewport(true);
+                    setShowPeak(!highlightPeak);
+                  },
+                }}
+              />
+            </div>
           }
           grid={grid}
           hand={hand}

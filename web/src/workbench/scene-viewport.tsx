@@ -89,7 +89,6 @@ export function SceneViewport({
   visibility,
   gbcFrame,
   gbcPeak,
-  gbcControl,
   changeGbcOrigin,
   viewMenu,
   cellInfoHost,
@@ -134,7 +133,6 @@ export function SceneViewport({
   visibility: { blockout: boolean; artwork: boolean; actors: boolean; collision: boolean };
   gbcFrame?: Point;
   gbcPeak?: GbcSpriteEstimate;
-  gbcControl: ReactNode;
   changeGbcOrigin: (origin: Point) => void;
   viewMenu: ReactNode;
   cellInfoHost: HTMLElement | null;
@@ -1025,7 +1023,6 @@ export function SceneViewport({
             zoomIn={zoom < 8 ? () => changeZoom(zoom + 1) : undefined}
             fit={() => changeZoom(0)}
           />
-          {gbcControl}
           {viewMenu}
         </div>
       </div>
