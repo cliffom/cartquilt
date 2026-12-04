@@ -3,6 +3,7 @@ package project
 import (
 	"encoding/json"
 	"errors"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -30,5 +31,52 @@ func TestAnchoredResizePreservesAuthoredRecords(t *testing.T) {
 	}
 	if _, err = resizeRoom(raw, before, &RoomSize{3, 4, "bottom-right"}); !errors.Is(err, ErrInvalidInput) {
 		t.Fatalf("accepted clipped entrance: %v", err)
+	}
+}
+
+func TestResizeRetryRecognizesOnlyTheCommittedRoom(t *testing.T) {
+	project, err := Create(CreateInput{Name: "Forest", Path: filepath.Join(t.TempDir(), "world")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	room, err := AddScene(project.Path, AddSceneInput{BaseRevision: project.Revision, Name: "Grove", Width: 4, Height: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	resize := SceneActionInput{Action: "resize", BaseRevision: room.Revision, Size: &RoomSize{6, 5, "bottom-right"}, ResizeWriteID: "resize-first"}
+	grown, err := ApplySceneAction(project.Path, room.SceneID, resize)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := AddScene(project.Path, AddSceneInput{BaseRevision: grown.Revision, Name: "Summit", Width: 4, Height: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	replayed, err := ApplySceneAction(project.Path, room.SceneID, resize)
+	if err != nil || replayed.Revision != other.Revision || replayed.SceneID != room.SceneID {
+		t.Fatalf("replayed resize: %+v, %v", replayed, err)
+	}
+	differentWriter := resize
+	differentWriter.ResizeWriteID = "resize-second"
+	differentAnchor := resize
+	differentAnchor.Size = &RoomSize{6, 5, "top-left"}
+	for _, input := range []SceneActionInput{differentWriter, differentAnchor} {
+		if _, err := ApplySceneAction(project.Path, room.SceneID, input); !errors.Is(err, ErrStaleRevision) {
+			t.Fatalf("accepted different request: %v", err)
+		}
+	}
+	paint := SceneActionInput{Action: "blockout", BaseRevision: other.Revision, Blockout: []BlockoutEdit{
+		{Op: "paint", Kind: "water", Area: &TileArea{Point{5, 4}, 1, 1}},
+	}}
+	edited, err := ApplySceneAction(project.Path, room.SceneID, paint)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ApplySceneAction(project.Path, room.SceneID, resize); !errors.Is(err, ErrStaleRevision) {
+		t.Fatalf("accepted changed room: %v", err)
+	}
+	latest, err := Load(project.Path)
+	if err != nil || latest.Revision != edited.Revision {
+		t.Fatalf("retry changed the saved revision: %s, %v", latest.Revision, err)
 	}
 }

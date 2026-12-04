@@ -235,6 +235,70 @@ test("places a marker on an empty tile by touch without painting terrain", async
   expect(blockout.terrain ?? []).toEqual([]);
 });
 
+test("stops selection erasing when the last selected terrain disappears", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace, ({ scenes: [room] }) => {
+    room.blockout = {
+      profile: "top-down",
+      terrain: [
+        { kind: "water", x: 2, y: 2, width: 1, height: 1 },
+        { kind: "pit", x: 8, y: 2, width: 1, height: 1 },
+      ],
+    };
+  });
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const click = async (x, y) => {
+    const point = await tilePoint(page, x, y);
+    await page.mouse.click(point.x, point.y);
+  };
+  await button("Open scene").click();
+  await button("Select").click();
+  await click(2, 2);
+  await button("Eraser").click();
+  await button("Fill selection").click();
+  await click(2, 2);
+  await expect(button("Fill selection")).toBeDisabled();
+  await click(8, 2);
+  const canvas = page.getByLabel("Blockout canvas", { exact: true });
+  await canvas.press("Enter");
+  await canvas.press("Enter");
+  await button("Save blockout").click();
+  await expect
+    .poll(async () => (await snapshot(page)).project.scenes[0].blockout.terrain)
+    .toEqual([{ kind: "pit", x: 8, y: 2, width: 1, height: 1 }]);
+});
+
+test("Escape from a toolbar action clears the editable selection in both tabs", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace, ({ scenes: [room] }) => {
+    const cell = { x: 2, y: 2, width: 1, height: 1 };
+    room.blockout = { profile: "top-down", terrain: [{ kind: "water", ...cell }] };
+    room.tileLayers = [{ id: "floor", name: "Floor", tiles: [{ tile: "rug", ...cell }] }];
+  });
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await button("Open scene").click();
+  for (const [tab, tool, save] of [
+    ["Blockout", "Select", "Save blockout"],
+    ["Artwork", "Move", "Save artwork"],
+  ]) {
+    await button(tab).click();
+    await button(tool).click();
+    await stroke(page, 2, 2, 2, 2);
+    await page.mouse.up();
+    await button("Copy").click();
+    await button("Copy").press("Escape");
+    await expect(page.getByRole("status", { name: "Selection" })).toHaveText("Selection -");
+    await expect(button("Clear")).toBeDisabled();
+    await button("Copy").press("Delete");
+    await expect(button(save)).toBeDisabled();
+    await expect(button("Paste")).toBeEnabled();
+  }
+});
+
 test("keeps contiguous fill active when choosing terrain and respects connected cells", async ({
   page,
   workspace,
@@ -680,6 +744,53 @@ test("previews clipping and preserves connected geometry through anchored resize
   await expect.poll(async () => (await snapshot(page)).project).toEqual(grown.project);
   await reopenWorld(page);
   expect((await snapshot(page)).project).toEqual(grown.project);
+});
+
+test("recovers a committed resize after repeated lost responses with one undo step", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace);
+  const baseline = await snapshot(page);
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await button("Open scene").click();
+  await sceneActionsMenu(page).click();
+  await button("Resize room…").click();
+  const dialog = page.getByRole("dialog", { name: "Resize room" });
+  await dialog.getByLabel("Width (tiles)").fill("23");
+  await dialog.getByLabel("Keep corner fixed").selectOption("top-right");
+  const apply = dialog.getByRole("button", { name: "Resize room" });
+  await page.route(
+    "**/scenes/*/actions",
+    async (route) => {
+      const response = await route.fetch();
+      expect(response.ok()).toBe(true);
+      await route.abort();
+    },
+    { times: 2 },
+  );
+  await apply.click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  const grown = await snapshot(page);
+  expect(grown.project.scenes[0].width).toBe(23);
+  expect(grown.project.scenes[0].actors[0].x).toBe(baseline.project.scenes[0].actors[0].x + 24);
+  await apply.click();
+  await expect(dialog).toBeHidden();
+  expect((await snapshot(page)).revision).toBe(grown.revision);
+  await page.route(
+    "**/scenes/*/actions",
+    async (route) => {
+      await route.fetch();
+      await route.abort();
+    },
+    { times: 1 },
+  );
+  await button("Undo").click();
+  await expect(button("Redo")).toBeEnabled();
+  await expect(button("Undo")).toBeDisabled();
+  expect((await snapshot(page)).project).toEqual(baseline.project);
+  await button("Redo").click();
+  await expect.poll(async () => (await snapshot(page)).project).toEqual(grown.project);
 });
 
 test("pans a staged selection and sprite, then edits a guide and actor at a shared tile", async ({

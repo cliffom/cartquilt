@@ -2,8 +2,12 @@ package project
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"os"
+	"slices"
 	"strconv"
 )
 
@@ -113,4 +117,83 @@ func resizeRoom(raw json.RawMessage, before Scene, size *RoomSize) (json.RawMess
 		return nil, err
 	}
 	return setRoomInteger(raw, "height", size.Height)
+}
+
+const resizeReceiptKey = "resizeReceipt"
+
+// Bind the receipt to the request and the resulting room. An unrelated room
+// may change before a retry, but edited geometry must never acquire our Undo.
+func resizeReceipt(room Scene, input SceneActionInput) (string, error) {
+	data, err := json.Marshal(struct {
+		WriteID, BaseRevision string
+		Size                  *RoomSize
+		Scene                 Scene
+	}{input.ResizeWriteID, input.BaseRevision, input.Size, room})
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%x", sha256.Sum256(data)), nil
+}
+
+func applyRoomResize(path, id string, input SceneActionInput) (SceneResult, error) {
+	if input.ResizeWriteID != "" && (len(input.ResizeWriteID) > 64 || !idPattern.MatchString(input.ResizeWriteID)) {
+		return SceneResult{}, fmt.Errorf("%w: invalid resize write ID", ErrInvalidInput)
+	}
+	result, err := writeScenes(path, input.BaseRevision, func(current Project, entries []json.RawMessage) ([]json.RawMessage, string, error) {
+		index := slices.IndexFunc(current.Scenes, func(scene Scene) bool { return scene.ID == id })
+		if index < 0 {
+			return nil, "", ErrSceneNotFound
+		}
+		entry, err := resizeRoom(entries[index], current.Scenes[index], input.Size)
+		if err != nil {
+			return nil, "", err
+		}
+		if input.ResizeWriteID != "" {
+			var room Scene
+			if err := json.Unmarshal(entry, &room); err != nil {
+				return nil, "", err
+			}
+			receipt, err := resizeReceipt(room, input)
+			if err != nil {
+				return nil, "", err
+			}
+			start, end, _, err := manifestFieldSpan(entry, resizeReceiptKey)
+			if err != nil {
+				return nil, "", err
+			}
+			entry = replaceManifestField(entry, resizeReceiptKey, start, end, []byte(strconv.Quote(receipt)))
+		}
+		entries[index] = entry
+		return entries, id, nil
+	})
+	if input.ResizeWriteID == "" || !errors.Is(err, ErrStaleRevision) {
+		return result, err
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return SceneResult{}, err
+	}
+	var manifest struct {
+		Scenes []struct {
+			Scene
+			ResizeReceipt string `json:"resizeReceipt"`
+		}
+	}
+	if err := json.Unmarshal(data, &manifest); err != nil {
+		return SceneResult{}, err
+	}
+	for _, record := range manifest.Scenes {
+		if record.ID != id || record.ResizeReceipt == "" {
+			continue
+		}
+		receipt, err := resizeReceipt(record.Scene, input)
+		if err != nil {
+			return SceneResult{}, err
+		}
+		if receipt == record.ResizeReceipt {
+			current, err := decodeSnapshot(data)
+			return SceneResult{Snapshot: current, SceneID: id}, err
+		}
+	}
+	return SceneResult{}, ErrStaleRevision
 }

@@ -50,6 +50,8 @@ The Sluice Walk checks cover keyboard navigation from Eraser to Freehand and the
 
 Browser checks cover the Move cursor at selection edges, during a drag, and after an invalid artwork drop. A Blockout canvas pixel check distinguishes the pointer and keyboard cell outlines inside a selection. Marker placement checks cover the selected origin, rectangular guide dimensions, saved defaults for single tiles, rows and columns, and keyboard focus on cancellation. Selection command checks cover empty and partially painted selections, Cut, Clear, Undo, and selections over paint on a different artwork layer. [Selection and clipboard checks](../tests/e2e/scene-authoring.spec.mjs) · [Artwork move checks](../tests/e2e/artwork-painting.spec.mjs)
 
+Escape clears the editable selection from the canvas and toolbar in both painting tabs. Erasing the last selected terrain disables Fill selection for pointer and keyboard input. An interrupted anchored resize can recover its saved result and one Undo step, including after a manual retry. [Browser regressions](../tests/e2e/scene-authoring.spec.mjs) · [Resize replay checks](../internal/project/resize_test.go)
+
 ## R8 World Map options
 
 The [R8 GitHub milestone](https://github.com/cliffom/cartquilt/milestone/2) tracks the World settings below. The [shared settings contract](https://github.com/cliffom/cartquilt/issues/78) defines persistence and profile inheritance. The Scene inspector shows the effective settings and where they come from. [Proposed ownership decision](decisions/README.md#world-defaults-and-scene-overrides)

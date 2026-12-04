@@ -198,11 +198,24 @@ export async function resizeScene(
   const doc = w.documentFor(id);
   if (doc.hasUnresolvedEdits || doc.dirty)
     throw Error("Save or undo this room’s drafts before resizing.");
-  const result = await writeWorldEdit(
-    projectPath(`api/project/scenes/${encodeURIComponent(id)}/actions`),
-    { baseRevision: w.snapshot.revision, action: "resize", size },
-  );
-  const next = decode(result);
+  // A confirmed resize replaces the SceneDocument. Retain its request identity
+  // until then so a manual retry can recover even if the first replay failed.
+  doc.resizeWriteId ??= `resize-${crypto.randomUUID()}`;
+  const body = {
+    baseRevision: w.snapshot.revision,
+    action: "resize",
+    size,
+    resizeWriteId: doc.resizeWriteId,
+  };
+  const path = projectPath(`api/project/scenes/${encodeURIComponent(id)}/actions`);
+  const submit = async () => decode(await writeWorldEdit(path, body));
+  let next: Snapshot;
+  try {
+    next = await submit();
+  } catch (error) {
+    if (error instanceof RevisionConflict || error instanceof RejectedWorldWrite) throw error;
+    next = await submit();
+  }
   const room = next.project.scenes.find((s) => s.id === id);
   if (room?.width !== size.width || room.height !== size.height)
     throw Error("Could not confirm the room dimensions.");

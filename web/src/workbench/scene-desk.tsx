@@ -211,6 +211,7 @@ export function SceneDesk({
   const [playRecording, setPlayRecording] = useState<PlaytestRecording>();
   const [terrain, setTerrain] = useState<TerrainKind>("blocked");
   const [cellInfoHost, setCellInfoHost] = useState<HTMLElement | null>(null);
+  const cancelCanvasInteraction = useRef<() => void>(null);
   const resizeTrigger = useRef<HTMLElement>(null);
   const [resizeOpen, setResizeOpen] = useState(false);
   const [grid, setGrid] = useState(true);
@@ -387,18 +388,6 @@ export function SceneDesk({
       : target === "tileLayers" && artworkTool === "paint"
         ? pattern
         : undefined);
-  const brush =
-    activePattern || activeTool === "sample" || selecting
-      ? undefined
-      : target === "blockout"
-        ? override
-          ? { target, override }
-          : { target, terrain: erase ? ("erase" as const) : terrain }
-        : target === "tileLayers" &&
-            editableLayer &&
-            (artworkTool === "erase" || (artworkTool === "paint" && tile))
-          ? { target, layerId: editableLayer.id, tile: artworkTool === "erase" ? undefined : tile }
-          : undefined;
   const saveAfterStroke = useRef(false);
   const inFlight = useRef(false);
   const historyToolbar = useRef<HTMLDivElement>(null);
@@ -431,6 +420,21 @@ export function SceneDesk({
         : storedArea,
     [storedArea, activeTool, terrainRegions],
   );
+  const brush =
+    activePattern ||
+    activeTool === "sample" ||
+    selecting ||
+    (shape === "selection" && !selectedArea)
+      ? undefined
+      : target === "blockout"
+        ? override
+          ? { target, override }
+          : { target, terrain: erase ? ("erase" as const) : terrain }
+        : target === "tileLayers" &&
+            editableLayer &&
+            (artworkTool === "erase" || (artworkTool === "paint" && tile))
+          ? { target, layerId: editableLayer.id, tile: artworkTool === "erase" ? undefined : tile }
+          : undefined;
   const paintRegions = target === "blockout" ? doc.scene.blockout.terrain : editableLayer?.tiles;
   const hasSelectedPaint = useMemo(
     () =>
@@ -1052,6 +1056,7 @@ export function SceneDesk({
             setHand(false);
             return;
           }
+          cancelCanvasInteraction.current?.();
           setPasting(false);
           setPattern(undefined);
         }
@@ -1436,13 +1441,11 @@ export function SceneDesk({
           onSelectArea={(area) => {
             if (!targetId || target === "sprites") return;
             if (area) workspace.tileAreaSelections.set(sceneId, { layerId: targetId, area });
-            else workspace.tileAreaSelections.delete(sceneId);
+            else if (storedArea) workspace.tileAreaSelections.delete(sceneId);
+            else return;
             changed();
           }}
-          cancelStamp={() => {
-            setPattern(undefined);
-            setPasting(false);
-          }}
+          cancelInteraction={cancelCanvasInteraction}
           rememberedCell={rememberedCell}
           rememberCell={rememberCell}
           cellActions={(point) => (

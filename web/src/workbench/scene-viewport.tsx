@@ -5,6 +5,8 @@ import {
   useEffect,
   useEffectEvent,
   useLayoutEffect,
+  useImperativeHandle,
+  type Ref,
   useMemo,
   useRef,
   useState,
@@ -81,7 +83,7 @@ export function SceneViewport({
   stamp,
   grid,
   hand,
-  cancelStamp,
+  cancelInteraction,
   cellActions,
   rememberedCell,
   rememberCell,
@@ -118,7 +120,7 @@ export function SceneViewport({
     preview: (point: Point) => Scene;
     commit: (point: Point) => void;
   };
-  cancelStamp: () => void;
+  cancelInteraction: Ref<() => void>;
   cellActions: (cell: Point) => ReactNode;
   rememberedCell?: number;
   rememberCell: (cell: number | undefined) => void;
@@ -434,7 +436,7 @@ export function SceneViewport({
   }
   function strokeCells(start: number, end: number, brush: SceneBrush) {
     if (shape === "rectangle") return areaCells(tileArea(point(start), point(end)), scene.width);
-    if (shape === "selection" && bound) return areaCells(bound, scene.width);
+    if (shape === "selection") return bound ? areaCells(bound, scene.width) : new Set<number>();
     if (shape === "fill")
       return contiguousCells(
         scene,
@@ -472,6 +474,19 @@ export function SceneViewport({
     onStrokeStateChange(state);
     redraw((n) => n + 1);
   }
+  useImperativeHandle(cancelInteraction, () => () => {
+    setKeyboardTarget(false);
+    setCorner(undefined);
+    setSelectionAnchor(undefined);
+    if (gesture.current) {
+      if (gesture.current.pointerType !== "mouse") setPointerCell(undefined);
+      finishStroke("canceled");
+    } else {
+      setBrushAnchor(undefined);
+      if (!stamp && corner === undefined) onSelectArea(undefined);
+    }
+  });
+
   function anchorCamera(nextZoom: number, anchor?: Point) {
     const view = scroll.current;
     const surface = plane.current;
@@ -787,22 +802,6 @@ export function SceneViewport({
               setKeyboardTarget(false);
             }}
             onKeyDown={(e) => {
-              if (e.key === "Escape") {
-                setKeyboardTarget(false);
-                if (hand) return;
-                if (!gesture.current) setBrushAnchor(undefined);
-                setCorner(undefined);
-                cancelStamp();
-                if (gesture.current) {
-                  if (gesture.current.pointerType !== "mouse") setPointerCell(undefined);
-                  finishStroke("canceled");
-                } else if (
-                  tileMove ||
-                  (shape === "fill" && bound && corner === undefined && !stamp)
-                )
-                  selectArea(undefined);
-                return;
-              }
               if (gesture.current || pan.current) return;
               const delta = offsets[e.key];
               if (hand && delta) {
