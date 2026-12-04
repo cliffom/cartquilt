@@ -88,8 +88,17 @@ test("activates View labels and marker controls before dismissing outside", asyn
     .getByRole("button", { name: "Add marker or guide" });
   await expect(add).toBeInViewport();
   await add.press("Enter");
+  const picker = page.getByRole("button", { name: "Place marker or guide on scene grid" });
+  await expect(picker).toBeFocused();
+  await picker.press("Escape");
+  await expect(add).toBeFocused();
+  await add.press("Enter");
+  await picker.press("ArrowRight");
+  await picker.press("Shift+ArrowDown");
+  await picker.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Add marker or guide" });
-  await expect(dialog).toBeVisible();
+  await expect(dialog.getByLabel("Marker or guide type")).toHaveValue("section");
+  await expect(dialog.getByText("1 × 2 tiles at (1, 0)")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(add).toBeFocused();

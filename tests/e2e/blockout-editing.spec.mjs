@@ -1,5 +1,5 @@
 import { expect, openWorld, test } from "./fixtures.mjs";
-import { stroke, tilePoint } from "./helpers/canvas.mjs";
+import { placeMarkerArea, stroke, tilePoint } from "./helpers/canvas.mjs";
 import { save } from "./helpers/dialogs.mjs";
 import { projectURL, reopenWorld, snapshot } from "./helpers/project.mjs";
 import {
@@ -82,17 +82,13 @@ test("authors, edits, and removes saved blockout markers and guides", async ({
   const spawn = page.locator('.scene-desk .blockout-overlays [data-element="player-spawn"]');
   const guide = page.locator('.scene-desk .blockout-overlays [data-element="patrol"]');
   await add.press("Enter");
-  await dialog.getByLabel("Tile X").fill("2");
-  await dialog.getByLabel("Tile Y").fill("4");
+  await placeMarkerArea(page, 2, 4);
   await dialog.getByRole("button", { name: "Add to blockout", exact: true }).click();
   await expect(spawn).toBeVisible();
   await add.click();
+  await placeMarkerArea(page, 6, 6, 3, 5);
   await dialog.getByLabel("Marker or guide type").selectOption("patrol");
   await dialog.getByLabel("Label", { exact: true }).fill("East patrol");
-  await dialog.getByLabel("Tile X").fill("3");
-  await dialog.getByLabel("Tile Y").fill("5");
-  await dialog.getByLabel("Width (tiles)", { exact: true }).fill("4");
-  await dialog.getByLabel("Height (tiles)", { exact: true }).fill("2");
   await dialog.getByRole("button", { name: "Add to blockout", exact: true }).click();
   await expect(guide).toBeVisible();
   await undo.click();
@@ -164,6 +160,7 @@ test("moving a player spawn through Add preserves its label while Edit can clear
   const saved = page.getByRole("status", { name: "Scene save state" });
   await open.click();
   await add.click();
+  await placeMarkerArea(page, 0, 0);
   await label.fill("West landing");
   await dialog.getByRole("button", { name: "Add to blockout", exact: true }).click();
   await saveBlockout.click();
@@ -172,9 +169,8 @@ test("moving a player spawn through Add preserves its label while Edit can clear
   expect(original).toMatchObject({ kind: "player-spawn", label: "West landing" });
 
   await add.click();
+  await placeMarkerArea(page, 2, 3);
   await expect(label).toHaveValue("");
-  await dialog.getByLabel("Tile X").fill("2");
-  await dialog.getByLabel("Tile Y").fill("3");
   await dialog.getByRole("button", { name: "Add to blockout", exact: true }).click();
   await saveBlockout.click();
   await expect(saved).toHaveText("Saved");

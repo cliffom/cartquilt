@@ -63,6 +63,16 @@ export async function stroke(page, x, y, endX, endY) {
   await page.mouse.move(to.x, to.y);
 }
 
+export async function placeMarkerArea(page, x, y, endX = x, endY = y, columns = 20) {
+  const grid = page.getByRole("button", { name: "Place marker or guide on scene grid" });
+  await expect(grid).toBeVisible();
+  const start = await tilePoint(page, x, y, columns);
+  const end = await tilePoint(page, endX, endY, columns);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(end.x, end.y);
+  await page.mouse.up();
+}
 export async function saveWillowBlockoutStroke(page) {
   await page.getByRole("button", { name: "Blockout", exact: true }).click();
   await setSceneReference(page, "Actors", true);

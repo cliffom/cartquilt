@@ -60,7 +60,7 @@ import {
   selectionParts,
   areasOverlap,
   containsTile,
-  tileArea,
+  type TileArea,
   type TileSelection,
 } from "../grid-geometry.js";
 import type { HistoryDirection, Point, Scene, SceneLayer, Workspace } from "../model.js";
@@ -71,7 +71,7 @@ import { CellActions } from "./cell-info.js";
 import { ResizeRoom } from "./resize-room.js";
 import { ArtworkImport } from "./artwork-import.js";
 import { CollisionOverridePicker, overrideLabels } from "./collision-override-picker.js";
-import { BlockoutElements, ElementDialog } from "./blockout-elements.js";
+import { BlockoutElements, ElementDialog, MarkerPlacementGrid } from "./blockout-elements.js";
 import { terrainColors, type Stroke } from "./blockout-renderer.js";
 import { GbcViewportControl } from "./gbc-viewport-control.js";
 import { SceneHeaderNavigation } from "./scene-header-navigation.js";
@@ -220,6 +220,21 @@ export function SceneDesk({
     setRememberedByMode((previous) =>
       previous[target] === cell ? previous : { ...previous, [target]: cell },
     );
+  }
+  const [markerArea, setMarkerArea] = useState<TileArea | "picking">();
+  const addMarkerButton = useRef<HTMLButtonElement>(null);
+  function closeMarkerPlacement() {
+    setMarkerArea(undefined);
+    addMarkerButton.current?.focus({ preventScroll: true });
+  }
+  function dismissPlacementOutside(target: EventTarget) {
+    if (
+      markerArea === "picking" &&
+      target instanceof Element &&
+      !target.closest(".marker-placement-grid") &&
+      !addMarkerButton.current?.contains(target)
+    )
+      setMarkerArea(undefined);
   }
   const [markerId, setMarkerId] = useState<string>();
   const marker = markerId && doc.scene.blockout.elements.find((element) => element.id === markerId);
@@ -381,17 +396,6 @@ export function SceneDesk({
         : storedArea,
     [storedArea, activeTool, terrainRegions],
   );
-  const markerSelection =
-    !activePattern && (moving || shape === "selection" || shape === "fill")
-      ? selectedArea
-      : undefined;
-  const markerTile =
-    rememberedCell === undefined
-      ? undefined
-      : tileArea({
-          x: rememberedCell % doc.scene.width,
-          y: Math.floor(rememberedCell / doc.scene.width),
-        });
   const paintRegions = target === "blockout" ? doc.scene.blockout.terrain : editableLayer?.tiles;
   const hasSelectedPaint = useMemo(
     () =>
@@ -986,6 +990,8 @@ export function SceneDesk({
     <div
       className="world-detail scene-desk"
       hidden={!editingAvailable}
+      onPointerDownCapture={(e) => dismissPlacementOutside(e.target)}
+      onFocusCapture={(e) => dismissPlacementOutside(e.target)}
       onKeyDown={(e) => {
         if (
           importOpen ||
@@ -1372,6 +1378,20 @@ export function SceneDesk({
           grid={grid}
           hand={hand}
           shape={shape}
+          markerGrid={
+            target === "blockout" &&
+            markerArea === "picking" && (
+              <MarkerPlacementGrid
+                scene={doc.scene}
+                start={{
+                  x: (rememberedCell ?? 0) % doc.scene.width,
+                  y: Math.floor((rememberedCell ?? 0) / doc.scene.width),
+                }}
+                choose={setMarkerArea}
+                cancel={closeMarkerPlacement}
+              />
+            )
+          }
           bound={selectedArea}
           onSelectArea={(area) => {
             if (!targetId || target === "sprites") return;
@@ -1544,8 +1564,13 @@ export function SceneDesk({
               />
             )}
             <BlockoutElements
-              selection={markerSelection}
-              tile={markerTile}
+              selection={selectedArea}
+              addButton={addMarkerButton}
+              picking={markerArea === "picking"}
+              add={() => {
+                if (markerArea === "picking") closeMarkerPlacement();
+                else if (!activeStroke.current) setMarkerArea(selectedArea ?? "picking");
+              }}
               scene={doc.scene}
               disabled={saving}
               edit={editBlockoutElement}
@@ -1675,6 +1700,14 @@ export function SceneDesk({
               setSaving(false);
             }
           }}
+        />
+      )}
+      {target === "blockout" && markerArea && markerArea !== "picking" && (
+        <ElementDialog
+          scene={doc.scene}
+          initialArea={markerArea}
+          edit={editBlockoutElement}
+          close={closeMarkerPlacement}
         />
       )}
       {marker && (

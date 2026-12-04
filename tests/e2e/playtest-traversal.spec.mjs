@@ -1,6 +1,6 @@
 import { expect, openWorld, test } from "./fixtures.mjs";
 import { artworkTile } from "./helpers/artwork-layers.mjs";
-import { stroke, tilePoint } from "./helpers/canvas.mjs";
+import { placeMarkerArea, stroke, tilePoint } from "./helpers/canvas.mjs";
 import { save } from "./helpers/dialogs.mjs";
 import {
   expectGbcControlsToFit,
@@ -299,9 +299,8 @@ test("offers Blockout recovery when a top-down scene lacks a spawn", async ({
   const markers = page.getByRole("region", { name: "Markers and guides" });
   await markers.getByRole("button", { name: "Add marker or guide" }).click();
   const marker = page.getByRole("dialog", { name: "Add marker or guide" });
+  await placeMarkerArea(page, 2, 8);
   await expect(marker.getByLabel("Marker or guide type")).toHaveValue("player-spawn");
-  await marker.getByLabel("Tile X").fill("2");
-  await marker.getByLabel("Tile Y").fill("8");
   await marker.getByRole("button", { name: "Add to blockout" }).click();
   await play.click();
   await expect(dialog.getByRole("img", { name: "Player", exact: true })).toBeVisible();

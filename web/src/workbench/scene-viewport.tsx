@@ -76,6 +76,7 @@ export function SceneViewport({
   tileMove,
   shape,
   bound,
+  markerGrid,
   onSelectArea,
   stamp,
   grid,
@@ -111,6 +112,7 @@ export function SceneViewport({
   grid: boolean;
   hand: boolean;
   shape: "freehand" | "rectangle" | "fill" | "selection";
+  markerGrid?: ReactNode;
   bound?: TileSelection;
   onSelectArea: (area?: TileSelection) => void;
   stamp?: {
@@ -1003,6 +1005,7 @@ export function SceneViewport({
               }}
             />
           )}
+          {markerGrid}
           {gbcFrame && viewbar && (
             <GbcViewportGuide
               origin={gbcFrame}

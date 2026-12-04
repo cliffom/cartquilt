@@ -1,6 +1,6 @@
 import { expect, openWorld, test } from "./fixtures.mjs";
 import { artworkLayerMenu, artworkTile, selectArtworkLayer } from "./helpers/artwork-layers.mjs";
-import { stroke, tileEdgePixel, tilePoint } from "./helpers/canvas.mjs";
+import { placeMarkerArea, stroke, tileEdgePixel, tilePoint } from "./helpers/canvas.mjs";
 import { snapshot, reopenWorld, projectURL } from "./helpers/project.mjs";
 import { sceneActionsMenu, switchScene } from "./helpers/scene-controls.mjs";
 
@@ -205,6 +205,34 @@ test("places horizontal and vertical guides and a single-tile marker from their 
   expect(room.blockout.elements).toEqual(
     expect.arrayContaining(placements.map((p) => expect.objectContaining(p))),
   );
+});
+
+test("places a marker on an empty tile by touch without painting terrain", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace);
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await button("Open scene").click();
+  const add = button("Add marker or guide");
+  await add.tap();
+  const tile = await tilePoint(page, 5, 3);
+  await page.touchscreen.tap(tile.x, tile.y);
+  const dialog = page.getByRole("dialog", { name: "Add marker or guide" });
+  await expect(dialog.getByText("Tile (5, 3)")).toBeVisible();
+  await expect(dialog.getByRole("spinbutton")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Cancel" }).tap();
+  await expect(button("Save blockout")).toBeDisabled();
+  await add.tap();
+  await page.touchscreen.tap(tile.x, tile.y);
+  await dialog.getByRole("button", { name: "Add to blockout" }).tap();
+  await button("Save blockout").click();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+  const { blockout } = (await snapshot(page)).project.scenes[0];
+  expect(blockout.elements).toMatchObject([
+    { kind: "player-spawn", x: 5, y: 3, width: 1, height: 1 },
+  ]);
+  expect(blockout.terrain ?? []).toEqual([]);
 });
 
 test("keeps contiguous fill active when choosing terrain and respects connected cells", async ({
@@ -728,8 +756,9 @@ test("pans a staged selection and sprite, then edits a guide and actor at a shar
   await canvas.press("Escape");
   await button("Add marker or guide").click();
   const marker = page.getByRole("dialog", { name: "Add marker or guide" });
-  await expect(marker.getByLabel("Tile X")).toHaveValue("0");
-  await expect(marker.getByLabel("Tile Y")).toHaveValue("0");
+  await placeMarkerArea(page, 0, 0);
+  await expect(marker.getByText("Tile (0, 0)")).toBeVisible();
+  await expect(marker.getByRole("spinbutton")).toHaveCount(0);
   await marker.getByRole("button", { name: "Add to blockout" }).click();
   expect((await snapshot(page)).revision).toBe(baseline.revision);
   await button("Save blockout").click();
