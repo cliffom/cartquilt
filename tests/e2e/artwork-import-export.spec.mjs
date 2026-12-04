@@ -71,7 +71,9 @@ test("composes a layered room, reopens the bookmarked project, and exports throu
   await projectSprite(page, "starter:courier").click();
   const sprite = await tilePoint(page, 6, 5);
   await page.mouse.click(sprite.x, sprite.y);
-  await expect(page.getByText("Sprite preview at (48, 40) px", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: "Sprite preview at (48, 40) px", exact: true }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Save placement", exact: true }).click();
   await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
   const saved = await snapshot(page);
@@ -414,7 +416,9 @@ test("imports a GBC Atlas over an unsaved stroke and reopens its placed tile and
     return { x: 6.5 * tileSize - view.scrollLeft, y: 5.5 * tileSize - view.scrollTop };
   });
   await spriteCanvas.click({ position });
-  await expect(page.getByText("Sprite preview at (48, 40) px", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: "Sprite preview at (48, 40) px", exact: true }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Save placement", exact: true }).click();
   await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
   const saved = savedScene(await snapshot(page));

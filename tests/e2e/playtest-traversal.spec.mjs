@@ -189,7 +189,9 @@ test("plays an unsaved Sluice Walk wall, returns to the same editing context, an
   await exit.click();
   await expect(play).toBeFocused();
   await expect(savePlacement).toBeEnabled();
-  await expect(page.getByText("Sprite preview at (24, 64) px")).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: "Sprite preview at (24, 64) px", exact: true }),
+  ).toBeVisible();
   expect(await snapshot(page)).toEqual(before);
 });
 

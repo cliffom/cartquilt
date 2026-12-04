@@ -179,7 +179,9 @@ for (const scenario of [
     const canvas = page.getByLabel("Sprite canvas");
     await canvas.press("ArrowRight");
     await canvas.press("Enter");
-    await expect(page.getByText("Sprite preview at (24, 24) px")).toBeVisible();
+    await expect(
+      page.getByRole("img", { name: "Sprite preview at (24, 24) px", exact: true }),
+    ).toBeVisible();
     await save.click();
     await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
     const [original, first, second] = (await snapshot(page)).project.scenes[0].actors;

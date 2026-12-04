@@ -221,7 +221,9 @@ test.describe("landscape tablet scene editing", () => {
     const savedBefore = await snapshot(page);
     const first = await tilePoint(page, 5, 4);
     await page.touchscreen.tap(first.x, first.y);
-    await expect(page.getByText("Sprite preview at (40, 32) px")).toBeVisible();
+    await expect(
+      page.getByRole("img", { name: "Sprite preview at (40, 32) px", exact: true }),
+    ).toBeVisible();
     const stagedBounds = await preview.boundingBox();
     const next = await tilePoint(page, 8, 6);
     await page.mouse.move(next.x, next.y);
@@ -229,7 +231,9 @@ test.describe("landscape tablet scene editing", () => {
     await expect(candidate).toBeVisible();
     expect(await preview.boundingBox()).toEqual(stagedBounds);
     await page.mouse.click(next.x, next.y);
-    await expect(page.getByText("Sprite preview at (64, 48) px")).toBeVisible();
+    await expect(
+      page.getByRole("img", { name: "Sprite preview at (64, 48) px", exact: true }),
+    ).toBeVisible();
     await expect(candidate).toHaveCount(0);
 
     const edge = await tilePoint(page, 19, 17);
@@ -246,13 +250,17 @@ test.describe("landscape tablet scene editing", () => {
     await page.getByRole("button", { name: "World map", exact: true }).tap();
     await expect(open).toBeVisible();
     await page.evaluate(() => history.back());
-    await expect(page.getByText("Sprite preview at (64, 48) px")).toBeVisible();
+    await expect(
+      page.getByRole("img", { name: "Sprite preview at (64, 48) px", exact: true }),
+    ).toBeVisible();
     await expect(courier).toHaveAttribute("aria-pressed", "true");
     await switchScene(page, "Pump House");
     await expect(sceneCommands(page).getByRole("heading", { name: "Pump House" })).toBeVisible();
     await expect(preview).toHaveCount(0);
     await switchScene(page, "Sluice Walk");
-    await expect(page.getByText("Sprite preview at (64, 48) px")).toBeVisible();
+    await expect(
+      page.getByRole("img", { name: "Sprite preview at (64, 48) px", exact: true }),
+    ).toBeVisible();
     expect(await snapshot(page)).toEqual(savedBefore);
 
     const url = page.url();
@@ -262,7 +270,9 @@ test.describe("landscape tablet scene editing", () => {
     expect(warning.type()).toBe("beforeunload");
     await warning.dismiss();
     await expect(page).toHaveURL(url);
-    await expect(page.getByText("Sprite preview at (64, 48) px")).toBeVisible();
+    await expect(
+      page.getByRole("img", { name: "Sprite preview at (64, 48) px", exact: true }),
+    ).toBeVisible();
 
     await page.getByRole("button", { name: "Save placement", exact: true }).tap();
     await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
@@ -294,7 +304,7 @@ test.describe("landscape tablet scene editing", () => {
     await projectSprite(page, "starter:courier").tap();
     const tile = await tilePoint(page, 5, 4);
     await page.touchscreen.tap(tile.x, tile.y);
-    const preview = page.getByText("Sprite preview at (40, 32) px");
+    const preview = page.getByRole("img", { name: "Sprite preview at (40, 32) px", exact: true });
     await expect(preview).toBeVisible();
     const before = await snapshot(page);
     const button = page.getByRole("button", { name: "Save placement", exact: true });
@@ -406,7 +416,10 @@ test.describe("landscape tablet scene editing", () => {
     expect(await preview.evaluate((image) => image.decode().then(() => image.naturalWidth))).toBe(
       12,
     );
-    await expect(page.getByText("Sprite preview at (56, 48) px")).toBeVisible();
+    await expect(
+      page.getByRole("img", { name: "Sprite preview at (56, 48) px", exact: true }),
+    ).toBeVisible();
+    await expect(page.getByText(/^Sprite preview at /)).toHaveCount(0);
     await expect(toolbar).not.toContainText("Courier");
     await expect(toolbar.getByRole("button", { name: "Cancel preview" })).toBeVisible();
     const initialPreview = await preview.boundingBox();
@@ -421,9 +434,13 @@ test.describe("landscape tablet scene editing", () => {
     await page.mouse.move(4, 4);
     await canvas.press("ArrowRight");
     expect(await preview.boundingBox()).toEqual(initialPreview);
-    await expect(page.getByText("Sprite preview at (56, 48) px")).toBeVisible();
+    await expect(
+      page.getByRole("img", { name: "Sprite preview at (56, 48) px", exact: true }),
+    ).toBeVisible();
     await canvas.press("Enter");
-    await expect(page.getByText("Sprite preview at (64, 48) px")).toBeVisible();
+    await expect(
+      page.getByRole("img", { name: "Sprite preview at (64, 48) px", exact: true }),
+    ).toBeVisible();
     const adjustedPreview = await preview.boundingBox();
     const camera = await stage.evaluate((view) => [view.scrollLeft, view.scrollTop]);
     expect(adjustedPreview.x).toBeGreaterThan(initialPreview.x);

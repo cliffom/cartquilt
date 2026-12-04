@@ -786,25 +786,33 @@ export function SceneViewport({
               <SceneImage scene={overlay} content="overlay" showTerrain={false} />
             </div>
           )}
-          {[
-            { sprite: spritePreview, kind: "preview" },
-            { sprite: spriteCandidate, kind: "candidate" },
-          ].map(
-            ({ sprite, kind }) =>
-              sprite && (
-                <img
-                  key={kind}
-                  className={`scene-sprite-image scene-sprite-${kind}`}
-                  src={artworkImage("sprite", sprite.asset.id)}
-                  alt=""
-                  style={{
-                    left: sprite.point.x * tile,
-                    top: sprite.point.y * tile,
-                    width: sprite.asset.width * zoom,
-                    height: sprite.asset.height * zoom,
-                  }}
-                />
-              ),
+          {target === "sprites" && (
+            <div aria-live="polite">
+              {[
+                { sprite: spritePreview, kind: "preview" },
+                { sprite: spriteCandidate, kind: "candidate" },
+              ].map(
+                ({ sprite, kind }) =>
+                  sprite && (
+                    <img
+                      key={kind}
+                      className={`scene-sprite-image scene-sprite-${kind}`}
+                      src={artworkImage("sprite", sprite.asset.id)}
+                      alt={
+                        kind === "preview"
+                          ? `Sprite preview at (${sprite.point.x * pixelsPerTile}, ${sprite.point.y * pixelsPerTile}) px`
+                          : ""
+                      }
+                      style={{
+                        left: sprite.point.x * tile,
+                        top: sprite.point.y * tile,
+                        width: sprite.asset.width * zoom,
+                        height: sprite.asset.height * zoom,
+                      }}
+                    />
+                  ),
+              )}
+            </div>
           )}
           {spriteAnchor && (
             <span

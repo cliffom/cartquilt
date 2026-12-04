@@ -489,7 +489,7 @@ test("pans a staged selection and sprite, then edits a guide and actor at a shar
   await button("Sprites").click();
   await page.locator('[data-sprite-id="starter:courier"]').click();
   await page.touchscreen.tap(tile.x, tile.y);
-  const preview = page.getByText("Sprite preview at (72, 64) px", { exact: true });
+  const preview = page.getByRole("img", { name: "Sprite preview at (72, 64) px", exact: true });
   await expect(preview).toBeVisible();
   const spriteCanvas = page.getByLabel("Sprite canvas");
   await spriteCanvas.press("h");

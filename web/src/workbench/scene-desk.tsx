@@ -55,7 +55,6 @@ import { areaCells, copyArea, terrainTarget, type ScenePattern } from "../scene-
 import { areasOverlap, containsTile, tileArea, type TileArea } from "../grid-geometry.js";
 import type { HistoryDirection, Point, Scene, SceneLayer, Workspace } from "../model.js";
 import { capturePlaytest, type PlaytestRecording, type PlaytestSnapshot } from "../playtest.js";
-import { pixelsPerTile } from "../project-constants.js";
 import { downloadScene, sceneExportFormats, type SceneExportFormat } from "../scene-export.js";
 import { ArtworkLayers, ArtworkTiles, ProjectSprites } from "./artwork-inspector.js";
 import { CellActions } from "./cell-info.js";
@@ -842,11 +841,7 @@ export function SceneDesk({
     .join(", ");
   function editStatus() {
     if (saving) return `Saving ${label}…`;
-    if (target === "sprites") {
-      if (spritePreview)
-        return `Sprite preview at (${spritePreview.point.x * pixelsPerTile}, ${spritePreview.point.y * pixelsPerTile}) px`;
-      return saved === target ? "Sprite edits saved" : "";
-    }
+    if (target === "sprites") return !spritePreview && saved === target ? "Sprite edits saved" : "";
     if (doc.pendingLayers[target]) return "Save outcome unconfirmed";
     if (doc.layerDirty(target)) return "";
     const layerLabel = target === "blockout" ? "Blockout" : "Artwork";

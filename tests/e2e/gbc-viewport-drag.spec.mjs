@@ -123,7 +123,7 @@ test.describe("GBC viewport movement at 1024 × 768", () => {
     expect(await framePosition(frame)).toEqual({ x: 96, y: 0 });
     await desk.getByRole("button", { name: "Courier", exact: true }).click();
     await page.mouse.click(justInside.x, justInside.y);
-    const staged = desk.getByText("Sprite preview at (96, 0) px", { exact: true });
+    const staged = desk.getByRole("img", { name: "Sprite preview at (96, 0) px", exact: true });
     await expect(staged).toBeVisible();
 
     await desk.getByRole("button", { name: "Zoom out", exact: true }).click();

@@ -31,7 +31,9 @@ test("downloads a staged sprite when another writer deletes its scene", async ({
   );
   const tile = await tilePoint(page, 3, 4);
   await page.mouse.click(tile.x, tile.y);
-  await expect(page.getByText("Sprite preview at (24, 32) px")).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: "Sprite preview at (24, 32) px", exact: true }),
+  ).toBeVisible();
   await switchScene(page, "Willow Bank");
   await page.getByRole("button", { name: "Blockout", exact: true }).click();
   await stroke(page, 1, 2, 4, 2);
@@ -130,7 +132,9 @@ test("places a project sprite on a zoomed and scrolled scene and undoes just tha
   await expect(preview).toBeVisible();
   await expect(preview).toHaveCSS("image-rendering", "pixelated");
   expect(await preview.evaluate((image) => image.decode().then(() => image.naturalWidth))).toBe(12);
-  await expect(page.getByText("Sprite preview at (96, 56) px")).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: "Sprite preview at (96, 56) px", exact: true }),
+  ).toBeVisible();
   expect(await readScene()).toEqual(before);
   await save.click();
   await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
@@ -152,7 +156,9 @@ test("places a project sprite on a zoomed and scrolled scene and undoes just tha
 
   await canvas.press("ArrowRight");
   await canvas.press("Enter");
-  await expect(page.getByText("Sprite preview at (104, 56) px")).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: "Sprite preview at (104, 56) px", exact: true }),
+  ).toBeVisible();
   await save.click();
   await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
   const second = (await readScene()).actors[1];
@@ -285,7 +291,9 @@ test("settling a placement undo does not consume a later redo that also lost its
   await expect(redo).toBeEnabled();
   await canvas.press("ArrowRight");
   await canvas.press("Enter");
-  await expect(page.getByText("Sprite preview at (24, 24) px")).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: "Sprite preview at (24, 24) px", exact: true }),
+  ).toBeVisible();
   await page.route(
     actions,
     async (route) => {
@@ -336,7 +344,9 @@ test("canceling a placement that never reached Go preserves an older redo", asyn
   const canvas = page.getByLabel("Sprite canvas");
   await canvas.press("ArrowRight");
   await canvas.press("Enter");
-  await expect(page.getByText("Sprite preview at (24, 24) px")).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: "Sprite preview at (24, 24) px", exact: true }),
+  ).toBeVisible();
   await page.route(actions, (route) => route.abort("connectionreset"), { times: 1 });
   await save.click();
   await expect(page.getByRole("alert")).toContainText("Could not save placement");
@@ -445,7 +455,9 @@ test("retains placement undo after dismissing and replacing an unconfirmed sprit
   await expect(preview).toHaveCount(0);
   await canvas.press("ArrowRight");
   await canvas.press("Enter");
-  await expect(page.getByText("Sprite preview at (24, 24) px")).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: "Sprite preview at (24, 24) px", exact: true }),
+  ).toBeVisible();
   await save.click();
   await expect(page.getByRole("alert")).toContainText("Another writer saved");
   await page.getByRole("button", { name: "Review latest", exact: true }).click();

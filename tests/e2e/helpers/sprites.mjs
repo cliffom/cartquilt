@@ -16,7 +16,7 @@ export async function previewWillowSprite(page, workspace) {
   await projectSprite(page, "starter:courier").click();
   const point = await tilePoint(page, 2, 3);
   await page.mouse.click(point.x, point.y);
-  const preview = page.getByText("Sprite preview at (16, 24) px");
+  const preview = page.getByRole("img", { name: "Sprite preview at (16, 24) px", exact: true });
   await expect(preview).toBeVisible();
   return {
     target,
