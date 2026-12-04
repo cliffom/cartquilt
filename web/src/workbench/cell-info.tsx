@@ -1,4 +1,3 @@
-import { Fragment } from "react";
 import { Plus } from "lucide-react";
 import type { Point, Scene } from "../model.js";
 import { areasOverlap, containsTile, type TileArea } from "../grid-geometry.js";
@@ -15,11 +14,7 @@ import { pixelsPerTile } from "../project-constants.js";
 
 type ArtworkPreview = { layerId: string; tile: string | undefined };
 
-function cellEntries(
-  scene: Scene,
-  cell: Point,
-  previewArtwork?: ArtworkPreview,
-): [string, string[]][] {
+function cellEntries(scene: Scene, cell: Point, previewArtwork?: ArtworkPreview) {
   const { x, y } = cell;
   const covers = (area: TileArea) => containsTile(area, x, y);
   const pixelArea = {
@@ -29,32 +24,24 @@ function cellEntries(
     height: pixelsPerTile,
   };
   const { blockout } = scene;
-  return [
-    [
-      "Actors",
-      scene.actors.filter((actor) => areasOverlap(pixelArea, actor)).map((actor) => actor.name),
-    ],
-    [
-      "Markers and guides",
-      blockout.elements.filter(covers).map((item) => item.label || elementKinds[item.kind].label),
-    ],
-    [
-      "Entrances",
-      scene.entrances.filter((item) => item.x === x && item.y === y).map((item) => item.name),
-    ],
-    [
-      "Artwork",
-      scene.tileLayers.flatMap((layer) => {
-        const tile =
-          previewArtwork?.layerId === layer.id
-            ? previewArtwork.tile
-            : layer.tiles.find(covers)?.tile;
-        if (!tile) return [];
-        const name = isKeyOf(roomTiles, tile) ? roomTiles[tile] : tile.replace(/^tile:/, "");
-        return [`${name} · ${layer.name}${layer.hidden ? " (hidden)" : ""}`];
-      }),
-    ],
-  ];
+  return {
+    actors: scene.actors
+      .filter((actor) => areasOverlap(pixelArea, actor))
+      .map((actor) => actor.name),
+    markers: blockout.elements
+      .filter(covers)
+      .map((item) => item.label || elementKinds[item.kind].label),
+    entrances: scene.entrances
+      .filter((item) => item.x === x && item.y === y)
+      .map((item) => item.name),
+    artwork: scene.tileLayers.flatMap((layer) => {
+      const tile =
+        previewArtwork?.layerId === layer.id ? previewArtwork.tile : layer.tiles.find(covers)?.tile;
+      if (!tile) return [];
+      const name = isKeyOf(roomTiles, tile) ? roomTiles[tile] : tile.replace(/^tile:/, "");
+      return [`${name} · ${layer.name}${layer.hidden ? " (hidden)" : ""}`];
+    }),
+  };
 }
 
 export function CellContents({
@@ -74,7 +61,7 @@ export function CellContents({
     cell &&
     (previewTerrain ??
       scene.blockout.terrain.find((area) => containsTile(area, cell.x, cell.y))?.kind);
-  const entries = cell ? cellEntries(scene, cell, previewArtwork) : [];
+  const entries = cell && cellEntries(scene, cell, previewArtwork);
   return (
     <dl className="cell-contents">
       <dt>Terrain</dt>
@@ -93,15 +80,14 @@ export function CellContents({
           </dd>
         </>
       )}
-      {entries.map(
-        ([label, values]) =>
-          values.length > 0 && (
-            <Fragment key={label}>
-              <dt>{label}</dt>
-              <dd>{values.join(", ")}</dd>
-            </Fragment>
-          ),
-      )}
+      <dt>Actors</dt>
+      <dd>{entries?.actors.join(", ") || "-"}</dd>
+      <dt>Markers and guides</dt>
+      <dd>{entries?.markers.join(", ") || "-"}</dd>
+      <dt>Entrances</dt>
+      <dd>{entries?.entrances.join(", ") || "-"}</dd>
+      <dt>Artwork</dt>
+      <dd>{entries?.artwork.join(", ") || "-"}</dd>
     </dl>
   );
 }

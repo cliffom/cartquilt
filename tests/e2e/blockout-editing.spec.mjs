@@ -596,7 +596,7 @@ test("keeps Cell info in place when inspecting or leaving a tile across scene ta
     for (const tab of ["Blockout", "Artwork", "Sprites"]) {
       await page.getByRole("button", { name: tab, exact: true }).click();
       await expect(info.locator(".scene-coordinates")).toHaveText("Tile -");
-      await expect(info.locator("dd")).toHaveText(["-", "-", "-"]);
+      await expect(info.locator("dd")).toHaveText(["-", "-", "-", "-", "-", "-", "-"]);
       if (tab === "Artwork")
         await expect(page.getByRole("group", { name: "Tile palette" })).toBeVisible();
       if (tab === "Sprites")
@@ -606,7 +606,15 @@ test("keeps Cell info in place when inspecting or leaving a tile across scene ta
       const tile = await tilePoint(page, 0, 0);
       await page.mouse.move(tile.x, tile.y);
       await expect(info.locator(".scene-coordinates")).toHaveText("Tile 0, 0");
-      await expect(info.locator("dd")).toHaveText(["Unpainted", "Open", "None"]);
+      await expect(info.locator("dd")).toHaveText([
+        "Unpainted",
+        "Open",
+        "None",
+        "-",
+        "-",
+        "-",
+        "-",
+      ]);
       expect(await info.boundingBox()).toEqual(emptyBounds);
       const spacing = await info.evaluate((section) => {
         const sections = Array.from(
@@ -623,7 +631,7 @@ test("keeps Cell info in place when inspecting or leaving a tile across scene ta
       expect(spacing.gap, `${tab} at ${width}px`).toBeCloseTo(spacing.inset);
       await page.mouse.move(1, 1);
       await expect(info.locator(".scene-coordinates")).toHaveText("Tile -");
-      await expect(info.locator("dd")).toHaveText(["-", "-", "-"]);
+      await expect(info.locator("dd")).toHaveText(["-", "-", "-", "-", "-", "-", "-"]);
     }
   }
 });
@@ -678,10 +686,10 @@ test("inspects overlapping cell contents independently of visibility and without
       "Floor · Ground (hidden)",
     ]);
     await expect(page.locator(".scene-viewbar .scene-coordinates")).toHaveCount(0);
+    const empty = await tilePoint(page, 0, 0);
+    await page.mouse.move(empty.x, empty.y);
+    await expect(info.locator("dd")).toHaveText(["Unpainted", "Open", "None", "-", "-", "-", "-"]);
   }
   await page.getByRole("button", { name: "Blockout", exact: true }).click();
-  const empty = await tilePoint(page, 0, 0);
-  await page.mouse.move(empty.x, empty.y);
-  await expect(info.locator("dd")).toHaveText(["Unpainted", "Open", "None"]);
   await expect(page.getByRole("button", { name: "Save blockout", exact: true })).toBeDisabled();
 });
