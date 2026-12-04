@@ -139,15 +139,18 @@
   height: 20px;
   background: var(--editor-edge);
 }
+.scene-target + .scene-tool-divider {
+  /* The tab's padding already supplies part of the label-to-divider gap. */
+  margin-inline-start: calc(var(--tool-inset) - var(--tab-padding));
+}
 .scene-desk .scene-target button {
-  padding: 0 9px;
+  padding: 0 var(--tab-padding);
   border: 0;
   border-block-end: 2px solid transparent;
   border-radius: 0;
   font-weight: 600;
   white-space: nowrap;
 }
-.scene-desk .scene-target button:last-child { padding-inline-end: var(--tool-inset); }
 .scene-desk .scene-target button[aria-pressed="true"] {
   background: transparent;
   border-block-end-color: var(--editor-leaf);
@@ -171,6 +174,7 @@
   border-color: var(--editor-edge);
 }
 .scene-options {
+  --tab-padding: 9px;
   --tool-icon-size: 34px;
   --tool-inset: 3px;
   grid-column: 1;
@@ -343,8 +347,7 @@
 .scene-paint-tools .control-tooltip { inset-inline: 0 auto; }
 .scene-selection-actions .control-tooltip { inset-inline: auto 0; }
 @media (max-width: 1100px) {
-  .scene-options { padding-inline: 4px; }
-  .scene-desk .scene-target button { padding-inline: 6px; }
+  .scene-options { --tab-padding: 6px; padding-inline: 4px; }
 }
 @media (any-pointer: coarse) {
   .scene-options { --tool-inset: 5px; }

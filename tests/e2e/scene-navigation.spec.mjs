@@ -429,7 +429,18 @@ for (const [width, height] of [
       toolbarBounds.x + toolbarBounds.width,
     );
     expect(toolsBounds.y).toBeLessThan(toolbarBounds.y + toolbarBounds.height);
-    await modes.getByRole("button", { name: "Sprites", exact: true }).press("Enter");
+    const sprites = modes.getByRole("button", { name: "Sprites", exact: true });
+    await sprites.press("Enter");
+    await expect(sprites).toBeFocused();
+    await expect(sprites).toHaveAttribute("aria-pressed", "true");
+    const labelOffset = await sprites.evaluate((button) => {
+      const range = document.createRange();
+      range.selectNodeContents(button);
+      const label = range.getBoundingClientRect();
+      const tab = button.getBoundingClientRect();
+      return (label.left + label.right - tab.left - tab.right) / 2;
+    });
+    expect(Math.abs(labelOffset)).toBeLessThan(0.5);
     await expect(sceneInspector.getByRole("region", { name: "Project sprites" })).toBeVisible();
     expect(await modes.boundingBox()).toEqual(modeBounds);
     expect(await toolbar.boundingBox()).toEqual(toolbarBounds);
