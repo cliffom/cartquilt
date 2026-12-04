@@ -6,6 +6,77 @@ import { sceneActionsMenu, switchScene } from "./helpers/scene-controls.mjs";
 
 test.use({ hasTouch: true, viewport: { width: 1024, height: 768 } });
 
+test("enables clipboard commands only for paint on the selected target", async ({
+  page,
+  workspace,
+}, testInfo) => {
+  await openWorld(page, workspace, ({ scenes: [room] }) => {
+    room.blockout = {
+      profile: "top-down",
+      terrain: [{ kind: "water", x: 3, y: 3, width: 2, height: 1 }],
+    };
+    room.tileLayers = [
+      { id: "ground", name: "Ground", tiles: [{ tile: "floor", x: 1, y: 1, width: 4, height: 4 }] },
+      { id: "detail", name: "Detail", tiles: [] },
+    ];
+  });
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const select = async (x, y, endX, endY) => {
+    await stroke(page, x, y, endX, endY);
+    await page.mouse.up();
+  };
+  const expectClipboardActions = async (enabled) => {
+    for (const name of ["Copy", "Cut", "Duplicate"]) {
+      await expect(button(name)).toBeEnabled({ enabled });
+    }
+  };
+  await button("Open scene").click();
+  await button("Move").click();
+  await select(1, 1, 2, 2);
+  await expectClipboardActions(false);
+  const canvas = page.getByLabel("Blockout canvas", { exact: true });
+  for (const key of ["c", "x", "d"]) await canvas.press(`Control+${key}`);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(button("Paste")).toBeDisabled();
+  await expect(button("Save blockout")).toBeDisabled();
+
+  const info = page.getByRole("region", { name: "Cell info" });
+  await expect(info.getByRole("status", { name: "Selection" })).toHaveText(
+    "Selection 1, 1 · 2 × 2",
+  );
+  const place = button("Place marker here");
+  const markerStyle = (node) => {
+    const { width, height, color, fontSize, borderColor } = getComputedStyle(node);
+    return { width, height, color, fontSize, borderColor };
+  };
+  expect(await place.evaluate(markerStyle)).toEqual(
+    await button("Add marker or guide").evaluate(markerStyle),
+  );
+  await place.focus();
+  await expect(place).toBeFocused();
+  await info.screenshot({ path: testInfo.outputPath("selection-cell-info.png") });
+  await place.press("Enter");
+  const marker = page.getByRole("dialog", { name: "Add marker or guide" });
+  await expect(marker.getByLabel("Tile X")).toHaveValue("2");
+  await marker.getByRole("button", { name: "Cancel" }).press("Enter");
+  await select(5, 4, 4, 3);
+  await expectClipboardActions(true);
+  await button("Cut").click();
+  await expectClipboardActions(false);
+  await expect(button("Paste")).toBeEnabled();
+  await button("Undo").click();
+  await expectClipboardActions(true);
+  await button("Artwork").click();
+  await selectArtworkLayer(page, "detail");
+  await button("Move").click();
+  await select(1, 1, 2, 2);
+  await expectClipboardActions(false);
+  await selectArtworkLayer(page, "ground");
+  await button("Move").click();
+  await select(1, 1, 2, 2);
+  await expectClipboardActions(true);
+});
+
 test("shows a grab cursor for the selected area and keeps keyboard cells visible", async ({
   page,
   workspace,

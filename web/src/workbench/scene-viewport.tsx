@@ -518,13 +518,21 @@ export function SceneViewport({
       : undefined;
   const readout = (
     <div className="cell-readout">
-      <span className="scene-coordinates">
+      <span className="cell-readout-row scene-coordinates">
         {inspected && (
           <>
             <span>Tile</span> <span>{tilePosition}</span>
           </>
         )}
       </span>
+      {area && (
+        <output className="cell-readout-row" aria-label="Selection">
+          <span>Selection</span>{" "}
+          <span>
+            {area.x}, {area.y} · {area.width} × {area.height}
+          </span>
+        </output>
+      )}
       {spriteBlocked && <span>Sprite won’t fit</span>}
       {collisionEnabled && (
         <small id="collision-inspect-help" hidden>
@@ -866,13 +874,7 @@ export function SceneViewport({
           <>
             <h3>Cell info</h3>
             {readout}
-            {area && (
-              <output>
-                Selection {area.x}, {area.y} · {area.width} × {area.height}
-              </output>
-            )}
             {stampError && <small>{stampError}</small>}
-            {inspected && cellActions(inspected)}
             {inspected ? (
               <CellContents
                 scene={preview}
@@ -898,6 +900,7 @@ export function SceneViewport({
             ) : (
               <p className="cell-info-hint">No tile selected.</p>
             )}
+            {inspected && cellActions(inspected)}
           </>,
           cellInfoHost,
         )}

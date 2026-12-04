@@ -1,4 +1,5 @@
 import { Fragment } from "react";
+import { Plus } from "lucide-react";
 import type { Point, Scene } from "../model.js";
 import { areasOverlap, containsTile, type TileArea } from "../grid-geometry.js";
 import { roomTiles } from "../artwork-model.js";
@@ -121,11 +122,12 @@ export function CellActions({
       .map((e) => ({ kind: "entrance" as const, id: e.id, name: e.name })),
   ];
   return (
-    <div className="scene-area-controls">
+    <div className="cell-actions">
       {items.map(({ kind, id, name }) => (
         <button
           type="button"
           key={kind + id}
+          aria-haspopup="dialog"
           title={`Edit ${kind === "artwork" ? "actor" : kind} · ${id}`}
           disabled={disabled}
           onClick={(event) => editObject(kind, id, event.currentTarget)}
@@ -134,12 +136,24 @@ export function CellActions({
         </button>
       ))}
       {scene.blockout.elements.filter(covers).map((item) => (
-        <button type="button" key={item.id} disabled={disabled} onClick={() => editMarker(item.id)}>
+        <button
+          type="button"
+          key={item.id}
+          aria-haspopup="dialog"
+          disabled={disabled}
+          onClick={() => editMarker(item.id)}
+        >
           Edit {item.label || elementKinds[item.kind].label}
         </button>
       ))}
-      <button type="button" disabled={disabled} onClick={() => editMarker()}>
-        Place marker here
+      <button
+        type="button"
+        className="scene-inspector-add"
+        aria-haspopup="dialog"
+        disabled={disabled}
+        onClick={() => editMarker()}
+      >
+        <Plus size={14} aria-hidden="true" /> Place marker here
       </button>
     </div>
   );

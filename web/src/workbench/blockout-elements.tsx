@@ -30,6 +30,7 @@ export function BlockoutElements({
       <h3>Markers and guides</h3>
       <button
         ref={add}
+        className="scene-inspector-add"
         aria-haspopup="dialog"
         type="button"
         disabled={disabled}

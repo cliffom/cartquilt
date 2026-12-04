@@ -53,7 +53,7 @@ import { sceneConnections } from "../connections.js";
 import type { SceneMode } from "../editor-route.js";
 import { estimateGbcSprites, gbcCameraBounds, gbcSpriteLimits } from "../gbc-diagnostics.js";
 import { areaCells, copyArea, terrainTarget, type ScenePattern } from "../scene-area.js";
-import { containsTile, type TileArea } from "../grid-geometry.js";
+import { areasOverlap, containsTile, type TileArea } from "../grid-geometry.js";
 import type { HistoryDirection, Point, Scene, SceneLayer, Workspace } from "../model.js";
 import { capturePlaytest, type PlaytestRecording, type PlaytestSnapshot } from "../playtest.js";
 import { pixelsPerTile } from "../project-constants.js";
@@ -331,8 +331,25 @@ export function SceneDesk({
   const areaSelection = workspace.tileAreaSelections.get(sceneId);
 
   const selectedArea = areaSelection?.layerId === targetId ? areaSelection?.area : undefined;
+  const paintRegions = target === "blockout" ? doc.scene.blockout.terrain : editableLayer?.tiles;
+  const hasSelectedPaint = useMemo(
+    () => !!selectedArea && !!paintRegions?.some((region) => areasOverlap(region, selectedArea)),
+    [selectedArea, paintRegions],
+  );
+  function selectionCommandAvailable(command: string) {
+    if (command === "paste") return !!workspace.clipboard;
+    if (command === "clear") return !!selectedArea;
+    return hasSelectedPaint;
+  }
   function selectionCommand(command: string) {
-    if (inFlight.current || activeStroke.current || !targetId || !writable || target === "sprites")
+    if (
+      inFlight.current ||
+      activeStroke.current ||
+      !targetId ||
+      !writable ||
+      target === "sprites" ||
+      !selectionCommandAvailable(command)
+    )
       return;
     setError("");
     if (command === "paste") {
@@ -345,12 +362,7 @@ export function SceneDesk({
     }
     if (!selectedArea) return;
     if (["copy", "cut", "duplicate"].includes(command)) {
-      const copied = copyArea(doc.scene, targetId, selectedArea);
-      if (!copied.tiles.length) {
-        setError("Select at least one painted cell.");
-        return;
-      }
-      workspace.clipboard = copied;
+      workspace.clipboard = copyArea(doc.scene, targetId, selectedArea);
       setSampleFeedback("Selection copied.");
       if (command === "duplicate") setPasting(true);
     }
@@ -1195,7 +1207,7 @@ export function SceneDesk({
                     key={id}
                     label={name}
                     tooltip={`${name} (${shortcut})`}
-                    disabled={saving || (id === "paste" ? !workspace.clipboard : !selectedArea)}
+                    disabled={saving || !selectionCommandAvailable(id)}
                     onClick={() => selectionCommand(id)}
                   >
                     <Icon size={16} aria-hidden="true" />
