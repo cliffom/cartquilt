@@ -433,7 +433,6 @@ export function SceneViewport({
   }
   function showKeyboardCell(cell: number) {
     rememberCell(cell);
-    setPointerCell(undefined);
     setKeyboardTarget(true);
     const { x, y } = point(cell);
     const view = scroll.current;
@@ -631,10 +630,14 @@ export function SceneViewport({
                 rememberCell(pointerCell);
               }
             }}
-            onBlur={() => setKeyboardTarget(false)}
+            onBlur={() => {
+              if (keyboardTarget) setPointerCell(undefined);
+              setKeyboardTarget(false);
+            }}
             onKeyDown={(e) => {
-              if (hand && e.key === "Escape") return;
               if (e.key === "Escape") {
+                setKeyboardTarget(false);
+                if (hand) return;
                 setCorner(undefined);
                 cancelStamp();
                 if (gesture.current) {

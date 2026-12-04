@@ -492,15 +492,15 @@ test("pans a staged selection and sprite, then edits a guide and actor at a shar
   await canvas.press("Escape");
   await button("Add marker or guide").click();
   const marker = page.getByRole("dialog", { name: "Add marker or guide" });
-  await expect(marker.getByLabel("Tile X")).toHaveValue("9");
-  await expect(marker.getByLabel("Tile Y")).toHaveValue("8");
+  await expect(marker.getByLabel("Tile X")).toHaveValue("0");
+  await expect(marker.getByLabel("Tile Y")).toHaveValue("0");
   await marker.getByRole("button", { name: "Add to blockout" }).click();
   expect((await snapshot(page)).revision).toBe(baseline.revision);
   await button("Save blockout").click();
   await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   const [room] = (await snapshot(page)).project.scenes;
   expect(room.blockout.elements[0]).toMatchObject({ id: "patrol", x: 7, width: 3 });
-  expect(room.blockout.elements[1]).toMatchObject({ kind: "player-spawn", x: 9, y: 8 });
+  expect(room.blockout.elements[1]).toMatchObject({ kind: "player-spawn", x: 0, y: 0 });
   await button("Sprites").click();
   await page.locator('[data-sprite-id="starter:courier"]').click();
   await page.touchscreen.tap(tile.x, tile.y);
@@ -591,6 +591,8 @@ test("previews keyboard rectangles and selected fills on one artwork layer at zo
   await canvas.press("ArrowDown");
   await canvas.press("Escape");
   await expect(save).toBeDisabled();
+  await canvas.press("ArrowRight");
+  await canvas.press("ArrowDown");
   await canvas.press("Enter");
   await canvas.press("ArrowLeft");
   await canvas.press("ArrowUp");

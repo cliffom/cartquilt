@@ -185,6 +185,11 @@ export function SceneDesk({
   const [pasting, setPasting] = useState(false);
   const [rememberedByMode, setRememberedByMode] = useState<Partial<Record<SceneMode, number>>>({});
   const rememberedCell = rememberedByMode[target];
+  function rememberCell(cell: number | undefined) {
+    setRememberedByMode((previous) =>
+      previous[target] === cell ? previous : { ...previous, [target]: cell },
+    );
+  }
   const [markerId, setMarkerId] = useState<string>();
   const marker = markerId && doc.scene.blockout.elements.find((element) => element.id === markerId);
   const [erase, setErase] = useState(false);
@@ -905,14 +910,17 @@ export function SceneDesk({
         )
           return;
         const key = e.key.toLowerCase();
-        if (key === "escape" && hand) {
-          setHand(false);
-          return;
-        }
         if (key === "escape") {
+          if (e.defaultPrevented) return;
+          if (e.target instanceof HTMLElement && e.target.closest(".cell-actions"))
+            cellInfoHost?.focus({ preventScroll: true });
+          rememberCell(undefined);
+          if (hand) {
+            setHand(false);
+            return;
+          }
           setPasting(false);
           setPattern(undefined);
-          setHand(false);
         }
         if (
           target !== "sprites" &&
@@ -1274,11 +1282,7 @@ export function SceneDesk({
             setPasting(false);
           }}
           rememberedCell={rememberedCell}
-          rememberCell={(cell) =>
-            setRememberedByMode((previous) =>
-              previous[target] === cell ? previous : { ...previous, [target]: cell },
-            )
-          }
+          rememberCell={rememberCell}
           cellActions={(point) => (
             <CellActions
               scene={doc.scene}
@@ -1530,6 +1534,7 @@ export function SceneDesk({
         {target === "sprites" && actors}
         <section
           ref={setCellInfoHost}
+          tabIndex={-1}
           className="scene-inspector-section scene-cell-info"
           aria-label="Cell info"
         />

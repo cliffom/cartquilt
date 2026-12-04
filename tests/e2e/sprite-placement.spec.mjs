@@ -454,8 +454,9 @@ test("retains placement undo after dismissing and replacing an unconfirmed sprit
   const canvas = page.getByLabel("Sprite canvas");
   await canvas.press("Escape");
   await expect(preview).toHaveCount(0);
-  await canvas.press("ArrowRight");
-  await canvas.press("Enter");
+  await expect(page.locator(".scene-coordinates")).toHaveText("Tile -");
+  const replacement = await tilePoint(page, 3, 3);
+  await page.mouse.click(replacement.x, replacement.y);
   await expect(
     page.getByRole("img", { name: "Sprite preview at (24, 24) px", exact: true }),
   ).toBeVisible();
