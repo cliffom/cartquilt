@@ -22,6 +22,8 @@ export type SceneBrush =
   | { target: "tileLayers"; layerId: string; tile: string | undefined };
 export type Stroke = { cells: Set<number>; brush: SceneBrush };
 
+const linePreviewOpacity = 0.4;
+
 export function drawSceneViewport(
   canvas: HTMLCanvasElement,
   scene: Scene,
@@ -33,6 +35,7 @@ export function drawSceneViewport(
   images: ReadonlyMap<string, HTMLImageElement>,
   stroke?: Stroke,
   selection?: { area: TileSelection; blocked: boolean },
+  previewLine = false,
 ) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
@@ -66,13 +69,14 @@ export function drawSceneViewport(
             column < Math.min(endX, region.x + region.width);
             column++
           ) {
-            if (preview?.has(row * scene.width + column)) continue;
+            if (!previewLine && preview?.has(row * scene.width + column)) continue;
             ctx.drawImage(image, column * tile - offset.x, row * tile - offset.y, tile, tile);
           }
         }
       }
       if (preview && artworkBrush?.tile !== undefined) {
         const image = images.get(artworkBrush.tile);
+        ctx.globalAlpha = previewLine ? linePreviewOpacity : 1;
         for (const index of preview) {
           const x = xAt(index),
             y = yAt(index);
@@ -83,6 +87,7 @@ export function drawSceneViewport(
             ctx.fillRect(x, y, tile, tile);
           }
         }
+        ctx.globalAlpha = 1;
       }
     }
   };
@@ -105,7 +110,7 @@ export function drawSceneViewport(
     const h = region.height * tile;
     if (x >= width || y >= height || x + w <= 0 || y + h <= 0) continue;
     ctx.fillStyle = `${terrainColors[region.kind]}${terrainAlpha}`;
-    if (!blockoutStroke) ctx.fillRect(x, y, w, h);
+    if (!blockoutStroke || previewLine) ctx.fillRect(x, y, w, h);
     else {
       // Keep the underlying tile artwork visible where the blockout stroke erases terrain.
       const firstX = Math.max(region.x, Math.floor(offset.x / tile));
@@ -122,6 +127,7 @@ export function drawSceneViewport(
     }
   }
   if (blockoutStroke?.brush.target === "blockout") {
+    ctx.globalAlpha = previewLine ? linePreviewOpacity : 1;
     for (const index of blockoutStroke.cells) {
       const x = xAt(index),
         y = yAt(index);
@@ -131,6 +137,7 @@ export function drawSceneViewport(
         ctx.fillRect(x, y, tile, tile);
       }
     }
+    ctx.globalAlpha = 1;
   }
   if (visibility.grid !== false) {
     ctx.fillStyle = "#151c26a6";
@@ -138,6 +145,11 @@ export function drawSceneViewport(
       ctx.fillRect(x, 0, 1, height);
     for (let y = (tile - (offset.y % tile)) % tile; y < height; y += tile)
       ctx.fillRect(0, y, width, 1);
+  }
+  if (previewLine && stroke) {
+    ctx.strokeStyle = "#f6e6a052";
+    for (const cell of stroke.cells)
+      ctx.strokeRect(xAt(cell) + 0.5, yAt(cell) + 0.5, tile - 1, tile - 1);
   }
   if (cursor) {
     ctx.strokeStyle = cursor.blocked ? terrainColors.blocked : "#e7fbff";
@@ -163,6 +175,7 @@ export function drawCollisionOverlay(
   offset: Point,
   zoom: number,
   collisionAt: SceneCollision,
+  previewCells?: ReadonlySet<number>,
 ) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
@@ -178,6 +191,8 @@ export function drawCollisionOverlay(
   for (let row = firstRow; row < endRow; row++) {
     for (let column = firstColumn; column < endColumn; column++) {
       const cell = collisionAt(column, row);
+      if (previewCells)
+        ctx.globalAlpha = previewCells.has(row * scene.width + column) ? linePreviewOpacity : 1;
       if (isLandingOnly(cell)) {
         ctx.fillStyle = "#8bd4fa";
         ctx.fillRect(
@@ -199,4 +214,5 @@ export function drawCollisionOverlay(
       ctx.strokeRect(x + 0.5, y + 0.5, interior - 1, interior - 1);
     }
   }
+  ctx.globalAlpha = 1;
 }

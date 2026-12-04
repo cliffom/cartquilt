@@ -152,6 +152,19 @@ export function SceneViewport({
     brush &&
     (brush.target === "tileLayers" ? !!brush.tile : brush.terrain !== "erase");
   const [brushAnchor, setBrushAnchor] = useState<number>();
+  const [shiftHeld, setShiftHeld] = useState(false);
+  useEffect(() => {
+    const updateShift = (event: KeyboardEvent) => setShiftHeld(event.shiftKey);
+    const clearShift = () => setShiftHeld(false);
+    window.addEventListener("keydown", updateShift, true);
+    window.addEventListener("keyup", updateShift, true);
+    window.addEventListener("blur", clearShift);
+    return () => {
+      window.removeEventListener("keydown", updateShift, true);
+      window.removeEventListener("keyup", updateShift, true);
+      window.removeEventListener("blur", clearShift);
+    };
+  }, []);
   const gestureMode = [
     target,
     shape,
@@ -198,23 +211,6 @@ export function SceneViewport({
       ? resolvePlatformerCollision(columns, rows, terrain, collisionOverrides).cellAt
       : resolveTopDownCollision(columns, rows, terrain, actors, collisionOverrides);
   }, [inspectCollision, profile, columns, rows, terrain, actors, collisionOverrides]);
-  const collisionAt =
-    draftCollision &&
-    ((x: number, y: number) => {
-      const active = gesture.current;
-      if (
-        active?.kind === "stroke" &&
-        active.brush.target === "blockout" &&
-        active.cells.has(y * columns + x)
-      ) {
-        const { terrain, override } = active.brush;
-        return draftCollision(x, y, {
-          terrain: terrain === "erase" ? null : terrain,
-          override: override === "clear" ? null : override,
-        });
-      }
-      return draftCollision(x, y);
-    });
   const overlay = useMemo(
     () => ({
       ...artwork,
@@ -325,10 +321,32 @@ export function SceneViewport({
       stampError = (err as Error).message;
     }
   }
+  const previewLine =
+    shiftHeld &&
+    lineBrush &&
+    !disabled &&
+    !active &&
+    !panning &&
+    brushAnchor !== undefined &&
+    hoverCell !== undefined;
+  const previewStart = previewLine ? brushAnchor : corner;
   const pendingStroke =
-    corner !== undefined && brush && hoverCell !== undefined
-      ? { brush, cells: strokeCells(corner, hoverCell, brush) }
+    previewStart !== undefined && brush && hoverCell !== undefined
+      ? { brush, cells: strokeCells(previewStart, hoverCell, brush) }
       : undefined;
+  const displayStroke = active?.kind === "stroke" ? active : pendingStroke;
+  const collisionAt =
+    draftCollision &&
+    ((x: number, y: number) => {
+      if (displayStroke?.brush.target === "blockout" && displayStroke.cells.has(y * columns + x)) {
+        const { terrain, override } = displayStroke.brush;
+        return draftCollision(x, y, {
+          terrain: terrain === "erase" ? null : terrain,
+          override: override === "clear" ? null : override,
+        });
+      }
+      return draftCollision(x, y);
+    });
   if ((shape === "selection" || shape === "fill") && bound) area = bound;
   useLayoutEffect(() => {
     if (!editingAvailable) return;
@@ -354,13 +372,21 @@ export function SceneViewport({
         target,
         { ...visibility, grid },
         images.current,
-        active?.kind === "stroke" ? active : pendingStroke,
+        displayStroke,
         marquee
           ? inspectedSelection && { area: inspectedSelection, blocked: false }
           : area && { area, blocked },
+        previewLine,
       );
       if (collisionAt && collisionCanvas.current) {
-        drawCollisionOverlay(collisionCanvas.current, scene, offset, zoom, collisionAt);
+        drawCollisionOverlay(
+          collisionCanvas.current,
+          scene,
+          offset,
+          zoom,
+          collisionAt,
+          previewLine && brush?.target === "blockout" ? pendingStroke?.cells : undefined,
+        );
       }
     }
   });
@@ -577,8 +603,8 @@ export function SceneViewport({
       : "";
   const collisionTitle = [collisionDetail, explanation].filter(Boolean).join(" ");
   const previewBrush =
-    active?.kind === "stroke" && infoCell !== undefined && active.cells.has(infoCell)
-      ? active.brush
+    displayStroke && infoCell !== undefined && displayStroke.cells.has(infoCell)
+      ? displayStroke.brush
       : undefined;
   const readout = (
     <div className="cell-readout">
@@ -882,6 +908,7 @@ export function SceneViewport({
             }}
             onPointerMove={(e) => {
               if (pan.current || (e.pointerType === "touch" && !e.buttons)) return;
+              setShiftHeld(e.shiftKey);
               const target = index(e);
               setPointerCell(target);
               setKeyboardTarget(false);

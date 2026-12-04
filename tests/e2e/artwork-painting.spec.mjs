@@ -104,6 +104,15 @@ test("paints and undoes a project tile stroke without changing saved blockout or
   const start = await tilePoint(page, 2, 3);
   const end = await tilePoint(page, 6, 3);
   await page.mouse.click(start.x, start.y);
+  await page.mouse.move(end.x, end.y);
+  const anchorOnly = await readStroke();
+  expect(anchorOnly).not.toEqual(painted);
+  await page.keyboard.down("Shift");
+  await expect
+    .poll(async () => (await readStroke())[2][3])
+    .toBeCloseTo(expectedTilePixel[3] * 0.4, 0);
+  await page.keyboard.up("Shift");
+  await expect.poll(readStroke).toEqual(anchorOnly);
   await page.keyboard.down("Shift");
   await page.mouse.click(end.x, end.y);
   await page.keyboard.up("Shift");
