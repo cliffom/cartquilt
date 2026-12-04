@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { Point, Scene } from "../model.js";
 import { areasOverlap, containsTile, type TileArea } from "../grid-geometry.js";
 import { roomTiles } from "../artwork-model.js";
@@ -43,6 +44,15 @@ function cellEntries(scene: Scene, cell: Point, previewArtwork?: ArtworkPreview)
   };
 }
 
+function CellDetail({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="cell-readout-row">
+      <dt>{label}</dt>
+      <dd>{children}</dd>
+    </div>
+  );
+}
+
 export function CellContents({
   scene,
   cell,
@@ -63,30 +73,25 @@ export function CellContents({
   const entries = cell && cellEntries(scene, cell, previewArtwork);
   return (
     <dl className="cell-contents">
-      <dt>Terrain</dt>
-      <dd>{!cell ? "-" : terrain && terrain !== "erase" ? terrainKinds[terrain] : "Unpainted"}</dd>
+      <CellDetail label="Terrain">
+        {!cell ? "-" : terrain && terrain !== "erase" ? terrainKinds[terrain] : "Unpainted"}
+      </CellDetail>
       {collision && (
         <>
-          <dt>Collision</dt>
-          <dd>
+          <CellDetail label="Collision">
             <output aria-label="Cell collision" title={collision.detail || undefined}>
               {cell ? collision.state : "-"}
             </output>
-          </dd>
-          <dt>Override</dt>
-          <dd>
+          </CellDetail>
+          <CellDetail label="Override">
             {!cell ? "-" : collision.override ? collisionOverrideKinds[collision.override] : "None"}
-          </dd>
+          </CellDetail>
         </>
       )}
-      <dt>Actors</dt>
-      <dd>{entries?.actors.join(", ") || "-"}</dd>
-      <dt>Markers and guides</dt>
-      <dd>{entries?.markers.join(", ") || "-"}</dd>
-      <dt>Entrances</dt>
-      <dd>{entries?.entrances.join(", ") || "-"}</dd>
-      <dt>Artwork</dt>
-      <dd>{entries?.artwork.join(", ") || "-"}</dd>
+      <CellDetail label="Actors">{entries?.actors.join(", ") || "-"}</CellDetail>
+      <CellDetail label="Markers and guides">{entries?.markers.join(", ") || "-"}</CellDetail>
+      <CellDetail label="Entrances">{entries?.entrances.join(", ") || "-"}</CellDetail>
+      <CellDetail label="Artwork">{entries?.artwork.join(", ") || "-"}</CellDetail>
     </dl>
   );
 }

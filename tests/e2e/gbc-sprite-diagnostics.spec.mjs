@@ -132,7 +132,7 @@ for (const [width, height, hasTouch] of [
       for (const [name, control] of [
         ["Artwork", desk.getByRole("button", { name: "Add artwork layer" })],
         ["Sprites", desk.getByRole("button", { name: "Import sprite", exact: true })],
-        ["Blockout", desk.getByRole("button", { name: "Blocked / solid ground", exact: true })],
+        ["Blockout", desk.getByRole("button", { name: "Solid ground", exact: true })],
       ]) {
         const tab = tabs.getByRole("button", { name, exact: true });
         await activate(tab);

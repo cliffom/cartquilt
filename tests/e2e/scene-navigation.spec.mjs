@@ -279,9 +279,7 @@ for (const [width, height] of [
     expect(gap).toBeGreaterThan(0);
     expect(gap).toBeLessThan(20);
     expect(freehandBounds.y).toBe(eraserBounds.y);
-    await expect(toolbar.getByText("Paint · Blocked / solid ground", { exact: true })).toHaveCount(
-      0,
-    );
+    await expect(toolbar.getByText("Paint · Solid ground", { exact: true })).toHaveCount(0);
     await expect(freehand).toHaveAttribute("aria-pressed", "true");
     await fit.focus();
     await toolbar.screenshot({ path: testInfo.outputPath("scene-tools.png") });

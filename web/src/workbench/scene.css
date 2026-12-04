@@ -240,11 +240,11 @@
 }
 .cell-readout { font-size: 12px; line-height: 1.45; }
 .cell-readout .scene-exit-inspection:not(:empty) { display: block; margin-top: 4px; }
-.cell-contents, .cell-readout-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 4px 8px; font-size: 12px; line-height: 1.45; }
+.cell-readout-row { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; font-size: 12px; line-height: 1.45; }
 .cell-readout-row + .cell-readout-row { margin-block-start: 4px; }
 .cell-contents { margin: 4px 0 0; }
-.cell-contents dt, .cell-readout-row > :first-child { color: var(--editor-muted); }
-.cell-contents dd, .cell-readout-row > :last-child { min-width: 0; margin: 0; text-align: end; }
+.cell-readout-row > :first-child { color: var(--editor-muted); }
+.cell-readout-row > :last-child { min-width: 0; margin: 0; margin-inline-start: auto; }
 .scene-inspector-section { padding: 12px 14px; border-bottom: 1px solid var(--editor-edge); min-width: 0; }
 .scene-inspector .scene-inspector-section h3 { margin: 0 0 10px; font-size: 13px; }
 .scene-inspector-section button { border-color: var(--editor-edge); }

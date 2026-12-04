@@ -139,9 +139,10 @@ test("plays an unsaved Sluice Walk wall, returns to the same editing context, an
     "aria-pressed",
     "true",
   );
-  await expect(
-    page.getByRole("button", { name: "Blocked / solid ground", exact: true }),
-  ).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Solid ground", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await page.keyboard.press("Control+z");
   await expect(undo).toBeDisabled();
   for (const y of [7, 8, 9]) {

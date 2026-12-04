@@ -2,7 +2,7 @@ import type { TileArea } from "./grid-geometry.js";
 
 export const terrainKinds = {
   walkable: "Walkable",
-  blocked: "Blocked / solid ground",
+  blocked: "Solid ground",
   "one-way": "One-way platform",
   water: "Water",
   pit: "Pit",

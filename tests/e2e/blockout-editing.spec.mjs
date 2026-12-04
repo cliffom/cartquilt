@@ -237,7 +237,7 @@ test("paints a Pump House wall from the named Blockout palette", async ({
   const inspector = page.getByRole("complementary", { name: "Scene inspector" });
   const palette = inspector.getByRole("group", { name: "Terrain palette" });
   await expect(palette.getByRole("button")).toHaveCount(7);
-  const wall = palette.getByRole("button", { name: "Blocked / solid ground", exact: true });
+  const wall = palette.getByRole("button", { name: "Solid ground", exact: true });
   await palette.getByRole("button", { name: "Walkable", exact: true }).click();
   await expect(wall).toHaveAttribute("aria-pressed", "false");
   await wall.press("Enter");
@@ -284,7 +284,7 @@ test("paints a Pump House wall from the named Blockout palette", async ({
     await page.mouse.move(point.x, point.y);
     await expect(collision).toHaveAttribute(
       "title",
-      `Tile ${x}, ${y} · ${blocked ? "Blocked · Terrain · Blocked / solid ground" : "Open · No terrain blocker"}`,
+      `Tile ${x}, ${y} · ${blocked ? "Blocked · Terrain · Solid ground" : "Open · No terrain blocker"}`,
     );
     expect(await canvas.boundingBox()).toEqual(canvasBounds);
   };
@@ -584,13 +584,21 @@ test("cancels a queued save when the active stroke exceeds the region cap", asyn
 test("keeps Cell info in place when inspecting or leaving a tile across scene tabs", async ({
   page,
   workspace,
-}) => {
+}, testInfo) => {
   await openWorld(page, workspace, ({ scenes: [scene] }) => {
+    scene.blockout = {
+      profile: "top-down",
+      terrain: [
+        { kind: "blocked", x: 0, y: 0, width: 1, height: 1 },
+        { kind: "one-way", x: 1, y: 0, width: 1, height: 1 },
+      ],
+    };
     scene.tileLayers = [];
     scene.actors = [];
   });
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
   const info = page.getByRole("region", { name: "Cell info" });
+  await page.addStyleTag({ content: ".scene-inspector::-webkit-scrollbar { width: 14px; }" });
   for (const width of [1200, 1024]) {
     await page.setViewportSize({ width, height: 800 });
     for (const tab of ["Blockout", "Artwork", "Sprites"]) {
@@ -607,14 +615,21 @@ test("keeps Cell info in place when inspecting or leaving a tile across scene ta
       await page.mouse.move(tile.x, tile.y);
       await expect(info.locator(".scene-coordinates")).toHaveText("Tile 0, 0");
       await expect(info.locator("dd")).toHaveText([
-        "Unpainted",
-        "Open",
+        "Solid ground",
+        "Blocked",
         "None",
         "-",
         "-",
         "-",
         "-",
       ]);
+      expect(await info.boundingBox()).toEqual(emptyBounds);
+      if (width === 1200 && tab === "Blockout") {
+        await info.screenshot({ path: testInfo.outputPath("solid-ground-cell-info.png") });
+      }
+      const platform = await tilePoint(page, 1, 0);
+      await page.mouse.move(platform.x, platform.y);
+      await expect(info.getByText("One-way platform", { exact: true })).toBeVisible();
       expect(await info.boundingBox()).toEqual(emptyBounds);
       const spacing = await info.evaluate((section) => {
         const sections = Array.from(

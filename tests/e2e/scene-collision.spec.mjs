@@ -32,7 +32,7 @@ test("inspects draft terrain collision independently of artwork and reopens the 
   const blockout = page.getByRole("button", { name: "Blockout", exact: true });
   const blockoutCanvas = page.getByLabel("Blockout canvas");
   const artworkCanvas = page.getByLabel("Artwork canvas");
-  const blocker = "Tile 2, 2 · Blocked · Terrain · Blocked / solid ground";
+  const blocker = "Tile 2, 2 · Blocked · Terrain · Solid ground";
   const openCell = "Tile 2, 2 · Open · No terrain blocker";
   const blockerPosition = (canvas) =>
     canvas.evaluate((node) => {
@@ -200,10 +200,7 @@ test("edits and moves a blocking footprint with undo and reopens the saved crate
   await expect(collision).toHaveAttribute("title", `Tile 3, 3 · Blocked Actor · ${name}`);
   expect(await canvasTop()).toBe(top);
   await page.mouse.click(nextClick.x, nextClick.y);
-  await expect(collision).toHaveAttribute(
-    "title",
-    "Tile 2, 2 · Blocked · Terrain · Blocked / solid ground",
-  );
+  await expect(collision).toHaveAttribute("title", "Tile 2, 2 · Blocked · Terrain · Solid ground");
   await undo.click();
   await expect(collision).toHaveAttribute("title", "Tile 2, 2 · Open · No terrain blocker");
   await inspect(2, 2);
@@ -213,7 +210,7 @@ test("edits and moves a blocking footprint with undo and reopens the saved crate
   await inspect(3);
   await expect(collision).toHaveAttribute("title", "Tile 3, 3 · Open · No terrain blocker");
   await inspect(4);
-  const terrain = "Tile 4, 3 · Blocked · Terrain · Blocked / solid ground";
+  const terrain = "Tile 4, 3 · Blocked · Terrain · Solid ground";
   await expect(collision).toHaveAttribute("title", `${terrain} Actor · ${name}`);
   await move(40);
   await inspect(4);
@@ -313,7 +310,7 @@ test("paints collision overrides, reveals their sources, and reopens the saved g
   const redo = page.getByRole("button", { name: "Redo", exact: true });
   const saveBlockout = page.getByRole("button", { name: "Save blockout", exact: true });
   const canvas = page.getByLabel("Blockout canvas", { exact: true });
-  const terrain = "Terrain · Blocked / solid ground";
+  const terrain = "Terrain · Solid ground";
   const hover = async (x) => {
     const point = await tilePoint(page, x, 2);
     await page.mouse.move(point.x, point.y);
@@ -356,14 +353,14 @@ test("paints collision overrides, reveals their sources, and reopens the saved g
   await stroke(page, 2, 2, 3, 2);
   await expect(info.getByText("Force open", { exact: true })).toBeVisible();
   await page.mouse.up();
-  for (const x of [2, 3]) await verifyOverride(x, "Force open", "Blocked / solid ground");
+  for (const x of [2, 3]) await verifyOverride(x, "Force open", "Solid ground");
   await expect.poll(() => sceneCellPixel(page, 2, 2)).not.toEqual(blockedPixel);
 
   await undo.click();
   await expect(saveBlockout).toBeDisabled();
   for (const x of [2, 3]) await verify(x, `Blocked · ${terrain}`);
   await redo.click();
-  for (const x of [2, 3]) await verifyOverride(x, "Force open", "Blocked / solid ground");
+  for (const x of [2, 3]) await verifyOverride(x, "Force open", "Solid ground");
 
   await chooseCollisionBrush(page, "Force blocked");
   await clickCell(5);
@@ -379,9 +376,9 @@ test("paints collision overrides, reveals their sources, and reopens the saved g
     await page.getByRole("button", { name: "Blockout", exact: true }).click();
   };
   await move(24);
-  await verifyOverride(3, "Force open", "Blocked / solid ground", true);
+  await verifyOverride(3, "Force open", "Solid ground", true);
   await move(40);
-  await verifyOverride(3, "Force open", "Blocked / solid ground");
+  await verifyOverride(3, "Force open", "Solid ground");
   await verifyOverride(5, "Force blocked", "Unpainted", true);
 
   await chooseCollisionBrush(page, "Clear override");
@@ -406,7 +403,7 @@ test("paints collision overrides, reveals their sources, and reopens the saved g
   );
   await saveBlockout.click();
   await expect(page.getByRole("alert")).toContainText("Blockout write failed");
-  await verifyOverride(3, "Force open", "Blocked / solid ground");
+  await verifyOverride(3, "Force open", "Solid ground");
   expect(await snapshot(page)).toEqual(beforeSave);
   await saveBlockout.click();
   await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
@@ -428,7 +425,7 @@ test("paints collision overrides, reveals their sources, and reopens the saved g
   await page.getByRole("button", { name: "Zoom in", exact: true }).click();
   await overlay.click();
   await verify(2, `Blocked · ${terrain}`);
-  await verifyOverride(3, "Force open", "Blocked / solid ground");
+  await verifyOverride(3, "Force open", "Solid ground");
   await verifyOverride(5, "Force blocked", "Unpainted", true);
   expect(await snapshot(page)).toEqual(saved);
 
@@ -577,7 +574,7 @@ test("inspects one-way platforms from the draft through undo, redo, and reopenin
       await expect(collision).toHaveText(description === "Force open" ? "Open" : "Blocked");
       await expect(info.getByText(description, { exact: true })).toBeVisible();
       await expect(
-        info.getByText(x === 5 ? "Blocked / solid ground" : "One-way platform", { exact: true }),
+        info.getByText(x === 5 ? "Solid ground" : "One-way platform", { exact: true }),
       ).toBeVisible();
     } else {
       await expect(collision).toHaveAttribute("title", `Tile ${x}, 2 · ${description}`);
