@@ -121,7 +121,10 @@ test("builds and reopens an Artwork stack from the empty Layers state", async ({
     page.getByRole("group", { name: "Canvas tools" }).getByRole("button", { name, exact: true });
   await tool("Eraser").press("Enter");
   await expect(tool("Eraser")).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator(".scene-artwork-action")).toHaveText("Erase tiles");
+  await expect(page.locator(".scene-artwork-action")).toHaveCount(0);
+  await canvas.press("r");
+  await expect(canvas).toHaveAccessibleDescription(/Erase tiles\. Use arrows and Enter twice/);
+  await expect(page.locator(".scene-artwork-action")).toHaveCount(0);
   await rug.hover();
   await expect(tiles.locator(".artwork-tile-name")).toHaveText("Rug");
   await rug.press("Enter");

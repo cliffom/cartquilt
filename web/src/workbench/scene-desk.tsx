@@ -862,8 +862,7 @@ export function SceneDesk({
     if (target === "sprites") return sprite && `Preview · ${sprite.name}`;
     if (!layer) return "";
     if (!editableLayer) return layer.locked ? "Layer locked" : "Layer hidden";
-    if (artworkTool === "erase") return "Erase tiles";
-    return tile ? "" : "Choose a tile";
+    return artworkTool === "paint" && !tile ? "Choose a tile" : "";
   }
   const canvasAction = describeAction();
   function describeKeys() {
@@ -890,7 +889,9 @@ export function SceneDesk({
           ? erase
             ? "Erase terrain"
             : `Paint · ${terrainKinds[terrain]}`
-          : canvasAction || (library.get(tile)?.name ?? tile);
+          : artworkTool === "erase"
+            ? "Erase tiles"
+            : (library.get(tile)?.name ?? tile);
       return `${action}. Use arrows and Enter twice to preview and apply. Escape cancels.`;
     }
     if (target === "blockout" && override)
