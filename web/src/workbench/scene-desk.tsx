@@ -1243,7 +1243,14 @@ export function SceneDesk({
           canOpenBlockout={target !== "blockout"}
         />
       )}
-      <div className="scene-options">
+      <div
+        className="scene-options"
+        onClickCapture={(event) => {
+          // WebKit can leave focus on the page after a mouse click on a toolbar button.
+          if (event.detail && event.target instanceof Element)
+            event.target.closest("button")?.focus({ preventScroll: true });
+        }}
+      >
         <fieldset className="scene-target" aria-label="Editing target">
           {sceneModes.map(({ id, label }) => (
             <button
