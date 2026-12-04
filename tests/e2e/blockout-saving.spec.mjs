@@ -573,3 +573,36 @@ test("chains freehand brush lines from the last stroke endpoint", async ({ page,
   expect(await blockoutPixel(page, 3, 8)).toBeGreaterThan(0);
   expect(await blockoutPixel(page, 4, 8)).toBeGreaterThan(0);
 });
+
+test("previews and undoes a freehand Eraser line", async ({ page, workspace }) => {
+  await openWorld(page, workspace, ({ scenes: [scene] }) => {
+    scene.blockout = {
+      profile: "top-down",
+      terrain: [{ kind: "blocked", x: 2, y: 2, width: 5, height: 1 }],
+    };
+  });
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  await page.getByRole("button", { name: "Eraser", exact: true }).click();
+  const canvas = page.getByLabel("Blockout canvas", { exact: true });
+  const save = page.getByRole("button", { name: "Save blockout", exact: true });
+  const start = await tilePoint(page, 1, 2);
+  const end = await tilePoint(page, 5, 2);
+  const original = await blockoutPixel(page, 4, 2);
+  expect(original).toBeGreaterThan(0);
+  await page.mouse.click(start.x, start.y);
+  await page.mouse.move(end.x, end.y);
+  await page.keyboard.down("Shift");
+  await expect.poll(() => blockoutPixel(page, 4, 2)).toBeCloseTo(original * 0.4, 0);
+  expect(await blockoutPixel(page, 6, 2)).toBe(original);
+  await expect(save).toBeDisabled();
+  await page.keyboard.up("Shift");
+  await expect.poll(() => blockoutPixel(page, 4, 2)).toBe(original);
+  await page.keyboard.down("Shift");
+  await page.mouse.click(end.x, end.y);
+  await page.keyboard.up("Shift");
+  for (const x of [2, 3, 4, 5]) expect(await blockoutPixel(page, x, 2)).toBe(0);
+  expect(await blockoutPixel(page, 6, 2)).toBe(original);
+  await canvas.press("Control+z");
+  for (const x of [2, 3, 4, 5]) expect(await blockoutPixel(page, x, 2)).toBe(original);
+  await expect(save).toBeDisabled();
+});

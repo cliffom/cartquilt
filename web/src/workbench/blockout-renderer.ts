@@ -22,6 +22,10 @@ export type SceneBrush =
   | { target: "tileLayers"; layerId: string; tile: string | undefined };
 export type Stroke = { cells: Set<number>; brush: SceneBrush };
 
+export function isEraser(brush: SceneBrush) {
+  return brush.target === "tileLayers" ? brush.tile === undefined : brush.terrain === "erase";
+}
+
 const linePreviewOpacity = 0.4;
 
 export function drawSceneViewport(
@@ -47,6 +51,18 @@ export function drawSceneViewport(
   const blockoutStroke =
     stroke?.brush.target === "blockout" && stroke.brush.terrain !== undefined ? stroke : undefined;
   const artworkBrush = stroke?.brush.target === "tileLayers" ? stroke.brush : undefined;
+  const erasedPreviewCells =
+    previewLine && stroke && isEraser(stroke.brush) ? new Set<number>() : undefined;
+
+  // Fade only authored cells on the layer being erased, leaving the layers beneath visible.
+  function existingCellOpacity(cell: number, affected: Set<number>) {
+    if (!affected.has(cell)) return 1;
+    if (!previewLine) return 0;
+    if (!erasedPreviewCells) return 1;
+    erasedPreviewCells.add(cell);
+    return linePreviewOpacity;
+  }
+
   const drawTiles = () => {
     ctx.imageSmoothingEnabled = false;
     const firstX = Math.floor(offset.x / tile),
@@ -69,11 +85,16 @@ export function drawSceneViewport(
             column < Math.min(endX, region.x + region.width);
             column++
           ) {
-            if (!previewLine && preview?.has(row * scene.width + column)) continue;
+            if (preview) {
+              const opacity = existingCellOpacity(row * scene.width + column, preview);
+              if (!opacity) continue;
+              ctx.globalAlpha = opacity;
+            }
             ctx.drawImage(image, column * tile - offset.x, row * tile - offset.y, tile, tile);
           }
         }
       }
+      if (preview) ctx.globalAlpha = 1;
       if (preview && artworkBrush?.tile !== undefined) {
         const image = images.get(artworkBrush.tile);
         ctx.globalAlpha = previewLine ? linePreviewOpacity : 1;
@@ -110,7 +131,7 @@ export function drawSceneViewport(
     const h = region.height * tile;
     if (x >= width || y >= height || x + w <= 0 || y + h <= 0) continue;
     ctx.fillStyle = `${terrainColors[region.kind]}${terrainAlpha}`;
-    if (!blockoutStroke || previewLine) ctx.fillRect(x, y, w, h);
+    if (!blockoutStroke || (previewLine && !erasedPreviewCells)) ctx.fillRect(x, y, w, h);
     else {
       // Keep the underlying tile artwork visible where the blockout stroke erases terrain.
       const firstX = Math.max(region.x, Math.floor(offset.x / tile));
@@ -119,11 +140,13 @@ export function drawSceneViewport(
       const endY = Math.min(region.y + region.height, Math.ceil((offset.y + height) / tile));
       for (let row = firstY; row < endY; row++) {
         for (let column = firstX; column < endX; column++) {
-          if (!blockoutStroke.cells.has(row * scene.width + column)) {
-            ctx.fillRect(column * tile - offset.x, row * tile - offset.y, tile, tile);
-          }
+          const opacity = existingCellOpacity(row * scene.width + column, blockoutStroke.cells);
+          if (!opacity) continue;
+          ctx.globalAlpha = opacity;
+          ctx.fillRect(column * tile - offset.x, row * tile - offset.y, tile, tile);
         }
       }
+      ctx.globalAlpha = 1;
     }
   }
   if (blockoutStroke?.brush.target === "blockout") {
@@ -148,7 +171,7 @@ export function drawSceneViewport(
   }
   if (previewLine && stroke) {
     ctx.strokeStyle = "#f6e6a052";
-    for (const cell of stroke.cells)
+    for (const cell of erasedPreviewCells ?? stroke.cells)
       ctx.strokeRect(xAt(cell) + 0.5, yAt(cell) + 0.5, tile - 1, tile - 1);
   }
   if (cursor) {

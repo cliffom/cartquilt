@@ -34,6 +34,7 @@ import { resolveTopDownCollision } from "../top-down-collision.js";
 import {
   drawCollisionOverlay,
   drawSceneViewport,
+  isEraser,
   terrainColors,
   type SceneBrush,
   type Stroke,
@@ -145,12 +146,7 @@ export function SceneViewport({
   const gesture = useRef<Gesture | null>(null);
   const pan = useRef<{ pointer: number; start: Point; origin: Point }>(undefined);
   const [corner, setCorner] = useState<number>();
-  const lineBrush =
-    shape === "freehand" &&
-    !hand &&
-    !markerGrid &&
-    brush &&
-    (brush.target === "tileLayers" ? !!brush.tile : brush.terrain !== "erase");
+  const lineBrush = shape === "freehand" && !hand && !markerGrid && brush;
   const [brushAnchor, setBrushAnchor] = useState<number>();
   const [shiftHeld, setShiftHeld] = useState(false);
   useEffect(() => {
@@ -168,7 +164,9 @@ export function SceneViewport({
   const gestureMode = [
     target,
     shape,
-    lineBrush ? (brush?.target === "blockout" && brush.override ? "override" : "paint") : "",
+    !!lineBrush,
+    brush && isEraser(brush),
+    brush?.target === "blockout" && !!brush.override,
     tileMove?.layerId,
     tileMove?.mode,
     !!stamp,

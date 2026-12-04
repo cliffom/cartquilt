@@ -234,6 +234,26 @@ test("samples and erases only the active artwork layer across undo, redo, and re
 
   await canvas.press("e");
   await expect(erase).toHaveAttribute("aria-pressed", "true");
+  await clickCell(1);
+  const lineEnd = await tilePoint(page, 6, 3);
+  await page.mouse.move(lineEnd.x, lineEnd.y);
+  await page.keyboard.down("Shift");
+  await expect.poll(rowPixels).not.toEqual(originalPixels);
+  const preview = await rowPixels();
+  expect(preview[0]).toEqual(floor);
+  expect(preview[5]).not.toEqual(wall);
+  expect(preview[5]).not.toEqual(floor);
+  expect(preview[6]).toEqual(wall);
+  await expect(saveArtwork).toBeDisabled();
+  await page.keyboard.up("Shift");
+  await expect.poll(rowPixels).toEqual(originalPixels);
+  await page.keyboard.down("Shift");
+  await clickCell(6);
+  await page.keyboard.up("Shift");
+  await expect.poll(rowPixels).toEqual([floor, floor, floor, floor, floor, floor, wall, floor]);
+  await canvas.press("Control+z");
+  await expect.poll(rowPixels).toEqual(originalPixels);
+  await expect(saveArtwork).toBeDisabled();
   await stroke(page, 3, 3, 6, 3);
   await expect.poll(rowPixels).toEqual(erasedPixels);
   await expect(saveArtwork).toBeDisabled();
