@@ -354,14 +354,16 @@ export function SceneDesk({
     [selectedArea, paintRegions],
   );
   function selectionCommandAvailable(command: string) {
-    return command === "paste" ? !!workspace.clipboard : hasSelectedPaint;
+    if (saving || !writable) return false;
+    return command === "paste"
+      ? workspace.clipboard?.target === (target === "blockout" ? "terrain" : "artwork")
+      : hasSelectedPaint;
   }
   function selectionCommand(command: string) {
     if (
       inFlight.current ||
       activeStroke.current ||
       !targetId ||
-      !writable ||
       target === "sprites" ||
       !selectionCommandAvailable(command)
     )
@@ -369,11 +371,8 @@ export function SceneDesk({
     setError("");
     setSampleFeedback(command === "copy" ? "Selection copied." : "");
     if (command === "paste") {
-      if (workspace.clipboard?.target === (target === "blockout" ? "terrain" : "artwork")) {
-        setPasting(true);
-        setHand(false);
-        setError("");
-      } else setError("Copy cells from the same editing target first.");
+      setPasting(true);
+      setHand(false);
       return;
     }
     if (!selectedArea) return;
@@ -932,7 +931,11 @@ export function SceneDesk({
           selectionCommand({ x: "cut", c: "copy", v: "paste", d: "duplicate" }[key] ?? "");
           return;
         }
-        if ((key === "delete" || key === "backspace") && moving) {
+        if (
+          (key === "delete" || key === "backspace") &&
+          target !== "sprites" &&
+          selectionCommandAvailable("clear")
+        ) {
           e.preventDefault();
           selectionCommand("clear");
           return;
@@ -1172,27 +1175,23 @@ export function SceneDesk({
                 </TooltipButton>
               ))}
             </fieldset>
-            {(moving || pasting) && (
-              <>
-                <span className="scene-tool-divider" aria-hidden="true" />
-                <fieldset
-                  className="scene-paint-tools scene-selection-actions"
-                  aria-label="Selection actions"
+            <span className="scene-tool-divider" aria-hidden="true" />
+            <fieldset
+              className="scene-paint-tools scene-selection-actions"
+              aria-label="Selection actions"
+            >
+              {selectionActions.map(({ id, name, shortcut, Icon }) => (
+                <TooltipButton
+                  key={id}
+                  label={name}
+                  tooltip={`${name} (${shortcut})`}
+                  disabled={!selectionCommandAvailable(id)}
+                  onClick={() => selectionCommand(id)}
                 >
-                  {selectionActions.map(({ id, name, shortcut, Icon }) => (
-                    <TooltipButton
-                      key={id}
-                      label={name}
-                      tooltip={`${name} (${shortcut})`}
-                      disabled={saving || !selectionCommandAvailable(id)}
-                      onClick={() => selectionCommand(id)}
-                    >
-                      <Icon size={16} aria-hidden="true" />
-                    </TooltipButton>
-                  ))}
-                </fieldset>
-              </>
-            )}
+                  <Icon size={16} aria-hidden="true" />
+                </TooltipButton>
+              ))}
+            </fieldset>
             {target === "blockout" && canvasAction && (
               <span className="scene-blockout-action" title={canvasAction}>
                 {canvasAction}

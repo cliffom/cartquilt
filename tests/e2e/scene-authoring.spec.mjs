@@ -31,7 +31,13 @@ test("enables Copy, Cut, Duplicate, and Clear only for paint on the selected tar
     }
   };
   await button("Open scene").click();
+  const commands = page.getByRole("group", { name: "Selection actions" });
+  await expect(commands).toBeVisible();
+  const commandBounds = await commands.boundingBox();
+  await expectPaintActions(false);
+  await expect(button("Paste")).toBeDisabled();
   await button("Move").click();
+  expect(await commands.boundingBox()).toEqual(commandBounds);
   await select(1, 1, 2, 2);
   await expectPaintActions(false);
   const canvas = page.getByLabel("Blockout canvas", { exact: true });
@@ -72,7 +78,13 @@ test("enables Copy, Cut, Duplicate, and Clear only for paint on the selected tar
   await expect(button("Paste")).toBeEnabled();
   await button("Undo").click();
   await expectPaintActions(true);
+  await button("Brush").click();
+  expect(await commands.boundingBox()).toEqual(commandBounds);
+  await expect(button("Paste")).toBeEnabled();
   await button("Artwork").click();
+  expect(await commands.boundingBox()).toEqual(commandBounds);
+  await expect(button("Paste")).toBeDisabled();
+  await expectPaintActions(false);
   await selectArtworkLayer(page, "detail");
   await button("Move").click();
   await select(1, 1, 2, 2);
@@ -81,10 +93,19 @@ test("enables Copy, Cut, Duplicate, and Clear only for paint on the selected tar
   await button("Move").click();
   await select(1, 1, 2, 2);
   await expectPaintActions(true);
-  await button("Clear").click();
+  await button("Copy").click();
+  await expect(button("Paste")).toBeEnabled();
+  await button("Eraser").click();
+  expect(await commands.boundingBox()).toEqual(commandBounds);
+  await expectPaintActions(true);
+  await page.getByLabel("Artwork canvas", { exact: true }).press("Delete");
   await expectPaintActions(false);
   await button("Undo").click();
   await expectPaintActions(true);
+  await artworkLayerMenu(page, "ground").click();
+  await button("Lock layer").click();
+  await expectPaintActions(false);
+  await expect(button("Paste")).toBeDisabled();
 });
 
 test("places horizontal and vertical guides and a single-tile marker from their selection defaults", async ({
