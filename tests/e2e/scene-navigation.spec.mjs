@@ -279,6 +279,16 @@ for (const [width, height] of [
     expect(gap).toBeGreaterThan(0);
     expect(gap).toBeLessThan(20);
     expect(freehandBounds.y).toBe(eraserBounds.y);
+    for (const group of ["Canvas tools", "Area tool"]) {
+      const gaps = await toolbar
+        .getByRole("group", { name: group })
+        .locator("button svg")
+        .evaluateAll((icons) => {
+          const bounds = icons.map((icon) => icon.getBoundingClientRect());
+          return bounds.slice(1).map((icon, i) => icon.left - bounds[i].right);
+        });
+      expect(gaps).toEqual([6, 6, 6]);
+    }
     await expect(toolbar.getByText("Paint · Solid ground", { exact: true })).toHaveCount(0);
     await expect(freehand).toHaveAttribute("aria-pressed", "true");
     await fit.focus();

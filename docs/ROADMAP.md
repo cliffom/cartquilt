@@ -30,6 +30,8 @@ The native macOS development window supports Vite updates and Air rebuilds. On m
 
 ## Pre-R8 Scene editing tools and correctness
 
+The canvas tools and brush shapes share a 6 px icon gap on desktop and use 44 px wide targets on touch devices. [Toolbar layout checks](../tests/e2e/scene-navigation.spec.mjs)
+
 Blockout groups marker creation under Markers and guides, where Add at selection uses the selected area. Cell info shows values for the hovered tile and keeps Edit buttons anchored to the tile selected by pointer or keyboard. A gold outline marks that tile while the pointer inspects another tile or moves into the sidebar. Escape clears the selection and its outline. The Collision override heading labels the brush picker, and its dropdown opens the menu.
 
 Each Cell info row sizes its label independently. “Solid ground” fits on one line at 1024 and 1200 px with space reserved for the inspector scrollbar. Tile details show a hyphen until a tile is inspected, and Selection shows a hyphen until an area is selected. Actors, Markers and guides, Entrances, and Artwork also show a hyphen when the inspected tile contains none. Browser tests cover hovering and leaving the canvas in all three tabs at 1024 and 1200 px, and returning to a keyboard-selected tile after hovering elsewhere. [Inspector checks](../tests/e2e/blockout-editing.spec.mjs) · [Keyboard and pointer checks](../tests/e2e/scene-touch-editing.spec.mjs)

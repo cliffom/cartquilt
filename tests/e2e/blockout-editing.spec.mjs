@@ -258,8 +258,8 @@ test("paints a Pump House wall from the named Blockout palette", async ({
   await expect(eraser).toHaveText("");
   for (const tool of [brush, eraser]) {
     const { width, height } = await tool.boundingBox();
-    expect(width).toBe(48);
-    expect(height).toBe(width);
+    expect(width).toBe(40);
+    expect(height).toBe(48);
   }
   await brush.hover();
   await expect(page.getByRole("tooltip", { name: "Brush (B)", exact: true })).toBeVisible();

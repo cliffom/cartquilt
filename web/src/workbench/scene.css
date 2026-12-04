@@ -313,11 +313,11 @@
 .override-tile { flex: none; width: 13px; height: 13px; border: 1.5px solid currentColor; border-radius: 2px; }
 .override-tile[data-brush="blocked"] { background: currentColor; }
 .override-tile[data-brush="clear"] { border-style: dashed; }
-.scene-paint-tools { display: flex; flex: none; gap: 3px; border: 0; padding: 0; margin: 0; }
+.scene-paint-tools { display: flex; flex: none; border: 0; padding: 0; margin: 0; }
 .scene-desk .scene-paint-tools button {
   display: grid;
   place-items: center;
-  inline-size: 48px;
+  inline-size: 40px;
   block-size: 48px;
   touch-action: manipulation;
   padding: 0;
@@ -337,7 +337,6 @@
 .scene-paint-tools button:focus-visible svg { outline: 2px solid var(--editor-leaf); outline-offset: 2px; }
 .scene-paint-tools .control-tooltip { inset-inline: 0 auto; }
 .scene-tool-groups { display: flex; flex: none; align-items: center; gap: 4px; }
-.scene-brush-shapes, .scene-selection-actions { gap: 0; }
 .scene-brush-shapes::before, .scene-selection-actions::before {
   content: "";
   align-self: center;
@@ -346,12 +345,13 @@
   border-inline-start: 1px solid var(--editor-edge);
 }
 .scene-selection-actions { margin-inline-start: auto; }
-.scene-desk :is(.scene-brush-shapes, .scene-selection-actions) button { inline-size: 40px; }
 .scene-selection-actions .control-tooltip { inset-inline: auto 0; }
 @media (max-width: 1100px) {
   .scene-options { gap: 4px; padding-inline: 4px; }
   .scene-desk .scene-target button { padding-inline: 6px; }
-  .scene-desk .scene-tool-groups .scene-paint-tools:not(.scene-brush-shapes) button { inline-size: 44px; }
+}
+@media (any-pointer: coarse) {
+  .scene-desk .scene-tool-groups button { inline-size: 44px; }
 }
 .scene-terrain-help-trigger { anchor-name: --terrain-help; }
 .scene-terrain-help {
