@@ -430,6 +430,12 @@ test("pans a staged selection and sprite, then edits a guide and actor at a shar
   await stroke(page, 9, 8, 10, 8);
   await page.mouse.up();
   await canvas.press("h");
+  await expect(page.locator(".scene-blockout-action")).toHaveCount(0);
+  await expect(canvas).toHaveAccessibleDescription(/arrow keys to pan/);
+  const view = page.getByText("View", { exact: true });
+  await view.click();
+  await expect(button("Hand pan (H)")).toHaveAttribute("aria-pressed", "true");
+  await view.click();
   const p = await tilePoint(page, 9, 8);
   await page.mouse.move(p.x, p.y);
   await page.mouse.down();
@@ -438,7 +444,7 @@ test("pans a staged selection and sprite, then edits a guide and actor at a shar
   await canvas.press("Escape");
   await expect(button("Move")).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("Selection 9, 8 · 2 × 1")).toBeVisible();
-  await page.getByText("View", { exact: true }).click();
+  await view.click();
   await button("Tile grid").click();
   await expect(button("Tile grid")).toHaveAttribute("aria-pressed", "false");
   await button("Tile grid").press("Escape");

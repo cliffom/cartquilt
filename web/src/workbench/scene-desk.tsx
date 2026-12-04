@@ -855,7 +855,7 @@ export function SceneDesk({
   }
   const status = editStatus();
   function describeAction() {
-    if (hand) return "Pan view";
+    if (hand) return "";
     if (activePattern)
       return `${pasting ? "Paste" : "Pattern"} · ${activePattern.width} × ${activePattern.height}`;
     if (sampling) {
