@@ -97,12 +97,14 @@ export function CellActions({
   disabled,
   editObject,
   editMarker,
+  addMarker,
 }: {
   scene: Scene;
   point: Point;
   disabled: boolean;
   editObject: (kind: "artwork" | "entrance" | "exit", id: string, trigger: HTMLElement) => void;
-  editMarker: (id?: string) => void;
+  editMarker: (id: string) => void;
+  addMarker?: () => void;
 }) {
   const { x, y } = point;
   const cell = {
@@ -121,6 +123,8 @@ export function CellActions({
       .filter((e) => e.x === x && e.y === y)
       .map((e) => ({ kind: "entrance" as const, id: e.id, name: e.name })),
   ];
+  const markers = scene.blockout.elements.filter(covers);
+  if (!items.length && !markers.length && !addMarker) return null;
   return (
     <div className="cell-actions">
       {items.map(({ kind, id, name }) => (
@@ -135,7 +139,7 @@ export function CellActions({
           Edit {name}
         </button>
       ))}
-      {scene.blockout.elements.filter(covers).map((item) => (
+      {markers.map((item) => (
         <button
           type="button"
           key={item.id}
@@ -146,15 +150,17 @@ export function CellActions({
           Edit {item.label || elementKinds[item.kind].label}
         </button>
       ))}
-      <button
-        type="button"
-        className="scene-inspector-add"
-        aria-haspopup="dialog"
-        disabled={disabled}
-        onClick={() => editMarker()}
-      >
-        <Plus size={14} aria-hidden="true" /> Place marker here
-      </button>
+      {addMarker && (
+        <button
+          type="button"
+          className="scene-inspector-add"
+          aria-haspopup="dialog"
+          disabled={disabled}
+          onClick={addMarker}
+        >
+          <Plus size={14} aria-hidden="true" /> Place marker here
+        </button>
+      )}
     </div>
   );
 }

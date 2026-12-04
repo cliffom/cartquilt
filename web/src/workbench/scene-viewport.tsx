@@ -69,6 +69,8 @@ export function SceneViewport({
   hand,
   cancelStamp,
   cellActions,
+  rememberedCell,
+  rememberCell,
   selectedSprite,
   spritePreview,
   visibility,
@@ -104,6 +106,8 @@ export function SceneViewport({
   };
   cancelStamp: () => void;
   cellActions: (cell: Point) => ReactNode;
+  rememberedCell?: number;
+  rememberCell: (cell: number) => void;
   tileMove?: {
     layerId: string;
     selection?: TileArea;
@@ -146,8 +150,6 @@ export function SceneViewport({
   const [panning, setPanning] = useState(false);
   const [size, setSize] = useState({ width: 0, height: 0, outerWidth: 0, outerHeight: 0 });
   const [pointerCell, setPointerCell] = useState<number>();
-  const [rememberedByMode, setRememberedByMode] = useState<Partial<Record<SceneMode, number>>>({});
-  const rememberedCell = rememberedByMode[target];
   const [previousTarget, setPreviousTarget] = useState(target);
   const [keyboardTarget, setKeyboardTarget] = useState(false);
   const [selectionAnchor, setSelectionAnchor] = useState<{ layerId: string; cell: number }>();
@@ -427,11 +429,6 @@ export function SceneViewport({
     if (pan.current?.pointer !== pointer) return;
     pan.current = undefined;
     setPanning(false);
-  }
-  function rememberCell(cell: number) {
-    setRememberedByMode((previous) =>
-      previous[target] === cell ? previous : { ...previous, [target]: cell },
-    );
   }
   function showKeyboardCell(cell: number) {
     rememberCell(cell);

@@ -45,21 +45,27 @@ test("enables Copy, Cut, Duplicate, and Clear only for paint on the selected tar
   await expect(info.getByRole("status", { name: "Selection" })).toHaveText(
     "Selection 1, 1 · 2 × 2",
   );
-  const place = button("Place marker here");
-  const markerStyle = (node) => {
-    const { width, height, color, fontSize, borderColor } = getComputedStyle(node);
-    return { width, height, color, fontSize, borderColor };
-  };
-  expect(await place.evaluate(markerStyle)).toEqual(
-    await button("Add marker or guide").evaluate(markerStyle),
-  );
+  const place = page
+    .getByRole("region", { name: "Markers and guides" })
+    .getByRole("button", { name: "Add at selection" });
+  await expect(info.getByRole("button", { name: "Place marker here" })).toHaveCount(0);
+  const outside = await tilePoint(page, 6, 4);
+  await page.mouse.move(outside.x, outside.y);
   await place.focus();
   await expect(place).toBeFocused();
-  await info.screenshot({ path: testInfo.outputPath("selection-cell-info.png") });
+  await page
+    .getByRole("complementary", { name: "Scene inspector" })
+    .screenshot({ path: testInfo.outputPath("selection-inspector.png") });
   await place.press("Enter");
   const marker = page.getByRole("dialog", { name: "Add marker or guide" });
-  await expect(marker.getByLabel("Tile X")).toHaveValue("2");
+  await expect(marker.getByLabel("Tile X")).toHaveValue("1");
+  await expect(marker.getByLabel("Tile Y")).toHaveValue("1");
+  await expect(marker.getByLabel("Width (tiles)")).toHaveCount(0);
+  await marker.getByLabel("Marker or guide type").selectOption("patrol");
+  await expect(marker.getByLabel("Width (tiles)")).toHaveValue("2");
+  await expect(marker.getByLabel("Height (tiles)")).toHaveValue("2");
   await marker.getByRole("button", { name: "Cancel" }).press("Enter");
+  await expect(place).toBeFocused();
   await select(5, 4, 4, 3);
   await expectPaintActions(true);
   await button("Cut").click();
@@ -427,7 +433,8 @@ test("pans a staged selection and sprite, then edits a guide and actor at a shar
   await expect(guide.getByLabel("Tile X")).toHaveValue("7");
   await expect(guide.getByLabel("Width (tiles)")).toHaveValue("3");
   await guide.getByRole("button", { name: "Apply changes" }).click();
-  await button("Place marker here").click();
+  await canvas.press("Escape");
+  await button("Add marker or guide").click();
   const marker = page.getByRole("dialog", { name: "Add marker or guide" });
   await expect(marker.getByLabel("Tile X")).toHaveValue("9");
   await expect(marker.getByLabel("Tile Y")).toHaveValue("8");

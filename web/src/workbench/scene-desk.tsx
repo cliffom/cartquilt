@@ -53,7 +53,7 @@ import { sceneConnections } from "../connections.js";
 import type { SceneMode } from "../editor-route.js";
 import { estimateGbcSprites, gbcCameraBounds, gbcSpriteLimits } from "../gbc-diagnostics.js";
 import { areaCells, copyArea, terrainTarget, type ScenePattern } from "../scene-area.js";
-import { areasOverlap, containsTile, type TileArea } from "../grid-geometry.js";
+import { areasOverlap, containsTile, tileArea, type TileArea } from "../grid-geometry.js";
 import type { HistoryDirection, Point, Scene, SceneLayer, Workspace } from "../model.js";
 import { capturePlaytest, type PlaytestRecording, type PlaytestSnapshot } from "../playtest.js";
 import { pixelsPerTile } from "../project-constants.js";
@@ -185,6 +185,8 @@ export function SceneDesk({
   const [shape, setShape] = useState<"freehand" | "rectangle" | "fill" | "selection">("freehand");
   const [pattern, setPattern] = useState<ScenePattern>();
   const [pasting, setPasting] = useState(false);
+  const [rememberedByMode, setRememberedByMode] = useState<Partial<Record<SceneMode, number>>>({});
+  const rememberedCell = rememberedByMode[target];
   const [marker, setMarker] = useState<{ point: Point; id?: string }>();
   const [erase, setErase] = useState(false);
   const [overrideBrush, setOverrideBrush] = useState<CollisionOverrideBrush>();
@@ -331,6 +333,17 @@ export function SceneDesk({
   const areaSelection = workspace.tileAreaSelections.get(sceneId);
 
   const selectedArea = areaSelection?.layerId === targetId ? areaSelection?.area : undefined;
+  const markerSelection =
+    !activePattern && (moving || shape === "selection" || shape === "fill")
+      ? selectedArea
+      : undefined;
+  const markerTile =
+    rememberedCell === undefined
+      ? undefined
+      : tileArea({
+          x: rememberedCell % doc.scene.width,
+          y: Math.floor(rememberedCell / doc.scene.width),
+        });
   const paintRegions = target === "blockout" ? doc.scene.blockout.terrain : editableLayer?.tiles;
   const hasSelectedPaint = useMemo(
     () => !!selectedArea && !!paintRegions?.some((region) => areasOverlap(region, selectedArea)),
@@ -1305,6 +1318,12 @@ export function SceneDesk({
             setPattern(undefined);
             setPasting(false);
           }}
+          rememberedCell={rememberedCell}
+          rememberCell={(cell) =>
+            setRememberedByMode((previous) =>
+              previous[target] === cell ? previous : { ...previous, [target]: cell },
+            )
+          }
           cellActions={(point) => (
             <CellActions
               scene={doc.scene}
@@ -1312,6 +1331,7 @@ export function SceneDesk({
               disabled={saving}
               editObject={editObject}
               editMarker={(id) => setMarker({ id, point })}
+              addMarker={target === "blockout" ? undefined : () => setMarker({ point })}
             />
           )}
           stamp={
@@ -1452,7 +1472,13 @@ export function SceneDesk({
                 }}
               />
             )}
-            <BlockoutElements scene={doc.scene} disabled={saving} edit={editBlockoutElement} />
+            <BlockoutElements
+              selection={markerSelection}
+              tile={markerTile}
+              scene={doc.scene}
+              disabled={saving}
+              edit={editBlockoutElement}
+            />
           </>
         )}
         {target === "tileLayers" && (
@@ -1592,7 +1618,7 @@ export function SceneDesk({
       {marker && (
         <ElementDialog
           scene={doc.scene}
-          origin={marker.point}
+          initialArea={tileArea(marker.point)}
           element={doc.scene.blockout.elements.find((e) => e.id === marker.id)}
           edit={editBlockoutElement}
           close={() => setMarker(undefined)}

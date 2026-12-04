@@ -2,6 +2,7 @@ import { ObjectPosition } from "./object-position.js";
 import { Plus } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { elementKinds, isKeyOf, type BlockoutElementEdit } from "../blockout-model.js";
+import type { TileArea } from "../grid-geometry.js";
 import type { Scene } from "../model.js";
 
 type BlockoutElement = Scene["blockout"]["elements"][number];
@@ -9,10 +10,14 @@ type BlockoutElement = Scene["blockout"]["elements"][number];
 export function BlockoutElements({
   scene,
   disabled,
+  selection,
+  tile,
   edit,
 }: {
   scene: Scene;
   disabled: boolean;
+  selection?: TileArea;
+  tile?: TileArea;
   edit: (operation: BlockoutElementEdit) => boolean;
 }) {
   const [selected, setSelected] = useState<BlockoutElement | "new">();
@@ -36,7 +41,8 @@ export function BlockoutElements({
         disabled={disabled}
         onClick={() => setSelected("new")}
       >
-        <Plus size={14} aria-hidden="true" /> Add marker or guide
+        <Plus size={14} aria-hidden="true" />{" "}
+        {selection ? "Add at selection" : "Add marker or guide"}
       </button>
       {scene.blockout.elements.length > 0 && (
         <ul>
@@ -59,6 +65,7 @@ export function BlockoutElements({
         <ElementDialog
           scene={scene}
           element={selected === "new" ? undefined : selected}
+          initialArea={selected === "new" ? (selection ?? tile) : undefined}
           edit={edit}
           close={(removed) => {
             focusAfterRemove.current = removed === true;
@@ -71,14 +78,14 @@ export function BlockoutElements({
 }
 
 export function ElementDialog({
-  origin,
+  initialArea,
   scene,
   element,
   edit,
   close,
 }: {
   scene: Scene;
-  origin?: { x: number; y: number };
+  initialArea?: TileArea;
   element?: BlockoutElement;
   edit: (operation: BlockoutElementEdit) => boolean;
   close: (removed?: boolean) => void;
@@ -89,10 +96,10 @@ export function ElementDialog({
   const title = element ? "Edit marker or guide" : "Add marker or guide";
   const point = elementKinds[kind].point;
   const [fields, setFields] = useState({
-    x: String(element?.x ?? origin?.x ?? 0),
-    y: String(element?.y ?? origin?.y ?? 0),
-    width: String(element?.width ?? 1),
-    height: String(element?.height ?? 1),
+    x: String(element?.x ?? initialArea?.x ?? 0),
+    y: String(element?.y ?? initialArea?.y ?? 0),
+    width: String(element?.width ?? initialArea?.width ?? 1),
+    height: String(element?.height ?? initialArea?.height ?? 1),
   });
   const area = {
     x: Number(fields.x),
