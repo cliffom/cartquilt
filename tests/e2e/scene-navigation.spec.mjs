@@ -292,6 +292,11 @@ for (const [width, height] of [
     await expect(toolbar.getByText("Paint · Solid ground", { exact: true })).toHaveCount(0);
     await expect(freehand).toHaveAttribute("aria-pressed", "true");
     await fit.focus();
+    const sprites = modes.getByRole("button", { name: "Sprites", exact: true });
+    await sprites.hover();
+    const spritesBounds = await sprites.boundingBox();
+    const firstDivider = await toolbar.locator(".scene-tool-divider").first().boundingBox();
+    expect(firstDivider.x - (spritesBounds.x + spritesBounds.width)).toBeGreaterThanOrEqual(3);
     await toolbar.screenshot({ path: testInfo.outputPath("scene-tools.png") });
     const editorBounds = await editor.boundingBox();
     const stageBounds = await stage.boundingBox();
@@ -429,7 +434,6 @@ for (const [width, height] of [
       toolbarBounds.x + toolbarBounds.width,
     );
     expect(toolsBounds.y).toBeLessThan(toolbarBounds.y + toolbarBounds.height);
-    const sprites = modes.getByRole("button", { name: "Sprites", exact: true });
     await sprites.press("Enter");
     await expect(sprites).toBeFocused();
     await expect(sprites).toHaveAttribute("aria-pressed", "true");

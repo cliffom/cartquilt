@@ -151,6 +151,10 @@
   font-weight: 600;
   white-space: nowrap;
 }
+.scene-desk .scene-target button:last-child {
+  margin-inline: 3px;
+  padding-inline: calc(var(--tab-padding) - 3px);
+}
 .scene-desk .scene-target button[aria-pressed="true"] {
   background: transparent;
   border-block-end-color: var(--editor-leaf);
