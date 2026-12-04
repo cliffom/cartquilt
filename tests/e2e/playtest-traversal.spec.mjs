@@ -280,7 +280,7 @@ test("offers Blockout recovery when a top-down scene lacks a spawn", async ({
   const play = sceneCommands(page).getByRole("button", { name: "Play", exact: true });
   await play.click();
   const dialog = page.getByRole("dialog", { name: "Playtest Sluice Walk" });
-  await expect(dialog.getByRole("alert")).toContainText("open View and add a Player spawn");
+  await expect(dialog.getByRole("alert")).toContainText("Markers and guides");
   await dialog.getByRole("button", { name: "Open Blockout", exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(play).toBeFocused();
@@ -288,7 +288,15 @@ test("offers Blockout recovery when a top-down scene lacks a spawn", async ({
     "aria-pressed",
     "true",
   );
-  await expect(page.getByText("View", { exact: true })).toBeVisible();
+  const markers = page.getByRole("region", { name: "Markers and guides" });
+  await markers.getByRole("button", { name: "Add marker or guide" }).click();
+  const marker = page.getByRole("dialog", { name: "Add marker or guide" });
+  await expect(marker.getByLabel("Marker or guide type")).toHaveValue("player-spawn");
+  await marker.getByLabel("Tile X").fill("2");
+  await marker.getByLabel("Tile Y").fill("8");
+  await marker.getByRole("button", { name: "Add to blockout" }).click();
+  await play.click();
+  await expect(dialog.getByRole("img", { name: "Player", exact: true })).toBeVisible();
   expect(await snapshot(page)).toEqual(before);
 });
 

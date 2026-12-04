@@ -399,29 +399,36 @@ test("retries a lost create at its original position after the World viewport re
   expect(await snapshot(page)).toEqual(committed);
 });
 
-test("compares a revised draft with the scene saved before its response was lost", async ({
-  page,
-  workspace,
-}) => {
-  await openWorld(page, workspace);
-  await loseCreateResponse(page);
-  await page.getByRole("button", { name: "New scene" }).click();
-  const dialog = page.getByRole("dialog"),
-    name = dialog.getByLabel("Scene name", { exact: true });
-  await name.fill("Forest gate");
-  await dialog.getByRole("button", { name: "Create scene" }).click();
-  await expect(dialog.getByRole("alert")).toBeVisible();
-  const committed = await snapshot(page);
-  await name.fill("Revised gate");
-  await dialog.getByRole("button", { name: "Create scene" }).click();
-  await dialog.getByRole("button", { name: "Review latest" }).click();
-  await expect(dialog.getByText("Scene already saved")).toBeVisible();
-  await expect(dialog.locator(".world-comparison")).toContainText("Forest gate");
-  await expect(name).toHaveValue("Revised gate");
-  await expect(dialog.getByRole("button", { name: "Create scene", exact: true })).toBeDisabled();
-  await dialog.getByRole("button", { name: "Show saved scene" }).click();
-  await expect(
-    page.getByLabel("World map canvas").getByRole("button", { name: "Forest gate" }),
-  ).toBeFocused();
-  expect(await snapshot(page)).toEqual(committed);
-});
+for (const field of ["name", "type"]) {
+  test(`compares a revised ${field} with the scene saved before its response was lost`, async ({
+    page,
+    workspace,
+  }) => {
+    await openWorld(page, workspace);
+    await loseCreateResponse(page);
+    await page.getByRole("button", { name: "New scene" }).click();
+    const dialog = page.getByRole("dialog"),
+      name = dialog.getByLabel("Scene name", { exact: true });
+    const type = dialog.getByLabel("Scene type");
+    await type.selectOption("logo");
+    await name.fill("Forest gate");
+    await dialog.getByRole("button", { name: "Create scene" }).click();
+    await expect(dialog.getByRole("alert")).toBeVisible();
+    const committed = await snapshot(page);
+    if (field === "type") await type.selectOption("platformer");
+    else await name.fill("Revised gate");
+    await dialog.getByRole("button", { name: "Create scene" }).click();
+    await dialog.getByRole("button", { name: "Review latest" }).click();
+    await expect(dialog.getByText("Scene already saved")).toBeVisible();
+    await expect(dialog.locator(".world-comparison")).toContainText("Forest gate");
+    await expect(dialog.locator(".world-comparison")).toContainText("Scene type · Logo");
+    await expect(name).toHaveValue(field === "name" ? "Revised gate" : "Forest gate");
+    await expect(type).toHaveValue(field === "type" ? "platformer" : "logo");
+    await expect(dialog.getByRole("button", { name: "Create scene", exact: true })).toBeDisabled();
+    await dialog.getByRole("button", { name: "Show saved scene" }).click();
+    await expect(
+      page.getByLabel("World map canvas").getByRole("button", { name: "Forest gate" }),
+    ).toBeFocused();
+    expect(await snapshot(page)).toEqual(committed);
+  });
+}

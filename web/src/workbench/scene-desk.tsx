@@ -1134,9 +1134,13 @@ export function SceneDesk({
             </span>
           </div>
         )}
+        {target === "tileLayers" && (
+          <div aria-live="polite">
+            {sampleFeedback && <span className="scene-feedback">{sampleFeedback}</span>}
+          </div>
+        )}
         <div className="scene-feedback">
           {target !== "blockout" && assetError && <p role="alert">{assetError}</p>}
-          {target === "tileLayers" && <span aria-live="polite">{sampleFeedback}</span>}
           {error && <p role="alert">{error}</p>}
           {exportError && <p role="alert">{exportError}</p>}
           {error && reviewActorSave && (

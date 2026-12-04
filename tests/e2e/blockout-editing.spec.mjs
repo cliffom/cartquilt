@@ -564,6 +564,34 @@ test("cancels a queued save when the active stroke exceeds the region cap", asyn
   ).toEqual([...terrain, { kind: "water", x: 0, y: 64, width: 1, height: 1 }]);
 });
 
+test("uses the same spacing above Cell info across scene tabs", async ({ page, workspace }) => {
+  await openWorld(page, workspace, ({ scenes: [scene] }) => {
+    scene.tileLayers = [];
+    scene.actors = [];
+  });
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  const info = page.getByRole("region", { name: "Cell info" });
+  for (const width of [1200, 1024]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const tab of ["Blockout", "Artwork", "Sprites"]) {
+      await page.getByRole("button", { name: tab, exact: true }).click();
+      const spacing = await info.evaluate((section) => {
+        const sections = Array.from(
+          section.parentElement.querySelectorAll(":scope > section.scene-inspector-section"),
+        );
+        const previous = sections[sections.indexOf(section) - 1];
+        return {
+          gap:
+            section.querySelector("h3").getBoundingClientRect().top -
+            previous.getBoundingClientRect().bottom,
+          inset: parseFloat(getComputedStyle(previous).paddingTop),
+        };
+      });
+      expect(spacing.gap, `${tab} at ${width}px`).toBeCloseTo(spacing.inset);
+    }
+  }
+});
+
 test("inspects overlapping cell contents independently of visibility and without editing", async ({
   page,
   workspace,

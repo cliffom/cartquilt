@@ -219,30 +219,31 @@ export function SceneViewport({
     if (editingAvailable && view?.clientWidth) view.scrollTo(camera.x, camera.y);
   }, [camera, editingAvailable, freePan, zoom, size.width, size.height]);
 
+  const active = gesture.current;
+  let preview = scene;
+  let area =
+    anchor === undefined || rememberedCell === undefined
+      ? selectedArea
+      : tileArea(point(anchor), point(rememberedCell));
+  let blocked = false;
+  if (active?.kind === "select") area = tileArea(point(active.start), point(active.last));
+  if (active?.kind === "move" && tileMove) {
+    area = { ...active.area, ...moveDestination(active, active.last) };
+    if (active.last !== active.start) {
+      try {
+        preview = { ...scene, tileLayers: tileMove.preview(active.area, area) };
+      } catch {
+        blocked = true;
+      }
+    }
+  }
+
   useLayoutEffect(() => {
     if (!editingAvailable) return;
     const node = canvas.current,
       view = scroll.current;
     const surface = plane.current;
     if (node && view && surface) {
-      const active = gesture.current;
-      let preview = scene;
-      let area =
-        anchor === undefined || rememberedCell === undefined
-          ? selectedArea
-          : tileArea(point(anchor), point(rememberedCell));
-      let blocked = false;
-      if (active?.kind === "select") area = tileArea(point(active.start), point(active.last));
-      if (active?.kind === "move" && tileMove) {
-        area = { ...active.area, ...moveDestination(active, active.last) };
-        if (active.last !== active.start) {
-          try {
-            preview = { ...scene, tileLayers: tileMove.preview(active.area, area) };
-          } catch {
-            blocked = true;
-          }
-        }
-      }
       const origin = surface.getBoundingClientRect();
       const drawn = node.getBoundingClientRect();
       const offset = { x: drawn.left - origin.left, y: drawn.top - origin.top };
@@ -435,7 +436,6 @@ export function SceneViewport({
       ? `Actor · ${blocker.actor.name}`
       : "";
   const collisionTitle = [collisionDetail, explanation].filter(Boolean).join(" ");
-  const active = gesture.current;
   const previewBrush =
     active?.kind === "stroke" && infoCell !== undefined && active.cells.has(infoCell)
       ? active.brush
@@ -764,7 +764,7 @@ export function SceneViewport({
             {readout}
             {inspected ? (
               <CellContents
-                scene={scene}
+                scene={preview}
                 cell={inspected}
                 previewTerrain={
                   previewBrush?.target === "blockout" ? previewBrush.terrain : undefined

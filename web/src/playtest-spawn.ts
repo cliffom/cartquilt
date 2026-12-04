@@ -5,7 +5,8 @@ import type { SceneCollision } from "./terrain-collision.js";
 
 export function playtestSpawn(blockout: Blockout, blockerAt: SceneCollision, entrance?: Entrance) {
   const spawn = entrance ?? blockout.elements.find((element) => element.kind === "player-spawn");
-  if (!spawn) throw Error("In Blockout, open View and add a Player spawn on an open tile.");
+  if (!spawn)
+    throw Error("In Blockout, use Markers and guides to add a Player spawn on an open tile.");
 
   if (blockerAt(spawn.x, spawn.y)?.blocked)
     throw Error(

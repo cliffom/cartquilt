@@ -7,7 +7,7 @@ import {
   type Snapshot,
   type Workspace,
 } from "../model.js";
-import { defaultMovementProfile, type SceneType } from "../blockout-model.js";
+import { defaultMovementProfile, sceneTypes, type SceneType } from "../blockout-model.js";
 import { SceneTypeField } from "./scene-type-field.js";
 import { gbcViewportTiles, maxSceneTilesPerAxis, pixelsPerTile } from "../project-constants.js";
 import { ConnectionTilePicker, type TilePlacement } from "./connection-tile-picker.js";
@@ -550,6 +550,7 @@ export function EditDialog({
                       .join(" · ")
                   : "New item"}
             </p>
+            {alreadyCreated && <p>Scene type · {sceneTypes[scene.blockout.profile]}</p>}
             {target.kind === "artwork" && actor && (
               <p>
                 {actor.footprint
