@@ -457,8 +457,16 @@ for (const [width, height] of [
     const cancelPreview = toolbar.getByRole("button", { name: "Cancel preview", exact: true });
     await expect(cancelPreview).toBeVisible();
     expect(await toolbar.locator(".scene-tool-divider").boundingBox()).toEqual(firstDivider);
-    expect((await cancelPreview.boundingBox()).x).toBe(moveBorder.x);
+    expect(await cancelPreview.locator("svg").boundingBox()).toEqual(moveBorder);
     await toolbar.screenshot({ path: testInfo.outputPath("sprite-preview-tools.png") });
+    const cancelTooltip = toolbar.getByRole("tooltip", { name: "Cancel preview", exact: true });
+    await cancelPreview.hover();
+    await expect(cancelTooltip).toBeVisible();
+    await page.mouse.move(cell.x, cell.y);
+    await expect(cancelTooltip).toBeHidden();
+    await sprites.press(tabKey);
+    await expect(cancelPreview).toBeFocused();
+    await expect(cancelTooltip).toBeVisible();
     await cancelPreview.press("Enter");
     await expect(cancelPreview).toBeHidden();
     expect(await toolbar.boundingBox()).toEqual(toolbarBounds);

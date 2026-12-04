@@ -33,6 +33,7 @@ import {
   SquareDashed,
   Trash2,
   Undo2,
+  X,
 } from "lucide-react";
 import {
   loadArtworkAssets,
@@ -1207,9 +1208,11 @@ export function SceneDesk({
           spritePreview && (
             <>
               <span className="scene-tool-divider" aria-hidden="true" />
-              <button type="button" disabled={saving} onClick={cancelPlacement}>
-                Cancel preview
-              </button>
+              <fieldset className="scene-paint-tools" aria-label="Sprite preview actions">
+                <TooltipButton label="Cancel preview" disabled={saving} onClick={cancelPlacement}>
+                  <X size={16} aria-hidden="true" />
+                </TooltipButton>
+              </fieldset>
             </>
           )
         )}

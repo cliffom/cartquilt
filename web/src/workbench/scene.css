@@ -139,9 +139,8 @@
   height: 20px;
   background: var(--editor-edge);
 }
-.scene-target + .scene-tool-divider,
-.scene-tool-divider + button {
-  /* Text controls need the same visible gap that the tool icons get from their inset. */
+.scene-target + .scene-tool-divider {
+  /* Match the inset of the tool icon on the other side. */
   margin-inline-start: var(--tool-inset);
 }
 .scene-desk .scene-target button {
