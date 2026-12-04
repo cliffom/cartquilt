@@ -2,7 +2,12 @@ import { cp, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, openWorld, test } from "./fixtures.mjs";
-import { artworkTile, openWillowArtwork, selectArtworkLayer } from "./helpers/artwork-layers.mjs";
+import {
+  artworkTile,
+  openWillowArtwork,
+  selectArtworkLayer,
+  starterLayerPixel,
+} from "./helpers/artwork-layers.mjs";
 import { stroke, tilePoint } from "./helpers/canvas.mjs";
 import { projectURL, reopenWorld, snapshot } from "./helpers/project.mjs";
 import { setSceneReference } from "./helpers/scene-controls.mjs";
@@ -53,9 +58,10 @@ test("paints and undoes a project tile stroke without changing saved blockout or
   await expect(target).toHaveAttribute("aria-pressed", "true");
   await setSceneReference(page, "Blockout", false);
   await selectArtworkLayer(page, "ground");
-  await artworkTile(page, "tile:mosaic.png").click();
-  await expect(page.locator(".scene-tile-swatch")).toHaveCSS("image-rendering", "pixelated");
-  const expectedTilePixel = await page.locator(".scene-tile-swatch").evaluate(async (image) => {
+  const mosaic = artworkTile(page, "tile:mosaic.png");
+  await mosaic.click();
+  await expect(mosaic.locator("img")).toHaveCSS("image-rendering", "pixelated");
+  const expectedTilePixel = await mosaic.locator("img").evaluate(async (image) => {
     await image.decode();
     const preview = document.createElement("canvas").getContext("2d");
     preview.drawImage(image, 0, 0);
@@ -167,13 +173,6 @@ test("samples and erases only the active artwork layer across undo, redo, and re
     const point = await tilePoint(page, x, 3);
     await page.mouse.click(point.x, point.y);
   };
-  const brushPixel = () =>
-    page.locator(".scene-tile-swatch").evaluate(async (image) => {
-      await image.decode();
-      const ctx = document.createElement("canvas").getContext("2d");
-      ctx.drawImage(image, 0, 0);
-      return Array.from(ctx.getImageData(4, 4, 1, 1).data);
-    });
   const rowPixels = () =>
     canvas.evaluate((node) => {
       const plane = node.parentElement;
@@ -198,7 +197,7 @@ test("samples and erases only the active artwork layer across undo, redo, and re
   await expect(sample).toHaveAttribute("aria-pressed", "true");
   await canvas.press("Enter");
   await expect(artworkTile(page, "floor")).toHaveAttribute("aria-pressed", "true");
-  const floor = await brushPixel();
+  const floor = await starterLayerPixel(page, "floor");
   await expect(brush).toHaveAttribute("aria-pressed", "true");
   await expect(saveArtwork).toBeDisabled();
 
@@ -210,7 +209,7 @@ test("samples and erases only the active artwork layer across undo, redo, and re
   await expect(artworkTile(page, "floor")).toHaveAttribute("aria-pressed", "true");
   await clickCell(2);
   await expect(artworkTile(page, "wall")).toHaveAttribute("aria-pressed", "true");
-  const wall = await brushPixel();
+  const wall = await starterLayerPixel(page, "wall");
   expect(floor).not.toEqual(wall);
   const originalPixels = [floor, wall, wall, wall, wall, wall, wall, floor];
   const erasedPixels = [floor, wall, floor, floor, floor, floor, wall, floor];

@@ -121,13 +121,16 @@ test("builds and reopens an Artwork stack from the empty Layers state", async ({
     page.getByRole("group", { name: "Canvas tools" }).getByRole("button", { name, exact: true });
   await tool("Eraser").press("Enter");
   await expect(tool("Eraser")).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator(".scene-artwork-action img")).toHaveCount(0);
+  await expect(page.locator(".scene-artwork-action")).toHaveText("Erase tiles");
   await rug.hover();
   await expect(tiles.locator(".artwork-tile-name")).toHaveText("Rug");
   await rug.press("Enter");
   await expect(tool("Brush")).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator(".scene-artwork-action")).toContainText("Rug · Artwork 2");
-  await expect(page.locator(".scene-artwork-action img")).toHaveCSS("image-rendering", "pixelated");
+  await expect(page.locator(".scene-artwork-action")).toHaveCount(0);
+  await expect(rug).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    active.getByRole("button", { name: "Select layer Artwork 2", exact: true }),
+  ).toBeVisible();
   expect(await canvas.boundingBox()).toEqual(bounds);
   await stroke(page, 10, 4, 12, 4);
   await page.mouse.up();

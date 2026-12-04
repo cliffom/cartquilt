@@ -184,7 +184,7 @@
   border: 1px solid var(--editor-edge);
   border-radius: 4px;
 }
-.scene-terrain-swatch, .scene-tile-swatch { width: 20px; height: 20px; flex: none; border: 1px solid #ffffff45; border-radius: 3px; }
+.scene-terrain-swatch { width: 20px; height: 20px; flex: none; border: 1px solid #ffffff45; border-radius: 3px; }
 .scene-desk .blockout-viewport {
   min-width: 0;
   min-height: 0;
@@ -368,7 +368,7 @@
   border-radius: 4px;
   box-shadow: 0 4px 12px #0005;
 }
-.scene-blockout-action {
+.scene-blockout-action, .scene-artwork-action {
   color: var(--editor-muted);
   font-size: 12px;
   min-width: 0;
@@ -436,11 +436,6 @@
   image-rendering: pixelated;
 }
 .scene-draft { color: var(--draft); }
-.scene-tile-swatch { image-rendering: pixelated; }
-
-
-.scene-artwork-action { display: flex; min-width: 0; overflow: hidden; align-items: center; gap: 8px; color: var(--editor-muted); font-size: 12px; }
-.scene-artwork-action span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .artwork-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 8px; }
 .scene-inspector .artwork-section-heading h3 { margin: 0; }
 .artwork-section-heading button, .artwork-layers > button { display: flex; align-items: center; gap: 5px; padding: 5px 7px; }

@@ -249,7 +249,7 @@ test("imports a tilesheet and sprite over an unsaved artwork stroke", async ({
   await canvas.press("Control+z");
   await expect(saveArtwork).toBeDisabled();
   await artworkTile(page, importedTile.id).click();
-  const swatch = page.locator(".scene-tile-swatch");
+  const swatch = artworkTile(page, importedTile.id).locator("img");
   await expect(swatch).toHaveCSS("image-rendering", "pixelated");
   await expect.poll(() => swatch.evaluate((image) => image.naturalWidth)).toBe(8);
   const paintPoint = await tilePoint(page, 4, 6);

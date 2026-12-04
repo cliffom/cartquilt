@@ -95,11 +95,16 @@ test.describe("landscape tablet scene editing", () => {
     await activeArtworkLayer(page).getByLabel("Actions for Artwork", { exact: true }).tap();
     await layers.getByRole("button", { name: "Rename layer", exact: true }).tap();
     const rename = page.getByRole("dialog", { name: "Rename layer", exact: true });
-    await rename.getByLabel("Layer name").fill("Sluice Walk detail ".repeat(12).trim());
+    const longName = "Sluice Walk detail ".repeat(12).trim();
+    await rename.getByLabel("Layer name").fill(longName);
     await rename.getByRole("button", { name: "Rename layer", exact: true }).tap();
-    const actionLabel = editor.locator(".scene-artwork-action span");
-    await expect(actionLabel).toHaveCSS("text-overflow", "ellipsis");
-    expect(await actionLabel.evaluate((label) => label.scrollWidth > label.clientWidth)).toBe(true);
+    await expect(
+      activeArtworkLayer(page).getByRole("button", {
+        name: `Select layer ${longName}`,
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(editor.locator(".scene-artwork-action")).toHaveCount(0);
     expect(await brush.boundingBox()).toEqual(brushBounds);
   });
 

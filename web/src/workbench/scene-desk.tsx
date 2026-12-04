@@ -35,7 +35,6 @@ import {
   Undo2,
 } from "lucide-react";
 import {
-  artworkImage,
   loadArtworkAssets,
   type ActorHistoryEdit,
   type ActorGeometryEdit,
@@ -864,7 +863,7 @@ export function SceneDesk({
     if (!layer) return "";
     if (!editableLayer) return layer.locked ? "Layer locked" : "Layer hidden";
     if (artworkTool === "erase") return "Erase tiles";
-    return tile ? (library.get(tile)?.name ?? tile) : "Choose a tile";
+    return tile ? "" : "Choose a tile";
   }
   const canvasAction = describeAction();
   function describeKeys() {
@@ -886,7 +885,12 @@ export function SceneDesk({
       return `${canvasAction}. Use arrows to preview, Enter to place or Escape to cancel.`;
     if (!brush) return;
     if (shape !== "freehand") {
-      const action = canvasAction || (erase ? "Erase terrain" : `Paint · ${terrainKinds[terrain]}`);
+      const action =
+        target === "blockout"
+          ? erase
+            ? "Erase terrain"
+            : `Paint · ${terrainKinds[terrain]}`
+          : canvasAction || (library.get(tile)?.name ?? tile);
       return `${action}. Use arrows and Enter twice to preview and apply. Escape cancels.`;
     }
     if (target === "blockout" && override)
@@ -1174,15 +1178,9 @@ export function SceneDesk({
               </span>
             )}
             {target === "tileLayers" && canvasAction && (
-              <div className="scene-artwork-action">
-                {artworkTool === "paint" && editableLayer && tile && (
-                  <img className="scene-tile-swatch" src={artworkImage("tile", tile)} alt="" />
-                )}
-                <span title={layer?.name}>
-                  {canvasAction}
-                  {editableLayer && ` · ${editableLayer.name}`}
-                </span>
-              </div>
+              <span className="scene-artwork-action" title={canvasAction}>
+                {canvasAction}
+              </span>
             )}
             {(moving || pasting) && (
               <fieldset
