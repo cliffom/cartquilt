@@ -148,8 +148,15 @@ test("shows a grab cursor for the selected area and keeps keyboard cells visible
   await stroke(page, 4, 4, 4, 4);
   await page.mouse.up();
   await page.getByRole("button", { name: "Move", exact: true }).click();
+  const info = page.getByRole("region", { name: "Cell info" });
+  const selection = info.getByRole("status", { name: "Selection" });
+  const terrain = info.getByText("Terrain", { exact: true });
+  await expect(selection).toHaveText("Selection -");
+  const terrainBounds = await terrain.boundingBox();
   await stroke(page, 3, 3, 5, 5);
   await page.mouse.up();
+  await expect(selection).toHaveText("Selection 3, 3 · 3 × 3");
+  expect(await terrain.boundingBox()).toEqual(terrainBounds);
   await expect(canvas).toHaveCSS("cursor", "grab");
   await hover(6, 4);
   await expect(canvas).toHaveCSS("cursor", "crosshair");
@@ -168,6 +175,9 @@ test("shows a grab cursor for the selected area and keeps keyboard cells visible
   await expect(canvas).toHaveCSS("cursor", "grab");
   await hover(4, 4);
   await expect(canvas).toHaveCSS("cursor", "crosshair");
+  await canvas.press("Escape");
+  await expect(selection).toHaveText("Selection -");
+  expect(await terrain.boundingBox()).toEqual(terrainBounds);
 });
 
 test("authors, copies and reopens a six-tile doorway with independent terrain, settings and layer drafts", async ({

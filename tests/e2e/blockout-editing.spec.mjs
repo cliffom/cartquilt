@@ -601,6 +601,7 @@ test("keeps Cell info in place when inspecting or leaving a tile across scene ta
         await expect(page.getByRole("group", { name: "Tile palette" })).toBeVisible();
       if (tab === "Sprites")
         await expect(page.getByText("Loading sprites…", { exact: true })).toBeHidden();
+      await expect(info.getByRole("status", { name: "Selection" })).toHaveText("Selection -");
       const emptyBounds = await info.boundingBox();
       const tile = await tilePoint(page, 0, 0);
       await page.mouse.move(tile.x, tile.y);

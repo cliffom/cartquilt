@@ -30,7 +30,7 @@ The native macOS development window supports Vite updates and Air rebuilds. On m
 
 ## Pre-R8 Scene editing tools and correctness
 
-Cell info keeps its rows in place and shows a hyphen for each value until a tile is inspected. Browser tests cover hovering and leaving the canvas in all three tabs at 1024 and 1200 px, and returning to a keyboard-selected tile after hovering elsewhere. [Inspector checks](../tests/e2e/blockout-editing.spec.mjs) · [Keyboard and pointer checks](../tests/e2e/scene-touch-editing.spec.mjs)
+Cell info keeps its rows in place. Tile details show a hyphen until a tile is inspected, and Selection shows a hyphen until an area is selected. Browser tests cover hovering and leaving the canvas in all three tabs at 1024 and 1200 px, and returning to a keyboard-selected tile after hovering elsewhere. [Inspector checks](../tests/e2e/blockout-editing.spec.mjs) · [Keyboard and pointer checks](../tests/e2e/scene-touch-editing.spec.mjs)
 
 The scene header reports save progress across Blockout, Artwork, and Sprites. Saving one tab leaves the header on Draft when another tab has pending edits. Browser tests cover that transition in both painting tabs and verify that an interrupted save still reports an unconfirmed outcome. [Mixed draft checks](../tests/e2e/scene-collision.spec.mjs) · [Save recovery checks](../tests/e2e/blockout-saving.spec.mjs)
 

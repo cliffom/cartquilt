@@ -276,6 +276,7 @@ export function SceneViewport({
     }
   }
 
+  const inspectedSelection = area ?? bound;
   const hoverCell = keyboardTarget ? rememberedCell : pointerCell;
   let stampError = "";
   if (stamp && hoverCell !== undefined) {
@@ -518,14 +519,14 @@ export function SceneViewport({
       <span className="cell-readout-row scene-coordinates">
         <span>Tile</span> <span>{tilePosition || "-"}</span>
       </span>
-      {area && (
-        <output className="cell-readout-row" aria-label="Selection">
-          <span>Selection</span>{" "}
-          <span>
-            {area.x}, {area.y} · {area.width} × {area.height}
-          </span>
-        </output>
-      )}
+      <output className="cell-readout-row" aria-label="Selection">
+        <span>Selection</span>{" "}
+        <span>
+          {inspectedSelection
+            ? `${inspectedSelection.x}, ${inspectedSelection.y} · ${inspectedSelection.width} × ${inspectedSelection.height}`
+            : "-"}
+        </span>
+      </output>
       {spriteBlocked && <span>Sprite won’t fit</span>}
       {collisionEnabled && (
         <small id="collision-inspect-help" hidden>
