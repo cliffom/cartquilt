@@ -660,7 +660,7 @@ export function SceneDesk({
       return saved === target ? "Sprite edits saved" : "";
     }
     if (doc.pendingLayers[target]) return "Save outcome unconfirmed";
-    if (doc.layerDirty(target)) return target === "blockout" ? "" : "Unsaved artwork";
+    if (doc.layerDirty(target)) return "";
     const layerLabel = target === "blockout" ? "Blockout" : "Artwork";
     return saved === target ? `${layerLabel} saved` : `${layerLabel} up to date`;
   }
@@ -1122,16 +1122,18 @@ export function SceneDesk({
             data-idle={!saving && !importStatus && !sceneDraft && saved !== target}
           >
             {importStatus && <span role="status">{importStatus}</span>}
-            <span
-              role="status"
-              className={
-                (target === "sprites" ? spritePreview : doc.hasLayerChanges(target))
-                  ? "scene-draft"
-                  : undefined
-              }
-            >
-              {status}
-            </span>
+            {status && (
+              <span
+                role="status"
+                className={
+                  (target === "sprites" ? spritePreview : doc.hasLayerChanges(target))
+                    ? "scene-draft"
+                    : undefined
+                }
+              >
+                {status}
+              </span>
+            )}
           </div>
         )}
         {target === "tileLayers" && (
@@ -1164,9 +1166,9 @@ export function SceneDesk({
           )}
         </div>
         {keyboardHelp && (
-          <section className="scene-blockout-help" hidden={target === "blockout"}>
-            <span id="blockout-keys">{keyboardHelp}</span>
-          </section>
+          <span id="scene-canvas-keys" hidden>
+            {keyboardHelp}
+          </span>
         )}
         {target === "sprites" && actors}
         <section

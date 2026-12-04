@@ -178,7 +178,7 @@ test("imports a tilesheet and sprite over an unsaved artwork stroke", async ({
   await openWillowArtwork(page, "floor");
   await stroke(page, 2, 3, 5, 3);
   await page.mouse.up();
-  const unsaved = page.getByText("Unsaved artwork", { exact: true });
+  const unsaved = page.getByTitle(/^Unsaved .*artwork/);
   await expect(unsaved).toBeVisible();
 
   const importButton = page.getByRole("button", { name: "Import PNG artwork", exact: true });
@@ -336,7 +336,7 @@ test("imports a GBC Atlas over an unsaved stroke and reopens its placed tile and
   await openWillowArtwork(page, "floor");
   await stroke(page, 2, 3, 5, 3);
   await page.mouse.up();
-  const unsaved = page.getByText("Unsaved artwork", { exact: true });
+  const unsaved = page.getByTitle(/^Unsaved .*artwork/);
   await expect(unsaved).toBeVisible();
 
   const atlasPNG = new URL("../fixtures/atlas/room.png", import.meta.url);
@@ -461,7 +461,7 @@ for (const failedStatusCheck of [false, true]) {
     await openWillowArtwork(page, "floor");
     await stroke(page, 2, 3, 5, 3);
     await page.mouse.up();
-    const unsaved = page.getByText("Unsaved artwork", { exact: true });
+    const unsaved = page.getByTitle(/^Unsaved .*artwork/);
     await expect(unsaved).toBeVisible();
 
     const sheet = fileURLToPath(new URL("../fixtures/atlas/room.png", import.meta.url));
@@ -563,7 +563,7 @@ test("retries a stale PNG import after another tab saves and preserves the artwo
   await openWillowArtwork(page, "floor");
   await stroke(page, 2, 3, 5, 3);
   await page.mouse.up();
-  const unsaved = page.getByText("Unsaved artwork", { exact: true });
+  const unsaved = page.getByTitle(/^Unsaved .*artwork/);
   await expect(unsaved).toBeVisible();
 
   await other.getByRole("button", { name: "Open scene", exact: true }).click();
@@ -669,7 +669,7 @@ test("exports the last saved workbench scene to a Tiled ZIP and keeps the curren
   await artwork.click();
   await artworkTile(page, "rug").click();
   await clickTile(4, 3);
-  const unsaved = page.getByText("Unsaved artwork", { exact: true });
+  const unsaved = page.getByTitle(/^Unsaved .*artwork/);
   await expect(unsaved).toBeVisible();
   await page.setViewportSize({ width: 1024, height: 768 });
   await sceneCommands(page).getByRole("button", { name: "Scene actions", exact: true }).click();

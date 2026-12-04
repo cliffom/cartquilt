@@ -374,7 +374,7 @@ for (const [width, height] of [
     await artworkCanvas.scrollIntoViewIfNeeded();
     const brush = await tilePoint(page, 2, 2);
     await page.mouse.click(brush.x, brush.y);
-    await expect(page.getByText("Unsaved artwork", { exact: true })).toBeVisible();
+    await expect(page.getByTitle(/^Unsaved .*artwork/)).toBeVisible();
     await artworkCanvas.press("Control+s");
     await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
     const saved = (await snapshot(page)).project.scenes.find((scene) => scene.id === original.id);
@@ -496,7 +496,7 @@ test("preserves the scene draft and camera across the 1024 px breakpoint", async
   const currentZoom = await zoom.textContent();
   const previousPosition = await tilePoint(page, 4, 4);
   const draftPixel = await sceneCellPixel(page, 4, 4);
-  await expect(page.getByText("Unsaved artwork", { exact: true })).toBeVisible();
+  await expect(page.getByTitle(/^Unsaved .*artwork/)).toBeVisible();
   const writes = [];
   page.on("request", (request) => {
     if (request.method() === "PUT" || request.method() === "POST") writes.push(request.url());
@@ -519,7 +519,7 @@ test("preserves the scene draft and camera across the 1024 px breakpoint", async
   await expect(zoom).toHaveText(currentZoom);
   expect(await tilePoint(page, 4, 4)).toEqual(previousPosition);
   expect(await sceneCellPixel(page, 4, 4)).toEqual(draftPixel);
-  await expect(page.getByText("Unsaved artwork", { exact: true })).toBeVisible();
+  await expect(page.getByTitle(/^Unsaved .*artwork/)).toBeVisible();
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(page.getByRole("button", { name: "Save artwork", exact: true })).toBeDisabled();
   expect(await sceneCellPixel(page, 4, 4)).not.toEqual(draftPixel);

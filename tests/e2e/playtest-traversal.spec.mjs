@@ -160,7 +160,7 @@ test("plays an unsaved Sluice Walk wall, returns to the same editing context, an
   await artworkTile(page, "rug").click();
   const rug = await tilePoint(page, 2, 10);
   await page.mouse.click(rug.x, rug.y);
-  await expect(page.getByText("Unsaved artwork", { exact: true })).toBeVisible();
+  await expect(page.getByTitle(/^Unsaved .*artwork/)).toBeVisible();
   await play.press("Enter");
   await expect(dialog.locator('[data-tile="rug"]')).toBeVisible();
   await moveRightTo(32, "ArrowRight");

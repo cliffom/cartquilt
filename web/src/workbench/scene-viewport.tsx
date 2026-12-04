@@ -451,7 +451,9 @@ export function SceneViewport({
       </span>
       {spriteBlocked && <span>Sprite won’t fit</span>}
       {collisionEnabled && (
-        <small id="collision-inspect-help">Hover or use arrow keys to inspect.</small>
+        <small id="collision-inspect-help" hidden>
+          Hover or use arrow keys to inspect.
+        </small>
       )}
       <output
         aria-label="Exit area"
@@ -538,7 +540,7 @@ export function SceneViewport({
                   : "Artwork canvas"
             }
             aria-describedby={
-              [hasKeyboardHelp && "blockout-keys", collisionEnabled && "collision-inspect-help"]
+              [hasKeyboardHelp && "scene-canvas-keys", collisionEnabled && "collision-inspect-help"]
                 .filter(Boolean)
                 .join(" ") || undefined
             }
@@ -785,7 +787,7 @@ export function SceneViewport({
                 }
               />
             ) : (
-              <p className="cell-info-hint">Hover a tile or use the arrow keys on the canvas.</p>
+              <p className="cell-info-hint">No tile selected.</p>
             )}
           </>,
           cellInfoHost,

@@ -423,7 +423,7 @@ test.describe("landscape tablet scene editing", () => {
     expect(await snapshot(page)).toEqual(before);
 
     await artwork.tap();
-    await expect(page.getByText("Unsaved artwork", { exact: true })).toBeVisible();
+    await expect(page.getByTitle(/^Unsaved .*artwork/)).toBeVisible();
     await expect.poll(() => sceneCellPixel(page, 4, 4)).toEqual(floor);
     await sprites.tap();
     await expect.poll(() => sceneCellPixel(page, 4, 4)).toEqual(tintedFloor);
@@ -469,7 +469,7 @@ test.describe("landscape tablet scene editing", () => {
     await expect(actor).toBeVisible();
     expect((await snapshot(page)).project.scenes[0]).toEqual(saved);
     await artwork.tap();
-    await expect(page.getByText("Unsaved artwork", { exact: true })).toBeVisible();
+    await expect(page.getByTitle(/^Unsaved .*artwork/)).toBeVisible();
     await page.getByRole("button", { name: "Save artwork", exact: true }).tap();
     await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
 

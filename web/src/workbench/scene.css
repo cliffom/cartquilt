@@ -254,7 +254,6 @@
 .scene-inspector .scene-feedback p { margin: 0; color: #f3b39f; line-height: 1.4; }
 .scene-inspector summary { width: fit-content; color: var(--editor-muted); }
 .scene-inspector details[open] > summary { margin-block-end: 8px; }
-.scene-inspector #blockout-keys { display: block; color: var(--editor-muted); font-size: 11px; line-height: 1.5; margin-top: 10px; }
 .scene-palette { border: 0; min-inline-size: 0; display: grid; grid-template-columns: repeat(auto-fill,minmax(44px,1fr)); gap: 4px; max-block-size: 190px; overflow: auto; padding: 4px; margin: 8px -4px 0; }
 .scene-palette button { display: grid; place-items: center; min-width: 0; padding: 5px; background: var(--editor-ink); }
 .scene-palette img, .scene-actor img { width: 24px; height: 24px; image-rendering: pixelated; object-fit: contain; }
@@ -312,7 +311,6 @@
 .override-tile { flex: none; width: 13px; height: 13px; border: 1.5px solid currentColor; border-radius: 2px; }
 .override-tile[data-brush="blocked"] { background: currentColor; }
 .override-tile[data-brush="clear"] { border-style: dashed; }
-.scene-blockout-help { padding: 0 14px 10px; }
 .scene-paint-tools { display: flex; flex: none; gap: 3px; border: 0; padding: 0; margin: 0; }
 .scene-desk .scene-paint-tools button {
   display: grid;

@@ -23,6 +23,12 @@ test("downloads a staged sprite when another writer deletes its scene", async ({
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
   await page.getByRole("button", { name: "Sprites", exact: true }).click();
   await projectSprite(page, "starter:courier").click();
+  const shortcut =
+    "Click or tap a tile, or use the arrow keys and Enter. Save placement adds the sprite to this scene.";
+  await expect(page.getByText(shortcut, { exact: true })).toBeHidden();
+  await expect(page.getByLabel("Sprite canvas", { exact: true })).toHaveAccessibleDescription(
+    shortcut,
+  );
   const tile = await tilePoint(page, 3, 4);
   await page.mouse.click(tile.x, tile.y);
   await expect(page.getByText("Sprite preview at (24, 32) px")).toBeVisible();

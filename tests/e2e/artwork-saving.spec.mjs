@@ -98,7 +98,7 @@ test("rejects new cells for a removed tile and retains the existing references",
   const saveArtwork = page.getByRole("button", { name: "Save artwork" });
   await saveArtwork.click();
   await expect(page.getByRole("alert")).toContainText("the artwork file is unavailable");
-  await expect(page.getByText("Unsaved artwork", { exact: true })).toBeVisible();
+  await expect(page.getByTitle(/^Unsaved .*artwork/)).toBeVisible();
   await expect(saveArtwork).toBeEnabled();
   expect(await snapshot(page)).toEqual(before);
 
@@ -246,7 +246,7 @@ test("shows saved and draft artwork separately after a conflict without writing 
   await expect(draft.locator("[data-tile=wall]")).toHaveCount(0);
   await expect(latest.getByRole("listitem")).toHaveText("Ground");
   await expect(draft.getByRole("listitem")).toHaveText("Ground");
-  await expect(page.getByText("Unsaved artwork", { exact: true })).toBeVisible();
+  await expect(page.getByTitle(/^Unsaved .*artwork/)).toBeVisible();
   expect(await snapshot(page)).toEqual(external);
 });
 
@@ -322,7 +322,7 @@ test("isolates a conflicted lower artwork layer in both previews under an opaque
   await expect(draft.locator("[data-tile=floor]")).toBeVisible();
   await expect(latest.locator("[data-tile=wall]")).toHaveCount(0);
   await expect(draft.locator("[data-tile=rug]")).toHaveCount(0);
-  await expect(page.getByText("Unsaved artwork", { exact: true })).toBeVisible();
+  await expect(page.getByTitle(/^Unsaved .*artwork/)).toBeVisible();
   expect(await snapshot(page)).toEqual(external);
 });
 

@@ -144,7 +144,7 @@ for (const [width, height, hasTouch] of [
 
       await artworkTile(page, "rug").click();
       await paint();
-      await expect(page.getByText("Unsaved artwork", { exact: true })).toBeVisible();
+      await expect(page.getByTitle(/^Unsaved .*artwork/)).toBeVisible();
       await button("Blockout").click();
       await expect(
         page.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
