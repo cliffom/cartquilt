@@ -65,7 +65,11 @@ func TestDesktopFileWorkflow(t *testing.T) {
 		newProject:  func(previousPath, message string) (string, error) { return "", nil },
 	}
 	files := fstest.MapFS{"index.html": &fstest.MapFile{Data: []byte("editor")}}
-	workspace := editor.New(nil, files)
+	// Use distinguishable frontend bytes so a scene reload cannot silently use the static build.
+	frontend := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, "vite "+r.URL.Path)
+	})
+	workspace := editor.NewWithFrontend(nil, files, frontend)
 	guard := &leaveGuard{}
 	service := ProjectDialogService{workspace: workspace, dialogs: dialogs, guard: guard}
 	h := desktopHandler(workspace, dialogs, guard)
@@ -121,7 +125,14 @@ func TestDesktopFileWorkflow(t *testing.T) {
 	if err := json.Unmarshal(request("GET", base+"api/project", "", 200).Body.Bytes(), &saved); err != nil {
 		t.Fatal(err)
 	}
-	request("GET", base+"scenes/willow-bank/", "", 200)
+	for path, want := range map[string]string{
+		"/": "vite /", base: "vite /", base + "scenes/willow-bank/": "vite /",
+		"/@vite/client": "vite /@vite/client",
+	} {
+		if got := request("GET", path, "", 200).Body.String(); got != want {
+			t.Errorf("frontend GET %s = %q, want %q", path, got, want)
+		}
+	}
 	artwork := request("GET", base+"assets/willow.png", "", 200)
 	if !bytes.HasPrefix(artwork.Body.Bytes(), []byte("\x89PNG")) {
 		t.Fatal("missing project PNG")

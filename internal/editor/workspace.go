@@ -80,9 +80,13 @@ func (ws *Workspace) RegisterProject(saved project.Saved) string {
 }
 
 func New(initial *project.Saved, web fs.FS) *Workspace {
-	editorFiles := http.FileServerFS(web)
+	return NewWithFrontend(initial, web, http.FileServerFS(web))
+}
+
+// NewWithFrontend uses frontend for page and module requests and web for built-in artwork.
+func NewWithFrontend(initial *project.Saved, web fs.FS, frontend http.Handler) *Workspace {
 	mux := http.NewServeMux()
-	ws := &Workspace{handler: mux, web: web, files: editorFiles}
+	ws := &Workspace{handler: mux, web: web, files: frontend}
 	serveProject := func(w http.ResponseWriter, saved project.Saved, status int) {
 		w.Header().Set("Location", ws.RegisterProject(saved))
 		w.Header().Set("Content-Type", "application/json")
@@ -95,7 +99,7 @@ func New(initial *project.Saved, web fs.FS) *Workspace {
 		handler, ok := ws.projects.Load(slug)
 		if !ok {
 			if r.URL.Path == "/projects/"+slug+"/" {
-				http.StripPrefix("/projects/"+slug, editorFiles).ServeHTTP(w, r)
+				http.StripPrefix("/projects/"+slug, frontend).ServeHTTP(w, r)
 				return
 			}
 			http.NotFound(w, r)
@@ -117,7 +121,7 @@ func New(initial *project.Saved, web fs.FS) *Workspace {
 		entry := r.Clone(r.Context())
 		entry.URL.Path = "/"
 		entry.URL.RawPath = ""
-		editorFiles.ServeHTTP(w, entry)
+		frontend.ServeHTTP(w, entry)
 	}
 	mux.HandleFunc("GET /scenes/{scene}/{$}", serveSceneEditor)
 	mux.HandleFunc("GET /projects/{slug}/scenes/{scene}/{$}", serveSceneEditor)
@@ -173,9 +177,9 @@ func New(initial *project.Saved, web fs.FS) *Workspace {
 			w.Header().Set("Cache-Control", "no-store")
 			w.WriteHeader(http.StatusNoContent)
 		})
-		mux.Handle("GET /", editorFiles)
+		mux.Handle("GET /", frontend)
 	} else {
-		mux.Handle("/", projectRoutes(initial.Path, editorFiles, web))
+		mux.Handle("/", projectRoutes(initial.Path, frontend, web))
 	}
 	return ws
 }

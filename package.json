@@ -8,6 +8,7 @@
     "build:release": "npm run build && go build -tags release ./cmd/cartquilt",
     "start": "npm run build && go run ./cmd/cartquilt",
     "dev": "node scripts/dev.mjs",
+    "dev:desktop": "node scripts/dev.mjs --desktop",
     "serve": "go run ./cmd/cartquilt",
     "test": "npm run build && npm run test:go && npm run test:ts",
     "test:go": "go test ./...",

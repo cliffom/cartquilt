@@ -1,0 +1,21 @@
+root = "."
+tmp_dir = ".local/air-desktop"
+
+[build]
+cmd = "bash scripts/build-macos.sh --dev"
+entrypoint = ["./.local/air-desktop/Cartquilt.app/Contents/MacOS/Cartquilt"]
+include_dir = ["cmd/cartquilt/desktop", "internal", "web"]
+exclude_dir = ["cmd/cartquilt/desktop/testdata", "web/src", "web/dist", "web/static", "web/public"]
+include_ext = ["go", "m", "h", "c", "mod", "sum", "plist"]
+include_file = [
+  "go.mod", "go.sum", "internal/project/threadvale/project.json", "internal/project/threadvale/courier.png",
+  "internal/project/threadvale/loom.png", "internal/project/threadvale/willow.png",
+]
+exclude_regex = ["_test\\.go$"]
+exclude_unchanged = true
+stop_on_error = true
+delay = 250
+
+[misc]
+clean_on_exit = true
+startup_banner = ""
