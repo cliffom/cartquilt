@@ -41,8 +41,6 @@
 .world-plane { position: absolute; transform-origin: 0 0; }
 .map-line { position: absolute; height: 2px; background: #92afb0; transform-origin: left center; pointer-events: none; }
 .map-card { position: absolute; display: grid; grid-template-rows: minmax(0,1fr) auto auto; gap: 3px; padding: 6px; background: #2c3339; border: 1px solid #64727c; border-radius: 5px; text-align: left; user-select: none; touch-action: none; }
-.map-card[aria-pressed="true"] { outline: 2px solid var(--accent); }
-:where(html:not([data-pointer-input])) .map-card:focus-visible { outline: 3px solid #e5daa3; }
 .map-card strong, .map-card small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .world-first-scene {
   position: absolute;
@@ -257,10 +255,10 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 .world-desk .map-card[aria-pressed="true"] {
   background: var(--editor-active);
   color: var(--editor-leaf);
-  outline-color: var(--editor-leaf);
+  border-color: var(--editor-leaf);
   z-index: 1;
 }
-:where(html:not([data-pointer-input])) .world-desk .map-card:focus-visible { outline: 3px solid var(--editor-leaf); outline-offset: 2px; }
+:where(html:not([data-pointer-input])) .world-desk .map-card:focus-visible { outline: 2px solid var(--editor-leaf); outline-offset: 3px; }
 .world-scene-header { overflow-wrap: anywhere; }
 .world-scene-header h2 { font-size: 17px; letter-spacing: -.02em; }
 .world-title-actions .world-open {
@@ -335,8 +333,6 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 }
 
 .world-desk .map-card { gap: 3px; padding: 6px; }
-.world-desk .map-card[aria-pressed="true"] { outline-width: 1px; outline-offset: 1px; }
-:where(html:not([data-pointer-input])) .world-desk .map-card:focus-visible { outline-width: 2px; outline-offset: 3px; }
 .world-desk .map-line::after {
   content: "";
   position: absolute;

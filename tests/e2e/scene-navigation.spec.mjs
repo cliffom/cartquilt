@@ -800,9 +800,19 @@ test("switches rooms and opens scene actions from the shared Scene header", asyn
   const dialog = page.getByRole("dialog", { name: "Rename scene", exact: true });
   await dialog.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
   await expect(actions).toBeFocused();
-  await header.getByRole("button", { name: "World map", exact: true }).click();
-  await expect(card("Pump House")).toBeFocused();
-  await expect(card("Pump House")).toHaveAttribute("aria-pressed", "true");
+  const back = header.getByRole("button", { name: "World map", exact: true });
+  const selectedCard = card("Pump House");
+  await back.click();
+  await expect(selectedCard).toBeFocused();
+  await expect(selectedCard).toHaveAttribute("aria-pressed", "true");
+  await expect(selectedCard).toHaveCSS("outline-style", "none");
+
+  await selectedCard.press("Enter");
+  await expect(heading).toBeFocused();
+  await back.press("Enter");
+  await expect(selectedCard).toBeFocused();
+  await expect(selectedCard).toHaveAttribute("aria-pressed", "true");
+  await expect(selectedCard).toHaveCSS("outline-style", "solid");
 });
 
 test("zooms and middle-drags the Scene canvas without shifting tile targeting", async ({
