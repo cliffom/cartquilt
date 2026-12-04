@@ -3,8 +3,20 @@ import { defineConfig, normalizePath } from "vite";
 const servicePort = process.env.CARTQUILT_SERVICE_PORT ?? "4173";
 const service = `http://127.0.0.1:${servicePort}`;
 
-export default defineConfig({
+const desktopPort = 5174;
+
+export default defineConfig(({ mode }) => ({
+  cacheDir: mode === "desktop" ? "../node_modules/.vite-desktop" : undefined,
+  optimizeDeps: { rolldownOptions: { external: ["/wails/runtime.js"] } },
   plugins: [
+    mode === "desktop" && {
+      name: "desktop-runtime",
+      // The generated bindings import the runtime served by the native WebView.
+      resolveId(id) {
+        if (id === "/wails/runtime.js")
+          return { id: "//localhost/wails/runtime.js", external: true };
+      },
+    },
     {
       name: "project-workbench-entry",
       configureServer(server) {
@@ -39,14 +51,21 @@ export default defineConfig({
   },
   server: {
     host: "127.0.0.1",
-    port: 5173,
+    port: mode === "desktop" ? desktopPort : 5173,
+    ws:
+      mode === "desktop"
+        ? { host: "127.0.0.1", protocol: "ws", clientPort: desktopPort }
+        : undefined,
     strictPort: true,
-    proxy: {
-      "^/(?:projects/[^/]+/)?(?:api|assets)(?:/|$)": {
-        target: service,
-        // Preserve the browser's Host and Origin for the Go service's local request checks.
-        changeOrigin: false,
-      },
-    },
+    proxy:
+      mode === "desktop"
+        ? undefined
+        : {
+            "^/(?:projects/[^/]+/)?(?:api|assets)(?:/|$)": {
+              target: service,
+              // Preserve the browser's Host and Origin for the Go service's local request checks.
+              changeOrigin: false,
+            },
+          },
   },
-});
+}));

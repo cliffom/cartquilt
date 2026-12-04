@@ -45,7 +45,7 @@ func main() {
 			return panel.PromptForSingleSelection()
 		},
 	}
-	workspace := editor.New(nil, files)
+	workspace := editor.NewWithFrontend(nil, files, application.AssetFileServerFS(files))
 	app = application.New(application.Options{
 		Name: "Cartquilt", ShouldQuit: func() bool { return guard.request(quitApp) },
 		Assets: application.AssetOptions{Handler: desktopHandler(workspace, dialogs, guard)},
@@ -58,6 +58,8 @@ func main() {
 	var mac application.MacWindow
 	mac.WebviewPreferences.TabFocusesLinks.Set(true)
 	window = app.Window.NewWithOptions(application.WebviewWindowOptions{
+		// Keep the private origin even when Wails proxies frontend requests to Vite.
+		URL: "wails://localhost/",
 		Mac: mac, Title: "Cartquilt", Width: 1200, Height: 800, MinWidth: 390, MinHeight: 480,
 		// ExecJS waits for the Wails runtime to register this document.
 		JS: `if (location.origin === "wails://localhost") {
