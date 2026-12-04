@@ -106,7 +106,7 @@ test("keeps the terrain palette aligned when the inspector starts scrolling", as
   await button("Open scene").click();
   // Exercise a space-consuming scrollbar even on hosts that default to overlay scrollbars.
   await page.addStyleTag({ content: ".scene-inspector::-webkit-scrollbar { width: 14px; }" });
-  await button("Move").click();
+  await button("Marquee").click();
   const inspector = page.getByRole("complementary", { name: "Scene inspector" });
   const overflows = () => inspector.evaluate((node) => node.scrollHeight > node.clientHeight);
   await expect.poll(overflows).toBe(false);

@@ -1,6 +1,6 @@
 import type { TerrainKind } from "../blockout-model.js";
 import type { TerrainBrush, CollisionOverrideBrush } from "../blockout-paint.js";
-import type { TileArea } from "../grid-geometry.js";
+import { selectionParts, type TileSelection } from "../grid-geometry.js";
 import type { SceneMode } from "../editor-route.js";
 import type { Point, Scene } from "../model.js";
 import { pixelsPerTile } from "../project-constants.js";
@@ -32,7 +32,7 @@ export function drawSceneViewport(
   visibility: { artwork: boolean; blockout: boolean; grid?: boolean },
   images: ReadonlyMap<string, HTMLImageElement>,
   stroke?: Stroke,
-  selection?: { area: TileArea; blocked: boolean },
+  selection?: { area: TileSelection; blocked: boolean },
 ) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
@@ -144,15 +144,15 @@ export function drawSceneViewport(
     ctx.strokeRect(xAt(cursor.cell) + 0.5, yAt(cursor.cell) + 0.5, tile - 1, tile - 1);
   }
   if (selection) {
-    const { x, y, width, height } = selection.area;
     ctx.strokeStyle = selection.blocked ? terrainColors.blocked : "#f6e6a0";
     ctx.lineWidth = 2;
-    ctx.strokeRect(
-      x * tile - offset.x + 1,
-      y * tile - offset.y + 1,
-      width * tile - 2,
-      height * tile - 2,
-    );
+    for (const { x, y, width, height } of selectionParts(selection.area))
+      ctx.strokeRect(
+        x * tile - offset.x + 1,
+        y * tile - offset.y + 1,
+        width * tile - 2,
+        height * tile - 2,
+      );
     ctx.lineWidth = 1;
   }
 }

@@ -359,10 +359,10 @@ for (const [width, height] of [
     }
     const spritesBounds = await sprites.boundingBox();
     const firstDivider = await toolbar.locator(".scene-tool-divider").first().boundingBox();
-    const move = toolbar.getByRole("button", { name: "Move", exact: true });
-    const moveBorder = await move.locator("svg").boundingBox();
+    const select = toolbar.getByRole("button", { name: "Select", exact: true });
+    const selectBorder = await select.locator("svg").boundingBox();
     expect(firstDivider.x - (spritesBounds.x + spritesBounds.width)).toBe(
-      moveBorder.x - (firstDivider.x + firstDivider.width),
+      selectBorder.x - (firstDivider.x + firstDivider.width),
     );
     await toolbar.screenshot({ path: testInfo.outputPath("scene-tools.png") });
     const editorBounds = await editor.boundingBox();
@@ -396,8 +396,8 @@ for (const [width, height] of [
     await page.keyboard.press("Escape");
     await expect(note).toBeHidden();
     await expect(help).toBeFocused();
-    await move.click();
-    await expect(move).toHaveAttribute("aria-pressed", "true");
+    await select.click();
+    await expect(select).toHaveAttribute("aria-pressed", "true");
     await expect(toolbar.getByText("Select and move", { exact: true })).toHaveCount(0);
     const commands = toolbar.getByRole("group", { name: "Selection actions" });
     await expect(commands.getByRole("button")).toHaveCount(5);
@@ -528,13 +528,13 @@ for (const [width, height] of [
     await expect(disabledTooltip).toBeVisible();
     await cancelPreview.press("Enter");
     await expect(cancelPreview).toBeDisabled();
-    expect(await cancelIcon.boundingBox()).toEqual(moveBorder);
+    expect(await cancelIcon.boundingBox()).toEqual(selectBorder);
     await sceneInspector.getByRole("button", { name: "Courier", exact: true }).click();
     await expect(cancelPreview).toBeDisabled();
     await page.mouse.click(cell.x, cell.y);
     await expect(cancelPreview).toBeEnabled();
     expect(await toolbar.locator(".scene-tool-divider").boundingBox()).toEqual(firstDivider);
-    expect(await cancelIcon.boundingBox()).toEqual(moveBorder);
+    expect(await cancelIcon.boundingBox()).toEqual(selectBorder);
     await toolbar.screenshot({ path: testInfo.outputPath("sprite-preview-tools.png") });
     const cancelTooltip = toolbar.getByRole("tooltip", { name: "Cancel preview", exact: true });
     await cancelPreview.hover();
@@ -547,7 +547,7 @@ for (const [width, height] of [
     await cancelPreview.press("Enter");
     await expect(cancelPreview).toBeDisabled();
     await expect(cancelPreview).toHaveAccessibleDescription(emptyHint);
-    expect(await cancelIcon.boundingBox()).toEqual(moveBorder);
+    expect(await cancelIcon.boundingBox()).toEqual(selectBorder);
     expect(await toolbar.boundingBox()).toEqual(toolbarBounds);
     expect(await stage.boundingBox()).toEqual(view);
     expect(

@@ -1,4 +1,10 @@
-import { areaCells, targetTiles, terrainTarget, type ScenePattern } from "./scene-area.js";
+import {
+  areaCells,
+  copyArea,
+  targetTiles,
+  terrainTarget,
+  type ScenePattern,
+} from "./scene-area.js";
 import { paintRegions } from "./tile-paint.js";
 import {
   paintBlockout,
@@ -6,7 +12,7 @@ import {
   type CollisionOverrideBrush,
   type TerrainBrush,
 } from "./blockout-paint.js";
-import { containsTile, areasOverlap, type TileArea } from "./grid-geometry.js";
+import { containsTile, areasOverlap, type TileSelection, type TileArea } from "./grid-geometry.js";
 import { moveTileRegions } from "./tile-move.js";
 import {
   type ArtworkEdit,
@@ -326,7 +332,7 @@ export type RoomSize = {
   anchor: "top-left" | "top-right" | "bottom-left" | "bottom-right";
 };
 export type HistoryDirection = "undo" | "redo";
-type TileMoveHistory = { layerId: string; from: TileArea; to: TileArea };
+type TileMoveHistory = { layerId: string; from: TileSelection; to: TileSelection };
 type ActorSubmission = {
   intent: HistoryDirection | "save";
   baseRevision: string;
@@ -801,13 +807,41 @@ export class SceneDocument {
     });
     return true;
   }
-  previewAreaMove(layerId: string, area: TileArea, destination: Point): Scene {
+  previewAreaMove(layerId: string, area: TileSelection, destination: Point): Scene {
     if (layerId !== terrainTarget)
       return { ...this.scene, tileLayers: this.previewTileMove(layerId, area, destination) };
+    if (area.parts) {
+      const { width, height } = this.scene;
+      if (
+        destination.x < 0 ||
+        destination.y < 0 ||
+        destination.x + area.width > width ||
+        destination.y + area.height > height
+      )
+        throw Error("Keep the full selection inside the scene.");
+      const pattern = copyArea(this.scene, layerId, area);
+      if (!pattern.tiles.length) throw Error("Select at least one painted cell.");
+      if (area.x === destination.x && area.y === destination.y) return this.scene;
+      const remaining = paintRegions(
+        targetTiles(this.scene, layerId),
+        "tile",
+        width,
+        height,
+        areaCells(area, width),
+      );
+      const moved = pattern.tiles.map((tile) => ({
+        ...tile,
+        x: tile.x + destination.x,
+        y: tile.y + destination.y,
+      }));
+      if (moved.some((piece) => remaining.some((region) => areasOverlap(piece, region))))
+        throw Error("The destination overlaps another tile region on this layer.");
+      return this.withAreaTiles(layerId, [...remaining, ...moved]);
+    }
     const tiles = moveTileRegions(targetTiles(this.scene, layerId), this.scene, area, destination);
     return this.withAreaTiles(layerId, tiles);
   }
-  moveArea(layerId: string, area: TileArea, destination: Point) {
+  moveArea(layerId: string, area: TileSelection, destination: Point) {
     if (layerId !== terrainTarget) return this.moveTiles(layerId, area, destination);
     const next = this.previewAreaMove(layerId, area, destination);
     if (sameSceneLayer(next.blockout, this.scene.blockout)) return false;
@@ -846,13 +880,16 @@ export class SceneDocument {
     )
       throw Error("Keep the full pattern inside the scene.");
     let tiles = targetTiles(this.scene, layerId);
-    if (!overwrite && tiles.some((region) => areasOverlap(region, bounds)))
-      throw Error("The destination contains painted cells.");
     const placed = pattern.tiles.map((region) => ({
       ...region,
       x: region.x + position.x,
       y: region.y + position.y,
     }));
+    if (!overwrite) {
+      const footprint = pattern.paintedCellsOnly ? placed : [bounds];
+      if (footprint.some((piece) => tiles.some((region) => areasOverlap(region, piece))))
+        throw Error("The destination contains painted cells.");
+    }
     if (overwrite) {
       const covered = new Set<number>();
       for (const region of placed)
@@ -1085,7 +1122,7 @@ export class Workspace {
   gbcCameras = new Map<string, Point>();
   tileLayerSelections = new Map<string, string>();
   clipboard?: ScenePattern;
-  tileAreaSelections = new Map<string, { layerId: string; area: TileArea }>();
+  tileAreaSelections = new Map<string, { layerId: string; area: TileSelection }>();
   detachedBlockouts = new Map<number, SceneDocument>();
   private nextDetachedBlockout = 0;
   camera: Camera = { x: 0, y: 0, zoom: 1 };
@@ -1322,7 +1359,7 @@ export class Workspace {
       area.width === from.width &&
       area.height === from.height
     ) {
-      this.tileAreaSelections.set(id, { layerId, area: to });
+      this.tileAreaSelections.set(id, { layerId, area: { ...area, x: to.x, y: to.y } });
     }
   }
   positionFor(id: string | undefined) {

@@ -6,10 +6,18 @@ import { sceneActionsMenu, switchScene } from "./helpers/scene-controls.mjs";
 
 test.use({ hasTouch: true, viewport: { width: 1024, height: 768 } });
 
+// Start and finish just beyond the outer edges of the requested cells.
+async function encloseCells(page, x, y, endX, endY) {
+  const dx = x <= endX ? 0.625 : -0.625;
+  const dy = y <= endY ? 0.625 : -0.625;
+  await stroke(page, x - dx, y - dy, endX + dx, endY + dy);
+  await page.mouse.up();
+}
+
 test("enables Copy, Cut, Duplicate, and Clear only for paint on the selected target", async ({
   page,
   workspace,
-}, testInfo) => {
+}) => {
   await openWorld(page, workspace, ({ scenes: [room] }) => {
     room.blockout = {
       profile: "top-down",
@@ -34,7 +42,7 @@ test("enables Copy, Cut, Duplicate, and Clear only for paint on the selected tar
   const commands = page.getByRole("group", { name: "Selection actions" });
   const fillSelection = button("Fill selection");
   const areaTools = page.getByRole("group", { name: "Area tool" });
-  const fillHint = "Use Move to select an area first.";
+  const fillHint = "Use Marquee to select an area first.";
   const fillTooltip = areaTools.getByRole("tooltip", {
     name: `Fill selection · ${fillHint}`,
     exact: true,
@@ -62,58 +70,30 @@ test("enables Copy, Cut, Duplicate, and Clear only for paint on the selected tar
   const commandBounds = await commands.boundingBox();
   await expectPaintActions(false);
   await expect(button("Paste")).toBeDisabled();
-  await expectDisabledHint("Copy", "Use Move to select painted cells.");
+  await expectDisabledHint("Copy", "Use Select or Marquee to select painted cells.");
   await expectDisabledHint("Paste", "Copy or cut terrain cells first.");
   await page.mouse.move(0, 0);
   await button("Copy").press("Tab");
   await expect(button("Cut")).toBeFocused();
   await expect(
-    commands.getByRole("tooltip", { name: "Cut · Use Move to select painted cells." }),
+    commands.getByRole("tooltip", { name: "Cut · Use Select or Marquee to select painted cells." }),
   ).toBeVisible();
   await button("Cut").press("Enter");
   await expect(button("Save blockout")).toBeDisabled();
-  await button("Move").click();
+  await button("Marquee").click();
   expect(await commands.boundingBox()).toEqual(commandBounds);
-  await select(1, 1, 2, 2);
-  await expect(fillSelection).toBeEnabled();
-  await fillSelection.hover();
-  await expect(
-    areaTools.getByRole("tooltip", { name: "Fill selection", exact: true }),
-  ).toBeVisible();
+  await encloseCells(page, 1, 1, 2, 2);
+  await expect(fillSelection).toBeDisabled();
   await expectPaintActions(false);
-  await expectDisabledHint("Clear", "Select an area that contains painted cells.");
+  const info = page.getByRole("region", { name: "Cell info" });
+  await expect(info.getByRole("status", { name: "Selection" })).toHaveText("Selection -");
   const canvas = page.getByLabel("Blockout canvas", { exact: true });
   for (const key of ["Control+c", "Control+x", "Control+d", "Delete", "Backspace"])
     await canvas.press(key);
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(button("Paste")).toBeDisabled();
   await expect(button("Save blockout")).toBeDisabled();
-
-  const info = page.getByRole("region", { name: "Cell info" });
-  await expect(info.getByRole("status", { name: "Selection" })).toHaveText(
-    "Selection 1, 1 · 2 × 2",
-  );
-  const place = page
-    .getByRole("region", { name: "Markers and guides" })
-    .getByRole("button", { name: "Add at selection" });
-  await expect(info.getByRole("button", { name: "Place marker here" })).toHaveCount(0);
-  const outside = await tilePoint(page, 6, 4);
-  await page.mouse.move(outside.x, outside.y);
-  await place.focus();
-  await expect(place).toBeFocused();
-  await page
-    .getByRole("complementary", { name: "Scene inspector" })
-    .screenshot({ path: testInfo.outputPath("selection-inspector.png") });
-  await place.press("Enter");
-  const marker = page.getByRole("dialog", { name: "Add marker or guide" });
-  await expect(marker.getByLabel("Tile X")).toHaveValue("1");
-  await expect(marker.getByLabel("Tile Y")).toHaveValue("1");
-  await expect(marker.getByLabel("Marker or guide type")).toHaveValue("section");
-  await expect(marker.getByLabel("Width (tiles)")).toHaveValue("2");
-  await expect(marker.getByLabel("Height (tiles)")).toHaveValue("2");
-  await marker.getByRole("button", { name: "Cancel" }).press("Enter");
-  await expect(place).toBeFocused();
-  await select(5, 4, 4, 3);
+  await encloseCells(page, 5, 4, 4, 3);
   await expectPaintActions(true);
   await button("Cut").hover();
   await expect(commands.getByRole("tooltip", { name: "Cut (Ctrl/⌘+X)" })).toBeVisible();
@@ -126,7 +106,7 @@ test("enables Copy, Cut, Duplicate, and Clear only for paint on the selected tar
   expect(await commands.boundingBox()).toEqual(commandBounds);
   await expect(button("Paste")).toBeEnabled();
   await button("Artwork").click();
-  await expect(fillSelection).toHaveAccessibleDescription(fillHint);
+  await expect(fillSelection).toHaveAccessibleDescription("Use Move to select an area first.");
   expect(await commands.boundingBox()).toEqual(commandBounds);
   await expectDisabledHint("Paste", "The clipboard contains terrain. Copy or cut artwork cells.");
   await expectPaintActions(false);
@@ -198,10 +178,15 @@ test("places horizontal and vertical guides and a single-tile marker from their 
   page,
   workspace,
 }) => {
-  await openWorld(page, workspace);
+  await openWorld(page, workspace, ({ scenes: [room] }) => {
+    room.blockout = {
+      profile: "top-down",
+      terrain: [{ kind: "walkable", x: 2, y: 3, width: 7, height: 4 }],
+    };
+  });
   const button = (name) => page.getByRole("button", { name, exact: true });
   await button("Open scene").click();
-  await button("Move").click();
+  await button("Marquee").click();
   const dialog = page.getByRole("dialog", { name: "Add marker or guide" });
   const placements = [
     { x: 4, y: 3, width: 3, height: 1, kind: "section" },
@@ -209,8 +194,7 @@ test("places horizontal and vertical guides and a single-tile marker from their 
     { x: 8, y: 6, width: 1, height: 1, kind: "player-spawn" },
   ];
   for (const { x, y, width, height, kind } of placements) {
-    await stroke(page, x + width - 1, y + height - 1, x, y);
-    await page.mouse.up();
+    await encloseCells(page, x + width - 1, y + height - 1, x, y);
     await button("Add at selection").press("Enter");
     await expect(dialog.getByLabel("Marker or guide type")).toHaveValue(kind);
     await dialog.getByRole("button", { name: "Add to blockout" }).click();
@@ -223,11 +207,104 @@ test("places horizontal and vertical guides and a single-tile marker from their 
   );
 });
 
-test("shows a grab cursor for the selected area and keeps keyboard cells visible", async ({
+test("selects one Blockout cell or moves a marquee together in one undo step", async ({
   page,
   workspace,
 }) => {
-  await openWorld(page, workspace);
+  const cell = (kind, x, y) => ({ kind, x, y, width: 1, height: 1 });
+  await openWorld(page, workspace, ({ scenes: [room] }) => {
+    room.blockout = { profile: "top-down", terrain: [cell("water", 2, 2), cell("blocked", 3, 2)] };
+  });
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await button("Open scene").click();
+  const canvas = page.getByLabel("Blockout canvas", { exact: true });
+  const selection = page.getByRole("status", { name: "Selection" });
+  const drag = async (x, y, endX, endY) => {
+    await stroke(page, x, y, endX, endY);
+    await page.mouse.up();
+  };
+  await canvas.press("v");
+  await expect(button("Select")).toHaveAttribute("aria-pressed", "true");
+  await drag(2, 2, 4, 3);
+  await expect(selection).toHaveText("Selection 4, 3 · 1 × 1");
+  await canvas.press("m");
+  await expect(button("Marquee")).toHaveAttribute("aria-pressed", "true");
+  await encloseCells(page, 5, 4, 3, 2);
+  await expect(selection).toHaveText("Selection 2 cells");
+  const gap = await tilePoint(page, 4, 2);
+  await page.mouse.move(gap.x, gap.y);
+  await expect(canvas).toHaveCSS("cursor", "crosshair");
+  const painted = await tilePoint(page, 4, 3);
+  await page.mouse.move(painted.x, painted.y);
+  await expect(canvas).toHaveCSS("cursor", "grab");
+  await button("Select").click();
+  await drag(4, 3, 7, 4);
+  await expect(selection).toHaveText("Selection 2 cells");
+  const saveTerrain = async () => {
+    await button("Save blockout").click();
+    await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+    const terrain = (await snapshot(page)).project.scenes[0].blockout.terrain;
+    expect(terrain).toHaveLength(2);
+    return terrain;
+  };
+  expect(await saveTerrain()).toEqual(
+    expect.arrayContaining([cell("water", 7, 4), cell("blocked", 6, 3)]),
+  );
+  await button("Undo").click();
+  expect(await saveTerrain()).toEqual(
+    expect.arrayContaining([cell("water", 4, 3), cell("blocked", 3, 2)]),
+  );
+  await drag(4, 3, 4, 3);
+  await expect(selection).toHaveText("Selection 4, 3 · 1 × 1");
+  await canvas.press("ArrowLeft");
+  await canvas.press("Enter");
+  await expect(selection).toHaveText("Selection 3, 3 · 1 × 1");
+  await expect(button("Save blockout")).toBeDisabled();
+});
+
+test("draws a free dashed marquee and selects only fully enclosed Blockout cells", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace, ({ scenes: [room] }) => {
+    room.blockout = {
+      profile: "top-down",
+      terrain: [
+        { kind: "blocked", x: 0, y: 0, width: 1, height: 1 },
+        { kind: "water", x: 2, y: 2, width: 6, height: 5 },
+      ],
+    };
+  });
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  await page.getByRole("button", { name: "Marquee", exact: true }).click();
+  const box = page.locator(".scene-marquee");
+  const selection = page.getByRole("status", { name: "Selection" });
+  // From the middle of (2, 2) to the middle of (6, 5), only (3..5, 3..4) fit.
+  await stroke(page, 2, 2, 6, 5);
+  await expect(box).toHaveCSS("border-top-style", "dashed");
+  const bounds = await box.boundingBox();
+  const end = await tilePoint(page, 6, 5);
+  await page.mouse.move(end.x + 3, end.y + 2);
+  await expect.poll(async () => (await box.boundingBox()).width).toBeCloseTo(bounds.width + 3);
+  await expect(selection).toHaveText("Selection 3, 3 · 3 × 2");
+  await page.mouse.up();
+  await expect(box).toHaveCount(0);
+  await expect(selection).toHaveText("Selection 3, 3 · 3 × 2");
+  await stroke(page, 1, 1, 1.25, 1.25);
+  await page.mouse.up();
+  await expect(selection).toHaveText("Selection -");
+  await encloseCells(page, 0, 0, 0, 0);
+  await expect(selection).toHaveText("Selection 0, 0 · 1 × 1");
+  await expect(page.getByRole("button", { name: "Save blockout" })).toBeDisabled();
+});
+
+test("shows a grab cursor only on selected terrain and leaves hovered marquee cells unhighlighted", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace, ({ scenes: [room] }) => {
+    room.blockout = { profile: "top-down", terrain: [] };
+  });
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
   const canvas = page.getByLabel("Blockout canvas", { exact: true });
   const hover = async (x, y) => {
@@ -236,27 +313,26 @@ test("shows a grab cursor for the selected area and keeps keyboard cells visible
   };
   await stroke(page, 4, 4, 4, 4);
   await page.mouse.up();
-  await page.getByRole("button", { name: "Move", exact: true }).click();
+  await page.getByRole("button", { name: "Marquee", exact: true }).click();
   const info = page.getByRole("region", { name: "Cell info" });
   const selection = info.getByRole("status", { name: "Selection" });
   const terrain = info.getByText("Terrain", { exact: true });
   await expect(selection).toHaveText("Selection -");
   const terrainBounds = await terrain.boundingBox();
-  await stroke(page, 3, 3, 5, 5);
-  await page.mouse.up();
-  await expect(selection).toHaveText("Selection 3, 3 · 3 × 3");
+  await encloseCells(page, 3, 3, 5, 5);
+  await hover(4, 4);
+  await expect(selection).toHaveText("Selection 4, 4 · 1 × 1");
   expect(await terrain.boundingBox()).toEqual(terrainBounds);
   await expect(canvas).toHaveCSS("cursor", "grab");
   await hover(6, 4);
   await expect(canvas).toHaveCSS("cursor", "crosshair");
-  await expect.poll(() => tileEdgePixel(page, 6, 4)).toEqual([231, 251, 255, 255]);
+  expect(await tileEdgePixel(page, 6, 4)).not.toEqual([231, 251, 255, 255]);
   const restingEdge = await tileEdgePixel(page, 4, 4);
   await hover(4, 4);
   await expect(canvas).toHaveCSS("cursor", "grab");
   expect(await tileEdgePixel(page, 4, 4)).toEqual(restingEdge);
-  await canvas.press("ArrowUp");
-  await expect.poll(() => tileEdgePixel(page, 5, 4)).toEqual([246, 230, 160, 255]);
-  await hover(3, 4);
+  await expect(info.locator(".scene-coordinates")).toHaveText("Tile -");
+  await hover(4, 4);
   await page.mouse.down();
   await hover(7, 4);
   await expect(canvas).toHaveCSS("cursor", "grabbing");
@@ -394,8 +470,8 @@ test("authors, copies and reopens a six-tile doorway with independent terrain, s
   await button("Blockout").click();
   await button("Rectangle").click();
   await drag(6, 6, 3, 5);
-  await button("Move").click();
-  await drag(3, 5, 6, 6);
+  await button("Marquee").click();
+  await encloseCells(page, 3, 5, 6, 6);
   await button("Water").click();
   await button("Contiguous fill").click();
   await tap(4, 6);
@@ -528,6 +604,7 @@ test("pans a staged selection and sprite, then edits a guide and actor at a shar
     ];
     room.blockout = {
       profile: "top-down",
+      terrain: [{ kind: "walkable", x: 9, y: 8, width: 2, height: 1 }],
       elements: [
         { id: "patrol", kind: "patrol", label: "Patrol", x: 9, y: 8, width: 2, height: 1 },
       ],
@@ -537,9 +614,8 @@ test("pans a staged selection and sprite, then edits a guide and actor at a shar
   await button("Open scene").click();
   const baseline = await snapshot(page);
   const canvas = page.getByLabel("Blockout canvas", { exact: true });
-  await canvas.press("v");
-  await stroke(page, 9, 8, 10, 8);
-  await page.mouse.up();
+  await canvas.press("m");
+  await encloseCells(page, 9, 8, 10, 8);
   await canvas.press("h");
   await expect(page.locator(".scene-blockout-action")).toHaveCount(0);
   await expect(canvas).toHaveAccessibleDescription(/arrow keys to pan/);
@@ -553,7 +629,7 @@ test("pans a staged selection and sprite, then edits a guide and actor at a shar
   await page.mouse.move(p.x - 32, p.y - 24);
   await page.mouse.up();
   await canvas.press("Escape");
-  await expect(button("Move")).toHaveAttribute("aria-pressed", "true");
+  await expect(button("Marquee")).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("Selection 9, 8 · 2 × 1")).toBeVisible();
   await view.click();
   await button("Tile grid").click();
@@ -561,6 +637,7 @@ test("pans a staged selection and sprite, then edits a guide and actor at a shar
   await button("Tile grid").press("Escape");
   await button("Fit scene").click();
   await canvas.press("Escape");
+  await button("Select").click();
   const tile = await tilePoint(page, 9, 8);
   await page.mouse.click(tile.x, tile.y);
   // Cell info offers all overlapping objects using their individual stable IDs.

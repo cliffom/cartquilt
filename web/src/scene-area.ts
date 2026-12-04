@@ -1,4 +1,11 @@
-import { containsTile, intersection, type TileArea } from "./grid-geometry.js";
+import {
+  containsTile,
+  selectionContains,
+  selectionParts,
+  intersection,
+  type TileSelection,
+  type TileArea,
+} from "./grid-geometry.js";
 import type { Scene, Point } from "./model.js";
 import type { PaintedTile } from "./artwork-model.js";
 
@@ -6,13 +13,15 @@ import type { PaintedTile } from "./artwork-model.js";
 export const terrainTarget = ":terrain";
 export type ScenePattern = Pick<TileArea, "width" | "height"> & {
   target: "terrain" | "artwork";
+  paintedCellsOnly?: boolean;
   tiles: PaintedTile[];
 };
 
-export function areaCells(area: TileArea, stride: number) {
+export function areaCells(area: TileSelection, stride: number) {
   const cells = new Set<number>();
-  for (let y = area.y; y < area.y + area.height; y++)
-    for (let x = area.x; x < area.x + area.width; x++) cells.add(y * stride + x);
+  for (const part of selectionParts(area))
+    for (let y = part.y; y < part.y + part.height; y++)
+      for (let x = part.x; x < part.x + part.width; x++) cells.add(y * stride + x);
   return cells;
 }
 
@@ -24,24 +33,35 @@ export function targetTiles(scene: Scene, layerId: string): PaintedTile[] {
   return layer.tiles;
 }
 
-export function copyArea(scene: Scene, layerId: string, area: TileArea): ScenePattern {
-  const tiles = targetTiles(scene, layerId).flatMap((region) => {
-    const piece = intersection(region, area);
-    return piece ? [{ ...piece, tile: region.tile, x: piece.x - area.x, y: piece.y - area.y }] : [];
-  });
+export function copyArea(scene: Scene, layerId: string, area: TileSelection): ScenePattern {
+  const parts = selectionParts(area);
+  const tiles = targetTiles(scene, layerId).flatMap((region) =>
+    parts.flatMap((part) => {
+      const piece = intersection(region, part);
+      return piece
+        ? [{ ...piece, tile: region.tile, x: piece.x - area.x, y: piece.y - area.y }]
+        : [];
+    }),
+  );
   return {
     width: area.width,
     height: area.height,
     target: layerId === terrainTarget ? "terrain" : "artwork",
+    ...(area.parts && { paintedCellsOnly: true }),
     tiles,
   };
 }
 
-export function contiguousCells(scene: Scene, layerId: string, point: Point, bounds?: TileArea) {
+export function contiguousCells(
+  scene: Scene,
+  layerId: string,
+  point: Point,
+  bounds?: TileSelection,
+) {
   const { width, height } = scene;
   const area = bounds ?? { x: 0, y: 0, width, height };
   const cells = new Set<number>();
-  if (!containsTile(area, point.x, point.y)) return cells;
+  if (!selectionContains(area, point.x, point.y)) return cells;
   const regions = targetTiles(scene, layerId);
   const source = regions.find((region) => containsTile(region, point.x, point.y))?.tile;
   const visited = new Uint8Array(width * height);
@@ -54,7 +74,10 @@ export function contiguousCells(scene: Scene, layerId: string, point: Point, bou
   const pending = [point.y * width + point.x];
   visited[pending[0]] = 1;
   function visit(cell: number) {
-    if (!visited[cell]) {
+    if (
+      !visited[cell] &&
+      (!bounds?.parts || selectionContains(bounds, cell % width, Math.floor(cell / width)))
+    ) {
       visited[cell] = 1;
       pending.push(cell);
     }

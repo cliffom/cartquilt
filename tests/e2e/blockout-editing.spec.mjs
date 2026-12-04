@@ -307,7 +307,7 @@ test("paints a Pump House wall from the named Blockout palette", async ({
   const wallStart = await tilePoint(page, 4, 6);
   await palette.getByRole("button", { name: "Walkable", exact: true }).click();
   await canvas.press("i");
-  await expect(tools.getByRole("button", { name: "Eyedropper", exact: true })).toHaveAttribute(
+  await expect(page.getByRole("button", { name: "Eyedropper", exact: true })).toHaveAttribute(
     "aria-pressed",
     "true",
   );
@@ -708,7 +708,7 @@ test("inspects overlapping cell contents independently of visibility and without
     await expect(info.locator("dd")).toHaveText(["Unpainted", "Open", "None", "-", "-", "-", "-"]);
   }
   await page.getByRole("button", { name: "Blockout", exact: true }).click();
-  await page.getByRole("button", { name: "Move", exact: true }).click();
+  await page.getByRole("button", { name: "Select", exact: true }).click();
   const selected = await tilePoint(page, 4, 3);
   await page.mouse.click(selected.x, selected.y);
   const actions = info.getByRole("button", { name: /^Edit / });

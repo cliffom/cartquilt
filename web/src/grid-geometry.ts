@@ -2,6 +2,47 @@ import type { Point } from "./model.js";
 
 export type TileArea = Point & { width: number; height: number };
 
+// Sparse selections store non-overlapping pieces relative to their bounding box.
+export type TileSelection = TileArea & { parts?: TileArea[] };
+
+export function selectionParts(selection: TileSelection): TileArea[] {
+  return (
+    selection.parts?.map((part) => ({
+      ...part,
+      x: selection.x + part.x,
+      y: selection.y + part.y,
+    })) ?? [selection]
+  );
+}
+
+export function selectionContains(selection: TileSelection, x: number, y: number) {
+  if (!containsTile(selection, x, y)) return false;
+  return (
+    selection.parts?.some((part) => containsTile(part, x - selection.x, y - selection.y)) ?? true
+  );
+}
+
+export function paintedSelection(
+  bounds: TileSelection | undefined,
+  terrain: readonly TileArea[],
+): TileSelection | undefined {
+  if (!bounds) return;
+  const parts = selectionParts(bounds);
+  const pieces = terrain
+    .filter((region) => areasOverlap(region, bounds))
+    .flatMap((region) => parts.flatMap((part) => intersection(region, part) ?? []));
+  if (!pieces.length) return;
+  const x = Math.min(...pieces.map((p) => p.x));
+  const y = Math.min(...pieces.map((p) => p.y));
+  return {
+    x,
+    y,
+    width: Math.max(...pieces.map((p) => p.x + p.width)) - x,
+    height: Math.max(...pieces.map((p) => p.y + p.height)) - y,
+    parts: pieces.map((p) => ({ ...p, x: p.x - x, y: p.y - y })),
+  };
+}
+
 export function tileArea(start: Point, end = start): TileArea {
   return {
     x: Math.min(start.x, end.x),
@@ -9,6 +50,20 @@ export function tileArea(start: Point, end = start): TileArea {
     width: Math.abs(end.x - start.x) + 1,
     height: Math.abs(end.y - start.y) + 1,
   };
+}
+
+// Fractional tile coordinates describe the two corners of a pointer marquee.
+export function enclosedTiles(
+  start: Point,
+  end: Point,
+  columns: number,
+  rows: number,
+): TileArea | undefined {
+  const x = Math.max(0, Math.ceil(Math.min(start.x, end.x)));
+  const y = Math.max(0, Math.ceil(Math.min(start.y, end.y)));
+  const right = Math.min(columns, Math.floor(Math.max(start.x, end.x)));
+  const bottom = Math.min(rows, Math.floor(Math.max(start.y, end.y)));
+  if (right > x && bottom > y) return { x, y, width: right - x, height: bottom - y };
 }
 
 export function footprintSize(area: Pick<TileArea, "width" | "height">, unitsPerTile: number) {

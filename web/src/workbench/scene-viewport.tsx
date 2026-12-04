@@ -18,7 +18,15 @@ import { terrainKinds, collisionOverrideKinds } from "../blockout-model.js";
 import type { sceneConnections } from "../connections.js";
 import type { SceneMode } from "../editor-route.js";
 import type { GbcSpriteEstimate } from "../gbc-diagnostics.js";
-import { containsTile, tileArea, traceTiles, type TileArea } from "../grid-geometry.js";
+import {
+  containsTile,
+  enclosedTiles,
+  paintedSelection,
+  selectionContains,
+  type TileSelection,
+  tileArea,
+  traceTiles,
+} from "../grid-geometry.js";
 import type { Point, Scene, SceneCamera } from "../model.js";
 import { isLandingOnly } from "../terrain-collision.js";
 import { resolvePlatformerCollision } from "../platformer-collision.js";
@@ -41,11 +49,14 @@ const offsets: Record<string, Point> = {
   ArrowUp: { x: 0, y: -1 },
   ArrowDown: { x: 0, y: 1 },
 };
-type Gesture = { pointer: number; pointerType: string; last: number } & (
+type TileGesture = { pointer: number; pointerType: string; last: number } & (
   | ({ kind: "stroke"; start: number } & Stroke)
   | { kind: "select"; start: number }
-  | { kind: "move"; start: number; area: TileArea }
+  | { kind: "move"; start: number; area: TileSelection }
 );
+type Gesture =
+  | TileGesture
+  | { kind: "marquee"; pointer: number; pointerType: string; start: Point; end: Point };
 export type StrokeState = "active" | "committed" | "canceled";
 
 export function SceneViewport({
@@ -99,7 +110,7 @@ export function SceneViewport({
   grid: boolean;
   hand: boolean;
   shape: "freehand" | "rectangle" | "fill" | "selection";
-  bound?: TileArea;
+  bound?: TileSelection;
   stamp?: {
     pattern: ScenePattern;
     preview: (point: Point) => Scene;
@@ -108,13 +119,14 @@ export function SceneViewport({
   cancelStamp: () => void;
   cellActions: (cell: Point) => ReactNode;
   rememberedCell?: number;
-  rememberCell: (cell: number) => void;
+  rememberCell: (cell: number | undefined) => void;
   tileMove?: {
+    mode: "single" | "marquee" | "rectangle";
     layerId: string;
-    selection?: TileArea;
-    select: (area?: TileArea) => void;
-    preview: (area: TileArea, destination: Point) => Scene;
-    commit: (area: TileArea, destination: Point) => boolean;
+    selection?: TileSelection;
+    select: (area?: TileSelection) => void;
+    preview: (area: TileSelection, destination: Point) => Scene;
+    commit: (area: TileSelection, destination: Point) => boolean;
   };
   selectedSprite?: ArtworkAsset;
   spritePreview?: { asset: ArtworkAsset; point: Point };
@@ -139,12 +151,15 @@ export function SceneViewport({
     target,
     shape,
     tileMove?.layerId,
+    tileMove?.mode,
     !!stamp,
     !!sampleTile,
     brush?.target === "tileLayers" ? brush.layerId : "",
   ].join("/");
   const [lastMode, setLastMode] = useState(gestureMode);
+  const [selectionAnchor, setSelectionAnchor] = useState<{ layerId: string; cell: number }>();
   if (lastMode !== gestureMode) {
+    setSelectionAnchor(undefined);
     setLastMode(gestureMode);
     setCorner(undefined);
   }
@@ -153,7 +168,7 @@ export function SceneViewport({
   const [pointerCell, setPointerCell] = useState<number>();
   const [previousTarget, setPreviousTarget] = useState(target);
   const [keyboardTarget, setKeyboardTarget] = useState(false);
-  const [selectionAnchor, setSelectionAnchor] = useState<{ layerId: string; cell: number }>();
+
   if (target !== previousTarget) {
     setPreviousTarget(target);
     setPointerCell(undefined);
@@ -260,10 +275,11 @@ export function SceneViewport({
 
   const active = gesture.current;
   let preview = scene;
-  let area =
-    anchor === undefined || rememberedCell === undefined
-      ? selectedArea
-      : tileArea(point(anchor), point(rememberedCell));
+  let area = selectedArea;
+  if (anchor !== undefined && rememberedCell !== undefined) {
+    const bounds = tileArea(point(anchor), point(rememberedCell));
+    area = tileMove?.mode === "marquee" ? paintedSelection(bounds, terrain) : bounds;
+  }
   let blocked = false;
   if (active?.kind === "select") area = tileArea(point(active.start), point(active.last));
   if (active?.kind === "move" && tileMove) {
@@ -277,11 +293,25 @@ export function SceneViewport({
     }
   }
 
-  const inspectedSelection = area ?? bound;
+  const marquee = active?.kind === "marquee" ? active : undefined;
+  const marqueeSelection = (start: Point, end: Point) =>
+    paintedSelection(enclosedTiles(start, end, columns, rows), terrain);
+  const inspectedSelection = marquee
+    ? marqueeSelection(marquee.start, marquee.end)
+    : (area ?? bound);
+  const paintedCount = inspectedSelection?.parts?.reduce(
+    (total, part) => total + part.width * part.height,
+    0,
+  );
   const hoverCell = keyboardTarget ? rememberedCell : pointerCell;
   let stampError = "";
   if (stamp && hoverCell !== undefined) {
-    area = { ...point(hoverCell), width: stamp.pattern.width, height: stamp.pattern.height };
+    area = {
+      ...point(hoverCell),
+      width: stamp.pattern.width,
+      height: stamp.pattern.height,
+      parts: stamp.pattern.paintedCellsOnly ? stamp.pattern.tiles : undefined,
+    };
     try {
       preview = stamp.preview(point(hoverCell));
     } catch (err) {
@@ -310,6 +340,7 @@ export function SceneViewport({
         zoom,
         cursorCell !== undefined &&
           cursorCell !== rememberedCell &&
+          (tileMove?.mode !== "marquee" || keyboardTarget) &&
           !selectionCursor &&
           !spriteAnchor
           ? { cell: cursorCell, blocked: spriteBlocked }
@@ -318,7 +349,9 @@ export function SceneViewport({
         { ...visibility, grid },
         images.current,
         active?.kind === "stroke" ? active : pendingStroke,
-        area ? { area, blocked } : undefined,
+        marquee
+          ? inspectedSelection && { area: inspectedSelection, blocked: false }
+          : area && { area, blocked },
       );
       if (collisionAt && collisionCanvas.current) {
         drawCollisionOverlay(collisionCanvas.current, scene, offset, zoom, collisionAt);
@@ -340,6 +373,15 @@ export function SceneViewport({
     const y = Math.floor((e.clientY - origin.top) / tile);
     if (x >= 0 && x < scene.width && y >= 0 && y < scene.height) return y * scene.width + x;
   }
+  function marqueePoint(event: MouseEvent<HTMLDivElement>): Point {
+    const view = event.currentTarget;
+    const bounds = view.getBoundingClientRect();
+    const origin = plane.current?.getBoundingClientRect();
+    if (!origin) throw Error("Missing scene surface during marquee selection.");
+    const x = Math.max(bounds.left, Math.min(event.clientX, bounds.left + view.clientWidth));
+    const y = Math.max(bounds.top, Math.min(event.clientY, bounds.top + view.clientHeight));
+    return { x: (x - origin.left) / tile, y: (y - origin.top) / tile };
+  }
   function point(cell: number): Point {
     return { x: cell % scene.width, y: Math.floor(cell / scene.width) };
   }
@@ -348,11 +390,11 @@ export function SceneViewport({
     const end = point(cell);
     return { x: active.area.x + end.x - start.x, y: active.area.y + end.y - start.y };
   }
-  function selectArea(area: TileArea) {
+  function selectArea(area: TileSelection | undefined) {
     setSelectionAnchor(undefined);
     tileMove?.select(area);
   }
-  function moveArea(area: TileArea, destination: Point) {
+  function moveArea(area: TileSelection, destination: Point) {
     if (!tileMove?.commit(area, destination)) return false;
     selectArea({ ...area, ...destination });
     return true;
@@ -369,7 +411,7 @@ export function SceneViewport({
       );
     return new Set([end]);
   }
-  function extend(active: Gesture, target: number) {
+  function extend(active: TileGesture, target: number) {
     if (active.kind === "stroke" && shape !== "freehand") {
       if (active.last !== target) active.cells = strokeCells(active.start, target, active.brush);
     } else if (active.kind === "stroke")
@@ -457,7 +499,7 @@ export function SceneViewport({
   const keyboardOrigin = rememberedCell ?? (placeSprite ? pointerCell : undefined) ?? 0;
   const cursorCell = keyboardTarget ? rememberedCell : pointerCell;
   const selectedPoint = rememberedCell === undefined ? undefined : point(rememberedCell);
-  const infoCell = cursorCell ?? rememberedCell;
+  const infoCell = tileMove?.mode === "marquee" ? rememberedCell : (cursorCell ?? rememberedCell);
   const inspected = infoCell === undefined ? undefined : point(infoCell);
   const cursorPoint = cursorCell === undefined ? undefined : point(cursorCell);
   const overSelection =
@@ -468,7 +510,7 @@ export function SceneViewport({
     !keyboardTarget &&
     selectedArea &&
     cursorPoint &&
-    containsTile(selectedArea, cursorPoint.x, cursorPoint.y);
+    selectionContains(selectedArea, cursorPoint.x, cursorPoint.y);
   const selectionCursor = active?.kind === "move" ? "grabbing" : overSelection ? "grab" : undefined;
   const spriteFits = selectedSprite && cursorPoint && fitsScene(selectedSprite, cursorPoint, scene);
   const spriteBlocked = !!(selectedSprite && cursorPoint && !spriteFits);
@@ -527,7 +569,10 @@ export function SceneViewport({
         <span>Selection</span>{" "}
         <span>
           {inspectedSelection
-            ? `${inspectedSelection.x}, ${inspectedSelection.y} · ${inspectedSelection.width} × ${inspectedSelection.height}`
+            ? paintedCount !== undefined &&
+              paintedCount < inspectedSelection.width * inspectedSelection.height
+              ? `${paintedCount} cells`
+              : `${inspectedSelection.x}, ${inspectedSelection.y} · ${inspectedSelection.width} × ${inspectedSelection.height}`
             : "-"}
         </span>
       </output>
@@ -552,10 +597,39 @@ export function SceneViewport({
         className="blockout-viewport"
         ref={scroll}
         data-panning={panning || undefined}
+        data-marquee={(tileMove?.mode === "marquee" && !hand && !disabled) || undefined}
         onAuxClick={(event) => {
           if (event.button === 1) event.preventDefault();
         }}
         onPointerDown={(event) => {
+          if (
+            event.button === 0 &&
+            !hand &&
+            !disabled &&
+            tileMove?.mode === "marquee" &&
+            !gesture.current &&
+            !pan.current &&
+            (event.target === event.currentTarget ||
+              event.target === canvas.current ||
+              event.target === plane.current)
+          ) {
+            const start = marqueePoint(event);
+            event.preventDefault();
+            canvas.current?.focus({ preventScroll: true });
+            setKeyboardTarget(false);
+            setSelectionAnchor(undefined);
+            gesture.current = {
+              kind: "marquee",
+              pointer: event.pointerId,
+              pointerType: event.pointerType,
+              start,
+              end: start,
+            };
+            event.currentTarget.setPointerCapture(event.pointerId);
+            onStrokeStateChange("active");
+            redraw((n) => n + 1);
+            return;
+          }
           if (event.button !== 1 && !(hand && event.button === 0)) return;
           event.preventDefault();
           if (gesture.current || pan.current) return;
@@ -575,6 +649,12 @@ export function SceneViewport({
           setPanning(true);
         }}
         onPointerMove={(event) => {
+          const drag = gesture.current;
+          if (drag?.kind === "marquee" && drag.pointer === event.pointerId) {
+            drag.end = marqueePoint(event);
+            redraw((n) => n + 1);
+            return;
+          }
           const active = pan.current;
           if (active?.pointer !== event.pointerId) return;
           if (!(event.buttons & 5)) {
@@ -587,10 +667,29 @@ export function SceneViewport({
           );
         }}
         onPointerUp={(event) => {
+          const drag = gesture.current;
+          if (drag?.kind === "marquee" && drag.pointer === event.pointerId) {
+            const end = marqueePoint(event);
+            const selected = marqueeSelection(drag.start, end);
+            selectArea(selected);
+            rememberCell(undefined);
+            const x = Math.floor(end.x),
+              y = Math.floor(end.y);
+            setPointerCell(
+              event.pointerType === "mouse" && x >= 0 && y >= 0 && x < columns && y < rows
+                ? y * columns + x
+                : undefined,
+            );
+            finishStroke("canceled");
+          }
           if (event.button === 1 || hand) finishPan(event.pointerId);
         }}
         onPointerCancel={(event) => finishPan(event.pointerId)}
-        onLostPointerCapture={(event) => finishPan(event.pointerId)}
+        onLostPointerCapture={(event) => {
+          if (gesture.current?.kind === "marquee" && gesture.current.pointer === event.pointerId)
+            finishStroke("canceled");
+          finishPan(event.pointerId);
+        }}
         onScroll={(e) => {
           if (!editingAvailable || !e.currentTarget.clientWidth) return;
           camera.x = e.currentTarget.scrollLeft;
@@ -612,7 +711,11 @@ export function SceneViewport({
           {showArtwork && <SceneImage scene={artwork} content="backdrop" />}
           <canvas
             ref={canvas}
-            style={{ cursor: selectionCursor }}
+            style={{
+              cursor:
+                selectionCursor ??
+                (tileMove?.mode === "single" && !hand && !panning ? "default" : undefined),
+            }}
             width={Math.min(width, size.width)}
             height={Math.min(height, size.height)}
             aria-label={
@@ -688,10 +791,14 @@ export function SceneViewport({
               ) {
                 e.preventDefault();
                 showKeyboardCell(rememberedCell);
-                if (anchor === undefined) {
+                if (tileMove.mode === "single") selectArea(tileArea(point(rememberedCell)));
+                else if (anchor === undefined) {
                   setSelectionAnchor({ layerId: tileMove.layerId, cell: rememberedCell });
                   tileMove.select(undefined);
-                } else selectArea(tileArea(point(anchor), point(rememberedCell)));
+                } else {
+                  const box = tileArea(point(anchor), point(rememberedCell));
+                  selectArea(tileMove.mode === "marquee" ? paintedSelection(box, terrain) : box);
+                }
               } else if (e.key === "Enter" && !disabled && (brush || activateTile)) {
                 e.preventDefault();
                 const cell = placeSprite ? (cursorCell ?? rememberedCell) : rememberedCell;
@@ -709,17 +816,26 @@ export function SceneViewport({
               if (hand || e.button !== 0 || disabled || gesture.current || pan.current) return;
               const target = index(e);
               if (target === undefined) return;
+              if (tileMove?.mode === "marquee") {
+                const cell = point(target);
+                if (!selectedArea || !selectionContains(selectedArea, cell.x, cell.y)) return;
+              }
               setCorner(undefined);
               rememberCell(target);
               setPointerCell(target);
               const pointer = { pointer: e.pointerId, pointerType: e.pointerType, last: target };
               if (tileMove) {
                 setSelectionAnchor(undefined);
-                const { x, y } = point(target);
-                gesture.current =
-                  selectedArea && containsTile(selectedArea, x, y)
-                    ? { ...pointer, kind: "move", start: target, area: selectedArea }
-                    : { ...pointer, kind: "select", start: target };
+                const cell = point(target);
+                const inside = selectedArea && selectionContains(selectedArea, cell.x, cell.y);
+                if (inside || tileMove.mode === "single") {
+                  gesture.current = {
+                    ...pointer,
+                    kind: "move",
+                    start: target,
+                    area: inside ? selectedArea : tileArea(cell),
+                  };
+                } else gesture.current = { ...pointer, kind: "select", start: target };
               } else if (brush) {
                 gesture.current = {
                   ...pointer,
@@ -739,7 +855,12 @@ export function SceneViewport({
               setPointerCell(target);
               setKeyboardTarget(false);
               const active = gesture.current;
-              if (active?.pointer !== e.pointerId || target === undefined || target === active.last)
+              if (
+                active?.pointer !== e.pointerId ||
+                active.kind === "marquee" ||
+                target === undefined ||
+                target === active.last
+              )
                 return;
               extend(active, target);
               redraw((n) => n + 1);
@@ -752,13 +873,15 @@ export function SceneViewport({
               const target = index(e);
               setPointerCell(e.pointerType === "mouse" ? target : undefined);
               const active = gesture.current;
-              if (active?.pointer !== e.pointerId) return;
+              if (active?.pointer !== e.pointerId || active.kind === "marquee") return;
               if (target !== undefined) extend(active, target);
               rememberCell(active.last);
               if (active.kind === "select") {
                 if (target !== undefined) selectArea(tileArea(point(active.start), point(target)));
                 finishStroke("canceled");
               } else if (active.kind === "move") {
+                if (tileMove?.mode === "single" && target === active.start)
+                  selectArea(tileArea(point(target)));
                 const moved =
                   target !== undefined &&
                   target !== active.start &&
@@ -840,7 +963,19 @@ export function SceneViewport({
               />
             </div>
           )}
-          {selectedPoint && (
+          {marquee && (
+            <span
+              className="scene-marquee"
+              aria-hidden="true"
+              style={{
+                left: Math.min(marquee.start.x, marquee.end.x) * tile,
+                top: Math.min(marquee.start.y, marquee.end.y) * tile,
+                width: Math.abs(marquee.end.x - marquee.start.x) * tile,
+                height: Math.abs(marquee.end.y - marquee.start.y) * tile,
+              }}
+            />
+          )}
+          {selectedPoint && !marquee && (tileMove?.mode !== "marquee" || keyboardTarget) && (
             <span
               className="scene-selected-tile"
               aria-hidden="true"

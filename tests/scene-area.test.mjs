@@ -8,6 +8,7 @@ import {
   terrainTarget,
 } from "../.local/test-js/scene-area.js";
 import { decodeArtworkAssets } from "../.local/test-js/artwork-model.js";
+import { paintedSelection } from "../.local/test-js/grid-geometry.js";
 
 const r = (x, y, width = 1, height = 1) => ({ x, y, width, height });
 function project() {
@@ -107,6 +108,41 @@ test("moving, copying and clearing sparse terrain and tiles are atomic and targe
   assert.deepEqual(w.tileAreaSelections.get("quay").area, { ...from, ...to });
   assert.deepEqual(doc.scene.blockout.collisionOverrides, start.blockout.collisionOverrides);
   assert.deepEqual(doc.scene.tileLayers, start.tileLayers);
+});
+test("a painted marquee moves and pastes through gaps without touching their terrain", () => {
+  const scene = project().project.scenes[0];
+  const doc = new SceneDocument({
+    ...scene,
+    blockout: {
+      ...scene.blockout,
+      terrain: [
+        { kind: "water", ...r(0, 0) },
+        { kind: "blocked", ...r(2, 0) },
+      ],
+    },
+  });
+  const selected = paintedSelection(r(0, 0, 4, 1), doc.scene.blockout.terrain);
+  assert.deepEqual([...areaCells(selected, 5)], [0, 2]);
+  doc.paintBlockout(new Set([1, 6, 11]), "walkable");
+  const pattern = copyArea(doc.scene, terrainTarget, selected);
+  assert.deepEqual(
+    pattern.tiles.map((tile) => tile.tile),
+    ["water", "blocked"],
+  );
+  assert.equal(contiguousCells(doc.scene, terrainTarget, { x: 1, y: 0 }, selected).size, 0);
+  const before = doc.scene.blockout;
+  doc.moveArea(terrainTarget, selected, { x: 0, y: 1 });
+  doc.placePattern(terrainTarget, pattern, { x: 0, y: 2 }, false);
+  for (const y of [0, 1, 2]) {
+    const row = copyArea(doc.scene, terrainTarget, r(0, y, 3, 1)).tiles;
+    assert.equal(row.find((piece) => piece.x === 1)?.tile, "walkable");
+    assert.equal(row.find((piece) => piece.x === 0)?.tile, y ? "water" : undefined);
+    assert.equal(row.find((piece) => piece.x === 2)?.tile, y ? "blocked" : undefined);
+  }
+  assert.throws(() => doc.placePattern(terrainTarget, pattern, { x: 0, y: 1 }, false), /painted/);
+  doc.restoreDraft("undo");
+  doc.restoreDraft("undo");
+  assert.deepEqual(doc.scene.blockout, before);
 });
 test("terrain pattern exceeding the region limit leaves scene and history untouched", () => {
   const doc = new SceneDocument({ ...project().project.scenes[0], width: 130, height: 130 });
