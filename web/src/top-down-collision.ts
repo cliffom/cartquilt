@@ -1,7 +1,11 @@
 import type { Blockout } from "./blockout-model.js";
 import type { Actor } from "./model.js";
 import { pixelsPerTile } from "./project-constants.js";
-import { indexCollisionTerrain, type SceneCollision } from "./terrain-collision.js";
+import {
+  indexCollisionTerrain,
+  withCollisionOverrides,
+  type SceneCollision,
+} from "./terrain-collision.js";
 
 type CollisionActor = Pick<Actor, "id" | "name" | "x" | "y" | "footprint">;
 
@@ -13,15 +17,6 @@ export function resolveTopDownCollision(
   overrides?: Blockout["collisionOverrides"],
 ): SceneCollision {
   const terrainAt = indexCollisionTerrain(width, height, terrain, "top-down");
-  const overrideAt = overrides?.length ? new Uint8Array(width * height) : undefined;
-  if (overrideAt && overrides) {
-    for (const region of overrides) {
-      for (let y = region.y; y < region.y + region.height; y++) {
-        const start = y * width + region.x;
-        overrideAt.fill(region.kind === "open" ? 1 : 2, start, start + region.width);
-      }
-    }
-  }
   const physicalActors = actors.filter(({ footprint }) => footprint !== undefined);
   const actorAt = physicalActors.length ? new Uint32Array(width * height) : undefined;
   for (const [index, actor] of physicalActors.entries()) {
@@ -41,26 +36,9 @@ export function resolveTopDownCollision(
     }
   }
 
-  return (x, y, preview) => {
-    if (x < 0 || y < 0 || x >= width || y >= height) return;
-    const index = y * width + x;
+  return withCollisionOverrides(width, height, overrides, (x, y, preview) => {
     const terrain = terrainAt(x, y, preview?.terrain);
-    const actor = actorAt && physicalActors[actorAt[index] - 1];
-    const savedOverride = overrideAt?.[index];
-    const override =
-      preview?.override === undefined
-        ? savedOverride === 1
-          ? "open"
-          : savedOverride === 2
-            ? "blocked"
-            : undefined
-        : (preview.override ?? undefined);
-    if (override || terrain || actor)
-      return {
-        blocked: override ? override === "blocked" : !!(terrain || actor),
-        terrain,
-        actor,
-        override,
-      };
-  };
+    const actor = actorAt && physicalActors[actorAt[y * width + x] - 1];
+    if (terrain || actor) return { blocked: true, terrain, actor };
+  });
 }

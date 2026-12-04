@@ -8,6 +8,7 @@ import { connectionLabel, drawConnectionMarkers, sceneConnections } from "../con
 import type { Point, Scene, Workspace } from "../model.js";
 import { pixelsPerTile } from "../project-constants.js";
 
+import { sceneMenuTrigger, type ShowSceneMenu } from "./world-scene-menu.js";
 import { ViewportZoom } from "./viewport-zoom.js";
 import { cardHeight, cardWidth } from "./world-placement.js";
 
@@ -26,7 +27,7 @@ export function SceneImage({
   showBlockoutMarkers?: boolean;
   showConnections?: boolean;
   showEmptyGrid?: boolean;
-  content?: "all" | "backdrop" | "overlay";
+  content?: "all" | "backdrop" | "overlay" | "artwork";
 }) {
   const image = useRef<HTMLSpanElement>(null);
   const empty =
@@ -50,6 +51,10 @@ export function SceneImage({
       art.append(bg);
     }
     if (content === "backdrop") return;
+    if (content === "artwork") {
+      drawTileLayers(art, scene, true);
+      return;
+    }
     drawBlockout(
       art,
       {
@@ -106,10 +111,15 @@ function revealOffset(start: number, end: number, viewStart: number, viewEnd: nu
   if (start < viewStart) return viewStart - start;
   return Math.min(0, viewEnd - end);
 }
-type Drag = { pointer: number; start: Point; origin: Point; scene?: string };
+type Drag = { pointer: number; start: Point } & (
+  | { kind: "background" }
+  | { kind: "pan"; origin: Point }
+  | { kind: "card"; origin: Point; scene: string }
+);
 export function WorldMap({
   w,
   select,
+  showSceneMenu,
   revealScene,
   onRevealed,
   open,
@@ -123,7 +133,8 @@ export function WorldMap({
   createScene,
 }: {
   w: Workspace;
-  select: (id: string) => void;
+  select: (id?: string) => void;
+  showSceneMenu: ShowSceneMenu;
   revealScene?: string;
   onRevealed: (card: HTMLButtonElement | null) => void;
   open: (id: string) => void;
@@ -195,10 +206,10 @@ export function WorldMap({
     camera.zoom = scale;
     redraw((n) => n + 1);
   }
-  function moved(e: PointerEvent<HTMLFieldSetElement>, g: Drag) {
+  function moved(e: PointerEvent<HTMLFieldSetElement>, g: Exclude<Drag, { kind: "background" }>) {
     const dx = e.clientX - g.start.x,
       dy = e.clientY - g.start.y;
-    if (g.scene)
+    if (g.kind === "card")
       return {
         x: Math.round(g.origin.x + dx / camera.zoom),
         y: Math.round(g.origin.y + dy / camera.zoom),
@@ -253,6 +264,7 @@ export function WorldMap({
             return;
           }
           if (e.key === "Escape") {
+            if (!drag.current) select();
             end();
             return;
           }
@@ -277,27 +289,33 @@ export function WorldMap({
               ? (e.target as Element).closest<HTMLButtonElement>("[data-scene]")
               : null;
           const id = card?.dataset.scene;
-          if (e.button === 0 && (!id || savingPosition)) return;
-          if (id) select(id);
-          else setPanning(true);
-          drag.current = {
-            pointer: e.pointerId,
-            scene: id,
-            start: { x: e.clientX, y: e.clientY },
-            origin: { ...(id ? w.positionFor(id) : camera) },
-          };
+          const press = { pointer: e.pointerId, start: { x: e.clientX, y: e.clientY } };
+          if (id) {
+            if (savingPosition) return;
+            select(id);
+            drag.current = { ...press, kind: "card", scene: id, origin: { ...w.positionFor(id) } };
+          } else if (e.button === 1) {
+            setPanning(true);
+            drag.current = { ...press, kind: "pan", origin: { ...camera } };
+          } else {
+            drag.current = { ...press, kind: "background" };
+          }
           // Capture on the card to preserve native click and double-click delivery.
           (card ?? e.currentTarget).setPointerCapture(e.pointerId);
         }}
         onPointerMove={(e) => {
           const g = drag.current;
           if (!g || g.pointer !== e.pointerId) return;
-          if (!(e.buttons & (g.scene ? 1 : 4))) {
+          if (g.kind === "background") {
+            if (Math.hypot(e.clientX - g.start.x, e.clientY - g.start.y) > 4) end();
+            return;
+          }
+          if (!(e.buttons & (g.kind === "card" ? 1 : 4))) {
             end();
             return;
           }
           const p = moved(e, g);
-          if (g.scene) previewMove({ id: g.scene, point: p });
+          if (g.kind === "card") previewMove({ id: g.scene, point: p });
           else {
             Object.assign(camera, p);
             redraw((n) => n + 1);
@@ -307,12 +325,10 @@ export function WorldMap({
           const g = drag.current;
           if (!g || g.pointer !== e.pointerId) return;
           end();
-          if (
-            g.scene &&
-            e.button === 0 &&
-            Math.hypot(e.clientX - g.start.x, e.clientY - g.start.y) > 4
-          )
-            move(g.scene, moved(e, g));
+          if (e.button !== 0) return;
+          const distance = Math.hypot(e.clientX - g.start.x, e.clientY - g.start.y);
+          if (g.kind === "background" && distance <= 4) select();
+          if (g.kind === "card" && distance > 4) move(g.scene, moved(e, g));
         }}
         onPointerCancel={end}
         onLostPointerCapture={end}
@@ -352,6 +368,7 @@ export function WorldMap({
               <button
                 type="button"
                 className="map-card"
+                {...sceneMenuTrigger(scene.id, showSceneMenu)}
                 data-scene={scene.id}
                 key={scene.id}
                 aria-label={scene.name}

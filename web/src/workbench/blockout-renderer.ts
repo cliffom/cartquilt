@@ -4,7 +4,7 @@ import type { TileArea } from "../grid-geometry.js";
 import type { SceneMode } from "../editor-route.js";
 import type { Point, Scene } from "../model.js";
 import { pixelsPerTile } from "../project-constants.js";
-import type { SceneCollision } from "../terrain-collision.js";
+import { isLandingOnly, type SceneCollision } from "../terrain-collision.js";
 
 export const terrainColors: Record<TerrainKind, string> = {
   walkable: "#8cbf82",
@@ -181,7 +181,7 @@ export function drawCollisionOverlay(
   for (let row = firstRow; row < endRow; row++) {
     for (let column = firstColumn; column < endColumn; column++) {
       const cell = collisionAt(column, row);
-      if (cell?.terrain === "one-way") {
+      if (isLandingOnly(cell)) {
         ctx.fillStyle = "#8bd4fa";
         ctx.fillRect(
           column * tile - offset.x + inset,

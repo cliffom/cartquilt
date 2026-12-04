@@ -349,7 +349,9 @@ test("moves selected tiles across their source and protects unrelated artwork on
   await openWillowArtwork(page, "wall");
   await tool.click();
 
+  const info = page.getByRole("region", { name: "Cell info" });
   await stroke(page, 2, 3, 4, 3);
+  await expect(info.getByText("Floor · Ground", { exact: true })).toBeVisible();
   await page.mouse.up();
   await expect(page.getByRole("alert")).toContainText("overlaps another tile region on this layer");
   await expect.poll(readRow).toEqual(before);
@@ -358,6 +360,7 @@ test("moves selected tiles across their source and protects unrelated artwork on
 
   await stroke(page, 2, 3, 3, 3);
   await expect.poll(readRow).toEqual(moved);
+  await expect(info.getByText("Floor · Ground, Wall · Details", { exact: true })).toBeVisible();
   await expect(undo).toBeDisabled();
   await page.mouse.up();
   await expect(undo).toBeEnabled();

@@ -100,15 +100,21 @@ test.describe("GBC viewport movement at 1024 × 768", () => {
     const outline = await frame.boundingBox();
     const justInside = { x: outline.x + 2, y: outline.y + 10 };
     await page.mouse.click(justInside.x, justInside.y);
-    await expect(desk.getByText("Unsaved blockout", { exact: true })).toBeVisible();
+    await expect(
+      desk.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
+    ).toBeVisible();
     const canvas = desk.getByLabel("Blockout canvas", { exact: true });
     await canvas.press("ArrowRight");
     await canvas.press("Enter");
     expect(await framePosition(frame)).toEqual({ x: 96, y: 0 });
     await undo.click();
-    await expect(desk.getByText("Unsaved blockout", { exact: true })).toBeVisible();
+    await expect(
+      desk.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
+    ).toBeVisible();
     await undo.click();
-    await expect(desk.getByText("Unsaved blockout", { exact: true })).toHaveCount(0);
+    await expect(
+      desk.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
+    ).toHaveCount(0);
 
     await tabs.getByRole("button", { name: "Artwork", exact: true }).click();
     expect(await framePosition(frame)).toEqual({ x: 96, y: 0 });
@@ -244,7 +250,9 @@ test.describe("GBC viewport movement at 1024 × 768", () => {
     await expect(desk.locator(".scene-gbc-frame")).toHaveCSS("width", "8px");
     await expect(desk.getByRole("button", { name: "Move GBC viewport" })).toHaveCount(0);
     await desk.getByLabel("Blockout canvas", { exact: true }).click({ position: { x: 0, y: 0 } });
-    await expect(desk.getByText("Unsaved blockout", { exact: true })).toBeVisible();
+    await expect(
+      desk.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
+    ).toBeVisible();
   });
 
   test.describe("touch", () => {
@@ -282,7 +290,9 @@ test.describe("GBC viewport movement at 1024 × 768", () => {
       await expect(readout).toBeHidden();
       expect(await framePosition(frame)).toEqual({ x: 95, y: 0 });
       await expect(desk.getByRole("button", { name: "Undo", exact: true })).toBeDisabled();
-      await expect(desk.getByText("Unsaved blockout", { exact: true })).toHaveCount(0);
+      await expect(
+        desk.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
+      ).toHaveCount(0);
       await touch.detach();
     });
   });

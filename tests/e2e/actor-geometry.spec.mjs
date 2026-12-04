@@ -303,7 +303,9 @@ for (const committed of [true, false]) {
     await page.getByRole("button", { name: "Blockout", exact: true }).click();
     await stroke(page, 1, 1, 2, 1);
     await page.mouse.up();
-    await expect(page.getByText("Unsaved blockout", { exact: true })).toBeVisible();
+    await expect(
+      page.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
+    ).toBeVisible();
     const beforeUndo = await snapshot(page);
     await undo.click();
     await expect(page.getByRole("button", { name: "Save blockout" })).toBeDisabled();

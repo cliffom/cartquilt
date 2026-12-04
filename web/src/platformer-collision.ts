@@ -1,7 +1,12 @@
 import type { Blockout } from "./blockout-model.js";
 import type { TileArea } from "./grid-geometry.js";
 import { pixelsPerTile } from "./project-constants.js";
-import { indexCollisionTerrain, type SceneCollision } from "./terrain-collision.js";
+import {
+  indexCollisionTerrain,
+  isLandingOnly,
+  withCollisionOverrides,
+  type SceneCollision,
+} from "./terrain-collision.js";
 
 type PlatformerCollision = { width: number; height: number; cellAt: SceneCollision };
 
@@ -9,16 +14,16 @@ export function resolvePlatformerCollision(
   width: number,
   height: number,
   terrain: Blockout["terrain"],
+  overrides?: Blockout["collisionOverrides"],
 ): PlatformerCollision {
   const terrainAt = indexCollisionTerrain(width, height, terrain, "platformer");
   return {
     width,
     height,
-    cellAt(x, y, preview) {
-      if (x < 0 || y < 0 || x >= width || y >= height) return;
+    cellAt: withCollisionOverrides(width, height, overrides, (x, y, preview) => {
       const terrain = terrainAt(x, y, preview?.terrain);
       if (terrain) return { terrain, blocked: terrain === "blocked" };
-    },
+    }),
   };
 }
 
@@ -49,8 +54,7 @@ export function sweepPlatformerAxis(
     const cell = face / pixelsPerTile - (forward ? 0 : 1);
     for (let cross = startCrossCell; cross < endCrossCell; cross++) {
       const hit = vertical ? collision.cellAt(cross, cell) : collision.cellAt(cell, cross);
-      if (hit?.blocked || (vertical && forward && hit?.terrain === "one-way"))
-        return face - leading;
+      if (hit?.blocked || (vertical && forward && isLandingOnly(hit))) return face - leading;
     }
   }
   return end - leading;

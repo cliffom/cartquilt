@@ -7,6 +7,8 @@ import {
   type Snapshot,
   type Workspace,
 } from "../model.js";
+import { defaultMovementProfile, sceneTypes, type SceneType } from "../blockout-model.js";
+import { SceneTypeField } from "./scene-type-field.js";
 import { gbcViewportTiles, maxSceneTilesPerAxis, pixelsPerTile } from "../project-constants.js";
 import { ConnectionTilePicker, type TilePlacement } from "./connection-tile-picker.js";
 import { useBeforeUnload } from "./use-before-unload.js";
@@ -85,6 +87,11 @@ export function EditDialog({
   const form = useRef<HTMLFormElement>(null);
   const sceneName = useRef<HTMLInputElement>(null);
   const [createSize, setCreateSize] = useState<{ width: number; height: number }>(gbcViewportTiles);
+  const [sceneType, setSceneType] = useState<SceneType>(() =>
+    target.sourceSceneId
+      ? w.documentFor(target.sourceSceneId).scene.blockout.profile
+      : defaultMovementProfile,
+  );
   const lastCreate = useRef<Extract<WorldEdit, { action: "create" }>>(undefined);
   const initialValues = useRef("");
   const [dirty, setDirty] = useState(false);
@@ -162,6 +169,7 @@ export function EditDialog({
           action: "create",
           sceneId: target.sceneId,
           name,
+          sceneType,
           ...size,
           // Keep the requested position on retry even if the viewport was resized.
           world:
@@ -392,6 +400,7 @@ export function EditDialog({
               />
             </label>
           )}
+          {creating && <SceneTypeField value={sceneType} onChange={setSceneType} />}
           {connectionKind && scene && (
             <ConnectionTilePicker
               scene={scene}
@@ -541,6 +550,7 @@ export function EditDialog({
                       .join(" · ")
                   : "New item"}
             </p>
+            {alreadyCreated && <p>Scene type · {sceneTypes[scene.blockout.profile]}</p>}
             {target.kind === "artwork" && actor && (
               <p>
                 {actor.footprint

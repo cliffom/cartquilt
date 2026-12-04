@@ -1,10 +1,10 @@
 import { sceneExportFormats, type SceneExportFormat } from "../scene-export.js";
-import { Check, ChevronDown, Download, Ellipsis, Footprints, Pencil } from "lucide-react";
+import { Check, ChevronDown, Download, Ellipsis, Pencil } from "lucide-react";
 import { useEffect, useRef, useState, type Ref } from "react";
-import { isKeyOf, movementProfiles, type MovementProfile } from "../blockout-model.js";
+import type { SceneType } from "../blockout-model.js";
 import type { Scene } from "../model.js";
 
-const profileChoices = Object.keys(movementProfiles).filter((id) => isKeyOf(movementProfiles, id));
+import { SceneTypeField } from "./scene-type-field.js";
 
 export function SceneHeaderNavigation({
   scene,
@@ -13,7 +13,7 @@ export function SceneHeaderNavigation({
   disabled,
   openScene,
   renameScene,
-  changeProfile,
+  changeSceneType,
   editingBlockout,
   hasDraft,
   exportScene,
@@ -25,24 +25,17 @@ export function SceneHeaderNavigation({
   disabled: boolean;
   openScene: (id: string) => void;
   renameScene: (trigger: HTMLButtonElement) => void;
-  changeProfile: (profile: MovementProfile) => void;
+  changeSceneType: (profile: SceneType) => void;
   editingBlockout: boolean;
   hasDraft: boolean;
   exportScene: (format: SceneExportFormat) => Promise<boolean>;
   exporting?: SceneExportFormat;
 }) {
-  const [panel, setPanel] = useState<"picker" | "actions" | "profile">();
-  const actionsOpen = panel === "actions" || panel === "profile";
+  const [panel, setPanel] = useState<"picker" | "actions">();
+  const actionsOpen = panel === "actions";
   const group = useRef<HTMLDivElement>(null);
   const pickerButton = useRef<HTMLButtonElement>(null);
   const actionsButton = useRef<HTMLButtonElement>(null);
-  const profileButton = useRef<HTMLButtonElement>(null);
-
-  function closeProfile() {
-    profileButton.current?.focus();
-    setPanel("actions");
-  }
-
   useEffect(() => {
     if (!panel) return;
     function dismiss(event: PointerEvent) {
@@ -68,10 +61,6 @@ export function SceneHeaderNavigation({
         if (!panel || event.key !== "Escape") return;
         event.preventDefault();
         event.stopPropagation();
-        if (panel === "profile") {
-          closeProfile();
-          return;
-        }
         (panel === "picker" ? pickerButton : actionsButton).current?.focus();
         setPanel(undefined);
       }}
@@ -147,41 +136,14 @@ export function SceneHeaderNavigation({
             <Pencil size={14} aria-hidden="true" />
             Rename scene…
           </button>
-          <button
-            className="scene-movement-action"
-            ref={profileButton}
-            type="button"
-            aria-label="Movement profile"
-            aria-describedby="scene-movement-value"
-            aria-expanded={panel === "profile"}
-            disabled={disabled}
-            onClick={() => setPanel(panel === "profile" ? "actions" : "profile")}
-          >
-            <Footprints size={14} aria-hidden="true" />
-            Movement profile
-            <span id="scene-movement-value">{movementProfiles[scene.blockout.profile]}</span>
-            <ChevronDown size={13} aria-hidden="true" />
-          </button>
-          {panel === "profile" && (
-            <fieldset className="scene-movement-choices" aria-label="Movement profile choices">
-              {profileChoices.map((profile) => (
-                <button
-                  key={profile}
-                  type="button"
-                  aria-pressed={profile === scene.blockout.profile}
-                  disabled={disabled}
-                  onClick={() => {
-                    changeProfile(profile);
-                    closeProfile();
-                  }}
-                >
-                  {movementProfiles[profile]}
-                  {profile === scene.blockout.profile && <Check size={14} aria-hidden="true" />}
-                </button>
-              ))}
-              {!editingBlockout && <small>Save changes in Blockout.</small>}
-            </fieldset>
-          )}
+          <div className="scene-type-setting">
+            <SceneTypeField
+              value={scene.blockout.profile}
+              onChange={changeSceneType}
+              disabled={disabled}
+            />
+            {!editingBlockout && <small>Save changes in Blockout.</small>}
+          </div>
           {(["tiled", "gbdk"] as const).map((format) => {
             const label = `Export to ${sceneExportFormats[format]}`;
             const note = `scene-export-note-${format}`;

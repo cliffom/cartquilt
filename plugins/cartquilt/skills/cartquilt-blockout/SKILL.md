@@ -12,6 +12,6 @@ Pass the chosen path, `sceneId`, `baseRevision`, and ordered `edits` to `preview
 - `paint` replaces terrain within an `area` of zero-based tile coordinates `{x, y, width, height}`. Kinds are `walkable`, `blocked`, `one-way`, `water`, `pit`, `hazard`, and `climb`.
 - `erase` clears terrain inside an area. Unpainted tiles remain unspecified.
 - `place` creates a named or unlabeled element. Supply its saved `id` to update it. Placing another player spawn moves the existing spawn. Omit `label` to keep an existing name, or send an empty string to clear it. Player spawn, checkpoint, stage exit, enemy, boss entrance, reward, discoverable, and note use one tile. Patrol, flying approach, detour, boss arena, section, and camera accept rectangles. Use the tool's kind identifiers.
-- `remove` removes a single element by ID. `erase-elements` removes whole elements intersecting an area. Use `profile` with `top-down` or `platformer` to change the movement profile.
+- `remove` removes a single element by ID. `erase-elements` removes whole elements intersecting an area. Use `profile` with `logo`, `platformer`, or `top-down` to change the scene type.
 
 The MCP preview describes authored geometry. To test traversal in a saved top-down scene, open it in the editor and choose **Play**. The run starts at the player spawn and checks blocked terrain and scene bounds.

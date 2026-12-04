@@ -140,12 +140,12 @@ test("creates a saved project and first scene from the workbench", async ({ page
   ).toBeVisible();
   await page.getByRole("button", { name: "Switch project", exact: true }).click();
   const recent = page.getByRole("region", { name: "Recent projects" });
-  await recent.getByRole("button", { name: "Forest Path", exact: true }).click();
   const switcher = page.getByRole("dialog", { name: "Switch project" });
-  await expect(switcher.getByLabel("Project folder or JSON file")).toHaveValue(
-    await realpath(join(folder, "cartquilt.json")),
+  const reopen = page.waitForRequest(
+    (request) => new URL(request.url()).pathname === "/api/project-open",
   );
-  await switcher.getByRole("button", { name: "Switch project", exact: true }).click();
+  await recent.getByRole("button", { name: "Forest Path", exact: true }).press("Enter");
+  expect((await reopen).postDataJSON().path).toBe(await realpath(join(folder, "cartquilt.json")));
   await expect(switcher).toBeHidden();
   await expect(page).toHaveURL(`${workspace.origin}/projects/forest-path/`);
   await expect(
@@ -169,7 +169,7 @@ test("creates a saved project and first scene from the workbench", async ({ page
     .getByRole("button", { name: "Remove Forest Path from recent projects" })
     .press("Enter");
   await expect(recent).toHaveCount(0);
-  await expect(switcher.getByRole("button", { name: "Switch project", exact: true })).toBeFocused();
+  await expect(switcher.getByRole("button", { name: "Open Project…", exact: true })).toBeFocused();
 });
 
 test("confirms a project switch and returns to the current scene after cancel or failure", async ({
@@ -184,10 +184,24 @@ test("confirms a project switch and returns to the current scene after cancel or
   const switcher = page.getByRole("dialog", { name: "Switch project" });
   const path = switcher.getByLabel("Project folder or JSON file");
   await trigger.press("Enter");
+  const open = switcher.getByRole("button", { name: "Open Project…", exact: true });
+  const create = switcher.getByRole("button", { name: "New Project…", exact: true });
+  await expect(open).toBeFocused();
+  await expect(switcher.getByRole("textbox")).toHaveCount(0);
+  await page.keyboard.press("Tab");
+  await expect(create).toBeFocused();
+  await page.setViewportSize({ width: 390, height: 480 });
+  await expect(open).toBeInViewport();
+  await expect(create).toBeInViewport();
+  await expect(switcher.getByRole("button", { name: "Cancel" })).toBeInViewport();
+  expect(await switcher.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
+    true,
+  );
+  await open.press("Enter");
   await expect(path).toBeFocused();
   await expect(switcher).toHaveAccessibleDescription(/will close Threadvale/);
   await path.fill(join(workspace.folder, "missing"));
-  await switcher.getByRole("button", { name: "Switch project" }).click();
+  await switcher.getByRole("button", { name: "Open project", exact: true }).click();
   await expect(switcher.getByRole("alert")).toBeVisible();
   await expect(page).toHaveURL(url);
   await page.setViewportSize({ width: 390, height: 800 });
@@ -199,7 +213,7 @@ test("confirms a project switch and returns to the current scene after cancel or
   await page.setViewportSize({ width: 1024, height: 768 });
   await expect(page.getByLabel("Artwork canvas", { exact: true })).toBeVisible();
   await trigger.click();
-  await switcher.getByRole("button", { name: "Create new project" }).click();
+  await switcher.getByRole("button", { name: "New Project…" }).click();
   const destination = join(workspace.folder, "canal");
   await switcher.getByLabel("Project name").fill("Canal");
   await switcher.getByLabel("New project folder").fill(destination);
@@ -207,7 +221,7 @@ test("confirms a project switch and returns to the current scene after cancel or
   await expect(page).toHaveURL(url);
   await expect(switcher).toBeHidden();
   await trigger.click();
-  await switcher.getByRole("button", { name: "Create new project" }).click();
+  await switcher.getByRole("button", { name: "New Project…" }).click();
   await switcher.getByLabel("Project name").fill("Canal");
   await switcher.getByLabel("New project folder").fill(destination);
   await switcher.getByRole("button", { name: "Create and switch" }).click();
@@ -224,7 +238,6 @@ test("canceling a pending project open keeps the original workspace", async ({
   const trigger = page.getByRole("button", { name: "Switch project", exact: true });
   await trigger.click();
   const switcher = page.getByRole("dialog", { name: "Switch project" });
-  await switcher.getByRole("button", { name: "Threadvale", exact: true }).click();
   const endpoint = workspace.origin + "/api/project-open";
   let release;
   const responseGate = new Promise((resolve) => {
@@ -235,7 +248,7 @@ test("canceling a pending project open keeps the original workspace", async ({
     await route.continue();
   });
   const started = page.waitForRequest(endpoint);
-  await switcher.getByRole("button", { name: "Switch project", exact: true }).click();
+  await switcher.getByRole("button", { name: "Threadvale", exact: true }).click();
   await started;
   const canceled = page.waitForEvent("requestfailed", {
     predicate: (request) => request.url() === endpoint,
@@ -265,11 +278,9 @@ for (const create of [false, true]) {
     const cancel = switcher.getByRole("button", { name: "Cancel", exact: true });
     const folder = join(workspace.folder, "canal");
     if (create) {
-      await switcher.getByRole("button", { name: "Create new project" }).click();
+      await switcher.getByRole("button", { name: "New Project…" }).click();
       await switcher.getByLabel("Project name").fill("Canal");
       await switcher.getByLabel("New project folder").fill(folder);
-    } else {
-      await switcher.getByRole("button", { name: "Threadvale", exact: true }).click();
     }
 
     const endpoint = workspace.origin + (create ? "/api/projects" : "/api/project-open");
@@ -293,12 +304,15 @@ for (const create of [false, true]) {
     });
 
     try {
-      await switcher
-        .getByRole("button", { name: create ? "Create and switch" : "Switch project", exact: true })
-        .click();
-      await expect(switcher.getByRole("status")).toHaveText(
-        create ? "Creating project…" : "Opening project…",
-      );
+      const bounds = await cancel.boundingBox();
+      const submit = switcher.getByRole("button", {
+        name: create ? "Create and switch" : "Threadvale",
+        exact: true,
+      });
+      await submit.click();
+      await expect(submit).toBeDisabled();
+      await expect(switcher.getByRole("status")).toHaveCount(0);
+      expect(await cancel.boundingBox()).toEqual(bounds);
       if (create) {
         // The server has already written the project, but the picker still has no receipt.
         await expect
@@ -314,7 +328,6 @@ for (const create of [false, true]) {
       }
       // Locator actions wait for an in-progress navigation. Use the button's screen
       // coordinates to click the still-visible picker while the HTML is delayed.
-      const bounds = await cancel.boundingBox();
       const loading = page.waitForRequest(destination);
       releaseResponse();
       await loading;

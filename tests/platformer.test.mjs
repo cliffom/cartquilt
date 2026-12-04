@@ -74,3 +74,36 @@ test("the platformer requires an authored spawn clear of solid terrain", () => {
   scene.blockout.elements = [];
   assert.throws(() => startPlatformer(scene), /add a Player spawn/);
 });
+
+test("platformer play uses overrides for jump clearance, landings and spawn validation", () => {
+  const scene = structuredClone(forest);
+  function jumpOntoBranch() {
+    const run = startPlatformer(scene);
+    step(run, 60);
+    run.step({ jump: true });
+    step(run, 13);
+    const airborne = run.player.y;
+    step(run, 60);
+    return { airborne, landed: run.player.y };
+  }
+  const cell = { x: 5, y: 11, width: 1, height: 1 };
+  scene.blockout.collisionOverrides = [{ ...cell, kind: "open" }];
+  const open = jumpOntoBranch();
+  assert(open.airborne < 80);
+  assert.equal(open.landed, 104);
+  scene.blockout.collisionOverrides[0].kind = "blocked";
+  const blocked = jumpOntoBranch();
+  assert(blocked.airborne >= 96);
+  assert.equal(blocked.landed, 104);
+  scene.blockout.collisionOverrides = [];
+  assert.equal(jumpOntoBranch().landed, 80);
+
+  scene.blockout.elements[0].y = 14;
+  scene.blockout.collisionOverrides = [{ ...cell, y: 14, kind: "open" }];
+  assert.equal(startPlatformer(scene).player.y, 112);
+  scene.blockout.collisionOverrides = [{ ...cell, y: 11, kind: "blocked" }];
+  assert.throws(
+    () => startPlatformer(scene, { ...cell, name: "Branch" }),
+    /Branch is on a blocked tile/,
+  );
+});

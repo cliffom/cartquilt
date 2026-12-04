@@ -41,3 +41,39 @@ export function indexCollisionTerrain(
     return value === 1 ? "blocked" : value === 2 ? "one-way" : undefined;
   };
 }
+
+export function withCollisionOverrides(
+  width: number,
+  height: number,
+  overrides: Blockout["collisionOverrides"],
+  underlying: SceneCollision,
+): SceneCollision {
+  const overrideAt = overrides?.length ? new Uint8Array(width * height) : undefined;
+  if (overrideAt && overrides) {
+    for (const region of overrides) {
+      for (let y = region.y; y < region.y + region.height; y++) {
+        const start = y * width + region.x;
+        overrideAt.fill(region.kind === "open" ? 1 : 2, start, start + region.width);
+      }
+    }
+  }
+
+  return (x, y, preview) => {
+    if (x < 0 || y < 0 || x >= width || y >= height) return;
+    const cell = underlying(x, y, preview);
+    const saved = overrideAt?.[y * width + x];
+    const override =
+      preview?.override !== undefined
+        ? preview.override
+        : saved === 1
+          ? "open"
+          : saved === 2
+            ? "blocked"
+            : undefined;
+    return override ? { ...cell, override, blocked: override === "blocked" } : cell;
+  };
+}
+
+export function isLandingOnly(cell: ReturnType<SceneCollision>) {
+  return cell?.terrain === "one-way" && !cell.override;
+}

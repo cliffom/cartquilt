@@ -39,7 +39,7 @@ type BlockoutEdit struct {
 	Area    *TileArea `json:"area,omitempty" jsonschema:"Zero-based scene-local tile rectangle for paint, erase, override, or place"`
 	ID      string    `json:"id,omitempty" jsonschema:"Saved element ID to remove or update"`
 	Label   *string   `json:"label,omitempty" jsonschema:"Element label. Omit to preserve an existing label or pass an empty string to clear it."`
-	Profile string    `json:"profile,omitempty" jsonschema:"top-down or platformer"`
+	Profile string    `json:"profile,omitempty" jsonschema:"Scene type: logo, platformer, or top-down"`
 }
 
 type BlockoutPreview struct {
@@ -70,9 +70,20 @@ func blockoutError(message string, args ...any) error {
 	return fmt.Errorf("%w: %s", ErrInvalidInput, fmt.Sprintf(message, args...))
 }
 
+func validSceneType(profile string) bool {
+	return profile == DefaultMovementProfile || profile == "platformer" || profile == "logo"
+}
+
+func (scene Scene) sceneType() string {
+	if scene.Blockout == nil {
+		return DefaultMovementProfile
+	}
+	return scene.Blockout.Profile
+}
+
 func validateBlockout(scene Scene, layer Blockout) error {
-	if layer.Profile != DefaultMovementProfile && layer.Profile != "platformer" {
-		return blockoutError("choose a top-down or platformer movement profile")
+	if !validSceneType(layer.Profile) {
+		return blockoutError("choose a logo, platformer, or top-down scene type")
 	}
 	if err := validateBlockoutRegions(scene, layer.Terrain, "terrain", terrainKind); err != nil {
 		return err
@@ -155,8 +166,8 @@ func changedBlockout(scene Scene, revision string, edits []BlockoutEdit) (Blocko
 func editBlockout(scene Scene, layer *Blockout, edit BlockoutEdit, revision string, editIndex int) error {
 	switch edit.Op {
 	case "profile":
-		if edit.Profile != DefaultMovementProfile && edit.Profile != "platformer" {
-			return blockoutError("choose a top-down or platformer movement profile")
+		if !validSceneType(edit.Profile) {
+			return blockoutError("choose a logo, platformer, or top-down scene type")
 		}
 		layer.Profile = edit.Profile
 		return nil
@@ -219,8 +230,8 @@ func editBlockout(scene Scene, layer *Blockout, edit BlockoutEdit, revision stri
 		}
 		layer.Terrain = paintBlockoutRegions(layer.Terrain, area, edit.Kind, edit.Op == "erase")
 	case "paint-override", "erase-override":
-		if layer.Profile != DefaultMovementProfile {
-			return blockoutError("choose top-down to edit collision overrides")
+		if layer.Profile != DefaultMovementProfile && layer.Profile != "platformer" {
+			return blockoutError("choose top-down or platformer to edit collision overrides")
 		}
 		if edit.Op == "paint-override" && !collisionOverrideKind(edit.Kind) {
 			return blockoutError("unknown collision override kind %q", edit.Kind)

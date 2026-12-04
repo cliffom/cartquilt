@@ -106,7 +106,9 @@ for (const committed of [true, false]) {
     await page.getByRole("button", { name: "Blockout", exact: true }).click();
     await stroke(page, 1, 1, 2, 1);
     await page.mouse.up();
-    await expect(page.getByText("Unsaved blockout", { exact: true })).toBeVisible();
+    await expect(
+      page.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
+    ).toBeVisible();
     if (committed) {
       await saveBlockout.click();
       await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
@@ -114,7 +116,10 @@ for (const committed of [true, false]) {
     const afterStroke = await snapshot(page);
 
     await undo.click();
-    if (committed) await expect(page.getByText("Unsaved blockout", { exact: true })).toBeVisible();
+    if (committed)
+      await expect(
+        page.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
+      ).toBeVisible();
     else await expect(saveBlockout).toBeDisabled();
     expect(await snapshot(page)).toEqual(afterStroke);
     await expect(undo).toBeEnabled();
@@ -201,7 +206,9 @@ for (const scenario of [
     await saveWillowBlockoutStroke(page);
     const afterStroke = (await snapshot(page)).project.scenes[0];
     await undo.click();
-    await expect(page.getByText("Unsaved blockout", { exact: true })).toBeVisible();
+    await expect(
+      page.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
+    ).toBeVisible();
     const actor = (id) => page.locator(`.blockout-viewport [data-actor="${id}"]`);
     await undo.click();
     await expect(actor(first.id)).toHaveCount(0);
@@ -252,7 +259,9 @@ for (const branched of [true, false]) {
     if (branched) {
       await page.getByRole("button", { name: "Blockout", exact: true }).click();
       await undo.click();
-      await expect(page.getByText("Unsaved blockout", { exact: true })).toBeVisible();
+      await expect(
+        page.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
+      ).toBeVisible();
     }
     const actor = page.locator(`.blockout-viewport [data-actor="${placed.id}"]`);
     await undo.click();
@@ -264,7 +273,9 @@ for (const branched of [true, false]) {
     expect((await snapshot(page)).project.scenes[0]).toEqual(beforeMove);
     if (branched) {
       await redo.click();
-      await expect(page.getByText("Unsaved blockout", { exact: true })).toHaveCount(0);
+      await expect(
+        page.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
+      ).toHaveCount(0);
     }
     await redo.click();
     await page.getByRole("button", { name: "Sprites", exact: true }).click();
@@ -399,7 +410,9 @@ test("skips a conflicted actor undo and keeps the older blockout stroke undoable
 
   await page.getByRole("button", { name: "Blockout", exact: true }).click();
   await undo.click();
-  await expect(page.getByText("Unsaved blockout", { exact: true })).toBeVisible();
+  await expect(
+    page.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Save blockout" }).click();
   await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
   const saved = (await snapshot(page)).project.scenes[0];
@@ -496,7 +509,9 @@ test("sprite undo preserves an actor moved by another writer after a blockout re
   const latest = await snapshot(page);
   const undo = page.getByRole("button", { name: "Undo", exact: true });
   await undo.click();
-  await expect(page.getByText("Unsaved blockout", { exact: true })).toBeVisible();
+  await expect(
+    page.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
+  ).toBeVisible();
   await undo.click();
   await expect(page.getByRole("alert")).toContainText("This actor changed since placement");
   expect(await snapshot(page)).toEqual(latest);

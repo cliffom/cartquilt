@@ -51,7 +51,9 @@ test.describe("scene references on a landscape touch screen", () => {
     expect(point.x).toBeGreaterThan(actorBounds.x);
     expect(point.x).toBeLessThan(actorBounds.x + actorBounds.width);
     await page.touchscreen.tap(point.x, point.y);
-    await expect(desk.getByText("Unsaved blockout", { exact: true })).toBeVisible();
+    await expect(
+      desk.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
+    ).toBeVisible();
     await button("Eraser").tap();
     await page.touchscreen.tap(point.x, point.y);
     await expect(button("Save blockout")).toBeDisabled();
@@ -142,9 +144,11 @@ for (const [width, height, hasTouch] of [
 
       await artworkTile(page, "rug").click();
       await paint();
-      await expect(page.getByText("Unsaved artwork", { exact: true })).toBeVisible();
+      await expect(page.getByTitle(/^Unsaved .*artwork/)).toBeVisible();
       await button("Blockout").click();
-      await expect(page.getByText("Unsaved blockout", { exact: true })).toBeVisible();
+      await expect(
+        page.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
+      ).toBeVisible();
       await button("Artwork").click();
       await view.click();
       await expect(blockout).toHaveAttribute("aria-pressed", "true");

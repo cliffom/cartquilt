@@ -17,7 +17,13 @@ wails_version=$(go -C "$desktop" list -m -f '{{.Version}}' github.com/wailsapp/w
 go -C "$desktop" run "github.com/wailsapp/wails/v3/cmd/wails3@$wails_version" generate bindings \
   -ts -i -b -noevents -noindex -d ../../../web/src/desktop-bindings
 npm run build
-go -C "$desktop" build -ldflags "-extldflags=-mmacosx-version-min=$MACOSX_DEPLOYMENT_TARGET" -tags production,release -o "../../../$app/Contents/MacOS/Cartquilt" .
+link_flags="-mmacosx-version-min=$MACOSX_DEPLOYMENT_TARGET"
+# Go adds -lobjc for both our native dialogs and Wails. Older linkers accept
+# the duplicate silently and may not recognize the diagnostic flag.
+if xcrun ld -no_warn_duplicate_libraries -v >/dev/null 2>&1; then
+  link_flags="$link_flags -Wl,-no_warn_duplicate_libraries"
+fi
+go -C "$desktop" build -ldflags "-extldflags '$link_flags'" -tags production,release -o "../../../$app/Contents/MacOS/Cartquilt" .
 cp cmd/cartquilt/desktop/Info.plist "$app/Contents/"
 if [ "$#" -eq 1 ]; then
   plutil -insert CartquiltReleaseTag -string "$1" "$app/Contents/Info.plist"

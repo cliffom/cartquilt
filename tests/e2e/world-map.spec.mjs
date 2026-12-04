@@ -41,6 +41,54 @@ test("New scene fits at 390 px, preserves a rejected draft, and restores focus",
   await expect(create).toBeFocused();
 });
 
+test("scene context menus target the clicked card or list entry", async ({ page, workspace }) => {
+  await openWorld(page, workspace);
+  const map = page.getByLabel("World map canvas");
+  const card = map.getByRole("button", { name: "Loom Yard" });
+  const menu = page.getByRole("menu", { name: "Scene actions" });
+  const item = (name) => menu.getByRole("menuitem", { name });
+  await card.click({ button: "right" });
+  await expect(card).toHaveAttribute("aria-pressed", "true");
+  await expect(item("Open scene")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(item("Rename scene")).toBeFocused();
+  await page.keyboard.press("Enter");
+  const rename = page.getByRole("dialog", { name: "Rename scene" });
+  await expect(rename.getByRole("textbox")).toHaveValue("Loom Yard");
+  await rename.getByRole("textbox").fill("East Yard");
+  await save(rename);
+  const renamed = map.getByRole("button", { name: "East Yard" });
+  await expect(renamed).toBeFocused();
+
+  await renamed.press("Shift+F10");
+  await item("Move on map").click();
+  await expect(renamed).toBeFocused();
+  await expect(page.getByText("Arrow keys to move · Enter to apply · Esc to cancel")).toBeVisible();
+  await renamed.press("Escape");
+
+  await page.setViewportSize({ width: 390, height: 600 });
+  const list = page.locator(".world-sidebar").getByRole("button", { name: "Willow Bank" });
+  await list.click({ button: "right" });
+  await expect(item("Delete scene")).toBeInViewport();
+  await page.keyboard.press("End");
+  await expect(item("Delete scene")).toBeFocused();
+  await page.keyboard.press("Enter");
+  const deletion = page.getByRole("dialog", { name: "Delete scene" });
+  await expect(deletion).toContainText("Willow Bank");
+  await page.keyboard.press("Escape");
+  await expect(list).toBeFocused();
+  await list.press("Shift+F10");
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(list).toBeFocused();
+  await list.click({ button: "right" });
+  await page.getByRole("heading", { name: "World map" }).click();
+  await expect(menu).toBeHidden();
+  await list.press("Shift+F10");
+  await item("Open scene").click();
+  await expect(page).toHaveURL(/scenes\/willow-bank\//);
+});
+
 test("places new scenes beside a visible selection and at the center of an empty view", async ({
   page,
   workspace,
@@ -122,6 +170,20 @@ test("persists pointer and keyboard card moves without changing connections", as
   await expect(plane).toHaveAttribute("style", transform);
   expect(await cursorAt({ x: empty.x + 20, y: empty.y + 20 })).toBe("default");
   await page.mouse.up();
+  await expect(willow).toHaveAttribute("aria-pressed", "true");
+
+  await page.mouse.click(empty.x, empty.y);
+  const inspector = page.getByRole("complementary", { name: "World inspector" });
+  await expect(map.locator('[aria-pressed="true"]')).toHaveCount(0);
+  await expect(page.locator('.world-sidebar [aria-pressed="true"]')).toHaveCount(0);
+  await expect(inspector.getByText("Select a scene to see its details.")).toBeVisible();
+  expect(new URL(page.url()).hash).toBe("");
+  await expect(plane).toHaveAttribute("style", transform);
+  await loom.click();
+  await expect(inspector.getByRole("heading", { name: "Loom Yard" })).toBeVisible();
+  await loom.press("Escape");
+  await expect(loom).toHaveAttribute("aria-pressed", "false");
+  await willow.click();
   expect(await snapshot(page)).toEqual(before);
 
   await page.mouse.move(empty.x, empty.y);
@@ -337,29 +399,36 @@ test("retries a lost create at its original position after the World viewport re
   expect(await snapshot(page)).toEqual(committed);
 });
 
-test("compares a revised draft with the scene saved before its response was lost", async ({
-  page,
-  workspace,
-}) => {
-  await openWorld(page, workspace);
-  await loseCreateResponse(page);
-  await page.getByRole("button", { name: "New scene" }).click();
-  const dialog = page.getByRole("dialog"),
-    name = dialog.getByLabel("Scene name", { exact: true });
-  await name.fill("Forest gate");
-  await dialog.getByRole("button", { name: "Create scene" }).click();
-  await expect(dialog.getByRole("alert")).toBeVisible();
-  const committed = await snapshot(page);
-  await name.fill("Revised gate");
-  await dialog.getByRole("button", { name: "Create scene" }).click();
-  await dialog.getByRole("button", { name: "Review latest" }).click();
-  await expect(dialog.getByText("Scene already saved")).toBeVisible();
-  await expect(dialog.locator(".world-comparison")).toContainText("Forest gate");
-  await expect(name).toHaveValue("Revised gate");
-  await expect(dialog.getByRole("button", { name: "Create scene", exact: true })).toBeDisabled();
-  await dialog.getByRole("button", { name: "Show saved scene" }).click();
-  await expect(
-    page.getByLabel("World map canvas").getByRole("button", { name: "Forest gate" }),
-  ).toBeFocused();
-  expect(await snapshot(page)).toEqual(committed);
-});
+for (const field of ["name", "type"]) {
+  test(`compares a revised ${field} with the scene saved before its response was lost`, async ({
+    page,
+    workspace,
+  }) => {
+    await openWorld(page, workspace);
+    await loseCreateResponse(page);
+    await page.getByRole("button", { name: "New scene" }).click();
+    const dialog = page.getByRole("dialog"),
+      name = dialog.getByLabel("Scene name", { exact: true });
+    const type = dialog.getByLabel("Scene type");
+    await type.selectOption("logo");
+    await name.fill("Forest gate");
+    await dialog.getByRole("button", { name: "Create scene" }).click();
+    await expect(dialog.getByRole("alert")).toBeVisible();
+    const committed = await snapshot(page);
+    if (field === "type") await type.selectOption("platformer");
+    else await name.fill("Revised gate");
+    await dialog.getByRole("button", { name: "Create scene" }).click();
+    await dialog.getByRole("button", { name: "Review latest" }).click();
+    await expect(dialog.getByText("Scene already saved")).toBeVisible();
+    await expect(dialog.locator(".world-comparison")).toContainText("Forest gate");
+    await expect(dialog.locator(".world-comparison")).toContainText("Scene type · Logo");
+    await expect(name).toHaveValue(field === "name" ? "Revised gate" : "Forest gate");
+    await expect(type).toHaveValue(field === "type" ? "platformer" : "logo");
+    await expect(dialog.getByRole("button", { name: "Create scene", exact: true })).toBeDisabled();
+    await dialog.getByRole("button", { name: "Show saved scene" }).click();
+    await expect(
+      page.getByLabel("World map canvas").getByRole("button", { name: "Forest gate" }),
+    ).toBeFocused();
+    expect(await snapshot(page)).toEqual(committed);
+  });
+}

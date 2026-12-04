@@ -16,12 +16,10 @@ import {
   ChevronRight,
   Ellipsis,
   Grid2X2,
-  Move,
-  Pencil,
   Plus,
-  Trash2,
 } from "lucide-react";
 import { artworkImage } from "../artwork-model.js";
+import { sceneTypes } from "../blockout-model.js";
 import { connectionLabel, sceneConnections } from "../connections.js";
 import {
   type EditorRoute,
@@ -36,6 +34,13 @@ import { ConfirmationDialog } from "./confirmation-dialog.js";
 import { ProjectPicker, SwitchProjectDialog } from "./project-picker.js";
 import { EditDialog, type EditTarget } from "./world-edit.js";
 import { placeSceneCard } from "./world-placement.js";
+import {
+  SceneActionItems,
+  SceneContextMenu,
+  sceneMenuTrigger,
+  type SceneAction,
+  type SceneMenuTarget,
+} from "./world-scene-menu.js";
 import { WorldMap } from "./world-map.js";
 import { SceneDesk } from "./scene-desk.js";
 import { readProjectSnapshot, saveWorldEdit } from "./world-service.js";
@@ -126,6 +131,7 @@ export function WorldWorkbench() {
   const [switchingProject, setSwitchingProject] = useState(false);
   const switchButton = useRef<HTMLButtonElement>(null);
   const [savingScene, setSavingScene] = useState(false);
+  const [sceneMenu, setSceneMenu] = useState<SceneMenuTarget>();
   const [keyboardMove, setKeyboardMove] = useState<{ id: string; point: Point }>();
   const [dragPreview, setDragPreview] = useState<{ id: string; point: Point }>();
   const [pendingMove, setPendingMove] = useState<{ id: string; point: Point }>();
@@ -241,6 +247,7 @@ export function WorldWorkbench() {
     action: "push" | "replace",
     index?: number,
   ) {
+    setSceneMenu(undefined);
     const unavailable = route.sceneId !== undefined && !world.documents.has(route.sceneId);
     const next: EditorRoute = unavailable ? { desk: "world" } : route;
     const deskChanged = world.desk !== next.desk;
@@ -333,12 +340,24 @@ export function WorldWorkbench() {
   }
   const scenes = w?.snapshot.project.scenes ?? [];
   const scene = scenes.find((s) => s.id === w?.selected);
-  function select(id: string) {
+  function select(id?: string) {
     if (w) {
       w.selected = id;
       recordRoute({ desk: "world", sceneId: id }, "replace");
       changed();
     }
+  }
+  function showSceneMenu(menu: SceneMenuTarget) {
+    if (busy || dragPreview) return;
+    finishKeyboardMove(false, false);
+    select(menu.id);
+    setSceneMenu(menu);
+  }
+  function runSceneAction(action: SceneAction, id: string, trigger: HTMLButtonElement) {
+    if (busy) return;
+    if (action === "open") open(id);
+    else if (action === "move") beginKeyboardMove(id);
+    else edit({ kind: action, sceneId: id }, trigger);
   }
   function open(id: string) {
     if (w && !busy && !activeStroke.current) {
@@ -546,6 +565,7 @@ export function WorldWorkbench() {
                     type="button"
                     className="world-list-item"
                     key={s.id}
+                    {...sceneMenuTrigger(s.id, showSceneMenu)}
                     aria-pressed={s.id === scene?.id}
                     onClick={() => select(s.id)}
                     onDoubleClick={() => open(s.id)}
@@ -565,6 +585,7 @@ export function WorldWorkbench() {
                   w={w}
                   open={open}
                   select={select}
+                  showSceneMenu={showSceneMenu}
                   revealScene={revealScene?.id}
                   onRevealed={(card) => {
                     if (revealScene?.focusEntrance) {
@@ -698,34 +719,22 @@ export function WorldWorkbench() {
                               <Ellipsis size={16} aria-hidden="true" />
                             </summary>
                             <div className="world-title-menu-items">
-                              <button
-                                type="button"
-                                aria-label="Rename scene"
-                                onClick={() => editCurrent("rename")}
-                              >
-                                <Pencil size={14} aria-hidden="true" /> Rename
-                              </button>
-                              <button
-                                type="button"
-                                onClick={(event) => {
-                                  event.currentTarget.closest("details")?.removeAttribute("open");
-                                  beginKeyboardMove(scene.id);
+                              <SceneActionItems
+                                choose={(action, button) => {
+                                  if (action === "move")
+                                    button.closest("details")?.removeAttribute("open");
+                                  runSceneAction(action, scene.id, button);
                                 }}
-                              >
-                                <Move size={14} aria-hidden="true" /> Move on map
-                              </button>
-                              <button
-                                type="button"
-                                className="world-danger"
-                                onClick={() => editCurrent("delete")}
-                              >
-                                <Trash2 size={14} aria-hidden="true" /> Delete scene
-                              </button>
+                              />
                             </div>
                           </details>
                         </div>
                       </div>
                       <dl className="world-scene-meta">
+                        <div>
+                          <dt>Scene type</dt>
+                          <dd>{sceneTypes[w.documentFor(scene.id).scene.blockout.profile]}</dd>
+                        </div>
                         <div>
                           <dt>Size</dt>
                           <dd>
@@ -954,6 +963,16 @@ export function WorldWorkbench() {
               </aside>
             )}
           </main>
+          {!inScene && sceneMenu && sceneMenu.id === scene?.id && !busy && (
+            <SceneContextMenu
+              target={sceneMenu}
+              close={() => setSceneMenu(undefined)}
+              choose={(action) => {
+                setSceneMenu(undefined);
+                runSceneAction(action, sceneMenu.id, sceneMenu.trigger);
+              }}
+            />
+          )}
           {!inScene && (
             <footer>
               <span role="status">

@@ -97,7 +97,11 @@ test("builds and reopens an Artwork stack from the empty Layers state", async ({
   await expect(keyboardHelp).toHaveCount(0);
   await floor.press("Enter");
   await expect(floor).toHaveAttribute("aria-pressed", "true");
-  await expect(keyboardHelp).toBeVisible();
+  await expect(keyboardHelp).toBeHidden();
+  await expect(canvas).toHaveAccessibleDescription(
+    "Arrow keys select a tile. Enter applies the brush.",
+  );
+  await expect(page.getByText("Unsaved artwork", { exact: true })).toHaveCount(0);
   const bounds = await canvas.boundingBox();
   for (const y of [3, 4, 5, 6]) {
     await stroke(page, 8, y, 14, y);

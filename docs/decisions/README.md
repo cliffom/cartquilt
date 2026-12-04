@@ -304,7 +304,7 @@ The playtest toolbar puts the run status and time on the left and groups Pause, 
 
 ### Keep the current workspace open during a project switch
 
-**Accepted · Interaction.** Switching projects uses an in-place dialog. Selecting a recent project or browsing for a folder selects the destination. The author explicitly confirms the switch, and the editor navigates after the service accepts the destination. Cancel and Escape stop a pending open, including the destination page load. Creation must finish before dismissal becomes available again. Staying in the workspace then leaves the created project in Recents. Unsaved scene edits, unconfirmed actor writes, and detached drafts require resolution before switching.
+**Accepted · Interaction.** Switching projects uses an in-place dialog. The switcher shares the launcher’s Open Project… and New Project… actions. Confirming the native sheet or activating a recent project authorizes the switch. Browser users confirm in the corresponding project form. The editor navigates after the service accepts the destination. Cancel and Escape stop a pending open, including the destination page load. Creation must finish before dismissal becomes available again. Staying in the workspace then leaves the created project in Recents. Unsaved scene edits, unconfirmed actor writes, and detached drafts require resolution before switching.
 
 ### Package the browser editor as one executable
 
@@ -343,3 +343,11 @@ The desktop starter command holds the creation guard from the folder prompt thro
 ### Launch projects in the main window
 
 **Accepted · Interaction · 2026-12-03.** The start screen gives Open Project and New Project equal weight. The native Open sheet accepts a folder or JSON manifest and proceeds directly to World. The native Create sheet takes the project name and save location together, reserves a new directory, and offers another choice if the name is taken. Both sheets return focus on cancellation. Recents opens a project in one action and displays its location for duplicate names. The browser exposes path entry after the creator chooses an action. Switching away from an active project retains its confirmation and draft checks. Getting Started links to Threadvale. [Issue #74](https://github.com/cliffom/cartquilt/issues/74)
+
+### Scene types at creation and in the editor
+
+**Accepted · Interaction and project format · 2026-12-03.** Use the existing blockout profile as the saved scene type. Existing top-down and platformer scenes keep their behavior, and scenes without a blockout default to Top Down 2D. Logo adds a static artwork preview. Changing the type is an undoable blockout edit that preserves scene contents. Creating a destination copies the source’s working type once, so each scene can subsequently change independently.
+
+### Platformer collision overrides
+
+**Accepted · Playtest and authoring · 2026-12-03.** Platformer uses the same per-tile override records as Top Down 2D. Force open allows passage through every face of the tile. Force blocked makes every face solid. Clearing the override restores the painted terrain, including landing only on downward crossings of a one-way platform. The collision overlay previews these rules during a brush stroke and the playtest uses the working blockout. This extends the terrain-only platformer rules from R5. Actor footprints still apply only to Top Down 2D.

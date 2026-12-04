@@ -1,3 +1,4 @@
+import { Plus } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { elementKinds, isKeyOf, type BlockoutElementEdit } from "../blockout-model.js";
 import type { Scene } from "../model.js";
@@ -24,16 +25,28 @@ export function BlockoutElements({
   }, [selected]);
 
   return (
-    <>
-      <strong>Markers and guides</strong>
-      <button ref={add} type="button" disabled={disabled} onClick={() => setSelected("new")}>
-        Add marker or guide
+    <section className="scene-inspector-section scene-elements" aria-label="Markers and guides">
+      <h3>Markers and guides</h3>
+      <button
+        ref={add}
+        aria-haspopup="dialog"
+        type="button"
+        disabled={disabled}
+        onClick={() => setSelected("new")}
+      >
+        <Plus size={14} aria-hidden="true" /> Add marker or guide
       </button>
       {scene.blockout.elements.length > 0 && (
         <ul>
           {scene.blockout.elements.map((element) => (
             <li key={element.id}>
-              <button type="button" disabled={disabled} onClick={() => setSelected(element)}>
+              <button
+                className="world-list-item"
+                type="button"
+                aria-haspopup="dialog"
+                disabled={disabled}
+                onClick={() => setSelected(element)}
+              >
                 {element.label || elementKinds[element.kind].label} ({element.x}, {element.y})
               </button>
             </li>
@@ -51,7 +64,7 @@ export function BlockoutElements({
           }}
         />
       )}
-    </>
+    </section>
   );
 }
 

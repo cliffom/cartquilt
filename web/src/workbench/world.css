@@ -14,7 +14,7 @@
   --editor-active: #344634;
 }
 .real-world .project-name { flex: 1; }
-.project-recents { list-style: none; display: grid; gap: 4px; padding: 0; }
+.project-recents { list-style: none; display: grid; gap: 0; margin: 8px 0 0; padding: 0; }
 .project-recents li { display: flex; gap: 4px; }
 .project-recents li > button:first-child { flex: 1; text-align: left; overflow-wrap: anywhere; }
 .real-world h1, .real-world h2, .real-world h3 { margin: 0; }
@@ -81,11 +81,10 @@
 .launcher-actions button:hover { background: var(--selected); }
 .world-picker section { margin-top: 30px; }
 .world-picker h2 { font-size: 14px; }
-.world-picker .project-recents { margin: 8px 0 0; gap: 0; }
-.world-picker .project-recents li + li { border-top: 1px solid var(--border); }
-.world-picker .project-recents li > button:first-child { display: flex; align-items: center; gap: 10px; padding: 10px 6px; min-width: 0; }
-.world-picker .project-recents svg { color: var(--muted); flex-shrink: 0; }
-.world-picker .project-recents small { display: block; color: var(--muted); }
+.project-recents li + li { border-top: 1px solid var(--border); }
+.project-recents li > button:first-child { display: flex; align-items: center; gap: 10px; padding: 10px 6px; min-width: 0; }
+.project-recents svg { color: var(--muted); flex-shrink: 0; }
+.project-recents small { display: block; color: var(--muted); }
 .world-picker [data-remove-recent] { color: var(--muted); }
 @media (hover: hover) {
   .world-picker li:not(:hover):not(:focus-within) [data-remove-recent] { opacity: 0; }
@@ -292,7 +291,7 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 }
 .world-scene-title h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .world-title-actions { display: flex; flex: none; gap: 4px; }
-.world-title-actions .world-danger { color: #ffb9ad; }
+.world-title-menu-items .world-danger { color: #ffb9ad; }
 .world-connections { border-top: 1px solid var(--editor-edge); margin-top: 6px; }
 .world-inspector .world-connections h3 { margin: 14px 0 10px; }
 .world-connection-group {
@@ -371,6 +370,7 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   border-radius: 5px;
   box-shadow: 0 4px 16px #0007;
 }
+.world-context-menu { position: fixed; inset: auto; margin: 0; color: var(--editor-text); }
 .world-title-menu-items button {
   display: flex;
   width: 100%;
@@ -487,7 +487,7 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 }
 .project-switch-dialog { overflow-wrap: anywhere; }
 .project-switch-dialog .project-switch-actions { margin-top: 16px; }
-.project-switch-dialog #recent-projects-title { font-size: 15px; }
+.project-switch-dialog #recent-projects-title { margin-top: 16px; font-size: 15px; }
 .world-styled-dialog.modal::backdrop { background: #0c121370; }
 @media (min-width: 761px) {
   .world-styled-dialog.modal { inset-block-start: clamp(48px, 7vh, 80px); margin-block: 0 auto; }

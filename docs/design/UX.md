@@ -13,9 +13,11 @@ A compact, restrained creative application with original Cartquilt branding. Pri
 
 Playtest is directly accessible from Scene; it may be modal initially.
 
-With no project open, center the Cartquilt mark, **Open Project…**, and **New Project…** in the main window. Show Recent projects by name once a project has been opened. The desktop buttons open native sheets and return focus to their initiating button on cancellation. On success the workbench takes over the same window. Getting Started links the Threadvale sample.
+On the World map, click empty canvas to clear the scene selection, or press Escape while a scene card has focus. Middle-drag pans the map and keeps the selection. Right-click a scene card or its entry in the Scenes list for Open scene, Rename scene, Move on map, and Delete scene. Shift+F10 opens the same menu from the keyboard.
 
-Switch project opens a cancellable dialog over the current workspace. Choosing a destination keeps the current project open until the author confirms and the service opens the destination. Resolve unsaved edits and detached drafts in the current project before switching.
+With no project open, center the Cartquilt mark, **Open Project…**, and **New Project…** in the main window. Show Recent projects by name once a project has been opened. The desktop buttons open native sheets and return focus to their initiating button on cancellation. New Project… uses the native Save sheet with the project name selected at the top. On success the workbench takes over the same window. Getting Started links the Threadvale sample.
+
+Switch project opens a cancellable dialog over the current workspace. It offers the same Open Project… and New Project… actions as the launcher. Confirming the native sheet or activating a recent project opens the destination in the same window. Cancelling the switch returns to the current workspace. Resolve unsaved edits and detached drafts in the current project before switching.
 
 ## Scene layout
 
@@ -33,6 +35,8 @@ Switch project opens a cancellable dialog over the current workspace. Choosing a
 Separate editing target (tiles, geometry, actors, connections) from visualization (artwork, blockout, collision, guides). Each scene tab remembers its reference choices. Blockout opens with terrain alone. Artwork adds visible artwork layers, and Sprites adds actor placements. Each tab controls its collision overlay independently. Visibility changes never alter gameplay. Geometry brushes cover semantic terrain; collision inspection identifies the source of a blocker and permits explicit overrides. Actor movement uses pixel coordinates with optional grid snapping. Provide predictable selection, brush previews, cancel, sample and undo behavior. One gesture is one transaction. Preserve camera and selection when switching scenes and returning from play.
 
 Suggested shortcuts: V select, B brush, E erase, R rectangle, G fill, I sample, H pan, F fit; standard undo/redo. Avoid intercepting text inputs and leave keyboard equivalents for every essential pointer action.
+
+New scene offers **Logo**, **Platformer**, and **Top Down 2D** below the scene name. Standalone scenes default to Top Down 2D. A destination starts with the source scene’s type, which the creator can override. Change an existing scene’s type in **Scene actions** and save the blockout. Play previews a Logo’s backdrop and visible tile layers.
 
 ## Quality and acceptance
 

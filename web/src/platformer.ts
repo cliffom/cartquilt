@@ -10,7 +10,12 @@ const maxFallSpeed = 4;
 export type PlatformerInput = { horizontal?: "left" | "right"; jump?: boolean };
 
 export function startPlatformer(scene: Scene, entrance?: Entrance) {
-  const collision = resolvePlatformerCollision(scene.width, scene.height, scene.blockout.terrain);
+  const collision = resolvePlatformerCollision(
+    scene.width,
+    scene.height,
+    scene.blockout.terrain,
+    scene.blockout.collisionOverrides,
+  );
   const start = playtestSpawn(scene.blockout, collision.cellAt, entrance);
   const player = { ...start, width: pixelsPerTile, height: pixelsPerTile };
   let verticalSpeed = 0;
