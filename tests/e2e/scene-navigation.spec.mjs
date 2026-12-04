@@ -301,7 +301,11 @@ for (const [width, height] of [
     }
     const spritesBounds = await sprites.boundingBox();
     const firstDivider = await toolbar.locator(".scene-tool-divider").first().boundingBox();
-    expect(firstDivider.x - (spritesBounds.x + spritesBounds.width)).toBeGreaterThanOrEqual(3);
+    const move = toolbar.getByRole("button", { name: "Move", exact: true });
+    const moveBorder = await move.locator("svg").boundingBox();
+    expect(firstDivider.x - (spritesBounds.x + spritesBounds.width)).toBe(
+      moveBorder.x - (firstDivider.x + firstDivider.width),
+    );
     await toolbar.screenshot({ path: testInfo.outputPath("scene-tools.png") });
     const editorBounds = await editor.boundingBox();
     const stageBounds = await stage.boundingBox();
@@ -334,7 +338,6 @@ for (const [width, height] of [
     await page.keyboard.press("Escape");
     await expect(note).toBeHidden();
     await expect(help).toBeFocused();
-    const move = toolbar.getByRole("button", { name: "Move", exact: true });
     await move.click();
     await expect(move).toHaveAttribute("aria-pressed", "true");
     await expect(toolbar.getByText("Select and move", { exact: true })).toHaveCount(0);
@@ -342,13 +345,10 @@ for (const [width, height] of [
     await expect(commands.getByRole("button")).toHaveCount(5);
     const dividerGaps = await toolbar.locator(".scene-tool-divider").evaluateAll((dividers) =>
       dividers.map((divider) => {
-        const previous = divider.previousElementSibling.querySelector("button:last-of-type");
-        const previousIcons = divider.previousElementSibling.querySelectorAll("button svg");
-        const range = document.createRange();
-        range.selectNodeContents(previous);
-        const left = previousIcons.length
-          ? previousIcons[previousIcons.length - 1].getBoundingClientRect()
-          : range.getBoundingClientRect();
+        const previous = Array.from(divider.previousElementSibling.querySelectorAll("button")).at(
+          -1,
+        );
+        const left = (previous.querySelector("svg") ?? previous).getBoundingClientRect();
         const right = divider.nextElementSibling
           .querySelector("button svg")
           .getBoundingClientRect();
@@ -357,7 +357,7 @@ for (const [width, height] of [
       }),
     );
     expect(dividerGaps).toEqual([
-      [12, 9],
+      [9, 9],
       [9, 9],
       [9, 9],
     ]);

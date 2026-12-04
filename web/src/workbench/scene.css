@@ -133,7 +133,6 @@
   min-inline-size: 0;
   border: 0;
   padding: 0;
-  padding-inline-end: 3px;
 }
 .scene-tool-divider {
   flex: 0 0 1px;
@@ -141,8 +140,8 @@
   background: var(--editor-edge);
 }
 .scene-target + .scene-tool-divider {
-  /* The tab's padding already supplies part of the label-to-divider gap. */
-  margin-inline-start: calc(var(--tool-inset) - var(--tab-padding));
+  /* Match the inset of the visible tool border on the other side. */
+  margin-inline-start: var(--tool-inset);
 }
 .scene-desk .scene-target button {
   padding: 0 var(--tab-padding);
