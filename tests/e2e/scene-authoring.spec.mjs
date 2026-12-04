@@ -207,6 +207,66 @@ test("places horizontal and vertical guides and a single-tile marker from their 
   );
 });
 
+test("keeps contiguous fill active when choosing terrain and respects connected cells", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace, ({ scenes: [room] }) => {
+    room.blockout = {
+      profile: "top-down",
+      terrain: [{ kind: "blocked", x: 3, y: 0, width: 1, height: room.height }],
+    };
+  });
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const clickCell = async (x, y) => {
+    const p = await tilePoint(page, x, y);
+    await page.mouse.click(p.x, p.y);
+  };
+  await button("Open scene").click();
+  const canvas = page.getByLabel("Blockout canvas", { exact: true });
+  const save = button("Save blockout");
+  const fill = button("Contiguous fill");
+  await fill.click();
+  await button("Water").click();
+  await expect(fill).toHaveAttribute("aria-pressed", "true");
+  await clickCell(1, 1);
+  await save.click();
+  const saveState = page.getByRole("status", { name: "Scene save state" });
+  await expect(saveState).toHaveText("Saved");
+  const room = (await snapshot(page)).project.scenes[0];
+  const wall = { kind: "blocked", x: 3, y: 0, width: 1, height: room.height };
+  const pool = { kind: "water", x: 0, y: 0, width: 3, height: room.height };
+  expect(room.blockout.terrain).toEqual(expect.arrayContaining([wall, pool]));
+  expect(room.blockout.terrain).toHaveLength(2);
+  await clickCell(2, 2);
+  await expect(save).toBeDisabled();
+  await expect(page.getByText("This area already matches the fill.")).toBeVisible();
+
+  await button("Eraser").click();
+  await button("Select").click();
+  await clickCell(1, 1);
+  await canvas.press("g");
+  await expect(button("Brush")).toHaveAttribute("aria-pressed", "true");
+  await button("Walkable").click();
+  await clickCell(3, 1);
+  await expect(save).toBeDisabled();
+  await expect(
+    page.getByText("Fill inside the selection, or press Escape to clear it."),
+  ).toBeVisible();
+  await clickCell(1, 1);
+  await expect(save).toBeEnabled();
+  await button("Undo").click();
+  await expect(save).toBeDisabled();
+  await canvas.press("Escape");
+  await expect(page.getByRole("status", { name: "Selection" })).toHaveText("Selection -");
+  await clickCell(1, 1);
+  await save.click();
+  await expect(saveState).toHaveText("Saved");
+  expect((await snapshot(page)).project.scenes[0].blockout.terrain).toEqual(
+    expect.arrayContaining([wall, { ...pool, kind: "walkable" }]),
+  );
+});
+
 test("selects one Blockout cell or moves a marquee together in one undo step", async ({
   page,
   workspace,

@@ -76,6 +76,7 @@ export function SceneViewport({
   tileMove,
   shape,
   bound,
+  onSelectArea,
   stamp,
   grid,
   hand,
@@ -111,6 +112,7 @@ export function SceneViewport({
   hand: boolean;
   shape: "freehand" | "rectangle" | "fill" | "selection";
   bound?: TileSelection;
+  onSelectArea: (area?: TileSelection) => void;
   stamp?: {
     pattern: ScenePattern;
     preview: (point: Point) => Scene;
@@ -124,7 +126,6 @@ export function SceneViewport({
     mode: "single" | "marquee" | "rectangle";
     layerId: string;
     selection?: TileSelection;
-    select: (area?: TileSelection) => void;
     preview: (area: TileSelection, destination: Point) => Scene;
     commit: (area: TileSelection, destination: Point) => boolean;
   };
@@ -395,7 +396,7 @@ export function SceneViewport({
   }
   function selectArea(area: TileSelection | undefined) {
     setSelectionAnchor(undefined);
-    tileMove?.select(area);
+    onSelectArea(area);
   }
   function moveArea(area: TileSelection, destination: Point) {
     if (!tileMove?.commit(area, destination)) return false;
@@ -754,10 +755,11 @@ export function SceneViewport({
                 if (gesture.current) {
                   if (gesture.current.pointerType !== "mouse") setPointerCell(undefined);
                   finishStroke("canceled");
-                } else if (tileMove) {
-                  setSelectionAnchor(undefined);
-                  tileMove.select(undefined);
-                }
+                } else if (
+                  tileMove ||
+                  (shape === "fill" && bound && corner === undefined && !stamp)
+                )
+                  selectArea(undefined);
                 return;
               }
               if (gesture.current || pan.current) return;
@@ -797,7 +799,7 @@ export function SceneViewport({
                 if (tileMove.mode === "single") selectArea(paintedCell(rememberedCell));
                 else if (anchor === undefined) {
                   setSelectionAnchor({ layerId: tileMove.layerId, cell: rememberedCell });
-                  tileMove.select(undefined);
+                  onSelectArea(undefined);
                 } else {
                   const box = tileArea(point(anchor), point(rememberedCell));
                   selectArea(tileMove.mode === "marquee" ? paintedSelection(box, terrain) : box);

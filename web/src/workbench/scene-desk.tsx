@@ -223,7 +223,6 @@ export function SceneDesk({
   }
   const [markerId, setMarkerId] = useState<string>();
   const marker = markerId && doc.scene.blockout.elements.find((element) => element.id === markerId);
-  const [erase, setErase] = useState(false);
   const [overrideBrush, setOverrideBrush] = useState<CollisionOverrideBrush>();
   const [references, setReferences] = useState({
     blockout: { blockout: true, artwork: false, actors: false, collision: false },
@@ -289,7 +288,7 @@ export function SceneDesk({
   const canEditOverrides = doc.scene.blockout.profile !== "logo";
   const override = canEditOverrides ? overrideBrush : undefined;
   const [artworkTool, setArtworkTool] = useState<CanvasTool>("paint");
-  const [sampleFeedback, setSampleFeedback] = useState("");
+  const [toolFeedback, setToolFeedback] = useState("");
   const [error, setError] = useState("");
   const [exportError, setExportError] = useState("");
   const [exporting, setExporting] = useState<SceneExportFormat>();
@@ -325,6 +324,7 @@ export function SceneDesk({
     layers.at(-1);
   const editableLayer = layer?.hidden || layer?.locked ? undefined : layer;
   const activeTool = target === "blockout" ? terrainTool : artworkTool;
+  const erase = activeTool === "erase";
   const canvasTools = target === "blockout" ? blockoutTools : artworkTools;
   const selecting = activeTool === "select" || activeTool === "marquee" || activeTool === "move";
   const targetId = target === "blockout" ? terrainTarget : layer?.id;
@@ -449,7 +449,7 @@ export function SceneDesk({
     )
       return;
     setError("");
-    setSampleFeedback(command === "copy" ? "Selection copied." : "");
+    setToolFeedback(command === "copy" ? "Selection copied." : "");
     if (command === "paste") {
       setPasting(true);
       setHand(false);
@@ -492,17 +492,17 @@ export function SceneDesk({
     (trigger ?? playButton.current)?.focus({ preventScroll: true });
   }
 
-  function chooseEditingTool(tool: CanvasTool) {
+  function chooseEditingTool(tool: CanvasTool, nextShape: typeof shape = "freehand") {
     if (inFlight.current || activeStroke.current) return;
     if (tool === "paint") setPattern(undefined);
     setPasting(false);
     setHand(false);
-    setShape("freehand");
+    setShape(nextShape);
     if (target === "blockout") {
       setTerrainTool(tool);
       setOverrideBrush(undefined);
     } else setArtworkTool(tool);
-    setSampleFeedback("");
+    setToolFeedback("");
   }
 
   function sampleTile(point: Point) {
@@ -510,7 +510,7 @@ export function SceneDesk({
     if (target === "blockout") {
       const region = doc.scene.blockout.terrain.find((r) => containsTile(r, point.x, point.y));
       if (!region) {
-        setSampleFeedback("No authored terrain at this cell.");
+        setToolFeedback("No authored terrain at this cell.");
         return;
       }
       chooseTerrain(region.kind);
@@ -521,10 +521,10 @@ export function SceneDesk({
       const id = doc.sampleTile(source.id, point);
       if (!id) continue;
       chooseTile(id);
-      if (source.id !== layer?.id) setSampleFeedback(`Source layer · ${source.name}.`);
+      if (source.id !== layer?.id) setToolFeedback(`Source layer · ${source.name}.`);
       return;
     }
-    setSampleFeedback(
+    setToolFeedback(
       topVisible
         ? "No visible artwork tile at this cell."
         : "There’s no tile on the active layer at this cell.",
@@ -578,7 +578,7 @@ export function SceneDesk({
     if (saving || inFlight.current || activeStroke.current) return;
     workspace.tileLayerSelections.set(sceneId, id);
     if (shape === "selection") setShape("freehand");
-    setSampleFeedback("");
+    setToolFeedback("");
     changed();
   }
 
@@ -618,7 +618,7 @@ export function SceneDesk({
     if (layer) workspace.tileLayerSelections.set(sceneId, layer.id);
     doc.editTileLayer({ op, layerId: id });
     setError("");
-    setSampleFeedback("");
+    setToolFeedback("");
     changed();
     return true;
   }
@@ -628,15 +628,14 @@ export function SceneDesk({
     setImportStatus("");
     setImportOpen(true);
   }
-  function chooseTerrainBrush(eraseTerrain: boolean) {
+  function chooseTerrainBrush(eraseTerrain: boolean, nextShape: typeof shape = "freehand") {
     if (activeStroke.current || inFlight.current) return;
-    setSampleFeedback("");
+    setToolFeedback("");
     setOverrideBrush(undefined);
     setTerrainTool(eraseTerrain ? "erase" : "paint");
     setPasting(false);
-    setShape("freehand");
+    setShape(nextShape);
     setHand(false);
-    setErase(eraseTerrain);
   }
 
   function toggleCollision() {
@@ -644,13 +643,21 @@ export function SceneDesk({
     setReference("collision", !view.collision);
   }
 
-  function commit({ cells, brush }: Stroke) {
+  function commit({ cells, brush }: Stroke, contiguousFill = false) {
     if (inFlight.current) return false;
     try {
+      if (contiguousFill && !cells.size) {
+        setToolFeedback("Fill inside the selection, or press Escape to clear it.");
+        return false;
+      }
+      const before = doc.scene;
       if (brush.target === "blockout") {
         if (brush.override) doc.paintCollisionOverrides(cells, brush.override);
         else doc.paintBlockout(cells, brush.terrain);
       } else doc.paintTiles(brush.layerId, brush.tile, cells);
+      setToolFeedback(
+        contiguousFill && doc.scene === before ? "This area already matches the fill." : "",
+      );
       setError("");
       changed();
       return true;
@@ -887,11 +894,11 @@ export function SceneDesk({
   function chooseTerrain(kind: TerrainKind) {
     if (activeStroke.current || saving) return;
     setTerrain(kind);
-    chooseTerrainBrush(false);
+    chooseTerrainBrush(false, shape);
   }
   function chooseShape(value: typeof shape) {
     if (activeStroke.current || saving) return;
-    setSampleFeedback("");
+    setToolFeedback("");
     if (target === "blockout") {
       setTerrainTool(erase ? "erase" : "paint");
       setOverrideBrush(undefined);
@@ -905,7 +912,7 @@ export function SceneDesk({
     if (activeStroke.current || saving) return;
     setTile(id);
     setPattern(undefined);
-    chooseEditingTool("paint");
+    chooseEditingTool("paint", shape);
   }
   function editBlockoutElement(operation: BlockoutElementEdit) {
     if (inFlight.current || activeStroke.current) return false;
@@ -994,6 +1001,7 @@ export function SceneDesk({
         const key = e.key.toLowerCase();
         if (key === "escape") {
           if (e.defaultPrevented) return;
+          setToolFeedback("");
           if (e.target instanceof HTMLElement && e.target.closest(".cell-actions"))
             cellInfoHost?.focus({ preventScroll: true });
           rememberCell(undefined);
@@ -1200,7 +1208,7 @@ export function SceneDesk({
                   setTarget(id);
                   setPasting(false);
                   setShape("freehand");
-                  setSampleFeedback("");
+                  setToolFeedback("");
                 }
               }}
             >
@@ -1365,6 +1373,12 @@ export function SceneDesk({
           hand={hand}
           shape={shape}
           bound={selectedArea}
+          onSelectArea={(area) => {
+            if (!targetId || target === "sprites") return;
+            if (area) workspace.tileAreaSelections.set(sceneId, { layerId: targetId, area });
+            else workspace.tileAreaSelections.delete(sceneId);
+            changed();
+          }}
           cancelStamp={() => {
             setPattern(undefined);
             setPasting(false);
@@ -1405,7 +1419,7 @@ export function SceneDesk({
           target={target}
           disabled={saving}
           hasKeyboardHelp={!!keyboardHelp}
-          commit={commit}
+          commit={(stroke) => commit(stroke, shape === "fill")}
           onStrokeStateChange={strokeStateChanged}
           placeSprite={target === "sprites" ? selectSpritePosition : undefined}
           sampleTile={sampling ? sampleTile : undefined}
@@ -1420,11 +1434,6 @@ export function SceneDesk({
                         : "rectangle",
                   layerId: moving,
                   selection: selectedArea,
-                  select: (area) => {
-                    if (area) workspace.tileAreaSelections.set(sceneId, { layerId: moving, area });
-                    else workspace.tileAreaSelections.delete(sceneId);
-                    changed();
-                  },
                   preview: (area, destination) => doc.previewAreaMove(moving, area, destination),
                   commit: (area, destination) => moveArtwork(moving, area, destination),
                 }
@@ -1603,7 +1612,7 @@ export function SceneDesk({
         )}
         {target !== "sprites" && (
           <div aria-live="polite">
-            {sampleFeedback && <span className="scene-feedback">{sampleFeedback}</span>}
+            {toolFeedback && <span className="scene-feedback">{toolFeedback}</span>}
           </div>
         )}
         <div className="scene-feedback">
