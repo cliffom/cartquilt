@@ -22,7 +22,7 @@
 .scene-width-header h2 { min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .scene-width-gate p { max-width: 40ch; margin: 32px auto; padding: 0 16px; line-height: 1.5; }
 .scene-workspace .modal { max-height: calc(100dvh - clamp(48px, 7vh, 80px) - 12px); overflow-y: auto; }
-.scene-desk :is(button, select, summary):focus-visible { outline: 2px solid var(--editor-leaf); outline-offset: 2px; }
+:where(html:not([data-pointer-input])) .scene-desk :is(button, select, summary):focus-visible { outline: 2px solid var(--editor-leaf); outline-offset: 2px; }
 .scene-desk button[aria-pressed="true"] {
   background: var(--editor-active);
   border-color: #657e56;
@@ -156,7 +156,7 @@
   border-block-end-color: var(--editor-leaf);
   color: var(--editor-leaf);
 }
-.scene-desk .scene-target button:focus-visible { outline-offset: -3px; }
+:where(html:not([data-pointer-input])) .scene-desk .scene-target button:focus-visible { outline-offset: -3px; }
 
 .scene-editor {
   min-width: 0;
@@ -211,7 +211,7 @@
   margin: auto;
   box-shadow: 0 0 0 1px #718480, 0 14px 40px #0006;
 }
-.scene-desk .blockout-plane canvas:focus-visible { outline: 2px solid var(--editor-leaf); outline-offset: -2px; }
+:where(html:not([data-pointer-input])) .scene-desk .blockout-plane canvas:focus-visible { outline: 2px solid var(--editor-leaf); outline-offset: -2px; }
 
 .scene-viewbar { position: relative; border-top: 1px solid var(--editor-edge); }
 .scene-view-controls { display: flex; align-items: center; gap: 6px; flex: none; }
@@ -317,7 +317,7 @@
   box-shadow: 0 4px 12px #0005;
 }
 .scene-override-menu button { padding: 6px; border: 0; }
-.scene-override-menu button:focus-visible { outline-offset: -2px; }
+:where(html:not([data-pointer-input])) .scene-override-menu button:focus-visible { outline-offset: -2px; }
 .scene-override-menu button[aria-checked="true"] { color: var(--editor-leaf); }
 .override-tile { flex: none; width: 13px; height: 13px; border: 1.5px solid currentColor; border-radius: 2px; }
 .override-tile[data-brush="blocked"] { background: currentColor; }
@@ -342,8 +342,8 @@
 }
 .scene-paint-tools button:hover svg { background: var(--editor-panel); }
 .scene-paint-tools button[aria-pressed="true"] svg { background: var(--editor-active); border-color: #657e56; }
-.scene-desk .scene-paint-tools button:focus-visible { outline: none; }
-.scene-paint-tools button:focus-visible svg { outline: 2px solid var(--editor-leaf); outline-offset: 2px; }
+:where(html:not([data-pointer-input])) .scene-desk .scene-paint-tools button:focus-visible { outline: none; }
+:where(html:not([data-pointer-input])) .scene-paint-tools button:focus-visible svg { outline: 2px solid var(--editor-leaf); outline-offset: 2px; }
 .scene-paint-tools .control-tooltip { inset-inline: 0 auto; }
 .scene-selection-actions .control-tooltip { inset-inline: auto 0; }
 .scene-paint-tools button[aria-disabled="true"] { opacity: .4; cursor: not-allowed; }
@@ -600,7 +600,7 @@
   background: var(--editor-ink);
   box-shadow: 0 0 0 1px var(--editor-edge);
 }
-.scene-playtest-viewport:focus-visible { outline: 2px solid var(--editor-leaf); outline-offset: 2px; }
+:where(html:not([data-pointer-input])) .scene-playtest-viewport:focus-visible { outline: 2px solid var(--editor-leaf); outline-offset: 2px; }
 .scene-playtest-room {
   position: absolute;
   width: calc(var(--room-width) * var(--play-pixel));
@@ -672,7 +672,7 @@
   background: var(--editor-panel);
   box-shadow: 0 4px 16px #0005;
 }
-.scene-playtest-help:focus-visible { outline: 2px solid var(--editor-leaf); outline-offset: 2px; }
+:where(html:not([data-pointer-input])) .scene-playtest-help:focus-visible { outline: 2px solid var(--editor-leaf); outline-offset: 2px; }
 .scene-playtest-help dl {
   display: grid;
   grid-template-columns: 116px minmax(0, 1fr);
@@ -722,7 +722,7 @@
 .scene-playtest-directions button[data-gameplay-input="left"] { grid-area: left; border-radius: 8px 0 0 8px; }
 .scene-playtest-directions button[data-gameplay-input="down"] { grid-area: down; border-radius: 0 0 8px 8px; }
 .scene-playtest-directions button[data-gameplay-input="right"] { grid-area: right; border-radius: 0 8px 8px 0; }
-.scene-playtest-directions button:focus-visible { z-index: 1; }
+:where(html:not([data-pointer-input])) .scene-playtest-directions button:focus-visible { z-index: 1; }
 .scene-playtest-face { grid-area: face; display: flex; align-items: center; gap: 10px; }
 .scene-playtest-face button {
   width: 60px;
@@ -807,7 +807,7 @@
   background: var(--editor-panel);
 }
 .scene-desk .scene-gbc-handle:hover { background: transparent; }
-.scene-desk .scene-gbc-handle:focus-visible { outline-offset: -2px; }
+:where(html:not([data-pointer-input])) .scene-desk .scene-gbc-handle:focus-visible { outline-offset: -2px; }
 .scene-gbc-edge { display: none; position: absolute; }
 @media (hover: hover) and (pointer: fine) {
   .scene-gbc-edge { display: block; pointer-events: auto; cursor: grab; }
@@ -919,7 +919,7 @@
   border-start-start-radius: 0;
   border-end-start-radius: 0;
 }
-.scene-gbc-buttons button:focus-visible { outline-offset: -3px; }
+:where(html:not([data-pointer-input])) .scene-gbc-buttons button:focus-visible { outline-offset: -3px; }
 .scene-gbc-trigger[aria-expanded="true"] {
   background: var(--editor-active);
   color: var(--editor-leaf);
@@ -963,4 +963,4 @@
   min-height: 30px; padding: 4px 8px; border: 1px solid var(--editor-edge); border-radius: 4px;
   background: var(--editor-ink); color: var(--editor-text); font: inherit;
 }
-.scene-inspector input[type=search]:focus-visible { outline: 2px solid var(--editor-leaf); outline-offset: 2px; }
+:where(html:not([data-pointer-input])) .scene-inspector input[type=search]:focus-visible { outline: 2px solid var(--editor-leaf); outline-offset: 2px; }

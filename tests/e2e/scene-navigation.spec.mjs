@@ -11,6 +11,11 @@ import {
   switchScene,
 } from "./helpers/scene-controls.mjs";
 
+// Option+Tab includes buttons in macOS WebKit’s default keyboard navigation.
+function tabThroughControls(browserName) {
+  return browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+}
+
 test("restores shareable project, scene, and tab URLs with the Go service", async ({
   page,
   browser,
@@ -23,7 +28,15 @@ test("restores shareable project, scene, and tab URLs with the Go service", asyn
   await page.getByRole("button", { name: "New scene", exact: true }).click();
   const create = page.getByRole("dialog", { name: "New scene", exact: true });
   await expect(create.getByRole("combobox", { name: "Scene type" })).toHaveValue("top-down");
-  await create.getByLabel("Scene name").fill("Pump House");
+  const sceneName = create.getByLabel("Scene name");
+  await sceneName.click();
+  await sceneName.fill("");
+  await sceneName.pressSequentially("Pump House");
+  await expect(sceneName).toHaveCSS("outline-style", "none");
+  await sceneName.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(sceneName).toBeFocused();
+  await expect(sceneName).toHaveCSS("outline-style", "solid");
   await save(create, "Create scene");
   const pump = (await snapshot(page)).project.scenes.find(({ name }) => name === "Pump House");
   const map = page.getByLabel("World map canvas");
@@ -44,11 +57,14 @@ test("restores shareable project, scene, and tab URLs with the Go service", asyn
   expect(await page.evaluate(() => history.length)).toBe(historyLength);
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
   await expect(page).toHaveURL(editorURL(sluice.id, "#blockout"));
+  await expect(title(sluice.name)).toBeFocused();
+  await expect(title(sluice.name)).toHaveCSS("outline-style", "none");
   await expect(tab("Blockout")).toHaveAttribute("aria-pressed", "true");
   await tab("Artwork").click();
   await expect(page).toHaveURL(editorURL(sluice.id, "#artwork"));
   await switchScene(page, pump.name);
-  await expect(title(pump.name)).toBeVisible();
+  await expect(title(pump.name)).toBeFocused();
+  await expect(title(pump.name)).toHaveCSS("outline-style", "none");
   const pumpURL = page.url();
 
   await page.evaluate(() => history.back());
@@ -274,8 +290,7 @@ for (const [width, height] of [
     const toolbarBounds = await toolbar.boundingBox();
     const eraser = toolbar.getByRole("button", { name: "Eraser", exact: true });
     const freehand = toolbar.getByRole("button", { name: "Freehand", exact: true });
-    // Option+Tab includes buttons in macOS WebKit’s default keyboard navigation.
-    const tabKey = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+    const tabKey = tabThroughControls(browserName);
     await eraser.press(tabKey);
     await expect(freehand).toBeFocused();
     const eraserBounds = await eraser.boundingBox();
@@ -544,6 +559,7 @@ for (const [width, height] of [
 test("keeps the compact Open scene action reachable beside a long title at 390 px", async ({
   page,
   workspace,
+  browserName,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const title = `Sluice Walk ${"WestChannel".repeat(20)}`;
@@ -560,7 +576,7 @@ test("keeps the compact Open scene action reachable beside a long title at 390 p
   const open = inspector.getByRole("button", { name: "Open scene", exact: true });
   const menu = inspector.getByLabel("Scene actions", { exact: true });
   await menu.focus();
-  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press(`Shift+${tabThroughControls(browserName)}`);
   await expect(open).toBeFocused();
   await expect(open).toHaveCSS("outline-style", "solid");
   await expect(open).toBeInViewport();
@@ -584,9 +600,11 @@ test("keeps the compact Open scene action reachable beside a long title at 390 p
     groupBounds.x + groupBounds.width - addBounds.x - addBounds.width,
   );
   await open.press("Enter");
-  await expect(
-    page.locator(".scene-width-gate").getByRole("heading", { name: title, exact: true }),
-  ).toBeFocused();
+  const sceneHeading = page
+    .locator(".scene-width-gate")
+    .getByRole("heading", { name: title, exact: true });
+  await expect(sceneHeading).toBeFocused();
+  await expect(sceneHeading).toHaveCSS("outline-style", "solid");
   await expect(page.getByText(sceneWidthMessage, { exact: true })).toBeVisible();
   await expect(page.getByRole("group", { name: "Editing target" })).toHaveCount(0);
   await page.getByRole("button", { name: "World map", exact: true }).click();
@@ -686,6 +704,7 @@ test("preserves the scene draft and camera across the 1024 px breakpoint", async
 test("switches rooms and opens scene actions from the shared Scene header", async ({
   page,
   workspace,
+  browserName,
 }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openWorld(page, workspace, undefined, "lockkeepers-crossing");
@@ -724,7 +743,7 @@ test("switches rooms and opens scene actions from the shared Scene header", asyn
     await expect(current).toHaveAttribute("aria-current", "true");
     await expect(current.locator("svg")).toBeVisible();
     await expect(pump).toBeVisible();
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(tabThroughControls(browserName));
     await expect(current).toBeFocused();
     await current.press("Escape");
     await expect(picker).toBeFocused();
@@ -734,7 +753,7 @@ test("switches rooms and opens scene actions from the shared Scene header", asyn
     await expect(rename).toBeVisible();
     await expect(profile).toHaveValue("top-down");
     await rename.focus();
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(tabThroughControls(browserName));
     await expect(profile).toBeFocused();
     await expect(profile.locator("option")).toHaveText(["Logo", "Platformer", "Top Down 2D"]);
     await expect(
@@ -770,6 +789,7 @@ test("switches rooms and opens scene actions from the shared Scene header", asyn
   await pump.press("Enter");
   const heading = header.getByRole("heading", { name: "Pump House", exact: true });
   await expect(heading).toBeFocused();
+  await expect(heading).toHaveCSS("outline-style", "solid");
   await page.setViewportSize({ width: 1024, height: 768 });
   await actions.press("Enter");
   const bounds = await header.locator(".scene-header-actions").boundingBox();

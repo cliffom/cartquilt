@@ -35,6 +35,7 @@ import { useWorkbench, type Tool, type Layer, type Workspace } from "./store.js"
 import { materials, type PreviewScene, type Material } from "./fixture.js";
 import { Viewport } from "./viewport.js";
 import { drawScene, tile } from "./renderer.js";
+import "./focus-input.js";
 import "./workbench.css";
 const spriteUrl = "/starter/courier.png";
 const toolIcons = {
