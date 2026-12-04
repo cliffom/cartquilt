@@ -11,7 +11,7 @@ export enum ExportOutcome {
     ExportCancelled = "cancelled",
 };
 
-export interface StarterDestination {
+export interface ProjectDestination {
     "url": string;
     "name": string;
     "path": string;

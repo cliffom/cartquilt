@@ -497,13 +497,13 @@ export function WorldWorkbench() {
     : "";
   return (
     <div className={`workbench real-world${workspaceClass}`} ref={workbench}>
-      <header className="app-header">
-        <div className="brand">
-          <img src="/cartquilt-32.png" alt="" />
-          cartquilt<span>WORKBENCH</span>
-        </div>
-        <strong className="project-name">{w?.snapshot.project.name}</strong>
-        {w && (
+      {w && (
+        <header className="app-header">
+          <div className="brand">
+            <img src="/cartquilt-32.png" alt="" />
+            cartquilt<span>WORKBENCH</span>
+          </div>
+          <strong className="project-name">{w.snapshot.project.name}</strong>
           <button
             className="project-switch"
             type="button"
@@ -516,8 +516,8 @@ export function WorldWorkbench() {
           >
             Switch project
           </button>
-        )}
-      </header>
+        </header>
+      )}
       {loading ? (
         <p role="status">Opening workspace…</p>
       ) : !w ? (

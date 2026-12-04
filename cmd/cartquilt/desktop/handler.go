@@ -13,9 +13,11 @@ import (
 var draftFilename = regexp.MustCompile(`^[a-z][a-z0-9-]*-(blockout|scene)-draft\.json$`)
 
 type desktopDialogs struct {
-	panel  sync.Mutex
-	folder func() (string, error)
-	save   func(filename string) (string, error)
+	panel       sync.Mutex
+	folder      func() (string, error)
+	openProject func() (string, error)
+	newProject  func(previousPath, message string) (string, error)
+	save        func(filename string) (string, error)
 }
 
 func desktopHandler(editor http.Handler, dialogs *desktopDialogs, guard *leaveGuard) http.Handler {

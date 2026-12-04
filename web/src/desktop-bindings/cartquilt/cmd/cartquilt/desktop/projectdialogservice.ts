@@ -9,10 +9,14 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "/wails
 // @ts-ignore: Unused imports
 import * as $models from "./models.js";
 
-export function CreateStarter(): $CancellablePromise<$models.StarterDestination | null> {
-    return $Call.ByID(1211586907);
+export function NewProject(): $CancellablePromise<$models.ProjectDestination | null> {
+    return $Call.ByID(3979966691);
 }
 
 export function PickFolder(): $CancellablePromise<string> {
     return $Call.ByID(3462978869);
+}
+
+export function PickProject(): $CancellablePromise<string> {
+    return $Call.ByID(820535910);
 }

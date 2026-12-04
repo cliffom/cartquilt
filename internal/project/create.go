@@ -25,6 +25,15 @@ type Saved struct {
 }
 
 func Create(input CreateInput) (Saved, error) {
+	return create(input, true)
+}
+
+// CreateNewFolder reserves the destination chosen in the desktop New Project sheet.
+func CreateNewFolder(path string) (Saved, error) {
+	return create(CreateInput{Name: filepath.Base(path), Path: path}, false)
+}
+
+func create(input CreateInput, allowExistingFolder bool) (Saved, error) {
 	name := strings.TrimSpace(input.Name)
 	if name == "" {
 		return Saved{}, fmt.Errorf("%w: enter a project name", ErrInvalidInput)
@@ -37,6 +46,9 @@ func Create(input CreateInput) (Saved, error) {
 	err := os.Mkdir(dir, privateFolderMode)
 	createdDir := err == nil
 	if errors.Is(err, os.ErrExist) {
+		if !allowExistingFolder {
+			return Saved{}, fmt.Errorf("%w: %s is already in use. Choose a different name or location", ErrExists, filepath.Base(dir))
+		}
 		if err := checkExistingProjectFolder(dir); err != nil {
 			return Saved{}, err
 		}

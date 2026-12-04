@@ -339,3 +339,7 @@ The desktop starter command holds the creation guard from the folder prompt thro
 ### Identify final macOS builds by their release tag
 
 **Proposed for v0.1.0 · Distribution · 2026-12-03.** Final tags use the version and build number committed in the desktop plist. For v0.1.0 the build is 5, following preview build 4. Preview tags continue to supply their own build number. The app records the exact tag so signing can distinguish a final from a preview even when their numeric bundle versions coincide. Both use the same Developer ID and notarization checks. [Release procedure](../macos-preview.md)
+
+### Launch projects in the main window
+
+**Accepted · Interaction · 2026-12-03.** The start screen gives Open Project and New Project equal weight. The native Open sheet accepts a folder or JSON manifest and proceeds directly to World. The native Create sheet takes the project name and save location together, reserves a new directory, and offers another choice if the name is taken. Both sheets return focus on cancellation. Recents opens a project in one action and displays its location for duplicate names. The browser exposes path entry after the creator chooses an action. Switching away from an active project retains its confirmation and draft checks. Getting Started links to Threadvale. [Issue #74](https://github.com/cliffom/cartquilt/issues/74)
