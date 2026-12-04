@@ -330,7 +330,9 @@ test("paints a Pump House wall from the named Blockout palette", async ({
   const exitPoint = await tilePoint(page, 16, 7);
   const overridePoint = await tilePoint(page, 12, 7);
   await chooseCollisionBrush(page, "Force open");
-  await expect(action).toHaveText("Force open");
+  await expect(action).toHaveCount(0);
+  await expect(override).toHaveText("Force open");
+  await expect(canvas).toHaveAccessibleDescription(/Enter applies Force open/);
   await page.mouse.click(overridePoint.x, overridePoint.y);
   const overrideResult = page
     .getByRole("region", { name: "Cell info" })

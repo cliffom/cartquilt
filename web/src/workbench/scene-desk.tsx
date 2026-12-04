@@ -858,12 +858,8 @@ export function SceneDesk({
     if (hand) return "";
     if (activePattern)
       return `${pasting ? "Paste" : "Pattern"} · ${activePattern.width} × ${activePattern.height}`;
-    if (sampling) {
-      if (target === "blockout") return "";
-      return topVisible ? "Sample top visible tile" : "Sample active layer";
-    }
-    if (moving) return "";
-    if (target === "blockout") return override ? overrideLabels[override] : "";
+    if (target === "blockout" || moving) return "";
+    if (sampling) return topVisible ? "Sample top visible tile" : "Sample active layer";
     if (target === "sprites") return sprite && `Preview · ${sprite.name}`;
     if (!layer) return "";
     if (!editableLayer) return layer.locked ? "Layer locked" : "Layer hidden";
