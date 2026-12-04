@@ -10,7 +10,7 @@ import {
   playtestPositionsAcrossFrames,
 } from "./helpers/playtest.mjs";
 import { snapshot } from "./helpers/project.mjs";
-import { sceneCommands, switchScene } from "./helpers/scene-controls.mjs";
+import { chooseCollisionBrush, sceneCommands, switchScene } from "./helpers/scene-controls.mjs";
 import { projectSprite } from "./helpers/sprites.mjs";
 
 test("plays an unsaved Sluice Walk wall, returns to the same editing context, and undoes it", async ({
@@ -101,7 +101,8 @@ test("plays an unsaved Sluice Walk wall, returns to the same editing context, an
   await stroke(page, 4, 7, 4, 9);
   await page.mouse.up();
   await inspect(4, 8);
-  await expect(collision).toContainText("Tile 4, 8 · Blocked · Terrain");
+  await expect(page.locator(".scene-cell-info .scene-coordinates")).toHaveText("Tile 4, 8");
+  await expect(collision).toHaveText("Blocked");
   await expect(undo).toBeEnabled();
 
   await play.press("Enter");
@@ -140,16 +141,20 @@ test("plays an unsaved Sluice Walk wall, returns to the same editing context, an
   await expect(undo).toBeDisabled();
   for (const y of [7, 8, 9]) {
     await inspect(4, y);
-    await expect(collision).toContainText(`Tile 4, ${y} · Open`);
+    await expect(page.locator(".scene-cell-info .scene-coordinates")).toHaveText(`Tile 4, ${y}`);
+    await expect(collision).toHaveText("Open");
   }
 
   await sceneCommands(page).getByRole("button", { name: "Redo", exact: true }).click();
-  await page.getByLabel("Brush action", { exact: true }).selectOption({ label: "Force open" });
+  await chooseCollisionBrush(page, "Force open");
   const point = await inspect(4, 8);
   await page.mouse.click(point.x, point.y);
-  await expect(collision).toContainText("Open · Override · Force open Underlying · Terrain");
+  await expect(
+    page.getByRole("region", { name: "Cell info" }).getByText("Force open", { exact: true }),
+  ).toBeVisible();
   await inspect(5, 8);
-  await expect(collision).toContainText("Blocked Actor · Crate");
+  await expect(collision).toHaveText("Blocked");
+  await expect(collision).toHaveAttribute("title", /Actor · Crate$/);
 
   await page.getByRole("button", { name: "Artwork", exact: true }).click();
   await artworkTile(page, "rug").click();
@@ -513,7 +518,7 @@ test("follows a chained playtest route using the final room's unsaved collision 
     .getByRole("button", { name: "Spillway", exact: true })
     .click();
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
-  await page.getByLabel("Brush action", { exact: true }).selectOption({ label: "Force open" });
+  await chooseCollisionBrush(page, "Force open");
   const entrance = await tilePoint(page, 2, 3, 16);
   await page.mouse.click(entrance.x, entrance.y);
   const saveBlockout = sceneCommands(page).getByRole("button", { name: "Save blockout" });

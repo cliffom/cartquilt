@@ -24,7 +24,7 @@ import {
   elementKinds,
   isKeyOf,
   maxBlockoutEntries,
-  movementProfiles,
+  sceneTypes,
   terrainKinds,
   type Blockout,
   type BlockoutElementEdit,
@@ -157,7 +157,7 @@ function decodeBlockout(value: unknown, width: number, height: number): Blockout
   if (value === undefined) return { profile: defaultMovementProfile, terrain: [], elements: [] };
   const layer = record(value);
   const profile = layer.profile;
-  if (!isKeyOf(movementProfiles, profile)) throw Error("Invalid blockout movement profile");
+  if (!isKeyOf(sceneTypes, profile)) throw Error("Invalid scene type");
   const area = (entry: Record<string, unknown>) => {
     const x = integer(entry.x, 0, width - 1);
     const y = integer(entry.y, 0, height - 1);
@@ -1185,7 +1185,8 @@ export class Workspace {
     this.documents = documents;
     this.positions = positions;
     this.saved = next;
-    if (!this.selected || !documents.has(this.selected)) {
+    if (!this.selected) return;
+    if (!documents.has(this.selected)) {
       this.selected = next.project.scenes[0]?.id;
       this.desk = "world";
     } else if (this.desk === "scene" && !this.retainedSceneCameras.has(this.selected)) {

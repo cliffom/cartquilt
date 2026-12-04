@@ -1,3 +1,6 @@
+import { createPortal } from "react-dom";
+import { CellContents } from "./cell-info.js";
+import { Eye, EyeOff } from "lucide-react";
 import {
   useEffect,
   useEffectEvent,
@@ -16,6 +19,7 @@ import type { SceneMode } from "../editor-route.js";
 import type { GbcSpriteEstimate } from "../gbc-diagnostics.js";
 import { containsTile, tileArea, traceTiles, type TileArea } from "../grid-geometry.js";
 import type { Point, Scene, SceneCamera } from "../model.js";
+import { isLandingOnly } from "../terrain-collision.js";
 import { resolvePlatformerCollision } from "../platformer-collision.js";
 import { pixelsPerTile } from "../project-constants.js";
 import { resolveTopDownCollision } from "../top-down-collision.js";
@@ -66,6 +70,7 @@ export function SceneViewport({
   changeGbcOrigin,
   toggleCollision,
   viewMenu,
+  cellInfoHost,
 }: {
   scene: Scene;
   artwork: Scene;
@@ -96,6 +101,7 @@ export function SceneViewport({
   changeGbcOrigin: (origin: Point) => void;
   toggleCollision: () => void;
   viewMenu: ReactNode;
+  cellInfoHost: HTMLElement | null;
 }) {
   const scroll = useRef<HTMLDivElement>(null);
   const plane = useRef<HTMLDivElement>(null);
@@ -125,13 +131,16 @@ export function SceneViewport({
   const elements = scene.blockout.elements;
   const { terrain, profile, collisionOverrides } = scene.blockout;
   const { width: columns, height: rows, actors } = scene;
-  const { actors: showActors, artwork: showArtwork, collision: collisionEnabled } = visibility;
+  const { actors: showActors, artwork: showArtwork } = visibility;
+  const collisionEnabled = profile !== "logo" && visibility.collision;
+  const CollisionVisibilityIcon = collisionEnabled ? Eye : EyeOff;
+  const inspectCollision = profile !== "logo";
   const draftCollision = useMemo(() => {
-    if (!collisionEnabled) return;
+    if (!inspectCollision) return;
     return profile === "platformer"
-      ? resolvePlatformerCollision(columns, rows, terrain).cellAt
+      ? resolvePlatformerCollision(columns, rows, terrain, collisionOverrides).cellAt
       : resolveTopDownCollision(columns, rows, terrain, actors, collisionOverrides);
-  }, [collisionEnabled, profile, columns, rows, terrain, actors, collisionOverrides]);
+  }, [inspectCollision, profile, columns, rows, terrain, actors, collisionOverrides]);
   const collisionAt =
     draftCollision &&
     ((x: number, y: number) => {
@@ -379,27 +388,31 @@ export function SceneViewport({
   }
   const keyboardOrigin = rememberedCell ?? (placeSprite ? pointerCell : undefined) ?? 0;
   const cursorCell = keyboardTarget ? rememberedCell : pointerCell;
-  const inspected = cursorCell === undefined ? undefined : point(cursorCell);
-  const spriteFits = selectedSprite && inspected && fitsScene(selectedSprite, inspected, scene);
-  const spriteBlocked = !!(selectedSprite && inspected && !spriteFits);
+  const infoCell = cursorCell ?? rememberedCell;
+  const inspected = infoCell === undefined ? undefined : point(infoCell);
+  const cursorPoint = cursorCell === undefined ? undefined : point(cursorCell);
+  const spriteFits = selectedSprite && cursorPoint && fitsScene(selectedSprite, cursorPoint, scene);
+  const spriteBlocked = !!(selectedSprite && cursorPoint && !spriteFits);
   const spriteCandidate =
-    spriteFits && (spritePreview?.point.x !== inspected.x || spritePreview.point.y !== inspected.y)
-      ? { asset: selectedSprite, point: inspected }
+    spriteFits &&
+    (spritePreview?.point.x !== cursorPoint.x || spritePreview.point.y !== cursorPoint.y)
+      ? { asset: selectedSprite, point: cursorPoint }
       : undefined;
   const spriteAnchor = keyboardTarget
     ? undefined
-    : inspected
+    : cursorPoint
       ? spriteFits
-        ? inspected
+        ? cursorPoint
         : undefined
       : spritePreview?.point;
-  const exit = inspected
-    ? exits.find((link) => containsTile(link.exit, inspected.x, inspected.y))
-    : undefined;
-  const exitDetail = exit ? `${exit.exit.name} → ${exit.target.name} · ${exit.entrance.name}` : "";
-  const coordinates = inspected
-    ? `Tile ${inspected.x}, ${inspected.y}${spriteBlocked ? " · Sprite won’t fit" : ""}`
+  const exitDetail = inspected
+    ? exits
+        .filter((link) => containsTile(link.exit, inspected.x, inspected.y))
+        .map((link) => `${link.exit.name} → ${link.target.name} · ${link.entrance.name}`)
+        .join(", ")
     : "";
+  const tilePosition = inspected ? `${inspected.x}, ${inspected.y}` : "";
+  const coordinates = inspected ? `Tile ${tilePosition}` : "";
   const blocker = inspected && collisionAt?.(inspected.x, inspected.y);
   const sources = [
     blocker?.terrain && `Terrain · ${terrainKinds[blocker.terrain]}`,
@@ -408,7 +421,7 @@ export function SceneViewport({
   const underlying = `Underlying · ${sources.join(" · ") || "Open"}`;
   const effective = blocker?.override
     ? `${blocker.blocked ? "Blocked" : "Open"} · Override · ${collisionOverrideKinds[blocker.override]}`
-    : blocker?.terrain === "one-way"
+    : isLandingOnly(blocker)
       ? "Landing only · Terrain · One-way platform"
       : blocker?.terrain
         ? `Blocked · Terrain · ${terrainKinds[blocker.terrain]}`
@@ -421,6 +434,34 @@ export function SceneViewport({
     : blocker?.actor
       ? `Actor · ${blocker.actor.name}`
       : "";
+  const collisionTitle = [collisionDetail, explanation].filter(Boolean).join(" ");
+  const active = gesture.current;
+  const previewBrush =
+    active?.kind === "stroke" && infoCell !== undefined && active.cells.has(infoCell)
+      ? active.brush
+      : undefined;
+  const readout = (
+    <div className="cell-readout">
+      <span className="scene-coordinates">
+        {inspected && (
+          <>
+            <span>Tile</span> <span>{tilePosition}</span>
+          </>
+        )}
+      </span>
+      {spriteBlocked && <span>Sprite won’t fit</span>}
+      {collisionEnabled && (
+        <small id="collision-inspect-help">Hover or use arrow keys to inspect.</small>
+      )}
+      <output
+        aria-label="Exit area"
+        className="scene-exit-inspection"
+        title={exitDetail || undefined}
+      >
+        {exitDetail}
+      </output>
+    </div>
+  );
   return (
     <>
       <div
@@ -700,57 +741,55 @@ export function SceneViewport({
             zoomIn={zoom < 8 ? () => changeZoom(zoom + 1) : undefined}
             fit={() => changeZoom(0)}
           />
-          <button
-            type="button"
-            aria-pressed={collisionEnabled}
-            className="scene-overlay-toggle"
-            title="Inspect scene collision"
-            onClick={toggleCollision}
-          >
-            Collision overlay <span aria-hidden="true">{collisionEnabled ? "On" : "Off"}</span>
-          </button>
+          {profile !== "logo" && (
+            <button
+              type="button"
+              aria-pressed={collisionEnabled}
+              className="scene-overlay-toggle"
+              title="Inspect scene collision"
+              onClick={toggleCollision}
+            >
+              <CollisionVisibilityIcon size={15} aria-hidden="true" />
+              Collision overlay
+            </button>
+          )}
           {gbcControl}
           {viewMenu}
         </div>
-        <div className="scene-inspection">
-          {collisionEnabled ? (
-            <>
-              <output
-                aria-label="Cell collision"
-                title={[collisionDetail, explanation].filter(Boolean).join("\n") || undefined}
-              >
-                {collisionDetail}
-                {blocker?.override ? (
-                  <span className="collision-source" title={underlying}>
-                    {" "}
-                    {underlying}
-                  </span>
-                ) : (
-                  blocker?.actor && (
-                    <span
-                      className="collision-source"
-                      title={`${blocker.actor.name} (${blocker.actor.id})`}
-                    >
-                      {" "}
-                      Actor · {blocker.actor.name}
-                    </span>
-                  )
-                )}
-              </output>
-              <small id="collision-inspect-help">Hover or use arrow keys to inspect.</small>
-            </>
-          ) : (
-            <span className="scene-coordinates">{coordinates}</span>
-          )}
-          <output
-            aria-label="Exit area"
-            className="scene-exit-inspection"
-            title={exitDetail || undefined}
-          >
-            {exitDetail}
-          </output>
-        </div>
       </div>
+      {cellInfoHost &&
+        createPortal(
+          <>
+            <h3>Cell info</h3>
+            {readout}
+            {inspected ? (
+              <CellContents
+                scene={scene}
+                cell={inspected}
+                previewTerrain={
+                  previewBrush?.target === "blockout" ? previewBrush.terrain : undefined
+                }
+                previewArtwork={previewBrush?.target === "tileLayers" ? previewBrush : undefined}
+                collision={
+                  inspectCollision
+                    ? {
+                        state: isLandingOnly(blocker)
+                          ? "Landing only"
+                          : blocker?.blocked
+                            ? "Blocked"
+                            : "Open",
+                        detail: collisionTitle,
+                        override: blocker?.override,
+                      }
+                    : undefined
+                }
+              />
+            ) : (
+              <p className="cell-info-hint">Hover a tile or use the arrow keys on the canvas.</p>
+            )}
+          </>,
+          cellInfoHost,
+        )}
     </>
   );
 }

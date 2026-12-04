@@ -175,7 +175,9 @@ for (const committed of [true, false]) {
     const afterStroke = (await snapshot(page)).project.scenes[0];
     if (committed) await expect(image).toHaveCount(0);
     await undo.click();
-    await expect(page.getByText("Unsaved blockout", { exact: true })).toBeVisible();
+    await expect(
+      page.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
+    ).toBeVisible();
     await expect(undo).toBeEnabled();
     const settling = page.waitForResponse(
       (response) =>
@@ -288,7 +290,9 @@ for (const scenario of ["committed", "delayed", "receipt rollover"]) {
     const afterStroke = (await snapshot(page)).project.scenes[0];
     if (committed) await expect(image).toHaveCount(0);
     await undo.click();
-    await expect(page.getByText("Unsaved blockout", { exact: true })).toBeVisible();
+    await expect(
+      page.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
+    ).toBeVisible();
     expect((await snapshot(page)).project.scenes[0]).toEqual(afterStroke);
     await expect(undo).toBeEnabled();
 
@@ -308,7 +312,9 @@ for (const scenario of ["committed", "delayed", "receipt rollover"]) {
     );
     await expect(image).toBeVisible();
     await expect(undo).toBeDisabled();
-    await expect(page.getByText("Unsaved blockout", { exact: true })).toBeVisible();
+    await expect(
+      page.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
+    ).toBeVisible();
     expect((await snapshot(page)).project.scenes[0]).toEqual({
       ...afterStroke,
       actors: committed ? [...original.actors, ...afterStroke.actors] : original.actors,
@@ -418,7 +424,9 @@ for (const lostResponses of [false, true]) {
     const beforeUndo = await snapshot(page);
     await expect(actor).toHaveCount(0);
     await undo.click();
-    await expect(page.getByText("Unsaved blockout", { exact: true })).toBeVisible();
+    await expect(
+      page.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
+    ).toBeVisible();
     const reversing = page.waitForResponse(
       (response) => response.url() === artwork && response.request().method() === "PUT",
     );
@@ -432,7 +440,9 @@ for (const lostResponses of [false, true]) {
     await expect(page.getByRole("alert")).toHaveCount(0);
     await expect(actor).toHaveCount(0);
     await expect(image).toHaveCount(0);
-    await expect(page.getByText("Unsaved blockout", { exact: true })).toBeVisible();
+    await expect(
+      page.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
+    ).toBeVisible();
     expect(await snapshot(page)).toEqual(beforeUndo);
   });
 }

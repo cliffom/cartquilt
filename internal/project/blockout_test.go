@@ -224,3 +224,19 @@ func TestCollisionOverrideAreasValidateIndependentlyFromTerrain(t *testing.T) {
 		t.Fatalf("overlapping overrides: %v", err)
 	}
 }
+
+func TestPlatformerOverrideEditsPreserveOneWayTerrain(t *testing.T) {
+	area := TileArea{Point{1, 1}, 1, 1}
+	scene := Scene{Width: 4, Height: 4, Blockout: &Blockout{Profile: "platformer", Terrain: []BlockoutRegion{{Kind: "one-way", TileArea: area}}}}
+	for _, kind := range []string{"open", "blocked"} {
+		layer, err := changedBlockout(scene, "base", []BlockoutEdit{{Op: "paint-override", Kind: kind, Area: &area}})
+		if err != nil || !slices.Equal(layer.CollisionOverrides, []BlockoutRegion{{Kind: kind, TileArea: area}}) {
+			t.Fatalf("paint %s: %+v, %v", kind, layer, err)
+		}
+		scene.Blockout = &layer
+	}
+	layer, err := changedBlockout(scene, "base", []BlockoutEdit{{Op: "erase-override", Area: &area}})
+	if err != nil || len(layer.CollisionOverrides) != 0 || !slices.Equal(layer.Terrain, []BlockoutRegion{{Kind: "one-way", TileArea: area}}) {
+		t.Fatalf("clear: %+v, %v", layer, err)
+	}
+}

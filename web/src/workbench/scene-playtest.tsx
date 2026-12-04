@@ -142,6 +142,7 @@ export function ScenePlaytest({
   close: (openBlockout?: boolean) => void;
 }) {
   const [{ run: liveRun, error }] = useState(() => {
+    if (snapshot.scene.blockout.profile === "logo") return {};
     try {
       return { run: startPlaytest(snapshot) };
     } catch (error) {
@@ -525,7 +526,11 @@ export function ScenePlaytest({
           Return to editor
         </button>
       </header>
-      {run ? (
+      {scene.blockout.profile === "logo" ? (
+        <section className="scene-logo-preview" aria-label="Logo preview">
+          <SceneImage scene={scene} content="artwork" />
+        </section>
+      ) : run ? (
         <>
           <section className="scene-playtest-run" data-mode={mode} aria-label="Run">
             <div className="scene-playtest-readout">

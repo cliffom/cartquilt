@@ -40,7 +40,8 @@ export function paintCollisionOverrides(
   stroke: ReadonlySet<number>,
   brush: CollisionOverrideBrush,
 ): Blockout {
-  if (blockout.profile !== "top-down") throw Error("Choose Top-down to edit collision overrides.");
+  if (blockout.profile === "logo")
+    throw Error("Choose Top Down 2D or Platformer to edit collision overrides.");
   if (brush !== "clear" && !isKeyOf(collisionOverrideKinds, brush))
     throw Error("Choose a collision override.");
   const previous = blockout.collisionOverrides ?? [];

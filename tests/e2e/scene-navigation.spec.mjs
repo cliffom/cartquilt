@@ -4,7 +4,7 @@ import { blockoutPixel, sceneCellPixel, stroke, tilePoint } from "./helpers/canv
 import { save } from "./helpers/dialogs.mjs";
 import { projectURL, snapshot } from "./helpers/project.mjs";
 import {
-  movementProfile,
+  sceneTypeField,
   sceneActionsMenu,
   sceneCommands,
   setSceneReference,
@@ -22,6 +22,7 @@ test("restores shareable project, scene, and tab URLs with the Go service", asyn
   const sluice = before.project.scenes.find(({ name }) => name === "Sluice Walk");
   await page.getByRole("button", { name: "New scene", exact: true }).click();
   const create = page.getByRole("dialog", { name: "New scene", exact: true });
+  await expect(create.getByRole("combobox", { name: "Scene type" })).toHaveValue("top-down");
   await create.getByLabel("Scene name").fill("Pump House");
   await save(create, "Create scene");
   const pump = (await snapshot(page)).project.scenes.find(({ name }) => name === "Pump House");
@@ -182,7 +183,9 @@ test("keeps an unsaved scene stroke when traversing editor history", async ({
   await page.evaluate(() => history.forward());
   const canvas = page.getByLabel("Blockout canvas", { exact: true });
   await expect(canvas).toBeVisible();
-  await expect(page.getByText("Unsaved blockout", { exact: true })).toBeVisible();
+  await expect(
+    page.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
+  ).toBeVisible();
   await expect.poll(() => blockoutPixel(page, 2, 2)).toBeGreaterThan(0);
   expect((await snapshot(page)).revision).toBe(baseline.revision);
 
@@ -283,7 +286,7 @@ for (const [width, height] of [
     await expect(
       footer.getByRole("button", { name: "Collision overlay", exact: true }),
     ).toBeVisible();
-    await expect(footer.locator(".scene-coordinates")).toBeEmpty();
+    await expect(sceneInspector.locator(".scene-coordinates")).toBeEmpty();
     if (width === 1280) {
       const room = await stage.locator(".blockout-plane").boundingBox();
       expect(room.x).toBeGreaterThanOrEqual(stageBounds.x);
@@ -321,13 +324,18 @@ for (const [width, height] of [
     const cell = await tilePoint(page, 2, 2);
     await page.mouse.move(cell.x, cell.y);
     const collision = page.getByLabel("Cell collision");
-    await expect(collision).toContainText("Tile 2, 2 · Open");
+    await expect(page.locator(".scene-cell-info .scene-coordinates")).toHaveText("Tile 2, 2");
+    await expect(collision).toHaveText("Open");
     await page.mouse.click(cell.x, cell.y);
-    await expect(page.getByText("Unsaved blockout", { exact: true })).toBeVisible();
-    await expect(collision).toContainText("Tile 2, 2 · Blocked · Terrain · Blocked / solid ground");
+    await expect(
+      page.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
+    ).toBeVisible();
+    await expect(page.locator(".scene-cell-info .scene-coordinates")).toHaveText("Tile 2, 2");
+    await expect(collision).toHaveText("Blocked");
     expect(await stage.boundingBox()).toEqual(view);
     await canvas.press("Control+z");
-    await expect(collision).toContainText("Tile 2, 2 · Open");
+    await expect(page.locator(".scene-cell-info .scene-coordinates")).toHaveText("Tile 2, 2");
+    await expect(collision).toHaveText("Open");
     await overlay.click();
     const artwork = modes.getByRole("button", { name: "Artwork", exact: true });
     await artwork.press("Enter");
@@ -555,10 +563,7 @@ test("switches rooms and opens scene actions from the shared Scene header", asyn
   const current = rooms.getByRole("button", { name: "Sluice Walk", exact: true });
   const pump = rooms.getByRole("button", { name: "Pump House", exact: true });
   const rename = header.getByRole("button", { name: "Rename scene…", exact: true });
-  const profile = movementProfile(page);
-  const profiles = header.getByRole("group", { name: "Movement profile choices" });
-  const topDown = profiles.getByRole("button", { name: "Top-down", exact: true });
-  const platformer = profiles.getByRole("button", { name: "Platformer", exact: true });
+  const profile = sceneTypeField(page);
   const editing = page.getByRole("group", { name: "Editing target" });
 
   for (const [mode, saveLabel] of [
@@ -587,16 +592,11 @@ test("switches rooms and opens scene actions from the shared Scene header", asyn
 
     await actions.press("Enter");
     await expect(rename).toBeVisible();
-    await expect(profile).toHaveAccessibleDescription("Top-down");
-    await profile.press("Enter");
+    await expect(profile).toHaveValue("top-down");
+    await rename.focus();
     await page.keyboard.press("Tab");
-    await expect(topDown).toBeFocused();
-    await expect(topDown).toHaveAttribute("aria-pressed", "true");
-    await expect(topDown.locator("svg")).toBeVisible();
-    await expect(platformer).toHaveAttribute("aria-pressed", "false");
-    await topDown.press("Escape");
-    await expect(profiles).toBeHidden();
     await expect(profile).toBeFocused();
+    await expect(profile.locator("option")).toHaveText(["Logo", "Platformer", "Top Down 2D"]);
     await expect(
       header.getByRole("button", { name: "Export to Tiled", exact: true }),
     ).toHaveAccessibleDescription("");
@@ -607,10 +607,9 @@ test("switches rooms and opens scene actions from the shared Scene header", asyn
 
   await editing.getByRole("button", { name: "Artwork", exact: true }).click();
   await actions.press("Enter");
-  await profile.press("Enter");
-  await page.screenshot({ path: testInfo.outputPath("scene-movement-profile-1440x900.png") });
-  await platformer.press("Enter");
-  await expect(profile).toHaveAccessibleDescription("Platformer");
+  await page.screenshot({ path: testInfo.outputPath("scene-type-1440x900.png") });
+  await profile.selectOption("platformer");
+  await expect(profile).toHaveValue("platformer");
   await expect(
     header.getByRole("button", { name: "Export to Tiled", exact: true }),
   ).toHaveAccessibleDescription("Exports the last saved scene");
@@ -712,4 +711,36 @@ test("zooms and middle-drags the Scene canvas without shifting tile targeting", 
   ]);
   await fit.click();
   await expect.poll(() => plane.boundingBox()).toEqual(original);
+});
+
+test("saves a Logo scene type and previews only its artwork after reopening", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace);
+  const room = (await snapshot(page)).project.scenes.find((scene) => scene.art);
+  await page
+    .getByLabel("World map canvas")
+    .getByRole("button", { name: room.name, exact: true })
+    .press("Enter");
+  await sceneActionsMenu(page).click();
+  await sceneTypeField(page).selectOption("logo");
+  await sceneTypeField(page).press("Escape");
+  await expect(page.getByLabel("Collision override", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Save blockout", exact: true }).click();
+  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  await page.reload();
+  await sceneActionsMenu(page).click();
+  await expect(sceneTypeField(page)).toHaveValue("logo");
+  await sceneTypeField(page).press("Escape");
+  const play = sceneCommands(page).getByRole("button", { name: "Play", exact: true });
+  await play.click();
+  const preview = page.getByRole("region", { name: "Logo preview" });
+  await expect(preview.locator("img.background")).toBeVisible();
+  await expect(preview.locator("img.background")).toHaveCSS("image-rendering", "pixelated");
+  await expect(page.getByRole("img", { name: "Player" })).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "D-pad" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Return to editor" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(play).toBeFocused();
 });

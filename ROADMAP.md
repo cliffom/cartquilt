@@ -10,6 +10,8 @@ The standalone browser release includes the editor and an editable Threadvale st
 
 New blank projects and Threadvale starters use a top-level `cartquilt.json`. The workbench exercises creating and editing a project alongside an unrelated `project.json`; project tests cover concurrent creation, conflicts, and reopening a legacy edit in place. [Manifest tests](internal/project/manifest_test.go) · [Issue #53](https://github.com/cliffom/cartquilt/issues/53)
 
+Scene creation and Scene actions support Logo, Platformer, and Top Down 2D. Browser coverage checks [editing and preview](tests/e2e/scene-navigation.spec.mjs) and [destination inheritance](tests/e2e/world-connections.spec.mjs).
+
 ## Incremental milestones
 
 | Milestone | Deliverable | Exit evidence |
@@ -52,13 +54,13 @@ New blank projects and Threadvale starters use a top-level `cartquilt.json`. The
 
 - The R4 exit audit at `849afe2` passed all 87 browser tests. Service-backed coverage spans project opening and creation, layered tile editing and import, actor placement and removal, draft recovery and a saved Tiled export. It verifies that blockout, actor IDs, and other authored data survive saving and reopening.
 - The cutover serves the real-project workbench at `/` and existing `/projects/{slug}/` URLs. The promoted-route browser test opens Threadvale, saves a blockout, paints two artwork layers, undoes a complete stroke, places a sprite, returns to the same World camera and selection, reopens the bookmark, and validates the Tiled map and referenced assets. Fixture preview remains available in Vite development. Interactive playtest returns in R6.
-- Cutover regressions cover removing scenes and connections through the World inspector, including protection for destinations with incoming exits. The Scene desk creates, edits, and removes blockout markers and guides through the same undo and save path as terrain.
+- Cutover regressions cover removing scenes and connections through the World inspector, including protection for destinations with incoming exits. The Blockout inspector lists existing markers and guides below its add button. It creates, edits, and removes them through the same undo and save path as terrain.
 
 - The first R5 slice shares top-down terrain collision between the simulator and the real-project Canvas. The Collision overlay identifies blocked cells from the current blockout draft. Service-backed browser coverage checks the terrain source before and after artwork painting, terrain erasing, Undo, and reopening.
 
 - The second R5 slice adds optional blocking footprints to placed actors. The simulator and overlay use the same cell coverage, and the overlay can show an actor and terrain on the same cell. Browser coverage moves a crate across open and blocked terrain, checks undo and redo, and reopens the saved footprint. The simulator test checks a footprint that straddles two cells.
 
-- The third R5 slice adds per-cell top-down collision overrides. Force open and Force blocked take precedence over terrain and actor footprints, and the overlay identifies both the override and its underlying sources. Browser coverage verifies whole-stroke undo, clearing, failed-save recovery, reopening with unrelated scene content intact, and exporting saved overrides to Tiled. The simulator verifies the same precedence.
+- The Blockout inspector offers per-cell collision overrides for Top Down 2D and Platformer scenes. The toolbar Brush and Eraser switch back to editing terrain. Force open and Force blocked take precedence over terrain in both profiles, including one-way platform faces, and over actor footprints in Top Down 2D, and the overlay identifies both the override and its underlying sources. Browser coverage verifies whole-stroke undo, clearing, failed-save recovery, reopening with unrelated scene content intact, and exporting saved overrides to Tiled. The simulator verifies the same precedence.
 
 - The fourth R5 slice classifies platformer terrain as solid, one-way landing, or open. The axis sweep stops at solid faces and catches downward crossings of one-way top edges. Service-backed browser coverage checks directional classification during painting, Undo, Redo, and reopening.
 
@@ -80,6 +82,7 @@ New blank projects and Threadvale starters use a top-level `cartquilt.json`. The
 
 - The [World workflow design review](docs/design/reviews/world-connections/README.md) covers recognizable square and wide previews, creating and following the first connection, and the responsive New scene dialog on a temporary copy of Lockkeeper’s Crossing.
 
+- World map browser checks cover opening scene actions from a card or sidebar entry, keyboard navigation, and delete confirmation at 390 px. In the packaged macOS app, right-clicking an unselected card opened its menu, Rename targeted that scene, and cancelling restored focus to the card. [World map regression](tests/e2e/world-map.spec.mjs)
 - Service-backed navigation coverage opens a scene bookmark in a fresh browser context, refreshes Sprites, follows browser history between scenes and tabs, and verifies that scene renames preserve links and drafts remain undoable during in-app navigation. Regression cases cover native fragment history, the first visible World map after a Scene bookmark, and the selected URL after scene deletion. Tablet checks exercise canceled touches, a single saved Courier in Sluice Walk with Pump House unchanged, and a suspended rename at narrow widths. A second writer can remove a scene while its staged sprite remains downloadable. Browser tests also cover canceling a refresh during a layer rename and retrying a scene creation after a viewport resize. Go tests check replayed World coordinates, and CI compiles the test packages for 32-bit Linux on x86 and ARM.
 
 ### R6 single-room top-down playtest
@@ -161,6 +164,8 @@ The native scene export pilot uses a generated Wails binding. The desktop race s
 In the signed macOS 27.2.1 app, Browse selected a folder for Open and combined a selected parent with the name in Create. Escape preserved each draft path and returned focus to Browse. Cancelling starter creation returned focus to its button. A new Threadvale opened Willow Bank with its artwork and reopened from Recents after relaunch. Choosing the same parent again produced a visible error and preserved the manifest digest. The desktop race suite covers quit and reload during creation, creation during a pending window action, and cancellation during folder selection. [Desktop workflow tests](cmd/cartquilt/desktop/handler_test.go) · [Window guard tests](cmd/cartquilt/desktop/leave_test.go)
 
 The full-window launcher was exercised in the packaged macOS app. Open and New presented native sheets, Escape restored button focus, creation opened an empty World, and selecting a legacy JSON manifest opened its World directly. A packaged follow-up opened an extensionless manifest and created a project after correcting a name occupied by a regular file. The native sheet retained the parent and name on retry and the original file retained its contents. With keyboard activation, typing a single letter replaced the selected default name on first open and the conflicting name on retry. Escape returned focus to New Project. The launcher regression checks the two-button first launch at 1200 × 800, cancellation and focus, and reopening a recent project at 390 × 480. The desktop race suite covers occupied destinations, cancellation, and quit/reload during creation. [Issue #74](https://github.com/cliffom/cartquilt/issues/74) · [Launcher regression](tests/e2e/project-picker.spec.mjs) · [Desktop tests](cmd/cartquilt/desktop/handler_test.go)
+
+In the packaged macOS switcher, both project actions opened their native sheets. Escape returned focus to the initiating action, then to Switch project when the dialog closed. The native Save sheet selected the default project name in both compact and expanded layouts. An occupied file and an occupied folder each prompted for a different name, and a new name opened an empty World. Browser tests cover opening a recent project directly, cancelling a pending switch, and reaching the actions at 390 px. [Switcher regression](tests/e2e/project-picker.spec.mjs)
 
 ### Apple silicon preview distribution
 

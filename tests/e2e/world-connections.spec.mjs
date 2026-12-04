@@ -14,6 +14,7 @@ test("creates a destination and follows the first World connection", async ({
   const inspector = page.getByRole("complementary", { name: "World inspector" });
   const button = (name) => inspector.getByRole("button", { name, exact: true });
   await card("Sluice Walk").click();
+  await expect(inspector.getByText("Top Down 2D", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Zoom in", exact: true }).click();
   const zoom = page.getByRole("group", { name: "Map view controls" }).locator(".zoom-level");
   const scale = await zoom.textContent();
@@ -593,3 +594,38 @@ test("removes saved connections and scenes without breaking incoming links", asy
   expect(remaining).toMatchObject(expected);
   expect(remaining.exits ?? []).toEqual([]);
 });
+
+for (const [sourceType, destinationType] of [
+  ["platformer", "platformer"],
+  ["logo", "platformer"],
+]) {
+  test(`creates a ${sourceType} scene and defaults its destination to the same type`, async ({
+    page,
+    workspace,
+  }) => {
+    await openWorld(page, workspace, (project) => {
+      project.scenes = [];
+    });
+    await page.getByRole("button", { name: "New scene", exact: true }).click();
+    const create = page.getByRole("dialog", { name: "New scene", exact: true });
+    await expect(create.getByLabel("Scene type")).toHaveValue("top-down");
+    await create.getByLabel("Scene type").selectOption(sourceType);
+    await create.getByLabel("Scene name").fill("Cliff");
+    await save(create);
+    const inspector = page.getByRole("complementary", { name: "World inspector" });
+    await expect(inspector.getByText("Scene type", { exact: true })).toBeVisible();
+    await expect(
+      inspector.getByText(sourceType === "logo" ? "Logo" : "Platformer", { exact: true }),
+    ).toBeVisible();
+    await inspector.getByRole("button", { name: "Create destination scene…" }).click();
+    const destination = page.getByRole("dialog", { name: "New destination scene" });
+    await expect(destination.getByLabel("Scene type")).toHaveValue(sourceType);
+    if (sourceType !== destinationType)
+      await destination.getByLabel("Scene type").selectOption(destinationType);
+    await destination.getByLabel("Scene name").fill("Ledge");
+    await save(destination);
+    await expect(inspector.getByText("Platformer", { exact: true })).toBeVisible();
+    const { scenes } = (await snapshot(page)).project;
+    expect(scenes.map((scene) => scene.blockout.profile)).toEqual([sourceType, destinationType]);
+  });
+}

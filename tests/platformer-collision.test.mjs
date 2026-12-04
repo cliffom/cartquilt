@@ -33,3 +33,17 @@ test("solid terrain and scene edges stop platformer movement at the first crosse
   assert.equal(sweepPlatformerAxis(room, body(8, 8), "x", -20), -8);
   assert.equal(sweepPlatformerAxis(room, body(40, 0), "x", 16), 0);
 });
+
+test("a one-way tile can be opened or made solid on every face independently of its neighbors", () => {
+  const override = (kind) =>
+    resolvePlatformerCollision(6, 6, terrain, [{ kind, x: 2, y: 3, width: 1, height: 1 }]);
+  const open = override("open");
+  assert.equal(sweepPlatformerAxis(open, body(16, 10), "y", 30), 30);
+  // The neighboring tile under the right edge of the player is still one-way.
+  assert.equal(sweepPlatformerAxis(open, body(17, 10), "y", 30), 6);
+  const solid = override("blocked");
+  assert.equal(sweepPlatformerAxis(solid, body(16, 10), "y", 30), 6);
+  assert.equal(sweepPlatformerAxis(solid, body(16, 32), "y", -20), 0);
+  assert.equal(sweepPlatformerAxis(solid, body(8, 24), "x", 8), 0);
+  assert.equal(sweepPlatformerAxis(solid, body(24, 24), "x", -8), 0);
+});

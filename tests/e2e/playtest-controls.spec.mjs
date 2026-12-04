@@ -7,7 +7,7 @@ import {
   playtestPositionsAcrossFrames,
 } from "./helpers/playtest.mjs";
 import { snapshot } from "./helpers/project.mjs";
-import { sceneCommands } from "./helpers/scene-controls.mjs";
+import { chooseCollisionBrush, sceneCommands } from "./helpers/scene-controls.mjs";
 
 test("plays Forest Path with solid ground, walls, and one-way landings", async ({
   page,
@@ -103,6 +103,41 @@ test("plays Forest Path with solid ground, walls, and one-way landings", async (
   await button("Undo").click();
   await expect(saveBlockout).toBeDisabled();
   expect(await snapshot(page)).toEqual(saved);
+});
+
+test("plays a draft gap in a one-way platform and restores the landing when cleared", async ({
+  page,
+  workspace,
+}) => {
+  await mockStandardGamepad(page);
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await openWorld(
+    page,
+    workspace,
+    ({ scenes: [scene] }) => {
+      scene.blockout.elements.find(({ kind }) => kind === "player-spawn").y = 8;
+    },
+    "forest-path",
+  );
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  const play = sceneCommands(page).getByRole("button", { name: "Play", exact: true });
+  const branch = await tilePoint(page, 5, 11, 24);
+  const dialog = page.getByRole("dialog", { name: "Playtest Forest Entryway" });
+  const initial = await snapshot(page);
+  for (const [name, landingY] of [
+    ["Force open", 104],
+    ["Clear override", 80],
+  ]) {
+    await chooseCollisionBrush(page, name);
+    await page.mouse.click(branch.x, branch.y);
+    await play.click();
+    const player = dialog.getByRole("img", { name: "Player" });
+    await expect(player).toHaveCSS("--player-y", String(landingY));
+    // A fall through the branch also passes y=80. Check that the player stays there.
+    await expect.poll(() => playtestPositionsAcrossFrames(player, "y")).toEqual([landingY]);
+    await dialog.getByRole("button", { name: "Return to editor" }).click();
+  }
+  expect(await snapshot(page)).toEqual(initial);
 });
 
 test.describe("Forest Path touch playtest", () => {

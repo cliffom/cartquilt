@@ -34,7 +34,6 @@ import {
 import { fitsScene } from "../artwork-preview.js";
 import type { CollisionOverrideBrush } from "../blockout-paint.js";
 import {
-  collisionOverrideKinds,
   isKeyOf,
   type BlockoutElementEdit,
   terrainKinds,
@@ -50,6 +49,7 @@ import { pixelsPerTile } from "../project-constants.js";
 import { downloadScene, sceneExportFormats, type SceneExportFormat } from "../scene-export.js";
 import { ArtworkLayers, ArtworkTiles, ProjectSprites } from "./artwork-inspector.js";
 import { ArtworkImport } from "./artwork-import.js";
+import { CollisionOverridePicker, overrideLabels } from "./collision-override-picker.js";
 import { BlockoutElements } from "./blockout-elements.js";
 import { terrainColors, type Stroke } from "./blockout-renderer.js";
 import { GbcViewportControl } from "./gbc-viewport-control.js";
@@ -142,6 +142,7 @@ export function SceneDesk({
   const [playSnapshot, setPlaySnapshot] = useState<PlaytestSnapshot>();
   const [playRecording, setPlayRecording] = useState<PlaytestRecording>();
   const [terrain, setTerrain] = useState<TerrainKind>("blocked");
+  const [cellInfoHost, setCellInfoHost] = useState<HTMLElement | null>(null);
   const [erase, setErase] = useState(false);
   const [overrideBrush, setOverrideBrush] = useState<CollisionOverrideBrush>();
   const [references, setReferences] = useState({
@@ -158,7 +159,7 @@ export function SceneDesk({
     }
     function dismissOnEscape(event: KeyboardEvent) {
       const menu = viewMenu.current;
-      if (event.key !== "Escape" || !menu?.open || menu.querySelector("dialog[open]")) return;
+      if (event.key !== "Escape" || !menu?.open) return;
       event.preventDefault();
       event.stopPropagation();
       menu.open = false;
@@ -205,7 +206,7 @@ export function SceneDesk({
   const overScanlineBudget = gbcEstimate.peak > gbcSpriteLimits.perScanline;
   if (showPeak && !overScanlineBudget) setShowPeak(false);
   const highlightPeak = showPeak && overScanlineBudget;
-  const canEditOverrides = doc.scene.blockout.profile === "top-down";
+  const canEditOverrides = doc.scene.blockout.profile !== "logo";
   const override = canEditOverrides ? overrideBrush : undefined;
   const [artworkTool, setArtworkTool] = useState<ArtworkTool>("paint");
   const [sampleFeedback, setSampleFeedback] = useState("");
@@ -651,15 +652,26 @@ export function SceneDesk({
   ]
     .filter(Boolean)
     .join(", ");
+  function editStatus() {
+    if (saving) return `Saving ${label}…`;
+    if (target === "sprites") {
+      if (spritePreview)
+        return `Sprite preview at (${spritePreview.point.x * pixelsPerTile}, ${spritePreview.point.y * pixelsPerTile}) px`;
+      return saved === target ? "Sprite edits saved" : "";
+    }
+    if (doc.pendingLayers[target]) return "Save outcome unconfirmed";
+    if (doc.layerDirty(target)) return target === "blockout" ? "" : "Unsaved artwork";
+    const layerLabel = target === "blockout" ? "Blockout" : "Artwork";
+    return saved === target ? `${layerLabel} saved` : `${layerLabel} up to date`;
+  }
+  const status = editStatus();
   const canvasAction =
     target === "blockout"
-      ? override === "clear"
-        ? "Clear override"
-        : override
-          ? collisionOverrideKinds[override]
-          : erase
-            ? "Erase terrain"
-            : `Paint · ${terrainKinds[terrain]}`
+      ? override
+        ? overrideLabels[override]
+        : erase
+          ? "Erase terrain"
+          : `Paint · ${terrainKinds[terrain]}`
       : target === "sprites"
         ? sprite && `Preview · ${sprite.name}`
         : !editableLayer
@@ -695,7 +707,7 @@ export function SceneDesk({
           importOpen ||
           entrancePicker.current?.matches(":popover-open") ||
           e.target instanceof HTMLSelectElement ||
-          (e.target instanceof HTMLElement && e.target.closest("dialog"))
+          (e.target instanceof HTMLElement && e.target.closest("dialog, .scene-override-picker"))
         )
           return;
         const key = e.key.toLowerCase();
@@ -736,7 +748,7 @@ export function SceneDesk({
             disabled={saving}
             openScene={openScene}
             renameScene={renameScene}
-            changeProfile={(profile) => editBlockoutElement({ op: "profile", profile })}
+            changeSceneType={(profile) => editBlockoutElement({ op: "profile", profile })}
             editingBlockout={target === "blockout"}
             hasDraft={!!sceneDraft}
             exportScene={exportScene}
@@ -761,41 +773,43 @@ export function SceneDesk({
             <Play size={14} aria-hidden="true" />
             Play
           </button>
-          {editingAvailable && doc.scene.entrances.length > 0 && (
-            <>
-              <button
-                type="button"
-                className="scene-play-entrance-trigger"
-                ref={entranceButton}
-                aria-label="Play from entrance"
-                title="Play from entrance"
-                popoverTarget={entrancePickerId}
-                onBlur={dismissEntrancePicker}
-                disabled={saving}
-              >
-                <ChevronDown size={15} aria-hidden="true" />
-              </button>
-              <fieldset
-                id={entrancePickerId}
-                ref={entrancePicker}
-                popover="auto"
-                className="world-title-menu-items scene-play-entrances"
-                aria-label="Play from entrance"
-              >
-                {doc.scene.entrances.map(({ id, name }) => (
-                  <button
-                    type="button"
-                    key={id}
-                    disabled={saving}
-                    onBlur={dismissEntrancePicker}
-                    onClick={() => startPlaytest(id)}
-                  >
-                    {name}
-                  </button>
-                ))}
-              </fieldset>
-            </>
-          )}
+          {editingAvailable &&
+            doc.scene.blockout.profile !== "logo" &&
+            doc.scene.entrances.length > 0 && (
+              <>
+                <button
+                  type="button"
+                  className="scene-play-entrance-trigger"
+                  ref={entranceButton}
+                  aria-label="Play from entrance"
+                  title="Play from entrance"
+                  popoverTarget={entrancePickerId}
+                  onBlur={dismissEntrancePicker}
+                  disabled={saving}
+                >
+                  <ChevronDown size={15} aria-hidden="true" />
+                </button>
+                <fieldset
+                  id={entrancePickerId}
+                  ref={entrancePicker}
+                  popover="auto"
+                  className="world-title-menu-items scene-play-entrances"
+                  aria-label="Play from entrance"
+                >
+                  {doc.scene.entrances.map(({ id, name }) => (
+                    <button
+                      type="button"
+                      key={id}
+                      disabled={saving}
+                      onBlur={dismissEntrancePicker}
+                      onClick={() => startPlaytest(id)}
+                    >
+                      {name}
+                    </button>
+                  ))}
+                </fieldset>
+              </>
+            )}
           <button
             type="button"
             data-history="undo"
@@ -936,6 +950,7 @@ export function SceneDesk({
       </div>
       <div className="scene-editor">
         <SceneViewport
+          cellInfoHost={cellInfoHost}
           scene={doc.scene}
           artwork={doc.baseline}
           exits={sceneExits}
@@ -989,13 +1004,6 @@ export function SceneDesk({
                       </button>
                     );
                   })}
-                {target === "blockout" && (
-                  <BlockoutElements
-                    scene={doc.scene}
-                    disabled={saving}
-                    edit={editBlockoutElement}
-                  />
-                )}
               </div>
             </details>
           }
@@ -1034,14 +1042,14 @@ export function SceneDesk({
           <>
             <section className="scene-inspector-section">
               <h3>Terrain</h3>
-              <fieldset className="scene-terrain-palette" aria-label="Terrain palette">
+              <fieldset className="scene-brush-palette" aria-label="Terrain palette">
                 {Object.entries(terrainKinds).map(
                   ([kind, name]) =>
                     isKeyOf(terrainColors, kind) && (
                       <button
                         type="button"
                         key={kind}
-                        aria-pressed={terrain === kind}
+                        aria-pressed={!override && terrain === kind}
                         disabled={saving}
                         onClick={() => chooseTerrain(kind)}
                       >
@@ -1050,41 +1058,24 @@ export function SceneDesk({
                           style={{ backgroundColor: terrainColors[kind] }}
                         />
                         <span>{name}</span>
-                        {terrain === kind && <Check size={14} aria-hidden="true" />}
+                        {!override && terrain === kind && <Check size={14} aria-hidden="true" />}
                       </button>
                     ),
                 )}
               </fieldset>
             </section>
-            <section className="scene-inspector-section scene-override">
-              <div className="scene-terrain">
-                <label htmlFor="scene-collision-override">Brush action</label>
-                <select
-                  id="scene-collision-override"
-                  value={override ?? ""}
-                  disabled={saving || !canEditOverrides}
-                  title={canEditOverrides ? undefined : "Available for top-down scenes"}
-                  onChange={(event) => {
-                    if (activeStroke.current) return;
-                    const value = event.currentTarget.value;
-                    const tool =
-                      value === "clear" || isKeyOf(collisionOverrideKinds, value)
-                        ? value
-                        : undefined;
-                    setOverrideBrush(tool);
-                    if (tool) setReference("collision", true);
-                  }}
-                >
-                  <option value="">{erase ? "Erase terrain" : "Paint terrain"}</option>
-                  {Object.entries(collisionOverrideKinds).map(([kind, label]) => (
-                    <option key={kind} value={kind}>
-                      {label}
-                    </option>
-                  ))}
-                  <option value="clear">Clear override</option>
-                </select>
-              </div>
-            </section>
+            {canEditOverrides && (
+              <CollisionOverridePicker
+                value={override}
+                disabled={saving}
+                choose={(brush) => {
+                  if (activeStroke.current) return;
+                  setOverrideBrush(brush);
+                  setReference("collision", true);
+                }}
+              />
+            )}
+            <BlockoutElements scene={doc.scene} disabled={saving} edit={editBlockoutElement} />
           </>
         )}
         {target === "tileLayers" && (
@@ -1125,36 +1116,24 @@ export function SceneDesk({
             openImport={openArtworkImport}
           />
         )}
-        <div
-          className="scene-feedback"
-          data-idle={!saving && !importStatus && !sceneDraft && saved !== target}
-        >
-          {importStatus && <span role="status">{importStatus}</span>}
-          <span
-            role="status"
-            className={
-              (target === "sprites" ? spritePreview : doc.hasLayerChanges(target))
-                ? "scene-draft"
-                : undefined
-            }
+        {(status || importStatus) && (
+          <div
+            className="scene-feedback"
+            data-idle={!saving && !importStatus && !sceneDraft && saved !== target}
           >
-            {saving
-              ? `Saving ${label}…`
-              : target === "sprites"
-                ? spritePreview
-                  ? `Sprite preview at (${spritePreview.point.x * pixelsPerTile}, ${spritePreview.point.y * pixelsPerTile}) px`
-                  : saved === target
-                    ? "Sprite edits saved"
-                    : ""
-                : doc.layerDirty(target)
-                  ? `Unsaved ${label}`
-                  : doc.pendingLayers[target]
-                    ? "Save outcome unconfirmed"
-                    : saved === target
-                      ? `${target === "blockout" ? "Blockout" : "Artwork"} saved`
-                      : `${target === "blockout" ? "Blockout" : "Artwork"} up to date`}
-          </span>
-        </div>
+            {importStatus && <span role="status">{importStatus}</span>}
+            <span
+              role="status"
+              className={
+                (target === "sprites" ? spritePreview : doc.hasLayerChanges(target))
+                  ? "scene-draft"
+                  : undefined
+              }
+            >
+              {status}
+            </span>
+          </div>
+        )}
         <div className="scene-feedback">
           {target !== "blockout" && assetError && <p role="alert">{assetError}</p>}
           {target === "tileLayers" && <span aria-live="polite">{sampleFeedback}</span>}
@@ -1181,11 +1160,16 @@ export function SceneDesk({
           )}
         </div>
         {keyboardHelp && (
-          <section className="scene-blockout-help">
+          <section className="scene-blockout-help" hidden={target === "blockout"}>
             <span id="blockout-keys">{keyboardHelp}</span>
           </section>
         )}
         {target === "sprites" && actors}
+        <section
+          ref={setCellInfoHost}
+          className="scene-inspector-section scene-cell-info"
+          aria-label="Cell info"
+        />
         {detachedDrafts}
       </aside>
       {importOpen && (

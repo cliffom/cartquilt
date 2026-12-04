@@ -34,7 +34,7 @@ test.describe("landscape tablet scene editing", () => {
         await expect(coordinates).toHaveText(`Tile ${x}, ${y}`);
       }
       await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-      await expect(coordinates).toBeEmpty();
+      await expect(coordinates).toHaveText(`Tile ${toX}, ${y}`);
     }
     const modes = page.getByRole("group", { name: "Editing target" });
     const editor = page.locator(".scene-desk");
@@ -150,7 +150,7 @@ test.describe("landscape tablet scene editing", () => {
     expect(await tileEdge(blockout, 5, 4)).toEqual(hover);
     expect(await tileEdge(blockout, 1, 1)).not.toEqual(cursor);
     await page.mouse.move(1, 1);
-    await expect(coordinates).toBeEmpty();
+    await expect(coordinates).toHaveText("Tile 1, 1");
     expect(await tileEdge(blockout, 5, 4)).not.toEqual(hover);
     expect(await tileEdge(blockout, 1, 1)).not.toEqual(cursor);
     await expect.poll(() => blockoutPixel(page, 1, 1)).toBeGreaterThan(0);
@@ -169,10 +169,10 @@ test.describe("landscape tablet scene editing", () => {
     expect(await tileEdge(artwork, 6, 4)).toEqual(cursor);
     expect(await tileEdge(artwork, 5, 4)).not.toEqual(hover);
     await artwork.press("Tab");
-    await expect(coordinates).toBeEmpty();
+    await expect(coordinates).toHaveText("Tile 6, 4");
 
     await page.getByRole("button", { name: "Blockout", exact: true }).click();
-    await expect(coordinates).toBeEmpty();
+    await expect(coordinates).toHaveText("Tile 1, 1");
     const touch = await tilePoint(page, 3, 3);
     const client = await context.newCDPSession(page);
     const touchStart = () =>
@@ -181,13 +181,13 @@ test.describe("landscape tablet scene editing", () => {
     await expect(coordinates).toHaveText("Tile 3, 3");
     expect(await tileEdge(blockout, 3, 3)).toEqual(hover);
     await client.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
-    await expect(coordinates).toBeEmpty();
+    await expect(coordinates).toHaveText("Tile 3, 3");
     await expect(saveBlockout).toBeDisabled();
     await expect.poll(() => blockoutPixel(page, 3, 3)).toBe(0);
     await touchStart();
     await expect(coordinates).toHaveText("Tile 3, 3");
     await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-    await expect(coordinates).toBeEmpty();
+    await expect(coordinates).toHaveText("Tile 3, 3");
     expect(await tileEdge(blockout, 3, 3)).not.toEqual(cursor);
     expect(await tileEdge(blockout, 3, 3)).not.toEqual(hover);
     await expect.poll(() => blockoutPixel(page, 3, 3)).toBeGreaterThan(0);
@@ -229,7 +229,8 @@ test.describe("landscape tablet scene editing", () => {
 
     const edge = await tilePoint(page, 19, 17);
     await page.mouse.move(edge.x, edge.y);
-    await expect(coords).toHaveText("Tile 19, 17 · Sprite won’t fit");
+    await expect(coords).toHaveText("Tile 19, 17");
+    await expect(page.getByText("Sprite won’t fit", { exact: true })).toBeVisible();
     await expect(candidate).toHaveCount(0);
     await page.mouse.click(edge.x, edge.y);
     await expect(
@@ -451,7 +452,7 @@ test.describe("landscape tablet scene editing", () => {
     await expect(coordinates).toHaveText("Tile 10, 6");
     expect(await preview.boundingBox()).toEqual(adjustedPreview);
     await savePlacement.hover();
-    await expect(coordinates).toBeEmpty();
+    await expect(coordinates).toHaveText("Tile 8, 6");
     expect(await preview.boundingBox()).toEqual(adjustedPreview);
     await savePlacement.click();
     await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();

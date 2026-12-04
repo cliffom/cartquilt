@@ -130,7 +130,9 @@ mcpTest(
     expect(destination.scene.entrances).toEqual([accepted.entrance]);
     expect(destination.incoming).toEqual([{ sourceSceneId: west.sceneId, exit: accepted.exit }]);
 
-    await expect(page.getByText("Unsaved blockout", { exact: true })).toBeVisible();
+    await expect(
+      page.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
+    ).toBeVisible();
     await button("Save blockout").click();
     await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
     const saved = (await snapshot(page)).project.scenes;

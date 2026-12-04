@@ -8,16 +8,15 @@ export function sceneActionsMenu(page) {
   return sceneCommands(page).getByRole("button", { name: "Scene actions", exact: true });
 }
 
-export function movementProfile(page) {
-  return sceneCommands(page).getByRole("button", { name: "Movement profile", exact: true });
+export function sceneTypeField(page) {
+  return sceneCommands(page).getByRole("combobox", { name: "Scene type", exact: true });
 }
 
-export async function chooseMovementProfile(page, name) {
+export async function chooseSceneType(page, name) {
   await sceneActionsMenu(page).press("Enter");
-  const profile = movementProfile(page);
-  await profile.press("Enter");
-  await sceneCommands(page).getByRole("button", { name, exact: true }).press("Enter");
-  await expect(profile).toHaveAccessibleDescription(name);
+  const profile = sceneTypeField(page);
+  await profile.selectOption({ label: name });
+  await expect(profile.locator("option:checked")).toHaveText(name);
   await profile.press("Escape");
 }
 
@@ -34,4 +33,9 @@ export async function setSceneReference(page, name, visible) {
   if ((await toggle.getAttribute("aria-pressed")) !== String(visible)) await toggle.click();
   await expect(toggle).toHaveAttribute("aria-pressed", String(visible));
   await view.click();
+}
+
+export async function chooseCollisionBrush(page, name) {
+  await page.getByRole("button", { name: "Collision override", exact: true }).click();
+  await page.getByRole("menuitemradio", { name, exact: true }).click();
 }

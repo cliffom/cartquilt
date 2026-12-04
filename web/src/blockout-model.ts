@@ -29,16 +29,21 @@ export const elementKinds = {
   camera: { label: "Camera frame", symbol: "CAM", point: false },
 } as const;
 
-export const movementProfiles = { "top-down": "Top-down", platformer: "Platformer" } as const;
+export const sceneTypes = {
+  logo: "Logo",
+  platformer: "Platformer",
+  "top-down": "Top Down 2D",
+} as const;
 export const defaultMovementProfile = "top-down";
 export const maxBlockoutEntries = 4096;
 
 export type TerrainKind = keyof typeof terrainKinds;
 export type CollisionOverrideKind = keyof typeof collisionOverrideKinds;
 export type ElementKind = keyof typeof elementKinds;
-export type MovementProfile = keyof typeof movementProfiles;
+export type SceneType = keyof typeof sceneTypes;
+export type MovementProfile = Exclude<SceneType, "logo">;
 export type Blockout = {
-  profile: MovementProfile;
+  profile: SceneType;
   terrain: (TileArea & { kind: TerrainKind })[];
   elements: (TileArea & { id: string; kind: ElementKind; label?: string })[];
   collisionOverrides?: (TileArea & { kind: CollisionOverrideKind })[];
@@ -50,7 +55,7 @@ export type BlockoutEdit =
   | { op: "erase" | "erase-elements"; area: TileArea }
   | { op: "place"; kind: ElementKind; area: TileArea; label?: string; id?: string }
   | { op: "remove"; id: string }
-  | { op: "profile"; profile: MovementProfile };
+  | { op: "profile"; profile: SceneType };
 
 export type BlockoutElementEdit = Extract<BlockoutEdit, { op: "place" | "remove" | "profile" }>;
 

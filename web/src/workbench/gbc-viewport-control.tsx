@@ -1,4 +1,4 @@
-import { ChevronDown, TriangleAlert } from "lucide-react";
+import { ChevronDown, Eye, EyeOff, TriangleAlert } from "lucide-react";
 import { type ComponentProps, useEffect, useId, useRef, useState } from "react";
 import { gbcSpriteLimits } from "../gbc-diagnostics.js";
 import { GbcDiagnosticsPanel } from "./gbc-diagnostics-panel.js";
@@ -18,6 +18,7 @@ export function GbcViewportControl({
   const panelId = useId();
   const warningId = useId();
   const { onscreen, peak } = diagnostics.estimate;
+  const GuideVisibilityIcon = guide ? Eye : EyeOff;
   const overBudget =
     (guide || open) && (onscreen > gbcSpriteLimits.onscreen || peak > gbcSpriteLimits.perScanline);
 
@@ -52,10 +53,11 @@ export function GbcViewportControl({
           type="button"
           className="scene-overlay-toggle"
           aria-pressed={guide}
-          title="Show the 160 × 144 px diagnostic viewport"
+          title={`${guide ? "Hide" : "Show"} the 160 × 144 px diagnostic viewport`}
           onClick={toggleGuide}
         >
-          GBC viewport <span aria-hidden="true">{guide ? "On" : "Off"}</span>
+          <GuideVisibilityIcon size={15} aria-hidden="true" />
+          GBC viewport
         </button>
         <button
           ref={trigger}

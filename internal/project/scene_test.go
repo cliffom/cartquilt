@@ -65,7 +65,7 @@ func TestSceneCreationRetryPreservesIdentityAndRevision(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	input := AddSceneInput{BaseRevision: saved.Revision, SceneID: "scene-forest-gate", Name: "Gate", Width: 20, Height: 18}
+	input := AddSceneInput{BaseRevision: saved.Revision, SceneID: "scene-forest-gate", SceneType: "logo", Name: "Gate", Width: 20, Height: 18}
 	first, err := AddScene(saved.Path, input)
 	if err != nil || first.SceneID != input.SceneID {
 		t.Fatalf("first create: %+v, %v", first, err)
@@ -77,6 +77,18 @@ func TestSceneCreationRetryPreservesIdentityAndRevision(t *testing.T) {
 			t.Fatalf("replay: %+v, %v", replay, err)
 		}
 	}
+	if first.Project.Scenes[0].sceneType() != "logo" {
+		t.Fatal("new scene did not retain its type")
+	}
+	input.SceneType = "platformer"
+	if _, err := AddScene(saved.Path, input); !errors.Is(err, ErrStaleRevision) {
+		t.Fatalf("reused identity with different scene type: %v", err)
+	}
+	input.SceneType = "unknown"
+	if _, err := AddScene(saved.Path, input); !errors.Is(err, ErrInvalidInput) {
+		t.Fatalf("invalid scene type: %v", err)
+	}
+	input.SceneType = "logo"
 	input.Name = "Different scene"
 	if _, err := AddScene(saved.Path, input); !errors.Is(err, ErrStaleRevision) {
 		t.Fatalf("reused identity with different fields: %v", err)

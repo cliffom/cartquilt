@@ -62,7 +62,9 @@ for (const viewport of [
       return { x: plane.left + 20 * zoom, y: plane.top + 68 * zoom };
     });
     await page.mouse.click(spawn.x, spawn.y);
-    await expect(desk.getByText("Unsaved blockout", { exact: true })).toBeVisible();
+    await expect(
+      desk.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
+    ).toBeVisible();
 
     const actions = desk.getByRole("button", { name: "Scene actions", exact: true });
     await actions.press("Enter");
@@ -78,7 +80,9 @@ for (const viewport of [
     expect(Buffer.from(archive["main.c"]).toString()).toContain("move_bkg(camera_x, camera_y)");
     await download.saveAs(testInfo.outputPath("towpath-gbdk.zip"));
     await expect(actions).toBeFocused();
-    await expect(desk.getByText("Unsaved blockout", { exact: true })).toBeVisible();
+    await expect(
+      desk.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
+    ).toBeVisible();
     await expect(desk.getByRole("button", { name: "Undo", exact: true })).toBeEnabled();
     expect(await page.request.get(endpoint).then((response) => response.json())).toEqual(saved);
     await desk.getByRole("button", { name: "World map", exact: true }).click();

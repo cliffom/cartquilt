@@ -1,3 +1,4 @@
+import type { SceneType } from "../blockout-model.js";
 import { editorWrite } from "../desktop.js";
 import { projectPath } from "../editor-route.js";
 import {
@@ -31,6 +32,7 @@ export async function readProjectSnapshot() {
 export type WorldEdit =
   | {
       action: "create";
+      sceneType: SceneType;
       sceneId: string;
       name: string;
       width: number;

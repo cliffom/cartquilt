@@ -97,22 +97,19 @@ export function ProjectPicker({
   error: string;
   switchDialog?: { dismiss: () => void; cancelButton: Ref<HTMLButtonElement> };
 }) {
-  const [action, setAction] = useState<"open" | "new" | undefined>(
-    switchDialog ? "open" : undefined,
-  );
+  const [action, setAction] = useState<"open" | "new">();
   const create = action === "new";
-  const launcher = !switchDialog && !action;
   const openButton = useRef<HTMLButtonElement>(null);
   const newButton = useRef<HTMLButtonElement>(null);
   const firstField = useRef<HTMLInputElement>(null);
   const returnTo = useRef<"open" | "new">("open");
   useLayoutEffect(() => {
-    if (switchDialog) return;
     if (action) firstField.current?.focus();
     else (returnTo.current === "open" ? openButton : newButton).current?.focus();
-  }, [action, switchDialog]);
+  }, [action]);
   const [error, setError] = useState(loadError);
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<"open" | "new">();
+  const busy = pending !== undefined;
   const [browsing, setBrowsing] = useState(false);
   const [recent, setRecent] = useState(recentProjects);
   const [path, setPath] = useState("");
@@ -128,7 +125,7 @@ export function ProjectPicker({
   }, [busy, browsing]);
 
   const [destination, setDestination] = useState<Awaited<ReturnType<typeof accessProject>>>();
-  const createdProject = create && destination?.name;
+  const createdProject = pending === "new" && destination?.name;
   useLayoutEffect(() => {
     if (!destination) return;
     try {
@@ -136,7 +133,7 @@ export function ProjectPicker({
     } catch (err) {
       setDestination(undefined);
       setError((err as Error).message);
-      setBusy(false);
+      setPending(undefined);
     }
   }, [destination]);
   const request = useRef<AbortController>(null);
@@ -147,20 +144,17 @@ export function ProjectPicker({
     if (index === undefined) return;
     nextRecentFocus.current = undefined;
     const controls = form.current?.querySelectorAll<HTMLButtonElement>("[data-remove-recent]");
-    (
-      controls?.[index] ??
-      openButton.current ??
-      form.current?.querySelector<HTMLButtonElement>("[type=submit]")
-    )?.focus();
+    (controls?.[index] ?? openButton.current)?.focus();
   });
 
   async function openProject(
+    operation: "open" | "new",
     load: (signal: AbortSignal) => ReturnType<typeof launchDesktopProject>,
     trigger?: HTMLButtonElement,
   ) {
     if (busy || browsing) return;
     panelTrigger.current = trigger ?? null;
-    setBusy(true);
+    setPending(operation);
     setError("");
     const controller = new AbortController();
     request.current = controller;
@@ -168,16 +162,16 @@ export function ProjectPicker({
       const project = await load(controller.signal);
       if (controller.signal.aborted) return;
       if (project) setDestination(project);
-      else setBusy(false);
+      else setPending(undefined);
     } catch (err) {
       if (controller.signal.aborted) return;
       setError(err instanceof Error ? err.message : String(err));
-      setBusy(false);
+      setPending(undefined);
     }
   }
   function chooseAction(next: "open" | "new", trigger: HTMLButtonElement) {
     if (inDesktop()) {
-      void openProject((signal) => launchDesktopProject(next, signal), trigger);
+      void openProject(next, (signal) => launchDesktopProject(next, signal), trigger);
       return;
     }
     returnTo.current = next;
@@ -193,8 +187,8 @@ export function ProjectPicker({
   }
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!launcher)
-      void openProject((signal) =>
+    if (action)
+      void openProject(action, (signal) =>
         accessProject(path.trim(), create ? name.trim() : undefined, signal),
       );
   }
@@ -230,6 +224,7 @@ export function ProjectPicker({
   return (
     <form
       ref={form}
+      aria-busy={busy || browsing}
       onSubmit={submit}
       className="world-dialog"
       autoComplete="off"
@@ -246,7 +241,7 @@ export function ProjectPicker({
           Cartquilt
         </h1>
       )}
-      {launcher ? (
+      {!action ? (
         <div className="launcher-actions">
           <button
             type="button"
@@ -305,19 +300,6 @@ export function ProjectPicker({
             />
           </label>
           <div className="world-actions">
-            {switchDialog && (
-              <button
-                type="button"
-                onClick={() => {
-                  setAction(create ? "open" : "new");
-                  setPath("");
-                  setParent("");
-                  setError("");
-                }}
-              >
-                {create ? "Open existing project" : "Create new project"}
-              </button>
-            )}
             {!switchDialog && (
               <button type="button" onClick={cancelForm}>
                 Cancel
@@ -336,18 +318,18 @@ export function ProjectPicker({
           </div>
         </fieldset>
       )}
-      {busy && (switchDialog || !inDesktop()) && (
+      {!switchDialog && busy && !inDesktop() && (
         <p role="status">
           {createdProject
             ? `Created ${createdProject}. Opening project…`
-            : create
+            : pending === "new"
               ? "Creating project…"
               : "Opening project…"}
         </p>
       )}
-      {browsing && <p role="status">Choose a folder in the macOS dialog.</p>}
+      {!switchDialog && browsing && <p role="status">Choose a folder in the macOS dialog.</p>}
       {error && <p role="alert">{error}</p>}
-      {(launcher || switchDialog) && recent.length > 0 && (
+      {!action && recent.length > 0 && (
         <section aria-labelledby="recent-projects-title" aria-busy={busy}>
           <h2 id="recent-projects-title">Recent projects</h2>
           <ul className="project-recents">
@@ -357,28 +339,20 @@ export function ProjectPicker({
                   type="button"
                   title={project.path}
                   disabled={busy || browsing}
-                  onClick={(event) => {
-                    if (!switchDialog) {
-                      void openProject(
-                        (signal) => accessProject(project.path, undefined, signal),
-                        event.currentTarget,
-                      );
-                      return;
-                    }
-                    setAction("open");
-                    setParent("");
-                    setPath(project.path);
-                    setError("");
-                    form.current?.querySelector<HTMLButtonElement>("[type=submit]")?.focus();
-                  }}
+                  onClick={(event) =>
+                    void openProject(
+                      "open",
+                      (signal) => accessProject(project.path, undefined, signal),
+                      event.currentTarget,
+                    )
+                  }
                 >
-                  {launcher && <Folder size={16} aria-hidden="true" />}
+                  <Folder size={16} aria-hidden="true" />
                   <span>
                     {project.name}
-                    {launcher &&
-                      recent.some(
-                        (other) => other.name === project.name && other.path !== project.path,
-                      ) && <small>{project.path}</small>}
+                    {recent.some(
+                      (other) => other.name === project.name && other.path !== project.path,
+                    ) && <small>{project.path}</small>}
                   </span>
                 </button>
                 <button
@@ -400,7 +374,7 @@ export function ProjectPicker({
           <button
             ref={switchDialog.cancelButton}
             type="button"
-            disabled={busy && create && !createdProject}
+            disabled={pending === "new" && !createdProject}
             onClick={() => {
               // Aborting the API request alone cannot stop the subsequent document load.
               if (destination) window.stop();
@@ -409,9 +383,11 @@ export function ProjectPicker({
           >
             {createdProject ? "Stay in current project" : "Cancel"}
           </button>
-          <button type="submit" className="world-primary" disabled={busy || browsing}>
-            {create ? "Create and switch" : "Switch project"}
-          </button>
+          {action && (
+            <button type="submit" className="world-primary" disabled={busy || browsing}>
+              {create ? "Create and switch" : "Open project"}
+            </button>
+          )}
         </div>
       )}
     </form>

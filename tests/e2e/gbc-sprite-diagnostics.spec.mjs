@@ -159,17 +159,23 @@ for (const [width, height, hasTouch] of [
       });
       if (hasTouch) await page.touchscreen.tap(paintPoint.x, paintPoint.y);
       else await page.mouse.click(paintPoint.x, paintPoint.y);
-      await expect(desk.getByText("Unsaved blockout", { exact: true })).toBeVisible();
+      await expect(
+        desk.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
+      ).toBeVisible();
       await expect(contributors).toHaveCount(6);
       await activate(diagnostics);
       await expect(x).toHaveValue("96");
       await expect(y).toHaveValue("0");
       await activate(diagnostics);
       await expect(panel).toHaveCount(0);
-      await expect(desk.getByText("Unsaved blockout", { exact: true })).toBeVisible();
+      await expect(
+        desk.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
+      ).toBeVisible();
       await expect(diagnostics).toHaveAccessibleDescription("Over sprite budget");
       await activate(undo);
-      await expect(desk.getByText("Unsaved blockout", { exact: true })).toHaveCount(0);
+      await expect(
+        desk.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
+      ).toHaveCount(0);
       expect(await snapshot()).toEqual(before);
       const actor = desk.getByRole("button", { name: /^Dockhand 1 / });
       await expect(actor).toHaveCount(0);

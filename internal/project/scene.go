@@ -20,6 +20,7 @@ var (
 )
 
 type AddSceneInput struct {
+	SceneType    string `json:"sceneType,omitempty" jsonschema:"Scene type: logo, platformer, or top-down (default)."`
 	SceneID      string `json:"sceneId,omitempty" jsonschema:"Optional unique scene ID. Reuse the same ID when retrying a creation."`
 	BaseRevision string `json:"baseRevision"`
 	Name         string `json:"name"`
@@ -37,6 +38,13 @@ type SceneResult struct {
 }
 
 func AddScene(path string, input AddSceneInput) (SceneResult, error) {
+	profile := input.SceneType
+	if profile == "" {
+		profile = DefaultMovementProfile
+	}
+	if !validSceneType(profile) {
+		return SceneResult{}, blockoutError("choose a logo, platformer, or top-down scene type")
+	}
 	name := strings.TrimSpace(input.Name)
 	if name == "" || !validSceneDimensions(input.Width, input.Height) || input.BaseRevision == "" {
 		return SceneResult{}, fmt.Errorf("%w: enter a scene name and dimensions from %d to %d tiles", ErrInvalidInput, minSceneTiles, maxSceneTiles)
@@ -72,6 +80,9 @@ func AddScene(path string, input AddSceneInput) (SceneResult, error) {
 			Name: name, Width: input.Width, Height: input.Height,
 			World: *world, Actors: []Actor{},
 		}
+		if profile != DefaultMovementProfile {
+			scene.Blockout = &Blockout{Profile: profile}
+		}
 		entry, err := json.Marshal(scene)
 		return append(entries, entry), scene.ID, err
 	})
@@ -82,7 +93,7 @@ func AddScene(path string, input AddSceneInput) (SceneResult, error) {
 		}
 		if i := slices.IndexFunc(current.Project.Scenes, find); i >= 0 {
 			scene := current.Project.Scenes[i]
-			if scene.Name == name && scene.Width == input.Width && scene.Height == input.Height &&
+			if scene.sceneType() == profile && scene.Name == name && scene.Width == input.Width && scene.Height == input.Height &&
 				(input.World == nil || scene.World == *input.World) {
 				return SceneResult{Snapshot: current, SceneID: id}, nil
 			}

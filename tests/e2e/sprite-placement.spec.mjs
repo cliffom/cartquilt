@@ -412,7 +412,9 @@ test("places a retried sprite after the intervening stroke in undo history if th
   expect((await snapshot(page)).project.scenes[0]).toEqual(afterStroke);
   await page.getByRole("button", { name: "Blockout", exact: true }).click();
   await undo.click();
-  await expect(page.getByText("Unsaved blockout", { exact: true })).toBeVisible();
+  await expect(
+    page.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
+  ).toBeVisible();
 });
 
 test("retains placement undo after dismissing and replacing an unconfirmed sprite preview", async ({
@@ -478,7 +480,9 @@ test("recovers a saved sprite without duplicating it after the response is lost"
   await saveWillowBlockoutStroke(page);
   const afterBlockout = await snapshot(page);
   await page.getByLabel("Blockout canvas").press("Control+z");
-  await expect(page.getByText("Unsaved blockout", { exact: true })).toBeVisible();
+  await expect(
+    page.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
+  ).toBeVisible();
   await target.click();
   await expect(preview).toBeVisible();
   await save.click();
@@ -491,7 +495,9 @@ test("recovers a saved sprite without duplicating it after the response is lost"
   await redo.click();
   await expect(page.getByRole("button", { name: "Save blockout" })).toBeDisabled();
   await page.getByLabel("Blockout canvas").press("Control+z");
-  await expect(page.getByText("Unsaved blockout", { exact: true })).toBeVisible();
+  await expect(
+    page.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
+  ).toBeVisible();
   expect(await snapshot(page)).toEqual(afterBlockout);
   await target.click();
   await page.getByLabel("Sprite canvas").press("Control+z");
