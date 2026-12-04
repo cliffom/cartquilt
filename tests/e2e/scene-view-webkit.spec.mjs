@@ -14,6 +14,9 @@ test("applies the chosen collision brush on the first canvas click", async ({
   const brushes = page.getByRole("button", { name: "Collision override" });
   const readout = page.getByLabel("Cell collision", { exact: true });
   const info = page.getByRole("region", { name: "Cell info" });
+  await page.getByText("Collision override", { exact: true }).click();
+  await expect(brushes).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByRole("menu", { name: "Collision override brushes" })).toBeHidden();
   const undo = page.getByRole("button", { name: "Undo", exact: true });
   const tile = await tilePoint(page, 4, 7);
   for (const [kind, name] of [

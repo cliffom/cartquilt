@@ -76,11 +76,9 @@ export function CollisionOverridePicker({
   }
   return (
     <section className="scene-inspector-section scene-override-picker">
-      <h3>
-        <label htmlFor={id}>Collision override</label>
-      </h3>
+      <h3 id={id}>Collision override</h3>
       <button
-        id={id}
+        aria-labelledby={id}
         ref={trigger}
         type="button"
         className="scene-override-trigger"

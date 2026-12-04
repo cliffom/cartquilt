@@ -185,7 +185,8 @@ export function SceneDesk({
   const [pasting, setPasting] = useState(false);
   const [rememberedByMode, setRememberedByMode] = useState<Partial<Record<SceneMode, number>>>({});
   const rememberedCell = rememberedByMode[target];
-  const [marker, setMarker] = useState<{ point: Point; id?: string }>();
+  const [markerId, setMarkerId] = useState<string>();
+  const marker = markerId && doc.scene.blockout.elements.find((element) => element.id === markerId);
   const [erase, setErase] = useState(false);
   const [overrideBrush, setOverrideBrush] = useState<CollisionOverrideBrush>();
   const [references, setReferences] = useState({
@@ -1284,10 +1285,7 @@ export function SceneDesk({
               point={point}
               disabled={saving}
               editObject={editObject}
-              editMarker={(id, location) => setMarker({ id, point: location })}
-              addMarker={
-                target === "blockout" ? undefined : (location) => setMarker({ point: location })
-              }
+              editMarker={setMarkerId}
             />
           )}
           stamp={
@@ -1564,10 +1562,9 @@ export function SceneDesk({
       {marker && (
         <ElementDialog
           scene={doc.scene}
-          initialArea={tileArea(marker.point)}
-          element={doc.scene.blockout.elements.find((e) => e.id === marker.id)}
+          element={marker}
           edit={editBlockoutElement}
-          close={() => setMarker(undefined)}
+          close={() => setMarkerId(undefined)}
         />
       )}
       {importOpen && (

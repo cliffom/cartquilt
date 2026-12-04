@@ -1,4 +1,3 @@
-import { Plus } from "lucide-react";
 import type { Point, Scene } from "../model.js";
 import { areasOverlap, containsTile, type TileArea } from "../grid-geometry.js";
 import { roomTiles } from "../artwork-model.js";
@@ -120,17 +119,15 @@ export function CellActions({
   disabled,
   editObject,
   editMarker,
-  addMarker,
 }: {
   scene: Scene;
-  point: Point | undefined;
+  point: Point;
   disabled: boolean;
   editObject: (kind: "artwork" | "entrance" | "exit", id: string, trigger: HTMLElement) => void;
-  editMarker: (id: string, point: Point) => void;
-  addMarker?: (point: Point) => void;
+  editMarker: (id: string) => void;
 }) {
-  const { items, markers } = point ? cellEditTargets(scene, point) : { items: [], markers: [] };
-  if (!items.length && !markers.length && !addMarker) return null;
+  const { items, markers } = cellEditTargets(scene, point);
+  if (!items.length && !markers.length) return null;
   return (
     <div className="cell-actions">
       {items.map(({ kind, id, name }) => (
@@ -151,22 +148,11 @@ export function CellActions({
           key={item.id}
           aria-haspopup="dialog"
           disabled={disabled}
-          onClick={() => point && editMarker(item.id, point)}
+          onClick={() => editMarker(item.id)}
         >
           Edit {item.label || elementKinds[item.kind].label}
         </button>
       ))}
-      {addMarker && (
-        <button
-          type="button"
-          className="scene-inspector-add"
-          aria-haspopup="dialog"
-          disabled={disabled || !point}
-          onClick={() => point && addMarker(point)}
-        >
-          <Plus size={14} aria-hidden="true" /> Place marker here
-        </button>
-      )}
     </div>
   );
 }

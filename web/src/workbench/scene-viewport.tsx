@@ -105,7 +105,7 @@ export function SceneViewport({
     commit: (point: Point) => void;
   };
   cancelStamp: () => void;
-  cellActions: (cell: Point | undefined) => ReactNode;
+  cellActions: (cell: Point) => ReactNode;
   rememberedCell?: number;
   rememberCell: (cell: number) => void;
   tileMove?: {
@@ -898,7 +898,7 @@ export function SceneViewport({
                   : undefined
               }
             />
-            {cellActions(inspected)}
+            {inspected && cellActions(inspected)}
           </>,
           cellInfoHost,
         )}

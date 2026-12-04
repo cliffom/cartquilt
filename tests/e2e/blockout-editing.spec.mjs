@@ -667,6 +667,8 @@ test("inspects overlapping cell contents independently of visibility and without
     const cell = await tilePoint(page, 4, 3);
     await page.mouse.move(cell.x, cell.y);
     await expect(info.locator(".scene-coordinates")).toHaveText("Tile 4, 3");
+    await expect(info.getByRole("button", { name: "Place marker here" })).toHaveCount(0);
+    await expect(info.getByRole("button", { name: "Edit Bridge" })).toBeVisible();
     await expect(info.locator("dt")).toHaveText([
       "Terrain",
       "Collision",
