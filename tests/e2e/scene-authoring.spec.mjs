@@ -1,6 +1,6 @@
 import { expect, openWorld, test } from "./fixtures.mjs";
 import { artworkLayerMenu, artworkTile, selectArtworkLayer } from "./helpers/artwork-layers.mjs";
-import { stroke, tilePoint } from "./helpers/canvas.mjs";
+import { stroke, tileEdgePixel, tilePoint } from "./helpers/canvas.mjs";
 import { snapshot, reopenWorld, projectURL } from "./helpers/project.mjs";
 import { sceneActionsMenu, switchScene } from "./helpers/scene-controls.mjs";
 
@@ -127,24 +127,6 @@ test("shows a grab cursor for the selected area and keeps keyboard cells visible
     const position = await tilePoint(page, x, y);
     await page.mouse.move(position.x, position.y);
   };
-  const leftEdgePixel = (x, y) =>
-    canvas.evaluate(
-      (node, { x, y }) => {
-        const plane = node.parentElement.getBoundingClientRect();
-        const surface = node.getBoundingClientRect();
-        const tile = plane.width / 20;
-        const pixel = node
-          .getContext("2d")
-          .getImageData(
-            plane.x - surface.x + x * tile,
-            plane.y - surface.y + (y + 0.5) * tile,
-            1,
-            1,
-          );
-        return Array.from(pixel.data.slice(0, 3));
-      },
-      { x, y },
-    );
   await stroke(page, 4, 4, 4, 4);
   await page.mouse.up();
   await page.getByRole("button", { name: "Move", exact: true }).click();
@@ -160,13 +142,13 @@ test("shows a grab cursor for the selected area and keeps keyboard cells visible
   await expect(canvas).toHaveCSS("cursor", "grab");
   await hover(6, 4);
   await expect(canvas).toHaveCSS("cursor", "crosshair");
-  await expect.poll(() => leftEdgePixel(6, 4)).toEqual([231, 251, 255]);
-  const restingEdge = await leftEdgePixel(4, 4);
+  await expect.poll(() => tileEdgePixel(page, 6, 4)).toEqual([231, 251, 255, 255]);
+  const restingEdge = await tileEdgePixel(page, 4, 4);
   await hover(4, 4);
   await expect(canvas).toHaveCSS("cursor", "grab");
-  expect(await leftEdgePixel(4, 4)).toEqual(restingEdge);
+  expect(await tileEdgePixel(page, 4, 4)).toEqual(restingEdge);
   await canvas.press("ArrowUp");
-  await expect.poll(() => leftEdgePixel(5, 4)).toEqual([246, 230, 160]);
+  await expect.poll(() => tileEdgePixel(page, 5, 4)).toEqual([246, 230, 160, 255]);
   await hover(3, 4);
   await page.mouse.down();
   await hover(7, 4);

@@ -27,6 +27,7 @@ import { resolveTopDownCollision } from "../top-down-collision.js";
 import {
   drawCollisionOverlay,
   drawSceneViewport,
+  terrainColors,
   type SceneBrush,
   type Stroke,
 } from "./blockout-renderer.js";
@@ -307,8 +308,11 @@ export function SceneViewport({
         preview,
         offset,
         zoom,
-        cursorCell !== undefined && (keyboardTarget || (!selectionCursor && !spriteAnchor))
-          ? { cell: cursorCell, keyboard: keyboardTarget, blocked: spriteBlocked }
+        cursorCell !== undefined &&
+          cursorCell !== rememberedCell &&
+          !selectionCursor &&
+          !spriteAnchor
+          ? { cell: cursorCell, blocked: spriteBlocked }
           : undefined,
         target,
         { ...visibility, grid },
@@ -452,6 +456,7 @@ export function SceneViewport({
   }
   const keyboardOrigin = rememberedCell ?? (placeSprite ? pointerCell : undefined) ?? 0;
   const cursorCell = keyboardTarget ? rememberedCell : pointerCell;
+  const selectedPoint = rememberedCell === undefined ? undefined : point(rememberedCell);
   const infoCell = cursorCell ?? rememberedCell;
   const inspected = infoCell === undefined ? undefined : point(infoCell);
   const cursorPoint = cursorCell === undefined ? undefined : point(cursorCell);
@@ -835,6 +840,22 @@ export function SceneViewport({
               />
             </div>
           )}
+          {selectedPoint && (
+            <span
+              className="scene-selected-tile"
+              aria-hidden="true"
+              style={{
+                left: selectedPoint.x * tile,
+                top: selectedPoint.y * tile,
+                width: tile,
+                height: tile,
+                borderColor:
+                  spriteBlocked && cursorCell === rememberedCell
+                    ? terrainColors.blocked
+                    : undefined,
+              }}
+            />
+          )}
           {gbcFrame && viewbar && (
             <GbcViewportGuide
               origin={gbcFrame}
@@ -878,7 +899,7 @@ export function SceneViewport({
         createPortal(
           <>
             <h3>Cell info</h3>
-            {rememberedCell !== undefined && cellActions(point(rememberedCell))}
+            {selectedPoint && cellActions(selectedPoint)}
             {readout}
             {stampError && <small>{stampError}</small>}
             <CellContents

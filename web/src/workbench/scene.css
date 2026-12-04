@@ -426,6 +426,7 @@
 .scene-sprite-preview { outline: 2px dashed var(--editor-leaf); }
 .scene-sprite-candidate { outline: 1px dotted var(--editor-leaf); opacity: .65; }
 .scene-sprite-anchor { position: absolute; pointer-events: none; box-shadow: inset 0 0 0 1px var(--editor-leaf); }
+.scene-selected-tile { position: absolute; pointer-events: none; box-sizing: border-box; border: 1px solid #f6e6a0; }
 .blockout-overlays, .scene-collision-layer { position: absolute; inset: 0; pointer-events: none; }
 .blockout-overlays .world-image-frame { position: absolute; inset: 0; }
 .blockout-overlays :is(.world-image, .world-image-frame) { background: transparent; }

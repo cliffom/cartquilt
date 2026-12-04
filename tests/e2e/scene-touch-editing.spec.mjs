@@ -6,7 +6,7 @@ import {
   artworkTile,
   starterLayerPixel,
 } from "./helpers/artwork-layers.mjs";
-import { blockoutPixel, sceneCellPixel, tilePoint } from "./helpers/canvas.mjs";
+import { blockoutPixel, sceneCellPixel, tileEdgePixel, tilePoint } from "./helpers/canvas.mjs";
 import { save } from "./helpers/dialogs.mjs";
 import { reopenWorld, snapshot } from "./helpers/project.mjs";
 import { sceneCommands, setSceneReference, switchScene } from "./helpers/scene-controls.mjs";
@@ -133,7 +133,7 @@ test.describe("landscape tablet scene editing", () => {
     const baseline = await snapshot(page);
 
     await expect(coordinates).toHaveText("Tile -");
-    expect(await tileEdge(blockout, 0, 0)).not.toEqual(cursor);
+    expect(await tileEdgePixel(page, 0, 0)).not.toEqual(cursor);
     await blockout.focus();
     await blockout.press("Tab");
     await expect(coordinates).toHaveText("Tile -");
@@ -142,24 +142,24 @@ test.describe("landscape tablet scene editing", () => {
     await expect(blockout).toBeFocused();
     await expect(blockout).toHaveCSS("outline-style", "solid");
     await expect(coordinates).toHaveText("Tile 0, 0");
-    expect(await tileEdge(blockout, 0, 0)).toEqual(cursor);
+    expect(await tileEdgePixel(page, 0, 0)).toEqual(cursor);
     await blockout.press("ArrowRight");
     await blockout.press("ArrowDown");
     await expect(saveBlockout).toBeDisabled();
     await blockout.press("Enter");
     await expect(coordinates).toHaveText("Tile 1, 1");
-    expect(await tileEdge(blockout, 1, 1)).toEqual(cursor);
+    expect(await tileEdgePixel(page, 1, 1)).toEqual(cursor);
     await expect.poll(() => blockoutPixel(page, 1, 1)).toBeGreaterThan(0);
 
     const otherTile = await tilePoint(page, 5, 4);
     await page.mouse.move(otherTile.x, otherTile.y);
     await expect(coordinates).toHaveText("Tile 5, 4");
-    expect(await tileEdge(blockout, 5, 4)).toEqual(hover);
-    expect(await tileEdge(blockout, 1, 1)).not.toEqual(cursor);
+    expect(await tileEdgePixel(page, 5, 4)).toEqual(hover);
+    expect(await tileEdgePixel(page, 1, 1)).toEqual(cursor);
     await page.mouse.move(1, 1);
     await expect(coordinates).toHaveText("Tile 1, 1");
-    expect(await tileEdge(blockout, 5, 4)).not.toEqual(hover);
-    expect(await tileEdge(blockout, 1, 1)).not.toEqual(cursor);
+    expect(await tileEdgePixel(page, 5, 4)).not.toEqual(hover);
+    expect(await tileEdgePixel(page, 1, 1)).toEqual(cursor);
     await expect.poll(() => blockoutPixel(page, 1, 1)).toBeGreaterThan(0);
     await page.getByRole("button", { name: "Undo", exact: true }).click();
     await expect.poll(() => blockoutPixel(page, 1, 1)).toBe(0);
@@ -167,14 +167,14 @@ test.describe("landscape tablet scene editing", () => {
 
     await page.getByRole("button", { name: "Artwork", exact: true }).click();
     await expect(coordinates).toHaveText("Tile -");
-    expect(await tileEdge(artwork, 0, 0)).not.toEqual(cursor);
+    expect(await tileEdgePixel(page, 0, 0)).not.toEqual(cursor);
     await page.mouse.click(otherTile.x, otherTile.y);
     await expect(artwork).toBeFocused();
-    expect(await tileEdge(artwork, 5, 4)).toEqual(hover);
+    expect(await tileEdgePixel(page, 5, 4)).toEqual(cursor);
     await artwork.press("ArrowRight");
     await expect(coordinates).toHaveText("Tile 6, 4");
-    expect(await tileEdge(artwork, 6, 4)).toEqual(cursor);
-    expect(await tileEdge(artwork, 5, 4)).not.toEqual(hover);
+    expect(await tileEdgePixel(page, 6, 4)).toEqual(cursor);
+    expect(await tileEdgePixel(page, 5, 4)).not.toEqual(hover);
     await artwork.press("Tab");
     await expect(coordinates).toHaveText("Tile 6, 4");
 
@@ -186,7 +186,7 @@ test.describe("landscape tablet scene editing", () => {
       client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [touch] });
     await touchStart();
     await expect(coordinates).toHaveText("Tile 3, 3");
-    expect(await tileEdge(blockout, 3, 3)).toEqual(hover);
+    expect(await tileEdgePixel(page, 3, 3)).toEqual(cursor);
     await client.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
     await expect(coordinates).toHaveText("Tile 3, 3");
     await expect(saveBlockout).toBeDisabled();
@@ -195,8 +195,9 @@ test.describe("landscape tablet scene editing", () => {
     await expect(coordinates).toHaveText("Tile 3, 3");
     await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await expect(coordinates).toHaveText("Tile 3, 3");
-    expect(await tileEdge(blockout, 3, 3)).not.toEqual(cursor);
-    expect(await tileEdge(blockout, 3, 3)).not.toEqual(hover);
+    expect(await tileEdgePixel(page, 3, 3)).toEqual(cursor);
+    await blockout.press("Escape");
+    expect(await tileEdgePixel(page, 3, 3)).not.toEqual(cursor);
     await expect.poll(() => blockoutPixel(page, 3, 3)).toBeGreaterThan(0);
     expect(await snapshot(page)).toEqual(baseline);
   });
@@ -392,7 +393,7 @@ test.describe("landscape tablet scene editing", () => {
     await page.mouse.move(hover.x, hover.y);
     await expect(coordinates).toHaveText("Tile 5, 4");
     await expect(anchor).toBeVisible();
-    expect(await tileEdge(canvas, 4, 4)).not.toEqual(cursorColor);
+    expect(await tileEdgePixel(page, 4, 4)).not.toEqual(cursorColor);
     await canvas.focus();
     // Focusing the canvas can scroll its viewport before the next keydown.
     await stage.evaluate(
@@ -405,7 +406,7 @@ test.describe("landscape tablet scene editing", () => {
     await canvas.press("ArrowRight");
     await expect(coordinates).toHaveText("Tile 6, 4");
     await expect(anchor).toHaveCount(0);
-    expect(await tileEdge(canvas, 6, 4)).toEqual(cursorColor);
+    expect(await tileEdgePixel(page, 6, 4)).toEqual(cursorColor);
     await expect(candidate).toHaveCount(1);
     await expect(preview).toHaveCount(0);
     await expect(savePlacement).toBeDisabled();
@@ -431,8 +432,9 @@ test.describe("landscape tablet scene editing", () => {
     await expect(coordinates).toHaveText("Tile 10, 6");
     await expect(candidate).toBeVisible();
     expect((await anchor.boundingBox()).x).toBeGreaterThan(stagedAnchor.x);
+    expect(await tileEdgePixel(page, 7, 6)).toEqual(cursorColor);
     expect(await preview.boundingBox()).toEqual(initialPreview);
-    expect(await tileEdge(canvas, 6, 4)).not.toEqual(cursorColor);
+    expect(await tileEdgePixel(page, 6, 4)).not.toEqual(cursorColor);
     await page.mouse.move(4, 4);
     await canvas.press("ArrowRight");
     expect(await preview.boundingBox()).toEqual(initialPreview);
@@ -522,24 +524,3 @@ test.describe("landscape tablet scene editing", () => {
     await expect(savePlacement).toBeDisabled();
   });
 });
-
-function tileEdge(canvas, x, y) {
-  return canvas.evaluate(
-    (node, [x, y]) => {
-      const room = node.parentElement.getBoundingClientRect();
-      const surface = node.getBoundingClientRect();
-      const tile = room.width / 20;
-      return Array.from(
-        node
-          .getContext("2d")
-          .getImageData(
-            Math.round(room.x - surface.x + x * tile) + 2,
-            Math.round(room.y - surface.y + y * tile),
-            1,
-            1,
-          ).data,
-      );
-    },
-    [x, y],
-  );
-}

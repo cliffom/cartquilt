@@ -27,7 +27,7 @@ export function drawSceneViewport(
   scene: Scene,
   offset: Point,
   zoom: number,
-  cursor: { cell: number; keyboard: boolean; blocked: boolean } | undefined,
+  cursor: { cell: number; blocked: boolean } | undefined,
   target: SceneMode,
   visibility: { artwork: boolean; blockout: boolean; grid?: boolean },
   images: ReadonlyMap<string, HTMLImageElement>,
@@ -140,11 +140,7 @@ export function drawSceneViewport(
       ctx.fillRect(0, y, width, 1);
   }
   if (cursor) {
-    ctx.strokeStyle = cursor.blocked
-      ? terrainColors.blocked
-      : cursor.keyboard
-        ? "#f6e6a0"
-        : "#e7fbff";
+    ctx.strokeStyle = cursor.blocked ? terrainColors.blocked : "#e7fbff";
     ctx.strokeRect(xAt(cursor.cell) + 0.5, yAt(cursor.cell) + 0.5, tile - 1, tile - 1);
   }
   if (selection) {

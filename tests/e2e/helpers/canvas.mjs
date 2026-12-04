@@ -28,6 +28,19 @@ export async function tilePoint(page, x, y, width = 20) {
 
 export async function sceneCellPixel(page, x, y) {
   const point = await tilePoint(page, x, y);
+  return scenePixel(page, point);
+}
+
+export async function tileEdgePixel(page, x, y) {
+  const bounds = await page.locator(".blockout-plane").boundingBox();
+  const tile = bounds.width / 20;
+  return scenePixel(page, {
+    x: Math.round(bounds.x + x * tile) + 2,
+    y: Math.round(bounds.y + y * tile),
+  });
+}
+
+async function scenePixel(page, point) {
   const image = await page.screenshot({
     clip: { x: Math.floor(point.x), y: Math.floor(point.y), width: 1, height: 1 },
   });
