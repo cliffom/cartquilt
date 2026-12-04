@@ -1,8 +1,10 @@
-# Release an Apple silicon macOS preview
+# Release Cartquilt for Apple silicon
 
 ## Configure the release environment
 
-In [Cartquilt’s repository settings](https://github.com/cliffom/cartquilt/settings/environments), create the environment `macos-release`. Under **Deployment branches and tags**, choose **Selected branches and tags** and add a **Tag** rule for `v*.*.*-preview.*`. Limit creation of matching tags to release maintainers using a [tag ruleset](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository).
+In the `macos-release` environment, choose **Selected branches and tags**. Add a deployment rule with ref type **Tag** and pattern `v[0-9]*.[0-9]*.[0-9]*`. This one rule covers finals such as `v0.1.0` and previews such as `v12.10.3-preview.4`. Configure it once for all versions. [Repository environments](https://github.com/cliffom/cartquilt/settings/environments)
+
+Environment rules use Ruby glob syntax. Each `[0-9]` requires a digit, but each `*` can also match letters or punctuation. For example, the environment rule also matches `v1.2.3-rc.1`. The release workflow filters and build script enforce the two supported tag formats. Limit creation of matching tags to release maintainers with a tag ruleset. [GitHub environment pattern syntax](https://docs.github.com/en/rest/deployments/branch-policies#create-a-deployment-branch-policy) · [Release workflow](../.github/workflows/macos-preview.yml) · [Tag rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository)
 
 Add these five entries under **Environment secrets**. The workflow uses an Apple Developer Program team and a Developer ID Application signing identity whose private key can be exported.
 
@@ -24,20 +26,29 @@ GitHub supplies the workflow token used to publish the release. The signing step
 
 ## Publish a tag
 
-From the reviewed commit on `main`, push a new tag of the form `vMAJOR.MINOR.PATCH-preview.N`. For example, to release the first preview of 0.1.0 from the current commit:
+Choose the reviewed commit on `main`. The release tag determines the bundle identity and GitHub release type.
+
+| Tag | macOS version | macOS build | GitHub release |
+| --- | --- | --- | --- |
+| `v0.1.0-preview.4` | `0.1.0` | `4`, from the preview suffix | Prerelease, excluded from Latest |
+| `v0.1.0` | `0.1.0` | `5`, from the checked-in app plist | Full release, eligible for Latest |
+
+For a final release, set the short version in the app plist to the version in the tag and choose a build number higher than the distributed previews. If another preview ships before the final, check the build number again. Run `bash tests/macos-release.sh` on a Mac to build and check both release types. [App plist](../cmd/cartquilt/desktop/Info.plist)
+
+For the reviewed 0.1.0 final, run the following commands.
 
 ```sh
-git tag -a v0.1.0-preview.1 -m "Cartquilt 0.1.0 preview 1"
-git push origin refs/tags/v0.1.0-preview.1
+git tag -a v0.1.0 -m "Cartquilt 0.1.0"
+git push origin refs/tags/v0.1.0
 ```
 
-The [release workflow](../.github/workflows/macos-preview.yml) sets the app's short version to `MAJOR.MINOR.PATCH` and its build number to `N`. It tests the desktop adapter on Apple silicon, signs with hardened runtime and a secure timestamp, and submits a temporary ZIP to Apple. After acceptance it staples the app, verifies the signature, ticket and Gatekeeper assessment, and repeats verification on an extracted copy of the final ZIP. The prerelease records the runner's tested macOS version and publishes `Cartquilt-<tag>-macos-arm64.zip`. If a credential needs correction before publication, fix the environment secret and re-run the failed job for the same tag. Use a new preview number for a changed commit.
+For a preview, use the next `vMAJOR.MINOR.PATCH-preview.N` tag in both commands. Each tagged build embeds its exact tag. The workflow tests the desktop adapter on Apple silicon, verifies the tag and bundle versions, signs with hardened runtime and a secure timestamp, and submits the ZIP to Apple. After acceptance, it staples the ticket and checks the signature, ticket, and Gatekeeper assessment on both the app and an extracted copy of the download. GitHub publishes `Cartquilt-<tag>-macos-arm64.zip` and records the runner’s macOS version. A failed job can be rerun for the same tag after correcting credentials. Use a new tag for a changed commit. [Release workflow](../.github/workflows/macos-preview.yml)
 
 ## Test the download on a second Mac
 
 Use a second Apple silicon Mac with normal Gatekeeper settings, no checkout and no development tools. Record the Mac model, chip and exact macOS version from **About This Mac**.
 
-1. Visit the tagged GitHub prerelease in a browser. Download the named arm64 ZIP from **Assets** and copy its direct download link for the roadmap.
+1. Visit the tagged GitHub release in a browser. Download the named arm64 ZIP from **Assets** and copy its direct download link for the roadmap.
 2. In Finder, double-click the ZIP if the browser hasn't expanded it. Drag **Cartquilt** to **Applications** and double-click it there. Confirm the standard downloaded-app prompt if shown. If launch requires a security override, record the message and mark launch as failed.
 3. Choose **Create Threadvale in folder…** and select a writable parent such as Documents. In **Willow Bank → Blockout**, paint one identifiable tile, note its location, and press ⌘S.
 4. Quit with ⌘Q, relaunch Cartquilt from Applications, open Threadvale from **Recent projects**, and confirm that the same tile is still painted in Willow Bank.
