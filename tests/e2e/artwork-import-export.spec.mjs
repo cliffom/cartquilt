@@ -75,7 +75,7 @@ test("composes a layered room, reopens the bookmarked project, and exports throu
     page.getByRole("img", { name: "Sprite preview at (48, 40) px", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Save placement", exact: true }).click();
-  await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+  await expect(page.locator(".scene-save-state")).toHaveText("Saved");
   const saved = await snapshot(page);
   const [room] = saved.project.scenes;
   const [ground, upper] = room.tileLayers;
@@ -266,7 +266,7 @@ test("imports a tilesheet and sprite over an unsaved artwork stroke", async ({
   const placement = await tilePoint(page, 6, 5);
   await page.mouse.click(placement.x, placement.y);
   await page.getByRole("button", { name: "Save placement", exact: true }).click();
-  await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+  await expect(page.locator(".scene-save-state")).toHaveText("Saved");
   const saved = sceneIn(await snapshot(page));
   await page.reload();
   await expect(page.getByRole("button", { name: "Sprites", exact: true })).toHaveAttribute(
@@ -420,7 +420,7 @@ test("imports a GBC Atlas over an unsaved stroke and reopens its placed tile and
     page.getByRole("img", { name: "Sprite preview at (48, 40) px", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Save placement", exact: true }).click();
-  await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+  await expect(page.locator(".scene-save-state")).toHaveText("Saved");
   const saved = savedScene(await snapshot(page));
 
   await reopenWorld(page);
@@ -662,7 +662,7 @@ test("exports the last saved workbench scene to a Tiled ZIP and keeps the curren
   await projectSprite(page, "starter:courier").click();
   await clickTile(6, 5);
   await page.getByRole("button", { name: "Save placement", exact: true }).click();
-  await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+  await expect(page.locator(".scene-save-state")).toHaveText("Saved");
   const saved = await snapshot(page);
   const scene = saved.project.scenes.find(({ id }) => id === sceneId);
   const [layer] = scene.tileLayers;

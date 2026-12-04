@@ -275,7 +275,7 @@ test.describe("landscape tablet scene editing", () => {
     ).toBeVisible();
 
     await page.getByRole("button", { name: "Save placement", exact: true }).tap();
-    await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+    await expect(page.locator(".scene-save-state")).toHaveText("Saved");
     const sluice = savedBefore.project.scenes.find(({ name }) => name === "Sluice Walk");
     const pump = savedBefore.project.scenes.find(({ name }) => name === "Pump House");
     const scenes = (await snapshot(page)).project.scenes;
@@ -480,7 +480,7 @@ test.describe("landscape tablet scene editing", () => {
     await expect(coordinates).toHaveText("Tile 8, 6");
     expect(await preview.boundingBox()).toEqual(adjustedPreview);
     await savePlacement.click();
-    await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+    await expect(page.locator(".scene-save-state")).toHaveAttribute("title", "Unsaved artwork");
     const saved = (await snapshot(page)).project.scenes[0];
     expect(saved.tileLayers).toEqual(before.project.scenes[0].tileLayers);
     expect(saved.actors).toEqual([

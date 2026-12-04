@@ -12,7 +12,7 @@ for (const direction of ["undo", "redo"]) {
     const { actions, save } = await previewWillowSprite(page, workspace);
     const initial = (await snapshot(page)).project.scenes[0];
     await save.click();
-    await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+    await expect(page.locator(".scene-save-state")).toHaveText("Saved");
     const placed = (await snapshot(page)).project.scenes[0].actors[1];
     const undo = page.getByRole("button", { name: "Undo", exact: true });
     const redo = page.getByRole("button", { name: "Redo", exact: true });
@@ -78,7 +78,7 @@ for (const committed of [true, false]) {
     const { actions, save } = await previewWillowSprite(page, workspace);
     const starting = (await snapshot(page)).project.scenes[0];
     await save.click();
-    await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+    await expect(page.locator(".scene-save-state")).toHaveText("Saved");
     const placed = (await snapshot(page)).project.scenes[0].actors[1];
     const undo = page.getByRole("button", { name: "Undo", exact: true });
     const redo = page.getByRole("button", { name: "Redo", exact: true });
@@ -175,7 +175,7 @@ for (const scenario of [
   test(`preserves sprite redo commit order with ${scenario}`, async ({ page, workspace }) => {
     const { actions, save } = await previewWillowSprite(page, workspace);
     await save.click();
-    await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+    await expect(page.locator(".scene-save-state")).toHaveText("Saved");
     const canvas = page.getByLabel("Sprite canvas");
     await canvas.press("ArrowRight");
     await canvas.press("Enter");
@@ -183,7 +183,7 @@ for (const scenario of [
       page.getByRole("img", { name: "Sprite preview at (24, 24) px", exact: true }),
     ).toBeVisible();
     await save.click();
-    await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+    await expect(page.locator(".scene-save-state")).toHaveText("Saved");
     const [original, first, second] = (await snapshot(page)).project.scenes[0].actors;
 
     await loseSpriteRedoResponse(page, actions);
@@ -234,7 +234,7 @@ for (const branched of [true, false]) {
   }) => {
     const { actions, save: saveSprite } = await previewWillowSprite(page, workspace);
     await saveSprite.click();
-    await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+    await expect(page.locator(".scene-save-state")).toHaveText("Saved");
     const [original, placed] = (await snapshot(page)).project.scenes[0].actors;
     const redo = await loseSpriteRedoResponse(page, actions);
     if (branched) {
@@ -310,7 +310,7 @@ for (const survivingNeighbor of [true, false]) {
         area: { x: 2, y: 3, width: 1, height: 1 },
       });
     await save.click();
-    await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+    await expect(page.locator(".scene-save-state")).toHaveText("Saved");
     const placed = (await actorIds())[1];
     await placeFromAnotherClient("actor-next");
     await undo.click();
@@ -348,7 +348,7 @@ test("undo after a recovered redo removes the restored actor by ID when actor or
 }) => {
   const { actions, save } = await previewWillowSprite(page, workspace);
   await save.click();
-  await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+  await expect(page.locator(".scene-save-state")).toHaveText("Saved");
   const placed = (await snapshot(page)).project.scenes[0].actors[1];
   const redo = await loseSpriteRedoResponse(page, actions);
   await writeActorFromAnotherClient(page, actions, { op: "remove-actor", actorId: "courier" });
@@ -387,7 +387,7 @@ test("skips a conflicted actor undo and keeps the older blockout stroke undoable
   await target.click();
   await expect(preview).toBeVisible();
   await save.click();
-  await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+  await expect(page.locator(".scene-save-state")).toHaveText("Saved");
   const actor = (await snapshot(page)).project.scenes[0].actors[1];
   await writeActorFromAnotherClient(page, actions, {
     op: "move-actor",
@@ -428,7 +428,7 @@ test("skips a recovered redo whose actor was moved after the write", async ({
 }) => {
   const { actions, save } = await previewWillowSprite(page, workspace);
   await save.click();
-  await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+  await expect(page.locator(".scene-save-state")).toHaveText("Saved");
   const actor = (await snapshot(page)).project.scenes[0].actors[1];
   const redo = await loseSpriteRedoResponse(page, actions);
   await writeActorFromAnotherClient(page, actions, {
@@ -456,7 +456,7 @@ test("undo and redo treat an inspector move and sprite placement as separate edi
   const { save: saveSprite } = await previewWillowSprite(page, workspace);
   const initial = (await snapshot(page)).project.scenes[0];
   await saveSprite.click();
-  await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+  await expect(page.locator(".scene-save-state")).toHaveText("Saved");
   const placed = (await snapshot(page)).project.scenes[0].actors[1];
   await page.getByRole("button", { name: /Courier.*16, 24/ }).click();
   const inspector = page.getByRole("dialog");
@@ -492,7 +492,7 @@ test("sprite undo preserves an actor moved by another writer after a blockout re
 }) => {
   const { actions, save } = await previewWillowSprite(page, workspace);
   await save.click();
-  await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+  await expect(page.locator(".scene-save-state")).toHaveText("Saved");
   const placed = await snapshot(page);
   const actor = placed.project.scenes[0].actors[1];
   await expect(

@@ -256,7 +256,7 @@ export function SceneDesk({
   const [error, setError] = useState("");
   const [exportError, setExportError] = useState("");
   const [exporting, setExporting] = useState<SceneExportFormat>();
-  const [saved, setSaved] = useState<SceneMode>();
+  const [saved, setSaved] = useState<SceneLayer>();
   const [conflict, setConflict] = useState<{ scene: Scene; target: SceneLayer }>();
   const [assets, setAssets] = useState<ArtworkAsset[]>();
   const [importedAssets, setImportedAssets] = useState<ArtworkAsset[]>([]);
@@ -612,7 +612,7 @@ export function SceneDesk({
         edit.op === "edit-actor"
           ? await saveActorGeometry(workspace, sceneId, edit, direction)
           : await saveSceneActorEdit(workspace, sceneId, edit, direction);
-      setSaved("sprites");
+      setSaved(undefined);
       if (edit.op === "place-sprite" && doc.stagedSprite?.actorId === edit.actorId)
         doc.stagedSprite = undefined;
       if (outcome === "placement-changed")
@@ -841,7 +841,7 @@ export function SceneDesk({
     .join(", ");
   function editStatus() {
     if (saving) return `Saving ${label}…`;
-    if (target === "sprites") return !spritePreview && saved === target ? "Sprite edits saved" : "";
+    if (target === "sprites") return "";
     if (doc.pendingLayers[target]) return "Save outcome unconfirmed";
     if (doc.layerDirty(target)) return "";
     const layerLabel = target === "blockout" ? "Blockout" : "Artwork";
@@ -994,6 +994,7 @@ export function SceneDesk({
         </div>
         <span
           className="scene-save-state"
+          role={target === "sprites" ? "status" : undefined}
           data-draft={!!sceneDraft}
           title={sceneDraft ? `Unsaved ${sceneDraft}` : undefined}
         >
