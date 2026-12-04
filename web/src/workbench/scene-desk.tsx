@@ -1205,16 +1205,18 @@ export function SceneDesk({
             )}
           </>
         ) : (
-          spritePreview && (
-            <>
-              <span className="scene-tool-divider" aria-hidden="true" />
-              <fieldset className="scene-paint-tools" aria-label="Sprite preview actions">
-                <TooltipButton label="Cancel preview" disabled={saving} onClick={cancelPlacement}>
-                  <X size={16} aria-hidden="true" />
-                </TooltipButton>
-              </fieldset>
-            </>
-          )
+          <>
+            <span className="scene-tool-divider" aria-hidden="true" />
+            <fieldset className="scene-paint-tools" aria-label="Sprite preview actions">
+              <TooltipButton
+                label="Cancel preview"
+                disabled={saving || !spritePreview}
+                onClick={cancelPlacement}
+              >
+                <X size={16} aria-hidden="true" />
+              </TooltipButton>
+            </fieldset>
+          </>
         )}
       </div>
       <div className="scene-editor">
