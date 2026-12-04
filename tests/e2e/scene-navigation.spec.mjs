@@ -16,6 +16,44 @@ function tabThroughControls(browserName) {
   return browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
 }
 
+for (const width of [1440, 390]) {
+  test(`restores map and scene focus on browser Back and Forward at ${width}px`, async ({
+    page,
+    workspace,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openWorld(page, workspace);
+    const scene = { name: "Loom Yard", exact: true };
+    await page.locator(".world-sidebar").getByRole("button", scene).click();
+    const card = page.getByLabel("World map canvas").getByRole("button", scene);
+    const heading = page.getByRole("heading", scene);
+    await card.press("Enter");
+    await expect(heading).toBeFocused();
+    await expect(heading).toHaveCSS("outline-style", "solid");
+
+    // Browser-driven traversal supplies no pointer event to reset the prior keyboard input.
+    await page.goBack();
+    await expect(card).toBeFocused();
+    await expect(card).toHaveAttribute("aria-pressed", "true");
+    await expect(card).toHaveCSS("outline-style", "none");
+    await page.keyboard.press("Tab");
+    await page.goForward();
+    await expect(heading).toBeFocused();
+    await expect(heading).toHaveCSS("outline-style", "none");
+
+    const mac = await page.evaluate(() => /Mac|iPhone|iPad/.test(navigator.platform));
+    await heading.click();
+    await page.keyboard.press(mac ? "Meta+[" : "Alt+ArrowLeft");
+    await expect(card).toBeFocused();
+    await expect(card).toHaveAttribute("aria-pressed", "true");
+    await expect(card).toHaveCSS("outline-style", "solid");
+    await card.click();
+    await page.keyboard.press(mac ? "Meta+]" : "Alt+ArrowRight");
+    await expect(heading).toBeFocused();
+    await expect(heading).toHaveCSS("outline-style", "solid");
+  });
+}
+
 test("restores shareable project, scene, and tab URLs with the Go service", async ({
   page,
   browser,

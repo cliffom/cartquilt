@@ -29,6 +29,7 @@ import {
   readEditorRoute,
 } from "../editor-route.js";
 import { type Point, type SceneDocument, type Snapshot, Workspace } from "../model.js";
+import { setKeyboardFocus } from "./focus-input.js";
 import { useBeforeUnload } from "./use-before-unload.js";
 import { ConfirmationDialog } from "./confirmation-dialog.js";
 import { ProjectPicker, SwitchProjectDialog } from "./project-picker.js";
@@ -55,6 +56,19 @@ function historyIndex(state: unknown) {
     typeof state.cartquiltIndex === "number"
   )
     return state.cartquiltIndex;
+}
+
+function historyShortcut(event: KeyboardEvent) {
+  if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.shiftKey) return;
+  const mac = /Mac|iPhone|iPad/.test(navigator.platform);
+  if (mac ? !event.metaKey || event.altKey : !event.altKey || event.metaKey) return;
+  if (mac && event.key === "[") return -1;
+  if (mac && event.key === "]") return 1;
+  // Modified arrows belong to the text cursor when editing a field.
+  if (event.target instanceof Element && event.target.closest("input, textarea, [contenteditable]"))
+    return;
+  if (event.key === "ArrowLeft") return -1;
+  if (event.key === "ArrowRight") return 1;
 }
 
 function visibleURL() {
@@ -127,6 +141,8 @@ export function WorldWorkbench() {
   const [destinationSetup, setDestinationSetup] = useState<{ sourceId: string; sceneId: string }>();
   const [status, setStatus] = useState("");
   const [mode, setMode] = useState<SceneMode>("blockout");
+  const routeFocus = useRef<{ desk: EditorRoute["desk"]; keyboard?: boolean }>(undefined);
+  const keyboardHistoryIndex = useRef<number>(undefined);
   const entry = useRef<{ route: EditorRoute; url: string; index: number }>(undefined);
   const [switchingProject, setSwitchingProject] = useState(false);
   const switchButton = useRef<HTMLButtonElement>(null);
@@ -176,6 +192,8 @@ export function WorldWorkbench() {
     if (!w || !current) return;
     // Native fragment navigation adds a history entry without our state.
     const index = historyIndex(event.state) ?? current.index + 1;
+    const fromKeyboard = keyboardHistoryIndex.current === index;
+    keyboardHistoryIndex.current = undefined;
     if (historyIndex(event.state) === undefined)
       history.replaceState({ cartquiltIndex: index }, "", visibleURL());
     if (current.url === visibleURL()) {
@@ -194,15 +212,29 @@ export function WorldWorkbench() {
       else history.replaceState({ cartquiltIndex: current.index }, "", current.url);
       return;
     }
-    navigate(w, readEditorRoute(location), "replace", index);
+    navigate(w, readEditorRoute(location), "replace", { index, keyboard: fromKeyboard });
     changed();
   });
   useEffect(() => {
     function pop(event: PopStateEvent) {
       onHistory(event);
     }
+    function keydown(event: KeyboardEvent) {
+      const current = entry.current;
+      if (!current) return;
+      const direction = historyShortcut(event);
+      if (!direction) return;
+      event.preventDefault();
+      event.stopPropagation();
+      keyboardHistoryIndex.current = current.index + direction;
+      history.go(direction);
+    }
+    window.addEventListener("keydown", keydown, true);
     window.addEventListener("popstate", pop);
-    return () => window.removeEventListener("popstate", pop);
+    return () => {
+      window.removeEventListener("keydown", keydown, true);
+      window.removeEventListener("popstate", pop);
+    };
   }, []);
   useEffect(() => {
     let active = true;
@@ -235,8 +267,10 @@ export function WorldWorkbench() {
     const push = action === "push" && url !== visibleURL();
     const nextIndex = push ? previousIndex + 1 : previousIndex;
     const state = { cartquiltIndex: nextIndex };
-    if (push) history.pushState(state, "", url);
-    else if (url !== visibleURL() || historyIndex(history.state) !== nextIndex)
+    if (push) {
+      keyboardHistoryIndex.current = undefined;
+      history.pushState(state, "", url);
+    } else if (url !== visibleURL() || historyIndex(history.state) !== nextIndex)
       history.replaceState(state, "", url);
     entry.current = { route, url, index: nextIndex };
   }
@@ -245,7 +279,7 @@ export function WorldWorkbench() {
     world: Workspace,
     route: EditorRoute,
     action: "push" | "replace",
-    index?: number,
+    traversal?: { index: number; keyboard: boolean },
   ) {
     setSceneMenu(undefined);
     const unavailable = route.sceneId !== undefined && !world.documents.has(route.sceneId);
@@ -255,19 +289,13 @@ export function WorldWorkbench() {
     if (next.desk === "scene") {
       if (deskChanged || sceneChanged) world.openScene(next.sceneId, true);
       setMode(next.mode);
-      // Let the browser manage initial focus when opening a scene URL.
-      if (entry.current && (deskChanged || sceneChanged))
-        requestAnimationFrame(() => sceneHeading.current?.focus());
     } else {
       world.desk = "world";
       world.selected = next.sceneId ?? world.snapshot.project.scenes[0]?.id;
-      if (deskChanged) {
-        requestAnimationFrame(() =>
-          mapArea.current
-            ?.querySelector<HTMLButtonElement>('.map-card[aria-pressed="true"]')
-            ?.focus({ preventScroll: true }),
-        );
-      }
+    }
+    // Direct scene URLs leave initial focus to the browser.
+    if (entry.current && (deskChanged || (next.desk === "scene" && sceneChanged))) {
+      routeFocus.current = { desk: next.desk, keyboard: traversal?.keyboard };
     }
     if (entry.current?.route.desk !== next.desk || sceneChanged) {
       setRevealScene(undefined);
@@ -276,7 +304,7 @@ export function WorldWorkbench() {
       setDragPreview(undefined);
     }
     setStatus(unavailable ? "This scene is unavailable." : "");
-    recordRoute(next, action, index);
+    recordRoute(next, action, traversal?.index);
   }
   function changed() {
     const id = entry.current?.route.sceneId;
@@ -458,6 +486,19 @@ export function WorldWorkbench() {
     return workspace.positionFor(id);
   }
   const inScene = w?.desk === "scene";
+  useLayoutEffect(() => {
+    const requested = routeFocus.current;
+    if (!requested) return;
+    routeFocus.current = undefined;
+    const inWorld = requested.desk === "world";
+    const destination = inWorld
+      ? mapArea.current?.querySelector<HTMLButtonElement>('.map-card[aria-pressed="true"]')
+      : sceneHeading.current;
+    // Browser toolbar clicks produce no pointer event in the document.
+    if (requested.keyboard !== undefined) setKeyboardFocus(requested.keyboard);
+    const options = { preventScroll: inWorld, focusVisible: requested.keyboard };
+    destination?.focus(options);
+  });
   useLayoutEffect(() => {
     if (!inScene) {
       if (suspended) setSuspended(undefined);

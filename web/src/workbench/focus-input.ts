@@ -1,6 +1,10 @@
 // A scene change or dialog can transfer focus after the initiating click has finished.
 const root = document.documentElement;
-window.addEventListener("pointerdown", () => root.setAttribute("data-pointer-input", ""), true);
+export function setKeyboardFocus(keyboard: boolean) {
+  root.toggleAttribute("data-pointer-input", !keyboard);
+}
+
+window.addEventListener("pointerdown", () => setKeyboardFocus(false), true);
 window.addEventListener(
   "keydown",
   (event) => {
@@ -14,7 +18,7 @@ window.addEventListener(
       event.target.matches(":read-write")
     )
       return;
-    root.removeAttribute("data-pointer-input");
+    setKeyboardFocus(true);
   },
   true,
 );
