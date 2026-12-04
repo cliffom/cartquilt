@@ -1015,9 +1015,9 @@ export function SceneDesk({
             : (library.get(tile)?.name ?? tile);
       return `${action}. Use arrows and Enter twice to preview and apply. Escape cancels.`;
     }
-    if (target === "blockout" && override)
-      return `Arrow keys select a tile. Enter applies ${overrideLabels[override]}.`;
-    return "Arrow keys select a tile. Enter applies the brush.";
+    const action = target === "blockout" && override ? overrideLabels[override] : "the brush";
+    const keys = `Arrow keys select a tile. Enter applies ${action}.`;
+    return erase ? keys : `${keys} Shift-click or Shift+Enter paints a line from the last tile.`;
   }
   const keyboardHelp = describeKeys();
   return (

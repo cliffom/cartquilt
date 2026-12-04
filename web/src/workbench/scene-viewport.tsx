@@ -145,9 +145,17 @@ export function SceneViewport({
   const gesture = useRef<Gesture | null>(null);
   const pan = useRef<{ pointer: number; start: Point; origin: Point }>(undefined);
   const [corner, setCorner] = useState<number>();
+  const lineBrush =
+    shape === "freehand" &&
+    !hand &&
+    !markerGrid &&
+    brush &&
+    (brush.target === "tileLayers" ? !!brush.tile : brush.terrain !== "erase");
+  const [brushAnchor, setBrushAnchor] = useState<number>();
   const gestureMode = [
     target,
     shape,
+    lineBrush ? (brush?.target === "blockout" && brush.override ? "override" : "paint") : "",
     tileMove?.layerId,
     tileMove?.mode,
     !!stamp,
@@ -157,6 +165,7 @@ export function SceneViewport({
   const [lastMode, setLastMode] = useState(gestureMode);
   const [selectionAnchor, setSelectionAnchor] = useState<{ layerId: string; cell: number }>();
   if (lastMode !== gestureMode) {
+    setBrushAnchor(undefined);
     setSelectionAnchor(undefined);
     setLastMode(gestureMode);
     setCorner(undefined);
@@ -409,7 +418,18 @@ export function SceneViewport({
         point(end),
         bound,
       );
-    return new Set([end]);
+    const cells = new Set([end]);
+    if (shape === "freehand" && start !== end)
+      traceTiles(scene.width, start, end, (cell) => cells.add(cell));
+    return cells;
+  }
+  function brushStart(cell: number, shift: boolean) {
+    return shift && lineBrush ? (brushAnchor ?? cell) : cell;
+  }
+  function commitBrush(stroke: Stroke, end: number) {
+    const applied = commit(stroke);
+    if (applied && lineBrush) setBrushAnchor(end);
+    return applied;
   }
   function extend(active: TileGesture, target: number) {
     if (active.kind === "stroke" && shape !== "freehand") {
@@ -746,6 +766,7 @@ export function SceneViewport({
               if (e.key === "Escape") {
                 setKeyboardTarget(false);
                 if (hand) return;
+                if (!gesture.current) setBrushAnchor(undefined);
                 setCorner(undefined);
                 cancelStamp();
                 if (gesture.current) {
@@ -807,7 +828,8 @@ export function SceneViewport({
                 showKeyboardCell(cell);
                 if (brush && shape !== "freehand" && corner === undefined) setCorner(cell);
                 else if (brush) {
-                  commit({ cells: strokeCells(corner ?? cell, cell, brush), brush });
+                  const start = corner ?? brushStart(cell, e.shiftKey);
+                  commitBrush({ cells: strokeCells(start, cell, brush), brush }, cell);
                   setCorner(undefined);
                 } else activate(cell);
               }
@@ -845,12 +867,13 @@ export function SceneViewport({
                   };
                 } else gesture.current = { ...pointer, kind: "select", start: target };
               } else if (brush) {
+                const start = brushStart(target, e.shiftKey);
                 gesture.current = {
                   ...pointer,
                   kind: "stroke",
-                  start: target,
+                  start,
                   brush,
-                  cells: strokeCells(target, target, brush),
+                  cells: strokeCells(start, target, brush),
                 };
               } else return;
               e.currentTarget.setPointerCapture(e.pointerId);
@@ -895,7 +918,7 @@ export function SceneViewport({
                   target !== active.start &&
                   moveArea(active.area, moveDestination(active, target));
                 finishStroke(moved ? "committed" : "canceled");
-              } else finishStroke(commit(active) ? "committed" : "canceled");
+              } else finishStroke(commitBrush(active, active.last) ? "committed" : "canceled");
             }}
             onPointerCancel={() => {
               setPointerCell(undefined);

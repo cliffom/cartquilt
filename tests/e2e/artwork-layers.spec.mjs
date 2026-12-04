@@ -77,9 +77,12 @@ test("builds and reopens an Artwork stack from the empty Layers state", async ({
   await expect(stack.getByRole("button")).toHaveCount(1);
   await expect(add).toHaveCSS("background-color", "rgb(196, 223, 160)");
   await expect(page.getByText("Add a layer", { exact: true })).toHaveCount(0);
-  const keyboardHelp = page.getByText("Arrow keys select a tile. Enter applies the brush.", {
-    exact: true,
-  });
+  const keyboardHelp = page.getByText(
+    "Arrow keys select a tile. Enter applies the brush. Shift-click or Shift+Enter paints a line from the last tile.",
+    {
+      exact: true,
+    },
+  );
   await expect(keyboardHelp).toHaveCount(0);
   const tiles = page.getByRole("region", { name: "Tiles", exact: true });
   const floor = tiles.getByRole("button", { name: "Use tile Floor (floor)", exact: true });
@@ -102,7 +105,7 @@ test("builds and reopens an Artwork stack from the empty Layers state", async ({
   await expect(floor).toHaveAttribute("aria-pressed", "true");
   await expect(keyboardHelp).toBeHidden();
   await expect(canvas).toHaveAccessibleDescription(
-    "Arrow keys select a tile. Enter applies the brush.",
+    "Arrow keys select a tile. Enter applies the brush. Shift-click or Shift+Enter paints a line from the last tile.",
   );
   await expect(page.getByText("Unsaved artwork", { exact: true })).toHaveCount(0);
   const bounds = await canvas.boundingBox();

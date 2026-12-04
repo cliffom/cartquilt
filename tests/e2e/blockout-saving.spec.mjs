@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, openWorld, test } from "./fixtures.mjs";
-import { blockoutPixel, stroke } from "./helpers/canvas.mjs";
+import { blockoutPixel, stroke, tilePoint } from "./helpers/canvas.mjs";
 import { confirmAction, save } from "./helpers/dialogs.mjs";
 import { projectURL, reopenWorld, snapshot } from "./helpers/project.mjs";
 import { sceneCommands, switchScene } from "./helpers/scene-controls.mjs";
@@ -514,4 +514,41 @@ test("undo and save fence out a PUT that arrives after its response was lost", a
   expect(late.status()).toBe(409);
   expect(late.headers()["cartquilt-conflict"]).toBe("stale-revision");
   expect(await snapshot(page)).toEqual(undone);
+});
+
+test("chains freehand brush lines from the last stroke endpoint", async ({ page, workspace }) => {
+  await openWorld(page, workspace);
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  const clickTile = async (x, y) => {
+    const point = await tilePoint(page, x, y);
+    await page.mouse.click(point.x, point.y);
+  };
+  const canvas = page.getByLabel("Blockout canvas", { exact: true });
+  await stroke(page, 1, 2, 3, 2);
+  await page.mouse.up();
+  await page.keyboard.down("Shift");
+  await clickTile(6, 5);
+  await clickTile(9, 5);
+  await page.keyboard.up("Shift");
+  for (const [x, y] of [
+    [4, 3],
+    [5, 4],
+    [6, 5],
+    [7, 5],
+    [8, 5],
+    [9, 5],
+  ]) {
+    expect(await blockoutPixel(page, x, y)).toBeGreaterThan(0);
+  }
+  expect(await blockoutPixel(page, 4, 2)).toBe(0);
+  await canvas.press("Control+z");
+  expect(await blockoutPixel(page, 8, 5)).toBe(0);
+  expect(await blockoutPixel(page, 5, 4)).toBeGreaterThan(0);
+  await clickTile(2, 8);
+  expect(await blockoutPixel(page, 4, 7)).toBe(0);
+  await canvas.press("ArrowRight");
+  await canvas.press("ArrowRight");
+  await canvas.press("Shift+Enter");
+  expect(await blockoutPixel(page, 3, 8)).toBeGreaterThan(0);
+  expect(await blockoutPixel(page, 4, 8)).toBeGreaterThan(0);
 });

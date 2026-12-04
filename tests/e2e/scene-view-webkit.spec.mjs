@@ -65,7 +65,8 @@ test("activates View labels and marker controls before dismissing outside", asyn
   await openWorld(page, workspace);
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
   await expect(page.locator(".scene-desk h2")).toBeFocused();
-  const shortcut = "Arrow keys select a tile. Enter applies the brush.";
+  const shortcut =
+    "Arrow keys select a tile. Enter applies the brush. Shift-click or Shift+Enter paints a line from the last tile.";
   await expect(page.getByText(shortcut, { exact: true })).toBeHidden();
   await expect(page.getByLabel("Blockout canvas", { exact: true })).toHaveAccessibleDescription(
     shortcut,

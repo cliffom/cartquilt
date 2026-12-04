@@ -101,8 +101,12 @@ test("paints and undoes a project tile stroke without changing saved blockout or
 
   await page.setViewportSize({ width: 1024, height: 768 });
   await expect(canvas).toBeInViewport();
-  await stroke(page, 2, 3, 6, 3);
-  await page.mouse.up();
+  const start = await tilePoint(page, 2, 3);
+  const end = await tilePoint(page, 6, 3);
+  await page.mouse.click(start.x, start.y);
+  await page.keyboard.down("Shift");
+  await page.mouse.click(end.x, end.y);
+  await page.keyboard.up("Shift");
   await expect.poll(readStroke).toEqual(painted);
   await saveArtwork.click();
   await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
