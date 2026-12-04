@@ -330,6 +330,27 @@ for (const [width, height] of [
     await expect(toolbar.getByText("Select and move", { exact: true })).toHaveCount(0);
     const commands = toolbar.getByRole("group", { name: "Selection actions" });
     await expect(commands.getByRole("button")).toHaveCount(5);
+    const dividerGaps = await toolbar.locator(".scene-tool-divider").evaluateAll((dividers) =>
+      dividers.map((divider) => {
+        const previous = divider.previousElementSibling.querySelector("button:last-of-type");
+        const previousIcons = divider.previousElementSibling.querySelectorAll("button svg");
+        const range = document.createRange();
+        range.selectNodeContents(previous);
+        const left = previousIcons.length
+          ? previousIcons[previousIcons.length - 1].getBoundingClientRect()
+          : range.getBoundingClientRect();
+        const right = divider.nextElementSibling
+          .querySelector("button svg")
+          .getBoundingClientRect();
+        const line = divider.getBoundingClientRect();
+        return [Math.round(line.left - left.right), Math.round(right.left - line.right)];
+      }),
+    );
+    expect(dividerGaps).toEqual([
+      [9, 9],
+      [9, 9],
+      [9, 9],
+    ]);
     expect(await freehand.boundingBox()).toEqual(freehandBounds);
     const clear = commands.getByRole("button", { name: "Clear" });
     await expect(clear).toBeInViewport({ ratio: 1 });

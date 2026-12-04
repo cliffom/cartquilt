@@ -134,12 +134,10 @@
   border: 0;
   padding: 0;
 }
-.scene-target::after {
-  content: "";
-  align-self: center;
+.scene-tool-divider {
+  flex: 0 0 1px;
   height: 20px;
-  margin-inline-start: 8px;
-  border-inline-end: 1px solid var(--editor-edge);
+  background: var(--editor-edge);
 }
 .scene-desk .scene-target button {
   padding: 0 9px;
@@ -149,6 +147,7 @@
   font-weight: 600;
   white-space: nowrap;
 }
+.scene-desk .scene-target button:last-child { padding-inline-end: var(--tool-inset); }
 .scene-desk .scene-target button[aria-pressed="true"] {
   background: transparent;
   border-block-end-color: var(--editor-leaf);
@@ -171,7 +170,13 @@
   background: var(--editor-raised);
   border-color: var(--editor-edge);
 }
-.scene-options { grid-column: 1; border-bottom: 1px solid var(--editor-edge); }
+.scene-options {
+  --tool-icon-size: 34px;
+  --tool-inset: 3px;
+  grid-column: 1;
+  gap: 6px;
+  border-bottom: 1px solid var(--editor-edge);
+}
 .scene-desk select {
   min-inline-size: 0;
   max-inline-size: 100%;
@@ -317,7 +322,7 @@
 .scene-desk .scene-paint-tools button {
   display: grid;
   place-items: center;
-  inline-size: 40px;
+  inline-size: calc(var(--tool-icon-size) + 2 * var(--tool-inset));
   block-size: 48px;
   touch-action: manipulation;
   padding: 0;
@@ -325,8 +330,8 @@
   background: transparent;
 }
 .scene-paint-tools svg {
-  inline-size: 34px;
-  block-size: 34px;
+  inline-size: var(--tool-icon-size);
+  block-size: var(--tool-icon-size);
   padding: 8px;
   border: 1px solid var(--editor-edge);
   border-radius: 4px;
@@ -336,22 +341,13 @@
 .scene-desk .scene-paint-tools button:focus-visible { outline: none; }
 .scene-paint-tools button:focus-visible svg { outline: 2px solid var(--editor-leaf); outline-offset: 2px; }
 .scene-paint-tools .control-tooltip { inset-inline: 0 auto; }
-.scene-tool-groups { display: flex; flex: none; align-items: center; gap: 4px; }
-.scene-brush-shapes::before, .scene-selection-actions::before {
-  content: "";
-  align-self: center;
-  height: 20px;
-  margin-inline-end: 6px;
-  border-inline-start: 1px solid var(--editor-edge);
-}
-.scene-selection-actions { margin-inline-start: auto; }
 .scene-selection-actions .control-tooltip { inset-inline: auto 0; }
 @media (max-width: 1100px) {
-  .scene-options { gap: 4px; padding-inline: 4px; }
+  .scene-options { padding-inline: 4px; }
   .scene-desk .scene-target button { padding-inline: 6px; }
 }
 @media (any-pointer: coarse) {
-  .scene-desk .scene-tool-groups button { inline-size: 44px; }
+  .scene-options { --tool-inset: 5px; }
 }
 .scene-terrain-help-trigger { anchor-name: --terrain-help; }
 .scene-terrain-help {
