@@ -129,7 +129,7 @@ export function CellActions({
   point: Point;
   disabled: boolean;
   editObject: (kind: "artwork" | "entrance" | "exit", id: string, trigger: HTMLElement) => void;
-  editMarker: (id: string) => void;
+  editMarker: (id: string, trigger: HTMLButtonElement) => void;
 }) {
   const { items, markers } = cellEditTargets(scene, point);
   if (!items.length && !markers.length) return null;
@@ -153,7 +153,7 @@ export function CellActions({
           key={item.id}
           aria-haspopup="dialog"
           disabled={disabled}
-          onClick={() => editMarker(item.id)}
+          onClick={(e) => editMarker(item.id, e.currentTarget)}
         >
           Edit {item.label || elementKinds[item.kind].label}
         </button>

@@ -117,15 +117,28 @@ test("authors, edits, and removes saved blockout markers and guides", async ({
   await expect(spawn).toBeVisible();
   await expect(guide).toBeVisible();
   await markers.getByRole("button", { name: "East patrol (3, 5)", exact: true }).click();
-  await dialog.getByLabel("Tile X").fill("4");
+  await expect(dialog.getByRole("spinbutton")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Redraw guide on grid" }).click();
+  await placeMarkerArea(page, 10, 4, 12, 8);
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(saveBlockout).toBeDisabled();
+  const originalGuide = markers.getByRole("button", { name: "East patrol (3, 5)", exact: true });
+  await expect(originalGuide).toBeFocused();
+  await originalGuide.click();
+  await dialog.getByRole("button", { name: "Redraw guide on grid" }).click();
+  await placeMarkerArea(page, 6, 7, 4, 5);
   await dialog.getByRole("button", { name: "Apply changes", exact: true }).click();
+  await undo.click();
+  await expect(originalGuide).toBeVisible();
+  await expect(saveBlockout).toBeDisabled();
+  await redo.click();
   await saveBlockout.click();
   await expect(saved).toHaveText("Saved");
   const blockout = (await snapshot(page)).project.scenes[0].blockout;
   expect(blockout).toEqual({
     profile: "platformer",
     terrain,
-    elements: [spawnRecord, { ...patrol, x: 4 }],
+    elements: [spawnRecord, { ...patrol, x: 4, width: 3, height: 3 }],
   });
   await markers.getByRole("button", { name: "East patrol (4, 5)", exact: true }).click();
   await dialog.getByRole("button", { name: "Remove", exact: true }).click();
@@ -182,16 +195,26 @@ test("moving a player spawn through Add preserves its label while Edit can clear
   await markers.getByRole("button", { name: "West landing (2, 3)", exact: true }).click();
   await expect(label).toHaveValue("West landing");
   await label.clear();
+  const reposition = dialog.getByRole("button", { name: "Move marker on grid" });
+  await reposition.click();
+  await placeMarkerArea(page, 4, 5);
+  await expect(dialog.getByText("Tile (4, 5)")).toBeVisible();
+  await expect(label).toHaveValue("");
+  await reposition.click();
+  await page.keyboard.press("Escape");
+  await expect(dialog.getByText("Tile (4, 5)")).toBeVisible();
   await dialog.getByRole("button", { name: "Apply changes", exact: true }).click();
   await saveBlockout.click();
   await expect(saved).toHaveText("Saved");
   await reopenWorld(page);
   await open.click();
   await expect(
-    markers.getByRole("button", { name: "Player spawn (2, 3)", exact: true }),
+    markers.getByRole("button", { name: "Player spawn (4, 5)", exact: true }),
   ).toBeVisible();
   const { label: _label, ...unlabeled } = moved;
-  expect((await snapshot(page)).project.scenes[0].blockout.elements).toEqual([unlabeled]);
+  expect((await snapshot(page)).project.scenes[0].blockout.elements).toEqual([
+    { ...unlabeled, x: 4, y: 5 },
+  ]);
 });
 
 test("paints a Pump House wall from the named Blockout palette", async ({

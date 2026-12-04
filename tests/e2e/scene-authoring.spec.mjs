@@ -718,9 +718,6 @@ test("pans a staged selection and sprite, then edits a guide and actor at a shar
   await expect(page.locator(".scene-blockout-action")).toHaveCount(0);
   await expect(canvas).toHaveAccessibleDescription(/arrow keys to pan/);
   const view = page.getByText("View", { exact: true });
-  await view.click();
-  await expect(button("Hand pan (H)")).toHaveAttribute("aria-pressed", "true");
-  await view.click();
   const p = await tilePoint(page, 9, 8);
   await page.mouse.move(p.x, p.y);
   await page.mouse.down();
@@ -743,15 +740,16 @@ test("pans a staged selection and sprite, then edits a guide and actor at a shar
   await expect(button("Edit Gate")).toBeVisible();
   await button("Edit Patrol").click();
   const guide = page.getByRole("dialog", { name: "Edit marker or guide" });
-  const moveGuide = guide.getByRole("button", { name: "Drag or use arrows to move guide" });
-  await moveGuide.press("ArrowLeft");
-  await moveGuide.press("ArrowLeft");
-  await guide.getByLabel("Resize guide").check();
-  await guide
-    .getByRole("button", { name: "Drag or use arrows to resize guide" })
-    .press("ArrowRight");
-  await expect(guide.getByLabel("Tile X")).toHaveValue("7");
-  await expect(guide.getByLabel("Width (tiles)")).toHaveValue("3");
+  const redrawGuide = guide.getByRole("button", { name: "Redraw guide on grid" });
+  await redrawGuide.press("Enter");
+  const picker = button("Place marker or guide on scene grid");
+  await expect(picker).toBeFocused();
+  await picker.press("ArrowLeft");
+  await picker.press("ArrowLeft");
+  await picker.press("Shift+ArrowRight");
+  await picker.press("Shift+ArrowRight");
+  await picker.press("Enter");
+  await expect(guide.getByText("3 × 1 tiles at (7, 8)")).toBeVisible();
   await guide.getByRole("button", { name: "Apply changes" }).click();
   await canvas.press("Escape");
   await button("Add marker or guide").click();

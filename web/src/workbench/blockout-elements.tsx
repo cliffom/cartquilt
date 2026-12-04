@@ -1,4 +1,3 @@
-import { ObjectPosition } from "./object-position.js";
 import { Plus, X } from "lucide-react";
 import {
   useEffect,
@@ -9,11 +8,16 @@ import {
   type RefObject,
   type FormEvent,
 } from "react";
-import { elementKinds, isKeyOf, type BlockoutElementEdit } from "../blockout-model.js";
+import {
+  elementKinds,
+  isKeyOf,
+  type BlockoutElementEdit,
+  type ElementKind,
+} from "../blockout-model.js";
 import { tileArea, type TileArea } from "../grid-geometry.js";
 import type { Scene, Point } from "../model.js";
 
-type BlockoutElement = Scene["blockout"]["elements"][number];
+export type MarkerDraft = { id?: string; kind: ElementKind; label: string; area: TileArea };
 
 const arrowSteps = {
   ArrowLeft: { x: -1, y: 0 },
@@ -37,17 +41,8 @@ export function BlockoutElements({
   add: () => void;
   addButton: RefObject<HTMLButtonElement | null>;
   picking: boolean;
-  edit: (operation: BlockoutElementEdit) => boolean;
+  edit: (id: string, trigger: HTMLButtonElement) => void;
 }) {
-  const [selected, setSelected] = useState<BlockoutElement>();
-  const focusAfterRemove = useRef(false);
-  useLayoutEffect(() => {
-    if (!selected && focusAfterRemove.current) {
-      focusAfterRemove.current = false;
-      addButton.current?.focus();
-    }
-  }, [selected, addButton]);
-
   return (
     <section className="scene-inspector-section scene-elements" aria-label="Markers and guides">
       <h3>Markers and guides</h3>
@@ -71,24 +66,13 @@ export function BlockoutElements({
                 type="button"
                 aria-haspopup="dialog"
                 disabled={disabled}
-                onClick={() => setSelected(element)}
+                onClick={(event) => edit(element.id, event.currentTarget)}
               >
                 {element.label || elementKinds[element.kind].label} ({element.x}, {element.y})
               </button>
             </li>
           ))}
         </ul>
-      )}
-      {selected && (
-        <ElementDialog
-          scene={scene}
-          element={selected}
-          edit={edit}
-          close={(removed) => {
-            focusAfterRemove.current = removed === true;
-            setSelected(undefined);
-          }}
-        />
       )}
     </section>
   );
@@ -97,20 +81,26 @@ export function BlockoutElements({
 export function MarkerPlacementGrid({
   scene,
   start,
+  pointOnly = false,
   choose,
   cancel,
 }: {
   scene: Scene;
-  start: Point;
+  start: TileArea;
+  pointOnly?: boolean;
   choose: (area: TileArea) => void;
   cancel: () => void;
 }) {
   const grid = useRef<HTMLButtonElement>(null);
   const outline = useRef<HTMLSpanElement>(null);
   const pointer = useRef<number>(undefined);
-  const [cell, setCell] = useState(start);
-  const [anchor, setAnchor] = useState<Point>();
-  const area = tileArea(anchor ?? cell, cell);
+  const [cell, setCell] = useState<Point>({ x: start.x, y: start.y });
+  const [anchor, setAnchor] = useState<Point | undefined>(
+    !pointOnly && (start.width > 1 || start.height > 1)
+      ? { x: start.x + start.width - 1, y: start.y + start.height - 1 }
+      : undefined,
+  );
+  const area = tileArea(pointOnly ? cell : (anchor ?? cell), cell);
   useLayoutEffect(() => {
     grid.current?.focus({ preventScroll: true });
   }, []);
@@ -153,13 +143,16 @@ export function MarkerPlacementGrid({
         if (
           pointer.current === e.pointerId ||
           (e.pointerType === "mouse" && pointer.current === undefined)
-        )
+        ) {
+          if (pointer.current === undefined) setAnchor(undefined);
           setCell(tileAt(e));
+        }
       }}
       onPointerUp={(e) => {
         if (pointer.current !== e.pointerId || !anchor) return;
         pointer.current = undefined;
-        choose(tileArea(anchor, tileAt(e)));
+        const end = tileAt(e);
+        choose(tileArea(pointOnly ? end : anchor, end));
       }}
       onLostPointerCapture={() => {
         pointer.current = undefined;
@@ -181,7 +174,7 @@ export function MarkerPlacementGrid({
         if (!isKeyOf(arrowSteps, e.key)) return;
         const delta = arrowSteps[e.key];
         e.preventDefault();
-        setAnchor(e.shiftKey ? (anchor ?? cell) : undefined);
+        setAnchor(!pointOnly && e.shiftKey ? (anchor ?? cell) : undefined);
         setCell({
           x: Math.max(0, Math.min(scene.width - 1, cell.x + delta.x)),
           y: Math.max(0, Math.min(scene.height - 1, cell.y + delta.y)),
@@ -195,7 +188,8 @@ export function MarkerPlacementGrid({
       }}
     >
       <span id="marker-grid-keys" hidden>
-        Use arrow keys to move, Shift + arrows to extend, Enter to confirm, or Escape to cancel.
+        Use arrow keys to move. {!pointOnly && "Shift + arrows extend the area. "}Enter confirms and
+        Escape cancels.
       </span>
       <span id="marker-grid-position" hidden>
         Tile {cell.x}, {cell.y}. Selection {area.width} by {area.height}.
@@ -215,38 +209,23 @@ export function MarkerPlacementGrid({
 }
 
 export function ElementDialog({
-  initialArea,
-  scene,
-  element,
+  draft,
+  change,
+  pick,
   edit,
   close,
 }: {
-  scene: Scene;
+  draft: MarkerDraft;
+  change: (draft: MarkerDraft) => void;
+  pick: () => void;
   edit: (operation: BlockoutElementEdit) => boolean;
-  close: (removed?: boolean) => void;
-} & (
-  | { element: BlockoutElement; initialArea?: never }
-  | { element?: never; initialArea: TileArea }
-)) {
+  close: () => void;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const initial = element ?? initialArea;
-  const multiTile = initial.width > 1 || initial.height > 1;
-  const [kind, setKind] = useState(element?.kind ?? (multiTile ? "section" : "player-spawn"));
   const [error, setError] = useState("");
-  const title = element ? "Edit marker or guide" : "Add marker or guide";
+  const { id, kind, area } = draft;
+  const title = id ? "Edit marker or guide" : "Add marker or guide";
   const point = elementKinds[kind].point;
-  const [fields, setFields] = useState({
-    x: String(initial.x),
-    y: String(initial.y),
-    width: String(initial.width),
-    height: String(initial.height),
-  });
-  const area = {
-    x: Number(fields.x),
-    y: Number(fields.y),
-    width: Number(fields.width),
-    height: Number(fields.height),
-  };
   useEffect(() => {
     dialog.current?.showModal();
   }, []);
@@ -255,7 +234,7 @@ export function ElementDialog({
     try {
       if (edit(operation)) {
         dialog.current?.close();
-        close(operation.op === "remove");
+        close();
       }
     } catch (err) {
       setError((err as Error).message);
@@ -263,12 +242,12 @@ export function ElementDialog({
   }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const label = String(new FormData(event.currentTarget).get("label")).trim();
+    const label = draft.label.trim();
     finish({
       op: "place",
-      id: element?.id,
+      id,
       kind,
-      label: element ? label : label || undefined,
+      label: id ? label : label || undefined,
       area: {
         x: area.x,
         y: area.y,
@@ -293,10 +272,13 @@ export function ElementDialog({
     >
       <form onSubmit={submit} autoComplete="off">
         <h2>{title}</h2>
-        {!element && (
-          <p>
-            {point ? "Tile" : `${area.width} × ${area.height} tiles at`} ({area.x}, {area.y})
-          </p>
+        <p>
+          {point ? "Tile" : `${area.width} × ${area.height} tiles at`} ({area.x}, {area.y})
+        </p>
+        {id && (
+          <button type="button" onClick={pick}>
+            {point ? "Move marker on grid" : "Redraw guide on grid"}
+          </button>
         )}
         <fieldset>
           <label>
@@ -306,7 +288,7 @@ export function ElementDialog({
               value={kind}
               onChange={(event) => {
                 const value = event.currentTarget.value;
-                if (isKeyOf(elementKinds, value)) setKind(value);
+                if (isKeyOf(elementKinds, value)) change({ ...draft, kind: value });
               }}
             >
               {Object.entries(elementKinds).map(([id, option]) => (
@@ -322,70 +304,15 @@ export function ElementDialog({
               name="label"
               autoComplete="off"
               data-1p-ignore=""
-              defaultValue={element?.label}
+              value={draft.label}
+              onChange={(e) => change({ ...draft, label: e.currentTarget.value })}
             />
           </label>
-          {element && !point && (
-            <ObjectPosition
-              kind="guide"
-              scene={{
-                ...scene,
-                blockout: {
-                  ...scene.blockout,
-                  elements: scene.blockout.elements.filter((e) => e.id !== element?.id),
-                },
-              }}
-              area={area}
-              change={(next) =>
-                setFields({
-                  x: String(next.x),
-                  y: String(next.y),
-                  width: String(next.width),
-                  height: String(next.height),
-                })
-              }
-            />
-          )}
-          {element && (
-            <div className="world-fields">
-              {(["x", "y", "width", "height"] as const)
-                .filter((key) => !point || key === "x" || key === "y")
-                .map((key) => (
-                  <label key={key}>
-                    {
-                      {
-                        x: "Tile X",
-                        y: "Tile Y",
-                        width: "Width (tiles)",
-                        height: "Height (tiles)",
-                      }[key]
-                    }
-                    <input
-                      required
-                      type="number"
-                      data-1p-ignore=""
-                      name={key}
-                      min={key === "x" || key === "y" ? 0 : 1}
-                      max={
-                        {
-                          x: scene.width - 1,
-                          y: scene.height - 1,
-                          width: scene.width,
-                          height: scene.height,
-                        }[key]
-                      }
-                      value={fields[key]}
-                      onChange={(e) => setFields({ ...fields, [key]: e.target.value })}
-                    />
-                  </label>
-                ))}
-            </div>
-          )}
         </fieldset>
         {error && <p role="alert">{error}</p>}
         <div className="world-actions">
-          {element && (
-            <button type="button" onClick={() => finish({ op: "remove", id: element.id })}>
+          {id && (
+            <button type="button" onClick={() => finish({ op: "remove", id })}>
               Remove
             </button>
           )}
@@ -393,7 +320,7 @@ export function ElementDialog({
             Cancel
           </button>
           <button type="submit" className="world-primary">
-            {element ? "Apply changes" : "Add to blockout"}
+            {id ? "Apply changes" : "Add to blockout"}
           </button>
         </div>
       </form>

@@ -14,62 +14,35 @@ const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(ma
 
 export function ObjectPosition({
   scene,
-  kind,
   area,
   change,
 }: {
   scene: Scene;
-  kind: "actor" | "guide";
   area: TileArea;
   change: (area: TileArea) => void;
 }) {
   const [snap, setSnap] = useState(false);
-  const [resizing, setResizing] = useState(false);
   const drag = useRef<{ pointer: number; start: Point; origin: TileArea }>(undefined);
-  const scale = kind === "actor" ? pixelsPerTile : 1;
+  const scale = pixelsPerTile;
   const width = scene.width * scale,
     height = scene.height * scale;
   const step = snap ? scale : 1;
   function adjust(origin: TileArea, dx: number, dy: number) {
-    if (resizing)
-      change({
-        ...origin,
-        width: clamp(Math.round(origin.width + dx), 1, width - origin.x),
-        height: clamp(Math.round(origin.height + dy), 1, height - origin.y),
-      });
-    else
-      change({
-        ...origin,
-        x: clamp(Math.round((origin.x + dx) / step) * step, 0, width - origin.width),
-        y: clamp(Math.round((origin.y + dy) / step) * step, 0, height - origin.height),
-      });
+    change({
+      ...origin,
+      x: clamp(Math.round((origin.x + dx) / step) * step, 0, width - origin.width),
+      y: clamp(Math.round((origin.y + dy) / step) * step, 0, height - origin.height),
+    });
   }
   return (
     <div>
-      {kind === "actor" ? (
-        <label>
-          <input type="checkbox" checked={snap} onChange={(e) => setSnap(e.target.checked)} /> Snap
-          to tiles
-        </label>
-      ) : (
-        <label>
-          <input
-            type="checkbox"
-            checked={resizing}
-            onChange={(e) => setResizing(e.target.checked)}
-          />{" "}
-          Resize guide
-        </label>
-      )}
+      <label>
+        <input type="checkbox" checked={snap} onChange={(e) => setSnap(e.target.checked)} /> Snap to
+        tiles
+      </label>
       <button
         type="button"
-        aria-label={
-          kind === "actor"
-            ? "Drag actor or nudge with arrow keys"
-            : resizing
-              ? "Drag or use arrows to resize guide"
-              : "Drag or use arrows to move guide"
-        }
+        aria-label="Drag actor or nudge with arrow keys"
         className="object-position-map"
         style={{ aspectRatio: width / height, width: `min(100%, ${(160 * width) / height}px)` }}
         onKeyDown={(e) => {

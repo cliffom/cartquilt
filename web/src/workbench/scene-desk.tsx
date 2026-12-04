@@ -46,6 +46,7 @@ import {
 import { fitsScene } from "../artwork-preview.js";
 import type { CollisionOverrideBrush } from "../blockout-paint.js";
 import {
+  elementKinds,
   isKeyOf,
   type BlockoutElementEdit,
   terrainKinds,
@@ -71,7 +72,12 @@ import { CellActions } from "./cell-info.js";
 import { ResizeRoom } from "./resize-room.js";
 import { ArtworkImport } from "./artwork-import.js";
 import { CollisionOverridePicker, overrideLabels } from "./collision-override-picker.js";
-import { BlockoutElements, ElementDialog, MarkerPlacementGrid } from "./blockout-elements.js";
+import {
+  BlockoutElements,
+  ElementDialog,
+  MarkerPlacementGrid,
+  type MarkerDraft,
+} from "./blockout-elements.js";
 import { terrainColors, type Stroke } from "./blockout-renderer.js";
 import { GbcViewportControl } from "./gbc-viewport-control.js";
 import { SceneHeaderNavigation } from "./scene-header-navigation.js";
@@ -221,23 +227,52 @@ export function SceneDesk({
       previous[target] === cell ? previous : { ...previous, [target]: cell },
     );
   }
-  const [markerArea, setMarkerArea] = useState<TileArea | "picking">();
+  const [markerDraft, setMarkerDraft] = useState<MarkerDraft>();
+  const [pickingMarker, setPickingMarker] = useState(false);
   const addMarkerButton = useRef<HTMLButtonElement>(null);
-  function closeMarkerPlacement() {
-    setMarkerArea(undefined);
-    addMarkerButton.current?.focus({ preventScroll: true });
+  const markerTrigger = useRef<HTMLButtonElement | null>(null);
+  function openMarker(id: string, trigger: HTMLButtonElement) {
+    const element = doc.scene.blockout.elements.find((item) => item.id === id);
+    if (!element) return;
+    markerTrigger.current = trigger;
+    const { kind, label, x, y, width, height } = element;
+    setMarkerDraft({ id, kind, label: label ?? "", area: { x, y, width, height } });
+  }
+  function chooseMarkerArea(area: TileArea) {
+    setPickingMarker(false);
+    setMarkerDraft(
+      markerDraft
+        ? { ...markerDraft, area }
+        : {
+            kind: area.width > 1 || area.height > 1 ? "section" : "player-spawn",
+            label: "",
+            area,
+          },
+    );
+  }
+  function closeMarkerEditor() {
+    setMarkerDraft(undefined);
+    setPickingMarker(false);
+    const trigger = markerTrigger.current;
+    requestAnimationFrame(() => {
+      (trigger?.isConnected ? trigger : (addMarkerButton.current ?? cellInfoHost))?.focus({
+        preventScroll: true,
+      });
+    });
+  }
+  function cancelMarkerPick() {
+    if (markerDraft) setPickingMarker(false);
+    else closeMarkerEditor();
   }
   function dismissPlacementOutside(target: EventTarget) {
     if (
-      markerArea === "picking" &&
+      pickingMarker &&
       target instanceof Element &&
       !target.closest(".marker-placement-grid") &&
       !addMarkerButton.current?.contains(target)
     )
-      setMarkerArea(undefined);
+      setPickingMarker(false);
   }
-  const [markerId, setMarkerId] = useState<string>();
-  const marker = markerId && doc.scene.blockout.elements.find((element) => element.id === markerId);
   const [overrideBrush, setOverrideBrush] = useState<CollisionOverrideBrush>();
   const [references, setReferences] = useState({
     blockout: { blockout: true, artwork: false, actors: false, collision: false },
@@ -1348,30 +1383,18 @@ export function SceneDesk({
                 View
               </summary>
               <div className="scene-view-menu-panel">
-                <button type="button" aria-pressed={grid} onClick={() => setGrid(!grid)}>
-                  Tile grid
-                </button>
-                <button type="button" aria-pressed={hand} onClick={() => setHand(!hand)}>
-                  Hand pan (H)
-                </button>
+                <ViewToggle label="Tile grid" visible={grid} toggle={() => setGrid(!grid)} />
                 {sceneReferences
                   .filter(({ mode }) => mode !== target)
-                  .map(({ key, label }) => {
-                    const Icon = view[key] ? Eye : EyeOff;
-                    return (
-                      <button
-                        key={key}
-                        type="button"
-                        className="scene-reference-toggle"
-                        aria-label={`${label} reference`}
-                        aria-pressed={view[key]}
-                        onClick={() => setReference(key, !view[key])}
-                      >
-                        <Icon size={15} aria-hidden="true" />
-                        <span>{label}</span>
-                      </button>
-                    );
-                  })}
+                  .map(({ key, label }) => (
+                    <ViewToggle
+                      key={key}
+                      label={label}
+                      accessibleLabel={`${label} reference`}
+                      visible={view[key]}
+                      toggle={() => setReference(key, !view[key])}
+                    />
+                  ))}
               </div>
             </details>
           }
@@ -1379,16 +1402,20 @@ export function SceneDesk({
           hand={hand}
           shape={shape}
           markerGrid={
-            target === "blockout" &&
-            markerArea === "picking" && (
+            pickingMarker && (
               <MarkerPlacementGrid
                 scene={doc.scene}
-                start={{
-                  x: (rememberedCell ?? 0) % doc.scene.width,
-                  y: Math.floor((rememberedCell ?? 0) / doc.scene.width),
-                }}
-                choose={setMarkerArea}
-                cancel={closeMarkerPlacement}
+                start={
+                  markerDraft?.area ?? {
+                    x: (rememberedCell ?? 0) % doc.scene.width,
+                    y: Math.floor((rememberedCell ?? 0) / doc.scene.width),
+                    width: 1,
+                    height: 1,
+                  }
+                }
+                pointOnly={markerDraft && elementKinds[markerDraft.kind].point}
+                choose={chooseMarkerArea}
+                cancel={cancelMarkerPick}
               />
             )
           }
@@ -1411,7 +1438,7 @@ export function SceneDesk({
               point={point}
               disabled={saving}
               editObject={editObject}
-              editMarker={setMarkerId}
+              editMarker={openMarker}
             />
           )}
           stamp={
@@ -1566,14 +1593,18 @@ export function SceneDesk({
             <BlockoutElements
               selection={selectedArea}
               addButton={addMarkerButton}
-              picking={markerArea === "picking"}
+              picking={pickingMarker}
               add={() => {
-                if (markerArea === "picking") closeMarkerPlacement();
-                else if (!activeStroke.current) setMarkerArea(selectedArea ?? "picking");
+                if (pickingMarker) cancelMarkerPick();
+                else if (!activeStroke.current) {
+                  markerTrigger.current = addMarkerButton.current;
+                  if (selectedArea) chooseMarkerArea(selectedArea);
+                  else setPickingMarker(true);
+                }
               }}
               scene={doc.scene}
               disabled={saving}
-              edit={editBlockoutElement}
+              edit={openMarker}
             />
           </>
         )}
@@ -1702,20 +1733,13 @@ export function SceneDesk({
           }}
         />
       )}
-      {target === "blockout" && markerArea && markerArea !== "picking" && (
+      {markerDraft && !pickingMarker && (
         <ElementDialog
-          scene={doc.scene}
-          initialArea={markerArea}
+          draft={markerDraft}
+          change={setMarkerDraft}
+          pick={() => setPickingMarker(true)}
           edit={editBlockoutElement}
-          close={closeMarkerPlacement}
-        />
-      )}
-      {marker && (
-        <ElementDialog
-          scene={doc.scene}
-          element={marker}
-          edit={editBlockoutElement}
-          close={() => setMarkerId(undefined)}
+          close={closeMarkerEditor}
         />
       )}
       {importOpen && (
@@ -1726,6 +1750,32 @@ export function SceneDesk({
         />
       )}
     </div>
+  );
+}
+
+function ViewToggle({
+  label,
+  accessibleLabel,
+  visible,
+  toggle,
+}: {
+  label: string;
+  accessibleLabel?: string;
+  visible: boolean;
+  toggle: () => void;
+}) {
+  const Icon = visible ? Eye : EyeOff;
+  return (
+    <button
+      type="button"
+      className="scene-reference-toggle"
+      aria-label={accessibleLabel}
+      aria-pressed={visible}
+      onClick={toggle}
+    >
+      <Icon size={15} aria-hidden="true" />
+      <span>{label}</span>
+    </button>
   );
 }
 

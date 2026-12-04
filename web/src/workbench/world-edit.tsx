@@ -424,7 +424,6 @@ export function EditDialog({
                   entry.id === actor.id ? { ...entry, ...point } : entry,
                 ),
               }}
-              kind="actor"
               area={{ ...point, width: actor.width, height: actor.height }}
               change={(p) => {
                 setCoordinates({ ...coordinates, x: String(p.x), y: String(p.y) });

@@ -74,6 +74,18 @@ test("activates View labels and marker controls before dismissing outside", asyn
   const view = menu.locator("summary");
   const actors = menu.getByRole("button", { name: "Actors reference", exact: true });
   await view.press("Enter");
+  const grid = menu.getByRole("button", { name: "Tile grid", exact: true });
+  await expect(menu.getByRole("button", { name: /Hand pan/ })).toHaveCount(0);
+  await expect(grid.locator(".lucide-eye")).toBeVisible();
+  const gridLabel = await grid.locator("span").boundingBox();
+  for (const label of ["Actors", "Artwork"]) {
+    expect((await menu.getByText(label, { exact: true }).boundingBox()).x).toBe(gridLabel.x);
+  }
+  await grid.press("Enter");
+  await expect(grid).toHaveAttribute("aria-pressed", "false");
+  await expect(grid.locator(".lucide-eye-off")).toBeVisible();
+  await grid.click();
+  await expect(grid.locator(".lucide-eye")).toBeVisible();
   await expect(actors.locator(".lucide-eye-off")).toBeVisible();
   await menu.getByText("Actors", { exact: true }).click();
   await expect(actors.locator(".lucide-eye")).toBeVisible();
