@@ -353,11 +353,24 @@ export function SceneDesk({
     () => !!selectedArea && !!paintRegions?.some((region) => areasOverlap(region, selectedArea)),
     [selectedArea, paintRegions],
   );
-  function selectionCommandAvailable(command: string) {
-    if (saving || !writable) return false;
-    return command === "paste"
-      ? workspace.clipboard?.target === (target === "blockout" ? "terrain" : "artwork")
-      : hasSelectedPaint;
+  function selectionDisabledReason(command: string): string | undefined {
+    if (saving) return "Wait for the save to finish.";
+    if (!writable) {
+      if (!layer) return "Add an artwork layer first.";
+      if (layer.hidden && layer.locked) return "Show and unlock the active layer.";
+      if (layer.hidden) return "Show the active layer.";
+      return "Unlock the active layer.";
+    }
+    if (command === "paste") {
+      const kind = target === "blockout" ? "terrain" : "artwork";
+      if (!workspace.clipboard) return `Copy or cut ${kind} cells first.`;
+      if (workspace.clipboard.target !== kind)
+        return `The clipboard contains ${workspace.clipboard.target}. Copy or cut ${kind} cells.`;
+    } else if (!hasSelectedPaint) {
+      return selectedArea
+        ? "Select an area that contains painted cells."
+        : "Use Move to select painted cells.";
+    }
   }
   function selectionCommand(command: string) {
     if (
@@ -365,7 +378,7 @@ export function SceneDesk({
       activeStroke.current ||
       !targetId ||
       target === "sprites" ||
-      !selectionCommandAvailable(command)
+      selectionDisabledReason(command)
     )
       return;
     setError("");
@@ -934,7 +947,7 @@ export function SceneDesk({
         if (
           (key === "delete" || key === "backspace") &&
           target !== "sprites" &&
-          selectionCommandAvailable("clear")
+          !selectionDisabledReason("clear")
         ) {
           e.preventDefault();
           selectionCommand("clear");
@@ -1180,17 +1193,21 @@ export function SceneDesk({
               className="scene-paint-tools scene-selection-actions"
               aria-label="Selection actions"
             >
-              {selectionActions.map(({ id, name, shortcut, Icon }) => (
-                <TooltipButton
-                  key={id}
-                  label={name}
-                  tooltip={`${name} (${shortcut})`}
-                  disabled={!selectionCommandAvailable(id)}
-                  onClick={() => selectionCommand(id)}
-                >
-                  <Icon size={16} aria-hidden="true" />
-                </TooltipButton>
-              ))}
+              {selectionActions.map(({ id, name, shortcut, Icon }) => {
+                const reason = selectionDisabledReason(id);
+                return (
+                  <TooltipButton
+                    key={id}
+                    label={name}
+                    tooltip={reason ? `${name} · ${reason}` : `${name} (${shortcut})`}
+                    aria-disabled={!!reason}
+                    aria-description={reason}
+                    onClick={() => selectionCommand(id)}
+                  >
+                    <Icon size={16} aria-hidden="true" />
+                  </TooltipButton>
+                );
+              })}
             </fieldset>
             {target === "blockout" && canvasAction && (
               <span className="scene-blockout-action" title={canvasAction}>
