@@ -304,7 +304,7 @@ export function SceneViewport({
         preview,
         offset,
         zoom,
-        cursorCell !== undefined && (keyboardTarget || !spriteAnchor)
+        cursorCell !== undefined && (keyboardTarget || (!selectionCursor && !spriteAnchor))
           ? { cell: cursorCell, keyboard: keyboardTarget, blocked: spriteBlocked }
           : undefined,
         target,
@@ -458,6 +458,16 @@ export function SceneViewport({
   const infoCell = cursorCell ?? rememberedCell;
   const inspected = infoCell === undefined ? undefined : point(infoCell);
   const cursorPoint = cursorCell === undefined ? undefined : point(cursorCell);
+  const overSelection =
+    !active &&
+    !hand &&
+    !panning &&
+    !disabled &&
+    !keyboardTarget &&
+    selectedArea &&
+    cursorPoint &&
+    containsTile(selectedArea, cursorPoint.x, cursorPoint.y);
+  const selectionCursor = active?.kind === "move" ? "grabbing" : overSelection ? "grab" : undefined;
   const spriteFits = selectedSprite && cursorPoint && fitsScene(selectedSprite, cursorPoint, scene);
   const spriteBlocked = !!(selectedSprite && cursorPoint && !spriteFits);
   const spriteCandidate =
@@ -596,6 +606,7 @@ export function SceneViewport({
           {showArtwork && <SceneImage scene={artwork} content="backdrop" />}
           <canvas
             ref={canvas}
+            style={{ cursor: selectionCursor }}
             width={Math.min(width, size.width)}
             height={Math.min(height, size.height)}
             aria-label={

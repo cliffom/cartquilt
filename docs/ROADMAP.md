@@ -36,6 +36,8 @@ Five Playwright scenarios also cover anchored resizing with an incoming link, ca
 
 The Sluice Walk checks verify that opening Terrain help and showing the selection commands preserve the inspector and canvas positions at 1024, 1280 and 1440 px. A WebKit regression verifies the terrain palette keeps the same bounds when a 14 px scrollbar becomes necessary. [Scene layout checks](../tests/e2e/scene-navigation.spec.mjs) · [WebKit scrollbar check](../tests/e2e/scene-view-webkit.spec.mjs)
 
+Browser checks cover the Move cursor at selection edges, during a drag, and after an invalid artwork drop. A Blockout canvas pixel check distinguishes the pointer and keyboard cell outlines inside a selection. [Blockout selection checks](../tests/e2e/scene-authoring.spec.mjs) · [Artwork move checks](../tests/e2e/artwork-painting.spec.mjs)
+
 ## R8 World Map options
 
 The [R8 GitHub milestone](https://github.com/cliffom/cartquilt/milestone/2) tracks the World settings below. The [shared settings contract](https://github.com/cliffom/cartquilt/issues/78) defines persistence and profile inheritance. The Scene inspector shows the effective settings and where they come from. [Proposed ownership decision](decisions/README.md#world-defaults-and-scene-overrides)

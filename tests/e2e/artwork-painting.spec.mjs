@@ -343,6 +343,7 @@ test("moves selected tiles across their source and protects unrelated artwork on
   await expect(tool).toHaveAttribute("aria-pressed", "true");
   await stroke(page, 2, 3, 3, 3);
   await page.mouse.up();
+  await expect(canvas).toHaveCSS("cursor", "grab");
   await expect(undo).toBeDisabled();
 
   await page.getByRole("button", { name: "World map", exact: true }).click();
@@ -351,8 +352,10 @@ test("moves selected tiles across their source and protects unrelated artwork on
 
   const info = page.getByRole("region", { name: "Cell info" });
   await stroke(page, 2, 3, 4, 3);
+  await expect(canvas).toHaveCSS("cursor", "grabbing");
   await expect(info.getByText("Floor · Ground", { exact: true })).toBeVisible();
   await page.mouse.up();
+  await expect(canvas).toHaveCSS("cursor", "crosshair");
   await expect(page.getByRole("alert")).toContainText("overlaps another tile region on this layer");
   await expect.poll(readRow).toEqual(before);
   await expect(undo).toBeDisabled();

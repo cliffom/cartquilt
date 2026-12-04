@@ -6,6 +6,60 @@ import { sceneActionsMenu, switchScene } from "./helpers/scene-controls.mjs";
 
 test.use({ hasTouch: true, viewport: { width: 1024, height: 768 } });
 
+test("shows a grab cursor for the selected area and keeps keyboard cells visible", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace);
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  const canvas = page.getByLabel("Blockout canvas", { exact: true });
+  const hover = async (x, y) => {
+    const position = await tilePoint(page, x, y);
+    await page.mouse.move(position.x, position.y);
+  };
+  const leftEdgePixel = (x, y) =>
+    canvas.evaluate(
+      (node, { x, y }) => {
+        const plane = node.parentElement.getBoundingClientRect();
+        const surface = node.getBoundingClientRect();
+        const tile = plane.width / 20;
+        const pixel = node
+          .getContext("2d")
+          .getImageData(
+            plane.x - surface.x + x * tile,
+            plane.y - surface.y + (y + 0.5) * tile,
+            1,
+            1,
+          );
+        return Array.from(pixel.data.slice(0, 3));
+      },
+      { x, y },
+    );
+  await stroke(page, 4, 4, 4, 4);
+  await page.mouse.up();
+  await page.getByRole("button", { name: "Move", exact: true }).click();
+  await stroke(page, 3, 3, 5, 5);
+  await page.mouse.up();
+  await expect(canvas).toHaveCSS("cursor", "grab");
+  await hover(6, 4);
+  await expect(canvas).toHaveCSS("cursor", "crosshair");
+  await expect.poll(() => leftEdgePixel(6, 4)).toEqual([231, 251, 255]);
+  const restingEdge = await leftEdgePixel(4, 4);
+  await hover(4, 4);
+  await expect(canvas).toHaveCSS("cursor", "grab");
+  expect(await leftEdgePixel(4, 4)).toEqual(restingEdge);
+  await canvas.press("ArrowUp");
+  await expect.poll(() => leftEdgePixel(5, 4)).toEqual([246, 230, 160]);
+  await hover(3, 4);
+  await page.mouse.down();
+  await hover(7, 4);
+  await expect(canvas).toHaveCSS("cursor", "grabbing");
+  await page.mouse.up();
+  await expect(canvas).toHaveCSS("cursor", "grab");
+  await hover(4, 4);
+  await expect(canvas).toHaveCSS("cursor", "crosshair");
+});
+
 test("authors, copies and reopens a six-tile doorway with independent terrain, settings and layer drafts", async ({
   page,
   workspace,
