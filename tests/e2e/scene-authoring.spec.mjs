@@ -60,8 +60,7 @@ test("enables Copy, Cut, Duplicate, and Clear only for paint on the selected tar
   const marker = page.getByRole("dialog", { name: "Add marker or guide" });
   await expect(marker.getByLabel("Tile X")).toHaveValue("1");
   await expect(marker.getByLabel("Tile Y")).toHaveValue("1");
-  await expect(marker.getByLabel("Width (tiles)")).toHaveCount(0);
-  await marker.getByLabel("Marker or guide type").selectOption("patrol");
+  await expect(marker.getByLabel("Marker or guide type")).toHaveValue("section");
   await expect(marker.getByLabel("Width (tiles)")).toHaveValue("2");
   await expect(marker.getByLabel("Height (tiles)")).toHaveValue("2");
   await marker.getByRole("button", { name: "Cancel" }).press("Enter");
@@ -86,6 +85,35 @@ test("enables Copy, Cut, Duplicate, and Clear only for paint on the selected tar
   await expectPaintActions(false);
   await button("Undo").click();
   await expectPaintActions(true);
+});
+
+test("places horizontal and vertical guides and a single-tile marker from their selection defaults", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace);
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await button("Open scene").click();
+  await button("Move").click();
+  const dialog = page.getByRole("dialog", { name: "Add marker or guide" });
+  const placements = [
+    { x: 4, y: 3, width: 3, height: 1, kind: "section" },
+    { x: 2, y: 4, width: 1, height: 3, kind: "section" },
+    { x: 8, y: 6, width: 1, height: 1, kind: "player-spawn" },
+  ];
+  for (const { x, y, width, height, kind } of placements) {
+    await stroke(page, x + width - 1, y + height - 1, x, y);
+    await page.mouse.up();
+    await button("Add at selection").press("Enter");
+    await expect(dialog.getByLabel("Marker or guide type")).toHaveValue(kind);
+    await dialog.getByRole("button", { name: "Add to blockout" }).click();
+  }
+  await button("Save blockout").click();
+  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  const [room] = (await snapshot(page)).project.scenes;
+  expect(room.blockout.elements).toEqual(
+    expect.arrayContaining(placements.map((p) => expect.objectContaining(p))),
+  );
 });
 
 test("shows a grab cursor for the selected area and keeps keyboard cells visible", async ({

@@ -91,7 +91,8 @@ export function ElementDialog({
   close: (removed?: boolean) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [kind, setKind] = useState(element?.kind ?? "player-spawn");
+  const multiTile = initialArea && (initialArea.width > 1 || initialArea.height > 1);
+  const [kind, setKind] = useState(element?.kind ?? (multiTile ? "section" : "player-spawn"));
   const [error, setError] = useState("");
   const title = element ? "Edit marker or guide" : "Add marker or guide";
   const point = elementKinds[kind].point;
