@@ -46,7 +46,7 @@ func (s *ProjectDialogService) NewProject(ctx context.Context) (*ProjectDestinat
 	}
 	defer s.dialogs.panel.Unlock()
 	var previousPath string
-	message := "Name your project and choose where to create its folder."
+	message := "Name your project and choose the folder to create it in."
 	for {
 		if err := ctx.Err(); err != nil {
 			return nil, err

@@ -29,16 +29,11 @@ func main() {
 		},
 		openProject: func() (string, error) {
 			return app.Dialog.OpenFile().CanChooseFiles(true).CanChooseDirectories(true).
-				AddFilter("Cartquilt project", "*.json").SetMessage("Choose a project folder or JSON file.").
+				SetMessage("Choose a project folder or manifest file.").
 				SetButtonText("Open").AttachToWindow(window).PromptForSingleSelection()
 		},
 		newProject: func(previousPath, message string) (string, error) {
-			panel := app.Dialog.SaveFile().SetFilename("Untitled Project").SetMessage(message).
-				SetButtonText("Create").CanCreateDirectories(true).AttachToWindow(window)
-			if previousPath != "" {
-				panel.SetDirectory(filepath.Dir(previousPath)).SetFilename(filepath.Base(previousPath))
-			}
-			return panel.PromptForSingleSelection()
+			return chooseNewProject(window, previousPath, message)
 		},
 		save: func(name string) (string, error) {
 			panel := app.Dialog.SaveFile().SetFilename(name).AttachToWindow(window)

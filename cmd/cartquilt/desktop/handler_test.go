@@ -96,14 +96,23 @@ func TestDesktopFileWorkflow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, choice := range []string{filepath.Dir(sample.Path), sample.Path} {
+	// A manifest can be selected directly regardless of its filename.
+	extensionless := filepath.Join(filepath.Dir(sample.Path), "manifest")
+	if err := os.Link(sample.Path, extensionless); err != nil {
+		t.Fatal(err)
+	}
+	for _, choice := range []string{filepath.Dir(sample.Path), sample.Path, extensionless} {
 		folder = choice
 		path, err := service.PickProject()
 		if path != choice || err != nil {
 			t.Fatalf("open panel returned %q, %v", path, err)
 		}
 		body, _ := json.Marshal(project.OpenInput{Path: path})
-		if got := request("POST", "/api/project-open", string(body), 200).Header().Get("Location"); got != "/projects/threadvale/" {
+		want := "/projects/threadvale/"
+		if choice == extensionless {
+			want = "/projects/threadvale-2/"
+		}
+		if got := request("POST", "/api/project-open", string(body), 200).Header().Get("Location"); got != want {
 			t.Fatalf("opening %q returned %q", path, got)
 		}
 	}
@@ -206,6 +215,10 @@ func TestNewProjectRetriesWithSameNameAndLocation(t *testing.T) {
 	if err := os.Mkdir(taken, 0700); err != nil {
 		t.Fatal(err)
 	}
+	file := filepath.Join(parent, "Notes")
+	if err := os.WriteFile(file, []byte("keep"), 0600); err != nil {
+		t.Fatal(err)
+	}
 	path := filepath.Join(parent, "Moon Orchard")
 	calls := 0
 	dialogs := &desktopDialogs{newProject: func(previous, message string) (string, error) {
@@ -219,6 +232,11 @@ func TestNewProjectRetriesWithSameNameAndLocation(t *testing.T) {
 		case 2:
 			if previous != taken || !strings.Contains(message, "already in use") {
 				t.Fatalf("retry: %q %q", previous, message)
+			}
+			return file, nil
+		case 3:
+			if previous != file || !strings.Contains(message, "already in use") {
+				t.Fatalf("file retry: %q %q", previous, message)
 			}
 			return path, nil
 		default:
@@ -237,6 +255,9 @@ func TestNewProjectRetriesWithSameNameAndLocation(t *testing.T) {
 	}
 	if got == nil || got.Path != saved.Path || got.URL != "/projects/moon-orchard/" || saved.Project.Name != "Moon Orchard" || len(saved.Project.Scenes) != 0 {
 		t.Fatalf("created project: %+v", got)
+	}
+	if data, err := os.ReadFile(file); err != nil || string(data) != "keep" {
+		t.Fatalf("occupied file changed: %q %v", data, err)
 	}
 	if entries, err := os.ReadDir(taken); err != nil || len(entries) != 0 {
 		t.Fatalf("occupied folder changed: %v %v", entries, err)
