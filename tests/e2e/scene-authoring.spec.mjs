@@ -39,12 +39,12 @@ test("enables Copy, Cut, Duplicate, and Clear only for paint on the selected tar
     name: `Fill selection · ${fillHint}`,
     exact: true,
   });
-  const expectDisabledHint = async (name, reason) => {
-    const action = commands.getByRole("button", { name, exact: true });
+  const expectDisabledHint = async (name, reason, group = commands) => {
+    const action = group.getByRole("button", { name, exact: true });
     await expect(action).toBeDisabled();
     await expect(action).toHaveAccessibleDescription(reason);
     await action.hover();
-    await expect(commands.getByRole("tooltip", { name: `${name} · ${reason}` })).toBeInViewport({
+    await expect(group.getByRole("tooltip", { name: `${name} · ${reason}` })).toBeInViewport({
       ratio: 1,
     });
   };
@@ -153,6 +153,27 @@ test("enables Copy, Cut, Duplicate, and Clear only for paint on the selected tar
   await expectPaintActions(false);
   await expectDisabledHint("Duplicate", "Unlock the active layer.");
   await expectDisabledHint("Paste", "Unlock the active layer.");
+  const shapes = ["Freehand", "Rectangle", "Contiguous fill"];
+  for (const name of shapes) await expectDisabledHint(name, "Unlock the active layer.", areaTools);
+  await page.mouse.move(0, 0);
+  await button("Freehand").press("Tab");
+  await expect(button("Rectangle")).toBeFocused();
+  await expect(
+    areaTools.getByRole("tooltip", { name: "Rectangle · Unlock the active layer." }),
+  ).toBeVisible();
+  await button("Rectangle").press("Enter");
+  await button("Hide Ground").click();
+  await expectDisabledHint("Rectangle", "Show and unlock the active layer.", areaTools);
+  await artworkLayerMenu(page, "ground").click();
+  await button("Unlock layer").click();
+  for (const name of shapes) await expectDisabledHint(name, "Show the active layer.", areaTools);
+  await button("Show Ground").click();
+  for (const name of shapes) await expect(button(name)).toBeEnabled();
+  await expect(button("Rectangle")).toHaveAttribute("aria-pressed", "false");
+  await button("Rectangle").hover();
+  await expect(
+    areaTools.getByRole("tooltip", { name: "Rectangle (R)", exact: true }),
+  ).toBeVisible();
 });
 
 test("places horizontal and vertical guides and a single-tile marker from their selection defaults", async ({

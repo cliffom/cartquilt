@@ -358,7 +358,7 @@ export function SceneDesk({
     () => !!selectedArea && !!paintRegions?.some((region) => areasOverlap(region, selectedArea)),
     [selectedArea, paintRegions],
   );
-  function selectionDisabledReason(command: string): string | undefined {
+  function editingDisabledReason(): string | undefined {
     if (saving) return "Wait for the save to finish.";
     if (!writable) {
       if (!layer) return "Add an artwork layer first.";
@@ -366,8 +366,10 @@ export function SceneDesk({
       if (layer.hidden) return "Show the active layer.";
       return "Unlock the active layer.";
     }
-    if (command === "selection")
-      return selectedArea ? undefined : "Use Move to select an area first.";
+  }
+  const editingReason = editingDisabledReason();
+  function selectionDisabledReason(command: string): string | undefined {
+    if (editingReason) return editingReason;
     if (command === "paste") {
       const kind = target === "blockout" ? "terrain" : "artwork";
       if (!workspace.clipboard) return `Copy or cut ${kind} cells first.`;
@@ -1182,7 +1184,10 @@ export function SceneDesk({
             <fieldset className="scene-paint-tools" aria-label="Area tool">
               {areaTools.map((tool) => {
                 const reason =
-                  tool.id === "selection" ? selectionDisabledReason(tool.id) : undefined;
+                  editingReason ??
+                  (tool.id === "selection" && !selectedArea
+                    ? "Use Move to select an area first."
+                    : undefined);
                 const tooltip = "shortcut" in tool ? `${tool.name} (${tool.shortcut})` : tool.name;
                 return (
                   <TooltipButton
@@ -1194,7 +1199,6 @@ export function SceneDesk({
                     aria-pressed={
                       !!brush && (target !== "blockout" || !override) && !hand && shape === tool.id
                     }
-                    disabled={tool.id !== "selection" && (saving || !writable)}
                     {...(!reason && buttonAction(() => chooseShape(tool.id)))}
                   >
                     <tool.Icon size={16} aria-hidden="true" />
