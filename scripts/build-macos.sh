@@ -32,7 +32,9 @@ if xcrun ld -no_warn_duplicate_libraries -v >/dev/null 2>&1; then
 fi
 go -C "$desktop" build -ldflags "-extldflags '$link_flags'" -tags "$tags" -o "../../../$app/Contents/MacOS/Cartquilt" .
 cp cmd/cartquilt/desktop/Info.plist "$app/Contents/"
-if [ "$#" -eq 1 ]; then
+if [ "$tags" = dev ]; then
+  plutil -replace CFBundleIdentifier -string io.github.cliffom.cartquilt.dev "$app/Contents/Info.plist"
+elif [ "$#" -eq 1 ]; then
   plutil -insert CartquiltReleaseTag -string "$1" "$app/Contents/Info.plist"
   plutil -replace CFBundleShortVersionString -string "$release_version" "$app/Contents/Info.plist"
   plutil -replace CFBundleVersion -string "$release_build" "$app/Contents/Info.plist"

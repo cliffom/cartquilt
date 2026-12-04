@@ -111,7 +111,7 @@ Run `scene.gbc` in a Game Boy Color emulator and move with the D-pad. The camera
 
 ## Development and roadmap
 
-For native macOS development, run `npm run dev:desktop` from the repository root. It opens the native window, serves the frontend through Vite on loopback port 5174, and watches the desktop and shared Go code with Air. CSS updates in place. TypeScript and HTML edits reload the page. Go edits rebuild the app and return you to the launcher, where you can reopen your project from **Recent projects**. Save scene edits before a page reload or app restart because drafts and undo history live in memory. Press Ctrl+C in the terminal to stop the app and both watchers.
+For native macOS development, run `npm run dev:desktop` from the repository root. It opens a development app with its own **Recent projects**, serves the frontend through Vite on loopback port 5174, and watches the desktop and shared Go code with Air. CSS updates in place. TypeScript and HTML edits reload the page. Go edits rebuild the app and return you to the launcher. A failed rebuild closes the app. Correcting the error relaunches it automatically. Save scene edits before a page reload or rebuild because drafts and undo history live in memory. Press Ctrl+C in the terminal to stop the app and both watchers.
 
 For browser development, run `npm run dev` from the repository root and open [the Vite editor](http://127.0.0.1:5173). It starts Air and Vite in the same terminal. Press Ctrl+C to stop both. The first run downloads the pinned Air version and may fetch its Go toolchain.
 

@@ -15,9 +15,9 @@ func Files() (fs.FS, error) {
 }
 
 func (files editorFiles) Open(name string) (fs.File, error) {
-	file, err := files.FS.Open(name)
-	if os.IsNotExist(err) && strings.HasPrefix(name, "starter/") {
+	// Vite serves the editable starter artwork from its public directory.
+	if name == "starter" || strings.HasPrefix(name, "starter/") {
 		return os.DirFS("web/static").Open(name)
 	}
-	return file, err
+	return files.FS.Open(name)
 }

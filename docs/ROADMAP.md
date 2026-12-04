@@ -12,7 +12,7 @@ New blank projects and Threadvale starters use a top-level `cartquilt.json`. The
 
 Scene creation and Scene actions support Logo, Platformer, and Top Down 2D. Browser coverage checks [editing and preview](../tests/e2e/scene-navigation.spec.mjs) and [destination inheritance](../tests/e2e/world-connections.spec.mjs).
 
-The native macOS development window supports Vite updates and Air rebuilds. On macOS 27.2.1, a CSS edit appeared in the launcher and a TypeScript edit reloaded the open Willow Bank scene. The native picker opened a disposable Threadvale copy, and its Tiled export contained the saved water tile at (10, 7). [Issue #89](https://github.com/cliffom/cartquilt/issues/89)
+The native macOS development window supports Vite updates and Air rebuilds. On macOS 27.2.1, a CSS edit appeared in the launcher and a TypeScript edit reloaded the open Willow Bank scene. The native picker opened a disposable Threadvale copy, and its Tiled export contained the saved water tile at (10, 7). With an older floor PNG in `web/dist`, the native export service wrote the same PNG bytes Vite served after a source edit. A forced Go compiler error closed the development app and correcting it relaunched the app automatically. [Issue #89](https://github.com/cliffom/cartquilt/issues/89)
 
 ## Incremental milestones
 
