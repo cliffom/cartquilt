@@ -178,6 +178,10 @@ test("toggles anchored GBC diagnostics from the footer chevron with the viewport
   await expect(menu).not.toHaveAttribute("open");
   await expect(dialog.getByRole("heading", { name: "Estimated sprite usage" })).toBeVisible();
   await expect(page.locator(".scene-gbc-frame")).toHaveCount(0);
+  // Exercise dismissal without relying on the host WebView's native light dismiss.
+  await dialog.evaluate((element) => element.setAttribute("closedby", "closerequest"));
+  await dialog.getByRole("heading", { name: "Estimated sprite usage" }).click();
+  await expect(dialog).toBeVisible();
   const trigger = await page.locator(".scene-gbc-trigger").boundingBox();
   const bounds = await dialog.boundingBox();
   expect(bounds.y + bounds.height).toBeCloseTo(trigger.y - 6, 0);

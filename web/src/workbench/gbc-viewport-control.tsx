@@ -1,7 +1,15 @@
 import { ChevronDown, TriangleAlert, X } from "lucide-react";
-import { type ComponentProps, useId, useRef, useState } from "react";
+import { type ComponentProps, type MouseEvent, useId, useRef, useState } from "react";
 import { gbcSpriteLimits } from "../gbc-diagnostics.js";
 import { GbcDiagnosticsPanel } from "./gbc-diagnostics-panel.js";
+
+function onBackdrop(event: MouseEvent<HTMLDialogElement>) {
+  if (event.target !== event.currentTarget) return false;
+  const { left, top, right, bottom } = event.currentTarget.getBoundingClientRect();
+  return (
+    event.clientX < left || event.clientX >= right || event.clientY < top || event.clientY >= bottom
+  );
+}
 
 export function GbcViewportControl({
   guide,
@@ -12,6 +20,7 @@ export function GbcViewportControl({
 }) {
   const [open, setOpen] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
+  const pressedBackdrop = useRef(false);
   const panelId = useId();
   const headingId = useId();
   const warningId = useId();
@@ -43,12 +52,19 @@ export function GbcViewportControl({
           Over sprite budget
         </span>
       )}
+      {/* biome-ignore lint/a11y/useKeyWithClickEvents: Escape and the close button provide keyboard dismissal. */}
       <dialog
         ref={dialog}
         id={panelId}
         className="scene-gbc-dialog"
         aria-labelledby={headingId}
-        closedby="any"
+        onPointerDownCapture={(event) => {
+          pressedBackdrop.current = onBackdrop(event);
+        }}
+        onClick={(event) => {
+          // While modal, the backdrop receives pointer clicks over the footer chevron.
+          if (pressedBackdrop.current && onBackdrop(event)) event.currentTarget.close();
+        }}
         onToggle={(event) => setOpen(event.currentTarget.open)}
       >
         <header>
