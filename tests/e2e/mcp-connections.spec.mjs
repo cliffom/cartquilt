@@ -108,7 +108,7 @@ mcpTest(
     };
     await paint(1);
     await button("Save blockout").click();
-    await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+    await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
     const afterSave = await manifest();
     await expect(call("apply_connection", args)).rejects.toThrow("project changed on disk");
     expect(await manifest()).toBe(afterSave);
@@ -134,7 +134,7 @@ mcpTest(
       page.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
     ).toBeVisible();
     await button("Save blockout").click();
-    await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+    await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
     const saved = (await snapshot(page)).project.scenes;
     expect(saved[0].blockout.terrain).toEqual([
       {

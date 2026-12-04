@@ -56,5 +56,8 @@ export async function saveWillowBlockoutStroke(page) {
   await stroke(page, 1, 1, 2, 1);
   await page.mouse.up();
   await page.getByRole("button", { name: "Save blockout" }).click();
-  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).not.toHaveAttribute(
+    "title",
+    /blockout/,
+  );
 }

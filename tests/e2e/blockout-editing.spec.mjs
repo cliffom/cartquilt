@@ -66,9 +66,9 @@ test("authors, edits, and removes saved blockout markers and guides", async ({
   await stroke(page, 4, 2, 6, 2);
   await page.mouse.up();
   const saveBlockout = page.getByRole("button", { name: "Save blockout", exact: true });
-  const saved = page.getByText("Blockout saved", { exact: true });
+  const saved = page.getByRole("status", { name: "Scene save state" });
   await saveBlockout.click();
-  await expect(saved).toBeVisible();
+  await expect(saved).toHaveText("Saved");
   const terrain = (await snapshot(page)).project.scenes[0].blockout.terrain;
 
   await chooseSceneType(page, "Platformer");
@@ -101,7 +101,7 @@ test("authors, edits, and removes saved blockout markers and guides", async ({
   await redo.click();
   await expect(guide).toBeVisible();
   await saveBlockout.click();
-  await expect(saved).toBeVisible();
+  await expect(saved).toHaveText("Saved");
   const [spawnRecord, patrol] = (await snapshot(page)).project.scenes[0].blockout.elements;
   expect(spawnRecord).toMatchObject({ kind: "player-spawn", x: 2, y: 4, width: 1, height: 1 });
   expect(patrol).toMatchObject({
@@ -124,7 +124,7 @@ test("authors, edits, and removes saved blockout markers and guides", async ({
   await dialog.getByLabel("Tile X").fill("4");
   await dialog.getByRole("button", { name: "Apply changes", exact: true }).click();
   await saveBlockout.click();
-  await expect(saved).toBeVisible();
+  await expect(saved).toHaveText("Saved");
   const blockout = (await snapshot(page)).project.scenes[0].blockout;
   expect(blockout).toEqual({
     profile: "platformer",
@@ -139,7 +139,7 @@ test("authors, edits, and removes saved blockout markers and guides", async ({
   await expect(guide).toBeVisible();
   await redo.click();
   await saveBlockout.click();
-  await expect(saved).toBeVisible();
+  await expect(saved).toHaveText("Saved");
   await reopenWorld(page);
   await open.click();
   await expect(spawn).toBeVisible();
@@ -161,13 +161,13 @@ test("moving a player spawn through Add preserves its label while Edit can clear
   const dialog = page.getByRole("dialog");
   const label = dialog.getByLabel("Label", { exact: true });
   const saveBlockout = page.getByRole("button", { name: "Save blockout", exact: true });
-  const saved = page.getByText("Blockout saved", { exact: true });
+  const saved = page.getByRole("status", { name: "Scene save state" });
   await open.click();
   await add.click();
   await label.fill("West landing");
   await dialog.getByRole("button", { name: "Add to blockout", exact: true }).click();
   await saveBlockout.click();
-  await expect(saved).toBeVisible();
+  await expect(saved).toHaveText("Saved");
   const [original] = (await snapshot(page)).project.scenes[0].blockout.elements;
   expect(original).toMatchObject({ kind: "player-spawn", label: "West landing" });
 
@@ -177,7 +177,7 @@ test("moving a player spawn through Add preserves its label while Edit can clear
   await dialog.getByLabel("Tile Y").fill("3");
   await dialog.getByRole("button", { name: "Add to blockout", exact: true }).click();
   await saveBlockout.click();
-  await expect(saved).toBeVisible();
+  await expect(saved).toHaveText("Saved");
   const moved = { ...original, x: 2, y: 3 };
   expect((await snapshot(page)).project.scenes[0].blockout.elements).toEqual([moved]);
 
@@ -188,7 +188,7 @@ test("moving a player spawn through Add preserves its label while Edit can clear
   await label.clear();
   await dialog.getByRole("button", { name: "Apply changes", exact: true }).click();
   await saveBlockout.click();
-  await expect(saved).toBeVisible();
+  await expect(saved).toHaveText("Saved");
   await reopenWorld(page);
   await open.click();
   await expect(
@@ -374,7 +374,7 @@ test("paints a Pump House wall from the named Blockout palette", async ({
   await page.screenshot({ path: testInfo.outputPath("pump-house-blockout-1440x900.png") });
 
   await page.getByRole("button", { name: "Save blockout", exact: true }).click();
-  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   const saved = await snapshot(page);
   const blockout = saved.project.scenes.find(({ name }) => name === "Pump House").blockout;
   expect(blockout.terrain).toEqual([
@@ -456,7 +456,7 @@ test("adds one tile to a dense blockout without repartitioning untouched terrain
   const saveBlockout = page.getByRole("button", { name: "Save blockout" });
   await expect(saveBlockout).toBeEnabled();
   await saveBlockout.click();
-  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   const disk = await snapshot(page);
   expect(disk.project.scenes.find(({ id }) => id === "dense-yard").blockout.terrain).toEqual([
     ...terrain,
@@ -494,7 +494,7 @@ test("compacts fragmented terrain losslessly when a new stroke exceeds the regio
   await page.mouse.click(point.x, point.y);
   const saveBlockout = page.getByRole("button", { name: "Save blockout" });
   await saveBlockout.click();
-  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   const savedBlockout = async () =>
     (await snapshot(page)).project.scenes.find(({ id }) => id === "cap-yard").blockout;
   expect(await savedBlockout()).toEqual({
@@ -508,7 +508,7 @@ test("compacts fragmented terrain losslessly when a new stroke exceeds the regio
 
   await page.getByLabel("Blockout canvas").press("Control+z");
   await saveBlockout.click();
-  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   expect(await savedBlockout()).toEqual(blockout);
 });
 
@@ -574,7 +574,7 @@ test("cancels a queued save when the active stroke exceeds the region cap", asyn
   expect(requests).toHaveLength(0);
 
   await saveBlockout.click();
-  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   expect(requests).toHaveLength(1);
   expect(
     (await snapshot(page)).project.scenes.find(({ id }) => id === "checker-yard").blockout.terrain,

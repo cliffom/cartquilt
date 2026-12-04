@@ -172,6 +172,10 @@ export function ArtworkLayers({
                 className="artwork-layer-select"
                 aria-pressed={active === layer.id}
                 aria-label={`Select layer ${layer.name}`}
+                aria-description={
+                  [layer.hidden && "Hidden", layer.locked && "Locked"].filter(Boolean).join(", ") ||
+                  undefined
+                }
                 title={layer.name}
                 disabled={disabled}
                 onClick={() => select(layer.id)}

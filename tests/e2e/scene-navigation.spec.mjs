@@ -292,12 +292,15 @@ for (const [width, height] of [
     const footer = editor.locator(".scene-viewbar");
     const footerBounds = await footer.boundingBox();
     expect(toolbarBounds.x).toBe(editorBounds.x);
-    expect(toolbarBounds.width).toBe(editorBounds.width);
+    expect(toolbarBounds.width).toBe(stageBounds.width);
     expect(stageBounds.x).toBe(editorBounds.x);
     expect(stageBounds.y).toBe(toolbarBounds.y + toolbarBounds.height);
     expect(footerBounds.y).toBe(stageBounds.y + stageBounds.height);
     expect(footerBounds.width).toBe(stageBounds.width);
-    expect(inspectorBounds.y).toBe(stageBounds.y);
+    const headerBounds = await sceneCommands(page).boundingBox();
+    expect(inspectorBounds.y).toBe(headerBounds.y + headerBounds.height);
+    expect(inspectorBounds.y).toBe(toolbarBounds.y);
+    expect(inspectorBounds.y + inspectorBounds.height).toBe(footerBounds.y + footerBounds.height);
     expect(inspectorBounds.x).toBe(stageBounds.x + stageBounds.width);
     await expect(sceneInspector.getByText("Inspector", { exact: true })).toHaveCount(0);
     const terrainHeading = sceneInspector.getByRole("heading").first();
@@ -320,7 +323,10 @@ for (const [width, height] of [
     const commands = toolbar.getByRole("group", { name: "Selection actions" });
     await expect(commands.getByRole("button")).toHaveCount(5);
     expect(await freehand.boundingBox()).toEqual(freehandBounds);
-    await expect(commands.getByRole("button", { name: "Clear" })).toBeInViewport({ ratio: 1 });
+    const clear = commands.getByRole("button", { name: "Clear" });
+    await expect(clear).toBeInViewport({ ratio: 1 });
+    const clearBounds = await clear.boundingBox();
+    expect(clearBounds.x + clearBounds.width).toBeLessThanOrEqual(inspectorBounds.x);
     expect(await terrainHeading.boundingBox()).toEqual(terrainBounds);
     expect(await stage.boundingBox()).toEqual(stageBounds);
     await toolbar.getByRole("button", { name: "Brush", exact: true }).click();
@@ -418,7 +424,7 @@ for (const [width, height] of [
     await page.mouse.click(brush.x, brush.y);
     await expect(page.getByTitle(/^Unsaved .*artwork/)).toBeVisible();
     await artworkCanvas.press("Control+s");
-    await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+    await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
     const saved = (await snapshot(page)).project.scenes.find((scene) => scene.id === original.id);
     expect(saved.blockout).toEqual(original.blockout);
     expect(saved.actors).toEqual(original.actors);
@@ -510,7 +516,7 @@ test("preserves the scene draft and camera across the 1024 px breakpoint", async
   await artwork.click();
   await page.getByRole("button", { name: "Add artwork layer" }).click();
   await page.getByRole("button", { name: "Save artwork" }).click();
-  await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   const saved = await snapshot(page);
   await artworkTile(page, "rug").click();
   const stage = page.locator(".blockout-viewport");
@@ -664,7 +670,7 @@ test("switches rooms and opens scene actions from the shared Scene header", asyn
   expect((await snapshot(page)).project.scenes[0].blockout.profile).toBe("top-down");
   await editing.getByRole("button", { name: "Blockout", exact: true }).click();
   await header.getByRole("button", { name: "Save blockout", exact: true }).click();
-  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   expect((await snapshot(page)).project.scenes[0].blockout.profile).toBe("platformer");
   await editing.getByRole("button", { name: "Artwork", exact: true }).click();
   await picker.press("Enter");
@@ -747,7 +753,7 @@ test("zooms and middle-drags the Scene canvas without shifting tile targeting", 
   await page.mouse.click(returned.x, returned.y);
   await expect(undo).toBeEnabled();
   await page.getByRole("button", { name: "Save blockout", exact: true }).click();
-  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   expect((await snapshot(page)).project.scenes[0].blockout.terrain).toEqual([
     { kind: "blocked", x: 8, y: 7, width: 1, height: 1 },
   ]);
@@ -770,7 +776,7 @@ test("saves a Logo scene type and previews only its artwork after reopening", as
   await sceneTypeField(page).press("Escape");
   await expect(page.getByLabel("Collision override", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Save blockout", exact: true }).click();
-  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   await page.reload();
   await sceneActionsMenu(page).click();
   await expect(sceneTypeField(page)).toHaveValue("logo");

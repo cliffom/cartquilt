@@ -171,7 +171,7 @@
   background: var(--editor-raised);
   border-color: var(--editor-edge);
 }
-.scene-options { grid-column: 1 / -1; border-bottom: 1px solid var(--editor-edge); }
+.scene-options { grid-column: 1; border-bottom: 1px solid var(--editor-edge); }
 .scene-desk select {
   min-inline-size: 0;
   max-inline-size: 100%;
@@ -227,6 +227,8 @@
 
 
 .scene-inspector {
+  grid-column: 2;
+  grid-row: 2 / -1;
   min-inline-size: 0;
   min-block-size: 0;
   /* Reserve classic scrollbar width even in WebKit with custom scrollbars. */
@@ -263,7 +265,6 @@
 .scene-actor small { display: block; margin-top: 3px; font-family: var(--mono); }
 .scene-desk .detached-blockouts { padding: 8px 14px; }
 
-.scene-inspector .scene-feedback[data-idle="true"] { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
 .scene-brush-palette {
   display: grid;
   gap: 4px;
@@ -348,6 +349,11 @@
 .scene-selection-actions { margin-inline-start: auto; }
 .scene-desk :is(.scene-brush-shapes, .scene-selection-actions) button { inline-size: 40px; }
 .scene-selection-actions .control-tooltip { inset-inline: auto 0; }
+@media (max-width: 1100px) {
+  .scene-options { gap: 4px; padding-inline: 4px; }
+  .scene-desk .scene-target button { padding-inline: 6px; }
+  .scene-desk .scene-tool-groups .scene-paint-tools:not(.scene-brush-shapes) button { inline-size: 44px; }
+}
 .scene-terrain-help-trigger { anchor-name: --terrain-help; }
 .scene-terrain-help {
   position: fixed;

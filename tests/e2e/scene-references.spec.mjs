@@ -59,7 +59,7 @@ test.describe("scene references on a landscape touch screen", () => {
     await expect(button("Save blockout")).toBeDisabled();
     await button("Undo").tap();
     await button("Save blockout").tap();
-    await expect(desk.getByText("Blockout saved", { exact: true })).toBeVisible();
+    await expect(desk.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
     const after = await snapshot(page);
     const original = before.project.scenes[0];
     expect(after.project.scenes[0]).toEqual({

@@ -46,7 +46,7 @@ test("downloads a staged sprite when another writer deletes its scene", async ({
     ),
   ).toBeOK();
   await page.getByRole("button", { name: "Save blockout" }).click();
-  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   const disk = await snapshot(page);
   expect(disk.project.scenes).toHaveLength(1);
   expect(disk.project.scenes[0].actors).toEqual(

@@ -27,8 +27,8 @@ Switch project opens a cancellable dialog over the current workspace. It offers 
 - Context bar: active target, brush, size, snapping, grid and applicable transforms.
 - Central viewport: pixel-crisp scene, hover preview, selection, optional grid, collision and GBC viewport overlays.
 - Asset palette: persistent, searchable tiles/sprites/materials/stamps with selection feedback.
-- Right: contextual inspector and collapsible hardware diagnostics.
-- Status bar: scene dimensions, cursor coordinates, zoom, save/conflict state and target.
+- The right inspector holds contextual controls and collapsible hardware diagnostics. It starts directly below the scene header and extends to the bottom of the workspace. The tool row, canvas, and view controls share the column beside it.
+- The scene header shows saving, saved, and draft states for all editing tabs. The inspector explains conflicts and unconfirmed saves. Cell info and the view controls show cursor coordinates and zoom.
 
 ## Editing semantics
 

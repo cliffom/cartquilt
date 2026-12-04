@@ -256,7 +256,6 @@ export function SceneDesk({
   const [error, setError] = useState("");
   const [exportError, setExportError] = useState("");
   const [exporting, setExporting] = useState<SceneExportFormat>();
-  const [saved, setSaved] = useState<SceneLayer>();
   const [conflict, setConflict] = useState<{ scene: Scene; target: SceneLayer }>();
   const [assets, setAssets] = useState<ArtworkAsset[]>();
   const [importedAssets, setImportedAssets] = useState<ArtworkAsset[]>([]);
@@ -361,6 +360,7 @@ export function SceneDesk({
     )
       return;
     setError("");
+    setSampleFeedback(command === "copy" ? "Selection copied." : "");
     if (command === "paste") {
       if (workspace.clipboard?.target === (target === "blockout" ? "terrain" : "artwork")) {
         setPasting(true);
@@ -372,7 +372,6 @@ export function SceneDesk({
     if (!selectedArea) return;
     if (["copy", "cut", "duplicate"].includes(command)) {
       workspace.clipboard = copyArea(doc.scene, targetId, selectedArea);
-      setSampleFeedback("Selection copied.");
       if (command === "duplicate") setPasting(true);
     }
     if (command === "cut" || command === "clear") {
@@ -429,7 +428,6 @@ export function SceneDesk({
         return;
       }
       chooseTerrain(region.kind);
-      setSampleFeedback(`Sampled authored terrain · ${terrainKinds[region.kind]}.`);
       return;
     }
     const sources = topVisible ? layers.slice().reverse() : layer ? [layer] : [];
@@ -437,7 +435,7 @@ export function SceneDesk({
       const id = doc.sampleTile(source.id, point);
       if (!id) continue;
       chooseTile(id);
-      setSampleFeedback(`Sampled ${library.get(id)?.name ?? id}. Source layer · ${source.name}.`);
+      if (source.id !== layer?.id) setSampleFeedback(`Source layer · ${source.name}.`);
       return;
     }
     setSampleFeedback(
@@ -546,6 +544,7 @@ export function SceneDesk({
   }
   function chooseTerrainBrush(eraseTerrain: boolean) {
     if (activeStroke.current || inFlight.current) return;
+    setSampleFeedback("");
     setOverrideBrush(undefined);
     setTerrainTool(eraseTerrain ? "erase" : "paint");
     setPasting(false);
@@ -612,7 +611,6 @@ export function SceneDesk({
         edit.op === "edit-actor"
           ? await saveActorGeometry(workspace, sceneId, edit, direction)
           : await saveSceneActorEdit(workspace, sceneId, edit, direction);
-      setSaved(undefined);
       if (edit.op === "place-sprite" && doc.stagedSprite?.actorId === edit.actorId)
         doc.stagedSprite = undefined;
       if (outcome === "placement-changed")
@@ -748,10 +746,7 @@ export function SceneDesk({
     try {
       const outcome = await saveSceneLayer(workspace, sceneId, target);
       if (outcome === "detached") onDraftDetached();
-      else {
-        setSaved(target);
-        changed();
-      }
+      else changed();
     } catch (err) {
       setError(`Could not save ${label}. ${(err as Error).message}`);
       if (err instanceof SceneLayerConflict) setConflict({ scene: err.saved, target });
@@ -810,6 +805,7 @@ export function SceneDesk({
   }
   function chooseShape(value: typeof shape) {
     if (activeStroke.current || saving) return;
+    setSampleFeedback("");
     if (target === "blockout") {
       setTerrainTool(erase ? "erase" : "paint");
       setOverrideBrush(undefined);
@@ -839,22 +835,20 @@ export function SceneDesk({
   ]
     .filter(Boolean)
     .join(", ");
-  function editStatus() {
-    if (saving) return `Saving ${label}…`;
-    if (target === "sprites") return "";
-    if (doc.pendingLayers[target]) return "Save outcome unconfirmed";
-    if (doc.layerDirty(target)) return "";
-    const layerLabel = target === "blockout" ? "Blockout" : "Artwork";
-    return saved === target ? `${layerLabel} saved` : `${layerLabel} up to date`;
-  }
-  const status = editStatus();
+  const unconfirmedSave = !saving && target !== "sprites" && doc.pendingLayers[target];
   function describeAction() {
     if (hand) return "";
     if (activePattern)
       return `${pasting ? "Paste" : "Pattern"} · ${activePattern.width} × ${activePattern.height}`;
-    if (target !== "tileLayers" || moving || sampling || !layer) return "";
-    if (!editableLayer) return layer.locked ? "Layer locked" : "Layer hidden";
-    return artworkTool === "paint" && !tile ? "Choose a tile" : "";
+    if (
+      target === "tileLayers" &&
+      editableLayer &&
+      artworkTool === "paint" &&
+      !tile &&
+      tileAssets.length
+    )
+      return "Choose a tile";
+    return "";
   }
   const canvasAction = describeAction();
   function describeKeys() {
@@ -994,7 +988,8 @@ export function SceneDesk({
         </div>
         <span
           className="scene-save-state"
-          role={target === "sprites" ? "status" : undefined}
+          role="status"
+          aria-label="Scene save state"
           data-draft={!!sceneDraft}
           title={sceneDraft ? `Unsaved ${sceneDraft}` : undefined}
         >
@@ -1488,22 +1483,12 @@ export function SceneDesk({
             openImport={openArtworkImport}
           />
         )}
-        {(status || importStatus) && (
-          <div
-            className="scene-feedback"
-            data-idle={!saving && !importStatus && !sceneDraft && saved !== target}
-          >
+        {(unconfirmedSave || importStatus) && (
+          <div className="scene-feedback">
             {importStatus && <span role="status">{importStatus}</span>}
-            {status && (
-              <span
-                role="status"
-                className={
-                  (target === "sprites" ? spritePreview : doc.hasLayerChanges(target))
-                    ? "scene-draft"
-                    : undefined
-                }
-              >
-                {status}
+            {unconfirmedSave && (
+              <span role="status" className="scene-draft">
+                Save outcome unconfirmed
               </span>
             )}
           </div>

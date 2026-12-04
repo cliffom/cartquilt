@@ -49,7 +49,8 @@ test.describe("landscape tablet scene editing", () => {
     await touchStroke(2, 4, 3);
     for (const x of [2, 3, 4]) await expect.poll(() => blockoutPixel(page, x, 3)).toBe(0);
     await page.getByRole("button", { name: "Save blockout" }).tap();
-    await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+    await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+    await expect(page.getByText("Blockout saved", { exact: true })).toHaveCount(0);
     const { terrain } = (await snapshot(page)).project.scenes[0].blockout;
     expect(
       terrain.filter(
@@ -82,7 +83,8 @@ test.describe("landscape tablet scene editing", () => {
       .poll(() => sceneCellPixel(page, 9, 6))
       .toEqual(await starterLayerPixel(page, "rug"));
     await page.getByRole("button", { name: "Save artwork" }).tap();
-    await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+    await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+    await expect(page.getByText("Artwork saved", { exact: true })).toHaveCount(0);
     expect((await snapshot(page)).project.scenes[0].tileLayers[0].tiles).toEqual([
       { tile: "rug", x: 8, y: 6, width: 3, height: 1 },
     ]);
@@ -496,7 +498,7 @@ test.describe("landscape tablet scene editing", () => {
     await artwork.tap();
     await expect(page.getByTitle(/^Unsaved .*artwork/)).toBeVisible();
     await page.getByRole("button", { name: "Save artwork", exact: true }).tap();
-    await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+    await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
 
     await reopenWorld(page);
     await page.getByRole("button", { name: "Open scene" }).tap();

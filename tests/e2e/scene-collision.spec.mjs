@@ -71,7 +71,9 @@ test("inspects draft terrain collision independently of artwork and reopens the 
   await artworkCanvas.click({ position: await blockerPosition(artworkCanvas) });
   await expect(collision).toHaveAttribute("title", blocker);
   await page.getByRole("button", { name: "Save artwork", exact: true }).click();
-  await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+  const saveState = page.getByRole("status", { name: "Scene save state" });
+  await expect(saveState).toHaveAttribute("title", "Unsaved blockout");
+  await expect(saveState).toHaveText("Draft");
   const withArtwork = (await snapshot(page)).project.scenes[0];
   expect(withArtwork.blockout).toEqual(original.project.scenes[0].blockout);
   expect(withArtwork.tileLayers[0].tiles).toEqual([
@@ -96,7 +98,7 @@ test("inspects draft terrain collision independently of artwork and reopens the 
   await blockoutCanvas.press("Control+z");
   await expect(collision).toHaveAttribute("title", blocker);
   await page.getByRole("button", { name: "Save blockout", exact: true }).click();
-  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   const saved = await snapshot(page);
   expect(saved.project.scenes[0].blockout.terrain).toEqual([
     { kind: "blocked", x: 2, y: 2, width: 1, height: 1 },
@@ -407,7 +409,7 @@ test("paints collision overrides, reveals their sources, and reopens the saved g
   await verifyOverride(3, "Force open", "Blocked / solid ground");
   expect(await snapshot(page)).toEqual(beforeSave);
   await saveBlockout.click();
-  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
 
   const saved = await snapshot(page);
   expect(saved.project.scenes[0]).toEqual({
@@ -651,7 +653,7 @@ test("inspects one-way platforms from the draft through undo, redo, and reopenin
   await inspect(3, blockedBranch);
   expect((await snapshot(page)).project.scenes[0]).toEqual(original);
   await saveBlockout.click();
-  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   const saved = await snapshot(page);
   expect(saved.project.scenes[0]).toEqual({
     ...original,

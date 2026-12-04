@@ -111,7 +111,7 @@ for (const committed of [true, false]) {
     ).toBeVisible();
     if (committed) {
       await saveBlockout.click();
-      await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+      await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
     }
     const afterStroke = await snapshot(page);
 
@@ -416,7 +416,7 @@ test("skips a conflicted actor undo and keeps the older blockout stroke undoable
     page.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
   ).toBeVisible();
   await page.getByRole("button", { name: "Save blockout" }).click();
-  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   const saved = (await snapshot(page)).project.scenes[0];
   expect(saved.blockout.terrain ?? []).toEqual([]);
   expect(saved.actors).toEqual(latest.project.scenes[0].actors);

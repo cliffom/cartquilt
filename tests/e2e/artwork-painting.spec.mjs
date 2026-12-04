@@ -105,7 +105,7 @@ test("paints and undoes a project tile stroke without changing saved blockout or
   await page.mouse.up();
   await expect.poll(readStroke).toEqual(painted);
   await saveArtwork.click();
-  await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   const saved = await snapshot(page);
   const willow = saved.project.scenes.find(({ id }) => id === "willow-bank");
   const before = baseline.project.scenes.find(({ id }) => id === "willow-bank");
@@ -233,7 +233,7 @@ test("samples and erases only the active artwork layer across undo, redo, and re
   await expect.poll(rowPixels).toEqual(erasedPixels);
   expect(await snapshot(page)).toEqual(starting);
   await saveArtwork.click();
-  await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
 
   await reopenWorld(page);
   await openWillowArtwork(page, "wall");
@@ -376,7 +376,7 @@ test("moves selected tiles across their source and protects unrelated artwork on
   await expect.poll(readRow).toEqual(moved);
   expect(await snapshot(page)).toEqual(starting);
   await saveArtwork.click();
-  await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
 
   await reopenWorld(page);
   await openWillowArtwork(page, "wall");
