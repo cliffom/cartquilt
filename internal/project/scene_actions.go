@@ -11,6 +11,8 @@ import (
 var ErrSceneNotFound = errors.New("scene no longer exists")
 
 type SceneActionInput struct {
+	ResizeWriteID          string         `json:"resizeWriteId,omitempty"`
+	Size                   *RoomSize      `json:"size,omitempty"`
 	BaseRevision           string         `json:"baseRevision"`
 	Action                 string         `json:"action"`
 	Name                   string         `json:"name,omitempty"`
@@ -56,6 +58,8 @@ func ApplySceneAction(path, id string, input SceneActionInput) (SceneResult, err
 			return SceneResult{}, fmt.Errorf("%w: enter a valid world position", ErrInvalidInput)
 		}
 	case "duplicate", "delete":
+	case "resize":
+		return applyRoomResize(path, id, input)
 	case "blockout":
 		return applyBlockout(path, id, input.BaseRevision, input.Blockout)
 	case "artwork":
@@ -99,6 +103,7 @@ func ApplySceneAction(path, id string, input SceneActionInput) (SceneResult, err
 			if err != nil {
 				return nil, "", err
 			}
+			delete(fields, resizeReceiptKey)
 			delete(fields, "actorHistoryReceipts")
 			delete(fields, actorRemovalReceiptsKey)
 			delete(fields, actorGeometryReceiptsKey)

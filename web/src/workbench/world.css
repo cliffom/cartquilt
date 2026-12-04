@@ -41,8 +41,6 @@
 .world-plane { position: absolute; transform-origin: 0 0; }
 .map-line { position: absolute; height: 2px; background: #92afb0; transform-origin: left center; pointer-events: none; }
 .map-card { position: absolute; display: grid; grid-template-rows: minmax(0,1fr) auto auto; gap: 3px; padding: 6px; background: #2c3339; border: 1px solid #64727c; border-radius: 5px; text-align: left; user-select: none; touch-action: none; }
-.map-card[aria-pressed="true"] { outline: 2px solid var(--accent); }
-.map-card:focus-visible { outline: 3px solid #e5daa3; }
 .map-card strong, .map-card small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .world-first-scene {
   position: absolute;
@@ -93,7 +91,7 @@
 .world-dialog label { display: grid; gap: 5px; }
 .world-dialog input, .world-dialog select { width: 100%; padding: 7px 8px; border: 1px solid #63717b; background: #1b2128; border-radius: 3px; }
 .world-dialog input[type="file"] { min-width: 0; }
-.world-dialog :is(select,button):focus-visible { outline: 2px solid var(--accent); }
+:where(html:not([data-pointer-input])) .world-dialog :is(select,button):focus-visible { outline: 2px solid var(--accent); }
 .world-dialog .world-actions { justify-content: flex-end; }
 .world-dialog .actor-footprint > label { display: flex; align-items: center; gap: 6px; }
 .world-dialog .actor-footprint input[type="checkbox"] { width: auto; }
@@ -157,7 +155,7 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   background: var(--editor-raised);
   color: var(--editor-text);
 }
-.project-workspace .project-switch:focus-visible {
+:where(html:not([data-pointer-input])) .project-workspace .project-switch:focus-visible {
   outline: 2px solid var(--editor-text);
   outline-offset: 2px;
 }
@@ -165,7 +163,7 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   grid-template-columns: minmax(160px, 15%) minmax(0, 1fr) clamp(250px, 21vw, 302px);
   color: var(--editor-text);
 }
-.world-desk :is(button, summary):focus-visible {
+:where(html:not([data-pointer-input])) .world-desk :is(button, summary):focus-visible {
   outline: 2px solid var(--editor-leaf);
   outline-offset: 2px;
 }
@@ -240,7 +238,7 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   font-size: 12px;
 }
 .tooltip-control:hover .control-tooltip,
-.tooltip-control button:focus-visible + .control-tooltip { display: block; }
+:where(html:not([data-pointer-input])) .tooltip-control button:focus-visible + .control-tooltip { display: block; }
 .world-desk .real-world-map {
   background-color: var(--editor-ink);
   background-image: radial-gradient(var(--editor-edge) 1px, transparent 1px);
@@ -257,10 +255,10 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 .world-desk .map-card[aria-pressed="true"] {
   background: var(--editor-active);
   color: var(--editor-leaf);
-  outline-color: var(--editor-leaf);
+  border-color: var(--editor-leaf);
   z-index: 1;
 }
-.world-desk .map-card:focus-visible { outline: 3px solid var(--editor-leaf); outline-offset: 2px; }
+:where(html:not([data-pointer-input])) .world-desk .map-card:focus-visible { outline: 2px solid var(--editor-leaf); outline-offset: 3px; }
 .world-scene-header { overflow-wrap: anywhere; }
 .world-scene-header h2 { font-size: 17px; letter-spacing: -.02em; }
 .world-title-actions .world-open {
@@ -335,8 +333,6 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 }
 
 .world-desk .map-card { gap: 3px; padding: 6px; }
-.world-desk .map-card[aria-pressed="true"] { outline-width: 1px; outline-offset: 1px; }
-.world-desk .map-card:focus-visible { outline-width: 2px; outline-offset: 3px; }
 .world-desk .map-line::after {
   content: "";
   position: absolute;
@@ -382,7 +378,7 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   white-space: nowrap;
 }
 .world-title-menu-items button:hover { background: var(--editor-active); }
-.world-title-menu-items button:focus-visible { outline-offset: -2px; }
+:where(html:not([data-pointer-input])) .world-title-menu-items button:focus-visible { outline-offset: -2px; }
 .world-title-menu-items .world-danger:hover { background: #3a3031; }
 .world-move-hint {
   position: absolute;
@@ -463,7 +459,7 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   border: 1px solid var(--editor-edge);
   border-radius: 4px;
 }
-.world-exit-setup select:focus-visible { outline: 2px solid var(--editor-leaf); outline-offset: 2px; }
+:where(html:not([data-pointer-input])) .world-exit-setup select:focus-visible { outline: 2px solid var(--editor-leaf); outline-offset: 2px; }
 
 @media (forced-colors: none) {
   .real-world select {
@@ -508,7 +504,7 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   border-color: #536460;
   color: var(--editor-text);
 }
-.world-styled-dialog :is(input, select, button):focus-visible { outline: 2px solid var(--editor-leaf); }
+:where(html:not([data-pointer-input])) .world-styled-dialog :is(input, select, button):focus-visible { outline: 2px solid var(--editor-leaf); }
 .world-styled-dialog .world-primary,
 .world-connection-group .world-primary {
   background: var(--editor-leaf);

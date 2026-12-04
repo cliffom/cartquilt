@@ -1,5 +1,5 @@
 import { expect, openWorld, test } from "./fixtures.mjs";
-import { stroke, tilePoint } from "./helpers/canvas.mjs";
+import { placeMarkerArea, stroke, tilePoint } from "./helpers/canvas.mjs";
 import { save } from "./helpers/dialogs.mjs";
 import { projectURL, reopenWorld, snapshot } from "./helpers/project.mjs";
 import {
@@ -8,6 +8,8 @@ import {
   sceneTypeField,
   sceneActionsMenu,
   setSceneReference,
+  openSceneView,
+  toggleCollisionOverlay,
 } from "./helpers/scene-controls.mjs";
 
 test("hides blockout markers and guides independently of connections and the GBC viewport", async ({
@@ -28,6 +30,7 @@ test("hides blockout markers and guides independently of connections and the GBC
   const before = await snapshot(page);
   const button = (name) => page.getByRole("button", { name, exact: true });
   await button("Open scene").click();
+  await openSceneView(page);
   const guide = button("GBC viewport");
   await expect(guide.locator(".lucide-eye-off")).toBeVisible();
   await guide.press("Enter");
@@ -66,9 +69,9 @@ test("authors, edits, and removes saved blockout markers and guides", async ({
   await stroke(page, 4, 2, 6, 2);
   await page.mouse.up();
   const saveBlockout = page.getByRole("button", { name: "Save blockout", exact: true });
-  const saved = page.getByText("Blockout saved", { exact: true });
+  const saved = page.getByRole("status", { name: "Scene save state" });
   await saveBlockout.click();
-  await expect(saved).toBeVisible();
+  await expect(saved).toHaveText("Saved");
   const terrain = (await snapshot(page)).project.scenes[0].blockout.terrain;
 
   await chooseSceneType(page, "Platformer");
@@ -82,17 +85,13 @@ test("authors, edits, and removes saved blockout markers and guides", async ({
   const spawn = page.locator('.scene-desk .blockout-overlays [data-element="player-spawn"]');
   const guide = page.locator('.scene-desk .blockout-overlays [data-element="patrol"]');
   await add.press("Enter");
-  await dialog.getByLabel("Tile X").fill("2");
-  await dialog.getByLabel("Tile Y").fill("4");
+  await placeMarkerArea(page, 2, 4);
   await dialog.getByRole("button", { name: "Add to blockout", exact: true }).click();
   await expect(spawn).toBeVisible();
   await add.click();
+  await placeMarkerArea(page, 6, 6, 3, 5);
   await dialog.getByLabel("Marker or guide type").selectOption("patrol");
   await dialog.getByLabel("Label", { exact: true }).fill("East patrol");
-  await dialog.getByLabel("Tile X").fill("3");
-  await dialog.getByLabel("Tile Y").fill("5");
-  await dialog.getByLabel("Width (tiles)", { exact: true }).fill("4");
-  await dialog.getByLabel("Height (tiles)", { exact: true }).fill("2");
   await dialog.getByRole("button", { name: "Add to blockout", exact: true }).click();
   await expect(guide).toBeVisible();
   await undo.click();
@@ -101,7 +100,7 @@ test("authors, edits, and removes saved blockout markers and guides", async ({
   await redo.click();
   await expect(guide).toBeVisible();
   await saveBlockout.click();
-  await expect(saved).toBeVisible();
+  await expect(saved).toHaveText("Saved");
   const [spawnRecord, patrol] = (await snapshot(page)).project.scenes[0].blockout.elements;
   expect(spawnRecord).toMatchObject({ kind: "player-spawn", x: 2, y: 4, width: 1, height: 1 });
   expect(patrol).toMatchObject({
@@ -121,15 +120,28 @@ test("authors, edits, and removes saved blockout markers and guides", async ({
   await expect(spawn).toBeVisible();
   await expect(guide).toBeVisible();
   await markers.getByRole("button", { name: "East patrol (3, 5)", exact: true }).click();
-  await dialog.getByLabel("Tile X").fill("4");
+  await expect(dialog.getByRole("spinbutton")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Redraw guide on grid" }).click();
+  await placeMarkerArea(page, 10, 4, 12, 8);
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(saveBlockout).toBeDisabled();
+  const originalGuide = markers.getByRole("button", { name: "East patrol (3, 5)", exact: true });
+  await expect(originalGuide).toBeFocused();
+  await originalGuide.click();
+  await dialog.getByRole("button", { name: "Redraw guide on grid" }).click();
+  await placeMarkerArea(page, 6, 7, 4, 5);
   await dialog.getByRole("button", { name: "Apply changes", exact: true }).click();
+  await undo.click();
+  await expect(originalGuide).toBeVisible();
+  await expect(saveBlockout).toBeDisabled();
+  await redo.click();
   await saveBlockout.click();
-  await expect(saved).toBeVisible();
+  await expect(saved).toHaveText("Saved");
   const blockout = (await snapshot(page)).project.scenes[0].blockout;
   expect(blockout).toEqual({
     profile: "platformer",
     terrain,
-    elements: [spawnRecord, { ...patrol, x: 4 }],
+    elements: [spawnRecord, { ...patrol, x: 4, width: 3, height: 3 }],
   });
   await markers.getByRole("button", { name: "East patrol (4, 5)", exact: true }).click();
   await dialog.getByRole("button", { name: "Remove", exact: true }).click();
@@ -139,7 +151,7 @@ test("authors, edits, and removes saved blockout markers and guides", async ({
   await expect(guide).toBeVisible();
   await redo.click();
   await saveBlockout.click();
-  await expect(saved).toBeVisible();
+  await expect(saved).toHaveText("Saved");
   await reopenWorld(page);
   await open.click();
   await expect(spawn).toBeVisible();
@@ -161,23 +173,23 @@ test("moving a player spawn through Add preserves its label while Edit can clear
   const dialog = page.getByRole("dialog");
   const label = dialog.getByLabel("Label", { exact: true });
   const saveBlockout = page.getByRole("button", { name: "Save blockout", exact: true });
-  const saved = page.getByText("Blockout saved", { exact: true });
+  const saved = page.getByRole("status", { name: "Scene save state" });
   await open.click();
   await add.click();
+  await placeMarkerArea(page, 0, 0);
   await label.fill("West landing");
   await dialog.getByRole("button", { name: "Add to blockout", exact: true }).click();
   await saveBlockout.click();
-  await expect(saved).toBeVisible();
+  await expect(saved).toHaveText("Saved");
   const [original] = (await snapshot(page)).project.scenes[0].blockout.elements;
   expect(original).toMatchObject({ kind: "player-spawn", label: "West landing" });
 
   await add.click();
+  await placeMarkerArea(page, 2, 3);
   await expect(label).toHaveValue("");
-  await dialog.getByLabel("Tile X").fill("2");
-  await dialog.getByLabel("Tile Y").fill("3");
   await dialog.getByRole("button", { name: "Add to blockout", exact: true }).click();
   await saveBlockout.click();
-  await expect(saved).toBeVisible();
+  await expect(saved).toHaveText("Saved");
   const moved = { ...original, x: 2, y: 3 };
   expect((await snapshot(page)).project.scenes[0].blockout.elements).toEqual([moved]);
 
@@ -186,16 +198,26 @@ test("moving a player spawn through Add preserves its label while Edit can clear
   await markers.getByRole("button", { name: "West landing (2, 3)", exact: true }).click();
   await expect(label).toHaveValue("West landing");
   await label.clear();
+  const reposition = dialog.getByRole("button", { name: "Move marker on grid" });
+  await reposition.click();
+  await placeMarkerArea(page, 4, 5);
+  await expect(dialog.getByText("Tile (4, 5)")).toBeVisible();
+  await expect(label).toHaveValue("");
+  await reposition.click();
+  await page.keyboard.press("Escape");
+  await expect(dialog.getByText("Tile (4, 5)")).toBeVisible();
   await dialog.getByRole("button", { name: "Apply changes", exact: true }).click();
   await saveBlockout.click();
-  await expect(saved).toBeVisible();
+  await expect(saved).toHaveText("Saved");
   await reopenWorld(page);
   await open.click();
   await expect(
-    markers.getByRole("button", { name: "Player spawn (2, 3)", exact: true }),
+    markers.getByRole("button", { name: "Player spawn (4, 5)", exact: true }),
   ).toBeVisible();
   const { label: _label, ...unlabeled } = moved;
-  expect((await snapshot(page)).project.scenes[0].blockout.elements).toEqual([unlabeled]);
+  expect((await snapshot(page)).project.scenes[0].blockout.elements).toEqual([
+    { ...unlabeled, x: 4, y: 5 },
+  ]);
 });
 
 test("paints a Pump House wall from the named Blockout palette", async ({
@@ -237,7 +259,7 @@ test("paints a Pump House wall from the named Blockout palette", async ({
   const inspector = page.getByRole("complementary", { name: "Scene inspector" });
   const palette = inspector.getByRole("group", { name: "Terrain palette" });
   await expect(palette.getByRole("button")).toHaveCount(7);
-  const wall = palette.getByRole("button", { name: "Blocked / solid ground", exact: true });
+  const wall = palette.getByRole("button", { name: "Solid ground", exact: true });
   await palette.getByRole("button", { name: "Walkable", exact: true }).click();
   await expect(wall).toHaveAttribute("aria-pressed", "false");
   await wall.press("Enter");
@@ -249,7 +271,9 @@ test("paints a Pump House wall from the named Blockout palette", async ({
   const canvas = page.getByLabel("Blockout canvas", { exact: true });
   const collision = page.getByLabel("Cell collision", { exact: true });
   const override = inspector.getByLabel("Collision override", { exact: true });
+  await openSceneView(page);
   await expect(overlay.locator(".lucide-eye-off")).toBeVisible();
+  await overlay.press("Escape");
   await page.getByRole("button", { name: "Fit scene", exact: true }).press("Enter");
   await expect(page.getByRole("tooltip", { name: "Fit scene", exact: true })).toBeVisible();
   const canvasBounds = await canvas.boundingBox();
@@ -258,8 +282,8 @@ test("paints a Pump House wall from the named Blockout palette", async ({
   await expect(eraser).toHaveText("");
   for (const tool of [brush, eraser]) {
     const { width, height } = await tool.boundingBox();
-    expect(width).toBe(48);
-    expect(height).toBe(width);
+    expect(width).toBe(40);
+    expect(height).toBe(48);
   }
   await brush.hover();
   await expect(page.getByRole("tooltip", { name: "Brush (B)", exact: true })).toBeVisible();
@@ -269,21 +293,24 @@ test("paints a Pump House wall from the named Blockout palette", async ({
   await eraser.press("Enter");
   await expect(eraser).toHaveAttribute("aria-pressed", "true");
   await expect(brush).toHaveAttribute("aria-pressed", "false");
-  await expect(action).toHaveText("Erase terrain");
+  await expect(action).toHaveCount(0);
   await brush.click();
   await expect(brush).toHaveAttribute("aria-pressed", "true");
   await expect(eraser).toHaveAttribute("aria-pressed", "false");
-  await expect(action).toHaveText("Paint · Blocked / solid ground");
+  await expect(action).toHaveCount(0);
+  await expect(wall).toHaveAttribute("aria-pressed", "true");
+  await openSceneView(page);
   await overlay.click();
   await expect(overlay.locator(".lucide-eye")).toBeVisible();
   await expect(overlay).toHaveAttribute("aria-pressed", "true");
+  await overlay.press("Escape");
 
   const inspect = async (x, y, blocked) => {
     const point = await tilePoint(page, x, y);
     await page.mouse.move(point.x, point.y);
     await expect(collision).toHaveAttribute(
       "title",
-      `Tile ${x}, ${y} · ${blocked ? "Blocked · Terrain · Blocked / solid ground" : "Open · No terrain blocker"}`,
+      `Tile ${x}, ${y} · ${blocked ? "Blocked · Terrain · Solid ground" : "Open · No terrain blocker"}`,
     );
     expect(await canvas.boundingBox()).toEqual(canvasBounds);
   };
@@ -300,11 +327,21 @@ test("paints a Pump House wall from the named Blockout palette", async ({
   await inspectWall(true);
 
   const next = await tilePoint(page, 4, 7);
-  await overlay.click();
-  await overlay.click();
+  await toggleCollisionOverlay(page);
+  await toggleCollisionOverlay(page);
   expect(await canvas.boundingBox()).toEqual(canvasBounds);
   const wallStart = await tilePoint(page, 4, 6);
+  await palette.getByRole("button", { name: "Walkable", exact: true }).click();
+  await canvas.press("i");
+  await expect(page.getByRole("button", { name: "Eyedropper", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(action).toHaveCount(0);
+  await expect(canvas).toHaveAccessibleDescription(/Enter to sample authored terrain/);
   await page.mouse.click(wallStart.x, wallStart.y);
+  await expect(wall).toHaveAttribute("aria-pressed", "true");
+  await expect(brush).toHaveAttribute("aria-pressed", "true");
   await page.mouse.move(next.x, next.y);
   await expect(page.locator(".scene-cell-info .scene-coordinates")).toHaveText("Tile 4, 7");
   await expect(collision).toHaveText("Open");
@@ -319,7 +356,9 @@ test("paints a Pump House wall from the named Blockout palette", async ({
   const exitPoint = await tilePoint(page, 16, 7);
   const overridePoint = await tilePoint(page, 12, 7);
   await chooseCollisionBrush(page, "Force open");
-  await expect(action).toHaveText("Force open");
+  await expect(action).toHaveCount(0);
+  await expect(override).toHaveText("Force open");
+  await expect(canvas).toHaveAccessibleDescription(/Enter applies Force open/);
   await page.mouse.click(overridePoint.x, overridePoint.y);
   const overrideResult = page
     .getByRole("region", { name: "Cell info" })
@@ -329,7 +368,11 @@ test("paints a Pump House wall from the named Blockout palette", async ({
   await expect(override).toHaveText("Choose override…");
   await expect(brush).toHaveAttribute("aria-pressed", "true");
   await palette.getByRole("button", { name: "Walkable", exact: true }).click();
-  await expect(action).toHaveText("Paint · Walkable");
+  await expect(action).toHaveCount(0);
+  await expect(palette.getByRole("button", { name: "Walkable", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await stroke(page, 4, 7, 16, 7);
   await page.mouse.up();
   await page.mouse.move(overridePoint.x, overridePoint.y);
@@ -357,7 +400,7 @@ test("paints a Pump House wall from the named Blockout palette", async ({
   await page.screenshot({ path: testInfo.outputPath("pump-house-blockout-1440x900.png") });
 
   await page.getByRole("button", { name: "Save blockout", exact: true }).click();
-  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   const saved = await snapshot(page);
   const blockout = saved.project.scenes.find(({ name }) => name === "Pump House").blockout;
   expect(blockout.terrain).toEqual([
@@ -374,7 +417,7 @@ test("paints a Pump House wall from the named Blockout palette", async ({
   await expect(pumpPreview).not.toHaveAttribute("data-empty-grid");
   await expect(pumpPreview.locator(".scene-marker-exit")).toBeVisible();
   await open.click();
-  await overlay.click();
+  await toggleCollisionOverlay(page);
   await inspectWall(true);
   await inspect(4, 8, true);
   await page.mouse.move(exitPoint.x, exitPoint.y);
@@ -439,7 +482,7 @@ test("adds one tile to a dense blockout without repartitioning untouched terrain
   const saveBlockout = page.getByRole("button", { name: "Save blockout" });
   await expect(saveBlockout).toBeEnabled();
   await saveBlockout.click();
-  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   const disk = await snapshot(page);
   expect(disk.project.scenes.find(({ id }) => id === "dense-yard").blockout.terrain).toEqual([
     ...terrain,
@@ -477,7 +520,7 @@ test("compacts fragmented terrain losslessly when a new stroke exceeds the regio
   await page.mouse.click(point.x, point.y);
   const saveBlockout = page.getByRole("button", { name: "Save blockout" });
   await saveBlockout.click();
-  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   const savedBlockout = async () =>
     (await snapshot(page)).project.scenes.find(({ id }) => id === "cap-yard").blockout;
   expect(await savedBlockout()).toEqual({
@@ -491,7 +534,7 @@ test("compacts fragmented terrain losslessly when a new stroke exceeds the regio
 
   await page.getByLabel("Blockout canvas").press("Control+z");
   await saveBlockout.click();
-  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   expect(await savedBlockout()).toEqual(blockout);
 });
 
@@ -557,24 +600,63 @@ test("cancels a queued save when the active stroke exceeds the region cap", asyn
   expect(requests).toHaveLength(0);
 
   await saveBlockout.click();
-  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   expect(requests).toHaveLength(1);
   expect(
     (await snapshot(page)).project.scenes.find(({ id }) => id === "checker-yard").blockout.terrain,
   ).toEqual([...terrain, { kind: "water", x: 0, y: 64, width: 1, height: 1 }]);
 });
 
-test("uses the same spacing above Cell info across scene tabs", async ({ page, workspace }) => {
+test("keeps Cell info in place when inspecting or leaving a tile across scene tabs", async ({
+  page,
+  workspace,
+}, testInfo) => {
   await openWorld(page, workspace, ({ scenes: [scene] }) => {
+    scene.blockout = {
+      profile: "top-down",
+      terrain: [
+        { kind: "blocked", x: 0, y: 0, width: 1, height: 1 },
+        { kind: "one-way", x: 1, y: 0, width: 1, height: 1 },
+      ],
+    };
     scene.tileLayers = [];
     scene.actors = [];
   });
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
   const info = page.getByRole("region", { name: "Cell info" });
+  await page.addStyleTag({ content: ".scene-inspector::-webkit-scrollbar { width: 14px; }" });
   for (const width of [1200, 1024]) {
     await page.setViewportSize({ width, height: 800 });
     for (const tab of ["Blockout", "Artwork", "Sprites"]) {
       await page.getByRole("button", { name: tab, exact: true }).click();
+      await expect(info.locator(".scene-coordinates")).toHaveText("Tile -");
+      await expect(info.locator("dd")).toHaveText(["-", "-", "-", "-", "-", "-", "-"]);
+      if (tab === "Artwork")
+        await expect(page.getByRole("group", { name: "Tile palette" })).toBeVisible();
+      if (tab === "Sprites")
+        await expect(page.getByText("Loading sprites…", { exact: true })).toBeHidden();
+      await expect(info.getByRole("status", { name: "Selection" })).toHaveText("Selection -");
+      const emptyBounds = await info.boundingBox();
+      const tile = await tilePoint(page, 0, 0);
+      await page.mouse.move(tile.x, tile.y);
+      await expect(info.locator(".scene-coordinates")).toHaveText("Tile 0, 0");
+      await expect(info.locator("dd")).toHaveText([
+        "Solid ground",
+        "Blocked",
+        "None",
+        "-",
+        "-",
+        "-",
+        "-",
+      ]);
+      expect(await info.boundingBox()).toEqual(emptyBounds);
+      if (width === 1200 && tab === "Blockout") {
+        await info.screenshot({ path: testInfo.outputPath("solid-ground-cell-info.png") });
+      }
+      const platform = await tilePoint(page, 1, 0);
+      await page.mouse.move(platform.x, platform.y);
+      await expect(info.getByText("One-way platform", { exact: true })).toBeVisible();
+      expect(await info.boundingBox()).toEqual(emptyBounds);
       const spacing = await info.evaluate((section) => {
         const sections = Array.from(
           section.parentElement.querySelectorAll(":scope > section.scene-inspector-section"),
@@ -588,6 +670,9 @@ test("uses the same spacing above Cell info across scene tabs", async ({ page, w
         };
       });
       expect(spacing.gap, `${tab} at ${width}px`).toBeCloseTo(spacing.inset);
+      await page.mouse.move(1, 1);
+      await expect(info.locator(".scene-coordinates")).toHaveText("Tile -");
+      await expect(info.locator("dd")).toHaveText(["-", "-", "-", "-", "-", "-", "-"]);
     }
   }
 });
@@ -623,6 +708,8 @@ test("inspects overlapping cell contents independently of visibility and without
     const cell = await tilePoint(page, 4, 3);
     await page.mouse.move(cell.x, cell.y);
     await expect(info.locator(".scene-coordinates")).toHaveText("Tile 4, 3");
+    await expect(info.getByRole("button", { name: "Place marker here" })).toHaveCount(0);
+    await expect(info.getByRole("button", { name: /^Edit / })).toHaveCount(0);
     await expect(info.locator("dt")).toHaveText([
       "Terrain",
       "Collision",
@@ -642,10 +729,46 @@ test("inspects overlapping cell contents independently of visibility and without
       "Floor · Ground (hidden)",
     ]);
     await expect(page.locator(".scene-viewbar .scene-coordinates")).toHaveCount(0);
+    const empty = await tilePoint(page, 0, 0);
+    await page.mouse.move(empty.x, empty.y);
+    await expect(info.locator("dd")).toHaveText(["Unpainted", "Open", "None", "-", "-", "-", "-"]);
   }
   await page.getByRole("button", { name: "Blockout", exact: true }).click();
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  const selected = await tilePoint(page, 4, 3);
+  await page.mouse.click(selected.x, selected.y);
+  const actions = info.getByRole("button", { name: /^Edit / });
+  await expect(actions).toHaveText(["Edit Courier", "Edit East gate", "Edit Bridge"]);
   const empty = await tilePoint(page, 0, 0);
   await page.mouse.move(empty.x, empty.y);
-  await expect(info.locator("dd")).toHaveText(["Unpainted", "Open", "None"]);
+  await expect(info.locator(".scene-coordinates")).toHaveText("Tile 0, 0");
+  await expect(info.locator("dd")).toHaveText(["Unpainted", "Open", "None", "-", "-", "-", "-"]);
+  await expect(actions).toHaveText(["Edit Courier", "Edit East gate", "Edit Bridge"]);
+  await info.getByRole("button", { name: "Edit Bridge" }).click();
+  const dialog = page.getByRole("dialog", { name: "Edit marker or guide" });
+  await expect(dialog).toBeVisible();
+  await dialog.press("Escape");
+  await expect(info.locator(".scene-coordinates")).toHaveText("Tile 4, 3");
+  const canvas = page.getByLabel("Blockout canvas", { exact: true });
+  await info.getByRole("button", { name: "Edit Bridge" }).press("Escape");
+  await expect(info).toBeFocused();
+  await expect(actions).toHaveCount(0);
+  await expect(info.locator(".scene-coordinates")).toHaveText("Tile -");
+
+  await page.mouse.click(selected.x, selected.y);
+  await page.mouse.move(empty.x, empty.y);
+  await canvas.press("ArrowUp");
+  await expect(info.locator(".scene-coordinates")).toHaveText("Tile 4, 2");
+  await expect(actions).toHaveCount(0);
+  await canvas.press("ArrowDown");
+  await expect(actions).toHaveText(["Edit Courier", "Edit East gate", "Edit Bridge"]);
+  await canvas.press("Escape");
+  await expect(info.locator(".scene-coordinates")).toHaveText("Tile 0, 0");
+  await expect(actions).toHaveCount(0);
+  await page.mouse.move(selected.x, selected.y);
+  await expect(info.locator(".scene-coordinates")).toHaveText("Tile 4, 3");
+  await expect(actions).toHaveCount(0);
+  await page.mouse.move(1, 1);
+  await expect(info.locator(".scene-coordinates")).toHaveText("Tile -");
   await expect(page.getByRole("button", { name: "Save blockout", exact: true })).toBeDisabled();
 });

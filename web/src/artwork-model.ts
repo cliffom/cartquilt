@@ -16,11 +16,20 @@ export type ArtworkAsset = {
   id: string;
   name: string;
   kind: ArtworkKind;
+  packId?: string;
+  packName?: string;
+  sourceCell?: Point;
   width: number;
   height: number;
 };
 export type PaintedTile = TileArea & { tile: string };
-export type TileLayer = { id: string; name: string; hidden: boolean; tiles: PaintedTile[] };
+export type TileLayer = {
+  id: string;
+  name: string;
+  hidden: boolean;
+  locked?: boolean;
+  tiles: PaintedTile[];
+};
 export type ArtworkEdit =
   | { op: "add-layer"; name: string }
   | { op: "remove-layer" | "toggle-layer"; layerId: string }
@@ -88,6 +97,13 @@ export function decodeArtworkAssets(data: unknown): ArtworkAsset[] {
       entry &&
       (entry.kind === "tile" || entry.kind === "sprite") &&
       isArtworkReference(entry.kind, entry.id) &&
+      (entry.packId === undefined || typeof entry.packId === "string") &&
+      (entry.packName === undefined || typeof entry.packName === "string") &&
+      (entry.sourceCell === undefined ||
+        (entry.sourceCell &&
+          [entry.sourceCell.x, entry.sourceCell.y].every(
+            (v: number) => Number.isInteger(v) && v >= 0 && v < 1024,
+          ))) &&
       typeof entry.name === "string" &&
       Number.isInteger(entry.width) &&
       entry.width > 0 &&

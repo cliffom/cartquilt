@@ -9,7 +9,51 @@ import {
   sceneCommands,
   setSceneReference,
   switchScene,
+  toggleCollisionOverlay,
 } from "./helpers/scene-controls.mjs";
+
+// Option+Tab includes buttons in macOS WebKit’s default keyboard navigation.
+function tabThroughControls(browserName) {
+  return browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+}
+
+for (const width of [1440, 390]) {
+  test(`restores map and scene focus on browser Back and Forward at ${width}px`, async ({
+    page,
+    workspace,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openWorld(page, workspace);
+    const scene = { name: "Loom Yard", exact: true };
+    await page.locator(".world-sidebar").getByRole("button", scene).click();
+    const card = page.getByLabel("World map canvas").getByRole("button", scene);
+    const heading = page.getByRole("heading", scene);
+    await card.press("Enter");
+    await expect(heading).toBeFocused();
+    await expect(heading).toHaveCSS("outline-style", "solid");
+
+    // Browser-driven traversal supplies no pointer event to reset the prior keyboard input.
+    await page.goBack();
+    await expect(card).toBeFocused();
+    await expect(card).toHaveAttribute("aria-pressed", "true");
+    await expect(card).toHaveCSS("outline-style", "none");
+    await page.keyboard.press("Tab");
+    await page.goForward();
+    await expect(heading).toBeFocused();
+    await expect(heading).toHaveCSS("outline-style", "none");
+
+    const mac = await page.evaluate(() => /Mac|iPhone|iPad/.test(navigator.platform));
+    await heading.click();
+    await page.keyboard.press(mac ? "Meta+[" : "Alt+ArrowLeft");
+    await expect(card).toBeFocused();
+    await expect(card).toHaveAttribute("aria-pressed", "true");
+    await expect(card).toHaveCSS("outline-style", "solid");
+    await card.click();
+    await page.keyboard.press(mac ? "Meta+]" : "Alt+ArrowRight");
+    await expect(heading).toBeFocused();
+    await expect(heading).toHaveCSS("outline-style", "solid");
+  });
+}
 
 test("restores shareable project, scene, and tab URLs with the Go service", async ({
   page,
@@ -23,7 +67,15 @@ test("restores shareable project, scene, and tab URLs with the Go service", asyn
   await page.getByRole("button", { name: "New scene", exact: true }).click();
   const create = page.getByRole("dialog", { name: "New scene", exact: true });
   await expect(create.getByRole("combobox", { name: "Scene type" })).toHaveValue("top-down");
-  await create.getByLabel("Scene name").fill("Pump House");
+  const sceneName = create.getByLabel("Scene name");
+  await sceneName.click();
+  await sceneName.fill("");
+  await sceneName.pressSequentially("Pump House");
+  await expect(sceneName).toHaveCSS("outline-style", "none");
+  await sceneName.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(sceneName).toBeFocused();
+  await expect(sceneName).toHaveCSS("outline-style", "solid");
   await save(create, "Create scene");
   const pump = (await snapshot(page)).project.scenes.find(({ name }) => name === "Pump House");
   const map = page.getByLabel("World map canvas");
@@ -44,11 +96,14 @@ test("restores shareable project, scene, and tab URLs with the Go service", asyn
   expect(await page.evaluate(() => history.length)).toBe(historyLength);
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
   await expect(page).toHaveURL(editorURL(sluice.id, "#blockout"));
+  await expect(title(sluice.name)).toBeFocused();
+  await expect(title(sluice.name)).toHaveCSS("outline-style", "none");
   await expect(tab("Blockout")).toHaveAttribute("aria-pressed", "true");
   await tab("Artwork").click();
   await expect(page).toHaveURL(editorURL(sluice.id, "#artwork"));
   await switchScene(page, pump.name);
-  await expect(title(pump.name)).toBeVisible();
+  await expect(title(pump.name)).toBeFocused();
+  await expect(title(pump.name)).toHaveCSS("outline-style", "none");
   const pumpURL = page.url();
 
   await page.evaluate(() => history.back());
@@ -69,13 +124,18 @@ test("restores shareable project, scene, and tab URLs with the Go service", asyn
   await expect(page).toHaveURL(spritesURL);
   await page.reload();
   await expect(title(sluice.name)).toBeVisible();
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+  await expect(title(sluice.name)).not.toBeFocused();
   await expect(tab("Sprites")).toHaveAttribute("aria-pressed", "true");
 
   const freshContext = await browser.newContext();
   try {
     const fresh = await freshContext.newPage();
     expect((await fresh.goto(spritesURL)).ok()).toBe(true);
-    await expect(sceneCommands(fresh).getByRole("heading", { name: sluice.name })).toBeVisible();
+    const freshHeading = sceneCommands(fresh).getByRole("heading", { name: sluice.name });
+    await expect(freshHeading).toBeVisible();
+    await fresh.evaluate(() => new Promise(requestAnimationFrame));
+    await expect(freshHeading).not.toBeFocused();
     await expect(fresh.getByRole("button", { name: "Sprites", exact: true })).toHaveAttribute(
       "aria-pressed",
       "true",
@@ -223,7 +283,8 @@ for (const [width, height] of [
   test(`authors Sluice Walk in the Scene workspace at ${width}×${height}`, async ({
     page,
     workspace,
-  }) => {
+    browserName,
+  }, testInfo) => {
     await page.setViewportSize({ width, height });
     await openWorld(page, workspace, undefined, "lockkeepers-crossing");
     const map = page.getByLabel("World map canvas");
@@ -266,6 +327,45 @@ for (const [width, height] of [
     const modeBounds = await modes.boundingBox();
     const toolbar = editor.locator(".scene-options");
     const toolbarBounds = await toolbar.boundingBox();
+    const eraser = toolbar.getByRole("button", { name: "Eraser", exact: true });
+    const freehand = toolbar.getByRole("button", { name: "Freehand", exact: true });
+    const tabKey = tabThroughControls(browserName);
+    await eraser.press(tabKey);
+    await expect(freehand).toBeFocused();
+    const eraserBounds = await eraser.boundingBox();
+    const freehandBounds = await freehand.boundingBox();
+    const gap = freehandBounds.x - (eraserBounds.x + eraserBounds.width);
+    expect(gap).toBeGreaterThan(0);
+    expect(gap).toBeLessThan(20);
+    expect(freehandBounds.y).toBe(eraserBounds.y);
+    for (const group of ["Canvas tools", "Area tool"]) {
+      const gaps = await toolbar
+        .getByRole("group", { name: group })
+        .locator("button svg")
+        .evaluateAll((icons) => {
+          const bounds = icons.map((icon) => icon.getBoundingClientRect());
+          return bounds.slice(1).map((icon, i) => icon.left - bounds[i].right);
+        });
+      expect(gaps).toEqual([6, 6, 6]);
+    }
+    await expect(toolbar.getByText("Paint · Solid ground", { exact: true })).toHaveCount(0);
+    await expect(freehand).toHaveAttribute("aria-pressed", "true");
+    await fit.focus();
+    const sprites = modes.getByRole("button", { name: "Sprites", exact: true });
+    const tabPadding = width <= 1100 ? 6 : 9;
+    for (const tab of await modes.getByRole("button").all()) {
+      await tab.hover();
+      await expect(tab).toHaveCSS("padding-inline-start", `${tabPadding}px`);
+      await expect(tab).toHaveCSS("padding-inline-end", `${tabPadding}px`);
+    }
+    const spritesBounds = await sprites.boundingBox();
+    const firstDivider = await toolbar.locator(".scene-tool-divider").first().boundingBox();
+    const select = toolbar.getByRole("button", { name: "Select", exact: true });
+    const selectBorder = await select.locator("svg").boundingBox();
+    expect(firstDivider.x - (spritesBounds.x + spritesBounds.width)).toBe(
+      selectBorder.x - (firstDivider.x + firstDivider.width),
+    );
+    await toolbar.screenshot({ path: testInfo.outputPath("scene-tools.png") });
     const editorBounds = await editor.boundingBox();
     const stageBounds = await stage.boundingBox();
     const sceneInspector = editor.getByRole("complementary", { name: "Scene inspector" });
@@ -273,20 +373,66 @@ for (const [width, height] of [
     const footer = editor.locator(".scene-viewbar");
     const footerBounds = await footer.boundingBox();
     expect(toolbarBounds.x).toBe(editorBounds.x);
-    expect(toolbarBounds.width).toBe(editorBounds.width);
+    expect(toolbarBounds.width).toBe(stageBounds.width);
     expect(stageBounds.x).toBe(editorBounds.x);
     expect(stageBounds.y).toBe(toolbarBounds.y + toolbarBounds.height);
     expect(footerBounds.y).toBe(stageBounds.y + stageBounds.height);
     expect(footerBounds.width).toBe(stageBounds.width);
-    expect(inspectorBounds.y).toBe(stageBounds.y);
+    const headerBounds = await sceneCommands(page).boundingBox();
+    expect(inspectorBounds.y).toBe(headerBounds.y + headerBounds.height);
+    expect(inspectorBounds.y).toBe(toolbarBounds.y);
+    expect(inspectorBounds.y + inspectorBounds.height).toBe(footerBounds.y + footerBounds.height);
     expect(inspectorBounds.x).toBe(stageBounds.x + stageBounds.width);
     await expect(sceneInspector.getByText("Inspector", { exact: true })).toHaveCount(0);
-    await expect(sceneInspector.getByRole("heading").first()).toHaveText("Terrain");
+    const terrainHeading = sceneInspector.getByRole("heading").first();
+    await expect(terrainHeading).toHaveText("Terrain");
+    const terrainBounds = await terrainHeading.boundingBox();
+    const help = sceneInspector.getByRole("button", { name: "Terrain help" });
+    const note = sceneInspector.getByRole("note", { name: "Terrain behavior in Play" });
+    await expect(note).toBeHidden();
+    await help.press("Enter");
+    await expect(note).toContainText("Solid terrain blocks movement.");
+    await expect(note).toBeInViewport({ ratio: 1 });
+    expect(await terrainHeading.boundingBox()).toEqual(terrainBounds);
+    await page.keyboard.press("Escape");
+    await expect(note).toBeHidden();
+    await expect(help).toBeFocused();
+    await select.click();
+    await expect(select).toHaveAttribute("aria-pressed", "true");
+    await expect(toolbar.getByText("Select and move", { exact: true })).toHaveCount(0);
+    const commands = toolbar.getByRole("group", { name: "Selection actions" });
+    await expect(commands.getByRole("button")).toHaveCount(5);
+    const dividerGaps = await toolbar.locator(".scene-tool-divider").evaluateAll((dividers) =>
+      dividers.map((divider) => {
+        const previous = Array.from(divider.previousElementSibling.querySelectorAll("button")).at(
+          -1,
+        );
+        const left = (previous.querySelector("svg") ?? previous).getBoundingClientRect();
+        const right = divider.nextElementSibling
+          .querySelector("button svg")
+          .getBoundingClientRect();
+        const line = divider.getBoundingClientRect();
+        return [Math.round(line.left - left.right), Math.round(right.left - line.right)];
+      }),
+    );
+    expect(dividerGaps).toEqual([
+      [9, 9],
+      [9, 9],
+      [9, 9],
+    ]);
+    expect(await freehand.boundingBox()).toEqual(freehandBounds);
+    const clear = commands.getByRole("button", { name: "Clear" });
+    await expect(clear).toBeInViewport({ ratio: 1 });
+    const clearBounds = await clear.boundingBox();
+    expect(clearBounds.x + clearBounds.width).toBeLessThanOrEqual(inspectorBounds.x);
+    expect(await terrainHeading.boundingBox()).toEqual(terrainBounds);
+    expect(await stage.boundingBox()).toEqual(stageBounds);
+    await toolbar.getByRole("button", { name: "Brush", exact: true }).click();
     await expect(footer.getByRole("button", { name: "Fit scene", exact: true })).toBeVisible();
     await expect(
       footer.getByRole("button", { name: "Collision overlay", exact: true }),
-    ).toBeVisible();
-    await expect(sceneInspector.locator(".scene-coordinates")).toBeEmpty();
+    ).toBeHidden();
+    await expect(sceneInspector.locator(".scene-coordinates")).toHaveText("Tile -");
     if (width === 1280) {
       const room = await stage.locator(".blockout-plane").boundingBox();
       expect(room.x).toBeGreaterThanOrEqual(stageBounds.x);
@@ -313,13 +459,12 @@ for (const [width, height] of [
       ).toBeLessThanOrEqual(1);
     }
     await canvas.focus();
-    await canvas.press("Shift+Tab");
-    await page.keyboard.press("Tab");
+    await canvas.press(`Shift+${tabKey}`);
+    await page.keyboard.press(tabKey);
     await expect(canvas).toBeFocused();
     expect(await canvas.evaluate((node) => getComputedStyle(node).outlineStyle)).toBe("solid");
-    const overlay = page.getByRole("button", { name: "Collision overlay", exact: true });
     const view = await stage.boundingBox();
-    await overlay.click();
+    await toggleCollisionOverlay(page);
     expect(await stage.boundingBox()).toEqual(view);
     const cell = await tilePoint(page, 2, 2);
     await page.mouse.move(cell.x, cell.y);
@@ -336,7 +481,7 @@ for (const [width, height] of [
     await canvas.press("Control+z");
     await expect(page.locator(".scene-cell-info .scene-coordinates")).toHaveText("Tile 2, 2");
     await expect(collision).toHaveText("Open");
-    await overlay.click();
+    await toggleCollisionOverlay(page);
     const artwork = modes.getByRole("button", { name: "Artwork", exact: true });
     await artwork.press("Enter");
     await expect(artwork).toBeFocused();
@@ -352,9 +497,57 @@ for (const [width, height] of [
       toolbarBounds.x + toolbarBounds.width,
     );
     expect(toolsBounds.y).toBeLessThan(toolbarBounds.y + toolbarBounds.height);
-    await modes.getByRole("button", { name: "Sprites", exact: true }).press("Enter");
+    await sprites.press("Enter");
+    await expect(sprites).toBeFocused();
+    await expect(sprites).toHaveAttribute("aria-pressed", "true");
+    const labelOffset = await sprites.evaluate((button) => {
+      const range = document.createRange();
+      range.selectNodeContents(button);
+      const label = range.getBoundingClientRect();
+      const tab = button.getBoundingClientRect();
+      return (label.left + label.right - tab.left - tab.right) / 2;
+    });
+    expect(Math.abs(labelOffset)).toBeLessThan(0.5);
     await expect(sceneInspector.getByRole("region", { name: "Project sprites" })).toBeVisible();
     expect(await modes.boundingBox()).toEqual(modeBounds);
+    const cancelPreview = toolbar.getByRole("button", { name: "Cancel preview", exact: true });
+    const cancelIcon = cancelPreview.locator("svg");
+    await expect(cancelPreview).toBeVisible();
+    await expect(cancelPreview).toBeDisabled();
+    const emptyHint = "Place a sprite preview first.";
+    const disabledTooltip = toolbar.getByRole("tooltip", {
+      name: `Cancel preview · ${emptyHint}`,
+      exact: true,
+    });
+    await expect(cancelPreview).toHaveAccessibleDescription(emptyHint);
+    await cancelPreview.hover();
+    await expect(disabledTooltip).toBeInViewport({ ratio: 1 });
+    await page.mouse.move(cell.x, cell.y);
+    await sprites.press(tabKey);
+    await expect(cancelPreview).toBeFocused();
+    await expect(disabledTooltip).toBeVisible();
+    await cancelPreview.press("Enter");
+    await expect(cancelPreview).toBeDisabled();
+    expect(await cancelIcon.boundingBox()).toEqual(selectBorder);
+    await sceneInspector.getByRole("button", { name: "Courier", exact: true }).click();
+    await expect(cancelPreview).toBeDisabled();
+    await page.mouse.click(cell.x, cell.y);
+    await expect(cancelPreview).toBeEnabled();
+    expect(await toolbar.locator(".scene-tool-divider").boundingBox()).toEqual(firstDivider);
+    expect(await cancelIcon.boundingBox()).toEqual(selectBorder);
+    await toolbar.screenshot({ path: testInfo.outputPath("sprite-preview-tools.png") });
+    const cancelTooltip = toolbar.getByRole("tooltip", { name: "Cancel preview", exact: true });
+    await cancelPreview.hover();
+    await expect(cancelTooltip).toBeVisible();
+    await page.mouse.move(cell.x, cell.y);
+    await expect(cancelTooltip).toBeHidden();
+    await sprites.press(tabKey);
+    await expect(cancelPreview).toBeFocused();
+    await expect(cancelTooltip).toBeVisible();
+    await cancelPreview.press("Enter");
+    await expect(cancelPreview).toBeDisabled();
+    await expect(cancelPreview).toHaveAccessibleDescription(emptyHint);
+    expect(await cancelIcon.boundingBox()).toEqual(selectBorder);
     expect(await toolbar.boundingBox()).toEqual(toolbarBounds);
     expect(await stage.boundingBox()).toEqual(view);
     expect(
@@ -376,7 +569,7 @@ for (const [width, height] of [
     await page.mouse.click(brush.x, brush.y);
     await expect(page.getByTitle(/^Unsaved .*artwork/)).toBeVisible();
     await artworkCanvas.press("Control+s");
-    await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+    await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
     const saved = (await snapshot(page)).project.scenes.find((scene) => scene.id === original.id);
     expect(saved.blockout).toEqual(original.blockout);
     expect(saved.actors).toEqual(original.actors);
@@ -404,6 +597,7 @@ for (const [width, height] of [
 test("keeps the compact Open scene action reachable beside a long title at 390 px", async ({
   page,
   workspace,
+  browserName,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const title = `Sluice Walk ${"WestChannel".repeat(20)}`;
@@ -420,7 +614,7 @@ test("keeps the compact Open scene action reachable beside a long title at 390 p
   const open = inspector.getByRole("button", { name: "Open scene", exact: true });
   const menu = inspector.getByLabel("Scene actions", { exact: true });
   await menu.focus();
-  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press(`Shift+${tabThroughControls(browserName)}`);
   await expect(open).toBeFocused();
   await expect(open).toHaveCSS("outline-style", "solid");
   await expect(open).toBeInViewport();
@@ -444,9 +638,11 @@ test("keeps the compact Open scene action reachable beside a long title at 390 p
     groupBounds.x + groupBounds.width - addBounds.x - addBounds.width,
   );
   await open.press("Enter");
-  await expect(
-    page.locator(".scene-width-gate").getByRole("heading", { name: title, exact: true }),
-  ).toBeFocused();
+  const sceneHeading = page
+    .locator(".scene-width-gate")
+    .getByRole("heading", { name: title, exact: true });
+  await expect(sceneHeading).toBeFocused();
+  await expect(sceneHeading).toHaveCSS("outline-style", "solid");
   await expect(page.getByText(sceneWidthMessage, { exact: true })).toBeVisible();
   await expect(page.getByRole("group", { name: "Editing target" })).toHaveCount(0);
   await page.getByRole("button", { name: "World map", exact: true }).click();
@@ -468,7 +664,7 @@ test("preserves the scene draft and camera across the 1024 px breakpoint", async
   await artwork.click();
   await page.getByRole("button", { name: "Add artwork layer" }).click();
   await page.getByRole("button", { name: "Save artwork" }).click();
-  await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   const saved = await snapshot(page);
   await artworkTile(page, "rug").click();
   const stage = page.locator(".blockout-viewport");
@@ -546,6 +742,7 @@ test("preserves the scene draft and camera across the 1024 px breakpoint", async
 test("switches rooms and opens scene actions from the shared Scene header", async ({
   page,
   workspace,
+  browserName,
 }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openWorld(page, workspace, undefined, "lockkeepers-crossing");
@@ -584,7 +781,7 @@ test("switches rooms and opens scene actions from the shared Scene header", asyn
     await expect(current).toHaveAttribute("aria-current", "true");
     await expect(current.locator("svg")).toBeVisible();
     await expect(pump).toBeVisible();
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(tabThroughControls(browserName));
     await expect(current).toBeFocused();
     await current.press("Escape");
     await expect(picker).toBeFocused();
@@ -594,7 +791,7 @@ test("switches rooms and opens scene actions from the shared Scene header", asyn
     await expect(rename).toBeVisible();
     await expect(profile).toHaveValue("top-down");
     await rename.focus();
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(tabThroughControls(browserName));
     await expect(profile).toBeFocused();
     await expect(profile.locator("option")).toHaveText(["Logo", "Platformer", "Top Down 2D"]);
     await expect(
@@ -622,7 +819,7 @@ test("switches rooms and opens scene actions from the shared Scene header", asyn
   expect((await snapshot(page)).project.scenes[0].blockout.profile).toBe("top-down");
   await editing.getByRole("button", { name: "Blockout", exact: true }).click();
   await header.getByRole("button", { name: "Save blockout", exact: true }).click();
-  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   expect((await snapshot(page)).project.scenes[0].blockout.profile).toBe("platformer");
   await editing.getByRole("button", { name: "Artwork", exact: true }).click();
   await picker.press("Enter");
@@ -630,6 +827,7 @@ test("switches rooms and opens scene actions from the shared Scene header", asyn
   await pump.press("Enter");
   const heading = header.getByRole("heading", { name: "Pump House", exact: true });
   await expect(heading).toBeFocused();
+  await expect(heading).toHaveCSS("outline-style", "solid");
   await page.setViewportSize({ width: 1024, height: 768 });
   await actions.press("Enter");
   const bounds = await header.locator(".scene-header-actions").boundingBox();
@@ -640,9 +838,19 @@ test("switches rooms and opens scene actions from the shared Scene header", asyn
   const dialog = page.getByRole("dialog", { name: "Rename scene", exact: true });
   await dialog.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
   await expect(actions).toBeFocused();
-  await header.getByRole("button", { name: "World map", exact: true }).click();
-  await expect(card("Pump House")).toBeFocused();
-  await expect(card("Pump House")).toHaveAttribute("aria-pressed", "true");
+  const back = header.getByRole("button", { name: "World map", exact: true });
+  const selectedCard = card("Pump House");
+  await back.click();
+  await expect(selectedCard).toBeFocused();
+  await expect(selectedCard).toHaveAttribute("aria-pressed", "true");
+  await expect(selectedCard).toHaveCSS("outline-style", "none");
+
+  await selectedCard.press("Enter");
+  await expect(heading).toBeFocused();
+  await back.press("Enter");
+  await expect(selectedCard).toBeFocused();
+  await expect(selectedCard).toHaveAttribute("aria-pressed", "true");
+  await expect(selectedCard).toHaveCSS("outline-style", "solid");
 });
 
 test("zooms and middle-drags the Scene canvas without shifting tile targeting", async ({
@@ -705,7 +913,7 @@ test("zooms and middle-drags the Scene canvas without shifting tile targeting", 
   await page.mouse.click(returned.x, returned.y);
   await expect(undo).toBeEnabled();
   await page.getByRole("button", { name: "Save blockout", exact: true }).click();
-  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   expect((await snapshot(page)).project.scenes[0].blockout.terrain).toEqual([
     { kind: "blocked", x: 8, y: 7, width: 1, height: 1 },
   ]);
@@ -728,7 +936,7 @@ test("saves a Logo scene type and previews only its artwork after reopening", as
   await sceneTypeField(page).press("Escape");
   await expect(page.getByLabel("Collision override", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Save blockout", exact: true }).click();
-  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   await page.reload();
   await sceneActionsMenu(page).click();
   await expect(sceneTypeField(page)).toHaveValue("logo");

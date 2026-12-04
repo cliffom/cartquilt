@@ -31,7 +31,7 @@ test("saves undo of a deleted layer with a missing PNG without accepting new mis
   const original = starting.project.scenes[0];
   const pick = activeArtworkLayer(page);
   const saveArtwork = page.getByRole("button", { name: "Save artwork", exact: true });
-  const savedStatus = page.getByText("Artwork saved", { exact: true });
+  const savedStatus = page.getByRole("status", { name: "Scene save state" });
 
   await selectArtworkLayer(page, decor.id);
   await artworkLayerMenu(page, decor.id).press("Enter");
@@ -40,7 +40,7 @@ test("saves undo of a deleted layer with a missing PNG without accepting new mis
     .click();
   await confirmAction(page, "Delete layer");
   await saveArtwork.click();
-  await expect(savedStatus).toBeVisible();
+  await expect(savedStatus).toHaveText("Saved");
   const deleted = await snapshot(page);
   expect(deleted.project.scenes[0]).toEqual({ ...original, tileLayers: [ground] });
 
@@ -63,7 +63,7 @@ test("saves undo of a deleted layer with a missing PNG without accepting new mis
   await expect(pick).toHaveAttribute("data-layer-id", decor.id);
   await expect(artworkLayerRow(page, decor.id)).toHaveAttribute("data-hidden", "true");
   await saveArtwork.click();
-  await expect(savedStatus).toBeVisible();
+  await expect(savedStatus).toHaveText("Saved");
   await reopenWorld(page);
   await openWillowArtwork(page, "wall");
   await expect(artworkLayerRow(page, decor.id)).toHaveAttribute("data-hidden", "true");
@@ -108,7 +108,7 @@ test("rejects new cells for a removed tile and retains the existing references",
   await stroke(page, 3, 3, 5, 3);
   await page.mouse.up();
   await saveArtwork.click();
-  await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   expect((await snapshot(page)).project.scenes[0].tileLayers).toEqual([
     { ...layer, tiles: [oldTile, { tile: "wall", x: 3, y: 3, width: 3, height: 1 }] },
   ]);
@@ -188,7 +188,7 @@ for (const originalArrivesFirst of [false, true]) {
       await page.unroute(endpoint);
       await saveArtwork.click();
     }
-    await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+    await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
     const saved = await snapshot(page);
     expect(saved.revision).not.toBe(before.revision);
     expect(saved.project.scenes[0].tileLayers).toEqual([
@@ -228,7 +228,7 @@ test("shows saved and draft artwork separately after a conflict without writing 
   await stroke(other, 6, 3, 8, 3);
   await other.mouse.up();
   await other.getByRole("button", { name: "Save artwork" }).click();
-  await expect(other.getByText("Artwork saved", { exact: true })).toBeVisible();
+  await expect(other.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   const external = await snapshot(other);
 
   const saveArtwork = page.getByRole("button", { name: "Save artwork" });
@@ -296,7 +296,7 @@ test("isolates a conflicted lower artwork layer in both previews under an opaque
     await tab.mouse.up();
   }
   await other.getByRole("button", { name: "Save artwork" }).click();
-  await expect(other.getByText("Artwork saved", { exact: true })).toBeVisible();
+  await expect(other.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   const external = await snapshot(other);
 
   await page.getByRole("button", { name: "Save artwork" }).click();
@@ -356,7 +356,7 @@ test("keeps artwork comparison inside the scene pane at 1024 px with duplicate l
     await tab.mouse.up();
   }
   await other.getByRole("button", { name: "Save artwork" }).click();
-  await expect(other.getByText("Artwork saved", { exact: true })).toBeVisible();
+  await expect(other.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   const external = await snapshot(other);
   await page.getByRole("button", { name: "Save artwork" }).click();
   await expect(page.getByRole("alert")).toContainText("Another writer saved this artwork.");

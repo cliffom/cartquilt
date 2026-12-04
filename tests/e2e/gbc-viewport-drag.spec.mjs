@@ -1,3 +1,4 @@
+import { toggleSceneViewOption } from "./helpers/scene-controls.mjs";
 import { expect, openWorld, test } from "./fixtures.mjs";
 
 async function openTowpath(page, workspace) {
@@ -5,7 +6,7 @@ async function openTowpath(page, workspace) {
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
   const desk = page.locator(".scene-desk");
   await expect(desk.getByRole("heading", { name: "Towpath", exact: true })).toBeFocused();
-  await desk.getByRole("button", { name: "GBC viewport", exact: true }).click();
+  await toggleSceneViewOption(page, "GBC viewport");
   return desk;
 }
 
@@ -95,7 +96,7 @@ test.describe("GBC viewport movement at 1024 × 768", () => {
     await expect(y).toHaveValue("0");
     await expect(desk.getByText("24 / 40", { exact: true })).toBeVisible();
     await expect(desk.getByText("12 / 10 · 2 over", { exact: true })).toBeVisible();
-    await diagnostics.click();
+    await desk.getByRole("button", { name: "Close GBC diagnostics" }).click();
 
     const outline = await frame.boundingBox();
     const justInside = { x: outline.x + 2, y: outline.y + 10 };
@@ -123,7 +124,7 @@ test.describe("GBC viewport movement at 1024 × 768", () => {
     expect(await framePosition(frame)).toEqual({ x: 96, y: 0 });
     await desk.getByRole("button", { name: "Courier", exact: true }).click();
     await page.mouse.click(justInside.x, justInside.y);
-    const staged = desk.getByText("Sprite preview at (96, 0) px", { exact: true });
+    const staged = desk.getByRole("img", { name: "Sprite preview at (96, 0) px", exact: true });
     await expect(staged).toBeVisible();
 
     await desk.getByRole("button", { name: "Zoom out", exact: true }).click();
@@ -178,6 +179,7 @@ test.describe("GBC viewport movement at 1024 × 768", () => {
     const handle = desk.getByRole("button", { name: "Move GBC viewport" });
     const diagnostics = desk.getByRole("button", { name: "GBC diagnostics" });
     await diagnostics.click();
+    await page.keyboard.press("Escape");
     await handle.click();
     await expect(diagnostics).toHaveAttribute("aria-expanded", "false");
     await expect(handle).toBeFocused();
@@ -213,7 +215,7 @@ test.describe("GBC viewport movement at 1024 × 768", () => {
       await button("Open scene").click();
       const zoom = button("Zoom out");
       while (await zoom.isEnabled()) await zoom.click();
-      await button("GBC viewport").click();
+      await toggleSceneViewOption(page, "GBC viewport");
       const handle = button("Move GBC viewport");
       const readout = page.locator(".scene-gbc-position");
       await handle.hover();
@@ -246,7 +248,7 @@ test.describe("GBC viewport movement at 1024 × 768", () => {
     const desk = page.locator(".scene-desk");
     const zoom = desk.getByRole("button", { name: "Zoom out", exact: true });
     for (let level = 8; level > 1; level--) await zoom.click();
-    await desk.getByRole("button", { name: "GBC viewport", exact: true }).click();
+    await toggleSceneViewOption(page, "GBC viewport");
     await expect(desk.locator(".scene-gbc-frame")).toHaveCSS("width", "8px");
     await expect(desk.getByRole("button", { name: "Move GBC viewport" })).toHaveCount(0);
     await desk.getByLabel("Blockout canvas", { exact: true }).click({ position: { x: 0, y: 0 } });

@@ -37,7 +37,7 @@ test("composes a layered room, reopens the bookmarked project, and exports throu
   await stroke(page, 2, 2, 5, 2);
   await page.mouse.up();
   await page.getByRole("button", { name: "Save blockout", exact: true }).click();
-  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   const geometry = (await snapshot(page)).project.scenes[0].blockout;
   expect(geometry.terrain).toEqual([{ kind: "blocked", x: 2, y: 2, width: 4, height: 1 }]);
 
@@ -51,7 +51,7 @@ test("composes a layered room, reopens the bookmarked project, and exports throu
   await page.mouse.up();
   await addLayer.click();
   await saveArtwork.click();
-  await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   const floor = await starterLayerPixel(page, "floor");
   const rug = await starterLayerPixel(page, "rug");
   await expect.poll(() => artworkLayerPixel(page)).toEqual(floor);
@@ -65,15 +65,17 @@ test("composes a layered room, reopens the bookmarked project, and exports throu
   const decor = await tilePoint(page, 2, 2);
   await page.mouse.click(decor.x, decor.y);
   await saveArtwork.click();
-  await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
 
   await page.getByRole("button", { name: "Sprites", exact: true }).click();
   await projectSprite(page, "starter:courier").click();
   const sprite = await tilePoint(page, 6, 5);
   await page.mouse.click(sprite.x, sprite.y);
-  await expect(page.getByText("Sprite preview at (48, 40) px", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: "Sprite preview at (48, 40) px", exact: true }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Save placement", exact: true }).click();
-  await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+  await expect(page.locator(".scene-save-state")).toHaveText("Saved");
   const saved = await snapshot(page);
   const [room] = saved.project.scenes;
   const [ground, upper] = room.tileLayers;
@@ -249,13 +251,13 @@ test("imports a tilesheet and sprite over an unsaved artwork stroke", async ({
   await canvas.press("Control+z");
   await expect(saveArtwork).toBeDisabled();
   await artworkTile(page, importedTile.id).click();
-  const swatch = page.locator(".scene-tile-swatch");
+  const swatch = artworkTile(page, importedTile.id).locator("img");
   await expect(swatch).toHaveCSS("image-rendering", "pixelated");
   await expect.poll(() => swatch.evaluate((image) => image.naturalWidth)).toBe(8);
   const paintPoint = await tilePoint(page, 4, 6);
   await page.mouse.click(paintPoint.x, paintPoint.y);
   await saveArtwork.click();
-  await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
 
   await page.getByRole("button", { name: "Sprites", exact: true }).click();
   const spriteChoice = projectSprite(page, importedSprite.id);
@@ -264,7 +266,7 @@ test("imports a tilesheet and sprite over an unsaved artwork stroke", async ({
   const placement = await tilePoint(page, 6, 5);
   await page.mouse.click(placement.x, placement.y);
   await page.getByRole("button", { name: "Save placement", exact: true }).click();
-  await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+  await expect(page.locator(".scene-save-state")).toHaveText("Saved");
   const saved = sceneIn(await snapshot(page));
   await page.reload();
   await expect(page.getByRole("button", { name: "Sprites", exact: true })).toHaveAttribute(
@@ -399,7 +401,7 @@ test("imports a GBC Atlas over an unsaved stroke and reopens its placed tile and
   const paint = await tilePoint(page, 4, 6);
   await page.mouse.click(paint.x, paint.y);
   await saveArtwork.click();
-  await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
 
   const sprites = page.getByRole("button", { name: "Sprites", exact: true });
   await sprites.click();
@@ -414,9 +416,11 @@ test("imports a GBC Atlas over an unsaved stroke and reopens its placed tile and
     return { x: 6.5 * tileSize - view.scrollLeft, y: 5.5 * tileSize - view.scrollTop };
   });
   await spriteCanvas.click({ position });
-  await expect(page.getByText("Sprite preview at (48, 40) px", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: "Sprite preview at (48, 40) px", exact: true }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Save placement", exact: true }).click();
-  await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+  await expect(page.locator(".scene-save-state")).toHaveText("Saved");
   const saved = savedScene(await snapshot(page));
 
   await reopenWorld(page);
@@ -538,7 +542,7 @@ for (const failedStatusCheck of [false, true]) {
     );
     await saveArtwork.click();
     expect((await writing).postDataJSON().baseRevision).toBe(after.revision);
-    await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+    await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   });
 }
 
@@ -610,7 +614,7 @@ test("retries a stale PNG import after another tab saves and preserves the artwo
   );
   await saveArtwork.click();
   expect((await writing).postDataJSON().baseRevision).toBe(committed.revision);
-  await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   expect((await snapshot(page)).project.scenes[0]).toEqual({
     ...external.project.scenes[0],
     tileLayers: [
@@ -652,13 +656,13 @@ test("exports the last saved workbench scene to a Tiled ZIP and keeps the curren
   await artworkTile(page, "floor").click();
   await clickTile(2, 3);
   await saveArtwork.click();
-  await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
 
   await page.getByRole("button", { name: "Sprites", exact: true }).click();
   await projectSprite(page, "starter:courier").click();
   await clickTile(6, 5);
   await page.getByRole("button", { name: "Save placement", exact: true }).click();
-  await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+  await expect(page.locator(".scene-save-state")).toHaveText("Saved");
   const saved = await snapshot(page);
   const scene = saved.project.scenes.find(({ id }) => id === sceneId);
   const [layer] = scene.tileLayers;
@@ -773,7 +777,7 @@ test("exports the last saved workbench scene to a Tiled ZIP and keeps the curren
   await page.getByRole("button", { name: "Redo", exact: true }).click();
   await expect(unsaved).toBeVisible();
   await saveArtwork.click();
-  await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   const updated = (await snapshot(page)).project.scenes.find(({ id }) => id === sceneId);
   expect(updated.tileLayers).toEqual([
     { ...layer, tiles: [...layer.tiles, { tile: "rug", x: 4, y: 3, width: 1, height: 1 }] },

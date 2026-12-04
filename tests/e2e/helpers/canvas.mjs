@@ -1,4 +1,4 @@
-import { expect } from "../fixtures.mjs";
+import { expect, openWorld } from "../fixtures.mjs";
 import { setSceneReference } from "./scene-controls.mjs";
 
 export async function blockoutPixel(page, x, y) {
@@ -28,6 +28,19 @@ export async function tilePoint(page, x, y, width = 20) {
 
 export async function sceneCellPixel(page, x, y) {
   const point = await tilePoint(page, x, y);
+  return scenePixel(page, point);
+}
+
+export async function tileEdgePixel(page, x, y) {
+  const bounds = await page.locator(".blockout-plane").boundingBox();
+  const tile = bounds.width / 20;
+  return scenePixel(page, {
+    x: Math.round(bounds.x + x * tile) + 2,
+    y: Math.round(bounds.y + y * tile),
+  });
+}
+
+async function scenePixel(page, point) {
   const image = await page.screenshot({
     clip: { x: Math.floor(point.x), y: Math.floor(point.y), width: 1, height: 1 },
   });
@@ -50,11 +63,50 @@ export async function stroke(page, x, y, endX, endY) {
   await page.mouse.move(to.x, to.y);
 }
 
+export async function placeMarkerArea(page, x, y, endX = x, endY = y, columns = 20) {
+  const grid = page.getByRole("button", { name: "Place marker or guide on scene grid" });
+  await expect(grid).toBeVisible();
+  const start = await tilePoint(page, x, y, columns);
+  const end = await tilePoint(page, endX, endY, columns);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(end.x, end.y);
+  await page.mouse.up();
+}
 export async function saveWillowBlockoutStroke(page) {
   await page.getByRole("button", { name: "Blockout", exact: true }).click();
   await setSceneReference(page, "Actors", true);
   await stroke(page, 1, 1, 2, 1);
   await page.mouse.up();
   await page.getByRole("button", { name: "Save blockout" }).click();
-  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).not.toHaveAttribute(
+    "title",
+    /blockout/,
+  );
+}
+
+export async function checkToolbarEscape({ page, workspace }) {
+  await openWorld(page, workspace, ({ scenes: [room] }) => {
+    const cell = { x: 2, y: 2, width: 1, height: 1 };
+    room.blockout = { profile: "top-down", terrain: [{ kind: "water", ...cell }] };
+    room.tileLayers = [{ id: "floor", name: "Floor", tiles: [{ tile: "rug", ...cell }] }];
+  });
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await button("Open scene").click();
+  for (const [tab, tool, save] of [
+    ["Blockout", "Select", "Save blockout"],
+    ["Artwork", "Move", "Save artwork"],
+  ]) {
+    await button(tab).click();
+    await button(tool).click();
+    await stroke(page, 2, 2, 2, 2);
+    await page.mouse.up();
+    await button("Copy").click();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("status", { name: "Selection" })).toHaveText("Selection -");
+    await expect(button("Clear")).toBeDisabled();
+    await page.keyboard.press("Delete");
+    await expect(button(save)).toBeDisabled();
+    await expect(button("Paste")).toBeEnabled();
+  }
 }

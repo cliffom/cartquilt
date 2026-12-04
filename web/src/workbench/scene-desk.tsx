@@ -12,20 +12,32 @@ import {
 import {
   ArrowLeft,
   Check,
+  ClipboardPaste,
+  Copy,
+  CopyPlus,
   ChevronDown,
   Eraser,
   Eye,
   EyeOff,
+  Info,
   Move,
+  MousePointer2,
+  SquareDashedMousePointer,
+  PaintBucket,
   Paintbrush,
+  PencilLine,
   Pipette,
   Play,
+  RectangleHorizontal,
   Redo2,
   Save,
+  Scissors,
+  SquareDashed,
+  Trash2,
   Undo2,
+  X,
 } from "lucide-react";
 import {
-  artworkImage,
   loadArtworkAssets,
   type ActorHistoryEdit,
   type ActorGeometryEdit,
@@ -34,6 +46,7 @@ import {
 import { fitsScene } from "../artwork-preview.js";
 import type { CollisionOverrideBrush } from "../blockout-paint.js";
 import {
+  elementKinds,
   isKeyOf,
   type BlockoutElementEdit,
   terrainKinds,
@@ -42,15 +55,29 @@ import {
 import { sceneConnections } from "../connections.js";
 import type { SceneMode } from "../editor-route.js";
 import { estimateGbcSprites, gbcCameraBounds, gbcSpriteLimits } from "../gbc-diagnostics.js";
-import type { TileArea } from "../grid-geometry.js";
+import { areaCells, copyArea, terrainTarget, type ScenePattern } from "../scene-area.js";
+import {
+  paintedSelection,
+  selectionParts,
+  areasOverlap,
+  containsTile,
+  type TileArea,
+  type TileSelection,
+} from "../grid-geometry.js";
 import type { HistoryDirection, Point, Scene, SceneLayer, Workspace } from "../model.js";
 import { capturePlaytest, type PlaytestRecording, type PlaytestSnapshot } from "../playtest.js";
-import { pixelsPerTile } from "../project-constants.js";
 import { downloadScene, sceneExportFormats, type SceneExportFormat } from "../scene-export.js";
 import { ArtworkLayers, ArtworkTiles, ProjectSprites } from "./artwork-inspector.js";
+import { CellActions } from "./cell-info.js";
+import { ResizeRoom } from "./resize-room.js";
 import { ArtworkImport } from "./artwork-import.js";
 import { CollisionOverridePicker, overrideLabels } from "./collision-override-picker.js";
-import { BlockoutElements } from "./blockout-elements.js";
+import {
+  BlockoutElements,
+  ElementDialog,
+  MarkerPlacementGrid,
+  type MarkerDraft,
+} from "./blockout-elements.js";
 import { terrainColors, type Stroke } from "./blockout-renderer.js";
 import { GbcViewportControl } from "./gbc-viewport-control.js";
 import { SceneHeaderNavigation } from "./scene-header-navigation.js";
@@ -65,13 +92,14 @@ import {
   reviewLatestScene,
   RevisionConflict,
   SceneLayerConflict,
+  resizeScene,
   saveActorGeometry,
   saveSceneActorEdit,
   saveSceneLayer,
   type ArtworkImportRequest,
 } from "./world-service.js";
 
-type ArtworkTool = "paint" | "erase" | "sample" | "move";
+type CanvasTool = "paint" | "erase" | "sample" | "move" | "select" | "marquee";
 
 const sceneModes = [
   { id: "blockout", label: "Blockout" },
@@ -85,11 +113,47 @@ const sceneReferences = [
   { mode: "sprites", key: "actors", label: "Actors" },
 ] as const;
 
-const artworkTools = [
+const paintTools = [
   { id: "paint", name: "Brush", shortcut: "B", Icon: Paintbrush },
   { id: "erase", name: "Eraser", shortcut: "E", Icon: Eraser },
-  { id: "sample", name: "Eyedropper", shortcut: "I", Icon: Pipette },
+] as const;
+const eyedropper = { id: "sample", name: "Eyedropper", shortcut: "I", Icon: Pipette } as const;
+const artworkTools = [
   { id: "move", name: "Move", shortcut: "V", Icon: Move },
+  eyedropper,
+  ...paintTools,
+] as const;
+const blockoutTools = [
+  {
+    id: "select",
+    name: "Select",
+    shortcut: "V",
+    Icon: MousePointer2,
+    hint: "Click a painted cell or drag it to move.",
+  },
+  {
+    id: "marquee",
+    name: "Marquee",
+    shortcut: "M",
+    Icon: SquareDashedMousePointer,
+    hint: "Enclose painted cells, then drag them to move.",
+  },
+  ...paintTools,
+] as const;
+
+const areaTools = [
+  { id: "freehand", name: "Freehand", Icon: PencilLine },
+  { id: "rectangle", name: "Rectangle", shortcut: "R", Icon: RectangleHorizontal },
+  { id: "fill", name: "Contiguous fill", shortcut: "G", Icon: PaintBucket },
+  { id: "selection", name: "Fill selection", Icon: SquareDashed },
+] as const;
+
+const selectionActions = [
+  { id: "copy", name: "Copy", shortcut: "Ctrl/⌘+C", Icon: Copy },
+  { id: "cut", name: "Cut", shortcut: "Ctrl/⌘+X", Icon: Scissors },
+  { id: "duplicate", name: "Duplicate", shortcut: "Ctrl/⌘+D", Icon: CopyPlus },
+  { id: "paste", name: "Paste", shortcut: "Ctrl/⌘+V", Icon: ClipboardPaste },
+  { id: "clear", name: "Clear", shortcut: "Delete", Icon: Trash2 },
 ] as const;
 
 export function SceneDesk({
@@ -109,6 +173,7 @@ export function SceneDesk({
   renameScene,
   detachedDrafts,
   actors,
+  editObject,
 }: {
   workspace: Workspace;
   sceneId: string;
@@ -126,6 +191,7 @@ export function SceneDesk({
   renameScene: (trigger: HTMLButtonElement) => void;
   detachedDrafts: ReactNode;
   actors: ReactNode;
+  editObject: (kind: "artwork" | "exit" | "entrance", id: string, trigger: HTMLElement) => void;
 }) {
   const buttonAction = useTouchButtonAction();
 
@@ -137,13 +203,77 @@ export function SceneDesk({
   );
   const playButton = useRef<HTMLButtonElement>(null);
   const entrancePickerId = useId();
+  const terrainHelpId = useId();
+  const terrainHelp = useRef<HTMLParagraphElement>(null);
   const entranceButton = useRef<HTMLButtonElement>(null);
   const entrancePicker = useRef<HTMLFieldSetElement>(null);
   const [playSnapshot, setPlaySnapshot] = useState<PlaytestSnapshot>();
   const [playRecording, setPlayRecording] = useState<PlaytestRecording>();
   const [terrain, setTerrain] = useState<TerrainKind>("blocked");
   const [cellInfoHost, setCellInfoHost] = useState<HTMLElement | null>(null);
-  const [erase, setErase] = useState(false);
+  const cancelCanvasInteraction = useRef<() => void>(null);
+  const resizeTrigger = useRef<HTMLElement>(null);
+  const [resizeOpen, setResizeOpen] = useState(false);
+  const [grid, setGrid] = useState(true);
+  const [hand, setHand] = useState(false);
+  const [topVisible, setTopVisible] = useState(false);
+  const [terrainTool, setTerrainTool] = useState<CanvasTool>("paint");
+  const [shape, setShape] = useState<"freehand" | "rectangle" | "fill" | "selection">("freehand");
+  const [pattern, setPattern] = useState<ScenePattern>();
+  const [pasting, setPasting] = useState(false);
+  const [rememberedByMode, setRememberedByMode] = useState<Partial<Record<SceneMode, number>>>({});
+  const rememberedCell = rememberedByMode[target];
+  function rememberCell(cell: number | undefined) {
+    setRememberedByMode((previous) =>
+      previous[target] === cell ? previous : { ...previous, [target]: cell },
+    );
+  }
+  const [markerDraft, setMarkerDraft] = useState<MarkerDraft>();
+  const [pickingMarker, setPickingMarker] = useState(false);
+  const addMarkerButton = useRef<HTMLButtonElement>(null);
+  const markerTrigger = useRef<HTMLButtonElement | null>(null);
+  function openMarker(id: string, trigger: HTMLButtonElement) {
+    const element = doc.scene.blockout.elements.find((item) => item.id === id);
+    if (!element) return;
+    markerTrigger.current = trigger;
+    const { kind, label, x, y, width, height } = element;
+    setMarkerDraft({ id, kind, label: label ?? "", area: { x, y, width, height } });
+  }
+  function chooseMarkerArea(area: TileArea) {
+    setPickingMarker(false);
+    setMarkerDraft(
+      markerDraft
+        ? { ...markerDraft, area }
+        : {
+            kind: area.width > 1 || area.height > 1 ? "section" : "player-spawn",
+            label: "",
+            area,
+          },
+    );
+  }
+  function closeMarkerEditor() {
+    setMarkerDraft(undefined);
+    setPickingMarker(false);
+    const trigger = markerTrigger.current;
+    requestAnimationFrame(() => {
+      (trigger?.isConnected ? trigger : (addMarkerButton.current ?? cellInfoHost))?.focus({
+        preventScroll: true,
+      });
+    });
+  }
+  function cancelMarkerPick() {
+    if (markerDraft) setPickingMarker(false);
+    else closeMarkerEditor();
+  }
+  function dismissPlacementOutside(target: EventTarget) {
+    if (
+      pickingMarker &&
+      target instanceof Element &&
+      !target.closest(".marker-placement-grid") &&
+      !addMarkerButton.current?.contains(target)
+    )
+      setPickingMarker(false);
+  }
   const [overrideBrush, setOverrideBrush] = useState<CollisionOverrideBrush>();
   const [references, setReferences] = useState({
     blockout: { blockout: true, artwork: false, actors: false, collision: false },
@@ -208,12 +338,11 @@ export function SceneDesk({
   const highlightPeak = showPeak && overScanlineBudget;
   const canEditOverrides = doc.scene.blockout.profile !== "logo";
   const override = canEditOverrides ? overrideBrush : undefined;
-  const [artworkTool, setArtworkTool] = useState<ArtworkTool>("paint");
-  const [sampleFeedback, setSampleFeedback] = useState("");
+  const [artworkTool, setArtworkTool] = useState<CanvasTool>("paint");
+  const [toolFeedback, setToolFeedback] = useState("");
   const [error, setError] = useState("");
   const [exportError, setExportError] = useState("");
   const [exporting, setExporting] = useState<SceneExportFormat>();
-  const [saved, setSaved] = useState<SceneMode>();
   const [conflict, setConflict] = useState<{ scene: Scene; target: SceneLayer }>();
   const [assets, setAssets] = useState<ArtworkAsset[]>();
   const [importedAssets, setImportedAssets] = useState<ArtworkAsset[]>([]);
@@ -232,6 +361,11 @@ export function SceneDesk({
   for (const asset of importedAssets) library.set(asset.id, asset);
   const sprite = library.get(spriteId);
   const spritePreview = sprite && placement ? { asset: sprite, ...placement } : undefined;
+  const cancelPreviewReason = !spritePreview
+    ? "Place a sprite preview first."
+    : saving
+      ? "Wait for the save to finish."
+      : undefined;
   const label = target === "blockout" ? "blockout" : target === "sprites" ? "placement" : "artwork";
   const selectedLayer = workspace.tileLayerSelections.get(sceneId);
   const layers = doc.scene.tileLayers;
@@ -239,17 +373,21 @@ export function SceneDesk({
     layers.find((item) => item.id === selectedLayer) ??
     layers.filter((item) => !item.hidden).at(-1) ??
     layers.at(-1);
-  const editableLayer = layer?.hidden ? undefined : layer;
-  const brush =
-    target === "blockout"
-      ? override
-        ? { target, override }
-        : { target, terrain: erase ? ("erase" as const) : terrain }
-      : target === "tileLayers" &&
-          editableLayer &&
-          (artworkTool === "erase" || (artworkTool === "paint" && tile))
-        ? { target, layerId: editableLayer.id, tile: artworkTool === "erase" ? undefined : tile }
-        : undefined;
+  const editableLayer = layer?.hidden || layer?.locked ? undefined : layer;
+  const activeTool = target === "blockout" ? terrainTool : artworkTool;
+  const erase = activeTool === "erase";
+  const canvasTools = target === "blockout" ? blockoutTools : artworkTools;
+  const selecting = activeTool === "select" || activeTool === "marquee" || activeTool === "move";
+  const targetId = target === "blockout" ? terrainTarget : layer?.id;
+  const writable = target === "blockout" || !!editableLayer;
+  const activePattern =
+    target !== "sprites" &&
+    writable &&
+    (pasting
+      ? workspace.clipboard
+      : target === "tileLayers" && artworkTool === "paint"
+        ? pattern
+        : undefined);
   const saveAfterStroke = useRef(false);
   const inFlight = useRef(false);
   const historyToolbar = useRef<HTMLDivElement>(null);
@@ -270,10 +408,112 @@ export function SceneDesk({
 
   const tileAssets = [...library.values()].filter((asset) => asset.kind === "tile");
   const spriteAssets = [...library.values()].filter((asset) => asset.kind === "sprite");
-  const sampling = target === "tileLayers" && artworkTool === "sample" && !!editableLayer;
-  const moving = target === "tileLayers" && artworkTool === "move" && editableLayer;
+  const moving = target !== "sprites" && selecting && writable && !pasting && targetId;
   const areaSelection = workspace.tileAreaSelections.get(sceneId);
 
+  const storedArea = areaSelection?.layerId === targetId ? areaSelection?.area : undefined;
+  const terrainRegions = doc.scene.blockout.terrain;
+  const selectedArea = useMemo(
+    () =>
+      storedArea?.parts || activeTool === "select" || activeTool === "marquee"
+        ? paintedSelection(storedArea, terrainRegions)
+        : storedArea,
+    [storedArea, activeTool, terrainRegions],
+  );
+  const brush =
+    activePattern ||
+    activeTool === "sample" ||
+    selecting ||
+    (shape === "selection" && !selectedArea)
+      ? undefined
+      : target === "blockout"
+        ? override
+          ? { target, override }
+          : { target, terrain: erase ? ("erase" as const) : terrain }
+        : target === "tileLayers" &&
+            editableLayer &&
+            (artworkTool === "erase" || (artworkTool === "paint" && tile))
+          ? { target, layerId: editableLayer.id, tile: artworkTool === "erase" ? undefined : tile }
+          : undefined;
+  const paintRegions = target === "blockout" ? doc.scene.blockout.terrain : editableLayer?.tiles;
+  const hasSelectedPaint = useMemo(
+    () =>
+      !!selectedArea &&
+      selectionParts(selectedArea).some((part) =>
+        paintRegions?.some((region) => areasOverlap(region, part)),
+      ),
+    [selectedArea, paintRegions],
+  );
+  function editingDisabledReason(): string | undefined {
+    if (saving) return "Wait for the save to finish.";
+    if (!writable) {
+      if (!layer) return "Add an artwork layer first.";
+      if (layer.hidden && layer.locked) return "Show and unlock the active layer.";
+      if (layer.hidden) return "Show the active layer.";
+      return "Unlock the active layer.";
+    }
+  }
+  const editingReason = editingDisabledReason();
+  function canvasToolDisabledReason(tool: CanvasTool): string | undefined {
+    if (tool !== "sample" || saving) return editingReason;
+    if (target === "tileLayers" && !layers.some((item) => !item.hidden))
+      return layers.length ? "Show a layer first." : "Add an artwork layer first.";
+  }
+  const sampling =
+    target !== "sprites" && activeTool === "sample" && !canvasToolDisabledReason("sample");
+  function chooseCanvasTool(tool: CanvasTool) {
+    if (target === "sprites" || canvasToolDisabledReason(tool)) return;
+    if (target === "blockout" && (tool === "paint" || tool === "erase"))
+      chooseTerrainBrush(tool === "erase");
+    else chooseEditingTool(tool);
+  }
+  function selectionDisabledReason(command: string): string | undefined {
+    if (editingReason) return editingReason;
+    if (command === "paste") {
+      const kind = target === "blockout" ? "terrain" : "artwork";
+      if (!workspace.clipboard) return `Copy or cut ${kind} cells first.`;
+      if (workspace.clipboard.target !== kind)
+        return `The clipboard contains ${workspace.clipboard.target}. Copy or cut ${kind} cells.`;
+    } else if (!hasSelectedPaint) {
+      return selectedArea
+        ? "Select an area that contains painted cells."
+        : target === "blockout"
+          ? "Use Select or Marquee to select painted cells."
+          : "Use Move to select painted cells.";
+    }
+  }
+  function selectionCommand(command: string) {
+    if (
+      inFlight.current ||
+      activeStroke.current ||
+      !targetId ||
+      target === "sprites" ||
+      selectionDisabledReason(command)
+    )
+      return;
+    setError("");
+    setToolFeedback(command === "copy" ? "Selection copied." : "");
+    if (command === "paste") {
+      setPasting(true);
+      setHand(false);
+      return;
+    }
+    if (!selectedArea) return;
+    if (["copy", "cut", "duplicate"].includes(command)) {
+      workspace.clipboard = copyArea(doc.scene, targetId, selectedArea);
+      if (command === "duplicate") setPasting(true);
+    }
+    if (command === "cut" || command === "clear") {
+      commit({
+        brush:
+          target === "blockout"
+            ? { target, terrain: "erase" }
+            : { target, layerId: targetId, tile: undefined },
+        cells: areaCells(selectedArea, doc.scene.width),
+      });
+    }
+    changed();
+  }
   function dismissEntrancePicker(event: FocusEvent<HTMLButtonElement>) {
     const next = event.relatedTarget;
     if (next && next !== entranceButton.current && !entrancePicker.current?.contains(next))
@@ -295,28 +535,49 @@ export function SceneDesk({
     (trigger ?? playButton.current)?.focus({ preventScroll: true });
   }
 
-  function chooseArtworkTool(tool: ArtworkTool) {
+  function chooseEditingTool(tool: CanvasTool, nextShape: typeof shape = "freehand") {
     if (inFlight.current || activeStroke.current) return;
-    setArtworkTool(tool);
-    setSampleFeedback("");
+    if (tool === "paint") setPattern(undefined);
+    setPasting(false);
+    setHand(false);
+    setShape(nextShape);
+    if (target === "blockout") {
+      setTerrainTool(tool);
+      setOverrideBrush(undefined);
+    } else setArtworkTool(tool);
+    setToolFeedback("");
   }
 
   function sampleTile(point: Point) {
-    if (inFlight.current || activeStroke.current || !editableLayer) return;
-    const id = doc.sampleTile(editableLayer.id, point);
-    if (!id) {
-      setSampleFeedback("There’s no tile on the active layer at this cell.");
+    if (inFlight.current || activeStroke.current) return;
+    if (target === "blockout") {
+      const region = doc.scene.blockout.terrain.find((r) => containsTile(r, point.x, point.y));
+      if (!region) {
+        setToolFeedback("No authored terrain at this cell.");
+        return;
+      }
+      chooseTerrain(region.kind);
       return;
     }
-    setTile(id);
-    setArtworkTool("paint");
-    setSampleFeedback(`Sampled ${library.get(id)?.name ?? id}.`);
+    const sources = topVisible ? layers.slice().reverse() : layer ? [layer] : [];
+    for (const source of sources) {
+      const id = doc.sampleTile(source.id, point);
+      if (!id) continue;
+      chooseTile(id);
+      if (source.id !== layer?.id) setToolFeedback(`Source layer · ${source.name}.`);
+      return;
+    }
+    setToolFeedback(
+      topVisible
+        ? "No visible artwork tile at this cell."
+        : "There’s no tile on the active layer at this cell.",
+    );
   }
 
-  function moveArtwork(layerId: string, area: TileArea, destination: Point) {
+  function moveArtwork(layerId: string, area: TileSelection, destination: Point) {
     if (inFlight.current) return false;
     try {
-      if (!doc.moveTiles(layerId, area, destination)) return false;
+      if (!doc.moveArea(layerId, area, destination)) return false;
       setError("");
       changed();
       return true;
@@ -359,7 +620,8 @@ export function SceneDesk({
   function selectLayer(id: string) {
     if (saving || inFlight.current || activeStroke.current) return;
     workspace.tileLayerSelections.set(sceneId, id);
-    setSampleFeedback("");
+    if (shape === "selection") setShape("freehand");
+    setToolFeedback("");
     changed();
   }
 
@@ -399,7 +661,7 @@ export function SceneDesk({
     if (layer) workspace.tileLayerSelections.set(sceneId, layer.id);
     doc.editTileLayer({ op, layerId: id });
     setError("");
-    setSampleFeedback("");
+    setToolFeedback("");
     changed();
     return true;
   }
@@ -409,24 +671,37 @@ export function SceneDesk({
     setImportStatus("");
     setImportOpen(true);
   }
-  function chooseTerrainBrush(eraseTerrain: boolean) {
+  function chooseTerrainBrush(eraseTerrain: boolean, nextShape: typeof shape = "freehand") {
+    if (activeStroke.current || inFlight.current) return;
+    setToolFeedback("");
     setOverrideBrush(undefined);
-    setErase(eraseTerrain);
+    setTerrainTool(eraseTerrain ? "erase" : "paint");
+    setPasting(false);
+    setShape(nextShape);
+    setHand(false);
   }
 
   function toggleCollision() {
     if (activeStroke.current) return;
-    if (target === "blockout" && view.collision) setOverrideBrush(undefined);
     setReference("collision", !view.collision);
   }
 
-  function commit({ cells, brush }: Stroke) {
+  function commit({ cells, brush }: Stroke, contiguousFill = false) {
     if (inFlight.current) return false;
     try {
+      if (contiguousFill && !cells.size) {
+        setToolFeedback("Fill inside the selection, or press Escape to clear it.");
+        return false;
+      }
+      const before = doc.scene;
       if (brush.target === "blockout") {
         if (brush.override) doc.paintCollisionOverrides(cells, brush.override);
         else doc.paintBlockout(cells, brush.terrain);
       } else doc.paintTiles(brush.layerId, brush.tile, cells);
+      setToolFeedback(
+        contiguousFill && doc.scene === before ? "This area already matches the fill." : "",
+      );
+      setError("");
       changed();
       return true;
     } catch (err) {
@@ -472,7 +747,6 @@ export function SceneDesk({
         edit.op === "edit-actor"
           ? await saveActorGeometry(workspace, sceneId, edit, direction)
           : await saveSceneActorEdit(workspace, sceneId, edit, direction);
-      setSaved("sprites");
       if (edit.op === "place-sprite" && doc.stagedSprite?.actorId === edit.actorId)
         doc.stagedSprite = undefined;
       if (outcome === "placement-changed")
@@ -554,6 +828,19 @@ export function SceneDesk({
       if (direction === "undo") cancelPlacement();
       return;
     }
+    const resize = doc.resizeHistory(direction);
+    if (resize) {
+      inFlight.current = true;
+      setSaving(true);
+      void resizeScene(workspace, sceneId, resize, direction)
+        .then(changed)
+        .catch((err) => setError(err.message))
+        .finally(() => {
+          inFlight.current = false;
+          setSaving(false);
+        });
+      return;
+    }
     const edit = doc.artworkHistory(direction);
     if (
       edit?.op === "remove-actor" ||
@@ -595,13 +882,32 @@ export function SceneDesk({
     try {
       const outcome = await saveSceneLayer(workspace, sceneId, target);
       if (outcome === "detached") onDraftDetached();
-      else {
-        setSaved(target);
-        changed();
-      }
+      else changed();
     } catch (err) {
       setError(`Could not save ${label}. ${(err as Error).message}`);
       if (err instanceof SceneLayerConflict) setConflict({ scene: err.saved, target });
+    } finally {
+      inFlight.current = false;
+      setSaving(false);
+    }
+  }
+  async function saveSettings() {
+    if (inFlight.current || activeStroke.current) return false;
+    inFlight.current = true;
+    setSaving(true);
+    setError("");
+    try {
+      const outcome = await saveSceneLayer(workspace, sceneId, "blockout", true);
+      if (outcome === "detached") {
+        onDraftDetached();
+        return false;
+      }
+      setError("");
+      changed();
+      return true;
+    } catch (err) {
+      setError(`Could not save scene settings. ${(err as Error).message}`);
+      return false;
     } finally {
       inFlight.current = false;
       setSaving(false);
@@ -631,12 +937,25 @@ export function SceneDesk({
   function chooseTerrain(kind: TerrainKind) {
     if (activeStroke.current || saving) return;
     setTerrain(kind);
-    chooseTerrainBrush(false);
+    chooseTerrainBrush(false, shape);
+  }
+  function chooseShape(value: typeof shape) {
+    if (activeStroke.current || saving) return;
+    setToolFeedback("");
+    if (target === "blockout") {
+      setTerrainTool(erase ? "erase" : "paint");
+      setOverrideBrush(undefined);
+    } else setArtworkTool(artworkTool === "erase" ? "erase" : "paint");
+    setPattern(undefined);
+    setPasting(false);
+    setShape(value);
+    setHand(false);
   }
   function chooseTile(id: string) {
     if (activeStroke.current || saving) return;
     setTile(id);
-    chooseArtworkTool("paint");
+    setPattern(undefined);
+    chooseEditingTool("paint", shape);
   }
   function editBlockoutElement(operation: BlockoutElementEdit) {
     if (inFlight.current || activeStroke.current) return false;
@@ -652,65 +971,113 @@ export function SceneDesk({
   ]
     .filter(Boolean)
     .join(", ");
-  function editStatus() {
-    if (saving) return `Saving ${label}…`;
-    if (target === "sprites") {
-      if (spritePreview)
-        return `Sprite preview at (${spritePreview.point.x * pixelsPerTile}, ${spritePreview.point.y * pixelsPerTile}) px`;
-      return saved === target ? "Sprite edits saved" : "";
-    }
-    if (doc.pendingLayers[target]) return "Save outcome unconfirmed";
-    if (doc.layerDirty(target)) return "";
-    const layerLabel = target === "blockout" ? "Blockout" : "Artwork";
-    return saved === target ? `${layerLabel} saved` : `${layerLabel} up to date`;
+  const unconfirmedSave = !saving && target !== "sprites" && doc.pendingLayers[target];
+  function describeAction() {
+    if (hand) return "";
+    if (activePattern)
+      return `${pasting ? "Paste" : "Pattern"} · ${activePattern.width} × ${activePattern.height}`;
+    if (
+      target === "tileLayers" &&
+      editableLayer &&
+      artworkTool === "paint" &&
+      !tile &&
+      tileAssets.length
+    )
+      return "Choose a tile";
+    return "";
   }
-  const status = editStatus();
-  const canvasAction =
-    target === "blockout"
-      ? override
-        ? overrideLabels[override]
-        : erase
-          ? "Erase terrain"
-          : `Paint · ${terrainKinds[terrain]}`
-      : target === "sprites"
-        ? sprite && `Preview · ${sprite.name}`
-        : !editableLayer
-          ? layer
-            ? "Layer hidden"
-            : ""
+  const canvasAction = describeAction();
+  function describeKeys() {
+    if (saving) return;
+    if (hand) return "Drag or use the arrow keys to pan. H restores the previous tool.";
+    if (target === "sprites")
+      return (
+        sprite &&
+        "Click or tap a tile, or use the arrow keys and Enter. Save placement adds the sprite to this scene."
+      );
+    if (moving && activeTool === "select")
+      return "Click a painted cell or press Enter to select it. An empty cell clears the selection. Drag the selection or use Shift + arrows to move it.";
+    if (moving)
+      return "Drag to select, then drag inside to move. Use Enter to mark corners and Shift + arrows to move.";
+    if (sampling) {
+      if (target === "blockout")
+        return "Click or use arrow keys and Enter to sample authored terrain.";
+      const source = topVisible ? "the top visible tile" : "the active layer";
+      return `Click or use arrow keys and Enter to sample ${source}.`;
+    }
+    if (activePattern)
+      return `${canvasAction}. Use arrows to preview, Enter to place or Escape to cancel.`;
+    if (!brush) return;
+    if (shape !== "freehand") {
+      const action =
+        target === "blockout"
+          ? erase
+            ? "Erase terrain"
+            : `Paint · ${terrainKinds[terrain]}`
           : artworkTool === "erase"
             ? "Erase tiles"
-            : artworkTool === "sample"
-              ? "Sample tile"
-              : artworkTool === "move"
-                ? "Select and move"
-                : tile
-                  ? (library.get(tile)?.name ?? tile)
-                  : "Choose a tile";
-  const keyboardHelp = saving
-    ? undefined
-    : target === "sprites"
-      ? sprite &&
-        "Click or tap a tile, or use the arrow keys and Enter. Save placement adds the sprite to this scene."
-      : moving
-        ? "Drag to select, then drag inside to move. Use Enter to mark corners and Shift + arrows to move."
-        : sampling
-          ? "Click or use arrow keys and Enter to sample from the active layer."
-          : brush && "Arrow keys select a tile. Enter applies the brush.";
+            : (library.get(tile)?.name ?? tile);
+      return `${action}. Use arrows and Enter twice to preview and apply. Escape cancels.`;
+    }
+    const action = target === "blockout" && override ? overrideLabels[override] : "the brush";
+    const keys = `Arrow keys select a tile. Enter applies ${action}.`;
+    if (erase)
+      return "Arrow keys select a tile. Enter erases it. Hold Shift to preview a line, then click or press Enter to erase it.";
+    return `${keys} Shift-click or Shift+Enter paints a line from the last tile.`;
+  }
+  const keyboardHelp = describeKeys();
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: Desk shortcuts are delegated from its focusable controls.
     <div
       className="world-detail scene-desk"
       hidden={!editingAvailable}
+      onPointerDownCapture={(e) => dismissPlacementOutside(e.target)}
+      onFocusCapture={(e) => dismissPlacementOutside(e.target)}
       onKeyDown={(e) => {
         if (
           importOpen ||
           entrancePicker.current?.matches(":popover-open") ||
+          (e.key === "Escape" && terrainHelp.current?.matches(":popover-open")) ||
           e.target instanceof HTMLSelectElement ||
-          (e.target instanceof HTMLElement && e.target.closest("dialog, .scene-override-picker"))
+          (e.target instanceof HTMLElement &&
+            e.target.closest(
+              "dialog, input, textarea, [contenteditable=true], .scene-override-picker",
+            ))
         )
           return;
         const key = e.key.toLowerCase();
+        if (key === "escape") {
+          if (e.defaultPrevented) return;
+          setToolFeedback("");
+          if (e.target instanceof HTMLElement && e.target.closest(".cell-actions"))
+            cellInfoHost?.focus({ preventScroll: true });
+          rememberCell(undefined);
+          if (hand) {
+            setHand(false);
+            return;
+          }
+          cancelCanvasInteraction.current?.();
+          setPasting(false);
+          setPattern(undefined);
+        }
+        if (
+          target !== "sprites" &&
+          (e.metaKey || e.ctrlKey) &&
+          ["x", "c", "v", "d"].includes(key)
+        ) {
+          e.preventDefault();
+          selectionCommand({ x: "cut", c: "copy", v: "paste", d: "duplicate" }[key] ?? "");
+          return;
+        }
+        if (
+          (key === "delete" || key === "backspace") &&
+          target !== "sprites" &&
+          !selectionDisabledReason("clear")
+        ) {
+          e.preventDefault();
+          selectionCommand("clear");
+          return;
+        }
         if ((e.metaKey || e.ctrlKey) && (key === "s" || key === "z" || key === "y")) {
           e.preventDefault();
           if (key === "s") void save();
@@ -718,14 +1085,14 @@ export function SceneDesk({
         } else if (key === "escape" && target === "sprites") {
           cancelPlacement();
         } else if (!e.metaKey && !e.ctrlKey && !e.altKey) {
-          if (target === "blockout" && (key === "b" || key === "e"))
-            chooseTerrainBrush(key === "e");
-          if (target === "tileLayers" && editableLayer) {
-            if (key === "b") chooseArtworkTool("paint");
-            if (key === "e") chooseArtworkTool("erase");
-            if (key === "i") chooseArtworkTool("sample");
-            if (key === "v") chooseArtworkTool("move");
-          }
+          if (key === "h" && !activeStroke.current) setHand(!hand);
+          if (target !== "sprites" && writable && (key === "g" || key === "r"))
+            chooseShape(key === "g" ? "fill" : "rectangle");
+          const tool =
+            key === "i"
+              ? eyedropper
+              : canvasTools.find(({ shortcut }) => shortcut.toLowerCase() === key);
+          if (tool) chooseCanvasTool(tool.id);
         }
       }}
     >
@@ -749,7 +1116,15 @@ export function SceneDesk({
             openScene={openScene}
             renameScene={renameScene}
             changeSceneType={(profile) => editBlockoutElement({ op: "profile", profile })}
-            editingBlockout={target === "blockout"}
+            saveSettings={saveSettings}
+            settingsDirty={
+              doc.scene.blockout.profile !== doc.baseline.blockout.profile ||
+              !!doc.pendingLayers.blockout
+            }
+            resize={(trigger) => {
+              resizeTrigger.current = trigger;
+              setResizeOpen(true);
+            }}
             hasDraft={!!sceneDraft}
             exportScene={exportScene}
             exporting={exporting}
@@ -757,6 +1132,8 @@ export function SceneDesk({
         </div>
         <span
           className="scene-save-state"
+          role="status"
+          aria-label="Scene save state"
           data-draft={!!sceneDraft}
           title={sceneDraft ? `Unsaved ${sceneDraft}` : undefined}
         >
@@ -818,7 +1195,8 @@ export function SceneDesk({
               saving ||
               (!(target === "sprites" && spritePreview) &&
                 !doc.hasDraftHistory("undo") &&
-                !doc.artworkHistory("undo"))
+                !doc.artworkHistory("undo") &&
+                !doc.resizeHistory("undo"))
             }
             title="Undo (Ctrl/⌘+Z)"
           >
@@ -832,7 +1210,9 @@ export function SceneDesk({
             disabled={
               saving ||
               (target === "sprites" && !!spritePreview) ||
-              (!doc.hasDraftHistory("redo") && !doc.artworkHistory("redo"))
+              (!doc.hasDraftHistory("redo") &&
+                !doc.artworkHistory("redo") &&
+                !doc.resizeHistory("redo"))
             }
             title="Redo (Ctrl/⌘+Shift+Z)"
           >
@@ -863,7 +1243,14 @@ export function SceneDesk({
           canOpenBlockout={target !== "blockout"}
         />
       )}
-      <div className="scene-options">
+      <div
+        className="scene-options"
+        onClickCapture={(event) => {
+          // WebKit can leave focus on the page after a mouse click on a toolbar button.
+          if (event.detail && event.target instanceof Element)
+            event.target.closest("button")?.focus({ preventScroll: true });
+        }}
+      >
         <fieldset className="scene-target" aria-label="Editing target">
           {sceneModes.map(({ id, label }) => (
             <button
@@ -872,79 +1259,103 @@ export function SceneDesk({
               aria-pressed={target === id}
               disabled={saving}
               onClick={() => {
-                if (!activeStroke.current) setTarget(id);
+                if (!activeStroke.current) {
+                  setTarget(id);
+                  setPasting(false);
+                  setShape("freehand");
+                  setToolFeedback("");
+                }
               }}
             >
               {label}
             </button>
           ))}
         </fieldset>
-        {target === "blockout" ? (
+        {target !== "sprites" ? (
           <>
+            <span className="scene-tool-divider" aria-hidden="true" />
             <fieldset className="scene-paint-tools" aria-label="Canvas tools">
-              <TooltipButton
-                label="Brush"
-                tooltip="Brush (B)"
-                aria-pressed={!override && !erase}
-                disabled={saving}
-                {...buttonAction(() => chooseTerrainBrush(false))}
-              >
-                <Paintbrush size={16} aria-hidden="true" />
-              </TooltipButton>
-              <TooltipButton
-                label="Eraser"
-                tooltip="Eraser (E)"
-                aria-pressed={!override && erase}
-                disabled={saving}
-                {...buttonAction(() => chooseTerrainBrush(true))}
-              >
-                <Eraser size={16} aria-hidden="true" />
-              </TooltipButton>
+              {canvasTools.map((tool) => (
+                <TooltipButton
+                  key={tool.id}
+                  label={tool.name}
+                  aria-description={"hint" in tool ? tool.hint : undefined}
+                  tooltip={`${tool.name} (${tool.shortcut})${"hint" in tool ? " · " + tool.hint : ""}`}
+                  disabledReason={canvasToolDisabledReason(tool.id)}
+                  aria-pressed={activeTool === tool.id && (target !== "blockout" || !override)}
+                  {...buttonAction(() => chooseCanvasTool(tool.id))}
+                >
+                  <tool.Icon size={16} aria-hidden="true" />
+                </TooltipButton>
+              ))}
             </fieldset>
-            <span className="scene-blockout-action" title={canvasAction}>
-              {canvasAction}
-            </span>
-          </>
-        ) : target === "tileLayers" ? (
-          <>
-            <fieldset className="scene-paint-tools" aria-label="Canvas tools">
-              {artworkTools.map(({ id, name, shortcut, Icon }) => (
+            <span className="scene-tool-divider" aria-hidden="true" />
+            <fieldset className="scene-paint-tools" aria-label="Area tool">
+              {areaTools.map((tool) => {
+                const reason =
+                  editingReason ??
+                  (tool.id === "selection" && !selectedArea
+                    ? target === "blockout"
+                      ? "Use Marquee to select an area first."
+                      : "Use Move to select an area first."
+                    : undefined);
+                const tooltip = "shortcut" in tool ? `${tool.name} (${tool.shortcut})` : tool.name;
+                return (
+                  <TooltipButton
+                    key={tool.id}
+                    label={tool.name}
+                    tooltip={tooltip}
+                    disabledReason={reason}
+                    aria-pressed={
+                      !!brush && (target !== "blockout" || !override) && !hand && shape === tool.id
+                    }
+                    {...buttonAction(() => chooseShape(tool.id))}
+                  >
+                    <tool.Icon size={16} aria-hidden="true" />
+                  </TooltipButton>
+                );
+              })}
+            </fieldset>
+            <span className="scene-tool-divider" aria-hidden="true" />
+            <fieldset
+              className="scene-paint-tools scene-selection-actions"
+              aria-label="Selection actions"
+            >
+              {selectionActions.map(({ id, name, shortcut, Icon }) => (
                 <TooltipButton
                   key={id}
                   label={name}
                   tooltip={`${name} (${shortcut})`}
-                  aria-pressed={artworkTool === id}
-                  disabled={saving || !editableLayer}
-                  {...buttonAction(() => chooseArtworkTool(id))}
+                  disabledReason={selectionDisabledReason(id)}
+                  onClick={() => selectionCommand(id)}
                 >
                   <Icon size={16} aria-hidden="true" />
                 </TooltipButton>
               ))}
             </fieldset>
-            {canvasAction && (
-              <div className="scene-artwork-action">
-                {artworkTool === "paint" && editableLayer && tile && (
-                  <img className="scene-tile-swatch" src={artworkImage("tile", tile)} alt="" />
-                )}
-                <span title={layer?.name}>
-                  {canvasAction}
-                  {editableLayer && ` · ${editableLayer.name}`}
-                </span>
-              </div>
+            {target === "blockout" && canvasAction && (
+              <span className="scene-blockout-action" title={canvasAction}>
+                {canvasAction}
+              </span>
+            )}
+            {target === "tileLayers" && canvasAction && (
+              <span className="scene-artwork-action" title={canvasAction}>
+                {canvasAction}
+              </span>
             )}
           </>
         ) : (
           <>
-            {canvasAction && (
-              <span className="scene-sprite-action" title={canvasAction}>
-                {canvasAction}
-              </span>
-            )}
-            {spritePreview && (
-              <button type="button" disabled={saving} onClick={cancelPlacement}>
-                Cancel preview
-              </button>
-            )}
+            <span className="scene-tool-divider" aria-hidden="true" />
+            <fieldset className="scene-paint-tools" aria-label="Sprite preview actions">
+              <TooltipButton
+                label="Cancel preview"
+                disabledReason={cancelPreviewReason}
+                onClick={cancelPlacement}
+              >
+                <X size={16} aria-hidden="true" />
+              </TooltipButton>
+            </fieldset>
           </>
         )}
       </div>
@@ -958,54 +1369,119 @@ export function SceneDesk({
           gbcFrame={showGbcViewport ? gbcCamera : undefined}
           gbcPeak={highlightPeak ? gbcEstimate : undefined}
           changeGbcOrigin={changeGbcOrigin}
-          gbcControl={
-            <GbcViewportControl
-              guide={showGbcViewport}
-              toggleGuide={() => {
-                if (showGbcViewport) setShowPeak(false);
-                setShowGbcViewport(!showGbcViewport);
-              }}
-              diagnostics={{
-                bounds: gbcBounds,
-                origin: gbcCamera,
-                estimate: gbcEstimate,
-                highlightPeak,
-                changeOrigin: changeGbcOrigin,
-                togglePeak: () => {
-                  if (!highlightPeak) setShowGbcViewport(true);
-                  setShowPeak(!highlightPeak);
-                },
-              }}
-            />
-          }
-          toggleCollision={toggleCollision}
           viewMenu={
-            <details key={target} ref={viewMenu} className="scene-view-menu">
-              <summary>
-                <Eye size={15} aria-hidden="true" />
-                View
-              </summary>
-              <div className="scene-view-menu-panel">
-                {sceneReferences
-                  .filter(({ mode }) => mode !== target)
-                  .map(({ key, label }) => {
-                    const Icon = view[key] ? Eye : EyeOff;
-                    return (
-                      <button
+            <div className="scene-view-buttons">
+              <details key={target} ref={viewMenu} className="scene-view-menu">
+                <summary>
+                  <Eye size={15} aria-hidden="true" />
+                  View
+                </summary>
+                <div className="scene-view-menu-panel">
+                  <ViewToggle label="Tile grid" visible={grid} toggle={() => setGrid(!grid)} />
+                  {canEditOverrides && (
+                    <ViewToggle
+                      label="Collision overlay"
+                      visible={view.collision}
+                      toggle={toggleCollision}
+                    />
+                  )}
+                  <ViewToggle
+                    label="GBC viewport"
+                    visible={showGbcViewport}
+                    toggle={() => {
+                      if (showGbcViewport) setShowPeak(false);
+                      setShowGbcViewport(!showGbcViewport);
+                    }}
+                  />
+                  {sceneReferences
+                    .filter(({ mode }) => mode !== target)
+                    .map(({ key, label }) => (
+                      <ViewToggle
                         key={key}
-                        type="button"
-                        className="scene-reference-toggle"
-                        aria-label={`${label} reference`}
-                        aria-pressed={view[key]}
-                        onClick={() => setReference(key, !view[key])}
-                      >
-                        <Icon size={15} aria-hidden="true" />
-                        <span>{label}</span>
-                      </button>
-                    );
-                  })}
-              </div>
-            </details>
+                        label={label}
+                        accessibleLabel={`${label} reference`}
+                        visible={view[key]}
+                        toggle={() => setReference(key, !view[key])}
+                      />
+                    ))}
+                </div>
+              </details>
+              <GbcViewportControl
+                viewMenu={viewMenu}
+                guide={showGbcViewport}
+                diagnostics={{
+                  bounds: gbcBounds,
+                  origin: gbcCamera,
+                  estimate: gbcEstimate,
+                  highlightPeak,
+                  changeOrigin: changeGbcOrigin,
+                  togglePeak: () => {
+                    if (!highlightPeak) setShowGbcViewport(true);
+                    setShowPeak(!highlightPeak);
+                  },
+                }}
+              />
+            </div>
+          }
+          grid={grid}
+          hand={hand}
+          shape={shape}
+          markerGrid={
+            pickingMarker && (
+              <MarkerPlacementGrid
+                scene={doc.scene}
+                start={
+                  markerDraft?.area ?? {
+                    x: (rememberedCell ?? 0) % doc.scene.width,
+                    y: Math.floor((rememberedCell ?? 0) / doc.scene.width),
+                    width: 1,
+                    height: 1,
+                  }
+                }
+                pointOnly={markerDraft && elementKinds[markerDraft.kind].point}
+                choose={chooseMarkerArea}
+                cancel={cancelMarkerPick}
+              />
+            )
+          }
+          bound={selectedArea}
+          onSelectArea={(area) => {
+            if (!targetId || target === "sprites") return;
+            if (area) workspace.tileAreaSelections.set(sceneId, { layerId: targetId, area });
+            else if (storedArea) workspace.tileAreaSelections.delete(sceneId);
+            else return;
+            changed();
+          }}
+          cancelInteraction={cancelCanvasInteraction}
+          rememberedCell={rememberedCell}
+          rememberCell={rememberCell}
+          cellActions={(point) => (
+            <CellActions
+              scene={doc.scene}
+              point={point}
+              disabled={saving}
+              editObject={editObject}
+              editMarker={openMarker}
+            />
+          )}
+          stamp={
+            activePattern && targetId
+              ? {
+                  pattern: activePattern,
+                  preview: (point) => doc.previewPattern(targetId, activePattern, point, !pasting),
+                  commit: (point) => {
+                    if (inFlight.current) return;
+                    try {
+                      doc.placePattern(targetId, activePattern, point, !pasting);
+                      setPasting(false);
+                      setError("");
+                      changed();
+                    } catch (err) {
+                      setError((err as Error).message);
+                    }
+                  },
+                }
+              : undefined
           }
           camera={workspace.viewportCamera}
           editingAvailable={editingAvailable}
@@ -1013,23 +1489,23 @@ export function SceneDesk({
           target={target}
           disabled={saving}
           hasKeyboardHelp={!!keyboardHelp}
-          commit={commit}
+          commit={(stroke) => commit(stroke, shape === "fill")}
           onStrokeStateChange={strokeStateChanged}
           placeSprite={target === "sprites" ? selectSpritePosition : undefined}
           sampleTile={sampling ? sampleTile : undefined}
           tileMove={
             moving
               ? {
-                  layerId: moving.id,
-                  selection: areaSelection?.layerId === moving.id ? areaSelection.area : undefined,
-                  select: (area) => {
-                    if (area)
-                      workspace.tileAreaSelections.set(sceneId, { layerId: moving.id, area });
-                    else workspace.tileAreaSelections.delete(sceneId);
-                    changed();
-                  },
-                  preview: (area, destination) => doc.previewTileMove(moving.id, area, destination),
-                  commit: (area, destination) => moveArtwork(moving.id, area, destination),
+                  mode:
+                    activeTool === "select"
+                      ? "single"
+                      : activeTool === "marquee"
+                        ? "marquee"
+                        : "rectangle",
+                  layerId: moving,
+                  selection: selectedArea,
+                  preview: (area, destination) => doc.previewAreaMove(moving, area, destination),
+                  commit: (area, destination) => moveArtwork(moving, area, destination),
                 }
               : undefined
           }
@@ -1038,10 +1514,71 @@ export function SceneDesk({
         />
       </div>
       <aside className="scene-inspector" aria-label="Scene inspector">
+        {sampling && target === "tileLayers" && (
+          <section className="scene-inspector-section">
+            <label>
+              Sample source{" "}
+              <select
+                value={topVisible ? "visible" : "active"}
+                onChange={(e) => setTopVisible(e.target.value === "visible")}
+              >
+                <option value="active">Active layer</option>
+                <option value="visible">Top visible artwork tile</option>
+              </select>
+            </label>
+          </section>
+        )}
         {target === "blockout" && (
           <>
             <section className="scene-inspector-section">
-              <h3>Terrain</h3>
+              <div className="artwork-section-heading scene-terrain-heading">
+                <h3>Terrain</h3>
+                <TooltipButton
+                  label={eyedropper.name}
+                  tooltip="Eyedropper (I) · Pick terrain from a cell."
+                  aria-description="Pick terrain from a cell."
+                  disabledReason={canvasToolDisabledReason("sample")}
+                  aria-pressed={sampling && !hand}
+                  {...buttonAction(() => chooseCanvasTool("sample"))}
+                >
+                  <Pipette size={16} aria-hidden="true" />
+                </TooltipButton>
+                <TooltipButton
+                  label="Terrain help"
+                  className="scene-terrain-help-trigger"
+                  popoverTarget={terrainHelpId}
+                >
+                  <Info size={16} aria-hidden="true" />
+                </TooltipButton>
+              </div>
+              <p
+                id={terrainHelpId}
+                ref={terrainHelp}
+                className="scene-terrain-help"
+                popover="auto"
+                role="note"
+                aria-label="Terrain behavior in Play"
+              >
+                {doc.scene.blockout.profile === "logo" ? (
+                  "Logo previews artwork only."
+                ) : (
+                  <>
+                    {terrain === "blocked"
+                      ? "Solid terrain blocks movement."
+                      : terrain === "one-way" && doc.scene.blockout.profile === "platformer"
+                        ? "Land on this surface while descending. Jump through from below."
+                        : `${terrainKinds[terrain]} leaves movement open.`}{" "}
+                    Collision overrides take precedence.{" "}
+                    {doc.scene.blockout.profile === "top-down"
+                      ? "Actor footprints block traversal."
+                      : "Actor footprints do not block platformer movement."}{" "}
+                    Stage-exit markers are planning notes.{" "}
+                    {doc.scene.blockout.profile === "top-down"
+                      ? "Enter a linked exit to travel to a valid top-down destination."
+                      : "Platformer Play stays in this room, including at linked exits."}
+                  </>
+                )}
+              </p>
               <fieldset className="scene-brush-palette" aria-label="Terrain palette">
                 {Object.entries(terrainKinds).map(
                   ([kind, name]) =>
@@ -1070,12 +1607,28 @@ export function SceneDesk({
                 disabled={saving}
                 choose={(brush) => {
                   if (activeStroke.current) return;
+                  chooseTerrainBrush(false);
                   setOverrideBrush(brush);
                   setReference("collision", true);
                 }}
               />
             )}
-            <BlockoutElements scene={doc.scene} disabled={saving} edit={editBlockoutElement} />
+            <BlockoutElements
+              selection={selectedArea}
+              addButton={addMarkerButton}
+              picking={pickingMarker}
+              add={() => {
+                if (pickingMarker) cancelMarkerPick();
+                else if (!activeStroke.current) {
+                  markerTrigger.current = addMarkerButton.current;
+                  if (selectedArea) chooseMarkerArea(selectedArea);
+                  else setPickingMarker(true);
+                }
+              }}
+              scene={doc.scene}
+              disabled={saving}
+              edit={openMarker}
+            />
           </>
         )}
         {target === "tileLayers" && (
@@ -1089,10 +1642,20 @@ export function SceneDesk({
               reorder={reorderLayer}
               move={moveLayer}
               rename={renameLayer}
+              lock={(id) => {
+                if (!activeStroke.current && !inFlight.current) {
+                  doc.toggleLayerLock(id);
+                  changed();
+                }
+              }}
               toggle={(id) => editLayer(id, "toggle-layer")}
               remove={(id) => editLayer(id, "remove-layer")}
             />
             <ArtworkTiles
+              pattern={(value) => {
+                chooseEditingTool("paint");
+                setPattern(value);
+              }}
               tiles={tileAssets}
               selected={tile}
               disabled={saving}
@@ -1116,29 +1679,19 @@ export function SceneDesk({
             openImport={openArtworkImport}
           />
         )}
-        {(status || importStatus) && (
-          <div
-            className="scene-feedback"
-            data-idle={!saving && !importStatus && !sceneDraft && saved !== target}
-          >
+        {(unconfirmedSave || importStatus) && (
+          <div className="scene-feedback">
             {importStatus && <span role="status">{importStatus}</span>}
-            {status && (
-              <span
-                role="status"
-                className={
-                  (target === "sprites" ? spritePreview : doc.hasLayerChanges(target))
-                    ? "scene-draft"
-                    : undefined
-                }
-              >
-                {status}
+            {unconfirmedSave && (
+              <span role="status" className="scene-draft">
+                Save outcome unconfirmed
               </span>
             )}
           </div>
         )}
-        {target === "tileLayers" && (
+        {target !== "sprites" && (
           <div aria-live="polite">
-            {sampleFeedback && <span className="scene-feedback">{sampleFeedback}</span>}
+            {toolFeedback && <span className="scene-feedback">{toolFeedback}</span>}
           </div>
         )}
         <div className="scene-feedback">
@@ -1173,11 +1726,45 @@ export function SceneDesk({
         {target === "sprites" && actors}
         <section
           ref={setCellInfoHost}
+          tabIndex={-1}
           className="scene-inspector-section scene-cell-info"
           aria-label="Cell info"
         />
         {detachedDrafts}
       </aside>
+      {resizeOpen && (
+        <ResizeRoom
+          scene={doc.scene}
+          dirty={doc.hasUnresolvedEdits || doc.dirty}
+          busy={saving}
+          close={() => {
+            setResizeOpen(false);
+            resizeTrigger.current?.focus();
+          }}
+          save={async (size) => {
+            if (inFlight.current) return false;
+            inFlight.current = true;
+            setSaving(true);
+            try {
+              await resizeScene(workspace, sceneId, size);
+              changed();
+              return true;
+            } finally {
+              inFlight.current = false;
+              setSaving(false);
+            }
+          }}
+        />
+      )}
+      {markerDraft && !pickingMarker && (
+        <ElementDialog
+          draft={markerDraft}
+          change={setMarkerDraft}
+          pick={() => setPickingMarker(true)}
+          edit={editBlockoutElement}
+          close={closeMarkerEditor}
+        />
+      )}
       {importOpen && (
         <ArtworkImport
           initialKind={target === "sprites" ? "sprite" : "tiles"}
@@ -1186,6 +1773,32 @@ export function SceneDesk({
         />
       )}
     </div>
+  );
+}
+
+function ViewToggle({
+  label,
+  accessibleLabel,
+  visible,
+  toggle,
+}: {
+  label: string;
+  accessibleLabel?: string;
+  visible: boolean;
+  toggle: () => void;
+}) {
+  const Icon = visible ? Eye : EyeOff;
+  return (
+    <button
+      type="button"
+      className="scene-reference-toggle"
+      aria-label={accessibleLabel}
+      aria-pressed={visible}
+      onClick={toggle}
+    >
+      <Icon size={15} aria-hidden="true" />
+      <span>{label}</span>
+    </button>
   );
 }
 

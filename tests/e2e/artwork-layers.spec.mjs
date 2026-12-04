@@ -71,12 +71,18 @@ test("builds and reopens an Artwork stack from the empty Layers state", async ({
   await setSceneReference(page, "Blockout", false);
   const stack = artworkStack(page);
   const add = stack.getByRole("button", { name: "Add artwork layer", exact: true });
+  await expect(
+    page.getByRole("button", { name: "Eyedropper", exact: true }),
+  ).toHaveAccessibleDescription("Add an artwork layer first.");
   await expect(stack.getByRole("button")).toHaveCount(1);
   await expect(add).toHaveCSS("background-color", "rgb(196, 223, 160)");
   await expect(page.getByText("Add a layer", { exact: true })).toHaveCount(0);
-  const keyboardHelp = page.getByText("Arrow keys select a tile. Enter applies the brush.", {
-    exact: true,
-  });
+  const keyboardHelp = page.getByText(
+    "Arrow keys select a tile. Enter applies the brush. Shift-click or Shift+Enter paints a line from the last tile.",
+    {
+      exact: true,
+    },
+  );
   await expect(keyboardHelp).toHaveCount(0);
   const tiles = page.getByRole("region", { name: "Tiles", exact: true });
   const floor = tiles.getByRole("button", { name: "Use tile Floor (floor)", exact: true });
@@ -99,7 +105,7 @@ test("builds and reopens an Artwork stack from the empty Layers state", async ({
   await expect(floor).toHaveAttribute("aria-pressed", "true");
   await expect(keyboardHelp).toBeHidden();
   await expect(canvas).toHaveAccessibleDescription(
-    "Arrow keys select a tile. Enter applies the brush.",
+    "Arrow keys select a tile. Enter applies the brush. Shift-click or Shift+Enter paints a line from the last tile.",
   );
   await expect(page.getByText("Unsaved artwork", { exact: true })).toHaveCount(0);
   const bounds = await canvas.boundingBox();
@@ -121,13 +127,19 @@ test("builds and reopens an Artwork stack from the empty Layers state", async ({
     page.getByRole("group", { name: "Canvas tools" }).getByRole("button", { name, exact: true });
   await tool("Eraser").press("Enter");
   await expect(tool("Eraser")).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator(".scene-artwork-action img")).toHaveCount(0);
+  await expect(page.locator(".scene-artwork-action")).toHaveCount(0);
+  await canvas.press("r");
+  await expect(canvas).toHaveAccessibleDescription(/Erase tiles\. Use arrows and Enter twice/);
+  await expect(page.locator(".scene-artwork-action")).toHaveCount(0);
   await rug.hover();
   await expect(tiles.locator(".artwork-tile-name")).toHaveText("Rug");
   await rug.press("Enter");
   await expect(tool("Brush")).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator(".scene-artwork-action")).toContainText("Rug · Artwork 2");
-  await expect(page.locator(".scene-artwork-action img")).toHaveCSS("image-rendering", "pixelated");
+  await expect(page.locator(".scene-artwork-action")).toHaveCount(0);
+  await expect(rug).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    active.getByRole("button", { name: "Select layer Artwork 2", exact: true }),
+  ).toBeVisible();
   expect(await canvas.boundingBox()).toEqual(bounds);
   await stroke(page, 10, 4, 12, 4);
   await page.mouse.up();
@@ -190,7 +202,7 @@ test("builds and reopens an Artwork stack from the empty Layers state", async ({
   await upper.getByRole("button", { name: "Hide Rug detail" }).click();
   expect(await canvas.boundingBox()).toEqual(bounds);
   await page.getByRole("button", { name: "Save artwork", exact: true }).click();
-  await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   const saved = await snapshot(page);
   const scene = saved.project.scenes.find(({ id }) => id === original.id);
   expect(scene.blockout).toEqual(original.blockout);
@@ -334,7 +346,7 @@ test("raises and lowers the active artwork layer without changing its selection 
   await expect.poll(visibleTile).toEqual(wall);
   expect(await snapshot(page)).toEqual(starting);
   await saveArtwork.click();
-  await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
 
   await reopenWorld(page);
   await openWillowArtwork(page, "wall");
@@ -386,6 +398,18 @@ test("shows a saved hidden layer and undoes visibility without changing its artw
   await expect(pick).toHaveAttribute("data-layer-id", decor.id);
   await expect(artworkLayerRow(page, decor.id)).toHaveAttribute("data-hidden", "true");
   await expect(sample).toBeDisabled();
+  const hint = "Show a layer first.";
+  const tooltip = page.getByRole("tooltip", { name: `Eyedropper · ${hint}`, exact: true });
+  await expect(sample).toHaveAccessibleDescription(hint);
+  await sample.hover();
+  await expect(tooltip).toBeInViewport({ ratio: 1 });
+  await page.mouse.move(0, 0);
+  await page.getByRole("button", { name: "Move", exact: true }).press("Tab");
+  await expect(sample).toBeFocused();
+  await expect(tooltip).toBeVisible();
+  await sample.press("Enter");
+  await sample.press("i");
+  await expect(sample).toHaveAttribute("aria-pressed", "false");
   expect(
     await show.evaluate((button) => {
       const bounds = button.getBoundingClientRect();
@@ -398,6 +422,8 @@ test("shows a saved hidden layer and undoes visibility without changing its artw
   await show.press("Enter");
   await expect(hide).toBeFocused();
   await expect(sample).toBeEnabled();
+  await sample.hover();
+  await expect(page.getByRole("tooltip", { name: "Eyedropper (I)", exact: true })).toBeVisible();
   await expect.poll(() => artworkLayerPixel(page)).toEqual(rug);
   await undo.click();
   await expect(pick).toHaveAttribute("data-layer-id", decor.id);
@@ -410,7 +436,7 @@ test("shows a saved hidden layer and undoes visibility without changing its artw
   await expect.poll(() => artworkLayerPixel(page)).toEqual(rug);
   expect(await snapshot(page)).toEqual(starting);
   await saveArtwork.click();
-  await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   const { hidden, ...visible } = decor;
   const revealed = await snapshot(page);
   expect(revealed.project.scenes).toEqual([
@@ -435,7 +461,7 @@ test("shows a saved hidden layer and undoes visibility without changing its artw
   await expect(undo).toBeEnabled();
   expect(await snapshot(page)).toEqual(revealed);
   await saveArtwork.click();
-  await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   await page.getByRole("button", { name: "World map", exact: true }).click();
   await expect(
     page.getByLabel("World map canvas").getByRole("button", { name: "Willow Bank" }),
@@ -514,7 +540,7 @@ test("deletes the selected artwork layer and restores its ID, tiles, and order i
   await expect(saveArtwork).toBeDisabled();
   await redo.click();
   await saveArtwork.click();
-  await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   await reopenWorld(page);
   await openWillowArtwork(page, "wall");
   await setSceneReference(page, "Blockout", false);
@@ -534,7 +560,7 @@ test("deletes the selected artwork layer and restores its ID, tiles, and order i
     artworkStack(page).getByRole("button", { name: "Add artwork layer", exact: true }),
   ).toBeFocused();
   await saveArtwork.click();
-  await expect(page.getByText("Artwork saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   expect((await snapshot(page)).project.scenes[0].tileLayers ?? []).toEqual([]);
   await undo.click();
   await expect(pick).toHaveAttribute("data-layer-id", ground.id);

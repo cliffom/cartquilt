@@ -1,6 +1,6 @@
 import type { TerrainKind } from "../blockout-model.js";
 import type { TerrainBrush, CollisionOverrideBrush } from "../blockout-paint.js";
-import type { TileArea } from "../grid-geometry.js";
+import { selectionParts, type TileSelection } from "../grid-geometry.js";
 import type { SceneMode } from "../editor-route.js";
 import type { Point, Scene } from "../model.js";
 import { pixelsPerTile } from "../project-constants.js";
@@ -22,17 +22,24 @@ export type SceneBrush =
   | { target: "tileLayers"; layerId: string; tile: string | undefined };
 export type Stroke = { cells: Set<number>; brush: SceneBrush };
 
+export function isEraser(brush: SceneBrush) {
+  return brush.target === "tileLayers" ? brush.tile === undefined : brush.terrain === "erase";
+}
+
+const linePreviewOpacity = 0.4;
+
 export function drawSceneViewport(
   canvas: HTMLCanvasElement,
   scene: Scene,
   offset: Point,
   zoom: number,
-  cursor: { cell: number; keyboard: boolean; blocked: boolean } | undefined,
+  cursor: { cell: number; blocked: boolean } | undefined,
   target: SceneMode,
-  visibility: { artwork: boolean; blockout: boolean },
+  visibility: { artwork: boolean; blockout: boolean; grid?: boolean },
   images: ReadonlyMap<string, HTMLImageElement>,
   stroke?: Stroke,
-  selection?: { area: TileArea; blocked: boolean },
+  selection?: { area: TileSelection; blocked: boolean },
+  previewLine = false,
 ) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
@@ -44,6 +51,18 @@ export function drawSceneViewport(
   const blockoutStroke =
     stroke?.brush.target === "blockout" && stroke.brush.terrain !== undefined ? stroke : undefined;
   const artworkBrush = stroke?.brush.target === "tileLayers" ? stroke.brush : undefined;
+  const erasedPreviewCells =
+    previewLine && stroke && isEraser(stroke.brush) ? new Set<number>() : undefined;
+
+  // Fade only authored cells on the layer being erased, leaving the layers beneath visible.
+  function existingCellOpacity(cell: number, affected: Set<number>) {
+    if (!affected.has(cell)) return 1;
+    if (!previewLine) return 0;
+    if (!erasedPreviewCells) return 1;
+    erasedPreviewCells.add(cell);
+    return linePreviewOpacity;
+  }
+
   const drawTiles = () => {
     ctx.imageSmoothingEnabled = false;
     const firstX = Math.floor(offset.x / tile),
@@ -66,13 +85,19 @@ export function drawSceneViewport(
             column < Math.min(endX, region.x + region.width);
             column++
           ) {
-            if (preview?.has(row * scene.width + column)) continue;
+            if (preview) {
+              const opacity = existingCellOpacity(row * scene.width + column, preview);
+              if (!opacity) continue;
+              ctx.globalAlpha = opacity;
+            }
             ctx.drawImage(image, column * tile - offset.x, row * tile - offset.y, tile, tile);
           }
         }
       }
+      if (preview) ctx.globalAlpha = 1;
       if (preview && artworkBrush?.tile !== undefined) {
         const image = images.get(artworkBrush.tile);
+        ctx.globalAlpha = previewLine ? linePreviewOpacity : 1;
         for (const index of preview) {
           const x = xAt(index),
             y = yAt(index);
@@ -83,6 +108,7 @@ export function drawSceneViewport(
             ctx.fillRect(x, y, tile, tile);
           }
         }
+        ctx.globalAlpha = 1;
       }
     }
   };
@@ -105,7 +131,7 @@ export function drawSceneViewport(
     const h = region.height * tile;
     if (x >= width || y >= height || x + w <= 0 || y + h <= 0) continue;
     ctx.fillStyle = `${terrainColors[region.kind]}${terrainAlpha}`;
-    if (!blockoutStroke) ctx.fillRect(x, y, w, h);
+    if (!blockoutStroke || (previewLine && !erasedPreviewCells)) ctx.fillRect(x, y, w, h);
     else {
       // Keep the underlying tile artwork visible where the blockout stroke erases terrain.
       const firstX = Math.max(region.x, Math.floor(offset.x / tile));
@@ -114,14 +140,17 @@ export function drawSceneViewport(
       const endY = Math.min(region.y + region.height, Math.ceil((offset.y + height) / tile));
       for (let row = firstY; row < endY; row++) {
         for (let column = firstX; column < endX; column++) {
-          if (!blockoutStroke.cells.has(row * scene.width + column)) {
-            ctx.fillRect(column * tile - offset.x, row * tile - offset.y, tile, tile);
-          }
+          const opacity = existingCellOpacity(row * scene.width + column, blockoutStroke.cells);
+          if (!opacity) continue;
+          ctx.globalAlpha = opacity;
+          ctx.fillRect(column * tile - offset.x, row * tile - offset.y, tile, tile);
         }
       }
+      ctx.globalAlpha = 1;
     }
   }
   if (blockoutStroke?.brush.target === "blockout") {
+    ctx.globalAlpha = previewLine ? linePreviewOpacity : 1;
     for (const index of blockoutStroke.cells) {
       const x = xAt(index),
         y = yAt(index);
@@ -131,31 +160,34 @@ export function drawSceneViewport(
         ctx.fillRect(x, y, tile, tile);
       }
     }
+    ctx.globalAlpha = 1;
   }
-  ctx.fillStyle = "#151c26a6";
-  for (let x = (tile - (offset.x % tile)) % tile; x < width; x += tile)
-    ctx.fillRect(x, 0, 1, height);
-  for (let y = (tile - (offset.y % tile)) % tile; y < height; y += tile)
-    ctx.fillRect(0, y, width, 1);
-
+  if (visibility.grid !== false) {
+    ctx.fillStyle = "#151c26a6";
+    for (let x = (tile - (offset.x % tile)) % tile; x < width; x += tile)
+      ctx.fillRect(x, 0, 1, height);
+    for (let y = (tile - (offset.y % tile)) % tile; y < height; y += tile)
+      ctx.fillRect(0, y, width, 1);
+  }
+  if (previewLine && stroke) {
+    ctx.strokeStyle = "#f6e6a052";
+    for (const cell of erasedPreviewCells ?? stroke.cells)
+      ctx.strokeRect(xAt(cell) + 0.5, yAt(cell) + 0.5, tile - 1, tile - 1);
+  }
   if (cursor) {
-    ctx.strokeStyle = cursor.blocked
-      ? terrainColors.blocked
-      : cursor.keyboard
-        ? "#f6e6a0"
-        : "#e7fbff";
+    ctx.strokeStyle = cursor.blocked ? terrainColors.blocked : "#e7fbff";
     ctx.strokeRect(xAt(cursor.cell) + 0.5, yAt(cursor.cell) + 0.5, tile - 1, tile - 1);
   }
   if (selection) {
-    const { x, y, width, height } = selection.area;
     ctx.strokeStyle = selection.blocked ? terrainColors.blocked : "#f6e6a0";
     ctx.lineWidth = 2;
-    ctx.strokeRect(
-      x * tile - offset.x + 1,
-      y * tile - offset.y + 1,
-      width * tile - 2,
-      height * tile - 2,
-    );
+    for (const { x, y, width, height } of selectionParts(selection.area))
+      ctx.strokeRect(
+        x * tile - offset.x + 1,
+        y * tile - offset.y + 1,
+        width * tile - 2,
+        height * tile - 2,
+      );
     ctx.lineWidth = 1;
   }
 }
@@ -166,6 +198,7 @@ export function drawCollisionOverlay(
   offset: Point,
   zoom: number,
   collisionAt: SceneCollision,
+  previewCells?: ReadonlySet<number>,
 ) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
@@ -181,6 +214,8 @@ export function drawCollisionOverlay(
   for (let row = firstRow; row < endRow; row++) {
     for (let column = firstColumn; column < endColumn; column++) {
       const cell = collisionAt(column, row);
+      if (previewCells)
+        ctx.globalAlpha = previewCells.has(row * scene.width + column) ? linePreviewOpacity : 1;
       if (isLandingOnly(cell)) {
         ctx.fillStyle = "#8bd4fa";
         ctx.fillRect(
@@ -202,4 +237,5 @@ export function drawCollisionOverlay(
       ctx.strokeRect(x + 0.5, y + 0.5, interior - 1, interior - 1);
     }
   }
+  ctx.globalAlpha = 1;
 }

@@ -1,6 +1,6 @@
 import { expect, openWorld, test } from "./fixtures.mjs";
 import { artworkTile } from "./helpers/artwork-layers.mjs";
-import { stroke, tilePoint } from "./helpers/canvas.mjs";
+import { placeMarkerArea, stroke, tilePoint } from "./helpers/canvas.mjs";
 import { save } from "./helpers/dialogs.mjs";
 import {
   expectGbcControlsToFit,
@@ -10,7 +10,12 @@ import {
   playtestPositionsAcrossFrames,
 } from "./helpers/playtest.mjs";
 import { snapshot } from "./helpers/project.mjs";
-import { chooseCollisionBrush, sceneCommands, switchScene } from "./helpers/scene-controls.mjs";
+import {
+  chooseCollisionBrush,
+  sceneCommands,
+  switchScene,
+  toggleCollisionOverlay,
+} from "./helpers/scene-controls.mjs";
 import { projectSprite } from "./helpers/sprites.mjs";
 
 test("plays an unsaved Sluice Walk wall, returns to the same editing context, and undoes it", async ({
@@ -56,7 +61,6 @@ test("plays an unsaved Sluice Walk wall, returns to the same editing context, an
   const zoom = page.getByRole("group", { name: "Scene view controls" }).locator(".zoom-level");
   const camera = () => view.evaluate((node) => [node.scrollLeft, node.scrollTop]);
   const collision = page.getByLabel("Cell collision");
-  const tool = page.locator(".scene-blockout-action");
   const undo = sceneCommands(page).getByRole("button", { name: "Undo", exact: true });
   const pause = dialog.getByRole("button", { name: "Start (Pause)", exact: true });
   const resume = dialog.getByRole("button", { name: "Start (Resume)", exact: true });
@@ -86,7 +90,7 @@ test("plays an unsaved Sluice Walk wall, returns to the same editing context, an
     await expect(player).toHaveCSS("--player-x", String(x));
   };
 
-  await page.getByRole("button", { name: "Collision overlay", exact: true }).click();
+  await toggleCollisionOverlay(page);
   await page.getByRole("button", { name: "Zoom in", exact: true }).click();
   const viewportBounds = await view.boundingBox();
   const panStart = { x: viewportBounds.x + 200, y: viewportBounds.y + 200 };
@@ -136,7 +140,14 @@ test("plays an unsaved Sluice Walk wall, returns to the same editing context, an
   );
   await expect(zoom).toHaveText(scale);
   expect(await camera()).toEqual(cameraBefore);
-  await expect(tool).toHaveText("Paint · Blocked / solid ground");
+  await expect(page.getByRole("button", { name: "Brush", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.getByRole("button", { name: "Solid ground", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await page.keyboard.press("Control+z");
   await expect(undo).toBeDisabled();
   for (const y of [7, 8, 9]) {
@@ -184,7 +195,9 @@ test("plays an unsaved Sluice Walk wall, returns to the same editing context, an
   await exit.click();
   await expect(play).toBeFocused();
   await expect(savePlacement).toBeEnabled();
-  await expect(page.getByText("Sprite preview at (24, 64) px")).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: "Sprite preview at (24, 64) px", exact: true }),
+  ).toBeVisible();
   expect(await snapshot(page)).toEqual(before);
 });
 
@@ -291,9 +304,8 @@ test("offers Blockout recovery when a top-down scene lacks a spawn", async ({
   const markers = page.getByRole("region", { name: "Markers and guides" });
   await markers.getByRole("button", { name: "Add marker or guide" }).click();
   const marker = page.getByRole("dialog", { name: "Add marker or guide" });
+  await placeMarkerArea(page, 2, 8);
   await expect(marker.getByLabel("Marker or guide type")).toHaveValue("player-spawn");
-  await marker.getByLabel("Tile X").fill("2");
-  await marker.getByLabel("Tile Y").fill("8");
   await marker.getByRole("button", { name: "Add to blockout" }).click();
   await play.click();
   await expect(dialog.getByRole("img", { name: "Player", exact: true })).toBeVisible();

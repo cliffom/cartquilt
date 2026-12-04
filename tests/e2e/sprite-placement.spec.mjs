@@ -31,7 +31,9 @@ test("downloads a staged sprite when another writer deletes its scene", async ({
   );
   const tile = await tilePoint(page, 3, 4);
   await page.mouse.click(tile.x, tile.y);
-  await expect(page.getByText("Sprite preview at (24, 32) px")).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: "Sprite preview at (24, 32) px", exact: true }),
+  ).toBeVisible();
   await switchScene(page, "Willow Bank");
   await page.getByRole("button", { name: "Blockout", exact: true }).click();
   await stroke(page, 1, 2, 4, 2);
@@ -44,7 +46,7 @@ test("downloads a staged sprite when another writer deletes its scene", async ({
     ),
   ).toBeOK();
   await page.getByRole("button", { name: "Save blockout" }).click();
-  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   const disk = await snapshot(page);
   expect(disk.project.scenes).toHaveLength(1);
   expect(disk.project.scenes[0].actors).toEqual(
@@ -130,10 +132,13 @@ test("places a project sprite on a zoomed and scrolled scene and undoes just tha
   await expect(preview).toBeVisible();
   await expect(preview).toHaveCSS("image-rendering", "pixelated");
   expect(await preview.evaluate((image) => image.decode().then(() => image.naturalWidth))).toBe(12);
-  await expect(page.getByText("Sprite preview at (96, 56) px")).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: "Sprite preview at (96, 56) px", exact: true }),
+  ).toBeVisible();
   expect(await readScene()).toEqual(before);
   await save.click();
-  await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+  await expect(page.locator(".scene-save-state")).toHaveText("Saved");
+  await expect(page.getByText("Sprite edits saved", { exact: true })).toHaveCount(0);
   const first = (await readScene()).actors[1];
   expect(first).toMatchObject({ sprite: "sprite:scout.png", x: 96, y: 56 });
   expect(first.id).toBeTruthy();
@@ -152,9 +157,11 @@ test("places a project sprite on a zoomed and scrolled scene and undoes just tha
 
   await canvas.press("ArrowRight");
   await canvas.press("Enter");
-  await expect(page.getByText("Sprite preview at (104, 56) px")).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: "Sprite preview at (104, 56) px", exact: true }),
+  ).toBeVisible();
   await save.click();
-  await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+  await expect(page.locator(".scene-save-state")).toHaveText("Saved");
   const second = (await readScene()).actors[1];
   expect(second).toMatchObject({ sprite: "sprite:scout.png", x: 104, y: 56 });
   expect(second.id).toBeTruthy();
@@ -279,13 +286,15 @@ test("settling a placement undo does not consume a later redo that also lost its
   const canvas = page.getByLabel("Sprite canvas");
   const actors = async () => (await snapshot(page)).project.scenes[0].actors;
   await save.click();
-  await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+  await expect(page.locator(".scene-save-state")).toHaveText("Saved");
   const [original, first] = await actors();
   await undo.click();
   await expect(redo).toBeEnabled();
   await canvas.press("ArrowRight");
   await canvas.press("Enter");
-  await expect(page.getByText("Sprite preview at (24, 24) px")).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: "Sprite preview at (24, 24) px", exact: true }),
+  ).toBeVisible();
   await page.route(
     actions,
     async (route) => {
@@ -326,7 +335,7 @@ test("canceling a placement that never reached Go preserves an older redo", asyn
 }) => {
   const { actions, save } = await previewWillowSprite(page, workspace);
   await save.click();
-  await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+  await expect(page.locator(".scene-save-state")).toHaveText("Saved");
   const [original, first] = (await snapshot(page)).project.scenes[0].actors;
   const undo = page.getByRole("button", { name: "Undo", exact: true });
   const redo = page.getByRole("button", { name: "Redo", exact: true });
@@ -336,7 +345,9 @@ test("canceling a placement that never reached Go preserves an older redo", asyn
   const canvas = page.getByLabel("Sprite canvas");
   await canvas.press("ArrowRight");
   await canvas.press("Enter");
-  await expect(page.getByText("Sprite preview at (24, 24) px")).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: "Sprite preview at (24, 24) px", exact: true }),
+  ).toBeVisible();
   await page.route(actions, (route) => route.abort("connectionreset"), { times: 1 });
   await save.click();
   await expect(page.getByRole("alert")).toContainText("Could not save placement");
@@ -384,7 +395,7 @@ test("Save placement places the actor after Go cancels its earlier write and los
   expect((await snapshot(page)).project.scenes[0]).toEqual(original);
 
   await save.click();
-  await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+  await expect(page.locator(".scene-save-state")).toHaveText("Saved");
   const saved = await snapshot(page);
   const placed = saved.project.scenes[0].actors[1];
   expect(placed).toMatchObject({ id: firstWrite.artwork.actorId, x: 16, y: 24 });
@@ -410,7 +421,7 @@ test("places a retried sprite after the intervening stroke in undo history if th
 
   await target.click();
   await save.click();
-  await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+  await expect(page.locator(".scene-save-state")).toHaveText("Saved");
   const placed = (await snapshot(page)).project.scenes[0].actors[1];
   const undo = page.getByRole("button", { name: "Undo", exact: true });
   await undo.click();
@@ -443,15 +454,18 @@ test("retains placement undo after dismissing and replacing an unconfirmed sprit
   const canvas = page.getByLabel("Sprite canvas");
   await canvas.press("Escape");
   await expect(preview).toHaveCount(0);
-  await canvas.press("ArrowRight");
-  await canvas.press("Enter");
-  await expect(page.getByText("Sprite preview at (24, 24) px")).toBeVisible();
+  await expect(page.locator(".scene-coordinates")).toHaveText("Tile -");
+  const replacement = await tilePoint(page, 3, 3);
+  await page.mouse.click(replacement.x, replacement.y);
+  await expect(
+    page.getByRole("img", { name: "Sprite preview at (24, 24) px", exact: true }),
+  ).toBeVisible();
   await save.click();
   await expect(page.getByRole("alert")).toContainText("Another writer saved");
   await page.getByRole("button", { name: "Review latest", exact: true }).click();
   await expect(page.getByRole("alert")).toHaveCount(0);
   await save.click();
-  await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+  await expect(page.locator(".scene-save-state")).toHaveText("Saved");
   const second = (await snapshot(page)).project.scenes[0].actors[2];
   expect(second).toMatchObject({ x: 24, y: 24 });
   const undo = page.getByRole("button", { name: "Undo", exact: true });
@@ -492,7 +506,7 @@ test("recovers a saved sprite without duplicating it after the response is lost"
   await target.click();
   await expect(preview).toBeVisible();
   await save.click();
-  await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+  await expect(page.locator(".scene-save-state")).toHaveAttribute("title", "Unsaved blockout");
   expect(await snapshot(page)).toEqual(afterBlockout);
 
   await page.getByRole("button", { name: "Blockout", exact: true }).click();
@@ -571,7 +585,7 @@ test("reviews latest after a stale sprite save and keeps the preview available t
   expect(await snapshot(page)).toEqual(renamed);
 
   await save.click();
-  await expect(page.getByText("Sprite edits saved", { exact: true })).toBeVisible();
+  await expect(page.locator(".scene-save-state")).toHaveText("Saved");
   const scene = (await snapshot(page)).project.scenes[0];
   const actor = scene.actors[1];
   expect(actor).toMatchObject({ sprite: "starter:courier", x: 16, y: 24 });

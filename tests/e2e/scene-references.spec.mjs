@@ -59,7 +59,7 @@ test.describe("scene references on a landscape touch screen", () => {
     await expect(button("Save blockout")).toBeDisabled();
     await button("Undo").tap();
     await button("Save blockout").tap();
-    await expect(desk.getByText("Blockout saved", { exact: true })).toBeVisible();
+    await expect(desk.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
     const after = await snapshot(page);
     const original = before.project.scenes[0];
     expect(after.project.scenes[0]).toEqual({
@@ -136,9 +136,9 @@ for (const [width, height, hasTouch] of [
       const blockout = page.getByRole("button", { name: "Blockout reference", exact: true });
       await view.press("Enter");
       await expect(blockout).toHaveAttribute("aria-pressed", "true");
+      await expect(button("Collision overlay")).toHaveAttribute("aria-pressed", "false");
       await blockout.press("Escape");
       await expect(view).toBeFocused();
-      await expect(button("Collision overlay")).toHaveAttribute("aria-pressed", "false");
       await expect.poll(() => artworkLayerPixel(page)).not.toEqual(floor);
       await expect(button("Save artwork")).toBeDisabled();
 

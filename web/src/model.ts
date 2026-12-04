@@ -1,3 +1,10 @@
+import {
+  areaCells,
+  copyArea,
+  targetTiles,
+  terrainTarget,
+  type ScenePattern,
+} from "./scene-area.js";
 import { paintRegions } from "./tile-paint.js";
 import {
   paintBlockout,
@@ -5,7 +12,7 @@ import {
   type CollisionOverrideBrush,
   type TerrainBrush,
 } from "./blockout-paint.js";
-import { containsTile, type TileArea } from "./grid-geometry.js";
+import { containsTile, areasOverlap, type TileSelection, type TileArea } from "./grid-geometry.js";
 import { moveTileRegions } from "./tile-move.js";
 import {
   type ArtworkEdit,
@@ -129,6 +136,7 @@ function decodeTileLayers(value: unknown, width: number, height: number): TileLa
   return items(value === undefined ? [] : value, (layer) => {
     if (
       !Array.isArray(layer.tiles) ||
+      (layer.locked !== undefined && typeof layer.locked !== "boolean") ||
       (layer.hidden !== undefined && typeof layer.hidden !== "boolean")
     )
       throw Error("Invalid tile layer");
@@ -150,7 +158,13 @@ function decodeTileLayers(value: unknown, width: number, height: number): TileLa
       }
       return { tile, x, y, width: w, height: h };
     });
-    return { id: str(layer.id, id), name: str(layer.name), hidden: layer.hidden === true, tiles };
+    return {
+      id: str(layer.id, id),
+      name: str(layer.name),
+      hidden: layer.hidden === true,
+      tiles,
+      ...(layer.locked ? { locked: true } : {}),
+    };
   });
 }
 function decodeBlockout(value: unknown, width: number, height: number): Blockout {
@@ -312,8 +326,13 @@ export function sameSceneLayer(a: Scene[SceneLayer], b: Scene[SceneLayer]) {
   return a === b || JSON.stringify(a) === JSON.stringify(b);
 }
 
+export type RoomSize = {
+  width: number;
+  height: number;
+  anchor: "top-left" | "top-right" | "bottom-left" | "bottom-right";
+};
 export type HistoryDirection = "undo" | "redo";
-type TileMoveHistory = { layerId: string; from: TileArea; to: TileArea };
+type TileMoveHistory = { layerId: string; from: TileSelection; to: TileSelection };
 type ActorSubmission = {
   intent: HistoryDirection | "save";
   baseRevision: string;
@@ -332,9 +351,10 @@ type ActorHistoryWrite = {
   captureInverse: (removedActor?: string) => ArtworkHistoryEdit | undefined;
 };
 type HistoryChange =
+  | { resize: RoomSize }
   | { actors: Actor[] }
   | { blockout: Blockout | undefined }
-  | { blockoutDraft: Blockout }
+  | { blockoutDraft: Blockout; tileMove?: TileMoveHistory }
   | { tileLayerDraft: TileLayer[]; tileMove?: TileMoveHistory }
   | {
       artwork: ArtworkHistoryEdit | undefined;
@@ -355,6 +375,7 @@ export class SceneDocument {
   private restoringBlockout = false;
   actorFormDraft?: { actorId: string; fields: Record<string, string> };
   stagedSprite?: { spriteId: string; point: Point; actorId: string };
+  resizeWriteId?: string;
   pendingLayers: Partial<Record<SceneLayer, LayerSubmission>> = {};
   pendingActorHistory = new Map<ActorHistoryEdit | ActorGeometryEdit, ActorHistoryWrite>();
   pendingActorRemovals = new Map<string, Extract<ActorHistoryEdit, { op: "remove-actor" }>>();
@@ -363,6 +384,23 @@ export class SceneDocument {
   constructor(scene: Scene) {
     this.saved = structuredClone(scene);
     this.scene = structuredClone(scene);
+  }
+  resizeHistory(direction: HistoryDirection) {
+    const entry = this.stack(direction).at(-1);
+    return entry && "resize" in entry ? entry.resize : undefined;
+  }
+  acceptResize(previous: SceneDocument, anchor: RoomSize["anchor"], direction?: HistoryDirection) {
+    this.past = previous.past.slice();
+    this.future = previous.future.slice();
+    this.nextHistoryOrder = previous.nextHistoryOrder;
+    const inverse = {
+      resize: { width: previous.scene.width, height: previous.scene.height, anchor },
+    };
+    if (direction) this.advanceHistory(direction, inverse);
+    else {
+      this.branchHistory();
+      this.recordHistory(inverse);
+    }
   }
   get baseline() {
     return this.saved;
@@ -699,6 +737,7 @@ export class SceneDocument {
     const layers = this.scene.tileLayers;
     const layer = layers.find(({ id }) => id === layerId);
     if (!layer) throw Error("The tile layer no longer exists.");
+    if (op === "remove-layer" && layer.locked) throw Error("Unlock the layer before removing it.");
     this.changeTileLayers(
       op === "toggle-layer"
         ? layers.map((entry) => (entry === layer ? { ...layer, hidden: !layer.hidden } : entry))
@@ -723,6 +762,13 @@ export class SceneDocument {
     this.changeTileLayers(reordered);
     return true;
   }
+  toggleLayerLock(id: string) {
+    this.changeTileLayers(
+      this.scene.tileLayers.map((layer) =>
+        layer.id === id ? { ...layer, locked: layer.locked ? undefined : true } : layer,
+      ),
+    );
+  }
   sampleTile(layerId: string, { x, y }: Point) {
     const layer = this.scene.tileLayers.find((layer) => layer.id === layerId);
     if (layer && !layer.hidden) {
@@ -733,6 +779,7 @@ export class SceneDocument {
     const { tileLayers, width, height } = this.scene;
     const layer = tileLayers.find((layer) => layer.id === layerId);
     if (!layer || layer.hidden) throw Error("Select a visible tile layer.");
+    if (layer.locked) throw Error("Unlock the layer before editing.");
     if (tile !== undefined && !isArtworkReference("tile", tile))
       throw Error("Choose a project tile.");
     const tiles = paintRegions(layer.tiles, "tile", width, height, stroke, tile);
@@ -745,6 +792,7 @@ export class SceneDocument {
   previewTileMove(layerId: string, area: TileArea, destination: Point) {
     const layer = this.scene.tileLayers.find((entry) => entry.id === layerId);
     if (!layer || layer.hidden) throw Error("Select a visible tile layer.");
+    if (layer.locked) throw Error("Unlock the layer before editing.");
     const tiles = moveTileRegions(layer.tiles, this.scene, area, destination);
     return tiles === layer.tiles
       ? this.scene.tileLayers
@@ -759,6 +807,102 @@ export class SceneDocument {
       to: area,
     });
     return true;
+  }
+  previewAreaMove(layerId: string, area: TileSelection, destination: Point): Scene {
+    if (layerId !== terrainTarget)
+      return { ...this.scene, tileLayers: this.previewTileMove(layerId, area, destination) };
+    if (area.parts) {
+      const { width, height } = this.scene;
+      if (
+        destination.x < 0 ||
+        destination.y < 0 ||
+        destination.x + area.width > width ||
+        destination.y + area.height > height
+      )
+        throw Error("Keep the full selection inside the scene.");
+      const pattern = copyArea(this.scene, layerId, area);
+      if (!pattern.tiles.length) throw Error("Select at least one painted cell.");
+      if (area.x === destination.x && area.y === destination.y) return this.scene;
+      const remaining = paintRegions(
+        targetTiles(this.scene, layerId),
+        "tile",
+        width,
+        height,
+        areaCells(area, width),
+      );
+      const moved = pattern.tiles.map((tile) => ({
+        ...tile,
+        x: tile.x + destination.x,
+        y: tile.y + destination.y,
+      }));
+      if (moved.some((piece) => remaining.some((region) => areasOverlap(piece, region))))
+        throw Error("The destination overlaps another tile region on this layer.");
+      return this.withAreaTiles(layerId, [...remaining, ...moved]);
+    }
+    const tiles = moveTileRegions(targetTiles(this.scene, layerId), this.scene, area, destination);
+    return this.withAreaTiles(layerId, tiles);
+  }
+  moveArea(layerId: string, area: TileSelection, destination: Point) {
+    if (layerId !== terrainTarget) return this.moveTiles(layerId, area, destination);
+    const next = this.previewAreaMove(layerId, area, destination);
+    if (sameSceneLayer(next.blockout, this.scene.blockout)) return false;
+    this.changeBlockout(next.blockout, { layerId, from: { ...area, ...destination }, to: area });
+    return true;
+  }
+  private withAreaTiles(layerId: string, tiles: TileLayer["tiles"]): Scene {
+    if (layerId === terrainTarget) {
+      const terrain = tiles.map(({ tile, ...area }) => ({ ...area, kind: tile }));
+      const blockout = decodeBlockout(
+        { ...this.scene.blockout, terrain },
+        this.scene.width,
+        this.scene.height,
+      );
+      return { ...this.scene, blockout };
+    }
+    const layer = this.scene.tileLayers.find((entry) => entry.id === layerId);
+    if (!layer || layer.hidden || layer.locked) throw Error("Choose a visible, unlocked layer.");
+    const layers = this.scene.tileLayers.map((entry) =>
+      entry === layer ? { ...entry, tiles } : entry,
+    );
+    return {
+      ...this.scene,
+      tileLayers: decodeTileLayers(layers, this.scene.width, this.scene.height),
+    };
+  }
+  previewPattern(layerId: string, pattern: ScenePattern, position: Point, overwrite: boolean) {
+    if ((layerId === terrainTarget) !== (pattern.target === "terrain"))
+      throw Error("Choose the matching editing target.");
+    const bounds = { ...position, width: pattern.width, height: pattern.height };
+    if (
+      bounds.x < 0 ||
+      bounds.y < 0 ||
+      bounds.x + bounds.width > this.scene.width ||
+      bounds.y + bounds.height > this.scene.height
+    )
+      throw Error("Keep the full pattern inside the scene.");
+    let tiles = targetTiles(this.scene, layerId);
+    const placed = pattern.tiles.map((region) => ({
+      ...region,
+      x: region.x + position.x,
+      y: region.y + position.y,
+    }));
+    if (!overwrite) {
+      const footprint = pattern.paintedCellsOnly ? placed : [bounds];
+      if (footprint.some((piece) => tiles.some((region) => areasOverlap(region, piece))))
+        throw Error("The destination contains painted cells.");
+    }
+    if (overwrite) {
+      const covered = new Set<number>();
+      for (const region of placed)
+        for (const cell of areaCells(region, this.scene.width)) covered.add(cell);
+      tiles = paintRegions(tiles, "tile", this.scene.width, this.scene.height, covered);
+    }
+    return this.withAreaTiles(layerId, [...tiles, ...placed]);
+  }
+  placePattern(layerId: string, pattern: ScenePattern, position: Point, overwrite: boolean) {
+    const next = this.previewPattern(layerId, pattern, position, overwrite);
+    if (layerId === terrainTarget) this.changeBlockout(next.blockout);
+    else this.changeTileLayers(next.tileLayers);
   }
   private changeTileLayers(tileLayers: TileLayer[], tileMove?: TileMoveHistory) {
     this.branchHistory();
@@ -810,9 +954,9 @@ export class SceneDocument {
     const validated = decodeBlockout(next, width, height);
     if (!sameSceneLayer(blockout, validated)) this.changeBlockout(validated);
   }
-  private changeBlockout(next: Blockout) {
+  private changeBlockout(next: Blockout, tileMove?: TileMoveHistory) {
     this.branchHistory();
-    this.recordHistory({ blockoutDraft: this.scene.blockout });
+    this.recordHistory({ blockoutDraft: this.scene.blockout, tileMove });
     this.group = undefined;
     this.scene = { ...this.scene, blockout: next };
     this.trimBlockoutHistory();
@@ -825,8 +969,13 @@ export class SceneDocument {
     const entry = this.stack(direction).at(-1);
     if (!entry) return;
     if ("blockoutDraft" in entry) {
-      this.advanceHistory(direction, { blockoutDraft: this.scene.blockout });
+      const move = entry.tileMove;
+      this.advanceHistory(direction, {
+        blockoutDraft: this.scene.blockout,
+        tileMove: move && { layerId: move.layerId, from: move.to, to: move.from },
+      });
       this.scene = { ...this.scene, blockout: entry.blockoutDraft };
+      return move;
     } else if ("tileLayerDraft" in entry) {
       const { tileMove } = entry;
       this.advanceHistory(direction, {
@@ -973,7 +1122,8 @@ export class Workspace {
   documents = new Map<string, SceneDocument>();
   gbcCameras = new Map<string, Point>();
   tileLayerSelections = new Map<string, string>();
-  tileAreaSelections = new Map<string, { layerId: string; area: TileArea }>();
+  clipboard?: ScenePattern;
+  tileAreaSelections = new Map<string, { layerId: string; area: TileSelection }>();
   detachedBlockouts = new Map<number, SceneDocument>();
   private nextDetachedBlockout = 0;
   camera: Camera = { x: 0, y: 0, zoom: 1 };
@@ -1210,7 +1360,7 @@ export class Workspace {
       area.width === from.width &&
       area.height === from.height
     ) {
-      this.tileAreaSelections.set(id, { layerId, area: to });
+      this.tileAreaSelections.set(id, { layerId, area: { ...area, x: to.x, y: to.y } });
     }
   }
   positionFor(id: string | undefined) {

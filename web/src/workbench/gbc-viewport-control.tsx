@@ -1,91 +1,108 @@
-import { ChevronDown, Eye, EyeOff, TriangleAlert } from "lucide-react";
-import { type ComponentProps, useEffect, useId, useRef, useState } from "react";
+import { ChevronDown, TriangleAlert, X } from "lucide-react";
+import {
+  type ComponentProps,
+  type MouseEvent,
+  type RefObject,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { gbcSpriteLimits } from "../gbc-diagnostics.js";
 import { GbcDiagnosticsPanel } from "./gbc-diagnostics-panel.js";
 
+function backdropTarget(event: MouseEvent<HTMLDialogElement>, viewMenu: HTMLDetailsElement | null) {
+  if (event.target !== event.currentTarget) return null;
+  const containsClick = (element: Element) => {
+    const { left, top, right, bottom } = element.getBoundingClientRect();
+    return (
+      event.clientX >= left &&
+      event.clientX < right &&
+      event.clientY >= top &&
+      event.clientY < bottom
+    );
+  };
+  if (containsClick(event.currentTarget)) return null;
+  const summary = viewMenu?.querySelector("summary");
+  return summary && containsClick(summary) ? "view" : "backdrop";
+}
+
 export function GbcViewportControl({
   guide,
-  toggleGuide,
+  viewMenu,
   diagnostics,
 }: {
   guide: boolean;
-  toggleGuide: () => void;
+  viewMenu: RefObject<HTMLDetailsElement | null>;
   diagnostics: ComponentProps<typeof GbcDiagnosticsPanel>;
 }) {
   const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const pressedBackdrop = useRef<ReturnType<typeof backdropTarget>>(null);
   const panelId = useId();
+  const headingId = useId();
   const warningId = useId();
   const { onscreen, peak } = diagnostics.estimate;
-  const GuideVisibilityIcon = guide ? Eye : EyeOff;
   const overBudget =
     (guide || open) && (onscreen > gbcSpriteLimits.onscreen || peak > gbcSpriteLimits.perScanline);
 
-  useEffect(() => {
-    if (!open) return;
-    function dismissOutside(event: PointerEvent) {
-      if (event.target instanceof Node && !root.current?.contains(event.target)) setOpen(false);
-    }
-    document.addEventListener("pointerdown", dismissOutside, true);
-    return () => document.removeEventListener("pointerdown", dismissOutside, true);
-  }, [open]);
-
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: Escape dismisses the panel from its controls.
-    <div
-      ref={root}
-      className="scene-gbc-control"
-      onBlur={(event) => {
-        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget))
-          setOpen(false);
-      }}
-      onKeyDown={(event) => {
-        if (!open || event.key !== "Escape") return;
-        event.preventDefault();
-        event.stopPropagation();
-        setOpen(false);
-        trigger.current?.focus();
-      }}
-    >
-      <div className="scene-gbc-buttons">
-        <button
-          type="button"
-          className="scene-overlay-toggle"
-          aria-pressed={guide}
-          title={`${guide ? "Hide" : "Show"} the 160 × 144 px diagnostic viewport`}
-          onClick={toggleGuide}
-        >
-          <GuideVisibilityIcon size={15} aria-hidden="true" />
-          GBC viewport
-        </button>
-        <button
-          ref={trigger}
-          type="button"
-          className="scene-gbc-trigger"
-          aria-label="GBC diagnostics"
-          aria-expanded={open}
-          aria-controls={open ? panelId : undefined}
-          aria-describedby={overBudget ? warningId : undefined}
-          title={overBudget ? "GBC diagnostics · Over sprite budget" : "GBC diagnostics"}
-          onClick={() => setOpen(!open)}
-        >
-          {overBudget && (
-            <TriangleAlert className="scene-gbc-warning" size={15} aria-hidden="true" />
-          )}
-          <ChevronDown className="scene-gbc-chevron" size={15} aria-hidden="true" />
-        </button>
-        {overBudget && (
-          <span id={warningId} className="scene-gbc-warning-description">
-            Over sprite budget
-          </span>
-        )}
-      </div>
-      {open && (
-        <section id={panelId} className="scene-gbc-popover" aria-label="GBC diagnostics">
-          <GbcDiagnosticsPanel {...diagnostics} />
-        </section>
+    <>
+      <button
+        type="button"
+        className="scene-gbc-trigger"
+        aria-label="GBC diagnostics"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls={panelId}
+        aria-describedby={overBudget ? warningId : undefined}
+        title={overBudget ? "GBC diagnostics · Over sprite budget" : "GBC diagnostics"}
+        onClick={(event) => {
+          event.currentTarget.focus({ preventScroll: true });
+          dialog.current?.showModal();
+        }}
+      >
+        {overBudget && <TriangleAlert className="scene-gbc-warning" size={15} aria-hidden="true" />}
+        <ChevronDown className="scene-gbc-chevron" size={15} aria-hidden="true" />
+      </button>
+      {overBudget && (
+        <span id={warningId} className="scene-gbc-warning-description">
+          Over sprite budget
+        </span>
       )}
-    </div>
+      {/* biome-ignore lint/a11y/useKeyWithClickEvents: Escape and the close button provide keyboard dismissal. */}
+      <dialog
+        ref={dialog}
+        id={panelId}
+        className="scene-gbc-dialog"
+        aria-labelledby={headingId}
+        onPointerDownCapture={(event) => {
+          pressedBackdrop.current = backdropTarget(event, viewMenu.current);
+        }}
+        onClick={(event) => {
+          // The modal backdrop receives clicks on both halves of the footer control.
+          const menu = viewMenu.current;
+          const released = backdropTarget(event, menu);
+          if (!pressedBackdrop.current || !released) return;
+          event.currentTarget.close();
+          if (menu && pressedBackdrop.current === "view" && released === "view") {
+            menu.open = true;
+            menu.querySelector("summary")?.focus({ preventScroll: true });
+          }
+        }}
+        onToggle={(event) => setOpen(event.currentTarget.open)}
+      >
+        <header>
+          <h3 id={headingId}>GBC diagnostics</h3>
+          <button
+            type="button"
+            aria-label="Close GBC diagnostics"
+            onClick={() => dialog.current?.close()}
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
+        </header>
+        <GbcDiagnosticsPanel {...diagnostics} />
+      </dialog>
+    </>
   );
 }

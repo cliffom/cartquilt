@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import type { ReactNode } from "react";
 import type { Point, Scene } from "../model.js";
 import { areasOverlap, containsTile, type TileArea } from "../grid-geometry.js";
 import { roomTiles } from "../artwork-model.js";
@@ -12,19 +12,9 @@ import {
 import type { TerrainBrush } from "../blockout-paint.js";
 import { pixelsPerTile } from "../project-constants.js";
 
-export function CellContents({
-  scene,
-  cell,
-  previewTerrain,
-  previewArtwork,
-  collision,
-}: {
-  scene: Scene;
-  cell: Point;
-  previewTerrain?: TerrainBrush;
-  previewArtwork?: { layerId: string; tile: string | undefined };
-  collision?: { state: string; detail: string; override?: CollisionOverrideKind };
-}) {
+type ArtworkPreview = { layerId: string; tile: string | undefined };
+
+function cellEntries(scene: Scene, cell: Point, previewArtwork?: ArtworkPreview) {
   const { x, y } = cell;
   const covers = (area: TileArea) => containsTile(area, x, y);
   const pixelArea = {
@@ -34,58 +24,140 @@ export function CellContents({
     height: pixelsPerTile,
   };
   const { blockout } = scene;
-  const terrain = previewTerrain ?? blockout.terrain.find(covers)?.kind;
-  const entries: [string, string[]][] = [
-    [
-      "Actors",
-      scene.actors.filter((actor) => areasOverlap(pixelArea, actor)).map((actor) => actor.name),
-    ],
-    [
-      "Markers and guides",
-      blockout.elements.filter(covers).map((item) => item.label || elementKinds[item.kind].label),
-    ],
-    [
-      "Entrances",
-      scene.entrances.filter((item) => item.x === x && item.y === y).map((item) => item.name),
-    ],
-    [
-      "Artwork",
-      scene.tileLayers.flatMap((layer) => {
-        const tile =
-          previewArtwork?.layerId === layer.id
-            ? previewArtwork.tile
-            : layer.tiles.find(covers)?.tile;
-        if (!tile) return [];
-        const name = isKeyOf(roomTiles, tile) ? roomTiles[tile] : tile.replace(/^tile:/, "");
-        return [`${name} · ${layer.name}${layer.hidden ? " (hidden)" : ""}`];
-      }),
-    ],
-  ];
+  return {
+    actors: scene.actors
+      .filter((actor) => areasOverlap(pixelArea, actor))
+      .map((actor) => actor.name),
+    markers: blockout.elements
+      .filter(covers)
+      .map((item) => item.label || elementKinds[item.kind].label),
+    entrances: scene.entrances
+      .filter((item) => item.x === x && item.y === y)
+      .map((item) => item.name),
+    artwork: scene.tileLayers.flatMap((layer) => {
+      const tile =
+        previewArtwork?.layerId === layer.id ? previewArtwork.tile : layer.tiles.find(covers)?.tile;
+      if (!tile) return [];
+      const name = isKeyOf(roomTiles, tile) ? roomTiles[tile] : tile.replace(/^tile:/, "");
+      return [`${name} · ${layer.name}${layer.hidden ? " (hidden)" : ""}`];
+    }),
+  };
+}
+
+function CellDetail({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="cell-readout-row">
+      <dt>{label}</dt>
+      <dd>{children}</dd>
+    </div>
+  );
+}
+
+export function CellContents({
+  scene,
+  cell,
+  previewTerrain,
+  previewArtwork,
+  collision,
+}: {
+  scene: Scene;
+  cell: Point | undefined;
+  previewTerrain?: TerrainBrush;
+  previewArtwork?: ArtworkPreview;
+  collision?: { state: string; detail: string; override?: CollisionOverrideKind };
+}) {
+  const terrain =
+    cell &&
+    (previewTerrain ??
+      scene.blockout.terrain.find((area) => containsTile(area, cell.x, cell.y))?.kind);
+  const entries = cell && cellEntries(scene, cell, previewArtwork);
   return (
     <dl className="cell-contents">
-      <dt>Terrain</dt>
-      <dd>{terrain && terrain !== "erase" ? terrainKinds[terrain] : "Unpainted"}</dd>
+      <CellDetail label="Terrain">
+        {!cell ? "-" : terrain && terrain !== "erase" ? terrainKinds[terrain] : "Unpainted"}
+      </CellDetail>
       {collision && (
         <>
-          <dt>Collision</dt>
-          <dd>
-            <output aria-label="Cell collision" title={collision.detail}>
-              {collision.state}
+          <CellDetail label="Collision">
+            <output aria-label="Cell collision" title={collision.detail || undefined}>
+              {cell ? collision.state : "-"}
             </output>
-          </dd>
-          <dt>Override</dt>
-          <dd>{collision.override ? collisionOverrideKinds[collision.override] : "None"}</dd>
+          </CellDetail>
+          <CellDetail label="Override">
+            {!cell ? "-" : collision.override ? collisionOverrideKinds[collision.override] : "None"}
+          </CellDetail>
         </>
       )}
-      {entries.map(
-        ([label, values]) =>
-          values.length > 0 && (
-            <Fragment key={label}>
-              <dt>{label}</dt>
-              <dd>{values.join(", ")}</dd>
-            </Fragment>
-          ),
-      )}
+      <CellDetail label="Actors">{entries?.actors.join(", ") || "-"}</CellDetail>
+      <CellDetail label="Markers and guides">{entries?.markers.join(", ") || "-"}</CellDetail>
+      <CellDetail label="Entrances">{entries?.entrances.join(", ") || "-"}</CellDetail>
+      <CellDetail label="Artwork">{entries?.artwork.join(", ") || "-"}</CellDetail>
     </dl>
+  );
+}
+
+function cellEditTargets(scene: Scene, point: Point) {
+  const { x, y } = point;
+  const cell = {
+    x: x * pixelsPerTile,
+    y: y * pixelsPerTile,
+    width: pixelsPerTile,
+    height: pixelsPerTile,
+  };
+  const covers = (area: TileArea) => containsTile(area, x, y);
+  const items = [
+    ...scene.actors
+      .filter((actor) => areasOverlap(actor, cell))
+      .map((a) => ({ kind: "artwork" as const, id: a.id, name: a.name })),
+    ...scene.exits.filter(covers).map((e) => ({ kind: "exit" as const, id: e.id, name: e.name })),
+    ...scene.entrances
+      .filter((e) => e.x === x && e.y === y)
+      .map((e) => ({ kind: "entrance" as const, id: e.id, name: e.name })),
+  ];
+  const markers = scene.blockout.elements.filter(covers);
+  return { items, markers };
+}
+
+export function CellActions({
+  scene,
+  point,
+  disabled,
+  editObject,
+  editMarker,
+}: {
+  scene: Scene;
+  point: Point;
+  disabled: boolean;
+  editObject: (kind: "artwork" | "entrance" | "exit", id: string, trigger: HTMLElement) => void;
+  editMarker: (id: string, trigger: HTMLButtonElement) => void;
+}) {
+  const { items, markers } = cellEditTargets(scene, point);
+  if (!items.length && !markers.length) return null;
+  return (
+    <div className="cell-actions">
+      {items.map(({ kind, id, name }) => (
+        <button
+          type="button"
+          key={kind + id}
+          aria-haspopup="dialog"
+          title={`Edit ${kind === "artwork" ? "actor" : kind} · ${id}`}
+          disabled={disabled}
+          onClick={(event) => editObject(kind, id, event.currentTarget)}
+        >
+          Edit {name}
+        </button>
+      ))}
+      {markers.map((item) => (
+        <button
+          type="button"
+          key={item.id}
+          aria-haspopup="dialog"
+          disabled={disabled}
+          onClick={(e) => editMarker(item.id, e.currentTarget)}
+        >
+          Edit {item.label || elementKinds[item.kind].label}
+        </button>
+      ))}
+    </div>
   );
 }

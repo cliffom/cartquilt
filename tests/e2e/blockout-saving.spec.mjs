@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, openWorld, test } from "./fixtures.mjs";
-import { blockoutPixel, stroke } from "./helpers/canvas.mjs";
+import { blockoutPixel, stroke, tilePoint } from "./helpers/canvas.mjs";
 import { confirmAction, save } from "./helpers/dialogs.mjs";
 import { projectURL, reopenWorld, snapshot } from "./helpers/project.mjs";
 import { sceneCommands, switchScene } from "./helpers/scene-controls.mjs";
@@ -64,7 +64,7 @@ test("paints and undoes an entire real stroke, retains a failed save, and reopen
     page.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
   ).toBeVisible();
   await saveBlockout.click();
-  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   const saved = await snapshot(page);
   const target = saved.project.scenes[0];
   expect(target).toMatchObject({
@@ -110,7 +110,7 @@ test("paints and undoes an entire real stroke, retains a failed save, and reopen
   await expect(saveBlockout).toBeDisabled();
   await page.getByRole("button", { name: "Redo", exact: true }).click();
   await saveBlockout.click();
-  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   await reopenWorld(page);
   await page.getByRole("button", { name: "Open scene" }).click();
   await expect.poll(() => blockoutPixel(page, 2, 5)).toBeGreaterThan(0);
@@ -136,7 +136,7 @@ test("keeps a blockout draft when another writer saves a different stroke", asyn
   await stroke(other, 1, 4, 3, 4);
   await other.mouse.up();
   await page.getByRole("button", { name: "Save blockout" }).click();
-  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   await other.getByRole("button", { name: "Save blockout" }).click();
   await expect(other.getByRole("alert")).toContainText("Another writer saved");
   await expect(
@@ -189,7 +189,7 @@ test("paints a scrolled tile and recovers when the successful save response is l
     { kind: "blocked", x: 12, y: 7, width: 3, height: 1 },
   ]);
   await save.click();
-  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   expect(await snapshot(page)).toEqual(committed);
   await page.getByRole("button", { name: "World map", exact: true }).click();
   await page.getByRole("button", { name: "Open scene" }).click();
@@ -231,7 +231,7 @@ test("saves an undo after a committed save loses its response", async ({ page, w
   expect(await snapshot(page)).toEqual(committed);
 
   await save.click();
-  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   expect((await snapshot(page)).project.scenes[0].blockout.terrain ?? []).toEqual([]);
   await expect(save).toBeDisabled();
   await canvas.press("Control+Shift+z");
@@ -256,11 +256,11 @@ test("refreshes the revision after another scene is saved without losing the dra
   await stroke(other, 2, 4, 5, 4);
   await other.mouse.up();
   await other.getByRole("button", { name: "Save blockout" }).click();
-  await expect(other.getByText("Blockout saved", { exact: true })).toBeVisible();
+  await expect(other.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   const latest = await snapshot(other);
 
   await page.getByRole("button", { name: "Save blockout" }).click();
-  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   const saved = await snapshot(page);
   expect(saved.project.scenes[0].blockout.terrain).toEqual([
     { kind: "blocked", x: 1, y: 2, width: 4, height: 1 },
@@ -274,7 +274,7 @@ test("refreshes the revision after another scene is saved without losing the dra
   ).toBeVisible();
   expect(await snapshot(page)).toEqual(saved);
   await canvas.press("Control+Shift+z");
-  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
 });
 
 test("defers the save shortcut until the active stroke commits", async ({ page, workspace }) => {
@@ -294,7 +294,7 @@ test("defers the save shortcut until the active stroke commits", async ({ page, 
   await expect(save).toBeEnabled();
   expect(requests).toHaveLength(0);
   await page.mouse.up();
-  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   expect(requests).toHaveLength(1);
   expect((await snapshot(page)).project.scenes[0].blockout.terrain).toEqual([
     { kind: "blocked", x: 1, y: 2, width: 4, height: 1 },
@@ -333,12 +333,12 @@ test("a scene metadata save keeps the original baseline for a conflicting blocko
   await stroke(other, 1, 5, 4, 5);
   await other.mouse.up();
   await other.getByRole("button", { name: "Save blockout" }).click();
-  await expect(other.getByText("Blockout saved", { exact: true })).toBeVisible();
+  await expect(other.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   const external = (await snapshot(other)).project.scenes[1].blockout;
 
   await switchScene(page, "Willow Bank");
   await page.getByRole("button", { name: "Save blockout" }).click();
-  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   await switchScene(page, "Loom Yard");
   await sceneActions.click();
   await sceneCommands(page).getByRole("button", { name: "Rename scene…", exact: true }).click();
@@ -383,7 +383,7 @@ test("saves an intact scene and retains a deleted scene's draft for download", a
   ).toBeOK();
 
   await page.getByRole("button", { name: "Save blockout" }).click();
-  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   const disk = await snapshot(page);
   expect(disk.project.scenes).toHaveLength(1);
   expect(disk.project.scenes[0].blockout.terrain).toEqual([
@@ -505,7 +505,7 @@ test("undo and save fence out a PUT that arrives after its response was lost", a
   await page.getByLabel("Blockout canvas").press("Control+z");
   await expect(page.getByText("Save outcome unconfirmed")).toBeVisible();
   await saveBlockout.click();
-  await expect(page.getByText("Blockout saved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
   const undone = await snapshot(page);
   expect(undone.revision).not.toBe(original.revision);
   expect(undone.project).toEqual(original.project);
@@ -514,4 +514,95 @@ test("undo and save fence out a PUT that arrives after its response was lost", a
   expect(late.status()).toBe(409);
   expect(late.headers()["cartquilt-conflict"]).toBe("stale-revision");
   expect(await snapshot(page)).toEqual(undone);
+});
+
+test("chains freehand brush lines from the last stroke endpoint", async ({ page, workspace }) => {
+  await openWorld(page, workspace);
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  const clickTile = async (x, y) => {
+    const point = await tilePoint(page, x, y);
+    await page.mouse.click(point.x, point.y);
+  };
+  const canvas = page.getByLabel("Blockout canvas", { exact: true });
+  await stroke(page, 1, 2, 3, 2);
+  await page.mouse.up();
+  const saveBlockout = page.getByRole("button", { name: "Save blockout" });
+  await saveBlockout.click();
+  await expect(saveBlockout).toBeDisabled();
+  const end = await tilePoint(page, 6, 5);
+  await page.mouse.move(end.x, end.y);
+  expect(await blockoutPixel(page, 4, 3)).toBe(0);
+  await page.keyboard.down("Shift");
+  await expect.poll(() => blockoutPixel(page, 4, 3)).toBeGreaterThan(0);
+  const previewAlpha = await blockoutPixel(page, 4, 3);
+  expect(previewAlpha).toBeCloseTo((await blockoutPixel(page, 1, 2)) * 0.4, 0);
+  const horizontal = await tilePoint(page, 6, 2);
+  await page.mouse.move(horizontal.x, horizontal.y);
+  await expect.poll(() => blockoutPixel(page, 4, 2)).toBeGreaterThan(0);
+  expect(await blockoutPixel(page, 4, 3)).toBe(0);
+  await expect(saveBlockout).toBeDisabled();
+  await page.keyboard.up("Shift");
+  await expect.poll(() => blockoutPixel(page, 4, 2)).toBe(0);
+  await page.keyboard.down("Shift");
+  await clickTile(6, 5);
+  await clickTile(9, 5);
+  await page.keyboard.up("Shift");
+  for (const [x, y] of [
+    [4, 3],
+    [5, 4],
+    [6, 5],
+    [7, 5],
+    [8, 5],
+    [9, 5],
+  ]) {
+    expect(await blockoutPixel(page, x, y)).toBeGreaterThan(0);
+  }
+  expect(await blockoutPixel(page, 4, 2)).toBe(0);
+  await canvas.press("Control+z");
+  expect(await blockoutPixel(page, 8, 5)).toBe(0);
+  expect(await blockoutPixel(page, 5, 4)).toBeGreaterThan(0);
+  await clickTile(2, 8);
+  expect(await blockoutPixel(page, 4, 7)).toBe(0);
+  await canvas.press("ArrowRight");
+  await canvas.press("ArrowRight");
+  await page.keyboard.down("Shift");
+  await expect.poll(() => blockoutPixel(page, 3, 8)).toBeGreaterThan(0);
+  await page.keyboard.up("Shift");
+  await expect.poll(() => blockoutPixel(page, 3, 8)).toBe(0);
+  await canvas.press("Shift+Enter");
+  expect(await blockoutPixel(page, 3, 8)).toBeGreaterThan(0);
+  expect(await blockoutPixel(page, 4, 8)).toBeGreaterThan(0);
+});
+
+test("previews and undoes a freehand Eraser line", async ({ page, workspace }) => {
+  await openWorld(page, workspace, ({ scenes: [scene] }) => {
+    scene.blockout = {
+      profile: "top-down",
+      terrain: [{ kind: "blocked", x: 2, y: 2, width: 5, height: 1 }],
+    };
+  });
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  await page.getByRole("button", { name: "Eraser", exact: true }).click();
+  const canvas = page.getByLabel("Blockout canvas", { exact: true });
+  const save = page.getByRole("button", { name: "Save blockout", exact: true });
+  const start = await tilePoint(page, 1, 2);
+  const end = await tilePoint(page, 5, 2);
+  const original = await blockoutPixel(page, 4, 2);
+  expect(original).toBeGreaterThan(0);
+  await page.mouse.click(start.x, start.y);
+  await page.mouse.move(end.x, end.y);
+  await page.keyboard.down("Shift");
+  await expect.poll(() => blockoutPixel(page, 4, 2)).toBeCloseTo(original * 0.4, 0);
+  expect(await blockoutPixel(page, 6, 2)).toBe(original);
+  await expect(save).toBeDisabled();
+  await page.keyboard.up("Shift");
+  await expect.poll(() => blockoutPixel(page, 4, 2)).toBe(original);
+  await page.keyboard.down("Shift");
+  await page.mouse.click(end.x, end.y);
+  await page.keyboard.up("Shift");
+  for (const x of [2, 3, 4, 5]) expect(await blockoutPixel(page, x, 2)).toBe(0);
+  expect(await blockoutPixel(page, 6, 2)).toBe(original);
+  await canvas.press("Control+z");
+  for (const x of [2, 3, 4, 5]) expect(await blockoutPixel(page, x, 2)).toBe(original);
+  await expect(save).toBeDisabled();
 });

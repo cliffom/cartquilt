@@ -22,7 +22,7 @@
 .scene-width-header h2 { min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .scene-width-gate p { max-width: 40ch; margin: 32px auto; padding: 0 16px; line-height: 1.5; }
 .scene-workspace .modal { max-height: calc(100dvh - clamp(48px, 7vh, 80px) - 12px); overflow-y: auto; }
-.scene-desk :is(button, select, summary):focus-visible { outline: 2px solid var(--editor-leaf); outline-offset: 2px; }
+:where(html:not([data-pointer-input])) .scene-desk :is(button, select, summary):focus-visible { outline: 2px solid var(--editor-leaf); outline-offset: 2px; }
 .scene-desk button[aria-pressed="true"] {
   background: var(--editor-active);
   border-color: #657e56;
@@ -134,15 +134,17 @@
   border: 0;
   padding: 0;
 }
-.scene-target::after {
-  content: "";
-  align-self: center;
+.scene-tool-divider {
+  flex: 0 0 1px;
   height: 20px;
-  margin-inline-start: 8px;
-  border-inline-end: 1px solid var(--editor-edge);
+  background: var(--editor-edge);
+}
+.scene-target + .scene-tool-divider {
+  /* Match the inset of the tool icon on the other side. */
+  margin-inline-start: var(--tool-inset);
 }
 .scene-desk .scene-target button {
-  padding: 0 9px;
+  padding: 0 var(--tab-padding);
   border: 0;
   border-block-end: 2px solid transparent;
   border-radius: 0;
@@ -154,7 +156,7 @@
   border-block-end-color: var(--editor-leaf);
   color: var(--editor-leaf);
 }
-.scene-desk .scene-target button:focus-visible { outline-offset: -3px; }
+:where(html:not([data-pointer-input])) .scene-desk .scene-target button:focus-visible { outline-offset: -3px; }
 
 .scene-editor {
   min-width: 0;
@@ -171,8 +173,14 @@
   background: var(--editor-raised);
   border-color: var(--editor-edge);
 }
-.scene-options { grid-column: 1 / -1; border-bottom: 1px solid var(--editor-edge); }
-.scene-sprite-action { min-width: 0; color: var(--editor-leaf); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scene-options {
+  --tab-padding: 9px;
+  --tool-icon-size: 34px;
+  --tool-inset: 3px;
+  grid-column: 1;
+  gap: 6px;
+  border-bottom: 1px solid var(--editor-edge);
+}
 .scene-desk select {
   min-inline-size: 0;
   max-inline-size: 100%;
@@ -184,7 +192,7 @@
   border: 1px solid var(--editor-edge);
   border-radius: 4px;
 }
-.scene-terrain-swatch, .scene-tile-swatch { width: 20px; height: 20px; flex: none; border: 1px solid #ffffff45; border-radius: 3px; }
+.scene-terrain-swatch { width: 20px; height: 20px; flex: none; border: 1px solid #ffffff45; border-radius: 3px; }
 .scene-desk .blockout-viewport {
   min-width: 0;
   min-height: 0;
@@ -203,20 +211,11 @@
   margin: auto;
   box-shadow: 0 0 0 1px #718480, 0 14px 40px #0006;
 }
-.scene-desk .blockout-plane canvas:focus-visible { outline: 2px solid var(--editor-leaf); outline-offset: -2px; }
+:where(html:not([data-pointer-input])) .scene-desk .blockout-plane canvas:focus-visible { outline: 2px solid var(--editor-leaf); outline-offset: -2px; }
 
 .scene-viewbar { position: relative; border-top: 1px solid var(--editor-edge); }
 .scene-view-controls { display: flex; align-items: center; gap: 6px; flex: none; }
 .scene-viewbar .control-tooltip { inset-block-start: auto; inset-block-end: 100%; }
-.scene-overlay-toggle {
-  min-height: 44px;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 7px;
-  border-color: var(--editor-edge);
-  white-space: nowrap;
-}
 .scene-exit-inspection { color: var(--editor-leaf); }
 .cell-readout small {
   position: absolute;
@@ -228,25 +227,29 @@
 
 
 .scene-inspector {
+  grid-column: 2;
+  grid-row: 2 / -1;
   min-inline-size: 0;
   min-block-size: 0;
-  overflow: auto;
+  /* Reserve classic scrollbar width even in WebKit with custom scrollbars. */
+  overflow-x: auto;
+  overflow-y: scroll;
   background: var(--editor-panel);
   border-inline-start: 1px solid var(--editor-edge);
   overflow-wrap: anywhere;
 }
 .cell-readout { font-size: 12px; line-height: 1.45; }
 .cell-readout .scene-exit-inspection:not(:empty) { display: block; margin-top: 4px; }
-.cell-info-hint { margin: 0; color: var(--editor-muted); font-size: 12px; }
-.cell-contents, .cell-readout .scene-coordinates { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 4px 8px; font-size: 12px; line-height: 1.45; }
+.cell-readout-row { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; font-size: 12px; line-height: 1.45; }
+.cell-readout-row + .cell-readout-row { margin-block-start: 4px; }
 .cell-contents { margin: 4px 0 0; }
-.cell-contents dt, .cell-readout .scene-coordinates > :first-child { color: var(--editor-muted); }
-.cell-contents dd, .cell-readout .scene-coordinates > :last-child { min-width: 0; margin: 0; text-align: end; }
+.cell-readout-row > :first-child { color: var(--editor-muted); }
+.cell-readout-row > :last-child { min-width: 0; margin: 0; margin-inline-start: auto; }
 .scene-inspector-section { padding: 12px 14px; border-bottom: 1px solid var(--editor-edge); min-width: 0; }
 .scene-inspector .scene-inspector-section h3 { margin: 0 0 10px; font-size: 13px; }
 .scene-inspector-section button { border-color: var(--editor-edge); }
 .scene-inspector-section .world-list-item { margin-top: 4px; }
-.scene-elements > button { display: flex; align-items: center; justify-content: center; gap: 5px; width: 100%; color: var(--editor-leaf); }
+.scene-inspector .scene-inspector-add { display: flex; align-items: center; justify-content: center; gap: 5px; width: 100%; color: var(--editor-leaf); }
 .scene-elements ul { list-style: none; margin: 6px 0 0; padding: 0; }
 .scene-inspector .scene-feedback { color: var(--editor-muted); display: grid; justify-content: stretch; gap: 8px; padding: 10px 14px; min-width: 0; }
 .scene-inspector .scene-feedback:empty { display: none; }
@@ -261,7 +264,6 @@
 .scene-actor small { display: block; margin-top: 3px; font-family: var(--mono); }
 .scene-desk .detached-blockouts { padding: 8px 14px; }
 
-.scene-inspector .scene-feedback[data-idle="true"] { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
 .scene-brush-palette {
   display: grid;
   gap: 4px;
@@ -306,16 +308,16 @@
   box-shadow: 0 4px 12px #0005;
 }
 .scene-override-menu button { padding: 6px; border: 0; }
-.scene-override-menu button:focus-visible { outline-offset: -2px; }
+:where(html:not([data-pointer-input])) .scene-override-menu button:focus-visible { outline-offset: -2px; }
 .scene-override-menu button[aria-checked="true"] { color: var(--editor-leaf); }
 .override-tile { flex: none; width: 13px; height: 13px; border: 1.5px solid currentColor; border-radius: 2px; }
 .override-tile[data-brush="blocked"] { background: currentColor; }
 .override-tile[data-brush="clear"] { border-style: dashed; }
-.scene-paint-tools { display: flex; flex: none; gap: 3px; border: 0; padding: 0; margin: 0; }
+.scene-paint-tools { display: flex; flex: none; border: 0; padding: 0; margin: 0; }
 .scene-desk .scene-paint-tools button {
   display: grid;
   place-items: center;
-  inline-size: 48px;
+  inline-size: calc(var(--tool-icon-size) + 2 * var(--tool-inset));
   block-size: 48px;
   touch-action: manipulation;
   padding: 0;
@@ -323,18 +325,47 @@
   background: transparent;
 }
 .scene-paint-tools svg {
-  inline-size: 34px;
-  block-size: 34px;
+  inline-size: var(--tool-icon-size);
+  block-size: var(--tool-icon-size);
   padding: 8px;
   border: 1px solid var(--editor-edge);
   border-radius: 4px;
 }
 .scene-paint-tools button:hover svg { background: var(--editor-panel); }
 .scene-paint-tools button[aria-pressed="true"] svg { background: var(--editor-active); border-color: #657e56; }
-.scene-desk .scene-paint-tools button:focus-visible { outline: none; }
-.scene-paint-tools button:focus-visible svg { outline: 2px solid var(--editor-leaf); outline-offset: 2px; }
+:where(html:not([data-pointer-input])) .scene-desk .scene-paint-tools button:focus-visible { outline: none; }
+:where(html:not([data-pointer-input])) .scene-paint-tools button:focus-visible svg { outline: 2px solid var(--editor-leaf); outline-offset: 2px; }
 .scene-paint-tools .control-tooltip { inset-inline: 0 auto; }
-.scene-blockout-action {
+.scene-selection-actions .control-tooltip { inset-inline: auto 0; }
+.scene-terrain-heading button[aria-disabled="true"],
+.scene-paint-tools button[aria-disabled="true"] { opacity: .4; cursor: not-allowed; }
+@media (max-width: 1100px) {
+  .scene-options { --tab-padding: 6px; padding-inline: 4px; }
+}
+@media (any-pointer: coarse) {
+  .scene-options { --tool-inset: 5px; }
+}
+.scene-terrain-heading .control-tooltip { inset-inline: auto 0; white-space: normal; inline-size: max-content; max-inline-size: 150px; }
+.scene-terrain-help-trigger { anchor-name: --terrain-help; }
+.scene-terrain-help {
+  position: fixed;
+  position-anchor: --terrain-help;
+  inset: auto;
+  top: calc(anchor(bottom) + 4px);
+  right: anchor(right);
+  position-try-fallbacks: flip-block;
+  width: min(32ch, calc(100vw - 24px));
+  margin: 0;
+  padding: 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--editor-text);
+  background: var(--editor-panel);
+  border: 1px solid var(--editor-edge);
+  border-radius: 4px;
+  box-shadow: 0 4px 12px #0005;
+}
+.scene-blockout-action, .scene-artwork-action {
   color: var(--editor-muted);
   font-size: 12px;
   min-width: 0;
@@ -388,6 +419,10 @@
 .scene-sprite-preview { outline: 2px dashed var(--editor-leaf); }
 .scene-sprite-candidate { outline: 1px dotted var(--editor-leaf); opacity: .65; }
 .scene-sprite-anchor { position: absolute; pointer-events: none; box-shadow: inset 0 0 0 1px var(--editor-leaf); }
+.blockout-viewport[data-marquee] { touch-action: none; }
+.scene-marquee { position: absolute; pointer-events: none; box-sizing: border-box; border: 1px dashed #f6e6a0; background: #f6e6a014; }
+.scene-desk button.marker-placement-grid { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 0; background: transparent; cursor: crosshair; touch-action: none; }
+.scene-selected-tile { position: absolute; pointer-events: none; box-sizing: border-box; border: 1px solid #f6e6a0; }
 .blockout-overlays, .scene-collision-layer { position: absolute; inset: 0; pointer-events: none; }
 .blockout-overlays .world-image-frame { position: absolute; inset: 0; }
 .blockout-overlays :is(.world-image, .world-image-frame) { background: transparent; }
@@ -402,13 +437,9 @@
   image-rendering: pixelated;
 }
 .scene-draft { color: var(--draft); }
-.scene-tile-swatch { image-rendering: pixelated; }
-
-
-.scene-artwork-action { display: flex; min-width: 0; overflow: hidden; align-items: center; gap: 8px; color: var(--editor-muted); font-size: 12px; }
-.scene-artwork-action span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .artwork-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 8px; }
 .scene-inspector .artwork-section-heading h3 { margin: 0; }
+.scene-inspector .scene-terrain-heading h3 { margin-inline-end: auto; }
 .artwork-section-heading button, .artwork-layers > button { display: flex; align-items: center; gap: 5px; padding: 5px 7px; }
 .artwork-layer-stack { list-style: none; display: grid; gap: 4px; margin: 0; padding: 0; }
 .artwork-layer-stack > li {
@@ -566,7 +597,7 @@
   background: var(--editor-ink);
   box-shadow: 0 0 0 1px var(--editor-edge);
 }
-.scene-playtest-viewport:focus-visible { outline: 2px solid var(--editor-leaf); outline-offset: 2px; }
+:where(html:not([data-pointer-input])) .scene-playtest-viewport:focus-visible { outline: 2px solid var(--editor-leaf); outline-offset: 2px; }
 .scene-playtest-room {
   position: absolute;
   width: calc(var(--room-width) * var(--play-pixel));
@@ -638,7 +669,7 @@
   background: var(--editor-panel);
   box-shadow: 0 4px 16px #0005;
 }
-.scene-playtest-help:focus-visible { outline: 2px solid var(--editor-leaf); outline-offset: 2px; }
+:where(html:not([data-pointer-input])) .scene-playtest-help:focus-visible { outline: 2px solid var(--editor-leaf); outline-offset: 2px; }
 .scene-playtest-help dl {
   display: grid;
   grid-template-columns: 116px minmax(0, 1fr);
@@ -688,7 +719,7 @@
 .scene-playtest-directions button[data-gameplay-input="left"] { grid-area: left; border-radius: 8px 0 0 8px; }
 .scene-playtest-directions button[data-gameplay-input="down"] { grid-area: down; border-radius: 0 0 8px 8px; }
 .scene-playtest-directions button[data-gameplay-input="right"] { grid-area: right; border-radius: 0 8px 8px 0; }
-.scene-playtest-directions button:focus-visible { z-index: 1; }
+:where(html:not([data-pointer-input])) .scene-playtest-directions button:focus-visible { z-index: 1; }
 .scene-playtest-face { grid-area: face; display: flex; align-items: center; gap: 10px; }
 .scene-playtest-face button {
   width: 60px;
@@ -773,7 +804,7 @@
   background: var(--editor-panel);
 }
 .scene-desk .scene-gbc-handle:hover { background: transparent; }
-.scene-desk .scene-gbc-handle:focus-visible { outline-offset: -2px; }
+:where(html:not([data-pointer-input])) .scene-desk .scene-gbc-handle:focus-visible { outline-offset: -2px; }
 .scene-gbc-edge { display: none; position: absolute; }
 @media (hover: hover) and (pointer: fine) {
   .scene-gbc-edge { display: block; pointer-events: auto; cursor: grab; }
@@ -865,13 +896,13 @@
 }
 .gbc-peak-coordinate { font: 11px var(--mono); }
 .gbc-estimate-note { color: var(--editor-muted); font-size: 12px; line-height: 1.4; }
-.scene-gbc-control { position: relative; }
-.scene-gbc-buttons { display: flex; align-items: stretch; }
-.scene-gbc-buttons .scene-overlay-toggle {
+.scene-view-buttons { display: flex; align-items: stretch; }
+.scene-view-buttons summary {
   border-start-end-radius: 0;
   border-end-end-radius: 0;
 }
 .scene-gbc-trigger {
+  anchor-name: --gbc-diagnostics;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -885,7 +916,7 @@
   border-start-start-radius: 0;
   border-end-start-radius: 0;
 }
-.scene-gbc-buttons button:focus-visible { outline-offset: -3px; }
+:where(html:not([data-pointer-input])) .scene-view-buttons > button:focus-visible { outline-offset: -3px; }
 .scene-gbc-trigger[aria-expanded="true"] {
   background: var(--editor-active);
   color: var(--editor-leaf);
@@ -899,17 +930,41 @@
   height: 1px;
   overflow: hidden;
 }
-.scene-gbc-popover {
-  position: absolute;
-  z-index: 4;
-  inset-block-end: calc(100% + 8px);
-  inset-inline-end: 0;
-  width: 264px;
-  max-height: min(360px, calc(100dvh - 230px));
+.scene-gbc-dialog {
+  --dialog-width: min(290px, calc(100vw - 16px));
+  position: fixed;
+  position-anchor: --gbc-diagnostics;
+  inset: auto;
+  bottom: calc(anchor(top) + 6px);
+  left: clamp(8px, calc(anchor(right) - var(--dialog-width)), calc(100vw - var(--dialog-width) - 8px));
+  width: var(--dialog-width);
+  max-height: 75dvh;
+  margin: 0;
   overflow: auto;
   padding: 12px;
+  color: var(--editor-text);
   border: 1px solid var(--editor-edge);
   border-radius: 6px;
   background: var(--editor-panel);
   box-shadow: 0 8px 24px #0007;
 }
+.scene-gbc-dialog header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.scene-gbc-dialog header h3 { margin: 0; }
+.scene-gbc-dialog header button { display: grid; place-items: center; min-height: 32px; min-width: 32px; }
+
+.sheet-scroll { overflow: auto; max-height: 15rem; }
+.sheet-grid { display: grid; width: max-content; grid-auto-columns: 2rem; grid-auto-rows: 2rem; touch-action: none; }
+.sheet-grid button { padding: 0; }
+.sheet-grid img { width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; }
+.sheet-grid [aria-pressed=true] { outline: 2px solid currentColor; outline-offset: -2px; }
+.sheet-palette { margin-block: 0.4rem; }
+.scene-inspector input[type=search], .sheet-palette select { max-width: 100%; width: 100%; }
+.cell-actions { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-block-end: 8px; }
+.object-position-map { display: block; position: relative; overflow: hidden; padding: 0; touch-action: none; }
+.object-position-map .world-image-frame { position: absolute; inset: 0; pointer-events: none; }
+.object-position-outline { position: absolute; outline: 1px solid var(--editor-leaf); pointer-events: none; }
+.scene-inspector input[type=search] {
+  min-height: 30px; padding: 4px 8px; border: 1px solid var(--editor-edge); border-radius: 4px;
+  background: var(--editor-ink); color: var(--editor-text); font: inherit;
+}
+:where(html:not([data-pointer-input])) .scene-inspector input[type=search]:focus-visible { outline: 2px solid var(--editor-leaf); outline-offset: 2px; }

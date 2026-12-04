@@ -27,8 +27,8 @@ Switch project opens a cancellable dialog over the current workspace. It offers 
 - Context bar: active target, brush, size, snapping, grid and applicable transforms.
 - Central viewport: pixel-crisp scene, hover preview, selection, optional grid, collision and GBC viewport overlays.
 - Asset palette: persistent, searchable tiles/sprites/materials/stamps with selection feedback.
-- Right: contextual inspector and collapsible hardware diagnostics.
-- Status bar: scene dimensions, cursor coordinates, zoom, save/conflict state and target.
+- The right inspector holds contextual controls and collapsible hardware diagnostics. It starts directly below the scene header and extends to the bottom of the workspace. The tool row, canvas, and view controls share the column beside it.
+- The scene header shows saving, saved, and draft states for all editing tabs. The inspector explains conflicts and unconfirmed saves. Cell info and the view controls show cursor coordinates and zoom.
 
 ## Editing semantics
 
@@ -36,7 +36,7 @@ Separate editing target (tiles, geometry, actors, connections) from visualizatio
 
 Suggested shortcuts: V select, B brush, E erase, R rectangle, G fill, I sample, H pan, F fit; standard undo/redo. Avoid intercepting text inputs and leave keyboard equivalents for every essential pointer action.
 
-New scene offers **Logo**, **Platformer**, and **Top Down 2D** below the scene name. Standalone scenes default to Top Down 2D. A destination starts with the source scene’s type, which the creator can override. Change an existing scene’s type in **Scene actions** and save the blockout. Play previews a Logo’s backdrop and visible tile layers.
+New scene offers **Logo**, **Platformer**, and **Top Down 2D** below the scene name. Standalone scenes default to Top Down 2D. A destination starts with the source scene’s type, which the creator can override. Change an existing scene’s type in **Scene actions** and choose **Save scene settings** from any tab. This writes the scene type alone. **Save blockout** includes the type and working geometry. The R8 movement profile will supply tuning for the chosen type. Play previews a Logo’s backdrop and visible tile layers.
 
 ## Quality and acceptance
 

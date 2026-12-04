@@ -17,6 +17,9 @@ import { useBeforeUnload } from "./use-before-unload.js";
 import { ConfirmationDialog } from "./confirmation-dialog.js";
 import { TooltipButton } from "./tooltip-button.js";
 
+import { SheetPalette } from "./sheet-palette.js";
+import type { ScenePattern } from "../scene-area.js";
+
 export function ArtworkLayers({
   layers,
   active,
@@ -27,6 +30,7 @@ export function ArtworkLayers({
   move,
   rename,
   toggle,
+  lock,
   remove,
 }: {
   layers: TileLayer[];
@@ -37,6 +41,7 @@ export function ArtworkLayers({
   reorder: (id: string, above: boolean) => void;
   move: (id: string, targetId: string, above: boolean) => void;
   rename: (id: string, name: string) => boolean;
+  lock: (id: string) => void;
   toggle: (id: string) => void;
   remove: (id: string) => void;
 }) {
@@ -167,12 +172,17 @@ export function ArtworkLayers({
                 className="artwork-layer-select"
                 aria-pressed={active === layer.id}
                 aria-label={`Select layer ${layer.name}`}
+                aria-description={
+                  [layer.hidden && "Hidden", layer.locked && "Locked"].filter(Boolean).join(", ") ||
+                  undefined
+                }
                 title={layer.name}
                 disabled={disabled}
                 onClick={() => select(layer.id)}
               >
                 <span>{layer.name}</span>
                 {layer.hidden && <small>Hidden</small>}
+                {layer.locked && <small>Locked</small>}
               </button>
               <TooltipButton
                 label={`${layer.hidden ? "Show" : "Hide"} ${layer.name}`}
@@ -212,6 +222,14 @@ export function ArtworkLayers({
                   </button>
                   <button
                     type="button"
+                    aria-pressed={!!layer.locked}
+                    disabled={disabled}
+                    onClick={(event) => runAction(event, () => lock(layer.id))}
+                  >
+                    {layer.locked ? "Unlock layer" : "Lock layer"}
+                  </button>
+                  <button
+                    type="button"
                     disabled={disabled || index === 0}
                     onClick={(event) => runAction(event, () => reorder(layer.id, true))}
                   >
@@ -228,7 +246,7 @@ export function ArtworkLayers({
                     type="button"
                     className="world-danger"
                     aria-haspopup="dialog"
-                    disabled={disabled}
+                    disabled={disabled || layer.locked}
                     onClick={(event) => openLayerDialog(event, () => setDeleting(layer))}
                   >
                     <Trash2 size={14} aria-hidden="true" /> Delete layer
@@ -348,6 +366,7 @@ function RenameLayer({
 }
 
 export function ArtworkTiles({
+  pattern,
   tiles,
   selected,
   disabled,
@@ -355,6 +374,7 @@ export function ArtworkTiles({
   choose,
   openImport,
 }: {
+  pattern: (pattern: ScenePattern) => void;
   tiles: ArtworkAsset[];
   selected: string;
   disabled: boolean;
@@ -362,6 +382,8 @@ export function ArtworkTiles({
   choose: (id: string) => void;
   openImport: () => void;
 }) {
+  const [query, setQuery] = useState("");
+  const filtered = filterAssets(tiles, query);
   const [hover, setHover] = useState<string>();
   const [focus, setFocus] = useState<string>();
   const inspected = tiles.find(({ id }) => id === (hover ?? focus ?? selected));
@@ -382,14 +404,22 @@ export function ArtworkTiles({
       </div>
       {tiles.length > 0 ? (
         <>
+          <input
+            type="search"
+            aria-label="Search tiles by name or pack"
+            placeholder="Find tile or pack"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          {!filtered.length && <small>No matching tiles.</small>}
           <fieldset className="scene-palette" aria-label="Tile palette">
-            {tiles.map((asset) => (
+            {filtered.map((asset) => (
               <button
                 type="button"
                 key={asset.id}
                 data-tile-id={asset.id}
                 aria-pressed={selected === asset.id}
-                title={asset.name}
+                title={[asset.name, asset.packName].filter(Boolean).join(" · ")}
                 aria-label={`Use tile ${asset.name} (${asset.id})`}
                 disabled={disabled}
                 onClick={() => choose(asset.id)}
@@ -402,14 +432,24 @@ export function ArtworkTiles({
               </button>
             ))}
           </fieldset>
+          <SheetPalette tiles={tiles} choose={pattern} />
           <div className="artwork-tile-name" title={inspected?.id}>
-            {inspected?.name}
+            {[inspected?.name, inspected?.packName].filter(Boolean).join(" · ")}
           </div>
         </>
       ) : (
         <p>{loading ? "Loading tiles…" : "Import tiles to start painting."}</p>
       )}
     </section>
+  );
+}
+
+function filterAssets(assets: ArtworkAsset[], query: string) {
+  const term = query.trim().toLocaleLowerCase();
+  return assets.filter((asset) =>
+    [asset.name, asset.packName, asset.id].some((value) =>
+      value?.toLocaleLowerCase().includes(term),
+    ),
   );
 }
 
@@ -428,6 +468,8 @@ export function ProjectSprites({
   choose: (id: string) => void;
   openImport: () => void;
 }) {
+  const [query, setQuery] = useState("");
+  const filtered = filterAssets(sprites, query);
   return (
     <section className="scene-inspector-section project-sprites" aria-label="Project sprites">
       <div className="artwork-section-heading">
@@ -443,22 +485,35 @@ export function ProjectSprites({
           <Upload size={14} aria-hidden="true" /> Import
         </button>
       </div>
+      {!!sprites.length && (
+        <input
+          type="search"
+          aria-label="Search sprites by name or pack"
+          placeholder="Find sprite or pack"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      )}
+      {!!sprites.length && !filtered.length && <small>No matching sprites.</small>}
       {sprites.length ? (
         <fieldset className="project-sprite-list" aria-label="Sprite palette">
-          {sprites.map(({ id, name }) => (
+          {filtered.map(({ id, name, packName }) => (
             <button
               key={id}
               type="button"
               data-sprite-id={id}
               aria-pressed={id === selected}
-              title={name}
+              title={[name, packName].filter(Boolean).join(" · ")}
               disabled={disabled}
               onClick={() => choose(id)}
             >
               <span className="project-sprite-thumbnail">
                 <img src={artworkImage("sprite", id)} alt="" loading="lazy" />
               </span>
-              <span className="project-sprite-name">{name}</span>
+              <span className="project-sprite-name">
+                {name}
+                {packName && packName !== name && <small>{packName}</small>}
+              </span>
               {id === selected && <Check size={14} aria-hidden="true" />}
             </button>
           ))}
