@@ -103,13 +103,9 @@ try {
   );
   console.log("Packaged launcher opened and closed", digest);
 
-  const desktop = start(
-    join(process.env.RUNNER_TEMP, "cartquilt-webview-test.exe"),
-    ["-test.run=^TestWebView2Window$"],
-    {
-      CARTQUILT_WEBVIEW_TEST_PROFILE: join(cwd, "test-profile"),
-    },
-  );
+  const desktop = start(join(process.env.RUNNER_TEMP, "cartquilt-webview-test.exe"), [], {
+    CARTQUILT_WEBVIEW_TEST_PROFILE: join(cwd, "test-profile"),
+  });
   desktop.stderr.pipe(process.stderr);
   const endpoint = "http://127.0.0.1:9222";
   while (!(await fetch(endpoint + "/json/version").catch(() => null))?.ok) {
