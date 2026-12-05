@@ -11,6 +11,17 @@ export function isMacControlClick(event: { button: number; ctrlKey: boolean }) {
   return event.button === 0 && event.ctrlKey && /Mac|iPhone|iPad/.test(navigator.platform);
 }
 
+export function ContextMenuGroup({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <fieldset aria-label={label} className="context-menu-group">
+      <div aria-hidden="true" className="context-menu-group-label">
+        {label}
+      </div>
+      {children}
+    </fieldset>
+  );
+}
+
 export function ContextMenuItem({
   children,
   choose,
@@ -43,11 +54,16 @@ export function ContextMenu({
   useLayoutEffect(() => {
     const element = menu.current;
     if (!element) return;
+    const firstAction = element.querySelector<HTMLButtonElement>("button:enabled");
+    if (!firstAction) {
+      dismiss();
+      return;
+    }
     element.showPopover();
     const { width, height } = element.getBoundingClientRect();
     element.style.left = `${Math.max(0, Math.min(target.point.x, innerWidth - width))}px`;
     element.style.top = `${Math.max(0, Math.min(target.point.y, innerHeight - height))}px`;
-    element.querySelector<HTMLButtonElement>("button:enabled")?.focus({ preventScroll: true });
+    firstAction.focus({ preventScroll: true });
     // WebKit releases the secondary button after contextmenu. Dismiss on the
     // next outside press so releasing the opening click keeps the menu open.
     const outside = (event: Event) => {

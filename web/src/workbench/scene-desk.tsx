@@ -63,6 +63,7 @@ import {
   selectionParts,
   areasOverlap,
   containsTile,
+  tileArea,
   type TileArea,
   type TileSelection,
 } from "../grid-geometry.js";
@@ -84,6 +85,7 @@ import { terrainColors, type Stroke } from "./blockout-renderer.js";
 import { GbcViewportControl } from "./gbc-viewport-control.js";
 import { SceneHeaderNavigation } from "./scene-header-navigation.js";
 import { ScenePlaytest } from "./scene-playtest.js";
+import { SceneTileMenu } from "./scene-tile-menu.js";
 import { SceneViewport, type StrokeState } from "./scene-viewport.js";
 import { TooltipButton } from "./tooltip-button.js";
 import { useTouchButtonAction } from "./touch-button-action.js";
@@ -235,7 +237,7 @@ export function SceneDesk({
   const [markerDraft, setMarkerDraft] = useState<MarkerDraft>();
   const [pickingMarker, setPickingMarker] = useState(false);
   const addMarkerButton = useRef<HTMLButtonElement>(null);
-  const markerTrigger = useRef<HTMLButtonElement | null>(null);
+  const markerTrigger = useRef<HTMLElement | null>(null);
   function openMarker(id: string, trigger: HTMLButtonElement) {
     const element = doc.scene.blockout.elements.find((item) => item.id === id);
     if (!element) return;
@@ -487,14 +489,12 @@ export function SceneDesk({
     }
   }
   function selectionCommand(command: string) {
-    if (
-      inFlight.current ||
-      activeStroke.current ||
-      !targetId ||
-      target === "sprites" ||
-      selectionDisabledReason(command)
-    )
-      return;
+    if (selectionDisabledReason(command)) return;
+    applyAreaCommand(command, selectedArea);
+  }
+
+  function applyAreaCommand(command: string, area: TileSelection | undefined) {
+    if (!targetId || target === "sprites" || inFlight.current || activeStroke.current) return;
     setError("");
     setToolFeedback(command === "copy" ? "Selection copied." : "");
     if (command === "paste") {
@@ -502,9 +502,9 @@ export function SceneDesk({
       setHand(false);
       return;
     }
-    if (!selectedArea) return;
+    if (!area) return;
     if (["copy", "cut", "duplicate"].includes(command)) {
-      workspace.clipboard = copyArea(doc.scene, targetId, selectedArea);
+      workspace.clipboard = copyArea(doc.scene, targetId, area);
       if (command === "duplicate") setPasting(true);
     }
     if (command === "cut" || command === "clear") {
@@ -513,11 +513,88 @@ export function SceneDesk({
           target === "blockout"
             ? { target, terrain: "erase" }
             : { target, layerId: targetId, tile: undefined },
-        cells: areaCells(selectedArea, doc.scene.width),
+        cells: areaCells(area, doc.scene.width),
       });
     }
     changed();
   }
+  function placePattern(layerId: string, pattern: ScenePattern, point: Point, overwrite: boolean) {
+    if (inFlight.current) return;
+    try {
+      doc.placePattern(layerId, pattern, point, overwrite);
+      setPasting(false);
+      setError("");
+      changed();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+  function tileMenu(point: Point, choose: (action: () => void) => void, trigger: HTMLElement) {
+    const area = tileArea(point);
+    const cell = point.y * doc.scene.width + point.x;
+    const painted = !!paintRegions?.some((region) => containsTile(region, point.x, point.y));
+    const clipboard = workspace.clipboard;
+    let canPaste = false;
+    if (targetId && clipboard && !selectionDisabledReason("paste")) {
+      try {
+        doc.previewPattern(targetId, clipboard, point, false);
+        canPaste = true;
+      } catch {
+        // A paste requires the full pattern to fit in free cells.
+      }
+    }
+    const current = doc.scene.blockout.collisionOverrides?.find((region) =>
+      containsTile(region, point.x, point.y),
+    );
+    return (
+      <SceneTileMenu
+        point={point}
+        blockout={target === "blockout"}
+        painted={painted && !editingReason}
+        canPaste={canPaste}
+        edit={(command) =>
+          choose(() => {
+            if (!targetId || editingReason || inFlight.current || activeStroke.current) return;
+            if (command === "paste") {
+              if (clipboard) placePattern(targetId, clipboard, point, false);
+            } else if (command === "move") {
+              chooseEditingTool(target === "blockout" ? "select" : "move");
+              workspace.tileAreaSelections.set(sceneId, { layerId: targetId, area });
+              rememberCell(cell);
+              setToolFeedback("Drag the tile or use Shift + arrow keys to move it.");
+              changed();
+            } else applyAreaCommand(command, area);
+          })
+        }
+        sample={
+          canvasToolDisabledReason("sample") ? undefined : () => choose(() => sampleTile(point))
+        }
+        collision={
+          target === "blockout" && canEditOverrides
+            ? {
+                current: current?.kind,
+                disabled: saving,
+                apply: (override) =>
+                  choose(() => {
+                    if (commit({ cells: new Set([cell]), brush: { target: "blockout", override } }))
+                      setReference("collision", true);
+                  }),
+              }
+            : undefined
+        }
+        addMarker={
+          saving
+            ? undefined
+            : () =>
+                choose(() => {
+                  markerTrigger.current = trigger;
+                  chooseMarkerArea(area);
+                })
+        }
+      />
+    );
+  }
+
   function dismissEntrancePicker(event: FocusEvent<HTMLButtonElement>) {
     const next = event.relatedTarget;
     if (next && next !== entranceButton.current && !entrancePicker.current?.contains(next))
@@ -1491,15 +1568,7 @@ export function SceneDesk({
                   pattern: activePattern,
                   preview: (point) => doc.previewPattern(targetId, activePattern, point, !pasting),
                   commit: (point) => {
-                    if (inFlight.current) return;
-                    try {
-                      doc.placePattern(targetId, activePattern, point, !pasting);
-                      setPasting(false);
-                      setError("");
-                      changed();
-                    } catch (err) {
-                      setError((err as Error).message);
-                    }
+                    placePattern(targetId, activePattern, point, !pasting);
                   },
                 }
               : undefined
@@ -1514,9 +1583,7 @@ export function SceneDesk({
           onStrokeStateChange={strokeStateChanged}
           placeSprite={target === "sprites" ? selectSpritePosition : undefined}
           sampleTile={sampling ? sampleTile : undefined}
-          sampleAt={
-            target !== "sprites" && !canvasToolDisabledReason("sample") ? sampleTile : undefined
-          }
+          tileMenu={tileMenu}
           toggleGrid={() => setGrid(!grid)}
           tileMove={
             moving

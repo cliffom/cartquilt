@@ -1,5 +1,5 @@
 import { areaCells, contiguousCells, terrainTarget, type ScenePattern } from "../scene-area.js";
-import { Eye, Grid2X2, Maximize, Pipette, Stamp } from "lucide-react";
+import { Grid2X2, Maximize, Stamp } from "lucide-react";
 import {
   ContextMenu,
   ContextMenuItem,
@@ -83,7 +83,7 @@ export function SceneViewport({
   onStrokeStateChange,
   placeSprite,
   sampleTile,
-  sampleAt,
+  tileMenu,
   toggleGrid,
   tileMove,
   shape,
@@ -119,7 +119,7 @@ export function SceneViewport({
   onStrokeStateChange: (state: StrokeState) => void;
   placeSprite?: (point: Point) => void;
   sampleTile?: (point: Point) => void;
-  sampleAt?: (point: Point) => void;
+  tileMenu: (point: Point, choose: (action: () => void) => void, trigger: HTMLElement) => ReactNode;
   toggleGrid: () => void;
   grid: boolean;
   hand: boolean;
@@ -327,7 +327,7 @@ export function SceneViewport({
     (total, part) => total + part.width * part.height,
     0,
   );
-  const hoverCell = keyboardTarget ? rememberedCell : pointerCell;
+  const hoverCell = canvasMenu?.cell ?? (keyboardTarget ? rememberedCell : pointerCell);
   let stampError = "";
   if (stamp && hoverCell !== undefined) {
     area = {
@@ -578,11 +578,13 @@ export function SceneViewport({
     showKeyboardCell(y * scene.width + x);
   }
   const keyboardOrigin = rememberedCell ?? (placeSprite ? pointerCell : undefined) ?? 0;
-  const cursorCell = keyboardTarget ? rememberedCell : pointerCell;
+  const cursorCell = hoverCell;
   const selectedPoint = rememberedCell === undefined ? undefined : point(rememberedCell);
   const menuCell = canvasMenu?.cell;
   const menuPoint = menuCell === undefined ? undefined : point(menuCell);
-  const infoCell = tileMove?.mode === "marquee" ? rememberedCell : (cursorCell ?? rememberedCell);
+  const infoCell =
+    canvasMenu?.cell ??
+    (tileMove?.mode === "marquee" ? rememberedCell : (cursorCell ?? rememberedCell));
   const inspected = infoCell === undefined ? undefined : point(infoCell);
   const cursorPoint = cursorCell === undefined ? undefined : point(cursorCell);
   const overSelection =
@@ -1126,29 +1128,9 @@ export function SceneViewport({
           target={canvasMenu}
           close={() => setCanvasMenu(undefined)}
         >
-          {menuCell !== undefined && menuPoint && (
-            <ContextMenuItem
-              choose={() =>
-                chooseMenuAction(() => {
-                  setPointerCell(undefined);
-                  rememberCell(menuCell);
-                  cellInfoHost?.focus();
-                })
-              }
-            >
-              <Eye size={14} aria-hidden="true" />
-              Inspect cell ({menuPoint.x}, {menuPoint.y})
-            </ContextMenuItem>
-          )}
-          {menuPoint && target !== "sprites" && (
-            <ContextMenuItem
-              disabled={!sampleAt}
-              choose={() => chooseMenuAction(() => sampleAt?.(menuPoint))}
-            >
-              <Pipette size={14} aria-hidden="true" />
-              {target === "blockout" ? "Sample terrain" : "Sample artwork tile"}
-            </ContextMenuItem>
-          )}
+          {menuPoint &&
+            target !== "sprites" &&
+            tileMenu(menuPoint, chooseMenuAction, canvasMenu.trigger)}
           {menuPoint && target === "sprites" && (
             <ContextMenuItem
               disabled={disabled || !selectedSprite || !fitsScene(selectedSprite, menuPoint, scene)}
@@ -1158,14 +1140,18 @@ export function SceneViewport({
               Stage sprite here
             </ContextMenuItem>
           )}
-          <ContextMenuItem choose={() => chooseMenuAction(toggleGrid)}>
-            <Grid2X2 size={14} aria-hidden="true" />
-            {grid ? "Hide tile grid" : "Show tile grid"}
-          </ContextMenuItem>
-          <ContextMenuItem choose={() => chooseMenuAction(() => changeZoom(0))}>
-            <Maximize size={14} aria-hidden="true" />
-            Fit scene
-          </ContextMenuItem>
+          {(!menuPoint || target === "sprites") && (
+            <>
+              <ContextMenuItem choose={() => chooseMenuAction(toggleGrid)}>
+                <Grid2X2 size={14} aria-hidden="true" />
+                {grid ? "Hide tile grid" : "Show tile grid"}
+              </ContextMenuItem>
+              <ContextMenuItem choose={() => chooseMenuAction(() => changeZoom(0))}>
+                <Maximize size={14} aria-hidden="true" />
+                Fit scene
+              </ContextMenuItem>
+            </>
+          )}
         </ContextMenu>
       )}
       <div className="scene-viewbar" ref={setViewbar}>

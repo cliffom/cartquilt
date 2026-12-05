@@ -4,7 +4,7 @@ import { collisionOverrideKinds } from "../blockout-model.js";
 import type { CollisionOverrideBrush } from "../blockout-paint.js";
 
 export const overrideLabels = { ...collisionOverrideKinds, clear: "Clear override" };
-const brushes = ["open", "blocked", "clear"] as const;
+export const overrideBrushes = ["open", "blocked", "clear"] as const;
 
 export function CollisionOverridePicker({
   value,
@@ -34,7 +34,7 @@ export function CollisionOverridePicker({
   function navigate(event: KeyboardEvent, current?: CollisionOverrideBrush) {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     const key = event.key;
-    const index = current ? brushes.indexOf(current) : -1;
+    const index = current ? overrideBrushes.indexOf(current) : -1;
     let next: CollisionOverrideBrush | undefined;
     if (key === "Tab" || key === "Escape") {
       if (!open) return;
@@ -50,17 +50,20 @@ export function CollisionOverridePicker({
         menu.current?.showPopover();
         return;
       }
-      next = brushes[(index + (key === "ArrowDown" ? 1 : -1) + brushes.length) % brushes.length];
-    } else if (key === "Home") next = brushes[0];
-    else if (key === "End") next = brushes[brushes.length - 1];
+      next =
+        overrideBrushes[
+          (index + (key === "ArrowDown" ? 1 : -1) + overrideBrushes.length) % overrideBrushes.length
+        ];
+    } else if (key === "Home") next = overrideBrushes[0];
+    else if (key === "End") next = overrideBrushes[overrideBrushes.length - 1];
     else if (key.length === 1 && key !== " ") {
       const letter = key.toLowerCase();
       const prefix = event.timeStamp - typed.current.time < 700 ? typed.current.prefix : "";
       const search = prefix === letter ? letter : prefix + letter;
       typed.current = { prefix: search, time: event.timeStamp };
       const start = search.length === 1 ? index + 1 : Math.max(index, 0);
-      for (let i = 0; i < brushes.length; i++) {
-        const brush = brushes[(start + i) % brushes.length];
+      for (let i = 0; i < overrideBrushes.length; i++) {
+        const brush = overrideBrushes[(start + i) % overrideBrushes.length];
         if (overrideLabels[brush].toLowerCase().startsWith(search)) {
           next = brush;
           break;
@@ -105,10 +108,10 @@ export function CollisionOverridePicker({
           const visible = event.currentTarget.matches(":popover-open");
           setOpen(visible);
           typed.current = { prefix: "", time: 0 };
-          if (visible) focusItem(value ?? brushes[0]);
+          if (visible) focusItem(value ?? overrideBrushes[0]);
         }}
       >
-        {brushes.map((brush) => (
+        {overrideBrushes.map((brush) => (
           <button
             key={brush}
             type="button"

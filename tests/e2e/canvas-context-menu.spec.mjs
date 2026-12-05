@@ -1,5 +1,5 @@
 import { expect, openWorld, test } from "./fixtures.mjs";
-import { tilePoint } from "./helpers/canvas.mjs";
+import { placeMarkerArea, tilePoint } from "./helpers/canvas.mjs";
 import { snapshot } from "./helpers/project.mjs";
 import { projectSprite } from "./helpers/sprites.mjs";
 
@@ -71,10 +71,10 @@ test("empty map context menu places a scene at the requested world coordinates",
   await expect(map).toBeFocused();
 });
 
-test("scene canvas context menus inspect, sample and stage without a paint stroke", async ({
+test("scene canvas context menus sample and stage without a paint stroke", async ({
   page,
   workspace,
-}, testInfo) => {
+}) => {
   await openWorld(page, workspace);
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
   const before = await snapshot(page);
@@ -86,23 +86,15 @@ test("scene canvas context menus inspect, sample and stage without a paint strok
   }
   await rightClickCell();
   await expect(item("Sample terrain")).toBeEnabled();
-  await page.screenshot({ path: testInfo.outputPath("scene-context-menu.png") });
-  await item("Inspect cell (3, 4)").click();
-  await expect(page.getByRole("region", { name: "Cell info" })).toBeFocused();
+  await expect(menu.getByRole("group", { name: "Tile (3, 4)" })).toBeVisible();
+  await page.keyboard.press("Escape");
   await page.getByLabel("Blockout canvas", { exact: true }).press("Shift+F10");
-  await expect(item("Inspect cell (3, 4)")).toBeFocused();
   await item("Sample terrain").press("Enter");
   await expect(page.getByLabel("Blockout canvas", { exact: true })).toBeFocused();
   await page.getByRole("button", { name: "Artwork", exact: true }).click();
   await rightClickCell();
-  await expect(item("Sample artwork tile")).toBeVisible();
-  const toggle = item(/tile grid/);
-  const first = await toggle.textContent();
-  await toggle.click();
-  await rightClickCell();
-  await expect(toggle).not.toHaveText(first);
-  await page.keyboard.press("Escape");
-  await expect(page.getByLabel("Artwork canvas", { exact: true })).toBeFocused();
+  // The starter scene has no artwork layer and therefore no tile commands.
+  await expect(menu).toHaveCount(0);
   await page.getByRole("button", { name: "Sprites", exact: true }).click();
   await projectSprite(page, "starter:courier").click();
   await rightClickCell();
@@ -111,4 +103,122 @@ test("scene canvas context menus inspect, sample and stage without a paint strok
     page.getByRole("img", { name: "Sprite preview at (24, 32) px", exact: true }),
   ).toBeVisible();
   expect((await snapshot(page)).revision).toBe(before.revision);
+});
+
+for (const mode of ["Blockout", "Artwork"]) {
+  test(`${mode} tile commands edit the clicked cell and use scene undo`, async ({
+    page,
+    workspace,
+  }, testInfo) => {
+    await openWorld(page, workspace, ({ scenes: [scene] }) => {
+      const region = { x: 3, y: 4, width: 2, height: 1 };
+      scene.blockout = { profile: "top-down", terrain: [{ ...region, kind: "water" }] };
+      scene.tileLayers = [{ id: "floor", name: "Floor", tiles: [{ ...region, tile: "rug" }] }];
+    });
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    await button("Open scene").click();
+    await button(mode).click();
+    const canvas = page.getByLabel(mode + " canvas", { exact: true });
+    const menu = page.getByRole("menu", { name: "Scene canvas actions" });
+    const item = (name) => menu.getByRole("menuitem", { name, exact: true });
+    async function open(x, y) {
+      const p = await tilePoint(page, x, y);
+      await page.mouse.click(p.x, p.y, { button: "right" });
+      await expect(menu.getByRole("group", { name: `Tile (${x}, ${y})` })).toBeVisible();
+    }
+    await open(3, 4);
+    await expect(item("Paste here")).toBeDisabled();
+    if (mode === "Artwork") {
+      await expect(item("Sample artwork tile")).toBeEnabled();
+      await expect(menu.getByRole("group", { name: "Collision override" })).toHaveCount(0);
+    }
+    if (mode === "Blockout")
+      await page.screenshot({ path: testInfo.outputPath("scene-context-menu.png") });
+    await item("Copy").click();
+    await open(5, 4);
+    await expect(item("Erase")).toBeDisabled();
+    await item("Paste here").click();
+    await open(3, 4);
+    await item("Cut").click();
+    await open(3, 4);
+    await expect(item("Copy")).toBeDisabled();
+    await item("Paste here").click();
+    await open(4, 4);
+    await item("Erase").click();
+    await button("Undo").click();
+    await open(4, 4);
+    await item("Move").click();
+    await expect(canvas).toBeFocused();
+    await canvas.press("Shift+ArrowDown");
+    await open(4, 4);
+    await expect(item("Move")).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await open(4, 5);
+    await expect(item("Move")).toBeEnabled();
+    await page.keyboard.press("Escape");
+    await button(mode === "Blockout" ? "Save blockout" : "Save artwork").click();
+    await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+    const scene = (await snapshot(page)).project.scenes[0];
+    const regions = mode === "Blockout" ? scene.blockout.terrain : scene.tileLayers[0].tiles;
+    const cells = regions.flatMap((r) =>
+      Array.from({ length: r.width * r.height }, (_, i) =>
+        [r.x + (i % r.width), r.y + Math.floor(i / r.width)].join(","),
+      ),
+    );
+    expect(cells.sort()).toEqual(["3,4", "4,5", "5,4"]);
+  });
+}
+
+test("blockout tile collision and marker actions use the chosen coordinates", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 480 });
+  await openWorld(page, workspace);
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  const menu = page.getByRole("menu", { name: "Scene canvas actions" });
+  const item = (name) => menu.getByRole("menuitem", { name, exact: true });
+  const p = await tilePoint(page, 2, 3);
+  const open = () => page.mouse.click(p.x, p.y, { button: "right" });
+  await open();
+  await item("Force blocked").click();
+  await open();
+  await expect(item("Force blocked")).toBeDisabled();
+  await item("Clear override").click();
+  await open();
+  await expect(item("Clear override")).toBeDisabled();
+  await item("Force open").click();
+  await open();
+  await item("Add marker or guide…").click();
+  const dialog = page.getByRole("dialog", { name: "Add marker or guide" });
+  await expect(dialog).toContainText("Tile (2, 3)");
+  await dialog.getByLabel("Marker or guide type").selectOption("section");
+  await dialog.getByLabel("Label", { exact: true }).fill("Footbridge");
+  await dialog.getByRole("button", { name: "Redraw guide on grid" }).click();
+  await placeMarkerArea(page, 2, 3, 4, 4);
+  await expect(dialog).toContainText("3 × 2 tiles at (2, 3)");
+  await dialog.getByRole("button", { name: "Add to blockout" }).click();
+  await expect(page.getByLabel("Blockout canvas", { exact: true })).toBeFocused();
+  const save = page.getByRole("button", { name: "Save blockout" });
+  await save.click();
+  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+  const { collisionOverrides, elements } = (await snapshot(page)).project.scenes[0].blockout;
+  expect(collisionOverrides).toContainEqual({ x: 2, y: 3, width: 1, height: 1, kind: "open" });
+  expect(elements).toContainEqual(
+    expect.objectContaining({
+      kind: "section",
+      label: "Footbridge",
+      x: 2,
+      y: 3,
+      width: 3,
+      height: 2,
+    }),
+  );
+  const canvas = page.getByLabel("Blockout canvas", { exact: true });
+  await canvas.press("Shift+F10");
+  await expect(menu).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("End");
+  await expect(item("Add marker or guide…")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(canvas).toBeFocused();
 });

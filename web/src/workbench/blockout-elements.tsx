@@ -275,7 +275,7 @@ export function ElementDialog({
         <p>
           {point ? "Tile" : `${area.width} × ${area.height} tiles at`} ({area.x}, {area.y})
         </p>
-        {id && (
+        {(id || !point) && (
           <button type="button" onClick={pick}>
             {point ? "Move marker on grid" : "Redraw guide on grid"}
           </button>
