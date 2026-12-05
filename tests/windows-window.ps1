@@ -10,6 +10,11 @@ Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
 public static class WindowMessages {
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindow(string cls, string title);
+    [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+    [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr hwnd, int id);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string name);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr hwnd, uint msg, IntPtr param, string text);
     [DllImport("user32.dll")] public static extern IntPtr GetMenu(IntPtr hwnd);
     [DllImport("user32.dll")] public static extern int GetMenuItemCount(IntPtr menu);
     [DllImport("user32.dll")] public static extern IntPtr GetSubMenu(IntPtr menu, int position);
@@ -68,24 +73,30 @@ if ($CloseLauncher) {
     }
     throw 'Packaged application did not render the project launcher.'
 }
-if ($SelectFolder) {
+if ($SelectFolder -or $Button -eq 'Cancel') {
     $title = 'Create or select an empty folder for your new project'
-    $editor = [System.Windows.Automation.PropertyCondition]::new($automation::ControlTypeProperty, [System.Windows.Automation.ControlType]::Edit)
     $timer = [Diagnostics.Stopwatch]::StartNew()
     while ($timer.Elapsed.TotalSeconds -lt 12) {
-        foreach ($window in $automation::RootElement.FindAll($scope::Children, $processCondition)) {
-            if ($window.Current.Name -ne $title) { continue }
-            foreach ($field in $window.FindAll($scope::Descendants, $editor)) {
-                if ($field.Current.Name -notmatch '^Folder:?' ) { continue }
-                $field.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($SelectFolder)
-                $ok = [System.Windows.Automation.PropertyCondition]::new($automation::AutomationIdProperty, '1')
-                $window.FindFirst($scope::Descendants, $ok).GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-                return
-            }
+        $dialog = [WindowMessages]::FindWindow('#32770', $title)
+        [uint32]$owner = 0
+        [void][WindowMessages]::GetWindowThreadProcessId($dialog, [ref]$owner)
+        if ($owner -ne $ProcessId) { Start-Sleep -Milliseconds 100; continue }
+        if ($Button -eq 'Cancel') {
+            if (![WindowMessages]::PostMessage($dialog, 0x10, [IntPtr]0, [IntPtr]0)) { throw 'Folder dialog close failed' }
+            return
         }
-        Start-Sleep -Milliseconds 100
+        # The common item dialog hosts its filename edit in cmb13 (0x47c).
+        $combo = [WindowMessages]::GetDlgItem($dialog, 0x47c)
+        $edit = [WindowMessages]::FindWindowEx($combo, [IntPtr]0, 'Edit', $null)
+        if ($combo -eq [IntPtr]0 -or $edit -eq [IntPtr]0) {
+            $edit = [WindowMessages]::GetDlgItem($dialog, 0x480)
+        }
+        if ($edit -eq [IntPtr]0) { throw 'Folder dialog path field unavailable' }
+        if ([WindowMessages]::SendMessage($edit, 0xC, [IntPtr]0, $SelectFolder) -eq [IntPtr]0) { throw 'Cannot set folder path' }
+        if (![WindowMessages]::PostMessage($dialog, 0x111, [IntPtr]1, [IntPtr]0)) { throw 'Folder selection failed' }
+        return
     }
-    throw 'New Project did not show a folder selection dialog.'
+    throw 'New Project did not show its native folder picker.'
 }
 $nameCondition = [System.Windows.Automation.PropertyCondition]::new($automation::NameProperty, $Button)
 $timer = [Diagnostics.Stopwatch]::StartNew()
