@@ -204,7 +204,7 @@ try {
   await page.goto(new URL(open.url, page.url()).href);
   await checkWorldControlLabels(page);
   const sceneRow = page.locator(".world-sidebar .world-list-item").first();
-  const sceneName = await sceneRow.innerText();
+  const sceneName = await sceneRow.textContent();
   await sceneRow.click({ button: "right" });
   assert.equal(
     await sceneRow.evaluate((row) =>
