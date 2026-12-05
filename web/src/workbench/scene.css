@@ -104,13 +104,6 @@
   overflow: auto;
 }
 .scene-play-entrances button { white-space: normal; overflow-wrap: anywhere; text-align: start; }
-.scene-command-bar .world-primary {
-  border-color: #b6d293;
-  background: var(--editor-leaf);
-  color: #1a2518;
-  font-weight: 650;
-}
-.scene-command-bar .world-primary:not(:disabled):hover { background: #d3ecb5; }
 .scene-save-state {
   flex: none;
   display: inline-flex;
@@ -493,8 +486,6 @@
 .artwork-tiles .scene-palette img { width: 32px; height: 32px; }
 .artwork-tiles p, .artwork-tile-name { color: var(--editor-muted); font-size: 12px; margin: 6px 0 0; }
 .artwork-tile-name { min-height: 1lh; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-:is(.artwork-layers, .artwork-tiles, .project-sprites) .world-primary { background: var(--editor-leaf); border-color: var(--editor-leaf); color: #1a2518; }
-:is(.artwork-layers, .artwork-tiles, .project-sprites) .world-primary:not(:disabled):hover { background: #d3ecb5; }
 
 .project-sprites p { color: var(--editor-muted); font-size: 12px; margin: 6px 0 0; }
 .project-sprite-list { display: grid; gap: 4px; min-inline-size: 0; margin: 0; padding: 0; border: 0; }

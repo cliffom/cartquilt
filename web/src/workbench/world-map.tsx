@@ -1,3 +1,5 @@
+import { Fieldset } from "./ui/fields.js";
+import { Button, ActionButton } from "./ui/controls.js";
 import { matchesView, type WorldView } from "../world-settings.js";
 import { projectPath } from "../editor-route.js";
 import {
@@ -271,12 +273,12 @@ export function WorldMap({
           />
         )}
       </WorldMapToolbar>
-      <fieldset
+      <Fieldset
         ref={map}
         className="real-world-map"
         data-panning={panning || undefined}
         aria-label="World map canvas"
-        // biome-ignore lint/a11y/noNoninteractiveTabindex: The map itself accepts arrow keys for panning and Shift+F10 for background actions.
+        // The map itself accepts arrow keys for panning and Shift+F10 for background actions.
         tabIndex={0}
         aria-haspopup="menu"
         onContextMenu={(e) => {
@@ -448,7 +450,7 @@ export function WorldMap({
           {scenes.map((scene) => {
             const p = positionFor(scene.id);
             return (
-              <button
+              <Button
                 type="button"
                 className="map-card"
                 {...sceneMenuTrigger(scene.id, showSceneMenu)}
@@ -476,7 +478,7 @@ export function WorldMap({
                 <small>
                   {scene.width} × {scene.height} tiles
                 </small>
-              </button>
+              </Button>
             );
           })}
         </div>
@@ -484,15 +486,17 @@ export function WorldMap({
           <p className="world-move-hint">No scenes match these filters.</p>
         )}
         {w.snapshot.project.scenes.length === 0 && (
-          <button
+          <ActionButton
+            variant="plain"
+            icon={<Plus size={15} aria-hidden="true" />}
             type="button"
             className="world-first-scene"
             onClick={(event) => createScene(event.currentTarget)}
           >
-            <Plus size={15} aria-hidden="true" /> Create first scene
-          </button>
+            Create first scene
+          </ActionButton>
         )}
-      </fieldset>
+      </Fieldset>
       {backgroundMenu && w.desk === "world" && (
         <ContextMenu
           target={backgroundMenu}

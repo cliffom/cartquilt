@@ -395,3 +395,7 @@ Artwork saves include layer locks. A locked, visible layer remains available to 
 ### Desktop scene-list menus
 
 **Accepted · Interaction · 2026-12-05.** A secondary click on a desktop scene-list row opens a Wails context menu. Its typed event identifies the menu invocation, so React runs the same command on the captured scene as the browser. Keyboard invocation uses the shared menu anchored to the focused row. Wails 3.1 positions Windows context menus at the mouse cursor, which may be far from keyboard focus.
+
+### Shared workbench controls
+
+**Accepted · Interaction · 2026-12-05.** The browser and both desktop hosts use one React control library. Headless UI supplies unstyled button and form primitives. Cartquilt supplies the shared appearance, native dialog and disclosure surfaces, and editor-specific compositions. A Biome rule rejects direct control markup in feature components. Painted-label tests measure both the icon and text together for centered actions.

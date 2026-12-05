@@ -1,13 +1,32 @@
+import { DataInteractive, Fieldset } from "@headlessui/react";
 import type { ComponentPropsWithRef, ReactNode } from "react";
 import "./controls.css";
 
+export { Fieldset };
+
+// Keep author-supplied accessible names, descriptions and validation on the native
+// control. DataInteractive supplies Headless UI's focus, hover and press states.
+export function Input(props: ComponentPropsWithRef<"input">) {
+  return <DataInteractive as="input" data-1p-ignore="" {...props} />;
+}
+export function Select(props: ComponentPropsWithRef<"select">) {
+  return <DataInteractive as="select" data-1p-ignore="" {...props} />;
+}
+export function Textarea(props: ComponentPropsWithRef<"textarea">) {
+  return <DataInteractive as="textarea" data-1p-ignore="" {...props} />;
+}
+
+export function FieldLabel(props: ComponentPropsWithRef<"label">) {
+  // biome-ignore lint/a11y/noLabelWithoutControl: Callers nest a control or supply htmlFor.
+  return <label {...props} />;
+}
+
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
-    // biome-ignore lint/a11y/noLabelWithoutControl: Each caller supplies its native form control as the label child.
-    <label className="ui-field">
+    <FieldLabel className="ui-field">
       {label}
       {children}
-    </label>
+    </FieldLabel>
   );
 }
 
@@ -16,10 +35,10 @@ export function CheckField({
   ...props
 }: Omit<ComponentPropsWithRef<"input">, "type" | "children"> & { label: string }) {
   return (
-    <label className="ui-check">
-      <input type="checkbox" data-1p-ignore="" {...props} />
+    <FieldLabel className="ui-check">
+      <Input type="checkbox" data-1p-ignore="" {...props} />
       {label}
-    </label>
+    </FieldLabel>
   );
 }
 
@@ -44,7 +63,7 @@ export function NumberField({
 }) {
   return (
     <Field label={label}>
-      <input
+      <Input
         data-1p-ignore=""
         type="number"
         required
@@ -77,7 +96,7 @@ export function Choice({
 }) {
   return (
     <Field label={label}>
-      <select
+      <Select
         {...props}
         data-1p-ignore=""
         value={value ?? ""}
@@ -89,7 +108,7 @@ export function Choice({
             {n.name}
           </option>
         ))}
-      </select>
+      </Select>
     </Field>
   );
 }

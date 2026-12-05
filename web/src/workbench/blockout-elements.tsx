@@ -1,3 +1,5 @@
+import { Fieldset, FieldLabel, Select, Input } from "./ui/fields.js";
+import { Button, ActionButton, DialogSurface } from "./ui/controls.js";
 import { Plus, X } from "lucide-react";
 import {
   useEffect,
@@ -46,7 +48,9 @@ export function BlockoutElements({
   return (
     <section className="scene-inspector-section scene-elements" aria-label="Markers and guides">
       <h3>Markers and guides</h3>
-      <button
+      <ActionButton
+        variant="plain"
+        icon={picking ? <X size={14} aria-hidden="true" /> : <Plus size={14} aria-hidden="true" />}
         ref={addButton}
         className="scene-inspector-add"
         aria-haspopup={selection ? "dialog" : undefined}
@@ -54,14 +58,14 @@ export function BlockoutElements({
         disabled={disabled}
         onClick={add}
       >
-        {picking ? <X size={14} aria-hidden="true" /> : <Plus size={14} aria-hidden="true" />}{" "}
         {picking ? "Cancel placement" : selection ? "Add at selection" : "Add marker or guide"}
-      </button>
+      </ActionButton>
       {scene.blockout.elements.length > 0 && (
         <ul>
           {scene.blockout.elements.map((element) => (
             <li key={element.id}>
-              <button
+              <ActionButton
+                variant="plain"
                 className="world-list-item"
                 type="button"
                 aria-haspopup="dialog"
@@ -69,7 +73,7 @@ export function BlockoutElements({
                 onClick={(event) => edit(element.id, event.currentTarget)}
               >
                 {element.label || elementKinds[element.kind].label} ({element.x}, {element.y})
-              </button>
+              </ActionButton>
             </li>
           ))}
         </ul>
@@ -124,7 +128,7 @@ export function MarkerPlacementGrid({
     };
   }
   return (
-    <button
+    <Button
       ref={grid}
       type="button"
       className="marker-placement-grid"
@@ -204,7 +208,7 @@ export function MarkerPlacementGrid({
           height: `${(area.height * 100) / scene.height}%`,
         }}
       />
-    </button>
+    </Button>
   );
 }
 
@@ -261,7 +265,7 @@ export function ElementDialog({
     close();
   }
   return (
-    <dialog
+    <DialogSurface
       className="modal world-dialog"
       ref={dialog}
       aria-label={title}
@@ -276,14 +280,14 @@ export function ElementDialog({
           {point ? "Tile" : `${area.width} × ${area.height} tiles at`} ({area.x}, {area.y})
         </p>
         {(id || !point) && (
-          <button type="button" onClick={pick}>
+          <ActionButton variant="plain" type="button" onClick={pick}>
             {point ? "Move marker on grid" : "Redraw guide on grid"}
-          </button>
+          </ActionButton>
         )}
-        <fieldset>
-          <label>
+        <Fieldset>
+          <FieldLabel>
             Marker or guide type
-            <select
+            <Select
               data-1p-ignore=""
               value={kind}
               onChange={(event) => {
@@ -296,34 +300,38 @@ export function ElementDialog({
                   {option.label}
                 </option>
               ))}
-            </select>
-          </label>
-          <label>
+            </Select>
+          </FieldLabel>
+          <FieldLabel>
             Label
-            <input
+            <Input
               name="label"
               autoComplete="off"
               data-1p-ignore=""
               value={draft.label}
               onChange={(e) => change({ ...draft, label: e.currentTarget.value })}
             />
-          </label>
-        </fieldset>
+          </FieldLabel>
+        </Fieldset>
         {error && <p role="alert">{error}</p>}
         <div className="world-actions">
           {id && (
-            <button type="button" onClick={() => finish({ op: "remove", id })}>
+            <ActionButton
+              variant="plain"
+              type="button"
+              onClick={() => finish({ op: "remove", id })}
+            >
               Remove
-            </button>
+            </ActionButton>
           )}
-          <button type="button" onClick={cancel}>
+          <ActionButton variant="plain" type="button" onClick={cancel}>
             Cancel
-          </button>
-          <button type="submit" className="world-primary">
+          </ActionButton>
+          <ActionButton variant="primary" type="submit">
             {id ? "Apply changes" : "Add to blockout"}
-          </button>
+          </ActionButton>
         </div>
       </form>
-    </dialog>
+    </DialogSurface>
   );
 }

@@ -203,14 +203,9 @@ try {
   assert.equal(open.status, 200, open.body);
   await page.goto(new URL(open.url, page.url()).href);
   await checkWorldControlLabels(page);
-  const sceneRow = page.locator(".world-sidebar .world-list-item").first();
+  const rows = page.locator(".world-sidebar .world-list-item");
+  const sceneRow = rows.nth(1);
   const sceneName = await sceneRow.textContent();
-  await page.evaluate(async () => {
-    const { Events } = await import("/wails/runtime.js");
-    Events.Once("cartquilt:scene-list-choice", ({ data }) => {
-      window.nativeSceneChoice = data;
-    });
-  });
   await sceneRow.click({ button: "right" });
   assert.equal(
     await sceneRow.evaluate((row) =>
@@ -219,25 +214,12 @@ try {
     "scene-list",
   );
   assert.equal(await page.getByRole("menu", { name: "Scene actions" }).count(), 0);
-  native("-PopupItem", "Rename scene");
-  const rename = page.getByRole("dialog", { name: "Rename scene" });
-  try {
-    await rename.waitFor();
-  } catch (error) {
-    console.error(
-      "Native scene choice",
-      await page.evaluate(() => ({
-        received: window.nativeSceneChoice,
-        invocation: document
-          .querySelector(".world-sidebar [aria-pressed=true]")
-          ?.style.getPropertyValue("--custom-contextmenu-data"),
-        dialogs: [...document.querySelectorAll("dialog[open]")].map((dialog) => dialog.textContent),
-      })),
-    );
-    throw error;
-  }
-  assert.equal(await rename.getByRole("textbox").inputValue(), sceneName);
-  await rename.getByRole("button", { name: "Cancel" }).click();
+  native("-PopupItem", "Open scene");
+  await page
+    .locator(".scene-desk")
+    .getByRole("heading", { name: sceneName, exact: true })
+    .waitFor();
+  await page.getByRole("button", { name: "World map", exact: true }).click();
   await sceneRow.press("Shift+F10");
   const keyboardMenu = page.getByRole("menu", { name: "Scene actions" });
   await keyboardMenu.waitFor();
@@ -245,6 +227,7 @@ try {
   assert.equal(await page.locator(":focus").getAttribute("aria-label"), "Delete scene");
   await page.keyboard.press("Escape");
   assert.ok(await sceneRow.evaluate((row) => document.activeElement === row));
+  await rows.first().click();
   console.log("Verified native scene-list action and keyboard menu focus");
   await page.getByRole("button", { name: "World settings", exact: true }).press("Enter");
   await page.getByLabel("Default scene width (tiles)").fill("31");

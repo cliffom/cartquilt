@@ -1,29 +1,31 @@
 // Compare painted glyphs with their button, including the bundled font’s metrics.
-// Limit the sample to the label so icons, focus rings and borders stay out of it.
+// Sample the full icon-and-label group when the action centers them together.
 import assert from "node:assert/strict";
 
-export async function checkControlLabel(button, { horizontal = false } = {}) {
+export async function checkControlLabel(button, { horizontal = false, includeIcon = false } = {}) {
   const label = button.locator(".ui-control-label");
-  const sample = await label.evaluate(async (node) => {
+  const sample = await label.evaluate(async (node, includeIcon) => {
     const style = getComputedStyle(node);
     const faces = await document.fonts.load(
       style.fontWeight + " " + style.fontSize + " " + style.fontFamily,
       node.textContent,
     );
-    const button = node.closest("button, summary, label").getBoundingClientRect();
+    const control = node.closest("button, summary, label");
+    const button = control.getBoundingClientRect();
     const range = document.createRange();
     range.selectNodeContents(node);
     const text = range.getBoundingClientRect();
+    const icon = includeIcon ? control.querySelector("svg").getBoundingClientRect() : text;
     return {
       name: node.textContent,
       usesInter: faces.some(
         (face) => face.family.replace(/["']/g, "") === "Inter Variable" && face.status === "loaded",
       ),
-      left: Math.ceil(text.left - button.left),
-      right: Math.floor(text.right - button.left),
+      left: Math.floor(Math.min(text.left, icon.left) - button.left),
+      right: Math.ceil(Math.max(text.right, icon.right) - button.left),
       fontSize: Number.parseFloat(getComputedStyle(node).fontSize),
     };
-  });
+  }, includeIcon);
   assert.ok(sample.usesInter, sample.name + " should render with bundled Inter");
   const png = await button.screenshot({ scale: "css" });
   const bounds = await button.evaluate(
@@ -65,12 +67,15 @@ export async function checkControlLabel(button, { horizontal = false } = {}) {
   assert.ok(bottom >= top, message);
   // Allow for descenders and rounding at nonintegral display scales.
   assert.ok(Math.abs(top - (height - bottom - 1)) <= 4, message);
-  if (horizontal) assert.ok(Math.abs(first - (width - last - 1)) <= 4, message);
+  if (horizontal) assert.ok(Math.abs(first - (width - last - 1)) <= (includeIcon ? 2 : 4), message);
 }
 
 export async function checkWorldControlLabels(page) {
   const sidebar = page.locator(".world-sidebar");
-  await checkControlLabel(sidebar.getByRole("button", { name: "New scene", exact: true }));
+  await checkControlLabel(sidebar.getByRole("button", { name: "New scene", exact: true }), {
+    horizontal: true,
+    includeIcon: true,
+  });
   await checkControlLabel(sidebar.locator(".world-list-item").first());
   for (const name of ["World overview", "Scene details"]) {
     const segment = page

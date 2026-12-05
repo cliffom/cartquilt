@@ -1,3 +1,5 @@
+import { FieldLabel, Select } from "./ui/fields.js";
+import { DisclosureSurface, Button } from "./ui/controls.js";
 import { useState, useRef } from "react";
 import { artworkImage, type ArtworkAsset } from "../artwork-model.js";
 import { containsTile, tileArea } from "../grid-geometry.js";
@@ -42,11 +44,10 @@ export function SheetPalette({
   }
   if (!packs.size) return null;
   return (
-    <details className="sheet-palette">
-      <summary>Sheet pattern</summary>
-      <label>
+    <DisclosureSurface summary={<>Sheet pattern</>} className="sheet-palette">
+      <FieldLabel>
         Source sheet{" "}
-        <select
+        <Select
           value={sheet}
           onChange={(e) => {
             setSheet(e.target.value);
@@ -60,8 +61,8 @@ export function SheetPalette({
               {name}
             </option>
           ))}
-        </select>
-      </label>
+        </Select>
+      </FieldLabel>
       {sheet && (
         <>
           <small>Drag across tiles or activate two corners with Enter. Escape cancels.</small>
@@ -87,7 +88,7 @@ export function SheetPalette({
               {source.map(
                 ({ id, name, sourceCell: p }) =>
                   p && (
-                    <button
+                    <Button
                       type="button"
                       key={id}
                       data-sheet-x={p.x}
@@ -120,7 +121,7 @@ export function SheetPalette({
                       }}
                     >
                       <img alt="" src={artworkImage("tile", id)} loading="lazy" />
-                    </button>
+                    </Button>
                   ),
               )}
             </div>
@@ -132,6 +133,6 @@ export function SheetPalette({
           {bounds.width} × {bounds.height}
         </output>
       )}
-    </details>
+    </DisclosureSurface>
   );
 }

@@ -2,7 +2,7 @@
 
 Use these guidelines when adding or changing a workbench control. The [UX specification](design/UX.md) describes what authors can do in each desk. The [shared components](../web/src/workbench/ui) implement the interaction patterns below.
 
-For a new interaction, start with a native HTML element and the shared React component for that pattern. If a platform difference appears, reproduce it on the same control in both rendering engines before changing its styles. Mark representative Playwright tests with `@platform-parity` to run the same assertions in Chromium and WebKit on every PR. Use the packaged desktop tests for behavior that depends on the Wails host.
+Use the workbench UI library for every authoring control. Ordinary labeled commands use `ActionButton`, which centers the icon and text as a group. Use `Button` for compound content such as scene thumbnails or controller pads. The library uses Headless UI for button and form primitives, and the browser’s native dialog and disclosure semantics for those surfaces. Put any new primitive in `web/src/workbench/ui/` so all desks can share its behavior and tests. If a platform difference appears, reproduce it on the same control in both rendering engines before changing its styles. Mark representative Playwright tests with `@platform-parity` to run the same assertions in Chromium and WebKit on every PR. Use the packaged desktop tests for behavior that depends on the Wails host.
 
 ## Put the action beside its subject
 

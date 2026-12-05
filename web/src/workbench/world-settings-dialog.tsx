@@ -14,10 +14,19 @@ import {
   type Facing,
   type Velocity,
 } from "../world-settings.js";
-import { Choice, NumberField, Field, CheckField } from "./ui/fields.js";
+import {
+  Choice,
+  NumberField,
+  Field,
+  CheckField,
+  Fieldset,
+  Select,
+  Input,
+  Textarea,
+} from "./ui/fields.js";
 import { ConfirmationDialog } from "./confirmation-dialog.js";
 import { useDialogTrigger } from "./ui/use-dialog-trigger.js";
-import { ActionButton } from "./ui/controls.js";
+import { ActionButton, DialogSurface } from "./ui/controls.js";
 import { MovementFields } from "./profile-fields.js";
 import { saveWorldSettings, RevisionConflict, readProjectSnapshot } from "./world-service.js";
 import { useBeforeUnload } from "./use-before-unload.js";
@@ -136,7 +145,7 @@ export function SettingsDialog({
     }
   }
   return (
-    <dialog
+    <DialogSurface
       ref={dialog}
       aria-label={scene ? "Scene gameplay settings" : "World settings"}
       className="modal world-styled-dialog world-settings-dialog"
@@ -153,9 +162,9 @@ export function SettingsDialog({
       >
         <h2>{scene && section === "scene" ? scene.name : "World settings"}</h2>
         <div className="world-settings-scroll">
-          <fieldset disabled={busy}>
+          <Fieldset disabled={busy}>
             <Field label="Settings section">
-              <select
+              <Select
                 data-1p-ignore=""
                 ref={sectionField}
                 value={section}
@@ -171,7 +180,7 @@ export function SettingsDialog({
                     {t}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
             {section === "world" && (
               <>
@@ -260,14 +269,14 @@ export function SettingsDialog({
                   change={(facing) => updateWorld({ facing })}
                 />
                 <Field label="Arrival velocity">
-                  <select
+                  <Select
                     data-1p-ignore=""
                     value={world.velocity || "reset"}
                     onChange={(e) => updateWorld({ velocity: e.target.value as Velocity })}
                   >
                     <option value="reset">Reset</option>
                     <option value="carry">Carry velocity</option>
-                  </select>
+                  </Select>
                 </Field>
                 <CheckField
                   label="Select return route by default"
@@ -377,7 +386,7 @@ export function SettingsDialog({
               <>
                 {list.length > 0 && (
                   <Field label={titles[section]}>
-                    <select
+                    <Select
                       data-1p-ignore=""
                       value={item?.id}
                       onChange={(e) => select(e.target.value)}
@@ -387,7 +396,7 @@ export function SettingsDialog({
                           {n.name}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </Field>
                 )}
                 <div className="world-actions">
@@ -420,7 +429,7 @@ export function SettingsDialog({
                 </div>
                 {item && (
                   <Field label="Name">
-                    <input
+                    <Input
                       ref={nameField}
                       required
                       pattern={".*\\S.*"}
@@ -435,7 +444,7 @@ export function SettingsDialog({
                 {camera && (
                   <>
                     <Field label="Camera mode">
-                      <select
+                      <Select
                         data-1p-ignore=""
                         value={camera.mode}
                         onChange={(e) =>
@@ -444,7 +453,7 @@ export function SettingsDialog({
                       >
                         <option value="follow">Scrolling follow</option>
                         <option value="fixed">Fixed room</option>
-                      </select>
+                      </Select>
                     </Field>
                     {camera.mode === "follow" && (
                       <>
@@ -488,7 +497,7 @@ export function SettingsDialog({
                       change={(movement) => replace({ ...preset, movement } as typeof preset)}
                     />
                     <Field label="Starting artwork layers (one per line)">
-                      <textarea
+                      <Textarea
                         value={preset.layers?.join("\n") ?? ""}
                         onChange={(e) =>
                           replace({
@@ -502,7 +511,7 @@ export function SettingsDialog({
                 )}
               </>
             )}
-          </fieldset>
+          </Fieldset>
         </div>
         {error && <p role="alert">{error}</p>}
         <div className="world-actions">
@@ -552,7 +561,7 @@ export function SettingsDialog({
           }}
         />
       )}
-    </dialog>
+    </DialogSurface>
   );
 }
 export function FacingField({

@@ -1,5 +1,5 @@
 import { useNativeDialog } from "./ui/use-native-dialog.js";
-import { ActionButton } from "./ui/controls.js";
+import { ActionButton, DialogSurface } from "./ui/controls.js";
 import { useId, useRef } from "react";
 
 export function ConfirmationDialog({
@@ -22,7 +22,7 @@ export function ConfirmationDialog({
   const { dialogProps, cancel } = useNativeDialog(close, false, cancelButton);
 
   return (
-    <dialog
+    <DialogSurface
       {...dialogProps}
       className="modal world-dialog world-styled-dialog"
       role="alertdialog"
@@ -48,6 +48,6 @@ export function ConfirmationDialog({
           {action}
         </ActionButton>
       </form>
-    </dialog>
+    </DialogSurface>
   );
 }

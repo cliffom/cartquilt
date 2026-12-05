@@ -1,3 +1,5 @@
+import { FieldLabel, Input } from "./ui/fields.js";
+import { Button } from "./ui/controls.js";
 import { Crosshair } from "lucide-react";
 import { useId } from "react";
 import { type GbcSpriteEstimate, gbcSpriteLimits } from "../gbc-diagnostics.js";
@@ -36,11 +38,11 @@ export function GbcDiagnosticsPanel({
       {(["x", "y"] as const)
         .filter((axis) => bounds[axis] > 0)
         .map((axis) => (
-          <label key={axis}>
+          <FieldLabel key={axis}>
             <span>
               Camera {axis.toUpperCase()} · {origin[axis]} px
             </span>
-            <input
+            <Input
               aria-label={`Camera ${axis.toUpperCase()}`}
               aria-valuetext={`${origin[axis]} pixels`}
               type="range"
@@ -51,7 +53,7 @@ export function GbcDiagnosticsPanel({
                 changeOrigin({ ...origin, [axis]: event.currentTarget.valueAsNumber })
               }
             />
-          </label>
+          </FieldLabel>
         ))}
       <section className="gbc-sprite-usage" aria-labelledby={usageHeading}>
         <h4 id={usageHeading}>Estimated sprite usage</h4>
@@ -60,7 +62,7 @@ export function GbcDiagnosticsPanel({
           <strong>{budgetLabel(onscreen, gbcSpriteLimits.onscreen)}</strong>
         </div>
         {overPeak ? (
-          <button
+          <Button
             type="button"
             className="gbc-usage-row gbc-peak-action"
             aria-pressed={highlightPeak}
@@ -74,7 +76,7 @@ export function GbcDiagnosticsPanel({
               <strong>{peakLabel}</strong>
               <span className="gbc-peak-coordinate">Scene Y {origin.y + scanline} px</span>
             </span>
-          </button>
+          </Button>
         ) : (
           <div className="gbc-usage-row">
             <span>Peak objects per scanline</span>

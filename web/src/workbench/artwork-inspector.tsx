@@ -1,3 +1,5 @@
+import { FieldLabel, Input, Fieldset } from "./ui/fields.js";
+import { ActionButton, Button, DisclosureSurface, DialogSurface } from "./ui/controls.js";
 import {
   ArrowDown,
   ArrowUp,
@@ -105,15 +107,16 @@ export function ArtworkLayers({
         )}
       </div>
       {layers.length === 0 ? (
-        <button
+        <ActionButton
+          variant="primary"
+          icon={<Plus size={15} aria-hidden="true" />}
           type="button"
-          className="world-primary"
           ref={addButton}
           disabled={disabled}
           onClick={addLayer}
         >
-          <Plus size={15} aria-hidden="true" /> Add artwork layer
-        </button>
+          Add artwork layer
+        </ActionButton>
       ) : (
         <ul className="artwork-layer-stack" ref={stack} onDragEnd={endDrag}>
           {layers.map((layer, index) => (
@@ -167,7 +170,7 @@ export function ArtworkLayers({
                   <GripVertical size={14} />
                 </span>
               )}
-              <button
+              <Button
                 type="button"
                 className="artwork-layer-select"
                 aria-pressed={active === layer.id}
@@ -183,7 +186,7 @@ export function ArtworkLayers({
                 <span>{layer.name}</span>
                 {layer.hidden && <small>Hidden</small>}
                 {layer.locked && <small>Locked</small>}
-              </button>
+              </Button>
               <TooltipButton
                 label={`${layer.hidden ? "Show" : "Hide"} ${layer.name}`}
                 disabled={disabled}
@@ -195,7 +198,16 @@ export function ArtworkLayers({
                   <Eye size={15} aria-hidden="true" />
                 )}
               </TooltipButton>
-              <details
+              <DisclosureSurface
+                summary={
+                  <>
+                    <Ellipsis size={15} aria-hidden="true" />
+                  </>
+                }
+                summaryProps={{
+                  "aria-label": `Actions for ${layer.name}`,
+                  title: `Actions for ${layer.name}`,
+                }}
                 className="world-title-menu artwork-layer-menu"
                 name="artwork-layer-actions"
                 onKeyDown={(event) => {
@@ -205,54 +217,57 @@ export function ArtworkLayers({
                   event.currentTarget.querySelector("summary")?.focus();
                 }}
               >
-                <summary
-                  aria-label={`Actions for ${layer.name}`}
-                  title={`Actions for ${layer.name}`}
-                >
-                  <Ellipsis size={15} aria-hidden="true" />
-                </summary>
                 <div className="world-title-menu-items">
-                  <button
+                  <ActionButton
+                    variant="plain"
+                    icon={<Pencil size={14} aria-hidden="true" />}
                     type="button"
                     aria-haspopup="dialog"
                     disabled={disabled}
                     onClick={(event) => openLayerDialog(event, () => setRenaming(layer))}
                   >
-                    <Pencil size={14} aria-hidden="true" /> Rename layer
-                  </button>
-                  <button
+                    Rename layer
+                  </ActionButton>
+                  <ActionButton
+                    variant="plain"
                     type="button"
                     aria-pressed={!!layer.locked}
                     disabled={disabled}
                     onClick={(event) => runAction(event, () => lock(layer.id))}
                   >
                     {layer.locked ? "Unlock layer" : "Lock layer"}
-                  </button>
-                  <button
+                  </ActionButton>
+                  <ActionButton
+                    variant="plain"
+                    icon={<ArrowUp size={14} aria-hidden="true" />}
                     type="button"
                     disabled={disabled || index === 0}
                     onClick={(event) => runAction(event, () => reorder(layer.id, true))}
                   >
-                    <ArrowUp size={14} aria-hidden="true" /> Raise layer
-                  </button>
-                  <button
+                    Raise layer
+                  </ActionButton>
+                  <ActionButton
+                    variant="plain"
+                    icon={<ArrowDown size={14} aria-hidden="true" />}
                     type="button"
                     disabled={disabled || index === layers.length - 1}
                     onClick={(event) => runAction(event, () => reorder(layer.id, false))}
                   >
-                    <ArrowDown size={14} aria-hidden="true" /> Lower layer
-                  </button>
-                  <button
+                    Lower layer
+                  </ActionButton>
+                  <ActionButton
+                    variant="plain"
+                    icon={<Trash2 size={14} aria-hidden="true" />}
                     type="button"
                     className="world-danger"
                     aria-haspopup="dialog"
                     disabled={disabled || layer.locked}
                     onClick={(event) => openLayerDialog(event, () => setDeleting(layer))}
                   >
-                    <Trash2 size={14} aria-hidden="true" /> Delete layer
-                  </button>
+                    Delete layer
+                  </ActionButton>
                 </div>
-              </details>
+              </DisclosureSurface>
             </li>
           ))}
         </ul>
@@ -308,7 +323,7 @@ function RenameLayer({
   }, []);
 
   return (
-    <dialog
+    <DialogSurface
       className="modal world-dialog world-styled-dialog"
       ref={dialog}
       aria-label="Rename layer"
@@ -330,9 +345,9 @@ function RenameLayer({
         }}
       >
         <h2>Rename layer</h2>
-        <label>
+        <FieldLabel>
           Layer name
-          <input
+          <Input
             ref={field}
             name="layer-name"
             value={name}
@@ -346,22 +361,22 @@ function RenameLayer({
               setError("");
             }}
           />
-        </label>
+        </FieldLabel>
         {error && (
           <p role="alert" id="artwork-layer-name-error">
             {error}
           </p>
         )}
         <div className="world-actions">
-          <button type="button" onClick={dismiss}>
+          <ActionButton variant="plain" type="button" onClick={dismiss}>
             Cancel
-          </button>
-          <button type="submit" className="world-primary">
+          </ActionButton>
+          <ActionButton variant="primary" type="submit">
             Rename layer
-          </button>
+          </ActionButton>
         </div>
       </form>
-    </dialog>
+    </DialogSurface>
   );
 }
 
@@ -391,20 +406,21 @@ export function ArtworkTiles({
     <section className="scene-inspector-section artwork-tiles" aria-label="Tiles">
       <div className="artwork-section-heading">
         <h3>Tiles</h3>
-        <button
+        <ActionButton
+          icon={<Upload size={14} aria-hidden="true" />}
           type="button"
           aria-haspopup="dialog"
           aria-label="Import PNG artwork"
           aria-disabled={disabled}
-          className={tiles.length === 0 && !loading ? "world-primary" : undefined}
+          variant={tiles.length === 0 && !loading ? "primary" : "plain"}
           onClick={(event) => openImport(event.currentTarget)}
         >
-          <Upload size={14} aria-hidden="true" /> Import
-        </button>
+          Import
+        </ActionButton>
       </div>
       {tiles.length > 0 ? (
         <>
-          <input
+          <Input
             type="search"
             aria-label="Search tiles by name or pack"
             placeholder="Find tile or pack"
@@ -412,9 +428,9 @@ export function ArtworkTiles({
             onChange={(e) => setQuery(e.target.value)}
           />
           {!filtered.length && <small>No matching tiles.</small>}
-          <fieldset className="scene-palette" aria-label="Tile palette">
+          <Fieldset className="scene-palette" aria-label="Tile palette">
             {filtered.map((asset) => (
-              <button
+              <Button
                 type="button"
                 key={asset.id}
                 data-tile-id={asset.id}
@@ -429,9 +445,9 @@ export function ArtworkTiles({
                 onBlur={() => setFocus(undefined)}
               >
                 <img src={artworkImage("tile", asset.id)} alt="" loading="lazy" />
-              </button>
+              </Button>
             ))}
-          </fieldset>
+          </Fieldset>
           <SheetPalette tiles={tiles} choose={pattern} />
           <div className="artwork-tile-name" title={inspected?.id}>
             {[inspected?.name, inspected?.packName].filter(Boolean).join(" · ")}
@@ -474,19 +490,20 @@ export function ProjectSprites({
     <section className="scene-inspector-section project-sprites" aria-label="Project sprites">
       <div className="artwork-section-heading">
         <h3>Project sprites</h3>
-        <button
+        <ActionButton
+          icon={<Upload size={14} aria-hidden="true" />}
           type="button"
           aria-haspopup="dialog"
           aria-label="Import sprite"
           disabled={disabled}
-          className={!sprites.length && !loading ? "world-primary" : undefined}
+          variant={!sprites.length && !loading ? "primary" : "plain"}
           onClick={(event) => openImport(event.currentTarget)}
         >
-          <Upload size={14} aria-hidden="true" /> Import
-        </button>
+          Import
+        </ActionButton>
       </div>
       {!!sprites.length && (
-        <input
+        <Input
           type="search"
           aria-label="Search sprites by name or pack"
           placeholder="Find sprite or pack"
@@ -496,9 +513,9 @@ export function ProjectSprites({
       )}
       {!!sprites.length && !filtered.length && <small>No matching sprites.</small>}
       {sprites.length ? (
-        <fieldset className="project-sprite-list" aria-label="Sprite palette">
+        <Fieldset className="project-sprite-list" aria-label="Sprite palette">
           {filtered.map(({ id, name, packName }) => (
-            <button
+            <Button
               key={id}
               type="button"
               data-sprite-id={id}
@@ -515,9 +532,9 @@ export function ProjectSprites({
                 {packName && packName !== name && <small>{packName}</small>}
               </span>
               {id === selected && <Check size={14} aria-hidden="true" />}
-            </button>
+            </Button>
           ))}
-        </fieldset>
+        </Fieldset>
       ) : (
         <p>{loading ? "Loading sprites…" : "Import a PNG sprite to start placing it."}</p>
       )}

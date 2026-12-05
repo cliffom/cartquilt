@@ -1,4 +1,5 @@
-import { ControlLabel } from "./ui/controls.js";
+import { Fieldset } from "./ui/fields.js";
+import { ControlLabel, Button, DialogSurface, ActionButton } from "./ui/controls.js";
 import {
   ArrowDown,
   ArrowLeft,
@@ -439,7 +440,7 @@ export function ScenePlaytest({
         ? controllerInput?.buttons.includes(input)
         : controllerInput?.direction === input || controllerInput?.secondary === input);
     return (
-      <button
+      <Button
         tabIndex={0}
         key={input}
         type="button"
@@ -460,7 +461,7 @@ export function ScenePlaytest({
         }}
       >
         {typeof content === "string" ? <ControlLabel>{content}</ControlLabel> : content}
-      </button>
+      </Button>
     );
   }
 
@@ -529,7 +530,7 @@ export function ScenePlaytest({
   const ready = mode === "live" && !clockStarted;
 
   return (
-    <dialog
+    <DialogSurface
       className="modal world-styled-dialog scene-playtest"
       aria-label={`Playtest ${scene.name}`}
       data-gameplay-keys=""
@@ -622,7 +623,7 @@ export function ScenePlaytest({
               </span>
             </div>
             <div className="scene-playtest-toolbar">
-              <fieldset className="scene-playtest-playback" aria-label="Playback">
+              <Fieldset className="scene-playtest-playback" aria-label="Playback">
                 <TooltipButton
                   tabIndex={0}
                   label={paused ? "Resume" : "Pause"}
@@ -647,11 +648,12 @@ export function ScenePlaytest({
                 >
                   <RotateCcw size={18} aria-hidden="true" />
                 </TooltipButton>
-              </fieldset>
+              </Fieldset>
               <div className="scene-playtest-run-actions">
                 {mode === "complete" ? (
                   <>
-                    <button
+                    <ActionButton
+                      variant="plain"
                       tabIndex={0}
                       type="button"
                       disabled={!liveRun}
@@ -662,8 +664,9 @@ export function ScenePlaytest({
                       }}
                     >
                       Play live
-                    </button>
-                    <button
+                    </ActionButton>
+                    <ActionButton
+                      variant="plain"
                       tabIndex={0}
                       type="button"
                       ref={liveRun ? undefined : completionButton}
@@ -671,7 +674,7 @@ export function ScenePlaytest({
                       onClick={replayRecording}
                     >
                       Replay again
-                    </button>
+                    </ActionButton>
                   </>
                 ) : (
                   <>
@@ -743,7 +746,7 @@ export function ScenePlaytest({
                 </span>
               )}
             </div>
-            <fieldset className="scene-playtest-directions" aria-label="D-pad">
+            <Fieldset className="scene-playtest-directions" aria-label="D-pad">
               {directions.map(([direction, Icon]) =>
                 controlButton(
                   direction,
@@ -751,7 +754,7 @@ export function ScenePlaytest({
                   <Icon size={19} aria-hidden="true" />,
                 ),
               )}
-            </fieldset>
+            </Fieldset>
             <div className="scene-playtest-system">
               {controlButton("select", "Select", "Select")}
               <TooltipButton
@@ -771,7 +774,8 @@ export function ScenePlaytest({
               >
                 <CircleQuestionMark size={19} aria-hidden="true" />
               </TooltipButton>
-              <button
+              <ActionButton
+                variant="plain"
                 tabIndex={0}
                 type="button"
                 aria-label={paused ? "Start (Resume)" : "Start (Pause)"}
@@ -781,8 +785,8 @@ export function ScenePlaytest({
                 data-input-pressed={controllerInput?.buttons.includes("start") || undefined}
                 onClick={togglePauseFromControl}
               >
-                <ControlLabel>Start</ControlLabel>
-              </button>
+                Start
+              </ActionButton>
               <section
                 id={helpId}
                 className="scene-playtest-help"
@@ -794,28 +798,28 @@ export function ScenePlaytest({
                 <KeyboardShortcuts platformer={platformer} />
               </section>
             </div>
-            <fieldset className="scene-playtest-face" aria-label="Face buttons">
+            <Fieldset className="scene-playtest-face" aria-label="Face buttons">
               {controlButton("b", "B", "B")}
               {controlButton("a", "A", "A")}
-            </fieldset>
+            </Fieldset>
           </div>
         </>
       ) : (
         <>
           <p role="alert">{error}</p>
           {canReplay(snapshot.scene, recording) && recording.entranceId !== snapshot.entranceId && (
-            <button tabIndex={0} type="button" onClick={replayRecording}>
+            <ActionButton variant="plain" tabIndex={0} type="button" onClick={replayRecording}>
               Replay
-            </button>
+            </ActionButton>
           )}
           {traversal && <p role="status">{traversal.message}</p>}
           {canOpenBlockout && (
-            <button tabIndex={0} type="button" onClick={() => finish(true)}>
+            <ActionButton variant="plain" tabIndex={0} type="button" onClick={() => finish(true)}>
               Open Blockout
-            </button>
+            </ActionButton>
           )}
         </>
       )}
-    </dialog>
+    </DialogSurface>
   );
 }

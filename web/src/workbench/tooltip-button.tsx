@@ -1,3 +1,4 @@
+import { Button } from "./ui/controls.js";
 import type { ComponentPropsWithRef } from "react";
 
 import "./ui/controls.css";
@@ -15,7 +16,7 @@ export function TooltipButton({
 }) {
   return (
     <span className="tooltip-control">
-      <button
+      <Button
         type="button"
         tabIndex={0}
         aria-label={label}
@@ -29,7 +30,7 @@ export function TooltipButton({
         })}
       >
         {children}
-      </button>
+      </Button>
       <span className="control-tooltip" role="tooltip">
         {disabledReason ? `${label} · ${disabledReason}` : tooltip}
       </span>

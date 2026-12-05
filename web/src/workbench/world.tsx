@@ -1,6 +1,13 @@
+import { FieldLabel, Select } from "./ui/fields.js";
 import { defaultView, matchesView, type WorldView } from "../world-settings.js";
 import { SettingsAction } from "./settings-action.js";
-import { ControlLabel, Disclosure, SegmentedChoice } from "./ui/controls.js";
+import {
+  ActionButton,
+  Disclosure,
+  SegmentedChoice,
+  Button,
+  DisclosureSurface,
+} from "./ui/controls.js";
 import { WorldControls } from "./world-controls.js";
 import {
   listenForProjectCommands,
@@ -123,24 +130,24 @@ function ConnectionEntry({
   const Arrow = direction === "incoming" ? ArrowLeft : ArrowRight;
   return (
     <div className="world-connection-entry">
-      <button className="world-connection-name" type="button" onClick={edit}>
+      <Button className="world-connection-name" type="button" onClick={edit}>
         <span>{name}</span>
         <small>
           ({position.x}, {position.y})
         </small>
-      </button>
+      </Button>
       {routes.length > 0 && (
         <ul className="world-connection-routes">
           {routes.map((route) => (
             <li key={route.id}>
-              <button
+              <Button
                 type="button"
                 aria-label={route.accessibleName}
                 onClick={() => reveal(route.sceneId)}
               >
                 <Arrow size={14} aria-hidden="true" />
                 <span>{route.label}</span>
-              </button>
+              </Button>
             </li>
           ))}
         </ul>
@@ -191,12 +198,10 @@ export function WorldWorkbench() {
     if (!inDesktop()) return;
     let active = true;
     let unsubscribe: (() => void) | undefined;
-    void Promise.all([import("/wails/runtime.js"), import("../desktop-bindings/events/index.js")])
-      .then(([{ Events }, { CartquiltSceneListChoice }]) => {
+    void import("../desktop-scene-menu.js")
+      .then(({ listenForSceneChoices }) => {
         if (!active) return;
-        unsubscribe = Events.On(CartquiltSceneListChoice, (event) =>
-          onNativeSceneChoice(event.data),
-        );
+        unsubscribe = listenForSceneChoices(onNativeSceneChoice);
         setNativeMenuReady(true);
       })
       .catch((error) => console.error("Could not initialize the native scene menu", error));
@@ -678,7 +683,8 @@ export function WorldWorkbench() {
           </div>
           <strong className="project-name">{w.snapshot.project.name}</strong>
           {!inDesktop() && (
-            <button
+            <ActionButton
+              variant="plain"
               className="project-switch"
               type="button"
               aria-haspopup="dialog"
@@ -686,7 +692,7 @@ export function WorldWorkbench() {
               onClick={(event) => switchProject(event.currentTarget)}
             >
               Switch project
-            </button>
+            </ActionButton>
           )}
         </header>
       )}
@@ -705,18 +711,19 @@ export function WorldWorkbench() {
                   <h2>Scenes</h2>
                   <span aria-hidden="true">{scenes.length}</span>
                 </div>
-                <button
-                  type="button"
+                <ActionButton
+                  icon={<Plus size={14} aria-hidden="true" />}
                   className="world-add"
                   onClick={(event) => createScene(event.currentTarget)}
                 >
-                  <Plus size={14} aria-hidden="true" />
-                  <ControlLabel>New scene</ControlLabel>
-                </button>
+                  New scene
+                </ActionButton>
                 {scenes
                   .filter((s) => matchesView(s, view))
                   .map((s) => (
-                    <button
+                    <ActionButton
+                      variant="plain"
+                      icon={<Grid2X2 size={14} aria-hidden="true" />}
                       type="button"
                       className="world-list-item"
                       key={s.id}
@@ -725,9 +732,8 @@ export function WorldWorkbench() {
                       onClick={() => select(s.id)}
                       onDoubleClick={() => open(s.id)}
                     >
-                      <Grid2X2 size={14} aria-hidden="true" />
-                      <ControlLabel>{s.name}</ControlLabel>
-                    </button>
+                      {s.name}
+                    </ActionButton>
                   ))}
                 {w.detachedBlockouts.size > 0 && (
                   <DetachedBlockouts workspace={w} discard={discardDraft} heading={draftHeading} />
@@ -795,7 +801,7 @@ export function WorldWorkbench() {
                       <section className="scene-inspector-section" aria-label="Actors">
                         <h3>Actors</h3>
                         {scene.actors.map((actor) => (
-                          <button
+                          <Button
                             type="button"
                             className="scene-actor world-list-item"
                             key={actor.id}
@@ -809,7 +815,7 @@ export function WorldWorkbench() {
                                 ({actor.x}, {actor.y}) px
                               </small>
                             </span>
-                          </button>
+                          </Button>
                         ))}
                       </section>
                     )
@@ -834,14 +840,14 @@ export function WorldWorkbench() {
               {scene && inScene && !editingAvailable && (
                 <section className="scene-width-gate">
                   <div className="scene-width-header">
-                    <button
+                    <Button
                       type="button"
                       aria-label="World map"
                       onClick={back}
                       disabled={savingScene || !!suspended?.dialogs.length}
                     >
                       <ArrowLeft size={16} aria-hidden="true" />
-                    </button>
+                    </Button>
                     <h2 ref={sceneHeading} tabIndex={-1} aria-describedby="scene-width-message">
                       {scene.name}
                     </h2>
@@ -882,7 +888,8 @@ export function WorldWorkbench() {
                     <Disclosure label="World connections">
                       {connections.length === 0 && <p>No world connections yet.</p>}
                       {connections.map((link) => (
-                        <button
+                        <ActionButton
+                          variant="plain"
                           type="button"
                           key={`${link.source.id}/${link.exit.id}`}
                           className="world-list-item"
@@ -891,8 +898,8 @@ export function WorldWorkbench() {
                             edit({ kind: "exit", sceneId: link.source.id, objectId: link.exit.id });
                           }}
                         >
-                          <ControlLabel>{connectionLabel(link)}</ControlLabel>
-                        </button>
+                          {connectionLabel(link)}
+                        </ActionButton>
                       ))}
                     </Disclosure>
                   </WorldControls>
@@ -910,15 +917,21 @@ export function WorldWorkbench() {
                           {scene.name}
                         </h2>
                         <div className="world-title-actions">
-                          <button
+                          <Button
                             type="button"
                             className="world-open"
                             aria-label="Open scene"
                             onClick={() => open(scene.id)}
                           >
                             Open <ChevronRight size={14} aria-hidden="true" />
-                          </button>
-                          <details
+                          </Button>
+                          <DisclosureSurface
+                            summary={
+                              <>
+                                <Ellipsis size={16} aria-hidden="true" />
+                              </>
+                            }
+                            summaryProps={{ "aria-label": "Scene actions", title: "Scene actions" }}
                             className="world-title-menu"
                             key={scene.id}
                             onKeyDown={(event) => {
@@ -928,9 +941,6 @@ export function WorldWorkbench() {
                               event.currentTarget.querySelector("summary")?.focus();
                             }}
                           >
-                            <summary aria-label="Scene actions" title="Scene actions">
-                              <Ellipsis size={16} aria-hidden="true" />
-                            </summary>
                             <div className="world-title-menu-items">
                               <SceneActionItems
                                 choose={(action, button) => {
@@ -940,7 +950,7 @@ export function WorldWorkbench() {
                                 }}
                               />
                             </div>
-                          </details>
+                          </DisclosureSurface>
                         </div>
                       </div>
                       <dl className="world-scene-meta">
@@ -970,23 +980,25 @@ export function WorldWorkbench() {
                             <ArrowDownLeft size={14} aria-hidden="true" /> Entrances
                           </h4>
                           {!connectionSource && (
-                            <button
+                            <Button
                               type="button"
                               onClick={() => editCurrent("entrance")}
                               aria-label="Add entrance"
                               title="Add entrance"
                             >
                               <Plus size={15} aria-hidden="true" />
-                            </button>
+                            </Button>
                           )}
                         </div>
                         {connectionSource && (
                           <>
                             <p>From {connectionSource.name}</p>
-                            <button
+                            <ActionButton
+                              variant="primary"
+                              icon={<Plus size={14} aria-hidden="true" />}
                               type="button"
                               ref={guidedEntrance}
-                              className="world-destination-action world-primary"
+                              className="world-destination-action"
                               onClick={(event) =>
                                 edit(
                                   {
@@ -998,8 +1010,8 @@ export function WorldWorkbench() {
                                 )
                               }
                             >
-                              <Plus size={14} aria-hidden="true" /> Add entrance in {scene.name}
-                            </button>
+                              Add entrance in {scene.name}
+                            </ActionButton>
                           </>
                         )}
                         {scene.entrances.map((entrance) => (
@@ -1033,14 +1045,14 @@ export function WorldWorkbench() {
                             <ArrowUpRight size={14} aria-hidden="true" /> Exits
                           </h4>
                           {exitAvailable && (
-                            <button
+                            <Button
                               type="button"
                               onClick={() => editCurrent("exit")}
                               aria-label="Add exit"
                               title="Add exit"
                             >
                               <Plus size={15} aria-hidden="true" />
-                            </button>
+                            </Button>
                           )}
                         </div>
                         {connections
@@ -1064,16 +1076,20 @@ export function WorldWorkbench() {
                             />
                           ))}
                         {destinations.length === 0 && (
-                          <button
+                          <ActionButton
+                            variant="plain"
+                            icon={<Plus size={14} aria-hidden="true" />}
                             type="button"
                             className="world-destination-action"
                             onClick={(event) => createScene(event.currentTarget, scene.id)}
                           >
-                            <Plus size={14} aria-hidden="true" /> Create destination scene…
-                          </button>
+                            Create destination scene…
+                          </ActionButton>
                         )}
                         {[...returnRooms.values()].map((source) => (
-                          <button
+                          <ActionButton
+                            variant="plain"
+                            icon={<ArrowRight size={14} aria-hidden="true" />}
                             key={source.id}
                             type="button"
                             className="world-destination-action"
@@ -1091,12 +1107,13 @@ export function WorldWorkbench() {
                               );
                             }}
                           >
-                            <ArrowRight size={14} aria-hidden="true" /> Set up return to{" "}
-                            {source.name}…
-                          </button>
+                            Set up return to {source.name}…
+                          </ActionButton>
                         ))}
                         {needsEntrance.length === 1 && (
-                          <button
+                          <ActionButton
+                            variant="plain"
+                            icon={<Plus size={14} aria-hidden="true" />}
                             type="button"
                             className="world-destination-action"
                             onClick={(event) =>
@@ -1110,9 +1127,8 @@ export function WorldWorkbench() {
                               )
                             }
                           >
-                            <Plus size={14} aria-hidden="true" /> Add entrance in{" "}
-                            {needsEntrance[0].name}
-                          </button>
+                            Add entrance in {needsEntrance[0].name}
+                          </ActionButton>
                         )}
                         {needsEntrance.length > 1 && (
                           <form
@@ -1133,20 +1149,25 @@ export function WorldWorkbench() {
                               }
                             }}
                           >
-                            <label>
+                            <FieldLabel>
                               Destination scene
-                              <select name="destination" required defaultValue="" data-1p-ignore="">
+                              <Select name="destination" required defaultValue="" data-1p-ignore="">
                                 <option value="">Choose a scene</option>
                                 {needsEntrance.map((room) => (
                                   <option key={room.id} value={room.id}>
                                     {room.name}
                                   </option>
                                 ))}
-                              </select>
-                            </label>
-                            <button type="submit" className="world-destination-action">
-                              <Plus size={14} aria-hidden="true" /> Add destination entrance
-                            </button>
+                              </Select>
+                            </FieldLabel>
+                            <ActionButton
+                              variant="plain"
+                              icon={<Plus size={14} aria-hidden="true" />}
+                              type="submit"
+                              className="world-destination-action"
+                            >
+                              Add destination entrance
+                            </ActionButton>
                           </form>
                         )}
                         {scene.exits.length === 0 &&
@@ -1290,34 +1311,39 @@ function DetachedBlockouts({
         <div key={id}>
           <strong>{document.scene.name}</strong>
           {document.unconfirmedActorWrites.map((write) => (
-            <details key={write.historyWriteId}>
-              <summary>
-                Unconfirmed{" "}
-                {write.submissions.at(-1)?.intent === "undo"
-                  ? "undo of "
-                  : write.submissions.at(-1)?.intent === "redo"
-                    ? "redo of "
-                    : ""}
-                {actorWriteLabels[write.edit.op]}
-              </summary>
+            <DisclosureSurface
+              summary={
+                <>
+                  Unconfirmed{" "}
+                  {write.submissions.at(-1)?.intent === "undo"
+                    ? "undo of "
+                    : write.submissions.at(-1)?.intent === "redo"
+                      ? "redo of "
+                      : ""}
+                  {actorWriteLabels[write.edit.op]}
+                </>
+              }
+              key={write.historyWriteId}
+            >
               <pre>{JSON.stringify(write, null, 2)}</pre>
-            </details>
+            </DisclosureSurface>
           ))}
           {document.actorFormDraft && (
-            <details>
-              <summary>Actor form entries</summary>
+            <DisclosureSurface summary={<>Actor form entries</>}>
               <pre>{JSON.stringify(document.actorFormDraft, null, 2)}</pre>
-            </details>
+            </DisclosureSurface>
           )}
           <div className="world-actions">
-            <button
+            <ActionButton
+              variant="plain"
               type="button"
               onClick={() => download(document)}
               aria-label={`Download ${document.scene.name} ${draftKind(document)} draft`}
             >
               Download
-            </button>
-            <button
+            </ActionButton>
+            <ActionButton
+              variant="plain"
               type="button"
               aria-haspopup="dialog"
               onClick={(event) => {
@@ -1327,7 +1353,7 @@ function DetachedBlockouts({
               aria-label={`Discard ${document.scene.name} ${draftKind(document)} draft`}
             >
               Discard
-            </button>
+            </ActionButton>
           </div>
         </div>
       ))}

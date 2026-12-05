@@ -1,3 +1,5 @@
+import { Button } from "./controls.js";
+import { Fieldset } from "./fields.js";
 import { useEffectEvent, useLayoutEffect, useRef, type ReactNode } from "react";
 import type { Point } from "../../model.js";
 
@@ -13,12 +15,12 @@ export function isMacControlClick(event: { button: number; ctrlKey: boolean }) {
 
 export function ContextMenuGroup({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <fieldset aria-label={label} className="context-menu-group">
+    <Fieldset aria-label={label} className="context-menu-group">
       <div aria-hidden="true" className="context-menu-group-label">
         {label}
       </div>
       {children}
-    </fieldset>
+    </Fieldset>
   );
 }
 
@@ -34,7 +36,7 @@ export function ContextMenuItem({
   disabledReason?: string;
 }) {
   return (
-    <button
+    <Button
       type="button"
       role="menuitem"
       tabIndex={-1}
@@ -44,7 +46,7 @@ export function ContextMenuItem({
       onClick={choose}
     >
       {children}
-    </button>
+    </Button>
   );
 }
 

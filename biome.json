@@ -20,5 +20,32 @@
     "rules": {
       "preset": "recommended"
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["web/src/**/*.tsx", "!web/src/workbench/ui/**"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noRestrictedElements": {
+              "level": "error",
+              "options": {
+                "elements": {
+                  "button": "Use ActionButton or Button from the workbench UI library.",
+                  "input": "Use Input from the workbench UI library.",
+                  "select": "Use Select or Choice from the workbench UI library.",
+                  "textarea": "Use Textarea from the workbench UI library.",
+                  "fieldset": "Use Fieldset from the workbench UI library.",
+                  "label": "Use Field or FieldLabel from the workbench UI library.",
+                  "dialog": "Use DialogSurface from the workbench UI library.",
+                  "details": "Use Disclosure or DisclosureSurface from the workbench UI library.",
+                  "summary": "Use the summary prop of DisclosureSurface from the workbench UI library."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }

@@ -72,7 +72,8 @@ if ($PopupItem) {
             if ($label.ToString().Replace('&','') -ne $PopupItem) { continue }
             # Drive the active modal menu loop so Windows delivers its ordinary
             # selection notification to the owner.
-            $keys = @(0x24) + (@(0x28) * $i) + @(0x0d) # Home, Down to item, Enter
+            if ($i -ne 0) { throw "Expected $PopupItem to be the first scene command" }
+            $keys = @(0x28, 0x0d) # Select the first menu item and press Enter
             foreach ($key in $keys) {
                 if (![WindowMessages]::PostMessage($popup, 0x100, [IntPtr]$key, [IntPtr]1)) { throw "Could not select $PopupItem" }
                 [void][WindowMessages]::PostMessage($popup, 0x101, [IntPtr]$key, [IntPtr]0)

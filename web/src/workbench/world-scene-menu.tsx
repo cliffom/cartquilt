@@ -1,3 +1,4 @@
+import { ActionButton } from "./ui/controls.js";
 import { SceneListAction } from "../desktop-bindings/cartquilt/cmd/cartquilt/desktop/models.js";
 import { ChevronRight, Move, Pencil, Trash2 } from "lucide-react";
 import type { KeyboardEvent, MouseEvent } from "react";
@@ -61,7 +62,9 @@ export function SceneActionItems({
   return actions.map(({ id, text, Icon }) => {
     if (id === "open" && !contextual) return null; // The inspector has a separate Open button.
     return (
-      <button
+      <ActionButton
+        variant="plain"
+        icon={<Icon size={14} aria-hidden="true" />}
         key={id}
         type="button"
         role={contextual ? "menuitem" : undefined}
@@ -70,8 +73,8 @@ export function SceneActionItems({
         className={id === "delete" ? "world-danger" : undefined}
         onClick={(event) => choose(id, event.currentTarget)}
       >
-        <Icon size={14} aria-hidden="true" /> {id === "rename" && !contextual ? "Rename" : text}
-      </button>
+        {id === "rename" && !contextual ? "Rename" : text}
+      </ActionButton>
     );
   });
 }

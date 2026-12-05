@@ -1,3 +1,4 @@
+import { Button, DialogSurface } from "./ui/controls.js";
 import { ChevronDown, TriangleAlert, X } from "lucide-react";
 import {
   type ComponentProps,
@@ -47,7 +48,7 @@ export function GbcViewportControl({
 
   return (
     <>
-      <button
+      <Button
         type="button"
         className="scene-gbc-trigger"
         aria-label="GBC diagnostics"
@@ -63,14 +64,13 @@ export function GbcViewportControl({
       >
         {overBudget && <TriangleAlert className="scene-gbc-warning" size={15} aria-hidden="true" />}
         <ChevronDown className="scene-gbc-chevron" size={15} aria-hidden="true" />
-      </button>
+      </Button>
       {overBudget && (
         <span id={warningId} className="scene-gbc-warning-description">
           Over sprite budget
         </span>
       )}
-      {/* biome-ignore lint/a11y/useKeyWithClickEvents: Escape and the close button provide keyboard dismissal. */}
-      <dialog
+      <DialogSurface
         ref={dialog}
         id={panelId}
         className="scene-gbc-dialog"
@@ -93,16 +93,16 @@ export function GbcViewportControl({
       >
         <header>
           <h3 id={headingId}>GBC diagnostics</h3>
-          <button
+          <Button
             type="button"
             aria-label="Close GBC diagnostics"
             onClick={() => dialog.current?.close()}
           >
             <X size={16} aria-hidden="true" />
-          </button>
+          </Button>
         </header>
         <GbcDiagnosticsPanel {...diagnostics} />
-      </dialog>
+      </DialogSurface>
     </>
   );
 }

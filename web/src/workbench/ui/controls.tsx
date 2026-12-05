@@ -1,3 +1,5 @@
+import { Button } from "@headlessui/react";
+import { FieldLabel, Fieldset, Input } from "./fields.js";
 import { ChevronRight } from "lucide-react";
 import {
   useId,
@@ -6,6 +8,8 @@ import {
   type ReactNode,
 } from "react";
 import "./controls.css";
+
+export { Button };
 
 export function ControlLabel({ children }: { children: ReactNode }) {
   return <span className="ui-control-label">{children}</span>;
@@ -20,12 +24,12 @@ export function ActionButton({
   children,
   ...props
 }: ComponentPropsWithRef<"button"> & {
-  variant?: "primary" | "secondary" | "danger";
+  variant?: "primary" | "secondary" | "danger" | "plain";
   fullWidth?: boolean;
   icon?: ReactNode;
 }) {
   return (
-    <button
+    <Button
       {...props}
       type={type}
       className={`ui-action ${className}`}
@@ -34,8 +38,30 @@ export function ActionButton({
     >
       {icon}
       <ControlLabel>{children}</ControlLabel>
-    </button>
+    </Button>
   );
+}
+
+/** Native details keeps disclosure state, keyboard activation and named groups in the browser. */
+export function DisclosureSurface({
+  summary,
+  summaryProps,
+  children,
+  ...props
+}: ComponentPropsWithRef<"details"> & {
+  summary: ReactNode;
+  summaryProps?: ComponentPropsWithoutRef<"summary">;
+}) {
+  return (
+    <details {...props}>
+      <summary {...summaryProps}>{summary}</summary>
+      {children}
+    </details>
+  );
+}
+
+export function DialogSurface(props: ComponentPropsWithRef<"dialog">) {
+  return <dialog aria-modal="true" {...props} />;
 }
 
 export function Disclosure({
@@ -45,13 +71,18 @@ export function Disclosure({
   ...props
 }: ComponentPropsWithoutRef<"details"> & { label: string; children: ReactNode }) {
   return (
-    <details className={`ui-disclosure ${className}`} {...props}>
-      <summary>
-        <ChevronRight size={14} aria-hidden="true" />
-        <ControlLabel>{label}</ControlLabel>
-      </summary>
+    <DisclosureSurface
+      className={`ui-disclosure ${className}`}
+      {...props}
+      summary={
+        <>
+          <ChevronRight size={14} aria-hidden="true" />
+          <ControlLabel>{label}</ControlLabel>
+        </>
+      }
+    >
       <div className="ui-disclosure-body">{children}</div>
-    </details>
+    </DisclosureSurface>
   );
 }
 
@@ -68,10 +99,10 @@ export function SegmentedChoice<T extends string>({
 }) {
   const name = useId();
   return (
-    <fieldset className="ui-segmented-choice" aria-label={label}>
+    <Fieldset className="ui-segmented-choice" aria-label={label}>
       {options.map((option) => (
-        <label key={option.value}>
-          <input
+        <FieldLabel key={option.value}>
+          <Input
             type="radio"
             name={name}
             value={option.value}
@@ -82,8 +113,8 @@ export function SegmentedChoice<T extends string>({
           <span>
             <ControlLabel>{option.label}</ControlLabel>
           </span>
-        </label>
+        </FieldLabel>
       ))}
-    </fieldset>
+    </Fieldset>
   );
 }

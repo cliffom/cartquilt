@@ -1,3 +1,4 @@
+import { Button } from "./ui/controls.js";
 import { GripHorizontal } from "lucide-react";
 import { type PointerEvent, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -111,7 +112,7 @@ export function GbcViewportGuide({
             <span className="scene-gbc-edge scene-gbc-edge-bottom" />
             <span className="scene-gbc-edge scene-gbc-edge-left" />
             <span className="scene-gbc-edge scene-gbc-edge-right" />
-            <button
+            <Button
               type="button"
               ref={handle}
               className="scene-gbc-handle"
@@ -130,7 +131,7 @@ export function GbcViewportGuide({
               }}
             >
               <GripHorizontal aria-hidden="true" size={16} />
-            </button>
+            </Button>
           </>
         )}
         {peak && <span className="scene-gbc-scanline" style={{ top: peak.scanline * zoom }} />}

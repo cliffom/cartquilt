@@ -1,3 +1,5 @@
+import { FieldLabel, Input } from "./ui/fields.js";
+import { Button } from "./ui/controls.js";
 import { useRef, useState } from "react";
 import type { Scene, Point } from "../model.js";
 import { containsTile, type TileArea } from "../grid-geometry.js";
@@ -36,11 +38,11 @@ export function ObjectPosition({
   }
   return (
     <div>
-      <label>
-        <input type="checkbox" checked={snap} onChange={(e) => setSnap(e.target.checked)} /> Snap to
+      <FieldLabel>
+        <Input type="checkbox" checked={snap} onChange={(e) => setSnap(e.target.checked)} /> Snap to
         tiles
-      </label>
-      <button
+      </FieldLabel>
+      <Button
         type="button"
         aria-label="Drag actor or nudge with arrow keys"
         className="object-position-map"
@@ -98,7 +100,7 @@ export function ObjectPosition({
             height: `${(100 * area.height) / height}%`,
           }}
         />
-      </button>
+      </Button>
     </div>
   );
 }
