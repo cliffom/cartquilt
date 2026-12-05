@@ -1,14 +1,26 @@
 param(
     [Parameter(Mandatory)][int]$ProcessId,
-    [Parameter(Mandatory, ParameterSetName='Keyboard')][string]$Keys,
+    [Parameter(Mandatory, ParameterSetName='Action')][ValidateSet('Close','F5')][string]$Action,
     [Parameter(Mandatory, ParameterSetName='Prompt')][string]$Button,
     [Parameter(Mandatory, ParameterSetName='Launch')][switch]$CloseLauncher
 )
 $ErrorActionPreference = 'Stop'
-if ($Keys) {
-    $shell = New-Object -ComObject WScript.Shell
-    if (!$shell.AppActivate($ProcessId)) { throw "Could not activate Cartquilt (PID $ProcessId)" }
-    $shell.SendKeys($Keys)
+if ($Action) {
+    $process = Get-Process -Id $ProcessId
+    if ($Action -eq 'Close') {
+        # Alt+F4 and the system menu both deliver WM_CLOSE to this window.
+        if (!$process.CloseMainWindow()) { throw 'CloseMainWindow failed' }
+    } else {
+        Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class WindowMessages {
+    [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hwnd, uint msg, IntPtr key, IntPtr flags);
+}
+'@
+        if (![WindowMessages]::PostMessage($process.MainWindowHandle, 0x100, [IntPtr]0x74, [IntPtr]1)) { throw 'F5 keydown failed' }
+        [void][WindowMessages]::PostMessage($process.MainWindowHandle, 0x101, [IntPtr]0x74, [IntPtr]0)
+    }
     return
 }
 
@@ -37,7 +49,6 @@ $nameCondition = [System.Windows.Automation.PropertyCondition]::new($automation:
 $timer = [Diagnostics.Stopwatch]::StartNew()
 while ($timer.Elapsed.TotalSeconds -lt 10) {
     foreach ($window in $automation::RootElement.FindAll($scope::Children, $processCondition)) {
-        if ($window.Current.Name -ne 'Unsaved changes') { continue }
         $control = $window.FindFirst($scope::Descendants, $nameCondition)
         if ($null -ne $control) {
             $control.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
@@ -45,5 +56,11 @@ while ($timer.Elapsed.TotalSeconds -lt 10) {
         }
     }
     Start-Sleep -Milliseconds 100
+}
+foreach ($window in $automation::RootElement.FindAll($scope::Children, $processCondition)) {
+    Write-Host "Window: $($window.Current.Name)"
+    foreach ($control in $window.FindAll($scope::Descendants,[System.Windows.Automation.Condition]::TrueCondition)) {
+        if ($control.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button) {Write-Host "Button: $($control.Current.Name)"}
+    }
 }
 throw "Cartquilt did not show the native '$Button' choice."

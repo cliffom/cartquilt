@@ -177,23 +177,30 @@ try {
     desktopHeader: headers["x-cartquilt-desktop"],
   });
   const native = (option, value) =>
-    execFileSync("powershell.exe", [
-      "-NoProfile",
-      "-File",
-      resolve("tests/windows-window.ps1"),
-      "-ProcessId",
-      String(desktop.pid),
-      option,
-      value,
-    ]);
-  const keys = (value) => native("-Keys", value);
+    execFileSync(
+      "powershell.exe",
+      [
+        "-NoProfile",
+        "-File",
+        resolve("tests/windows-window.ps1"),
+        "-ProcessId",
+        String(desktop.pid),
+        option,
+        value,
+      ],
+      { stdio: "inherit" },
+    );
+  const action = (value) => native("-Action", value);
   const button = (name) => native("-Button", name);
 
   const worldSettings = page.getByRole("button", { name: "World settings", exact: true });
   await worldSettings.press("Enter");
   const width = page.getByLabel("Default scene width (tiles)");
   await width.fill("32");
-  keys("%{F4}");
+  await page.waitForFunction(
+    () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })),
+  );
+  action("Close");
   button("Keep editing");
   assert.equal(await width.inputValue(), "32");
   assert.ok(
@@ -201,7 +208,7 @@ try {
     "Focus returned to the edited field",
   );
   const reloaded = page.waitForEvent("load", { timeout: 15000 });
-  keys("{F5}");
+  action("F5");
   button("Discard and reload");
   await reloaded;
   await page.getByRole("button", { name: "World settings", exact: true }).waitFor();
@@ -224,7 +231,10 @@ try {
   });
   await page.getByRole("button", { name: "Save blockout" }).click();
   await page.waitForFunction(() => typeof window.resumeBlockoutSave === "function");
-  keys("%{F4}");
+  await page.waitForFunction(
+    () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })),
+  );
+  action("Close");
   button("Keep editing");
   const { revision } = await (await fetch(origin + "/api/project")).json();
   const deletion = await fetch(origin + "/api/project/scenes/willow-bank/actions", {
@@ -236,7 +246,7 @@ try {
   await page.evaluate(() => window.resumeBlockoutSave());
   const drafts = page.getByRole("region", { name: "Detached blockout drafts" });
   await drafts.waitFor();
-  keys("{F5}");
+  action("F5");
   button("Keep editing");
   assert.ok(await drafts.isVisible(), "Detached draft survived reload cancellation");
   const closed = new Promise((resolve, reject) =>
@@ -244,7 +254,7 @@ try {
       code === 0 ? resolve() : reject(Error("Desktop exit " + code)),
     ),
   );
-  keys("%{F4}");
+  action("Close");
   button("Discard and quit");
   await closed;
   await browser.close();
