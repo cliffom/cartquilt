@@ -7,16 +7,22 @@ import {
 } from "react";
 import "./controls.css";
 
+export function ControlLabel({ children }: { children: ReactNode }) {
+  return <span className="ui-control-label">{children}</span>;
+}
+
 export function ActionButton({
   variant = "secondary",
   fullWidth = false,
   className = "",
   type = "button",
+  icon,
   children,
   ...props
 }: ComponentPropsWithRef<"button"> & {
   variant?: "primary" | "secondary" | "danger";
   fullWidth?: boolean;
+  icon?: ReactNode;
 }) {
   return (
     <button
@@ -26,11 +32,8 @@ export function ActionButton({
       data-variant={variant}
       data-full-width={fullWidth || undefined}
     >
-      {typeof children === "string" ? (
-        <span className="ui-control-label">{children}</span>
-      ) : (
-        children
-      )}
+      {icon}
+      <ControlLabel>{children}</ControlLabel>
     </button>
   );
 }
@@ -45,7 +48,7 @@ export function Disclosure({
     <details className={`ui-disclosure ${className}`} {...props}>
       <summary>
         <ChevronRight size={14} aria-hidden="true" />
-        <span className="ui-control-label">{label}</span>
+        <ControlLabel>{label}</ControlLabel>
       </summary>
       <div className="ui-disclosure-body">{children}</div>
     </details>
@@ -76,7 +79,9 @@ export function SegmentedChoice<T extends string>({
             disabled={option.disabled}
             onChange={() => onChange(option.value)}
           />
-          <span>{option.label}</span>
+          <span>
+            <ControlLabel>{option.label}</ControlLabel>
+          </span>
         </label>
       ))}
     </fieldset>

@@ -1,6 +1,6 @@
 import { defaultView, matchesView, type WorldView } from "../world-settings.js";
 import { SettingsAction } from "./settings-action.js";
-import { Disclosure, SegmentedChoice } from "./ui/controls.js";
+import { ControlLabel, Disclosure, SegmentedChoice } from "./ui/controls.js";
 import { WorldControls } from "./world-controls.js";
 import {
   listenForProjectCommands,
@@ -674,8 +674,8 @@ export function WorldWorkbench() {
                   className="world-add"
                   onClick={(event) => createScene(event.currentTarget)}
                 >
-                  <Plus size={14} />
-                  New scene
+                  <Plus size={14} aria-hidden="true" />
+                  <ControlLabel>New scene</ControlLabel>
                 </button>
                 {scenes
                   .filter((s) => matchesView(s, view))
@@ -690,7 +690,7 @@ export function WorldWorkbench() {
                       onDoubleClick={() => open(s.id)}
                     >
                       <Grid2X2 size={14} aria-hidden="true" />
-                      <span>{s.name}</span>
+                      <ControlLabel>{s.name}</ControlLabel>
                     </button>
                   ))}
                 {w.detachedBlockouts.size > 0 && (
@@ -855,7 +855,7 @@ export function WorldWorkbench() {
                             edit({ kind: "exit", sceneId: link.source.id, objectId: link.exit.id });
                           }}
                         >
-                          {connectionLabel(link)}
+                          <ControlLabel>{connectionLabel(link)}</ControlLabel>
                         </button>
                       ))}
                     </Disclosure>

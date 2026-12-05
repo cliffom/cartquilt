@@ -1,21 +1,30 @@
-// Compare painted glyphs with their button, including the system font's metrics.
+// Compare painted glyphs with their button, including the bundled font’s metrics.
 // Limit the sample to the label so icons, focus rings and borders stay out of it.
 import assert from "node:assert/strict";
 
 export async function checkControlLabel(button, { horizontal = false } = {}) {
   const label = button.locator(".ui-control-label");
-  const sample = await label.evaluate((node) => {
-    const button = node.closest("button, summary").getBoundingClientRect();
+  const sample = await label.evaluate(async (node) => {
+    const style = getComputedStyle(node);
+    const faces = await document.fonts.load(
+      style.fontWeight + " " + style.fontSize + " " + style.fontFamily,
+      node.textContent,
+    );
+    const button = node.closest("button, summary, label").getBoundingClientRect();
     const range = document.createRange();
     range.selectNodeContents(node);
     const text = range.getBoundingClientRect();
     return {
       name: node.textContent,
+      usesInter: faces.some(
+        (face) => face.family.replace(/["']/g, "") === "Inter Variable" && face.status === "loaded",
+      ),
       left: Math.ceil(text.left - button.left),
       right: Math.floor(text.right - button.left),
       fontSize: Number.parseFloat(getComputedStyle(node).fontSize),
     };
   });
+  assert.ok(sample.usesInter, sample.name + " should render with bundled Inter");
   const png = await button.screenshot({ scale: "css" });
   const bounds = await button.evaluate(
     async (_, { png, left, right, fontSize }) => {
@@ -57,4 +66,16 @@ export async function checkControlLabel(button, { horizontal = false } = {}) {
   // Allow for descenders and rounding at nonintegral display scales.
   assert.ok(Math.abs(top - (height - bottom - 1)) <= 4, message);
   if (horizontal) assert.ok(Math.abs(first - (width - last - 1)) <= 4, message);
+}
+
+export async function checkWorldControlLabels(page) {
+  const sidebar = page.locator(".world-sidebar");
+  await checkControlLabel(sidebar.getByRole("button", { name: "New scene", exact: true }));
+  await checkControlLabel(sidebar.locator(".world-list-item").first());
+  for (const name of ["World overview", "Scene details"]) {
+    const segment = page
+      .locator(".ui-segmented-choice label")
+      .filter({ has: page.getByRole("radio", { name, exact: true }) });
+    await checkControlLabel(segment, { horizontal: true });
+  }
 }

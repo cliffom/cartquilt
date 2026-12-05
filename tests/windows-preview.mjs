@@ -7,7 +7,7 @@ import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "@playwright/test";
-import { checkControlLabel } from "./e2e/helpers/control-label.mjs";
+import { checkControlLabel, checkWorldControlLabels } from "./e2e/helpers/control-label.mjs";
 import { placeMarkerArea, stroke } from "./e2e/helpers/canvas.mjs";
 
 const cwd = await mkdtemp(join(process.env.RUNNER_TEMP, "Cartquilt preview "));
@@ -202,6 +202,7 @@ try {
   assert.equal(open.unmarked, 403);
   assert.equal(open.status, 200, open.body);
   await page.goto(new URL(open.url, page.url()).href);
+  await checkWorldControlLabels(page);
   await page.getByRole("button", { name: "World settings", exact: true }).press("Enter");
   await page.getByLabel("Default scene width (tiles)").fill("31");
   const saved = page.waitForResponse(

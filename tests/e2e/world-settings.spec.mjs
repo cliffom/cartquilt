@@ -1,3 +1,4 @@
+import { checkWorldControlLabels } from "./helpers/control-label.mjs";
 import { expect, openWorld, test } from "./fixtures.mjs";
 import { snapshot, projectURL, reopenWorld } from "./helpers/project.mjs";
 import { tilePoint } from "./helpers/canvas.mjs";
@@ -19,6 +20,7 @@ for (const size of [
   }, testInfo) => {
     await page.setViewportSize(size);
     await openWorld(page, workspace, undefined, "world-options");
+    await checkWorldControlLabels(page);
     const open = button(page, "World settings");
     await open.press("Enter");
     const d = settings(page);

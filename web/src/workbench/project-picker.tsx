@@ -1,3 +1,4 @@
+import { ControlLabel } from "./ui/controls.js";
 import { Folder, FolderOpen, Plus } from "lucide-react";
 import { inDesktop } from "../desktop.js";
 import {
@@ -295,7 +296,7 @@ export function ProjectPicker({
             onClick={(event) => chooseAction("open", event.currentTarget)}
           >
             <FolderOpen size={17} aria-hidden="true" />
-            <span className="ui-control-label">Open Project…</span>
+            <ControlLabel>Open Project…</ControlLabel>
           </button>
           <button
             type="button"
@@ -304,7 +305,7 @@ export function ProjectPicker({
             onClick={(event) => chooseAction("new", event.currentTarget)}
           >
             <Plus size={17} aria-hidden="true" />
-            <span className="ui-control-label">New Project…</span>
+            <ControlLabel>New Project…</ControlLabel>
           </button>
         </div>
       ) : (

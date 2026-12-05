@@ -1,3 +1,4 @@
+import { ControlLabel } from "./ui/controls.js";
 import {
   ArrowDown,
   ArrowLeft,
@@ -458,11 +459,7 @@ export function ScenePlaytest({
           if (!event.detail) press(input);
         }}
       >
-        {typeof content === "string" ? (
-          <span className="ui-control-label">{content}</span>
-        ) : (
-          content
-        )}
+        {typeof content === "string" ? <ControlLabel>{content}</ControlLabel> : content}
       </button>
     );
   }
@@ -784,7 +781,7 @@ export function ScenePlaytest({
                 data-input-pressed={controllerInput?.buttons.includes("start") || undefined}
                 onClick={togglePauseFromControl}
               >
-                <span className="ui-control-label">Start</span>
+                <ControlLabel>Start</ControlLabel>
               </button>
               <section
                 id={helpId}

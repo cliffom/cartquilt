@@ -742,7 +742,8 @@
   border-radius: 50%;
   background: var(--editor-active);
   color: var(--editor-leaf);
-  font: 700 18px var(--mono);
+  font-weight: 700;
+  font-size: 18px;
 }
 .scene-playtest-face button[data-gameplay-input="b"] { transform: translateY(8px); }
 .scene-playtest-face button[data-gameplay-input="a"] { transform: translateY(-8px); }

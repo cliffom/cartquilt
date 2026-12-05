@@ -387,3 +387,7 @@ Artwork saves include layer locks. A locked, visible layer remains available to 
 ### Windows desktop preview distribution
 
 **Accepted · Distribution · 2026-12-05.** Ship a portable unsigned Windows x64 executable with a SHA-256 checksum for the preview. It uses the system Evergreen WebView2 runtime. Record any publisher or SmartScreen prompts during Windows 11 acceptance. The checksum allows testers to check the downloaded bytes; Authenticode signing requires a separate signing identity. macOS continues to use Developer ID signing and notarization.
+
+### Cross-platform workbench typography
+
+**Accepted · Interaction · 2026-12-05.** Consistent workbench appearance and interaction across the browser, macOS and Windows is a product requirement. Ship Inter with the editor so labels use the same font metrics offline. Share control components, alignment styles and painted-label assertions across hosts. Native window chrome and menus follow the host platform.

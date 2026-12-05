@@ -1,3 +1,4 @@
+import { ControlLabel } from "./ui/controls.js";
 import { SettingsPlayActions } from "./ui/settings-play-actions.js";
 import { useDialogTrigger } from "./ui/use-dialog-trigger.js";
 import { SettingsDialog } from "./world-settings-dialog.js";
@@ -1264,7 +1265,7 @@ export function SceneDesk({
             title={`Save ${label} (Ctrl/⌘+S)`}
           >
             <Save size={14} />
-            <span className="ui-control-label">Save {label}</span>
+            <ControlLabel>Save {label}</ControlLabel>
           </button>
         </div>
         <SettingsPlayActions
@@ -1354,7 +1355,7 @@ export function SceneDesk({
                 }
               }}
             >
-              <span className="ui-control-label">{label}</span>
+              <ControlLabel>{label}</ControlLabel>
             </button>
           ))}
         </fieldset>
@@ -1663,7 +1664,7 @@ export function SceneDesk({
                           className="scene-terrain-swatch"
                           style={{ backgroundColor: terrainColors[kind] }}
                         />
-                        <span className="ui-control-label">{name}</span>
+                        <ControlLabel>{name}</ControlLabel>
                         {!override && terrain === kind && <Check size={14} aria-hidden="true" />}
                       </button>
                     ),

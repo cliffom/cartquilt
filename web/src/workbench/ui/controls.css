@@ -110,7 +110,7 @@
 }
 .ui-segmented-choice label { flex: 1; position: relative; min-width: 0; }
 .ui-segmented-choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.ui-segmented-choice span {
+.ui-segmented-choice input + span {
   display: grid;
   place-items: center;
   min-height: 30px;
