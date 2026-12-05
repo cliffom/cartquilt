@@ -205,6 +205,12 @@ try {
   await checkWorldControlLabels(page);
   const sceneRow = page.locator(".world-sidebar .world-list-item").first();
   const sceneName = await sceneRow.textContent();
+  await page.evaluate(async () => {
+    const { Events } = await import("/wails/runtime.js");
+    Events.Once("cartquilt:scene-list-choice", ({ data }) => {
+      window.nativeSceneChoice = data;
+    });
+  });
   await sceneRow.click({ button: "right" });
   assert.equal(
     await sceneRow.evaluate((row) =>
@@ -215,7 +221,21 @@ try {
   assert.equal(await page.getByRole("menu", { name: "Scene actions" }).count(), 0);
   native("-PopupItem", "Rename scene");
   const rename = page.getByRole("dialog", { name: "Rename scene" });
-  await rename.waitFor();
+  try {
+    await rename.waitFor();
+  } catch (error) {
+    console.error(
+      "Native scene choice",
+      await page.evaluate(() => ({
+        received: window.nativeSceneChoice,
+        invocation: document
+          .querySelector(".world-sidebar [aria-pressed=true]")
+          ?.style.getPropertyValue("--custom-contextmenu-data"),
+        dialogs: [...document.querySelectorAll("dialog[open]")].map((dialog) => dialog.textContent),
+      })),
+    );
+    throw error;
+  }
   assert.equal(await rename.getByRole("textbox").inputValue(), sceneName);
   await rename.getByRole("button", { name: "Cancel" }).click();
   await sceneRow.press("Shift+F10");

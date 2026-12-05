@@ -59,7 +59,6 @@ public static class WindowMessages {
 if ($PopupItem) {
     # A standard Win32 popup owns an HMENU. Read the active popup rather than
     # relying on the UI Automation provider for dialogs or the main menu bar.
-    $main = (Get-Process -Id $ProcessId).MainWindowHandle
     $timer = [Diagnostics.Stopwatch]::StartNew()
     while ($timer.Elapsed.TotalSeconds -lt 10) {
         $popup = [WindowMessages]::FindWindow('#32768', $null)
@@ -71,9 +70,13 @@ if ($PopupItem) {
             $label = [Text.StringBuilder]::new(128)
             [void][WindowMessages]::GetMenuString($menu, $i, $label, 128, 0x400)
             if ($label.ToString().Replace('&','') -ne $PopupItem) { continue }
-            $id = [WindowMessages]::GetMenuItemID($menu, $i)
-            [void][WindowMessages]::MenuMessage($main, 0x1f, [IntPtr]::Zero, [IntPtr]::Zero) # WM_CANCELMODE
-            if (![WindowMessages]::PostMessage($main, 0x111, [IntPtr][int]$id, [IntPtr]::Zero)) { throw "Failed to invoke $PopupItem" }
+            # Drive the active modal menu loop so Windows delivers its ordinary
+            # selection notification to the owner.
+            $keys = @(0x24) + (@(0x28) * $i) + @(0x0d) # Home, Down to item, Enter
+            foreach ($key in $keys) {
+                if (![WindowMessages]::PostMessage($popup, 0x100, [IntPtr]$key, [IntPtr]1)) { throw "Could not select $PopupItem" }
+                [void][WindowMessages]::PostMessage($popup, 0x101, [IntPtr]$key, [IntPtr]0)
+            }
             return
         }
         throw "The active native popup does not contain $PopupItem"
