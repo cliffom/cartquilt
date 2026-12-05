@@ -1,6 +1,6 @@
 import { standardPreset, type Facing, type Velocity } from "../world-settings.js";
 import { FacingField } from "./world-settings-dialog.js";
-import { Choice } from "./profile-fields.js";
+import { Choice } from "./ui/fields.js";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   maxFootprintPixels,

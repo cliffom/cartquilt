@@ -344,6 +344,10 @@ The desktop starter command holds the creation guard from the folder prompt thro
 
 **Implemented in v0.1.0 · Distribution · 2026-12-03.** Final tags use the version and build number committed in the desktop plist. For v0.1.0 the build is 5, following preview build 4. Preview tags continue to supply their own build number. The app records the exact tag so signing can distinguish a final from a preview even when their numeric bundle versions coincide. Both use the same Developer ID and notarization checks. [Release procedure](../macos-preview.md)
 
+### Scope inspector actions to their subject
+
+**Accepted · Interaction · 2026-12-04.** The World inspector keeps global commands available across selection changes and places scene gameplay settings inside the selected scene’s details. Labeled commands, inline disclosures and settings fields use shared workbench components that carry their own styling and native keyboard behavior. This keeps an action recognizable when a feature moves it between panels. [Design guidelines](../../DESIGN-GUIDELINES.md)
+
 ### World defaults and scene overrides
 
 **Accepted · Project ownership and playtest · 2026-12-04 · R8.** Authors need to retune a walk or jump across connected scenes and still give a particular room its own behavior. Copying physics values into every scene would turn one tuning change into many edits. Store named movement and camera profiles in the World. A scene either follows the current World default or references a profile by stable ID. Editing that profile affects every scene using it. Keep the player collision footprint consistent across rooms and copy scene dimensions and starting layers only when creating a scene. Directed exits own exceptions to the World’s transition defaults.

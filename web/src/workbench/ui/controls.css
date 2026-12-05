@@ -1,0 +1,52 @@
+.ui-action[data-variant] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  max-width: 100%;
+  padding: 5px 8px;
+  border: 1px solid var(--editor-control-edge);
+  border-radius: 4px;
+  background: var(--editor-raised);
+  color: var(--editor-text);
+  font: inherit;
+}
+.ui-action[data-full-width] { width: 100%; justify-content: flex-start; text-align: start; }
+.ui-action svg, .ui-disclosure summary svg { flex: none; }
+.ui-action[data-variant]:enabled:hover { border-color: var(--editor-muted); background: var(--editor-active); }
+.ui-action[data-variant="primary"] { background: var(--editor-leaf); color: var(--editor-on-leaf); border-color: var(--editor-leaf); }
+.ui-action[data-variant="primary"]:enabled:hover { background: var(--editor-leaf-hover); }
+.ui-action[data-variant="danger"] { background: var(--editor-danger); color: var(--editor-on-danger); border-color: var(--editor-danger-edge); }
+.ui-action[data-variant="danger"]:enabled:hover { background: var(--editor-danger-hover); }
+.ui-disclosure > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px;
+  border-radius: 4px;
+  color: var(--editor-muted);
+  list-style: none;
+  cursor: pointer;
+}
+.ui-disclosure > summary::-webkit-details-marker { display: none; }
+.ui-disclosure > summary:hover { background: var(--editor-raised); color: var(--editor-text); }
+.ui-disclosure[open] > summary svg { transform: rotate(90deg); }
+.ui-disclosure-body { display: grid; gap: 8px; padding: 4px 4px 8px; }
+.ui-disclosure-body > p { margin: 0; }
+.ui-field { display: grid; gap: 4px; min-width: 0; color: var(--editor-muted); }
+.ui-field :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  padding: 6px;
+  border: 1px solid var(--editor-control-edge);
+  border-radius: 4px;
+  background-color: var(--editor-ink);
+  color: var(--editor-text);
+  font: inherit;
+}
+:where(html:not([data-pointer-input])) :is(.ui-action, .ui-disclosure > summary, .ui-field :is(input,select)):focus-visible {
+  outline: 2px solid var(--editor-leaf);
+  outline-offset: 2px;
+}

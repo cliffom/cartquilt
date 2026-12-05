@@ -144,7 +144,7 @@ Run `npm run lint` for Go vet, Biome’s recommended lint rules, and strict Type
 
 Run `npm test` to build the TypeScript client and check the Go service, the project data exchanged with the browser, and scene undo/redo. The [engineering guide](AGENTS.md) describes how the service, scene documents, and workspace share responsibility.
 
-See the [product vision](VISION.md), [architecture](ARCHITECTURE.md), [UX specification](docs/design/UX.md), [roadmap](docs/ROADMAP.md), [plugin delivery plan](docs/codex-plugin.md), and [decision log](docs/decisions/README.md).
+See the [product vision](VISION.md), [architecture](ARCHITECTURE.md), [UX specification](docs/design/UX.md), [design guidelines](DESIGN-GUIDELINES.md), [roadmap](docs/ROADMAP.md), [plugin delivery plan](docs/codex-plugin.md), and [decision log](docs/decisions/README.md).
 
 ### Fixture preview
 

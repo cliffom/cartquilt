@@ -12,6 +12,13 @@
   --editor-muted: #a1b1ac;
   --editor-leaf: #c4dfa0;
   --editor-active: #344634;
+  --editor-control-edge: #536460;
+  --editor-on-leaf: #1a2518;
+  --editor-leaf-hover: #d3ecb5;
+  --editor-danger: #5d3436;
+  --editor-danger-edge: #a86260;
+  --editor-on-danger: #ffe1d9;
+  --editor-danger-hover: #744042;
 }
 .real-world .project-name { flex: 1; }
 .project-recents { list-style: none; display: grid; gap: 0; margin: 8px 0 0; padding: 0; }
@@ -245,7 +252,7 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 }
 .world-desk .map-card {
   background: var(--editor-raised);
-  border-color: #536460;
+  border-color: var(--editor-control-edge);
   box-shadow: 0 3px 10px #0005;
   cursor: grab;
 }
@@ -259,7 +266,7 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   z-index: 1;
 }
 :where(html:not([data-pointer-input])) .world-desk .map-card:focus-visible { outline: 2px solid var(--editor-leaf); outline-offset: 3px; }
-.world-scene-header { overflow-wrap: anywhere; }
+.world-scene-header { padding-bottom: 6px; overflow-wrap: anywhere; }
 .world-scene-header h2 { font-size: 17px; letter-spacing: -.02em; }
 .world-title-actions .world-open {
   display: inline-flex;
@@ -268,11 +275,11 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   min-height: 27px;
   padding: 4px 5px 4px 7px;
   background: var(--editor-leaf);
-  color: #1a2518;
+  color: var(--editor-on-leaf);
   font-size: 12px;
   font-weight: 650;
 }
-.world-title-actions .world-open:hover { background: #d3ecb5; }
+.world-title-actions .world-open:hover { background: var(--editor-leaf-hover); }
 .world-scene-meta {
   display: grid;
   gap: 8px;
@@ -400,9 +407,7 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   border-top: 1px solid var(--editor-edge);
   padding-block: 10px;
 }
-.world-link-list summary { cursor: pointer; color: var(--editor-muted); }
-.world-link-list > button { border-color: var(--editor-edge); text-align: start; }
-.world-link-list > .world-list-item { margin-top: 6px; }
+.world-link-list .world-list-item { border-color: var(--editor-edge); }
 .world-connection-entry { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--editor-edge); }
 .world-connection-name {
   display: flex;
@@ -491,17 +496,17 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 .world-styled-dialog h2 { font-size: 19px; letter-spacing: -.02em; }
 .world-styled-dialog .world-confirmation-message { color: var(--editor-muted); overflow-wrap: anywhere; }
 .world-styled-dialog .world-destructive {
-  background: #5d3436;
-  border-color: #a86260;
-  color: #ffe1d9;
+  background: var(--editor-danger);
+  border-color: var(--editor-danger-edge);
+  color: var(--editor-on-danger);
 }
-.world-styled-dialog .world-destructive:not(:disabled):hover { background: #744042; }
+.world-styled-dialog .world-destructive:not(:disabled):hover { background: var(--editor-danger-hover); }
 .world-dialog-source { margin: 5px 0 0; color: var(--editor-muted); overflow-wrap: anywhere; }
 .world-styled-dialog label { color: var(--editor-muted); }
 .world-styled-dialog :is(input, select) {
   min-width: 0;
   background-color: var(--editor-ink);
-  border-color: #536460;
+  border-color: var(--editor-control-edge);
   color: var(--editor-text);
 }
 :where(html:not([data-pointer-input])) .world-styled-dialog :is(input, select, button):focus-visible { outline: 2px solid var(--editor-leaf); }
@@ -509,10 +514,10 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 .world-connection-group .world-primary {
   background: var(--editor-leaf);
   border-color: var(--editor-leaf);
-  color: #1a2518;
+  color: var(--editor-on-leaf);
 }
 .world-styled-dialog .world-primary:not(:disabled):hover,
-.world-connection-group .world-primary:hover { background: #d3ecb5; }
+.world-connection-group .world-primary:hover { background: var(--editor-leaf-hover); }
 .world-create-size {
   color: var(--editor-muted);
   font: 12px/1.5 var(--mono);
@@ -576,14 +581,16 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   box-shadow: inset 0 0 0 1px var(--editor-ink), inset 0 0 0 3px #ffb9ad;
 }
 
-.world-settings-controls { display: grid; gap: 8px; padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--border); }
-.world-settings-controls details { padding: 4px 0; }
-.world-settings-controls summary { cursor: pointer; }
-.world-settings-controls details[open] > :not(summary) { margin-top: 8px; }
-.world-settings-controls label, .world-settings-dialog label { display: grid; gap: 4px; }
+.world-settings-controls { display: grid; gap: 4px; padding-bottom: 10px; margin-bottom: 14px; border-bottom: 1px solid var(--editor-edge); }
+.world-settings-controls > .world-actions { margin-bottom: 4px; }
+.world-settings-controls > .world-actions > .ui-action { flex: 1 0 auto; }
+.world-settings-dialog label { display: grid; gap: 4px; }
 .world-settings-dialog.modal { inset: 0; margin: auto; width: min(32rem,calc(100vw - 24px)); max-height: 90dvh; overflow: auto; color: inherit; }
 .world-settings-dialog fieldset { display: grid; gap: 12px; min-width: 0; border: 0; padding: 0 0 16px; }
 .world-settings-dialog :is(input:not([type=checkbox]),select,textarea), .world-settings-controls select { width: 100%; min-width: 0; padding: 6px; font: inherit; }
+@media (forced-colors: none) {
+  :is(.world-settings-dialog, .world-settings-controls) select { padding-inline-end: 32px; }
+}
 .world-settings-dialog input:user-invalid { outline: 2px solid #ee998b; }
 .world-settings-dialog label:has(input[type=checkbox]), .world-settings-controls label:has(input[type=checkbox]) { display: flex; align-items: center; gap: 6px; }
 .settings-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }

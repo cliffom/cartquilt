@@ -1,0 +1,12 @@
+import { useLayoutEffect, useRef } from "react";
+
+/** Attach the returned ref to the button that opens this dialog. */
+export function useDialogTrigger(open: boolean) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
+  useLayoutEffect(() => {
+    if (wasOpen.current && !open) trigger.current?.focus({ preventScroll: true });
+    wasOpen.current = open;
+  }, [open]);
+  return trigger;
+}

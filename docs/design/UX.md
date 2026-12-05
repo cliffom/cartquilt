@@ -1,5 +1,7 @@
 # Cartquilt UX specification
 
+For control selection, appearance, keyboard behavior and review examples, follow the [design guidelines](../../DESIGN-GUIDELINES.md).
+
 ## Workbench
 
 A compact, restrained creative application with original Cartquilt branding. Prioritize game artwork and direct manipulation over decorative chrome. Use shared spacing, color, typography, focus, icon and state tokens; tooltips name actions and shortcuts. Start with resizable panels, not a full docking framework.

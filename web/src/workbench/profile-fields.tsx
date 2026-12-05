@@ -1,65 +1,9 @@
 import { useState } from "react";
 import { jumpLayout, jumpPhysics } from "../play-physics.js";
-import type { Movement, Named } from "../world-settings.js";
+import type { Movement } from "../world-settings.js";
 
-export function NumberField({
-  label,
-  value,
-  change,
-  min = 0,
-  max,
-  step = 1,
-}: {
-  label: string;
-  value: number;
-  change: (value: number) => void;
-  min?: number;
-  max?: number;
-  step?: number | "any";
-}) {
-  return (
-    <label>
-      {label}
-      <input
-        data-1p-ignore=""
-        type="number"
-        required
-        value={Number.isFinite(value) ? value : ""}
-        min={min}
-        max={max}
-        step={step}
-        onChange={(e) => change(e.target.valueAsNumber)}
-      />
-    </label>
-  );
-}
-export function Choice({
-  label,
-  items,
-  value,
-  empty,
-  change,
-}: {
-  label: string;
-  items: Named[];
-  value?: string;
-  empty: string;
-  change: (id: string) => void;
-}) {
-  return (
-    <label>
-      {label}
-      <select data-1p-ignore="" value={value ?? ""} onChange={(e) => change(e.target.value)}>
-        <option value="">{empty}</option>
-        {items.map((n) => (
-          <option value={n.id} key={n.id}>
-            {n.name}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
+import { NumberField } from "./ui/fields.js";
+
 export function MovementFields({
   profile: m,
   change,

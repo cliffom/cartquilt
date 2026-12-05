@@ -14,7 +14,9 @@ import {
   type Facing,
   type Velocity,
 } from "../world-settings.js";
-import { Choice, NumberField, MovementFields } from "./profile-fields.js";
+import { Choice, NumberField } from "./ui/fields.js";
+import { ActionButton } from "./ui/controls.js";
+import { MovementFields } from "./profile-fields.js";
 import { saveWorldSettings, RevisionConflict, readProjectSnapshot } from "./world-service.js";
 import { useBeforeUnload } from "./use-before-unload.js";
 
@@ -266,7 +268,7 @@ export function SettingsDialog({
                   {effective.movementSource} · {effective.movement.name} ·{" "}
                   {effective.movement.speed} px/s
                 </output>
-                <button
+                <ActionButton
                   type="button"
                   onClick={() => {
                     const id = add(
@@ -279,7 +281,7 @@ export function SettingsDialog({
                   }}
                 >
                   Create profile from current
-                </button>
+                </ActionButton>
                 <Choice
                   label="Scene camera"
                   empty={`Use World default · ${resolveProfiles(world).camera.name}`}
@@ -377,7 +379,7 @@ export function SettingsDialog({
                   </label>
                 )}
                 <div className="world-actions">
-                  <button
+                  <ActionButton
                     type="button"
                     onClick={() =>
                       add(
@@ -394,11 +396,14 @@ export function SettingsDialog({
                     }
                   >
                     New {kinds[section]}
-                  </button>
+                  </ActionButton>
                   {item && (
-                    <button type="button" onClick={() => add(section, item, item.name + " copy")}>
+                    <ActionButton
+                      type="button"
+                      onClick={() => add(section, item, item.name + " copy")}
+                    >
                       Duplicate
-                    </button>
+                    </ActionButton>
                   )}
                 </div>
                 {item && (
@@ -490,7 +495,7 @@ export function SettingsDialog({
         </div>
         {error && <p role="alert">{error}</p>}
         {conflict && (
-          <button
+          <ActionButton
             type="button"
             onClick={async () => {
               try {
@@ -506,15 +511,15 @@ export function SettingsDialog({
             }}
           >
             Discard draft and load latest
-          </button>
+          </ActionButton>
         )}
         <div className="world-actions">
-          <button type="button" disabled={busy} onClick={close}>
+          <ActionButton type="button" disabled={busy} onClick={close}>
             Cancel
-          </button>
-          <button className="world-primary" type="submit" disabled={!dirty || busy || conflict}>
+          </ActionButton>
+          <ActionButton variant="primary" type="submit" disabled={!dirty || busy || conflict}>
             Save settings
-          </button>
+          </ActionButton>
         </div>
       </form>
     </dialog>

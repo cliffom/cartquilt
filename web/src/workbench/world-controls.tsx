@@ -1,12 +1,15 @@
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { capturePlaytest, type PlaytestRecording, type PlaytestSnapshot } from "../playtest.js";
 import type { Workspace } from "../model.js";
-import { startingScene } from "../world-settings.js";
+import { startingScene, type WorldView } from "../world-settings.js";
 import { worldChecks } from "../world-checks.js";
-import { SettingsDialog } from "./world-settings-dialog.js";
+import { SettingsAction } from "./settings-action.js";
+import { ActionButton, Disclosure } from "./ui/controls.js";
+import { Play } from "lucide-react";
 import { ScenePlaytest } from "./scene-playtest.js";
-import { Choice } from "./profile-fields.js";
-import type { WorldView } from "../world-settings.js";
+import { Choice } from "./ui/fields.js";
+import { useDialogTrigger } from "./ui/use-dialog-trigger.js";
+
 export function WorldControls({
   workspace,
   view,
@@ -20,47 +23,25 @@ export function WorldControls({
   changed: () => void;
   inspect: (sceneId: string, entranceId?: string) => void;
 }) {
-  const [dialog, setDialog] = useState<"world" | "scene">();
   const [checks, check] = useState(false);
   const [play, setPlay] = useState<PlaytestSnapshot>(),
     [recording, setRecording] = useState<PlaytestRecording>();
-  const trigger = useRef<HTMLElement>(null);
+  const playTrigger = useDialogTrigger(!!play);
   const p = workspace.snapshot.project;
   const findings = useMemo(() => (checks ? worldChecks(p) : []), [p, checks]);
-  const scene = p.scenes.find((s) => s.id === workspace.selected);
   const start = startingScene(p);
-  const restoreFocus = useRef(false);
-  useLayoutEffect(() => {
-    if (restoreFocus.current && !dialog && !play) {
-      restoreFocus.current = false;
-      trigger.current?.focus({ preventScroll: true });
-    }
-  }, [dialog, play]);
-  function finish() {
-    restoreFocus.current = true;
-    setDialog(undefined);
-    setPlay(undefined);
-  }
   return (
     <section className="world-settings-controls" aria-label="World controls">
       <div className="world-actions">
-        <button
+        <SettingsAction workspace={workspace} changed={changed} />
+        <ActionButton
           type="button"
           aria-haspopup="dialog"
-          onClick={(e) => {
-            trigger.current = e.currentTarget;
-            setDialog("world");
-          }}
-        >
-          World settings
-        </button>
-        <button
-          type="button"
           disabled={!start}
           title={!start ? "Create a scene and place a player spawn" : undefined}
-          onClick={(e) => {
+          ref={playTrigger}
+          onClick={() => {
             if (start) {
-              trigger.current = e.currentTarget;
               setPlay(
                 capturePlaytest(
                   workspace.documentFor(start.id).scene,
@@ -72,11 +53,10 @@ export function WorldControls({
             }
           }}
         >
-          Play World
-        </button>
+          <Play size={14} aria-hidden="true" /> Play World
+        </ActionButton>
       </div>
-      <details>
-        <summary>World view</summary>
+      <Disclosure label="World view">
         {(["region", "floor"] as const).map((k) => (
           <Choice
             key={k}
@@ -90,9 +70,9 @@ export function WorldControls({
             change={(id) => setView({ ...view, [k]: id })}
           />
         ))}
-        <button type="button" onClick={() => setView({ ...view, region: "", floor: "" })}>
+        <ActionButton type="button" onClick={() => setView({ ...view, region: "", floor: "" })}>
           Clear filters
-        </button>
+        </ActionButton>
         <label>
           <input
             type="checkbox"
@@ -109,51 +89,32 @@ export function WorldControls({
           />
           Connection labels
         </label>
-      </details>
-      <details onToggle={(e) => check(e.currentTarget.open)}>
-        <summary>Traversal checks</summary>
+      </Disclosure>
+      <Disclosure label="Traversal checks" onToggle={(e) => check(e.currentTarget.open)}>
         {checks &&
           (!start ? (
             <p>Create a scene to check traversal.</p>
           ) : findings.length ? (
             findings.map((f) => (
-              <button
+              <ActionButton
                 type="button"
+                fullWidth
                 key={f.sceneId + "/" + (f.entranceId ?? "")}
                 onClick={() => inspect(f.sceneId, f.entranceId)}
               >
                 {f.message}
-              </button>
+              </ActionButton>
             ))
           ) : (
             <p>All scenes are reachable and all entrances are clear.</p>
           ))}
-      </details>
-      {scene && (
-        <button
-          type="button"
-          onClick={(e) => {
-            trigger.current = e.currentTarget;
-            setDialog("scene");
-          }}
-        >
-          Scene gameplay settings
-        </button>
-      )}
-      {dialog && (
-        <SettingsDialog
-          workspace={workspace}
-          scene={dialog === "scene" ? scene : undefined}
-          changed={changed}
-          close={finish}
-        />
-      )}
+      </Disclosure>
       {play && (
         <ScenePlaytest
           snapshot={play}
           editingAvailable
           canOpenBlockout={false}
-          close={finish}
+          close={() => setPlay(undefined)}
           recording={recording}
           saveRecording={setRecording}
         />

@@ -1,0 +1,46 @@
+# Cartquilt design guidelines
+
+Use these guidelines when adding or changing a workbench control. The [UX specification](docs/design/UX.md) describes what authors can do in each desk. The [shared components](web/src/workbench/ui) implement the interaction patterns below.
+
+## Put the action beside its subject
+
+In World, project-wide commands stay available when selection clears. Group **World settings** and **Play World** above the view and traversal disclosures. Inside the selected scene’s region, show its name and **Open** action first, its type and size next, then **Scene gameplay settings**. Clearing the selection removes that entire region. The Scene desk can expose the same settings dialog from its scene actions menu.
+
+Give each group a visible heading or an accessible name. A command that opens a dialog has a button surface and a label describing its destination. A disclosure has a rotating chevron and reveals content inline. Reserve the ellipsis for a collection of secondary commands.
+
+[Desktop inspector](docs/design/reviews/world-options/scene-inspector-1440x900.png) · [Narrow inspector](docs/design/reviews/world-options/scene-inspector-390x844.png)
+
+## Choose a component
+
+| Need | Use | Behavior |
+| --- | --- | --- |
+| Run a command or open a dialog | `ActionButton` | An outlined secondary button by default. Use `fullWidth` for a left-aligned inspector action. Set `aria-haspopup="dialog"` on a dialog launcher. |
+| Commit the main action | `ActionButton variant="primary"` | Use the leaf fill for the main commitment in a group, such as Save settings. Within a form, set `type="submit"` explicitly. |
+| Confirm a destructive change | `ConfirmationDialog` | Name the affected object and the consequence. The confirm button uses the danger variant and a specific verb. Cancel keeps the current state. |
+| Expand controls or read details inline | `Disclosure` | Supply a short label. The native summary supports Enter and Space and exposes its expanded state. Keep interactive children in the body. |
+| Select a catalog entry | `Choice` | Supply a visible label, a meaningful empty option and entries with stable IDs. Persist the ID so renaming an entry preserves the selection. |
+| Edit a numeric value | `NumberField` | Put units in the label and pass the supported min, max and step. Allow the intermediate empty input while the author types. Validate the completed draft before saving. |
+| Place an icon-only tool on a dense toolbar | `TooltipButton` | Supply an accessible label and a tooltip. Use its disabled reason when a prerequisite needs explaining. |
+| Open a modal from a persistent button | `useDialogTrigger(open)` | Attach the returned ref to the launcher. The dialog chooses its initial focus and the hook restores focus on close for both pointer and keyboard entry. |
+
+Import actions and disclosures from [controls.tsx](web/src/workbench/ui/controls.tsx), fields from [fields.tsx](web/src/workbench/ui/fields.tsx), and the focus hook from [use-dialog-trigger.ts](web/src/workbench/ui/use-dialog-trigger.ts). See the [settings launcher](web/src/workbench/settings-action.tsx), [confirmation dialog](web/src/workbench/confirmation-dialog.tsx) and [toolbar button](web/src/workbench/tooltip-button.tsx) for complete examples.
+
+## Compose and extend
+
+Use library components for new work. When changing an existing control, migrate its peers in the same workflow so the same gesture has the same result. The library owns each control’s surface, text alignment, hit area, hover, focus and disabled appearance. Containers own placement, wrapping and the space between controls. A button must remain recognizable when moved out of an action row.
+
+Keep shared components independent of Workspace, project data and save operations. Pass native attributes, refs and events through to the interactive element. Add a variant when an existing control needs a distinct semantic role across callers. For a new pattern, document its purpose, keyboard behavior and a real use here.
+
+## Visual and interaction rules
+
+- Use the editor theme tokens for surfaces, ink, borders, muted text and accent states. Secondary actions use a raised surface and control border. Primary and danger actions use the paired foreground and background tokens. Control styling lives in [controls.css](web/src/workbench/ui/controls.css) and theme values live in [world.css](web/src/workbench/world.css).
+- In compact inspectors, use a 4px corner radius, a 32px minimum height for labeled actions, 4–8px gaps within a group and a divider between scopes. Inherit interface typography. Reserve monospace for values such as dimensions and coordinates. Pair a 14px decorative icon with a visible label and hide it from assistive technology.
+- Keep a visible keyboard focus ring. Follow document order through each group. A modal moves focus to its first meaningful field, keeps Tab inside, and supports Cancel and Escape. After Save or Cancel, return focus to the launcher. If a command removes that launcher, focus the next meaningful item or its group heading.
+- Keep labels visible while editing. Indicate drafts in text, identify the field and unit when reporting an invalid value, and retain the author’s input after a failed save. Disable repeat submissions while a save is pending.
+- Let action rows wrap and long labels flow. At phone widths the World inspector follows the map and can scroll into view. Scene editing requires 1024 CSS pixels. Keep the return to World available below that width. Preserve nearest-neighbor sampling for scene artwork at every zoom.
+
+## Verify in the workbench
+
+Open a real project and try the control with both pointer and keyboard. Inspect its resting appearance before opening it. Check the selected and empty states, visible focus, Escape, Cancel, Save and the focus destination. Resize to 1440 × 900, 1024 × 768 and 390 × 844. Check wrapping, scroll access, pixel edges and reachable dialog actions at each size.
+
+Run `npm run format`, `npm run check` and the browser spec for the affected workflow. The [settings regression](tests/e2e/world-settings.spec.mjs) checks placement, visible button surfaces and focus in the running editor and captures the inspector screenshots. Run it with `npm run test:e2e -- world-settings.spec`.

@@ -1,3 +1,4 @@
+import { ActionButton } from "./ui/controls.js";
 import { useEffect, useId, useRef } from "react";
 
 export function ConfirmationDialog({
@@ -51,12 +52,12 @@ export function ConfirmationDialog({
           confirm();
         }}
       >
-        <button type="button" onClick={dismiss}>
+        <ActionButton type="button" onClick={dismiss}>
           Cancel
-        </button>
-        <button className="world-destructive" type="submit">
+        </ActionButton>
+        <ActionButton variant="danger" type="submit">
           {action}
-        </button>
+        </ActionButton>
       </form>
     </dialog>
   );

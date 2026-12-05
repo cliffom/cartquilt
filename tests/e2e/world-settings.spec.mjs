@@ -66,9 +66,63 @@ for (const size of [
     const sd = page.getByRole("dialog");
     await sd.getByLabel("Deliberately isolated scene").check();
     await save(sd);
+    await expect(button(page, "Scene gameplay settings")).toBeFocused();
     await expect(button(page, "Gauge Tower is unreachable from Pump House.")).toHaveCount(0);
     await button(page, "Gauge Tower · Sill is on a blocked tile.").press("Enter");
     await expect(page.getByRole("dialog").getByLabel("Name", { exact: true })).toHaveValue("Sill");
+  });
+}
+for (const [width, height] of [
+  [1440, 900],
+  [1024, 768],
+  [390, 844],
+]) {
+  test(`inspector actions follow the selected scene at ${width}px`, async ({
+    page,
+    workspace,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height });
+    await openWorld(page, workspace);
+    const map = page.getByLabel("World map canvas");
+    const card = button(map, "Willow Bank");
+    await card.click();
+    const inspector = page.getByRole("complementary", { name: "World inspector" });
+    const scene = inspector.getByRole("region", { name: "Willow Bank" });
+    const action = button(scene, "Scene gameplay settings");
+    const world = button(
+      inspector.getByRole("region", { name: "World controls" }),
+      "World settings",
+    );
+    await expect(action).toHaveAttribute("aria-haspopup", "dialog");
+    const paint = (locator, property) =>
+      locator.evaluate((el, prop) => getComputedStyle(el).getPropertyValue(prop), property);
+    for (const control of [world, action]) {
+      await expect(control).toHaveCSS("border-top-style", "solid");
+      await expect(control).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      await expect(control).not.toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+      await expect(control).toHaveCSS("border-top-color", await paint(world, "border-top-color"));
+    }
+    expect((await action.boundingBox()).width).toBeCloseTo((await scene.boundingBox()).width, 0);
+    await action.scrollIntoViewIfNeeded();
+    await expect(action).toBeInViewport();
+    expect(await inspector.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await expect(map.locator(".world-image img").first()).toHaveCSS("image-rendering", "pixelated");
+    await page.screenshot({ path: testInfo.outputPath("scene-inspector.png") });
+
+    await action.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Scene gameplay settings" });
+    await expect(dialog.getByRole("heading", { name: "Willow Bank" })).toBeVisible();
+    await expect(dialog.getByLabel("Settings section")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(action).toBeFocused();
+    await expect(action).toHaveCSS("outline-style", "solid");
+    await action.click();
+    await button(dialog, "Cancel").click();
+    await expect(action).toBeFocused();
+
+    await card.press("Escape");
+    await expect(button(inspector, "Scene gameplay settings")).toHaveCount(0);
+    await expect(world).toBeVisible();
   });
 }
 test("presets copy dimensions and layers while saved scene profile references stay independent", async ({
@@ -161,6 +215,7 @@ test("Forest Path creates a low-gravity scene profile and retries the jump from 
   await d.getByLabel("Advanced jump physics").check();
   await expect(d.getByLabel("Gravity (px/s²)")).toHaveValue("625");
   await save(d);
+  await expect(button(page, "Scene actions")).toBeFocused();
   await page.reload();
   const { project: p } = await snapshot(page);
   expect(p.scenes[0].options.movement).toBe(p.settings.movements[0].id);

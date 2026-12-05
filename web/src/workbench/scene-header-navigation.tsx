@@ -31,7 +31,7 @@ export function SceneHeaderNavigation({
   changeSceneType: (profile: SceneType) => void;
   saveSettings: () => Promise<boolean>;
   settingsDirty: boolean;
-  gameplaySettings: (trigger: HTMLElement) => void;
+  gameplaySettings: (trigger: HTMLButtonElement) => void;
   resize: (trigger: HTMLElement) => void;
   hasDraft: boolean;
   exportScene: (format: SceneExportFormat) => Promise<boolean>;
@@ -164,6 +164,7 @@ export function SceneHeaderNavigation({
           <button
             type="button"
             disabled={disabled}
+            aria-haspopup="dialog"
             onClick={() => {
               setPanel(undefined);
               if (actionsButton.current) gameplaySettings(actionsButton.current);

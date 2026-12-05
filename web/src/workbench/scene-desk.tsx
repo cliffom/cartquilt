@@ -1,3 +1,4 @@
+import { useDialogTrigger } from "./ui/use-dialog-trigger.js";
 import { SettingsDialog } from "./world-settings-dialog.js";
 import {
   useEffect,
@@ -209,7 +210,7 @@ export function SceneDesk({
   const entranceButton = useRef<HTMLButtonElement>(null);
   const entrancePicker = useRef<HTMLFieldSetElement>(null);
   const [gameplay, setGameplay] = useState(false);
-  const gameplayTrigger = useRef<HTMLElement>(null);
+  const gameplayTrigger = useDialogTrigger(gameplay);
   const [playSnapshot, setPlaySnapshot] = useState<PlaytestSnapshot>();
   const [playRecording, setPlayRecording] = useState<PlaytestRecording>();
   const [terrain, setTerrain] = useState<TerrainKind>("blocked");
@@ -1250,10 +1251,7 @@ export function SceneDesk({
           workspace={workspace}
           scene={doc.scene}
           changed={changed}
-          close={() => {
-            setGameplay(false);
-            requestAnimationFrame(() => gameplayTrigger.current?.focus());
-          }}
+          close={() => setGameplay(false)}
         />
       )}
       {playSnapshot && (

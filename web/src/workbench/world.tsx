@@ -1,4 +1,6 @@
 import { defaultView, matchesView, type WorldView } from "../world-settings.js";
+import { SettingsAction } from "./settings-action.js";
+import { Disclosure } from "./ui/controls.js";
 import { WorldControls } from "./world-controls.js";
 import { editorWrite, inDesktop } from "../desktop.js";
 import {
@@ -760,9 +762,14 @@ export function WorldWorkbench() {
                 />
                 {scene ? (
                   <>
-                    <div className="world-scene-header">
+                    <section className="world-scene-header" aria-labelledby="inspected-scene-name">
                       <div className="world-scene-title">
-                        <h2 ref={inspectorHeading} tabIndex={-1} title={scene.name}>
+                        <h2
+                          id="inspected-scene-name"
+                          ref={inspectorHeading}
+                          tabIndex={-1}
+                          title={scene.name}
+                        >
                           {scene.name}
                         </h2>
                         <div className="world-title-actions">
@@ -811,7 +818,13 @@ export function WorldWorkbench() {
                           </dd>
                         </div>
                       </dl>
-                    </div>
+                      <SettingsAction
+                        key={scene.id}
+                        workspace={w}
+                        scene={scene}
+                        changed={changed}
+                      />
+                    </section>
                     <section className="world-connections" aria-label="Scene connections">
                       <h3>Connections</h3>
                       <section className="world-connection-group" aria-label="Entrances">
@@ -1012,8 +1025,7 @@ export function WorldWorkbench() {
                   <p className="world-inspector-empty">Select a scene to see its details.</p>
                 ) : null}
                 {connections.length > 0 && (
-                  <details className="world-link-list">
-                    <summary>World connections</summary>
+                  <Disclosure className="world-link-list" label="World connections">
                     {connections.map((link) => (
                       <button
                         type="button"
@@ -1027,7 +1039,7 @@ export function WorldWorkbench() {
                         {connectionLabel(link)}
                       </button>
                     ))}
-                  </details>
+                  </Disclosure>
                 )}
               </aside>
             )}
