@@ -12,10 +12,6 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/events"
 )
 
-func main() {
-	runDesktop(application.WindowsOptions{})
-}
-
 func runDesktop(windows application.WindowsOptions) {
 	files, err := web.Files()
 	if err != nil {

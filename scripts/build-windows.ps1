@@ -33,7 +33,7 @@ try {
     go -C $desktop build -trimpath -tags production,release -ldflags '-H windowsgui' -o "$work/Cartquilt.exe" .
     # Compile the test-only host with the same manifest and native controls.
     if ($TestHostPath) {
-        go -C $desktop test -c -tags production,release -o $TestHostPath .
+        go -C $desktop build -trimpath -tags production,release,webviewtest -ldflags '-H windowsgui' -o $TestHostPath .
     }
     $output = New-Item -Force -Type Directory .local
     $name = "Cartquilt-$Tag-windows-x64.zip"
