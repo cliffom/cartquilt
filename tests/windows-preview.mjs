@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { spawn, execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFile, mkdtemp, mkdir } from "node:fs/promises";
+import { readFile, mkdtemp, mkdir, readdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { setTimeout as delay } from "node:timers/promises";
@@ -165,7 +165,17 @@ try {
   await mkdir(empty);
   await create.click();
   native("-SelectFolder", empty);
-  await page.getByRole("button", { name: "World settings", exact: true }).waitFor();
+  try {
+    await page.getByRole("button", { name: "Create first scene", exact: true }).waitFor();
+  } catch (error) {
+    console.error(
+      "New project result",
+      page.url(),
+      await page.locator("body").innerText(),
+      await readdir(empty),
+    );
+    throw error;
+  }
   assert.equal(
     JSON.parse(await readFile(join(empty, "cartquilt.json"), "utf8")).name,
     "Moon Orchard – 雪",

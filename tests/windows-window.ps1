@@ -108,6 +108,14 @@ if ($SelectFolder -or $Button -eq 'Cancel') {
         if ($edit -eq [IntPtr]0) { throw 'Folder dialog path field unavailable' }
         if ([WindowMessages]::SendMessage($edit, 0xC, [IntPtr]0, $SelectFolder) -eq [IntPtr]0) { throw 'Cannot set folder path' }
         if (![WindowMessages]::PostMessage($dialog, 0x111, [IntPtr]1, [IntPtr]0)) { throw 'Folder selection failed' }
+        # An absolute directory entered as text can navigate the picker into
+        # that folder before Select Folder confirms the current directory.
+        Start-Sleep -Milliseconds 500
+        if ([WindowMessages]::IsWindow($dialog)) {
+            [void][WindowMessages]::PostMessage($dialog, 0x111, [IntPtr]1, [IntPtr]0)
+        }
+        while ([WindowMessages]::IsWindow($dialog) -and $timer.Elapsed.TotalSeconds -lt 12) { Start-Sleep -Milliseconds 100 }
+        if ([WindowMessages]::IsWindow($dialog)) { throw "Folder picker did not accept $SelectFolder" }
         return
     }
     foreach ($window in $automation::RootElement.FindAll($scope::Children, $processCondition)) {
