@@ -198,6 +198,58 @@ test.describe("Forest Path touch playtest", () => {
   });
 });
 
+for (const launcher of ["World", "Scene"]) {
+  test(`${launcher} Play shows held keyboard and controller inputs after crossing an exit`, async ({
+    page,
+    workspace,
+  }) => {
+    await page.setViewportSize(
+      launcher === "World" ? { width: 390, height: 844 } : { width: 1024, height: 768 },
+    );
+    const setGamepad = await mockStandardGamepad(page);
+    await openWorld(
+      page,
+      workspace,
+      (p) => {
+        p.scenes[1].blockout.profile = "platformer";
+      },
+      "world-options",
+    );
+    if (launcher === "Scene")
+      await page.getByRole("button", { name: "Open scene", exact: true }).click();
+    await page
+      .getByRole("button", { name: launcher === "Scene" ? "Play" : "Play World", exact: true })
+      .click();
+    await page.keyboard.down("ArrowRight");
+    const dialog = page.getByRole("dialog", { name: "Playtest Pump House" });
+    await expect(dialog).toBeVisible();
+    const pressedColor = "rgb(196, 223, 160)";
+    const right = dialog.getByRole("button", { name: "Move right" });
+    await expect(right).toHaveCSS("background-color", pressedColor);
+    await page.keyboard.up("ArrowRight");
+    await expect(right).not.toHaveCSS("background-color", pressedColor);
+
+    const left = dialog.getByRole("button", { name: "Move left" });
+    const jump = dialog.getByRole("button", { name: "A", exact: true });
+    await page.keyboard.down("a");
+    await expect(left).toHaveCSS("background-color", pressedColor);
+    await setGamepad({ held: [14, 0] });
+    await expect(jump).toHaveCSS("background-color", pressedColor);
+    await page.keyboard.up("a");
+    await expect(left).toHaveCSS("background-color", pressedColor);
+    await page.keyboard.down("Space");
+    await setGamepad({ connected: false });
+    await expect(left).not.toHaveCSS("background-color", pressedColor);
+    await expect(jump).toHaveCSS("background-color", pressedColor);
+    await page.keyboard.up("Space");
+    await expect(jump).not.toHaveCSS("background-color", pressedColor);
+
+    const room = dialog.locator(".scene-playtest-room");
+    await expect(room).toHaveCSS("--camera-x", "-8");
+    await expect(room.locator(".world-image")).toHaveCSS("--camera-x", "0");
+  });
+}
+
 test("uses a standard gamepad to move and jump in Forest Entryway and stops on disconnect", async ({
   page,
   workspace,
@@ -212,7 +264,7 @@ test("uses a standard gamepad to move and jump in Forest Entryway and stops on d
   const left = button("Move left");
   const right = button("Move right");
   const jump = button("A");
-  const active = dialog.locator("[data-controller-pressed]");
+  const active = dialog.locator("[data-input-pressed]");
   const pollOptions = { intervals: [16, 32, 50] };
   await expect(player).toHaveCSS("--player-y", "104");
 
@@ -220,7 +272,7 @@ test("uses a standard gamepad to move and jump in Forest Entryway and stops on d
   await expect(active).toHaveCount(0);
   await expect(player).toHaveCSS("--player-x", "40");
   await setGamepad({ x: 0.8 });
-  await expect(right).toHaveAttribute("data-controller-pressed", "true");
+  await expect(right).toHaveAttribute("data-input-pressed", "true");
   await expect(right).toHaveCSS("background-color", "rgb(196, 223, 160)");
   await expect.poll(() => playtestPosition(player, "x"), pollOptions).toBeGreaterThan(43);
   await setGamepad({ connected: false });
@@ -234,22 +286,22 @@ test("uses a standard gamepad to move and jump in Forest Entryway and stops on d
   await button("Restart").press("Enter");
   await expect(player).toHaveCSS("--player-y", "104");
   await setGamepad({ held: [14, 0], x: 0.8 });
-  await expect(left).toHaveAttribute("data-controller-pressed", "true");
-  await expect(jump).toHaveAttribute("data-controller-pressed", "true");
+  await expect(left).toHaveAttribute("data-input-pressed", "true");
+  await expect(jump).toHaveAttribute("data-input-pressed", "true");
   await expect(jump).toHaveCSS("background-color", "rgb(196, 223, 160)");
-  await expect(right).not.toHaveAttribute("data-controller-pressed");
+  await expect(right).not.toHaveAttribute("data-input-pressed");
   await expect.poll(() => playtestPosition(player, "x"), pollOptions).toBeLessThan(38);
   await expect.poll(() => playtestPosition(player, "y"), pollOptions).toBeLessThan(104);
   await setGamepad({ held: [14] });
-  await expect(jump).not.toHaveAttribute("data-controller-pressed");
-  await expect(left).toHaveAttribute("data-controller-pressed", "true");
+  await expect(jump).not.toHaveAttribute("data-input-pressed");
+  await expect(left).toHaveAttribute("data-input-pressed", "true");
   await setGamepad({});
   await expect(active).toHaveCount(0);
 
   await setGamepad({ held: [9] });
   await expect(button("Resume")).toBeVisible();
   const startPaused = button("Start (Resume)");
-  await expect(startPaused).toHaveAttribute("data-controller-pressed", "true");
+  await expect(startPaused).toHaveAttribute("data-input-pressed", "true");
   await expect(startPaused).toHaveCSS("background-color", "rgb(196, 223, 160)");
   const pausedX = await playtestPosition(player, "x");
   expect(await playtestPositionsAcrossFrames(player, "x")).toEqual([pausedX]);
@@ -259,10 +311,10 @@ test("uses a standard gamepad to move and jump in Forest Entryway and stops on d
   await setGamepad({ held: [9] });
   await expect(button("Pause")).toBeVisible();
   const startRunning = button("Start (Pause)");
-  await expect(startRunning).toHaveAttribute("data-controller-pressed", "true");
+  await expect(startRunning).toHaveAttribute("data-input-pressed", "true");
   await expect(startRunning).toHaveCSS("background-color", "rgb(196, 223, 160)");
   await setGamepad({});
-  await expect(startRunning).not.toHaveAttribute("data-controller-pressed");
+  await expect(startRunning).not.toHaveAttribute("data-input-pressed");
   await expect(startRunning).not.toHaveCSS("background-color", "rgb(196, 223, 160)");
 });
 
@@ -280,14 +332,14 @@ test("uses the left stick and D-pad for top-down gamepad movement in Sluice Walk
   const down = dialog.getByRole("button", { name: "Move down", exact: true });
   await expect(player).toHaveCSS("--player-y", "64");
   await setGamepad({ x: 0.5, y: -0.9 });
-  await expect(up).toHaveAttribute("data-controller-pressed", "true");
+  await expect(up).toHaveAttribute("data-input-pressed", "true");
   await expect.poll(() => playtestPosition(player, "y")).toBeLessThan(64);
   await expect(player).toHaveCSS("--player-x", "16");
 
   const aboveSpawn = await playtestPosition(player, "y");
   await setGamepad({ held: [13] });
-  await expect(down).toHaveAttribute("data-controller-pressed", "true");
-  await expect(up).not.toHaveAttribute("data-controller-pressed");
+  await expect(down).toHaveAttribute("data-input-pressed", "true");
+  await expect(up).not.toHaveAttribute("data-input-pressed");
   await expect.poll(() => playtestPosition(player, "y")).toBeGreaterThan(aboveSpawn);
 });
 
@@ -314,7 +366,7 @@ test("crossing into a platformer clears the held gamepad direction until the nex
   await expect(player).toHaveCSS("--player-x", "16");
   await setGamepad({});
   await expect(room.getByRole("button", { name: "Move right" })).not.toHaveAttribute(
-    "data-controller-pressed",
+    "data-input-pressed",
   );
   await setGamepad({ held: [15] });
   await expect.poll(() => playtestPosition(player, "x")).toBeGreaterThan(16);
@@ -335,14 +387,14 @@ test("matches the SN30 Pro's printed face buttons in Forest Entryway", async ({
   await expect(player).toHaveCSS("--player-y", "104");
 
   await setGamepad({ held: [0] });
-  await expect(b).toHaveAttribute("data-controller-pressed", "true");
+  await expect(b).toHaveAttribute("data-input-pressed", "true");
   await expect(b).toBeDisabled();
-  await expect(a).not.toHaveAttribute("data-controller-pressed");
+  await expect(a).not.toHaveAttribute("data-input-pressed");
   expect(await playtestPositionsAcrossFrames(player, "y")).toEqual([104]);
 
   await setGamepad({ held: [1] });
-  await expect(a).toHaveAttribute("data-controller-pressed", "true");
-  await expect(b).not.toHaveAttribute("data-controller-pressed");
+  await expect(a).toHaveAttribute("data-input-pressed", "true");
+  await expect(b).not.toHaveAttribute("data-input-pressed");
   await expect.poll(() => playtestPosition(player, "y")).toBeLessThan(104);
 });
 

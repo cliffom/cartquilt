@@ -153,6 +153,7 @@ export function ScenePlaytest({
   const recordingAction = useTouchButtonAction(mode === "recording");
   const [paused, setPaused] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [localInputs, setLocalInputs] = useState<ReadonlyMap<string | number, GbcInput>>(new Map());
   const [controllerInput, setControllerInput] = useState<PlaytestGamepadInput>();
   const helpId = useId();
   const helpPanel = useRef<HTMLElement>(null);
@@ -233,6 +234,12 @@ export function ScenePlaytest({
     pending.current = {};
     controllerJumpPending.current = false;
   }, []);
+
+  // A transition consumes movement until the next press. The controls still show
+  // the physical keys and pointers held until release, just like the gamepad.
+  useLayoutEffect(() => {
+    if (paused || helpOpen || !acceptsInput || !editingAvailable) setLocalInputs(new Map());
+  }, [acceptsInput, paused, helpOpen, editingAvailable]);
 
   const pressButton = useCallback(
     (button: GbcButton, fromController = false) => {
@@ -339,10 +346,11 @@ export function ScenePlaytest({
         controllerJumpPending.current = false;
         if (traversal) setTraversal({ ...traversal, tick: run.ticks });
         if (traversal?.kind === "arrival") {
-          held.current.clear();
           // Rebinding for the new movement profile must not turn a held stick into a fresh press.
           lastControllerInput.current = readPlaytestGamepad(run.profile === "platformer");
+          setControllerInput(lastControllerInput.current);
           waitForDirectionChange.current = !!lastControllerInput.current?.direction;
+          clearInputs();
           remainder = 0;
           arrived = true;
           break;
@@ -381,7 +389,18 @@ export function ScenePlaytest({
   function beginInput(key: string | number, input: GbcInput) {
     if (!run || helpOpen || paused || !acceptsInput || held.current.has(key)) return;
     held.current.set(key, input);
+    setLocalInputs((current) => new Map(current).set(key, input));
     press(input);
+  }
+
+  function endInput(key: string | number) {
+    held.current.delete(key);
+    setLocalInputs((current) => {
+      if (!current.has(key)) return current;
+      const next = new Map(current);
+      next.delete(key);
+      return next;
+    });
   }
 
   function controlButton(input: GbcInput, label: string, content: ReactNode) {
@@ -389,9 +408,11 @@ export function ScenePlaytest({
     const enabled = isButton
       ? Boolean(bindings[input])
       : !platformer || input === "left" || input === "right";
-    const pressed = isButton
-      ? controllerInput?.buttons.includes(input)
-      : controllerInput?.direction === input || controllerInput?.secondary === input;
+    const pressed =
+      Array.from(localInputs.values()).includes(input) ||
+      (isButton
+        ? controllerInput?.buttons.includes(input)
+        : controllerInput?.direction === input || controllerInput?.secondary === input);
     return (
       <button
         tabIndex={0}
@@ -399,16 +420,16 @@ export function ScenePlaytest({
         type="button"
         aria-label={label}
         data-gameplay-input={input}
-        data-controller-pressed={(!helpOpen && !paused && acceptsInput && pressed) || undefined}
+        data-input-pressed={(!helpOpen && !paused && acceptsInput && pressed) || undefined}
         disabled={helpOpen || paused || !acceptsInput || !enabled}
         onPointerDown={(event) => {
           if (event.button !== 0) return;
           event.currentTarget.setPointerCapture(event.pointerId);
           beginInput(event.pointerId, input);
         }}
-        onPointerUp={(event) => held.current.delete(event.pointerId)}
-        onPointerCancel={(event) => held.current.delete(event.pointerId)}
-        onLostPointerCapture={(event) => held.current.delete(event.pointerId)}
+        onPointerUp={(event) => endInput(event.pointerId)}
+        onPointerCancel={(event) => endInput(event.pointerId)}
+        onLostPointerCapture={(event) => endInput(event.pointerId)}
         onClick={(event) => {
           if (!event.detail) press(input);
         }}
@@ -431,6 +452,7 @@ export function ScenePlaytest({
 
   function beginRun(nextMode: PlaytestMode) {
     clearInputs();
+    setLocalInputs(new Map());
     resetClock.current = true;
     setMode(nextMode);
     setTraversal(undefined);
@@ -523,7 +545,7 @@ export function ScenePlaytest({
         event.preventDefault();
         if (!event.repeat) beginInput(key, input);
       }}
-      onKeyUp={(event) => held.current.delete(event.key.toLowerCase())}
+      onKeyUp={(event) => endInput(event.key.toLowerCase())}
     >
       <header>
         <h2>{scene.name}</h2>
@@ -715,7 +737,7 @@ export function ScenePlaytest({
                 ref={startButton}
                 disabled={mode === "complete"}
                 data-paused={paused || undefined}
-                data-controller-pressed={controllerInput?.buttons.includes("start") || undefined}
+                data-input-pressed={controllerInput?.buttons.includes("start") || undefined}
                 onClick={togglePauseFromControl}
               >
                 Start

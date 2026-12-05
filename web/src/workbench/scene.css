@@ -599,6 +599,9 @@
 }
 /* The viewport receives gameplay input programmatically. Tab navigates the surrounding controls. */
 .scene-playtest .scene-playtest-viewport:focus { outline: none; }
+/* Scrolling the camera moves the room as a whole. Its artwork never consumes these offsets. */
+@property --camera-x { syntax: "<number>"; inherits: false; initial-value: 0; }
+@property --camera-y { syntax: "<number>"; inherits: false; initial-value: 0; }
 .scene-playtest-room {
   position: absolute;
   width: calc(var(--room-width) * var(--play-pixel));
@@ -733,12 +736,12 @@
 }
 .scene-playtest-face button[data-gameplay-input="b"] { transform: translateY(8px); }
 .scene-playtest-face button[data-gameplay-input="a"] { transform: translateY(-8px); }
-.scene-desk .scene-playtest-controls :is([data-gameplay-input]:active, [data-controller-pressed="true"]):not(:disabled) {
+.scene-playtest .scene-playtest-controls :is([data-gameplay-input]:active, [data-input-pressed="true"]):not(:disabled) {
   background: var(--editor-leaf);
   border-color: var(--editor-leaf);
   color: var(--editor-ink);
 }
-.scene-playtest-controls button[data-controller-pressed="true"]:disabled { border-color: var(--editor-leaf); }
+.scene-playtest-controls button[data-input-pressed="true"]:disabled { border-color: var(--editor-leaf); }
 @media (max-height: 880px) {
   :is(.scene-desk,.world-settings-controls) .scene-playtest { --play-pixel: 3px; }
 }

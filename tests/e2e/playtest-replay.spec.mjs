@@ -686,11 +686,11 @@ test.describe("live playtest clock", () => {
       await expectReady();
 
       await setGamepad({ held: [14] });
-      await expect(button("Move left")).toHaveAttribute("data-controller-pressed", "true");
+      await expect(button("Move left")).toHaveAttribute("data-input-pressed", "true");
       await expect.poll(ticks).toBeGreaterThan(0);
       await expect.poll(() => playtestPosition(player, "x")).toBeLessThan(40);
       await setGamepad({});
-      await expect(button("Move left")).not.toHaveAttribute("data-controller-pressed");
+      await expect(button("Move left")).not.toHaveAttribute("data-input-pressed");
       await button("Restart").click();
       await playtestPositionsAcrossFrames(player, "x");
       await expectReady();
