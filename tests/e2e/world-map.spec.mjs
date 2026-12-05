@@ -176,7 +176,8 @@ test("persists pointer and keyboard card moves without changing connections", as
   const inspector = page.getByRole("complementary", { name: "World inspector" });
   await expect(map.locator('[aria-pressed="true"]')).toHaveCount(0);
   await expect(page.locator('.world-sidebar [aria-pressed="true"]')).toHaveCount(0);
-  await expect(inspector.getByText("Select a scene to see its details.")).toBeVisible();
+  await expect(inspector.getByRole("radio", { name: "World overview" })).toBeChecked();
+  await expect(inspector.getByRole("radio", { name: "Scene details" })).toBeDisabled();
   expect(new URL(page.url()).hash).toBe("");
   await expect(plane).toHaveAttribute("style", transform);
   await loom.click();

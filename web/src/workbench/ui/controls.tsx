@@ -1,5 +1,10 @@
 import { ChevronRight } from "lucide-react";
-import type { ComponentPropsWithRef, ComponentPropsWithoutRef, ReactNode } from "react";
+import {
+  useId,
+  type ComponentPropsWithRef,
+  type ComponentPropsWithoutRef,
+  type ReactNode,
+} from "react";
 import "./controls.css";
 
 export function ActionButton({
@@ -37,5 +42,36 @@ export function Disclosure({
       </summary>
       <div className="ui-disclosure-body">{children}</div>
     </details>
+  );
+}
+
+export function SegmentedChoice<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: readonly { value: T; label: string; disabled?: boolean }[];
+  onChange: (value: T) => void;
+}) {
+  const name = useId();
+  return (
+    <fieldset className="ui-segmented-choice" aria-label={label}>
+      {options.map((option) => (
+        <label key={option.value}>
+          <input
+            type="radio"
+            name={name}
+            value={option.value}
+            checked={value === option.value}
+            disabled={option.disabled}
+            onChange={() => onChange(option.value)}
+          />
+          <span>{option.label}</span>
+        </label>
+      ))}
+    </fieldset>
   );
 }

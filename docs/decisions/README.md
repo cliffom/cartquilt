@@ -346,7 +346,7 @@ The desktop starter command holds the creation guard from the folder prompt thro
 
 ### Scope inspector actions to their subject
 
-**Accepted · Interaction · 2026-12-04.** The World inspector keeps global commands available across selection changes and places scene gameplay settings inside the selected scene’s details. Labeled commands, inline disclosures and settings fields use shared workbench components that carry their own styling and native keyboard behavior. This keeps an action recognizable when a feature moves it between panels. [Design guidelines](../../DESIGN-GUIDELINES.md)
+**Accepted · Interaction · 2026-12-04.** The World map header groups the settings and play icons beside the viewport controls so both commands stay available across selection changes. The inspector has two scopes. World overview groups filters, traversal and the route list. Selecting a scene shows its details and local connections. Authors can return to World overview without clearing the selection. Labeled commands, inline disclosures and settings fields use shared workbench components that carry their own styling and native keyboard behavior. This keeps an action recognizable when a feature moves it between panels. [Design guidelines](../../DESIGN-GUIDELINES.md)
 
 ### World defaults and scene overrides
 

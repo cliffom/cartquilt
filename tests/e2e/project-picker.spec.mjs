@@ -102,11 +102,12 @@ test("creates a saved project and first scene from the workbench", async ({ page
   const first = map.getByRole("button", { name: "Create first scene", exact: true });
   const sidebarCreate = page.getByRole("button", { name: "New scene", exact: true });
   const tools = page.getByRole("group", { name: "Map view controls" });
-  const hint = page.getByText("Select a scene to see its details.", { exact: true });
+  const playWorld = page.getByRole("button", { name: "Play World", exact: true });
   await expect(first).toBeVisible();
   await expect(sidebarCreate).toBeVisible();
   await expect(tools).toHaveCount(0);
-  await expect(hint).toHaveCount(0);
+  await expect(playWorld).toBeDisabled();
+  await expect(playWorld).toHaveAccessibleDescription("Create a scene to play the World");
   await expectCenteredInMap(first, map);
   const dialog = page.getByRole("dialog", { name: "New scene" });
   const name = dialog.getByLabel("Scene name", { exact: true });
@@ -133,6 +134,7 @@ test("creates a saved project and first scene from the workbench", async ({ page
       .getByRole("complementary", { name: "World inspector" })
       .getByRole("heading", { name: "Forest entryway" }),
   ).toBeVisible();
+  await expect(playWorld).toBeEnabled();
   await expectCenteredInMap(card, map);
   await page.reload();
   await expect(
@@ -161,7 +163,8 @@ test("creates a saved project and first scene from the workbench", async ({ page
     .click();
   await expect(first).toBeFocused();
   await expect(tools).toHaveCount(0);
-  await expect(hint).toHaveCount(0);
+  await expect(playWorld).toBeDisabled();
+  await expect(playWorld).toHaveAccessibleDescription("Create a scene to play the World");
   await expectCenteredInMap(first, map);
   expect((await snapshot(page)).project.scenes).toHaveLength(0);
   await page.getByRole("button", { name: "Switch project", exact: true }).click();

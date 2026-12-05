@@ -3,6 +3,7 @@ import { snapshot, projectURL, reopenWorld } from "./helpers/project.mjs";
 import { tilePoint } from "./helpers/canvas.mjs";
 import { chooseCollisionBrush } from "./helpers/scene-controls.mjs";
 const button = (parent, name) => parent.getByRole("button", { name, exact: true });
+const overview = (page) => page.getByRole("radio", { name: "World overview", exact: true });
 const settings = (page) => page.getByRole("dialog", { name: "World settings", exact: true });
 async function save(dialog) {
   await button(dialog, "Save settings").press("Enter");
@@ -52,6 +53,7 @@ for (const size of [
     await page.keyboard.press("Escape");
     await expect(button(page, "Play World")).toBeFocused();
     const revision = (await snapshot(page)).revision;
+    await overview(page).check();
     await page.getByText("World view", { exact: true }).press("Enter");
     await page.getByLabel("Filter by region").selectOption("canal");
     await page.getByLabel("Filter by floor").selectOption("ground");
@@ -62,6 +64,7 @@ for (const size of [
     await button(map, "Sluice Walk").click();
     await button(page, "Go to Pump House · Dock").press("Enter");
     await expect(button(map, "Pump House")).toBeFocused();
+    await overview(page).check();
     await expect(page.getByLabel("Filter by region")).toHaveValue("");
     await expect(page.getByLabel("Filter by floor")).toHaveValue("");
     await expect(page.getByLabel("Compact thumbnails")).toBeChecked();
@@ -73,12 +76,18 @@ for (const size of [
     ).toBe('""');
     expect((await snapshot(page)).revision).toBe(revision);
     await page.getByText("Traversal checks", { exact: true }).press("Enter");
+    if (size.width === 1440) {
+      await page.getByRole("complementary", { name: "World inspector" }).screenshot({
+        path: testInfo.outputPath("world-filters-checks.png"),
+      });
+    }
     await button(page, "Gauge Tower is unreachable from Pump House.").press("Enter");
     await button(page, "Scene gameplay settings").press("Enter");
     const sd = page.getByRole("dialog");
     await sd.getByLabel("Deliberately isolated scene").check();
     await save(sd);
     await expect(button(page, "Scene gameplay settings")).toBeFocused();
+    await overview(page).check();
     await expect(button(page, "Gauge Tower is unreachable from Pump House.")).toHaveCount(0);
     await button(page, "Gauge Tower · Sill is on a blocked tile.").press("Enter");
     await expect(page.getByRole("dialog").getByLabel("Name", { exact: true })).toHaveValue("Sill");
@@ -128,19 +137,33 @@ for (const [width, height] of [
     const inspector = page.getByRole("complementary", { name: "World inspector" });
     const scene = inspector.getByRole("region", { name: "Willow Bank" });
     const action = button(scene, "Scene gameplay settings");
-    const world = button(
-      inspector.getByRole("region", { name: "World controls" }),
-      "World settings",
-    );
-    await expect(action).toHaveAttribute("aria-haspopup", "dialog");
-    const paint = (locator, property) =>
-      locator.evaluate((el, prop) => getComputedStyle(el).getPropertyValue(prop), property);
-    for (const control of [world, action]) {
-      await expect(control).toHaveCSS("border-top-style", "solid");
-      await expect(control).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-      await expect(control).not.toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
-      await expect(control).toHaveCSS("border-top-color", await paint(world, "border-top-color"));
+    const header = page.locator(".world-map-toolbar");
+    const commands = header.getByRole("group", { name: "World actions" });
+    const world = button(commands, "World settings");
+    const play = button(commands, "Play World");
+    for (const control of [world, play]) {
+      await expect(control).toHaveAttribute("aria-haspopup", "dialog");
+      await expect(control).toHaveText("");
+      await expect(control).toBeInViewport();
     }
+    const fit = button(header, "Fit all scenes in view");
+    const fitBox = await fit.boundingBox();
+    const settingsBox = await world.boundingBox();
+    const playBox = await play.boundingBox();
+    expect(settingsBox.x).toBeGreaterThan(fitBox.x + fitBox.width);
+    expect(playBox.x).toBeGreaterThan(settingsBox.x + settingsBox.width);
+    expect(playBox.y).toBe(settingsBox.y);
+    expect(settingsBox.y).toBe(fitBox.y);
+    await fit.press("Tab");
+    await expect(world).toBeFocused();
+    await expect(commands.getByRole("tooltip", { name: "World settings" })).toBeVisible();
+    await page.keyboard.press("Tab");
+    await expect(play).toBeFocused();
+    await expect(action).toHaveAttribute("aria-haspopup", "dialog");
+    await expect(action).toHaveCSS("border-top-style", "solid");
+    await expect(action).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(action).not.toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+    await card.click();
     expect((await action.boundingBox()).width).toBeCloseTo((await scene.boundingBox()).width, 0);
     await action.scrollIntoViewIfNeeded();
     await expect(action).toBeInViewport();
@@ -148,6 +171,18 @@ for (const [width, height] of [
     await expect(map.locator(".world-image img").first()).toHaveCSS("image-rendering", "pixelated");
     await page.screenshot({ path: testInfo.outputPath("scene-inspector.png") });
 
+    const detailScope = inspector.getByRole("radio", { name: "Scene details" });
+    await expect(detailScope).toBeChecked();
+    await detailScope.press("ArrowLeft");
+    await expect(overview(page)).toBeChecked();
+    await expect(card).toHaveAttribute("aria-pressed", "true");
+    await expect(action).toBeHidden();
+    for (const label of ["World view", "Traversal checks", "World connections"]) {
+      await expect(inspector.getByText(label, { exact: true })).toBeVisible();
+    }
+    await overview(page).press("ArrowRight");
+    await expect(detailScope).toBeChecked();
+    await expect(inspector.getByText("World connections", { exact: true })).toBeHidden();
     await action.press("Enter");
     const dialog = page.getByRole("dialog", { name: "Scene gameplay settings" });
     await expect(dialog.getByRole("heading", { name: "Willow Bank" })).toBeVisible();
@@ -162,6 +197,9 @@ for (const [width, height] of [
     await card.press("Escape");
     await expect(button(inspector, "Scene gameplay settings")).toHaveCount(0);
     await expect(world).toBeVisible();
+    await expect(overview(page)).toBeChecked();
+    await expect(detailScope).toBeDisabled();
+    await page.screenshot({ path: testInfo.outputPath("world-overview.png") });
   });
 }
 for (const [width, height] of [
@@ -252,6 +290,7 @@ test("presets copy dimensions and layers while saved scene profile references st
   await preview.getByLabel("Scene preset").selectOption("");
   await expect(preview.getByLabel("Width (tiles)", { exact: true })).toHaveValue("26");
   await page.keyboard.press("Escape");
+  await overview(page).check();
   await page.getByText("World view", { exact: true }).click();
   await page.getByLabel("Filter by region").selectOption("canal");
   await create("First cabin");
@@ -314,6 +353,7 @@ test("a new platformer exit takes the player from Water Way to Forest with defau
   const [exit] = project.scenes[0].exits;
   expect(exit.facing).toBeUndefined();
   expect(exit.velocity).toBeUndefined();
+  await overview(page).check();
   await page.getByText("Traversal checks", { exact: true }).click();
   await expect(
     page.getByText("All scenes are reachable and all entrances are clear."),
@@ -341,6 +381,7 @@ test("World checks and Play World see the same unsaved entrance blocker", async 
   await page.mouse.click(dock.x, dock.y);
   await expect(button(page, "Save blockout")).toBeEnabled();
   await button(page, "World map").click();
+  await overview(page).check();
   await page.getByText("Traversal checks", { exact: true }).click();
   await expect(button(page, "Pump House · Dock is on a blocked tile.")).toBeVisible();
   await button(page, "Play World").click();
@@ -522,6 +563,7 @@ test("return route cancellation and an invalid reverse exit leave the graph inta
   const { project: p } = await snapshot(page);
   expect(p.scenes[0].exits.at(-1).facing).toBe("left");
   expect(p.scenes[1].exits[0].destination).toEqual({ sceneId: "sluice", entranceId: "landing" });
+  await overview(page).check();
   await page.getByText("World view", { exact: true }).click();
   await page.getByLabel("Connection labels").check();
   const labels = map.locator(".map-line-label");

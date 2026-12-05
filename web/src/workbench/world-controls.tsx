@@ -1,32 +1,105 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { capturePlaytest, type PlaytestRecording, type PlaytestSnapshot } from "../playtest.js";
 import type { Workspace } from "../model.js";
 import { startingScene, type WorldView } from "../world-settings.js";
 import { worldChecks } from "../world-checks.js";
-import { SettingsAction } from "./settings-action.js";
+import { SettingsDialog } from "./world-settings-dialog.js";
+import { TooltipButton } from "./tooltip-button.js";
 import { ActionButton, Disclosure } from "./ui/controls.js";
-import { Play } from "lucide-react";
+import { Play, Settings } from "lucide-react";
 import { ScenePlaytest } from "./scene-playtest.js";
 import { Choice, CheckField } from "./ui/fields.js";
 import { useDialogTrigger } from "./ui/use-dialog-trigger.js";
+
+export function WorldMapToolbar({
+  workspace,
+  changed,
+  busy,
+  children,
+}: {
+  workspace: Workspace;
+  changed: () => void;
+  busy: boolean;
+  children: ReactNode;
+}) {
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const settingsTrigger = useDialogTrigger(settingsOpen);
+  const [play, setPlay] = useState<PlaytestSnapshot>(),
+    [recording, setRecording] = useState<PlaytestRecording>();
+  const playTrigger = useDialogTrigger(!!play);
+  const p = workspace.snapshot.project;
+  const start = startingScene(p);
+  return (
+    <>
+      <div className="world-toolbar world-map-toolbar">
+        <h2 tabIndex={-1}>World map</h2>
+        {children}
+        <fieldset className="world-map-actions" aria-label="World actions" inert={busy}>
+          <TooltipButton
+            label="World settings"
+            aria-haspopup="dialog"
+            ref={settingsTrigger}
+            onClick={() => setSettingsOpen(true)}
+          >
+            <Settings size={16} aria-hidden="true" />
+          </TooltipButton>
+          <TooltipButton
+            label="Play World"
+            aria-haspopup="dialog"
+            ref={playTrigger}
+            disabledReason={start ? undefined : "Create a scene to play the World"}
+            onClick={() => {
+              if (start) {
+                setPlay(
+                  capturePlaytest(
+                    workspace.documentFor(start.id).scene,
+                    (id) => workspace.documentFor(id).scene,
+                    p.settings?.start?.entranceId || undefined,
+                    p.settings,
+                  ),
+                );
+              }
+            }}
+          >
+            <Play size={16} aria-hidden="true" />
+          </TooltipButton>
+        </fieldset>
+      </div>
+      {settingsOpen && (
+        <SettingsDialog
+          workspace={workspace}
+          changed={changed}
+          close={() => setSettingsOpen(false)}
+        />
+      )}
+      {play && (
+        <ScenePlaytest
+          snapshot={play}
+          editingAvailable
+          canOpenBlockout={false}
+          close={() => setPlay(undefined)}
+          recording={recording}
+          saveRecording={setRecording}
+        />
+      )}
+    </>
+  );
+}
 
 export function WorldControls({
   workspace,
   view,
   setView,
-  changed,
   inspect,
+  children,
 }: {
   workspace: Workspace;
   view: WorldView;
   setView: (v: WorldView) => void;
-  changed: () => void;
   inspect: (sceneId: string, entranceId?: string) => void;
+  children: ReactNode;
 }) {
   const [checks, check] = useState(false);
-  const [play, setPlay] = useState<PlaytestSnapshot>(),
-    [recording, setRecording] = useState<PlaytestRecording>();
-  const playTrigger = useDialogTrigger(!!play);
   const p = workspace.snapshot.project;
   const findings = useMemo(
     () =>
@@ -38,30 +111,6 @@ export function WorldControls({
   const start = startingScene(p);
   return (
     <section className="world-settings-controls" aria-label="World controls">
-      <div className="world-actions">
-        <SettingsAction workspace={workspace} changed={changed} />
-        <ActionButton
-          type="button"
-          aria-haspopup="dialog"
-          disabled={!start}
-          title={!start ? "Create a scene and place a player spawn" : undefined}
-          ref={playTrigger}
-          onClick={() => {
-            if (start) {
-              setPlay(
-                capturePlaytest(
-                  workspace.documentFor(start.id).scene,
-                  (id) => workspace.documentFor(id).scene,
-                  p.settings?.start?.entranceId || undefined,
-                  p.settings,
-                ),
-              );
-            }
-          }}
-        >
-          <Play size={14} aria-hidden="true" /> Play World
-        </ActionButton>
-      </div>
       <Disclosure label="World view">
         {(["region", "floor"] as const).map((k) => (
           <Choice
@@ -109,16 +158,7 @@ export function WorldControls({
             <p>All scenes are reachable and all entrances are clear.</p>
           ))}
       </Disclosure>
-      {play && (
-        <ScenePlaytest
-          snapshot={play}
-          editingAvailable
-          canOpenBlockout={false}
-          close={() => setPlay(undefined)}
-          recording={recording}
-          saveRecording={setRecording}
-        />
-      )}
+      {children}
     </section>
   );
 }

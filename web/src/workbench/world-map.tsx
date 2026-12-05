@@ -17,6 +17,7 @@ import type { Point, Scene, Workspace } from "../model.js";
 import { pixelsPerTile } from "../project-constants.js";
 
 import { sceneMenuTrigger, type ShowSceneMenu } from "./world-scene-menu.js";
+import { WorldMapToolbar } from "./world-controls.js";
 import { ViewportZoom } from "./viewport-zoom.js";
 import { cardHeight, cardWidth } from "./world-placement.js";
 
@@ -124,6 +125,8 @@ type Drag = { pointer: number; start: Point } & (
 );
 export function WorldMap({
   w,
+  changed,
+  busy,
   select,
   view,
   showSceneMenu,
@@ -140,6 +143,8 @@ export function WorldMap({
   createScene,
 }: {
   w: Workspace;
+  changed: () => void;
+  busy: boolean;
   view: WorldView;
   select: (id?: string) => void;
   showSceneMenu: ShowSceneMenu;
@@ -233,8 +238,7 @@ export function WorldMap({
   }
   return (
     <div className="world-map-pane">
-      <div className="world-toolbar world-map-toolbar">
-        <h2 tabIndex={-1}>World map</h2>
+      <WorldMapToolbar workspace={w} changed={changed} busy={busy}>
         {scenes.length > 0 && (
           <ViewportZoom
             label="Map view controls"
@@ -245,7 +249,7 @@ export function WorldMap({
             fit={fit}
           />
         )}
-      </div>
+      </WorldMapToolbar>
       <fieldset
         ref={map}
         className="real-world-map"

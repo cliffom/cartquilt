@@ -72,3 +72,37 @@
   outline-offset: 2px;
 }
 .real-world .ui-field > :user-invalid { border-color: var(--editor-error); }
+
+.ui-segmented-choice {
+  display: flex;
+  gap: 2px;
+  margin: 0;
+  min-inline-size: 0;
+  padding: 3px;
+  border: 1px solid var(--editor-edge);
+  border-radius: 6px;
+  background: var(--editor-ink);
+}
+.ui-segmented-choice label { flex: 1; position: relative; min-width: 0; }
+.ui-segmented-choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.ui-segmented-choice span {
+  display: grid;
+  place-items: center;
+  min-height: 30px;
+  padding: 3px;
+  border-radius: 3px;
+  color: var(--editor-muted);
+  font-weight: 600;
+  text-align: center;
+}
+.ui-segmented-choice input:enabled:not(:checked):hover + span { background: var(--editor-raised); }
+.ui-segmented-choice input:checked + span { background: var(--editor-active); color: var(--editor-leaf); }
+.ui-segmented-choice input:disabled { cursor: not-allowed; }
+.ui-segmented-choice input:disabled + span { opacity: .5; }
+:where(html:not([data-pointer-input])) .ui-segmented-choice input:focus-visible + span {
+  outline: 2px solid var(--editor-leaf);
+  outline-offset: -2px;
+}
+@media (forced-colors: active) {
+  .ui-segmented-choice input:checked + span { border: 2px solid Highlight; }
+}

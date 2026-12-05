@@ -4,7 +4,7 @@ Use these guidelines when adding or changing a workbench control. The [UX specif
 
 ## Put the action beside its subject
 
-In World, project-wide commands stay available when selection clears. Group **World settings** and **Play World** above the view and traversal disclosures. Inside the selected scene’s region, show its name and **Open** action first, its type and size next, then **Scene gameplay settings**. Clearing the selection removes that entire region. The Scene desk can expose the same settings dialog from its scene actions menu.
+In World, project-wide commands stay available when selection clears. Place the **World settings** gear and **Play World** triangle together at the end of the World map toolbar. A divider separates them from zoom and fit. Group World view, Traversal checks and World connections under **World overview** in the inspector. Selecting a card opens **Scene details**. Switching inspector scope preserves the selection, camera and disclosure state. Clearing selection returns to World overview. Inside the selected scene’s region, show its name and **Open** action first, its type and size next, then **Scene gameplay settings**. Clearing the selection removes that entire region. The Scene desk can expose the same settings dialog from its scene actions menu.
 
 Give each group a visible heading or an accessible name. A command that opens a dialog has a button surface and a label describing its destination. A disclosure has a rotating chevron and reveals content inline. Reserve the ellipsis for a collection of secondary commands.
 
@@ -20,6 +20,7 @@ Give each group a visible heading or an accessible name. A command that opens a 
 | Expand controls or read details inline | `Disclosure` | Supply a short label. The native summary supports Enter and Space and exposes its expanded state. Keep interactive children in the body. |
 | Select a catalog entry | `Choice` | Supply a visible label, a meaningful empty option and entries with stable IDs. Persist the ID so renaming an entry preserves the selection. |
 | Label a native text input, select or textarea | `Field` | Keep the visible label with the control. Use the same type, surface and focus ring for single-line and multiline fields. |
+| Switch between mutually exclusive inspector views | `SegmentedChoice` | Label the group and both options. Tab reaches the selected option and arrow keys switch views. Disable Scene details until a scene is selected. |
 | Toggle a setting | `CheckField` | Keep the native checkbox and label on one clickable row. Space toggles the focused checkbox. |
 | Edit a numeric value | `NumberField` | Put units in the label and pass the supported min, max and step. Allow the intermediate empty input while the author types. Validate the completed draft before saving. |
 | Place an icon-only tool on a dense toolbar | `TooltipButton` | Supply an accessible label. The shared tooltip appears after 350 ms of hover or visible keyboard focus. Leaving the control dismisses it immediately once neither trigger is active. Keep focus rings immediate. Use its disabled reason when a prerequisite needs explaining. |

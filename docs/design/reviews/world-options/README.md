@@ -4,6 +4,8 @@ Reviewed the settings workflows in Lockkeeper’s Crossing and the platformer co
 
 | Workflow | Finding and resolution |
 | --- | --- |
+| World map toolbar | The World settings gear and Play World triangle share a group after zoom and fit. Each icon has a delayed tooltip, an accessible name and a keyboard focus target. |
+| Inspector scope | World overview groups view filters, traversal checks and all World connections. Scene details opens on selection and groups the scene’s settings, entrances and exits. Arrow keys switch scopes while the map keeps its selection. |
 | World settings and scene overrides | World defaults now group starting point, gameplay defaults, new scenes, footprint and transitions. The dialog heading identifies World settings when editing shared catalogs from a scene. |
 | Profiles, presets, regions and floors | Selects, text inputs and multiline layer names now share a surface and keyboard ring. Creating or duplicating a catalog entry focuses and selects its name. Fixed cameras hide follow-only settings. Jump controls display readable initial values and retain the precision of typed edits. |
 | New Scene, entrances and exits | Checkboxes and labels share one clickable row. Return coordinates identify their tile units. Long forms scroll above the action row, keeping Cancel, the primary action and the draft indicator in view. |

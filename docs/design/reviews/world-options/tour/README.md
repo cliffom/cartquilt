@@ -6,7 +6,7 @@ These annotated captures show the running Cartquilt editor on the milestone bran
 
 ## Inspector
 
-![World settings and Play World share a command row. Scene gameplay settings is an outlined button beneath Willow Bank’s type and size.](inspector.png)
+![The World map toolbar groups the World settings gear and Play World triangle after the zoom controls. The inspector switches between World overview and the selected scene’s settings and connections.](inspector.png)
 
 ## World defaults and play
 
@@ -28,7 +28,7 @@ These annotated captures show the running Cartquilt editor on the milestone bran
 
 ## Navigation and connections
 
-![World view filters by Canal and Ground. Traversal checks identify the unreachable Gauge Tower and its blocked Sill entrance.](world-view.png)
+![World overview groups region and floor filters, map display options, traversal findings and the World connection list.](world-view.png)
 
 ![A directed exit targets Pump House's Dock, overrides facing and carries velocity. Its return route leads to West landing.](exits.png)
 

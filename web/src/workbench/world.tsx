@@ -1,6 +1,6 @@
 import { defaultView, matchesView, type WorldView } from "../world-settings.js";
 import { SettingsAction } from "./settings-action.js";
-import { Disclosure } from "./ui/controls.js";
+import { Disclosure, SegmentedChoice } from "./ui/controls.js";
 import { WorldControls } from "./world-controls.js";
 import { editorWrite, inDesktop } from "../desktop.js";
 import {
@@ -151,6 +151,7 @@ export function WorldWorkbench() {
   const [switchingProject, setSwitchingProject] = useState(false);
   const switchButton = useRef<HTMLButtonElement>(null);
   const [savingScene, setSavingScene] = useState(false);
+  const [inspectorScope, setInspectorScope] = useState<"world" | "scene">("scene");
   const [sceneMenu, setSceneMenu] = useState<SceneMenuTarget>();
   const [keyboardMove, setKeyboardMove] = useState<{ id: string; point: Point }>();
   const [dragPreview, setDragPreview] = useState<{ id: string; point: Point }>();
@@ -293,6 +294,7 @@ export function WorldWorkbench() {
     traversal?: { index: number; keyboard: boolean },
   ) {
     setSceneMenu(undefined);
+    setInspectorScope("scene");
     const unavailable = route.sceneId !== undefined && !world.documents.has(route.sceneId);
     const next: EditorRoute = unavailable ? { desk: "world" } : route;
     const deskChanged = world.desk !== next.desk;
@@ -379,8 +381,10 @@ export function WorldWorkbench() {
   }
   const scenes = w?.snapshot.project.scenes ?? [];
   const scene = scenes.find((s) => s.id === w?.selected);
+  const scope = scene ? inspectorScope : "world";
   function select(id?: string) {
     if (w) {
+      setInspectorScope("scene");
       w.selected = id;
       recordRoute({ desk: "world", sceneId: id }, "replace");
       changed();
@@ -638,6 +642,8 @@ export function WorldWorkbench() {
             <section className="world-center">
               <div className="world-map-holder" ref={mapArea} hidden={w.desk !== "world"}>
                 <WorldMap
+                  busy={busy}
+                  changed={changed}
                   view={view}
                   w={w}
                   open={open}
@@ -749,17 +755,47 @@ export function WorldWorkbench() {
             </section>
             {!inScene && (
               <aside className="world-inspector" aria-label="World inspector" inert={busy}>
-                <WorldControls
-                  workspace={w}
-                  view={view}
-                  setView={setView}
-                  changed={changed}
-                  inspect={(id, entranceId) => {
-                    reveal(id);
-                    if (entranceId) edit({ kind: "entrance", sceneId: id, objectId: entranceId });
-                  }}
+                <SegmentedChoice
+                  label="Inspector scope"
+                  value={scope}
+                  options={[
+                    { value: "world", label: "World overview" },
+                    { value: "scene", label: "Scene details", disabled: !scene },
+                  ]}
+                  onChange={setInspectorScope}
                 />
-                {scene ? (
+                <div hidden={scope !== "world"}>
+                  <WorldControls
+                    workspace={w}
+                    view={view}
+                    setView={setView}
+                    inspect={(id, entranceId) => {
+                      reveal(id);
+                      if (entranceId) {
+                        edit({ kind: "entrance", sceneId: id, objectId: entranceId });
+                        returnFocus.current = null;
+                      }
+                    }}
+                  >
+                    <Disclosure label="World connections">
+                      {connections.length === 0 && <p>No world connections yet.</p>}
+                      {connections.map((link) => (
+                        <button
+                          type="button"
+                          key={`${link.source.id}/${link.exit.id}`}
+                          className="world-list-item"
+                          onClick={() => {
+                            open(link.source.id);
+                            edit({ kind: "exit", sceneId: link.source.id, objectId: link.exit.id });
+                          }}
+                        >
+                          {connectionLabel(link)}
+                        </button>
+                      ))}
+                    </Disclosure>
+                  </WorldControls>
+                </div>
+                {scene && scope === "scene" && (
                   <>
                     <section className="world-scene-header" aria-labelledby="inspected-scene-name">
                       <div className="world-scene-title">
@@ -1020,25 +1056,6 @@ export function WorldWorkbench() {
                       </section>
                     </section>
                   </>
-                ) : scenes.length > 0 ? (
-                  <p className="world-inspector-empty">Select a scene to see its details.</p>
-                ) : null}
-                {connections.length > 0 && (
-                  <Disclosure className="world-link-list" label="World connections">
-                    {connections.map((link) => (
-                      <button
-                        type="button"
-                        key={`${link.source.id}/${link.exit.id}`}
-                        className="world-list-item"
-                        onClick={() => {
-                          open(link.source.id);
-                          edit({ kind: "exit", sceneId: link.source.id, objectId: link.exit.id });
-                        }}
-                      >
-                        {connectionLabel(link)}
-                      </button>
-                    ))}
-                  </Disclosure>
                 )}
               </aside>
             )}
