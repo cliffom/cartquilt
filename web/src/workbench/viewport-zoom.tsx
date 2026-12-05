@@ -1,3 +1,5 @@
+import { Fieldset } from "./ui/fields.js";
+import { Button } from "./ui/controls.js";
 import { Maximize, Minus, Plus } from "lucide-react";
 import { TooltipButton } from "./tooltip-button.js";
 
@@ -17,8 +19,8 @@ export function ViewportZoom({
   fit: () => void;
 }) {
   return (
-    <fieldset className="viewport-zoom" aria-label={label}>
-      <button
+    <Fieldset className="viewport-zoom" aria-label={label}>
+      <Button
         type="button"
         onClick={zoomOut}
         disabled={!zoomOut}
@@ -26,9 +28,9 @@ export function ViewportZoom({
         title="Zoom out"
       >
         <Minus size={15} aria-hidden="true" />
-      </button>
+      </Button>
       <span className="zoom-level">{percent}%</span>
-      <button
+      <Button
         type="button"
         onClick={zoomIn}
         disabled={!zoomIn}
@@ -36,10 +38,10 @@ export function ViewportZoom({
         title="Zoom in"
       >
         <Plus size={15} aria-hidden="true" />
-      </button>
+      </Button>
       <TooltipButton label={fitLabel} onClick={fit}>
         <Maximize size={15} aria-hidden="true" />
       </TooltipButton>
-    </fieldset>
+    </Fieldset>
   );
 }

@@ -25,14 +25,15 @@ func TestDesktopBoundary(t *testing.T) {
 		method, host, origin, marker string
 		want                         int
 	}{
-		{"GET", "localhost", "", "", 200},
-		{"POST", "localhost", "", "1", 200},
-		{"PUT", "localhost", "wails://localhost", "1", 200},
-		{"POST", "localhost", "", "", 403},
-		{"POST", "localhost", "null", "1", 403},
-		{"POST", "localhost", "https://other.test", "1", 403},
+		{"GET", desktopHost, "", "", 200},
+		{"POST", desktopHost, "", "1", 200},
+		{"PUT", desktopHost, desktopOrigin, "1", 200},
+		{"PUT", desktopHost, "", "1", 200},
+		{"POST", desktopHost, "", "", 403},
+		{"POST", desktopHost, "null", "1", 403},
+		{"POST", desktopHost, "https://other.test", "1", 403},
 		{"GET", "other.test", "", "", 403},
-		{"OPTIONS", "localhost", "wails://localhost", "1", 403},
+		{"OPTIONS", desktopHost, desktopOrigin, "1", 403},
 	} {
 		t.Run(fmt.Sprintf("%s-%s-%s-%s", test.method, test.host, test.origin, test.marker), func(t *testing.T) {
 			inner := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -71,11 +72,11 @@ func TestDesktopFileWorkflow(t *testing.T) {
 	})
 	workspace := editor.NewWithFrontend(nil, files, frontend)
 	guard := &leaveGuard{}
-	service := ProjectDialogService{workspace: workspace, dialogs: dialogs, guard: guard}
+	service := ProjectDialogService{createProject: project.CreateNewFolder, workspace: workspace, dialogs: dialogs, guard: guard}
 	h := desktopHandler(workspace, dialogs, guard)
 	request := func(method, path, body string, status int) *httptest.ResponseRecorder {
 		t.Helper()
-		r := httptest.NewRequest(method, "http://localhost"+path, strings.NewReader(body))
+		r := httptest.NewRequest(method, desktopOrigin+path, strings.NewReader(body))
 		r.Header.Set("Content-Type", "application/json")
 		r.Header.Set("X-Cartquilt-Desktop", "1")
 		w := httptest.NewRecorder()
@@ -171,7 +172,7 @@ func TestDetachedDraftSave(t *testing.T) {
 		return selectedPath, nil
 	}}, &leaveGuard{})
 	post := func(filename string, reader io.Reader) int {
-		r := httptest.NewRequest("POST", "http://localhost/desktop/drafts/"+filename, reader)
+		r := httptest.NewRequest("POST", desktopOrigin+"/desktop/drafts/"+filename, reader)
 		r.Header.Set("Content-Type", "application/json")
 		r.Header.Set("X-Cartquilt-Desktop", "1")
 		w := httptest.NewRecorder()
@@ -203,7 +204,7 @@ func TestCancelledCreationAndBusyPanels(t *testing.T) {
 	dir := t.TempDir()
 	ctx, cancel := context.WithCancel(t.Context())
 	dialogs := &desktopDialogs{newProject: func(string, string) (string, error) { cancel(); return filepath.Join(dir, "River"), nil }}
-	service := ProjectDialogService{dialogs: dialogs, guard: &leaveGuard{}}
+	service := ProjectDialogService{createProject: project.CreateNewFolder, dialogs: dialogs, guard: &leaveGuard{}}
 	if got, err := service.NewProject(ctx); got != nil || !errors.Is(err, context.Canceled) {
 		t.Fatalf("aborted during selection: %v %v", got, err)
 	}
@@ -221,7 +222,10 @@ func TestCancelledCreationAndBusyPanels(t *testing.T) {
 }
 
 func TestNewProjectRetriesWithSameNameAndLocation(t *testing.T) {
-	parent := t.TempDir()
+	parent := filepath.Join(t.TempDir(), "川 Projects")
+	if err := os.Mkdir(parent, 0700); err != nil {
+		t.Fatal(err)
+	}
 	taken := filepath.Join(parent, "Taken")
 	if err := os.Mkdir(taken, 0700); err != nil {
 		t.Fatal(err)
@@ -255,7 +259,7 @@ func TestNewProjectRetriesWithSameNameAndLocation(t *testing.T) {
 			return "", nil
 		}
 	}}
-	service := ProjectDialogService{workspace: editor.New(nil, fstest.MapFS{}), dialogs: dialogs, guard: &leaveGuard{}}
+	service := ProjectDialogService{createProject: project.CreateNewFolder, workspace: editor.New(nil, fstest.MapFS{}), dialogs: dialogs, guard: &leaveGuard{}}
 	got, err := service.NewProject(t.Context())
 	if err != nil {
 		t.Fatal(err)

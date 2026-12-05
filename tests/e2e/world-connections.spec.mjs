@@ -46,6 +46,7 @@ test("creates a destination and follows the first World connection", async ({
   await expect(entrances.getByText("From Sluice Walk", { exact: true })).toBeVisible();
   await expect(button("Add entrance")).toHaveCount(0);
   const guided = entrances.getByRole("button", { name: "Add entrance in Pump House" });
+  await expect(guided).toHaveCSS("color", "rgb(26, 37, 24)");
   await expect(guided).toHaveCSS("background-color", "rgb(196, 223, 160)");
   await expect(inspector.getByRole("region", { name: "Exits", exact: true })).toHaveCount(0);
   await expect(guided).toBeFocused();

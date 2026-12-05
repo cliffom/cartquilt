@@ -1,4 +1,6 @@
-import { Folder, FolderOpen, Plus } from "lucide-react";
+import { Fieldset, FieldLabel, Input } from "./ui/fields.js";
+import { AddActionButton, DialogSurface, ActionButton, Button } from "./ui/controls.js";
+import { Folder, FolderOpen } from "lucide-react";
 import { inDesktop } from "../desktop.js";
 import {
   useEffect,
@@ -51,7 +53,7 @@ export function SwitchProjectDialog({
     close();
   }
   return (
-    <dialog
+    <DialogSurface
       ref={dialog}
       className="modal world-dialog world-styled-dialog project-switch-dialog"
       aria-labelledby="switch-project-title"
@@ -87,9 +89,9 @@ export function SwitchProjectDialog({
             </p>
           )}
           <div className="world-actions">
-            <button ref={cancelButton} type="button" onClick={dismiss}>
+            <ActionButton variant="plain" ref={cancelButton} type="button" onClick={dismiss}>
               Return to project
-            </button>
+            </ActionButton>
           </div>
         </>
       ) : (
@@ -100,7 +102,7 @@ export function SwitchProjectDialog({
           <ProjectPicker error="" command={command} switchDialog={{ dismiss, cancelButton }} />
         </>
       )}
-    </dialog>
+    </DialogSurface>
   );
 }
 
@@ -288,31 +290,33 @@ export function ProjectPicker({
       )}
       {!action ? (
         <div className="launcher-actions">
-          <button
+          <ActionButton
+            variant="plain"
+            icon={<FolderOpen size={17} aria-hidden="true" />}
             type="button"
             ref={openButton}
             disabled={busy}
             onClick={(event) => chooseAction("open", event.currentTarget)}
           >
-            <FolderOpen size={17} aria-hidden="true" />
             Open Project…
-          </button>
-          <button
+          </ActionButton>
+          <AddActionButton
+            variant="plain"
+            iconSize={17}
             type="button"
             ref={newButton}
             disabled={busy}
             onClick={(event) => chooseAction("new", event.currentTarget)}
           >
-            <Plus size={17} aria-hidden="true" />
             New Project…
-          </button>
+          </AddActionButton>
         </div>
       ) : (
-        <fieldset disabled={busy || browsing}>
+        <Fieldset disabled={busy || browsing}>
           {create && (
-            <label>
+            <FieldLabel>
               Project name
-              <input
+              <Input
                 ref={firstField}
                 name="project-name"
                 autoComplete="off"
@@ -325,11 +329,11 @@ export function ProjectPicker({
                   if (parent) setPath(projectPath(parent, value));
                 }}
               />
-            </label>
+            </FieldLabel>
           )}
-          <label>
+          <FieldLabel>
             {create ? "New project folder" : "Project folder or JSON file"}
-            <input
+            <Input
               ref={create ? undefined : firstField}
               name="path"
               autoComplete="off"
@@ -343,25 +347,29 @@ export function ProjectPicker({
                 setPath(event.target.value);
               }}
             />
-          </label>
+          </FieldLabel>
           <div className="world-actions">
             {!switchDialog && (
-              <button type="button" onClick={cancelForm}>
+              <ActionButton variant="plain" type="button" onClick={cancelForm}>
                 Cancel
-              </button>
+              </ActionButton>
             )}
             {/Mac/.test(navigator.platform) && (
-              <button type="button" onClick={(event) => void browse(event.currentTarget)}>
+              <ActionButton
+                variant="plain"
+                type="button"
+                onClick={(event) => void browse(event.currentTarget)}
+              >
                 Browse
-              </button>
+              </ActionButton>
             )}
             {!switchDialog && (
-              <button type="submit" className="world-primary">
+              <ActionButton variant="primary" type="submit">
                 {create ? "Create project" : "Open project"}
-              </button>
+              </ActionButton>
             )}
           </div>
-        </fieldset>
+        </Fieldset>
       )}
       {!switchDialog && busy && !inDesktop() && (
         <p role="status">
@@ -380,7 +388,7 @@ export function ProjectPicker({
           <ul className="project-recents">
             {recent.map((project, index) => (
               <li key={project.path}>
-                <button
+                <Button
                   type="button"
                   title={project.path}
                   disabled={busy || browsing}
@@ -399,8 +407,9 @@ export function ProjectPicker({
                       (other) => other.name === project.name && other.path !== project.path,
                     ) && <small>{project.path}</small>}
                   </span>
-                </button>
-                <button
+                </Button>
+                <ActionButton
+                  variant="plain"
                   type="button"
                   data-remove-recent
                   aria-label={`Remove ${project.name} from recent projects`}
@@ -408,7 +417,7 @@ export function ProjectPicker({
                   onClick={() => removeRecent(index)}
                 >
                   ×
-                </button>
+                </ActionButton>
               </li>
             ))}
           </ul>
@@ -416,7 +425,8 @@ export function ProjectPicker({
       )}
       {switchDialog && (
         <div className="world-actions project-switch-actions">
-          <button
+          <ActionButton
+            variant="plain"
             ref={switchDialog.cancelButton}
             type="button"
             disabled={pending === "new" && !createdProject}
@@ -427,11 +437,11 @@ export function ProjectPicker({
             }}
           >
             {createdProject ? "Stay in current project" : "Cancel"}
-          </button>
+          </ActionButton>
           {action && (
-            <button type="submit" className="world-primary" disabled={busy || browsing}>
+            <ActionButton variant="primary" type="submit" disabled={busy || browsing}>
               {create ? "Create and switch" : "Open project"}
-            </button>
+            </ActionButton>
           )}
         </div>
       )}

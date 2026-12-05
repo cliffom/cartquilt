@@ -1,3 +1,4 @@
+import { Fieldset } from "./fields.js";
 import { Play, Settings } from "lucide-react";
 import type { ReactNode, Ref } from "react";
 import { TooltipButton } from "../tooltip-button.js";
@@ -22,7 +23,7 @@ export function SettingsPlayActions({
   children?: ReactNode;
 }) {
   return (
-    <fieldset className="settings-play-actions" aria-label={`${scope} actions`} inert={busy}>
+    <Fieldset className="settings-play-actions" aria-label={`${scope} actions`} inert={busy}>
       <TooltipButton
         label={`${scope} settings`}
         aria-haspopup="dialog"
@@ -43,6 +44,6 @@ export function SettingsPlayActions({
         <Play size={16} aria-hidden="true" />
       </TooltipButton>
       {children}
-    </fieldset>
+    </Fieldset>
   );
 }

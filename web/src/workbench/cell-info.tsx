@@ -1,3 +1,4 @@
+import { ActionButton } from "./ui/controls.js";
 import type { ReactNode } from "react";
 import type { Point, Scene } from "../model.js";
 import { areasOverlap, containsTile, type TileArea } from "../grid-geometry.js";
@@ -136,7 +137,8 @@ export function CellActions({
   return (
     <div className="cell-actions">
       {items.map(({ kind, id, name }) => (
-        <button
+        <ActionButton
+          variant="plain"
           type="button"
           key={kind + id}
           aria-haspopup="dialog"
@@ -145,10 +147,11 @@ export function CellActions({
           onClick={(event) => editObject(kind, id, event.currentTarget)}
         >
           Edit {name}
-        </button>
+        </ActionButton>
       ))}
       {markers.map((item) => (
-        <button
+        <ActionButton
+          variant="plain"
           type="button"
           key={item.id}
           aria-haspopup="dialog"
@@ -156,7 +159,7 @@ export function CellActions({
           onClick={(e) => editMarker(item.id, e.currentTarget)}
         >
           Edit {item.label || elementKinds[item.kind].label}
-        </button>
+        </ActionButton>
       ))}
     </div>
   );

@@ -104,13 +104,6 @@
   overflow: auto;
 }
 .scene-play-entrances button { white-space: normal; overflow-wrap: anywhere; text-align: start; }
-.scene-command-bar .world-primary {
-  border-color: #b6d293;
-  background: var(--editor-leaf);
-  color: #1a2518;
-  font-weight: 650;
-}
-.scene-command-bar .world-primary:not(:disabled):hover { background: #d3ecb5; }
 .scene-save-state {
   flex: none;
   display: inline-flex;
@@ -232,9 +225,8 @@
   grid-row: 2 / -1;
   min-inline-size: 0;
   min-block-size: 0;
-  /* Reserve classic scrollbar width even in WebKit with custom scrollbars. */
-  overflow-x: auto;
-  overflow-y: scroll;
+  overflow: auto;
+  scrollbar-gutter: stable;
   background: var(--editor-panel);
   border-inline-start: 1px solid var(--editor-edge);
   overflow-wrap: anywhere;
@@ -494,8 +486,6 @@
 .artwork-tiles .scene-palette img { width: 32px; height: 32px; }
 .artwork-tiles p, .artwork-tile-name { color: var(--editor-muted); font-size: 12px; margin: 6px 0 0; }
 .artwork-tile-name { min-height: 1lh; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-:is(.artwork-layers, .artwork-tiles, .project-sprites) .world-primary { background: var(--editor-leaf); border-color: var(--editor-leaf); color: #1a2518; }
-:is(.artwork-layers, .artwork-tiles, .project-sprites) .world-primary:not(:disabled):hover { background: #d3ecb5; }
 
 .project-sprites p { color: var(--editor-muted); font-size: 12px; margin: 6px 0 0; }
 .project-sprite-list { display: grid; gap: 4px; min-inline-size: 0; margin: 0; padding: 0; border: 0; }
@@ -650,7 +640,7 @@
   overflow-wrap: anywhere;
 }
 .scene-playtest-arrival { flex: none; color: var(--editor-muted); font: 12px var(--mono); }
-.scene-playtest-controls button { border-color: var(--editor-edge); touch-action: none; user-select: none; }
+.scene-playtest-controls button { display: grid; place-items: center; line-height: 1; border-color: var(--editor-edge); touch-action: none; user-select: none; }
 .scene-playtest-system { grid-area: system; display: flex; position: relative; justify-self: center; align-items: center; gap: 6px; }
 .scene-playtest-system > button { min-height: 44px; min-width: 68px; border-radius: 22px; }
 .scene-playtest-system button[data-paused] { background: var(--editor-active); color: var(--editor-leaf); }
@@ -669,6 +659,8 @@
   background: var(--editor-raised);
 }
 .scene-playtest-help-trigger[aria-expanded="true"] + .control-tooltip { display: none; }
+/* Let taps on disabled controls reach the dialog to dismiss shortcuts. */
+.scene-playtest[data-shortcuts-open] button:disabled { pointer-events: none; }
 .scene-playtest-help {
   position: absolute;
   z-index: 3;
@@ -741,7 +733,8 @@
   border-radius: 50%;
   background: var(--editor-active);
   color: var(--editor-leaf);
-  font: 700 18px var(--mono);
+  font-weight: 700;
+  font-size: 18px;
 }
 .scene-playtest-face button[data-gameplay-input="b"] { transform: translateY(8px); }
 .scene-playtest-face button[data-gameplay-input="a"] { transform: translateY(-8px); }

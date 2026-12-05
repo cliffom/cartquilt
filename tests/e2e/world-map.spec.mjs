@@ -41,7 +41,10 @@ test("New scene fits at 390 px, preserves a rejected draft, and restores focus",
   await expect(create).toBeFocused();
 });
 
-test("scene context menus target the clicked card or list entry", async ({ page, workspace }) => {
+test("scene context menus target the clicked card or list entry @platform-parity", async ({
+  page,
+  workspace,
+}) => {
   await openWorld(page, workspace);
   const map = page.getByLabel("World map canvas");
   const card = map.getByRole("button", { name: "Loom Yard" });

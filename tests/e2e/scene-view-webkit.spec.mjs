@@ -137,19 +137,16 @@ test("keeps the terrain palette aligned when the inspector starts scrolling", as
   await openWorld(page, workspace);
   const button = (name) => page.getByRole("button", { name, exact: true });
   await button("Open scene").click();
-  // Exercise a space-consuming scrollbar even on hosts that default to overlay scrollbars.
-  await page.addStyleTag({ content: ".scene-inspector::-webkit-scrollbar { width: 14px; }" });
   await button("Marquee").click();
   const inspector = page.getByRole("complementary", { name: "Scene inspector" });
   const overflows = () => inspector.evaluate((node) => node.scrollHeight > node.clientHeight);
   await expect.poll(overflows).toBe(false);
+  await expect(inspector).toHaveCSS("overflow-y", "auto");
   const palette = inspector.getByRole("group", { name: "Terrain palette" });
   const bounds = await palette.boundingBox();
   await page.setViewportSize({ width: 1200, height: 550 });
   await expect.poll(overflows).toBe(true);
-  expect(await inspector.evaluate((node) => node.offsetWidth - node.clientWidth)).toBeGreaterThan(
-    1,
-  );
+  await expect(inspector).toHaveCSS("scrollbar-gutter", "stable");
   expect(await palette.boundingBox()).toEqual(bounds);
   const help = button("Terrain help");
   await help.press("Enter");

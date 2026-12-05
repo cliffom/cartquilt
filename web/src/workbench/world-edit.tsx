@@ -1,7 +1,7 @@
 import { standardPreset, type Velocity } from "../world-settings.js";
 import { FacingField } from "./world-settings-dialog.js";
-import { ActionButton } from "./ui/controls.js";
-import { Choice, Field, CheckField } from "./ui/fields.js";
+import { ActionButton, DialogSurface } from "./ui/controls.js";
+import { Choice, Field, CheckField, Input, Fieldset, Textarea, Select } from "./ui/fields.js";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   maxFootprintPixels,
@@ -349,7 +349,7 @@ export function EditDialog({
   const point = { x: Number(coordinates.x), y: Number(coordinates.y) };
   const numeric = (label: string, key: string, value: number, min?: number, max?: number) => (
     <Field label={label}>
-      <input
+      <Input
         type="number"
         name={key}
         {...(target.kind === "artwork" && (key === "x" || key === "y")
@@ -382,7 +382,7 @@ export function EditDialog({
         exit: "Create exit",
       }[target.kind];
   return (
-    <dialog
+    <DialogSurface
       className={
         creating || connection || deleting || target.kind === "rename"
           ? "modal world-dialog world-styled-dialog"
@@ -416,7 +416,7 @@ export function EditDialog({
           </p>
         )}
         <div className="world-edit-fields">
-          <fieldset disabled={busy}>
+          <Fieldset disabled={busy}>
             {target.kind === "delete" && (
               <p className="world-confirmation-message">
                 Delete “{scene?.name}”? Its saved contents and any draft for this scene will be
@@ -425,7 +425,7 @@ export function EditDialog({
             )}
             {target.kind !== "artwork" && target.kind !== "delete" && (
               <Field label={creating ? "Scene name" : "Name"}>
-                <input
+                <Input
                   required
                   name={nameField}
                   ref={sceneName}
@@ -466,7 +466,7 @@ export function EditDialog({
                   change={setMovement}
                 />
                 <Field label="Starting artwork layers (one per line)">
-                  <textarea
+                  <Textarea
                     name="layers"
                     value={layers}
                     onChange={(e) => setLayers(e.target.value)}
@@ -595,7 +595,7 @@ export function EditDialog({
             )}
             {target.kind === "exit" && (
               <Field label="Destination entrance">
-                <select
+                <Select
                   required
                   name="destination"
                   data-1p-ignore=""
@@ -608,7 +608,7 @@ export function EditDialog({
                       {opt.label}
                     </option>
                   ))}
-                </select>
+                </Select>
               </Field>
             )}
             {connection && (
@@ -623,7 +623,7 @@ export function EditDialog({
             {target.kind === "exit" && (
               <>
                 <Field label="Override arrival velocity">
-                  <select
+                  <Select
                     data-1p-ignore=""
                     name="velocity"
                     value={velocity ?? ""}
@@ -637,7 +637,7 @@ export function EditDialog({
                     <option value="">World default</option>
                     <option value="reset">Reset</option>
                     <option value="carry">Carry velocity</option>
-                  </select>
+                  </Select>
                 </Field>
                 {!target.objectId && scene && (
                   <>
@@ -679,7 +679,7 @@ export function EditDialog({
                 )}
               </>
             )}
-          </fieldset>
+          </Fieldset>
         </div>
         {review && (
           <section className="world-comparison">
@@ -794,6 +794,6 @@ export function EditDialog({
           confirm={target.kind === "artwork" ? removeActor : removeConnection}
         />
       )}
-    </dialog>
+    </DialogSurface>
   );
 }

@@ -836,7 +836,7 @@ test("pans a staged selection and sprite, then edits a guide and actor at a shar
   await canvas.press("h");
   await expect(page.locator(".scene-blockout-action")).toHaveCount(0);
   await expect(canvas).toHaveAccessibleDescription(/arrow keys to pan/);
-  const view = page.getByText("View", { exact: true });
+  const view = page.locator(".scene-view-menu > summary");
   const p = await tilePoint(page, 9, 8);
   await page.mouse.move(p.x, p.y);
   await page.mouse.down();

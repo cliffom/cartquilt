@@ -1,3 +1,5 @@
+import { Fieldset, FieldLabel, Select, Input } from "./ui/fields.js";
+import { DialogSurface, ActionButton } from "./ui/controls.js";
 import { useNativeDialog } from "./ui/use-native-dialog.js";
 import { useRef, useState, type FormEvent } from "react";
 import type { ArtworkImportRequest, ArtworkImportSource } from "./world-service.js";
@@ -58,15 +60,19 @@ export function ArtworkImport({
   }
 
   return (
-    <dialog {...dialogProps} className="modal world-dialog" aria-labelledby="scene-import-title">
+    <DialogSurface
+      {...dialogProps}
+      className="modal world-dialog"
+      aria-labelledby="scene-import-title"
+    >
       <form onSubmit={submit} autoComplete="off">
         <h2 id="scene-import-title">
           {initialKind === "sprite" && kind === "sprite" ? "Import sprite" : "Import PNG artwork"}
         </h2>
-        <fieldset disabled={importing}>
-          <label>
+        <Fieldset disabled={importing}>
+          <FieldLabel>
             Import format
-            <select
+            <Select
               data-1p-ignore=""
               value={kind}
               aria-describedby="scene-import-guidance"
@@ -81,12 +87,12 @@ export function ArtworkImport({
               <option value="tiles">PNG tilesheet</option>
               <option value="sprite">Single sprite PNG</option>
               <option value="gbc-atlas">GBC Atlas pack</option>
-            </select>
-          </label>
+            </Select>
+          </FieldLabel>
           <span id="scene-import-guidance">{guidance[kind]}</span>
-          <label>
+          <FieldLabel>
             PNG image
-            <input
+            <Input
               type="file"
               data-1p-ignore=""
               name="png"
@@ -94,11 +100,11 @@ export function ArtworkImport({
               required
               onChange={changeFiles}
             />
-          </label>
+          </FieldLabel>
           {kind === "gbc-atlas" && (
-            <label>
+            <FieldLabel>
               Atlas manifest
-              <input
+              <Input
                 type="file"
                 data-1p-ignore=""
                 name="manifest"
@@ -106,20 +112,20 @@ export function ArtworkImport({
                 required
                 onChange={changeFiles}
               />
-            </label>
+            </FieldLabel>
           )}
-        </fieldset>
+        </Fieldset>
         <p role="status">{importing ? "Importing artwork…" : ""}</p>
         {error && <p role="alert">{error}</p>}
         <div className="world-actions">
-          <button type="button" onClick={cancel} disabled={importing}>
+          <ActionButton variant="plain" type="button" onClick={cancel} disabled={importing}>
             Cancel
-          </button>
-          <button type="submit" className="world-primary" disabled={importing}>
+          </ActionButton>
+          <ActionButton variant="primary" type="submit" disabled={importing}>
             Import
-          </button>
+          </ActionButton>
         </div>
       </form>
-    </dialog>
+    </DialogSurface>
   );
 }

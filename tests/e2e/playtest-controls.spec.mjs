@@ -1,3 +1,4 @@
+import { checkControlLabel } from "./helpers/control-label.mjs";
 import { expect, openWorld, test } from "./fixtures.mjs";
 import { tilePoint } from "./helpers/canvas.mjs";
 import {
@@ -9,10 +10,9 @@ import {
 import { snapshot } from "./helpers/project.mjs";
 import { chooseCollisionBrush, sceneCommands } from "./helpers/scene-controls.mjs";
 
-test("plays Forest Path with solid ground, walls, and one-way landings", async ({
-  page,
-  workspace,
-}) => {
+test("plays Forest Path with solid ground, walls, and one-way landings", {
+  tag: "@platform-parity",
+}, async ({ page, workspace }) => {
   await mockStandardGamepad(page);
   await page.setViewportSize({ width: 1280, height: 720 });
   await openWorld(page, workspace, undefined, "forest-path");
@@ -30,6 +30,11 @@ test("plays Forest Path with solid ground, walls, and one-way landings", async (
   await expect(viewport).toBeFocused();
   await expect(viewport).toHaveCSS("outline-style", "none");
   await expectGbcControlsToFit(dialog, true);
+  for (const name of ["Start (Pause)", "Select", "B", "A"]) {
+    await checkControlLabel(dialog.getByRole("button", { name, exact: true }), {
+      horizontal: true,
+    });
+  }
   await page.setViewportSize({ width: 1280, height: 820 });
   await expectGbcControlsToFit(dialog, true);
   const pause = dialog.getByRole("button", { name: "Pause", exact: true });

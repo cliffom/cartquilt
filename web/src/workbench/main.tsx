@@ -1,3 +1,5 @@
+import { Input, Fieldset, FieldLabel } from "./ui/fields.js";
+import { Button, DialogSurface, ActionButton } from "./ui/controls.js";
 import { createRoot } from "react-dom/client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
@@ -70,7 +72,7 @@ function IconButton({
   disabled?: boolean;
 }) {
   return (
-    <button
+    <Button
       type="button"
       className={`icon-button ${active ? "active" : ""}`}
       aria-label={label}
@@ -80,7 +82,7 @@ function IconButton({
       onClick={onClick}
     >
       {children}
-    </button>
+    </Button>
   );
 }
 function Panel({
@@ -124,7 +126,7 @@ function PlayPreview({ scene, close }: { scene: PreviewScene; close: () => void 
     dialog.current?.showModal();
   }, []);
   return (
-    <dialog className="modal" ref={dialog} aria-label="Playtest preview" onClose={close}>
+    <DialogSurface className="modal" ref={dialog} aria-label="Playtest preview" onClose={close}>
       <header>
         <strong>Playtest preview</strong>
         <IconButton label="Close preview" onClick={() => dialog.current?.close()}>
@@ -133,10 +135,10 @@ function PlayPreview({ scene, close }: { scene: PreviewScene; close: () => void 
       </header>
       <Thumbnail scene={scene} />
       <p>This preview shows fixture geometry and artwork. Interactive playtest returns in R6.</p>
-      <button type="button" onClick={() => dialog.current?.close()}>
+      <ActionButton variant="plain" type="button" onClick={() => dialog.current?.close()}>
         Back to workbench
-      </button>
-    </dialog>
+      </ActionButton>
+    </DialogSurface>
   );
 }
 function App() {
@@ -215,16 +217,17 @@ function App() {
           {(["World", "Scene", "Assets"] as Workspace[]).map((w, i) => {
             const Icon = [MapIcon, Layers, ImageIcon][i];
             return (
-              <button
+              <ActionButton
+                variant="plain"
+                icon={<Icon size={16} />}
                 type="button"
                 key={w}
                 className={s.workspace === w ? "selected-tab" : ""}
                 aria-pressed={s.workspace === w}
                 onClick={() => s.update({ workspace: w })}
               >
-                <Icon size={16} />
                 {w}
-              </button>
+              </ActionButton>
             );
           })}
         </nav>
@@ -239,9 +242,15 @@ function App() {
             <Redo2 size={16} />
           </IconButton>
         </div>
-        <button type="button" className="play" onClick={() => setPlay(true)}>
-          <Play size={15} fill="currentColor" /> Play scene
-        </button>
+        <ActionButton
+          variant="plain"
+          icon={<Play size={15} fill="currentColor" />}
+          type="button"
+          className="play"
+          onClick={() => setPlay(true)}
+        >
+          Play scene
+        </ActionButton>
       </div>
       <main
         className="layout"
@@ -251,7 +260,7 @@ function App() {
           <Panel title="PROJECT" extra={<PanelLeft size={14} />}>
             <div className="search">
               <Search size={14} />
-              <input
+              <Input
                 aria-label="Search scenes"
                 placeholder="Find a scene…"
                 value={query}
@@ -264,7 +273,7 @@ function App() {
             {s.scenes
               .filter((x) => x.name.toLowerCase().includes(query.toLowerCase()))
               .map((x) => (
-                <button
+                <Button
                   type="button"
                   className={`tree-row ${x.id === scene.id ? "current" : ""}`}
                   key={x.id}
@@ -275,7 +284,7 @@ function App() {
                   <span>
                     {x.width}×{x.height}
                   </span>
-                </button>
+                </Button>
               ))}
           </Panel>
           <Panel title="LAYERS" extra={<Layers size={14} />}>
@@ -283,7 +292,9 @@ function App() {
               const visible = l === "Artwork" ? s.art : l === "Actors" ? s.actors : s.collision;
               return (
                 <div className={`layer-row ${s.layer === l ? "current" : ""}`} key={l}>
-                  <button
+                  <ActionButton
+                    variant="plain"
+                    icon={<Box size={15} />}
                     type="button"
                     className="layer-name"
                     aria-pressed={s.layer === l}
@@ -301,9 +312,8 @@ function App() {
                       );
                     }}
                   >
-                    <Box size={15} />
                     {l}
-                  </button>
+                  </ActionButton>
                   <IconButton
                     label={`${visible ? "Hide" : "Show"} ${l}`}
                     onClick={() =>
@@ -372,7 +382,7 @@ function App() {
                 </IconButton>
               </div>
               <div className="editing-area">
-                <fieldset className="tools" aria-label="Editing tools">
+                <Fieldset className="tools" aria-label="Editing tools">
                   {(Object.keys(toolIcons) as Tool[]).map((t) => {
                     const Icon = toolIcons[t];
                     return (
@@ -387,7 +397,7 @@ function App() {
                       </IconButton>
                     );
                   })}
-                </fieldset>
+                </Fieldset>
                 <Viewport key={scene.id} scene={scene} fitRequest={fitRequest} />
               </div>
             </>
@@ -398,13 +408,13 @@ function App() {
               <div className="world-cards">
                 {s.scenes.map((x, i) => (
                   <div className="world-node" key={x.id}>
-                    <button type="button" onClick={() => open(x.id)}>
+                    <Button type="button" onClick={() => open(x.id)}>
                       <span>{x.name}</span>
                       <Thumbnail scene={x} />
                       <small>
                         {x.width} × {x.height} tiles
                       </small>
-                    </button>
+                    </Button>
                     {i < s.scenes.length - 1 && <ArrowRight size={20} />}
                   </div>
                 ))}
@@ -416,7 +426,7 @@ function App() {
               <p>Original fixture tiles and bundled Courier sprite</p>
               <div className="asset-grid">
                 {materials.map((m) => (
-                  <button
+                  <Button
                     type="button"
                     key={m}
                     onClick={() => {
@@ -433,7 +443,7 @@ function App() {
                   >
                     <Swatch material={m} />
                     <span>{m}</span>
-                  </button>
+                  </Button>
                 ))}
                 <div className="sprite-asset">
                   <img src={spriteUrl} alt="Courier" />
@@ -445,7 +455,8 @@ function App() {
           <div className="palette">
             <div className="palette-tabs">
               {["Tiles", "Sprites", "Materials"].map((p) => (
-                <button
+                <ActionButton
+                  variant="plain"
                   type="button"
                   key={p}
                   aria-pressed={palette === p}
@@ -453,7 +464,7 @@ function App() {
                   onClick={() => setPalette(p)}
                 >
                   {p}
-                </button>
+                </ActionButton>
               ))}
               <span className="grow" />
               <small>FIXTURE ASSETS</small>
@@ -461,7 +472,7 @@ function App() {
             <div className="swatches">
               {palette === "Tiles"
                 ? materials.map((m) => (
-                    <button
+                    <Button
                       type="button"
                       key={m}
                       title={m}
@@ -480,11 +491,11 @@ function App() {
                     >
                       <Swatch material={m} />
                       <span>{m}</span>
-                    </button>
+                    </Button>
                   ))
                 : palette === "Sprites"
                   ? scene.actors.map((a) => (
-                      <button
+                      <Button
                         type="button"
                         key={a.id}
                         onClick={() =>
@@ -493,10 +504,10 @@ function App() {
                       >
                         <img src={spriteUrl} alt="" />
                         <span>{a.name}</span>
-                      </button>
+                      </Button>
                     ))
                   : ["Solid", "Passable"].map((m) => (
-                      <button
+                      <Button
                         type="button"
                         key={m}
                         aria-pressed={s.layer === "Geometry" && s.solid === (m === "Solid")}
@@ -512,7 +523,7 @@ function App() {
                       >
                         <span className={`material ${m.toLowerCase()}`} />
                         <span>{m}</span>
-                      </button>
+                      </Button>
                     ))}
             </div>
           </div>
@@ -525,9 +536,9 @@ function App() {
               {actor ? (
                 <>
                   <strong>{actor.name}</strong>
-                  <label>
+                  <FieldLabel>
                     X (tiles)
-                    <input
+                    <Input
                       type="number"
                       min={0}
                       max={scene.width - 2}
@@ -538,10 +549,10 @@ function App() {
                           s.moveActor(actor.id, e.target.valueAsNumber, actor.y);
                       }}
                     />
-                  </label>
-                  <label>
+                  </FieldLabel>
+                  <FieldLabel>
                     Y (tiles)
-                    <input
+                    <Input
                       type="number"
                       min={0}
                       max={scene.height - 2}
@@ -552,7 +563,7 @@ function App() {
                           s.moveActor(actor.id, actor.x, e.target.valueAsNumber);
                       }}
                     />
-                  </label>
+                  </FieldLabel>
                 </>
               ) : (
                 <>

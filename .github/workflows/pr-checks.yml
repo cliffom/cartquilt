@@ -54,7 +54,10 @@ jobs:
           node --test tests/*.test.mjs
       - run: npx playwright install --with-deps chromium webkit
       - id: e2e
-        run: npm run test:e2e
+        run: |
+          npm run test:e2e
+          # The live playtest pauses on long frame gaps. Give its WebKit window the runner.
+          npx playwright test --config tests/playwright.config.mjs --browser webkit --workers=1 --grep @platform-parity
 
       - name: Upload failed Playwright traces
         if: failure() && steps.e2e.outcome == 'failure'
@@ -87,3 +90,8 @@ jobs:
         run: bash tests/macos-release.sh
       - run: go -C cmd/cartquilt/desktop vet -tags production,release ./...
       - run: go -C cmd/cartquilt/desktop test -race -tags production,release ./...
+
+  windows:
+    uses: ./.github/workflows/windows-preview.yml
+    with:
+      tag: v0.0.0-preview.1

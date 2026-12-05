@@ -18,8 +18,13 @@ export function SettingsAction({
   const trigger = useDialogTrigger(open);
   return (
     <>
-      <ActionButton ref={trigger} aria-haspopup="dialog" fullWidth onClick={() => setOpen(true)}>
-        <SlidersHorizontal size={14} aria-hidden="true" />
+      <ActionButton
+        icon={<SlidersHorizontal size={14} aria-hidden="true" />}
+        ref={trigger}
+        aria-haspopup="dialog"
+        fullWidth
+        onClick={() => setOpen(true)}
+      >
         Scene gameplay settings
       </ActionButton>
       {open && (

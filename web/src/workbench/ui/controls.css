@@ -20,7 +20,11 @@
   --editor-on-danger: #ffe1d9;
   --editor-danger-hover: #744042;
 }
-.ui-action[data-variant] {
+/* Center the visible letters independently of the system font's extra leading. */
+.ui-control-label { display: block; text-box: trim-both cap alphabetic; }
+/* Plain actions inherit their surface from the toolbar, list or dialog. */
+:where(.ui-action[data-variant="plain"]) { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.ui-action[data-variant]:where(:not([data-variant="plain"])) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -36,8 +40,8 @@
 }
 .ui-action[data-full-width] { width: 100%; justify-content: flex-start; text-align: start; }
 .ui-action svg, .ui-disclosure summary svg { flex: none; }
-.ui-action[data-variant]:enabled:hover { border-color: var(--editor-muted); background: var(--editor-active); }
-.ui-action[data-variant="primary"] { background: var(--editor-leaf); color: var(--editor-on-leaf); border-color: var(--editor-leaf); }
+.ui-action[data-variant]:where(:not([data-variant="plain"])):enabled:hover { border-color: var(--editor-muted); background: var(--editor-active); }
+.ui-action[data-variant="primary"] { font-weight: 650; background: var(--editor-leaf); color: var(--editor-on-leaf); border-color: var(--editor-leaf); }
 .ui-action[data-variant="primary"]:enabled:hover { background: var(--editor-leaf-hover); }
 .ui-action[data-variant="danger"] { background: var(--editor-danger); color: var(--editor-on-danger); border-color: var(--editor-danger-edge); }
 .ui-action[data-variant="danger"]:enabled:hover { background: var(--editor-danger-hover); }
@@ -108,7 +112,7 @@
 }
 .ui-segmented-choice label { flex: 1; position: relative; min-width: 0; }
 .ui-segmented-choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.ui-segmented-choice span {
+.ui-segmented-choice input + span {
   display: grid;
   place-items: center;
   min-height: 30px;

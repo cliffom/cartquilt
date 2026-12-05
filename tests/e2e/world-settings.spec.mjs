@@ -1,3 +1,4 @@
+import { checkControlLabel, checkWorldControlLabels } from "./helpers/control-label.mjs";
 import { expect, openWorld, test } from "./fixtures.mjs";
 import { snapshot, projectURL, reopenWorld } from "./helpers/project.mjs";
 import { tilePoint } from "./helpers/canvas.mjs";
@@ -9,89 +10,104 @@ async function save(dialog) {
   await button(dialog, "Save settings").press("Enter");
   await expect(dialog).toBeHidden();
 }
+test.describe("high-density controls", () => {
+  test.use({ deviceScaleFactor: 2 });
+  test("centers the New scene icon and label together", { tag: "@platform-parity" }, async ({
+    page,
+    workspace,
+  }) => {
+    await openWorld(page, workspace);
+    await checkControlLabel(button(page, "New scene"), { horizontal: true, includeIcon: true });
+  });
+});
+
 for (const size of [
   { width: 1440, height: 900 },
   { width: 390, height: 844 },
 ]) {
-  test(`authors named World entry, filters and checks by keyboard at ${size.width}px`, async ({
-    page,
-    workspace,
-  }, testInfo) => {
-    await page.setViewportSize(size);
-    await openWorld(page, workspace, undefined, "world-options");
-    const open = button(page, "World settings");
-    await open.press("Enter");
-    const d = settings(page);
-    await expect(d.getByLabel("Settings section")).toBeFocused();
-    await expect(button(d, "Cancel")).toBeInViewport();
-    const scroll = await d.locator(".world-settings-scroll").boundingBox();
-    const footer = await button(d, "Cancel").boundingBox();
-    expect(scroll.y + scroll.height).toBeLessThanOrEqual(footer.y);
-    await page.screenshot({ path: testInfo.outputPath("world-settings.png") });
-    await d.getByLabel("Starting scene").selectOption("pump");
-    await d.getByLabel("Starting location").selectOption("dock");
-    await save(d);
-    await expect(open).toBeFocused();
-    await reopenWorld(page);
-    await button(page, "Play World").press("Enter");
-    const play = page.getByRole("dialog");
-    await expect(play.getByRole("heading", { name: "Pump House" })).toBeVisible();
-    const player = play.getByRole("img", { name: "Player", exact: true });
-    await expect(player).toHaveCSS("--player-x", "16");
-    await expect(player).toHaveCSS("--player-y", "32");
-    await expect(player).toHaveAttribute("data-facing", "right");
-    expect((await player.boundingBox()).width).toBeGreaterThan(5);
-    expect(await play.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-    if (size.width < 600) {
-      const pad = await play.getByRole("group", { name: "D-pad" }).boundingBox();
-      const start = await button(play, "Start (Pause)").boundingBox();
-      const face = await play.getByRole("group", { name: "Face buttons" }).boundingBox();
-      expect(start.y).toBeGreaterThanOrEqual(pad.y + pad.height);
-      expect(start.y).toBeGreaterThanOrEqual(face.y + face.height);
-    }
-    await page.screenshot({ path: testInfo.outputPath("play-world.png") });
-    await page.keyboard.press("Escape");
-    await expect(button(page, "Play World")).toBeFocused();
-    const revision = (await snapshot(page)).revision;
-    await overview(page).check();
-    await page.getByText("World view", { exact: true }).press("Enter");
-    await page.getByLabel("Filter by region").selectOption("canal");
-    await page.getByLabel("Filter by floor").selectOption("ground");
-    const map = page.getByLabel("World map canvas");
-    await expect(map.locator("[data-scene]")).toHaveCount(1);
-    await page.getByLabel("Compact thumbnails").check();
-    await page.getByLabel("Connection labels").check();
-    await button(map, "Sluice Walk").click();
-    await button(page, "Go to Pump House · Dock").press("Enter");
-    await expect(button(map, "Pump House")).toBeFocused();
-    await overview(page).check();
-    await expect(page.getByLabel("Filter by region")).toHaveValue("");
-    await expect(page.getByLabel("Filter by floor")).toHaveValue("");
-    await expect(page.getByLabel("Compact thumbnails")).toBeChecked();
-    await button(page, "Clear filters").press("Enter");
-    await expect(map.locator("[data-scene]")).toHaveCount(3);
-    await expect(map.locator(".map-line-label")).toHaveText("Pump door", { ignoreCase: true });
-    expect(
-      await map.locator(".map-line").evaluate((el) => getComputedStyle(el, "::after").content),
-    ).toBe('""');
-    expect((await snapshot(page)).revision).toBe(revision);
-    await page.getByText("Traversal checks", { exact: true }).press("Enter");
-    if (size.width === 1440) {
-      await page.getByRole("complementary", { name: "World inspector" }).screenshot({
-        path: testInfo.outputPath("world-filters-checks.png"),
-      });
-    }
-    await button(page, "Gauge Tower is unreachable from Pump House.").press("Enter");
-    await button(page, "Scene gameplay settings").press("Enter");
-    const sd = page.getByRole("dialog");
-    await sd.getByLabel("Deliberately isolated scene").check();
-    await save(sd);
-    await expect(button(page, "Scene gameplay settings")).toBeFocused();
-    await overview(page).check();
-    await expect(button(page, "Gauge Tower is unreachable from Pump House.")).toHaveCount(0);
-    await button(page, "Gauge Tower · Sill is on a blocked tile.").press("Enter");
-    await expect(page.getByRole("dialog").getByLabel("Name", { exact: true })).toHaveValue("Sill");
-  });
+  test(
+    `authors named World entry, filters and checks by keyboard at ${size.width}px`,
+    { tag: "@platform-parity" },
+    async ({ page, workspace }, testInfo) => {
+      await page.setViewportSize(size);
+      await openWorld(page, workspace, undefined, "world-options");
+      await checkWorldControlLabels(page);
+      const open = button(page, "World settings");
+      await open.press("Enter");
+      const d = settings(page);
+      await expect(d.getByLabel("Settings section")).toBeFocused();
+      await expect(button(d, "Cancel")).toBeInViewport();
+      const scroll = await d.locator(".world-settings-scroll").boundingBox();
+      const footer = await button(d, "Cancel").boundingBox();
+      expect(scroll.y + scroll.height).toBeLessThanOrEqual(footer.y);
+      await page.screenshot({ path: testInfo.outputPath("world-settings.png") });
+      await d.getByLabel("Starting scene").selectOption("pump");
+      await d.getByLabel("Starting location").selectOption("dock");
+      await save(d);
+      await expect(open).toBeFocused();
+      await reopenWorld(page);
+      await button(page, "Play World").press("Enter");
+      const play = page.getByRole("dialog");
+      await expect(play.getByRole("heading", { name: "Pump House" })).toBeVisible();
+      const player = play.getByRole("img", { name: "Player", exact: true });
+      await expect(player).toHaveCSS("--player-x", "16");
+      await expect(player).toHaveCSS("--player-y", "32");
+      await expect(player).toHaveAttribute("data-facing", "right");
+      expect((await player.boundingBox()).width).toBeGreaterThan(5);
+      expect(await play.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      if (size.width < 600) {
+        const pad = await play.getByRole("group", { name: "D-pad" }).boundingBox();
+        const start = await button(play, "Start (Pause)").boundingBox();
+        const face = await play.getByRole("group", { name: "Face buttons" }).boundingBox();
+        expect(start.y).toBeGreaterThanOrEqual(pad.y + pad.height);
+        expect(start.y).toBeGreaterThanOrEqual(face.y + face.height);
+      }
+      await page.screenshot({ path: testInfo.outputPath("play-world.png") });
+      await page.keyboard.press("Escape");
+      await expect(button(page, "Play World")).toBeFocused();
+      const revision = (await snapshot(page)).revision;
+      await overview(page).check();
+      await page.locator("summary").filter({ hasText: "World view" }).press("Enter");
+      await page.getByLabel("Filter by region").selectOption("canal");
+      await page.getByLabel("Filter by floor").selectOption("ground");
+      const map = page.getByLabel("World map canvas");
+      await expect(map.locator("[data-scene]")).toHaveCount(1);
+      await page.getByLabel("Compact thumbnails").check();
+      await page.getByLabel("Connection labels").check();
+      await button(map, "Sluice Walk").click();
+      await button(page, "Go to Pump House · Dock").press("Enter");
+      await expect(button(map, "Pump House")).toBeFocused();
+      await overview(page).check();
+      await expect(page.getByLabel("Filter by region")).toHaveValue("");
+      await expect(page.getByLabel("Filter by floor")).toHaveValue("");
+      await expect(page.getByLabel("Compact thumbnails")).toBeChecked();
+      await button(page, "Clear filters").press("Enter");
+      await expect(map.locator("[data-scene]")).toHaveCount(3);
+      await expect(map.locator(".map-line-label")).toHaveText("Pump door", { ignoreCase: true });
+      expect(
+        await map.locator(".map-line").evaluate((el) => getComputedStyle(el, "::after").content),
+      ).toBe('""');
+      expect((await snapshot(page)).revision).toBe(revision);
+      await page.locator("summary").filter({ hasText: "Traversal checks" }).press("Enter");
+      if (size.width === 1440) {
+        await page.getByRole("complementary", { name: "World inspector" }).screenshot({
+          path: testInfo.outputPath("world-filters-checks.png"),
+        });
+      }
+      await button(page, "Gauge Tower is unreachable from Pump House.").press("Enter");
+      await button(page, "Scene gameplay settings").press("Enter");
+      const sd = page.getByRole("dialog");
+      await sd.getByLabel("Deliberately isolated scene").check();
+      await save(sd);
+      await expect(button(page, "Scene gameplay settings")).toBeFocused();
+      await overview(page).check();
+      await expect(button(page, "Gauge Tower is unreachable from Pump House.")).toHaveCount(0);
+      await button(page, "Gauge Tower · Sill is on a blocked tile.").press("Enter");
+      await expect(page.getByRole("dialog").getByLabel("Name", { exact: true })).toHaveValue(
+        "Sill",
+      );
+    },
+  );
 }
 test("reveals a filtered scene when moving its card or returning from the scene editor", async ({
   page,

@@ -26,8 +26,17 @@ expect_failure read_release_tag "v1$version" # Valid syntax, different final ver
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cat > "$work/gh" <<'MOCK'
-#!/bin/sh
-printf '%s\n' "$@" > "$RUNNER_TEMP/gh-args"
+#!/bin/bash
+set -eu
+remote=$RUNNER_TEMP/mock
+case "$2" in
+  view) cat "$remote/state";;
+  create) mkdir "$remote"; printf true > "$remote/state"; printf '%s\n' "$@" > "$remote/create";;
+  upload) test "$(cat "$remote/state")" = true; cp "$4" "$5" "$6" "$remote/";;
+  download) cp "$remote"/*.zip* "$5/"; if [[ -f $RUNNER_TEMP/corrupt ]]; then echo 'corrupt' >> "$5/$(basename "$remote"/*arm64.zip)"; fi;;
+  edit) test "$4" = --draft=false; printf false > "$remote/state";;
+  *) exit 1;;
+esac
 MOCK
 chmod +x "$work/gh"
 app=.local/Cartquilt.app
@@ -47,13 +56,32 @@ for tag in "$preview" "$final"; do
   test "$(plutil -extract CartquiltReleaseTag raw "$plist")" = "$tag"
   verify_release_plist "$tag" "$plist"
 
-  RUNNER_TEMP="$work" GITHUB_REF_NAME="$tag" GITHUB_REPOSITORY=cliffom/cartquilt \
-    PATH="$work:$PATH" bash scripts/publish-macos-release.sh
-  expected=(release create "$tag" ".local/Cartquilt-$tag-macos-arm64.zip" --verify-tag
-    --title "Cartquilt $tag for Apple silicon" --notes-file "$work/release.md" --generate-notes)
-  if [[ $tag == "$preview" ]]; then expected+=(--prerelease --latest=false); fi
-  diff -u <(printf '%s\n' "${expected[@]}") "$work/gh-args"
-  grep -Fq "Cartquilt-$tag-macos-arm64.zip" "$work/release.md"
+  assets="$work/assets"
+  mkdir -p "$assets"
+  rm -rf "$work/mock"
+  win="Cartquilt-$tag-windows-x64.zip"
+  echo windows > "$assets/$win"
+  (cd "$assets" && shasum -a 256 "$win" > "$win.sha256")
+  echo macos > "$assets/Cartquilt-$tag-macos-arm64.zip"
+  publish() {
+    RELEASE_ASSETS_DIR="$assets" RUNNER_TEMP="$work" GITHUB_REF_NAME="$tag" GITHUB_REPOSITORY=cliffom/cartquilt \
+      PATH="$work:$PATH" bash scripts/publish-desktop-release.sh
+  }
+  touch "$work/corrupt"
+  expect_failure publish
+  test "$(cat "$work/mock/state")" = true
+  rm "$work/corrupt"
+  touch "$work/mock/stale.zip"
+  expect_failure publish
+  test "$(cat "$work/mock/state")" = true
+  rm "$work/mock/stale.zip"
+  publish
+  test "$(cat "$work/mock/state")" = false
+  publish
+  if [[ $tag == "$preview" ]]; then grep -Fxq -- --prerelease "$work/mock/create"; fi
+  grep -Fq "$win" "$work/release.md"
+  echo damaged >> "$assets/$win"
+  expect_failure publish
 done
 
 # Even when the numeric versions coincide, a preview is a different artifact.

@@ -4,6 +4,8 @@
 
 Cartquilt is a local-first Game Boy Color world and scene editor for developers, creators, and coding agents. The Canvas workbench runs in your browser and saves projects through a local Go service.
 
+The [Windows x64 preview guide](docs/windows-preview.md) covers the desktop download, SHA-256 verification and WebView2 setup.
+
 ## Get started
 
 ### Run the standalone executable

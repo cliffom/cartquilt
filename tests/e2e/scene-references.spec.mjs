@@ -25,7 +25,7 @@ test.describe("scene references on a landscape touch screen", () => {
     await page.getByRole("button", { name: "Open scene", exact: true }).tap();
     const desk = page.locator(".scene-desk");
     const button = (name) => desk.getByRole("button", { name, exact: true });
-    const view = desk.getByText("View", { exact: true });
+    const view = desk.locator(".scene-view-menu > summary");
     const art = desk.getByRole("button", { name: "Artwork reference", exact: true });
     const actors = desk.getByRole("button", { name: "Actors reference", exact: true });
     const courier = desk.locator('.blockout-plane [data-actor="courier"]');
@@ -132,7 +132,7 @@ for (const [width, height, hasTouch] of [
       await paint();
       await button("Artwork").click();
       const floor = await starterLayerPixel(page, "floor");
-      const view = page.getByText("View", { exact: true });
+      const view = page.locator(".scene-view-menu > summary");
       const blockout = page.getByRole("button", { name: "Blockout reference", exact: true });
       await view.press("Enter");
       await expect(blockout).toHaveAttribute("aria-pressed", "true");

@@ -1,3 +1,5 @@
+import { Fieldset, FieldLabel, Select } from "./ui/fields.js";
+import { ControlLabel, Button, ActionButton, DisclosureSurface } from "./ui/controls.js";
 import { SettingsPlayActions } from "./ui/settings-play-actions.js";
 import { useDialogTrigger } from "./ui/use-dialog-trigger.js";
 import { SettingsDialog } from "./world-settings-dialog.js";
@@ -1180,7 +1182,7 @@ export function SceneDesk({
     >
       <div className="world-toolbar scene-command-bar" ref={historyToolbar}>
         <div className="scene-header-leading">
-          <button
+          <Button
             type="button"
             className="scene-back"
             aria-label="World map"
@@ -1189,7 +1191,7 @@ export function SceneDesk({
             disabled={saving}
           >
             <ArrowLeft size={16} />
-          </button>
+          </Button>
           <SceneHeaderNavigation
             scene={doc.scene}
             scenes={project.scenes}
@@ -1222,7 +1224,7 @@ export function SceneDesk({
           {saving ? "Saving…" : sceneDraft ? "Draft" : "Saved"}
         </span>
         <div className="scene-command-actions">
-          <button
+          <Button
             type="button"
             data-history="undo"
             onClick={() => history("undo")}
@@ -1237,8 +1239,8 @@ export function SceneDesk({
           >
             <Undo2 size={14} />
             <span className="scene-icon-label">Undo</span>
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
             data-history="redo"
             onClick={() => history("redo")}
@@ -1253,19 +1255,19 @@ export function SceneDesk({
           >
             <Redo2 size={14} />
             <span className="scene-icon-label">Redo</span>
-          </button>
-          <button
+          </Button>
+          <ActionButton
+            variant="primary"
+            icon={<Save size={14} />}
             type="button"
-            className="world-primary"
             {...buttonAction(save)}
             disabled={
               saving || (target === "sprites" ? !spritePreview : !doc.hasLayerChanges(target))
             }
             title={`Save ${label} (Ctrl/⌘+S)`}
           >
-            <Save size={14} />
             Save {label}
-          </button>
+          </ActionButton>
         </div>
         <SettingsPlayActions
           scope="Scene"
@@ -1289,7 +1291,7 @@ export function SceneDesk({
                 >
                   <ChevronDown size={15} aria-hidden="true" />
                 </TooltipButton>
-                <fieldset
+                <Fieldset
                   id={entrancePickerId}
                   ref={entrancePicker}
                   popover="auto"
@@ -1297,7 +1299,8 @@ export function SceneDesk({
                   aria-label="Play from entrance"
                 >
                   {doc.scene.entrances.map(({ id, name }) => (
-                    <button
+                    <ActionButton
+                      variant="plain"
                       type="button"
                       key={id}
                       disabled={saving}
@@ -1305,9 +1308,9 @@ export function SceneDesk({
                       onClick={() => startPlaytest(id)}
                     >
                       {name}
-                    </button>
+                    </ActionButton>
                   ))}
-                </fieldset>
+                </Fieldset>
               </>
             )}
         </SettingsPlayActions>
@@ -1338,9 +1341,10 @@ export function SceneDesk({
             event.target.closest("button")?.focus({ preventScroll: true });
         }}
       >
-        <fieldset className="scene-target" aria-label="Editing target">
+        <Fieldset className="scene-target" aria-label="Editing target">
           {sceneModes.map(({ id, label }) => (
-            <button
+            <ActionButton
+              variant="plain"
               key={id}
               type="button"
               aria-pressed={target === id}
@@ -1355,13 +1359,13 @@ export function SceneDesk({
               }}
             >
               {label}
-            </button>
+            </ActionButton>
           ))}
-        </fieldset>
+        </Fieldset>
         {target !== "sprites" ? (
           <>
             <span className="scene-tool-divider" aria-hidden="true" />
-            <fieldset className="scene-paint-tools scene-canvas-tools" aria-label="Canvas tools">
+            <Fieldset className="scene-paint-tools scene-canvas-tools" aria-label="Canvas tools">
               {canvasTools.map((tool) => (
                 <TooltipButton
                   key={tool.id}
@@ -1375,9 +1379,9 @@ export function SceneDesk({
                   <tool.Icon size={16} aria-hidden="true" />
                 </TooltipButton>
               ))}
-            </fieldset>
+            </Fieldset>
             <span className="scene-tool-divider" aria-hidden="true" />
-            <fieldset className="scene-paint-tools" aria-label="Area tool">
+            <Fieldset className="scene-paint-tools" aria-label="Area tool">
               {areaTools.map((tool) => {
                 const reason =
                   editingReason ??
@@ -1402,9 +1406,9 @@ export function SceneDesk({
                   </TooltipButton>
                 );
               })}
-            </fieldset>
+            </Fieldset>
             <span className="scene-tool-divider" aria-hidden="true" />
-            <fieldset
+            <Fieldset
               className="scene-paint-tools scene-selection-actions"
               aria-label="Selection actions"
             >
@@ -1419,7 +1423,7 @@ export function SceneDesk({
                   <Icon size={16} aria-hidden="true" />
                 </TooltipButton>
               ))}
-            </fieldset>
+            </Fieldset>
             {target === "blockout" && canvasAction && (
               <span className="scene-blockout-action" title={canvasAction}>
                 {canvasAction}
@@ -1434,7 +1438,7 @@ export function SceneDesk({
         ) : (
           <>
             <span className="scene-tool-divider" aria-hidden="true" />
-            <fieldset className="scene-paint-tools" aria-label="Sprite preview actions">
+            <Fieldset className="scene-paint-tools" aria-label="Sprite preview actions">
               <TooltipButton
                 label="Cancel preview"
                 disabledReason={cancelPreviewReason}
@@ -1442,7 +1446,7 @@ export function SceneDesk({
               >
                 <X size={16} aria-hidden="true" />
               </TooltipButton>
-            </fieldset>
+            </Fieldset>
           </>
         )}
       </div>
@@ -1458,11 +1462,17 @@ export function SceneDesk({
           changeGbcOrigin={changeGbcOrigin}
           viewMenu={
             <div className="scene-view-buttons">
-              <details key={target} ref={viewMenu} className="scene-view-menu">
-                <summary>
-                  <Eye size={15} aria-hidden="true" />
-                  View
-                </summary>
+              <DisclosureSurface
+                summary={
+                  <>
+                    <Eye size={15} aria-hidden="true" />
+                    <ControlLabel>View</ControlLabel>
+                  </>
+                }
+                key={target}
+                ref={viewMenu}
+                className="scene-view-menu"
+              >
                 <div className="scene-view-menu-panel">
                   <ViewToggle label="Tile grid" visible={grid} toggle={() => setGrid(!grid)} />
                   {canEditOverrides && (
@@ -1492,7 +1502,7 @@ export function SceneDesk({
                       />
                     ))}
                 </div>
-              </details>
+              </DisclosureSurface>
               <GbcViewportControl
                 viewMenu={viewMenu}
                 guide={showGbcViewport}
@@ -1597,16 +1607,16 @@ export function SceneDesk({
       <aside className="scene-inspector" aria-label="Scene inspector">
         {sampling && target === "tileLayers" && (
           <section className="scene-inspector-section">
-            <label>
+            <FieldLabel>
               Sample source{" "}
-              <select
+              <Select
                 value={topVisible ? "visible" : "active"}
                 onChange={(e) => setTopVisible(e.target.value === "visible")}
               >
                 <option value="active">Active layer</option>
                 <option value="visible">Top visible artwork tile</option>
-              </select>
-            </label>
+              </Select>
+            </FieldLabel>
           </section>
         )}
         {target === "blockout" && (
@@ -1648,11 +1658,11 @@ export function SceneDesk({
                   </>
                 )}
               </p>
-              <fieldset className="scene-brush-palette" aria-label="Terrain palette">
+              <Fieldset className="scene-brush-palette" aria-label="Terrain palette">
                 {Object.entries(terrainKinds).map(
                   ([kind, name]) =>
                     isKeyOf(terrainColors, kind) && (
-                      <button
+                      <Button
                         type="button"
                         key={kind}
                         aria-pressed={!override && terrain === kind}
@@ -1663,12 +1673,12 @@ export function SceneDesk({
                           className="scene-terrain-swatch"
                           style={{ backgroundColor: terrainColors[kind] }}
                         />
-                        <span>{name}</span>
+                        <ControlLabel>{name}</ControlLabel>
                         {!override && terrain === kind && <Check size={14} aria-hidden="true" />}
-                      </button>
+                      </Button>
                     ),
                 )}
-              </fieldset>
+              </Fieldset>
             </section>
             {canEditOverrides && (
               <CollisionOverridePicker
@@ -1768,20 +1778,26 @@ export function SceneDesk({
           {error && <p role="alert">{error}</p>}
           {exportError && <p role="alert">{exportError}</p>}
           {error && reviewActorSave && (
-            <button type="button" disabled={saving} onClick={reviewSavedActors}>
+            <ActionButton
+              variant="plain"
+              type="button"
+              disabled={saving}
+              onClick={reviewSavedActors}
+            >
               Review latest
-            </button>
+            </ActionButton>
           )}
           {error &&
             blockedHistory &&
             doc.artworkHistory(blockedHistory.direction) === blockedHistory.edit && (
-              <button
+              <ActionButton
+                variant="plain"
                 type="button"
                 disabled={saving}
                 onClick={() => skipHistory(blockedHistory.direction, blockedHistory.edit)}
               >
                 Skip history entry
-              </button>
+              </ActionButton>
             )}
           {conflict?.target === target && (
             <SceneConflictComparison saved={conflict.scene} draft={doc.scene} target={target} />
@@ -1858,7 +1874,7 @@ function ViewToggle({
 }) {
   const Icon = visible ? Eye : EyeOff;
   return (
-    <button
+    <Button
       type="button"
       className="scene-reference-toggle"
       aria-label={accessibleLabel}
@@ -1867,7 +1883,7 @@ function ViewToggle({
     >
       <Icon size={15} aria-hidden="true" />
       <span>{label}</span>
-    </button>
+    </Button>
   );
 }
 
@@ -1892,12 +1908,11 @@ function SceneConflictComparison({
   for (const name of layers.values()) nameCounts.set(name, (nameCounts.get(name) ?? 0) + 1);
   const selectedLayer = layers.has(layerId) ? layerId : "";
   return (
-    <details className="scene-comparison">
-      <summary>Review latest {label}</summary>
+    <DisclosureSurface summary={<>Review latest {label}</>} className="scene-comparison">
       {artwork && layers.size > 0 && (
         <div className="scene-terrain scene-comparison-controls">
-          <label htmlFor="compare-artwork-layer">Compare artwork layer</label>
-          <select
+          <FieldLabel htmlFor="compare-artwork-layer">Compare artwork layer</FieldLabel>
+          <Select
             id="compare-artwork-layer"
             value={selectedLayer}
             onChange={(event) => setLayerId(event.currentTarget.value)}
@@ -1908,7 +1923,7 @@ function SceneConflictComparison({
                 {nameCounts.get(name) === 1 ? name : `${name} (${id})`}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
       )}
       <div className="scene-comparison-grid">
@@ -1925,7 +1940,7 @@ function SceneConflictComparison({
           layerId={selectedLayer}
         />
       </div>
-    </details>
+    </DisclosureSurface>
   );
 }
 

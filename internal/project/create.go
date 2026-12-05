@@ -33,6 +33,18 @@ func CreateNewFolder(path string) (Saved, error) {
 	return create(CreateInput{Name: filepath.Base(path), Path: path}, false)
 }
 
+// CreateInEmptyFolder names a new project after the directory selected in a folder picker.
+func CreateInEmptyFolder(path string) (Saved, error) {
+	entries, err := os.ReadDir(path)
+	if err != nil {
+		return Saved{}, err
+	}
+	if len(entries) > 0 {
+		return Saved{}, fmt.Errorf("%w: %s is not empty. Select an empty folder", ErrExists, filepath.Base(path))
+	}
+	return Create(CreateInput{Name: filepath.Base(path), Path: path})
+}
+
 func create(input CreateInput, allowExistingFolder bool) (Saved, error) {
 	name := strings.TrimSpace(input.Name)
 	if name == "" {
@@ -132,7 +144,7 @@ func saveNewProject(dir string, project Project) (Saved, error) {
 	defer os.Remove(temp)
 	path := filepath.Join(dir, manifestFilename)
 	// Publish a complete file without replacing any file already at the destination.
-	if err := os.Link(temp, path); err != nil {
+	if err := publishNewManifest(temp, path); err != nil {
 		if errors.Is(err, os.ErrExist) {
 			return Saved{}, fmt.Errorf("%w: %s", ErrExists, path)
 		}

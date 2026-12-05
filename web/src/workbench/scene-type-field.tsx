@@ -1,4 +1,4 @@
-import { Field } from "./ui/fields.js";
+import { Field, Select } from "./ui/fields.js";
 import { isKeyOf, sceneTypes, type SceneType } from "../blockout-model.js";
 
 export function SceneTypeField({
@@ -12,7 +12,7 @@ export function SceneTypeField({
 }) {
   return (
     <Field label="Scene type">
-      <select
+      <Select
         name="sceneType"
         value={value}
         disabled={disabled}
@@ -25,7 +25,7 @@ export function SceneTypeField({
             {label}
           </option>
         ))}
-      </select>
+      </Select>
     </Field>
   );
 }

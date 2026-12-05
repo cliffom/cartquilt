@@ -1,3 +1,5 @@
+import { Fieldset, FieldLabel, Input, Select } from "./ui/fields.js";
+import { DialogSurface, ActionButton } from "./ui/controls.js";
 import { useNativeDialog } from "./ui/use-native-dialog.js";
 import { useState } from "react";
 import type { RoomSize, Scene } from "../model.js";
@@ -56,7 +58,7 @@ export function ResizeRoom({
   if (scene.options?.bounds) check("Camera bounds", [scene.options.bounds]);
   const [error, setError] = useState("");
   return (
-    <dialog
+    <DialogSurface
       {...dialogProps}
       className="modal world-dialog world-styled-dialog"
       aria-label="Resize room"
@@ -72,12 +74,12 @@ export function ResizeRoom({
         }}
       >
         <h2>Resize room</h2>
-        <fieldset disabled={busy}>
+        <Fieldset disabled={busy}>
           <div className="world-fields">
             {(["width", "height"] as const).map((axis) => (
-              <label key={axis}>
+              <FieldLabel key={axis}>
                 {axis === "width" ? "Width" : "Height"} (tiles)
-                <input
+                <Input
                   type="number"
                   min="1"
                   max="1024"
@@ -85,12 +87,12 @@ export function ResizeRoom({
                   value={size[axis] || ""}
                   onChange={(e) => setSize({ ...size, [axis]: Number(e.target.value) })}
                 />
-              </label>
+              </FieldLabel>
             ))}
           </div>
-          <label>
+          <FieldLabel>
             Keep corner fixed
-            <select
+            <Select
               value={size.anchor}
               onChange={(e) => setSize({ ...size, anchor: e.target.value as RoomSize["anchor"] })}
             >
@@ -99,8 +101,8 @@ export function ResizeRoom({
                   {c}
                 </option>
               ))}
-            </select>
-          </label>
+            </Select>
+          </FieldLabel>
           <p>
             Terrain, tiles, markers and links shift by ({dx}, {dy}) tiles. Actors and footprints
             shift by ({dx * pixelsPerTile}, {dy * pixelsPerTile}) pixels.
@@ -114,10 +116,11 @@ export function ResizeRoom({
           {dirty && <p>Save or undo this room’s drafts before resizing.</p>}
           {error && <p role="alert">{error}</p>}
           <div className="world-actions">
-            <button type="button" onClick={cancel}>
+            <ActionButton variant="plain" type="button" onClick={cancel}>
               Cancel
-            </button>
-            <button
+            </ActionButton>
+            <ActionButton
+              variant="plain"
               type="submit"
               disabled={
                 dirty ||
@@ -126,10 +129,10 @@ export function ResizeRoom({
               }
             >
               Resize room
-            </button>
+            </ActionButton>
           </div>
-        </fieldset>
+        </Fieldset>
       </form>
-    </dialog>
+    </DialogSurface>
   );
 }

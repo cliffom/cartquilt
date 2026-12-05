@@ -383,3 +383,19 @@ Artwork saves include layer locks. A locked, visible layer remains available to 
 ### Shared workbench commands and dialogs
 
 **Accepted · Interaction · 2026-12-05.** Scene selection commands take an explicit target. A tile menu supplies its captured tile, and a shortcut or toolbar button uses the active selection. Workspace owns the clipboard and SceneDocument records committed edits. The webview owns placement previews and HTML dialog focus. Browser and desktop share these components so future WebView2 integration can exercise the same interactions through its native host. [Milestone 4](https://github.com/cliffom/cartquilt/milestone/4)
+
+### Windows desktop preview distribution
+
+**Accepted · Distribution · 2026-12-05.** Ship a portable unsigned Windows x64 executable with a SHA-256 checksum for the preview. It uses the system Evergreen WebView2 runtime. Record any publisher or SmartScreen prompts during Windows 11 acceptance. The checksum allows testers to check the downloaded bytes; Authenticode signing requires a separate signing identity. macOS continues to use Developer ID signing and notarization.
+
+### Cross-platform workbench typography
+
+**Accepted · Interaction · 2026-12-05.** Consistent workbench appearance and interaction across the browser, macOS and Windows is a product requirement. Ship Inter with the editor so labels use the same font metrics offline. Share control components, alignment styles and painted-label assertions across hosts. Native window chrome and menus follow the host platform.
+
+### Desktop scene-list menus
+
+**Accepted · Interaction · 2026-12-05.** A secondary click on a desktop scene-list row opens a Wails context menu. Its typed event identifies the menu invocation, so React runs the same command on the captured scene as the browser. Keyboard invocation uses the shared menu anchored to the focused row. Wails 3.1 positions Windows context menus at the mouse cursor, which may be far from keyboard focus.
+
+### Shared workbench controls
+
+**Accepted · Interaction · 2026-12-05.** The browser and both desktop hosts use one React control library. Headless UI supplies unstyled button and form primitives. Cartquilt supplies the shared appearance, native dialog and disclosure surfaces, and editor-specific compositions. A Biome rule rejects direct control markup in feature components. Painted-label tests measure both the icon and text together for centered actions.

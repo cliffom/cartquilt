@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import { jumpLayout, jumpPhysics } from "../play-physics.js";
 import type { Movement } from "../world-settings.js";
 
-import { NumberField, Field, CheckField } from "./ui/fields.js";
+import { NumberField, Field, CheckField, Select } from "./ui/fields.js";
 
 export function MovementFields({
   profile: m,
@@ -48,14 +48,14 @@ export function MovementFields({
       {numeric("braking", "Braking (px/s²)", 0, 57600)}
       <small>Use 0 for an immediate speed change.</small>
       <Field label="Walking directions">
-        <select
+        <Select
           data-1p-ignore=""
           value={m.directions}
           onChange={(e) => change({ ...m, directions: Number(e.target.value) })}
         >
           <option value={4}>Four</option>
           <option value={8}>Eight</option>
-        </select>
+        </Select>
       </Field>
       <CheckField
         label="Normalize diagonal speed"

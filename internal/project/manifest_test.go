@@ -283,3 +283,34 @@ func TestManifestProbeStopsAtBinaryHeaderAndPreservesJSONWhitespace(t *testing.T
 		t.Fatalf("extensionless manifest: revision %q, want %q, error %v", got.Revision, want.Revision, err)
 	}
 }
+
+func TestCreateInEmptyFolder(t *testing.T) {
+	folder := filepath.Join(t.TempDir(), "Moon Orchard – 雪")
+	if err := os.Mkdir(folder, 0700); err != nil {
+		t.Fatal(err)
+	}
+	note := filepath.Join(folder, "notes.txt")
+	if err := os.WriteFile(note, []byte("keep"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := CreateInEmptyFolder(folder); !errors.Is(err, ErrExists) {
+		t.Fatalf("occupied folder: %v", err)
+	}
+	if data, err := os.ReadFile(note); err != nil || string(data) != "keep" {
+		t.Fatalf("occupied file: %q %v", data, err)
+	}
+	if err := os.Remove(note); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := CreateInEmptyFolder(folder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	opened, err := OpenPath(folder)
+	if err != nil || opened.Project.Name != filepath.Base(folder) || opened.Path != saved.Path {
+		t.Fatalf("reopen: %+v %v", opened, err)
+	}
+	if _, err := CreateInEmptyFolder(folder); !errors.Is(err, ErrExists) {
+		t.Fatalf("duplicate: %v", err)
+	}
+}

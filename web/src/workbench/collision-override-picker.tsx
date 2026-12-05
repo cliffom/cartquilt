@@ -1,3 +1,4 @@
+import { Button } from "./ui/controls.js";
 import { Check, ChevronDown } from "lucide-react";
 import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { collisionOverrideKinds } from "../blockout-model.js";
@@ -80,7 +81,7 @@ export function CollisionOverridePicker({
   return (
     <section className="scene-inspector-section scene-override-picker">
       <h3 id={id}>Collision override</h3>
-      <button
+      <Button
         aria-labelledby={id}
         ref={trigger}
         type="button"
@@ -96,7 +97,7 @@ export function CollisionOverridePicker({
         {value && <span aria-hidden="true" className="override-tile" data-brush={value} />}
         <span id={`${id}-value`}>{value ? overrideLabels[value] : "Choose override…"}</span>
         <ChevronDown size={15} aria-hidden="true" />
-      </button>
+      </Button>
       <div
         id={`${id}-menu`}
         ref={menu}
@@ -112,7 +113,7 @@ export function CollisionOverridePicker({
         }}
       >
         {overrideBrushes.map((brush) => (
-          <button
+          <Button
             key={brush}
             type="button"
             role="menuitemradio"
@@ -126,7 +127,7 @@ export function CollisionOverridePicker({
             <span aria-hidden="true" className="override-tile" data-brush={brush} />
             {overrideLabels[brush]}
             {brush === value && <Check size={14} aria-hidden="true" />}
-          </button>
+          </Button>
         ))}
       </div>
     </section>

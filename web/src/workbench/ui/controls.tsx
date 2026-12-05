@@ -1,4 +1,6 @@
-import { ChevronRight } from "lucide-react";
+import { Button } from "@headlessui/react";
+import { FieldLabel, Fieldset, Input } from "./fields.js";
+import { ChevronRight, Plus } from "lucide-react";
 import {
   useId,
   type ComponentPropsWithRef,
@@ -7,25 +9,71 @@ import {
 } from "react";
 import "./controls.css";
 
+export { Button };
+
+export function ControlLabel({ children }: { children: ReactNode }) {
+  return <span className="ui-control-label">{children}</span>;
+}
+
 export function ActionButton({
   variant = "secondary",
   fullWidth = false,
   className = "",
   type = "button",
+  icon,
+  children,
   ...props
 }: ComponentPropsWithRef<"button"> & {
-  variant?: "primary" | "secondary" | "danger";
+  variant?: "primary" | "secondary" | "danger" | "plain";
   fullWidth?: boolean;
+  icon?: ReactNode;
 }) {
   return (
-    <button
+    <Button
       {...props}
       type={type}
       className={`ui-action ${className}`}
       data-variant={variant}
       data-full-width={fullWidth || undefined}
-    />
+    >
+      {icon}
+      <ControlLabel>{children}</ControlLabel>
+    </Button>
   );
+}
+
+/** Size the leading plus to its painted width so centering includes only the visible mark and label. */
+export function AddActionButton({
+  iconSize = 14,
+  ...props
+}: Omit<ComponentPropsWithRef<typeof ActionButton>, "icon"> & { iconSize?: number }) {
+  // Lucide's plus occupies x=4..20 including its round stroke in the 24-unit viewBox.
+  const icon = (
+    <Plus viewBox="4 0 16 24" width={(iconSize * 16) / 24} height={iconSize} aria-hidden="true" />
+  );
+  return <ActionButton {...props} icon={icon} />;
+}
+
+/** Native details keeps disclosure state, keyboard activation and named groups in the browser. */
+export function DisclosureSurface({
+  summary,
+  summaryProps,
+  children,
+  ...props
+}: ComponentPropsWithRef<"details"> & {
+  summary: ReactNode;
+  summaryProps?: ComponentPropsWithoutRef<"summary">;
+}) {
+  return (
+    <details {...props}>
+      <summary {...summaryProps}>{summary}</summary>
+      {children}
+    </details>
+  );
+}
+
+export function DialogSurface(props: ComponentPropsWithRef<"dialog">) {
+  return <dialog aria-modal="true" {...props} />;
 }
 
 export function Disclosure({
@@ -35,13 +83,18 @@ export function Disclosure({
   ...props
 }: ComponentPropsWithoutRef<"details"> & { label: string; children: ReactNode }) {
   return (
-    <details className={`ui-disclosure ${className}`} {...props}>
-      <summary>
-        <ChevronRight size={14} aria-hidden="true" />
-        {label}
-      </summary>
+    <DisclosureSurface
+      className={`ui-disclosure ${className}`}
+      {...props}
+      summary={
+        <>
+          <ChevronRight size={14} aria-hidden="true" />
+          <ControlLabel>{label}</ControlLabel>
+        </>
+      }
+    >
       <div className="ui-disclosure-body">{children}</div>
-    </details>
+    </DisclosureSurface>
   );
 }
 
@@ -58,10 +111,10 @@ export function SegmentedChoice<T extends string>({
 }) {
   const name = useId();
   return (
-    <fieldset className="ui-segmented-choice" aria-label={label}>
+    <Fieldset className="ui-segmented-choice" aria-label={label}>
       {options.map((option) => (
-        <label key={option.value}>
-          <input
+        <FieldLabel key={option.value}>
+          <Input
             type="radio"
             name={name}
             value={option.value}
@@ -69,9 +122,11 @@ export function SegmentedChoice<T extends string>({
             disabled={option.disabled}
             onChange={() => onChange(option.value)}
           />
-          <span>{option.label}</span>
-        </label>
+          <span>
+            <ControlLabel>{option.label}</ControlLabel>
+          </span>
+        </FieldLabel>
       ))}
-    </fieldset>
+    </Fieldset>
   );
 }

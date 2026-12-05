@@ -1,4 +1,5 @@
-import { ActionButton } from "./ui/controls.js";
+import { Fieldset } from "./ui/fields.js";
+import { ActionButton, Button } from "./ui/controls.js";
 import { sceneExportFormats, type SceneExportFormat } from "../scene-export.js";
 import { Check, ChevronDown, Download, Ellipsis, Pencil } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type Ref } from "react";
@@ -79,7 +80,7 @@ export function SceneHeaderNavigation({
     >
       <h2 ref={heading} tabIndex={-1} aria-label={scene.name} title={scene.name}>
         {scenes.length > 1 ? (
-          <button
+          <Button
             type="button"
             className="scene-title-picker"
             ref={pickerButton}
@@ -90,15 +91,15 @@ export function SceneHeaderNavigation({
           >
             <span>{scene.name}</span>
             <ChevronDown size={15} aria-hidden="true" />
-          </button>
+          </Button>
         ) : (
           scene.name
         )}
       </h2>
       {panel === "picker" && (
-        <fieldset className="world-title-menu-items scene-header-picker" aria-label="Scenes">
+        <Fieldset className="world-title-menu-items scene-header-picker" aria-label="Scenes">
           {scenes.map(({ id, name }) => (
-            <button
+            <Button
               key={id}
               type="button"
               title={name}
@@ -112,14 +113,14 @@ export function SceneHeaderNavigation({
             >
               <span>{name}</span>
               {id === scene.id && <Check size={15} aria-hidden="true" />}
-            </button>
+            </Button>
           ))}
-        </fieldset>
+        </Fieldset>
       )}
       <span className="scene-dimensions">
         {scene.width} × {scene.height} tiles
       </span>
-      <button
+      <Button
         type="button"
         className="scene-header-more"
         ref={actionsButton}
@@ -130,10 +131,12 @@ export function SceneHeaderNavigation({
         onClick={() => setPanel(actionsOpen ? undefined : "actions")}
       >
         <Ellipsis size={16} aria-hidden="true" />
-      </button>
+      </Button>
       {actionsOpen && (
         <div className="world-title-menu-items scene-header-actions">
-          <button
+          <ActionButton
+            variant="plain"
+            icon={<Pencil size={14} aria-hidden="true" />}
             type="button"
             aria-haspopup="dialog"
             disabled={disabled}
@@ -145,9 +148,8 @@ export function SceneHeaderNavigation({
               renameScene(trigger);
             }}
           >
-            <Pencil size={14} aria-hidden="true" />
             Rename scene…
-          </button>
+          </ActionButton>
           <div className="scene-type-setting">
             <SceneTypeField
               value={scene.blockout.profile}
@@ -168,7 +170,8 @@ export function SceneHeaderNavigation({
             </ActionButton>
           </div>
 
-          <button
+          <ActionButton
+            variant="plain"
             type="button"
             disabled={disabled}
             onClick={() => {
@@ -177,12 +180,12 @@ export function SceneHeaderNavigation({
             }}
           >
             Resize room…
-          </button>
+          </ActionButton>
           {(["tiled", "gbdk"] as const).map((format) => {
             const label = `Export to ${sceneExportFormats[format]}`;
             const note = `scene-export-note-${format}`;
             return (
-              <button
+              <Button
                 key={format}
                 type="button"
                 aria-label={label}
@@ -201,7 +204,7 @@ export function SceneHeaderNavigation({
                   {exporting === format ? "Exporting…" : label}
                   {hasDraft && <small id={note}>Exports the last saved scene</small>}
                 </span>
-              </button>
+              </Button>
             );
           })}
         </div>
