@@ -54,7 +54,7 @@ for (const size of [
     await expect(button(page, "Play World")).toBeFocused();
     const revision = (await snapshot(page)).revision;
     await overview(page).check();
-    await page.getByText("World view", { exact: true }).press("Enter");
+    await page.locator("summary").filter({ hasText: "World view" }).press("Enter");
     await page.getByLabel("Filter by region").selectOption("canal");
     await page.getByLabel("Filter by floor").selectOption("ground");
     const map = page.getByLabel("World map canvas");
@@ -75,7 +75,7 @@ for (const size of [
       await map.locator(".map-line").evaluate((el) => getComputedStyle(el, "::after").content),
     ).toBe('""');
     expect((await snapshot(page)).revision).toBe(revision);
-    await page.getByText("Traversal checks", { exact: true }).press("Enter");
+    await page.locator("summary").filter({ hasText: "Traversal checks" }).press("Enter");
     if (size.width === 1440) {
       await page.getByRole("complementary", { name: "World inspector" }).screenshot({
         path: testInfo.outputPath("world-filters-checks.png"),
