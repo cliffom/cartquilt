@@ -16,7 +16,7 @@ type projectFileCommand struct {
 	Path   string `json:"path,omitempty"`
 }
 
-func installProjectMenu(menu *application.Menu, run func(string)) func([]RecentProject) {
+func installProjectMenu(menu *application.Menu, run func(string), refresh func()) func([]RecentProject) {
 	send := func(command projectFileCommand) func(*application.Context) {
 		payload, _ := json.Marshal(command)
 		return func(*application.Context) {
@@ -47,7 +47,7 @@ func installProjectMenu(menu *application.Menu, run func(string)) func([]RecentP
 			if len(projects) == 0 {
 				recent.Add("No Recent Projects").SetEnabled(false)
 			}
-			menu.Update()
+			refresh()
 		})
 	}
 }

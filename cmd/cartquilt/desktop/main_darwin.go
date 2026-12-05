@@ -14,3 +14,6 @@ func chooseOpenProject(app *application.App, window *application.WebviewWindow) 
 func configureMenu(app *application.App, window *application.WebviewWindow, menu *application.Menu, guard *leaveGuard) {
 	app.Menu.Set(menu)
 }
+
+func refreshMenu(_ *application.WebviewWindow, menu *application.Menu) { menu.Update() }
+func runtimeAvailable(_ *application.App) bool                         { return true }

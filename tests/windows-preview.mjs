@@ -95,6 +95,18 @@ try {
   const page = context.pages()[0] ?? (await context.waitForEvent("page"));
   await page.waitForURL("http://wails.localhost/**");
   await page.getByRole("button", { name: "Open Project", exact: false }).first().waitFor();
+  await page.waitForFunction(() =>
+    performance
+      .getEntriesByType("resource")
+      .some((entry) => entry.name.includes("/bundles/projectdialogservice-")),
+  );
+  await page.evaluate(async () => {
+    const entry = performance
+      .getEntriesByType("resource")
+      .find((entry) => entry.name.includes("/bundles/projectdialogservice-"));
+    const { SetRecentProjects } = await import(entry.name);
+    await SetRecentProjects([]);
+  });
   const open = await page.evaluate(async (path) => {
     const body = JSON.stringify({ path });
     const headers = { "Content-Type": "application/json" };
@@ -115,6 +127,7 @@ try {
   assert.equal(open.status, 200, open.body);
   await page.goto(new URL(open.url, page.url()).href);
   await page.getByRole("button", { name: "World settings", exact: true }).press("Enter");
+  await page.getByLabel("Default scene width (tiles)").fill("31");
   const saved = page.waitForResponse(
     (r) => r.request().method() === "PUT" && r.url().endsWith("/api/project/settings"),
   );
@@ -124,7 +137,32 @@ try {
   const headers = await response.request().allHeaders();
   assert.equal(headers.origin, "http://wails.localhost");
   assert.equal(headers["x-cartquilt-desktop"], "1");
+  assert.equal(
+    JSON.parse(await readFile(join(project, "project.json"), "utf8")).settings.sceneSize.width,
+    31,
+  );
   console.log("Verified WebView2 save", response.url(), headers.origin, digest);
+  const keys = (value) =>
+    execFileSync("pwsh", [
+      "-NoProfile",
+      "-File",
+      resolve("tests/windows-window.ps1"),
+      "-ProcessId",
+      String(desktop.pid),
+      "-Keys",
+      value,
+    ]);
+  const reloaded = page.waitForEvent("load", { timeout: 15000 });
+  keys("{F5}");
+  await reloaded;
+  await page.getByRole("button", { name: "World settings", exact: true }).waitFor();
+  const closed = new Promise((resolve, reject) =>
+    desktop.once("exit", (code) =>
+      code === 0 ? resolve() : reject(Error("Desktop exit " + code)),
+    ),
+  );
+  keys("%{F4}");
+  await closed;
   await browser.close();
 } finally {
   clearTimeout(timeout);

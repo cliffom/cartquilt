@@ -18,13 +18,11 @@ $fileVersion = "$version.$build"
 foreach ($part in $fileVersion.Split('.')) { [void][uint16]::Parse($part) }
 $wails = 'github.com/wailsapp/wails/v3'
 $cli = "$wails/cmd/wails3@" + (go -C $desktop list -m -f '{{.Version}}' $wails)
-$work = New-TemporaryFile
-Remove-Item $work
-$work = (New-Item -Type Directory $work.FullName).FullName
+$work = [System.IO.Directory]::CreateTempSubdirectory("Cartquilt").FullName
 $resource = "$desktop/cartquilt_windows_amd64.syso"
 if (Test-Path $resource) { throw "Resource file already exists at $resource" }
 try {
-    go -C $desktop run $cli generate bindings -ts -i -b -noevents -noindex -d ../../../web/src/desktop-bindings
+    node scripts/desktop-bindings.mjs
     npm run build
     $icon = (Resolve-Path web/static/cartquilt-512.png).Path
     go -C $desktop run $cli generate icons -input $icon -windowsfilename "$work/icon.ico" -macfilename "$work/icon.icns"

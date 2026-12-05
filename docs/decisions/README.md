@@ -383,3 +383,7 @@ Artwork saves include layer locks. A locked, visible layer remains available to 
 ### Shared workbench commands and dialogs
 
 **Accepted · Interaction · 2026-12-05.** Scene selection commands take an explicit target. A tile menu supplies its captured tile, and a shortcut or toolbar button uses the active selection. Workspace owns the clipboard and SceneDocument records committed edits. The webview owns placement previews and HTML dialog focus. Browser and desktop share these components so future WebView2 integration can exercise the same interactions through its native host. [Milestone 4](https://github.com/cliffom/cartquilt/milestone/4)
+
+### Windows desktop preview distribution
+
+**Accepted · Distribution · 2026-12-05.** Ship a portable unsigned Windows x64 executable with a SHA-256 checksum for the preview. It uses the system Evergreen WebView2 runtime. Record any publisher or SmartScreen prompts during Windows 11 acceptance. The checksum allows testers to check the downloaded bytes; Authenticode signing requires a separate signing identity. macOS continues to use Developer ID signing and notarization.

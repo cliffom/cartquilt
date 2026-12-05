@@ -56,6 +56,9 @@ func main() {
 		},
 		Mac: application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
 	})
+	if !runtimeAvailable(app) {
+		return
+	}
 	var mac application.MacWindow
 	mac.WebviewPreferences.TabFocusesLinks.Set(true)
 	window = app.Window.NewWithOptions(application.WebviewWindowOptions{
@@ -76,7 +79,7 @@ func main() {
 		}
 	})
 	menu := application.DefaultApplicationMenu()
-	projects.updateRecentMenu = installProjectMenu(menu, window.ExecJS)
+	projects.updateRecentMenu = installProjectMenu(menu, window.ExecJS, func() { refreshMenu(window, menu) })
 	menu.FindByRole(application.Reload).OnClick(func(*application.Context) { guard.request(reloadWindow) })
 	menu.FindByRole(application.ForceReload).OnClick(func(*application.Context) { guard.request(forceReloadWindow) })
 	configureMenu(app, window, menu, guard)

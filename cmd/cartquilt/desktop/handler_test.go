@@ -221,7 +221,10 @@ func TestCancelledCreationAndBusyPanels(t *testing.T) {
 }
 
 func TestNewProjectRetriesWithSameNameAndLocation(t *testing.T) {
-	parent := t.TempDir()
+	parent := filepath.Join(t.TempDir(), "川 Projects")
+	if err := os.Mkdir(parent, 0700); err != nil {
+		t.Fatal(err)
+	}
 	taken := filepath.Join(parent, "Taken")
 	if err := os.Mkdir(taken, 0700); err != nil {
 		t.Fatal(err)
