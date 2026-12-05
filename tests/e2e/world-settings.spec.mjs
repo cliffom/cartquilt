@@ -333,6 +333,34 @@ test("reviewing a concurrent exit edit keeps untouched overrides and shows both 
   expect(stored.facing).toBeUndefined();
 });
 
+test("renames a movement profile with a jump height below 0.001 tiles", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(
+    page,
+    workspace,
+    (project) => {
+      Object.assign(project.settings.movements[0], { gravity: 1, launchSpeed: 0.1 });
+    },
+    "world-options",
+  );
+  const original = (await snapshot(page)).project.settings.movements[0];
+  await button(page, "World settings").click();
+  const d = settings(page);
+  await d.getByLabel("Settings section").selectOption("movements");
+  const height = Number(await d.getByLabel("Jump height (tiles)").inputValue());
+  expect(height).toBeGreaterThan(0);
+  expect(height).toBeLessThan(0.001);
+  await d.getByLabel("Name", { exact: true }).fill("Small hop");
+  await save(d);
+  await reopenWorld(page);
+  expect((await snapshot(page)).project.settings.movements[0]).toEqual({
+    ...original,
+    name: "Small hop",
+  });
+});
+
 test("stale settings preserve the edited field and the competing revision", async ({
   page,
   workspace,

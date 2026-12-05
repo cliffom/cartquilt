@@ -90,7 +90,6 @@ function JumpFields({ profile, change }: { profile: Movement; change: (m: Moveme
       <NumberField
         label="Jump height (tiles)"
         value={draft.tiles ?? Number(initial.tiles.toPrecision(6))}
-        min={0.001}
         step="any"
         change={(tiles) => update({ tiles })}
       />
