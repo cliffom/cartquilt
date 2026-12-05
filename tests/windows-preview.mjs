@@ -8,7 +8,7 @@ import { createInterface } from "node:readline";
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "@playwright/test";
 import { checkControlLabel } from "./e2e/helpers/control-label.mjs";
-import { stroke } from "./e2e/helpers/canvas.mjs";
+import { placeMarkerArea, stroke } from "./e2e/helpers/canvas.mjs";
 
 const cwd = await mkdtemp(join(process.env.RUNNER_TEMP, "Cartquilt preview "));
 const project = join(cwd, "Threadvale – 雪");
@@ -252,6 +252,10 @@ try {
     horizontal: true,
   });
   await checkControlLabel(page.getByRole("button", { name: "Walkable", exact: true }));
+  // The starter has no spawn. Place one through the editor to exercise a playable room.
+  await page.getByRole("button", { name: "Add marker or guide", exact: true }).click();
+  await placeMarkerArea(page, 2, 4);
+  await page.getByRole("button", { name: "Add to blockout", exact: true }).click();
   await page.getByRole("button", { name: "Play scene", exact: true }).click();
   const player = page.getByRole("dialog");
   for (const name of ["Select", "Start (Pause)", "A", "B"]) {
@@ -260,6 +264,7 @@ try {
     });
   }
   await player.getByRole("button", { name: "Close playtest" }).click();
+  await page.locator('[data-history="undo"]').click();
   await stroke(page, 2, 4, 5, 4);
   await page.mouse.up();
   action("Undo");
