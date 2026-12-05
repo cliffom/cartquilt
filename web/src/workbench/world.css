@@ -425,12 +425,11 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   gap: 5px;
   margin-top: 6px;
   padding: 6px;
-  border-color: var(--editor-edge);
   text-align: start;
-  color: var(--editor-leaf);
   font-size: 12px;
 }
-.world-destination-action:hover { background: var(--editor-active); }
+.world-destination-action[data-variant="plain"] { border-color: var(--editor-edge); color: var(--editor-leaf); }
+.world-destination-action[data-variant="plain"]:hover { background: var(--editor-active); }
 .world-exit-setup { margin-block: 6px 2px; font-size: 12px; }
 .world-exit-setup label { display: grid; gap: 4px; color: var(--editor-muted); }
 .world-exit-setup select {
