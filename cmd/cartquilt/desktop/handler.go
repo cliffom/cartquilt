@@ -47,16 +47,17 @@ func desktopHandler(editor http.Handler, dialogs *desktopDialogs, guard *leaveGu
 	mux.HandleFunc("POST /desktop/leave-check", guard.reply)
 	mux.Handle("/", editor)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// WKWebView omits Origin on same-origin custom-scheme requests. The app
+		// Same-origin webview writes can omit Origin. The app
 		// sends a non-simple header; cross-origin preflights receive no grant.
 		origin := r.Header.Get("Origin")
-		if r.Host != "localhost" || (origin != "" && origin != "wails://localhost") ||
+		if r.Host != desktopHost || (origin != "" && origin != desktopOrigin) ||
 			(r.Method != http.MethodGet && r.Method != http.MethodHead && r.Header.Get("X-Cartquilt-Desktop") != "1") || r.Method == http.MethodOptions {
 			http.Error(w, "Cartquilt desktop origin required.", http.StatusForbidden)
 			return
 		}
 		req := r.Clone(r.Context())
 		// The browser adapter expects its canonical loopback origin.
+		req.Host = "localhost"
 		req.Header.Set("Origin", "http://localhost")
 		mux.ServeHTTP(w, req)
 	})

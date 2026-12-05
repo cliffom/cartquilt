@@ -3,7 +3,10 @@ import type { SceneExportFormat } from "./scene-export.js";
 import { ExportOutcome } from "./desktop-bindings/cartquilt/cmd/cartquilt/desktop/models.js";
 
 export function inDesktop() {
-  return typeof location !== "undefined" && location.origin === "wails://localhost";
+  return (
+    typeof location !== "undefined" &&
+    (location.origin === "wails://localhost" || location.origin === "http://wails.localhost")
+  );
 }
 
 // WKWebView omits Origin for same-origin writes on the private app scheme.

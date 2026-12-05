@@ -1,0 +1,297 @@
+// Smoke-test the two shipped entry points outside the checkout on the Windows runner.
+import assert from "node:assert/strict";
+import { spawn, execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { readFile, mkdtemp, mkdir, readdir } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { createInterface } from "node:readline";
+import { setTimeout as delay } from "node:timers/promises";
+import { chromium } from "@playwright/test";
+import { stroke } from "./e2e/helpers/canvas.mjs";
+
+const cwd = await mkdtemp(join(process.env.RUNNER_TEMP, "Cartquilt preview "));
+const project = join(cwd, "Threadvale – 雪");
+const cli = join(process.env.RUNNER_TEMP, "cartquilt-cli.exe");
+const children = [];
+function start(file, args, extraEnv = {}) {
+  const child = spawn(file, args, { cwd, env: { ...process.env, ...extraEnv } });
+  children.push(child);
+  return child;
+}
+async function firstLine(stream, pattern) {
+  for await (const line of createInterface({ input: stream })) {
+    if (pattern.test(line)) return line;
+  }
+  throw Error("Process exited before " + pattern);
+}
+const timeout = setTimeout(() => {
+  for (const child of children) child.kill();
+  console.error("Windows smoke test timed out");
+  process.exit(1);
+}, 120000);
+try {
+  const server = start(cli, ["-starter", project, "-port", "0"]);
+  const message = await firstLine(server.stderr, /Cartquilt at/);
+  const origin = message.match(/http:\/\/127\.0\.0\.1:\d+/)[0];
+  const html = await (await fetch(origin)).text();
+  const bundle = html.match(/src="(\/bundles\/[^"]+\.js)"/)[1];
+  assert.equal((await fetch(origin + bundle)).status, 200);
+  assert.equal((await (await fetch(origin + "/api/project")).json()).project.name, "Threadvale");
+
+  const mcp = start(cli, ["-mcp"]);
+  mcp.stdin.write(
+    JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: {
+        protocolVersion: "2025-03-26",
+        capabilities: {},
+        clientInfo: { name: "preview-ci", version: "1" },
+      },
+    }) + "\n",
+  );
+  const reply = JSON.parse(await firstLine(mcp.stdout, /./));
+  assert.equal(reply.id, 1);
+  assert.ok(reply.result.serverInfo.name);
+
+  const archive = resolve(".local", "Cartquilt-" + process.env.RELEASE_TAG + "-windows-x64.zip");
+  const digest = createHash("sha256")
+    .update(await readFile(archive))
+    .digest("hex");
+  assert.equal(
+    await readFile(archive + ".sha256", "utf8"),
+    digest + "  " + archive.split("\\").pop() + "\n",
+  );
+  execFileSync(
+    "pwsh",
+    [
+      "-NoProfile",
+      "-Command",
+      "Expand-Archive -LiteralPath $env:CQ_ARCHIVE -DestinationPath $env:CQ_EXTRACT",
+    ],
+    {
+      env: { ...process.env, CQ_ARCHIVE: archive, CQ_EXTRACT: cwd },
+    },
+  );
+  const exe = join(cwd, "Cartquilt.exe");
+  const productVersion = execFileSync(
+    "pwsh",
+    ["-NoProfile", "-Command", "(Get-Item -LiteralPath $env:CQ_EXE).VersionInfo.ProductVersion"],
+    { encoding: "utf8", env: { ...process.env, CQ_EXE: exe } },
+  ).trim();
+  assert.equal(productVersion, process.env.RELEASE_TAG);
+  // First launch the exact extracted GUI and close it through the native window.
+  const shipped = start(exe, []);
+  shipped.stderr.pipe(process.stderr);
+  execFileSync(
+    "powershell.exe",
+    [
+      "-NoProfile",
+      "-File",
+      resolve("tests/windows-window.ps1"),
+      "-ProcessId",
+      String(shipped.pid),
+      "-CloseLauncher",
+    ],
+    { stdio: "inherit" },
+  );
+  assert.equal(
+    await new Promise((resolve) =>
+      shipped.exitCode !== null ? resolve(shipped.exitCode) : shipped.once("exit", resolve),
+    ),
+    0,
+  );
+  console.log("Packaged launcher opened and closed", digest);
+
+  const desktop = start(join(process.env.RUNNER_TEMP, "cartquilt-webview-test.exe"), [], {
+    CARTQUILT_WEBVIEW_TEST_PROFILE: join(cwd, "test-profile"),
+  });
+  desktop.stderr.pipe(process.stderr);
+  const endpoint = "http://127.0.0.1:9222";
+  while (!(await fetch(endpoint + "/json/version").catch(() => null))?.ok) {
+    assert.equal(desktop.exitCode, null, "desktop exited during launch");
+    await delay(250);
+  }
+  const browser = await chromium.connectOverCDP(endpoint);
+  console.log("Connected to test WebView2", browser.version());
+  const context = browser.contexts()[0];
+  context.setDefaultTimeout(15000);
+  const page = context.pages()[0] ?? (await context.waitForEvent("page"));
+  page.on("pageerror", (error) => console.error("WebView2 error", error.message));
+  console.log("WebView2 initial URL", page.url());
+  await page.waitForURL("http://wails.localhost/**");
+  await page.getByRole("button", { name: "Open Project", exact: false }).first().waitFor();
+  await page.waitForFunction(() =>
+    performance
+      .getEntriesByType("resource")
+      .some((entry) => entry.name.includes("/bundles/projectdialogservice-")),
+  );
+  await page.evaluate(async () => {
+    const entry = performance
+      .getEntriesByType("resource")
+      .find((entry) => entry.name.includes("/bundles/projectdialogservice-"));
+    const { SetRecentProjects } = await import(entry.name);
+    await SetRecentProjects([]);
+  });
+  console.log("Verified generated project binding");
+  const native = (option, value) =>
+    execFileSync(
+      "powershell.exe",
+      [
+        "-NoProfile",
+        "-File",
+        resolve("tests/windows-window.ps1"),
+        "-ProcessId",
+        String(desktop.pid),
+        option,
+        value,
+      ],
+      { stdio: "inherit" },
+    );
+  const action = (value) => native("-Action", value);
+  const button = (name) => native("-Button", name);
+
+  const create = page.getByRole("button", { name: "New Project…" });
+  await create.press("Enter");
+  button("Cancel");
+  await page.waitForFunction(
+    () =>
+      document.activeElement instanceof HTMLButtonElement &&
+      document.activeElement.textContent.includes("New Project") &&
+      !document.activeElement.disabled,
+  );
+  const empty = join(process.env.CARTQUILT_TEST_PROJECT_ROOT ?? cwd, "Moon Orchard – 雪");
+  await mkdir(empty);
+  await create.click();
+  native("-SelectFolder", empty);
+  try {
+    await page.getByRole("button", { name: "Create first scene", exact: true }).waitFor();
+  } catch (error) {
+    console.error(
+      "New project result",
+      page.url(),
+      await page.locator("body").textContent(),
+      await readdir(empty),
+    );
+    throw error;
+  }
+  assert.equal(
+    JSON.parse(await readFile(join(empty, "cartquilt.json"), "utf8")).name,
+    "Moon Orchard – 雪",
+  );
+  console.log("Created and opened a project from the native folder picker");
+  const open = await page.evaluate(async (path) => {
+    const body = JSON.stringify({ path });
+    const headers = { "Content-Type": "application/json" };
+    const unmarked = await fetch("/api/project-open", { method: "POST", headers, body });
+    const response = await fetch("/api/project-open", {
+      method: "POST",
+      headers: { ...headers, "X-Cartquilt-Desktop": "1" },
+      body,
+    });
+    return {
+      unmarked: unmarked.status,
+      status: response.status,
+      url: response.headers.get("Location"),
+      body: await response.text(),
+    };
+  }, project);
+  assert.equal(open.unmarked, 403);
+  assert.equal(open.status, 200, open.body);
+  await page.goto(new URL(open.url, page.url()).href);
+  await page.getByRole("button", { name: "World settings", exact: true }).press("Enter");
+  await page.getByLabel("Default scene width (tiles)").fill("31");
+  const saved = page.waitForResponse(
+    (r) => r.request().method() === "PUT" && r.url().endsWith("/api/project/settings"),
+  );
+  await page.getByRole("button", { name: "Save settings", exact: true }).press("Enter");
+  const response = await saved;
+  assert.equal(response.status(), 200, await response.text());
+  const headers = await response.request().allHeaders();
+  const documentOrigin = await page.evaluate(() => location.origin);
+  assert.equal(documentOrigin, "http://wails.localhost");
+  if (headers.origin !== undefined) assert.equal(headers.origin, documentOrigin);
+  assert.equal(headers["x-cartquilt-desktop"], "1");
+  assert.equal(
+    JSON.parse(await readFile(JSON.parse(open.body).path, "utf8")).settings.sceneSize.width,
+    31,
+  );
+  console.log("Verified WebView2 save", response.url(), {
+    documentOrigin,
+    originHeader: headers.origin ?? "(omitted)",
+    desktopHeader: headers["x-cartquilt-desktop"],
+  });
+  const worldSettings = page.getByRole("button", { name: "World settings", exact: true });
+  await worldSettings.press("Enter");
+  const width = page.getByLabel("Default scene width (tiles)");
+  await width.fill("32");
+  await page.waitForFunction(
+    () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })),
+  );
+  action("Close");
+  button("Keep editing");
+  assert.equal(await width.inputValue(), "32");
+  assert.ok(
+    await width.evaluate((field) => document.activeElement === field),
+    "Focus returned to the edited field",
+  );
+  const reloaded = page.waitForEvent("load", { timeout: 15000 });
+  action("F5");
+  button("Discard and reload");
+  await reloaded;
+  await page.getByRole("button", { name: "World settings", exact: true }).waitFor();
+  // Hold one save before it reaches the host, then remove the scene through
+  // the CLI's ordinary editor API. Both processes share the same saved project.
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  await stroke(page, 2, 4, 5, 4);
+  await page.mouse.up();
+  action("Undo");
+  await page.waitForFunction(() => document.querySelector('[data-history="undo"]')?.disabled);
+  action("Redo");
+  await page.waitForFunction(() => !document.querySelector('[data-history="undo"]')?.disabled);
+  await page.evaluate(() => {
+    const fetchNow = window.fetch;
+    window.fetch = async (url, options) => {
+      if (options?.method === "PUT" && String(url).endsWith("/blockout")) {
+        window.fetch = fetchNow;
+        await new Promise((resolve) => {
+          window.resumeBlockoutSave = resolve;
+        });
+      }
+      return fetchNow(url, options);
+    };
+  });
+  await page.getByRole("button", { name: "Save blockout" }).click();
+  await page.waitForFunction(() => typeof window.resumeBlockoutSave === "function");
+  await page.waitForFunction(
+    () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })),
+  );
+  action("Close");
+  button("Keep editing");
+  const { revision } = await (await fetch(origin + "/api/project")).json();
+  const deletion = await fetch(origin + "/api/project/scenes/willow-bank/actions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "delete", baseRevision: revision }),
+  });
+  assert.equal(deletion.status, 200, await deletion.text());
+  await page.evaluate(() => window.resumeBlockoutSave());
+  const drafts = page.getByRole("region", { name: "Detached blockout drafts" });
+  await drafts.waitFor();
+  action("F5");
+  button("Keep editing");
+  assert.ok(await drafts.isVisible(), "Detached draft survived reload cancellation");
+  const closed = new Promise((resolve, reject) =>
+    desktop.once("exit", (code) =>
+      code === 0 ? resolve() : reject(Error("Desktop exit " + code)),
+    ),
+  );
+  action("Close");
+  button("Discard and quit");
+  await closed;
+  await browser.close();
+} finally {
+  clearTimeout(timeout);
+  for (const child of children) child.kill();
+}

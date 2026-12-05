@@ -87,3 +87,8 @@ jobs:
         run: bash tests/macos-release.sh
       - run: go -C cmd/cartquilt/desktop vet -tags production,release ./...
       - run: go -C cmd/cartquilt/desktop test -race -tags production,release ./...
+
+  windows:
+    uses: ./.github/workflows/windows-preview.yml
+    with:
+      tag: v0.0.0-preview.1

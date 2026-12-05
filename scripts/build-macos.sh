@@ -18,9 +18,7 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 export MACOSX_DEPLOYMENT_TARGET=13.0
 export CGO_CFLAGS="${CGO_CFLAGS:--O2 -g} -mmacosx-version-min=$MACOSX_DEPLOYMENT_TARGET"
 desktop=cmd/cartquilt/desktop
-wails_version=$(go -C "$desktop" list -m -f '{{.Version}}' github.com/wailsapp/wails/v3)
-go -C "$desktop" run "github.com/wailsapp/wails/v3/cmd/wails3@$wails_version" generate bindings \
-  -ts -i -b -noevents -noindex -d ../../../web/src/desktop-bindings
+node scripts/desktop-bindings.mjs
 if [ "$tags" != dev ]; then
   npm run build
 fi
