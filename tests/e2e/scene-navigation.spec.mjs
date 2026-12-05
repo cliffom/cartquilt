@@ -779,7 +779,9 @@ test("switches rooms and opens scene actions from the shared Scene header", asyn
         .getByRole("complementary", { name: "Scene inspector" })
         .getByText("Scene actions", { exact: true }),
     ).toHaveCount(0);
-    await expect(page.getByText("Scene settings", { exact: true })).toHaveCount(0);
+    await expect(header.getByRole("button", { name: "Scene settings", exact: true })).toHaveText(
+      "",
+    );
     await picker.press("Enter");
     await expect(current).toHaveAttribute("aria-current", "true");
     await expect(current.locator("svg")).toBeVisible();
