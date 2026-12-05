@@ -144,7 +144,7 @@ test("plays a draft gap in a one-way platform and restores the landing when clea
 test.describe("Forest Path touch playtest", () => {
   test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true });
 
-  test("jumps through a branch and lands on it at the minimum Scene size", async ({
+  test("jumps onto a branch and walks through its exit at the minimum Scene size", async ({
     page,
     workspace,
   }) => {
@@ -157,7 +157,7 @@ test.describe("Forest Path touch playtest", () => {
           {
             id: "exit-b",
             name: "Exit B",
-            x: 5,
+            x: 6,
             y: 10,
             width: 1,
             height: 1,
@@ -183,12 +183,16 @@ test.describe("Forest Path touch playtest", () => {
     const dialog = page.getByRole("dialog", { name: "Playtest Forest Entryway" });
     const player = dialog.getByRole("img", { name: "Player" });
     const jump = dialog.getByRole("button", { name: "A", exact: true });
-    await expect(dialog.locator(".scene-marker-exit")).toHaveCount(0);
+    await expect(dialog.locator(".scene-marker-exit")).toBeVisible();
     await expect(jump).toBeInViewport({ ratio: 1 });
     await expect(player).toHaveCSS("--player-y", "104");
     await jump.tap();
     await expect(player).toHaveCSS("--player-y", "80");
-    await dialog.getByRole("button", { name: "Return to editor", exact: true }).tap();
+    await page.keyboard.down("ArrowRight");
+    const destination = page.getByRole("dialog", { name: "Playtest Trail End" });
+    await expect(destination).toBeVisible();
+    await page.keyboard.up("ArrowRight");
+    await destination.getByRole("button", { name: "Return to editor", exact: true }).tap();
     await expect(dialog).toBeHidden();
     await expect(play).toBeFocused();
   });

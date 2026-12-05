@@ -25,7 +25,6 @@ export function SceneImage({
   showTerrain = true,
   showOverrides = false,
   showBlockoutMarkers = true,
-  showConnections = true,
   content = "all",
   showEmptyGrid = false,
 }: {
@@ -33,7 +32,6 @@ export function SceneImage({
   showTerrain?: boolean;
   showOverrides?: boolean;
   showBlockoutMarkers?: boolean;
-  showConnections?: boolean;
   showEmptyGrid?: boolean;
   content?: "all" | "backdrop" | "overlay" | "artwork";
 }) {
@@ -92,8 +90,8 @@ export function SceneImage({
       });
       art.append(img);
     }
-    if (showConnections) drawConnectionMarkers(art, scene);
-  }, [scene, showTerrain, showOverrides, showBlockoutMarkers, showConnections, content]);
+    drawConnectionMarkers(art, scene);
+  }, [scene, showTerrain, showOverrides, showBlockoutMarkers, content]);
   return (
     <span className="world-image-frame">
       <span

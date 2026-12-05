@@ -1593,10 +1593,8 @@ export function SceneDesk({
                     {doc.scene.blockout.profile === "top-down"
                       ? "Actor footprints block traversal."
                       : "Actor footprints do not block platformer movement."}{" "}
-                    Stage-exit markers are planning notes.{" "}
-                    {doc.scene.blockout.profile === "top-down"
-                      ? "Enter a linked exit to travel to a valid top-down destination."
-                      : "Platformer Play stays in this room, including at linked exits."}
+                    Stage-exit markers are planning notes. Enter a linked exit to travel to its
+                    destination entrance in a platformer or top-down scene.
                   </>
                 )}
               </p>

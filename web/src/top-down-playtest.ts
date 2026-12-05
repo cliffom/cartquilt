@@ -60,7 +60,6 @@ export function startConnectedPlaytest(snapshot: PlaytestSnapshot, entrance?: En
           link = links.find(
             ({ source, exit }) =>
               source.id === scene.id &&
-              supportsTraversal(source, exit, snapshot.settings) &&
               containsTile(exit, tile.x, tile.y) &&
               !containsTile(exit, previous.x, previous.y),
           );
@@ -69,13 +68,10 @@ export function startConnectedPlaytest(snapshot: PlaytestSnapshot, entrance?: En
       if (!link) return;
 
       const { exit, target, entrance } = link;
-      if (!supportsTraversal(target, exit, snapshot.settings))
+      if (!supportsTraversal(target))
         return {
           kind: "blocked",
-          message:
-            target.blockout.profile === "logo"
-              ? `${target.name} is a Logo scene and has no player movement.`
-              : `${exit.name} leads to ${target.name}, which needs Top-down movement for this playtest.`,
+          message: `${target.name} is a Logo scene and has no player movement.`,
         };
 
       try {

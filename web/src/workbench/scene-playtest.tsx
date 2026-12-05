@@ -662,7 +662,7 @@ export function ScenePlaytest({
               ref={room}
               style={{ "--room-width": width, "--room-height": height } as CSSProperties}
             >
-              <SceneImage scene={scene} showBlockoutMarkers={false} showConnections={!platformer} />
+              <SceneImage scene={scene} showBlockoutMarkers={false} />
               <span className="scene-playtest-player" ref={player} role="img" aria-label="Player" />
             </div>
           </section>

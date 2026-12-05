@@ -278,6 +278,56 @@ test("presets copy dimensions and layers while saved scene profile references st
   expect(second.tileLayers.map((l) => l.name)).toEqual(["Stone", "Moss"]);
   expect(first.options.movement).toBe("slow");
 });
+test("a new platformer exit takes the player from Water Way to Forest with default settings", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(
+    page,
+    workspace,
+    (project) => {
+      const water = project.scenes[0];
+      water.name = "Water Way";
+      water.blockout.elements[0].y = 13;
+      project.scenes.push({
+        ...structuredClone(water),
+        id: "forest",
+        name: "Forest",
+        world: { x: 400, y: 0 },
+        entrances: [{ id: "a", name: "A", x: 2, y: 13 }],
+      });
+    },
+    "forest-path",
+  );
+  await button(page.getByLabel("World map canvas"), "Water Way").click();
+  await button(page, "Add exit").click();
+  const d = page.getByRole("dialog");
+  await d.getByLabel("Name", { exact: true }).fill("Forest gate");
+  await d.getByLabel("X (tiles)", { exact: true }).fill("7");
+  await d.getByLabel("Y (tiles)", { exact: true }).fill("13");
+  await d.getByLabel("Destination entrance").selectOption("forest/a");
+  await button(d, "Create exit").click();
+  await expect(d).toBeHidden();
+  await reopenWorld(page);
+  const { project } = await snapshot(page);
+  expect(project.settings).toBeUndefined();
+  const [exit] = project.scenes[0].exits;
+  expect(exit.facing).toBeUndefined();
+  expect(exit.velocity).toBeUndefined();
+  await page.getByText("Traversal checks", { exact: true }).click();
+  await expect(
+    page.getByText("All scenes are reachable and all entrances are clear."),
+  ).toBeVisible();
+  await button(page, "Play World").click();
+  const play = page.getByRole("dialog", { name: "Playtest Water Way" });
+  await expect(play.locator(".scene-marker-exit")).toBeVisible();
+  await expect(play.getByRole("region", { name: "Playtest view" })).toBeFocused();
+  await page.keyboard.down("ArrowRight");
+  await expect(page.getByText("Forest gate → Forest · A", { exact: true })).toBeVisible();
+  await page.keyboard.up("ArrowRight");
+  await expect(page.getByRole("dialog", { name: "Playtest Forest" })).toBeVisible();
+});
+
 test("World checks and Play World see the same unsaved entrance blocker", async ({
   page,
   workspace,

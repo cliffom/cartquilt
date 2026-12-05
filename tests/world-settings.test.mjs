@@ -106,13 +106,13 @@ test("traversal checks stop at rooms that Play cannot enter or leave", () => {
     delete room.exits[0].facing;
     delete room.exits[0].velocity;
   }
-  assert.deepEqual(unreachable(), [middle.id, last.id]);
+  assert.deepEqual(unreachable(), []);
   start.blockout.profile = "platformer";
   middle.blockout.profile = "top-down";
-  assert.deepEqual(unreachable(), [middle.id, last.id]);
+  assert.deepEqual(unreachable(), []);
 });
 
-test("an explicitly configured platformer exit works without enabling its legacy siblings", () => {
+test("platformer exits use the destination entrance with inherited or explicit arrival settings", () => {
   const p = project();
   delete p.settings;
   const [from, to, unused] = p.scenes;
@@ -123,19 +123,8 @@ test("an explicitly configured platformer exit works without enabling its legacy
   };
   to.blockout.profile = "platformer";
   const drop = { ...from.exits[0], x: 2, y: 3 };
-  from.exits = [
-    drop,
-    {
-      ...drop,
-      id: "untuned",
-      facing: undefined,
-      velocity: undefined,
-      x: 4,
-      destination: { sceneId: unused.id, entranceId: unused.entrances[0].id },
-    },
-  ];
-  for (const overrides of [{ facing: "up" }, { velocity: "carry" }]) {
-    from.exits[0] = { ...drop, facing: undefined, velocity: undefined, ...overrides };
+  for (const overrides of [{}, { facing: "up" }, { velocity: "carry" }]) {
+    from.exits = [{ ...drop, facing: undefined, velocity: undefined, ...overrides }];
     const snap = capturePlaytest(from, (id) => p.scenes.find((s) => s.id === id));
     assert.deepEqual(
       snap.scenes.map((s) => s.id),
