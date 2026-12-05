@@ -28,6 +28,7 @@ func TestDesktopBoundary(t *testing.T) {
 		{"GET", desktopHost, "", "", 200},
 		{"POST", desktopHost, "", "1", 200},
 		{"PUT", desktopHost, desktopOrigin, "1", 200},
+		{"PUT", desktopHost, "", "1", 200},
 		{"POST", desktopHost, "", "", 403},
 		{"POST", desktopHost, "null", "1", 403},
 		{"POST", desktopHost, "https://other.test", "1", 403},

@@ -47,7 +47,7 @@ func desktopHandler(editor http.Handler, dialogs *desktopDialogs, guard *leaveGu
 	mux.HandleFunc("POST /desktop/leave-check", guard.reply)
 	mux.Handle("/", editor)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// WKWebView omits Origin on same-origin custom-scheme requests. The app
+		// Same-origin webview writes can omit Origin. The app
 		// sends a non-simple header; cross-origin preflights receive no grant.
 		origin := r.Header.Get("Origin")
 		if r.Host != desktopHost || (origin != "" && origin != desktopOrigin) ||

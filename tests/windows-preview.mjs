@@ -7,6 +7,7 @@ import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "@playwright/test";
+import { stroke } from "./e2e/helpers/canvas.mjs";
 
 const cwd = await mkdtemp(join(process.env.RUNNER_TEMP, "Cartquilt preview "));
 const project = join(cwd, "Threadvale – 雪");
@@ -162,13 +163,19 @@ try {
   const response = await saved;
   assert.equal(response.status(), 200, await response.text());
   const headers = await response.request().allHeaders();
-  assert.equal(headers.origin, "http://wails.localhost");
+  const documentOrigin = await page.evaluate(() => location.origin);
+  assert.equal(documentOrigin, "http://wails.localhost");
+  if (headers.origin !== undefined) assert.equal(headers.origin, documentOrigin);
   assert.equal(headers["x-cartquilt-desktop"], "1");
   assert.equal(
     JSON.parse(await readFile(JSON.parse(open.body).path, "utf8")).settings.sceneSize.width,
     31,
   );
-  console.log("Verified WebView2 save", response.url(), headers.origin, digest);
+  console.log("Verified WebView2 save", response.url(), {
+    documentOrigin,
+    originHeader: headers.origin ?? "(omitted)",
+    desktopHeader: headers["x-cartquilt-desktop"],
+  });
   const native = (option, value) =>
     execFileSync("powershell.exe", [
       "-NoProfile",
@@ -198,12 +205,47 @@ try {
   button("Discard and reload");
   await reloaded;
   await page.getByRole("button", { name: "World settings", exact: true }).waitFor();
+  // Hold one save before it reaches the host, then remove the scene through
+  // the CLI's ordinary editor API. Both processes share the same saved project.
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  await stroke(page, 2, 4, 5, 4);
+  await page.mouse.up();
+  await page.evaluate(() => {
+    const fetchNow = window.fetch;
+    window.fetch = async (url, options) => {
+      if (options?.method === "PUT" && String(url).endsWith("/blockout")) {
+        window.fetch = fetchNow;
+        await new Promise((resolve) => {
+          window.resumeBlockoutSave = resolve;
+        });
+      }
+      return fetchNow(url, options);
+    };
+  });
+  await page.getByRole("button", { name: "Save blockout" }).click();
+  await page.waitForFunction(() => typeof window.resumeBlockoutSave === "function");
+  keys("%{F4}");
+  button("Keep editing");
+  const { revision } = await (await fetch(origin + "/api/project")).json();
+  const deletion = await fetch(origin + "/api/project/scenes/willow-bank/actions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "delete", baseRevision: revision }),
+  });
+  assert.equal(deletion.status, 200, await deletion.text());
+  await page.evaluate(() => window.resumeBlockoutSave());
+  const drafts = page.getByRole("region", { name: "Detached blockout drafts" });
+  await drafts.waitFor();
+  keys("{F5}");
+  button("Keep editing");
+  assert.ok(await drafts.isVisible(), "Detached draft survived reload cancellation");
   const closed = new Promise((resolve, reject) =>
     desktop.once("exit", (code) =>
       code === 0 ? resolve() : reject(Error("Desktop exit " + code)),
     ),
   );
   keys("%{F4}");
+  button("Discard and quit");
   await closed;
   await browser.close();
 } finally {
