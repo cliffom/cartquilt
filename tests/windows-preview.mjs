@@ -60,8 +60,8 @@ try {
     .update(await readFile(archive))
     .digest("hex");
   assert.equal(
-    (await readFile(archive + ".sha256", "utf8")).trim(),
-    digest + "  " + archive.split("\\").pop(),
+    await readFile(archive + ".sha256", "utf8"),
+    digest + "  " + archive.split("\\").pop() + "\n",
   );
   execFileSync(
     "pwsh",

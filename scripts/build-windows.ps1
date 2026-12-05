@@ -39,7 +39,7 @@ try {
     $name = "Cartquilt-$Tag-windows-x64.zip"
     Compress-Archive -Force "$work/Cartquilt.exe" "$output/$name"
     $hash = (Get-FileHash "$output/$name" -Algorithm SHA256).Hash.ToLowerInvariant()
-    "$hash  $name" | Set-Content "$output/$name.sha256" -Encoding ascii
+    [System.IO.File]::WriteAllText("$output/$name.sha256", "$hash  $name`n", [System.Text.Encoding]::ASCII)
 } finally {
     Remove-Item $resource -ErrorAction SilentlyContinue
     Remove-Item -Recurse -Force $work
