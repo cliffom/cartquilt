@@ -10,6 +10,7 @@ import {
   RotateCcw,
   RotateCw,
   Square,
+  X,
 } from "lucide-react";
 import {
   useCallback,
@@ -172,7 +173,7 @@ export function ScenePlaytest({
   const fpsOutput = useRef<HTMLSpanElement>(null);
   const fpsSample = useRef<{ start: number; frames: number }>(undefined);
   const progress = useRef<HTMLProgressElement>(null);
-  const returnButton = useRef<HTMLButtonElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
   const held = useRef(new Map<string | number | symbol, GbcInput>());
   const pending = useRef<PlaytestInput>({});
   const controllerJumpPending = useRef(false);
@@ -210,7 +211,7 @@ export function ScenePlaytest({
   }, []);
 
   useLayoutEffect(() => {
-    (run ? viewport.current : returnButton.current)?.focus();
+    (run ? viewport.current : closeButton.current)?.focus();
   }, [run]);
 
   // The room dimensions and artwork must commit before positioning the player on arrival.
@@ -572,16 +573,15 @@ export function ScenePlaytest({
     >
       <header>
         <h2>{scene.name}</h2>
-        <button
+        <TooltipButton
+          label="Close playtest"
           tabIndex={0}
-          className="scene-playtest-return"
-          ref={returnButton}
-          type="button"
+          className="scene-playtest-close"
+          ref={closeButton}
           onClick={() => finish()}
         >
-          <ArrowLeft size={16} aria-hidden="true" />
-          Return to editor
-        </button>
+          <X size={18} aria-hidden="true" />
+        </TooltipButton>
       </header>
       {scene.blockout.profile === "logo" ? (
         <section className="scene-logo-preview" aria-label="Logo preview">

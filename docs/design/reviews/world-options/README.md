@@ -8,7 +8,7 @@ Reviewed the settings workflows in Lockkeeper’s Crossing and the platformer co
 | Profiles, presets, regions and floors | Selects, text inputs and multiline layer names now share a surface and keyboard ring. Creating or duplicating a catalog entry focuses and selects its name. Fixed cameras hide follow-only settings. Jump controls display readable initial values and retain the precision of typed edits. |
 | New Scene, entrances and exits | Checkboxes and labels share one clickable row. Return coordinates identify their tile units. Long forms scroll above the action row, keeping Cancel, the primary action and the draft indicator in view. |
 | Saving and conflict recovery | Draft text accompanies pending edits. A rejected save retains the fields. Discarding a conflicting settings draft opens a confirmation with Cancel focused. Escape returns to the recovery button. |
-| Playtest | Movement and jump keys preserve the playfield’s resting appearance. Tab and Shift+Tab identify the active control, and Escape returns focus to the launcher. WebKit can reach playback and directional buttons through native Tab navigation. |
+| Playtest | Movement and jump keys preserve the playfield’s resting appearance. Tab and Shift+Tab identify the active control. The header’s × button has a “Close playtest” tooltip and a 44 px target. Closing with the button or Escape returns focus to the launcher. WebKit can reach playback and directional buttons through native Tab navigation. |
 
 ## Browser evidence
 

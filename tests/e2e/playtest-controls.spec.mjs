@@ -87,7 +87,7 @@ test("plays Forest Path with solid ground, walls, and one-way landings", async (
   await expect(player).toHaveCSS("--player-x", "40");
   await expect(player).toHaveCSS("--player-y", "104");
   await expect(viewport).toBeFocused();
-  await dialog.getByRole("button", { name: "Return to editor", exact: true }).press("Enter");
+  await dialog.getByRole("button", { name: "Close playtest", exact: true }).press("Enter");
   await expect(play).toBeFocused();
   await expect(page).toHaveURL(editorURL);
   const draftWall = await tilePoint(page, 10, 13, 24);
@@ -99,7 +99,7 @@ test("plays Forest Path with solid ground, walls, and one-way landings", async (
   await page.keyboard.down("ArrowRight");
   await expect(player).toHaveCSS("--player-x", "72");
   await page.keyboard.up("ArrowRight");
-  await dialog.getByRole("button", { name: "Return to editor", exact: true }).click();
+  await dialog.getByRole("button", { name: "Close playtest", exact: true }).click();
   await expect(saveBlockout).toBeEnabled();
   await button("Undo").click();
   await expect(saveBlockout).toBeDisabled();
@@ -136,7 +136,7 @@ test("plays a draft gap in a one-way platform and restores the landing when clea
     await expect(player).toHaveCSS("--player-y", String(landingY));
     // A fall through the branch also passes y=80. Check that the player stays there.
     await expect.poll(() => playtestPositionsAcrossFrames(player, "y")).toEqual([landingY]);
-    await dialog.getByRole("button", { name: "Return to editor" }).click();
+    await dialog.getByRole("button", { name: "Close playtest" }).click();
   }
   expect(await snapshot(page)).toEqual(initial);
 });
@@ -192,7 +192,7 @@ test.describe("Forest Path touch playtest", () => {
     const destination = page.getByRole("dialog", { name: "Playtest Trail End" });
     await expect(destination).toBeVisible();
     await page.keyboard.up("ArrowRight");
-    await destination.getByRole("button", { name: "Return to editor", exact: true }).tap();
+    await destination.getByRole("button", { name: "Close playtest", exact: true }).tap();
     await expect(dialog).toBeHidden();
     await expect(play).toBeFocused();
   });
@@ -247,6 +247,18 @@ for (const launcher of ["World", "Scene"]) {
     const room = dialog.locator(".scene-playtest-room");
     await expect(room).toHaveCSS("--camera-x", "-8");
     await expect(room.locator(".world-image")).toHaveCSS("--camera-x", "0");
+
+    const close = dialog.getByRole("button", { name: "Close playtest", exact: true });
+    await dialog.getByRole("button", { name: "Pause", exact: true }).focus();
+    await page.keyboard.press("Shift+Tab");
+    await expect(close).toBeFocused();
+    await expect(close.locator("svg.lucide-x")).toBeVisible();
+    await expect(dialog.getByRole("tooltip", { name: "Close playtest" })).toBeVisible();
+    await close.press("Enter");
+    await expect(dialog).toBeHidden();
+    await expect(
+      page.getByRole("button", { name: launcher === "World" ? "Play World" : "Play", exact: true }),
+    ).toBeFocused();
   });
 }
 
@@ -642,7 +654,7 @@ test.describe("simultaneous platformer touch controls", () => {
     }
     await detach();
 
-    await button("Return to editor").tap();
+    await button("Close playtest").tap();
     await expect(dialog).toBeHidden();
     await expect(button("Play")).toBeFocused();
   });

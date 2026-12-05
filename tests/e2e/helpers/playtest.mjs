@@ -32,10 +32,10 @@ export async function expectGbcControlsToFit(dialog, platformer) {
   await expect(playback.getByRole("button")).toHaveText(["", ""]);
   await expect(playback.getByRole("button").first()).toHaveAccessibleName("Pause");
   await expect(playback.getByRole("button").last()).toHaveAccessibleName("Restart");
-  const returnButton = header.getByRole("button", { name: "Return to editor", exact: true });
-  await expect(header.getByRole("button")).toHaveText(["Return to editor"]);
-  await expect(returnButton.locator("svg.lucide-arrow-left")).toBeVisible();
-  await expect(returnButton).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  const closeButton = header.getByRole("button", { name: "Close playtest", exact: true });
+  await expect(header.getByRole("button")).toHaveText([""]);
+  await expect(closeButton.locator("svg.lucide-x")).toBeVisible();
+  await expect(closeButton).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   const playbackBounds = await playback.boundingBox();
   const headerBounds = await header.boundingBox();
   expect(playbackBounds.y).toBeGreaterThanOrEqual(headerBounds.y + headerBounds.height);
@@ -63,7 +63,7 @@ export async function expectGbcControlsToFit(dialog, platformer) {
     else await expect(button).toBeEnabled();
   }
   for (const button of [
-    returnButton,
+    closeButton,
     ...(await playback.getByRole("button").all()),
     up,
     left,

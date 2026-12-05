@@ -518,7 +518,7 @@
 .scene-logo-preview > .world-image-frame { width: 100%; aspect-ratio: 10 / 9; max-height: 70dvh; }
 .scene-playtest > header { gap: 12px; margin-block-end: 2px; }
 .scene-playtest header h2 { min-width: 0; margin: 0; overflow-wrap: anywhere; }
-.scene-playtest :is(.scene-playtest-return, .scene-playtest-toolbar button) {
+.scene-playtest :is(.scene-playtest-close, .scene-playtest-toolbar button) {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -530,15 +530,15 @@
   background: transparent;
   white-space: nowrap;
 }
-.scene-playtest :is(.scene-playtest-return, .scene-playtest-toolbar button):not(:disabled):hover {
+.scene-playtest :is(.scene-playtest-close, .scene-playtest-toolbar button):not(:disabled):hover {
   background: var(--editor-raised);
   color: var(--editor-text);
 }
-.scene-playtest :is(.scene-playtest-return, .scene-playtest-toolbar button):not(:disabled):active {
+.scene-playtest :is(.scene-playtest-close, .scene-playtest-toolbar button):not(:disabled):active {
   background: var(--editor-active);
   color: var(--editor-leaf);
 }
-.scene-playtest .scene-playtest-return { flex: none; color: var(--editor-muted); }
+.scene-playtest .scene-playtest-close { width: 44px; padding: 0; color: var(--editor-muted); }
 .scene-playtest-run {
   position: relative;
   display: flex;

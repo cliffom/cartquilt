@@ -948,7 +948,7 @@ test("saves a Logo scene type and previews only its artwork after reopening", as
   await expect(preview.locator("img.background")).toHaveCSS("image-rendering", "pixelated");
   await expect(page.getByRole("img", { name: "Player" })).toHaveCount(0);
   await expect(page.getByRole("group", { name: "D-pad" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Return to editor" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Close playtest" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(play).toBeFocused();
 });

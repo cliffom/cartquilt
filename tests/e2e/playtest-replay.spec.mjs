@@ -12,7 +12,7 @@ import { snapshot } from "./helpers/project.mjs";
 import { sceneCommands, switchScene } from "./helpers/scene-controls.mjs";
 
 async function paintReplayArtwork(page, width, x, y) {
-  await page.getByRole("button", { name: "Return to editor", exact: true }).click();
+  await page.getByRole("button", { name: "Close playtest", exact: true }).click();
   await page.getByRole("button", { name: "Artwork", exact: true }).click();
   await artworkTile(page, "rug").click();
   const tile = await tilePoint(page, x, y, width);
@@ -90,12 +90,12 @@ test.describe("Pump House playtest entry selection", () => {
     expect(menuBounds.x + menuBounds.width).toBeCloseTo(triggerBounds.x + triggerBounds.width, 0);
     await entry.tap();
     await expect(dialog.getByRole("alert")).toContainText("Entrance A is on a blocked tile.");
-    await button("Return to editor").tap();
+    await button("Close playtest").tap();
     await expect(picker).toBeFocused();
     await expect(button("Save blockout")).toBeEnabled();
     await button("Play").tap();
     await expectPosition(16, 16);
-    await button("Return to editor").tap();
+    await button("Close playtest").tap();
     await sceneCommands(page).getByRole("button", { name: "Undo", exact: true }).tap();
     await expect(button("Save blockout")).toBeDisabled();
 
@@ -141,7 +141,7 @@ test.describe("Pump House playtest entry selection", () => {
     await expect(dialog.getByText("Replay complete", { exact: true })).toBeVisible();
     await expect(timer).toHaveAttribute("data-ticks", String(duration));
     await expectPosition(32, endY);
-    await button("Return to editor").press("Enter");
+    await button("Close playtest").press("Enter");
     await expect(button("Play")).toBeFocused();
     await expect(button("Save artwork")).toBeEnabled();
     await sceneCommands(page).getByRole("button", { name: "Undo", exact: true }).press("Enter");
@@ -208,7 +208,7 @@ for (const spawn of ["missing", "blocked"]) {
       await expect(player).toHaveCSS("--player-x", String(endX));
       await expect(player).toHaveCSS("--player-y", "40");
     }
-    await button("Return to editor").press("Enter");
+    await button("Close playtest").press("Enter");
     await expect(button("Play")).toBeFocused();
     await expect(button("Save artwork")).toBeEnabled();
     expect(await snapshot(page)).toEqual(saved);
@@ -290,7 +290,7 @@ test("replays the same timed Sluice Walk exit after an artwork edit", async ({
   await expectArrival();
   await expect(pump.getByText("Replay complete", { exact: true })).toBeVisible();
   await expect(timer).toHaveAttribute("data-ticks", duration);
-  await button("Return to editor").click();
+  await button("Close playtest").click();
   await expect(button("Play")).toBeFocused();
   await expect(button("Save artwork")).toBeEnabled();
   expect(await snapshot(page)).toEqual(saved);
@@ -347,7 +347,7 @@ test("replays the timed Forest Entryway jump with an artwork draft", async ({
   await button("Play").click();
   await expect(dialog.locator('[data-tile="rug"]')).toBeVisible();
   await expectReplay();
-  await button("Return to editor").click();
+  await button("Close playtest").click();
   await expect(button("Save artwork")).toBeEnabled();
   expect(await snapshot(page)).toEqual(saved);
 });
