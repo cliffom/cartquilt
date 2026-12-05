@@ -436,6 +436,11 @@ test("arranges real scenes and reopens named connections by stable ID", async ({
       }).length;
     });
   await fit.hover();
+  expect(await tooltip.isVisible()).toBe(false);
+  await zoomIn.hover();
+  await expect(tooltip).toBeHidden();
+  await fit.hover();
+  expect(await tooltip.isVisible()).toBe(false);
   await expect(tooltip).toHaveText("Fit all scenes in view");
   await expect(tooltip).toBeVisible();
   await page.mouse.move(0, 0);
@@ -445,6 +450,7 @@ test("arranges real scenes and reopens named connections by stable ID", async ({
   await zoomIn.focus();
   await page.keyboard.press("Tab");
   await expect(fit).toBeFocused();
+  expect(await tooltip.isVisible()).toBe(false);
   await expect(tooltip).toBeVisible();
   await page.keyboard.press("Enter");
   await expect.poll(clipped).toBe(0);

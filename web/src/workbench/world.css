@@ -246,7 +246,14 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   font-size: 12px;
 }
 .tooltip-control:hover .control-tooltip,
-:where(html:not([data-pointer-input])) .tooltip-control button:focus-visible + .control-tooltip { display: block; }
+:where(html:not([data-pointer-input])) .tooltip-control button:focus-visible + .control-tooltip {
+  display: block;
+  animation: reveal-tooltip 0s 350ms backwards;
+}
+@keyframes reveal-tooltip {
+  from { visibility: hidden; }
+  to { visibility: visible; }
+}
 .world-desk .real-world-map {
   background-color: var(--editor-ink);
   background-image: radial-gradient(var(--editor-edge) 1px, transparent 1px);

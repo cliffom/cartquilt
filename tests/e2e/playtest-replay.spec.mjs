@@ -527,7 +527,6 @@ for (const [width, height] of [
       await page.keyboard.press("Tab");
       await expect(button(name)).toBeFocused();
     }
-    await expect(dialog.getByRole("tooltip", { name: "Keyboard shortcuts" })).toBeVisible();
     await page.keyboard.press("Enter");
     const help = dialog.getByRole("region", { name: "Keyboard shortcuts" });
     await expect(help).toBeFocused();
@@ -562,6 +561,7 @@ for (const [width, height] of [
     await page.keyboard.down("Escape");
     await expect(help).toBeHidden();
     await expect(controls).toBeFocused();
+    await expect(dialog.getByRole("tooltip", { name: "Keyboard shortcuts" })).toBeVisible();
     await page.keyboard.down("Escape");
     await page.keyboard.up("Escape");
     await expect(dialog).toBeVisible();

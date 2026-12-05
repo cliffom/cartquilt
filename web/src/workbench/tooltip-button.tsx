@@ -15,6 +15,7 @@ export function TooltipButton({
     <span className="tooltip-control">
       <button
         type="button"
+        tabIndex={0}
         aria-label={label}
         {...props}
         {...(disabledReason && {
