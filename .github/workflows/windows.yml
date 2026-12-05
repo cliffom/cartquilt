@@ -1,4 +1,4 @@
-name: Build Windows preview
+name: Build Windows x64
 on:
   workflow_call:
     inputs:
@@ -10,7 +10,7 @@ permissions:
 jobs:
   windows:
     name: Build and test Windows x64
-    runs-on: windows-2025
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
         with:
@@ -54,7 +54,7 @@ jobs:
           } finally {
             Dismount-DiskImage -ImagePath $image
           }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: windows-x64
           path: .local/Cartquilt-${{ inputs.tag }}-windows-x64.zip*
