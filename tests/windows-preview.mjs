@@ -171,7 +171,7 @@ try {
     console.error(
       "New project result",
       page.url(),
-      await page.locator("body").innerText(),
+      await page.locator("body").textContent(),
       await readdir(empty),
     );
     throw error;
