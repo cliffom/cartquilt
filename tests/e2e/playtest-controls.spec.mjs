@@ -250,6 +250,46 @@ for (const launcher of ["World", "Scene"]) {
   });
 }
 
+for (const launcher of ["World", "Scene"]) {
+  test(`${launcher} Play measures animation frames independently of simulation ticks`, async ({
+    page,
+    workspace,
+  }) => {
+    await page.setViewportSize(
+      launcher === "World" ? { width: 390, height: 844 } : { width: 1024, height: 768 },
+    );
+    await openWorld(page, workspace, undefined, "world-options");
+    if (launcher === "Scene")
+      await page.getByRole("button", { name: "Open scene", exact: true }).click();
+    await page.clock.install();
+    // Deliver 20 animation frames per second while Play continues simulating at 60 Hz.
+    await page.evaluate(() => {
+      window.requestAnimationFrame = (callback) =>
+        window.setTimeout(() => callback(performance.now()), 50);
+      window.cancelAnimationFrame = (id) => window.clearTimeout(id);
+    });
+    await page
+      .getByRole("button", { name: launcher === "World" ? "Play World" : "Play", exact: true })
+      .click();
+    const dialog = page.getByRole("dialog");
+    const fps = dialog.getByTitle("Frames per second");
+    await page.clock.runFor(650);
+    await expect(fps).toHaveText("20 FPS");
+    await expect(fps).toBeInViewport({ ratio: 1 });
+    await page.keyboard.down("ArrowRight");
+    await page.clock.runFor(350);
+    await page.keyboard.up("ArrowRight");
+    await expect(dialog).toHaveAccessibleName("Playtest Pump House");
+    await expect(fps).toHaveText("20 FPS");
+    await dialog.getByRole("button", { name: "Pause", exact: true }).click();
+    await page.clock.runFor(1500);
+    await expect(fps).toHaveText("— FPS");
+    await dialog.getByRole("button", { name: "Resume", exact: true }).click();
+    await page.clock.runFor(650);
+    await expect(fps).toHaveText("20 FPS");
+  });
+}
+
 test("uses a standard gamepad to move and jump in Forest Entryway and stops on disconnect", async ({
   page,
   workspace,

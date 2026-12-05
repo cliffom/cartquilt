@@ -563,6 +563,7 @@
   color: var(--editor-leaf);
 }
 .scene-playtest-run button.scene-playtest-replay-again { background: var(--editor-active); }
+.scene-playtest-fps { margin-inline-start: 0.5em; }
 .scene-playtest-clock { color: var(--editor-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .scene-playtest-run progress {
   position: absolute;

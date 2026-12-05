@@ -66,6 +66,7 @@ const topDownButtons: GbcBindings = { start: "pause" };
 const viewWidth = gbcViewportTiles.width * pixelsPerTile;
 const viewHeight = gbcViewportTiles.height * pixelsPerTile;
 const maxFrameGapMs = 250;
+const fpsSampleMs = 500;
 const controllerDirection = Symbol();
 const controllerSecondary = Symbol();
 
@@ -168,6 +169,8 @@ export function ScenePlaytest({
   const room = useRef<HTMLDivElement>(null);
   const player = useRef<HTMLSpanElement>(null);
   const timer = useRef<HTMLSpanElement>(null);
+  const fpsOutput = useRef<HTMLSpanElement>(null);
+  const fpsSample = useRef<{ start: number; frames: number }>(undefined);
   const progress = useRef<HTMLProgressElement>(null);
   const returnButton = useRef<HTMLButtonElement>(null);
   const held = useRef(new Map<string | number | symbol, GbcInput>());
@@ -228,6 +231,14 @@ export function ScenePlaytest({
       completionButton.current?.focus();
     }
   }, [helpOpen, mode]);
+
+  const measuringFrames = !!run && editingAvailable && !paused && !helpOpen && mode !== "complete";
+  useLayoutEffect(() => {
+    if (!measuringFrames) {
+      fpsSample.current = undefined;
+      if (fpsOutput.current) fpsOutput.current.textContent = "— FPS";
+    }
+  }, [measuringFrames]);
 
   const clearInputs = useCallback(() => {
     held.current.clear();
@@ -323,6 +334,18 @@ export function ScenePlaytest({
         frame = requestAnimationFrame(advance);
         return;
       }
+      const sample = fpsSample.current;
+      if (sample) {
+        sample.frames++;
+        const elapsed = now - sample.start;
+        if (elapsed >= fpsSampleMs) {
+          const label = `${Math.round((sample.frames * 1000) / elapsed)} FPS`;
+          if (fpsOutput.current && fpsOutput.current.textContent !== label)
+            fpsOutput.current.textContent = label;
+          fpsSample.current = { start: now, frames: 0 };
+        }
+      } else fpsSample.current = { start: now, frames: 0 };
+
       const direction = [...input.values()]
         .reverse()
         .find((key): key is Direction => !isGbcButton(key));
@@ -578,6 +601,9 @@ export function ScenePlaytest({
                   0.00 s
                 </span>
                 {replayTicks !== undefined && <span> / {playtestTime(replayTicks)}</span>}
+                <span className="scene-playtest-fps" ref={fpsOutput} title="Frames per second">
+                  — FPS
+                </span>
               </span>
             </div>
             <div className="scene-playtest-toolbar">
