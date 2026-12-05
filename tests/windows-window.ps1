@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory)][int]$ProcessId,
     [Parameter(Mandatory, ParameterSetName='Action')][ValidateSet('Close','F5','Undo','Redo')][string]$Action,
+    [Parameter(Mandatory, ParameterSetName='Popup')][string]$PopupItem,
     [Parameter(Mandatory, ParameterSetName='Prompt')][string]$Button,
     [Parameter(Mandatory, ParameterSetName='Folder')][string]$SelectFolder,
     [Parameter(Mandatory, ParameterSetName='Launch')][switch]$CloseLauncher
@@ -15,6 +16,7 @@ public static class WindowMessages {
     [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr hwnd, int id);
     [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string name);
     [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr hwnd, uint msg, IntPtr param, string text);
+    [DllImport("user32.dll", EntryPoint="SendMessageW")] public static extern IntPtr MenuMessage(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);
     public delegate bool EnumChild(IntPtr hwnd, IntPtr data);
     [DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr parent, EnumChild callback, IntPtr data);
     [DllImport("user32.dll")] public static extern int GetDlgCtrlID(IntPtr hwnd);
@@ -54,6 +56,30 @@ public static class WindowMessages {
     [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hwnd, uint msg, IntPtr key, IntPtr flags);
 }
 '@
+if ($PopupItem) {
+    # A standard Win32 popup owns an HMENU. Read the active popup rather than
+    # relying on the UI Automation provider for dialogs or the main menu bar.
+    $main = (Get-Process -Id $ProcessId).MainWindowHandle
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    while ($timer.Elapsed.TotalSeconds -lt 10) {
+        $popup = [WindowMessages]::FindWindow('#32768', $null)
+        [uint32]$owner = 0
+        [void][WindowMessages]::GetWindowThreadProcessId($popup, [ref]$owner)
+        if ($owner -ne $ProcessId) { Start-Sleep -Milliseconds 100; continue }
+        $menu = [WindowMessages]::MenuMessage($popup, 0x1e1, [IntPtr]::Zero, [IntPtr]::Zero) # MN_GETHMENU
+        for ($i=0; $i -lt [WindowMessages]::GetMenuItemCount($menu); $i++) {
+            $label = [Text.StringBuilder]::new(128)
+            [void][WindowMessages]::GetMenuString($menu, $i, $label, 128, 0x400)
+            if ($label.ToString().Replace('&','') -ne $PopupItem) { continue }
+            $id = [WindowMessages]::GetMenuItemID($menu, $i)
+            [void][WindowMessages]::MenuMessage($main, 0x1f, [IntPtr]::Zero, [IntPtr]::Zero) # WM_CANCELMODE
+            if (![WindowMessages]::PostMessage($main, 0x111, [IntPtr][int]$id, [IntPtr]::Zero)) { throw "Failed to invoke $PopupItem" }
+            return
+        }
+        throw "The active native popup does not contain $PopupItem"
+    }
+    throw "No native popup appeared for $PopupItem"
+}
 if ($Action) {
     $process = Get-Process -Id $ProcessId
     if ($Action -eq 'Close') {

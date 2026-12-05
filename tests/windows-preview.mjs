@@ -213,7 +213,7 @@ try {
     "scene-list",
   );
   assert.equal(await page.getByRole("menu", { name: "Scene actions" }).count(), 0);
-  button("Rename scene");
+  native("-PopupItem", "Rename scene");
   const rename = page.getByRole("dialog", { name: "Rename scene" });
   await rename.waitFor();
   assert.equal(await rename.getByRole("textbox").inputValue(), sceneName);
