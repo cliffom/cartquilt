@@ -10,7 +10,7 @@ import {
 } from "./helpers/artwork-layers.mjs";
 import { stroke, tilePoint } from "./helpers/canvas.mjs";
 import { projectURL, reopenWorld, snapshot } from "./helpers/project.mjs";
-import { setSceneReference } from "./helpers/scene-controls.mjs";
+import { openCellInfo, setSceneReference } from "./helpers/scene-controls.mjs";
 
 test("paints and undoes a project tile stroke without changing saved blockout or actors", async ({
   page,
@@ -382,6 +382,7 @@ test("moves selected tiles across their source and protects unrelated artwork on
   await page.getByRole("button", { name: "World map", exact: true }).click();
   await openWillowArtwork(page, "wall");
   await tool.click();
+  await openCellInfo(page);
 
   const info = page.getByRole("region", { name: "Cell info" });
   await stroke(page, 2, 3, 4, 3);

@@ -17,7 +17,7 @@ test("one WebKit tap starts recording once and mouse and keyboard still activate
   });
   await openWorld(page, workspace, undefined, "forest-path");
   await page.getByRole("button", { name: "Open scene", exact: true }).tap();
-  await page.getByRole("button", { name: "Play", exact: true }).tap();
+  await page.getByRole("button", { name: "Play scene", exact: true }).tap();
   const dialog = page.getByRole("dialog", { name: "Playtest Forest Entryway" });
   const timer = dialog.getByRole("timer", { name: "Elapsed playtest time" });
   const button = (name) => dialog.getByRole("button", { name, exact: true });

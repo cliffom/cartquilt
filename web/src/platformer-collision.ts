@@ -57,5 +57,7 @@ export function sweepPlatformerAxis(
       if (hit?.blocked || (vertical && forward && isLandingOnly(hit))) return face - leading;
     }
   }
-  return end - leading;
+  // Keep an unobstructed fractional velocity exact. Subtracting the leading
+  // edge again can round it and incorrectly signal a collision to the caller.
+  return end === leading + delta ? delta : end - leading;
 }

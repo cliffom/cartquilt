@@ -1,4 +1,13 @@
+import { Disclosure } from "./ui/controls.js";
 import { areaCells, contiguousCells, terrainTarget, type ScenePattern } from "../scene-area.js";
+import { Grid2X2, Maximize, Stamp } from "lucide-react";
+import {
+  ContextMenu,
+  ContextMenuItem,
+  isMacControlClick,
+  isContextMenuKey,
+  type ContextMenuTarget,
+} from "./ui/context-menu.js";
 import { createPortal } from "react-dom";
 import { CellContents } from "./cell-info.js";
 import {
@@ -75,6 +84,8 @@ export function SceneViewport({
   onStrokeStateChange,
   placeSprite,
   sampleTile,
+  tileMenu,
+  toggleGrid,
   tileMove,
   shape,
   bound,
@@ -109,6 +120,8 @@ export function SceneViewport({
   onStrokeStateChange: (state: StrokeState) => void;
   placeSprite?: (point: Point) => void;
   sampleTile?: (point: Point) => void;
+  tileMenu: (point: Point, choose: (action: () => void) => void, trigger: HTMLElement) => ReactNode;
+  toggleGrid: () => void;
   grid: boolean;
   hand: boolean;
   shape: "freehand" | "rectangle" | "fill" | "selection";
@@ -144,6 +157,16 @@ export function SceneViewport({
   const plane = useRef<HTMLDivElement>(null);
   const [viewbar, setViewbar] = useState<HTMLDivElement | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const [canvasMenu, setCanvasMenu] = useState<ContextMenuTarget & { cell?: number }>();
+  function openCanvasMenu(location: Point, cell?: number) {
+    if (!canvas.current || gesture.current || pan.current || markerGrid) return;
+    setCanvasMenu({ trigger: canvas.current, point: location, cell });
+  }
+  function chooseMenuAction(action: () => void) {
+    canvas.current?.focus({ preventScroll: true });
+    setCanvasMenu(undefined);
+    action();
+  }
   const collisionCanvas = useRef<HTMLCanvasElement>(null);
   const gesture = useRef<Gesture | null>(null);
   const pan = useRef<{ pointer: number; start: Point; origin: Point }>(undefined);
@@ -305,7 +328,7 @@ export function SceneViewport({
     (total, part) => total + part.width * part.height,
     0,
   );
-  const hoverCell = keyboardTarget ? rememberedCell : pointerCell;
+  const hoverCell = canvasMenu?.cell ?? (keyboardTarget ? rememberedCell : pointerCell);
   let stampError = "";
   if (stamp && hoverCell !== undefined) {
     area = {
@@ -391,7 +414,7 @@ export function SceneViewport({
     }
   });
 
-  function index(e: MouseEvent<HTMLCanvasElement>) {
+  function index(e: { clientX: number; clientY: number }) {
     const view = scroll.current,
       surface = plane.current;
     if (!view || !surface) return;
@@ -556,9 +579,13 @@ export function SceneViewport({
     showKeyboardCell(y * scene.width + x);
   }
   const keyboardOrigin = rememberedCell ?? (placeSprite ? pointerCell : undefined) ?? 0;
-  const cursorCell = keyboardTarget ? rememberedCell : pointerCell;
+  const cursorCell = hoverCell;
   const selectedPoint = rememberedCell === undefined ? undefined : point(rememberedCell);
-  const infoCell = tileMove?.mode === "marquee" ? rememberedCell : (cursorCell ?? rememberedCell);
+  const menuCell = canvasMenu?.cell;
+  const menuPoint = menuCell === undefined ? undefined : point(menuCell);
+  const infoCell =
+    canvasMenu?.cell ??
+    (tileMove?.mode === "marquee" ? rememberedCell : (cursorCell ?? rememberedCell));
   const inspected = infoCell === undefined ? undefined : point(infoCell);
   const cursorPoint = cursorCell === undefined ? undefined : point(cursorCell);
   const overSelection =
@@ -635,7 +662,6 @@ export function SceneViewport({
             : "-"}
         </span>
       </output>
-      {spriteBlocked && <span>Sprite won’t fit</span>}
       {collisionEnabled && (
         <small id="collision-inspect-help" hidden>
           Hover or use arrow keys to inspect.
@@ -652,15 +678,27 @@ export function SceneViewport({
   );
   return (
     <>
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: The viewport handles pointer actions in its margins. The focusable canvas handles the keyboard equivalents. */}
       <div
         className="blockout-viewport"
         ref={scroll}
         data-panning={panning || undefined}
         data-marquee={(tileMove?.mode === "marquee" && !hand && !disabled) || undefined}
+        onContextMenu={(event) => {
+          if (
+            (event.target as Element).closest(
+              "button, input, select, textarea, [contenteditable=true]",
+            )
+          )
+            return;
+          event.preventDefault();
+          openCanvasMenu({ x: event.clientX, y: event.clientY }, index(event));
+        }}
         onAuxClick={(event) => {
           if (event.button === 1) event.preventDefault();
         }}
         onPointerDown={(event) => {
+          if (isMacControlClick(event)) return;
           if (
             event.button === 0 &&
             !hand &&
@@ -790,6 +828,7 @@ export function SceneViewport({
                 .join(" ") || undefined
             }
             tabIndex={0}
+            aria-haspopup="menu"
             onFocus={(e) => {
               if (e.currentTarget.matches(":focus-visible")) showKeyboardCell(keyboardOrigin);
               else if (placeSprite && rememberedCell === undefined && pointerCell !== undefined) {
@@ -803,6 +842,28 @@ export function SceneViewport({
             }}
             onKeyDown={(e) => {
               if (gesture.current || pan.current) return;
+              if (isContextMenuKey(e)) {
+                e.preventDefault();
+                const bounds = plane.current?.getBoundingClientRect();
+                const viewport = scroll.current?.getBoundingClientRect();
+                if (bounds && viewport) {
+                  const cell = point(keyboardOrigin);
+                  openCanvasMenu(
+                    {
+                      x: Math.min(
+                        viewport.right - 1,
+                        Math.max(viewport.left, bounds.left + (cell.x + 0.5) * tile),
+                      ),
+                      y: Math.min(
+                        viewport.bottom - 1,
+                        Math.max(viewport.top, bounds.top + (cell.y + 0.5) * tile),
+                      ),
+                    },
+                    keyboardOrigin,
+                  );
+                }
+                return;
+              }
               const delta = offsets[e.key];
               if (hand && delta) {
                 e.preventDefault();
@@ -858,8 +919,9 @@ export function SceneViewport({
               }
             }}
             onPointerDown={(e) => {
+              if (isMacControlClick(e) || e.button !== 0) return;
               setKeyboardTarget(false);
-              if (hand || e.button !== 0 || disabled || gesture.current || pan.current) return;
+              if (hand || disabled || gesture.current || pan.current) return;
               const target = index(e);
               if (target === undefined) return;
               const cell = point(target);
@@ -954,7 +1016,7 @@ export function SceneViewport({
               finishStroke("canceled");
             }}
             onClick={(e) => {
-              if (hand || disabled || !activateTile || pan.current) return;
+              if (isMacControlClick(e) || hand || disabled || !activateTile || pan.current) return;
               const cell = index(e);
               if (cell === undefined) return;
               if (placeSprite) rememberCell(cell);
@@ -1060,6 +1122,38 @@ export function SceneViewport({
           )}
         </div>
       </div>
+      {canvasMenu && editingAvailable && (
+        <ContextMenu
+          label="Scene canvas actions"
+          target={canvasMenu}
+          close={() => setCanvasMenu(undefined)}
+        >
+          {menuPoint &&
+            target !== "sprites" &&
+            tileMenu(menuPoint, chooseMenuAction, canvasMenu.trigger)}
+          {menuPoint && target === "sprites" && (
+            <ContextMenuItem
+              disabled={disabled || !selectedSprite || !fitsScene(selectedSprite, menuPoint, scene)}
+              choose={() => chooseMenuAction(() => placeSprite?.(menuPoint))}
+            >
+              <Stamp size={14} aria-hidden="true" />
+              Stage sprite here
+            </ContextMenuItem>
+          )}
+          {(!menuPoint || target === "sprites") && (
+            <>
+              <ContextMenuItem choose={() => chooseMenuAction(toggleGrid)}>
+                <Grid2X2 size={14} aria-hidden="true" />
+                {grid ? "Hide tile grid" : "Show tile grid"}
+              </ContextMenuItem>
+              <ContextMenuItem choose={() => chooseMenuAction(() => changeZoom(0))}>
+                <Maximize size={14} aria-hidden="true" />
+                Fit scene
+              </ContextMenuItem>
+            </>
+          )}
+        </ContextMenu>
+      )}
       <div className="scene-viewbar" ref={setViewbar}>
         <div className="scene-view-controls">
           <ViewportZoom
@@ -1072,14 +1166,15 @@ export function SceneViewport({
           />
           {viewMenu}
         </div>
+        {(spriteBlocked || stampError) && (
+          <small role="status">{spriteBlocked ? "Sprite won’t fit" : stampError}</small>
+        )}
       </div>
       {cellInfoHost &&
         createPortal(
-          <>
-            <h3>Cell info</h3>
+          <Disclosure label="Cell info">
             {selectedPoint && cellActions(selectedPoint)}
             {readout}
-            {stampError && <small>{stampError}</small>}
             <CellContents
               scene={preview}
               cell={inspected}
@@ -1101,7 +1196,7 @@ export function SceneViewport({
                   : undefined
               }
             />
-          </>,
+          </Disclosure>,
           cellInfoHost,
         )}
     </>

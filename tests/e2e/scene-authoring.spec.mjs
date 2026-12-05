@@ -8,7 +8,7 @@ import {
   tilePoint,
 } from "./helpers/canvas.mjs";
 import { snapshot, reopenWorld, projectURL } from "./helpers/project.mjs";
-import { sceneActionsMenu, switchScene } from "./helpers/scene-controls.mjs";
+import { openCellInfo, sceneActionsMenu, switchScene } from "./helpers/scene-controls.mjs";
 
 test.use({ hasTouch: true, viewport: { width: 1024, height: 768 } });
 
@@ -45,6 +45,7 @@ test("enables Copy, Cut, Duplicate, and Clear only for paint on the selected tar
     }
   };
   await button("Open scene").click();
+  await openCellInfo(page);
   const commands = page.getByRole("group", { name: "Selection actions" });
   const fillSelection = button("Fill selection");
   const areaTools = page.getByRole("group", { name: "Area tool" });
@@ -294,6 +295,7 @@ test("keeps contiguous fill active when choosing terrain and respects connected 
     await page.mouse.click(p.x, p.y);
   };
   await button("Open scene").click();
+  await openCellInfo(page);
   const canvas = page.getByLabel("Blockout canvas", { exact: true });
   const save = button("Save blockout");
   const fill = button("Contiguous fill");
@@ -348,6 +350,7 @@ test("selects one Blockout cell or moves a marquee together in one undo step", a
   });
   const button = (name) => page.getByRole("button", { name, exact: true });
   await button("Open scene").click();
+  await openCellInfo(page);
   const canvas = page.getByLabel("Blockout canvas", { exact: true });
   const selection = page.getByRole("status", { name: "Selection" });
   const drag = async (x, y, endX, endY) => {
@@ -417,6 +420,7 @@ test("draws a free dashed marquee and selects only fully enclosed Blockout cells
     };
   });
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  await openCellInfo(page);
   await page.getByRole("button", { name: "Marquee", exact: true }).click();
   const box = page.locator(".scene-marquee");
   const selection = page.getByRole("status", { name: "Selection" });
@@ -447,6 +451,7 @@ test("shows a grab cursor only on selected terrain and leaves hovered marquee ce
     room.blockout = { profile: "top-down", terrain: [] };
   });
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  await openCellInfo(page);
   const canvas = page.getByLabel("Blockout canvas", { exact: true });
   const hover = async (x, y) => {
     const position = await tilePoint(page, x, y);
@@ -622,7 +627,24 @@ test("authors, copies and reopens a six-tile doorway with independent terrain, s
   await tap(1, 1);
   await sceneActionsMenu(page).click();
   await page.getByRole("combobox", { name: "Scene type", exact: true }).selectOption("platformer");
+  let releaseSave;
+  const saveGate = new Promise((resolve) => {
+    releaseSave = resolve;
+  });
+  await page.route(
+    "**/api/project/scenes/willow-bank/blockout",
+    async (route) => {
+      await saveGate;
+      await route.continue();
+    },
+    { times: 1 },
+  );
   await button("Save scene settings").click();
+  try {
+    await expect(sceneActionsMenu(page)).toBeDisabled();
+  } finally {
+    releaseSave();
+  }
   await expect(sceneActionsMenu(page)).toBeFocused();
   const settings = await snapshot(page);
   expect(settings.project.scenes[0].blockout).toEqual({ profile: "platformer" });
@@ -638,6 +660,7 @@ test("authors, copies and reopens a six-tile doorway with independent terrain, s
     { kind: "water", x: 3, y: 5, width: 4, height: 2 },
   ]);
   await button("Sprites").click();
+  await openCellInfo(page);
   await tap(9, 8);
   await button("Edit Courier").click();
   const actor = page.getByRole("dialog", { name: "Move actor" });
@@ -666,6 +689,7 @@ test("previews clipping and preserves connected geometry through anchored resize
   await openWorld(page, workspace, (p) => {
     const [room, other] = p.scenes;
     room.entrances = [{ id: "entry", name: "Arrival", x: 0, y: 0 }];
+    room.options = { bounds: { x: 0, y: 1, width: 3, height: 4 } };
     room.actors[0].footprint = { x: 1, y: 2, width: 8, height: 8 };
     other.exits = [
       {
@@ -690,6 +714,7 @@ test("previews clipping and preserves connected geometry through anchored resize
   await d.getByLabel("Keep corner fixed").selectOption("bottom-right");
   await d.getByLabel("Width (tiles)").fill("18");
   await expect(d.getByRole("status")).toContainText("Entrances");
+  await expect(d.getByRole("status")).toContainText("Camera bounds");
   await expect(d.getByRole("button", { name: "Resize room" })).toBeDisabled();
   await d.getByRole("button", { name: "Cancel" }).click();
   expect(await snapshot(page)).toEqual(baseline);
@@ -701,6 +726,7 @@ test("previews clipping and preserves connected geometry through anchored resize
   await expect(d).toBeHidden();
   const grown = await snapshot(page);
   expect(grown.project.scenes[0].entrances[0]).toMatchObject({ id: "entry", x: 3, y: 2 });
+  expect(grown.project.scenes[0].options.bounds).toEqual({ x: 3, y: 3, width: 3, height: 4 });
   expect(grown.project.scenes[0].actors[0]).toMatchObject({
     id: "courier",
     x: 97,
@@ -800,6 +826,7 @@ test("pans a staged selection and sprite, then edits a guide and actor at a shar
   });
   const button = (name) => page.getByRole("button", { name, exact: true });
   await button("Open scene").click();
+  await openCellInfo(page);
   const baseline = await snapshot(page);
   const canvas = page.getByLabel("Blockout canvas", { exact: true });
   await canvas.press("m");

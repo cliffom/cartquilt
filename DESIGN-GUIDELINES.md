@@ -1,0 +1,53 @@
+# Cartquilt design guidelines
+
+Use these guidelines when adding or changing a workbench control. The [UX specification](docs/design/UX.md) describes what authors can do in each desk. The [shared components](web/src/workbench/ui) implement the interaction patterns below.
+
+## Put the action beside its subject
+
+In World, project-wide commands stay available when selection clears. Place the **World settings** gear and **Play World** triangle together at the end of the World map toolbar. A divider separates them from zoom and fit. Group World view, Traversal checks and World connections under **World overview** in the inspector. Selecting a card opens **Scene details**. Switching inspector scope preserves the selection, camera and disclosure state. Clearing selection returns to World overview. Inside the selected scene’s region, show its name and **Open** action first, its type and size next, then **Scene gameplay settings**. Clearing the selection removes that entire region. In the Scene desk, put the **Scene settings** gear and **Play scene** triangle at the end of the command bar in the same order. When the scene has entrances, put its start-point picker beside Play. Keep Eyedropper in Canvas tools on both painting tabs. Cell info starts collapsed and stays in the state the author chose while editing.
+
+Give each group a visible heading or an accessible name. A command that opens a dialog has a button surface and a label describing its destination. A disclosure has a rotating chevron and reveals content inline. Reserve the ellipsis for a collection of secondary commands.
+
+[Desktop inspector](docs/design/reviews/world-options/scene-inspector-1440x900.png) · [Narrow inspector](docs/design/reviews/world-options/scene-inspector-390x844.png)
+
+## Choose a component
+
+| Need | Use | Behavior |
+| --- | --- | --- |
+| Open settings or play from a desk | `SettingsPlayActions` | Use the desk’s settings and play launchers as a pair. Both have named icons, delayed tooltips and keyboard focus restoration. |
+| Run a command or open a dialog | `ActionButton` | An outlined secondary button by default. Use `fullWidth` for a left-aligned inspector action. Set `aria-haspopup="dialog"` on a dialog launcher. |
+| Commit the main action | `ActionButton variant="primary"` | Use the leaf fill for the main commitment in a group, such as Save settings. Within a form, set `type="submit"` explicitly. |
+| Confirm a destructive change | `ConfirmationDialog` | Name the affected object and the consequence. The confirm button uses the danger variant and a specific verb. Cancel keeps the current state. |
+| Expand controls or read details inline | `Disclosure` | Supply a short label. The native summary supports Enter and Space and exposes its expanded state. Keep interactive children in the body. |
+| Select a catalog entry | `Choice` | Supply a visible label, a meaningful empty option and entries with stable IDs. Persist the ID so renaming an entry preserves the selection. |
+| Label a native text input, select or textarea | `Field` | Keep the visible label with the control. Use the same type, surface and focus ring for single-line and multiline fields. |
+| Switch between mutually exclusive inspector views | `SegmentedChoice` | Label the group and both options. Tab reaches the selected option and arrow keys switch views. Disable Scene details until a scene is selected. |
+| Toggle a setting | `CheckField` | Keep the native checkbox and label on one clickable row. Space toggles the focused checkbox. |
+| Edit a numeric value | `NumberField` | Put units in the label and pass the supported min, max and step. Allow the intermediate empty input while the author types. Validate the completed draft before saving. |
+| Place an icon-only tool on a dense toolbar | `TooltipButton` | Supply an accessible label. The shared tooltip appears after 350 ms of hover or visible keyboard focus. Leaving the control dismisses it immediately once neither trigger is active. Keep focus rings immediate. Use its disabled reason when a prerequisite needs explaining. |
+| Offer actions at a canvas location | `ContextMenu` with `ContextMenuGroup` and `ContextMenuItem` | Handle right-click and Shift+F10 on the surface. Capture the map position or tile when opening. Label tile commands with their coordinates and group related operations. Disable commands that cannot act on that tile. Arrow keys move through available commands and Escape returns focus. Outside an action surface, suppress the browser menu. Editable text fields keep their native editing commands. |
+| Open a modal from a persistent button | `useDialogTrigger(open)` | Attach the returned ref to the launcher. The dialog chooses its initial focus and the hook restores focus on close for both pointer and keyboard entry. |
+
+Import actions and disclosures from [controls.tsx](web/src/workbench/ui/controls.tsx), fields from [fields.tsx](web/src/workbench/ui/fields.tsx), and the focus hook from [use-dialog-trigger.ts](web/src/workbench/ui/use-dialog-trigger.ts). See the [settings launcher](web/src/workbench/settings-action.tsx), [confirmation dialog](web/src/workbench/confirmation-dialog.tsx) and [toolbar button](web/src/workbench/tooltip-button.tsx) for complete examples.
+
+## Compose and extend
+
+Use library components for new work. When changing an existing control, migrate its peers in the same workflow so the same gesture has the same result. The library owns each control’s surface, text alignment, hit area, hover, focus and disabled appearance. Containers own placement, wrapping and the space between controls. A button must remain recognizable when moved out of an action row.
+
+Keep shared components independent of Workspace, project data and save operations. Pass native attributes, refs and events through to the interactive element. Add a variant when an existing control needs a distinct semantic role across callers. For a new pattern, document its purpose, keyboard behavior and a real use here.
+
+## Visual and interaction rules
+
+- Use the editor theme tokens for surfaces, ink, borders, muted text and accent states. Secondary actions use a raised surface and control border. Primary and danger actions use the paired foreground and background tokens. Control styling lives in [controls.css](web/src/workbench/ui/controls.css) and theme values live in [world.css](web/src/workbench/world.css).
+- In compact inspectors, use a 4px corner radius, a 32px minimum height for labeled actions, 4–8px gaps within a group and a divider between scopes. Inherit interface typography. Reserve monospace for values such as dimensions and coordinates. Pair a 14px decorative icon with a visible label and hide it from assistive technology.
+- Keep a visible keyboard focus ring. Follow document order through each group. A modal moves focus to its first meaningful field, keeps Tab inside, and supports Cancel and Escape. After Save or Cancel, return focus to the launcher. If a command removes that launcher, focus the next meaningful item or its group heading.
+- In Play, the viewport receives movement and jump keys directly. Keep the playfield free of focus outlines. Tab and Shift+Tab show focus on the control reached, and Escape restores it to the launcher. Preserve the current focus treatment while typing in a field or playing. World and Scene Play use the same pressed treatment for keyboard, controller and on-screen inputs. Keep a button highlighted until the last input holding it is released.
+- Keep labels visible while editing. Indicate drafts in text, identify the field and unit when reporting an invalid value, and retain the author’s input after a failed save. Disable repeat submissions while a save is pending.
+- Give the World map the full available height. Show save confirmations briefly in a click-through corner of the map. Keep save errors and unsaved draft indicators visible while they apply.
+- Let action rows wrap and long labels flow. At phone widths the World inspector follows the map and can scroll into view. Scene editing requires 1024 CSS pixels. Keep the return to World available below that width. Preserve nearest-neighbor sampling for scene artwork at every zoom.
+
+## Verify in the workbench
+
+Open a real project and try the control with both pointer and keyboard. Inspect its resting appearance before opening it. Check the selected and empty states, visible focus, Escape, Cancel, Save and the focus destination. Resize to 1440 × 900, 1024 × 768 and 390 × 844. Check wrapping, scroll access, pixel edges and reachable dialog actions at each size.
+
+Run `npm run format`, `npm run check` and the browser spec for the affected workflow. The [settings regression](tests/e2e/world-settings.spec.mjs) checks placement, visible button surfaces and focus in the running editor and captures the inspector screenshots. Run it with `npm run test:e2e -- world-settings.spec`.

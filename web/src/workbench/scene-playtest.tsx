@@ -10,6 +10,7 @@ import {
   RotateCcw,
   RotateCw,
   Square,
+  X,
 } from "lucide-react";
 import {
   useCallback,
@@ -66,12 +67,9 @@ const topDownButtons: GbcBindings = { start: "pause" };
 const viewWidth = gbcViewportTiles.width * pixelsPerTile;
 const viewHeight = gbcViewportTiles.height * pixelsPerTile;
 const maxFrameGapMs = 250;
+const fpsSampleMs = 500;
 const controllerDirection = Symbol();
-
-function camera(position: number, length: number, view: number) {
-  if (length <= view) return (length - view) / 2;
-  return Math.max(0, Math.min(length - view, position + pixelsPerTile / 2 - view / 2));
-}
+const controllerSecondary = Symbol();
 
 const runStatuses: Record<PlaytestMode, string> = {
   live: "Live",
@@ -157,6 +155,7 @@ export function ScenePlaytest({
   const recordingAction = useTouchButtonAction(mode === "recording");
   const [paused, setPaused] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [localInputs, setLocalInputs] = useState<ReadonlyMap<string | number, GbcInput>>(new Map());
   const [controllerInput, setControllerInput] = useState<PlaytestGamepadInput>();
   const helpId = useId();
   const helpPanel = useRef<HTMLElement>(null);
@@ -171,14 +170,17 @@ export function ScenePlaytest({
   const room = useRef<HTMLDivElement>(null);
   const player = useRef<HTMLSpanElement>(null);
   const timer = useRef<HTMLSpanElement>(null);
+  const fpsOutput = useRef<HTMLSpanElement>(null);
+  const fpsSample = useRef<{ start: number; frames: number }>(undefined);
   const progress = useRef<HTMLProgressElement>(null);
-  const returnButton = useRef<HTMLButtonElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
   const held = useRef(new Map<string | number | symbol, GbcInput>());
   const pending = useRef<PlaytestInput>({});
   const controllerJumpPending = useRef(false);
   const lastControllerInput = useRef<PlaytestGamepadInput>(undefined);
+  const waitForDirectionChange = useRef(false);
   const resetClock = useRef(false);
-  const platformer = snapshot.scene.blockout.profile === "platformer";
+  const platformer = (run?.profile ?? snapshot.scene.blockout.profile) === "platformer";
   const bindings = platformer ? platformerButtons : topDownButtons;
   const acceptsInput = mode === "live" || mode === "recording";
   const scene = run?.scene ?? snapshot.scene;
@@ -198,15 +200,10 @@ export function ScenePlaytest({
     const { x, y } = run.player;
     player.current.style.setProperty("--player-x", String(Math.round(x)));
     player.current.style.setProperty("--player-y", String(Math.round(y)));
-    const { width, height } = run.scene;
-    room.current.style.setProperty(
-      "--camera-x",
-      String(-camera(Math.round(x), width * pixelsPerTile, viewWidth)),
-    );
-    room.current.style.setProperty(
-      "--camera-y",
-      String(-camera(Math.round(y), height * pixelsPerTile, viewHeight)),
-    );
+    room.current.style.setProperty("--camera-x", String(-run.camera.x));
+    room.current.style.setProperty("--camera-y", String(-run.camera.y));
+    player.current.dataset.facing = run.facing;
+    player.current.title = `Facing ${run.facing}`;
   }, [run]);
 
   useLayoutEffect(() => {
@@ -214,7 +211,7 @@ export function ScenePlaytest({
   }, []);
 
   useLayoutEffect(() => {
-    (run ? viewport.current : returnButton.current)?.focus();
+    (run ? viewport.current : closeButton.current)?.focus();
   }, [run]);
 
   // The room dimensions and artwork must commit before positioning the player on arrival.
@@ -236,11 +233,25 @@ export function ScenePlaytest({
     }
   }, [helpOpen, mode]);
 
+  const measuringFrames = !!run && editingAvailable && !paused && !helpOpen && mode !== "complete";
+  useLayoutEffect(() => {
+    if (!measuringFrames) {
+      fpsSample.current = undefined;
+      if (fpsOutput.current) fpsOutput.current.textContent = "— FPS";
+    }
+  }, [measuringFrames]);
+
   const clearInputs = useCallback(() => {
     held.current.clear();
     pending.current = {};
     controllerJumpPending.current = false;
   }, []);
+
+  // A transition consumes movement until the next press. The controls still show
+  // the physical keys and pointers held until release, just like the gamepad.
+  useLayoutEffect(() => {
+    if (paused || helpOpen || !acceptsInput || !editingAvailable) setLocalInputs(new Map());
+  }, [acceptsInput, paused, helpOpen, editingAvailable]);
 
   const pressButton = useCallback(
     (button: GbcButton, fromController = false) => {
@@ -280,9 +291,15 @@ export function ScenePlaytest({
       const next = readPlaytestGamepad(platformer);
       const last = lastControllerInput.current;
       const changedController = next?.index !== last?.index || next?.id !== last?.id;
-      const changedDirection = changedController || next?.direction !== last?.direction;
-      if (firstPoll || changedDirection) {
+      const changedDirection =
+        changedController ||
+        next?.direction !== last?.direction ||
+        next?.secondary !== last?.secondary;
+      if (changedDirection || (firstPoll && !waitForDirectionChange.current)) {
+        waitForDirectionChange.current = false;
         input.delete(controllerDirection);
+        input.delete(controllerSecondary);
+        if (next?.secondary && !helpPanel.current) input.set(controllerSecondary, next.secondary);
         if (next?.direction && !helpPanel.current) input.set(controllerDirection, next.direction);
       }
       if (changedController) controllerJumpPending.current = false;
@@ -318,6 +335,18 @@ export function ScenePlaytest({
         frame = requestAnimationFrame(advance);
         return;
       }
+      const sample = fpsSample.current;
+      if (sample) {
+        sample.frames++;
+        const elapsed = now - sample.start;
+        if (elapsed >= fpsSampleMs) {
+          const label = `${Math.round((sample.frames * 1000) / elapsed)} FPS`;
+          if (fpsOutput.current && fpsOutput.current.textContent !== label)
+            fpsOutput.current.textContent = label;
+          fpsSample.current = { start: now, frames: 0 };
+        }
+      } else fpsSample.current = { start: now, frames: 0 };
+
       const direction = [...input.values()]
         .reverse()
         .find((key): key is Direction => !isGbcButton(key));
@@ -327,13 +356,25 @@ export function ScenePlaytest({
         remainder -= 1000;
         const traversal = run.step({
           direction: pending.current.direction ?? direction,
+          secondary: [...input.values()]
+            .reverse()
+            .find(
+              (key): key is Direction =>
+                !isGbcButton(key) &&
+                !!direction &&
+                ["up", "down"].includes(key) !== ["up", "down"].includes(direction),
+            ),
           jump: pending.current.jump || controllerJumpPending.current,
         });
         pending.current = {};
         controllerJumpPending.current = false;
         if (traversal) setTraversal({ ...traversal, tick: run.ticks });
         if (traversal?.kind === "arrival") {
-          held.current.clear();
+          // Rebinding for the new movement profile must not turn a held stick into a fresh press.
+          lastControllerInput.current = readPlaytestGamepad(run.profile === "platformer");
+          setControllerInput(lastControllerInput.current);
+          waitForDirectionChange.current = !!lastControllerInput.current?.direction;
+          clearInputs();
           remainder = 0;
           arrived = true;
           break;
@@ -372,7 +413,18 @@ export function ScenePlaytest({
   function beginInput(key: string | number, input: GbcInput) {
     if (!run || helpOpen || paused || !acceptsInput || held.current.has(key)) return;
     held.current.set(key, input);
+    setLocalInputs((current) => new Map(current).set(key, input));
     press(input);
+  }
+
+  function endInput(key: string | number) {
+    held.current.delete(key);
+    setLocalInputs((current) => {
+      if (!current.has(key)) return current;
+      const next = new Map(current);
+      next.delete(key);
+      return next;
+    });
   }
 
   function controlButton(input: GbcInput, label: string, content: ReactNode) {
@@ -380,25 +432,28 @@ export function ScenePlaytest({
     const enabled = isButton
       ? Boolean(bindings[input])
       : !platformer || input === "left" || input === "right";
-    const pressed = isButton
-      ? controllerInput?.buttons.includes(input)
-      : controllerInput?.direction === input;
+    const pressed =
+      Array.from(localInputs.values()).includes(input) ||
+      (isButton
+        ? controllerInput?.buttons.includes(input)
+        : controllerInput?.direction === input || controllerInput?.secondary === input);
     return (
       <button
+        tabIndex={0}
         key={input}
         type="button"
         aria-label={label}
         data-gameplay-input={input}
-        data-controller-pressed={(!helpOpen && !paused && acceptsInput && pressed) || undefined}
+        data-input-pressed={(!helpOpen && !paused && acceptsInput && pressed) || undefined}
         disabled={helpOpen || paused || !acceptsInput || !enabled}
         onPointerDown={(event) => {
           if (event.button !== 0) return;
           event.currentTarget.setPointerCapture(event.pointerId);
           beginInput(event.pointerId, input);
         }}
-        onPointerUp={(event) => held.current.delete(event.pointerId)}
-        onPointerCancel={(event) => held.current.delete(event.pointerId)}
-        onLostPointerCapture={(event) => held.current.delete(event.pointerId)}
+        onPointerUp={(event) => endInput(event.pointerId)}
+        onPointerCancel={(event) => endInput(event.pointerId)}
+        onLostPointerCapture={(event) => endInput(event.pointerId)}
         onClick={(event) => {
           if (!event.detail) press(input);
         }}
@@ -421,6 +476,7 @@ export function ScenePlaytest({
 
   function beginRun(nextMode: PlaytestMode) {
     clearInputs();
+    setLocalInputs(new Map());
     resetClock.current = true;
     setMode(nextMode);
     setTraversal(undefined);
@@ -475,6 +531,7 @@ export function ScenePlaytest({
     <dialog
       className="modal world-styled-dialog scene-playtest"
       aria-label={`Playtest ${scene.name}`}
+      data-gameplay-keys=""
       style={
         {
           "--view-width": viewWidth,
@@ -512,19 +569,19 @@ export function ScenePlaytest({
         event.preventDefault();
         if (!event.repeat) beginInput(key, input);
       }}
-      onKeyUp={(event) => held.current.delete(event.key.toLowerCase())}
+      onKeyUp={(event) => endInput(event.key.toLowerCase())}
     >
       <header>
         <h2>{scene.name}</h2>
-        <button
-          className="scene-playtest-return"
-          ref={returnButton}
-          type="button"
+        <TooltipButton
+          label="Close playtest"
+          tabIndex={0}
+          className="scene-playtest-close"
+          ref={closeButton}
           onClick={() => finish()}
         >
-          <ArrowLeft size={16} aria-hidden="true" />
-          Return to editor
-        </button>
+          <X size={18} aria-hidden="true" />
+        </TooltipButton>
       </header>
       {scene.blockout.profile === "logo" ? (
         <section className="scene-logo-preview" aria-label="Logo preview">
@@ -544,11 +601,15 @@ export function ScenePlaytest({
                   0.00 s
                 </span>
                 {replayTicks !== undefined && <span> / {playtestTime(replayTicks)}</span>}
+                <span className="scene-playtest-fps" ref={fpsOutput} title="Frames per second">
+                  — FPS
+                </span>
               </span>
             </div>
             <div className="scene-playtest-toolbar">
               <fieldset className="scene-playtest-playback" aria-label="Playback">
                 <TooltipButton
+                  tabIndex={0}
                   label={paused ? "Resume" : "Pause"}
                   ref={pauseButton}
                   disabled={mode === "complete"}
@@ -561,6 +622,7 @@ export function ScenePlaytest({
                   )}
                 </TooltipButton>
                 <TooltipButton
+                  tabIndex={0}
                   label="Restart"
                   disabled={!liveRun}
                   onClick={() => {
@@ -575,6 +637,7 @@ export function ScenePlaytest({
                 {mode === "complete" ? (
                   <>
                     <button
+                      tabIndex={0}
                       type="button"
                       disabled={!liveRun}
                       ref={liveRun ? completionButton : undefined}
@@ -586,6 +649,7 @@ export function ScenePlaytest({
                       Play live
                     </button>
                     <button
+                      tabIndex={0}
                       type="button"
                       ref={liveRun ? undefined : completionButton}
                       className="scene-playtest-replay-again"
@@ -597,6 +661,7 @@ export function ScenePlaytest({
                 ) : (
                   <>
                     <TooltipButton
+                      tabIndex={0}
                       label={mode === "recording" ? "Stop recording" : "Record"}
                       disabled={mode === "replaying"}
                       {...recordingAction(toggleRecording)}
@@ -608,6 +673,7 @@ export function ScenePlaytest({
                       )}
                     </TooltipButton>
                     <TooltipButton
+                      tabIndex={0}
                       label="Replay"
                       disabled={
                         mode === "recording" ||
@@ -644,7 +710,7 @@ export function ScenePlaytest({
               ref={room}
               style={{ "--room-width": width, "--room-height": height } as CSSProperties}
             >
-              <SceneImage scene={scene} showBlockoutMarkers={false} showConnections={!platformer} />
+              <SceneImage scene={scene} showBlockoutMarkers={false} />
               <span className="scene-playtest-player" ref={player} role="img" aria-label="Player" />
             </div>
           </section>
@@ -674,6 +740,7 @@ export function ScenePlaytest({
             <div className="scene-playtest-system">
               {controlButton("select", "Select", "Select")}
               <TooltipButton
+                tabIndex={0}
                 label="Keyboard shortcuts"
                 className="scene-playtest-help-trigger"
                 ref={helpTrigger}
@@ -690,12 +757,13 @@ export function ScenePlaytest({
                 <CircleQuestionMark size={19} aria-hidden="true" />
               </TooltipButton>
               <button
+                tabIndex={0}
                 type="button"
                 aria-label={paused ? "Start (Resume)" : "Start (Pause)"}
                 ref={startButton}
                 disabled={mode === "complete"}
                 data-paused={paused || undefined}
-                data-controller-pressed={controllerInput?.buttons.includes("start") || undefined}
+                data-input-pressed={controllerInput?.buttons.includes("start") || undefined}
                 onClick={togglePauseFromControl}
               >
                 Start
@@ -721,13 +789,13 @@ export function ScenePlaytest({
         <>
           <p role="alert">{error}</p>
           {canReplay(snapshot.scene, recording) && recording.entranceId !== snapshot.entranceId && (
-            <button type="button" onClick={replayRecording}>
+            <button tabIndex={0} type="button" onClick={replayRecording}>
               Replay
             </button>
           )}
           {traversal && <p role="status">{traversal.message}</p>}
           {canOpenBlockout && (
-            <button type="button" onClick={() => finish(true)}>
+            <button tabIndex={0} type="button" onClick={() => finish(true)}>
               Open Blockout
             </button>
           )}

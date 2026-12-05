@@ -52,6 +52,21 @@ func TestCreateProjectMCP(t *testing.T) {
 		t.Fatalf("unexpected open_project result: %+v", opened.StructuredContent)
 	}
 
+	settings := settingsInput{OpenInput: project.OpenInput{Path: path}, SettingsInput: project.SettingsInput{BaseRevision: saved.Revision, Settings: &project.WorldSettings{Movement: "missing"}}}
+	result, err := conn.CallTool(ctx, &mcp.CallToolParams{Name: "save_world_settings", Arguments: settings})
+	if err != nil || !result.IsError {
+		t.Fatalf("invalid movement reference: %+v %v", result, err)
+	}
+	settings.Settings = &project.WorldSettings{Velocity: "carry"}
+	result, err = conn.CallTool(ctx, &mcp.CallToolParams{Name: "save_world_settings", Arguments: settings})
+	if err != nil || result.IsError {
+		t.Fatalf("save_world_settings: %+v %v", result, err)
+	}
+	stored, err := project.Open(settings.OpenInput)
+	if err != nil || stored.Project.Settings.Velocity != "carry" || stored.Revision == saved.Revision {
+		t.Fatalf("settings reopen: %+v %v", stored, err)
+	}
+
 	out, err = conn.CallTool(ctx, &mcp.CallToolParams{
 		Name:      "create_project",
 		Arguments: project.CreateInput{Name: "Existing", Path: path},

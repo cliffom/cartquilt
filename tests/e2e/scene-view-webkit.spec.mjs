@@ -1,4 +1,4 @@
-import { chooseCollisionBrush } from "./helpers/scene-controls.mjs";
+import { openCellInfo, chooseCollisionBrush } from "./helpers/scene-controls.mjs";
 import { expect, openWorld, test } from "./fixtures.mjs";
 import { checkToolbarEscape, tilePoint } from "./helpers/canvas.mjs";
 
@@ -13,6 +13,7 @@ test("applies the chosen collision brush on the first canvas click", async ({
   await page.setViewportSize({ width: 1024, height: 768 });
   await openWorld(page, workspace);
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  await openCellInfo(page);
   const brushes = page.getByRole("button", { name: "Collision override" });
   const readout = page.getByLabel("Cell collision", { exact: true });
   const info = page.getByRole("region", { name: "Cell info" });

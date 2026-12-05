@@ -436,6 +436,11 @@ test("arranges real scenes and reopens named connections by stable ID", async ({
       }).length;
     });
   await fit.hover();
+  expect(await tooltip.isVisible()).toBe(false);
+  await zoomIn.hover();
+  await expect(tooltip).toBeHidden();
+  await fit.hover();
+  expect(await tooltip.isVisible()).toBe(false);
   await expect(tooltip).toHaveText("Fit all scenes in view");
   await expect(tooltip).toBeVisible();
   await page.mouse.move(0, 0);
@@ -445,6 +450,7 @@ test("arranges real scenes and reopens named connections by stable ID", async ({
   await zoomIn.focus();
   await page.keyboard.press("Tab");
   await expect(fit).toBeFocused();
+  expect(await tooltip.isVisible()).toBe(false);
   await expect(tooltip).toBeVisible();
   await page.keyboard.press("Enter");
   await expect.poll(clipped).toBe(0);
@@ -480,6 +486,7 @@ test("arranges real scenes and reopens named connections by stable ID", async ({
   const before = await snapshot(page);
   const exit = before.project.scenes.find((s) => s.id === "willow-bank").exits[0];
   expect(exit).toMatchObject({ width: 2, height: 2 });
+  await page.getByRole("radio", { name: "World overview" }).check();
   await page.getByText("World connections", { exact: true }).click();
   await page
     .getByRole("button", { name: "Willow Bank · To the mill → Loom Yard · West door" })
@@ -493,6 +500,7 @@ test("arranges real scenes and reopens named connections by stable ID", async ({
   await dialog.getByLabel("Name", { exact: true }).fill("Mill yard");
   await save(dialog);
   await page.reload();
+  await page.getByRole("radio", { name: "World overview" }).check();
   await page.getByText("World connections", { exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Willow Bank · Mill gate → Mill yard · West door" }),

@@ -1,3 +1,6 @@
+import { SettingsPlayActions } from "./ui/settings-play-actions.js";
+import { useDialogTrigger } from "./ui/use-dialog-trigger.js";
+import { SettingsDialog } from "./world-settings-dialog.js";
 import {
   useEffect,
   useId,
@@ -27,7 +30,6 @@ import {
   Paintbrush,
   PencilLine,
   Pipette,
-  Play,
   RectangleHorizontal,
   Redo2,
   Save,
@@ -61,6 +63,7 @@ import {
   selectionParts,
   areasOverlap,
   containsTile,
+  tileArea,
   type TileArea,
   type TileSelection,
 } from "../grid-geometry.js";
@@ -82,6 +85,7 @@ import { terrainColors, type Stroke } from "./blockout-renderer.js";
 import { GbcViewportControl } from "./gbc-viewport-control.js";
 import { SceneHeaderNavigation } from "./scene-header-navigation.js";
 import { ScenePlaytest } from "./scene-playtest.js";
+import { SceneTileMenu } from "./scene-tile-menu.js";
 import { SceneViewport, type StrokeState } from "./scene-viewport.js";
 import { TooltipButton } from "./tooltip-button.js";
 import { useTouchButtonAction } from "./touch-button-action.js";
@@ -114,13 +118,12 @@ const sceneReferences = [
 ] as const;
 
 const paintTools = [
+  { id: "sample", name: "Eyedropper", shortcut: "I", Icon: Pipette },
   { id: "paint", name: "Brush", shortcut: "B", Icon: Paintbrush },
   { id: "erase", name: "Eraser", shortcut: "E", Icon: Eraser },
 ] as const;
-const eyedropper = { id: "sample", name: "Eyedropper", shortcut: "I", Icon: Pipette } as const;
 const artworkTools = [
   { id: "move", name: "Move", shortcut: "V", Icon: Move },
-  eyedropper,
   ...paintTools,
 ] as const;
 const blockoutTools = [
@@ -207,6 +210,8 @@ export function SceneDesk({
   const terrainHelp = useRef<HTMLParagraphElement>(null);
   const entranceButton = useRef<HTMLButtonElement>(null);
   const entrancePicker = useRef<HTMLFieldSetElement>(null);
+  const [gameplay, setGameplay] = useState(false);
+  const gameplayTrigger = useDialogTrigger(gameplay);
   const [playSnapshot, setPlaySnapshot] = useState<PlaytestSnapshot>();
   const [playRecording, setPlayRecording] = useState<PlaytestRecording>();
   const [terrain, setTerrain] = useState<TerrainKind>("blocked");
@@ -231,7 +236,7 @@ export function SceneDesk({
   const [markerDraft, setMarkerDraft] = useState<MarkerDraft>();
   const [pickingMarker, setPickingMarker] = useState(false);
   const addMarkerButton = useRef<HTMLButtonElement>(null);
-  const markerTrigger = useRef<HTMLButtonElement | null>(null);
+  const markerTrigger = useRef<HTMLElement | null>(null);
   function openMarker(id: string, trigger: HTMLButtonElement) {
     const element = doc.scene.blockout.elements.find((item) => item.id === id);
     if (!element) return;
@@ -483,14 +488,12 @@ export function SceneDesk({
     }
   }
   function selectionCommand(command: string) {
-    if (
-      inFlight.current ||
-      activeStroke.current ||
-      !targetId ||
-      target === "sprites" ||
-      selectionDisabledReason(command)
-    )
-      return;
+    if (selectionDisabledReason(command)) return;
+    applyAreaCommand(command, selectedArea);
+  }
+
+  function applyAreaCommand(command: string, area: TileSelection | undefined) {
+    if (!targetId || target === "sprites" || inFlight.current || activeStroke.current) return;
     setError("");
     setToolFeedback(command === "copy" ? "Selection copied." : "");
     if (command === "paste") {
@@ -498,9 +501,9 @@ export function SceneDesk({
       setHand(false);
       return;
     }
-    if (!selectedArea) return;
+    if (!area) return;
     if (["copy", "cut", "duplicate"].includes(command)) {
-      workspace.clipboard = copyArea(doc.scene, targetId, selectedArea);
+      workspace.clipboard = copyArea(doc.scene, targetId, area);
       if (command === "duplicate") setPasting(true);
     }
     if (command === "cut" || command === "clear") {
@@ -509,11 +512,87 @@ export function SceneDesk({
           target === "blockout"
             ? { target, terrain: "erase" }
             : { target, layerId: targetId, tile: undefined },
-        cells: areaCells(selectedArea, doc.scene.width),
+        cells: areaCells(area, doc.scene.width),
       });
     }
     changed();
   }
+  function placePattern(layerId: string, pattern: ScenePattern, point: Point, overwrite: boolean) {
+    if (inFlight.current) return;
+    try {
+      doc.placePattern(layerId, pattern, point, overwrite);
+      setPasting(false);
+      setError("");
+      changed();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+  function tileMenu(point: Point, choose: (action: () => void) => void, trigger: HTMLElement) {
+    const area = tileArea(point);
+    const cell = point.y * doc.scene.width + point.x;
+    const painted = !!paintRegions?.some((region) => containsTile(region, point.x, point.y));
+    const sample = canvasToolDisabledReason("sample") ? undefined : sampleActionAt(point);
+    const clipboard = workspace.clipboard;
+    let canPaste = false;
+    if (targetId && clipboard && !selectionDisabledReason("paste")) {
+      try {
+        doc.previewPattern(targetId, clipboard, point, false);
+        canPaste = true;
+      } catch {
+        // A paste requires the full pattern to fit in free cells.
+      }
+    }
+    const current = doc.scene.blockout.collisionOverrides?.find((region) =>
+      containsTile(region, point.x, point.y),
+    );
+    return (
+      <SceneTileMenu
+        point={point}
+        blockout={target === "blockout"}
+        painted={painted && !editingReason}
+        canPaste={canPaste}
+        edit={(command) =>
+          choose(() => {
+            if (!targetId || editingReason || inFlight.current || activeStroke.current) return;
+            if (command === "paste") {
+              if (clipboard) placePattern(targetId, clipboard, point, false);
+            } else if (command === "move") {
+              chooseEditingTool(target === "blockout" ? "select" : "move");
+              workspace.tileAreaSelections.set(sceneId, { layerId: targetId, area });
+              rememberCell(cell);
+              setToolFeedback("Drag the tile or use Shift + arrow keys to move it.");
+              changed();
+            } else applyAreaCommand(command, area);
+          })
+        }
+        sample={sample && (() => choose(sample))}
+        collision={
+          target === "blockout" && canEditOverrides
+            ? {
+                current: current?.kind,
+                disabled: saving,
+                apply: (override) =>
+                  choose(() => {
+                    if (commit({ cells: new Set([cell]), brush: { target: "blockout", override } }))
+                      setReference("collision", true);
+                  }),
+              }
+            : undefined
+        }
+        addMarker={
+          saving
+            ? undefined
+            : () =>
+                choose(() => {
+                  markerTrigger.current = trigger;
+                  chooseMarkerArea(area);
+                })
+        }
+      />
+    );
+  }
+
   function dismissEntrancePicker(event: FocusEvent<HTMLButtonElement>) {
     const next = event.relatedTarget;
     if (next && next !== entranceButton.current && !entrancePicker.current?.contains(next))
@@ -524,7 +603,12 @@ export function SceneDesk({
     if (!editingAvailable || saving || inFlight.current || activeStroke.current) return;
     entrancePicker.current?.hidePopover();
     setPlaySnapshot(
-      capturePlaytest(doc.scene, (id) => workspace.documentFor(id).scene, entranceId),
+      capturePlaytest(
+        doc.scene,
+        (id) => workspace.documentFor(id).scene,
+        entranceId,
+        workspace.snapshot.project.settings,
+      ),
     );
   }
 
@@ -548,29 +632,32 @@ export function SceneDesk({
     setToolFeedback("");
   }
 
-  function sampleTile(point: Point) {
-    if (inFlight.current || activeStroke.current) return;
+  function sampleActionAt(point: Point) {
     if (target === "blockout") {
       const region = doc.scene.blockout.terrain.find((r) => containsTile(r, point.x, point.y));
-      if (!region) {
-        setToolFeedback("No authored terrain at this cell.");
-        return;
-      }
-      chooseTerrain(region.kind);
-      return;
+      return region && (() => chooseTerrain(region.kind));
     }
     const sources = topVisible ? layers.slice().reverse() : layer ? [layer] : [];
     for (const source of sources) {
       const id = doc.sampleTile(source.id, point);
       if (!id) continue;
-      chooseTile(id);
-      if (source.id !== layer?.id) setToolFeedback(`Source layer · ${source.name}.`);
-      return;
+      return () => {
+        chooseTile(id);
+        if (source.id !== layer?.id) setToolFeedback(`Source layer · ${source.name}.`);
+      };
     }
+  }
+
+  function sampleTile(point: Point) {
+    if (inFlight.current || activeStroke.current) return;
+    const sample = sampleActionAt(point);
+    if (sample) return sample();
     setToolFeedback(
-      topVisible
-        ? "No visible artwork tile at this cell."
-        : "There’s no tile on the active layer at this cell.",
+      target === "blockout"
+        ? "No authored terrain at this cell."
+        : topVisible
+          ? "No visible artwork tile at this cell."
+          : "There’s no tile on the active layer at this cell.",
     );
   }
 
@@ -1088,10 +1175,7 @@ export function SceneDesk({
           if (key === "h" && !activeStroke.current) setHand(!hand);
           if (target !== "sprites" && writable && (key === "g" || key === "r"))
             chooseShape(key === "g" ? "fill" : "rectangle");
-          const tool =
-            key === "i"
-              ? eyedropper
-              : canvasTools.find(({ shortcut }) => shortcut.toLowerCase() === key);
+          const tool = canvasTools.find(({ shortcut }) => shortcut.toLowerCase() === key);
           if (tool) chooseCanvasTool(tool.id);
         }
       }}
@@ -1142,53 +1226,6 @@ export function SceneDesk({
         <div className="scene-command-actions">
           <button
             type="button"
-            ref={playButton}
-            aria-haspopup="dialog"
-            disabled={saving}
-            onClick={() => startPlaytest()}
-          >
-            <Play size={14} aria-hidden="true" />
-            Play
-          </button>
-          {editingAvailable &&
-            doc.scene.blockout.profile !== "logo" &&
-            doc.scene.entrances.length > 0 && (
-              <>
-                <button
-                  type="button"
-                  className="scene-play-entrance-trigger"
-                  ref={entranceButton}
-                  aria-label="Play from entrance"
-                  title="Play from entrance"
-                  popoverTarget={entrancePickerId}
-                  onBlur={dismissEntrancePicker}
-                  disabled={saving}
-                >
-                  <ChevronDown size={15} aria-hidden="true" />
-                </button>
-                <fieldset
-                  id={entrancePickerId}
-                  ref={entrancePicker}
-                  popover="auto"
-                  className="world-title-menu-items scene-play-entrances"
-                  aria-label="Play from entrance"
-                >
-                  {doc.scene.entrances.map(({ id, name }) => (
-                    <button
-                      type="button"
-                      key={id}
-                      disabled={saving}
-                      onBlur={dismissEntrancePicker}
-                      onClick={() => startPlaytest(id)}
-                    >
-                      {name}
-                    </button>
-                  ))}
-                </fieldset>
-              </>
-            )}
-          <button
-            type="button"
             data-history="undo"
             onClick={() => history("undo")}
             disabled={
@@ -1232,7 +1269,59 @@ export function SceneDesk({
             Save {label}
           </button>
         </div>
+        <SettingsPlayActions
+          scope="Scene"
+          busy={saving}
+          settingsRef={gameplayTrigger}
+          playRef={playButton}
+          openSettings={() => setGameplay(true)}
+          play={() => startPlaytest()}
+        >
+          {editingAvailable &&
+            doc.scene.blockout.profile !== "logo" &&
+            doc.scene.entrances.length > 0 && (
+              <>
+                <TooltipButton
+                  className="scene-play-entrance-trigger"
+                  ref={entranceButton}
+                  label="Play from entrance"
+                  popoverTarget={entrancePickerId}
+                  onBlur={dismissEntrancePicker}
+                  disabled={saving}
+                >
+                  <ChevronDown size={15} aria-hidden="true" />
+                </TooltipButton>
+                <fieldset
+                  id={entrancePickerId}
+                  ref={entrancePicker}
+                  popover="auto"
+                  className="world-title-menu-items scene-play-entrances"
+                  aria-label="Play from entrance"
+                >
+                  {doc.scene.entrances.map(({ id, name }) => (
+                    <button
+                      type="button"
+                      key={id}
+                      disabled={saving}
+                      onBlur={dismissEntrancePicker}
+                      onClick={() => startPlaytest(id)}
+                    >
+                      {name}
+                    </button>
+                  ))}
+                </fieldset>
+              </>
+            )}
+        </SettingsPlayActions>
       </div>
+      {gameplay && (
+        <SettingsDialog
+          workspace={workspace}
+          scene={doc.scene}
+          changed={changed}
+          close={() => setGameplay(false)}
+        />
+      )}
       {playSnapshot && (
         <ScenePlaytest
           snapshot={playSnapshot}
@@ -1274,7 +1363,7 @@ export function SceneDesk({
         {target !== "sprites" ? (
           <>
             <span className="scene-tool-divider" aria-hidden="true" />
-            <fieldset className="scene-paint-tools" aria-label="Canvas tools">
+            <fieldset className="scene-paint-tools scene-canvas-tools" aria-label="Canvas tools">
               {canvasTools.map((tool) => (
                 <TooltipButton
                   key={tool.id}
@@ -1470,15 +1559,7 @@ export function SceneDesk({
                   pattern: activePattern,
                   preview: (point) => doc.previewPattern(targetId, activePattern, point, !pasting),
                   commit: (point) => {
-                    if (inFlight.current) return;
-                    try {
-                      doc.placePattern(targetId, activePattern, point, !pasting);
-                      setPasting(false);
-                      setError("");
-                      changed();
-                    } catch (err) {
-                      setError((err as Error).message);
-                    }
+                    placePattern(targetId, activePattern, point, !pasting);
                   },
                 }
               : undefined
@@ -1493,6 +1574,8 @@ export function SceneDesk({
           onStrokeStateChange={strokeStateChanged}
           placeSprite={target === "sprites" ? selectSpritePosition : undefined}
           sampleTile={sampling ? sampleTile : undefined}
+          tileMenu={tileMenu}
+          toggleGrid={() => setGrid(!grid)}
           tileMove={
             moving
               ? {
@@ -1534,16 +1617,6 @@ export function SceneDesk({
               <div className="artwork-section-heading scene-terrain-heading">
                 <h3>Terrain</h3>
                 <TooltipButton
-                  label={eyedropper.name}
-                  tooltip="Eyedropper (I) · Pick terrain from a cell."
-                  aria-description="Pick terrain from a cell."
-                  disabledReason={canvasToolDisabledReason("sample")}
-                  aria-pressed={sampling && !hand}
-                  {...buttonAction(() => chooseCanvasTool("sample"))}
-                >
-                  <Pipette size={16} aria-hidden="true" />
-                </TooltipButton>
-                <TooltipButton
                   label="Terrain help"
                   className="scene-terrain-help-trigger"
                   popoverTarget={terrainHelpId}
@@ -1572,10 +1645,8 @@ export function SceneDesk({
                     {doc.scene.blockout.profile === "top-down"
                       ? "Actor footprints block traversal."
                       : "Actor footprints do not block platformer movement."}{" "}
-                    Stage-exit markers are planning notes.{" "}
-                    {doc.scene.blockout.profile === "top-down"
-                      ? "Enter a linked exit to travel to a valid top-down destination."
-                      : "Platformer Play stays in this room, including at linked exits."}
+                    Stage-exit markers are planning notes. Enter a linked exit to travel to its
+                    destination entrance in a platformer or top-down scene.
                   </>
                 )}
               </p>

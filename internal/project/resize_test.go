@@ -34,6 +34,29 @@ func TestAnchoredResizePreservesAuthoredRecords(t *testing.T) {
 	}
 }
 
+func TestAnchoredResizeMovesCameraBounds(t *testing.T) {
+	raw := json.RawMessage(`{"width":4,"height":4,"options":{"bounds":{"x":0,"y":1,"width":2,"height":2}}}`)
+	before := Scene{Width: 4, Height: 4}
+	grown, err := resizeRoom(raw, before, &RoomSize{7, 6, "bottom-right"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var room Scene
+	if err := json.Unmarshal(grown, &room); err != nil {
+		t.Fatal(err)
+	}
+	if *room.Options.Bounds != (TileArea{Point{3, 3}, 2, 2}) {
+		t.Fatalf("camera bounds after growth: %+v", room.Options.Bounds)
+	}
+	restored, err := resizeRoom(grown, room, &RoomSize{4, 4, "bottom-right"})
+	if err != nil || string(restored) != string(raw) {
+		t.Fatalf("inverse resize: %s, %v", restored, err)
+	}
+	if _, err := resizeRoom(raw, before, &RoomSize{3, 4, "top-right"}); !errors.Is(err, ErrInvalidInput) {
+		t.Fatalf("accepted clipped camera bounds: %v", err)
+	}
+}
+
 func TestResizeRetryRecognizesOnlyTheCommittedRoom(t *testing.T) {
 	project, err := Create(CreateInput{Name: "Forest", Path: filepath.Join(t.TempDir(), "world")})
 	if err != nil {

@@ -20,6 +20,11 @@ type blockoutInput struct {
 	Edits        []project.BlockoutEdit `json:"edits" jsonschema:"Ordered blockout edits applied together. For placement changes preview this batch before saving."`
 }
 
+type settingsInput struct {
+	project.OpenInput
+	project.SettingsInput
+}
+
 func New() *mcp.Server {
 	server := mcp.NewServer(&mcp.Implementation{Name: "cartquilt", Version: "0.1.0"}, nil)
 	mcp.AddTool(server, &mcp.Tool{
@@ -69,6 +74,15 @@ func New() *mcp.Server {
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input project.OpenInput) (*mcp.CallToolResult, project.Saved, error) {
 		project, err := project.Open(input)
 		return nil, project, err
+	})
+
+	mcp.AddTool(server, &mcp.Tool{Name: "save_world_settings", Description: "Save World settings and/or scene options atomically against the reviewed project revision."}, func(_ context.Context, _ *mcp.CallToolRequest, input settingsInput) (*mcp.CallToolResult, project.SceneResult, error) {
+		saved, err := project.Open(input.OpenInput)
+		if err != nil {
+			return nil, project.SceneResult{}, err
+		}
+		result, err := project.SaveSettings(saved.Path, input.SettingsInput)
+		return nil, result, err
 	})
 	addConnectionTools(server)
 	return server

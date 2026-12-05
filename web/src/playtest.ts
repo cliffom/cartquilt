@@ -1,11 +1,17 @@
+import { gameplayCamera } from "./play-physics.js";
+import { supportsTraversal, type WorldSettings } from "./world-settings.js";
 import type { MovementProfile } from "./blockout-model.js";
 import type { Scene } from "./model.js";
-import { startPlatformer } from "./platformer.js";
-import { startTopDownPlaytest } from "./top-down-playtest.js";
+import { startConnectedPlaytest } from "./top-down-playtest.js";
 import { ticksPerSecond, type Direction } from "./top-down.js";
 
-export type PlaytestSnapshot = { scene: Scene; scenes: readonly Scene[]; entranceId?: string };
-export type PlaytestInput = { direction?: Direction; jump?: boolean };
+export type PlaytestSnapshot = {
+  settings?: WorldSettings;
+  scene: Scene;
+  scenes: readonly Scene[];
+  entranceId?: string;
+};
+export type PlaytestInput = { direction?: Direction; secondary?: Direction; jump?: boolean };
 export type PlaytestMode = "live" | "recording" | "replaying" | "complete";
 type InputSpan = PlaytestInput & { ticks: number };
 export type PlaytestRecording = {
@@ -23,20 +29,22 @@ export function capturePlaytest(
   scene: Scene,
   sceneFor: (id: string) => Scene,
   entranceId?: string,
+  settings?: WorldSettings,
 ): PlaytestSnapshot {
   const scenes = [scene];
   const visited = new Set([scene.id]);
   for (let index = 0; index < scenes.length; index++) {
     const room = scenes[index];
     // Keep unsupported destinations for the blocked-entry message.
-    if (room.blockout.profile !== "top-down") continue;
-    for (const { destination } of room.exits) {
+    if (!supportsTraversal(room)) continue;
+    for (const exit of room.exits ?? []) {
+      const { destination } = exit;
       if (visited.has(destination.sceneId)) continue;
       visited.add(destination.sceneId);
       scenes.push(sceneFor(destination.sceneId));
     }
   }
-  return structuredClone({ scene, scenes, entranceId });
+  return structuredClone({ scene, scenes, entranceId, settings });
 }
 
 export function canReplay(
@@ -59,12 +67,17 @@ export function startPlaytest(snapshot: PlaytestSnapshot) {
         : scene.entrances.find((entry) => entry.id === entranceId);
     if (entranceId !== undefined && !entrance)
       throw Error("The recorded entrance is no longer in this scene.");
-    return scene.blockout.profile === "platformer"
-      ? startPlatformer(scene, entrance)
-      : startTopDownPlaytest(snapshot, entrance);
+    return startConnectedPlaytest(snapshot, entrance);
   }
   const liveRun = createRun(snapshot.entranceId);
+  const liveRunInitialProfile = liveRun.profile;
   let run = liveRun;
+  let follow = gameplayCamera(run.scene, snapshot.settings);
+  let camera = follow(run.player);
+  function resetCamera() {
+    follow = gameplayCamera(run.scene, snapshot.settings);
+    camera = follow(run.player);
+  }
   let ticks = 0;
   let liveTicks = 0;
   let captured: InputSpan[] | undefined;
@@ -75,6 +88,7 @@ export function startPlaytest(snapshot: PlaytestSnapshot) {
   function restart() {
     run = liveRun;
     run.restart();
+    resetCamera();
     ticks = 0;
     liveTicks = 0;
     captured = undefined;
@@ -82,9 +96,17 @@ export function startPlaytest(snapshot: PlaytestSnapshot) {
   }
 
   return {
-    profile: run.profile,
+    get profile() {
+      return run.profile;
+    },
+    get camera() {
+      return camera;
+    },
     get scene() {
       return run.scene;
+    },
+    get facing() {
+      return run.facing;
     },
     get player() {
       return run.player;
@@ -112,7 +134,12 @@ export function startPlaytest(snapshot: PlaytestSnapshot) {
       captured = undefined;
       if (inputs?.length) {
         liveTicks = ticks;
-        return { sceneId: scene.id, profile: run.profile, entranceId: snapshot.entranceId, inputs };
+        return {
+          sceneId: scene.id,
+          profile: liveRunInitialProfile,
+          entranceId: snapshot.entranceId,
+          inputs,
+        };
       }
     },
     startReplay(recording: PlaytestRecording) {
@@ -123,6 +150,7 @@ export function startPlaytest(snapshot: PlaytestSnapshot) {
         recording.entranceId === snapshot.entranceId ? liveRun : createRun(recording.entranceId);
       restart();
       run = playbackRun;
+      resetCamera();
       replay = {
         inputs: recording.inputs,
         index: 0,
@@ -140,7 +168,7 @@ export function startPlaytest(snapshot: PlaytestSnapshot) {
           replay.offset = 0;
         }
       }
-      const { direction } = input;
+      const { direction, secondary } = input;
       const horizontal = direction === "left" || direction === "right" ? direction : undefined;
       const jump = run.profile === "platformer" && Boolean(input.jump);
       // Preserve the recorded timeline. Platformer gravity runs from spawn.
@@ -150,12 +178,19 @@ export function startPlaytest(snapshot: PlaytestSnapshot) {
       if (!captured && !replay && (liveTicks > 0 || gameplayInput)) liveTicks++;
       if (captured) {
         const last = captured.at(-1);
-        if (last && last.direction === direction && last.jump === jump) last.ticks++;
-        else captured.push({ direction, jump, ticks: 1 });
+        if (
+          last &&
+          last.direction === direction &&
+          last.secondary === secondary &&
+          last.jump === jump
+        )
+          last.ticks++;
+        else captured.push({ direction, secondary, jump, ticks: 1 });
       }
-      if (run.profile === "platformer") {
-        run.step({ horizontal, jump });
-      } else if (direction) return run.step(direction);
+      const event = run.step(direction, secondary, jump);
+      if (event?.kind === "arrival") resetCamera();
+      else camera = follow(run.player);
+      return event;
     },
   };
 }

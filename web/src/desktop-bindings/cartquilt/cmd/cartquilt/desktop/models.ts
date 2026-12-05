@@ -16,3 +16,8 @@ export interface ProjectDestination {
     "name": string;
     "path": string;
 }
+
+export interface RecentProject {
+    "name": string;
+    "path": string;
+}

@@ -35,9 +35,10 @@ type IncomingExit struct {
 }
 
 type SceneInspection struct {
-	Revision string         `json:"revision"`
-	Scene    Scene          `json:"scene"`
-	Incoming []IncomingExit `json:"incoming"`
+	Gameplay EffectiveGameplay `json:"gameplay"`
+	Revision string            `json:"revision"`
+	Scene    Scene             `json:"scene"`
+	Incoming []IncomingExit    `json:"incoming"`
 }
 
 func sceneIndex(p Project, id string) int {
@@ -49,7 +50,7 @@ func InspectScene(snapshot Snapshot, id string) (SceneInspection, error) {
 	if index < 0 {
 		return SceneInspection{}, fmt.Errorf("scene %q: %w", id, ErrSceneNotFound)
 	}
-	result := SceneInspection{Revision: snapshot.Revision, Scene: snapshot.Project.Scenes[index], Incoming: []IncomingExit{}}
+	result := SceneInspection{Gameplay: snapshot.Project.gameplay(snapshot.Project.Scenes[index]), Revision: snapshot.Revision, Scene: snapshot.Project.Scenes[index], Incoming: []IncomingExit{}}
 	for _, scene := range snapshot.Project.Scenes {
 		for _, exit := range scene.Exits {
 			if exit.Destination.SceneID == id {

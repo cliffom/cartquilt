@@ -1,6 +1,14 @@
+import { matchesView, type WorldView } from "../world-settings.js";
 import { projectPath } from "../editor-route.js";
-import { useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
-import { Plus } from "lucide-react";
+import {
+  Fragment,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent,
+} from "react";
+import { Maximize, Plus } from "lucide-react";
 import { artworkImage } from "../artwork-model.js";
 import { drawTileLayers } from "../artwork.js";
 import { drawBlockout } from "../blockout.js";
@@ -9,6 +17,14 @@ import type { Point, Scene, Workspace } from "../model.js";
 import { pixelsPerTile } from "../project-constants.js";
 
 import { sceneMenuTrigger, type ShowSceneMenu } from "./world-scene-menu.js";
+import {
+  ContextMenu,
+  ContextMenuItem,
+  isContextMenuKey,
+  isMacControlClick,
+  type ContextMenuTarget,
+} from "./ui/context-menu.js";
+import { WorldMapToolbar } from "./world-controls.js";
 import { ViewportZoom } from "./viewport-zoom.js";
 import { cardHeight, cardWidth } from "./world-placement.js";
 
@@ -17,7 +33,6 @@ export function SceneImage({
   showTerrain = true,
   showOverrides = false,
   showBlockoutMarkers = true,
-  showConnections = true,
   content = "all",
   showEmptyGrid = false,
 }: {
@@ -25,7 +40,6 @@ export function SceneImage({
   showTerrain?: boolean;
   showOverrides?: boolean;
   showBlockoutMarkers?: boolean;
-  showConnections?: boolean;
   showEmptyGrid?: boolean;
   content?: "all" | "backdrop" | "overlay" | "artwork";
 }) {
@@ -84,8 +98,8 @@ export function SceneImage({
       });
       art.append(img);
     }
-    if (showConnections) drawConnectionMarkers(art, scene);
-  }, [scene, showTerrain, showOverrides, showBlockoutMarkers, showConnections, content]);
+    drawConnectionMarkers(art, scene);
+  }, [scene, showTerrain, showOverrides, showBlockoutMarkers, content]);
   return (
     <span className="world-image-frame">
       <span
@@ -118,7 +132,10 @@ type Drag = { pointer: number; start: Point } & (
 );
 export function WorldMap({
   w,
+  changed,
+  busy,
   select,
+  view,
   showSceneMenu,
   revealScene,
   onRevealed,
@@ -133,6 +150,9 @@ export function WorldMap({
   createScene,
 }: {
   w: Workspace;
+  changed: () => void;
+  busy: boolean;
+  view: WorldView;
   select: (id?: string) => void;
   showSceneMenu: ShowSceneMenu;
   revealScene?: string;
@@ -145,20 +165,36 @@ export function WorldMap({
   keyboardMove?: { id: string; point: Point };
   previewKeyboardMove: (point: Point) => void;
   finishKeyboardMove: (apply: boolean, reveal?: boolean) => void;
-  createScene: (trigger: HTMLElement) => void;
+  createScene: (trigger: HTMLElement, world?: Point) => void;
 }) {
   const map = useRef<HTMLFieldSetElement>(null);
+  const [backgroundMenu, setBackgroundMenu] = useState<ContextMenuTarget & { world: Point }>();
+  function openBackgroundMenu(trigger: HTMLElement, point: Point) {
+    if (busy || drag.current || keyboardMove) return;
+    const bounds = trigger.getBoundingClientRect();
+    const { x, y, zoom } = w.camera;
+    setBackgroundMenu({
+      trigger,
+      point,
+      world: {
+        x: Math.round((point.x - bounds.left - x) / zoom),
+        y: Math.round((point.y - bounds.top - y) / zoom),
+      },
+    });
+  }
   const drag = useRef<Drag | undefined>(undefined);
   const [panning, setPanning] = useState(false);
   const [, redraw] = useState(0);
-  const { scenes } = w.snapshot.project;
+  const scenes = w.snapshot.project.scenes.filter((s) => matchesView(s, view));
+  const scale = view.compact ? 0.7 : 1;
+  const labelRows = new Map<string, number>();
   const camera = w.camera;
   function fit() {
     if (!map.current || !scenes.length) return;
     const left = Math.min(...scenes.map((s) => s.world.x)),
       top = Math.min(...scenes.map((s) => s.world.y));
-    const width = Math.max(...scenes.map((s) => s.world.x)) - left + cardWidth;
-    const height = Math.max(...scenes.map((s) => s.world.y + cardHeight(s))) - top;
+    const width = Math.max(...scenes.map((s) => s.world.x)) - left + cardWidth * scale;
+    const height = Math.max(...scenes.map((s) => s.world.y + cardHeight(s) * scale)) - top;
     const { clientWidth, clientHeight } = map.current;
     camera.zoom = Math.max(
       0.000001,
@@ -223,8 +259,7 @@ export function WorldMap({
   }
   return (
     <div className="world-map-pane">
-      <div className="world-toolbar world-map-toolbar">
-        <h2 tabIndex={-1}>World map</h2>
+      <WorldMapToolbar workspace={w} changed={changed} busy={busy}>
         {scenes.length > 0 && (
           <ViewportZoom
             label="Map view controls"
@@ -235,13 +270,30 @@ export function WorldMap({
             fit={fit}
           />
         )}
-      </div>
+      </WorldMapToolbar>
       <fieldset
         ref={map}
         className="real-world-map"
         data-panning={panning || undefined}
         aria-label="World map canvas"
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: The map itself accepts arrow keys for panning and Shift+F10 for background actions.
+        tabIndex={0}
+        aria-haspopup="menu"
+        onContextMenu={(e) => {
+          if (e.defaultPrevented || (e.target as Element).closest("button")) return;
+          e.preventDefault();
+          openBackgroundMenu(e.currentTarget, { x: e.clientX, y: e.clientY });
+        }}
         onKeyDown={(e) => {
+          if (e.target === e.currentTarget && isContextMenuKey(e)) {
+            e.preventDefault();
+            const rect = e.currentTarget.getBoundingClientRect();
+            openBackgroundMenu(e.currentTarget, {
+              x: rect.left + rect.width / 2,
+              y: rect.top + rect.height / 2,
+            });
+            return;
+          }
           const focused = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-scene]");
           const steps: Record<string, Point> = {
             ArrowUp: { x: 0, y: -1 },
@@ -281,7 +333,13 @@ export function WorldMap({
           }
         }}
         onPointerDown={(e) => {
-          if (!scenes.length || (e.button !== 0 && e.button !== 1) || drag.current) return;
+          if (
+            isMacControlClick(e) ||
+            !scenes.length ||
+            (e.button !== 0 && e.button !== 1) ||
+            drag.current
+          )
+            return;
           if (e.button === 1) e.preventDefault();
           if (keyboardMove) finishKeyboardMove(false, false);
           const card =
@@ -342,24 +400,49 @@ export function WorldMap({
           className="world-plane"
           style={{ transform: `translate(${camera.x}px,${camera.y}px) scale(${camera.zoom})` }}
         >
-          {sceneConnections(w.snapshot.project).map((link) => {
+          {sceneConnections({ scenes }).map((link) => {
             const from = positionFor(link.source.id),
               to = positionFor(link.target.id),
               dx = to.x - from.x,
-              dy = to.y + cardHeight(link.target) / 2 - from.y - cardHeight(link.source) / 2;
+              dy =
+                to.y +
+                (cardHeight(link.target) * scale) / 2 -
+                from.y -
+                (cardHeight(link.source) * scale) / 2;
+            const x = from.x + (cardWidth * scale) / 2;
+            const y = from.y + (cardHeight(link.source) * scale) / 2;
+            const pair = [link.source.id, link.target.id].sort().join("/");
+            const row = labelRows.get(pair) ?? 0;
+            labelRows.set(pair, row + 1);
             return (
-              <span
-                className="map-line"
-                aria-hidden="true"
-                key={`${link.source.id}/${link.exit.id}`}
-                title={connectionLabel(link)}
-                style={{
-                  left: from.x + cardWidth / 2,
-                  top: from.y + cardHeight(link.source) / 2,
-                  width: Math.hypot(dx, dy),
-                  transform: `rotate(${Math.atan2(dy, dx)}rad)`,
-                }}
-              />
+              <Fragment key={`${link.source.id}/${link.exit.id}`}>
+                <span
+                  className="map-line"
+                  aria-hidden="true"
+                  title={connectionLabel(link)}
+                  style={{
+                    left: x,
+                    top: y,
+                    width: Math.hypot(dx, dy),
+                    transform: `rotate(${Math.atan2(dy, dx)}rad)`,
+                  }}
+                />
+                {view.labels && (
+                  <span
+                    className="map-line-label"
+                    aria-hidden="true"
+                    style={
+                      {
+                        left: x + dx / 2,
+                        top: y + dy / 2,
+                        "--label-offset": `${row * 100}%`,
+                      } as CSSProperties
+                    }
+                  >
+                    {link.exit.name}
+                  </span>
+                )}
+              </Fragment>
             );
           })}
           {scenes.map((scene) => {
@@ -383,8 +466,8 @@ export function WorldMap({
                 style={{
                   left: p.x,
                   top: p.y,
-                  width: cardWidth,
-                  height: cardHeight(scene),
+                  width: cardWidth * scale,
+                  height: cardHeight(scene) * scale,
                   borderTopColor: scene.color,
                 }}
               >
@@ -397,7 +480,10 @@ export function WorldMap({
             );
           })}
         </div>
-        {scenes.length === 0 && (
+        {!scenes.length && w.snapshot.project.scenes.length > 0 && (
+          <p className="world-move-hint">No scenes match these filters.</p>
+        )}
+        {w.snapshot.project.scenes.length === 0 && (
           <button
             type="button"
             className="world-first-scene"
@@ -407,6 +493,34 @@ export function WorldMap({
           </button>
         )}
       </fieldset>
+      {backgroundMenu && w.desk === "world" && (
+        <ContextMenu
+          target={backgroundMenu}
+          label="World map actions"
+          close={() => setBackgroundMenu(undefined)}
+        >
+          <ContextMenuItem
+            choose={() => {
+              setBackgroundMenu(undefined);
+              createScene(backgroundMenu.trigger, backgroundMenu.world);
+            }}
+          >
+            <Plus size={14} aria-hidden="true" />
+            New scene here…
+          </ContextMenuItem>
+          <ContextMenuItem
+            disabled={!scenes.length}
+            choose={() => {
+              backgroundMenu.trigger.focus({ preventScroll: true });
+              setBackgroundMenu(undefined);
+              fit();
+            }}
+          >
+            <Maximize size={14} aria-hidden="true" />
+            Fit all scenes in view
+          </ContextMenuItem>
+        </ContextMenu>
+      )}
     </div>
   );
 }

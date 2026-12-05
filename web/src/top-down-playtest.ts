@@ -1,9 +1,11 @@
 import { sceneConnections } from "./connections.js";
 import { containsTile } from "./grid-geometry.js";
-import type { Entrance, Point } from "./model.js";
+import { startPlatformer } from "./platformer.js";
+import type { Entrance, Point, Scene } from "./model.js";
 import type { PlaytestSnapshot } from "./playtest.js";
 import { pixelsPerTile } from "./project-constants.js";
 import { startTopDown, type Direction } from "./top-down.js";
+import { supportsTraversal } from "./world-settings.js";
 
 export type Traversal = { kind: "arrival" | "blocked"; message: string };
 function centerTile(player: Point) {
@@ -13,43 +15,70 @@ function centerTile(player: Point) {
   };
 }
 
-export function startTopDownPlaytest(snapshot: PlaytestSnapshot, entrance?: Entrance) {
+export function startConnectedPlaytest(snapshot: PlaytestSnapshot, entrance?: Entrance) {
   const initialScene = snapshot.scene;
   const links = sceneConnections(snapshot);
-  const initialRun = startTopDown(initialScene, entrance);
+  function start(scene: Scene, entrance?: Entrance) {
+    return scene.blockout.profile === "platformer"
+      ? startPlatformer(scene, entrance, snapshot.settings)
+      : startTopDown(scene, entrance, snapshot.settings);
+  }
+  const initialRun = start(initialScene, entrance);
   let scene = initialScene;
   let run = initialRun;
 
   return {
-    profile: "top-down" as const,
+    get profile() {
+      return run.profile;
+    },
     get scene() {
       return scene;
+    },
+    get facing() {
+      return run.facing;
     },
     get player() {
       return run.player;
     },
-    step(direction: Direction): Traversal | undefined {
+    step(direction?: Direction, secondary?: Direction, jump = false): Traversal | undefined {
       const before = centerTile(run.player);
-      run.step(direction);
+      if (run.profile === "platformer") {
+        run.step({
+          horizontal: direction === "right" || direction === "left" ? direction : undefined,
+          jump,
+        });
+      } else run.step(direction, secondary);
       const after = centerTile(run.player);
       if (before.x === after.x && before.y === after.y) return;
-      const link = links.find(
-        ({ source, exit }) =>
-          source.id === scene.id &&
-          containsTile(exit, after.x, after.y) &&
-          !containsTile(exit, before.x, before.y),
-      );
+      // Movement sweeps X then Y. Visit each crossed tile even at speeds above one tile per tick.
+      let link: (typeof links)[number] | undefined;
+      const tile = { ...before };
+      for (const axis of ["x", "y"] as const) {
+        while (!link && tile[axis] !== after[axis]) {
+          const previous = { ...tile };
+          tile[axis] += Math.sign(after[axis] - tile[axis]);
+          link = links.find(
+            ({ source, exit }) =>
+              source.id === scene.id &&
+              containsTile(exit, tile.x, tile.y) &&
+              !containsTile(exit, previous.x, previous.y),
+          );
+        }
+      }
       if (!link) return;
 
       const { exit, target, entrance } = link;
-      if (target.blockout.profile !== "top-down")
+      if (!supportsTraversal(target))
         return {
           kind: "blocked",
-          message: `${exit.name} leads to ${target.name}, which needs Top-down movement for this playtest.`,
+          message: `${target.name} is a Logo scene and has no player movement.`,
         };
 
       try {
-        const destination = startTopDown(target, entrance);
+        const destination = start(target, entrance);
+        destination.facing = exit.facing || snapshot.settings?.facing || destination.facing;
+        if ((exit.velocity || snapshot.settings?.velocity) === "carry")
+          Object.assign(destination.velocity, run.velocity);
         scene = target;
         run = destination;
         return { kind: "arrival", message: `${exit.name} → ${target.name} · ${entrance.name}` };
@@ -67,3 +96,5 @@ export function startTopDownPlaytest(snapshot: PlaytestSnapshot, entrance?: Entr
     },
   };
 }
+
+export { startConnectedPlaytest as startTopDownPlaytest };

@@ -9,8 +9,9 @@ import (
 )
 
 type Entrance struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	Facing string `json:"facing,omitempty"`
+	ID     string `json:"id"`
+	Name   string `json:"name"`
 	Point
 }
 
@@ -20,6 +21,8 @@ type Destination struct {
 }
 
 type Exit struct {
+	Facing      string      `json:"facing,omitempty"`
+	Velocity    string      `json:"velocity,omitempty"`
 	ID          string      `json:"id"`
 	Name        string      `json:"name"`
 	Width       int         `json:"width"`
@@ -70,7 +73,7 @@ func validateConnections(p Project) error {
 	for _, scene := range p.Scenes {
 		ids := make(map[string]bool, len(scene.Entrances))
 		for _, entrance := range scene.Entrances {
-			if !idPattern.MatchString(entrance.ID) || ids[entrance.ID] || strings.TrimSpace(entrance.Name) == "" ||
+			if !validFacing(entrance.Facing) || !idPattern.MatchString(entrance.ID) || ids[entrance.ID] || strings.TrimSpace(entrance.Name) == "" ||
 				!entrance.area().inBounds(scene) {
 				return fmt.Errorf("invalid entrance %q in %s", entrance.Name, scene.Name)
 			}
@@ -81,7 +84,7 @@ func validateConnections(p Project) error {
 	for _, scene := range p.Scenes {
 		ids := make(map[string]bool, len(scene.Exits))
 		for _, exit := range scene.Exits {
-			if !idPattern.MatchString(exit.ID) || ids[exit.ID] || strings.TrimSpace(exit.Name) == "" ||
+			if !validFacing(exit.Facing) || !validVelocity(exit.Velocity) || !idPattern.MatchString(exit.ID) || ids[exit.ID] || strings.TrimSpace(exit.Name) == "" ||
 				!exit.area().inBounds(scene) {
 				return fmt.Errorf("invalid exit %q in %s", exit.Name, scene.Name)
 			}
@@ -140,6 +143,12 @@ func applyConnectionAction(path, sceneID string, input SceneActionInput) (SceneR
 			}
 			pointIndex := slices.IndexFunc(scene.Exits, func(e Exit) bool { return e.ID == value.ID })
 			entries[index], err = editConnection(entries[index], "exits", value, pointIndex, add, remove)
+			if err == nil && input.ReturnRoute != nil {
+				if !add {
+					return nil, "", fmt.Errorf("%w: create a return route alongside a new exit", ErrInvalidInput)
+				}
+				err = addReturnRoute(entries, current, index, value, *input.ReturnRoute)
+			}
 		}
 		return entries, sceneID, err
 	})
@@ -216,6 +225,11 @@ func editConnection[T Entrance | Exit](scene json.RawMessage, field string, valu
 		if err != nil {
 			return nil, err
 		}
+		for key := range fields {
+			if strings.EqualFold(key, "facing") || field == "exits" && strings.EqualFold(key, "velocity") {
+				delete(fields, key)
+			}
+		}
 		if err := json.Unmarshal(entry, &fields); err != nil {
 			return nil, err
 		}
@@ -229,4 +243,31 @@ func editConnection[T Entrance | Exit](scene json.RawMessage, field string, valu
 		return nil, err
 	}
 	return replaceManifestField(scene, field, start, end, array), nil
+}
+
+func addReturnRoute(entries []json.RawMessage, p Project, source int, forward Exit, route ReturnRouteInput) error {
+	destination := sceneIndex(p, forward.Destination.SceneID)
+	if destination < 0 || destination == source {
+		return fmt.Errorf("%w: choose another destination scene", ErrInvalidInput)
+	}
+	from, to := p.Scenes[source], p.Scenes[destination]
+	var err error
+	if route.EntranceID == "" {
+		entrance := Entrance{ID: newObjectID("entrance"), Name: "Return from " + to.Name, Point: route.Arrival}
+		from.Exits = append(slices.Clip(from.Exits), forward)
+		if err := validatePlacement(from, "entrance", "", entrance.area()); err != nil {
+			return err
+		}
+		entries[source], err = editConnection(entries[source], "entrances", entrance, -1, true, false)
+		if err != nil {
+			return err
+		}
+		route.EntranceID = entrance.ID
+	}
+	reverse := Exit{ID: newObjectID("exit"), Name: "Return to " + from.Name, Point: route.Trigger, Width: 1, Height: 1, Destination: Destination{SceneID: from.ID, EntranceID: route.EntranceID}}
+	if err = validatePlacement(to, "exit", "", reverse.area()); err != nil {
+		return err
+	}
+	entries[destination], err = editConnection(entries[destination], "exits", reverse, -1, true, false)
+	return err
 }

@@ -1,0 +1,57 @@
+[
+  {
+    "path": "settings.movement",
+    "value": "missing"
+  },
+  {
+    "path": "scenes.1.options.movement",
+    "value": "missing"
+  },
+  {
+    "path": "settings.start.entranceId",
+    "value": "absent"
+  },
+  {
+    "path": "scenes.1.options.bounds.width",
+    "value": 30
+  },
+  {
+    "path": "settings.presets.0.width",
+    "value": 0
+  },
+  {
+    "path": "settings.cameras.0.deadY",
+    "value": 145
+  },
+  {
+    "path": "settings.movements.0.gravity",
+    "value": 56000
+  },
+  {
+    "path": "settings.footprint.width",
+    "value": 0
+  },
+  {
+    "path": "scenes.0.options.floor",
+    "value": "missing"
+  },
+  {
+    "path": "settings.movements.1.id",
+    "value": "walk"
+  },
+  {
+    "path": "scenes.0.exits.0.velocity",
+    "value": "no"
+  },
+  {
+    "path": "scenes.0.entrances.0.facing",
+    "value": "north"
+  },
+  {
+    "path": "settings.sceneSize",
+    "value": {
+      "width": 0,
+      "height": 18
+    }
+  }
+]

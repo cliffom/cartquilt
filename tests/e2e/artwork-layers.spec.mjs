@@ -123,6 +123,7 @@ test("builds and reopens an Artwork stack from the empty Layers state", async ({
   const upperId = await active.getAttribute("data-layer-id");
   expect(upperId).not.toBe(lowerId);
   const upper = artworkLayerRow(page, upperId);
+  await expect(upper.locator(".artwork-layer-select")).toBeFocused();
   const tool = (name) =>
     page.getByRole("group", { name: "Canvas tools" }).getByRole("button", { name, exact: true });
   await tool("Eraser").press("Enter");

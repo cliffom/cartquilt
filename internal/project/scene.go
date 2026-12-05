@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -20,13 +21,15 @@ var (
 )
 
 type AddSceneInput struct {
-	SceneType    string `json:"sceneType,omitempty" jsonschema:"Scene type: logo, platformer, or top-down (default)."`
-	SceneID      string `json:"sceneId,omitempty" jsonschema:"Optional unique scene ID. Reuse the same ID when retrying a creation."`
-	BaseRevision string `json:"baseRevision"`
-	Name         string `json:"name"`
-	Width        int    `json:"width"`
-	Height       int    `json:"height"`
-	World        *Point `json:"world,omitempty" jsonschema:"Optional initial position on the World map."`
+	Options      *SceneOptions `json:"options,omitempty"`
+	Layers       []string      `json:"layers,omitempty"`
+	SceneType    string        `json:"sceneType,omitempty" jsonschema:"Scene type: logo, platformer, or top-down (default)."`
+	SceneID      string        `json:"sceneId,omitempty" jsonschema:"Optional unique scene ID. Reuse the same ID when retrying a creation."`
+	BaseRevision string        `json:"baseRevision"`
+	Name         string        `json:"name"`
+	Width        int           `json:"width"`
+	Height       int           `json:"height"`
+	World        *Point        `json:"world,omitempty" jsonschema:"Optional initial position on the World map."`
 }
 
 type SceneResult struct {
@@ -80,6 +83,10 @@ func AddScene(path string, input AddSceneInput) (SceneResult, error) {
 			Name: name, Width: input.Width, Height: input.Height,
 			World: *world, Actors: []Actor{},
 		}
+		scene.Options = input.Options
+		for i, name := range input.Layers {
+			scene.TileLayers = append(scene.TileLayers, TileLayer{ID: fmt.Sprintf("layer-%d", i+1), Name: name, Tiles: []PaintedTile{}})
+		}
 		if profile != DefaultMovementProfile {
 			scene.Blockout = &Blockout{Profile: profile}
 		}
@@ -93,7 +100,11 @@ func AddScene(path string, input AddSceneInput) (SceneResult, error) {
 		}
 		if i := slices.IndexFunc(current.Project.Scenes, find); i >= 0 {
 			scene := current.Project.Scenes[i]
-			if scene.sceneType() == profile && scene.Name == name && scene.Width == input.Width && scene.Height == input.Height &&
+			layerNames := make([]string, 0, len(scene.TileLayers))
+			for _, layer := range scene.TileLayers {
+				layerNames = append(layerNames, layer.Name)
+			}
+			if reflect.DeepEqual(scene.Options, input.Options) && slices.Equal(layerNames, input.Layers) && scene.sceneType() == profile && scene.Name == name && scene.Width == input.Width && scene.Height == input.Height &&
 				(input.World == nil || scene.World == *input.World) {
 				return SceneResult{Snapshot: current, SceneID: id}, nil
 			}
@@ -134,30 +145,69 @@ func writeScenes(path, baseRevision string, edit func(Project, []json.RawMessage
 // Locate the last matching member and count case-insensitive matches. For an absent
 // field, both offsets point to the closing brace of the validated project object.
 func manifestFieldSpan(data []byte, field string) (start, end, matches int, err error) {
+	spans, err := manifestFieldSpans(data, field)
+	if err != nil || len(spans) == 0 {
+		return len(data) - 1, len(data) - 1, 0, err
+	}
+	last := spans[len(spans)-1]
+	return last.start, last.end, len(spans), nil
+}
+
+type fieldSpan struct{ start, end int }
+
+func manifestFieldSpans(data []byte, field string) ([]fieldSpan, error) {
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	if _, err := decoder.Token(); err != nil {
-		return 0, 0, 0, err
+		return nil, err
 	}
-	start, end = len(data)-1, len(data)-1
+	var spans []fieldSpan
 	var value json.RawMessage
 	for decoder.More() {
 		key, err := decoder.Token()
 		if err != nil {
-			return 0, 0, 0, err
+			return nil, err
 		}
 		if err := decoder.Decode(&value); err != nil {
-			return 0, 0, 0, err
+			return nil, err
 		}
 		if strings.EqualFold(key.(string), field) {
-			matches++
-			end = int(decoder.InputOffset())
-			start = end - len(value)
+			end := int(decoder.InputOffset())
+			spans = append(spans, fieldSpan{end - len(value), end})
 		}
 	}
-	return start, end, matches, nil
+	return spans, nil
 }
 
 func writeManifestArray(path, baseRevision, field string, edit func(string, Project, []json.RawMessage) ([]json.RawMessage, string, error)) (SceneResult, error) {
+	return writeManifest(path, baseRevision, func(path string, current Project, data []byte) ([]byte, string, error) {
+		start, end, matches, err := manifestFieldSpan(data, field)
+		if err != nil {
+			return nil, "", err
+		}
+		var entries []json.RawMessage
+		if start < end {
+			if err := json.Unmarshal(data[start:end], &entries); err != nil {
+				return nil, "", err
+			}
+		}
+		if field == "scenes" && matches > 1 {
+			if err := preserveInheritedConnections(data, entries); err != nil {
+				return nil, "", err
+			}
+		}
+		entries, id, err := edit(path, current, entries)
+		if err != nil {
+			return nil, "", err
+		}
+		array, err := json.Marshal(entries)
+		if err != nil {
+			return nil, "", err
+		}
+		return replaceManifestField(data, field, start, end, array), id, nil
+	})
+}
+
+func writeManifest(path, baseRevision string, edit func(string, Project, []byte) ([]byte, string, error)) (SceneResult, error) {
 	path, err := canonicalPath(path)
 	if err != nil {
 		return SceneResult{}, err
@@ -191,30 +241,10 @@ func writeManifestArray(path, baseRevision, field string, edit func(string, Proj
 	}
 
 	data = bytes.TrimSpace(data)
-	start, end, matches, err := manifestFieldSpan(data, field)
+	candidate, id, err := edit(path, current.Project, data)
 	if err != nil {
 		return SceneResult{}, err
 	}
-	var entries []json.RawMessage
-	if start < end {
-		if err := json.Unmarshal(data[start:end], &entries); err != nil {
-			return SceneResult{}, err
-		}
-	}
-	if field == "scenes" && matches > 1 {
-		if err := preserveInheritedConnections(data, entries); err != nil {
-			return SceneResult{}, err
-		}
-	}
-	entries, id, err := edit(path, current.Project, entries)
-	if err != nil {
-		return SceneResult{}, err
-	}
-	array, err := json.Marshal(entries)
-	if err != nil {
-		return SceneResult{}, err
-	}
-	candidate := replaceManifestField(data, field, start, end, array)
 	var formatted bytes.Buffer
 	if err := json.Indent(&formatted, candidate, "", "  "); err != nil {
 		return SceneResult{}, err

@@ -344,11 +344,15 @@ The desktop starter command holds the creation guard from the folder prompt thro
 
 **Implemented in v0.1.0 · Distribution · 2026-12-03.** Final tags use the version and build number committed in the desktop plist. For v0.1.0 the build is 5, following preview build 4. Preview tags continue to supply their own build number. The app records the exact tag so signing can distinguish a final from a preview even when their numeric bundle versions coincide. Both use the same Developer ID and notarization checks. [Release procedure](../macos-preview.md)
 
+### Scope inspector actions to their subject
+
+**Accepted · Interaction · 2026-12-04.** The World map header groups the settings and play icons beside the viewport controls so both commands stay available across selection changes. The inspector has two scopes. World overview groups filters, traversal and the route list. Selecting a scene shows its details and local connections. Authors can return to World overview without clearing the selection. Labeled commands, inline disclosures and settings fields use shared workbench components that carry their own styling and native keyboard behavior. This keeps an action recognizable when a feature moves it between panels. [Design guidelines](../../DESIGN-GUIDELINES.md)
+
 ### World defaults and scene overrides
 
-**Proposed · Project ownership and playtest · 2026-12-03 · R8.** Authors need to retune a walk or jump across connected scenes and still give a particular room its own behavior. Copying physics values into every scene would turn one tuning change into many edits. Store named movement and camera profiles in the World. A scene either follows the current World default or references a profile by stable ID. Editing that profile affects every scene using it. Keep the player collision footprint consistent across rooms and copy scene dimensions and starting layers only when creating a scene. Directed exits own exceptions to the World’s transition defaults.
+**Accepted · Project ownership and playtest · 2026-12-04 · R8.** Authors need to retune a walk or jump across connected scenes and still give a particular room its own behavior. Copying physics values into every scene would turn one tuning change into many edits. Store named movement and camera profiles in the World. A scene either follows the current World default or references a profile by stable ID. Editing that profile affects every scene using it. Keep the player collision footprint consistent across rooms and copy scene dimensions and starting layers only when creating a scene. Directed exits own exceptions to the World’s transition defaults.
 
-Review this proposal after the inheritance, doorway and legacy traversal checks in the [R8 roadmap](../ROADMAP.md#r8-world-map-options). Track implementation in the [GitHub milestone](https://github.com/cliffom/cartquilt/milestone/2).
+The optional v1 `settings` object holds the catalogs. Scene `options` stores explicit IDs and local camera bounds in tiles. The settings operation can create a profile and assign it in one revision. Each movement profile supplies shared horizontal controls and jump constants for the scene’s existing movement type. Jump height and time to apex are two views of the same fixed-step trajectory. Camera dead zones, player footprints and offsets use pixels. World view filters and thumbnail choices live in the workspace. [R8 verification](../ROADMAP.md#r8-verification)
 
 ### Launch projects in the main window
 
@@ -367,3 +371,11 @@ Review this proposal after the inheritance, doorway and legacy traversal checks 
 **Accepted · Interaction and project format · 2026-12-04.** A canvas marquee belongs to one room and editing target. The project workspace owns the clipboard so a motif can cross rooms. Each placement, move, rectangle or fill uses one document history entry. Pasting requires an empty destination rectangle for rectangular selections. A painted Blockout marquee checks only the cells it places. A sheet brush paints its populated source cells and preserves sparse gaps. Imported tiles carry optional source coordinates. Older imports with unknown coordinates stay individually selectable.
 
 Artwork saves include layer locks. A locked, visible layer remains available to the eyedropper. Room resizing fixes one corner and translates authored objects, including pixel-positioned actors. A shrink that would clip an object is rejected, preserving its ID and incoming links. Authors can reposition objects and review the preview again. The resize action uses the saved project revision. The service records a receipt with each editor resize. A retry recovers its Undo step only when the write ID, original revision, requested bounds and anchor, and resulting room still match. [Milestone 3](https://github.com/cliffom/cartquilt/milestone/3)
+
+### Platformer exits in connected play
+
+**Accepted · Playtest and authoring · 2026-12-04.** A linked exit works between any two platformer or top-down scenes, including in projects with no saved World settings. Entering the trigger places the player at the destination entrance. Facing and velocity settings customize arrival. With inherited defaults, the player takes the destination facing and starts with zero velocity. Logo scenes remain artwork previews. This extends the R6 single-room platformer preview.
+
+### Desktop project navigation
+
+**Accepted · Interaction · 2026-12-04.** The macOS File menu provides New Project (⌘N), Open Project (⌘O) and an Open Recent submenu populated from the launcher’s project history. The browser keeps Switch project in its header. Both entry points check for unsaved scenes and detached drafts before changing projects. The World map uses temporary save confirmations and persistent error and draft feedback within the canvas area.

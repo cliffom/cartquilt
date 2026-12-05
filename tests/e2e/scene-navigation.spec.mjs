@@ -4,6 +4,7 @@ import { blockoutPixel, sceneCellPixel, stroke, tilePoint } from "./helpers/canv
 import { save } from "./helpers/dialogs.mjs";
 import { projectURL, snapshot } from "./helpers/project.mjs";
 import {
+  openCellInfo,
   sceneTypeField,
   sceneActionsMenu,
   sceneCommands,
@@ -240,6 +241,7 @@ test("keeps an unsaved scene stroke when traversing editor history", async ({
   await expect(page.getByLabel("Blockout canvas", { exact: true })).toBeVisible();
   await page.evaluate(() => history.back());
   await expect(page.getByLabel("World map canvas")).toBeVisible();
+  await expect(page.getByText("Unsaved scene changes", { exact: true })).toBeInViewport();
   await page.evaluate(() => history.forward());
   const canvas = page.getByLabel("Blockout canvas", { exact: true });
   await expect(canvas).toBeVisible();
@@ -346,7 +348,7 @@ for (const [width, height] of [
           const bounds = icons.map((icon) => icon.getBoundingClientRect());
           return bounds.slice(1).map((icon, i) => icon.left - bounds[i].right);
         });
-      expect(gaps).toEqual([6, 6, 6]);
+      expect(gaps).toEqual(group === "Canvas tools" ? [6, 6, 6, 6] : [6, 6, 6]);
     }
     await expect(toolbar.getByText("Paint · Solid ground", { exact: true })).toHaveCount(0);
     await expect(freehand).toHaveAttribute("aria-pressed", "true");
@@ -432,6 +434,7 @@ for (const [width, height] of [
     await expect(
       footer.getByRole("button", { name: "Collision overlay", exact: true }),
     ).toBeHidden();
+    await openCellInfo(page);
     await expect(sceneInspector.locator(".scene-coordinates")).toHaveText("Tile -");
     if (width === 1280) {
       const room = await stage.locator(".blockout-plane").boundingBox();
@@ -776,7 +779,9 @@ test("switches rooms and opens scene actions from the shared Scene header", asyn
         .getByRole("complementary", { name: "Scene inspector" })
         .getByText("Scene actions", { exact: true }),
     ).toHaveCount(0);
-    await expect(page.getByText("Scene settings", { exact: true })).toHaveCount(0);
+    await expect(header.getByRole("button", { name: "Scene settings", exact: true })).toHaveText(
+      "",
+    );
     await picker.press("Enter");
     await expect(current).toHaveAttribute("aria-current", "true");
     await expect(current.locator("svg")).toBeVisible();
@@ -941,14 +946,14 @@ test("saves a Logo scene type and previews only its artwork after reopening", as
   await sceneActionsMenu(page).click();
   await expect(sceneTypeField(page)).toHaveValue("logo");
   await sceneTypeField(page).press("Escape");
-  const play = sceneCommands(page).getByRole("button", { name: "Play", exact: true });
+  const play = sceneCommands(page).getByRole("button", { name: "Play scene", exact: true });
   await play.click();
   const preview = page.getByRole("region", { name: "Logo preview" });
   await expect(preview.locator("img.background")).toBeVisible();
   await expect(preview.locator("img.background")).toHaveCSS("image-rendering", "pixelated");
   await expect(page.getByRole("img", { name: "Player" })).toHaveCount(0);
   await expect(page.getByRole("group", { name: "D-pad" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Return to editor" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Close playtest" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(play).toBeFocused();
 });

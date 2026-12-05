@@ -9,9 +9,14 @@ import (
 )
 
 type ProjectDialogService struct {
-	workspace *editor.Workspace
-	dialogs   *desktopDialogs
-	guard     *leaveGuard
+	workspace        *editor.Workspace
+	dialogs          *desktopDialogs
+	guard            *leaveGuard
+	updateRecentMenu func([]RecentProject)
+}
+
+func (s *ProjectDialogService) SetRecentProjects(projects []RecentProject) {
+	s.updateRecentMenu(projects)
 }
 
 func (s *ProjectDialogService) PickFolder() (string, error) {

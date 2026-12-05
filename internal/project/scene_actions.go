@@ -10,21 +10,27 @@ import (
 
 var ErrSceneNotFound = errors.New("scene no longer exists")
 
+type ReturnRouteInput struct {
+	Trigger    Point  `json:"trigger"`
+	EntranceID string `json:"entranceId,omitempty"`
+	Arrival    Point  `json:"arrival"`
+}
 type SceneActionInput struct {
-	ResizeWriteID          string         `json:"resizeWriteId,omitempty"`
-	Size                   *RoomSize      `json:"size,omitempty"`
-	BaseRevision           string         `json:"baseRevision"`
-	Action                 string         `json:"action"`
-	Name                   string         `json:"name,omitempty"`
-	Color                  string         `json:"color,omitempty"`
-	World                  *Point         `json:"world,omitempty"`
-	Entrance               *Entrance      `json:"entrance,omitempty"`
-	Exit                   *Exit          `json:"exit,omitempty"`
-	Blockout               []BlockoutEdit `json:"blockout,omitempty"`
-	Artwork                *ArtworkEdit   `json:"artwork,omitempty"`
-	CancelPendingPlacement bool           `json:"cancelPendingPlacement,omitempty"`
-	CancelPendingRemoval   bool           `json:"cancelPendingRemoval,omitempty"`
-	CancelPendingGeometry  bool           `json:"cancelPendingGeometry,omitempty"`
+	ReturnRoute            *ReturnRouteInput `json:"returnRoute,omitempty"`
+	ResizeWriteID          string            `json:"resizeWriteId,omitempty"`
+	Size                   *RoomSize         `json:"size,omitempty"`
+	BaseRevision           string            `json:"baseRevision"`
+	Action                 string            `json:"action"`
+	Name                   string            `json:"name,omitempty"`
+	Color                  string            `json:"color,omitempty"`
+	World                  *Point            `json:"world,omitempty"`
+	Entrance               *Entrance         `json:"entrance,omitempty"`
+	Exit                   *Exit             `json:"exit,omitempty"`
+	Blockout               []BlockoutEdit    `json:"blockout,omitempty"`
+	Artwork                *ArtworkEdit      `json:"artwork,omitempty"`
+	CancelPendingPlacement bool              `json:"cancelPendingPlacement,omitempty"`
+	CancelPendingRemoval   bool              `json:"cancelPendingRemoval,omitempty"`
+	CancelPendingGeometry  bool              `json:"cancelPendingGeometry,omitempty"`
 }
 
 func ApplySceneAction(path, id string, input SceneActionInput) (SceneResult, error) {

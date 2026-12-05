@@ -1,3 +1,12 @@
+import { defaultView, matchesView, type WorldView } from "../world-settings.js";
+import { SettingsAction } from "./settings-action.js";
+import { Disclosure, SegmentedChoice } from "./ui/controls.js";
+import { WorldControls } from "./world-controls.js";
+import {
+  listenForProjectCommands,
+  syncRecentProjectMenu,
+  type ProjectFileCommand,
+} from "../project-access.js";
 import { editorWrite, inDesktop } from "../desktop.js";
 import {
   useEffect,
@@ -87,6 +96,13 @@ function canEditScene() {
   return window.matchMedia(sceneEditingWidth).matches;
 }
 
+function showSceneInView(workspace: Workspace, id: string | undefined) {
+  const view = workspace.worldView;
+  if (!id || (!view.region && !view.floor)) return;
+  const scene = workspace.snapshot.project.scenes.find((s) => s.id === id);
+  if (scene && !matchesView(scene, view)) workspace.worldView = { ...view, region: "", floor: "" };
+}
+
 function ConnectionEntry({
   name,
   position,
@@ -139,18 +155,31 @@ export function WorldWorkbench() {
     [, draw] = useState(0);
   const [revealScene, setRevealScene] = useState<{ id: string; focusEntrance?: boolean }>();
   const [destinationSetup, setDestinationSetup] = useState<{ sourceId: string; sceneId: string }>();
-  const [status, setStatus] = useState("");
+  const [notice, setNotice] = useState<{ text: string; temporary?: boolean }>();
+  useEffect(() => {
+    if (!notice?.temporary) return;
+    const timer = window.setTimeout(() => setNotice(undefined), 3000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
   const [mode, setMode] = useState<SceneMode>("blockout");
   const routeFocus = useRef<{ desk: EditorRoute["desk"]; keyboard?: boolean }>(undefined);
   const keyboardHistoryIndex = useRef<number>(undefined);
   const entry = useRef<{ route: EditorRoute; url: string; index: number }>(undefined);
-  const [switchingProject, setSwitchingProject] = useState(false);
-  const switchButton = useRef<HTMLButtonElement>(null);
+  const [switchingProject, setSwitchingProject] = useState<ProjectFileCommand | "choose">();
+  const switchReturnFocus = useRef<HTMLElement | null>(null);
   const [savingScene, setSavingScene] = useState(false);
+  const [inspectorScope, setInspectorScope] = useState<"world" | "scene">("scene");
   const [sceneMenu, setSceneMenu] = useState<SceneMenuTarget>();
   const [keyboardMove, setKeyboardMove] = useState<{ id: string; point: Point }>();
   const [dragPreview, setDragPreview] = useState<{ id: string; point: Point }>();
   const [pendingMove, setPendingMove] = useState<{ id: string; point: Point }>();
+  const view = w?.worldView ?? defaultView;
+  function setView(next: WorldView) {
+    if (w) {
+      w.worldView = next;
+      changed();
+    }
+  }
   const [moveError, setMoveError] = useState("");
   const busy = savingScene || !!pendingMove;
   const hasDraft =
@@ -184,6 +213,31 @@ export function WorldWorkbench() {
         mapArea.current?.querySelector("h2"));
     focus?.focus({ preventScroll: true });
   }, [target]);
+  const switchUnavailable = busy || !!suspended?.dialogs.length || !!keyboardMove || !!dragPreview;
+  function switchProject(
+    trigger: HTMLElement | null,
+    command: ProjectFileCommand | "choose" = "choose",
+  ) {
+    if (
+      !w ||
+      switchUnavailable ||
+      activeStroke.current ||
+      workbench.current?.querySelector("dialog[open]")
+    )
+      return;
+    switchReturnFocus.current = trigger;
+    setSwitchingProject(command);
+  }
+  const onSwitchCommand = useEffectEvent((command: ProjectFileCommand) => {
+    switchProject(
+      document.activeElement instanceof HTMLElement ? document.activeElement : null,
+      command,
+    );
+  });
+  useEffect(() => {
+    syncRecentProjectMenu();
+    return listenForProjectCommands(onSwitchCommand);
+  }, []);
   const applyInitialRoute = useEffectEvent((world: Workspace) => {
     navigate(world, readEditorRoute(location), "replace");
   });
@@ -282,6 +336,7 @@ export function WorldWorkbench() {
     traversal?: { index: number; keyboard: boolean },
   ) {
     setSceneMenu(undefined);
+    setInspectorScope("scene");
     const unavailable = route.sceneId !== undefined && !world.documents.has(route.sceneId);
     const next: EditorRoute = unavailable ? { desk: "world" } : route;
     const deskChanged = world.desk !== next.desk;
@@ -292,6 +347,7 @@ export function WorldWorkbench() {
     } else {
       world.desk = "world";
       world.selected = next.sceneId ?? world.snapshot.project.scenes[0]?.id;
+      showSceneInView(world, next.sceneId);
     }
     // Direct scene URLs leave initial focus to the browser.
     if (entry.current && (deskChanged || (next.desk === "scene" && sceneChanged))) {
@@ -303,7 +359,7 @@ export function WorldWorkbench() {
       setKeyboardMove(undefined);
       setDragPreview(undefined);
     }
-    setStatus(unavailable ? "This scene is unavailable." : "");
+    setNotice(unavailable ? { text: "This scene is unavailable." } : undefined);
     recordRoute(next, action, traversal?.index);
   }
   function changed() {
@@ -329,7 +385,7 @@ export function WorldWorkbench() {
         select(target.connectFrom);
         returnFocus.current = null;
       }
-      setStatus("Entrance saved");
+      setNotice({ text: "Entrance saved", temporary: true });
       setTarget({
         kind: "exit",
         sceneId: target.connectFrom,
@@ -349,7 +405,7 @@ export function WorldWorkbench() {
       setDestinationSetup(undefined);
     }
     setTarget(undefined);
-    if (saved) setStatus("Changes saved");
+    if (saved) setNotice({ text: "Changes saved", temporary: true });
     if (saved && w && target?.kind === "delete") {
       returnFocus.current = null;
       recordRoute({ desk: "world", sceneId: w.selected }, "replace");
@@ -361,17 +417,17 @@ export function WorldWorkbench() {
           : undefined,
       );
       returnFocus.current = undefined;
-      w.selected = target.sceneId;
       w.desk = "world";
-      recordRoute({ desk: "world", sceneId: w.selected }, "replace");
-      setRevealScene({ id: target.sceneId, focusEntrance: !!target.sourceSceneId });
+      reveal(target.sceneId, !!target.sourceSceneId);
       return;
     }
   }
   const scenes = w?.snapshot.project.scenes ?? [];
   const scene = scenes.find((s) => s.id === w?.selected);
+  const scope = scene ? inspectorScope : "world";
   function select(id?: string) {
     if (w) {
+      setInspectorScope("scene");
       w.selected = id;
       recordRoute({ desk: "world", sceneId: id }, "replace");
       changed();
@@ -423,17 +479,18 @@ export function WorldWorkbench() {
     if (previous.x === point.x && previous.y === point.y) return;
     setPendingMove({ id, point });
     setMoveError("");
-    setStatus("");
+    setNotice(undefined);
     try {
       await saveWorldEdit(w, id, { action: "position", world: point });
-      setStatus("Scene position saved");
+      setNotice({ text: "Scene position saved", temporary: true });
     } catch {
       try {
         const latest = await readProjectSnapshot();
         if (!latest) throw Error("The project is unavailable.");
         refresh(latest);
         const saved = latest.project.scenes.find((scene) => scene.id === id)?.world;
-        if (saved?.x === point.x && saved.y === point.y) setStatus("Scene position saved");
+        if (saved?.x === point.x && saved.y === point.y)
+          setNotice({ text: "Scene position saved", temporary: true });
         else setMoveError("Could not save the scene position. Showing the latest saved position.");
       } catch {
         setMoveError("Could not confirm the scene position. Reopen the project to check it.");
@@ -442,8 +499,11 @@ export function WorldWorkbench() {
       setPendingMove(undefined);
     }
   }
-  function createScene(trigger: HTMLElement, sourceSceneId?: string) {
-    edit({ kind: "create", sceneId: `scene-${crypto.randomUUID()}`, sourceSceneId }, trigger);
+  function createScene(trigger: HTMLElement, sourceSceneId?: string, world?: Point) {
+    edit(
+      { kind: "create", sceneId: `scene-${crypto.randomUUID()}`, sourceSceneId, world },
+      trigger,
+    );
   }
   function placementForScene(size: { width: number; height: number }) {
     const viewport = mapArea.current?.querySelector<HTMLElement>(".real-world-map");
@@ -466,7 +526,7 @@ export function WorldWorkbench() {
   function beginKeyboardMove(id: string) {
     if (!w || busy) return;
     setKeyboardMove({ id, point: w.positionFor(id) });
-    setRevealScene({ id });
+    reveal(id);
   }
   function previewKeyboardMove(point: Point) {
     if (!keyboardMove) return;
@@ -548,9 +608,10 @@ export function WorldWorkbench() {
     (other) =>
       other.id !== connectionSource?.id && !returnRooms.has(other.id) && !other.entrances.length,
   );
-  function reveal(id: string) {
+  function reveal(id: string, focusEntrance = false) {
+    if (w) showSceneInView(w, id);
     select(id);
-    setRevealScene({ id });
+    setRevealScene({ id, focusEntrance });
   }
   const workspaceClass = w
     ? inScene
@@ -566,18 +627,17 @@ export function WorldWorkbench() {
             cartquilt<span>WORKBENCH</span>
           </div>
           <strong className="project-name">{w.snapshot.project.name}</strong>
-          <button
-            className="project-switch"
-            type="button"
-            ref={switchButton}
-            aria-haspopup="dialog"
-            disabled={busy || !!suspended?.dialogs.length || !!keyboardMove || !!dragPreview}
-            onClick={() => {
-              if (!activeStroke.current) setSwitchingProject(true);
-            }}
-          >
-            Switch project
-          </button>
+          {!inDesktop() && (
+            <button
+              className="project-switch"
+              type="button"
+              aria-haspopup="dialog"
+              disabled={switchUnavailable}
+              onClick={(event) => switchProject(event.currentTarget)}
+            >
+              Switch project
+            </button>
+          )}
         </header>
       )}
       {loading ? (
@@ -603,20 +663,22 @@ export function WorldWorkbench() {
                   <Plus size={14} />
                   New scene
                 </button>
-                {scenes.map((s) => (
-                  <button
-                    type="button"
-                    className="world-list-item"
-                    key={s.id}
-                    {...sceneMenuTrigger(s.id, showSceneMenu)}
-                    aria-pressed={s.id === scene?.id}
-                    onClick={() => select(s.id)}
-                    onDoubleClick={() => open(s.id)}
-                  >
-                    <Grid2X2 size={14} aria-hidden="true" />
-                    <span>{s.name}</span>
-                  </button>
-                ))}
+                {scenes
+                  .filter((s) => matchesView(s, view))
+                  .map((s) => (
+                    <button
+                      type="button"
+                      className="world-list-item"
+                      key={s.id}
+                      {...sceneMenuTrigger(s.id, showSceneMenu)}
+                      aria-pressed={s.id === scene?.id}
+                      onClick={() => select(s.id)}
+                      onDoubleClick={() => open(s.id)}
+                    >
+                      <Grid2X2 size={14} aria-hidden="true" />
+                      <span>{s.name}</span>
+                    </button>
+                  ))}
                 {w.detachedBlockouts.size > 0 && (
                   <DetachedBlockouts workspace={w} discard={discardDraft} heading={draftHeading} />
                 )}
@@ -625,6 +687,9 @@ export function WorldWorkbench() {
             <section className="world-center">
               <div className="world-map-holder" ref={mapArea} hidden={w.desk !== "world"}>
                 <WorldMap
+                  busy={busy}
+                  changed={changed}
+                  view={view}
                   w={w}
                   open={open}
                   select={select}
@@ -645,8 +710,15 @@ export function WorldWorkbench() {
                   keyboardMove={keyboardMove}
                   previewKeyboardMove={previewKeyboardMove}
                   finishKeyboardMove={finishKeyboardMove}
-                  createScene={createScene}
+                  createScene={(trigger, world) => createScene(trigger, undefined, world)}
                 />
+                <div className="world-map-feedback">
+                  <div role="status" aria-atomic="true">
+                    {pendingMove ? "Saving scene position…" : notice?.text}
+                  </div>
+                  {hasDraft && <div className="world-draft-notice">Unsaved scene changes</div>}
+                  {moveError && <div role="alert">{moveError}</div>}
+                </div>
               </div>
               {scene && w.desk === "scene" && (
                 <SceneDesk
@@ -735,11 +807,56 @@ export function WorldWorkbench() {
             </section>
             {!inScene && (
               <aside className="world-inspector" aria-label="World inspector" inert={busy}>
-                {scene ? (
+                <SegmentedChoice
+                  label="Inspector scope"
+                  value={scope}
+                  options={[
+                    { value: "world", label: "World overview" },
+                    { value: "scene", label: "Scene details", disabled: !scene },
+                  ]}
+                  onChange={setInspectorScope}
+                />
+                <div hidden={scope !== "world"}>
+                  <WorldControls
+                    workspace={w}
+                    view={view}
+                    setView={setView}
+                    inspect={(id, entranceId) => {
+                      reveal(id);
+                      if (entranceId) {
+                        edit({ kind: "entrance", sceneId: id, objectId: entranceId });
+                        returnFocus.current = null;
+                      }
+                    }}
+                  >
+                    <Disclosure label="World connections">
+                      {connections.length === 0 && <p>No world connections yet.</p>}
+                      {connections.map((link) => (
+                        <button
+                          type="button"
+                          key={`${link.source.id}/${link.exit.id}`}
+                          className="world-list-item"
+                          onClick={() => {
+                            open(link.source.id);
+                            edit({ kind: "exit", sceneId: link.source.id, objectId: link.exit.id });
+                          }}
+                        >
+                          {connectionLabel(link)}
+                        </button>
+                      ))}
+                    </Disclosure>
+                  </WorldControls>
+                </div>
+                {scene && scope === "scene" && (
                   <>
-                    <div className="world-scene-header">
+                    <section className="world-scene-header" aria-labelledby="inspected-scene-name">
                       <div className="world-scene-title">
-                        <h2 ref={inspectorHeading} tabIndex={-1} title={scene.name}>
+                        <h2
+                          id="inspected-scene-name"
+                          ref={inspectorHeading}
+                          tabIndex={-1}
+                          title={scene.name}
+                        >
                           {scene.name}
                         </h2>
                         <div className="world-title-actions">
@@ -788,7 +905,13 @@ export function WorldWorkbench() {
                           </dd>
                         </div>
                       </dl>
-                    </div>
+                      <SettingsAction
+                        key={scene.id}
+                        workspace={w}
+                        scene={scene}
+                        changed={changed}
+                      />
+                    </section>
                     <section className="world-connections" aria-label="Scene connections">
                       <h3>Connections</h3>
                       <section className="world-connection-group" aria-label="Entrances">
@@ -985,26 +1108,6 @@ export function WorldWorkbench() {
                       </section>
                     </section>
                   </>
-                ) : scenes.length > 0 ? (
-                  <p className="world-inspector-empty">Select a scene to see its details.</p>
-                ) : null}
-                {connections.length > 0 && (
-                  <details className="world-link-list">
-                    <summary>World connections</summary>
-                    {connections.map((link) => (
-                      <button
-                        type="button"
-                        key={`${link.source.id}/${link.exit.id}`}
-                        className="world-list-item"
-                        onClick={() => {
-                          open(link.source.id);
-                          edit({ kind: "exit", sceneId: link.source.id, objectId: link.exit.id });
-                        }}
-                      >
-                        {connectionLabel(link)}
-                      </button>
-                    ))}
-                  </details>
                 )}
               </aside>
             )}
@@ -1019,21 +1122,18 @@ export function WorldWorkbench() {
               }}
             />
           )}
-          {!inScene && (
-            <footer>
-              <span role="status">
-                {pendingMove ? "Saving scene position…" : status || "Project open"}
-                {hasDraft && " · Unsaved scene changes"}
-              </span>
-              {moveError && <span role="alert">{moveError}</span>}
-            </footer>
-          )}
           {switchingProject && (
             <SwitchProjectDialog
+              command={switchingProject === "choose" ? undefined : switchingProject}
               workspace={w}
               close={() => {
-                setSwitchingProject(false);
-                switchButton.current?.focus({ preventScroll: true });
+                setSwitchingProject(undefined);
+                const previous = switchReturnFocus.current;
+                const focus =
+                  previous?.isConnected && previous !== document.body
+                    ? previous
+                    : (sceneHeading.current ?? mapArea.current?.querySelector("h2"));
+                focus?.focus({ preventScroll: true });
               }}
             />
           )}

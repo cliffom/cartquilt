@@ -204,7 +204,7 @@ test("a playtest snapshot reads reachable rooms once and isolates their drafts",
   assert.equal(source.blockout.elements[0].x, 1);
 });
 
-test("a top-down snapshot retains a platformer destination without following its exits", () => {
+test("a top-down snapshot retains a Logo destination without following its exits", () => {
   const exitTo = (sceneId) => ({
     id: "exit-b",
     name: "Exit B",
@@ -223,7 +223,7 @@ test("a top-down snapshot retains a platformer destination without following its
     entrances: [entrance],
     exits: [exitTo("spillway")],
   };
-  forest.blockout.profile = "platformer";
+  forest.blockout.profile = "logo";
   const spillway = { ...room(), id: "spillway", entrances: [entrance], exits: [] };
   const rooms = new Map([forest, spillway].map((scene) => [scene.id, scene]));
   const reads = [];
@@ -241,7 +241,7 @@ test("a top-down snapshot retains a platformer destination without following its
   steps(run, "right", 3);
   assert.deepEqual(run.step("right"), {
     kind: "blocked",
-    message: "Exit B leads to Forest, which needs Top-down movement for this playtest.",
+    message: "Forest is a Logo scene and has no player movement.",
   });
   assert.equal(run.scene, snapshot.scene);
 });

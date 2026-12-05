@@ -10,6 +10,29 @@ const recentProjectsKey = "cartquilt.recentProjects";
 const recentProjectLimit = 8;
 type RecentProject = { name: string; path: string };
 
+export type ProjectFileCommand = { action: "new" | "open" } | { action: "recent"; path: string };
+
+export function listenForProjectCommands(run: (command: ProjectFileCommand) => void) {
+  const listener = (event: Event) => {
+    const command = (event as CustomEvent).detail;
+    if (
+      command?.action === "new" ||
+      command?.action === "open" ||
+      (command?.action === "recent" && typeof command.path === "string")
+    )
+      run(command);
+  };
+  window.addEventListener("cartquilt:file-project", listener);
+  return () => window.removeEventListener("cartquilt:file-project", listener);
+}
+
+export function syncRecentProjectMenu() {
+  if (!inDesktop()) return;
+  void import("./desktop-bindings/cartquilt/cmd/cartquilt/desktop/projectdialogservice.js")
+    .then(({ SetRecentProjects }) => SetRecentProjects(recentProjects()))
+    .catch((err) => console.error("Could not update Open Recent", err));
+}
+
 export function recentProjects(): RecentProject[] {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(recentProjectsKey) ?? "[]");
@@ -26,6 +49,7 @@ export function recentProjects(): RecentProject[] {
 export function saveRecentProjects(projects: RecentProject[]): boolean {
   try {
     localStorage.setItem(recentProjectsKey, JSON.stringify(projects.slice(0, recentProjectLimit)));
+    syncRecentProjectMenu();
     return true;
   } catch {
     return false;

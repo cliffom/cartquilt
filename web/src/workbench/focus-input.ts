@@ -9,13 +9,15 @@ window.addEventListener(
   "keydown",
   (event) => {
     if (["Alt", "Control", "Meta", "Shift"].includes(event.key)) return;
-    // Typing into a clicked field keeps the current focus treatment.
+    const target = event.target;
+    const navigation = ["Tab", "Enter", "Escape"].includes(event.key);
+    // Text entry and gameplay keep the existing focus presentation until the user navigates.
     if (
-      !["Tab", "Enter", "Escape"].includes(event.key) &&
+      !navigation &&
       !event.ctrlKey &&
       !event.metaKey &&
-      event.target instanceof HTMLElement &&
-      event.target.matches(":read-write")
+      target instanceof HTMLElement &&
+      (target.matches(":read-write") || target.closest("[data-gameplay-keys]"))
     )
       return;
     setKeyboardFocus(true);

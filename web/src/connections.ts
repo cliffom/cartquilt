@@ -5,7 +5,7 @@ import type { Scene } from "./model.js";
 export function sceneConnections(project: { scenes: readonly Scene[] }) {
   const scenes = new Map(project.scenes.map((scene) => [scene.id, scene]));
   return project.scenes.flatMap((source) =>
-    source.exits.flatMap((exit) => {
+    (source.exits ?? []).flatMap((exit) => {
       const target = scenes.get(exit.destination.sceneId);
       const entrance = target?.entrances.find((entry) => entry.id === exit.destination.entranceId);
       return target && entrance ? [{ source, exit, target, entrance }] : [];

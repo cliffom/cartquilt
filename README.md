@@ -30,7 +30,7 @@ The release build compiles the frontend and embeds it in the executable at the r
 
 Open [Cartquilt on your computer](http://127.0.0.1:4173). Choose **Open Project…**, then enter the path to the included `examples/threadvale` folder or its `project.json`. On macOS, **Browse** opens the system folder picker. Choose **New Project…** on the start screen to start an empty world. **Browse** in that form picks the parent folder and suggests a path based on the project name. New projects store their manifest in `cartquilt.json`. You can use an existing folder containing artwork, notes, or another tool’s `project.json`. Existing Cartquilt projects continue to open and save in their original `project.json`.
 
-**Switch project** opens a dialog over the current workspace. Choose a recent project to open it directly, or choose **Open Project…** and confirm the folder or manifest. **Cancel** or **Escape** returns to the current workspace. **Create and switch** commits the new folder before opening it. Once creation succeeds, **Stay in current project** can cancel the switch while the new project loads. Resolve any unsaved changes before switching. **Recent projects** remembers saved projects in the same browser, including after a service restart. Bookmarks such as `/projects/threadvale/` open the project during the server session that registered it. After a restart, select the project from Recents or enter its path again. Keep referenced PNGs beside the project manifest and give the plugin the same path to work on the saved project.
+On macOS, choose **File → New Project…** (⌘N) or **Open Project…** (⌘O) to open the corresponding native sheet. **File → Open Recent** lists previously opened projects. In the browser, **Switch project** opens a dialog over the current workspace. Choose a recent project to open it directly, or choose **Open Project…** and confirm the folder or manifest. **Cancel** or **Escape** returns to the current workspace. **Create and switch** commits the new folder before opening it. Once creation succeeds, **Stay in current project** can cancel the switch while the new project loads. Resolve any unsaved changes before switching. **Recent projects** remembers saved projects in the same browser, including after a service restart. Bookmarks such as `/projects/threadvale/` open the project during the server session that registered it. After a restart, select the project from Recents or enter its path again. Keep referenced PNGs beside the project manifest and give the plugin the same path to work on the saved project.
 
 You can start the service with a specific saved file.
 
@@ -53,10 +53,14 @@ To try the [Threadvale sample](examples/threadvale), download and extract the re
 
 1. Choose **New scene**, enter a name and its dimensions in tiles, then save.
 2. Drag a scene card or choose **Move on map** from its context menu to set its world coordinates, then save. Drag the map background or middle-drag over a card to pan. Use the zoom buttons to adjust the view.
-3. Select the destination scene and choose **Add entrance** in the Inspector. Select the source scene and choose **Add exit** to set its trigger rectangle and destination entrance. Choose a named connection in the Inspector to edit its source trigger.
+3. Select the destination scene and choose **Add entrance** in the Inspector. Select the source scene and choose **Add exit** to set its trigger rectangle and destination entrance. In top-down and platformer Play, crossing into that trigger takes you to the linked entrance. Arrival facing and velocity overrides are optional. Choose a named connection in the Inspector to edit its source trigger.
 4. Double-click a card or choose **Open scene**. **World map** returns to the same camera and selected scene.
 
 To remove a connection, open its entrance or exit in the Inspector and choose **Remove**. Use **Delete scene** to remove the selected scene. Relink or remove incoming exits before removing an entrance or scene they reference.
+
+**World settings** lets you choose the starting room and entrance for **Play World**, tune shared movement and cameras, and define presets for new rooms. Use **Scene gameplay settings** to assign a room its own profile, camera bounds, region or floor. Walk speed is shown in pixels and tiles per second. For a platformer jump, edit the height and time to apex or switch to **Advanced jump physics** for gravity and launch speed.
+
+Open **Traversal checks** to find unreachable rooms and blocked entrances. Select a finding to inspect its room or entrance. **World view** filters the map and controls thumbnail size and connection labels for the current workspace.
 
 ## Block out and dress a room
 
@@ -81,13 +85,13 @@ For agent-assisted authoring, use the bundled [Cartquilt blockout skill](docs/co
 
 Choose **Play** from the Scene header to start at the authored player spawn with your current blockout and artwork drafts. If the scene has named entrances, open **Play from entrance** (the arrow beside Play) and choose a name to launch there. If an edit blocks that entrance, return to the editor to adjust or undo it. Opening **Play** starts a fresh session at the authored spawn.
 
-Open the included `examples/forest-path` project to try the platformer. Move with the D-pad, Left and Right, or the A and D keys. Jump with the on-screen **A** button or Space. **Start** and the header playback button pause or resume. **Restart** returns to the starting point you chose for this session, and **Return to editor** restores the Scene desk.
+Open the included `examples/forest-path` project to try the platformer. Move with the D-pad, Left and Right, or the A and D keys. Jump with the on-screen **A** button or Space. **Start** and the header playback button pause or resume. **Restart** returns to the starting point you chose for this session, and the **Close playtest** (×) button returns to the desk where you started.
 
 With a controller that the browser recognizes as a standard gamepad, use the D-pad or left stick to move in either playtest mode. The bottom face button maps to **A** by default. A gamepad identified as an 8BitDo SN30 Pro uses its printed A and B labels. The matching on-screen controls respond as you play.
 
-Choose the **Record** dot to start a timed run at the same starting point and the **Stop recording** square to keep it. The circular **Replay** arrow starts at the recorded spawn or entrance, repeats those inputs, and stops at the recorded duration. Hover or focus an icon to see its label. The timer measures simulation time, and connected top-down routes also show the time at arrival. To compare an artwork change, return to the editor, paint, then open Play again and choose **Replay**. If the live spawn is missing or blocked, the dialog still offers **Replay** for a run recorded from an entrance. The last recording stays available while you work in the same Scene desk.
+Choose the **Record** dot to start a timed run at the same starting point and the **Stop recording** square to keep it. The circular **Replay** arrow starts at the recorded spawn or entrance, repeats those inputs, and stops at the recorded duration. Hover or focus an icon to see its label. The timer measures simulation time, and connected routes also show the time at arrival. To compare an artwork change, return to the editor, paint, then open Play again and choose **Replay**. If the live spawn is missing or blocked, the dialog still offers **Replay** for a run recorded from an entrance. The last recording stays available while you work in the same Scene desk.
 
-Live play shows **Ready · 0.00 s** until you first move or use a bound gameplay action. The clock keeps running after you release the controls, freezes on pause, and resets on restart. At the end of a replay, choose **Replay again** or **Play live**. Use the circled **?** between **Select** and **Start** to see the current scene’s keyboard shortcuts and suspend play. Escape closes the shortcuts and returns focus to **?**. A second Escape returns to the editor.
+Live play shows **Ready · 0.00 s** until you first move or use a bound gameplay action. The clock keeps running after you release the controls, freezes on pause, and resets on restart. The FPS counter beside it shows the average animation frame rate over the last half-second in World and Scene Play. It shows a dash while play is suspended. At the end of a replay, choose **Replay again** or **Play live**. Use the circled **?** between **Select** and **Start** to see the current scene’s keyboard shortcuts and suspend play. Escape closes the shortcuts and returns focus to **?**. A second Escape returns to the editor.
 
 ### Import artwork
 
@@ -140,7 +144,7 @@ Run `npm run lint` for Go vet, Biome’s recommended lint rules, and strict Type
 
 Run `npm test` to build the TypeScript client and check the Go service, the project data exchanged with the browser, and scene undo/redo. The [engineering guide](AGENTS.md) describes how the service, scene documents, and workspace share responsibility.
 
-See the [product vision](VISION.md), [architecture](ARCHITECTURE.md), [UX specification](docs/design/UX.md), [roadmap](docs/ROADMAP.md), [plugin delivery plan](docs/codex-plugin.md), and [decision log](docs/decisions/README.md).
+See the [product vision](VISION.md), [architecture](ARCHITECTURE.md), [UX specification](docs/design/UX.md), [design guidelines](DESIGN-GUIDELINES.md), [roadmap](docs/ROADMAP.md), [plugin delivery plan](docs/codex-plugin.md), and [decision log](docs/decisions/README.md).
 
 ### Fixture preview
 

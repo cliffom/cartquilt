@@ -1,6 +1,7 @@
+import { ActionButton } from "./ui/controls.js";
 import { sceneExportFormats, type SceneExportFormat } from "../scene-export.js";
 import { Check, ChevronDown, Download, Ellipsis, Pencil } from "lucide-react";
-import { useEffect, useRef, useState, type Ref } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type Ref } from "react";
 import type { SceneType } from "../blockout-model.js";
 import type { Scene } from "../model.js";
 
@@ -40,6 +41,13 @@ export function SceneHeaderNavigation({
   const group = useRef<HTMLDivElement>(null);
   const pickerButton = useRef<HTMLButtonElement>(null);
   const actionsButton = useRef<HTMLButtonElement>(null);
+  const [restoreAfterSave, setRestoreAfterSave] = useState(false);
+  useLayoutEffect(() => {
+    if (restoreAfterSave && !disabled && !panel) {
+      actionsButton.current?.focus();
+      setRestoreAfterSave(false);
+    }
+  }, [restoreAfterSave, disabled, panel]);
   useEffect(() => {
     if (!panel) return;
     function dismiss(event: PointerEvent) {
@@ -147,18 +155,19 @@ export function SceneHeaderNavigation({
               disabled={disabled}
             />
             <small>Save scene type only. Other drafts stay in their tabs.</small>
-            <button
-              type="button"
+            <ActionButton
+              variant="primary"
               disabled={disabled || !settingsDirty}
               onClick={async () => {
                 await saveSettings();
                 setPanel(undefined);
-                requestAnimationFrame(() => actionsButton.current?.focus());
+                setRestoreAfterSave(true);
               }}
             >
               Save scene settings
-            </button>
+            </ActionButton>
           </div>
+
           <button
             type="button"
             disabled={disabled}
