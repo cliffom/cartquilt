@@ -71,6 +71,10 @@ for tag in "$preview" "$final"; do
   expect_failure publish
   test "$(cat "$work/mock/state")" = true
   rm "$work/corrupt"
+  touch "$work/mock/stale.zip"
+  expect_failure publish
+  test "$(cat "$work/mock/state")" = true
+  rm "$work/mock/stale.zip"
   publish
   test "$(cat "$work/mock/state")" = false
   publish

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { spawn, execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFile, mkdtemp } from "node:fs/promises";
+import { readFile, mkdtemp, mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { setTimeout as delay } from "node:timers/promises";
@@ -135,6 +135,41 @@ try {
     await SetRecentProjects([]);
   });
   console.log("Verified generated project binding");
+  const native = (option, value) =>
+    execFileSync(
+      "powershell.exe",
+      [
+        "-NoProfile",
+        "-File",
+        resolve("tests/windows-window.ps1"),
+        "-ProcessId",
+        String(desktop.pid),
+        option,
+        value,
+      ],
+      { stdio: "inherit" },
+    );
+  const action = (value) => native("-Action", value);
+  const button = (name) => native("-Button", name);
+
+  const create = page.getByRole("button", { name: "New Project…" });
+  await create.press("Enter");
+  button("Cancel");
+  await page.waitForFunction(
+    () =>
+      document.activeElement?.textContent.includes("New Project") &&
+      !document.activeElement.disabled,
+  );
+  const empty = join(cwd, "Moon Orchard – 雪");
+  await mkdir(empty);
+  await create.press("Enter");
+  native("-SelectFolder", empty);
+  await page.getByRole("button", { name: "World settings", exact: true }).waitFor();
+  assert.equal(
+    JSON.parse(await readFile(join(empty, "cartquilt.json"), "utf8")).name,
+    "Moon Orchard – 雪",
+  );
+  console.log("Created and opened a project from the native folder picker");
   const open = await page.evaluate(async (path) => {
     const body = JSON.stringify({ path });
     const headers = { "Content-Type": "application/json" };
@@ -176,23 +211,6 @@ try {
     originHeader: headers.origin ?? "(omitted)",
     desktopHeader: headers["x-cartquilt-desktop"],
   });
-  const native = (option, value) =>
-    execFileSync(
-      "powershell.exe",
-      [
-        "-NoProfile",
-        "-File",
-        resolve("tests/windows-window.ps1"),
-        "-ProcessId",
-        String(desktop.pid),
-        option,
-        value,
-      ],
-      { stdio: "inherit" },
-    );
-  const action = (value) => native("-Action", value);
-  const button = (name) => native("-Button", name);
-
   const worldSettings = page.getByRole("button", { name: "World settings", exact: true });
   await worldSettings.press("Enter");
   const width = page.getByLabel("Default scene width (tiles)");
@@ -217,6 +235,10 @@ try {
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
   await stroke(page, 2, 4, 5, 4);
   await page.mouse.up();
+  action("Undo");
+  await page.waitForFunction(() => document.querySelector('[data-history="undo"]')?.disabled);
+  action("Redo");
+  await page.waitForFunction(() => !document.querySelector('[data-history="undo"]')?.disabled);
   await page.evaluate(() => {
     const fetchNow = window.fetch;
     window.fetch = async (url, options) => {

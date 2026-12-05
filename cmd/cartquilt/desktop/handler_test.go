@@ -72,7 +72,7 @@ func TestDesktopFileWorkflow(t *testing.T) {
 	})
 	workspace := editor.NewWithFrontend(nil, files, frontend)
 	guard := &leaveGuard{}
-	service := ProjectDialogService{workspace: workspace, dialogs: dialogs, guard: guard}
+	service := ProjectDialogService{createProject: project.CreateNewFolder, workspace: workspace, dialogs: dialogs, guard: guard}
 	h := desktopHandler(workspace, dialogs, guard)
 	request := func(method, path, body string, status int) *httptest.ResponseRecorder {
 		t.Helper()
@@ -204,7 +204,7 @@ func TestCancelledCreationAndBusyPanels(t *testing.T) {
 	dir := t.TempDir()
 	ctx, cancel := context.WithCancel(t.Context())
 	dialogs := &desktopDialogs{newProject: func(string, string) (string, error) { cancel(); return filepath.Join(dir, "River"), nil }}
-	service := ProjectDialogService{dialogs: dialogs, guard: &leaveGuard{}}
+	service := ProjectDialogService{createProject: project.CreateNewFolder, dialogs: dialogs, guard: &leaveGuard{}}
 	if got, err := service.NewProject(ctx); got != nil || !errors.Is(err, context.Canceled) {
 		t.Fatalf("aborted during selection: %v %v", got, err)
 	}
@@ -259,7 +259,7 @@ func TestNewProjectRetriesWithSameNameAndLocation(t *testing.T) {
 			return "", nil
 		}
 	}}
-	service := ProjectDialogService{workspace: editor.New(nil, fstest.MapFS{}), dialogs: dialogs, guard: &leaveGuard{}}
+	service := ProjectDialogService{createProject: project.CreateNewFolder, workspace: editor.New(nil, fstest.MapFS{}), dialogs: dialogs, guard: &leaveGuard{}}
 	got, err := service.NewProject(t.Context())
 	if err != nil {
 		t.Fatal(err)

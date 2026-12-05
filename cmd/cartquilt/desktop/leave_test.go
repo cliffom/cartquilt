@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"cartquilt/internal/editor"
+	"cartquilt/internal/project"
 )
 
 // Run check synchronously so assertions cover the entire requested operation.
@@ -85,7 +86,7 @@ func TestProjectCreationBlocksWindowActions(t *testing.T) {
 			g := &leaveGuard{}
 			dialogs := &desktopDialogs{newProject: func(string, string) (string, error) { block(); return "", nil }}
 			h := desktopHandler(inner, dialogs, g)
-			service := ProjectDialogService{dialogs: dialogs, guard: g}
+			service := ProjectDialogService{createProject: project.CreateNewFolder, dialogs: dialogs, guard: g}
 			send := func() error {
 				if operation == "native" {
 					_, err := service.NewProject(t.Context())
@@ -162,7 +163,7 @@ func TestProjectCreationDuringPendingReload(t *testing.T) {
 			}}
 			workspace := editor.New(nil, fstest.MapFS{})
 			handler := desktopHandler(workspace, dialogs, guard)
-			service := ProjectDialogService{workspace: workspace, dialogs: dialogs, guard: guard}
+			service := ProjectDialogService{createProject: project.CreateNewFolder, workspace: workspace, dialogs: dialogs, guard: guard}
 			post := func(path, body string, want int) {
 				t.Helper()
 				r := httptest.NewRequest("POST", desktopOrigin+path, strings.NewReader(body))

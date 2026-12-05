@@ -27,7 +27,7 @@ func runDesktop(windows application.WindowsOptions) {
 	}
 	dialogs := &desktopDialogs{
 		folder: func() (string, error) {
-			return app.Dialog.OpenFile().CanChooseFiles(false).CanChooseDirectories(true).AttachToWindow(window).PromptForSingleSelection()
+			return nativeSelection(app.Dialog.OpenFile().CanChooseFiles(false).CanChooseDirectories(true).AttachToWindow(window).PromptForSingleSelection())
 		},
 		openProject: func() (string, error) {
 			return chooseOpenProject(app, window)
@@ -42,11 +42,11 @@ func runDesktop(windows application.WindowsOptions) {
 			} else {
 				panel.AddFilter("ZIP archive", "*.zip")
 			}
-			return panel.PromptForSingleSelection()
+			return nativeSelection(panel.PromptForSingleSelection())
 		},
 	}
 	workspace := editor.NewWithFrontend(nil, files, application.AssetFileServerFS(files))
-	projects := &ProjectDialogService{workspace: workspace, dialogs: dialogs, guard: guard}
+	projects := &ProjectDialogService{createProject: createSelectedProject, workspace: workspace, dialogs: dialogs, guard: guard}
 	app = application.New(application.Options{
 		Windows: windows, Name: "Cartquilt", ShouldQuit: func() bool { return guard.request(quitApp) },
 		Assets: application.AssetOptions{Handler: desktopHandler(workspace, dialogs, guard)},

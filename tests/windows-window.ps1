@@ -1,7 +1,8 @@
 param(
     [Parameter(Mandatory)][int]$ProcessId,
-    [Parameter(Mandatory, ParameterSetName='Action')][ValidateSet('Close','F5')][string]$Action,
+    [Parameter(Mandatory, ParameterSetName='Action')][ValidateSet('Close','F5','Undo','Redo')][string]$Action,
     [Parameter(Mandatory, ParameterSetName='Prompt')][string]$Button,
+    [Parameter(Mandatory, ParameterSetName='Folder')][string]$SelectFolder,
     [Parameter(Mandatory, ParameterSetName='Launch')][switch]$CloseLauncher
 )
 $ErrorActionPreference = 'Stop'
@@ -9,6 +10,11 @@ Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
 public static class WindowMessages {
+    [DllImport("user32.dll")] public static extern IntPtr GetMenu(IntPtr hwnd);
+    [DllImport("user32.dll")] public static extern int GetMenuItemCount(IntPtr menu);
+    [DllImport("user32.dll")] public static extern IntPtr GetSubMenu(IntPtr menu, int position);
+    [DllImport("user32.dll")] public static extern uint GetMenuItemID(IntPtr menu, int position);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetMenuString(IntPtr menu, uint pos, System.Text.StringBuilder text, int max, uint flags);
     [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
     [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr hwnd);
     [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hwnd, uint msg, IntPtr key, IntPtr flags);
@@ -19,6 +25,21 @@ if ($Action) {
     if ($Action -eq 'Close') {
         # Alt+F4 and the system menu both deliver WM_CLOSE to this window.
         if (!$process.CloseMainWindow()) { throw 'CloseMainWindow failed' }
+    } elseif ($Action -eq 'Undo' -or $Action -eq 'Redo') {
+        $menu = [WindowMessages]::GetMenu($process.MainWindowHandle)
+        for ($i=0; $i -lt [WindowMessages]::GetMenuItemCount($menu); $i++) {
+            $sub = [WindowMessages]::GetSubMenu($menu, $i)
+            for ($j=0; $j -lt [WindowMessages]::GetMenuItemCount($sub); $j++) {
+                $label = [Text.StringBuilder]::new(128)
+                [void][WindowMessages]::GetMenuString($sub, $j, $label, 128, 0x400)
+                if (($label.ToString().Replace('&','') -split "`t")[0] -eq $Action) {
+                    $id = [WindowMessages]::GetMenuItemID($sub, $j)
+                    if (![WindowMessages]::PostMessage($process.MainWindowHandle, 0x111, [IntPtr][int]$id, [IntPtr]0)) { throw "Failed to select $Action" }
+                    return
+                }
+            }
+        }
+        throw "No native menu command named $Action"
     } else {
         if (![WindowMessages]::PostMessage($process.MainWindowHandle, 0x100, [IntPtr]0x74, [IntPtr]1)) { throw 'F5 keydown failed' }
         [void][WindowMessages]::PostMessage($process.MainWindowHandle, 0x101, [IntPtr]0x74, [IntPtr]0)
@@ -46,6 +67,25 @@ if ($CloseLauncher) {
         Start-Sleep -Milliseconds 200
     }
     throw 'Packaged application did not render the project launcher.'
+}
+if ($SelectFolder) {
+    $title = 'Create or select an empty folder for your new project'
+    $editor = [System.Windows.Automation.PropertyCondition]::new($automation::ControlTypeProperty, [System.Windows.Automation.ControlType]::Edit)
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    while ($timer.Elapsed.TotalSeconds -lt 12) {
+        foreach ($window in $automation::RootElement.FindAll($scope::Children, $processCondition)) {
+            if ($window.Current.Name -ne $title) { continue }
+            foreach ($field in $window.FindAll($scope::Descendants, $editor)) {
+                if ($field.Current.Name -notmatch '^Folder:?' ) { continue }
+                $field.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($SelectFolder)
+                $ok = [System.Windows.Automation.PropertyCondition]::new($automation::AutomationIdProperty, '1')
+                $window.FindFirst($scope::Descendants, $ok).GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                return
+            }
+        }
+        Start-Sleep -Milliseconds 100
+    }
+    throw 'New Project did not show a folder selection dialog.'
 }
 $nameCondition = [System.Windows.Automation.PropertyCondition]::new($automation::NameProperty, $Button)
 $timer = [Diagnostics.Stopwatch]::StartNew()

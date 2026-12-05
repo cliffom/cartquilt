@@ -9,6 +9,7 @@ import (
 )
 
 type ProjectDialogService struct {
+	createProject    func(string) (project.Saved, error)
 	workspace        *editor.Workspace
 	dialogs          *desktopDialogs
 	guard            *leaveGuard
@@ -62,7 +63,7 @@ func (s *ProjectDialogService) NewProject(ctx context.Context) (*ProjectDestinat
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		saved, err := project.CreateNewFolder(path)
+		saved, err := s.createProject(path)
 		if errors.Is(err, project.ErrExists) {
 			previousPath, message = path, err.Error()
 			continue

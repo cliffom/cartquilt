@@ -1,6 +1,10 @@
 package main
 
-import "github.com/wailsapp/wails/v3/pkg/application"
+import (
+	"cartquilt/internal/project"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+)
 
 const desktopHost = "localhost"
 const desktopOrigin = "wails://" + desktopHost
@@ -17,3 +21,6 @@ func configureMenu(app *application.App, window *application.WebviewWindow, menu
 
 func refreshMenu(_ *application.WebviewWindow, menu *application.Menu) { menu.Update() }
 func runtimeAvailable(_ *application.App) bool                         { return true }
+
+func nativeSelection(path string, err error) (string, error)   { return path, err }
+func createSelectedProject(path string) (project.Saved, error) { return project.CreateNewFolder(path) }

@@ -1,7 +1,11 @@
 package main
 
 import (
+	"fmt"
 	"path/filepath"
+	"time"
+
+	"cartquilt/internal/project"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -12,6 +16,20 @@ const desktopHost = "wails.localhost"
 const desktopOrigin = "http://" + desktopHost
 
 func configureMenu(app *application.App, window *application.WebviewWindow, menu *application.Menu, guard *leaveGuard) {
+	// Physical shortcuts go to the focused editor. Menu clicks use the same
+	// bubbling shortcut, falling back to the focused text field's native history.
+	bindHistory := func(role application.Role, key, command string) {
+		item := menu.FindByRole(role)
+		item.RemoveAccelerator()
+		item.OnClick(func(*application.Context) {
+			window.ExecJS(fmt.Sprintf(`if (location.origin === "%s" && document.activeElement) {
+ const shortcut = new KeyboardEvent("keydown", {key:%q,ctrlKey:true,bubbles:true,cancelable:true});
+ if (document.activeElement.dispatchEvent(shortcut)) document.execCommand(%q);
+}`, desktopOrigin, key, command))
+		})
+	}
+	bindHistory(application.Undo, "z", "undo")
+	bindHistory(application.Redo, "y", "redo")
 	window.SetMenu(menu)
 	window.RegisterKeyBinding("F5", func(application.Window) { guard.request(reloadWindow) })
 	window.RegisterKeyBinding("Ctrl+F5", func(application.Window) { guard.request(forceReloadWindow) })
@@ -32,21 +50,32 @@ func chooseOpenProject(app *application.App, window *application.WebviewWindow) 
 	if choice == "folder" {
 		panel.CanChooseFiles(false).CanChooseDirectories(true)
 	} else {
-		panel.AddFilter("Project manifest", "*.json")
+		panel.AddFilter("Project manifest", "*.json").AddFilter("All files", "*.*")
 	}
-	return panel.PromptForSingleSelection()
+	return nativeSelection(panel.PromptForSingleSelection())
 }
 
 func chooseNewProject(window *application.WebviewWindow, previousPath, message string) (string, error) {
-	panel := application.Get().Dialog.SaveFile().AttachToWindow(window).SetFilename("New Project").SetButtonText("Create")
-	if message == "" {
-		message = "Choose a name for the new project folder"
-	}
-	panel.SetMessage(message)
+	title := "Create or select an empty folder for your new project"
+	panel := application.Get().Dialog.OpenFile().CanChooseFiles(false).CanChooseDirectories(true).AttachToWindow(window)
 	if previousPath != "" {
-		panel.SetDirectory(filepath.Dir(previousPath)).SetFilename(filepath.Base(previousPath))
+		title = message
+		panel.SetDirectory(filepath.Dir(previousPath))
 	}
-	return panel.PromptForSingleSelection()
+	return nativeSelection(panel.SetTitle(title).PromptForSingleSelection())
+}
+
+func createSelectedProject(path string) (project.Saved, error) {
+	return project.CreateInEmptyFolder(path)
+}
+
+// Wails v3.1 exposes the Windows common file dialog cancellation error
+// from an internal package, without an exported sentinel.
+func nativeSelection(path string, err error) (string, error) {
+	if err != nil && err.Error() == "cancelled by user" {
+		return "", nil
+	}
+	return path, err
 }
 
 func confirmDiscard(window *application.WebviewWindow, action leaveAction) bool {
@@ -73,8 +102,12 @@ func reloadWebView(window *application.WebviewWindow, _ bool, settled func()) {
 	})
 	// The native prompt already resolved beforeunload. Consume the browser's
 	// duplicate prompt for this navigation only.
-	window.ExecJS(`window.addEventListener("beforeunload", event => event.stopImmediatePropagation(), {capture:true, once:true}); location.reload();`)
-	<-done
+	deadline := time.Now().Add(5 * time.Second)
+	window.ExecJS(fmt.Sprintf(`if (Date.now() < %d) {window.addEventListener("beforeunload", event => event.stopImmediatePropagation(), {capture:true, once:true}); location.reload();}`, deadline.UnixMilli()))
+	select {
+	case <-done:
+	case <-time.After(time.Until(deadline) + 5*time.Second):
+	}
 	unsubscribe()
 	settled()
 }

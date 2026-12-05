@@ -38,6 +38,9 @@ fi
 download=$(mktemp -d)
 trap 'rm -rf "$download"' EXIT
 gh release download "$GITHUB_REF_NAME" --dir "$download"
+shopt -s nullglob dotglob
+downloaded=("$download"/*)
+[[ ${#downloaded[@]} == ${#files[@]} ]] || { echo "Unexpected release asset count" >&2; exit 1; }
 for file in "${files[@]}"; do cmp "$file" "$download/${file##*/}"; done
 if [[ $draft == true ]]; then
   args=(--draft=false)
