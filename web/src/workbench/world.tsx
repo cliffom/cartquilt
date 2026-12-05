@@ -491,8 +491,11 @@ export function WorldWorkbench() {
       setPendingMove(undefined);
     }
   }
-  function createScene(trigger: HTMLElement, sourceSceneId?: string) {
-    edit({ kind: "create", sceneId: `scene-${crypto.randomUUID()}`, sourceSceneId }, trigger);
+  function createScene(trigger: HTMLElement, sourceSceneId?: string, world?: Point) {
+    edit(
+      { kind: "create", sceneId: `scene-${crypto.randomUUID()}`, sourceSceneId, world },
+      trigger,
+    );
   }
   function placementForScene(size: { width: number; height: number }) {
     const viewport = mapArea.current?.querySelector<HTMLElement>(".real-world-map");
@@ -700,7 +703,7 @@ export function WorldWorkbench() {
                   keyboardMove={keyboardMove}
                   previewKeyboardMove={previewKeyboardMove}
                   finishKeyboardMove={finishKeyboardMove}
-                  createScene={createScene}
+                  createScene={(trigger, world) => createScene(trigger, undefined, world)}
                 />
                 <div className="world-map-feedback">
                   <div role="status" aria-atomic="true">

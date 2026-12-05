@@ -33,6 +33,7 @@ export type EditTarget = {
   objectId?: string;
   connectFrom?: string;
   sourceSceneId?: string;
+  world?: Point;
   destination?: Exit["destination"];
 };
 function savedFields(w: Workspace, target: EditTarget): Partial<Exit> | undefined {
@@ -193,7 +194,7 @@ export function EditDialog({
           world:
             previous?.width === size.width && previous.height === size.height
               ? previous.world
-              : placementForScene(size),
+              : (target.world ?? placementForScene(size)),
         };
         lastCreate.current = edit;
         break;

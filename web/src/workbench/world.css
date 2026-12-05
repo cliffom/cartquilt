@@ -398,6 +398,7 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   border-radius: 5px;
   box-shadow: 0 4px 16px #0007;
 }
+:where(html:not([data-pointer-input])) .real-world-map:focus-visible { outline: 2px solid var(--editor-leaf); outline-offset: -2px; }
 .world-context-menu { position: fixed; inset: auto; margin: 0; color: var(--editor-text); }
 .world-title-menu-items button {
   display: flex;

@@ -8,7 +8,7 @@ import {
   type CSSProperties,
   type PointerEvent,
 } from "react";
-import { Plus } from "lucide-react";
+import { Maximize, Plus } from "lucide-react";
 import { artworkImage } from "../artwork-model.js";
 import { drawTileLayers } from "../artwork.js";
 import { drawBlockout } from "../blockout.js";
@@ -17,6 +17,13 @@ import type { Point, Scene, Workspace } from "../model.js";
 import { pixelsPerTile } from "../project-constants.js";
 
 import { sceneMenuTrigger, type ShowSceneMenu } from "./world-scene-menu.js";
+import {
+  ContextMenu,
+  ContextMenuItem,
+  isContextMenuKey,
+  isMacControlClick,
+  type ContextMenuTarget,
+} from "./ui/context-menu.js";
 import { WorldMapToolbar } from "./world-controls.js";
 import { ViewportZoom } from "./viewport-zoom.js";
 import { cardHeight, cardWidth } from "./world-placement.js";
@@ -158,9 +165,23 @@ export function WorldMap({
   keyboardMove?: { id: string; point: Point };
   previewKeyboardMove: (point: Point) => void;
   finishKeyboardMove: (apply: boolean, reveal?: boolean) => void;
-  createScene: (trigger: HTMLElement) => void;
+  createScene: (trigger: HTMLElement, world?: Point) => void;
 }) {
   const map = useRef<HTMLFieldSetElement>(null);
+  const [backgroundMenu, setBackgroundMenu] = useState<ContextMenuTarget & { world: Point }>();
+  function openBackgroundMenu(trigger: HTMLElement, point: Point) {
+    if (busy || drag.current || keyboardMove) return;
+    const bounds = trigger.getBoundingClientRect();
+    const { x, y, zoom } = w.camera;
+    setBackgroundMenu({
+      trigger,
+      point,
+      world: {
+        x: Math.round((point.x - bounds.left - x) / zoom),
+        y: Math.round((point.y - bounds.top - y) / zoom),
+      },
+    });
+  }
   const drag = useRef<Drag | undefined>(undefined);
   const [panning, setPanning] = useState(false);
   const [, redraw] = useState(0);
@@ -255,7 +276,24 @@ export function WorldMap({
         className="real-world-map"
         data-panning={panning || undefined}
         aria-label="World map canvas"
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: The map itself accepts arrow keys for panning and Shift+F10 for background actions.
+        tabIndex={0}
+        aria-haspopup="menu"
+        onContextMenu={(e) => {
+          if (e.defaultPrevented || (e.target as Element).closest("button")) return;
+          e.preventDefault();
+          openBackgroundMenu(e.currentTarget, { x: e.clientX, y: e.clientY });
+        }}
         onKeyDown={(e) => {
+          if (e.target === e.currentTarget && isContextMenuKey(e)) {
+            e.preventDefault();
+            const rect = e.currentTarget.getBoundingClientRect();
+            openBackgroundMenu(e.currentTarget, {
+              x: rect.left + rect.width / 2,
+              y: rect.top + rect.height / 2,
+            });
+            return;
+          }
           const focused = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-scene]");
           const steps: Record<string, Point> = {
             ArrowUp: { x: 0, y: -1 },
@@ -295,7 +333,13 @@ export function WorldMap({
           }
         }}
         onPointerDown={(e) => {
-          if (!scenes.length || (e.button !== 0 && e.button !== 1) || drag.current) return;
+          if (
+            isMacControlClick(e) ||
+            !scenes.length ||
+            (e.button !== 0 && e.button !== 1) ||
+            drag.current
+          )
+            return;
           if (e.button === 1) e.preventDefault();
           if (keyboardMove) finishKeyboardMove(false, false);
           const card =
@@ -449,6 +493,34 @@ export function WorldMap({
           </button>
         )}
       </fieldset>
+      {backgroundMenu && w.desk === "world" && (
+        <ContextMenu
+          target={backgroundMenu}
+          label="World map actions"
+          close={() => setBackgroundMenu(undefined)}
+        >
+          <ContextMenuItem
+            choose={() => {
+              setBackgroundMenu(undefined);
+              createScene(backgroundMenu.trigger, backgroundMenu.world);
+            }}
+          >
+            <Plus size={14} aria-hidden="true" />
+            New scene here…
+          </ContextMenuItem>
+          <ContextMenuItem
+            disabled={!scenes.length}
+            choose={() => {
+              backgroundMenu.trigger.focus({ preventScroll: true });
+              setBackgroundMenu(undefined);
+              fit();
+            }}
+          >
+            <Maximize size={14} aria-hidden="true" />
+            Fit all scenes in view
+          </ContextMenuItem>
+        </ContextMenu>
+      )}
     </div>
   );
 }

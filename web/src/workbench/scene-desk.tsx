@@ -1514,6 +1514,10 @@ export function SceneDesk({
           onStrokeStateChange={strokeStateChanged}
           placeSprite={target === "sprites" ? selectSpritePosition : undefined}
           sampleTile={sampling ? sampleTile : undefined}
+          sampleAt={
+            target !== "sprites" && !canvasToolDisabledReason("sample") ? sampleTile : undefined
+          }
+          toggleGrid={() => setGrid(!grid)}
           tileMove={
             moving
               ? {
