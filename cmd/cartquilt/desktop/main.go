@@ -13,6 +13,10 @@ import (
 )
 
 func main() {
+	runDesktop(application.WindowsOptions{})
+}
+
+func runDesktop(windows application.WindowsOptions) {
 	files, err := web.Files()
 	if err != nil {
 		log.Fatal(err)
@@ -48,7 +52,7 @@ func main() {
 	workspace := editor.NewWithFrontend(nil, files, application.AssetFileServerFS(files))
 	projects := &ProjectDialogService{workspace: workspace, dialogs: dialogs, guard: guard}
 	app = application.New(application.Options{
-		Name: "Cartquilt", ShouldQuit: func() bool { return guard.request(quitApp) },
+		Windows: windows, Name: "Cartquilt", ShouldQuit: func() bool { return guard.request(quitApp) },
 		Assets: application.AssetOptions{Handler: desktopHandler(workspace, dialogs, guard)},
 		Services: []application.Service{
 			application.NewService(&SceneExportService{workspace: workspace, files: files, dialogs: dialogs}),

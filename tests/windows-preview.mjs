@@ -80,10 +80,36 @@ try {
     { encoding: "utf8", env: { ...process.env, CQ_EXE: exe } },
   ).trim();
   assert.equal(productVersion, process.env.RELEASE_TAG);
-  const desktop = start(exe, [], {
-    WEBVIEW2_USER_DATA_FOLDER: join(cwd, "webview-profile"),
-    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-port=9222",
-  });
+  // First launch the exact extracted GUI and close it through the native window.
+  const shipped = start(exe, []);
+  shipped.stderr.pipe(process.stderr);
+  execFileSync(
+    "pwsh",
+    [
+      "-NoProfile",
+      "-File",
+      resolve("tests/windows-window.ps1"),
+      "-ProcessId",
+      String(shipped.pid),
+      "-CloseLauncher",
+    ],
+    { stdio: "inherit" },
+  );
+  assert.equal(
+    await new Promise((resolve) =>
+      shipped.exitCode !== null ? resolve(shipped.exitCode) : shipped.once("exit", resolve),
+    ),
+    0,
+  );
+  console.log("Packaged launcher opened and closed", digest);
+
+  const desktop = start(
+    join(process.env.RUNNER_TEMP, "cartquilt-webview-test.exe"),
+    ["-test.run=^TestWebView2Window$"],
+    {
+      CARTQUILT_WEBVIEW_TEST_PROFILE: join(cwd, "test-profile"),
+    },
+  );
   desktop.stderr.pipe(process.stderr);
   const endpoint = "http://127.0.0.1:9222";
   while (!(await fetch(endpoint + "/json/version").catch(() => null))?.ok) {
@@ -91,8 +117,12 @@ try {
     await delay(250);
   }
   const browser = await chromium.connectOverCDP(endpoint);
+  console.log("Connected to test WebView2", browser.version());
   const context = browser.contexts()[0];
+  context.setDefaultTimeout(15000);
   const page = context.pages()[0] ?? (await context.waitForEvent("page"));
+  page.on("pageerror", (error) => console.error("WebView2 error", error.message));
+  console.log("WebView2 initial URL", page.url());
   await page.waitForURL("http://wails.localhost/**");
   await page.getByRole("button", { name: "Open Project", exact: false }).first().waitFor();
   await page.waitForFunction(() =>
@@ -107,6 +137,7 @@ try {
     const { SetRecentProjects } = await import(entry.name);
     await SetRecentProjects([]);
   });
+  console.log("Verified generated project binding");
   const open = await page.evaluate(async (path) => {
     const body = JSON.stringify({ path });
     const headers = { "Content-Type": "application/json" };
@@ -138,22 +169,37 @@ try {
   assert.equal(headers.origin, "http://wails.localhost");
   assert.equal(headers["x-cartquilt-desktop"], "1");
   assert.equal(
-    JSON.parse(await readFile(join(project, "project.json"), "utf8")).settings.sceneSize.width,
+    JSON.parse(await readFile(JSON.parse(open.body).path, "utf8")).settings.sceneSize.width,
     31,
   );
   console.log("Verified WebView2 save", response.url(), headers.origin, digest);
-  const keys = (value) =>
+  const native = (option, value) =>
     execFileSync("pwsh", [
       "-NoProfile",
       "-File",
       resolve("tests/windows-window.ps1"),
       "-ProcessId",
       String(desktop.pid),
-      "-Keys",
+      option,
       value,
     ]);
+  const keys = (value) => native("-Keys", value);
+  const button = (name) => native("-Button", name);
+
+  const worldSettings = page.getByRole("button", { name: "World settings", exact: true });
+  await worldSettings.press("Enter");
+  const width = page.getByLabel("Default scene width (tiles)");
+  await width.fill("32");
+  keys("%{F4}");
+  button("Keep editing");
+  assert.equal(await width.inputValue(), "32");
+  assert.ok(
+    await width.evaluate((field) => document.activeElement === field),
+    "Focus returned to the edited field",
+  );
   const reloaded = page.waitForEvent("load", { timeout: 15000 });
   keys("{F5}");
+  button("Discard and reload");
   await reloaded;
   await page.getByRole("button", { name: "World settings", exact: true }).waitFor();
   const closed = new Promise((resolve, reject) =>

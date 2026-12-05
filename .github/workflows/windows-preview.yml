@@ -29,7 +29,7 @@ jobs:
       - name: Build versioned desktop archive
         env:
           RELEASE_TAG: ${{ inputs.tag }}
-        run: ./scripts/build-windows.ps1 $env:RELEASE_TAG
+        run: ./scripts/build-windows.ps1 $env:RELEASE_TAG -TestHostPath "$env:RUNNER_TEMP/cartquilt-webview-test.exe"
       - run: git diff --exit-code -- web/src/desktop-bindings
       - run: go test ./...
       - run: npm run test:ts

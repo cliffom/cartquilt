@@ -1,5 +1,5 @@
 # Run in PowerShell 7 from the repository root on Windows x64.
-param([Parameter(Mandatory)][string]$Tag)
+param([Parameter(Mandatory)][string]$Tag, [string]$TestHostPath)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 if (!$IsWindows -or (go env GOARCH) -ne 'amd64') { throw 'Build on Windows x64.' }
@@ -31,6 +31,10 @@ try {
     }}} | ConvertTo-Json -Depth 4 | Set-Content "$work/info.json" -Encoding utf8NoBOM
     go -C $desktop run $cli generate syso -arch amd64 -icon "$work/icon.ico" -manifest windows.manifest -info "$work/info.json" -out $resource
     go -C $desktop build -trimpath -tags production,release -ldflags '-H windowsgui' -o "$work/Cartquilt.exe" .
+    # Compile the test-only host with the same manifest and native controls.
+    if ($TestHostPath) {
+        go -C $desktop test -c -tags production,release -o $TestHostPath .
+    }
     $output = New-Item -Force -Type Directory .local
     $name = "Cartquilt-$Tag-windows-x64.zip"
     Compress-Archive -Force "$work/Cartquilt.exe" "$output/$name"
