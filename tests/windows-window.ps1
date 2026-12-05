@@ -14,12 +14,13 @@ if ($Keys) {
 
 # Look only inside this process's owned dialog. The button caption is part
 # of the native interaction being tested.
+Add-Type -AssemblyName UIAutomationTypes
 Add-Type -AssemblyName UIAutomationClient
 $automation = [System.Windows.Automation.AutomationElement]
 $scope = [System.Windows.Automation.TreeScope]
 $processCondition = [System.Windows.Automation.PropertyCondition]::new($automation::ProcessIdProperty, $ProcessId)
 if ($CloseLauncher) {
-    $launch = [System.Windows.Automation.PropertyCondition]::new($automation::NameProperty, 'Open Project…')
+    $launch = [System.Windows.Automation.PropertyCondition]::new($automation::NameProperty, ('Open Project' + [char]0x2026))
     $timer = [Diagnostics.Stopwatch]::StartNew()
     while ($timer.Elapsed.TotalSeconds -lt 30) {
         foreach ($window in $automation::RootElement.FindAll($scope::Children, $processCondition)) {

@@ -84,7 +84,7 @@ try {
   const shipped = start(exe, []);
   shipped.stderr.pipe(process.stderr);
   execFileSync(
-    "pwsh",
+    "powershell.exe",
     [
       "-NoProfile",
       "-File",
@@ -174,7 +174,7 @@ try {
   );
   console.log("Verified WebView2 save", response.url(), headers.origin, digest);
   const native = (option, value) =>
-    execFileSync("pwsh", [
+    execFileSync("powershell.exe", [
       "-NoProfile",
       "-File",
       resolve("tests/windows-window.ps1"),
