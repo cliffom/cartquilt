@@ -348,7 +348,11 @@
   .scene-paint-tools svg { padding: 7px; }
 }
 @media (any-pointer: coarse) {
-  .scene-options { --tool-inset: calc((44px - var(--tool-icon-size)) / 2); overflow-x: auto; }
+  .scene-options { --tool-inset: calc((44px - var(--tool-icon-size)) / 2); }
+}
+@media (any-pointer: coarse) and (max-width: 1200px) {
+  .scene-options { grid-column: 1 / -1; }
+  .scene-inspector { grid-row: 3 / -1; }
 }
 .scene-terrain-heading .control-tooltip { inset-inline: auto 0; white-space: normal; inline-size: max-content; max-inline-size: 150px; }
 .scene-terrain-help-trigger { anchor-name: --terrain-help; }
