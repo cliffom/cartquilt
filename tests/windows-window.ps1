@@ -15,6 +15,22 @@ public static class WindowMessages {
     [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr hwnd, int id);
     [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string name);
     [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr hwnd, uint msg, IntPtr param, string text);
+    public delegate bool EnumChild(IntPtr hwnd, IntPtr data);
+    [DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr parent, EnumChild callback, IntPtr data);
+    [DllImport("user32.dll")] public static extern int GetDlgCtrlID(IntPtr hwnd);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetClassName(IntPtr hwnd, System.Text.StringBuilder cls, int max);
+    public static IntPtr FolderEdit(IntPtr dialog) {
+        IntPtr edit = IntPtr.Zero;
+        EnumChildWindows(dialog, delegate(IntPtr hwnd, IntPtr data) {
+            int id = GetDlgCtrlID(hwnd);
+            var cls = new System.Text.StringBuilder(100);
+            GetClassName(hwnd, cls, cls.Capacity);
+            if (id == 0x47c) edit = FindWindowEx(hwnd, IntPtr.Zero, "Edit", null);
+            if (id == 0x480 && cls.ToString() == "Edit") edit = hwnd;
+            return edit == IntPtr.Zero;
+        }, IntPtr.Zero);
+        return edit;
+    }
     [DllImport("user32.dll")] public static extern IntPtr GetMenu(IntPtr hwnd);
     [DllImport("user32.dll")] public static extern int GetMenuItemCount(IntPtr menu);
     [DllImport("user32.dll")] public static extern IntPtr GetSubMenu(IntPtr menu, int position);
@@ -83,18 +99,21 @@ if ($SelectFolder -or $Button -eq 'Cancel') {
         if ($owner -ne $ProcessId) { Start-Sleep -Milliseconds 100; continue }
         if ($Button -eq 'Cancel') {
             if (![WindowMessages]::PostMessage($dialog, 0x10, [IntPtr]0, [IntPtr]0)) { throw 'Folder dialog close failed' }
+            while ([WindowMessages]::IsWindow($dialog) -and $timer.Elapsed.TotalSeconds -lt 12) { Start-Sleep -Milliseconds 50 }
+            if ([WindowMessages]::IsWindow($dialog)) { throw 'Folder picker did not close' }
             return
         }
         # The common item dialog hosts its filename edit in cmb13 (0x47c).
-        $combo = [WindowMessages]::GetDlgItem($dialog, 0x47c)
-        $edit = [WindowMessages]::FindWindowEx($combo, [IntPtr]0, 'Edit', $null)
-        if ($combo -eq [IntPtr]0 -or $edit -eq [IntPtr]0) {
-            $edit = [WindowMessages]::GetDlgItem($dialog, 0x480)
-        }
+        $edit = [WindowMessages]::FolderEdit($dialog)
         if ($edit -eq [IntPtr]0) { throw 'Folder dialog path field unavailable' }
         if ([WindowMessages]::SendMessage($edit, 0xC, [IntPtr]0, $SelectFolder) -eq [IntPtr]0) { throw 'Cannot set folder path' }
         if (![WindowMessages]::PostMessage($dialog, 0x111, [IntPtr]1, [IntPtr]0)) { throw 'Folder selection failed' }
         return
+    }
+    foreach ($window in $automation::RootElement.FindAll($scope::Children, $processCondition)) {
+        foreach ($control in $window.FindAll($scope::Descendants,[System.Windows.Automation.Condition]::TrueCondition)) {
+            Write-Host "Control: $($control.Current.Name) $($control.Current.ClassName) $($control.Current.AutomationId)"
+        }
     }
     throw 'New Project did not show its native folder picker.'
 }

@@ -157,12 +157,13 @@ try {
   button("Cancel");
   await page.waitForFunction(
     () =>
-      document.activeElement?.textContent.includes("New Project") &&
+      document.activeElement instanceof HTMLButtonElement &&
+      document.activeElement.textContent.includes("New Project") &&
       !document.activeElement.disabled,
   );
   const empty = join(cwd, "Moon Orchard – 雪");
   await mkdir(empty);
-  await create.press("Enter");
+  await create.click();
   native("-SelectFolder", empty);
   await page.getByRole("button", { name: "World settings", exact: true }).waitFor();
   assert.equal(
