@@ -7,6 +7,7 @@ import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "@playwright/test";
+import { checkControlLabel } from "./e2e/helpers/control-label.mjs";
 import { stroke } from "./e2e/helpers/canvas.mjs";
 
 const cwd = await mkdtemp(join(process.env.RUNNER_TEMP, "Cartquilt preview "));
@@ -153,6 +154,7 @@ try {
   const button = (name) => native("-Button", name);
 
   const create = page.getByRole("button", { name: "New Project…" });
+  await checkControlLabel(create);
   await create.press("Enter");
   button("Cancel");
   await page.waitForFunction(
@@ -205,7 +207,9 @@ try {
   const saved = page.waitForResponse(
     (r) => r.request().method() === "PUT" && r.url().endsWith("/api/project/settings"),
   );
-  await page.getByRole("button", { name: "Save settings", exact: true }).press("Enter");
+  const saveSettings = page.getByRole("button", { name: "Save settings", exact: true });
+  await checkControlLabel(saveSettings, { horizontal: true });
+  await saveSettings.press("Enter");
   const response = await saved;
   assert.equal(response.status(), 200, await response.text());
   const headers = await response.request().allHeaders();
@@ -244,6 +248,18 @@ try {
   // Hold one save before it reaches the host, then remove the scene through
   // the CLI's ordinary editor API. Both processes share the same saved project.
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  await checkControlLabel(page.getByRole("button", { name: "Blockout", exact: true }), {
+    horizontal: true,
+  });
+  await checkControlLabel(page.getByRole("button", { name: "Walkable", exact: true }));
+  await page.getByRole("button", { name: "Play scene", exact: true }).click();
+  const player = page.getByRole("dialog");
+  for (const name of ["Select", "Start (Pause)", "A", "B"]) {
+    await checkControlLabel(player.getByRole("button", { name, exact: true }), {
+      horizontal: true,
+    });
+  }
+  await player.getByRole("button", { name: "Close playtest" }).click();
   await stroke(page, 2, 4, 5, 4);
   await page.mouse.up();
   action("Undo");

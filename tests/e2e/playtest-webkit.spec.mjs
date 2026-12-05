@@ -22,6 +22,12 @@ test("one WebKit tap starts recording once and mouse and keyboard still activate
   const timer = dialog.getByRole("timer", { name: "Elapsed playtest time" });
   const button = (name) => dialog.getByRole("button", { name, exact: true });
 
+  await button("Keyboard shortcuts").click();
+  await button("Record").click();
+  await expect(dialog.getByRole("region", { name: "Keyboard shortcuts" })).toBeHidden();
+  await expect(button("Keyboard shortcuts")).toBeFocused();
+  await expect(button("Record")).toBeVisible();
+
   await button("Record").tap();
   await expect(button("Stop recording")).toBeVisible();
   await expect.poll(async () => Number(await timer.getAttribute("data-ticks"))).toBeGreaterThan(6);

@@ -458,7 +458,11 @@ export function ScenePlaytest({
           if (!event.detail) press(input);
         }}
       >
-        {content}
+        {typeof content === "string" ? (
+          <span className="ui-control-label">{content}</span>
+        ) : (
+          content
+        )}
       </button>
     );
   }
@@ -532,6 +536,20 @@ export function ScenePlaytest({
       className="modal world-styled-dialog scene-playtest"
       aria-label={`Playtest ${scene.name}`}
       data-gameplay-keys=""
+      data-shortcuts-open={helpOpen || undefined}
+      onPointerDownCapture={(event) => {
+        if (helpOpen && event.button === 0) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      }}
+      onClickCapture={(event) => {
+        if (helpOpen && event.detail > 0) {
+          event.preventDefault();
+          event.stopPropagation();
+          closeHelp();
+        }
+      }}
       style={
         {
           "--view-width": viewWidth,
@@ -766,7 +784,7 @@ export function ScenePlaytest({
                 data-input-pressed={controllerInput?.buttons.includes("start") || undefined}
                 onClick={togglePauseFromControl}
               >
-                Start
+                <span className="ui-control-label">Start</span>
               </button>
               <section
                 id={helpId}

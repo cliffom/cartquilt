@@ -237,8 +237,16 @@ test.describe("touch playtest", () => {
       "D",
     ]);
     await expect(help.getByText("Jump", { exact: true })).toHaveCount(0);
-    await controls.tap();
+    await help.getByText("Move", { exact: true }).tap();
     await expect(help).toBeHidden();
+    await controls.tap();
+    await exit.tap();
+    await expect(help).toBeHidden();
+    await expect(dialog).toBeVisible();
+    await controls.tap();
+    await page.touchscreen.tap(2, 2);
+    await expect(help).toBeHidden();
+    await expect(controls).toBeFocused();
     const move = await dialog.getByRole("button", { name: "Move right" }).boundingBox();
     const client = await page.context().newCDPSession(page);
     await client.send("Input.dispatchTouchEvent", {

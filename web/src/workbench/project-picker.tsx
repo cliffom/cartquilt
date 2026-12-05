@@ -295,7 +295,7 @@ export function ProjectPicker({
             onClick={(event) => chooseAction("open", event.currentTarget)}
           >
             <FolderOpen size={17} aria-hidden="true" />
-            Open Project…
+            <span className="ui-control-label">Open Project…</span>
           </button>
           <button
             type="button"
@@ -304,7 +304,7 @@ export function ProjectPicker({
             onClick={(event) => chooseAction("new", event.currentTarget)}
           >
             <Plus size={17} aria-hidden="true" />
-            New Project…
+            <span className="ui-control-label">New Project…</span>
           </button>
         </div>
       ) : (

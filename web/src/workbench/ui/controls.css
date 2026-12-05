@@ -20,6 +20,8 @@
   --editor-on-danger: #ffe1d9;
   --editor-danger-hover: #744042;
 }
+/* Center the visible letters independently of the system font's extra leading. */
+.ui-control-label { display: block; text-box: trim-both cap alphabetic; }
 .ui-action[data-variant] {
   display: inline-flex;
   align-items: center;

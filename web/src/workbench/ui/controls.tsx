@@ -12,6 +12,7 @@ export function ActionButton({
   fullWidth = false,
   className = "",
   type = "button",
+  children,
   ...props
 }: ComponentPropsWithRef<"button"> & {
   variant?: "primary" | "secondary" | "danger";
@@ -24,7 +25,13 @@ export function ActionButton({
       className={`ui-action ${className}`}
       data-variant={variant}
       data-full-width={fullWidth || undefined}
-    />
+    >
+      {typeof children === "string" ? (
+        <span className="ui-control-label">{children}</span>
+      ) : (
+        children
+      )}
+    </button>
   );
 }
 
@@ -38,7 +45,7 @@ export function Disclosure({
     <details className={`ui-disclosure ${className}`} {...props}>
       <summary>
         <ChevronRight size={14} aria-hidden="true" />
-        {label}
+        <span className="ui-control-label">{label}</span>
       </summary>
       <div className="ui-disclosure-body">{children}</div>
     </details>

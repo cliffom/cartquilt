@@ -1264,7 +1264,7 @@ export function SceneDesk({
             title={`Save ${label} (Ctrl/⌘+S)`}
           >
             <Save size={14} />
-            Save {label}
+            <span className="ui-control-label">Save {label}</span>
           </button>
         </div>
         <SettingsPlayActions
@@ -1354,7 +1354,7 @@ export function SceneDesk({
                 }
               }}
             >
-              {label}
+              <span className="ui-control-label">{label}</span>
             </button>
           ))}
         </fieldset>
@@ -1663,7 +1663,7 @@ export function SceneDesk({
                           className="scene-terrain-swatch"
                           style={{ backgroundColor: terrainColors[kind] }}
                         />
-                        <span>{name}</span>
+                        <span className="ui-control-label">{name}</span>
                         {!override && terrain === kind && <Check size={14} aria-hidden="true" />}
                       </button>
                     ),
