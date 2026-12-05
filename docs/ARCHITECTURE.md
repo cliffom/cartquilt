@@ -6,6 +6,14 @@ This is the target for the incremental migration, not a claim about current impl
 
 Retain Go, TypeScript, Vite, filesystem-native JSON/PNG projects, MCP and Tiled interchange. Adopt React for presentation, Zustand for narrowly scoped UI subscriptions, shared CSS tokens and an initial Canvas 2D scene renderer. Evaluate PixiJS and full docking only when measured needs justify them.
 
+## Wails desktop integration
+
+Start with the application managers in the pinned Wails version for windows, menus, dialogs and native events. Put the shared implementation in the desktop package. Keep OS-specific adapters small and record the behavior that requires them. [Wails Application API](https://wails.io/reference/application/)
+
+For a desktop-only request that returns a value, register a Go service and call its generated TypeScript binding. Project dialogs and scene export already use this path. For notifications from Go to the workbench, prefer a typed Wails event scoped to the intended window and unsubscribe when the React listener unmounts. Browser and desktop editing continue to use the same Go project operations. [Wails Go–Frontend Bridge](https://wails.io/concepts/bridge/)
+
+Two existing integrations warrant a bridge review when they change. File-menu commands currently dispatch JavaScript into the workbench and guard delivery of recent-project paths by origin. The close/reload guard uses a request and reply tied to the current document so a stale reply cannot discard a draft. Preserve those properties when moving either interaction to Wails events or service methods.
+
 ## Responsibilities
 
 - Go project domain: authoritative schema validation, operations, asset references, revisions and persistence. HTTP and MCP are adapters over the same operations. Keep existing package boundaries.
