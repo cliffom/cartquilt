@@ -67,11 +67,7 @@ const viewWidth = gbcViewportTiles.width * pixelsPerTile;
 const viewHeight = gbcViewportTiles.height * pixelsPerTile;
 const maxFrameGapMs = 250;
 const controllerDirection = Symbol();
-
-function camera(position: number, length: number, view: number) {
-  if (length <= view) return (length - view) / 2;
-  return Math.max(0, Math.min(length - view, position + pixelsPerTile / 2 - view / 2));
-}
+const controllerSecondary = Symbol();
 
 const runStatuses: Record<PlaytestMode, string> = {
   live: "Live",
@@ -178,7 +174,7 @@ export function ScenePlaytest({
   const controllerJumpPending = useRef(false);
   const lastControllerInput = useRef<PlaytestGamepadInput>(undefined);
   const resetClock = useRef(false);
-  const platformer = snapshot.scene.blockout.profile === "platformer";
+  const platformer = (run?.profile ?? snapshot.scene.blockout.profile) === "platformer";
   const bindings = platformer ? platformerButtons : topDownButtons;
   const acceptsInput = mode === "live" || mode === "recording";
   const scene = run?.scene ?? snapshot.scene;
@@ -198,15 +194,10 @@ export function ScenePlaytest({
     const { x, y } = run.player;
     player.current.style.setProperty("--player-x", String(Math.round(x)));
     player.current.style.setProperty("--player-y", String(Math.round(y)));
-    const { width, height } = run.scene;
-    room.current.style.setProperty(
-      "--camera-x",
-      String(-camera(Math.round(x), width * pixelsPerTile, viewWidth)),
-    );
-    room.current.style.setProperty(
-      "--camera-y",
-      String(-camera(Math.round(y), height * pixelsPerTile, viewHeight)),
-    );
+    room.current.style.setProperty("--camera-x", String(-run.camera.x));
+    room.current.style.setProperty("--camera-y", String(-run.camera.y));
+    player.current.dataset.facing = run.facing;
+    player.current.title = `Facing ${run.facing}`;
   }, [run]);
 
   useLayoutEffect(() => {
@@ -280,9 +271,14 @@ export function ScenePlaytest({
       const next = readPlaytestGamepad(platformer);
       const last = lastControllerInput.current;
       const changedController = next?.index !== last?.index || next?.id !== last?.id;
-      const changedDirection = changedController || next?.direction !== last?.direction;
+      const changedDirection =
+        changedController ||
+        next?.direction !== last?.direction ||
+        next?.secondary !== last?.secondary;
       if (firstPoll || changedDirection) {
         input.delete(controllerDirection);
+        input.delete(controllerSecondary);
+        if (next?.secondary && !helpPanel.current) input.set(controllerSecondary, next.secondary);
         if (next?.direction && !helpPanel.current) input.set(controllerDirection, next.direction);
       }
       if (changedController) controllerJumpPending.current = false;
@@ -327,6 +323,14 @@ export function ScenePlaytest({
         remainder -= 1000;
         const traversal = run.step({
           direction: pending.current.direction ?? direction,
+          secondary: [...input.values()]
+            .reverse()
+            .find(
+              (key): key is Direction =>
+                !isGbcButton(key) &&
+                !!direction &&
+                ["up", "down"].includes(key) !== ["up", "down"].includes(direction),
+            ),
           jump: pending.current.jump || controllerJumpPending.current,
         });
         pending.current = {};
@@ -382,7 +386,7 @@ export function ScenePlaytest({
       : !platformer || input === "left" || input === "right";
     const pressed = isButton
       ? controllerInput?.buttons.includes(input)
-      : controllerInput?.direction === input;
+      : controllerInput?.direction === input || controllerInput?.secondary === input;
     return (
       <button
         key={input}

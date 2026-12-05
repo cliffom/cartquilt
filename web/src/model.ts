@@ -1,4 +1,14 @@
 import {
+  checkFacing,
+  checkVelocity,
+  validateWorld,
+  defaultView,
+  type Facing,
+  type Velocity,
+  type WorldSettings,
+  type SceneOptions,
+} from "./world-settings.js";
+import {
   areaCells,
   copyArea,
   targetTiles,
@@ -70,13 +80,15 @@ export function matchesSpritePlacement(actor: Actor | undefined, edit: SpritePla
         actor.y === edit.area.y * pixelsPerTile)
   );
 }
-export type Entrance = Point & { id: string; name: string };
+export type Entrance = Point & { id: string; name: string; facing?: Facing };
 export type Exit = Entrance & {
+  velocity?: Velocity;
   width: number;
   height: number;
   destination: { sceneId: string; entranceId: string };
 };
 export type Scene = {
+  options?: SceneOptions;
   id: string;
   name: string;
   world: Point;
@@ -90,7 +102,13 @@ export type Scene = {
   blockout: Blockout;
   tileLayers: TileLayer[];
 };
-export type Project = { version: typeof projectVersion; id: string; name: string; scenes: Scene[] };
+export type Project = {
+  settings?: WorldSettings;
+  version: typeof projectVersion;
+  id: string;
+  name: string;
+  scenes: Scene[];
+};
 export type Snapshot = { project: Project; revision: string };
 
 function record(value: unknown): Record<string, unknown> {
@@ -264,6 +282,7 @@ export function decode(value: unknown): Snapshot {
     });
     return {
       id: sceneID,
+      ...(s.options != null && { options: s.options as SceneOptions }),
       name: str(s.name),
       art: s.art === "" ? "" : str(s.art, asset),
       color: s.color === undefined || s.color === "" ? undefined : str(s.color, sceneColor),
@@ -275,6 +294,7 @@ export function decode(value: unknown): Snapshot {
       tileLayers: decodeTileLayers(s.tileLayers, width, height),
       entrances: items(s.entrances === undefined ? [] : s.entrances, (entry) => ({
         id: str(entry.id, id),
+        ...(entry.facing !== undefined && { facing: entry.facing as Facing }),
         name: str(entry.name),
         x: integer(entry.x, 0, width - 1),
         y: integer(entry.y, 0, height - 1),
@@ -282,6 +302,8 @@ export function decode(value: unknown): Snapshot {
       exits: items(s.exits === undefined ? [] : s.exits, (entry) => {
         const x = integer(entry.x, 0, width - 1);
         const y = integer(entry.y, 0, height - 1);
+        checkVelocity(entry.velocity);
+        checkFacing(entry.facing);
         const destination = record(entry.destination);
         return {
           id: str(entry.id, id),
@@ -290,6 +312,8 @@ export function decode(value: unknown): Snapshot {
           y,
           width: integer(entry.width, 1, width - x),
           height: integer(entry.height, 1, height - y),
+          ...(entry.facing !== undefined && { facing: entry.facing as Facing }),
+          ...(entry.velocity !== undefined && { velocity: entry.velocity as Velocity }),
           destination: {
             sceneId: str(destination.sceneId, id),
             entranceId: str(destination.entranceId, id),
@@ -298,6 +322,9 @@ export function decode(value: unknown): Snapshot {
       }),
     };
   });
+  const settings = p.settings as WorldSettings | undefined;
+  validateWorld(settings, scenes);
+  for (const scene of scenes) for (const entrance of scene.entrances) checkFacing(entrance.facing);
   const entrancesByScene = new Map(
     scenes.map((scene) => [scene.id, new Set(scene.entrances.map((entry) => entry.id))]),
   );
@@ -310,7 +337,13 @@ export function decode(value: unknown): Snapshot {
   }
   return {
     revision: str(snapshot.revision, /^[0-9a-f]{64}$/),
-    project: { version: projectVersion, id: str(p.id, id), name: str(p.name), scenes },
+    project: {
+      ...(settings && { settings }),
+      version: projectVersion,
+      id: str(p.id, id),
+      name: str(p.name),
+      scenes,
+    },
   };
 }
 
@@ -411,6 +444,7 @@ export class SceneDocument {
     const update = (scene: Scene, blockout: Blockout) => ({
       ...scene,
       name: saved.name,
+      options: saved.options,
       color: saved.color,
       world: saved.world,
       entrances: saved.entrances,
@@ -1115,6 +1149,7 @@ export class SceneDocument {
   }
 }
 export class Workspace {
+  worldView = { ...defaultView };
   desk: "world" | "scene" = "world";
   selected: string | undefined;
   objects = new Map<string, string>();
@@ -1158,6 +1193,15 @@ export class Workspace {
   }
   resetSceneCamera() {
     this.sceneCamera = { ...fittedSceneCamera };
+  }
+  acceptSettings(next: Snapshot, sceneId?: string) {
+    if (next.project.id !== this.saved.project.id) throw Error("The open project changed.");
+    if (sceneId) {
+      const scene = next.project.scenes.find((s) => s.id === sceneId);
+      if (!scene) throw Error("The selected scene was removed.");
+      this.documentFor(sceneId).acceptSceneMetadata(scene, false, false);
+    }
+    this.saved = next;
   }
   acceptArtworkImport(next: Snapshot) {
     if (JSON.stringify(next.project) !== JSON.stringify(this.saved.project)) {

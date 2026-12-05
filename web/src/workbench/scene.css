@@ -505,7 +505,7 @@
 .project-sprite-thumbnail img { width: 28px; height: 28px; object-fit: contain; image-rendering: pixelated; }
 .project-sprite-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.scene-desk .scene-playtest {
+:is(.scene-desk,.world-settings-controls) .scene-playtest {
   --play-pixel: 4px;
   width: calc(var(--view-width) * var(--play-pixel) + 42px);
   max-width: calc(100vw - 24px);
@@ -739,13 +739,13 @@
 }
 .scene-playtest-controls button[data-controller-pressed="true"]:disabled { border-color: var(--editor-leaf); }
 @media (max-height: 880px) {
-  .scene-desk .scene-playtest { --play-pixel: 3px; }
+  :is(.scene-desk,.world-settings-controls) .scene-playtest { --play-pixel: 3px; }
 }
 @media (max-height: 740px) {
-  .scene-desk .scene-playtest { padding-block: 8px; }
+  :is(.scene-desk,.world-settings-controls) .scene-playtest { padding-block: 8px; }
 }
 @media (max-height: 600px) {
-  .scene-desk .scene-playtest { --play-pixel: 2px; width: calc(var(--view-width) * 3px + 42px); }
+  :is(.scene-desk,.world-settings-controls) .scene-playtest { --play-pixel: 2px; width: calc(var(--view-width) * 3px + 42px); }
   .scene-playtest-viewport { margin-inline: auto; }
 }
 
@@ -968,3 +968,20 @@
   background: var(--editor-ink); color: var(--editor-text); font: inherit;
 }
 :where(html:not([data-pointer-input])) .scene-inspector input[type=search]:focus-visible { outline: 2px solid var(--editor-leaf); outline-offset: 2px; }
+
+.scene-playtest-player::after {
+ content: ""; position: absolute; width: var(--play-pixel); height: var(--play-pixel); background: var(--editor-ink); left: 50%; top: 70%;
+}
+.scene-playtest-player[data-facing="left"]::after { left: 10%; top: 40%; }
+.scene-playtest-player[data-facing="right"]::after { left: 70%; top: 40%; }
+.scene-playtest-player[data-facing="up"]::after { top: 10%; }
+@media (max-width: 600px) {
+ .world-settings-controls .scene-playtest { --play-pixel: min(2px,calc((100vw - 64px) / 160)); }
+ .world-settings-controls .scene-playtest-controls {
+   grid-template-areas: "route route" "directions face" "system system";
+   grid-template-columns: 1fr auto;
+   grid-template-rows: auto auto auto;
+   gap: 8px;
+ }
+ .world-settings-controls .scene-playtest-face { justify-self: end; }
+}

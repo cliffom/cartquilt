@@ -346,9 +346,9 @@ The desktop starter command holds the creation guard from the folder prompt thro
 
 ### World defaults and scene overrides
 
-**Proposed · Project ownership and playtest · 2026-12-03 · R8.** Authors need to retune a walk or jump across connected scenes and still give a particular room its own behavior. Copying physics values into every scene would turn one tuning change into many edits. Store named movement and camera profiles in the World. A scene either follows the current World default or references a profile by stable ID. Editing that profile affects every scene using it. Keep the player collision footprint consistent across rooms and copy scene dimensions and starting layers only when creating a scene. Directed exits own exceptions to the World’s transition defaults.
+**Accepted · Project ownership and playtest · 2026-12-04 · R8.** Authors need to retune a walk or jump across connected scenes and still give a particular room its own behavior. Copying physics values into every scene would turn one tuning change into many edits. Store named movement and camera profiles in the World. A scene either follows the current World default or references a profile by stable ID. Editing that profile affects every scene using it. Keep the player collision footprint consistent across rooms and copy scene dimensions and starting layers only when creating a scene. Directed exits own exceptions to the World’s transition defaults.
 
-Review this proposal after the inheritance, doorway and legacy traversal checks in the [R8 roadmap](../ROADMAP.md#r8-world-map-options). Track implementation in the [GitHub milestone](https://github.com/cliffom/cartquilt/milestone/2).
+The optional v1 `settings` object holds the catalogs. Scene `options` stores explicit IDs and local camera bounds in tiles. The settings operation can create a profile and assign it in one revision. Each movement profile supplies shared horizontal controls and jump constants for the scene’s existing movement type. Jump height and time to apex are two views of the same fixed-step trajectory. Camera dead zones, player footprints and offsets use pixels. World view filters and thumbnail choices live in the workspace. [R8 verification](../ROADMAP.md#r8-verification)
 
 ### Launch projects in the main window
 

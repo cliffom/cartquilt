@@ -58,6 +58,10 @@ To try the [Threadvale sample](examples/threadvale), download and extract the re
 
 To remove a connection, open its entrance or exit in the Inspector and choose **Remove**. Use **Delete scene** to remove the selected scene. Relink or remove incoming exits before removing an entrance or scene they reference.
 
+**World settings** lets you choose the starting room and entrance for **Play World**, tune shared movement and cameras, and define presets for new rooms. Use **Scene gameplay settings** to assign a room its own profile, camera bounds, region or floor. Walk speed is shown in pixels and tiles per second. For a platformer jump, edit the height and time to apex or switch to **Advanced jump physics** for gravity and launch speed.
+
+Open **Traversal checks** to find unreachable rooms and blocked entrances. Select a finding to inspect its room or entrance. **World view** filters the map and controls thumbnail size and connection labels for the current workspace.
+
 ## Block out and dress a room
 
 1. Choose **Blockout**, select a terrain type, and drag across the grid. Choose **Save blockout** to write the geometry.

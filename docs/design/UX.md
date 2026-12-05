@@ -34,7 +34,7 @@ Separate editing target (tiles, geometry, actors, connections) from visualizatio
 
 In Blockout, V selects a painted cell and M starts a marquee. In Artwork, V activates Move. In both painting tabs, B selects Brush, E selects Eraser, R chooses Rectangle, G chooses Contiguous fill, and I selects Eyedropper. H toggles pan. Avoid intercepting text inputs and leave keyboard equivalents for every essential pointer action.
 
-New scene offers **Logo**, **Platformer**, and **Top Down 2D** below the scene name. Standalone scenes default to Top Down 2D. A destination starts with the source scene’s type, which the creator can override. Change an existing scene’s type in **Scene actions** and choose **Save scene settings** from any tab. This writes the scene type alone. **Save blockout** includes the type and working geometry. The R8 movement profile will supply tuning for the chosen type. Play previews a Logo’s backdrop and visible tile layers.
+New scene offers **Logo**, **Platformer**, and **Top Down 2D** below the scene name. Standalone scenes default to Top Down 2D. A destination starts with the source scene’s type, which the creator can override. Change an existing scene’s type in **Scene actions** and choose **Save scene settings** from any tab. This writes the scene type alone. **Save blockout** includes the type and working geometry. Choose **Scene gameplay settings** to see the effective movement profile, assign a shared profile or create one from the current settings. The scene type selects the simulator. **World settings** supplies shared walking and jumping parameters, player footprint and camera defaults. Play previews a Logo’s backdrop and visible tile layers.
 
 ## Quality and acceptance
 

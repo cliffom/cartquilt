@@ -34,6 +34,8 @@ export type WorldEdit =
   | {
       action: "create";
       sceneType: SceneType;
+      options?: import("../world-settings.js").SceneOptions;
+      layers?: string[];
       sceneId: string;
       name: string;
       width: number;
@@ -44,7 +46,11 @@ export type WorldEdit =
   | { action: "position"; world: Point }
   | { action: "delete" }
   | { action: "entrance"; entrance: Entrance }
-  | { action: "exit"; exit: Exit }
+  | {
+      action: "exit";
+      exit: Exit;
+      returnRoute?: { trigger: Point; entranceId: string; arrival: Point };
+    }
   | { action: "remove-entrance"; entrance: Pick<Entrance, "id"> }
   | { action: "remove-exit"; exit: Pick<Exit, "id"> }
   | {
@@ -253,6 +259,8 @@ export async function saveWorldEdit(w: Workspace, sceneId: string | undefined, e
       );
     }
     w.selected = result.sceneId;
+  } else if (edit.action === "exit" && edit.returnRoute) {
+    w.refreshSceneSnapshot(next);
   } else if (sceneId) {
     const kind =
       action === "entrance" ||
@@ -795,4 +803,21 @@ export async function saveSceneLayer<K extends SceneLayer>(
     latest = next;
   }
   throw Error("The project changed again. Save again to retry.");
+}
+
+export async function saveWorldSettings(
+  w: Workspace,
+  baseRevision: string,
+  settings: import("../world-settings.js").WorldSettings,
+  sceneId?: string,
+  options?: import("../world-settings.js").SceneOptions,
+) {
+  const next = decode(
+    await writeWorldEdit(
+      projectPath("api/project/settings"),
+      { baseRevision, settings, sceneId, options },
+      "PUT",
+    ),
+  );
+  w.acceptSettings(next, sceneId);
 }

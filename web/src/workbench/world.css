@@ -575,3 +575,23 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   background: #ffb9ad44;
   box-shadow: inset 0 0 0 1px var(--editor-ink), inset 0 0 0 3px #ffb9ad;
 }
+
+.world-settings-controls { display: grid; gap: 8px; padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--border); }
+.world-settings-controls details { padding: 4px 0; }
+.world-settings-controls summary { cursor: pointer; }
+.world-settings-controls details[open] > :not(summary) { margin-top: 8px; }
+.world-settings-controls label, .world-settings-dialog label { display: grid; gap: 4px; }
+.world-settings-dialog.modal { inset: 0; margin: auto; width: min(32rem,calc(100vw - 24px)); max-height: 90dvh; overflow: auto; color: inherit; }
+.world-settings-dialog fieldset { display: grid; gap: 12px; min-width: 0; border: 0; padding: 0 0 16px; }
+.world-settings-dialog :is(input:not([type=checkbox]),select,textarea), .world-settings-controls select { width: 100%; min-width: 0; padding: 6px; font: inherit; }
+.world-settings-dialog input:user-invalid { outline: 2px solid #ee998b; }
+.world-settings-dialog label:has(input[type=checkbox]), .world-settings-controls label:has(input[type=checkbox]) { display: flex; align-items: center; gap: 6px; }
+.settings-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.world-settings-dialog .world-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.map-line[data-label]::after { content: attr(data-label); position: absolute; left: 50%; top: 2px; white-space: nowrap; color: var(--editor-text); background: var(--panel); padding: 2px 4px; }
+
+.world-settings-dialog form { display: flex; flex-direction: column; gap: 10px; max-height: calc(90dvh - 44px); }
+.world-settings-scroll { min-height: 0; overflow-y: auto; }
+.world-settings-dialog fieldset { padding: 4px; margin: 0; }
+.world-settings-dialog form > .world-actions { flex: none; justify-content: flex-end; }
+.world-settings-dialog :is(input:not([type=checkbox]),select,textarea) { border: 1px solid var(--editor-edge); border-radius: 4px; }

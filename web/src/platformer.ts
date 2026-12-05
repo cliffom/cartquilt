@@ -1,45 +1,71 @@
 import type { Entrance, Scene } from "./model.js";
 import { resolvePlatformerCollision, sweepPlatformerAxis } from "./platformer-collision.js";
-import { playtestSpawn } from "./playtest-spawn.js";
+import { playtestSpawn, playerBounds } from "./playtest-spawn.js";
 import { pixelsPerTile } from "./project-constants.js";
 
-const gravity = 0.25;
-const jumpSpeed = 3.5;
-const maxFallSpeed = 4;
-
+import { approach, ticksPerSecond } from "./play-physics.js";
+import { resolveProfiles, type WorldSettings } from "./world-settings.js";
 export type PlatformerInput = { horizontal?: "left" | "right"; jump?: boolean };
 
-export function startPlatformer(scene: Scene, entrance?: Entrance) {
+export function startPlatformer(scene: Scene, entrance?: Entrance, settings?: WorldSettings) {
   const collision = resolvePlatformerCollision(
     scene.width,
     scene.height,
     scene.blockout.terrain,
     scene.blockout.collisionOverrides,
   );
-  const start = playtestSpawn(scene.blockout, collision.cellAt, entrance);
+  const { movement, footprint } = resolveProfiles(settings, scene.options);
+  const gravity = movement.gravity / ticksPerSecond ** 2,
+    jumpSpeed = movement.launchSpeed / ticksPerSecond,
+    maxFallSpeed = movement.maxFallSpeed / ticksPerSecond;
+  const start = playtestSpawn(
+    scene.blockout,
+    collision.cellAt,
+    entrance,
+    scene.width,
+    scene.height,
+    footprint,
+  );
   const player = { ...start, width: pixelsPerTile, height: pixelsPerTile };
-  let verticalSpeed = 0;
+  const velocity = { x: 0, y: 0 };
+  const initialFacing = entrance?.facing || scene.options?.facing || "down";
 
   return {
     profile: "platformer" as const,
+    facing: initialFacing,
     scene,
     player,
+    velocity,
     step({ horizontal, jump }: PlatformerInput) {
-      const canJump =
-        jump && verticalSpeed >= 0 && sweepPlatformerAxis(collision, player, "y", 1) === 0;
-      const dx = horizontal === "left" ? -1 : horizontal === "right" ? 1 : 0;
-      player.x += sweepPlatformerAxis(collision, player, "x", dx);
+      const grounded =
+        velocity.y >= 0 &&
+        sweepPlatformerAxis(collision, playerBounds(player, footprint), "y", 1) === 0;
+      const canJump = jump && grounded;
+      if (horizontal) this.facing = horizontal;
+      const target =
+        ((horizontal === "left" ? -1 : horizontal === "right" ? 1 : 0) * movement.speed) /
+        ticksPerSecond;
+      velocity.x = approach(
+        velocity.x,
+        target,
+        target ? movement.acceleration : movement.braking,
+        grounded ? 1 : movement.airControl,
+      );
+      const dx = sweepPlatformerAxis(collision, playerBounds(player, footprint), "x", velocity.x);
+      player.x += dx;
+      if (dx !== velocity.x) velocity.x = 0;
+      if (canJump) velocity.y = -jumpSpeed;
+      else velocity.y = Math.min(maxFallSpeed, velocity.y + gravity);
 
-      if (canJump) verticalSpeed = -jumpSpeed;
-      else verticalSpeed = Math.min(maxFallSpeed, verticalSpeed + gravity);
-
-      const dy = sweepPlatformerAxis(collision, player, "y", verticalSpeed);
+      const dy = sweepPlatformerAxis(collision, playerBounds(player, footprint), "y", velocity.y);
       player.y += dy;
-      if (dy !== verticalSpeed) verticalSpeed = 0;
+      if (dy !== velocity.y) velocity.y = 0;
     },
     restart() {
       Object.assign(player, start);
-      verticalSpeed = 0;
+      velocity.x = 0;
+      this.facing = initialFacing;
+      velocity.y = 0;
     },
   };
 }

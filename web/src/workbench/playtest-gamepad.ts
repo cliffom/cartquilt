@@ -14,6 +14,7 @@ export interface PlaytestGamepadInput {
   index: number;
   id: string;
   direction?: Direction;
+  secondary?: Direction;
   buttons: GbcButton[];
 }
 
@@ -51,12 +52,21 @@ export function readPlaytestGamepad(platformer: boolean): PlaytestGamepadInput |
   const buttonIndexes = /\bsn30\s*pro\b/i.test(controller.id)
     ? sn30ProButtonIndexes
     : standardButtonIndexes;
+  const useDpad = !!directionFor(dpadX, dpadY, platformer);
+  const x = useDpad ? dpadX : (controller.axes[0] ?? 0),
+    y = useDpad ? dpadY : (controller.axes[1] ?? 0);
+  const direction = directionFor(x, y, platformer);
+  const secondary =
+    !platformer && Math.abs(x) >= stickDeadZone && Math.abs(y) >= stickDeadZone
+      ? direction === "left" || direction === "right"
+        ? directionFor(0, y, false)
+        : directionFor(x, 0, false)
+      : undefined;
   return {
     index: controller.index,
     id: controller.id,
-    direction:
-      directionFor(dpadX, dpadY, platformer) ??
-      directionFor(controller.axes[0] ?? 0, controller.axes[1] ?? 0, platformer),
+    direction,
+    secondary,
     buttons: buttonIndexes.filter(([, index]) => pressed(index)).map(([button]) => button),
   };
 }

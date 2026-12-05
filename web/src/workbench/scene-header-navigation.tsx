@@ -17,6 +17,7 @@ export function SceneHeaderNavigation({
   saveSettings,
   settingsDirty,
   resize,
+  gameplaySettings,
   hasDraft,
   exportScene,
   exporting,
@@ -30,6 +31,7 @@ export function SceneHeaderNavigation({
   changeSceneType: (profile: SceneType) => void;
   saveSettings: () => Promise<boolean>;
   settingsDirty: boolean;
+  gameplaySettings: (trigger: HTMLElement) => void;
   resize: (trigger: HTMLElement) => void;
   hasDraft: boolean;
   exportScene: (format: SceneExportFormat) => Promise<boolean>;
@@ -159,6 +161,16 @@ export function SceneHeaderNavigation({
               Save scene settings
             </button>
           </div>
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => {
+              setPanel(undefined);
+              if (actionsButton.current) gameplaySettings(actionsButton.current);
+            }}
+          >
+            Scene gameplay settings…
+          </button>
           <button
             type="button"
             disabled={disabled}

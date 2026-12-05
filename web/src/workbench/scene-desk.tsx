@@ -1,3 +1,4 @@
+import { SettingsDialog } from "./world-settings-dialog.js";
 import {
   useEffect,
   useId,
@@ -207,6 +208,8 @@ export function SceneDesk({
   const terrainHelp = useRef<HTMLParagraphElement>(null);
   const entranceButton = useRef<HTMLButtonElement>(null);
   const entrancePicker = useRef<HTMLFieldSetElement>(null);
+  const [gameplay, setGameplay] = useState(false);
+  const gameplayTrigger = useRef<HTMLElement>(null);
   const [playSnapshot, setPlaySnapshot] = useState<PlaytestSnapshot>();
   const [playRecording, setPlayRecording] = useState<PlaytestRecording>();
   const [terrain, setTerrain] = useState<TerrainKind>("blocked");
@@ -524,7 +527,12 @@ export function SceneDesk({
     if (!editingAvailable || saving || inFlight.current || activeStroke.current) return;
     entrancePicker.current?.hidePopover();
     setPlaySnapshot(
-      capturePlaytest(doc.scene, (id) => workspace.documentFor(id).scene, entranceId),
+      capturePlaytest(
+        doc.scene,
+        (id) => workspace.documentFor(id).scene,
+        entranceId,
+        workspace.snapshot.project.settings,
+      ),
     );
   }
 
@@ -1109,6 +1117,10 @@ export function SceneDesk({
             <ArrowLeft size={16} />
           </button>
           <SceneHeaderNavigation
+            gameplaySettings={(trigger) => {
+              gameplayTrigger.current = trigger;
+              setGameplay(true);
+            }}
             scene={doc.scene}
             scenes={project.scenes}
             heading={heading ?? null}
@@ -1233,6 +1245,17 @@ export function SceneDesk({
           </button>
         </div>
       </div>
+      {gameplay && (
+        <SettingsDialog
+          workspace={workspace}
+          scene={doc.scene}
+          changed={changed}
+          close={() => {
+            setGameplay(false);
+            requestAnimationFrame(() => gameplayTrigger.current?.focus());
+          }}
+        />
+      )}
       {playSnapshot && (
         <ScenePlaytest
           snapshot={playSnapshot}

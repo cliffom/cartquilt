@@ -1,0 +1,258 @@
+import { expect, openWorld, test } from "./fixtures.mjs";
+import { snapshot, projectURL, reopenWorld } from "./helpers/project.mjs";
+const button = (parent, name) => parent.getByRole("button", { name, exact: true });
+const settings = (page) => page.getByRole("dialog", { name: "World settings", exact: true });
+async function save(dialog) {
+  await button(dialog, "Save settings").press("Enter");
+  await expect(dialog).toBeHidden();
+}
+for (const size of [
+  { width: 1440, height: 900 },
+  { width: 390, height: 844 },
+]) {
+  test(`authors named World entry, filters and checks by keyboard at ${size.width}px`, async ({
+    page,
+    workspace,
+  }, testInfo) => {
+    await page.setViewportSize(size);
+    await openWorld(page, workspace, undefined, "world-options");
+    const open = button(page, "World settings");
+    await open.press("Enter");
+    const d = settings(page);
+    await expect(d.getByLabel("Settings section")).toBeFocused();
+    await expect(button(d, "Cancel")).toBeInViewport();
+    const scroll = await d.locator(".world-settings-scroll").boundingBox();
+    const footer = await button(d, "Cancel").boundingBox();
+    expect(scroll.y + scroll.height).toBeLessThanOrEqual(footer.y);
+    await page.screenshot({ path: testInfo.outputPath("world-settings.png") });
+    await d.getByLabel("Starting scene").selectOption("pump");
+    await d.getByLabel("Starting location").selectOption("dock");
+    await save(d);
+    await expect(open).toBeFocused();
+    await reopenWorld(page);
+    await button(page, "Play World").press("Enter");
+    const play = page.getByRole("dialog");
+    await expect(play.getByRole("heading", { name: "Pump House" })).toBeVisible();
+    const player = play.getByRole("img", { name: "Player", exact: true });
+    await expect(player).toHaveCSS("--player-x", "16");
+    await expect(player).toHaveCSS("--player-y", "32");
+    await expect(player).toHaveAttribute("data-facing", "right");
+    expect((await player.boundingBox()).width).toBeGreaterThan(5);
+    expect(await play.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    if (size.width < 600) {
+      const pad = await play.getByRole("group", { name: "D-pad" }).boundingBox();
+      const start = await button(play, "Start (Pause)").boundingBox();
+      const face = await play.getByRole("group", { name: "Face buttons" }).boundingBox();
+      expect(start.y).toBeGreaterThanOrEqual(pad.y + pad.height);
+      expect(start.y).toBeGreaterThanOrEqual(face.y + face.height);
+    }
+    await page.screenshot({ path: testInfo.outputPath("play-world.png") });
+    await page.keyboard.press("Escape");
+    await expect(button(page, "Play World")).toBeFocused();
+    const revision = (await snapshot(page)).revision;
+    await page.getByText("World view", { exact: true }).press("Enter");
+    await page.getByLabel("Filter by region").selectOption("canal");
+    await page.getByLabel("Filter by floor").selectOption("ground");
+    const map = page.getByLabel("World map canvas");
+    await expect(map.locator("[data-scene]")).toHaveCount(1);
+    await page.getByLabel("Compact thumbnails").check();
+    await page.getByLabel("Connection labels").check();
+    await button(page, "Clear filters").press("Enter");
+    await expect(map.locator("[data-scene]")).toHaveCount(3);
+    expect((await snapshot(page)).revision).toBe(revision);
+    await page.getByText("Traversal checks", { exact: true }).press("Enter");
+    await button(page, "Gauge Tower is unreachable from Pump House.").press("Enter");
+    await button(page, "Scene gameplay settings").press("Enter");
+    const sd = page.getByRole("dialog");
+    await sd.getByLabel("Deliberately isolated scene").check();
+    await save(sd);
+    await expect(button(page, "Gauge Tower is unreachable from Pump House.")).toHaveCount(0);
+    await button(page, "Gauge Tower · Sill is on a blocked tile.").press("Enter");
+    await expect(page.getByRole("dialog").getByLabel("Name", { exact: true })).toHaveValue("Sill");
+  });
+}
+test("presets copy dimensions and layers while saved scene profile references stay independent", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace, undefined, "world-options");
+  async function create(name) {
+    await button(page, "New scene").press("Enter");
+    const d = page.getByRole("dialog");
+    await d.getByLabel("Scene name").fill(name);
+    await expect(d.getByLabel("Scene preset")).toHaveValue("cabin");
+    await button(d, "Create scene").press("Enter");
+    await expect(d).toBeHidden();
+  }
+  await button(page, "World settings").click();
+  const defaults = settings(page);
+  await defaults.getByLabel("Default scene width (tiles)").fill("26");
+  await save(defaults);
+  await button(page, "New scene").press("Enter");
+  const preview = page.getByRole("dialog");
+  await preview.getByLabel("Scene preset").selectOption("");
+  await expect(preview.getByLabel("Width (tiles)", { exact: true })).toHaveValue("26");
+  await page.keyboard.press("Escape");
+  await create("First cabin");
+  await button(page, "World settings").click();
+  const d = settings(page);
+  await d.getByLabel("Settings section").selectOption("presets");
+  await d.getByLabel("Preset width (tiles)").fill("14");
+  await d.getByLabel("Starting artwork layers").fill("Stone\nMoss");
+  await save(d);
+  await button(page, "New scene").press("Enter");
+  await page.getByRole("dialog").getByLabel("Scene name").fill("Cancelled cabin");
+  await page.getByRole("dialog").getByLabel("Width (tiles)", { exact: true }).fill("0");
+  await button(page.getByRole("dialog"), "Create scene").click();
+  await expect(page.getByRole("dialog").getByLabel("Width (tiles)", { exact: true })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await create("Second cabin");
+  await reopenWorld(page);
+  const { project } = await snapshot(page);
+  const first = project.scenes.find((s) => s.name === "First cabin"),
+    second = project.scenes.find((s) => s.name === "Second cabin");
+  expect([first.width, second.width]).toEqual([12, 14]);
+  expect(first.tileLayers.map((l) => l.name)).toEqual(["Floor", "Lights"]);
+  expect(second.tileLayers.map((l) => l.name)).toEqual(["Stone", "Moss"]);
+  expect(first.options.movement).toBe("slow");
+});
+test("stale settings preserve the edited field and the competing revision", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace, undefined, "world-options");
+  await button(page, "World settings").press("Enter");
+  const d = settings(page);
+  await d.getByLabel("Settings section").selectOption("movements");
+  await d.getByLabel("Horizontal speed (px/s)").fill("180");
+  const initial = await snapshot(page);
+  const response = await page.request.put(new URL("api/project/settings", projectURL(page)).href, {
+    data: {
+      baseRevision: initial.revision,
+      settings: { ...initial.project.settings, velocity: "carry" },
+    },
+  });
+  expect(response.ok()).toBe(true);
+  await button(d, "Save settings").press("Enter");
+  await expect(d.getByRole("alert")).toContainText("Another writer");
+  await expect(d.getByLabel("Horizontal speed (px/s)")).toHaveValue("180");
+  const current = await snapshot(page);
+  expect(current.project.settings.movements[0].speed).toBe(120);
+  expect(current.project.settings.velocity).toBe("carry");
+});
+
+test("Forest Path creates a low-gravity scene profile and retries the jump from its authored start", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await openWorld(page, workspace, undefined, "forest-path");
+  await page
+    .getByLabel("World map canvas")
+    .getByRole("button", { name: "Forest Entryway" })
+    .dblclick();
+  await button(page, "Scene actions").press("Enter");
+  await button(page, "Scene gameplay settings…").press("Enter");
+  const d = page.getByRole("dialog");
+  await button(d, "Create profile from current").press("Enter");
+  await d.getByLabel("Name", { exact: true }).fill("Canopy jump");
+  await d.getByLabel("Jump height (tiles)").fill("4");
+  await d.getByLabel("Time to apex (seconds)").fill("0.32");
+  await d.getByLabel("Advanced jump physics").check();
+  await expect(d.getByLabel("Gravity (px/s²)")).toHaveValue("625");
+  await save(d);
+  await page.reload();
+  const { project: p } = await snapshot(page);
+  expect(p.scenes[0].options.movement).toBe(p.settings.movements[0].id);
+  await button(page, "Play").press("Enter");
+  const player = page.getByRole("img", { name: "Player", exact: true });
+  await expect(player).toHaveCSS("--player-y", "104");
+  await page.keyboard.press("Space");
+  await expect
+    .poll(async () =>
+      Number(await player.evaluate((el) => el.style.getPropertyValue("--player-y"))),
+    )
+    .toBeLessThan(80);
+  await expect(player).toHaveCSS("--player-y", "80");
+  await button(page, "Restart").press("Enter");
+  await expect(player).toHaveCSS("--player-x", "40");
+  await expect(player).toHaveCSS("--player-y", "104");
+  await page.keyboard.press("Escape");
+  await expect(button(page, "Play")).toBeFocused();
+});
+test("return route cancellation and an invalid reverse exit leave the graph intact", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(
+    page,
+    workspace,
+    (p) => {
+      p.settings.returnRoute = true;
+    },
+    "world-options",
+  );
+  const map = page.getByLabel("World map canvas");
+  await button(map, "Sluice Walk").click();
+  const add = button(page, "Add exit");
+  const before = await snapshot(page);
+  await add.press("Enter");
+  let d = page.getByRole("dialog");
+  await expect(d.getByLabel("Create return route")).toBeChecked();
+  await page.keyboard.press("Escape");
+  expect((await snapshot(page)).revision).toBe(before.revision);
+  await add.press("Enter");
+  d = page.getByRole("dialog");
+  await d.getByLabel("Name", { exact: true }).fill("Ladder");
+  await d.getByLabel("X (tiles)", { exact: true }).fill("9");
+  await d.getByLabel("Y (tiles)", { exact: true }).fill("9");
+  await d.getByLabel("Destination entrance").selectOption("pump/dock");
+  await d.getByLabel("Return exit X").fill("2");
+  await d.getByLabel("Return exit Y").fill("4");
+  await button(d, "Create exit").press("Enter");
+  await expect(d.getByRole("alert")).toContainText("overlaps");
+  expect((await snapshot(page)).revision).toBe(before.revision);
+  await d.getByLabel("Return exit X").fill("1");
+  await d.getByLabel("Override arrival facing").selectOption("left");
+  await button(d, "Create exit").press("Enter");
+  await expect(d).toBeHidden();
+  await reopenWorld(page);
+  const { project: p } = await snapshot(page);
+  expect(p.scenes[0].exits.at(-1).facing).toBe("left");
+  expect(p.scenes[1].exits[0].destination).toEqual({ sceneId: "sluice", entranceId: "landing" });
+});
+
+test("Scene Play uses its selected entrance independently of World start and restores its editor", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(
+    page,
+    workspace,
+    (p) => {
+      p.scenes[1].tileLayers = [
+        {
+          id: "floor",
+          name: "Tiled floor",
+          tiles: [{ tile: "floor", x: 1, y: 1, width: 4, height: 4 }],
+        },
+      ];
+    },
+    "world-options",
+  );
+  await button(page.getByLabel("World map canvas"), "Pump House").dblclick();
+  const playFrom = button(page, "Play from entrance");
+  await playFrom.click();
+  const entrance = page.getByRole("button", { name: /Dock/ });
+  await entrance.click();
+  const dialog = page.getByRole("dialog", { name: "Playtest Pump House" });
+  const player = dialog.getByRole("img", { name: "Player", exact: true });
+  await expect(player).toHaveCSS("--player-y", "32");
+  await expect(dialog.locator(".scene-playtest-room")).toHaveCSS("--camera-x", "-8");
+  await expect(dialog.locator('[data-tile="floor"]')).toHaveCSS("image-rendering", "pixelated");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Pump House", exact: true })).toBeVisible();
+  const p = (await snapshot(page)).project;
+  expect(p.settings.start.sceneId).toBe("sluice");
+});

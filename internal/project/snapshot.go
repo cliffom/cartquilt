@@ -37,20 +37,22 @@ type Actor struct {
 	Point
 }
 type Scene struct {
-	ID         string      `json:"id"`
-	Name       string      `json:"name"`
-	Art        string      `json:"art"`
-	Color      string      `json:"color,omitempty"`
-	Width      int         `json:"width"`
-	Height     int         `json:"height"`
-	World      Point       `json:"world"`
-	Actors     []Actor     `json:"actors"`
-	Entrances  []Entrance  `json:"entrances,omitempty"`
-	Exits      []Exit      `json:"exits,omitempty"`
-	Blockout   *Blockout   `json:"blockout,omitempty"`
-	TileLayers []TileLayer `json:"tileLayers,omitempty"`
+	Options    *SceneOptions `json:"options,omitempty"`
+	ID         string        `json:"id"`
+	Name       string        `json:"name"`
+	Art        string        `json:"art"`
+	Color      string        `json:"color,omitempty"`
+	Width      int           `json:"width"`
+	Height     int           `json:"height"`
+	World      Point         `json:"world"`
+	Actors     []Actor       `json:"actors"`
+	Entrances  []Entrance    `json:"entrances,omitempty"`
+	Exits      []Exit        `json:"exits,omitempty"`
+	Blockout   *Blockout     `json:"blockout,omitempty"`
+	TileLayers []TileLayer   `json:"tileLayers,omitempty"`
 }
 type Project struct {
+	Settings       *WorldSettings  `json:"settings,omitempty"`
 	Version        int             `json:"version"`
 	ID             string          `json:"id"`
 	Name           string          `json:"name"`
@@ -179,6 +181,9 @@ func decodeSnapshot(data []byte) (Snapshot, error) {
 			}
 			actors[a.ID] = true
 		}
+	}
+	if err := validateWorld(p); err != nil {
+		return Snapshot{}, err
 	}
 	if err := validateConnections(p); err != nil {
 		return Snapshot{}, err

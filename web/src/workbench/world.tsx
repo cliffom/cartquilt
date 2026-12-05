@@ -1,3 +1,5 @@
+import { defaultView, matchesView, type WorldView } from "../world-settings.js";
+import { WorldControls } from "./world-controls.js";
 import { editorWrite, inDesktop } from "../desktop.js";
 import {
   useEffect,
@@ -151,6 +153,13 @@ export function WorldWorkbench() {
   const [keyboardMove, setKeyboardMove] = useState<{ id: string; point: Point }>();
   const [dragPreview, setDragPreview] = useState<{ id: string; point: Point }>();
   const [pendingMove, setPendingMove] = useState<{ id: string; point: Point }>();
+  const view = w?.worldView ?? defaultView;
+  function setView(next: WorldView) {
+    if (w) {
+      w.worldView = next;
+      changed();
+    }
+  }
   const [moveError, setMoveError] = useState("");
   const busy = savingScene || !!pendingMove;
   const hasDraft =
@@ -603,20 +612,22 @@ export function WorldWorkbench() {
                   <Plus size={14} />
                   New scene
                 </button>
-                {scenes.map((s) => (
-                  <button
-                    type="button"
-                    className="world-list-item"
-                    key={s.id}
-                    {...sceneMenuTrigger(s.id, showSceneMenu)}
-                    aria-pressed={s.id === scene?.id}
-                    onClick={() => select(s.id)}
-                    onDoubleClick={() => open(s.id)}
-                  >
-                    <Grid2X2 size={14} aria-hidden="true" />
-                    <span>{s.name}</span>
-                  </button>
-                ))}
+                {scenes
+                  .filter((s) => matchesView(s, view))
+                  .map((s) => (
+                    <button
+                      type="button"
+                      className="world-list-item"
+                      key={s.id}
+                      {...sceneMenuTrigger(s.id, showSceneMenu)}
+                      aria-pressed={s.id === scene?.id}
+                      onClick={() => select(s.id)}
+                      onDoubleClick={() => open(s.id)}
+                    >
+                      <Grid2X2 size={14} aria-hidden="true" />
+                      <span>{s.name}</span>
+                    </button>
+                  ))}
                 {w.detachedBlockouts.size > 0 && (
                   <DetachedBlockouts workspace={w} discard={discardDraft} heading={draftHeading} />
                 )}
@@ -625,6 +636,7 @@ export function WorldWorkbench() {
             <section className="world-center">
               <div className="world-map-holder" ref={mapArea} hidden={w.desk !== "world"}>
                 <WorldMap
+                  view={view}
                   w={w}
                   open={open}
                   select={select}
@@ -735,6 +747,17 @@ export function WorldWorkbench() {
             </section>
             {!inScene && (
               <aside className="world-inspector" aria-label="World inspector" inert={busy}>
+                <WorldControls
+                  workspace={w}
+                  view={view}
+                  setView={setView}
+                  changed={changed}
+                  inspect={(id, entranceId) => {
+                    setView({ ...view, region: "", floor: "" });
+                    reveal(id);
+                    if (entranceId) edit({ kind: "entrance", sceneId: id, objectId: entranceId });
+                  }}
+                />
                 {scene ? (
                   <>
                     <div className="world-scene-header">

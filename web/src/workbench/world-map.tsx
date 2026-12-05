@@ -1,3 +1,4 @@
+import { matchesView, type WorldView } from "../world-settings.js";
 import { projectPath } from "../editor-route.js";
 import { useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { Plus } from "lucide-react";
@@ -119,6 +120,7 @@ type Drag = { pointer: number; start: Point } & (
 export function WorldMap({
   w,
   select,
+  view,
   showSceneMenu,
   revealScene,
   onRevealed,
@@ -133,6 +135,7 @@ export function WorldMap({
   createScene,
 }: {
   w: Workspace;
+  view: WorldView;
   select: (id?: string) => void;
   showSceneMenu: ShowSceneMenu;
   revealScene?: string;
@@ -151,14 +154,15 @@ export function WorldMap({
   const drag = useRef<Drag | undefined>(undefined);
   const [panning, setPanning] = useState(false);
   const [, redraw] = useState(0);
-  const { scenes } = w.snapshot.project;
+  const scenes = w.snapshot.project.scenes.filter((s) => matchesView(s, view));
+  const scale = view.compact ? 0.7 : 1;
   const camera = w.camera;
   function fit() {
     if (!map.current || !scenes.length) return;
     const left = Math.min(...scenes.map((s) => s.world.x)),
       top = Math.min(...scenes.map((s) => s.world.y));
-    const width = Math.max(...scenes.map((s) => s.world.x)) - left + cardWidth;
-    const height = Math.max(...scenes.map((s) => s.world.y + cardHeight(s))) - top;
+    const width = Math.max(...scenes.map((s) => s.world.x)) - left + cardWidth * scale;
+    const height = Math.max(...scenes.map((s) => s.world.y + cardHeight(s) * scale)) - top;
     const { clientWidth, clientHeight } = map.current;
     camera.zoom = Math.max(
       0.000001,
@@ -342,20 +346,25 @@ export function WorldMap({
           className="world-plane"
           style={{ transform: `translate(${camera.x}px,${camera.y}px) scale(${camera.zoom})` }}
         >
-          {sceneConnections(w.snapshot.project).map((link) => {
+          {sceneConnections({ scenes }).map((link) => {
             const from = positionFor(link.source.id),
               to = positionFor(link.target.id),
               dx = to.x - from.x,
-              dy = to.y + cardHeight(link.target) / 2 - from.y - cardHeight(link.source) / 2;
+              dy =
+                to.y +
+                (cardHeight(link.target) * scale) / 2 -
+                from.y -
+                (cardHeight(link.source) * scale) / 2;
             return (
               <span
                 className="map-line"
                 aria-hidden="true"
+                data-label={view.labels ? link.exit.name : undefined}
                 key={`${link.source.id}/${link.exit.id}`}
                 title={connectionLabel(link)}
                 style={{
-                  left: from.x + cardWidth / 2,
-                  top: from.y + cardHeight(link.source) / 2,
+                  left: from.x + (cardWidth * scale) / 2,
+                  top: from.y + (cardHeight(link.source) * scale) / 2,
                   width: Math.hypot(dx, dy),
                   transform: `rotate(${Math.atan2(dy, dx)}rad)`,
                 }}
@@ -383,8 +392,8 @@ export function WorldMap({
                 style={{
                   left: p.x,
                   top: p.y,
-                  width: cardWidth,
-                  height: cardHeight(scene),
+                  width: cardWidth * scale,
+                  height: cardHeight(scene) * scale,
                   borderTopColor: scene.color,
                 }}
               >
@@ -397,7 +406,10 @@ export function WorldMap({
             );
           })}
         </div>
-        {scenes.length === 0 && (
+        {!scenes.length && w.snapshot.project.scenes.length > 0 && (
+          <p className="world-move-hint">No scenes match these filters.</p>
+        )}
+        {w.snapshot.project.scenes.length === 0 && (
           <button
             type="button"
             className="world-first-scene"

@@ -16,6 +16,10 @@ Try **“Use @cartquilt-blockout to lay out Willow Bank as a top-down scene. Put
 
 `create_scene` adds a scene when needed. `preview_blockout` checks an ordered edit batch against the saved revision and returns candidate terrain and elements. `apply_blockout` saves that batch atomically if the revision still matches. Open the project in Cartquilt to inspect the saved result. [Bundled skill](../plugins/cartquilt/skills/cartquilt-blockout/SKILL.md)
 
+## World settings
+
+Use `open_project` to read the revision and catalogs. `inspect_scene` returns the effective movement, camera, footprint and selection sources under `gameplay`. To change shared settings, send `save_world_settings` the project path, `baseRevision` and the complete edited `settings` object. To change only a room, send `sceneId` and its complete `options` instead. Supplying both saves the catalogs and assignment together. An empty movement or camera selection follows the World default.
+
 ## Connect two rooms
 
 Ask **“Connect Willow Bank to Dye Garden. Show me where I leave the first room and where I arrive before you save.”** Use `open_project` to find the two scene IDs. Call `inspect_scene` with `path` and `sceneId` to read a room’s saved revision, its geometry and connection points, and the incoming exits that reference it.

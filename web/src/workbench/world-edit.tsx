@@ -1,3 +1,6 @@
+import { standardPreset, type Facing, type Velocity } from "../world-settings.js";
+import { FacingField } from "./world-settings-dialog.js";
+import { Choice } from "./profile-fields.js";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   maxFootprintPixels,
@@ -87,7 +90,13 @@ export function EditDialog({
     [review, setReview] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const sceneName = useRef<HTMLInputElement>(null);
-  const [createSize, setCreateSize] = useState<{ width: number; height: number }>(gbcViewportTiles);
+  const world = w.snapshot.project.settings;
+  const worldPreset = { ...standardPreset, ...world?.sceneSize };
+  const initialPreset = world?.presets?.find((p) => p.id === world.preset) ?? worldPreset;
+  const [presetId, setPreset] = useState(initialPreset === worldPreset ? "" : initialPreset.id);
+  const [movement, setMovement] = useState(initialPreset.movement ?? "");
+  const [layers, setLayers] = useState(initialPreset.layers?.join("\n") ?? "");
+  const [createSize, setCreateSize] = useState<{ width: number; height: number }>(initialPreset);
   const [sceneType, setSceneType] = useState<SceneType>(() =>
     target.sourceSceneId
       ? w.documentFor(target.sourceSceneId).scene.blockout.profile
@@ -114,6 +123,10 @@ export function EditDialog({
   const nameField = connection ? "connection-label" : "scene-name";
   const alreadyCreated = creating && !!scene;
   const stored = savedFields(w, target);
+  const [facing, setFacing] = useState<Facing | undefined>(stored?.facing);
+  const [velocity, setVelocity] = useState<Velocity | undefined>(stored?.velocity);
+  const [returnRoute, setReturnRoute] = useState(!!world?.returnRoute);
+  const [returnEntrance, setReturnEntrance] = useState(scene?.entrances[0]?.id ?? "");
   const [coordinates, setCoordinates] = useState<TilePlacement>(() => ({
     x: String(stored?.x ?? 0),
     y: String(stored?.y ?? 0),
@@ -171,6 +184,8 @@ export function EditDialog({
           sceneId: target.sceneId,
           name,
           sceneType,
+          ...(movement && { options: { movement } }),
+          ...(layers && { layers: layers.split("\n").map((n) => n.trim()) }),
           ...size,
           // Keep the requested position on retry even if the viewport was resized.
           world:
@@ -206,12 +221,20 @@ export function EditDialog({
         return;
       }
       case "entrance":
-        edit = { action: "entrance", entrance: { id, name, ...position } };
+        edit = { action: "entrance", entrance: { id, name, ...position, facing } };
         break;
       case "exit": {
         const [sceneId, entranceId] = destination.split("/");
         edit = {
           action: "exit",
+          ...(!target.objectId &&
+            returnRoute && {
+              returnRoute: {
+                trigger: { x: n("reverseX"), y: n("reverseY") },
+                entranceId: returnEntrance,
+                arrival: { x: n("arrivalX"), y: n("arrivalY") },
+              },
+            }),
           exit: {
             id,
             name,
@@ -219,6 +242,8 @@ export function EditDialog({
             width: n("width"),
             height: n("height"),
             destination: { sceneId, entranceId },
+            facing,
+            velocity,
           },
         };
         break;
@@ -407,6 +432,40 @@ export function EditDialog({
               />
             </label>
           )}
+          {creating && !!world?.presets?.length && (
+            <Choice
+              label="Scene preset"
+              items={world.presets}
+              value={presetId}
+              empty={`World dimensions (${worldPreset.width} × ${worldPreset.height})`}
+              change={(id) => {
+                const p = world.presets?.find((v) => v.id === id) ?? worldPreset;
+                setPreset(id);
+                setCreateSize(p);
+                setMovement(p.movement ?? "");
+                setLayers(p.layers?.join("\n") ?? "");
+                for (const key of ["width", "height"] as const) {
+                  const field = form.current?.elements.namedItem(key);
+                  if (field instanceof HTMLInputElement) field.value = String(p[key]);
+                }
+              }}
+            />
+          )}
+          {creating && (!!world?.movements?.length || !!world?.presets?.length) && (
+            <>
+              <Choice
+                label="Movement profile"
+                items={world.movements ?? []}
+                value={movement}
+                empty="Use World default"
+                change={setMovement}
+              />
+              <label>
+                Starting artwork layers (one per line)
+                <textarea value={layers} onChange={(e) => setLayers(e.target.value)} />
+              </label>
+            </>
+          )}
           {creating && <SceneTypeField value={sceneType} onChange={setSceneType} />}
           {connectionKind && scene && (
             <ConnectionTilePicker
@@ -503,14 +562,14 @@ export function EditDialog({
               {numeric(
                 "Width (tiles)",
                 "width",
-                stored?.width ?? gbcViewportTiles.width,
+                stored?.width ?? initialPreset.width,
                 1,
                 maxSceneTilesPerAxis,
               )}
               {numeric(
                 "Height (tiles)",
                 "height",
-                stored?.height ?? gbcViewportTiles.height,
+                stored?.height ?? initialPreset.height,
                 1,
                 maxSceneTilesPerAxis,
               )}
@@ -548,6 +607,66 @@ export function EditDialog({
                 ))}
               </select>
             </label>
+          )}
+          {connection && (
+            <FacingField
+              label={target.kind === "exit" ? "Override arrival facing" : "Entrance facing"}
+              value={facing}
+              empty={target.kind === "exit" ? "World default" : "Scene facing"}
+              change={setFacing}
+            />
+          )}
+          {target.kind === "exit" && (
+            <>
+              <label>
+                Override arrival velocity
+                <select
+                  data-1p-ignore=""
+                  value={velocity ?? ""}
+                  onChange={(e) =>
+                    setVelocity((e.target.value || undefined) as Velocity | undefined)
+                  }
+                >
+                  <option value="">World default</option>
+                  <option value="reset">Reset</option>
+                  <option value="carry">Carry velocity</option>
+                </select>
+              </label>
+              {!target.objectId && scene && (
+                <>
+                  <label>
+                    <input
+                      data-1p-ignore=""
+                      type="checkbox"
+                      checked={returnRoute}
+                      onChange={(e) => setReturnRoute(e.target.checked)}
+                    />
+                    Create return route
+                  </label>
+                  {returnRoute && (
+                    <>
+                      <Choice
+                        label="Return arrival"
+                        items={scene.entrances}
+                        value={returnEntrance}
+                        empty="Create entrance"
+                        change={setReturnEntrance}
+                      />
+                      {!returnEntrance && (
+                        <div className="world-fields">
+                          {numeric("Return arrival X", "arrivalX", 0, 0, scene.width - 1)}
+                          {numeric("Return arrival Y", "arrivalY", 0, 0, scene.height - 1)}
+                        </div>
+                      )}
+                      <div className="world-fields">
+                        {numeric("Return exit X", "reverseX", 0, 0)}
+                        {numeric("Return exit Y", "reverseY", 0, 0)}
+                      </div>
+                    </>
+                  )}
+                </>
+              )}
+            </>
           )}
         </fieldset>
         {review && (

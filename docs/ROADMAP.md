@@ -26,7 +26,7 @@ The native macOS development window supports Vite updates and Air rebuilds. On m
 | R5 Geometry and collision | Semantic geometry, shared collision resolver, object footprints, overrides and diagnostics | Inspect and identify blockers, paint override, move object, revise terrain; art changes preserve effective collision |
 | R6 Playable scenes | Top-down and platformer preview, replay and entry selection | Complete. [R6 exit audit](#r6-exit-audit) |
 | R7 Hardware and integration | GBC viewport and resource diagnostics, engine adapters and optional ROM build/playtest | Complete. [R7 test evidence](#r7-hardware-and-integration) · [PR #33](https://github.com/cliffom/cartquilt/pull/33) |
-| [R8 World Map options](#r8-world-map-options) | World start, reusable movement and camera profiles, scene creation defaults, transitions and World checks | Planned. [GitHub milestone](https://github.com/cliffom/cartquilt/milestone/2). Verify inheritance, local choices and legacy traversal in playtest. |
+| [R8 World Map options](#r8-world-map-options) | World start, reusable movement and camera profiles, scene creation defaults, transitions and World checks | Implemented. [Verification scenarios](#r8-verification) · [GitHub milestone](https://github.com/cliffom/cartquilt/milestone/2). |
 
 ## Pre-R8 Scene editing tools and correctness
 
@@ -56,7 +56,7 @@ Escape clears the editable selection from the canvas and toolbar in both paintin
 
 ## R8 World Map options
 
-The [R8 GitHub milestone](https://github.com/cliffom/cartquilt/milestone/2) tracks the World settings below. The [shared settings contract](https://github.com/cliffom/cartquilt/issues/78) defines persistence and profile inheritance. The proposed Scene inspector would show the effective settings and where they come from. [Proposed ownership decision](decisions/README.md#world-defaults-and-scene-overrides)
+The [R8 GitHub milestone](https://github.com/cliffom/cartquilt/milestone/2) tracks the World settings below. The [shared settings contract](https://github.com/cliffom/cartquilt/issues/78) defines persistence and profile inheritance. The Scene inspector shows the effective settings and where they come from. [Ownership decision](decisions/README.md#world-defaults-and-scene-overrides)
 
 | Option | Authored in World | Scene or connection control | Issues |
 | --- | --- | --- | --- |
@@ -79,6 +79,15 @@ Record the results in the [R8 verification issue](https://github.com/cliffom/car
 - In Forest Path, compare the same jump from the same spot before and after tuning gravity. Verify that both jump controls describe the same trajectory. Edit a shared profile and observe the change in two scenes using it. Switch the World default and verify that an explicitly assigned low-gravity room keeps its profile. Repeat the inheritance check with walking speed in a top-down scene.
 - Change the creation preset and create a room. Reopen both rooms and verify the earlier room retains its size and artwork. Give the rooms different cameras and a common player footprint, then test doorway clearance, scrolling bounds and region/floor filters.
 - Reopen existing projects through the ordinary loader and reproduce their current movement, spawn and collision behavior. Cover saved references and invalid settings in Go and TypeScript contract tests, and exercise the World controls by keyboard on desktop and narrow layouts.
+
+### R8 verification
+
+On December 4, 2026, `npm run check` passed the Go suites and 59 TypeScript tests. The service-backed Playwright suite passed all 217 tests. Reproduce the seven milestone workflows with `npm run test:e2e -- world-settings.spec`. [Desktop settings](design/reviews/world-options/world-settings-1440x900.png) · [Narrow Play World controls](design/reviews/world-options/play-world-390x844.png)
+
+- **Lockkeeper’s Crossing.** The three-room World options fixture extends Sluice Walk with Pump House and Gauge Tower. Launch at a named entrance facing left, cross the pump door, arrive facing up and carry velocity. Reverse the World start to find the one-way gap. Acknowledging the isolated tower leaves its blocked sill visible. A one-pixel width change clears offset footprints in two rooms. [Fixture](../tests/fixtures/world-options/project.json) · [Simulation and traversal checks](../tests/world-settings.test.mjs)
+- **Forest Path.** Retry from the fern bed after editing the jump to four tiles over 0.32 seconds. The measured apex matches the sampled parabola within half a tick of its peak, and the player lands on the branch. An explicit low-gravity room retains its trajectory when the default changes. The tests also replay a directed platformer drop with carried and reset velocity. [Fixed-step checks](../tests/world-settings.test.mjs) · [Service-backed profile editor](../tests/e2e/world-settings.spec.mjs)
+- **Persistence and editing.** Go and TypeScript read the same valid manifest and invalid settings cases. Go reopens both legacy fixtures after a scene edit. The MCP adapter rejects a dangling profile and saves valid settings. A stale browser edit retains its draft. New Scene copies preset dimensions and layers. A later preset edit changes the next cabin and preserves the first. [Domain contract](../internal/project/world_settings_test.go) · [MCP adapter](../internal/mcpserver/server_test.go)
+- **Keyboard and layout.** At 1440 × 900 and 390 × 844, set an entry by keyboard, reopen and play, return focus to the launcher, filter by region and floor, and navigate to a blocked entrance. View changes preserve the saved revision. At 1024 × 768, duplicate the effective Forest Path profile, tune and retry a jump. Scene Play also exercises Pump House’s fixed camera and pixelated artwork. [Browser scenarios](../tests/e2e/world-settings.spec.mjs)
 
 ## Milestone evidence
 
