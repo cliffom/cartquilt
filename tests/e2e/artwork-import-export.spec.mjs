@@ -198,6 +198,13 @@ test("imports a tilesheet and sprite over an unsaved artwork stroke", async ({
   await importButton.press("Enter");
   await expect(format).toBeFocused();
   expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+  await format.press("Tab");
+  await expect(png).toBeFocused();
+  await png.press("Shift+Tab");
+  await expect(format).toBeFocused();
+  await dialog.getByRole("button", { name: "Cancel" }).press("Enter");
+  await expect(importButton).toBeFocused();
+  await importButton.press("Enter");
   await format.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(importButton).toBeFocused();
@@ -469,6 +476,10 @@ for (const failedStatusCheck of [false, true]) {
     await expect(unsaved).toBeVisible();
 
     const sheet = fileURLToPath(new URL("../fixtures/atlas/room.png", import.meta.url));
+    let releaseUpload;
+    const pendingUpload = new Promise((resolve) => {
+      releaseUpload = resolve;
+    });
     let uploads = 0;
     let assetId;
     page.on("request", (request) => {
@@ -477,6 +488,7 @@ for (const failedStatusCheck of [false, true]) {
     await page.route(
       endpoint,
       async (route) => {
+        await pendingUpload;
         const request = route.request();
         // Chromium's intercepted multipart body can omit file bytes. Keep the submitted
         // fields and use the same fixture for the real Go write before dropping the response.
@@ -516,6 +528,13 @@ for (const failedStatusCheck of [false, true]) {
     const submit = dialog.getByRole("button", { name: "Import", exact: true });
     await dialog.getByLabel("PNG image").setInputFiles(sheet);
     await submit.click();
+    try {
+      await expect(dialog.getByRole("button", { name: "Cancel" })).toBeDisabled();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeVisible();
+    } finally {
+      releaseUpload();
+    }
     if (failedStatusCheck) {
       await expect(dialog.getByRole("alert")).toContainText("Try again to check its status");
       await submit.click();

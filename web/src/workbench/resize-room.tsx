@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useNativeDialog } from "./ui/use-native-dialog.js";
+import { useState } from "react";
 import type { RoomSize, Scene } from "../model.js";
 import type { TileArea } from "../grid-geometry.js";
 import { pixelsPerTile } from "../project-constants.js";
@@ -16,10 +17,7 @@ export function ResizeRoom({
   save: (size: RoomSize) => Promise<boolean>;
   close: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
+  const { dialogProps, cancel, close: finish } = useNativeDialog(close, busy);
   const [size, setSize] = useState<RoomSize>({
     width: scene.width,
     height: scene.height,
@@ -59,19 +57,15 @@ export function ResizeRoom({
   const [error, setError] = useState("");
   return (
     <dialog
-      ref={dialog}
+      {...dialogProps}
       className="modal world-dialog world-styled-dialog"
       aria-label="Resize room"
-      onCancel={(e) => {
-        e.preventDefault();
-        if (!busy) close();
-      }}
     >
       <form
         onSubmit={async (e) => {
           e.preventDefault();
           try {
-            if (await save(size)) close();
+            if (await save(size)) finish();
           } catch (err) {
             setError((err as Error).message);
           }
@@ -120,7 +114,7 @@ export function ResizeRoom({
           {dirty && <p>Save or undo this room’s drafts before resizing.</p>}
           {error && <p role="alert">{error}</p>}
           <div className="world-actions">
-            <button type="button" onClick={close}>
+            <button type="button" onClick={cancel}>
               Cancel
             </button>
             <button

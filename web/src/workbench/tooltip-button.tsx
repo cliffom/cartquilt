@@ -1,5 +1,7 @@
 import type { ComponentPropsWithRef } from "react";
 
+import "./ui/controls.css";
+
 export function TooltipButton({
   label,
   tooltip = label,

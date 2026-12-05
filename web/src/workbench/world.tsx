@@ -619,7 +619,7 @@ export function WorldWorkbench() {
       : " project-workspace world-workspace"
     : "";
   return (
-    <div className={`workbench real-world${workspaceClass}`} ref={workbench}>
+    <div className={`workbench editor-theme real-world${workspaceClass}`} ref={workbench}>
       {w && (
         <header className="app-header">
           <div className="brand">

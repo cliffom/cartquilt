@@ -1,3 +1,25 @@
+.editor-theme {
+  color-scheme: dark;
+  --canvas: #1c2429;
+  --draft: #dec085;
+  --mono: ui-monospace, monospace;
+  --editor-ink: #141a1b;
+  --editor-panel: #202829;
+  --editor-raised: #262f30;
+  --editor-edge: #384544;
+  --editor-text: #e1e9e5;
+  --editor-muted: #a1b1ac;
+  --editor-leaf: #c4dfa0;
+  --editor-active: #344634;
+  --editor-control-edge: #536460;
+  --editor-on-leaf: #1a2518;
+  --editor-leaf-hover: #d3ecb5;
+  --editor-danger: #5d3436;
+  --editor-danger-edge: #a86260;
+  --editor-error: #ffb9ad;
+  --editor-on-danger: #ffe1d9;
+  --editor-danger-hover: #744042;
+}
 .ui-action[data-variant] {
   display: inline-flex;
   align-items: center;
@@ -36,7 +58,7 @@
 .ui-disclosure-body { display: grid; gap: 8px; padding: 4px 4px 8px; }
 .ui-disclosure-body > p { margin: 0; }
 .ui-field { display: grid; gap: 4px; min-width: 0; color: var(--editor-muted); }
-.real-world .ui-field > :is(input, select, textarea) {
+.ui-field > :is(input, select, textarea) {
   width: 100%;
   min-width: 0;
   min-height: 32px;
@@ -48,10 +70,10 @@
   font: inherit;
 }
 @media (forced-colors: none) {
-  .real-world .ui-field > select { padding-inline-end: 32px; }
+  .ui-field > select { padding-inline-end: 32px; }
 }
 .ui-field textarea { resize: vertical; }
-.real-world label.ui-check {
+.ui-check {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -59,7 +81,7 @@
   color: var(--editor-text);
   cursor: pointer;
 }
-.real-world .ui-check > input {
+.ui-check > input {
   flex: none;
   width: 16px;
   height: 16px;
@@ -71,7 +93,7 @@
   outline: 2px solid var(--editor-leaf);
   outline-offset: 2px;
 }
-.real-world .ui-field > :user-invalid { border-color: var(--editor-error); }
+.ui-field > :is(:user-invalid, [aria-invalid="true"]) { border-color: var(--editor-error); }
 
 .ui-segmented-choice {
   display: flex;
@@ -106,3 +128,47 @@
 @media (forced-colors: active) {
   .ui-segmented-choice input:checked + span { border: 2px solid Highlight; }
 }
+
+@media (forced-colors: none) {
+  .editor-theme select {
+    appearance: none;
+    padding-inline-end: 32px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a1b1ac' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    background-size: 16px;
+  }
+  .editor-theme select:dir(rtl) { background-position: left 10px center; }
+}
+.tooltip-control > button[aria-disabled="true"] { opacity: .4; cursor: not-allowed; }
+:where(html:not([data-pointer-input])) .tooltip-control > button:focus-visible {
+  outline: 2px solid var(--editor-leaf);
+  outline-offset: 2px;
+}
+.tooltip-control { position: relative; display: flex; }
+.control-tooltip {
+  display: none;
+  position: absolute;
+  pointer-events: none;
+  inset-block-start: 100%;
+  inset-inline-end: 0;
+  z-index: 3;
+  padding: 5px 8px;
+  border: 1px solid var(--editor-edge);
+  border-radius: 4px;
+  background: var(--editor-panel);
+  color: var(--editor-text);
+  white-space: nowrap;
+  font-size: 12px;
+}
+.tooltip-control:hover .control-tooltip,
+:where(html:not([data-pointer-input])) .tooltip-control button:focus-visible + .control-tooltip {
+  display: block;
+  animation: reveal-tooltip 0s 350ms backwards;
+}
+@keyframes reveal-tooltip {
+  from { visibility: hidden; }
+  to { visibility: visible; }
+}
+
+.ui-field > :disabled, .ui-check > :disabled { opacity: .5; cursor: not-allowed; }

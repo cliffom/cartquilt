@@ -380,7 +380,7 @@ export function ArtworkTiles({
   disabled: boolean;
   loading: boolean;
   choose: (id: string) => void;
-  openImport: () => void;
+  openImport: (trigger: HTMLButtonElement) => void;
 }) {
   const [query, setQuery] = useState("");
   const filtered = filterAssets(tiles, query);
@@ -397,7 +397,7 @@ export function ArtworkTiles({
           aria-label="Import PNG artwork"
           aria-disabled={disabled}
           className={tiles.length === 0 && !loading ? "world-primary" : undefined}
-          onClick={openImport}
+          onClick={(event) => openImport(event.currentTarget)}
         >
           <Upload size={14} aria-hidden="true" /> Import
         </button>
@@ -466,7 +466,7 @@ export function ProjectSprites({
   disabled: boolean;
   loading: boolean;
   choose: (id: string) => void;
-  openImport: () => void;
+  openImport: (trigger: HTMLButtonElement) => void;
 }) {
   const [query, setQuery] = useState("");
   const filtered = filterAssets(sprites, query);
@@ -480,7 +480,7 @@ export function ProjectSprites({
           aria-label="Import sprite"
           disabled={disabled}
           className={!sprites.length && !loading ? "world-primary" : undefined}
-          onClick={openImport}
+          onClick={(event) => openImport(event.currentTarget)}
         >
           <Upload size={14} aria-hidden="true" /> Import
         </button>

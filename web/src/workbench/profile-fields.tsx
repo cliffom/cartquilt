@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { jumpLayout, jumpPhysics } from "../play-physics.js";
 import type { Movement } from "../world-settings.js";
 
@@ -12,6 +12,7 @@ export function MovementFields({
   change: (m: Movement) => void;
 }) {
   const [advanced, setAdvanced] = useState(false);
+  const speedGuidance = useId();
   const numeric = (
     key:
       | "speed"
@@ -27,6 +28,7 @@ export function MovementFields({
   ) => (
     <NumberField
       label={label}
+      aria-describedby={key === "speed" ? speedGuidance : undefined}
       value={m[key]}
       min={min}
       max={max}
@@ -37,7 +39,11 @@ export function MovementFields({
   return (
     <>
       {numeric("speed", "Horizontal speed (px/s)", 0.001, 960)}
-      <output>{(m.speed / 8).toFixed(2)} tiles/s</output>
+      <output>
+        <span id={speedGuidance}>
+          {Number.isFinite(m.speed) ? `${(m.speed / 8).toFixed(2)} tiles/s` : ""}
+        </span>
+      </output>
       {numeric("acceleration", "Acceleration (px/s²)", 0, 57600)}
       {numeric("braking", "Braking (px/s²)", 0, 57600)}
       <small>Use 0 for an immediate speed change.</small>

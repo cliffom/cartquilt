@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useNativeDialog } from "./ui/use-native-dialog.js";
+import { useRef, useState, type FormEvent } from "react";
 import type { ArtworkImportRequest, ArtworkImportSource } from "./world-service.js";
 
 const guidance = {
@@ -16,20 +17,12 @@ export function ArtworkImport({
   upload: (request: ArtworkImportRequest) => Promise<void>;
   dismiss: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const requestId = useRef<string>(undefined);
   const [kind, setKind] = useState<ArtworkImportRequest["kind"]>(initialKind);
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
-
-  function close() {
-    dialog.current?.close();
-    dismiss();
-  }
+  const { dialogProps, close, cancel } = useNativeDialog(dismiss, importing);
 
   function changeFiles() {
     requestId.current = undefined;
@@ -65,15 +58,7 @@ export function ArtworkImport({
   }
 
   return (
-    <dialog
-      ref={dialog}
-      className="modal world-dialog"
-      aria-labelledby="scene-import-title"
-      onCancel={(event) => {
-        event.preventDefault();
-        if (!importing) close();
-      }}
-    >
+    <dialog {...dialogProps} className="modal world-dialog" aria-labelledby="scene-import-title">
       <form onSubmit={submit} autoComplete="off">
         <h2 id="scene-import-title">
           {initialKind === "sprite" && kind === "sprite" ? "Import sprite" : "Import PNG artwork"}
@@ -127,7 +112,7 @@ export function ArtworkImport({
         <p role="status">{importing ? "Importing artwork…" : ""}</p>
         {error && <p role="alert">{error}</p>}
         <div className="world-actions">
-          <button type="button" onClick={close} disabled={importing}>
+          <button type="button" onClick={cancel} disabled={importing}>
             Cancel
           </button>
           <button type="submit" className="world-primary" disabled={importing}>

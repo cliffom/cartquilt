@@ -135,7 +135,9 @@ test("tile sampling follows the source selected for the toolbar Eyedropper", asy
   await expect(menu).toHaveCount(0);
   await page.getByLabel("Sample source").selectOption("visible");
   await open();
-  await expect(menu.getByRole("menuitem", { name: "Cut", exact: true })).toBeDisabled();
+  const cut = menu.getByRole("menuitem", { name: "Cut", exact: true });
+  await expect(cut).toBeDisabled();
+  await expect(cut).toHaveAccessibleDescription("This tile has no paint on the active layer.");
   await menu.getByRole("menuitem", { name: "Sample artwork tile" }).click();
   await expect(artworkTile(page, "rug")).toHaveAttribute("aria-pressed", "true");
 });
@@ -170,6 +172,11 @@ for (const mode of ["Blockout", "Artwork"]) {
     if (mode === "Blockout")
       await page.screenshot({ path: testInfo.outputPath("scene-context-menu.png") });
     await item("Copy").click();
+    await open(3, 4);
+    await expect(item("Paste here")).toHaveAccessibleDescription(
+      "The destination contains painted cells.",
+    );
+    await page.keyboard.press("Escape");
     await open(5, 4);
     await expect(item("Erase")).toBeDisabled();
     await item("Paste here").click();
