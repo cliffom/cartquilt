@@ -344,10 +344,11 @@
 .scene-selection-actions .control-tooltip { inset-inline: auto 0; }
 .scene-paint-tools button[aria-disabled="true"] { opacity: .4; cursor: not-allowed; }
 @media (max-width: 1100px) {
-  .scene-options { --tab-padding: 6px; padding-inline: 4px; }
+  .scene-options { --tab-padding: 6px; --tool-icon-size: 32px; padding-inline: 4px; }
+  .scene-paint-tools svg { padding: 7px; }
 }
 @media (any-pointer: coarse) {
-  .scene-options { --tool-inset: 5px; }
+  .scene-options { --tool-inset: calc((44px - var(--tool-icon-size)) / 2); overflow-x: auto; }
 }
 .scene-terrain-heading .control-tooltip { inset-inline: auto 0; white-space: normal; inline-size: max-content; max-inline-size: 150px; }
 .scene-terrain-help-trigger { anchor-name: --terrain-help; }
