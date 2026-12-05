@@ -161,7 +161,7 @@ try {
       document.activeElement.textContent.includes("New Project") &&
       !document.activeElement.disabled,
   );
-  const empty = join(cwd, "Moon Orchard – 雪");
+  const empty = join(process.env.CARTQUILT_TEST_PROJECT_ROOT ?? cwd, "Moon Orchard – 雪");
   await mkdir(empty);
   await create.click();
   native("-SelectFolder", empty);

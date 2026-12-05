@@ -144,7 +144,7 @@ func saveNewProject(dir string, project Project) (Saved, error) {
 	defer os.Remove(temp)
 	path := filepath.Join(dir, manifestFilename)
 	// Publish a complete file without replacing any file already at the destination.
-	if err := os.Link(temp, path); err != nil {
+	if err := publishNewManifest(temp, path); err != nil {
 		if errors.Is(err, os.ErrExist) {
 			return Saved{}, fmt.Errorf("%w: %s", ErrExists, path)
 		}

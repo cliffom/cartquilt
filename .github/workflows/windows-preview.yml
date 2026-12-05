@@ -39,7 +39,21 @@ jobs:
           RELEASE_TAG: ${{ inputs.tag }}
         run: |
           go build -tags release -o "$env:RUNNER_TEMP/cartquilt-cli.exe" ./cmd/cartquilt
-          node tests/windows-preview.mjs
+          # Exercise the native picker on a volume that cannot create hard links.
+          $image = Join-Path $env:RUNNER_TEMP "cartquilt-project-test.vhd"
+          $script = Join-Path $env:RUNNER_TEMP "cartquilt-create-vhd.txt"
+          "create vdisk file=`"$image`" maximum=64 type=expandable" | Set-Content $script -Encoding ascii
+          diskpart /s $script
+          $disk = Mount-DiskImage -ImagePath $image -PassThru -ErrorAction Stop | Get-Disk
+          try {
+            $partition = $disk | Initialize-Disk -PartitionStyle MBR -PassThru | New-Partition -UseMaximumSize -AssignDriveLetter
+            $volume = $partition | Format-Volume -FileSystem exFAT -Confirm:$false -ErrorAction Stop
+            if ($volume.FileSystem -ne 'exFAT' -or !$partition.DriveLetter) { throw "Expected an exFAT test volume" }
+            $env:CARTQUILT_TEST_PROJECT_ROOT = "$($partition.DriveLetter):\"
+            node tests/windows-preview.mjs
+          } finally {
+            Dismount-DiskImage -ImagePath $image
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: windows-x64
