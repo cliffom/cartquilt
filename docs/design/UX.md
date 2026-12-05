@@ -19,7 +19,7 @@ On the World map, click empty canvas to clear the scene selection, or press Esca
 
 With no project open, center the Cartquilt mark, **Open Project…**, and **New Project…** in the main window. Show Recent projects by name once a project has been opened. The desktop buttons open native sheets and return focus to their initiating button on cancellation. New Project… uses the native Save sheet with the project name selected at the top. On success the workbench takes over the same window. Getting Started links the Threadvale sample.
 
-Switch project opens a cancellable dialog over the current workspace. It offers the same Open Project… and New Project… actions as the launcher. Confirming the native sheet or activating a recent project opens the destination in the same window. Cancelling the switch returns to the current workspace. Resolve unsaved edits and detached drafts in the current project before switching.
+On macOS, choose **File → New Project…** (⌘N) or **Open Project…** (⌘O) to open the corresponding native sheet. **File → Open Recent** lists previously opened projects. In the browser, **Switch project** opens a cancellable dialog over the current workspace. It offers the same Open Project… and New Project… actions as the launcher. Confirming the native sheet or activating a recent project opens the destination in the same window. Cancelling the switch returns to the current workspace. Resolve unsaved edits and detached drafts in the current project before switching.
 
 ## Scene layout
 

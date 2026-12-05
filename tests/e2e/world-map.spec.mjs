@@ -325,6 +325,14 @@ test("a rejected card drop returns to the saved position and can be retried", as
   await dragCard(page, card);
   await expect(page.getByRole("status").filter({ hasText: "Scene position saved" })).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(page.locator(".world-workspace > footer")).toHaveCount(0);
+  const map = page.getByLabel("World map canvas");
+  expect(await map.evaluate((el) => el.getBoundingClientRect().bottom)).toBe(
+    await page.evaluate(() => innerHeight),
+  );
+  const feedback = page.getByRole("status").filter({ hasText: "Scene position saved" });
+  await expect(feedback).toHaveCSS("pointer-events", "none");
+  await expect(feedback).toBeHidden({ timeout: 7000 });
   expect((await snapshot(page)).project.scenes[0].world).not.toEqual(
     before.project.scenes[0].world,
   );

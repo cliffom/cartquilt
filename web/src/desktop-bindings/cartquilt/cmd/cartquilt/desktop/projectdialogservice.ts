@@ -20,3 +20,7 @@ export function PickFolder(): $CancellablePromise<string> {
 export function PickProject(): $CancellablePromise<string> {
     return $Call.ByID(820535910);
 }
+
+export function SetRecentProjects(projects: $models.RecentProject[] | null): $CancellablePromise<void> {
+    return $Call.ByID(2159794565, projects);
+}

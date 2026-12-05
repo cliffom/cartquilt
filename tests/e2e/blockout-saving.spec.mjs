@@ -396,6 +396,17 @@ test("saves an intact scene and retains a deleted scene's draft for download", a
   await expect(switcher).toContainText("Review Detached drafts");
   await expect(switcher.getByRole("button", { name: "Switch project" })).toHaveCount(0);
   await switcher.getByRole("button", { name: "Return to project" }).click();
+  await page.evaluate(() =>
+    window.dispatchEvent(
+      new CustomEvent("cartquilt:file-project", {
+        detail: { action: "recent", path: "/unavailable-project" },
+      }),
+    ),
+  );
+  const recent = page.getByRole("dialog", { name: "Open project", exact: true });
+  await expect(recent).toContainText("Review Detached drafts");
+  await expect(recent.getByRole("alert")).toHaveCount(0);
+  await recent.getByRole("button", { name: "Return to project" }).click();
   const downloaded = page.waitForEvent("download");
   await drafts.getByRole("button", { name: "Download Loom Yard blockout draft" }).click();
   const file = await downloaded;

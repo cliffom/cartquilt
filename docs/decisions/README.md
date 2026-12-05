@@ -375,3 +375,7 @@ Artwork saves include layer locks. A locked, visible layer remains available to 
 ### Platformer exits in connected play
 
 **Accepted · Playtest and authoring · 2026-12-04.** A linked exit works between any two platformer or top-down scenes, including in projects with no saved World settings. Entering the trigger places the player at the destination entrance. Facing and velocity settings customize arrival. With inherited defaults, the player takes the destination facing and starts with zero velocity. Logo scenes remain artwork previews. This extends the R6 single-room platformer preview.
+
+### Desktop project navigation
+
+**Accepted · Interaction · 2026-12-04.** The macOS File menu provides New Project (⌘N), Open Project (⌘O) and an Open Recent submenu populated from the launcher’s project history. The browser keeps Switch project in its header. Both entry points check for unsaved scenes and detached drafts before changing projects. The World map uses temporary save confirmations and persistent error and draft feedback within the canvas area.

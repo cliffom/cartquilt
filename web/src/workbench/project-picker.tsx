@@ -1,12 +1,22 @@
 import { Folder, FolderOpen, Plus } from "lucide-react";
 import { inDesktop } from "../desktop.js";
-import { useLayoutEffect, useRef, useState, type FormEvent, type Ref } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type Ref,
+} from "react";
 import type { Workspace } from "../model.js";
 import {
   accessProject,
   launchDesktopProject,
   pickProjectFolder,
   recentProjects,
+  listenForProjectCommands,
+  type ProjectFileCommand,
   saveRecentProjects,
 } from "../project-access.js";
 
@@ -20,9 +30,11 @@ function projectPath(folder: string, name: string) {
 
 export function SwitchProjectDialog({
   workspace,
+  command,
   close,
 }: {
   workspace: Workspace;
+  command?: ProjectFileCommand;
   close: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -49,7 +61,9 @@ export function SwitchProjectDialog({
         cancelButton.current?.click();
       }}
     >
-      <h2 id="switch-project-title">Switch project</h2>
+      <h2 id="switch-project-title">
+        {command?.action === "new" ? "New project" : command ? "Open project" : "Switch project"}
+      </h2>
       {blocked ? (
         <>
           <p id="switch-project-description">
@@ -83,7 +97,7 @@ export function SwitchProjectDialog({
           <p id="switch-project-description">
             Opening another project will close <strong>{workspace.snapshot.project.name}</strong>.
           </p>
-          <ProjectPicker error="" switchDialog={{ dismiss, cancelButton }} />
+          <ProjectPicker error="" command={command} switchDialog={{ dismiss, cancelButton }} />
         </>
       )}
     </dialog>
@@ -92,9 +106,11 @@ export function SwitchProjectDialog({
 
 export function ProjectPicker({
   error: loadError,
+  command,
   switchDialog,
 }: {
   error: string;
+  command?: ProjectFileCommand;
   switchDialog?: { dismiss: () => void; cancelButton: Ref<HTMLButtonElement> };
 }) {
   const [action, setAction] = useState<"open" | "new">();
@@ -151,8 +167,9 @@ export function ProjectPicker({
     operation: "open" | "new",
     load: (signal: AbortSignal) => ReturnType<typeof launchDesktopProject>,
     trigger?: HTMLButtonElement,
+    dismissOnCancel = false,
   ) {
-    if (busy || browsing) return;
+    if (busy || browsing || request.current) return;
     panelTrigger.current = trigger ?? null;
     setPending(operation);
     setError("");
@@ -162,11 +179,16 @@ export function ProjectPicker({
       const project = await load(controller.signal);
       if (controller.signal.aborted) return;
       if (project) setDestination(project);
-      else setPending(undefined);
+      else {
+        setPending(undefined);
+        if (dismissOnCancel) switchDialog?.dismiss();
+      }
     } catch (err) {
       if (controller.signal.aborted) return;
       setError(err instanceof Error ? err.message : String(err));
       setPending(undefined);
+    } finally {
+      request.current = null;
     }
   }
   function chooseAction(next: "open" | "new", trigger: HTMLButtonElement) {
@@ -180,6 +202,28 @@ export function ProjectPicker({
     setParent("");
     setError("");
   }
+  const runFileCommand = useEffectEvent((file: ProjectFileCommand) => {
+    if (busy || browsing || action) return;
+    if (file.action === "recent") {
+      void openProject("open", (signal) => accessProject(file.path, undefined, signal));
+    } else if (inDesktop()) {
+      void openProject(
+        file.action,
+        (signal) => launchDesktopProject(file.action, signal),
+        undefined,
+        true,
+      );
+    } else {
+      (file.action === "new" ? newButton : openButton).current?.click();
+    }
+  });
+  useEffect(() => {
+    if (command) runFileCommand(command);
+  }, [command]);
+  const launcher = !switchDialog;
+  useEffect(() => {
+    if (launcher) return listenForProjectCommands(runFileCommand);
+  }, [launcher]);
   function cancelForm() {
     setAction(undefined);
     setName("");
@@ -207,6 +251,7 @@ export function ProjectPicker({
     } catch (err) {
       setError((err as Error).message);
     } finally {
+      request.current = null;
       setBrowsing(false);
     }
   }

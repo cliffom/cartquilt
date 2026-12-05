@@ -46,12 +46,13 @@ func main() {
 		},
 	}
 	workspace := editor.NewWithFrontend(nil, files, application.AssetFileServerFS(files))
+	projects := &ProjectDialogService{workspace: workspace, dialogs: dialogs, guard: guard}
 	app = application.New(application.Options{
 		Name: "Cartquilt", ShouldQuit: func() bool { return guard.request(quitApp) },
 		Assets: application.AssetOptions{Handler: desktopHandler(workspace, dialogs, guard)},
 		Services: []application.Service{
 			application.NewService(&SceneExportService{workspace: workspace, files: files, dialogs: dialogs}),
-			application.NewService(&ProjectDialogService{workspace: workspace, dialogs: dialogs, guard: guard}),
+			application.NewService(projects),
 		},
 		Mac: application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
 	})
@@ -75,6 +76,7 @@ func main() {
 		}
 	})
 	menu := application.DefaultApplicationMenu()
+	projects.updateRecentMenu = installProjectMenu(menu, window.ExecJS)
 	menu.FindByRole(application.Reload).OnClick(func(*application.Context) { guard.request(reloadWindow) })
 	menu.FindByRole(application.ForceReload).OnClick(func(*application.Context) { guard.request(forceReloadWindow) })
 	app.Menu.Set(menu)

@@ -353,3 +353,37 @@ for (const create of [false, true]) {
     }
   });
 }
+
+test("File commands open the requested workflow, respect active dialogs and restore focus", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace);
+  const command = (detail) =>
+    page.evaluate(
+      (detail) => window.dispatchEvent(new CustomEvent("cartquilt:file-project", { detail })),
+      detail,
+    );
+  const card = page.getByLabel("World map canvas").getByRole("button", { name: "Willow Bank" });
+  await card.focus();
+  for (const [action, name, field] of [
+    ["open", "Open project", "Project folder or JSON file"],
+    ["new", "New project", "Project name"],
+  ]) {
+    await command({ action });
+    const dialog = page.getByRole("dialog", { name, exact: true });
+    await expect(dialog.getByLabel(field, { exact: true })).toBeFocused();
+    await command({ action: "recent", path: "/missing" });
+    await expect(page.locator("dialog[open]")).toHaveCount(1);
+    await expect(dialog.getByLabel(field, { exact: true })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(card).toBeFocused();
+  }
+  await page.getByRole("button", { name: "World settings", exact: true }).click();
+  await command({ action: "new" });
+  await expect(page.locator("dialog[open]")).toHaveCount(1);
+  await expect(page.getByRole("dialog", { name: "World settings" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await command({ action: "recent", path: join(workspace.folder, "missing") });
+  await expect(page.getByRole("dialog", { name: "Open project" }).getByRole("alert")).toBeVisible();
+});

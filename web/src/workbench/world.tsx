@@ -2,6 +2,11 @@ import { defaultView, matchesView, type WorldView } from "../world-settings.js";
 import { SettingsAction } from "./settings-action.js";
 import { Disclosure, SegmentedChoice } from "./ui/controls.js";
 import { WorldControls } from "./world-controls.js";
+import {
+  listenForProjectCommands,
+  syncRecentProjectMenu,
+  type ProjectFileCommand,
+} from "../project-access.js";
 import { editorWrite, inDesktop } from "../desktop.js";
 import {
   useEffect,
@@ -143,13 +148,18 @@ export function WorldWorkbench() {
     [, draw] = useState(0);
   const [revealScene, setRevealScene] = useState<{ id: string; focusEntrance?: boolean }>();
   const [destinationSetup, setDestinationSetup] = useState<{ sourceId: string; sceneId: string }>();
-  const [status, setStatus] = useState("");
+  const [notice, setNotice] = useState<{ text: string; temporary?: boolean }>();
+  useEffect(() => {
+    if (!notice?.temporary) return;
+    const timer = window.setTimeout(() => setNotice(undefined), 3000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
   const [mode, setMode] = useState<SceneMode>("blockout");
   const routeFocus = useRef<{ desk: EditorRoute["desk"]; keyboard?: boolean }>(undefined);
   const keyboardHistoryIndex = useRef<number>(undefined);
   const entry = useRef<{ route: EditorRoute; url: string; index: number }>(undefined);
-  const [switchingProject, setSwitchingProject] = useState(false);
-  const switchButton = useRef<HTMLButtonElement>(null);
+  const [switchingProject, setSwitchingProject] = useState<ProjectFileCommand | "choose">();
+  const switchReturnFocus = useRef<HTMLElement | null>(null);
   const [savingScene, setSavingScene] = useState(false);
   const [inspectorScope, setInspectorScope] = useState<"world" | "scene">("scene");
   const [sceneMenu, setSceneMenu] = useState<SceneMenuTarget>();
@@ -196,6 +206,31 @@ export function WorldWorkbench() {
         mapArea.current?.querySelector("h2"));
     focus?.focus({ preventScroll: true });
   }, [target]);
+  const switchUnavailable = busy || !!suspended?.dialogs.length || !!keyboardMove || !!dragPreview;
+  function switchProject(
+    trigger: HTMLElement | null,
+    command: ProjectFileCommand | "choose" = "choose",
+  ) {
+    if (
+      !w ||
+      switchUnavailable ||
+      activeStroke.current ||
+      workbench.current?.querySelector("dialog[open]")
+    )
+      return;
+    switchReturnFocus.current = trigger;
+    setSwitchingProject(command);
+  }
+  const onSwitchCommand = useEffectEvent((command: ProjectFileCommand) => {
+    switchProject(
+      document.activeElement instanceof HTMLElement ? document.activeElement : null,
+      command,
+    );
+  });
+  useEffect(() => {
+    syncRecentProjectMenu();
+    return listenForProjectCommands(onSwitchCommand);
+  }, []);
   const applyInitialRoute = useEffectEvent((world: Workspace) => {
     navigate(world, readEditorRoute(location), "replace");
   });
@@ -316,7 +351,7 @@ export function WorldWorkbench() {
       setKeyboardMove(undefined);
       setDragPreview(undefined);
     }
-    setStatus(unavailable ? "This scene is unavailable." : "");
+    setNotice(unavailable ? { text: "This scene is unavailable." } : undefined);
     recordRoute(next, action, traversal?.index);
   }
   function changed() {
@@ -342,7 +377,7 @@ export function WorldWorkbench() {
         select(target.connectFrom);
         returnFocus.current = null;
       }
-      setStatus("Entrance saved");
+      setNotice({ text: "Entrance saved", temporary: true });
       setTarget({
         kind: "exit",
         sceneId: target.connectFrom,
@@ -362,7 +397,7 @@ export function WorldWorkbench() {
       setDestinationSetup(undefined);
     }
     setTarget(undefined);
-    if (saved) setStatus("Changes saved");
+    if (saved) setNotice({ text: "Changes saved", temporary: true });
     if (saved && w && target?.kind === "delete") {
       returnFocus.current = null;
       recordRoute({ desk: "world", sceneId: w.selected }, "replace");
@@ -436,17 +471,18 @@ export function WorldWorkbench() {
     if (previous.x === point.x && previous.y === point.y) return;
     setPendingMove({ id, point });
     setMoveError("");
-    setStatus("");
+    setNotice(undefined);
     try {
       await saveWorldEdit(w, id, { action: "position", world: point });
-      setStatus("Scene position saved");
+      setNotice({ text: "Scene position saved", temporary: true });
     } catch {
       try {
         const latest = await readProjectSnapshot();
         if (!latest) throw Error("The project is unavailable.");
         refresh(latest);
         const saved = latest.project.scenes.find((scene) => scene.id === id)?.world;
-        if (saved?.x === point.x && saved.y === point.y) setStatus("Scene position saved");
+        if (saved?.x === point.x && saved.y === point.y)
+          setNotice({ text: "Scene position saved", temporary: true });
         else setMoveError("Could not save the scene position. Showing the latest saved position.");
       } catch {
         setMoveError("Could not confirm the scene position. Reopen the project to check it.");
@@ -581,18 +617,17 @@ export function WorldWorkbench() {
             cartquilt<span>WORKBENCH</span>
           </div>
           <strong className="project-name">{w.snapshot.project.name}</strong>
-          <button
-            className="project-switch"
-            type="button"
-            ref={switchButton}
-            aria-haspopup="dialog"
-            disabled={busy || !!suspended?.dialogs.length || !!keyboardMove || !!dragPreview}
-            onClick={() => {
-              if (!activeStroke.current) setSwitchingProject(true);
-            }}
-          >
-            Switch project
-          </button>
+          {!inDesktop() && (
+            <button
+              className="project-switch"
+              type="button"
+              aria-haspopup="dialog"
+              disabled={switchUnavailable}
+              onClick={(event) => switchProject(event.currentTarget)}
+            >
+              Switch project
+            </button>
+          )}
         </header>
       )}
       {loading ? (
@@ -667,6 +702,13 @@ export function WorldWorkbench() {
                   finishKeyboardMove={finishKeyboardMove}
                   createScene={createScene}
                 />
+                <div className="world-map-feedback">
+                  <div role="status" aria-atomic="true">
+                    {pendingMove ? "Saving scene position…" : notice?.text}
+                  </div>
+                  {hasDraft && <div className="world-draft-notice">Unsaved scene changes</div>}
+                  {moveError && <div role="alert">{moveError}</div>}
+                </div>
               </div>
               {scene && w.desk === "scene" && (
                 <SceneDesk
@@ -1070,21 +1112,18 @@ export function WorldWorkbench() {
               }}
             />
           )}
-          {!inScene && (
-            <footer>
-              <span role="status">
-                {pendingMove ? "Saving scene position…" : status || "Project open"}
-                {hasDraft && " · Unsaved scene changes"}
-              </span>
-              {moveError && <span role="alert">{moveError}</span>}
-            </footer>
-          )}
           {switchingProject && (
             <SwitchProjectDialog
+              command={switchingProject === "choose" ? undefined : switchingProject}
               workspace={w}
               close={() => {
-                setSwitchingProject(false);
-                switchButton.current?.focus({ preventScroll: true });
+                setSwitchingProject(undefined);
+                const previous = switchReturnFocus.current;
+                const focus =
+                  previous?.isConnected && previous !== document.body
+                    ? previous
+                    : (sceneHeading.current ?? mapArea.current?.querySelector("h2"));
+                focus?.focus({ preventScroll: true });
               }}
             />
           )}

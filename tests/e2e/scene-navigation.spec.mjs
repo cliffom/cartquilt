@@ -240,6 +240,7 @@ test("keeps an unsaved scene stroke when traversing editor history", async ({
   await expect(page.getByLabel("Blockout canvas", { exact: true })).toBeVisible();
   await page.evaluate(() => history.back());
   await expect(page.getByLabel("World map canvas")).toBeVisible();
+  await expect(page.getByText("Unsaved scene changes", { exact: true })).toBeInViewport();
   await page.evaluate(() => history.forward());
   const canvas = page.getByLabel("Blockout canvas", { exact: true });
   await expect(canvas).toBeVisible();

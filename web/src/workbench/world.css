@@ -322,12 +322,27 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 .world-group-heading button:not(:disabled):hover { background: var(--editor-active); color: var(--editor-leaf); }
 .world-group-heading button:disabled:hover { background: transparent; }
 .world-connection-group p { margin: 5px 0; font-size: 12px; }
-.world-workspace > footer {
-  background: var(--editor-panel);
-  border-color: var(--editor-edge);
-  color: var(--editor-muted);
+.world-map-holder { position: relative; }
+.world-map-feedback {
+  position: absolute;
+  inset-inline-start: 12px;
+  inset-block-end: 12px;
+  max-inline-size: calc(100% - 24px);
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  pointer-events: none;
 }
-.world-workspace > footer [role="alert"] { color: #ffb9ad; }
+.world-map-feedback > :not(:empty) {
+  padding: 4px 8px;
+  border: 1px solid var(--editor-edge);
+  border-radius: 4px;
+  background: var(--editor-panel);
+  color: var(--editor-text);
+  font-size: 12px;
+}
+.world-map-feedback > .world-draft-notice { color: var(--draft); }
+.world-map-feedback > [role="alert"] { color: var(--editor-error); }
 
 @media (max-width: 760px) {
   .world-desk { grid-template-columns: minmax(0, 1fr) minmax(190px, 33%); }
