@@ -28,6 +28,7 @@ test("plays Forest Path with solid ground, walls, and one-way landings", async (
 
   await play.press("Enter");
   await expect(viewport).toBeFocused();
+  await expect(viewport).toHaveCSS("outline-style", "none");
   await expectGbcControlsToFit(dialog, true);
   await page.setViewportSize({ width: 1280, height: 820 });
   await expectGbcControlsToFit(dialog, true);
@@ -334,6 +335,33 @@ test("jumps on Space press with a gameplay button focused", async ({ page, works
   const leftX = await playtestPosition(player, "x");
   await page.keyboard.press("d");
   await expect.poll(() => playtestPosition(player, "x")).toBeGreaterThan(leftX);
+});
+
+test("gameplay keys keep pointer focus quiet and Tab still identifies the active control", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace, undefined, "forest-path");
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  const launch = sceneCommands(page).getByRole("button", { name: "Play", exact: true });
+  await launch.click();
+  const play = page.getByRole("dialog");
+  const view = play.getByRole("region", { name: "Playtest view" });
+  await expect(view).toBeFocused();
+  for (const key of ["ArrowRight", "a", "Space"]) {
+    await page.keyboard.press(key);
+    await expect(view).toHaveCSS("outline-style", "none");
+  }
+  const left = play.getByRole("button", { name: "Move left", exact: true });
+  await left.click();
+  await page.keyboard.press("d");
+  await expect(left).toHaveCSS("outline-style", "none");
+  await expect(view).toHaveCSS("outline-style", "none");
+  await page.keyboard.press("Tab");
+  await expect(play.locator("button:focus")).toHaveCSS("outline-style", "solid");
+  await page.keyboard.press("Escape");
+  await expect(launch).toBeFocused();
+  await expect(launch).toHaveCSS("outline-style", "solid");
 });
 
 test("clicking either resume control returns focus for a Space jump", async ({

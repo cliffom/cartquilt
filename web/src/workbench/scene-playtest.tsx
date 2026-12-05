@@ -389,6 +389,7 @@ export function ScenePlaytest({
       : controllerInput?.direction === input || controllerInput?.secondary === input;
     return (
       <button
+        tabIndex={0}
         key={input}
         type="button"
         aria-label={label}
@@ -479,6 +480,7 @@ export function ScenePlaytest({
     <dialog
       className="modal world-styled-dialog scene-playtest"
       aria-label={`Playtest ${scene.name}`}
+      data-gameplay-keys=""
       style={
         {
           "--view-width": viewWidth,
@@ -521,6 +523,7 @@ export function ScenePlaytest({
       <header>
         <h2>{scene.name}</h2>
         <button
+          tabIndex={0}
           className="scene-playtest-return"
           ref={returnButton}
           type="button"
@@ -553,6 +556,7 @@ export function ScenePlaytest({
             <div className="scene-playtest-toolbar">
               <fieldset className="scene-playtest-playback" aria-label="Playback">
                 <TooltipButton
+                  tabIndex={0}
                   label={paused ? "Resume" : "Pause"}
                   ref={pauseButton}
                   disabled={mode === "complete"}
@@ -565,6 +569,7 @@ export function ScenePlaytest({
                   )}
                 </TooltipButton>
                 <TooltipButton
+                  tabIndex={0}
                   label="Restart"
                   disabled={!liveRun}
                   onClick={() => {
@@ -579,6 +584,7 @@ export function ScenePlaytest({
                 {mode === "complete" ? (
                   <>
                     <button
+                      tabIndex={0}
                       type="button"
                       disabled={!liveRun}
                       ref={liveRun ? completionButton : undefined}
@@ -590,6 +596,7 @@ export function ScenePlaytest({
                       Play live
                     </button>
                     <button
+                      tabIndex={0}
                       type="button"
                       ref={liveRun ? undefined : completionButton}
                       className="scene-playtest-replay-again"
@@ -601,6 +608,7 @@ export function ScenePlaytest({
                 ) : (
                   <>
                     <TooltipButton
+                      tabIndex={0}
                       label={mode === "recording" ? "Stop recording" : "Record"}
                       disabled={mode === "replaying"}
                       {...recordingAction(toggleRecording)}
@@ -612,6 +620,7 @@ export function ScenePlaytest({
                       )}
                     </TooltipButton>
                     <TooltipButton
+                      tabIndex={0}
                       label="Replay"
                       disabled={
                         mode === "recording" ||
@@ -678,6 +687,7 @@ export function ScenePlaytest({
             <div className="scene-playtest-system">
               {controlButton("select", "Select", "Select")}
               <TooltipButton
+                tabIndex={0}
                 label="Keyboard shortcuts"
                 className="scene-playtest-help-trigger"
                 ref={helpTrigger}
@@ -694,6 +704,7 @@ export function ScenePlaytest({
                 <CircleQuestionMark size={19} aria-hidden="true" />
               </TooltipButton>
               <button
+                tabIndex={0}
                 type="button"
                 aria-label={paused ? "Start (Resume)" : "Start (Pause)"}
                 ref={startButton}
@@ -725,13 +736,13 @@ export function ScenePlaytest({
         <>
           <p role="alert">{error}</p>
           {canReplay(snapshot.scene, recording) && recording.entranceId !== snapshot.entranceId && (
-            <button type="button" onClick={replayRecording}>
+            <button tabIndex={0} type="button" onClick={replayRecording}>
               Replay
             </button>
           )}
           {traversal && <p role="status">{traversal.message}</p>}
           {canOpenBlockout && (
-            <button type="button" onClick={() => finish(true)}>
+            <button tabIndex={0} type="button" onClick={() => finish(true)}>
               Open Blockout
             </button>
           )}

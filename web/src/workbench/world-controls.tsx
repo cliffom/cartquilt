@@ -7,7 +7,7 @@ import { SettingsAction } from "./settings-action.js";
 import { ActionButton, Disclosure } from "./ui/controls.js";
 import { Play } from "lucide-react";
 import { ScenePlaytest } from "./scene-playtest.js";
-import { Choice } from "./ui/fields.js";
+import { Choice, CheckField } from "./ui/fields.js";
 import { useDialogTrigger } from "./ui/use-dialog-trigger.js";
 
 export function WorldControls({
@@ -73,22 +73,16 @@ export function WorldControls({
         <ActionButton type="button" onClick={() => setView({ ...view, region: "", floor: "" })}>
           Clear filters
         </ActionButton>
-        <label>
-          <input
-            type="checkbox"
-            checked={view.compact}
-            onChange={(e) => setView({ ...view, compact: e.target.checked })}
-          />
-          Compact thumbnails
-        </label>
-        <label>
-          <input
-            type="checkbox"
-            checked={view.labels}
-            onChange={(e) => setView({ ...view, labels: e.target.checked })}
-          />
-          Connection labels
-        </label>
+        <CheckField
+          label="Compact thumbnails"
+          checked={view.compact}
+          onChange={(e) => setView({ ...view, compact: e.target.checked })}
+        />
+        <CheckField
+          label="Connection labels"
+          checked={view.labels}
+          onChange={(e) => setView({ ...view, labels: e.target.checked })}
+        />
       </Disclosure>
       <Disclosure label="Traversal checks" onToggle={(e) => check(e.currentTarget.open)}>
         {checks &&

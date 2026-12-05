@@ -36,17 +36,39 @@
 .ui-disclosure-body { display: grid; gap: 8px; padding: 4px 4px 8px; }
 .ui-disclosure-body > p { margin: 0; }
 .ui-field { display: grid; gap: 4px; min-width: 0; color: var(--editor-muted); }
-.ui-field :is(input, select) {
+.real-world .ui-field > :is(input, select, textarea) {
   width: 100%;
   min-width: 0;
-  padding: 6px;
+  min-height: 32px;
+  padding: 6px 8px;
   border: 1px solid var(--editor-control-edge);
   border-radius: 4px;
   background-color: var(--editor-ink);
   color: var(--editor-text);
   font: inherit;
 }
-:where(html:not([data-pointer-input])) :is(.ui-action, .ui-disclosure > summary, .ui-field :is(input,select)):focus-visible {
+@media (forced-colors: none) {
+  .real-world .ui-field > select { padding-inline-end: 32px; }
+}
+.ui-field textarea { resize: vertical; }
+.real-world label.ui-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  color: var(--editor-text);
+  cursor: pointer;
+}
+.real-world .ui-check > input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--editor-leaf);
+}
+:where(html:not([data-pointer-input])) :is(.ui-action, .ui-disclosure > summary, .ui-check > input, .ui-field > :is(input,select,textarea)):focus-visible {
   outline: 2px solid var(--editor-leaf);
   outline-offset: 2px;
 }
+.real-world .ui-field > :user-invalid { border-color: var(--editor-error); }

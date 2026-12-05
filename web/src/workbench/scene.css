@@ -597,7 +597,8 @@
   background: var(--editor-ink);
   box-shadow: 0 0 0 1px var(--editor-edge);
 }
-:where(html:not([data-pointer-input])) .scene-playtest-viewport:focus-visible { outline: 2px solid var(--editor-leaf); outline-offset: 2px; }
+/* The viewport receives gameplay input programmatically. Tab navigates the surrounding controls. */
+.scene-playtest .scene-playtest-viewport:focus { outline: none; }
 .scene-playtest-room {
   position: absolute;
   width: calc(var(--room-width) * var(--play-pixel));

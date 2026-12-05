@@ -1,3 +1,4 @@
+import { Field } from "./ui/fields.js";
 import { useId, type CSSProperties } from "react";
 import type { Point, Scene } from "../model.js";
 import { SceneImage } from "./world-map.js";
@@ -117,8 +118,7 @@ export function ConnectionTilePicker({
       </button>
       <div className={exit ? "world-fields connection-area-fields" : "world-fields"}>
         {(exit ? [...fields, ...dimensions] : fields).map(({ key, label, min, max }) => (
-          <label key={key}>
-            {label} (tiles)
+          <Field key={key} label={`${label} (tiles)`}>
             <input
               type="number"
               name={key}
@@ -130,7 +130,7 @@ export function ConnectionTilePicker({
               required
               data-1p-ignore=""
             />
-          </label>
+          </Field>
         ))}
       </div>
       <p id={description}>

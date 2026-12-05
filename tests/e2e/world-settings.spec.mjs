@@ -125,6 +125,72 @@ for (const [width, height] of [
     await expect(world).toBeVisible();
   });
 }
+for (const [width, height] of [
+  [1440, 900],
+  [1024, 768],
+  [390, 844],
+]) {
+  test(`settings fields, drafts and actions stay usable at ${width}px`, async ({
+    page,
+    workspace,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height });
+    await openWorld(page, workspace, undefined, "world-options");
+    await button(page, "World settings").press("Enter");
+    const d = settings(page);
+    const section = d.getByLabel("Settings section");
+    await section.selectOption("cameras");
+    await d.getByLabel("Camera mode").selectOption("fixed");
+    await expect(d.getByLabel("Dead zone width (px)")).toHaveCount(0);
+    await d.getByLabel("Camera mode").selectOption("follow");
+    await expect(d.getByLabel("Dead zone width (px)")).toHaveValue("16");
+    for (const [id, create] of [
+      ["regions", "New region"],
+      ["floors", "New floor"],
+    ]) {
+      await section.selectOption(id);
+      await button(d, create).press("Enter");
+      await expect(d.getByLabel("Name", { exact: true })).toBeFocused();
+      await expect(d.getByText("Unsaved changes", { exact: true })).toBeVisible();
+    }
+    await section.selectOption("presets");
+    const layers = d.getByLabel("Starting artwork layers");
+    const name = d.getByLabel("Name", { exact: true });
+    await expect(layers).toHaveCSS(
+      "background-color",
+      await name.evaluate((el) => getComputedStyle(el).backgroundColor),
+    );
+    await layers.press("Tab");
+    await page.keyboard.press("Shift+Tab");
+    await expect(layers).toBeFocused();
+    await expect(layers).toHaveCSS("outline-style", "solid");
+    await expect(button(d, "Save settings")).toBeInViewport();
+    await page.screenshot({ path: testInfo.outputPath("preset-fields.png") });
+    await page.keyboard.press("Escape");
+    await expect(button(page, "World settings")).toBeFocused();
+
+    await button(page.getByLabel("World map canvas"), "Sluice Walk").click();
+    await button(page, "Add exit").press("Enter");
+    const exit = page.getByRole("dialog", { name: "Add exit" });
+    await expect(exit.getByLabel("Name", { exact: true })).toBeFocused();
+    const reverse = exit.getByLabel("Create return route");
+    await reverse.press("Space");
+    await expect(reverse).toBeChecked();
+    await expect(exit.getByText("Unsaved changes", { exact: true })).toBeVisible();
+    const label = reverse.locator("..");
+    await expect(label).toHaveCSS("display", "flex");
+    const inputBounds = await reverse.boundingBox(),
+      row = await label.boundingBox();
+    expect(inputBounds.width).toBeLessThan(24);
+    expect(inputBounds.x - row.x).toBeLessThan(2);
+    await exit.getByLabel("Return exit Y (tiles)").scrollIntoViewIfNeeded();
+    await expect(button(exit, "Create exit")).toBeInViewport();
+    expect(await exit.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath("exit-fields.png") });
+    await button(exit, "Cancel").click();
+    await expect(button(page, "Add exit")).toBeFocused();
+  });
+}
 test("presets copy dimensions and layers while saved scene profile references stay independent", async ({
   page,
   workspace,
@@ -189,6 +255,12 @@ test("stale settings preserve the edited field and the competing revision", asyn
   expect(response.ok()).toBe(true);
   await button(d, "Save settings").press("Enter");
   await expect(d.getByRole("alert")).toContainText("Another writer");
+  const discard = button(d, "Discard draft and load latest");
+  await discard.press("Enter");
+  const confirmation = page.getByRole("alertdialog");
+  await expect(button(confirmation, "Cancel")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(discard).toBeFocused();
   await expect(d.getByLabel("Horizontal speed (px/s)")).toHaveValue("180");
   const current = await snapshot(page);
   expect(current.project.settings.movements[0].speed).toBe(120);

@@ -14,7 +14,9 @@ import {
   type Facing,
   type Velocity,
 } from "../world-settings.js";
-import { Choice, NumberField } from "./ui/fields.js";
+import { Choice, NumberField, Field, CheckField } from "./ui/fields.js";
+import { ConfirmationDialog } from "./confirmation-dialog.js";
+import { useDialogTrigger } from "./ui/use-dialog-trigger.js";
 import { ActionButton } from "./ui/controls.js";
 import { MovementFields } from "./profile-fields.js";
 import { saveWorldSettings, RevisionConflict, readProjectSnapshot } from "./world-service.js";
@@ -47,6 +49,10 @@ export function SettingsDialog({
   changed: () => void;
 }) {
   const sectionField = useRef<HTMLSelectElement>(null);
+  const nameField = useRef<HTMLInputElement>(null);
+  const newItemId = useRef<string>(undefined);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const discardTrigger = useDialogTrigger(confirmDiscard);
   const dialog = useRef<HTMLDialogElement>(null);
   const [revision] = useState(workspace.snapshot.revision);
   const [world, setWorld] = useState<WorldSettings>(() =>
@@ -75,6 +81,13 @@ export function SettingsDialog({
     dialog.current?.showModal();
     sectionField.current?.focus();
   }, []);
+  useLayoutEffect(() => {
+    if (newItemId.current === item?.id && newItemId.current && nameField.current) {
+      newItemId.current = undefined;
+      nameField.current.focus();
+      nameField.current.select();
+    }
+  }, [item?.id]);
   function updateWorld(patch: Partial<WorldSettings>) {
     setWorld({ ...world, ...patch });
     setDirty(true);
@@ -91,10 +104,12 @@ export function SettingsDialog({
     const id = key + "-" + crypto.randomUUID();
     const value = { ...base, id, name: prefix };
     updateWorld({ [key]: [...(world[key] ?? []), value] });
+    newItemId.current = id;
     select(id);
     return id;
   }
   async function submit() {
+    if (!dirty || busy || conflict) return;
     setError("");
     setBusy(true);
     try {
@@ -128,11 +143,10 @@ export function SettingsDialog({
           void submit();
         }}
       >
-        <h2>{scene ? scene.name : "World settings"}</h2>
+        <h2>{scene && section === "scene" ? scene.name : "World settings"}</h2>
         <div className="world-settings-scroll">
           <fieldset disabled={busy}>
-            <label>
-              Settings section
+            <Field label="Settings section">
               <select
                 data-1p-ignore=""
                 ref={sectionField}
@@ -150,9 +164,10 @@ export function SettingsDialog({
                   </option>
                 ))}
               </select>
-            </label>
+            </Field>
             {section === "world" && (
               <>
+                <h3>Starting point</h3>
                 {start ? (
                   <>
                     <Choice
@@ -177,6 +192,7 @@ export function SettingsDialog({
                 ) : (
                   <p>Create a scene and place a player spawn to play this World.</p>
                 )}
+                <h3>Gameplay defaults</h3>
                 <Choice
                   label="Default movement"
                   items={world.movements ?? []}
@@ -191,6 +207,7 @@ export function SettingsDialog({
                   empty="Follow player"
                   change={(camera) => updateWorld({ camera })}
                 />
+                <h3>New scenes</h3>
                 <div className="settings-fields">
                   {(["width", "height"] as const).map((k) => (
                     <NumberField
@@ -219,7 +236,7 @@ export function SettingsDialog({
                   {(["width", "height", "x", "y"] as const).map((k) => (
                     <NumberField
                       key={k}
-                      label={`${k === "x" || k === "y" ? "Offset " : ""}${k} (px)`}
+                      label={`Footprint ${k === "x" || k === "y" ? k.toUpperCase() + " offset" : k} (px)`}
                       value={footprint[k]}
                       min={k === "width" || k === "height" ? 1 : -8192}
                       max={8192}
@@ -227,14 +244,14 @@ export function SettingsDialog({
                     />
                   ))}
                 </div>
+                <h3>Transitions</h3>
                 <FacingField
                   label="Arrival facing"
                   value={world.facing}
                   empty="Destination facing"
                   change={(facing) => updateWorld({ facing })}
                 />
-                <label>
-                  Arrival velocity
+                <Field label="Arrival velocity">
                   <select
                     data-1p-ignore=""
                     value={world.velocity || "reset"}
@@ -243,16 +260,12 @@ export function SettingsDialog({
                     <option value="reset">Reset</option>
                     <option value="carry">Carry velocity</option>
                   </select>
-                </label>
-                <label>
-                  <input
-                    data-1p-ignore=""
-                    type="checkbox"
-                    checked={!!world.returnRoute}
-                    onChange={(e) => updateWorld({ returnRoute: e.target.checked })}
-                  />
-                  Select return route by default
-                </label>
+                </Field>
+                <CheckField
+                  label="Select return route by default"
+                  checked={!!world.returnRoute}
+                  onChange={(e) => updateWorld({ returnRoute: e.target.checked })}
+                />
               </>
             )}
             {section === "scene" && scene && (
@@ -289,21 +302,17 @@ export function SettingsDialog({
                   value={options.camera}
                   change={(camera) => updateOptions({ camera })}
                 />
-                <label>
-                  <input
-                    data-1p-ignore=""
-                    type="checkbox"
-                    checked={!!options.bounds}
-                    onChange={(e) =>
-                      updateOptions({
-                        bounds: e.target.checked
-                          ? { x: 0, y: 0, width: scene.width, height: scene.height }
-                          : undefined,
-                      })
-                    }
-                  />
-                  Set scene camera bounds
-                </label>
+                <CheckField
+                  label="Set scene camera bounds"
+                  checked={!!options.bounds}
+                  onChange={(e) =>
+                    updateOptions({
+                      bounds: e.target.checked
+                        ? { x: 0, y: 0, width: scene.width, height: scene.height }
+                        : undefined,
+                    })
+                  }
+                />
                 {options.bounds && (
                   <div className="settings-fields">
                     {(["x", "y", "width", "height"] as const).map((k) => (
@@ -349,22 +358,17 @@ export function SettingsDialog({
                   empty="Unassigned"
                   change={(floor) => updateOptions({ floor })}
                 />
-                <label>
-                  <input
-                    data-1p-ignore=""
-                    type="checkbox"
-                    checked={!!options.isolated}
-                    onChange={(e) => updateOptions({ isolated: e.target.checked })}
-                  />
-                  Deliberately isolated scene
-                </label>
+                <CheckField
+                  label="Deliberately isolated scene"
+                  checked={!!options.isolated}
+                  onChange={(e) => updateOptions({ isolated: e.target.checked })}
+                />
               </>
             )}
             {section !== "scene" && section !== "world" && (
               <>
                 {list.length > 0 && (
-                  <label>
-                    {titles[section]}
+                  <Field label={titles[section]}>
                     <select
                       data-1p-ignore=""
                       value={item?.id}
@@ -376,7 +380,7 @@ export function SettingsDialog({
                         </option>
                       ))}
                     </select>
-                  </label>
+                  </Field>
                 )}
                 <div className="world-actions">
                   <ActionButton
@@ -407,22 +411,22 @@ export function SettingsDialog({
                   )}
                 </div>
                 {item && (
-                  <label>
-                    Name
+                  <Field label="Name">
                     <input
+                      ref={nameField}
                       required
+                      pattern={".*\\S.*"}
                       value={item.name}
                       onChange={(e) => replace({ ...item, name: e.target.value })}
                     />
-                  </label>
+                  </Field>
                 )}
                 {movement && (
                   <MovementFields key={movement.id} profile={movement} change={replace} />
                 )}
                 {camera && (
                   <>
-                    <label>
-                      Camera mode
+                    <Field label="Camera mode">
                       <select
                         data-1p-ignore=""
                         value={camera.mode}
@@ -433,27 +437,27 @@ export function SettingsDialog({
                         <option value="follow">Scrolling follow</option>
                         <option value="fixed">Fixed room</option>
                       </select>
-                    </label>
-                    {(["deadX", "deadY"] as const).map((k) => (
-                      <NumberField
-                        key={k}
-                        label={`Dead zone ${k === "deadX" ? "width" : "height"} (px)`}
-                        value={camera[k]}
-                        max={k === "deadX" ? 160 : 144}
-                        change={(v) => replace({ ...camera, [k]: v })}
-                      />
-                    ))}
-                    <label>
-                      <input
-                        data-1p-ignore=""
-                        type="checkbox"
-                        checked={camera.clamp}
-                        onChange={(e) =>
-                          replace({ ...camera, clamp: e.target.checked } as typeof camera)
-                        }
-                      />
-                      Clamp to scene edges
-                    </label>
+                    </Field>
+                    {camera.mode === "follow" && (
+                      <>
+                        {(["deadX", "deadY"] as const).map((k) => (
+                          <NumberField
+                            key={k}
+                            label={`Dead zone ${k === "deadX" ? "width" : "height"} (px)`}
+                            value={camera[k]}
+                            max={k === "deadX" ? 160 : 144}
+                            change={(v) => replace({ ...camera, [k]: v })}
+                          />
+                        ))}
+                        <CheckField
+                          label="Clamp to scene edges"
+                          checked={camera.clamp}
+                          onChange={(e) =>
+                            replace({ ...camera, clamp: e.target.checked } as typeof camera)
+                          }
+                        />
+                      </>
+                    )}
                   </>
                 )}
                 {preset && (
@@ -475,8 +479,7 @@ export function SettingsDialog({
                       empty="Use World default"
                       change={(movement) => replace({ ...preset, movement } as typeof preset)}
                     />
-                    <label>
-                      Starting artwork layers (one per line)
+                    <Field label="Starting artwork layers (one per line)">
                       <textarea
                         value={preset.layers?.join("\n") ?? ""}
                         onChange={(e) =>
@@ -486,7 +489,7 @@ export function SettingsDialog({
                           } as typeof preset)
                         }
                       />
-                    </label>
+                    </Field>
                   </>
                 )}
               </>
@@ -494,26 +497,22 @@ export function SettingsDialog({
           </fieldset>
         </div>
         {error && <p role="alert">{error}</p>}
-        {conflict && (
-          <ActionButton
-            type="button"
-            onClick={async () => {
-              try {
-                const latest = await readProjectSnapshot();
-                if (latest) {
-                  workspace.refreshSceneSnapshot(latest);
-                  changed();
-                  close();
-                }
-              } catch (e) {
-                setError((e as Error).message);
-              }
-            }}
-          >
-            Discard draft and load latest
-          </ActionButton>
-        )}
         <div className="world-actions">
+          {dirty && (
+            <span className="settings-draft" role="status">
+              {busy ? "Working…" : "Unsaved changes"}
+            </span>
+          )}
+          {conflict && (
+            <ActionButton
+              ref={discardTrigger}
+              disabled={busy}
+              aria-haspopup="dialog"
+              onClick={() => setConfirmDiscard(true)}
+            >
+              Discard draft and load latest
+            </ActionButton>
+          )}
           <ActionButton type="button" disabled={busy} onClick={close}>
             Cancel
           </ActionButton>
@@ -522,6 +521,29 @@ export function SettingsDialog({
           </ActionButton>
         </div>
       </form>
+      {confirmDiscard && (
+        <ConfirmationDialog
+          title="Discard settings draft?"
+          message="Discard these unsaved settings and load the latest saved project."
+          action="Discard draft"
+          close={() => setConfirmDiscard(false)}
+          confirm={async () => {
+            setBusy(true);
+            try {
+              const latest = await readProjectSnapshot();
+              if (!latest || latest.project.id !== workspace.snapshot.project.id)
+                throw Error("Reopen this project to load its latest settings.");
+              workspace.refreshSceneSnapshot(latest);
+              changed();
+              close();
+            } catch (e) {
+              setError((e as Error).message);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        />
+      )}
     </dialog>
   );
 }
@@ -529,11 +551,13 @@ export function FacingField({
   label,
   value,
   empty,
+  name,
   change,
 }: {
   label: string;
   value?: Facing;
   empty: string;
+  name?: string;
   change: (v: Facing | undefined) => void;
 }) {
   return (
@@ -541,7 +565,8 @@ export function FacingField({
       label={label}
       value={value}
       empty={empty}
-      items={facings.map((id) => ({ id, name: id }))}
+      name={name}
+      items={facings.map((id) => ({ id, name: id[0].toUpperCase() + id.slice(1) }))}
       change={(v) => change((v as Facing) || undefined)}
     />
   );

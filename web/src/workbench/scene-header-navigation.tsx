@@ -1,5 +1,6 @@
+import { ActionButton } from "./ui/controls.js";
 import { sceneExportFormats, type SceneExportFormat } from "../scene-export.js";
-import { Check, ChevronDown, Download, Ellipsis, Pencil } from "lucide-react";
+import { Check, ChevronDown, Download, Ellipsis, Pencil, SlidersHorizontal } from "lucide-react";
 import { useEffect, useRef, useState, type Ref } from "react";
 import type { SceneType } from "../blockout-model.js";
 import type { Scene } from "../model.js";
@@ -149,8 +150,8 @@ export function SceneHeaderNavigation({
               disabled={disabled}
             />
             <small>Save scene type only. Other drafts stay in their tabs.</small>
-            <button
-              type="button"
+            <ActionButton
+              variant="primary"
               disabled={disabled || !settingsDirty}
               onClick={async () => {
                 await saveSettings();
@@ -159,7 +160,7 @@ export function SceneHeaderNavigation({
               }}
             >
               Save scene settings
-            </button>
+            </ActionButton>
           </div>
           <button
             type="button"
@@ -170,7 +171,7 @@ export function SceneHeaderNavigation({
               if (actionsButton.current) gameplaySettings(actionsButton.current);
             }}
           >
-            Scene gameplay settings…
+            <SlidersHorizontal size={14} aria-hidden="true" /> Scene gameplay settings…
           </button>
           <button
             type="button"

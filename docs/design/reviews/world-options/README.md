@@ -1,0 +1,17 @@
+# World Map options · final design review
+
+Reviewed the settings workflows in Lockkeeper’s Crossing and the platformer controls in Forest Path against the [workbench design guidelines](../../../../DESIGN-GUIDELINES.md). The [annotated tour](tour/README.md) shows the controls in context.
+
+| Workflow | Finding and resolution |
+| --- | --- |
+| World settings and scene overrides | World defaults now group starting point, gameplay defaults, new scenes, footprint and transitions. The dialog heading identifies World settings when editing shared catalogs from a scene. |
+| Profiles, presets, regions and floors | Selects, text inputs and multiline layer names now share a surface and keyboard ring. Creating or duplicating a catalog entry focuses and selects its name. Fixed cameras hide follow-only settings. Jump controls display readable initial values and retain the precision of typed edits. |
+| New Scene, entrances and exits | Checkboxes and labels share one clickable row. Return coordinates identify their tile units. Long forms scroll above the action row, keeping Cancel, the primary action and the draft indicator in view. |
+| Saving and conflict recovery | Draft text accompanies pending edits. A rejected save retains the fields. Discarding a conflicting settings draft opens a confirmation with Cancel focused. Escape returns to the recovery button. |
+| Playtest | Movement and jump keys preserve the playfield’s resting appearance. Tab and Shift+Tab identify the active control, and Escape returns focus to the launcher. WebKit can reach playback and directional buttons through native Tab navigation. |
+
+## Browser evidence
+
+Reviewed pointer and keyboard interaction at 1440 × 900, 1024 × 768 and 390 × 844. The full service-backed suite passed 224 scenarios. Nine additional WebKit scenarios exercised layout, drafts, conflict cancellation, focus return and live gameplay. The browser regressions live in [World settings](../../../../tests/e2e/world-settings.spec.mjs) and [Playtest controls](../../../../tests/e2e/playtest-controls.spec.mjs).
+
+[Desktop World settings](world-settings-1440x900.png) · [Narrow return-route form](return-route-390x844.png) · [Keyboard play at scene-editing width](keyboard-play-1024x768.png)

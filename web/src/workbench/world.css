@@ -17,6 +17,7 @@
   --editor-leaf-hover: #d3ecb5;
   --editor-danger: #5d3436;
   --editor-danger-edge: #a86260;
+  --editor-error: #ffb9ad;
   --editor-on-danger: #ffe1d9;
   --editor-danger-hover: #744042;
 }
@@ -95,8 +96,8 @@
   .world-picker li:not(:hover):not(:focus-within) [data-remove-recent] { opacity: 0; }
 }
 .world-dialog fieldset { margin: 14px 0; border: 0; padding: 0; min-width: 0; display: grid; gap: 12px; }
-.world-dialog label { display: grid; gap: 5px; }
-.world-dialog input, .world-dialog select { width: 100%; padding: 7px 8px; border: 1px solid #63717b; background: #1b2128; border-radius: 3px; }
+.world-dialog :where(label:not(.ui-field, .ui-check)) { display: grid; gap: 5px; }
+.world-dialog :is(input, select):where(:not(.ui-field > *, .ui-check > *)) { width: 100%; padding: 7px 8px; border: 1px solid #63717b; background: #1b2128; border-radius: 3px; }
 .world-dialog input[type="file"] { min-width: 0; }
 :where(html:not([data-pointer-input])) .world-dialog :is(select,button):focus-visible { outline: 2px solid var(--accent); }
 .world-dialog .world-actions { justify-content: flex-end; }
@@ -584,21 +585,13 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 .world-settings-controls { display: grid; gap: 4px; padding-bottom: 10px; margin-bottom: 14px; border-bottom: 1px solid var(--editor-edge); }
 .world-settings-controls > .world-actions { margin-bottom: 4px; }
 .world-settings-controls > .world-actions > .ui-action { flex: 1 0 auto; }
-.world-settings-dialog label { display: grid; gap: 4px; }
-.world-settings-dialog.modal { inset: 0; margin: auto; width: min(32rem,calc(100vw - 24px)); max-height: 90dvh; overflow: auto; color: inherit; }
-.world-settings-dialog fieldset { display: grid; gap: 12px; min-width: 0; border: 0; padding: 0 0 16px; }
-.world-settings-dialog :is(input:not([type=checkbox]),select,textarea), .world-settings-controls select { width: 100%; min-width: 0; padding: 6px; font: inherit; }
-@media (forced-colors: none) {
-  :is(.world-settings-dialog, .world-settings-controls) select { padding-inline-end: 32px; }
-}
-.world-settings-dialog input:user-invalid { outline: 2px solid #ee998b; }
-.world-settings-dialog label:has(input[type=checkbox]), .world-settings-controls label:has(input[type=checkbox]) { display: flex; align-items: center; gap: 6px; }
+.world-settings-dialog.modal { inset: 0; margin: auto; width: min(32rem,calc(100vw - 24px)); max-height: 90dvh; overflow: auto; }
+.world-settings-dialog > form, .settings-edit-form { display: flex; flex-direction: column; gap: 10px; max-height: calc(90dvh - 44px); }
+.world-settings-dialog fieldset, .settings-edit-form .world-edit-fields > fieldset { display: grid; gap: 10px; min-width: 0; margin: 0; border: 0; padding: 4px; }
+.world-settings-dialog fieldset h3 { padding-top: 10px; margin: 4px 0 0; border-top: 1px solid var(--editor-edge); }
+.world-settings-scroll, .settings-edit-form .world-edit-fields { min-height: 0; overflow-y: auto; }
 .settings-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
-.world-settings-dialog .world-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.world-settings-dialog > form > .world-actions, .settings-edit-form > .world-actions { flex: none; gap: 8px; justify-content: flex-end; }
+.settings-draft { margin-inline-end: auto; color: var(--draft); font-size: 12px; }
+.world-settings-dialog [role="alert"] { color: var(--editor-error); margin: 0; }
 .map-line[data-label]::after { content: attr(data-label); position: absolute; left: 50%; top: 2px; white-space: nowrap; color: var(--editor-text); background: var(--panel); padding: 2px 4px; }
-
-.world-settings-dialog form { display: flex; flex-direction: column; gap: 10px; max-height: calc(90dvh - 44px); }
-.world-settings-scroll { min-height: 0; overflow-y: auto; }
-.world-settings-dialog fieldset { padding: 4px; margin: 0; }
-.world-settings-dialog form > .world-actions { flex: none; justify-content: flex-end; }
-.world-settings-dialog :is(input:not([type=checkbox]),select,textarea) { border: 1px solid var(--editor-edge); border-radius: 4px; }

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { jumpLayout, jumpPhysics } from "../play-physics.js";
 import type { Movement } from "../world-settings.js";
 
-import { NumberField } from "./ui/fields.js";
+import { NumberField, Field, CheckField } from "./ui/fields.js";
 
 export function MovementFields({
   profile: m,
@@ -41,8 +41,7 @@ export function MovementFields({
       {numeric("acceleration", "Acceleration (px/s²)", 0, 57600)}
       {numeric("braking", "Braking (px/s²)", 0, 57600)}
       <small>Use 0 for an immediate speed change.</small>
-      <label>
-        Walking directions
+      <Field label="Walking directions">
         <select
           data-1p-ignore=""
           value={m.directions}
@@ -51,27 +50,19 @@ export function MovementFields({
           <option value={4}>Four</option>
           <option value={8}>Eight</option>
         </select>
-      </label>
-      <label>
-        <input
-          data-1p-ignore=""
-          type="checkbox"
-          checked={m.normalize}
-          onChange={(e) => change({ ...m, normalize: e.target.checked })}
-        />
-        Normalize diagonal speed
-      </label>
+      </Field>
+      <CheckField
+        label="Normalize diagonal speed"
+        checked={m.normalize}
+        onChange={(e) => change({ ...m, normalize: e.target.checked })}
+      />
       {numeric("airControl", "Air control (0–1)", 0, 1)}
       {numeric("maxFallSpeed", "Maximum fall speed (px/s)", 0.001, 1920)}
-      <label>
-        <input
-          data-1p-ignore=""
-          type="checkbox"
-          checked={advanced}
-          onChange={(e) => setAdvanced(e.target.checked)}
-        />
-        Advanced jump physics
-      </label>
+      <CheckField
+        label="Advanced jump physics"
+        checked={advanced}
+        onChange={(e) => setAdvanced(e.target.checked)}
+      />
       {advanced ? (
         <>
           {numeric("gravity", "Gravity (px/s²)", 0.001, 57600)}
@@ -84,26 +75,31 @@ export function MovementFields({
   );
 }
 function JumpFields({ profile, change }: { profile: Movement; change: (m: Movement) => void }) {
-  const [layout, setLayout] = useState(() => jumpLayout(profile));
-  function update(v: typeof layout) {
-    setLayout(v);
-    change({ ...profile, ...jumpPhysics(v.tiles, v.seconds) });
+  const [initial] = useState(() => jumpLayout(profile));
+  const [draft, setDraft] = useState<Partial<typeof initial>>({});
+  function update(patch: Partial<typeof initial>) {
+    const next = { ...draft, ...patch };
+    setDraft(next);
+    change({
+      ...profile,
+      ...jumpPhysics(next.tiles ?? initial.tiles, next.seconds ?? initial.seconds),
+    });
   }
   return (
     <>
       <NumberField
         label="Jump height (tiles)"
-        value={layout.tiles}
+        value={draft.tiles ?? Number(initial.tiles.toPrecision(6))}
         min={0.001}
         step="any"
-        change={(tiles) => update({ ...layout, tiles })}
+        change={(tiles) => update({ tiles })}
       />
       <NumberField
         label="Time to apex (seconds)"
-        value={layout.seconds}
+        value={draft.seconds ?? Number(initial.seconds.toPrecision(6))}
         min={1.5 / 60}
         step="any"
-        change={(seconds) => update({ ...layout, seconds })}
+        change={(seconds) => update({ seconds })}
       />
     </>
   );
