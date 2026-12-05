@@ -20,7 +20,7 @@ func installProjectMenu(menu *application.Menu, run func(string)) func([]RecentP
 	send := func(command projectFileCommand) func(*application.Context) {
 		payload, _ := json.Marshal(command)
 		return func(*application.Context) {
-			run(`if (location.origin === "wails://localhost") window.dispatchEvent(new CustomEvent("cartquilt:file-project", {detail:` + string(payload) + `}))`)
+			run(`if (location.origin === "` + desktopOrigin + `") window.dispatchEvent(new CustomEvent("cartquilt:file-project", {detail:` + string(payload) + `}))`)
 		}
 	}
 	commands := application.NewMenu()

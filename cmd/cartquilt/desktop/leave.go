@@ -49,7 +49,7 @@ func (g *leaveGuard) request(action leaveAction) bool {
 }
 
 func (g *leaveGuard) check(action leaveAction, id uint64, answer <-chan bool) {
-	g.eval(fmt.Sprintf(`if (location.origin === "wails://localhost") {
+	g.eval(fmt.Sprintf(`if (location.origin === "`+desktopOrigin+`") {
 		const dirty = !window.dispatchEvent(new Event("beforeunload", {cancelable:true}));
 		fetch("/desktop/leave-check", {method:"POST", headers:{"Content-Type":"application/json","X-Cartquilt-Desktop":"1"}, body:JSON.stringify({id:%d,dirty})});
 	}`, id))

@@ -91,7 +91,7 @@ func TestProjectCreationBlocksWindowActions(t *testing.T) {
 					_, err := service.NewProject(t.Context())
 					return err
 				}
-				r := httptest.NewRequest("POST", "http://localhost/api/projects", nil)
+				r := httptest.NewRequest("POST", desktopOrigin+"/api/projects", nil)
 				r.Header.Set("X-Cartquilt-Desktop", "1")
 				w := httptest.NewRecorder()
 				h.ServeHTTP(w, r)
@@ -165,7 +165,7 @@ func TestProjectCreationDuringPendingReload(t *testing.T) {
 			service := ProjectDialogService{workspace: workspace, dialogs: dialogs, guard: guard}
 			post := func(path, body string, want int) {
 				t.Helper()
-				r := httptest.NewRequest("POST", "http://localhost"+path, strings.NewReader(body))
+				r := httptest.NewRequest("POST", desktopOrigin+path, strings.NewReader(body))
 				r.Header.Set("Content-Type", "application/json")
 				r.Header.Set("X-Cartquilt-Desktop", "1")
 				w := httptest.NewRecorder()

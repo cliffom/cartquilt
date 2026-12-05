@@ -1,0 +1,48 @@
+name: Build Windows preview
+on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  windows:
+    name: Build and test Windows x64
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: cmd/cartquilt/desktop/go.mod
+          cache-dependency-path: |
+            go.sum
+            cmd/cartquilt/desktop/go.sum
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Build versioned desktop archive
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: ./scripts/build-windows.ps1 $env:RELEASE_TAG
+      - run: git diff --exit-code -- web/src/desktop-bindings
+      - run: go test ./...
+      - run: npm run test:ts
+      - run: go -C cmd/cartquilt/desktop test -tags production,release ./...
+      - name: Exercise CLI, MCP and packaged desktop
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          go build -tags release -o "$env:RUNNER_TEMP/cartquilt-cli.exe" ./cmd/cartquilt
+          node tests/windows-preview.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: .local/Cartquilt-${{ inputs.tag }}-windows-x64.zip*
+          include-hidden-files: true
+          if-no-files-found: error
