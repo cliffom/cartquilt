@@ -31,6 +31,19 @@ public static class WindowMessages {
         }, IntPtr.Zero);
         return edit;
     }
+    [StructLayout(LayoutKind.Sequential)]
+    struct MenuItemInfo {
+        public uint size, mask, type, state, id;
+        public IntPtr submenu, checkedBitmap, uncheckedBitmap, data, text;
+        public uint length;
+        public IntPtr bitmap;
+    }
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)]
+    static extern bool GetMenuItemInfo(IntPtr menu, uint item, bool byPosition, ref MenuItemInfo info);
+    public static bool HasMenuIcon(IntPtr menu, uint position) {
+        var item = new MenuItemInfo { size = (uint)Marshal.SizeOf(typeof(MenuItemInfo)), mask = 0x8 }; // MIIM_CHECKMARKS
+        return GetMenuItemInfo(menu, position, true, ref item) && item.uncheckedBitmap != IntPtr.Zero;
+    }
     [DllImport("user32.dll")] public static extern IntPtr GetMenu(IntPtr hwnd);
     [DllImport("user32.dll")] public static extern int GetMenuItemCount(IntPtr menu);
     [DllImport("user32.dll")] public static extern IntPtr GetSubMenu(IntPtr menu, int position);
@@ -81,7 +94,15 @@ if ($CloseLauncher) {
     while ($timer.Elapsed.TotalSeconds -lt 30) {
         foreach ($window in $automation::RootElement.FindAll($scope::Children, $processCondition)) {
             if ($window.Current.Name -eq 'Cartquilt' -and $null -ne $window.FindFirst($scope::Descendants,$launch)) {
-                if (!(Get-Process -Id $ProcessId).CloseMainWindow()) { throw 'CloseMainWindow failed' }
+                $process = Get-Process -Id $ProcessId
+                $file = [WindowMessages]::GetSubMenu([WindowMessages]::GetMenu($process.MainWindowHandle), 0)
+                if ($file -eq [IntPtr]::Zero) { throw "Missing native File menu" }
+                for ($i=0; $i -lt [WindowMessages]::GetMenuItemCount($file); $i++) {
+                    $label = [Text.StringBuilder]::new(128)
+                    $length = [WindowMessages]::GetMenuString($file, $i, $label, 128, 0x400)
+                    if ($length -gt 0 -and ![WindowMessages]::HasMenuIcon($file, $i)) { throw "Missing File menu icon for $label" }
+                }
+                if (!$process.CloseMainWindow()) { throw 'CloseMainWindow failed' }
                 return
             }
         }

@@ -1,6 +1,7 @@
 package main
 
 import (
+	_ "embed"
 	"fmt"
 	"path/filepath"
 	"time"
@@ -15,7 +16,25 @@ import (
 const desktopHost = "wails.localhost"
 const desktopOrigin = "http://" + desktopHost
 
+// Wails uses PNG bitmaps for the native Windows menu's icon column.
+var (
+	//go:embed menu-icons/new.png
+	newProjectIcon []byte
+	//go:embed menu-icons/open.png
+	openProjectIcon []byte
+	//go:embed menu-icons/recent.png
+	recentProjectIcon []byte
+	//go:embed menu-icons/quit.png
+	quitIcon []byte
+)
+
 func configureMenu(app *application.App, window *application.WebviewWindow, menu *application.Menu, guard *leaveGuard) {
+	file := menu.FindByRole(application.FileMenu).GetSubmenu()
+	file.FindByLabel(newProjectLabel).SetBitmap(newProjectIcon)
+	file.FindByLabel(openProjectLabel).SetBitmap(openProjectIcon)
+	file.FindByLabel(recentProjectLabel).SetBitmap(recentProjectIcon)
+	file.FindByRole(application.Quit).SetBitmap(quitIcon)
+
 	// Physical shortcuts go to the focused editor. Menu clicks use the same
 	// bubbling shortcut, falling back to the focused text field's native history.
 	bindHistory := func(role application.Role, key, command string) {

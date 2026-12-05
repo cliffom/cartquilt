@@ -94,6 +94,10 @@ export async function expectGbcControlsToFit(dialog, platformer) {
   expect(playbackBounds.y).toBe(recordBounds.y);
   expect(recordBounds.y + recordBounds.height).toBeLessThanOrEqual(stage.y);
   await expect(run.getByRole("timer")).toHaveCSS("font-variant-numeric", "tabular-nums");
+  const middleY = leftBounds.y + leftBounds.height / 2;
+  for (const bounds of [aBounds, bBounds, selectBounds, startBounds, helpBounds]) {
+    expect(Math.abs(bounds.y + bounds.height / 2 - middleY)).toBeLessThanOrEqual(1);
+  }
   expect(leftBounds.x).toBe(stage.x);
   expect(leftBounds.x + leftBounds.width).toBeLessThan(rightBounds.x);
   expect(rightBounds.x + rightBounds.width).toBeLessThan(stage.x + stage.width / 2);

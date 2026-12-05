@@ -232,9 +232,8 @@
   grid-row: 2 / -1;
   min-inline-size: 0;
   min-block-size: 0;
-  /* Reserve classic scrollbar width even in WebKit with custom scrollbars. */
-  overflow-x: auto;
-  overflow-y: scroll;
+  overflow: auto;
+  scrollbar-gutter: stable;
   background: var(--editor-panel);
   border-inline-start: 1px solid var(--editor-edge);
   overflow-wrap: anywhere;
@@ -632,8 +631,8 @@
   display: grid;
   grid-template-areas: "directions route route" "directions system face" "directions . .";
   grid-template-columns: auto minmax(0, 1fr) auto;
-  /* Keep the 60px face buttons centered beside the 132px D-pad when a notice fits in two lines. */
-  grid-template-rows: minmax(36px, auto) auto minmax(8px, 1fr);
+  /* Equal space around the middle row keeps the controls centered on the D-pad. */
+  grid-template-rows: minmax(36px, auto) auto 36px;
   align-items: center;
   column-gap: 12px;
   margin-top: 6px;
@@ -650,7 +649,7 @@
   overflow-wrap: anywhere;
 }
 .scene-playtest-arrival { flex: none; color: var(--editor-muted); font: 12px var(--mono); }
-.scene-playtest-controls button { border-color: var(--editor-edge); touch-action: none; user-select: none; }
+.scene-playtest-controls button { display: grid; place-items: center; line-height: 1; border-color: var(--editor-edge); touch-action: none; user-select: none; }
 .scene-playtest-system { grid-area: system; display: flex; position: relative; justify-self: center; align-items: center; gap: 6px; }
 .scene-playtest-system > button { min-height: 44px; min-width: 68px; border-radius: 22px; }
 .scene-playtest-system button[data-paused] { background: var(--editor-active); color: var(--editor-leaf); }
@@ -743,8 +742,6 @@
   color: var(--editor-leaf);
   font: 700 18px var(--mono);
 }
-.scene-playtest-face button[data-gameplay-input="b"] { transform: translateY(8px); }
-.scene-playtest-face button[data-gameplay-input="a"] { transform: translateY(-8px); }
 .scene-playtest .scene-playtest-controls :is([data-gameplay-input]:active, [data-input-pressed="true"]):not(:disabled) {
   background: var(--editor-leaf);
   border-color: var(--editor-leaf);

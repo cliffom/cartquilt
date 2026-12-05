@@ -6,6 +6,12 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
+const (
+	newProjectLabel    = "New Project…"
+	openProjectLabel   = "Open Project…"
+	recentProjectLabel = "Open Recent"
+)
+
 type RecentProject struct {
 	Name string `json:"name"`
 	Path string `json:"path"`
@@ -24,9 +30,9 @@ func installProjectMenu(menu *application.Menu, run func(string), refresh func()
 		}
 	}
 	commands := application.NewMenu()
-	commands.Add("New Project…").SetAccelerator("CmdOrCtrl+n").OnClick(send(projectFileCommand{Action: "new"}))
-	commands.Add("Open Project…").SetAccelerator("CmdOrCtrl+o").OnClick(send(projectFileCommand{Action: "open"}))
-	recent := commands.AddSubmenu("Open Recent")
+	commands.Add(newProjectLabel).SetAccelerator("CmdOrCtrl+n").OnClick(send(projectFileCommand{Action: "new"}))
+	commands.Add(openProjectLabel).SetAccelerator("CmdOrCtrl+o").OnClick(send(projectFileCommand{Action: "open"}))
+	recent := commands.AddSubmenu(recentProjectLabel)
 	recent.Add("No Recent Projects").SetEnabled(false)
 	commands.AddSeparator()
 	menu.FindByRole(application.FileMenu).GetSubmenu().Prepend(commands)
