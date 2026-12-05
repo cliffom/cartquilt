@@ -9,7 +9,8 @@ Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
 public static class WindowMessages {
-    [DllImport("user32.dll")] public static extern int GetDlgCtrlID(IntPtr hwnd);
+    [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
+    [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr hwnd);
     [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hwnd, uint msg, IntPtr key, IntPtr flags);
 }
 '@
@@ -56,14 +57,17 @@ while ($timer.Elapsed.TotalSeconds -lt 10) {
                 $invoke.Invoke()
                 return
             }
-            # The native TaskDialog may expose a legacy Win32 button without
-            # a UI Automation InvokePattern. Send BM_CLICK to that button.
-            $handle = [IntPtr]$control.Current.NativeWindowHandle
-            if ($handle -ne [IntPtr]::Zero -and $control.Current.ClassName -eq 'Button' -and [WindowMessages]::GetDlgCtrlID($handle) -gt 0) {
-                if (![WindowMessages]::PostMessage($handle,0x00F5,[IntPtr]::Zero,[IntPtr]::Zero)) { throw 'BM_CLICK failed' }
+            # Wails v3.1 assigns TaskDialog custom IDs starting at 1000.
+            # CCPushButton exposes its caption and HWND but no InvokePattern.
+            # Use TDM_CLICK_BUTTON on its containing native dialog.
+            if ($control.Current.ClassName -eq 'CCPushButton') {
+                $dialog = [WindowMessages]::GetAncestor([IntPtr]$control.Current.NativeWindowHandle, 2)
+                $id = if ($Button -eq 'Keep editing') {1000} else {1001}
+                if (![WindowMessages]::PostMessage($dialog, 0x466, [IntPtr]$id, [IntPtr]::Zero)) { throw 'TDM_CLICK_BUTTON failed' }
+                while ([WindowMessages]::IsWindow($dialog) -and $timer.Elapsed.TotalSeconds -lt 10) {Start-Sleep -Milliseconds 50}
+                if ([WindowMessages]::IsWindow($dialog)) {throw "Native dialog remained open after '$Button'"}
                 return
             }
-
         }
     }
     Start-Sleep -Milliseconds 100
