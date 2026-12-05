@@ -1,5 +1,5 @@
 import { Fieldset } from "./ui/fields.js";
-import { Button, ActionButton } from "./ui/controls.js";
+import { AddActionButton, Button } from "./ui/controls.js";
 import { matchesView, type WorldView } from "../world-settings.js";
 import { projectPath } from "../editor-route.js";
 import {
@@ -486,15 +486,15 @@ export function WorldMap({
           <p className="world-move-hint">No scenes match these filters.</p>
         )}
         {w.snapshot.project.scenes.length === 0 && (
-          <ActionButton
+          <AddActionButton
             variant="plain"
-            icon={<Plus size={15} aria-hidden="true" />}
+            iconSize={15}
             type="button"
             className="world-first-scene"
             onClick={(event) => createScene(event.currentTarget)}
           >
             Create first scene
-          </ActionButton>
+          </AddActionButton>
         )}
       </Fieldset>
       {backgroundMenu && w.desk === "world" && (

@@ -1,5 +1,11 @@
 import { FieldLabel, Input, Fieldset } from "./ui/fields.js";
-import { ActionButton, Button, DisclosureSurface, DialogSurface } from "./ui/controls.js";
+import {
+  AddActionButton,
+  ActionButton,
+  Button,
+  DisclosureSurface,
+  DialogSurface,
+} from "./ui/controls.js";
 import {
   ArrowDown,
   ArrowUp,
@@ -107,16 +113,16 @@ export function ArtworkLayers({
         )}
       </div>
       {layers.length === 0 ? (
-        <ActionButton
+        <AddActionButton
           variant="primary"
-          icon={<Plus size={15} aria-hidden="true" />}
+          iconSize={15}
           type="button"
           ref={addButton}
           disabled={disabled}
           onClick={addLayer}
         >
           Add artwork layer
-        </ActionButton>
+        </AddActionButton>
       ) : (
         <ul className="artwork-layer-stack" ref={stack} onDragEnd={endDrag}>
           {layers.map((layer, index) => (

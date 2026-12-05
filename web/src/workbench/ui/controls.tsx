@@ -1,6 +1,6 @@
 import { Button } from "@headlessui/react";
 import { FieldLabel, Fieldset, Input } from "./fields.js";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Plus } from "lucide-react";
 import {
   useId,
   type ComponentPropsWithRef,
@@ -40,6 +40,18 @@ export function ActionButton({
       <ControlLabel>{children}</ControlLabel>
     </Button>
   );
+}
+
+/** Size the leading plus to its painted width so centering includes only the visible mark and label. */
+export function AddActionButton({
+  iconSize = 14,
+  ...props
+}: Omit<ComponentPropsWithRef<typeof ActionButton>, "icon"> & { iconSize?: number }) {
+  // Lucide's plus occupies x=4..20 including its round stroke in the 24-unit viewBox.
+  const icon = (
+    <Plus viewBox="4 0 16 24" width={(iconSize * 16) / 24} height={iconSize} aria-hidden="true" />
+  );
+  return <ActionButton {...props} icon={icon} />;
 }
 
 /** Native details keeps disclosure state, keyboard activation and named groups in the browser. */

@@ -17,6 +17,7 @@ export async function checkControlLabel(button, { horizontal = false, includeIco
     const text = range.getBoundingClientRect();
     const icon = includeIcon ? control.querySelector("svg").getBoundingClientRect() : text;
     return {
+      controlWidth: button.width,
       name: node.textContent,
       usesInter: faces.some(
         (face) => face.family.replace(/["']/g, "") === "Inter Variable" && face.status === "loaded",
@@ -27,13 +28,17 @@ export async function checkControlLabel(button, { horizontal = false, includeIco
     };
   }, includeIcon);
   assert.ok(sample.usesInter, sample.name + " should render with bundled Inter");
-  const png = await button.screenshot({ scale: "css" });
+  const png = await button.screenshot({ scale: includeIcon ? "device" : "css" });
   const bounds = await button.evaluate(
-    async (_, { png, left, right, fontSize }) => {
+    async (_, { png, left, right, fontSize, controlWidth }) => {
       const image = await createImageBitmap(
         new Blob([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))], { type: "image/png" }),
       );
       const { width, height } = image;
+      const scale = width / controlWidth;
+      left = Math.floor(left * scale);
+      right = Math.ceil(right * scale);
+      fontSize *= scale;
       const ctx = new OffscreenCanvas(width, height).getContext("2d");
       ctx.drawImage(image, 0, 0);
       image.close();

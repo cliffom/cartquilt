@@ -1,4 +1,4 @@
-import { checkWorldControlLabels } from "./helpers/control-label.mjs";
+import { checkControlLabel, checkWorldControlLabels } from "./helpers/control-label.mjs";
 import { expect, openWorld, test } from "./fixtures.mjs";
 import { snapshot, projectURL, reopenWorld } from "./helpers/project.mjs";
 import { tilePoint } from "./helpers/canvas.mjs";
@@ -10,6 +10,17 @@ async function save(dialog) {
   await button(dialog, "Save settings").press("Enter");
   await expect(dialog).toBeHidden();
 }
+test.describe("high-density controls", () => {
+  test.use({ deviceScaleFactor: 2 });
+  test("centers the New scene icon and label together", { tag: "@platform-parity" }, async ({
+    page,
+    workspace,
+  }) => {
+    await openWorld(page, workspace);
+    await checkControlLabel(button(page, "New scene"), { horizontal: true, includeIcon: true });
+  });
+});
+
 for (const size of [
   { width: 1440, height: 900 },
   { width: 390, height: 844 },

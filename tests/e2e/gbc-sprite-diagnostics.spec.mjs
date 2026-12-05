@@ -37,7 +37,7 @@ for (const [width, height, hasTouch] of [
         else await button.click();
       };
 
-      const view = desk.getByText("View", { exact: true });
+      const view = desk.locator(".scene-view-menu > summary");
       const actors = desk.getByRole("button", { name: "Actors reference", exact: true });
       const plane = desk.locator(".blockout-plane");
       const dockhand = plane.locator('[data-actor="dockhand-1"]');

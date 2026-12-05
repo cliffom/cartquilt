@@ -2,6 +2,7 @@ import { FieldLabel, Select } from "./ui/fields.js";
 import { defaultView, matchesView, type WorldView } from "../world-settings.js";
 import { SettingsAction } from "./settings-action.js";
 import {
+  AddActionButton,
   ActionButton,
   Disclosure,
   SegmentedChoice,
@@ -711,13 +712,12 @@ export function WorldWorkbench() {
                   <h2>Scenes</h2>
                   <span aria-hidden="true">{scenes.length}</span>
                 </div>
-                <ActionButton
-                  icon={<Plus size={14} aria-hidden="true" />}
+                <AddActionButton
                   className="world-add"
                   onClick={(event) => createScene(event.currentTarget)}
                 >
                   New scene
-                </ActionButton>
+                </AddActionButton>
                 {scenes
                   .filter((s) => matchesView(s, view))
                   .map((s) => (
@@ -993,9 +993,8 @@ export function WorldWorkbench() {
                         {connectionSource && (
                           <>
                             <p>From {connectionSource.name}</p>
-                            <ActionButton
+                            <AddActionButton
                               variant="primary"
-                              icon={<Plus size={14} aria-hidden="true" />}
                               type="button"
                               ref={guidedEntrance}
                               className="world-destination-action"
@@ -1011,7 +1010,7 @@ export function WorldWorkbench() {
                               }
                             >
                               Add entrance in {scene.name}
-                            </ActionButton>
+                            </AddActionButton>
                           </>
                         )}
                         {scene.entrances.map((entrance) => (
@@ -1076,15 +1075,14 @@ export function WorldWorkbench() {
                             />
                           ))}
                         {destinations.length === 0 && (
-                          <ActionButton
+                          <AddActionButton
                             variant="plain"
-                            icon={<Plus size={14} aria-hidden="true" />}
                             type="button"
                             className="world-destination-action"
                             onClick={(event) => createScene(event.currentTarget, scene.id)}
                           >
                             Create destination scene…
-                          </ActionButton>
+                          </AddActionButton>
                         )}
                         {[...returnRooms.values()].map((source) => (
                           <ActionButton
@@ -1111,9 +1109,8 @@ export function WorldWorkbench() {
                           </ActionButton>
                         ))}
                         {needsEntrance.length === 1 && (
-                          <ActionButton
+                          <AddActionButton
                             variant="plain"
-                            icon={<Plus size={14} aria-hidden="true" />}
                             type="button"
                             className="world-destination-action"
                             onClick={(event) =>
@@ -1128,7 +1125,7 @@ export function WorldWorkbench() {
                             }
                           >
                             Add entrance in {needsEntrance[0].name}
-                          </ActionButton>
+                          </AddActionButton>
                         )}
                         {needsEntrance.length > 1 && (
                           <form
@@ -1160,14 +1157,13 @@ export function WorldWorkbench() {
                                 ))}
                               </Select>
                             </FieldLabel>
-                            <ActionButton
+                            <AddActionButton
                               variant="plain"
-                              icon={<Plus size={14} aria-hidden="true" />}
                               type="submit"
                               className="world-destination-action"
                             >
                               Add destination entrance
-                            </ActionButton>
+                            </AddActionButton>
                           </form>
                         )}
                         {scene.exits.length === 0 &&

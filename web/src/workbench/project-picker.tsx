@@ -1,6 +1,6 @@
 import { Fieldset, FieldLabel, Input } from "./ui/fields.js";
-import { DialogSurface, ActionButton, Button } from "./ui/controls.js";
-import { Folder, FolderOpen, Plus } from "lucide-react";
+import { AddActionButton, DialogSurface, ActionButton, Button } from "./ui/controls.js";
+import { Folder, FolderOpen } from "lucide-react";
 import { inDesktop } from "../desktop.js";
 import {
   useEffect,
@@ -300,16 +300,16 @@ export function ProjectPicker({
           >
             Open Project…
           </ActionButton>
-          <ActionButton
+          <AddActionButton
             variant="plain"
-            icon={<Plus size={17} aria-hidden="true" />}
+            iconSize={17}
             type="button"
             ref={newButton}
             disabled={busy}
             onClick={(event) => chooseAction("new", event.currentTarget)}
           >
             New Project…
-          </ActionButton>
+          </AddActionButton>
         </div>
       ) : (
         <Fieldset disabled={busy || browsing}>

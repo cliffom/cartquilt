@@ -355,7 +355,7 @@ test.describe("landscape tablet scene editing", () => {
     await expect.poll(() => sceneCellPixel(page, 4, 4)).toEqual(floor);
 
     await sprites.tap();
-    const view = page.getByText("View", { exact: true });
+    const view = page.locator(".scene-view-menu > summary");
     const blockout = page.getByRole("button", { name: "Blockout reference", exact: true });
     await view.tap();
     await expect(blockout).toHaveAttribute("aria-pressed", "true");
