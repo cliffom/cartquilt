@@ -622,7 +622,24 @@ test("authors, copies and reopens a six-tile doorway with independent terrain, s
   await tap(1, 1);
   await sceneActionsMenu(page).click();
   await page.getByRole("combobox", { name: "Scene type", exact: true }).selectOption("platformer");
+  let releaseSave;
+  const saveGate = new Promise((resolve) => {
+    releaseSave = resolve;
+  });
+  await page.route(
+    "**/api/project/scenes/willow-bank/blockout",
+    async (route) => {
+      await saveGate;
+      await route.continue();
+    },
+    { times: 1 },
+  );
   await button("Save scene settings").click();
+  try {
+    await expect(sceneActionsMenu(page)).toBeDisabled();
+  } finally {
+    releaseSave();
+  }
   await expect(sceneActionsMenu(page)).toBeFocused();
   const settings = await snapshot(page);
   expect(settings.project.scenes[0].blockout).toEqual({ profile: "platformer" });
