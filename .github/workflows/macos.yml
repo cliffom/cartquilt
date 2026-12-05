@@ -1,23 +1,12 @@
-name: Publish desktop release
+name: Build macOS arm64
 
-on:
-  push:
-    tags:
-      - 'v[0-9]+.[0-9]+.[0-9]+'
-      - 'v[0-9]+.[0-9]+.[0-9]+-preview.[0-9]+'
+on: workflow_call
 
 permissions:
   contents: read
 
 jobs:
-  windows:
-    if: github.event.created && !github.event.deleted
-    uses: ./.github/workflows/windows.yml
-    with:
-      tag: ${{ github.ref_name }}
-
   macos:
-    if: github.event.created && !github.event.deleted
     runs-on: macos-latest
     environment: macos-release
     steps:
@@ -51,25 +40,3 @@ jobs:
           path: .local/Cartquilt-${{ github.ref_name }}-macos-arm64.zip
           if-no-files-found: error
           include-hidden-files: true
-
-  publish:
-    needs: [macos, windows]
-    runs-on: macos-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@v8
-        with:
-          name: macos-arm64
-          path: .local
-      - uses: actions/download-artifact@v8
-        with:
-          name: windows-x64
-          path: .local
-      - name: Verify both downloads and publish
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: bash scripts/publish-desktop-release.sh
