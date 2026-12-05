@@ -532,6 +532,7 @@ export function SceneDesk({
     const area = tileArea(point);
     const cell = point.y * doc.scene.width + point.x;
     const painted = !!paintRegions?.some((region) => containsTile(region, point.x, point.y));
+    const sample = canvasToolDisabledReason("sample") ? undefined : sampleActionAt(point);
     const clipboard = workspace.clipboard;
     let canPaste = false;
     if (targetId && clipboard && !selectionDisabledReason("paste")) {
@@ -565,9 +566,7 @@ export function SceneDesk({
             } else applyAreaCommand(command, area);
           })
         }
-        sample={
-          canvasToolDisabledReason("sample") ? undefined : () => choose(() => sampleTile(point))
-        }
+        sample={sample && (() => choose(sample))}
         collision={
           target === "blockout" && canEditOverrides
             ? {
@@ -633,29 +632,32 @@ export function SceneDesk({
     setToolFeedback("");
   }
 
-  function sampleTile(point: Point) {
-    if (inFlight.current || activeStroke.current) return;
+  function sampleActionAt(point: Point) {
     if (target === "blockout") {
       const region = doc.scene.blockout.terrain.find((r) => containsTile(r, point.x, point.y));
-      if (!region) {
-        setToolFeedback("No authored terrain at this cell.");
-        return;
-      }
-      chooseTerrain(region.kind);
-      return;
+      return region && (() => chooseTerrain(region.kind));
     }
     const sources = topVisible ? layers.slice().reverse() : layer ? [layer] : [];
     for (const source of sources) {
       const id = doc.sampleTile(source.id, point);
       if (!id) continue;
-      chooseTile(id);
-      if (source.id !== layer?.id) setToolFeedback(`Source layer · ${source.name}.`);
-      return;
+      return () => {
+        chooseTile(id);
+        if (source.id !== layer?.id) setToolFeedback(`Source layer · ${source.name}.`);
+      };
     }
+  }
+
+  function sampleTile(point: Point) {
+    if (inFlight.current || activeStroke.current) return;
+    const sample = sampleActionAt(point);
+    if (sample) return sample();
     setToolFeedback(
-      topVisible
-        ? "No visible artwork tile at this cell."
-        : "There’s no tile on the active layer at this cell.",
+      target === "blockout"
+        ? "No authored terrain at this cell."
+        : topVisible
+          ? "No visible artwork tile at this cell."
+          : "There’s no tile on the active layer at this cell.",
     );
   }
 

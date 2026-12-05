@@ -1,6 +1,7 @@
 import { expect, openWorld, test } from "./fixtures.mjs";
 import { placeMarkerArea, tilePoint } from "./helpers/canvas.mjs";
 import { snapshot } from "./helpers/project.mjs";
+import { artworkTile } from "./helpers/artwork-layers.mjs";
 import { projectSprite } from "./helpers/sprites.mjs";
 
 test("right-click stays silent on workbench chrome and preserves text editing", async ({
@@ -75,7 +76,9 @@ test("scene canvas context menus sample and stage without a paint stroke", async
   page,
   workspace,
 }) => {
-  await openWorld(page, workspace);
+  await openWorld(page, workspace, ({ scenes: [scene] }) => {
+    scene.blockout = { profile: "top-down", terrain: [] };
+  });
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
   const before = await snapshot(page);
   const menu = page.getByRole("menu", { name: "Scene canvas actions" });
@@ -85,11 +88,12 @@ test("scene canvas context menus sample and stage without a paint stroke", async
     await page.mouse.click(at.x, at.y, { button: "right" });
   }
   await rightClickCell();
-  await expect(item("Sample terrain")).toBeEnabled();
+  await expect(item("Sample terrain")).toBeDisabled();
   await expect(menu.getByRole("group", { name: "Tile (3, 4)" })).toBeVisible();
   await page.keyboard.press("Escape");
   await page.getByLabel("Blockout canvas", { exact: true }).press("Shift+F10");
-  await item("Sample terrain").press("Enter");
+  await expect(item("Sample terrain")).toBeDisabled();
+  await page.keyboard.press("Escape");
   await expect(page.getByLabel("Blockout canvas", { exact: true })).toBeFocused();
   await page.getByRole("button", { name: "Artwork", exact: true }).click();
   await rightClickCell();
@@ -103,6 +107,37 @@ test("scene canvas context menus sample and stage without a paint stroke", async
     page.getByRole("img", { name: "Sprite preview at (24, 32) px", exact: true }),
   ).toBeVisible();
   expect((await snapshot(page)).revision).toBe(before.revision);
+});
+
+test("tile sampling follows the source selected for the toolbar Eyedropper", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace, ({ scenes: [scene] }) => {
+    scene.tileLayers = [
+      {
+        id: "ground",
+        name: "Ground",
+        locked: true,
+        tiles: [{ x: 3, y: 4, width: 1, height: 1, tile: "rug" }],
+      },
+      { id: "detail", name: "Detail", tiles: [] },
+    ];
+  });
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await button("Open scene").click();
+  await button("Artwork").click();
+  await button("Eyedropper").click();
+  const point = await tilePoint(page, 3, 4);
+  const open = () => page.mouse.click(point.x, point.y, { button: "right" });
+  const menu = page.getByRole("menu", { name: "Scene canvas actions" });
+  await open();
+  await expect(menu).toHaveCount(0);
+  await page.getByLabel("Sample source").selectOption("visible");
+  await open();
+  await expect(menu.getByRole("menuitem", { name: "Cut", exact: true })).toBeDisabled();
+  await menu.getByRole("menuitem", { name: "Sample artwork tile" }).click();
+  await expect(artworkTile(page, "rug")).toHaveAttribute("aria-pressed", "true");
 });
 
 for (const mode of ["Blockout", "Artwork"]) {

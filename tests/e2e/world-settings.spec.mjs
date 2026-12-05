@@ -1,7 +1,7 @@
 import { expect, openWorld, test } from "./fixtures.mjs";
 import { snapshot, projectURL, reopenWorld } from "./helpers/project.mjs";
 import { tilePoint } from "./helpers/canvas.mjs";
-import { chooseCollisionBrush } from "./helpers/scene-controls.mjs";
+import { chooseCollisionBrush, switchScene } from "./helpers/scene-controls.mjs";
 const button = (parent, name) => parent.getByRole("button", { name, exact: true });
 const overview = (page) => page.getByRole("radio", { name: "World overview", exact: true });
 const settings = (page) => page.getByRole("dialog", { name: "World settings", exact: true });
@@ -93,6 +93,35 @@ for (const size of [
     await expect(page.getByRole("dialog").getByLabel("Name", { exact: true })).toHaveValue("Sill");
   });
 }
+test("reveals a filtered scene when moving its card or returning from the scene editor", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace, undefined, "world-options");
+  const map = page.getByLabel("World map canvas");
+  const pump = button(map, "Pump House");
+  await pump.click();
+  await overview(page).check();
+  await page.getByText("World view", { exact: true }).click();
+  const filter = page.getByLabel("Filter by region");
+  await filter.selectOption("canal");
+  await expect(pump).toHaveCount(0);
+  await page.getByRole("radio", { name: "Scene details" }).check();
+  await page.getByLabel("Scene actions", { exact: true }).press("Enter");
+  await button(page, "Move on map").press("Enter");
+  await expect(pump).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Escape");
+  await expect(pump).toBeFocused();
+  await overview(page).check();
+  await filter.selectOption("canal");
+  await button(map, "Sluice Walk").click();
+  await button(page, "Open scene").click();
+  await switchScene(page, "Pump House");
+  await button(page, "World map").press("Enter");
+  await expect(pump).toBeFocused();
+});
+
 test("scene-only edits preserve legacy settings and the starting scene can follow the first room", async ({
   page,
   workspace,

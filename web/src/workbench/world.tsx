@@ -96,6 +96,13 @@ function canEditScene() {
   return window.matchMedia(sceneEditingWidth).matches;
 }
 
+function showSceneInView(workspace: Workspace, id: string | undefined) {
+  const view = workspace.worldView;
+  if (!id || (!view.region && !view.floor)) return;
+  const scene = workspace.snapshot.project.scenes.find((s) => s.id === id);
+  if (scene && !matchesView(scene, view)) workspace.worldView = { ...view, region: "", floor: "" };
+}
+
 function ConnectionEntry({
   name,
   position,
@@ -340,6 +347,7 @@ export function WorldWorkbench() {
     } else {
       world.desk = "world";
       world.selected = next.sceneId ?? world.snapshot.project.scenes[0]?.id;
+      showSceneInView(world, next.sceneId);
     }
     // Direct scene URLs leave initial focus to the browser.
     if (entry.current && (deskChanged || (next.desk === "scene" && sceneChanged))) {
@@ -518,7 +526,7 @@ export function WorldWorkbench() {
   function beginKeyboardMove(id: string) {
     if (!w || busy) return;
     setKeyboardMove({ id, point: w.positionFor(id) });
-    setRevealScene({ id });
+    reveal(id);
   }
   function previewKeyboardMove(point: Point) {
     if (!keyboardMove) return;
@@ -601,8 +609,7 @@ export function WorldWorkbench() {
       other.id !== connectionSource?.id && !returnRooms.has(other.id) && !other.entrances.length,
   );
   function reveal(id: string, focusEntrance = false) {
-    const destination = w?.snapshot.project.scenes.find((s) => s.id === id);
-    if (destination && !matchesView(destination, view)) setView({ ...view, region: "", floor: "" });
+    if (w) showSceneInView(w, id);
     select(id);
     setRevealScene({ id, focusEntrance });
   }
