@@ -114,7 +114,7 @@ All layers share the scene origin, 8×8-pixel cells, camera, and tile selection.
 
 ### D16 · Product evolution checkpoint
 
-**Accepted direction · 2026-11-28 · R0.** The playable top-down preview at `1aafe99` closes the proof-of-concept phase. Focus on engine-independent, geometry-first GBC scene authoring rather than broad competitor parity. Preserve the existing service, schema, tests and preview; the former roadmap remains historical evidence. See [vision](../../VISION.md).
+**Accepted direction · 2026-11-28 · R0.** The playable top-down preview at `1aafe99` closes the proof-of-concept phase. Focus on engine-independent, geometry-first GBC scene authoring rather than broad competitor parity. Preserve the existing service, schema, tests and preview; the former roadmap remains historical evidence. See [vision](../VISION.md).
 
 ### D17 · React workbench and independent editor core
 
@@ -122,7 +122,7 @@ All layers share the scene origin, 8×8-pixel cells, camera, and tile selection.
 
 ### D18 · Geometry and effective collision
 
-**Accepted direction · 2026-11-28 · R5.** Evolve the existing blockout as authored geometry; derive collision from terrain, physical footprints and sparse overrides. No second independent full map. Establish movement-profile rules and shared fixtures before extending simulation. Preserve v1 compatibility and artwork independence. See [architecture](../../ARCHITECTURE.md).
+**Accepted direction · 2026-11-28 · R5.** Evolve the existing blockout as authored geometry; derive collision from terrain, physical footprints and sparse overrides. No second independent full map. Establish movement-profile rules and shared fixtures before extending simulation. Preserve v1 compatibility and artwork independence. See [architecture](../ARCHITECTURE.md).
 
 ### D19 · Explicit saves for workbench blockout drafts
 
@@ -346,7 +346,7 @@ The desktop starter command holds the creation guard from the folder prompt thro
 
 ### Scope inspector actions to their subject
 
-**Accepted · Interaction · 2026-12-04.** The World map header groups the settings and play icons beside the viewport controls so both commands stay available across selection changes. The inspector has two scopes. World overview groups filters, traversal and the route list. Selecting a scene shows its details and local connections. Authors can return to World overview without clearing the selection. Labeled commands, inline disclosures and settings fields use shared workbench components that carry their own styling and native keyboard behavior. This keeps an action recognizable when a feature moves it between panels. [Design guidelines](../../DESIGN-GUIDELINES.md)
+**Accepted · Interaction · 2026-12-04.** The World map header groups the settings and play icons beside the viewport controls so both commands stay available across selection changes. The inspector has two scopes. World overview groups filters, traversal and the route list. Selecting a scene shows its details and local connections. Authors can return to World overview without clearing the selection. Labeled commands, inline disclosures and settings fields use shared workbench components that carry their own styling and native keyboard behavior. This keeps an action recognizable when a feature moves it between panels. [Design guidelines](../DESIGN-GUIDELINES.md)
 
 ### World defaults and scene overrides
 

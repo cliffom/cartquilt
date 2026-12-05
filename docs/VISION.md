@@ -27,4 +27,4 @@ Defer a full pixel-art suite, music tracker, visual scripting language, general-
 
 Use Threadvale and Lockkeeper’s Crossing to prove top-down authoring, and an original Dover’s Quest-style forest fixture to prove platformer authoring. A creator can organize connected scenes, lay out geometry, test traversal, compose finished art, inspect constraints and export to a chosen engine without changing gameplay accidentally. Artwork is never a prerequisite to play the blockout.
 
-See [architecture](ARCHITECTURE.md), [UX specification](docs/design/UX.md) and [roadmap](docs/ROADMAP.md).
+See [architecture](ARCHITECTURE.md), [UX specification](design/UX.md) and [roadmap](ROADMAP.md).

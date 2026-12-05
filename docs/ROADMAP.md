@@ -4,7 +4,7 @@
 
 The proof of concept ends at [1aafe99](https://github.com/cliffom/cartquilt/commit/1aafe995fe98bb599f5c50ab2f0d6f1028f23a0a). It demonstrates local project services, world/scene editing, artwork and blockout painting, sprite placement, asset imports, connections, undo, MCP blockout proposals, Tiled export and a single-scene top-down preview. These are migration baselines, not claims of production readiness. Preserve prior milestones and acceptance evidence in the [archived roadmap](archive/ROADMAP-poc.md).
 
-See [vision](../VISION.md), [architecture](../ARCHITECTURE.md), [UX specification](design/UX.md) and [decision log](decisions/README.md).
+See [vision](VISION.md), [architecture](ARCHITECTURE.md), [UX specification](design/UX.md) and [decision log](decisions/README.md).
 
 The standalone browser release includes the editor and an editable Threadvale starter. The [release smoke test](../tests/e2e/standalone.spec.mjs) launches a copied executable outside the checkout, loads project and palette artwork, saves a scene rename, and reloads its deep link. [Starter creation tests](../internal/project/starter_test.go) check that two copies reject each other’s edits and that competing creators preserve the winning project.
 

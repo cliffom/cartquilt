@@ -1,6 +1,6 @@
 # Cartquilt UX specification
 
-For control selection, appearance, keyboard behavior and review examples, follow the [design guidelines](../../DESIGN-GUIDELINES.md).
+For control selection, appearance, keyboard behavior and review examples, follow the [design guidelines](../DESIGN-GUIDELINES.md).
 
 ## Workbench
 

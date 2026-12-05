@@ -1,6 +1,6 @@
 # World Map options · final design review
 
-Reviewed the settings workflows in Lockkeeper’s Crossing and the platformer controls in Forest Path against the [workbench design guidelines](../../../../DESIGN-GUIDELINES.md). The [annotated tour](tour/README.md) shows the controls in context.
+Reviewed the settings workflows in Lockkeeper’s Crossing and the platformer controls in Forest Path against the [workbench design guidelines](../../../DESIGN-GUIDELINES.md). The [annotated tour](tour/README.md) shows the controls in context.
 
 | Workflow | Finding and resolution |
 | --- | --- |

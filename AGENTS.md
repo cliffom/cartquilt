@@ -1,13 +1,15 @@
 # Working on Cartquilt
 
+Keep `README.md` and `AGENTS.md` at the repository root. Put supporting project documentation under `docs/`.
+
 - Keep executable startup in `cmd/cartquilt/`. Keep project data, validation, and filesystem operations in `internal/project/`. Use `internal/editor/` for browser HTTP routes and `internal/mcpserver/` for plugin tools. Keep adapter tests with their respective package.
 - Run the development service from the repository root so relative project and web asset paths resolve consistently. Use `npm run dev` for Air's Go reload and Vite's frontend reload. The release build embeds `web/dist/` and runs from any working directory.
 - Keep the Go service on loopback. It owns saved data and revision identity. Load examples through the ordinary project loader.
 - Keep scene baselines, working copies, operation validation, and undo/redo in SceneDocument. Keep navigation, object selection, card layout, and camera in Workspace. Browser views dispatch operations. Future plugin edits must use the same semantics.
 - Change the Go contract, TypeScript decoder, and contract tests together. Use stable IDs and validate before attaching a project to the UI.
-- Follow [DESIGN-GUIDELINES.md](DESIGN-GUIDELINES.md) for editor controls. Reuse the workbench UI library and document new patterns there.
+- Follow [DESIGN-GUIDELINES.md](docs/DESIGN-GUIDELINES.md) for editor controls. Reuse the workbench UI library and document new patterns there.
 - Use shared CSS tokens and nearest-neighbor artwork. Preserve keyboard equivalents, visible focus, field-level feedback, and text draft indicators. Keep branding outside scene artwork.
 - Use original examples and project terminology. Run `npm run format` after editing Go or TypeScript, then `npm run check` before handing off a change. Exercise desk navigation in a browser when changing interaction or layout.
 - Track milestone evidence in [ROADMAP.md](docs/ROADMAP.md). Record consequential architecture, interaction, and distribution choices in the [decision log](docs/decisions/README.md), distinguishing proposals from accepted decisions.
-- Follow [VISION.md](VISION.md), [ARCHITECTURE.md](ARCHITECTURE.md), and [docs/design/UX.md](docs/design/UX.md) during the React migration. React owns presentation; editor commands, collision and simulation remain framework-independent. Zustand is not a competing document store. Preserve current behavior and project compatibility as each vertical slice lands.
+- Follow [VISION.md](docs/VISION.md), [ARCHITECTURE.md](docs/ARCHITECTURE.md), and [docs/design/UX.md](docs/design/UX.md) during the React migration. React owns presentation; editor commands, collision and simulation remain framework-independent. Zustand is not a competing document store. Preserve current behavior and project compatibility as each vertical slice lands.
 - For UI changes verify actual interaction, keyboard focus, pixel rendering and desktop/narrow layouts in a browser. Keep local brush feedback independent of network latency; use the same validated transaction semantics for browser and MCP.

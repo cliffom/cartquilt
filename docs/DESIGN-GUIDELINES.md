@@ -1,6 +1,6 @@
 # Cartquilt design guidelines
 
-Use these guidelines when adding or changing a workbench control. The [UX specification](docs/design/UX.md) describes what authors can do in each desk. The [shared components](web/src/workbench/ui) implement the interaction patterns below.
+Use these guidelines when adding or changing a workbench control. The [UX specification](design/UX.md) describes what authors can do in each desk. The [shared components](../web/src/workbench/ui) implement the interaction patterns below.
 
 ## Put the action beside its subject
 
@@ -8,7 +8,7 @@ In World, project-wide commands stay available when selection clears. Place the 
 
 Give each group a visible heading or an accessible name. A command that opens a dialog has a button surface and a label describing its destination. A disclosure has a rotating chevron and reveals content inline. Reserve the ellipsis for a collection of secondary commands.
 
-[Desktop inspector](docs/design/reviews/world-options/scene-inspector-1440x900.png) · [Narrow inspector](docs/design/reviews/world-options/scene-inspector-390x844.png)
+[Desktop inspector](design/reviews/world-options/scene-inspector-1440x900.png) · [Narrow inspector](design/reviews/world-options/scene-inspector-390x844.png)
 
 ## Choose a component
 
@@ -28,7 +28,7 @@ Give each group a visible heading or an accessible name. A command that opens a 
 | Offer actions at a canvas location | `ContextMenu` with `ContextMenuGroup` and `ContextMenuItem` | Handle right-click and Shift+F10 on the surface. Capture the map position or tile when opening. Label tile commands with their coordinates and group related operations. Disable commands that cannot act on that tile. Arrow keys move through available commands and Escape returns focus. Outside an action surface, suppress the browser menu. Editable text fields keep their native editing commands. |
 | Open a modal from a persistent button | `useDialogTrigger(open)` | Attach the returned ref to the launcher. The dialog chooses its initial focus and the hook restores focus on close for both pointer and keyboard entry. |
 
-Import actions and disclosures from [controls.tsx](web/src/workbench/ui/controls.tsx), fields from [fields.tsx](web/src/workbench/ui/fields.tsx), and the focus hook from [use-dialog-trigger.ts](web/src/workbench/ui/use-dialog-trigger.ts). See the [settings launcher](web/src/workbench/settings-action.tsx), [confirmation dialog](web/src/workbench/confirmation-dialog.tsx) and [toolbar button](web/src/workbench/tooltip-button.tsx) for complete examples.
+Import actions and disclosures from [controls.tsx](../web/src/workbench/ui/controls.tsx), fields from [fields.tsx](../web/src/workbench/ui/fields.tsx), and the focus hook from [use-dialog-trigger.ts](../web/src/workbench/ui/use-dialog-trigger.ts). See the [settings launcher](../web/src/workbench/settings-action.tsx), [confirmation dialog](../web/src/workbench/confirmation-dialog.tsx) and [toolbar button](../web/src/workbench/tooltip-button.tsx) for complete examples.
 
 ## Compose and extend
 
@@ -42,7 +42,7 @@ Mount modal forms while open and spread `useNativeDialog`’s `dialogProps` on t
 
 ## Visual and interaction rules
 
-- Use the editor theme tokens for surfaces, ink, borders, muted text and accent states. Secondary actions use a raised surface and control border. Primary and danger actions use the paired foreground and background tokens. Control styling lives in [controls.css](web/src/workbench/ui/controls.css) alongside the shared theme values.
+- Use the editor theme tokens for surfaces, ink, borders, muted text and accent states. Secondary actions use a raised surface and control border. Primary and danger actions use the paired foreground and background tokens. Control styling lives in [controls.css](../web/src/workbench/ui/controls.css) alongside the shared theme values.
 - In compact inspectors, use a 4px corner radius, a 32px minimum height for labeled actions, 4–8px gaps within a group and a divider between scopes. Inherit interface typography. Reserve monospace for values such as dimensions and coordinates. Pair a 14px decorative icon with a visible label and hide it from assistive technology.
 - Keep a visible keyboard focus ring. Follow document order through each group. A modal moves focus to its first meaningful field, keeps Tab inside, and supports Cancel and Escape. After Save or Cancel, return focus to the launcher. If a command removes that launcher, focus the next meaningful item or its group heading.
 - In Play, the viewport receives movement and jump keys directly. Keep the playfield free of focus outlines. Tab and Shift+Tab show focus on the control reached, and Escape restores it to the launcher. Preserve the current focus treatment while typing in a field or playing. World and Scene Play use the same pressed treatment for keyboard, controller and on-screen inputs. Keep a button highlighted until the last input holding it is released.
@@ -54,4 +54,4 @@ Mount modal forms while open and spread `useNativeDialog`’s `dialogProps` on t
 
 Open a real project and try the control with both pointer and keyboard. Inspect its resting appearance before opening it. Check the selected and empty states, visible focus, Escape, Cancel, Save and the focus destination. Resize to 1440 × 900, 1024 × 768 and 390 × 844. Check wrapping, scroll access, pixel edges and reachable dialog actions at each size.
 
-Run `npm run format`, `npm run check` and the browser spec for the affected workflow. The [settings regression](tests/e2e/world-settings.spec.mjs) checks placement, visible button surfaces and focus in the running editor and captures the inspector screenshots. Run it with `npm run test:e2e -- world-settings.spec`.
+Run `npm run format`, `npm run check` and the browser spec for the affected workflow. The [settings regression](../tests/e2e/world-settings.spec.mjs) checks placement, visible button surfaces and focus in the running editor and captures the inspector screenshots. Run it with `npm run test:e2e -- world-settings.spec`.
