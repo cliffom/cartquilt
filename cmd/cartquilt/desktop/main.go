@@ -78,6 +78,7 @@ func runDesktop(windows application.WindowsOptions) {
 			event.Cancel()
 		}
 	})
+	installSceneListMenu(app, window)
 	menu := application.DefaultApplicationMenu()
 	projects.updateRecentMenu = installProjectMenu(menu, window.ExecJS, func() { refreshMenu(window, menu) })
 	menu.FindByRole(application.Reload).OnClick(func(*application.Context) { guard.request(reloadWindow) })

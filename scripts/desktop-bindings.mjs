@@ -16,7 +16,6 @@ execFileSync(
     "-ts",
     "-i",
     "-b",
-    "-noevents",
     "-noindex",
     "-d",
     "../../../web/src/desktop-bindings",

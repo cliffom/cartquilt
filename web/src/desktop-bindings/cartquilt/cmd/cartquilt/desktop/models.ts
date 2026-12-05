@@ -21,3 +21,20 @@ export interface RecentProject {
     "name": string;
     "path": string;
 }
+
+export enum SceneListAction {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    OpenScene = "Open scene",
+    RenameScene = "Rename scene",
+    MoveScene = "Move on map",
+    DeleteScene = "Delete scene",
+};
+
+export interface SceneListChoice {
+    "action": SceneListAction;
+    "invocation": string;
+}

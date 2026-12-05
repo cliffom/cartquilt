@@ -203,6 +203,29 @@ try {
   assert.equal(open.status, 200, open.body);
   await page.goto(new URL(open.url, page.url()).href);
   await checkWorldControlLabels(page);
+  const sceneRow = page.locator(".world-sidebar .world-list-item").first();
+  const sceneName = await sceneRow.innerText();
+  await sceneRow.click({ button: "right" });
+  assert.equal(
+    await sceneRow.evaluate((row) =>
+      getComputedStyle(row).getPropertyValue("--custom-contextmenu").trim(),
+    ),
+    "scene-list",
+  );
+  assert.equal(await page.getByRole("menu", { name: "Scene actions" }).count(), 0);
+  button("Rename scene");
+  const rename = page.getByRole("dialog", { name: "Rename scene" });
+  await rename.waitFor();
+  assert.equal(await rename.getByRole("textbox").inputValue(), sceneName);
+  await rename.getByRole("button", { name: "Cancel" }).click();
+  await sceneRow.press("Shift+F10");
+  const keyboardMenu = page.getByRole("menu", { name: "Scene actions" });
+  await keyboardMenu.waitFor();
+  await page.keyboard.press("End");
+  assert.equal(await page.locator(":focus").getAttribute("aria-label"), "Delete scene");
+  await page.keyboard.press("Escape");
+  assert.ok(await sceneRow.evaluate((row) => document.activeElement === row));
+  console.log("Verified native scene-list action and keyboard menu focus");
   await page.getByRole("button", { name: "World settings", exact: true }).press("Enter");
   await page.getByLabel("Default scene width (tiles)").fill("31");
   const saved = page.waitForResponse(

@@ -7,6 +7,7 @@ import {
   syncRecentProjectMenu,
   type ProjectFileCommand,
 } from "../project-access.js";
+import type { SceneListChoice } from "../desktop-bindings/cartquilt/cmd/cartquilt/desktop/models.js";
 import { editorWrite, inDesktop } from "../desktop.js";
 import {
   useEffect,
@@ -48,6 +49,7 @@ import {
   SceneActionItems,
   SceneContextMenu,
   sceneMenuTrigger,
+  sceneActionForChoice,
   type SceneAction,
   type SceneMenuTarget,
 } from "./world-scene-menu.js";
@@ -170,6 +172,39 @@ export function WorldWorkbench() {
   const [savingScene, setSavingScene] = useState(false);
   const [inspectorScope, setInspectorScope] = useState<"world" | "scene">("scene");
   const [sceneMenu, setSceneMenu] = useState<SceneMenuTarget>();
+  const [nativeMenuReady, setNativeMenuReady] = useState(false);
+  const onNativeSceneChoice = useEffectEvent((choice: SceneListChoice) => {
+    if (!sceneMenu?.nativeInvocation || choice.invocation !== sceneMenu.nativeInvocation) return;
+    setSceneMenu(undefined);
+    const action = sceneActionForChoice(choice.action);
+    if (
+      action &&
+      sceneMenu.trigger.isConnected &&
+      w?.desk === "world" &&
+      w.selected === sceneMenu.id &&
+      !workbench.current?.querySelector("dialog[open]")
+    ) {
+      runSceneAction(action, sceneMenu.id, sceneMenu.trigger);
+    }
+  });
+  useEffect(() => {
+    if (!inDesktop()) return;
+    let active = true;
+    let unsubscribe: (() => void) | undefined;
+    void Promise.all([import("/wails/runtime.js"), import("../desktop-bindings/events/index.js")])
+      .then(([{ Events }, { CartquiltSceneListChoice }]) => {
+        if (!active) return;
+        unsubscribe = Events.On(CartquiltSceneListChoice, (event) =>
+          onNativeSceneChoice(event.data),
+        );
+        setNativeMenuReady(true);
+      })
+      .catch((error) => console.error("Could not initialize the native scene menu", error));
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
+  }, []);
   const [keyboardMove, setKeyboardMove] = useState<{ id: string; point: Point }>();
   const [dragPreview, setDragPreview] = useState<{ id: string; point: Point }>();
   const [pendingMove, setPendingMove] = useState<{ id: string; point: Point }>();
@@ -436,10 +471,11 @@ export function WorldWorkbench() {
     }
   }
   function showSceneMenu(menu: SceneMenuTarget) {
-    if (busy || dragPreview) return;
+    if (busy || dragPreview) return false;
     finishKeyboardMove(false, false);
     select(menu.id);
     setSceneMenu(menu);
+    return true;
   }
   function runSceneAction(action: SceneAction, id: string, trigger: HTMLButtonElement) {
     if (busy) return;
@@ -684,7 +720,7 @@ export function WorldWorkbench() {
                       type="button"
                       className="world-list-item"
                       key={s.id}
-                      {...sceneMenuTrigger(s.id, showSceneMenu)}
+                      {...sceneMenuTrigger(s.id, showSceneMenu, nativeMenuReady)}
                       aria-pressed={s.id === scene?.id}
                       onClick={() => select(s.id)}
                       onDoubleClick={() => open(s.id)}
@@ -1126,16 +1162,20 @@ export function WorldWorkbench() {
               </aside>
             )}
           </main>
-          {!inScene && sceneMenu && sceneMenu.id === scene?.id && !busy && (
-            <SceneContextMenu
-              target={sceneMenu}
-              close={() => setSceneMenu(undefined)}
-              choose={(action) => {
-                setSceneMenu(undefined);
-                runSceneAction(action, sceneMenu.id, sceneMenu.trigger);
-              }}
-            />
-          )}
+          {!inScene &&
+            sceneMenu &&
+            !sceneMenu.nativeInvocation &&
+            sceneMenu.id === scene?.id &&
+            !busy && (
+              <SceneContextMenu
+                target={sceneMenu}
+                close={() => setSceneMenu(undefined)}
+                choose={(action) => {
+                  setSceneMenu(undefined);
+                  runSceneAction(action, sceneMenu.id, sceneMenu.trigger);
+                }}
+              />
+            )}
           {switchingProject && (
             <SwitchProjectDialog
               command={switchingProject === "choose" ? undefined : switchingProject}

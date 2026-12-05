@@ -1,24 +1,46 @@
+import { SceneListAction } from "../desktop-bindings/cartquilt/cmd/cartquilt/desktop/models.js";
 import { ChevronRight, Move, Pencil, Trash2 } from "lucide-react";
 import type { KeyboardEvent, MouseEvent } from "react";
 import { ContextMenu, isContextMenuKey } from "./ui/context-menu.js";
 import type { Point } from "../model.js";
 
 const actions = [
-  { id: "open", text: "Open scene", Icon: ChevronRight },
-  { id: "rename", text: "Rename scene", Icon: Pencil },
-  { id: "move", text: "Move on map", Icon: Move },
-  { id: "delete", text: "Delete scene", Icon: Trash2 },
+  { id: "open", text: SceneListAction.OpenScene, Icon: ChevronRight },
+  { id: "rename", text: SceneListAction.RenameScene, Icon: Pencil },
+  { id: "move", text: SceneListAction.MoveScene, Icon: Move },
+  { id: "delete", text: SceneListAction.DeleteScene, Icon: Trash2 },
 ] as const;
 export type SceneAction = (typeof actions)[number]["id"];
-export type SceneMenuTarget = { id: string; trigger: HTMLButtonElement; point: Point };
-export type ShowSceneMenu = (target: SceneMenuTarget) => void;
+export function sceneActionForChoice(choice: SceneListAction) {
+  return actions.find(({ text }) => text === choice)?.id;
+}
+export type SceneMenuTarget = {
+  id: string;
+  trigger: HTMLButtonElement;
+  point: Point;
+  nativeInvocation?: string;
+};
+export type ShowSceneMenu = (target: SceneMenuTarget) => boolean;
 
-export function sceneMenuTrigger(id: string, show: ShowSceneMenu) {
+export function sceneMenuTrigger(id: string, show: ShowSceneMenu, nativePointerMenu = false) {
   return {
     "aria-haspopup": "menu" as const,
     onContextMenu(event: MouseEvent<HTMLButtonElement>) {
       event.preventDefault();
-      show({ id, trigger: event.currentTarget, point: { x: event.clientX, y: event.clientY } });
+      const trigger = event.currentTarget;
+      const point = { x: event.clientX, y: event.clientY };
+      if (nativePointerMenu) {
+        const nativeInvocation = crypto.randomUUID();
+        if (!show({ id, trigger, point, nativeInvocation })) {
+          event.stopPropagation();
+          return;
+        }
+        trigger.focus({ preventScroll: true });
+        trigger.style.setProperty("--custom-contextmenu", "scene-list");
+        trigger.style.setProperty("--custom-contextmenu-data", nativeInvocation);
+      } else {
+        show({ id, trigger, point });
+      }
     },
     onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
       if (!isContextMenuKey(event)) return;
