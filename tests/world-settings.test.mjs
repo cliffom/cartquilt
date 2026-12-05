@@ -87,6 +87,46 @@ test("Lockkeeper's Crossing directed arrivals use facing, carry velocity and the
   for (const s of [sluice, pump])
     assert.doesNotThrow(() => startTopDown(s, s.entrances[0], p.settings));
 });
+test("traversal checks stop at rooms that Play cannot enter or leave", () => {
+  const p = project();
+  const [start, middle, last] = p.scenes;
+  middle.exits = [
+    { ...start.exits[0], destination: { sceneId: last.id, entranceId: last.entrances[0].id } },
+  ];
+  const unreachable = () =>
+    worldChecks(p)
+      .filter((f) => !f.entranceId)
+      .map((f) => f.sceneId);
+  middle.blockout.profile = "logo";
+  assert.deepEqual(unreachable(), [middle.id, last.id]);
+  middle.blockout.profile = "platformer";
+  assert.deepEqual(unreachable(), []);
+  delete p.settings;
+  assert.deepEqual(unreachable(), [middle.id, last.id]);
+  start.blockout.profile = "platformer";
+  middle.blockout.profile = "top-down";
+  assert.deepEqual(unreachable(), [middle.id, last.id]);
+});
+
+test("fractional air control affects a platformer with immediate horizontal acceleration and braking", () => {
+  const scene = parse(read("forest-path/project.json")).scenes[0];
+  function velocities(airControl) {
+    const movement = { ...standardMovement, airControl };
+    const run = startPlatformer(
+      scene,
+      { x: 2, y: 0 },
+      { movements: [movement], movement: movement.id },
+    );
+    run.step({ horizontal: "right" });
+    const moving = run.velocity.x;
+    run.step({});
+    return [moving, run.velocity.x];
+  }
+  assert.deepEqual(velocities(0), [0, 0]);
+  assert.deepEqual(velocities(0.5), [0.5, 0.25]);
+  assert.deepEqual(velocities(1), [1, 0]);
+});
+
 test("Forest Path retries one jump with equivalent physics and layout controls", () => {
   const forest = parse(read("forest-path/project.json")).scenes[0];
   const low = { ...standardMovement, id: "low", ...jumpPhysics(4, 0.32) };

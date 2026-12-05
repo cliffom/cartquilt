@@ -123,6 +123,25 @@ func TestReturnRouteAtomic(t *testing.T) {
 	}
 }
 
+func TestClearConnectionOverridesPreservesUnownedFields(t *testing.T) {
+	raw := json.RawMessage(`{"entrances":[{"Facing":"left","velocity":"extension"}],"exits":[{"Facing":"right","VELOCITY":"carry"}]}`)
+	raw, err := editConnection(raw, "entrances", Entrance{ID: "door", Name: "Door"}, 0, false, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err = editConnection(raw, "exits", Exit{ID: "gate", Name: "Gate"}, 0, false, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var scene Scene
+	if err := json.Unmarshal(raw, &scene); err != nil {
+		t.Fatal(err)
+	}
+	if scene.Entrances[0].Facing != "" || scene.Exits[0].Facing != "" || scene.Exits[0].Velocity != "" || !strings.Contains(string(raw), `"velocity":"extension"`) {
+		t.Fatalf("unexpected endpoint update: %s", raw)
+	}
+}
+
 func TestLegacyWorldOptionsRoundTrip(t *testing.T) {
 	for _, name := range []string{"forest-path", "lockkeepers-crossing"} {
 		t.Run(name, func(t *testing.T) {

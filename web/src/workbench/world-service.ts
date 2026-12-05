@@ -808,7 +808,7 @@ export async function saveSceneLayer<K extends SceneLayer>(
 export async function saveWorldSettings(
   w: Workspace,
   baseRevision: string,
-  settings: import("../world-settings.js").WorldSettings,
+  settings: import("../world-settings.js").WorldSettings | undefined,
   sceneId?: string,
   options?: import("../world-settings.js").SceneOptions,
 ) {

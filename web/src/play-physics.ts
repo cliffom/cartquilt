@@ -9,7 +9,7 @@ import {
 export const ticksPerSecond = 60;
 export function approach(current: number, target: number, rate: number, control = 1) {
   if (control === 0) return current;
-  if (!rate) return target;
+  if (!rate) return control === 1 ? target : current + (target - current) * control;
   const change = (rate * control) / ticksPerSecond ** 2;
   return current + Math.sign(target - current) * Math.min(Math.abs(target - current), change);
 }

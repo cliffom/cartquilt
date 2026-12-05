@@ -5,6 +5,7 @@ import type { Entrance, Point, Scene } from "./model.js";
 import type { PlaytestSnapshot } from "./playtest.js";
 import { pixelsPerTile } from "./project-constants.js";
 import { startTopDown, type Direction } from "./top-down.js";
+import { supportsTraversal } from "./world-settings.js";
 
 export type Traversal = { kind: "arrival" | "blocked"; message: string };
 function centerTile(player: Point) {
@@ -46,8 +47,8 @@ export function startConnectedPlaytest(snapshot: PlaytestSnapshot, entrance?: En
           horizontal: direction === "right" || direction === "left" ? direction : undefined,
           jump,
         });
-        if (!snapshot.settings) return;
       } else run.step(direction, secondary);
+      if (!supportsTraversal(scene, snapshot.settings)) return;
       const after = centerTile(run.player);
       if (before.x === after.x && before.y === after.y) return;
       // Movement sweeps X then Y. Visit each crossed tile even at speeds above one tile per tick.
@@ -68,10 +69,7 @@ export function startConnectedPlaytest(snapshot: PlaytestSnapshot, entrance?: En
       if (!link) return;
 
       const { exit, target, entrance } = link;
-      if (
-        target.blockout.profile === "logo" ||
-        (!snapshot.settings && target.blockout.profile !== "top-down")
-      )
+      if (!supportsTraversal(target, snapshot.settings))
         return {
           kind: "blocked",
           message:

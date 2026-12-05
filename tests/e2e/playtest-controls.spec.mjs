@@ -287,6 +287,35 @@ test("uses the left stick and D-pad for top-down gamepad movement in Sluice Walk
   await expect.poll(() => playtestPosition(player, "y")).toBeGreaterThan(aboveSpawn);
 });
 
+test("crossing into a platformer clears the held gamepad direction until the next input", async ({
+  page,
+  workspace,
+}) => {
+  const setGamepad = await mockStandardGamepad(page);
+  await openWorld(
+    page,
+    workspace,
+    (p) => {
+      p.scenes[0].exits[0].velocity = "reset";
+      p.scenes[1].blockout.profile = "platformer";
+    },
+    "world-options",
+  );
+  await page.getByRole("button", { name: "Play World" }).click();
+  await setGamepad({ held: [15] });
+  const room = page.getByRole("dialog", { name: "Playtest Pump House" });
+  await expect(room).toBeVisible();
+  const player = room.getByRole("img", { name: "Player", exact: true });
+  await expect.poll(() => playtestPosition(player, "y")).toBeGreaterThan(40);
+  await expect(player).toHaveCSS("--player-x", "16");
+  await setGamepad({});
+  await expect(room.getByRole("button", { name: "Move right" })).not.toHaveAttribute(
+    "data-controller-pressed",
+  );
+  await setGamepad({ held: [15] });
+  await expect.poll(() => playtestPosition(player, "x")).toBeGreaterThan(16);
+});
+
 test("matches the SN30 Pro's printed face buttons in Forest Entryway", async ({
   page,
   workspace,

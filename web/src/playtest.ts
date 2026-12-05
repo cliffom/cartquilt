@@ -1,5 +1,5 @@
 import { gameplayCamera } from "./play-physics.js";
-import type { WorldSettings } from "./world-settings.js";
+import { supportsTraversal, type WorldSettings } from "./world-settings.js";
 import type { MovementProfile } from "./blockout-model.js";
 import type { Scene } from "./model.js";
 import { startConnectedPlaytest } from "./top-down-playtest.js";
@@ -36,8 +36,7 @@ export function capturePlaytest(
   for (let index = 0; index < scenes.length; index++) {
     const room = scenes[index];
     // Keep unsupported destinations for the blocked-entry message.
-    if (room.blockout.profile === "logo" || (!settings && room.blockout.profile !== "top-down"))
-      continue;
+    if (!supportsTraversal(room, settings)) continue;
     for (const { destination } of room.exits ?? []) {
       if (visited.has(destination.sceneId)) continue;
       visited.add(destination.sceneId);

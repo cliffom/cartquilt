@@ -233,6 +233,12 @@ export function startingScene(project: Project) {
   return id ? project.scenes.find((s) => s.id === id) : project.scenes[0];
 }
 
+export function supportsTraversal(scene: Scene, settings?: WorldSettings) {
+  return (
+    scene.blockout.profile === "top-down" || (scene.blockout.profile === "platformer" && !!settings)
+  );
+}
+
 export const defaultView = { region: "", floor: "", compact: false, labels: false };
 export type WorldView = typeof defaultView;
 export function matchesView(scene: Scene, view: WorldView) {

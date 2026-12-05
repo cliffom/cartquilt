@@ -173,6 +173,7 @@ export function ScenePlaytest({
   const pending = useRef<PlaytestInput>({});
   const controllerJumpPending = useRef(false);
   const lastControllerInput = useRef<PlaytestGamepadInput>(undefined);
+  const waitForDirectionChange = useRef(false);
   const resetClock = useRef(false);
   const platformer = (run?.profile ?? snapshot.scene.blockout.profile) === "platformer";
   const bindings = platformer ? platformerButtons : topDownButtons;
@@ -275,7 +276,8 @@ export function ScenePlaytest({
         changedController ||
         next?.direction !== last?.direction ||
         next?.secondary !== last?.secondary;
-      if (firstPoll || changedDirection) {
+      if (changedDirection || (firstPoll && !waitForDirectionChange.current)) {
+        waitForDirectionChange.current = false;
         input.delete(controllerDirection);
         input.delete(controllerSecondary);
         if (next?.secondary && !helpPanel.current) input.set(controllerSecondary, next.secondary);
@@ -338,6 +340,9 @@ export function ScenePlaytest({
         if (traversal) setTraversal({ ...traversal, tick: run.ticks });
         if (traversal?.kind === "arrival") {
           held.current.clear();
+          // Rebinding for the new movement profile must not turn a held stick into a fresh press.
+          lastControllerInput.current = readPlaytestGamepad(run.profile === "platformer");
+          waitForDirectionChange.current = !!lastControllerInput.current?.direction;
           remainder = 0;
           arrived = true;
           break;

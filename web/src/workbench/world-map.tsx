@@ -1,6 +1,13 @@
 import { matchesView, type WorldView } from "../world-settings.js";
 import { projectPath } from "../editor-route.js";
-import { useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
+import {
+  Fragment,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent,
+} from "react";
 import { Plus } from "lucide-react";
 import { artworkImage } from "../artwork-model.js";
 import { drawTileLayers } from "../artwork.js";
@@ -355,20 +362,31 @@ export function WorldMap({
                 (cardHeight(link.target) * scale) / 2 -
                 from.y -
                 (cardHeight(link.source) * scale) / 2;
+            const x = from.x + (cardWidth * scale) / 2;
+            const y = from.y + (cardHeight(link.source) * scale) / 2;
             return (
-              <span
-                className="map-line"
-                aria-hidden="true"
-                data-label={view.labels ? link.exit.name : undefined}
-                key={`${link.source.id}/${link.exit.id}`}
-                title={connectionLabel(link)}
-                style={{
-                  left: from.x + (cardWidth * scale) / 2,
-                  top: from.y + (cardHeight(link.source) * scale) / 2,
-                  width: Math.hypot(dx, dy),
-                  transform: `rotate(${Math.atan2(dy, dx)}rad)`,
-                }}
-              />
+              <Fragment key={`${link.source.id}/${link.exit.id}`}>
+                <span
+                  className="map-line"
+                  aria-hidden="true"
+                  title={connectionLabel(link)}
+                  style={{
+                    left: x,
+                    top: y,
+                    width: Math.hypot(dx, dy),
+                    transform: `rotate(${Math.atan2(dy, dx)}rad)`,
+                  }}
+                />
+                {view.labels && (
+                  <span
+                    className="map-line-label"
+                    aria-hidden="true"
+                    style={{ left: x + dx / 2, top: y + dy / 2 }}
+                  >
+                    {link.exit.name}
+                  </span>
+                )}
+              </Fragment>
             );
           })}
           {scenes.map((scene) => {

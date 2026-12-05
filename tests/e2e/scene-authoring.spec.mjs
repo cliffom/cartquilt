@@ -666,6 +666,7 @@ test("previews clipping and preserves connected geometry through anchored resize
   await openWorld(page, workspace, (p) => {
     const [room, other] = p.scenes;
     room.entrances = [{ id: "entry", name: "Arrival", x: 0, y: 0 }];
+    room.options = { bounds: { x: 0, y: 1, width: 3, height: 4 } };
     room.actors[0].footprint = { x: 1, y: 2, width: 8, height: 8 };
     other.exits = [
       {
@@ -690,6 +691,7 @@ test("previews clipping and preserves connected geometry through anchored resize
   await d.getByLabel("Keep corner fixed").selectOption("bottom-right");
   await d.getByLabel("Width (tiles)").fill("18");
   await expect(d.getByRole("status")).toContainText("Entrances");
+  await expect(d.getByRole("status")).toContainText("Camera bounds");
   await expect(d.getByRole("button", { name: "Resize room" })).toBeDisabled();
   await d.getByRole("button", { name: "Cancel" }).click();
   expect(await snapshot(page)).toEqual(baseline);
@@ -701,6 +703,7 @@ test("previews clipping and preserves connected geometry through anchored resize
   await expect(d).toBeHidden();
   const grown = await snapshot(page);
   expect(grown.project.scenes[0].entrances[0]).toMatchObject({ id: "entry", x: 3, y: 2 });
+  expect(grown.project.scenes[0].options.bounds).toEqual({ x: 3, y: 3, width: 3, height: 4 });
   expect(grown.project.scenes[0].actors[0]).toMatchObject({
     id: "courier",
     x: 97,

@@ -55,6 +55,7 @@ export function ResizeRoom({
     scene.entrances.map((e) => ({ ...e, width: 1, height: 1 })),
   );
   check("Exits", scene.exits);
+  if (scene.options?.bounds) check("Camera bounds", [scene.options.bounds]);
   const [error, setError] = useState("");
   return (
     <dialog

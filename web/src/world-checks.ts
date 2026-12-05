@@ -1,5 +1,5 @@
 import type { Project } from "./model.js";
-import { startingScene } from "./world-settings.js";
+import { startingScene, supportsTraversal } from "./world-settings.js";
 import { resolveTopDownCollision } from "./top-down-collision.js";
 import { resolvePlatformerCollision } from "./platformer-collision.js";
 import { playtestSpawn } from "./playtest-spawn.js";
@@ -10,8 +10,14 @@ export function worldChecks(project: Project) {
   if (!start) return findings;
   const byId = new Map(project.scenes.map((s) => [s.id, s]));
   const reached = new Set([start.id]);
-  for (const id of reached)
-    for (const e of byId.get(id)?.exits ?? []) reached.add(e.destination.sceneId);
+  for (const id of reached) {
+    const source = byId.get(id);
+    if (!source || !supportsTraversal(source, project.settings)) continue;
+    for (const exit of source.exits) {
+      const target = byId.get(exit.destination.sceneId);
+      if (target && supportsTraversal(target, project.settings)) reached.add(target.id);
+    }
+  }
   for (const s of project.scenes) {
     if (!reached.has(s.id) && !s.options?.isolated)
       findings.push({ sceneId: s.id, message: `${s.name} is unreachable from ${start.name}.` });

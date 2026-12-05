@@ -225,8 +225,11 @@ func editConnection[T Entrance | Exit](scene json.RawMessage, field string, valu
 		if err != nil {
 			return nil, err
 		}
-		delete(fields, "facing")
-		delete(fields, "velocity")
+		for key := range fields {
+			if strings.EqualFold(key, "facing") || field == "exits" && strings.EqualFold(key, "velocity") {
+				delete(fields, key)
+			}
+		}
 		if err := json.Unmarshal(entry, &fields); err != nil {
 			return nil, err
 		}

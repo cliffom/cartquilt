@@ -59,6 +59,10 @@ for (const size of [
     await page.getByLabel("Connection labels").check();
     await button(page, "Clear filters").press("Enter");
     await expect(map.locator("[data-scene]")).toHaveCount(3);
+    await expect(map.locator(".map-line-label")).toHaveText("Pump door", { ignoreCase: true });
+    expect(
+      await map.locator(".map-line").evaluate((el) => getComputedStyle(el, "::after").content),
+    ).toBe('""');
     expect((await snapshot(page)).revision).toBe(revision);
     await page.getByText("Traversal checks", { exact: true }).press("Enter");
     await button(page, "Gauge Tower is unreachable from Pump House.").press("Enter");
@@ -72,6 +76,33 @@ for (const size of [
     await expect(page.getByRole("dialog").getByLabel("Name", { exact: true })).toHaveValue("Sill");
   });
 }
+test("scene-only edits preserve legacy settings and the starting scene can follow the first room", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace);
+  await button(page.getByLabel("World map canvas"), "Willow Bank").click();
+  await button(page, "Scene gameplay settings").click();
+  const scene = page.getByRole("dialog");
+  await scene.getByLabel("Deliberately isolated scene").check();
+  await save(scene);
+  const { project } = await snapshot(page);
+  expect(project.settings).toBeUndefined();
+  await button(page, "World settings").click();
+  const d = settings(page);
+  const start = d.getByLabel("Starting scene");
+  await expect(start).toHaveValue("");
+  await start.selectOption(project.scenes[0].id);
+  await expect(start).toHaveValue(project.scenes[0].id);
+  await save(d);
+  expect((await snapshot(page)).project.settings.start.sceneId).toBe(project.scenes[0].id);
+  await button(page, "World settings").click();
+  await start.selectOption("");
+  await expect(start).toHaveValue("");
+  await save(d);
+  expect((await snapshot(page)).project.settings.start).toBeUndefined();
+});
+
 for (const [width, height] of [
   [1440, 900],
   [1024, 768],

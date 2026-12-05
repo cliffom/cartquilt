@@ -75,7 +75,9 @@ export function SettingsDialog({
     section === "movements" ? world.movements?.find((n) => n.id === item?.id) : undefined;
   const camera = section === "cameras" ? world.cameras?.find((n) => n.id === item?.id) : undefined;
   const preset = section === "presets" ? world.presets?.find((n) => n.id === item?.id) : undefined;
-  const [dirty, setDirty] = useState(false);
+  const [worldDirty, setWorldDirty] = useState(false);
+  const [optionsDirty, setOptionsDirty] = useState(false);
+  const dirty = worldDirty || optionsDirty;
   useBeforeUnload(dirty || busy);
   useLayoutEffect(() => {
     dialog.current?.showModal();
@@ -90,11 +92,11 @@ export function SettingsDialog({
   }, [item?.id]);
   function updateWorld(patch: Partial<WorldSettings>) {
     setWorld({ ...world, ...patch });
-    setDirty(true);
+    setWorldDirty(true);
   }
   function updateOptions(patch: Partial<SceneOptions>) {
     setOptions({ ...options, ...patch });
-    setDirty(true);
+    setOptionsDirty(true);
   }
   function replace(value: Named) {
     if (section === "scene" || section === "world") return;
@@ -117,7 +119,13 @@ export function SettingsDialog({
         world,
         scenes.map((s) => (s.id === scene?.id ? { ...s, options } : s)),
       );
-      await saveWorldSettings(workspace, revision, world, scene?.id, scene ? options : undefined);
+      await saveWorldSettings(
+        workspace,
+        revision,
+        worldDirty ? world : undefined,
+        optionsDirty ? scene?.id : undefined,
+        optionsDirty ? options : undefined,
+      );
       changed();
       close();
     } catch (e) {
@@ -173,7 +181,7 @@ export function SettingsDialog({
                     <Choice
                       label="Starting scene"
                       items={scenes}
-                      value={start.id}
+                      value={world.start?.sceneId}
                       empty="First scene"
                       change={(id) =>
                         updateWorld({ start: id ? { sceneId: id, entranceId: "" } : undefined })
