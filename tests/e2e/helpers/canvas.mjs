@@ -1,5 +1,5 @@
 import { expect, openWorld } from "../fixtures.mjs";
-import { setSceneReference } from "./scene-controls.mjs";
+import { openCellInfo, setSceneReference } from "./scene-controls.mjs";
 
 export async function blockoutPixel(page, x, y) {
   return page.getByLabel("Blockout canvas").evaluate(
@@ -93,6 +93,7 @@ export async function checkToolbarEscape({ page, workspace }) {
   });
   const button = (name) => page.getByRole("button", { name, exact: true });
   await button("Open scene").click();
+  await openCellInfo(page);
   for (const [tab, tool, save] of [
     ["Blockout", "Select", "Save blockout"],
     ["Artwork", "Move", "Save artwork"],

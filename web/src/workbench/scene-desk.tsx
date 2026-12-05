@@ -1,3 +1,4 @@
+import { SettingsPlayActions } from "./ui/settings-play-actions.js";
 import { useDialogTrigger } from "./ui/use-dialog-trigger.js";
 import { SettingsDialog } from "./world-settings-dialog.js";
 import {
@@ -29,7 +30,6 @@ import {
   Paintbrush,
   PencilLine,
   Pipette,
-  Play,
   RectangleHorizontal,
   Redo2,
   Save,
@@ -118,13 +118,12 @@ const sceneReferences = [
 ] as const;
 
 const paintTools = [
+  { id: "sample", name: "Eyedropper", shortcut: "I", Icon: Pipette },
   { id: "paint", name: "Brush", shortcut: "B", Icon: Paintbrush },
   { id: "erase", name: "Eraser", shortcut: "E", Icon: Eraser },
 ] as const;
-const eyedropper = { id: "sample", name: "Eyedropper", shortcut: "I", Icon: Pipette } as const;
 const artworkTools = [
   { id: "move", name: "Move", shortcut: "V", Icon: Move },
-  eyedropper,
   ...paintTools,
 ] as const;
 const blockoutTools = [
@@ -1174,10 +1173,7 @@ export function SceneDesk({
           if (key === "h" && !activeStroke.current) setHand(!hand);
           if (target !== "sprites" && writable && (key === "g" || key === "r"))
             chooseShape(key === "g" ? "fill" : "rectangle");
-          const tool =
-            key === "i"
-              ? eyedropper
-              : canvasTools.find(({ shortcut }) => shortcut.toLowerCase() === key);
+          const tool = canvasTools.find(({ shortcut }) => shortcut.toLowerCase() === key);
           if (tool) chooseCanvasTool(tool.id);
         }
       }}
@@ -1195,10 +1191,6 @@ export function SceneDesk({
             <ArrowLeft size={16} />
           </button>
           <SceneHeaderNavigation
-            gameplaySettings={(trigger) => {
-              gameplayTrigger.current = trigger;
-              setGameplay(true);
-            }}
             scene={doc.scene}
             scenes={project.scenes}
             heading={heading ?? null}
@@ -1230,53 +1222,6 @@ export function SceneDesk({
           {saving ? "Saving…" : sceneDraft ? "Draft" : "Saved"}
         </span>
         <div className="scene-command-actions">
-          <button
-            type="button"
-            ref={playButton}
-            aria-haspopup="dialog"
-            disabled={saving}
-            onClick={() => startPlaytest()}
-          >
-            <Play size={14} aria-hidden="true" />
-            Play
-          </button>
-          {editingAvailable &&
-            doc.scene.blockout.profile !== "logo" &&
-            doc.scene.entrances.length > 0 && (
-              <>
-                <button
-                  type="button"
-                  className="scene-play-entrance-trigger"
-                  ref={entranceButton}
-                  aria-label="Play from entrance"
-                  title="Play from entrance"
-                  popoverTarget={entrancePickerId}
-                  onBlur={dismissEntrancePicker}
-                  disabled={saving}
-                >
-                  <ChevronDown size={15} aria-hidden="true" />
-                </button>
-                <fieldset
-                  id={entrancePickerId}
-                  ref={entrancePicker}
-                  popover="auto"
-                  className="world-title-menu-items scene-play-entrances"
-                  aria-label="Play from entrance"
-                >
-                  {doc.scene.entrances.map(({ id, name }) => (
-                    <button
-                      type="button"
-                      key={id}
-                      disabled={saving}
-                      onBlur={dismissEntrancePicker}
-                      onClick={() => startPlaytest(id)}
-                    >
-                      {name}
-                    </button>
-                  ))}
-                </fieldset>
-              </>
-            )}
           <button
             type="button"
             data-history="undo"
@@ -1322,6 +1267,50 @@ export function SceneDesk({
             Save {label}
           </button>
         </div>
+        <SettingsPlayActions
+          scope="Scene"
+          busy={saving}
+          settingsRef={gameplayTrigger}
+          playRef={playButton}
+          openSettings={() => setGameplay(true)}
+          play={() => startPlaytest()}
+        >
+          {editingAvailable &&
+            doc.scene.blockout.profile !== "logo" &&
+            doc.scene.entrances.length > 0 && (
+              <>
+                <TooltipButton
+                  className="scene-play-entrance-trigger"
+                  ref={entranceButton}
+                  label="Play from entrance"
+                  popoverTarget={entrancePickerId}
+                  onBlur={dismissEntrancePicker}
+                  disabled={saving}
+                >
+                  <ChevronDown size={15} aria-hidden="true" />
+                </TooltipButton>
+                <fieldset
+                  id={entrancePickerId}
+                  ref={entrancePicker}
+                  popover="auto"
+                  className="world-title-menu-items scene-play-entrances"
+                  aria-label="Play from entrance"
+                >
+                  {doc.scene.entrances.map(({ id, name }) => (
+                    <button
+                      type="button"
+                      key={id}
+                      disabled={saving}
+                      onBlur={dismissEntrancePicker}
+                      onClick={() => startPlaytest(id)}
+                    >
+                      {name}
+                    </button>
+                  ))}
+                </fieldset>
+              </>
+            )}
+        </SettingsPlayActions>
       </div>
       {gameplay && (
         <SettingsDialog
@@ -1372,7 +1361,7 @@ export function SceneDesk({
         {target !== "sprites" ? (
           <>
             <span className="scene-tool-divider" aria-hidden="true" />
-            <fieldset className="scene-paint-tools" aria-label="Canvas tools">
+            <fieldset className="scene-paint-tools scene-canvas-tools" aria-label="Canvas tools">
               {canvasTools.map((tool) => (
                 <TooltipButton
                   key={tool.id}
@@ -1625,16 +1614,6 @@ export function SceneDesk({
             <section className="scene-inspector-section">
               <div className="artwork-section-heading scene-terrain-heading">
                 <h3>Terrain</h3>
-                <TooltipButton
-                  label={eyedropper.name}
-                  tooltip="Eyedropper (I) · Pick terrain from a cell."
-                  aria-description="Pick terrain from a cell."
-                  disabledReason={canvasToolDisabledReason("sample")}
-                  aria-pressed={sampling && !hand}
-                  {...buttonAction(() => chooseCanvasTool("sample"))}
-                >
-                  <Pipette size={16} aria-hidden="true" />
-                </TooltipButton>
                 <TooltipButton
                   label="Terrain help"
                   className="scene-terrain-help-trigger"

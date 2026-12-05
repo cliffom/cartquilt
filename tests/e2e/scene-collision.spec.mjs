@@ -8,6 +8,7 @@ import { sceneCellPixel, stroke, tilePoint } from "./helpers/canvas.mjs";
 import { save } from "./helpers/dialogs.mjs";
 import { reopenWorld, snapshot } from "./helpers/project.mjs";
 import {
+  openCellInfo,
   chooseSceneType,
   chooseCollisionBrush,
   sceneTypeField,
@@ -28,6 +29,7 @@ test("inspects draft terrain collision independently of artwork and reopens the 
   const open = page.getByRole("button", { name: "Open scene", exact: true });
   await open.click();
   await expect(page.locator(".scene-desk h2")).toBeFocused();
+  await openCellInfo(page);
   await page.getByRole("button", { name: "Zoom out", exact: true }).click();
   const overlay = page.getByRole("button", { name: "Collision overlay", exact: true });
   const collision = page.getByRole("status", { name: "Cell collision", exact: true });
@@ -113,6 +115,7 @@ test("inspects draft terrain collision independently of artwork and reopens the 
 
   await reopenWorld(page);
   await open.click();
+  await openCellInfo(page);
   await page.getByRole("button", { name: "Zoom out", exact: true }).click();
   await toggleCollisionOverlay(page);
   await inspectBlocker();
@@ -165,6 +168,7 @@ test("edits and moves a blocking footprint with undo and reopens the saved crate
   const before = await readScene();
   const open = page.getByRole("button", { name: "Open scene", exact: true });
   await open.click();
+  await openCellInfo(page);
   await page.getByRole("button", { name: "Zoom out", exact: true }).click();
   const overlay = page.getByRole("button", { name: "Collision overlay", exact: true });
   await toggleCollisionOverlay(page);
@@ -269,6 +273,7 @@ test("edits and moves a blocking footprint with undo and reopens the saved crate
   });
   await reopenWorld(page);
   await open.click();
+  await openCellInfo(page);
   await page.getByRole("button", { name: "Zoom out", exact: true }).click();
   await toggleCollisionOverlay(page);
   await inspect(5);
@@ -314,6 +319,7 @@ test("paints collision overrides, reveals their sources, and reopens the saved g
   const open = page.getByRole("button", { name: "Open scene", exact: true });
   await open.click();
   await expect(page.locator(".scene-desk h2")).toBeFocused();
+  await openCellInfo(page);
   await page.getByRole("button", { name: "Zoom in", exact: true }).click();
   const tool = page.getByLabel("Collision override", { exact: true });
   const overlay = page.getByRole("button", { name: "Collision overlay", exact: true });
@@ -438,6 +444,7 @@ test("paints collision overrides, reveals their sources, and reopens the saved g
   });
   await reopenWorld(page);
   await open.click();
+  await openCellInfo(page);
   await page.getByRole("button", { name: "Zoom in", exact: true }).click();
   await toggleCollisionOverlay(page);
   await verify(2, `Blocked · ${terrain}`);
@@ -516,6 +523,7 @@ test("renders collision override previews above a faded actor when zoomed and sc
   );
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
   await expect(page.locator(".scene-desk h2")).toBeFocused();
+  await openCellInfo(page);
   await chooseCollisionBrush(page, "Force open");
   const zoom = page.getByRole("button", { name: "Zoom in", exact: true });
   for (let index = 0; index < 4; index++) await zoom.click();
@@ -572,6 +580,7 @@ test("inspects one-way platforms from the draft through undo, redo, and reopenin
   const open = page.getByRole("button", { name: "Open scene", exact: true });
   await open.click();
   await expect(page.locator(".scene-desk h2")).toBeFocused();
+  await openCellInfo(page);
   await page.getByRole("button", { name: "Zoom in", exact: true }).click();
   const overlay = page.getByRole("button", { name: "Collision overlay", exact: true });
   const collision = page.getByRole("status", { name: "Cell collision", exact: true });
@@ -684,6 +693,7 @@ test("inspects one-way platforms from the draft through undo, redo, and reopenin
   });
   await reopenWorld(page);
   await open.click();
+  await openCellInfo(page);
   await page.getByRole("button", { name: "Zoom in", exact: true }).click();
   await toggleCollisionOverlay(page);
   await sceneActionsMenu(page).press("Enter");

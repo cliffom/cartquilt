@@ -26,8 +26,8 @@ On macOS, choose **File → New Project…** (⌘N) or **Open Project…** (⌘O
 The production Scene desk supports editing at widths of 1024 CSS px and above. At smaller widths it offers a return to World and retains the scene draft.
 
 - The scene header provides the return to World, scene actions, Play, Undo, Redo and Save. Its save state covers drafts across all three editing tabs.
-- Blockout, Artwork and Sprites share one tool row above the canvas. Blockout has Select and Marquee. Artwork has Move and Eyedropper. Both painting tabs group Brush and Eraser with the brush shapes and selection actions. Disabled actions explain their prerequisites.
-- The right inspector extends from the scene header to the bottom of the workspace. It holds terrain and collision controls, artwork layers and tiles, or sprites and actors according to the active tab. Cell info keeps its rows in place as the pointer moves. Selecting a tile anchors its object-editing actions.
+- Blockout, Artwork and Sprites share one tool row above the canvas. Blockout has Select and Marquee. Artwork has Move. Both painting tabs group Eyedropper, Brush and Eraser with the brush shapes and selection actions. Disabled actions explain their prerequisites.
+- The right inspector extends from the scene header to the bottom of the workspace. It holds terrain and collision controls, artwork layers and tiles, or sprites and actors according to the active tab. Cell info starts collapsed. Its disclosure keeps the chosen state across tool and tab changes, and its rows stay in place as the pointer moves. Selecting a tile anchors its object-editing actions.
 - The canvas footer holds zoom, Fit scene and View. View toggles tile grid, scene references, collision in playable scenes, and the GBC viewport. The chevron beside View opens the camera controls and estimated sprite counts independently of frame visibility.
 
 ## Editing semantics
@@ -36,7 +36,7 @@ Separate editing target (tiles, geometry, actors, connections) from visualizatio
 
 In Blockout, V selects a painted cell and M starts a marquee. In Artwork, V activates Move. In both painting tabs, B selects Brush, E selects Eraser, R chooses Rectangle, G chooses Contiguous fill, and I selects Eyedropper. H toggles pan. Avoid intercepting text inputs and leave keyboard equivalents for every essential pointer action.
 
-New scene offers **Logo**, **Platformer**, and **Top Down 2D** below the scene name. Standalone scenes default to Top Down 2D. A destination starts with the source scene’s type, which the creator can override. Change an existing scene’s type in **Scene actions** and choose **Save scene settings** from any tab. This writes the scene type alone. **Save blockout** includes the type and working geometry. Choose **Scene gameplay settings** to see the effective movement profile, assign a shared profile or create one from the current settings. The scene type selects the simulator. **World settings** supplies shared walking and jumping parameters, player footprint and camera defaults. Play previews a Logo’s backdrop and visible tile layers.
+New scene offers **Logo**, **Platformer**, and **Top Down 2D** below the scene name. Standalone scenes default to Top Down 2D. A destination starts with the source scene’s type, which the creator can override. Change an existing scene’s type in **Scene actions** and choose **Save scene settings** from any tab. This writes the scene type alone. **Save blockout** includes the type and working geometry. Use the **Scene settings** gear beside **Play scene**, or choose **Scene gameplay settings** in the World inspector, to see the effective movement profile, assign a shared profile or create one from the current settings. The scene type selects the simulator. **World settings** supplies shared walking and jumping parameters, player footprint and camera defaults. Play previews a Logo’s backdrop and visible tile layers.
 
 ## Quality and acceptance
 

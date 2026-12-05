@@ -11,6 +11,7 @@ import {
 } from "./helpers/playtest.mjs";
 import { snapshot } from "./helpers/project.mjs";
 import {
+  openCellInfo,
   chooseCollisionBrush,
   sceneCommands,
   switchScene,
@@ -52,8 +53,9 @@ test("plays an unsaved Sluice Walk wall, returns to the same editing context, an
   );
   const before = await snapshot(page);
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  await openCellInfo(page);
   const editorURL = page.url();
-  const play = sceneCommands(page).getByRole("button", { name: "Play", exact: true });
+  const play = sceneCommands(page).getByRole("button", { name: "Play scene", exact: true });
   const dialog = page.getByRole("dialog", { name: "Playtest Sluice Walk" });
   const player = dialog.getByRole("img", { name: "Player" });
   const view = page.locator(".blockout-viewport");
@@ -212,7 +214,7 @@ test.describe("touch playtest", () => {
     await openWorld(page, workspace, undefined, "lockkeepers-crossing");
     const before = await snapshot(page);
     await page.getByRole("button", { name: "Open scene", exact: true }).tap();
-    const play = sceneCommands(page).getByRole("button", { name: "Play", exact: true });
+    const play = sceneCommands(page).getByRole("button", { name: "Play scene", exact: true });
     const dialog = page.getByRole("dialog", { name: "Playtest Sluice Walk" });
     const player = dialog.getByRole("img", { name: "Player" });
     const exit = dialog.getByRole("button", { name: "Close playtest", exact: true });
@@ -290,7 +292,7 @@ test("offers Blockout recovery when a top-down scene lacks a spawn", async ({
   const before = await snapshot(page);
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
   await page.getByRole("button", { name: "Artwork", exact: true }).click();
-  const play = sceneCommands(page).getByRole("button", { name: "Play", exact: true });
+  const play = sceneCommands(page).getByRole("button", { name: "Play scene", exact: true });
   await play.click();
   const dialog = page.getByRole("dialog", { name: "Playtest Sluice Walk" });
   await expect(dialog.getByRole("alert")).toContainText("Markers and guides");
@@ -361,7 +363,7 @@ test("walks through Sluice Walk Exit B and arrives at Pump House Entrance A", as
   await switchScene(page, "Sluice Walk");
   await expect(sceneCommands(page).getByRole("heading", { name: "Sluice Walk" })).toBeVisible();
   const editorURL = page.url();
-  const play = sceneCommands(page).getByRole("button", { name: "Play", exact: true });
+  const play = sceneCommands(page).getByRole("button", { name: "Play scene", exact: true });
   const sluice = page.getByRole("dialog", { name: "Playtest Sluice Walk" });
   const pumpHouse = page.getByRole("dialog", { name: "Playtest Pump House" });
   const returnToEditor = () => button("Close playtest").click();
@@ -452,7 +454,7 @@ test("keeps arrival notices outside the playfield at a lower-left entrance", asy
     "lockkeepers-crossing",
   );
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
-  await sceneCommands(page).getByRole("button", { name: "Play", exact: true }).click();
+  await sceneCommands(page).getByRole("button", { name: "Play scene", exact: true }).click();
 
   await page.keyboard.down("ArrowRight");
   const dialog = page.getByRole("dialog", { name: `Playtest ${destination}` });
@@ -546,7 +548,7 @@ test("follows a chained playtest route using the final room's unsaved collision 
 
   await switchScene(page, "Sluice Walk");
   const editorURL = page.url();
-  const play = sceneCommands(page).getByRole("button", { name: "Play", exact: true });
+  const play = sceneCommands(page).getByRole("button", { name: "Play scene", exact: true });
   await play.press("Enter");
   for (const [name, x, y] of [
     ["Pump House", "8", "16"],

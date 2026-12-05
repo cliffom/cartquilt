@@ -3,6 +3,7 @@ import { placeMarkerArea, stroke, tilePoint } from "./helpers/canvas.mjs";
 import { save } from "./helpers/dialogs.mjs";
 import { projectURL, reopenWorld, snapshot } from "./helpers/project.mjs";
 import {
+  openCellInfo,
   chooseSceneType,
   chooseCollisionBrush,
   sceneTypeField,
@@ -269,6 +270,7 @@ test("paints a Pump House wall from the named Blockout palette", async ({
   const eraser = tools.getByRole("button", { name: "Eraser", exact: true });
   const overlay = page.getByRole("button", { name: "Collision overlay", exact: true });
   const canvas = page.getByLabel("Blockout canvas", { exact: true });
+  await openCellInfo(page);
   const collision = page.getByLabel("Cell collision", { exact: true });
   const override = inspector.getByLabel("Collision override", { exact: true });
   await openSceneView(page);
@@ -417,6 +419,7 @@ test("paints a Pump House wall from the named Blockout palette", async ({
   await expect(pumpPreview).not.toHaveAttribute("data-empty-grid");
   await expect(pumpPreview.locator(".scene-marker-exit")).toBeVisible();
   await open.click();
+  await openCellInfo(page);
   await toggleCollisionOverlay(page);
   await inspectWall(true);
   await inspect(4, 8, true);
@@ -624,6 +627,34 @@ test("keeps Cell info in place when inspecting or leaving a tile across scene ta
   });
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
   const info = page.getByRole("region", { name: "Cell info" });
+  const summary = info.locator("summary");
+  const readout = info.getByRole("status", { name: "Selection" });
+  const tools = page.getByRole("group", { name: "Canvas tools" });
+  const dropper = tools.getByRole("button", { name: "Eyedropper", exact: true });
+  const canvas = page.getByLabel("Blockout canvas", { exact: true });
+  await expect(summary).toBeVisible();
+  await expect(readout).toBeHidden();
+  await expect(
+    page
+      .getByRole("complementary", { name: "Scene inspector" })
+      .getByRole("button", { name: "Eyedropper" }),
+  ).toHaveCount(0);
+  await canvas.press("i");
+  await canvas.press("ArrowRight");
+  await canvas.press("ArrowLeft");
+  await expect(dropper).toHaveAttribute("aria-pressed", "true");
+  await canvas.press("Enter");
+  await expect(tools.getByRole("button", { name: "Brush", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(readout).toBeHidden();
+  await summary.press("Enter");
+  await expect(readout).toBeVisible();
+  await summary.press("Space");
+  await expect(readout).toBeHidden();
+  await summary.press("Enter");
+  await canvas.press("Escape");
   await page.addStyleTag({ content: ".scene-inspector::-webkit-scrollbar { width: 14px; }" });
   for (const width of [1200, 1024]) {
     await page.setViewportSize({ width, height: 800 });
@@ -664,7 +695,7 @@ test("keeps Cell info in place when inspecting or leaving a tile across scene ta
         const previous = sections[sections.indexOf(section) - 1];
         return {
           gap:
-            section.querySelector("h3").getBoundingClientRect().top -
+            section.querySelector("summary").getBoundingClientRect().top -
             previous.getBoundingClientRect().bottom,
           inset: parseFloat(getComputedStyle(previous).paddingTop),
         };
@@ -702,6 +733,7 @@ test("inspects overlapping cell contents independently of visibility and without
     ];
   });
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  await openCellInfo(page);
   const info = page.getByRole("region", { name: "Cell info", exact: true });
   for (const tab of ["Blockout", "Artwork", "Sprites"]) {
     await page.getByRole("button", { name: tab, exact: true }).click();

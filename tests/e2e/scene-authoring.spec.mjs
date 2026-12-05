@@ -8,7 +8,7 @@ import {
   tilePoint,
 } from "./helpers/canvas.mjs";
 import { snapshot, reopenWorld, projectURL } from "./helpers/project.mjs";
-import { sceneActionsMenu, switchScene } from "./helpers/scene-controls.mjs";
+import { openCellInfo, sceneActionsMenu, switchScene } from "./helpers/scene-controls.mjs";
 
 test.use({ hasTouch: true, viewport: { width: 1024, height: 768 } });
 
@@ -45,6 +45,7 @@ test("enables Copy, Cut, Duplicate, and Clear only for paint on the selected tar
     }
   };
   await button("Open scene").click();
+  await openCellInfo(page);
   const commands = page.getByRole("group", { name: "Selection actions" });
   const fillSelection = button("Fill selection");
   const areaTools = page.getByRole("group", { name: "Area tool" });
@@ -294,6 +295,7 @@ test("keeps contiguous fill active when choosing terrain and respects connected 
     await page.mouse.click(p.x, p.y);
   };
   await button("Open scene").click();
+  await openCellInfo(page);
   const canvas = page.getByLabel("Blockout canvas", { exact: true });
   const save = button("Save blockout");
   const fill = button("Contiguous fill");
@@ -348,6 +350,7 @@ test("selects one Blockout cell or moves a marquee together in one undo step", a
   });
   const button = (name) => page.getByRole("button", { name, exact: true });
   await button("Open scene").click();
+  await openCellInfo(page);
   const canvas = page.getByLabel("Blockout canvas", { exact: true });
   const selection = page.getByRole("status", { name: "Selection" });
   const drag = async (x, y, endX, endY) => {
@@ -417,6 +420,7 @@ test("draws a free dashed marquee and selects only fully enclosed Blockout cells
     };
   });
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  await openCellInfo(page);
   await page.getByRole("button", { name: "Marquee", exact: true }).click();
   const box = page.locator(".scene-marquee");
   const selection = page.getByRole("status", { name: "Selection" });
@@ -447,6 +451,7 @@ test("shows a grab cursor only on selected terrain and leaves hovered marquee ce
     room.blockout = { profile: "top-down", terrain: [] };
   });
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  await openCellInfo(page);
   const canvas = page.getByLabel("Blockout canvas", { exact: true });
   const hover = async (x, y) => {
     const position = await tilePoint(page, x, y);
@@ -655,6 +660,7 @@ test("authors, copies and reopens a six-tile doorway with independent terrain, s
     { kind: "water", x: 3, y: 5, width: 4, height: 2 },
   ]);
   await button("Sprites").click();
+  await openCellInfo(page);
   await tap(9, 8);
   await button("Edit Courier").click();
   const actor = page.getByRole("dialog", { name: "Move actor" });
@@ -820,6 +826,7 @@ test("pans a staged selection and sprite, then edits a guide and actor at a shar
   });
   const button = (name) => page.getByRole("button", { name, exact: true });
   await button("Open scene").click();
+  await openCellInfo(page);
   const baseline = await snapshot(page);
   const canvas = page.getByLabel("Blockout canvas", { exact: true });
   await canvas.press("m");

@@ -4,6 +4,7 @@ import { blockoutPixel, sceneCellPixel, stroke, tilePoint } from "./helpers/canv
 import { save } from "./helpers/dialogs.mjs";
 import { projectURL, snapshot } from "./helpers/project.mjs";
 import {
+  openCellInfo,
   sceneTypeField,
   sceneActionsMenu,
   sceneCommands,
@@ -347,7 +348,7 @@ for (const [width, height] of [
           const bounds = icons.map((icon) => icon.getBoundingClientRect());
           return bounds.slice(1).map((icon, i) => icon.left - bounds[i].right);
         });
-      expect(gaps).toEqual([6, 6, 6]);
+      expect(gaps).toEqual(group === "Canvas tools" ? [6, 6, 6, 6] : [6, 6, 6]);
     }
     await expect(toolbar.getByText("Paint · Solid ground", { exact: true })).toHaveCount(0);
     await expect(freehand).toHaveAttribute("aria-pressed", "true");
@@ -433,6 +434,7 @@ for (const [width, height] of [
     await expect(
       footer.getByRole("button", { name: "Collision overlay", exact: true }),
     ).toBeHidden();
+    await openCellInfo(page);
     await expect(sceneInspector.locator(".scene-coordinates")).toHaveText("Tile -");
     if (width === 1280) {
       const room = await stage.locator(".blockout-plane").boundingBox();
@@ -942,7 +944,7 @@ test("saves a Logo scene type and previews only its artwork after reopening", as
   await sceneActionsMenu(page).click();
   await expect(sceneTypeField(page)).toHaveValue("logo");
   await sceneTypeField(page).press("Escape");
-  const play = sceneCommands(page).getByRole("button", { name: "Play", exact: true });
+  const play = sceneCommands(page).getByRole("button", { name: "Play scene", exact: true });
   await play.click();
   const preview = page.getByRole("region", { name: "Logo preview" });
   await expect(preview.locator("img.background")).toBeVisible();

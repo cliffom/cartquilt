@@ -493,8 +493,16 @@ test("Forest Path creates a low-gravity scene profile and retries the jump from 
     .getByLabel("World map canvas")
     .getByRole("button", { name: "Forest Entryway" })
     .dblclick();
-  await button(page, "Scene actions").press("Enter");
-  await button(page, "Scene gameplay settings…").press("Enter");
+  const actions = page.getByRole("group", { name: "Scene actions", exact: true });
+  const gear = button(actions, "Scene settings");
+  const launch = button(actions, "Play scene");
+  for (const control of [gear, launch]) {
+    await expect(control).toHaveAttribute("aria-haspopup", "dialog");
+    await expect(control).toHaveText("");
+  }
+  await gear.press("Tab");
+  await expect(launch).toBeFocused();
+  await gear.press("Enter");
   const d = page.getByRole("dialog");
   await button(d, "Create profile from current").press("Enter");
   await d.getByLabel("Name", { exact: true }).fill("Canopy jump");
@@ -503,11 +511,11 @@ test("Forest Path creates a low-gravity scene profile and retries the jump from 
   await d.getByLabel("Advanced jump physics").check();
   await expect(d.getByLabel("Gravity (px/s²)")).toHaveValue("625");
   await save(d);
-  await expect(button(page, "Scene actions")).toBeFocused();
+  await expect(gear).toBeFocused();
   await page.reload();
   const { project: p } = await snapshot(page);
   expect(p.scenes[0].options.movement).toBe(p.settings.movements[0].id);
-  await button(page, "Play").press("Enter");
+  await button(page, "Play scene").press("Enter");
   const player = page.getByRole("img", { name: "Player", exact: true });
   await expect(player).toHaveCSS("--player-y", "104");
   await page.keyboard.press("Space");
@@ -521,7 +529,7 @@ test("Forest Path creates a low-gravity scene profile and retries the jump from 
   await expect(player).toHaveCSS("--player-x", "40");
   await expect(player).toHaveCSS("--player-y", "104");
   await page.keyboard.press("Escape");
-  await expect(button(page, "Play")).toBeFocused();
+  await expect(button(page, "Play scene")).toBeFocused();
 });
 test("return route cancellation and an invalid reverse exit leave the graph intact", async ({
   page,

@@ -28,8 +28,8 @@ test("right-click stays silent on workbench chrome and preserves text editing", 
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
   await checkRightClick(page.locator(".scene-options"), true, { x: 2, y: 2 });
-  await checkRightClick(page.getByRole("button", { name: "Play", exact: true }), true);
-  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await checkRightClick(page.getByRole("button", { name: "Play scene", exact: true }), true);
+  await page.getByRole("button", { name: "Play scene", exact: true }).click();
   await checkRightClick(page.getByRole("dialog").getByRole("heading").first(), true);
 });
 

@@ -21,7 +21,7 @@ test("plays Forest Path with solid ground, walls, and one-way landings", async (
   await button("Open scene").click();
   await expect(page.getByRole("heading", { name: "Forest Entryway", exact: true })).toBeFocused();
   const editorURL = page.url();
-  const play = sceneCommands(page).getByRole("button", { name: "Play", exact: true });
+  const play = sceneCommands(page).getByRole("button", { name: "Play scene", exact: true });
   const dialog = page.getByRole("dialog", { name: "Playtest Forest Entryway" });
   const player = dialog.getByRole("img", { name: "Player" });
   const viewport = dialog.getByRole("region", { name: "Playtest view" });
@@ -121,7 +121,7 @@ test("plays a draft gap in a one-way platform and restores the landing when clea
     "forest-path",
   );
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
-  const play = sceneCommands(page).getByRole("button", { name: "Play", exact: true });
+  const play = sceneCommands(page).getByRole("button", { name: "Play scene", exact: true });
   const branch = await tilePoint(page, 5, 11, 24);
   const dialog = page.getByRole("dialog", { name: "Playtest Forest Entryway" });
   const initial = await snapshot(page);
@@ -178,7 +178,7 @@ test.describe("Forest Path touch playtest", () => {
       "forest-path",
     );
     await page.getByRole("button", { name: "Open scene", exact: true }).tap();
-    const play = sceneCommands(page).getByRole("button", { name: "Play", exact: true });
+    const play = sceneCommands(page).getByRole("button", { name: "Play scene", exact: true });
     await play.tap();
     const dialog = page.getByRole("dialog", { name: "Playtest Forest Entryway" });
     const player = dialog.getByRole("img", { name: "Player" });
@@ -218,7 +218,10 @@ for (const launcher of ["World", "Scene"]) {
     if (launcher === "Scene")
       await page.getByRole("button", { name: "Open scene", exact: true }).click();
     await page
-      .getByRole("button", { name: launcher === "Scene" ? "Play" : "Play World", exact: true })
+      .getByRole("button", {
+        name: launcher === "Scene" ? "Play scene" : "Play World",
+        exact: true,
+      })
       .click();
     await page.keyboard.down("ArrowRight");
     const dialog = page.getByRole("dialog", { name: "Playtest Pump House" });
@@ -257,7 +260,10 @@ for (const launcher of ["World", "Scene"]) {
     await close.press("Enter");
     await expect(dialog).toBeHidden();
     await expect(
-      page.getByRole("button", { name: launcher === "World" ? "Play World" : "Play", exact: true }),
+      page.getByRole("button", {
+        name: launcher === "World" ? "Play World" : "Play scene",
+        exact: true,
+      }),
     ).toBeFocused();
   });
 }
@@ -281,7 +287,10 @@ for (const launcher of ["World", "Scene"]) {
       window.cancelAnimationFrame = (id) => window.clearTimeout(id);
     });
     await page
-      .getByRole("button", { name: launcher === "World" ? "Play World" : "Play", exact: true })
+      .getByRole("button", {
+        name: launcher === "World" ? "Play World" : "Play scene",
+        exact: true,
+      })
       .click();
     const dialog = page.getByRole("dialog");
     const fps = dialog.getByTitle("Frames per second");
@@ -309,7 +318,7 @@ test("uses a standard gamepad to move and jump in Forest Entryway and stops on d
   const setGamepad = await mockStandardGamepad(page);
   await openWorld(page, workspace, undefined, "forest-path");
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
-  await sceneCommands(page).getByRole("button", { name: "Play", exact: true }).click();
+  await sceneCommands(page).getByRole("button", { name: "Play scene", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Playtest Forest Entryway" });
   const player = dialog.getByRole("img", { name: "Player" });
   const button = (name) => dialog.getByRole("button", { name, exact: true });
@@ -377,7 +386,7 @@ test("uses the left stick and D-pad for top-down gamepad movement in Sluice Walk
   const setGamepad = await mockStandardGamepad(page);
   await openWorld(page, workspace, undefined, "lockkeepers-crossing");
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
-  await sceneCommands(page).getByRole("button", { name: "Play", exact: true }).click();
+  await sceneCommands(page).getByRole("button", { name: "Play scene", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Playtest Sluice Walk" });
   const player = dialog.getByRole("img", { name: "Player" });
   const up = dialog.getByRole("button", { name: "Move up", exact: true });
@@ -431,7 +440,7 @@ test("matches the SN30 Pro's printed face buttons in Forest Entryway", async ({
   const setGamepad = await mockStandardGamepad(page, "SN30 Pro (STANDARD GAMEPAD)");
   await openWorld(page, workspace, undefined, "forest-path");
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
-  await sceneCommands(page).getByRole("button", { name: "Play", exact: true }).click();
+  await sceneCommands(page).getByRole("button", { name: "Play scene", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Playtest Forest Entryway" });
   const player = dialog.getByRole("img", { name: "Player" });
   const a = dialog.getByRole("button", { name: "A", exact: true });
@@ -455,7 +464,7 @@ test("jumps on Space press with a gameplay button focused", async ({ page, works
   await openWorld(page, workspace, undefined, "forest-path");
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Forest Entryway", exact: true })).toBeFocused();
-  await sceneCommands(page).getByRole("button", { name: "Play", exact: true }).press("Enter");
+  await sceneCommands(page).getByRole("button", { name: "Play scene", exact: true }).press("Enter");
   const dialog = page.getByRole("dialog", { name: "Playtest Forest Entryway" });
   const player = dialog.getByRole("img", { name: "Player" });
   await expect(player).toHaveCSS("--player-y", "104");
@@ -480,7 +489,7 @@ test("gameplay keys keep pointer focus quiet and Tab still identifies the active
 }) => {
   await openWorld(page, workspace, undefined, "forest-path");
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
-  const launch = sceneCommands(page).getByRole("button", { name: "Play", exact: true });
+  const launch = sceneCommands(page).getByRole("button", { name: "Play scene", exact: true });
   await launch.click();
   const play = page.getByRole("dialog");
   const view = play.getByRole("region", { name: "Playtest view" });
@@ -509,7 +518,7 @@ test("clicking either resume control returns focus for a Space jump", async ({
   await openWorld(page, workspace, undefined, "forest-path");
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Forest Entryway", exact: true })).toBeFocused();
-  await sceneCommands(page).getByRole("button", { name: "Play", exact: true }).press("Enter");
+  await sceneCommands(page).getByRole("button", { name: "Play scene", exact: true }).press("Enter");
   const dialog = page.getByRole("dialog", { name: "Playtest Forest Entryway" });
   const view = dialog.getByRole("region", { name: "Playtest view" });
   const player = dialog.getByRole("img", { name: "Player" });
@@ -559,7 +568,7 @@ test.describe("simultaneous platformer touch controls", () => {
     await mockStandardGamepad(page);
     await openWorld(page, workspace, undefined, "forest-path");
     await page.getByRole("button", { name: "Open scene", exact: true }).tap();
-    await sceneCommands(page).getByRole("button", { name: "Play", exact: true }).tap();
+    await sceneCommands(page).getByRole("button", { name: "Play scene", exact: true }).tap();
     const dialog = page.getByRole("dialog", { name: "Playtest Forest Entryway" });
     const player = dialog.getByRole("img", { name: "Player" });
     const timer = dialog.getByRole("timer", { name: "Elapsed playtest time" });
@@ -606,7 +615,7 @@ test.describe("simultaneous platformer touch controls", () => {
     await openWorld(page, workspace, undefined, "forest-path");
     const button = (name) => page.getByRole("button", { name, exact: true });
     await button("Open scene").tap();
-    await button("Play").tap();
+    await button("Play scene").tap();
     const dialog = page.getByRole("dialog", { name: "Playtest Forest Entryway" });
     const player = dialog.getByRole("img", { name: "Player" });
     await expectGbcControlsToFit(dialog, true);
@@ -656,6 +665,6 @@ test.describe("simultaneous platformer touch controls", () => {
 
     await button("Close playtest").tap();
     await expect(dialog).toBeHidden();
-    await expect(button("Play")).toBeFocused();
+    await expect(button("Play scene")).toBeFocused();
   });
 });

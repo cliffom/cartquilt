@@ -4,9 +4,8 @@ import type { Workspace } from "../model.js";
 import { startingScene, type WorldView } from "../world-settings.js";
 import { worldChecks } from "../world-checks.js";
 import { SettingsDialog } from "./world-settings-dialog.js";
-import { TooltipButton } from "./tooltip-button.js";
+import { SettingsPlayActions } from "./ui/settings-play-actions.js";
 import { ActionButton, Disclosure } from "./ui/controls.js";
-import { Play, Settings } from "lucide-react";
 import { ScenePlaytest } from "./scene-playtest.js";
 import { Choice, CheckField } from "./ui/fields.js";
 import { useDialogTrigger } from "./ui/use-dialog-trigger.js";
@@ -34,36 +33,26 @@ export function WorldMapToolbar({
       <div className="world-toolbar world-map-toolbar">
         <h2 tabIndex={-1}>World map</h2>
         {children}
-        <fieldset className="world-map-actions" aria-label="World actions" inert={busy}>
-          <TooltipButton
-            label="World settings"
-            aria-haspopup="dialog"
-            ref={settingsTrigger}
-            onClick={() => setSettingsOpen(true)}
-          >
-            <Settings size={16} aria-hidden="true" />
-          </TooltipButton>
-          <TooltipButton
-            label="Play World"
-            aria-haspopup="dialog"
-            ref={playTrigger}
-            disabledReason={start ? undefined : "Create a scene to play the World"}
-            onClick={() => {
-              if (start) {
-                setPlay(
-                  capturePlaytest(
-                    workspace.documentFor(start.id).scene,
-                    (id) => workspace.documentFor(id).scene,
-                    p.settings?.start?.entranceId || undefined,
-                    p.settings,
-                  ),
-                );
-              }
-            }}
-          >
-            <Play size={16} aria-hidden="true" />
-          </TooltipButton>
-        </fieldset>
+        <SettingsPlayActions
+          scope="World"
+          busy={busy}
+          settingsRef={settingsTrigger}
+          playRef={playTrigger}
+          openSettings={() => setSettingsOpen(true)}
+          playDisabledReason={start ? undefined : "Create a scene to play the World"}
+          play={() => {
+            if (start) {
+              setPlay(
+                capturePlaytest(
+                  workspace.documentFor(start.id).scene,
+                  (id) => workspace.documentFor(id).scene,
+                  p.settings?.start?.entranceId || undefined,
+                  p.settings,
+                ),
+              );
+            }
+          }}
+        />
       </div>
       {settingsOpen && (
         <SettingsDialog

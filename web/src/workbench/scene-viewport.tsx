@@ -1,3 +1,4 @@
+import { Disclosure } from "./ui/controls.js";
 import { areaCells, contiguousCells, terrainTarget, type ScenePattern } from "../scene-area.js";
 import { Grid2X2, Maximize, Stamp } from "lucide-react";
 import {
@@ -661,7 +662,6 @@ export function SceneViewport({
             : "-"}
         </span>
       </output>
-      {spriteBlocked && <span>Sprite won’t fit</span>}
       {collisionEnabled && (
         <small id="collision-inspect-help" hidden>
           Hover or use arrow keys to inspect.
@@ -1166,14 +1166,15 @@ export function SceneViewport({
           />
           {viewMenu}
         </div>
+        {(spriteBlocked || stampError) && (
+          <small role="status">{spriteBlocked ? "Sprite won’t fit" : stampError}</small>
+        )}
       </div>
       {cellInfoHost &&
         createPortal(
-          <>
-            <h3>Cell info</h3>
+          <Disclosure label="Cell info">
             {selectedPoint && cellActions(selectedPoint)}
             {readout}
-            {stampError && <small>{stampError}</small>}
             <CellContents
               scene={preview}
               cell={inspected}
@@ -1195,7 +1196,7 @@ export function SceneViewport({
                   : undefined
               }
             />
-          </>,
+          </Disclosure>,
           cellInfoHost,
         )}
     </>

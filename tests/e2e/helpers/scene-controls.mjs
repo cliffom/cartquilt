@@ -1,5 +1,10 @@
 import { expect } from "../fixtures.mjs";
 
+export async function openCellInfo(page) {
+  const details = page.getByRole("region", { name: "Cell info" }).locator("details");
+  if (!(await details.evaluate((node) => node.open))) await details.locator("summary").click();
+}
+
 export function sceneCommands(page) {
   return page.locator(".scene-command-bar");
 }

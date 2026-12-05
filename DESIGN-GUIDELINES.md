@@ -4,7 +4,7 @@ Use these guidelines when adding or changing a workbench control. The [UX specif
 
 ## Put the action beside its subject
 
-In World, project-wide commands stay available when selection clears. Place the **World settings** gear and **Play World** triangle together at the end of the World map toolbar. A divider separates them from zoom and fit. Group World view, Traversal checks and World connections under **World overview** in the inspector. Selecting a card opens **Scene details**. Switching inspector scope preserves the selection, camera and disclosure state. Clearing selection returns to World overview. Inside the selected scene’s region, show its name and **Open** action first, its type and size next, then **Scene gameplay settings**. Clearing the selection removes that entire region. The Scene desk can expose the same settings dialog from its scene actions menu.
+In World, project-wide commands stay available when selection clears. Place the **World settings** gear and **Play World** triangle together at the end of the World map toolbar. A divider separates them from zoom and fit. Group World view, Traversal checks and World connections under **World overview** in the inspector. Selecting a card opens **Scene details**. Switching inspector scope preserves the selection, camera and disclosure state. Clearing selection returns to World overview. Inside the selected scene’s region, show its name and **Open** action first, its type and size next, then **Scene gameplay settings**. Clearing the selection removes that entire region. In the Scene desk, put the **Scene settings** gear and **Play scene** triangle at the end of the command bar in the same order. When the scene has entrances, put its start-point picker beside Play. Keep Eyedropper in Canvas tools on both painting tabs. Cell info starts collapsed and stays in the state the author chose while editing.
 
 Give each group a visible heading or an accessible name. A command that opens a dialog has a button surface and a label describing its destination. A disclosure has a rotating chevron and reveals content inline. Reserve the ellipsis for a collection of secondary commands.
 
@@ -14,6 +14,7 @@ Give each group a visible heading or an accessible name. A command that opens a 
 
 | Need | Use | Behavior |
 | --- | --- | --- |
+| Open settings or play from a desk | `SettingsPlayActions` | Use the desk’s settings and play launchers as a pair. Both have named icons, delayed tooltips and keyboard focus restoration. |
 | Run a command or open a dialog | `ActionButton` | An outlined secondary button by default. Use `fullWidth` for a left-aligned inspector action. Set `aria-haspopup="dialog"` on a dialog launcher. |
 | Commit the main action | `ActionButton variant="primary"` | Use the leaf fill for the main commitment in a group, such as Save settings. Within a form, set `type="submit"` explicitly. |
 | Confirm a destructive change | `ConfirmationDialog` | Name the affected object and the consequence. The confirm button uses the danger variant and a specific verb. Cancel keeps the current state. |

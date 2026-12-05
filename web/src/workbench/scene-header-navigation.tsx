@@ -1,6 +1,6 @@
 import { ActionButton } from "./ui/controls.js";
 import { sceneExportFormats, type SceneExportFormat } from "../scene-export.js";
-import { Check, ChevronDown, Download, Ellipsis, Pencil, SlidersHorizontal } from "lucide-react";
+import { Check, ChevronDown, Download, Ellipsis, Pencil } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type Ref } from "react";
 import type { SceneType } from "../blockout-model.js";
 import type { Scene } from "../model.js";
@@ -18,7 +18,6 @@ export function SceneHeaderNavigation({
   saveSettings,
   settingsDirty,
   resize,
-  gameplaySettings,
   hasDraft,
   exportScene,
   exporting,
@@ -32,7 +31,6 @@ export function SceneHeaderNavigation({
   changeSceneType: (profile: SceneType) => void;
   saveSettings: () => Promise<boolean>;
   settingsDirty: boolean;
-  gameplaySettings: (trigger: HTMLButtonElement) => void;
   resize: (trigger: HTMLElement) => void;
   hasDraft: boolean;
   exportScene: (format: SceneExportFormat) => Promise<boolean>;
@@ -169,17 +167,7 @@ export function SceneHeaderNavigation({
               Save scene settings
             </ActionButton>
           </div>
-          <button
-            type="button"
-            disabled={disabled}
-            aria-haspopup="dialog"
-            onClick={() => {
-              setPanel(undefined);
-              if (actionsButton.current) gameplaySettings(actionsButton.current);
-            }}
-          >
-            <SlidersHorizontal size={14} aria-hidden="true" /> Scene gameplay settings…
-          </button>
+
           <button
             type="button"
             disabled={disabled}

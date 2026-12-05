@@ -218,7 +218,7 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   border-color: var(--editor-edge);
 }
 .world-map-toolbar h2 { font-size: 14px; }
-.world-map-actions, .viewport-zoom {
+.settings-play-actions, .viewport-zoom {
   min-inline-size: 0;
   margin: 0;
   padding: 0;
@@ -227,9 +227,9 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   align-items: center;
   gap: 4px;
 }
-.viewport-zoom + .world-map-actions { padding-inline-start: 8px; border-inline-start: 1px solid var(--editor-edge); }
-.world-map-actions button[aria-disabled="true"] { opacity: .4; cursor: not-allowed; }
-.world-map-actions button, .viewport-zoom button { display: grid; place-items: center; width: 30px; height: 30px; justify-content: center; padding: 0; border-color: var(--editor-edge); }
+.viewport-zoom + .settings-play-actions, .scene-command-actions + .settings-play-actions { padding-inline-start: 8px; border-inline-start: 1px solid var(--editor-edge); }
+.settings-play-actions button[aria-disabled="true"] { opacity: .4; cursor: not-allowed; }
+.settings-play-actions > .tooltip-control > button, .viewport-zoom button { display: grid; place-items: center; width: 30px; height: 30px; justify-content: center; padding: 0; border-color: var(--editor-edge); }
 .viewport-zoom .zoom-level { min-width: 5ch; text-align: center; font: 11px var(--mono); color: var(--editor-muted); }
 .tooltip-control { position: relative; display: flex; }
 .control-tooltip {
@@ -619,3 +619,5 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 .settings-draft { margin-inline-end: auto; color: var(--draft); font-size: 12px; }
 .world-settings-dialog [role="alert"] { color: var(--editor-error); margin: 0; }
 .map-line-label { position: absolute; transform: translate(-50%, calc(4px + var(--label-offset))); white-space: nowrap; pointer-events: none; color: var(--editor-text); background: var(--panel); padding: 2px 4px; }
+
+.settings-play-actions .control-tooltip { inset-inline: auto 0; }

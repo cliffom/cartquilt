@@ -148,7 +148,7 @@ mcpTest(
     expect(saved[0].exits).toEqual([accepted.exit]);
     expect(saved[1].entrances).toEqual([accepted.entrance]);
     await page.reload();
-    await button("Play").click();
+    await button("Play scene").click();
     await page.keyboard.down("ArrowRight");
     const arrival = page.getByRole("dialog", { name: "Playtest East" });
     await expect(arrival.getByRole("status")).toHaveText("East gate → East · Landing");
