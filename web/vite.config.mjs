@@ -1,3 +1,4 @@
+import react from "@vitejs/plugin-react";
 import { defineConfig, normalizePath } from "vite";
 
 const servicePort = process.env.CARTQUILT_SERVICE_PORT ?? "4173";
@@ -9,6 +10,7 @@ export default defineConfig(({ mode }) => ({
   cacheDir: mode === "desktop" ? "../node_modules/.vite-desktop" : undefined,
   optimizeDeps: { rolldownOptions: { external: ["/wails/runtime.js"] } },
   plugins: [
+    react(),
     mode === "desktop" && {
       name: "desktop-runtime",
       // The generated bindings import the runtime served by the native WebView.

@@ -16,8 +16,7 @@ type TileMenuEdit = (typeof edits)[number]["id"];
 export function SceneTileMenu({
   point,
   blockout,
-  painted,
-  canPaste,
+  disabledReason,
   edit,
   sample,
   collision,
@@ -25,8 +24,7 @@ export function SceneTileMenu({
 }: {
   point: Point;
   blockout: boolean;
-  painted: boolean;
-  canPaste: boolean;
+  disabledReason: (command: TileMenuEdit) => string | undefined;
   edit: (command: TileMenuEdit) => void;
   sample?: () => void;
   collision?: {
@@ -40,11 +38,7 @@ export function SceneTileMenu({
     <>
       <ContextMenuGroup label={`Tile (${point.x}, ${point.y})`}>
         {edits.map(({ id, label, Icon }) => (
-          <ContextMenuItem
-            key={id}
-            disabled={id === "paste" ? !canPaste : !painted}
-            choose={() => edit(id)}
-          >
+          <ContextMenuItem key={id} disabledReason={disabledReason(id)} choose={() => edit(id)}>
             <Icon size={14} aria-hidden="true" /> {label}
           </ContextMenuItem>
         ))}

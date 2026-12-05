@@ -57,7 +57,13 @@ import {
 import { sceneConnections } from "../connections.js";
 import type { SceneMode } from "../editor-route.js";
 import { estimateGbcSprites, gbcCameraBounds, gbcSpriteLimits } from "../gbc-diagnostics.js";
-import { areaCells, copyArea, terrainTarget, type ScenePattern } from "../scene-area.js";
+import {
+  applySelectionCommand,
+  selectionShortcuts,
+  type SelectionCommand,
+  type SelectionTarget,
+} from "../selection-command.js";
+import { terrainTarget, type ScenePattern } from "../scene-area.js";
 import {
   paintedSelection,
   selectionParts,
@@ -352,6 +358,7 @@ export function SceneDesk({
   const [assets, setAssets] = useState<ArtworkAsset[]>();
   const [importedAssets, setImportedAssets] = useState<ArtworkAsset[]>([]);
   const [importOpen, setImportOpen] = useState(false);
+  const importTrigger = useDialogTrigger(importOpen);
   const [importStatus, setImportStatus] = useState("");
   const [assetError, setAssetError] = useState("");
   const [tile, setTile] = useState("");
@@ -472,50 +479,47 @@ export function SceneDesk({
       chooseTerrainBrush(tool === "erase");
     else chooseEditingTool(tool);
   }
-  function selectionDisabledReason(command: string): string | undefined {
+  const selection: SelectionTarget = { area: selectedArea, painted: hasSelectedPaint };
+  function selectionDisabledReason(
+    command: SelectionCommand,
+    subject: SelectionTarget,
+  ): string | undefined {
     if (editingReason) return editingReason;
     if (command === "paste") {
       const kind = target === "blockout" ? "terrain" : "artwork";
       if (!workspace.clipboard) return `Copy or cut ${kind} cells first.`;
       if (workspace.clipboard.target !== kind)
         return `The clipboard contains ${workspace.clipboard.target}. Copy or cut ${kind} cells.`;
-    } else if (!hasSelectedPaint) {
-      return selectedArea
+    } else if (!subject.painted) {
+      if (subject.destination) return "This tile has no paint on the active layer.";
+      return subject.area
         ? "Select an area that contains painted cells."
         : target === "blockout"
           ? "Use Select or Marquee to select painted cells."
           : "Use Move to select painted cells.";
     }
   }
-  function selectionCommand(command: string) {
-    if (selectionDisabledReason(command)) return;
-    applyAreaCommand(command, selectedArea);
-  }
-
-  function applyAreaCommand(command: string, area: TileSelection | undefined) {
-    if (!targetId || target === "sprites" || inFlight.current || activeStroke.current) return;
-    setError("");
-    setToolFeedback(command === "copy" ? "Selection copied." : "");
-    if (command === "paste") {
-      setPasting(true);
-      setHand(false);
+  function selectionCommand(command: SelectionCommand, subject: SelectionTarget) {
+    if (
+      !targetId ||
+      target === "sprites" ||
+      inFlight.current ||
+      activeStroke.current ||
+      selectionDisabledReason(command, subject)
+    )
       return;
+    try {
+      const result = applySelectionCommand(command, workspace, doc, targetId, subject);
+      setError("");
+      setToolFeedback(result === "copied" ? "Selection copied." : "");
+      if (result === "preview") {
+        setPasting(true);
+        setHand(false);
+      } else if (command === "paste") setPasting(false);
+      changed();
+    } catch (err) {
+      setError((err as Error).message);
     }
-    if (!area) return;
-    if (["copy", "cut", "duplicate"].includes(command)) {
-      workspace.clipboard = copyArea(doc.scene, targetId, area);
-      if (command === "duplicate") setPasting(true);
-    }
-    if (command === "cut" || command === "clear") {
-      commit({
-        brush:
-          target === "blockout"
-            ? { target, terrain: "erase" }
-            : { target, layerId: targetId, tile: undefined },
-        cells: areaCells(area, doc.scene.width),
-      });
-    }
-    changed();
   }
   function placePattern(layerId: string, pattern: ScenePattern, point: Point, overwrite: boolean) {
     if (inFlight.current) return;
@@ -533,14 +537,14 @@ export function SceneDesk({
     const cell = point.y * doc.scene.width + point.x;
     const painted = !!paintRegions?.some((region) => containsTile(region, point.x, point.y));
     const sample = canvasToolDisabledReason("sample") ? undefined : sampleActionAt(point);
-    const clipboard = workspace.clipboard;
-    let canPaste = false;
-    if (targetId && clipboard && !selectionDisabledReason("paste")) {
+    const subject = { area, painted, destination: point };
+    function tileDisabledReason(command: SelectionCommand | "move") {
+      const reason = selectionDisabledReason(command === "move" ? "copy" : command, subject);
+      if (reason || command !== "paste" || !targetId || !workspace.clipboard) return reason;
       try {
-        doc.previewPattern(targetId, clipboard, point, false);
-        canPaste = true;
-      } catch {
-        // A paste requires the full pattern to fit in free cells.
+        doc.previewPattern(targetId, workspace.clipboard, point, false);
+      } catch (err) {
+        return (err as Error).message;
       }
     }
     const current = doc.scene.blockout.collisionOverrides?.find((region) =>
@@ -550,20 +554,17 @@ export function SceneDesk({
       <SceneTileMenu
         point={point}
         blockout={target === "blockout"}
-        painted={painted && !editingReason}
-        canPaste={canPaste}
+        disabledReason={tileDisabledReason}
         edit={(command) =>
           choose(() => {
-            if (!targetId || editingReason || inFlight.current || activeStroke.current) return;
-            if (command === "paste") {
-              if (clipboard) placePattern(targetId, clipboard, point, false);
-            } else if (command === "move") {
+            if (command === "move") {
+              if (!targetId || editingReason || inFlight.current || activeStroke.current) return;
               chooseEditingTool(target === "blockout" ? "select" : "move");
               workspace.tileAreaSelections.set(sceneId, { layerId: targetId, area });
               rememberCell(cell);
               setToolFeedback("Drag the tile or use Shift + arrow keys to move it.");
               changed();
-            } else applyAreaCommand(command, area);
+            } else selectionCommand(command, subject);
           })
         }
         sample={sample && (() => choose(sample))}
@@ -753,8 +754,9 @@ export function SceneDesk({
     return true;
   }
 
-  function openArtworkImport() {
+  function openArtworkImport(trigger: HTMLButtonElement) {
     if (saving || activeStroke.current || inFlight.current) return;
+    importTrigger.current = trigger;
     setImportStatus("");
     setImportOpen(true);
   }
@@ -1147,22 +1149,18 @@ export function SceneDesk({
           setPasting(false);
           setPattern(undefined);
         }
-        if (
-          target !== "sprites" &&
-          (e.metaKey || e.ctrlKey) &&
-          ["x", "c", "v", "d"].includes(key)
-        ) {
+        if (target !== "sprites" && (e.metaKey || e.ctrlKey) && isKeyOf(selectionShortcuts, key)) {
           e.preventDefault();
-          selectionCommand({ x: "cut", c: "copy", v: "paste", d: "duplicate" }[key] ?? "");
+          selectionCommand(selectionShortcuts[key], selection);
           return;
         }
         if (
           (key === "delete" || key === "backspace") &&
           target !== "sprites" &&
-          !selectionDisabledReason("clear")
+          !selectionDisabledReason("clear", selection)
         ) {
           e.preventDefault();
-          selectionCommand("clear");
+          selectionCommand("clear", selection);
           return;
         }
         if ((e.metaKey || e.ctrlKey) && (key === "s" || key === "z" || key === "y")) {
@@ -1415,8 +1413,8 @@ export function SceneDesk({
                   key={id}
                   label={name}
                   tooltip={`${name} (${shortcut})`}
-                  disabledReason={selectionDisabledReason(id)}
-                  onClick={() => selectionCommand(id)}
+                  disabledReason={selectionDisabledReason(id, selection)}
+                  onClick={() => selectionCommand(id, selection)}
                 >
                   <Icon size={16} aria-hidden="true" />
                 </TooltipButton>

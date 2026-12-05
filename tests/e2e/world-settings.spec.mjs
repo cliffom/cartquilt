@@ -216,6 +216,11 @@ for (const [width, height] of [
     const dialog = page.getByRole("dialog", { name: "Scene gameplay settings" });
     await expect(dialog.getByRole("heading", { name: "Willow Bank" })).toBeVisible();
     await expect(dialog.getByLabel("Settings section")).toBeFocused();
+    await dialog.getByLabel("Set scene camera bounds").check();
+    const boundsWidth = dialog.getByLabel("Bounds width (tiles)");
+    await expect(boundsWidth).toHaveCSS("background-color", "rgb(20, 26, 27)");
+    await boundsWidth.fill("");
+    await expect(boundsWidth).toHaveValue("");
     await page.keyboard.press("Escape");
     await expect(action).toBeFocused();
     await expect(action).toHaveCSS("outline-style", "solid");
@@ -249,7 +254,39 @@ for (const [width, height] of [
     await d.getByLabel("Camera mode").selectOption("fixed");
     await expect(d.getByLabel("Dead zone width (px)")).toHaveCount(0);
     await d.getByLabel("Camera mode").selectOption("follow");
-    await expect(d.getByLabel("Dead zone width (px)")).toHaveValue("16");
+    const widthField = d.getByLabel("Dead zone width (px)");
+    await expect(widthField).toHaveValue("16");
+    // A separate document keeps the workbench's global box-sizing reset out of this check.
+    const standalone = await page.context().newPage();
+    try {
+      await standalone.setViewportSize({ width, height });
+      const label = await widthField.evaluate((input) => input.closest("label").outerHTML);
+      await standalone.setContent(`<!doctype html><main class="editor-theme">${label}</main>`);
+      await standalone.addStyleTag({ path: "web/src/workbench/ui/controls.css" });
+      const number = standalone.getByRole("spinbutton");
+      await expect(number).toHaveCSS(
+        "background-color",
+        await widthField.evaluate((el) => getComputedStyle(el).backgroundColor),
+      );
+      await standalone.keyboard.press("Tab");
+      await expect(number).toBeFocused();
+      await expect(number).toHaveCSS("outline-style", "solid");
+      await number.fill("");
+      await number.press("Tab");
+      expect(await number.evaluate((el) => el.validity.valueMissing)).toBe(true);
+      await expect(number).toHaveCSS("border-top-color", "rgb(255, 185, 173)");
+      await number.evaluate((el) => {
+        el.disabled = true;
+      });
+      await expect(number).toHaveCSS("cursor", "not-allowed");
+      expect(
+        await number.evaluate(
+          (el) => el.getBoundingClientRect().width <= el.parentElement.clientWidth,
+        ),
+      ).toBe(true);
+    } finally {
+      await standalone.close();
+    }
     for (const [id, create] of [
       ["regions", "New region"],
       ["floors", "New floor"],
@@ -489,7 +526,11 @@ test("stale settings preserve the edited field and the competing revision", asyn
   await button(page, "World settings").press("Enter");
   const d = settings(page);
   await d.getByLabel("Settings section").selectOption("movements");
-  await d.getByLabel("Horizontal speed (px/s)").fill("180");
+  const speed = d.getByLabel("Horizontal speed (px/s)");
+  await speed.fill("");
+  await expect(speed).toHaveValue("");
+  await speed.fill("180");
+  await expect(speed).toHaveAccessibleDescription("22.50 tiles/s");
   const initial = await snapshot(page);
   const response = await page.request.put(new URL("api/project/settings", projectURL(page)).href, {
     data: {

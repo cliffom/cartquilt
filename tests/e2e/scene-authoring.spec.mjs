@@ -109,6 +109,8 @@ test("enables Copy, Cut, Duplicate, and Clear only for paint on the selected tar
   await expect(button("Paste")).toBeEnabled();
   await button("Undo").click();
   await expectPaintActions(true);
+  await expect(button("Undo")).toBeDisabled();
+  await expect(button("Save blockout")).toBeDisabled();
   await button("Brush").click();
   expect(await commands.boundingBox()).toEqual(commandBounds);
   await expect(button("Paste")).toBeEnabled();

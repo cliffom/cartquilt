@@ -26,13 +26,23 @@ export function ContextMenuItem({
   children,
   choose,
   disabled,
+  disabledReason,
 }: {
   children: ReactNode;
   choose: () => void;
   disabled?: boolean;
+  disabledReason?: string;
 }) {
   return (
-    <button type="button" role="menuitem" tabIndex={-1} disabled={disabled} onClick={choose}>
+    <button
+      type="button"
+      role="menuitem"
+      tabIndex={-1}
+      disabled={disabled || !!disabledReason}
+      aria-description={disabledReason}
+      title={disabledReason}
+      onClick={choose}
+    >
       {children}
     </button>
   );

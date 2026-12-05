@@ -1,26 +1,6 @@
 @import "../blockout-preview.css";
 
-.real-world {
-  --canvas: #1c2429;
-  --draft: #dec085;
-  --mono: ui-monospace, monospace;
-  --editor-ink: #141a1b;
-  --editor-panel: #202829;
-  --editor-raised: #262f30;
-  --editor-edge: #384544;
-  --editor-text: #e1e9e5;
-  --editor-muted: #a1b1ac;
-  --editor-leaf: #c4dfa0;
-  --editor-active: #344634;
-  --editor-control-edge: #536460;
-  --editor-on-leaf: #1a2518;
-  --editor-leaf-hover: #d3ecb5;
-  --editor-danger: #5d3436;
-  --editor-danger-edge: #a86260;
-  --editor-error: #ffb9ad;
-  --editor-on-danger: #ffe1d9;
-  --editor-danger-hover: #744042;
-}
+
 .real-world .project-name { flex: 1; }
 .project-recents { list-style: none; display: grid; gap: 0; margin: 8px 0 0; padding: 0; }
 .project-recents li { display: flex; gap: 4px; }
@@ -97,7 +77,8 @@
 }
 .world-dialog fieldset { margin: 14px 0; border: 0; padding: 0; min-width: 0; display: grid; gap: 12px; }
 .world-dialog :where(label:not(.ui-field, .ui-check)) { display: grid; gap: 5px; }
-.world-dialog :is(input, select):where(:not(.ui-field > *, .ui-check > *)) { width: 100%; padding: 7px 8px; border: 1px solid #63717b; background: #1b2128; border-radius: 3px; }
+.world-dialog :is(input, select):where(:not(.ui-field > *, .ui-check > *)) { width: 100%; border: 1px solid #63717b; background-color: #1b2128; border-radius: 3px; }
+:where(.world-dialog) :is(input, select):where(:not(.ui-field > *, .ui-check > *)) { padding: 7px 8px; }
 .world-dialog input[type="file"] { min-width: 0; }
 :where(html:not([data-pointer-input])) .world-dialog :is(select,button):focus-visible { outline: 2px solid var(--accent); }
 .world-dialog .world-actions { justify-content: flex-end; }
@@ -228,34 +209,8 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   gap: 4px;
 }
 .viewport-zoom + .settings-play-actions, .scene-command-actions + .settings-play-actions { padding-inline-start: 8px; border-inline-start: 1px solid var(--editor-edge); }
-.settings-play-actions button[aria-disabled="true"] { opacity: .4; cursor: not-allowed; }
 .settings-play-actions > .tooltip-control > button, .viewport-zoom button { display: grid; place-items: center; width: 30px; height: 30px; justify-content: center; padding: 0; border-color: var(--editor-edge); }
 .viewport-zoom .zoom-level { min-width: 5ch; text-align: center; font: 11px var(--mono); color: var(--editor-muted); }
-.tooltip-control { position: relative; display: flex; }
-.control-tooltip {
-  display: none;
-  position: absolute;
-  pointer-events: none;
-  inset-block-start: 100%;
-  inset-inline-end: 0;
-  z-index: 3;
-  padding: 5px 8px;
-  border: 1px solid var(--editor-edge);
-  border-radius: 4px;
-  background: var(--editor-panel);
-  color: var(--editor-text);
-  white-space: nowrap;
-  font-size: 12px;
-}
-.tooltip-control:hover .control-tooltip,
-:where(html:not([data-pointer-input])) .tooltip-control button:focus-visible + .control-tooltip {
-  display: block;
-  animation: reveal-tooltip 0s 350ms backwards;
-}
-@keyframes reveal-tooltip {
-  from { visibility: hidden; }
-  to { visibility: visible; }
-}
 .world-desk .real-world-map {
   background-color: var(--editor-ink);
   background-image: radial-gradient(var(--editor-edge) 1px, transparent 1px);
@@ -481,25 +436,16 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 .world-exit-setup select {
   min-width: 0;
   width: 100%;
-  padding: 5px;
+  padding-block: 5px;
+  padding-inline-start: 5px;
   color: var(--editor-text);
-  background: var(--editor-panel);
+  background-color: var(--editor-panel);
   border: 1px solid var(--editor-edge);
   border-radius: 4px;
 }
 :where(html:not([data-pointer-input])) .world-exit-setup select:focus-visible { outline: 2px solid var(--editor-leaf); outline-offset: 2px; }
 
-@media (forced-colors: none) {
-  .real-world select {
-    appearance: none;
-    padding-inline-end: 32px;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a1b1ac' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-    background-repeat: no-repeat;
-    background-position: right 10px center;
-    background-size: 16px;
-  }
-  .real-world select:dir(rtl) { background-position: left 10px center; }
-}
+
 
 .world-styled-dialog.modal {
   width: min(460px, calc(100% - 24px));

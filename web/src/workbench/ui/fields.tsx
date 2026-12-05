@@ -30,7 +30,11 @@ export function NumberField({
   min = 0,
   max,
   step = 1,
-}: {
+  ...props
+}: Omit<
+  ComponentPropsWithRef<"input">,
+  "children" | "type" | "value" | "defaultValue" | "onChange" | "min" | "max" | "step"
+> & {
   label: string;
   value: number;
   change: (value: number) => void;
@@ -44,6 +48,7 @@ export function NumberField({
         data-1p-ignore=""
         type="number"
         required
+        {...props}
         value={Number.isFinite(value) ? value : ""}
         min={min}
         max={max}
@@ -58,20 +63,22 @@ export function Choice({
   items,
   value,
   empty,
-  name,
   change,
-}: {
+  ...props
+}: Omit<
+  ComponentPropsWithRef<"select">,
+  "children" | "value" | "defaultValue" | "onChange" | "multiple"
+> & {
   label: string;
   items: readonly { id: string; name: string }[];
   value?: string;
   empty: string;
-  name?: string;
   change: (id: string) => void;
 }) {
   return (
     <Field label={label}>
       <select
-        name={name}
+        {...props}
         data-1p-ignore=""
         value={value ?? ""}
         onChange={(e) => change(e.target.value)}

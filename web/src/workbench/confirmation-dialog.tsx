@@ -1,5 +1,6 @@
+import { useNativeDialog } from "./ui/use-native-dialog.js";
 import { ActionButton } from "./ui/controls.js";
-import { useEffect, useId, useRef } from "react";
+import { useId, useRef } from "react";
 
 export function ConfirmationDialog({
   title,
@@ -14,31 +15,19 @@ export function ConfirmationDialog({
   close: () => void;
   confirm: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const descriptionId = useId();
 
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
-
-  function dismiss() {
-    dialog.current?.close();
-    close();
-  }
+  const cancelButton = useRef<HTMLButtonElement>(null);
+  const { dialogProps, cancel } = useNativeDialog(close, false, cancelButton);
 
   return (
     <dialog
-      ref={dialog}
+      {...dialogProps}
       className="modal world-dialog world-styled-dialog"
       role="alertdialog"
       aria-labelledby={titleId}
       aria-describedby={descriptionId}
-      onCancel={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        dismiss();
-      }}
     >
       <h2 id={titleId}>{title}</h2>
       <p className="world-confirmation-message" id={descriptionId}>
@@ -48,11 +37,11 @@ export function ConfirmationDialog({
         className="world-actions"
         onSubmit={(event) => {
           event.preventDefault();
-          dismiss();
+          cancel();
           confirm();
         }}
       >
-        <ActionButton type="button" onClick={dismiss}>
+        <ActionButton type="button" ref={cancelButton} onClick={cancel}>
           Cancel
         </ActionButton>
         <ActionButton variant="danger" type="submit">

@@ -379,3 +379,7 @@ Artwork saves include layer locks. A locked, visible layer remains available to 
 ### Desktop project navigation
 
 **Accepted · Interaction · 2026-12-04.** The macOS File menu provides New Project (⌘N), Open Project (⌘O) and an Open Recent submenu populated from the launcher’s project history. The browser keeps Switch project in its header. Both entry points check for unsaved scenes and detached drafts before changing projects. The World map uses temporary save confirmations and persistent error and draft feedback within the canvas area.
+
+### Shared workbench commands and dialogs
+
+**Accepted · Interaction · 2026-12-05.** Scene selection commands take an explicit target. A tile menu supplies its captured tile, and a shortcut or toolbar button uses the active selection. Workspace owns the clipboard and SceneDocument records committed edits. The webview owns placement previews and HTML dialog focus. Browser and desktop share these components so future WebView2 integration can exercise the same interactions through its native host. [Milestone 4](https://github.com/cliffom/cartquilt/milestone/4)

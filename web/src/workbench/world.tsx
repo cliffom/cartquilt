@@ -291,6 +291,8 @@ export function WorldWorkbench() {
     };
   }, []);
   useEffect(() => {
+    // Fast Refresh can replay this effect after a workspace already owns live drafts.
+    if (!loading) return;
     let active = true;
     async function start() {
       try {
@@ -313,7 +315,7 @@ export function WorldWorkbench() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [loading]);
   useBeforeUnload(!!hasDraft || busy);
   function recordRoute(route: EditorRoute, action: "push" | "replace", index?: number) {
     const url = editorURL(projectRoot(location.pathname), route);
@@ -565,7 +567,19 @@ export function WorldWorkbench() {
       return;
     }
     if (!editingAvailable) {
-      if (suspended) return;
+      if (suspended) {
+        const root = workbench.current;
+        if (!root || !suspended.dialogs.length) return;
+        // A pending save can finish and unmount its form while the desk is narrow.
+        const prune = () => {
+          const dialogs = suspended.dialogs.filter((dialog) => dialog.isConnected);
+          if (dialogs.length !== suspended.dialogs.length) setSuspended({ ...suspended, dialogs });
+        };
+        const observer = new MutationObserver(prune);
+        observer.observe(root, { childList: true, subtree: true });
+        prune();
+        return () => observer.disconnect();
+      }
       // Close the native modal surface while keeping its form and draft mounted.
       const dialogs = Array.from(
         workbench.current?.querySelectorAll<HTMLDialogElement>(
@@ -619,7 +633,7 @@ export function WorldWorkbench() {
       : " project-workspace world-workspace"
     : "";
   return (
-    <div className={`workbench real-world${workspaceClass}`} ref={workbench}>
+    <div className={`workbench editor-theme real-world${workspaceClass}`} ref={workbench}>
       {w && (
         <header className="app-header">
           <div className="brand">

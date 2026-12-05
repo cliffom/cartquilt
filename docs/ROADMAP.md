@@ -14,6 +14,16 @@ Scene creation and Scene actions support Logo, Platformer, and Top Down 2D. Brow
 
 The native macOS development window supports Vite updates and Air rebuilds. On macOS 27.2.1, a CSS edit appeared in the launcher and a TypeScript edit reloaded the open Willow Bank scene. The native picker opened a disposable Threadvale copy, and its Tiled export contained the saved water tile at (10, 7). With an older floor PNG in `web/dist`, the native export service wrote the same PNG bytes Vite served after a source edit. A forced Go compiler error closed the development app and correcting it relaunched the app automatically. [Issue #89](https://github.com/cliffom/cartquilt/issues/89)
 
+## Milestone 4 verification
+
+Scene selection shortcuts, toolbar buttons and tile menus share a typed dispatcher. Cutting a selection creates one undo step. Tile menus apply to the captured tile and explain unavailable commands, including a paste into occupied cells. [Selection scenarios](../tests/e2e/scene-authoring.spec.mjs) · [Tile menu scenarios](../tests/e2e/canvas-context-menu.spec.mjs)
+
+Confirmation, artwork import and room resize use the same native HTML dialog lifecycle. Import retains its request identity on retry and stays open during a pending upload. The browser checks exercise keyboard cancellation, launcher focus and recovery after a lost response. Shared fields use the editor theme in World, Scene and a standalone fixture at 390, 1024 and 1440 CSS pixels. [Artwork import](../tests/e2e/artwork-import-export.spec.mjs) · [Settings fields](../tests/e2e/world-settings.spec.mjs)
+
+On macOS 27.2.1, open Willow Bank in a disposable Threadvale project, switch to Artwork, add a layer and leave it selected and unsaved. Edit the Selection actions label in `scene-desk.tsx`. At `bea301a`, Chromium and the Wails 3.1.0 development window both reloaded the scene URL and lost the layer and its selection. With React Fast Refresh enabled, the updated label appeared in both windows with the same scene route, Artwork layer selected and Save artwork enabled. The native run used the private `wails://localhost` origin and an isolated loopback Vite port. [Development workflow and reload boundaries](../README.md#development-and-roadmap)
+
+The [Fast Refresh regression](../tests/e2e/fast-refresh.spec.mjs) edits the workspace root in memory and checks the active layer, route and undo history. The import regression narrows the desk while a request is pending and checks both successful completion and retry. The field fixture loads only the shared stylesheet in a separate document.
+
 ## Incremental milestones
 
 | Milestone | Deliverable | Exit evidence |
