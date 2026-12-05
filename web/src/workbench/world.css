@@ -77,7 +77,8 @@
 }
 .world-dialog fieldset { margin: 14px 0; border: 0; padding: 0; min-width: 0; display: grid; gap: 12px; }
 .world-dialog :where(label:not(.ui-field, .ui-check)) { display: grid; gap: 5px; }
-.world-dialog :is(input, select):where(:not(.ui-field > *, .ui-check > *)) { width: 100%; padding: 7px 8px; border: 1px solid #63717b; background-color: #1b2128; border-radius: 3px; }
+.world-dialog :is(input, select):where(:not(.ui-field > *, .ui-check > *)) { width: 100%; border: 1px solid #63717b; background-color: #1b2128; border-radius: 3px; }
+:where(.world-dialog) :is(input, select):where(:not(.ui-field > *, .ui-check > *)) { padding: 7px 8px; }
 .world-dialog input[type="file"] { min-width: 0; }
 :where(html:not([data-pointer-input])) .world-dialog :is(select,button):focus-visible { outline: 2px solid var(--accent); }
 .world-dialog .world-actions { justify-content: flex-end; }
@@ -435,9 +436,10 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 .world-exit-setup select {
   min-width: 0;
   width: 100%;
-  padding: 5px;
+  padding-block: 5px;
+  padding-inline-start: 5px;
   color: var(--editor-text);
-  background: var(--editor-panel);
+  background-color: var(--editor-panel);
   border: 1px solid var(--editor-edge);
   border-radius: 4px;
 }

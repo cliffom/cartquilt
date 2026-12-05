@@ -532,9 +532,22 @@ for (const failedStatusCheck of [false, true]) {
       await expect(dialog.getByRole("button", { name: "Cancel" })).toBeDisabled();
       await page.keyboard.press("Escape");
       await expect(dialog).toBeVisible();
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expect(
+        page.locator("dialog").filter({ has: page.locator("#scene-import-title") }),
+      ).not.toHaveAttribute("open", "");
     } finally {
       releaseUpload();
     }
+    // A failed request keeps its form for retry. Success unmounts it even while suspended.
+    const importTitle = page.locator("#scene-import-title");
+    if (failedStatusCheck)
+      await expect(page.locator("dialog [role=alert]")).toContainText("Try again");
+    else await expect(importTitle).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "World map", exact: true })).toBeEnabled({
+      enabled: !failedStatusCheck,
+    });
+    await page.setViewportSize({ width: 1280, height: 720 });
     if (failedStatusCheck) {
       await expect(dialog.getByRole("alert")).toContainText("Try again to check its status");
       await submit.click();

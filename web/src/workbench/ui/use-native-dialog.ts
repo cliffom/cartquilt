@@ -7,6 +7,7 @@ export function useNativeDialog(
   initialFocus?: RefObject<HTMLElement | null>,
 ) {
   const ref = useRef<HTMLDialogElement>(null);
+  const dismissed = useRef(false);
   useLayoutEffect(() => {
     const dialog = ref.current;
     dialog?.showModal();
@@ -15,7 +16,9 @@ export function useNativeDialog(
   }, [initialFocus]);
 
   function close() {
-    if (!ref.current?.open) return;
+    // A narrow Scene desk closes the surface while the form stays mounted.
+    if (!ref.current || dismissed.current) return;
+    dismissed.current = true;
     ref.current.close();
     dismiss();
   }

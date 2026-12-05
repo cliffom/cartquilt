@@ -256,34 +256,37 @@ for (const [width, height] of [
     await d.getByLabel("Camera mode").selectOption("follow");
     const widthField = d.getByLabel("Dead zone width (px)");
     await expect(widthField).toHaveValue("16");
-    // Render the same field markup outside all World and Scene styles.
-    const surface = await widthField.evaluate((input) => {
-      const fixture = document.createElement("dialog");
-      fixture.className = "editor-theme";
-      fixture.setAttribute("aria-label", "Field fixture");
-      fixture.append(input.closest("label").cloneNode(true));
-      document.body.append(fixture);
-      fixture.showModal();
-      return getComputedStyle(input).backgroundColor;
-    });
-    const fixture = page.getByRole("dialog", { name: "Field fixture" });
-    const number = fixture.getByRole("spinbutton");
-    await expect(number).toHaveCSS("background-color", surface);
-    await expect(number).toBeFocused();
-    await expect(number).toHaveCSS("outline-style", "solid");
-    await number.fill("");
-    await number.press("Tab");
-    expect(await number.evaluate((el) => el.validity.valueMissing)).toBe(true);
-    await expect(number).toHaveCSS("border-top-color", "rgb(255, 185, 173)");
-    await number.evaluate((el) => {
-      el.disabled = true;
-    });
-    await expect(number).toHaveCSS("cursor", "not-allowed");
-    expect(await fixture.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-    await fixture.evaluate((el) => {
-      el.close();
-      el.remove();
-    });
+    // A separate document keeps the workbench's global box-sizing reset out of this check.
+    const standalone = await page.context().newPage();
+    try {
+      await standalone.setViewportSize({ width, height });
+      const label = await widthField.evaluate((input) => input.closest("label").outerHTML);
+      await standalone.setContent(`<!doctype html><main class="editor-theme">${label}</main>`);
+      await standalone.addStyleTag({ path: "web/src/workbench/ui/controls.css" });
+      const number = standalone.getByRole("spinbutton");
+      await expect(number).toHaveCSS(
+        "background-color",
+        await widthField.evaluate((el) => getComputedStyle(el).backgroundColor),
+      );
+      await standalone.keyboard.press("Tab");
+      await expect(number).toBeFocused();
+      await expect(number).toHaveCSS("outline-style", "solid");
+      await number.fill("");
+      await number.press("Tab");
+      expect(await number.evaluate((el) => el.validity.valueMissing)).toBe(true);
+      await expect(number).toHaveCSS("border-top-color", "rgb(255, 185, 173)");
+      await number.evaluate((el) => {
+        el.disabled = true;
+      });
+      await expect(number).toHaveCSS("cursor", "not-allowed");
+      expect(
+        await number.evaluate(
+          (el) => el.getBoundingClientRect().width <= el.parentElement.clientWidth,
+        ),
+      ).toBe(true);
+    } finally {
+      await standalone.close();
+    }
     for (const [id, create] of [
       ["regions", "New region"],
       ["floors", "New floor"],

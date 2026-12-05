@@ -379,6 +379,8 @@ test("chooses a room when multiple World destinations need entrances", async ({
     .click();
   const exits = page.getByRole("region", { name: "Exits", exact: true });
   const picker = exits.getByLabel("Destination scene");
+  await expect(picker).not.toHaveCSS("background-image", "none");
+  await expect(picker).toHaveCSS("padding-inline-end", "32px");
   await expect(picker.locator("option")).toHaveText(["Choose a scene", "Pump House", "Spillway"]);
   await picker.selectOption({ label: "Spillway" });
   await exits.getByRole("button", { name: "Add destination entrance" }).click();

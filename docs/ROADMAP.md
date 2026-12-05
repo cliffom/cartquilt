@@ -22,6 +22,8 @@ Confirmation, artwork import and room resize use the same native HTML dialog lif
 
 On macOS 27.2.1, open Willow Bank in a disposable Threadvale project, switch to Artwork, add a layer and leave it selected and unsaved. Edit the Selection actions label in `scene-desk.tsx`. At `bea301a`, Chromium and the Wails 3.1.0 development window both reloaded the scene URL and lost the layer and its selection. With React Fast Refresh enabled, the updated label appeared in both windows with the same scene route, Artwork layer selected and Save artwork enabled. The native run used the private `wails://localhost` origin and an isolated loopback Vite port. [Development workflow and reload boundaries](../README.md#development-and-roadmap)
 
+The [Fast Refresh regression](../tests/e2e/fast-refresh.spec.mjs) edits the workspace root in memory and checks the active layer, route and undo history. The import regression narrows the desk while a request is pending and checks both successful completion and retry. The field fixture loads only the shared stylesheet in a separate document.
+
 ## Incremental milestones
 
 | Milestone | Deliverable | Exit evidence |
