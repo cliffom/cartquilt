@@ -61,7 +61,7 @@ jobs:
 
       - name: Upload failed Playwright traces
         if: failure() && steps.e2e.outcome == 'failure'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-failures-attempt-${{ github.run_attempt }}
           path: |
@@ -71,7 +71,7 @@ jobs:
           retention-days: 7
 
   desktop:
-    name: Build and test macOS prototype
+    name: Build and test macOS arm64
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
@@ -92,6 +92,6 @@ jobs:
       - run: go -C cmd/cartquilt/desktop test -race -tags production,release ./...
 
   windows:
-    uses: ./.github/workflows/windows-preview.yml
+    uses: ./.github/workflows/windows.yml
     with:
       tag: v0.0.0-preview.1
