@@ -54,7 +54,9 @@ jobs:
           node --test tests/*.test.mjs
       - run: npx playwright install --with-deps chromium webkit
       - id: e2e
-        run: npm run test:e2e
+        run: |
+          npm run test:e2e
+          npx playwright test --config tests/playwright.config.mjs --browser webkit --grep @platform-parity
 
       - name: Upload failed Playwright traces
         if: failure() && steps.e2e.outcome == 'failure'

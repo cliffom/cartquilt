@@ -10,10 +10,9 @@ import {
 import { snapshot } from "./helpers/project.mjs";
 import { chooseCollisionBrush, sceneCommands } from "./helpers/scene-controls.mjs";
 
-test("plays Forest Path with solid ground, walls, and one-way landings", async ({
-  page,
-  workspace,
-}) => {
+test("plays Forest Path with solid ground, walls, and one-way landings", {
+  tag: "@platform-parity",
+}, async ({ page, workspace }) => {
   await mockStandardGamepad(page);
   await page.setViewportSize({ width: 1280, height: 720 });
   await openWorld(page, workspace, undefined, "forest-path");

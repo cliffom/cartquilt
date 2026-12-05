@@ -2,6 +2,8 @@
 
 Use these guidelines when adding or changing a workbench control. The [UX specification](design/UX.md) describes what authors can do in each desk. The [shared components](../web/src/workbench/ui) implement the interaction patterns below.
 
+For a new interaction, start with a native HTML element and the shared React component for that pattern. If a platform difference appears, reproduce it on the same control in both rendering engines before changing its styles. Mark representative Playwright tests with `@platform-parity` to run the same assertions in Chromium and WebKit on every PR. Use the packaged desktop tests for behavior that depends on the Wails host.
+
 ## Put the action beside its subject
 
 In World, project-wide commands stay available when selection clears. Place the **World settings** gear and **Play World** triangle together at the end of the World map toolbar. A divider separates them from zoom and fit. Group World view, Traversal checks and World connections under **World overview** in the inspector. Selecting a card opens **Scene details**. Switching inspector scope preserves the selection, camera and disclosure state. Clearing selection returns to World overview. Inside the selected scene’s region, show its name and **Open** action first, its type and size next, then **Scene gameplay settings**. Clearing the selection removes that entire region. In the Scene desk, put the **Scene settings** gear and **Play scene** triangle at the end of the command bar in the same order. When the scene has entrances, put its start-point picker beside Play. Keep Eyedropper in Canvas tools on both painting tabs. Cell info starts collapsed and stays in the state the author chose while editing.
