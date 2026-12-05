@@ -1,5 +1,7 @@
 import { expect, openWorld, test } from "./fixtures.mjs";
 import { snapshot, projectURL, reopenWorld } from "./helpers/project.mjs";
+import { tilePoint } from "./helpers/canvas.mjs";
+import { chooseCollisionBrush } from "./helpers/scene-controls.mjs";
 const button = (parent, name) => parent.getByRole("button", { name, exact: true });
 const settings = (page) => page.getByRole("dialog", { name: "World settings", exact: true });
 async function save(dialog) {
@@ -57,6 +59,12 @@ for (const size of [
     await expect(map.locator("[data-scene]")).toHaveCount(1);
     await page.getByLabel("Compact thumbnails").check();
     await page.getByLabel("Connection labels").check();
+    await button(map, "Sluice Walk").click();
+    await button(page, "Go to Pump House · Dock").press("Enter");
+    await expect(button(map, "Pump House")).toBeFocused();
+    await expect(page.getByLabel("Filter by region")).toHaveValue("");
+    await expect(page.getByLabel("Filter by floor")).toHaveValue("");
+    await expect(page.getByLabel("Compact thumbnails")).toBeChecked();
     await button(page, "Clear filters").press("Enter");
     await expect(map.locator("[data-scene]")).toHaveCount(3);
     await expect(map.locator(".map-line-label")).toHaveText("Pump door", { ignoreCase: true });
@@ -244,7 +252,10 @@ test("presets copy dimensions and layers while saved scene profile references st
   await preview.getByLabel("Scene preset").selectOption("");
   await expect(preview.getByLabel("Width (tiles)", { exact: true })).toHaveValue("26");
   await page.keyboard.press("Escape");
+  await page.getByText("World view", { exact: true }).click();
+  await page.getByLabel("Filter by region").selectOption("canal");
   await create("First cabin");
+  await expect(button(page.getByLabel("World map canvas"), "First cabin")).toBeFocused();
   await button(page, "World settings").click();
   const d = settings(page);
   await d.getByLabel("Settings section").selectOption("presets");
@@ -267,6 +278,61 @@ test("presets copy dimensions and layers while saved scene profile references st
   expect(second.tileLayers.map((l) => l.name)).toEqual(["Stone", "Moss"]);
   expect(first.options.movement).toBe("slow");
 });
+test("World checks and Play World see the same unsaved entrance blocker", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace, undefined, "world-options");
+  const revision = (await snapshot(page)).revision;
+  await button(page.getByLabel("World map canvas"), "Pump House").click();
+  await button(page, "Open scene").click();
+  await chooseCollisionBrush(page, "Force blocked");
+  const dock = await tilePoint(page, 2, 4, 24);
+  await page.mouse.click(dock.x, dock.y);
+  await expect(button(page, "Save blockout")).toBeEnabled();
+  await button(page, "World map").click();
+  await page.getByText("Traversal checks", { exact: true }).click();
+  await expect(button(page, "Pump House · Dock is on a blocked tile.")).toBeVisible();
+  await button(page, "Play World").click();
+  await page.keyboard.down("ArrowRight");
+  await expect(
+    page.getByText("Cannot enter Pump House. Dock is on a blocked tile.", { exact: true }),
+  ).toBeVisible();
+  await page.keyboard.up("ArrowRight");
+  expect((await snapshot(page)).revision).toBe(revision);
+});
+
+test("reviewing a concurrent exit edit keeps untouched overrides and shows both saved values", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace, undefined, "world-options");
+  await button(page.getByLabel("World map canvas"), "Sluice Walk").click();
+  await page.getByRole("button", { name: /^Pump door \(/ }).click();
+  const d = page.getByRole("dialog");
+  await d.getByLabel("Name", { exact: true }).fill("Pump gate");
+  await d.getByLabel("Override arrival facing").selectOption("");
+  const original = await snapshot(page);
+  const exit = { ...original.project.scenes[0].exits[0], facing: "left", velocity: "reset" };
+  const response = await page.request.post(
+    new URL("api/project/scenes/sluice/actions", projectURL(page)).href,
+    {
+      data: { baseRevision: original.revision, action: "exit", exit },
+    },
+  );
+  expect(response.ok()).toBe(true);
+  await button(d, "Save").click();
+  await button(d, "Review latest").click();
+  await expect(d.getByText("Facing · left · Velocity · reset")).toBeVisible();
+  await expect(d.getByLabel("Override arrival facing")).toHaveValue("");
+  await expect(d.getByLabel("Override arrival velocity")).toHaveValue("reset");
+  await button(d, "Save").click();
+  await expect(d).toBeHidden();
+  const stored = (await snapshot(page)).project.scenes[0].exits[0];
+  expect(stored).toMatchObject({ name: "Pump gate", velocity: "reset" });
+  expect(stored.facing).toBeUndefined();
+});
+
 test("stale settings preserve the edited field and the competing revision", async ({
   page,
   workspace,
@@ -378,6 +444,13 @@ test("return route cancellation and an invalid reverse exit leave the graph inta
   const { project: p } = await snapshot(page);
   expect(p.scenes[0].exits.at(-1).facing).toBe("left");
   expect(p.scenes[1].exits[0].destination).toEqual({ sceneId: "sluice", entranceId: "landing" });
+  await page.getByText("World view", { exact: true }).click();
+  await page.getByLabel("Connection labels").check();
+  const labels = map.locator(".map-line-label");
+  await expect(labels).toHaveText(["Pump door", "Ladder", p.scenes[1].exits[0].name]);
+  const boxes = await Promise.all((await labels.all()).map((label) => label.boundingBox()));
+  for (let i = 1; i < boxes.length; i++)
+    expect(boxes[i].y).toBeGreaterThanOrEqual(boxes[i - 1].y + boxes[i - 1].height - 0.1);
 });
 
 test("Scene Play uses its selected entrance independently of World start and restores its editor", async ({

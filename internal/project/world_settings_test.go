@@ -27,6 +27,41 @@ func settingsFixture(t *testing.T) (string, Snapshot) {
 	}
 	return path, opened.Snapshot
 }
+func TestClearingMergedWorldAndSceneSettings(t *testing.T) {
+	const manifest = `{"version":1,"id":"world","name":"World","Settings":{"facing":"left"},"settings":{},
+		"Scenes":[{"id":"room","name":"Room","width":4,"height":4,"actors":[],"options":{"isolated":true}},
+		{"id":"other","name":"Other","width":4,"height":4,"actors":[],"options":{"facing":"up"},"credit":9007199254740993}],
+		"scenes":[{"Options":{"facing":"right"},"options":{}},{}]}`
+	path := filepath.Join(t.TempDir(), "project.json")
+	if err := os.WriteFile(path, []byte(manifest), 0600); err != nil {
+		t.Fatal(err)
+	}
+	before, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	room := before.Project.Scenes[0]
+	if before.Project.Settings.Facing != "left" || !room.Options.Isolated || room.Options.Facing != "right" {
+		t.Fatal("fixture did not merge")
+	}
+	saved, err := SaveSettings(path, SettingsInput{BaseRevision: before.Revision, Settings: &WorldSettings{}, SceneID: room.ID, Options: &SceneOptions{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	after, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(saved.Snapshot, after) || !reflect.DeepEqual(after.Project.Settings, &WorldSettings{}) ||
+		!reflect.DeepEqual(after.Project.Scenes[0].Options, &SceneOptions{}) || !reflect.DeepEqual(before.Project.Scenes[1], after.Project.Scenes[1]) {
+		t.Fatalf("unexpected reopened settings: %+v", after.Project)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil || !strings.Contains(string(data), "9007199254740993") {
+		t.Fatal("lost unrelated metadata", err)
+	}
+}
+
 func TestWorldSettingsContract(t *testing.T) {
 	path, initial := settingsFixture(t)
 	world := initial.Project.Settings

@@ -145,27 +145,37 @@ func writeScenes(path, baseRevision string, edit func(Project, []json.RawMessage
 // Locate the last matching member and count case-insensitive matches. For an absent
 // field, both offsets point to the closing brace of the validated project object.
 func manifestFieldSpan(data []byte, field string) (start, end, matches int, err error) {
+	spans, err := manifestFieldSpans(data, field)
+	if err != nil || len(spans) == 0 {
+		return len(data) - 1, len(data) - 1, 0, err
+	}
+	last := spans[len(spans)-1]
+	return last.start, last.end, len(spans), nil
+}
+
+type fieldSpan struct{ start, end int }
+
+func manifestFieldSpans(data []byte, field string) ([]fieldSpan, error) {
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	if _, err := decoder.Token(); err != nil {
-		return 0, 0, 0, err
+		return nil, err
 	}
-	start, end = len(data)-1, len(data)-1
+	var spans []fieldSpan
 	var value json.RawMessage
 	for decoder.More() {
 		key, err := decoder.Token()
 		if err != nil {
-			return 0, 0, 0, err
+			return nil, err
 		}
 		if err := decoder.Decode(&value); err != nil {
-			return 0, 0, 0, err
+			return nil, err
 		}
 		if strings.EqualFold(key.(string), field) {
-			matches++
-			end = int(decoder.InputOffset())
-			start = end - len(value)
+			end := int(decoder.InputOffset())
+			spans = append(spans, fieldSpan{end - len(value), end})
 		}
 	}
-	return start, end, matches, nil
+	return spans, nil
 }
 
 func writeManifestArray(path, baseRevision, field string, edit func(string, Project, []json.RawMessage) ([]json.RawMessage, string, error)) (SceneResult, error) {

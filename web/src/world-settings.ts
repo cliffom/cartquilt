@@ -1,4 +1,4 @@
-import type { ActorFootprint, Project, Scene } from "./model.js";
+import type { ActorFootprint, Exit, Project, Scene } from "./model.js";
 import type { TileArea } from "./grid-geometry.js";
 
 export type Facing = "up" | "down" | "left" | "right";
@@ -233,9 +233,10 @@ export function startingScene(project: Project) {
   return id ? project.scenes.find((s) => s.id === id) : project.scenes[0];
 }
 
-export function supportsTraversal(scene: Scene, settings?: WorldSettings) {
+export function supportsTraversal(scene: Scene, exit: Exit, settings?: WorldSettings) {
   return (
-    scene.blockout.profile === "top-down" || (scene.blockout.profile === "platformer" && !!settings)
+    scene.blockout.profile === "top-down" ||
+    (scene.blockout.profile === "platformer" && !!(settings || exit.facing || exit.velocity))
   );
 }
 

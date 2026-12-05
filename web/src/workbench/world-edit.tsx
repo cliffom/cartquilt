@@ -1,4 +1,4 @@
-import { standardPreset, type Facing, type Velocity } from "../world-settings.js";
+import { standardPreset, type Velocity } from "../world-settings.js";
 import { FacingField } from "./world-settings-dialog.js";
 import { ActionButton } from "./ui/controls.js";
 import { Choice, Field, CheckField } from "./ui/fields.js";
@@ -124,8 +124,9 @@ export function EditDialog({
   const nameField = connection ? "connection-label" : "scene-name";
   const alreadyCreated = creating && !!scene;
   const stored = savedFields(w, target);
-  const [facing, setFacing] = useState<Facing | undefined>(stored?.facing);
-  const [velocity, setVelocity] = useState<Velocity | undefined>(stored?.velocity);
+  const [transitionEdits, setTransitionEdits] = useState<Pick<Exit, "facing" | "velocity">>({});
+  const facing = "facing" in transitionEdits ? transitionEdits.facing : stored?.facing;
+  const velocity = "velocity" in transitionEdits ? transitionEdits.velocity : stored?.velocity;
   const [returnRoute, setReturnRoute] = useState(!!world?.returnRoute);
   const [returnEntrance, setReturnEntrance] = useState(scene?.entrances[0]?.id ?? "");
   const [coordinates, setCoordinates] = useState<TilePlacement>(() => ({
@@ -615,7 +616,7 @@ export function EditDialog({
                 name="facing"
                 value={facing}
                 empty={target.kind === "exit" ? "World default" : "Scene facing"}
-                change={setFacing}
+                change={(facing) => setTransitionEdits({ ...transitionEdits, facing })}
               />
             )}
             {target.kind === "exit" && (
@@ -626,7 +627,10 @@ export function EditDialog({
                     name="velocity"
                     value={velocity ?? ""}
                     onChange={(e) =>
-                      setVelocity((e.target.value || undefined) as Velocity | undefined)
+                      setTransitionEdits({
+                        ...transitionEdits,
+                        velocity: (e.target.value || undefined) as Velocity | undefined,
+                      })
                     }
                   >
                     <option value="">World default</option>
@@ -699,6 +703,13 @@ export function EditDialog({
                   : "New item"}
             </p>
             {alreadyCreated && <p>Scene type · {sceneTypes[scene.blockout.profile]}</p>}
+            {connection && stored && (
+              <p>
+                Facing ·{" "}
+                {stored.facing || (target.kind === "exit" ? "World default" : "Scene facing")}
+                {target.kind === "exit" && ` · Velocity · ${stored.velocity || "World default"}`}
+              </p>
+            )}
             {target.kind === "artwork" && actor && (
               <p>
                 {actor.footprint

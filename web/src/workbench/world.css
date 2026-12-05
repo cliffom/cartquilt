@@ -594,4 +594,4 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 .world-settings-dialog > form > .world-actions, .settings-edit-form > .world-actions { flex: none; gap: 8px; justify-content: flex-end; }
 .settings-draft { margin-inline-end: auto; color: var(--draft); font-size: 12px; }
 .world-settings-dialog [role="alert"] { color: var(--editor-error); margin: 0; }
-.map-line-label { position: absolute; transform: translate(-50%, 4px); white-space: nowrap; pointer-events: none; color: var(--editor-text); background: var(--panel); padding: 2px 4px; }
+.map-line-label { position: absolute; transform: translate(-50%, calc(4px + var(--label-offset))); white-space: nowrap; pointer-events: none; color: var(--editor-text); background: var(--panel); padding: 2px 4px; }

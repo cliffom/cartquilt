@@ -28,7 +28,13 @@ export function WorldControls({
     [recording, setRecording] = useState<PlaytestRecording>();
   const playTrigger = useDialogTrigger(!!play);
   const p = workspace.snapshot.project;
-  const findings = useMemo(() => (checks ? worldChecks(p) : []), [p, checks]);
+  const findings = useMemo(
+    () =>
+      checks
+        ? worldChecks({ ...p, scenes: p.scenes.map((s) => workspace.documentFor(s.id).scene) })
+        : [],
+    [p, workspace, checks],
+  );
   const start = startingScene(p);
   return (
     <section className="world-settings-controls" aria-label="World controls">

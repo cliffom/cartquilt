@@ -46,6 +46,7 @@ export function startTopDown(
       if (direction) this.facing = direction;
       const a = direction && directionSteps[direction],
         b = movement.directions === 8 && second && directionSteps[second];
+      if (a && movement.directions === 4) velocity[a.x ? "y" : "x"] = 0;
       const diagonal = a && b && a.x !== b.x && a.y !== b.y;
       const scale =
         movement.speed / ticksPerSecond / (diagonal && movement.normalize ? Math.SQRT2 : 1);

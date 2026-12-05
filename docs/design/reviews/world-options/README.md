@@ -12,6 +12,6 @@ Reviewed the settings workflows in Lockkeeper’s Crossing and the platformer co
 
 ## Browser evidence
 
-Reviewed pointer and keyboard interaction at 1440 × 900, 1024 × 768 and 390 × 844. The full service-backed suite passed 226 scenarios. Five focused WebKit checks passed on the final changes, covering entry selection at desktop and narrow widths, scene-only saves in a legacy project, keyboard play and a held controller direction at a cross-profile exit. [World settings](../../../../tests/e2e/world-settings.spec.mjs) · [Playtest controls](../../../../tests/e2e/playtest-controls.spec.mjs)
+Reviewed pointer and keyboard interaction at 1440 × 900, 1024 × 768 and 390 × 844. The full service-backed suite passed 228 scenarios. Five focused WebKit checks covered keyboard navigation to a filtered destination at desktop and narrow widths, entrance checks against unsaved terrain, competing edits to an exit, and separately readable labels on reciprocal routes. [World settings](../../../../tests/e2e/world-settings.spec.mjs) · [Playtest controls](../../../../tests/e2e/playtest-controls.spec.mjs)
 
 [Desktop World settings](world-settings-1440x900.png) · [Narrow return-route form](return-route-390x844.png) · [Keyboard play at scene-editing width](keyboard-play-1024x768.png)

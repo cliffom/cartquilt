@@ -12,10 +12,11 @@ export function worldChecks(project: Project) {
   const reached = new Set([start.id]);
   for (const id of reached) {
     const source = byId.get(id);
-    if (!source || !supportsTraversal(source, project.settings)) continue;
+    if (!source) continue;
     for (const exit of source.exits) {
+      if (!supportsTraversal(source, exit, project.settings)) continue;
       const target = byId.get(exit.destination.sceneId);
-      if (target && supportsTraversal(target, project.settings)) reached.add(target.id);
+      if (target && supportsTraversal(target, exit, project.settings)) reached.add(target.id);
     }
   }
   for (const s of project.scenes) {

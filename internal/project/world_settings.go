@@ -236,42 +236,83 @@ func SaveSettings(path string, input SettingsInput) (SceneResult, error) {
 		return SceneResult{}, fmt.Errorf("%w: supply World settings or scene options", ErrInvalidInput)
 	}
 	return writeManifest(path, input.BaseRevision, func(_ string, p Project, data []byte) ([]byte, string, error) {
-		set := func(raw []byte, field string, value any) ([]byte, error) {
-			start, end, _, err := manifestFieldSpan(raw, field)
-			if err != nil {
-				return nil, err
-			}
-			v, err := json.Marshal(value)
-			if err != nil {
-				return nil, err
-			}
-			return replaceManifestField(raw, field, start, end, v), nil
-		}
-		var err error
 		if input.Settings != nil {
-			data, err = set(data, "settings", input.Settings)
+			settings, err := json.Marshal(input.Settings)
+			if err != nil {
+				return nil, "", err
+			}
+			data, err = replaceSettingsObject(data, "settings", settings)
 			if err != nil {
 				return nil, "", err
 			}
 		}
-		if input.Options != nil {
-			i := sceneIndex(p, input.SceneID)
-			if i < 0 {
-				return nil, "", ErrSceneNotFound
-			}
-			var raw struct{ Scenes []json.RawMessage }
-			if err = json.Unmarshal(data, &raw); err != nil {
+		if input.Options == nil {
+			return data, "", nil
+		}
+		index := sceneIndex(p, input.SceneID)
+		if index < 0 {
+			return nil, "", ErrSceneNotFound
+		}
+		options, err := json.Marshal(input.Options)
+		if err != nil {
+			return nil, "", err
+		}
+		// The loader reuses scene structs by index across repeated scene arrays.
+		// Clear earlier options at this index without touching the other rooms.
+		arrays, err := manifestFieldSpans(data, "scenes")
+		if err != nil {
+			return nil, "", err
+		}
+		for i := len(arrays) - 1; i >= 0; i-- {
+			span := arrays[i]
+			var rooms []json.RawMessage
+			if err := json.Unmarshal(data[span.start:span.end], &rooms); err != nil {
 				return nil, "", err
 			}
-			if err = preserveInheritedConnections(data, raw.Scenes); err != nil {
-				return nil, "", err
+			if index >= len(rooms) {
+				continue
 			}
-			raw.Scenes[i], err = set(raw.Scenes[i], "options", input.Options)
+			var value []byte
+			if i == len(arrays)-1 {
+				value = options
+			}
+			if string(rooms[index]) == "null" {
+				if value == nil {
+					continue
+				}
+				rooms[index] = json.RawMessage("{}")
+			}
+			rooms[index], err = replaceSettingsObject(rooms[index], "options", value)
 			if err != nil {
 				return nil, "", err
 			}
-			data, err = set(data, "scenes", raw.Scenes)
+			array, err := json.Marshal(rooms)
+			if err != nil {
+				return nil, "", err
+			}
+			data = replaceManifestField(data, "scenes", span.start, span.end, array)
 		}
-		return data, input.SceneID, err
+		return data, input.SceneID, nil
 	})
+}
+
+// encoding/json merges repeated objects. Reset superseded objects before the
+// complete replacement so omitted members cannot survive a save and reopen.
+func replaceSettingsObject(raw []byte, field string, value []byte) ([]byte, error) {
+	spans, err := manifestFieldSpans(raw, field)
+	if err != nil {
+		return nil, err
+	}
+	if len(spans) == 0 && value != nil {
+		end := len(raw) - 1
+		return replaceManifestField(raw, field, end, end, value), nil
+	}
+	for i := len(spans) - 1; i >= 0; i-- {
+		replacement := []byte("null")
+		if i == len(spans)-1 && value != nil {
+			replacement = value
+		}
+		raw = replaceManifestField(raw, field, spans[i].start, spans[i].end, replacement)
+	}
+	return raw, nil
 }

@@ -163,6 +163,7 @@ export function WorldMap({
   const [, redraw] = useState(0);
   const scenes = w.snapshot.project.scenes.filter((s) => matchesView(s, view));
   const scale = view.compact ? 0.7 : 1;
+  const labelRows = new Map<string, number>();
   const camera = w.camera;
   function fit() {
     if (!map.current || !scenes.length) return;
@@ -364,6 +365,9 @@ export function WorldMap({
                 (cardHeight(link.source) * scale) / 2;
             const x = from.x + (cardWidth * scale) / 2;
             const y = from.y + (cardHeight(link.source) * scale) / 2;
+            const pair = [link.source.id, link.target.id].sort().join("/");
+            const row = labelRows.get(pair) ?? 0;
+            labelRows.set(pair, row + 1);
             return (
               <Fragment key={`${link.source.id}/${link.exit.id}`}>
                 <span
@@ -381,7 +385,13 @@ export function WorldMap({
                   <span
                     className="map-line-label"
                     aria-hidden="true"
-                    style={{ left: x + dx / 2, top: y + dy / 2 }}
+                    style={
+                      {
+                        left: x + dx / 2,
+                        top: y + dy / 2,
+                        "--label-offset": `${row * 100}%`,
+                      } as CSSProperties
+                    }
                   >
                     {link.exit.name}
                   </span>

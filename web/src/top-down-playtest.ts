@@ -48,7 +48,6 @@ export function startConnectedPlaytest(snapshot: PlaytestSnapshot, entrance?: En
           jump,
         });
       } else run.step(direction, secondary);
-      if (!supportsTraversal(scene, snapshot.settings)) return;
       const after = centerTile(run.player);
       if (before.x === after.x && before.y === after.y) return;
       // Movement sweeps X then Y. Visit each crossed tile even at speeds above one tile per tick.
@@ -61,6 +60,7 @@ export function startConnectedPlaytest(snapshot: PlaytestSnapshot, entrance?: En
           link = links.find(
             ({ source, exit }) =>
               source.id === scene.id &&
+              supportsTraversal(source, exit, snapshot.settings) &&
               containsTile(exit, tile.x, tile.y) &&
               !containsTile(exit, previous.x, previous.y),
           );
@@ -69,7 +69,7 @@ export function startConnectedPlaytest(snapshot: PlaytestSnapshot, entrance?: En
       if (!link) return;
 
       const { exit, target, entrance } = link;
-      if (!supportsTraversal(target, snapshot.settings))
+      if (!supportsTraversal(target, exit, snapshot.settings))
         return {
           kind: "blocked",
           message:

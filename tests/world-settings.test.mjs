@@ -102,10 +102,79 @@ test("traversal checks stop at rooms that Play cannot enter or leave", () => {
   middle.blockout.profile = "platformer";
   assert.deepEqual(unreachable(), []);
   delete p.settings;
+  for (const room of [start, middle]) {
+    delete room.exits[0].facing;
+    delete room.exits[0].velocity;
+  }
   assert.deepEqual(unreachable(), [middle.id, last.id]);
   start.blockout.profile = "platformer";
   middle.blockout.profile = "top-down";
   assert.deepEqual(unreachable(), [middle.id, last.id]);
+});
+
+test("an explicitly configured platformer exit works without enabling its legacy siblings", () => {
+  const p = project();
+  delete p.settings;
+  const [from, to, unused] = p.scenes;
+  from.blockout = {
+    profile: "platformer",
+    terrain: [],
+    elements: [{ kind: "player-spawn", x: 2, y: 1 }],
+  };
+  to.blockout.profile = "platformer";
+  const drop = { ...from.exits[0], x: 2, y: 3 };
+  from.exits = [
+    drop,
+    {
+      ...drop,
+      id: "untuned",
+      facing: undefined,
+      velocity: undefined,
+      x: 4,
+      destination: { sceneId: unused.id, entranceId: unused.entrances[0].id },
+    },
+  ];
+  for (const overrides of [{ facing: "up" }, { velocity: "carry" }]) {
+    from.exits[0] = { ...drop, facing: undefined, velocity: undefined, ...overrides };
+    const snap = capturePlaytest(from, (id) => p.scenes.find((s) => s.id === id));
+    assert.deepEqual(
+      snap.scenes.map((s) => s.id),
+      [from.id, to.id],
+    );
+    assert.deepEqual(
+      worldChecks(p)
+        .filter((f) => !f.entranceId)
+        .map((f) => f.sceneId),
+      [unused.id],
+    );
+    const run = startPlaytest(snap);
+    for (let i = 0; i < 60 && run.scene.id === from.id; i++) run.step();
+    assert.equal(run.scene.id, to.id);
+    assert.equal(run.facing, overrides.facing ?? to.entrances[0].facing);
+  }
+});
+
+test("four-way turns clear perpendicular momentum while eight-way turns retain it", () => {
+  const scene = {
+    width: 20,
+    height: 18,
+    blockout: {
+      profile: "top-down",
+      terrain: [],
+      elements: [{ kind: "player-spawn", x: 4, y: 4 }],
+    },
+  };
+  for (const directions of [4, 8]) {
+    const m = { ...standardMovement, directions, braking: 360, acceleration: 3600 };
+    const run = startTopDown(scene, undefined, { movement: m.id, movements: [m] });
+    run.step("right");
+    const before = { ...run.player };
+    run.step("up");
+    assert.equal(run.player.x, before.x + (directions === 4 ? 0 : 0.9));
+    assert.equal(run.player.y, before.y - 1);
+    run.step();
+    assert.equal(run.velocity.y, -0.9);
+  }
 });
 
 test("fractional air control affects a platformer with immediate horizontal acceleration and braking", () => {

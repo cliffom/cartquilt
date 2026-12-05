@@ -372,10 +372,8 @@ export function WorldWorkbench() {
           : undefined,
       );
       returnFocus.current = undefined;
-      w.selected = target.sceneId;
       w.desk = "world";
-      recordRoute({ desk: "world", sceneId: w.selected }, "replace");
-      setRevealScene({ id: target.sceneId, focusEntrance: !!target.sourceSceneId });
+      reveal(target.sceneId, !!target.sourceSceneId);
       return;
     }
   }
@@ -559,9 +557,11 @@ export function WorldWorkbench() {
     (other) =>
       other.id !== connectionSource?.id && !returnRooms.has(other.id) && !other.entrances.length,
   );
-  function reveal(id: string) {
+  function reveal(id: string, focusEntrance = false) {
+    const destination = w?.snapshot.project.scenes.find((s) => s.id === id);
+    if (destination && !matchesView(destination, view)) setView({ ...view, region: "", floor: "" });
     select(id);
-    setRevealScene({ id });
+    setRevealScene({ id, focusEntrance });
   }
   const workspaceClass = w
     ? inScene
@@ -755,7 +755,6 @@ export function WorldWorkbench() {
                   setView={setView}
                   changed={changed}
                   inspect={(id, entranceId) => {
-                    setView({ ...view, region: "", floor: "" });
                     reveal(id);
                     if (entranceId) edit({ kind: "entrance", sceneId: id, objectId: entranceId });
                   }}

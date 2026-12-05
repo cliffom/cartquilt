@@ -36,8 +36,9 @@ export function capturePlaytest(
   for (let index = 0; index < scenes.length; index++) {
     const room = scenes[index];
     // Keep unsupported destinations for the blocked-entry message.
-    if (!supportsTraversal(room, settings)) continue;
-    for (const { destination } of room.exits ?? []) {
+    for (const exit of room.exits ?? []) {
+      if (!supportsTraversal(room, exit, settings)) continue;
+      const { destination } = exit;
       if (visited.has(destination.sceneId)) continue;
       visited.add(destination.sceneId);
       scenes.push(sceneFor(destination.sceneId));
