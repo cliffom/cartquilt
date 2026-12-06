@@ -51,7 +51,6 @@ export function drawTerrain(
   offset: Point,
   fillAlpha: string,
   opacity = (_column: number, _row: number) => 1,
-  hatching?: Partial<Record<TerrainKind, CanvasPattern>>,
 ) {
   const firstColumn = Math.max(0, Math.floor(offset.x / tile.x));
   const firstRow = Math.max(0, Math.floor(offset.y / tile.y));
@@ -85,11 +84,6 @@ export function drawTerrain(
       ctx.globalAlpha = alpha;
       ctx.fillStyle = terrainColors[kind] + fillAlpha;
       ctx.fillRect(x, y, width, height);
-      const pattern = hatching?.[kind];
-      if (pattern) {
-        ctx.fillStyle = pattern;
-        ctx.fillRect(x, y, width, height);
-      }
 
       // Compare against the scene, including cells outside the visible viewport.
       ctx.fillStyle = terrainColors[kind] + "b3";
@@ -111,4 +105,100 @@ export function drawTerrain(
     }
   }
   ctx.globalAlpha = 1;
+}
+
+type TerrainRegion = Blockout["terrain"][number];
+type Edge = { coordinate: number; start: number; end: number; inward: 1 | -1 };
+
+function exposedEdges(regions: TerrainRegion[], axis: "x" | "y") {
+  type Endpoint = { position: number; side: 1 | 2 };
+  const lines = new Map<number, Endpoint[]>();
+  function add(coordinate: number, start: number, end: number, side: Endpoint["side"]) {
+    let points = lines.get(coordinate);
+    if (!points) {
+      points = [];
+      lines.set(coordinate, points);
+    }
+    points.push({ position: start, side }, { position: end, side });
+  }
+  for (const { x, y, width, height } of regions) {
+    if (axis === "x") {
+      add(x, y, y + height, 1);
+      add(x + width, y, y + height, 2);
+    } else {
+      add(y, x, x + width, 1);
+      add(y + height, x, x + width, 2);
+    }
+  }
+  const edges: Edge[] = [];
+  for (const [coordinate, points] of lines) {
+    points.sort((a, b) => a.position - b.position);
+    let sides = 0;
+    let start = points[0].position;
+    for (const { position, side } of points) {
+      // A boundary is visible only where exactly one side has terrain of this kind.
+      if (position > start && (sides === 1 || sides === 2))
+        edges.push({ coordinate, start, end: position, inward: sides === 1 ? 1 : -1 });
+      sides ^= side;
+      start = position;
+    }
+  }
+  return edges;
+}
+
+export function prepareTerrainPreview(
+  scene: TerrainScene,
+  hatching: Partial<Record<TerrainKind, CanvasPattern>>,
+) {
+  const groups = new Map<TerrainKind, TerrainRegion[]>();
+  for (const region of scene.blockout.terrain) {
+    let group = groups.get(region.kind);
+    if (!group) {
+      group = [];
+      groups.set(region.kind, group);
+    }
+    group.push(region);
+  }
+  // Compute the visible perimeter once from the saved rectangles, independent of scene area.
+  const geometry = Array.from(groups, ([kind, regions]) => ({
+    kind,
+    regions,
+    vertical: exposedEdges(regions, "x"),
+    horizontal: exposedEdges(regions, "y"),
+  }));
+
+  return (ctx: CanvasRenderingContext2D) => {
+    const scaleX = ctx.canvas.width / scene.width;
+    const scaleY = ctx.canvas.height / scene.height;
+    const xAt = (x: number) => Math.round(x * scaleX);
+    const yAt = (y: number) => Math.round(y * scaleY);
+    for (const { kind, regions, vertical, horizontal } of geometry) {
+      const fill = new Path2D();
+      for (const { x, y, width, height } of regions)
+        fill.rect(xAt(x), yAt(y), xAt(x + width) - xAt(x), yAt(y + height) - yAt(y));
+      ctx.fillStyle = terrainColors[kind] + "59";
+      ctx.fill(fill);
+      const pattern = hatching[kind];
+      if (pattern) {
+        ctx.fillStyle = pattern;
+        ctx.fill(fill);
+      }
+      const outline = new Path2D();
+      for (const { coordinate, start, end, inward } of vertical)
+        outline.rect(
+          xAt(coordinate) + (inward === -1 ? -1 : 0),
+          yAt(start),
+          1,
+          yAt(end) - yAt(start),
+        );
+      for (const { coordinate, start, end, inward } of horizontal) {
+        const y = yAt(coordinate);
+        const top = kind === "one-way" && inward === 1;
+        const thickness = top ? Math.min(3, yAt(coordinate + 1) - y) : 1;
+        outline.rect(xAt(start), y + (inward === -1 ? -1 : 0), xAt(end) - xAt(start), thickness);
+      }
+      ctx.fillStyle = terrainColors[kind] + "b3";
+      ctx.fill(outline);
+    }
+  };
 }

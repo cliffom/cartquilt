@@ -73,7 +73,7 @@ export function SceneImage({
       drawTileLayers(art, scene, true);
       return;
     }
-    drawBlockout(
+    const stopObservingTerrain = drawBlockout(
       art,
       {
         ...scene,
@@ -103,6 +103,7 @@ export function SceneImage({
       art.append(img);
     }
     drawConnectionMarkers(art, scene);
+    return stopObservingTerrain;
   }, [scene, showTerrain, showOverrides, showBlockoutMarkers, content]);
   return (
     <span className="world-image-frame">

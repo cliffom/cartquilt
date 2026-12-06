@@ -1,17 +1,12 @@
 import { elementKinds, type TerrainKind } from "./blockout-model.js";
 import { el, positionTileArea } from "./dom.js";
 import type { Scene } from "./model.js";
-import { pixelsPerTile } from "./project-constants.js";
-import { drawTerrain, terrainColors, terrainForRendering } from "./terrain-rendering.js";
+import { maxSceneTilesPerAxis } from "./project-constants.js";
+import { prepareTerrainPreview, terrainColors } from "./terrain-rendering.js";
 
-function terrainThumbnail(scene: Scene) {
-  const canvas = el("canvas", "blockout-terrain");
-  // Bound thumbnail buffers independently of the maximum authorable scene size.
-  const scale = Math.min(pixelsPerTile, 512 / Math.max(scene.width, scene.height));
-  canvas.width = Math.ceil(scene.width * scale);
-  canvas.height = Math.ceil(scene.height * scale);
+function observeTerrainPreview(canvas: HTMLCanvasElement, scene: Scene) {
   const ctx = canvas.getContext("2d");
-  if (!ctx) return canvas;
+  if (!ctx) return;
 
   // Anchor both hatch directions to the scene so patterns continue across terrain cells.
   const hatching: Partial<Record<TerrainKind, CanvasPattern>> = {};
@@ -28,17 +23,25 @@ function terrainThumbnail(scene: Scene) {
     const pattern = ctx.createPattern(swatch, "repeat");
     if (pattern) hatching[kind] = pattern;
   }
-  drawTerrain(
-    ctx,
-    scene,
-    terrainForRendering(scene),
-    { x: canvas.width / scene.width, y: canvas.height / scene.height },
-    { x: 0, y: 0 },
-    "59",
-    undefined,
-    hatching,
-  );
-  return canvas;
+  const draw = prepareTerrainPreview(scene, hatching);
+  canvas.width = 0;
+  const observer = new ResizeObserver(([{ contentRect }]) => {
+    // Match display pixels for thin outlines, with at least one raster pixel per terrain cell.
+    const width = Math.max(
+      scene.width,
+      Math.min(Math.round(contentRect.width), maxSceneTilesPerAxis),
+    );
+    const height = Math.max(
+      scene.height,
+      Math.min(Math.round(contentRect.height), maxSceneTilesPerAxis),
+    );
+    if (canvas.width === width && canvas.height === height) return;
+    canvas.width = width;
+    canvas.height = height;
+    draw(ctx);
+  });
+  observer.observe(canvas);
+  return () => observer.disconnect();
 }
 
 export function drawBlockout(art: HTMLElement, scene: Scene, showOverrides = false) {
@@ -48,7 +51,8 @@ export function drawBlockout(art: HTMLElement, scene: Scene, showOverrides = fal
     return;
   const layer = el("span", "blockout-layer");
   layer.setAttribute("aria-hidden", "true");
-  if (scene.blockout.terrain.length) layer.append(terrainThumbnail(scene));
+  const terrain = scene.blockout.terrain.length ? el("canvas", "blockout-terrain") : undefined;
+  if (terrain) layer.append(terrain);
   for (const region of overrides) {
     const tile = el("span", "blockout-override");
     tile.dataset.override = region.kind;
@@ -65,4 +69,5 @@ export function drawBlockout(art: HTMLElement, scene: Scene, showOverrides = fal
     layer.append(node);
   }
   art.prepend(layer);
+  if (terrain) return observeTerrainPreview(terrain, scene);
 }

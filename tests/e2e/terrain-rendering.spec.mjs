@@ -99,3 +99,56 @@ for (const width of [1440, 1024, 390]) {
     expect(await snapshot(page)).toEqual(before);
   });
 }
+
+test("keeps thin outlines and single-tile terrain across preview sizes @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace, ({ scenes: [small, large] }) => {
+    for (const scene of [small, large]) {
+      delete scene.art;
+      scene.actors = [];
+      scene.height = 1;
+      scene.width = scene === small ? 1 : 1024;
+      scene.blockout = {
+        profile: "platformer",
+        terrain: [{ kind: "one-way", x: scene === small ? 0 : 1, y: 0, width: 1, height: 1 }],
+        elements: [],
+      };
+    }
+  });
+  const map = page.getByLabel("World map canvas");
+  const preview = (name) =>
+    map.getByRole("button", { name, exact: true }).locator(".blockout-terrain");
+  const small = preview("Willow Bank");
+  const dimensions = () =>
+    small.evaluate((canvas) => ({ width: canvas.width, display: canvas.clientWidth }));
+  await expect(small).toBeInViewport();
+  const initial = await dimensions();
+  expect(initial.display).toBeGreaterThan(8);
+  expect(initial.width).toBe(initial.display);
+  await page.getByRole("radio", { name: "World overview", exact: true }).check();
+  await page.locator("summary").filter({ hasText: "World view" }).press("Enter");
+  await page.getByLabel("Compact thumbnails").check();
+  await expect.poll(async () => (await dimensions()).width).toBeLessThan(initial.width);
+  const compact = await dimensions();
+  expect(compact.width).toBe(compact.display);
+  const band = await small.evaluate((canvas) => {
+    const ctx = canvas.getContext("2d");
+    const center = Math.floor(canvas.width / 2);
+    return [0, 2, 3, Math.floor(canvas.height / 2)].map(
+      (y) => ctx.getImageData(center, y, 1, 1).data[3],
+    );
+  });
+  expect(band[0]).toBeGreaterThan(band[2]);
+  expect(band[0]).toBe(band[1]);
+  expect(band[2]).toBe(band[3]);
+
+  const isolatedTile = await preview("Loom Yard").evaluate((canvas) => {
+    const ctx = canvas.getContext("2d");
+    return [0, 1, 2].map((x) => ctx.getImageData(x, 0, 1, 1).data[3]);
+  });
+  expect(isolatedTile[0]).toBe(0);
+  expect(isolatedTile[1]).toBeGreaterThan(0);
+  expect(isolatedTile[2]).toBe(0);
+});
