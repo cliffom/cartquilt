@@ -1,4 +1,13 @@
-import { ClipboardPaste, Copy, Eraser, MapPinPlus, Move, Pipette, Scissors } from "lucide-react";
+import {
+  ClipboardPaste,
+  Copy,
+  Eraser,
+  Info,
+  MapPinPlus,
+  Move,
+  Pipette,
+  Scissors,
+} from "lucide-react";
 import type { CollisionOverrideBrush } from "../blockout-paint.js";
 import type { Point } from "../model.js";
 import { overrideBrushes, overrideLabels } from "./collision-override-picker.js";
@@ -16,6 +25,7 @@ type TileMenuEdit = (typeof edits)[number]["id"];
 export function SceneTileMenu({
   point,
   blockout,
+  showCellInfo,
   disabledReason,
   edit,
   sample,
@@ -24,6 +34,7 @@ export function SceneTileMenu({
 }: {
   point: Point;
   blockout: boolean;
+  showCellInfo: () => void;
   disabledReason: (command: TileMenuEdit) => string | undefined;
   edit: (command: TileMenuEdit) => void;
   sample?: () => void;
@@ -37,6 +48,11 @@ export function SceneTileMenu({
   return (
     <>
       <ContextMenuGroup label={`Tile (${point.x}, ${point.y})`}>
+        {blockout && (
+          <ContextMenuItem choose={showCellInfo}>
+            <Info size={14} aria-hidden="true" /> Show cell info
+          </ContextMenuItem>
+        )}
         {edits.map(({ id, label, Icon }) => (
           <ContextMenuItem key={id} disabledReason={disabledReason(id)} choose={() => edit(id)}>
             <Icon size={14} aria-hidden="true" /> {label}

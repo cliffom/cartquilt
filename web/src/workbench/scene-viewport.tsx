@@ -9,7 +9,7 @@ import {
   type ContextMenuTarget,
 } from "./ui/context-menu.js";
 import { createPortal } from "react-dom";
-import { CellContents } from "./cell-info.js";
+import { CellContents, cellMarkers } from "./cell-info.js";
 import {
   useEffect,
   useEffectEvent,
@@ -122,7 +122,12 @@ export function SceneViewport({
   onStrokeStateChange: (state: StrokeState) => void;
   placeSprite?: (point: Point) => void;
   sampleTile?: (point: Point) => void;
-  tileMenu: (point: Point, choose: (action: () => void) => void, trigger: HTMLElement) => ReactNode;
+  tileMenu: (
+    point: Point,
+    choose: (action: () => void) => void,
+    trigger: HTMLElement,
+    showCellInfo: () => void,
+  ) => ReactNode;
   toggleGrid: () => void;
   grid: boolean;
   hand: boolean;
@@ -159,6 +164,15 @@ export function SceneViewport({
   const plane = useRef<HTMLDivElement>(null);
   const [viewbar, setViewbar] = useState<HTMLDivElement | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const cellInfo = useRef<HTMLDetailsElement>(null);
+  const [inspection, setInspection] = useState<{ cell: number; focus: boolean }>();
+  useLayoutEffect(() => {
+    const details = cellInfo.current;
+    if (!inspection || !details) return;
+    details.open = true;
+    details.scrollIntoView({ block: "nearest" });
+    if (inspection.focus) details.querySelector("summary")?.focus({ preventScroll: true });
+  }, [inspection]);
   const [canvasMenu, setCanvasMenu] = useState<ContextMenuTarget & { cell?: number }>();
   function openCanvasMenu(location: Point, cell?: number) {
     if (!canvas.current || gesture.current || pan.current || markerGrid) return;
@@ -190,6 +204,7 @@ export function SceneViewport({
   }, []);
   const gestureMode = [
     target,
+    hand,
     shape,
     !!lineBrush,
     brush && isEraser(brush),
@@ -203,6 +218,7 @@ export function SceneViewport({
   const [lastMode, setLastMode] = useState(gestureMode);
   const [selectionAnchor, setSelectionAnchor] = useState<{ layerId: string; cell: number }>();
   if (lastMode !== gestureMode) {
+    setInspection(undefined);
     setBrushAnchor(undefined);
     setSelectionAnchor(undefined);
     setLastMode(gestureMode);
@@ -454,6 +470,14 @@ export function SceneViewport({
     setSelectionAnchor(undefined);
     onSelectArea(area);
   }
+  function selectCell(cell: number, clearEmptyCursor = false) {
+    const painted = paintedCell(cell);
+    const hasMarkers = target === "blockout" && cellMarkers(scene, point(cell)).length > 0;
+    selectArea(painted);
+    setInspection(hasMarkers ? { cell, focus: false } : undefined);
+    if (hasMarkers) rememberCell(cell);
+    else if (clearEmptyCursor) rememberCell(undefined);
+  }
   function moveArea(area: TileSelection, destination: Point) {
     if (!tileMove?.commit(area, destination)) return false;
     selectArea({ ...area, ...destination });
@@ -500,6 +524,7 @@ export function SceneViewport({
     redraw((n) => n + 1);
   }
   useImperativeHandle(cancelInteraction, () => () => {
+    setInspection(undefined);
     setKeyboardTarget(false);
     setCorner(undefined);
     setSelectionAnchor(undefined);
@@ -587,8 +612,10 @@ export function SceneViewport({
   const menuPoint = menuCell === undefined ? undefined : point(menuCell);
   const infoCell =
     canvasMenu?.cell ??
+    inspection?.cell ??
     (tileMove?.mode === "marquee" ? rememberedCell : (cursorCell ?? rememberedCell));
   const inspected = infoCell === undefined ? undefined : point(infoCell);
+  const editPoint = inspection ? point(inspection.cell) : selectedPoint;
   const cursorPoint = cursorCell === undefined ? undefined : point(cursorCell);
   const overSelection =
     !active &&
@@ -883,6 +910,7 @@ export function SceneViewport({
               if (delta) {
                 if (tileMove && (e.altKey || e.ctrlKey || e.metaKey)) return;
                 e.preventDefault();
+                setInspection(undefined);
                 if (selectedArea && e.shiftKey && !disabled) {
                   if (
                     moveArea(selectedArea, {
@@ -900,7 +928,7 @@ export function SceneViewport({
               ) {
                 e.preventDefault();
                 showKeyboardCell(rememberedCell);
-                if (tileMove.mode === "single") selectArea(paintedCell(rememberedCell));
+                if (tileMove.mode === "single") selectCell(rememberedCell);
                 else if (anchor === undefined) {
                   setSelectionAnchor({ layerId: tileMove.layerId, cell: rememberedCell });
                   onSelectArea(undefined);
@@ -927,6 +955,7 @@ export function SceneViewport({
               if (hand || disabled || gesture.current || pan.current) return;
               const target = index(e);
               if (target === undefined) return;
+              setInspection(undefined);
               const cell = point(target);
               const inside = selectedArea && selectionContains(selectedArea, cell.x, cell.y);
               if (tileMove?.mode === "marquee" && !inside) return;
@@ -938,8 +967,7 @@ export function SceneViewport({
                   ? paintedCell(target)
                   : undefined;
               if (tileMove?.mode === "single" && !dragArea) {
-                rememberCell(undefined);
-                selectArea(undefined);
+                selectCell(target, true);
                 return;
               }
               rememberCell(target);
@@ -1000,8 +1028,7 @@ export function SceneViewport({
                 if (target !== undefined) selectArea(tileArea(point(active.start), point(target)));
                 finishStroke("canceled");
               } else if (active.kind === "move") {
-                if (tileMove?.mode === "single" && target === active.start)
-                  selectArea(paintedCell(target));
+                if (tileMove?.mode === "single" && target === active.start) selectCell(target);
                 const moved =
                   target !== undefined &&
                   target !== active.start &&
@@ -1132,8 +1159,11 @@ export function SceneViewport({
           close={() => setCanvasMenu(undefined)}
         >
           {menuPoint &&
+            menuCell !== undefined &&
             target !== "sprites" &&
-            tileMenu(menuPoint, chooseMenuAction, canvasMenu.trigger)}
+            tileMenu(menuPoint, chooseMenuAction, canvasMenu.trigger, () =>
+              setInspection({ cell: menuCell, focus: true }),
+            )}
           {menuPoint && target === "sprites" && (
             <ContextMenuItem
               disabled={disabled || !selectedSprite || !fitsScene(selectedSprite, menuPoint, scene)}
@@ -1175,8 +1205,8 @@ export function SceneViewport({
       </div>
       {cellInfoHost &&
         createPortal(
-          <Disclosure label="Cell info">
-            {selectedPoint && cellActions(selectedPoint)}
+          <Disclosure ref={cellInfo} label="Cell info">
+            {editPoint && cellActions(editPoint)}
             {readout}
             <CellContents
               scene={preview}

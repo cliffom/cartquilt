@@ -791,8 +791,16 @@ test("inspects overlapping cell contents independently of visibility and without
   await expect(actions).toHaveText(["Edit Courier", "Edit East gate", "Edit Bridge"]);
   const empty = await tilePoint(page, 0, 0);
   await page.mouse.move(empty.x, empty.y);
-  await expect(info.locator(".scene-coordinates")).toHaveText("Tile 0, 0");
-  await expect(info.locator("dd")).toHaveText(["Unpainted", "Open", "None", "-", "-", "-", "-"]);
+  await expect(info.locator(".scene-coordinates")).toHaveText("Tile 4, 3");
+  await expect(info.locator("dd")).toHaveText([
+    "Water",
+    "Open",
+    "Force open",
+    "Courier",
+    "Bridge",
+    "East gate",
+    "Floor · Ground (hidden)",
+  ]);
   await expect(actions).toHaveText(["Edit Courier", "Edit East gate", "Edit Bridge"]);
   await info.getByRole("button", { name: "Edit Bridge" }).click();
   const dialog = page.getByRole("dialog", { name: "Edit marker or guide" });

@@ -88,6 +88,8 @@ The browser and MCP apply the same ordered edit batch through the project revisi
 
 **Implemented for review · 2026-12-03.** For a new blockout element, derive its ID from the base revision, scene ID, index in the ordered edit batch, and normalized placement. This lets preview and apply agree across processes. Existing elements keep their IDs on update. Repeating an apply with its original revision uses the existing stale-write check. [Issue #60](https://github.com/cliffom/cartquilt/issues/60)
 
+**Accepted · Interaction design · 2026-12-06.** Reuse Cell info for canvas-driven marker and guide lookup so repeated symbols and overlapping objects share one set of edit controls. Explicit tile inspection stays fixed while the author moves from the canvas to the inspector. The inspected tile and terrain selection are independent, so opening Cell info from a menu leaves the terrain move target intact. The shared browser and MCP fixture verifies the names and the saved revision. [Issue #151](https://github.com/cliffom/cartquilt/issues/151)
+
 ### D14 · Scene artwork layers
 
 **Accepted · Architecture · M3/M6.** Save scene tile layers in bottom-to-top order with stable IDs, names, and visibility. Each layer stores non-overlapping rectangles referencing reusable 8×8 tiles. A brush replaces the selected layer inside its rectangle. The player spawn, terrain, and scene connections keep their own saved geometry.

@@ -536,7 +536,12 @@ export function SceneDesk({
       setError((err as Error).message);
     }
   }
-  function tileMenu(point: Point, choose: (action: () => void) => void, trigger: HTMLElement) {
+  function tileMenu(
+    point: Point,
+    choose: (action: () => void) => void,
+    trigger: HTMLElement,
+    showCellInfo: () => void,
+  ) {
     const area = tileArea(point);
     const cell = point.y * doc.scene.width + point.x;
     const painted = !!paintRegions?.some((region) => containsTile(region, point.x, point.y));
@@ -558,6 +563,7 @@ export function SceneDesk({
       <SceneTileMenu
         point={point}
         blockout={target === "blockout"}
+        showCellInfo={() => choose(showCellInfo)}
         disabledReason={tileDisabledReason}
         edit={(command) =>
           choose(() => {
@@ -1105,7 +1111,7 @@ export function SceneDesk({
         "Click or tap a tile, or use the arrow keys and Enter. Save placement adds the sprite to this scene."
       );
     if (moving && activeTool === "select")
-      return "Click a painted cell or press Enter to select it. An empty cell clears the selection. Drag the selection or use Shift + arrows to move it.";
+      return "Click a tile or press Enter to inspect markers and guides and select any terrain there. Drag selected terrain or use Shift + arrows to move it.";
     if (moving)
       return "Drag to select, then drag inside to move. Use Enter to mark corners and Shift + arrows to move.";
     if (sampling) {
@@ -1724,22 +1730,6 @@ export function SceneDesk({
                 }}
               />
             )}
-            <BlockoutElements
-              selection={selectedArea}
-              addButton={addMarkerButton}
-              picking={pickingMarker}
-              add={() => {
-                if (pickingMarker) cancelMarkerPick();
-                else if (!activeStroke.current) {
-                  markerTrigger.current = addMarkerButton.current;
-                  if (selectedArea) chooseMarkerArea(selectedArea);
-                  else setPickingMarker(true);
-                }
-              }}
-              scene={displayedScene}
-              disabled={saving}
-              edit={openMarker}
-            />
           </>
         )}
         {target === "tileLayers" && (
@@ -1847,6 +1837,24 @@ export function SceneDesk({
           className="scene-inspector-section scene-cell-info"
           aria-label="Cell info"
         />
+        {target === "blockout" && (
+          <BlockoutElements
+            selection={selectedArea}
+            addButton={addMarkerButton}
+            picking={pickingMarker}
+            add={() => {
+              if (pickingMarker) cancelMarkerPick();
+              else if (!activeStroke.current) {
+                markerTrigger.current = addMarkerButton.current;
+                if (selectedArea) chooseMarkerArea(selectedArea);
+                else setPickingMarker(true);
+              }
+            }}
+            scene={displayedScene}
+            disabled={saving}
+            edit={openMarker}
+          />
+        )}
         {detachedDrafts}
       </aside>
       {resizeOpen && (

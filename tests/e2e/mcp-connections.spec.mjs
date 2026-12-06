@@ -3,8 +3,8 @@ import { cp, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { fileURLToPath } from "node:url";
-import { expect, test } from "./fixtures.mjs";
-import { stroke } from "./helpers/canvas.mjs";
+import { expect, openWorld, test } from "./fixtures.mjs";
+import { stroke, tilePoint } from "./helpers/canvas.mjs";
 import { mockStandardGamepad } from "./helpers/playtest.mjs";
 import { snapshot } from "./helpers/project.mjs";
 
@@ -15,6 +15,134 @@ const mcpTest = test.extend({
     await withMCP(binary, workspace.folder, ["-mcp"], use);
   },
 });
+
+mcpTest(
+  "identifies the same markers and guides from the Blockout canvas and MCP",
+  { tag: "@platform-parity" },
+  async ({ page, workspace, callTool, browserName }, testInfo) => {
+    let sceneId;
+    await openWorld(page, workspace, ({ scenes: [scene] }) => {
+      sceneId = scene.id;
+      scene.actors = [];
+      scene.blockout = {
+        profile: "top-down",
+        terrain: [{ kind: "blocked", x: 5, y: 1, width: 1, height: 1 }],
+        elements: [
+          ...Array.from({ length: 36 }, (_, i) => ({
+            id: `note-${i}`,
+            kind: "note",
+            label: `Plan note ${i + 1}`,
+            x: i % 12,
+            y: 5 + Math.floor(i / 12),
+            width: 1,
+            height: 1,
+          })),
+          { id: "bookcase", kind: "note", label: "West bookcase", x: 5, y: 1, width: 1, height: 1 },
+          { id: "hearth", kind: "note", label: "Hearth", x: 10, y: 1, width: 1, height: 1 },
+          { id: "alcove", kind: "section", label: "Alcove", x: 4, y: 1, width: 3, height: 2 },
+        ],
+      };
+    });
+    const path = join(workspace.folder, "threadvale");
+    const inspect = () => callTool("inspect_scene", { path, sceneId });
+    const before = await inspect();
+    const markersAt = (x, y) =>
+      before.scene.blockout.elements.filter(
+        (item) => x >= item.x && x < item.x + item.width && y >= item.y && y < item.y + item.height,
+      );
+    expect(markersAt(5, 1).map(({ id, kind }) => [id, kind])).toEqual([
+      ["bookcase", "note"],
+      ["alcove", "section"],
+    ]);
+    expect(markersAt(10, 1).map(({ id, kind }) => [id, kind])).toEqual([["hearth", "note"]]);
+
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    await button("Open scene").click();
+    const info = page.getByRole("region", { name: "Cell info" });
+    const summary = info.locator("summary");
+    const actions = info.getByRole("button", { name: /^Edit / });
+    const canvas = page.getByLabel("Blockout canvas", { exact: true });
+    const selectAt = async (x, y, options) => {
+      const point = await tilePoint(page, x, y);
+      await page.mouse.click(point.x, point.y, options);
+    };
+    const expectTile = async (x, y) => {
+      await expect(info.locator(".scene-coordinates")).toHaveText(`Tile ${x}, ${y}`);
+      await expect(actions).toHaveText(markersAt(x, y).map(({ label }) => `Edit ${label}`));
+      for (const action of await actions.all()) await expect(action).toBeInViewport();
+    };
+    const edit = async (label) => {
+      const action = info.getByRole("button", { name: `Edit ${label}`, exact: true });
+      await action.click();
+      const dialog = page.getByRole("dialog", { name: "Edit marker or guide" });
+      await expect(dialog.getByLabel("Label", { exact: true })).toHaveValue(label);
+      await dialog.press("Escape");
+      await expect(action).toBeFocused();
+    };
+    const menu = page.getByRole("menu", { name: "Scene canvas actions" });
+    const show = menu.getByRole("menuitem", { name: "Show cell info" });
+    await button("Select").click();
+    const notes = page.locator('.blockout-overlays [data-element="note"] .blockout-symbol');
+    await expect(notes).toHaveText(Array(38).fill("N"));
+    for (const width of [1440, 1024]) {
+      await page.setViewportSize({ width, height: 720 });
+      if (await summary.evaluate((node) => node.parentElement.open)) await summary.press("Enter");
+      const list = page.getByRole("region", { name: "Markers and guides" });
+      await expect(list.getByRole("button", { name: "West bookcase (5, 1)" })).not.toBeInViewport();
+      await selectAt(5, 1);
+      await expectTile(5, 1);
+      await expect(page.locator(".scene-selected-tile")).toBeVisible();
+      await page.screenshot({ path: testInfo.outputPath(`cell-inspection-${width}.png`) });
+      await edit("West bookcase");
+      await edit("Alcove");
+      await selectAt(10, 1);
+      await expectTile(10, 1);
+      await expect(info.getByRole("status", { name: "Selection" })).toHaveText("Selection -");
+
+      await summary.press("Enter");
+      await selectAt(5, 1, { button: "right" });
+      await show.click();
+      await expect(summary).toBeFocused();
+      await expectTile(5, 1);
+      await actions.first().hover();
+      await expectTile(5, 1);
+      await expect(info.getByRole("status", { name: "Selection" })).toHaveText("Selection -");
+
+      await summary.press("Enter");
+      for (let i = 0; i < 4; i++) await canvas.press("ArrowLeft");
+      await canvas.press("Shift+F10");
+      await expect(menu.getByRole("group", { name: "Tile (6, 1)" })).toBeVisible();
+      await expect(show).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(summary).toBeFocused();
+      await expectTile(6, 1);
+      await page.keyboard.press(
+        browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab",
+      );
+      await expect(actions.first()).toBeFocused();
+      await summary.press("Enter");
+      await canvas.press("Enter");
+      await expect(canvas).toBeFocused();
+      await expectTile(6, 1);
+    }
+    await expect(button("Save blockout")).toBeDisabled();
+    expect(await inspect()).toEqual(before);
+    expect((await snapshot(page)).revision).toBe(before.revision);
+
+    // Terrain at a marker still selects and moves independently of the marker.
+    await selectAt(5, 1);
+    await expect(info.getByRole("status", { name: "Selection" })).toHaveText(/5, 1/);
+    await canvas.press("Shift+ArrowDown");
+    await expect(info.getByRole("status", { name: "Selection" })).toHaveText(/5, 2/);
+    await button("Save blockout").click();
+    await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+    const after = await inspect();
+    expect(after.scene.blockout.elements).toEqual(before.scene.blockout.elements);
+    expect(after.scene.blockout.terrain).toEqual([
+      { kind: "blocked", x: 5, y: 2, width: 1, height: 1 },
+    ]);
+  },
+);
 
 mcpTest(
   "previews a door, preserves concurrent browser edits, and walks to the reviewed entrance",

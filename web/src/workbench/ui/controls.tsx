@@ -81,7 +81,7 @@ export function Disclosure({
   children,
   className = "",
   ...props
-}: ComponentPropsWithoutRef<"details"> & { label: string; children: ReactNode }) {
+}: ComponentPropsWithRef<"details"> & { label: string; children: ReactNode }) {
   return (
     <DisclosureSurface
       className={`ui-disclosure ${className}`}

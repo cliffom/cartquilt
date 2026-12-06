@@ -15,6 +15,10 @@ import { pixelsPerTile } from "../project-constants.js";
 
 type ArtworkPreview = { layerId: string; tile: string | undefined };
 
+export function cellMarkers(scene: Scene, { x, y }: Point) {
+  return scene.blockout.elements.filter((item) => containsTile(item, x, y));
+}
+
 function cellEntries(scene: Scene, cell: Point, previewArtwork?: ArtworkPreview) {
   const { x, y } = cell;
   const covers = (area: TileArea) => containsTile(area, x, y);
@@ -24,14 +28,11 @@ function cellEntries(scene: Scene, cell: Point, previewArtwork?: ArtworkPreview)
     width: pixelsPerTile,
     height: pixelsPerTile,
   };
-  const { blockout } = scene;
   return {
     actors: scene.actors
       .filter((actor) => areasOverlap(pixelArea, actor))
       .map((actor) => actor.name),
-    markers: blockout.elements
-      .filter(covers)
-      .map((item) => item.label || elementKinds[item.kind].label),
+    markers: cellMarkers(scene, cell).map((item) => item.label || elementKinds[item.kind].label),
     entrances: scene.entrances
       .filter((item) => item.x === x && item.y === y)
       .map((item) => item.name),
@@ -115,8 +116,7 @@ function cellEditTargets(scene: Scene, point: Point) {
       .filter((e) => e.x === x && e.y === y)
       .map((e) => ({ kind: "entrance" as const, id: e.id, name: e.name })),
   ];
-  const markers = scene.blockout.elements.filter(covers);
-  return { items, markers };
+  return { items, markers: cellMarkers(scene, point) };
 }
 
 export function CellActions({
