@@ -1,6 +1,11 @@
 import { expect, openWorld, test } from "./fixtures.mjs";
+import { scenePixel } from "./helpers/canvas.mjs";
 import { snapshot } from "./helpers/project.mjs";
-import { toggleCollisionOverlay, toggleSceneViewOption } from "./helpers/scene-controls.mjs";
+import {
+  sceneCommands,
+  toggleCollisionOverlay,
+  toggleSceneViewOption,
+} from "./helpers/scene-controls.mjs";
 
 function pixel(canvas, x, y, dx = 0, dy = 0) {
   return canvas.evaluate(
@@ -151,4 +156,40 @@ test("keeps thin outlines and single-tile terrain across preview sizes @platform
   expect(isolatedTile[0]).toBe(0);
   expect(isolatedTile[1]).toBeGreaterThan(0);
   expect(isolatedTile[2]).toBe(0);
+});
+
+test("keeps terrain borders one display pixel wide in a large playtest @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openWorld(page, workspace, ({ scenes: [scene] }) => {
+    delete scene.art;
+    scene.actors = [];
+    scene.width = 1024;
+    scene.blockout = {
+      profile: "top-down",
+      terrain: [
+        { kind: "walkable", x: 0, y: 0, width: 5, height: 14 },
+        { kind: "water", x: 5, y: 0, width: 1019, height: 14 },
+      ],
+      elements: [{ kind: "player-spawn", id: "spawn", x: 2, y: 3, width: 1, height: 1 }],
+    };
+  });
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  await sceneCommands(page).getByRole("button", { name: "Play scene", exact: true }).press("Enter");
+  const playfield = page.getByRole("region", { name: "Playtest view" });
+  await expect(playfield).toBeFocused();
+  await expect(playfield.locator(".blockout-terrain-edges")).toBeVisible();
+  const { x, y, width, height } = await playfield.locator(".world-image").boundingBox();
+  const boundary = Math.round(x + (width * 5) / 1024);
+  const row = Math.round(y + (height * 6.5) / 14);
+  const sample = (offset) => scenePixel(page, { x: boundary + offset, y: row });
+  const walkable = await sample(-6);
+  const water = await sample(6);
+  expect(walkable).not.toEqual(water);
+  expect(await sample(-3)).toEqual(walkable);
+  expect(await sample(3)).toEqual(water);
+  expect(await sample(-1)).not.toEqual(walkable);
+  expect(await sample(0)).not.toEqual(water);
 });

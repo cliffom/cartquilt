@@ -4,6 +4,47 @@ import type { Scene } from "./model.js";
 import { maxSceneTilesPerAxis } from "./project-constants.js";
 import { prepareTerrainPreview, terrainColors } from "./terrain-rendering.js";
 
+function displayTerrainEdges(
+  scene: Scene,
+  geometry: ReturnType<typeof prepareTerrainPreview>["geometry"],
+) {
+  const layer = el("span", "blockout-terrain-edges");
+  for (const { kind, horizontal, vertical } of geometry) {
+    const group = el("span", "blockout-terrain-edge-group");
+    group.style.color = terrainColors[kind];
+    for (const { coordinate, start, end, inward } of horizontal) {
+      const edge = el("span", "blockout-terrain-edge");
+      Object.assign(edge.style, {
+        left: `${(start / scene.width) * 100}%`,
+        top: `${(coordinate / scene.height) * 100}%`,
+        width: `${((end - start) / scene.width) * 100}%`,
+        height: kind === "one-way" && inward === 1 ? "3px" : "1px",
+        transform: inward === -1 ? "translateY(-100%)" : "",
+      });
+      group.append(edge);
+    }
+    for (const { coordinate, start, end, inward } of vertical) {
+      const edge = el("span", "blockout-terrain-edge");
+      Object.assign(edge.style, {
+        left: `${(coordinate / scene.width) * 100}%`,
+        top: `${(start / scene.height) * 100}%`,
+        width: "1px",
+        height: `${((end - start) / scene.height) * 100}%`,
+        transform: inward === -1 ? "translateX(-100%)" : "",
+      });
+      group.append(edge);
+    }
+    layer.append(group);
+  }
+  return layer;
+}
+
+function previewPixels(displayPixels: number, cells: number) {
+  if (displayPixels <= maxSceneTilesPerAxis) return Math.max(displayPixels, cells);
+  // Keep every tile on an exact raster boundary when the bitmap is enlarged.
+  return Math.floor(maxSceneTilesPerAxis / cells) * cells;
+}
+
 function observeTerrainPreview(canvas: HTMLCanvasElement, scene: Scene) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
@@ -23,22 +64,27 @@ function observeTerrainPreview(canvas: HTMLCanvasElement, scene: Scene) {
     const pattern = ctx.createPattern(swatch, "repeat");
     if (pattern) hatching[kind] = pattern;
   }
-  const draw = prepareTerrainPreview(scene, hatching);
-  canvas.width = 0;
+  const { draw, geometry } = prepareTerrainPreview(scene, hatching);
+  let edges: HTMLElement | undefined;
+  let outlinedInCanvas: boolean | undefined;
   const observer = new ResizeObserver(([{ contentRect }]) => {
-    // Match display pixels for thin outlines, with at least one raster pixel per terrain cell.
-    const width = Math.max(
-      scene.width,
-      Math.min(Math.round(contentRect.width), maxSceneTilesPerAxis),
-    );
-    const height = Math.max(
-      scene.height,
-      Math.min(Math.round(contentRect.height), maxSceneTilesPerAxis),
-    );
-    if (canvas.width === width && canvas.height === height) return;
+    const displayWidth = Math.round(contentRect.width);
+    const displayHeight = Math.round(contentRect.height);
+    const width = previewPixels(displayWidth, scene.width);
+    const height = previewPixels(displayHeight, scene.height);
+    const outlineInCanvas = width >= displayWidth && height >= displayHeight;
+    if (canvas.width === width && canvas.height === height && outlinedInCanvas === outlineInCanvas)
+      return;
     canvas.width = width;
     canvas.height = height;
-    draw(ctx);
+    draw(ctx, outlineInCanvas);
+    outlinedInCanvas = outlineInCanvas;
+    if (outlineInCanvas) edges?.remove();
+    else {
+      // A large playtest room stretches the fill bitmap. Keep each outline in CSS pixels.
+      edges ??= displayTerrainEdges(scene, geometry);
+      canvas.after(edges);
+    }
   });
   observer.observe(canvas);
   return () => observer.disconnect();

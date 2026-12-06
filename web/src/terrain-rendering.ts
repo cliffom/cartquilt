@@ -167,7 +167,7 @@ export function prepareTerrainPreview(
     horizontal: exposedEdges(regions, "y"),
   }));
 
-  return (ctx: CanvasRenderingContext2D) => {
+  function draw(ctx: CanvasRenderingContext2D, drawOutlines: boolean) {
     const scaleX = ctx.canvas.width / scene.width;
     const scaleY = ctx.canvas.height / scene.height;
     const xAt = (x: number) => Math.round(x * scaleX);
@@ -183,6 +183,7 @@ export function prepareTerrainPreview(
         ctx.fillStyle = pattern;
         ctx.fill(fill);
       }
+      if (!drawOutlines) continue;
       const outline = new Path2D();
       for (const { coordinate, start, end, inward } of vertical)
         outline.rect(
@@ -200,5 +201,6 @@ export function prepareTerrainPreview(
       ctx.fillStyle = terrainColors[kind] + "b3";
       ctx.fill(outline);
     }
-  };
+  }
+  return { geometry, draw };
 }

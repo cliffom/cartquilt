@@ -5,6 +5,18 @@
   height: 100%;
   image-rendering: pixelated;
 }
+.blockout-terrain-edges,
+.blockout-terrain-edge-group {
+  position: absolute;
+  inset: 0;
+}
+.blockout-terrain-edge-group {
+  opacity: 0.7;
+}
+.blockout-terrain-edge {
+  position: absolute;
+  background: currentColor;
+}
 .blockout-marker,
 .blockout-guide {
   position: absolute;

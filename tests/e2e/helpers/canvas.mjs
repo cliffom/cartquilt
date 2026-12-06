@@ -50,7 +50,7 @@ export async function tileEdgePixel(page, x, y) {
   });
 }
 
-async function scenePixel(page, point) {
+export async function scenePixel(page, point) {
   const image = await page.screenshot({
     clip: { x: Math.floor(point.x), y: Math.floor(point.y), width: 1, height: 1 },
   });
