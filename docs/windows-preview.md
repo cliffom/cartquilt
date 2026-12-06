@@ -27,4 +27,4 @@ npm ci
 ./scripts/build-windows.ps1 v0.3.0-preview.1
 ```
 
-Both platform jobs use the same release tag. The publisher downloads the macOS and Windows archives, compares the bytes downloaded from the draft release with the verified build artifacts, and publishes after both comparisons pass.
+Headless Codex users can install the [Windows plugin](codex-plugin.md#install-from-github) on its own. For live editing, open the matching desktop app. Both platform jobs use the same release tag. The publisher downloads the macOS and Windows archives, compares the bytes downloaded from the draft release with the verified build artifacts, and publishes after both comparisons pass.

@@ -30,6 +30,14 @@ jobs:
         env:
           RELEASE_TAG: ${{ inputs.tag }}
         run: ./scripts/build-windows.ps1 $env:RELEASE_TAG -TestHostPath "$env:RUNNER_TEMP/cartquilt-webview-test.exe"
+      - name: Exercise a clean Codex plugin install
+        if: github.event_name == 'pull_request'
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          npm install --global @openai/codex@0.174.0
+          python scripts/package-plugin.py $env:RELEASE_TAG windows-x64 .local "$env:RUNNER_TEMP/marketplace"
+          python tests/plugin-install.py $env:RELEASE_TAG .local "$env:RUNNER_TEMP/marketplace"
       - run: node tests/desktop-live.mjs
       - run: git diff --exit-code -- web/src/desktop-bindings
       - run: go test ./...

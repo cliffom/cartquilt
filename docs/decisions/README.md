@@ -442,3 +442,7 @@ Keep GBC diagnostics mounted with its footer trigger. Opening is a user action, 
 ### MCP executable in desktop releases
 
 **Accepted · Distribution · 2026-12-06.** The v0.5.0 desktop archives include the same-version Cartquilt CLI. macOS signs the executable in the app’s Helpers directory before signing and notarizing the app. Windows exposes the CLI in the archive’s bin directory. Codex installs the plugin from the release tag on GitHub and launches the bundled executable from its local PATH. The release jobs exercise MCP from the extracted archives. [Install from GitHub](../codex-plugin.md#install-from-github)
+
+### Platform-specific plugin marketplaces
+
+**Accepted · Distribution · 2026-12-06.** Starting with v0.5.1, the release job publishes two immutable Git tags, `plugin-<release-tag>-macos-arm64` and `plugin-<release-tag>-windows-x64`. Each contains a marketplace, the versioned plugin and the CLI extracted byte-for-byte from the matching desktop archive. Selecting the platform at install time gives Codex a direct, plugin-relative executable path for both servers and preserves the macOS Developer ID signature. The source tag identifies the build inputs. The desktop app remains an optional download for live editing. [Installation](../codex-plugin.md#install-from-github) · [Release workflow](../../.github/workflows/publish.yml)
