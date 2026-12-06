@@ -1,6 +1,45 @@
 # Cartquilt in Codex
 
-Cartquilt can create local projects and scenes, inspect saved rooms, and preview and save blockouts and one-way connections. [Current roadmap](ROADMAP.md) · [Historical POC milestones](archive/ROADMAP-poc.md)
+Cartquilt provides two local stdio servers with the same project format and revision-checked editor transactions.
+
+| Server | Invocation | Session |
+| --- | --- | --- |
+| `cartquilt` | `cartquilt -mcp` | Headless. Create, inspect, edit, run checks, playtest and export with the desktop closed. |
+| `cartquilt-live` | `cartquilt -mcp -live` | Start the desktop app first. Create or open a project in chat to display it in the running app. Continue editing in either surface. |
+
+For example, ask **“Use Cartquilt live to create River Market in /absolute/path/to/river-market, add a room called Ferry Landing, and preview a river along its south edge.”** The room appears in World. The proposal panel shows candidate terrain before save. Ask for a revision, use **Dismiss**, or choose **Accept proposal**. A connection preview names both rooms and shows the exit rectangle and arrival tile.
+
+Each live preview returns a `proposalId`. Use `review_proposal` with `path`, that ID and `decision` set to `accept` or `dismiss`. Chat acceptance requires the matching window to have displayed that proposal. Repeating the latest decision returns its receipt. A replacement preview gets a new ID. After a conflicting save, inspect the current revision and preview again. Unsaved scene work and active dialogs defer project switches. Normal saves and accepted proposals refresh the open project in place.
+
+Live mode connects to the first desktop host through a Unix-domain socket in the user's Cartquilt cache directory on macOS or Windows. To select an isolated session, give both processes the same absolute `CARTQUILT_LIVE_SOCKET` inside a private directory. If the app is closed, start it and reconnect the live server. Headless operation is available independently.
+
+## Workflow inventory
+
+| Editor workflow | MCP operation | Evidence |
+| --- | --- | --- |
+| New, Open, project snapshot and scene references | `create_project`, `open_project`, `inspect_scene` | [MCP project and revision tests](../internal/mcpserver/server_test.go), [packaged project creation](../tests/desktop-live.mjs) |
+| World settings, start room and entrance, region and floor assignments, movement, footprints, camera, scene overrides | `save_world_settings`, `inspect_scene` | [Settings contract](../internal/project/world_settings_test.go), [editor settings](../tests/e2e/world-settings.spec.mjs), [MCP settings](../internal/mcpserver/server_test.go) |
+| Create, duplicate, delete, rename, color, position and resize rooms | `create_scene`, `edit_scene` | [Shared editor/MCP fixture](../tests/e2e/mcp-connections.spec.mjs), [room actions](../internal/project/scene_test.go), [anchored resize and retry](../internal/project/resize_test.go) |
+| Create, edit and remove entrances and exits, pair rooms, create return routes | `edit_scene`, `preview_connection`, `apply_connection` or live review | [Connected-room playthrough](../tests/e2e/mcp-connections.spec.mjs), [endpoint validation](../internal/project/connections_test.go) |
+| Blockout brush, rectangle, erase, collision overrides, markers, labels and movement profile | `preview_blockout`, `apply_blockout`, `restore_scene_layer` | [Revision and identity](../internal/mcpserver/server_test.go), [editor blockout](../tests/e2e/blockout-editing.spec.mjs) |
+| Inspect and import loose artwork, PNG tile sheets, sprites and GBC atlases | `list_artwork`, `import_artwork` | [Import, export and recovery](../tests/e2e/artwork-import-export.spec.mjs), [asset validation](../internal/project/artwork_import_test.go) |
+| Add, rename, reorder, show, lock or remove layers, paint, erase, copy, paste and move tiles | `edit_scene` artwork operations, `restore_scene_layer` for complete layer stacks | [Artwork transactions](../internal/project/artwork_test.go), [editor layers](../tests/e2e/artwork-layers.spec.mjs) |
+| Place, move, remove or restore actors, edit geometry and footprints, recover an uncertain save | `edit_scene` artwork operations and `restore_scene_layer` | [Actor receipts and footprints](../internal/project/artwork_test.go), [editor actor history](../tests/e2e/sprite-history.spec.mjs) |
+| Start from World, a scene or an entrance, traverse, record inputs and replay | `playtest` on the chosen revision | [Shared simulation and recordings](../web/src/playtest.ts), [replay tests](../tests/playtest.test.mjs), [stdio parity](../tests/e2e/mcp-connections.spec.mjs) |
+| World checks, GBC viewport sprite counts, peak scanline and contributing actors | `diagnostics` | [World checks](../web/src/world-checks.ts), [sprite estimates](../tests/gbc-diagnostics.test.mjs), [stdio parity](../tests/e2e/mcp-connections.spec.mjs) |
+| Export a saved scene to Tiled or GBDK | `export_scene` | [Archive comparison](../tests/e2e/mcp-connections.spec.mjs) |
+| Review, revise, dismiss, accept, reconcile with a local draft and reopen | Live preview tools and `review_proposal` | [Packaged WKWebView and WebView2 scenario](../tests/desktop-live.mjs) |
+
+Selection, free pan, zoom, keyboard focus, inspector disclosure, reference overlays, native file panels and recent-project menus control the view. MCP selects a path, scene, actor or camera explicitly. Local brush strokes, clipboard and undo history belong to the editor session. MCP can submit the resulting layer contents or inverse actor transaction against an inspected revision.
+
+## Authoring and runtime tool inputs
+
+- `edit_scene` takes `path`, `sceneId`, `baseRevision` and the editor action fields. To move a room, pass `"action":"position","world":{"x":80,"y":56}`. To paint a tile, pass `"action":"artwork","artwork":{"op":"paint","layerId":"floor","tile":"rug","area":{"x":2,"y":3,"width":1,"height":1}}`. Use stable IDs from inspection.
+- `restore_scene_layer` takes the same revision and scene selection plus a complete `blockout`, `layers` array, or removed `actor` record and history parameters. Read the current stack before replacing it. Preserve write IDs across retries.
+- `import_artwork` takes `path`, `baseRevision`, `kind` (`tiles`, `sprite` or `gbc-atlas`), `pngName`, base64 `png` and an `importId` of `import-` plus 32 lowercase hex digits. For an atlas include its base64 JSON in `manifest`. Inspect `list_artwork` for placement IDs.
+- `playtest` takes `path`, `baseRevision` and optional `sceneId` and `entranceId`. Omit the scene for the World start. For a recorded walk, pass `"inputs":[{"direction":"right","ticks":30}],"replay":true`. Platformer spans accept `jump`. The result includes the recording, traversal events, final room, player and camera.
+- `diagnostics` takes the same saved revision and optional scene and pixel `camera`, such as `{"x":0,"y":0}`. It returns World findings with object references and GBC sprite counts with contributing actors.
+- `export_scene` takes `path`, `sceneId`, `baseRevision` and `format` (`tiled` or `gbdk`). Decode the returned base64 `zip` as a ZIP file. Target constraints and archive contents come from the editor exporters.
 
 ## Feature parity requirements
 
@@ -21,7 +60,7 @@ In a local Codex chat, ask **“Use @cartquilt to create a project named Threadv
 
 In a new chat, ask **“Use @cartquilt to open /absolute/path/to/threadvale-draft.”** The read-only `open_project` tool accepts the same project folder or saved JSON path as the editor's **Open** dialog and reports its current saved revision.
 
-## Author a blockout
+## Author a headless blockout
 
 Try **“Use @cartquilt-blockout to lay out Willow Bank as a top-down scene. Put a wall along the north edge, a walkable path through the center, and a player spawn near the west gate. Show me the proposed layout before saving.”** Use the updated local `cartquilt` binary with the bundled skill.
 
@@ -31,7 +70,7 @@ Try **“Use @cartquilt-blockout to lay out Willow Bank as a top-down scene. Put
 
 Use `open_project` to read the revision and catalogs. `inspect_scene` returns the effective movement, camera, footprint and selection sources under `gameplay`. To change shared settings, send `save_world_settings` the project path, `baseRevision` and the complete edited `settings` object. To change only a room, send `sceneId` and its complete `options` instead. Supplying both saves the catalogs and assignment together. An empty movement or camera selection follows the World default.
 
-## Connect two rooms
+## Connect two rooms headlessly
 
 Ask **“Connect Willow Bank to Dye Garden. Show me where I leave the first room and where I arrive before you save.”** Use `open_project` to find the two scene IDs. Call `inspect_scene` with `path` and `sceneId` to read a room’s saved revision, its geometry and connection points, and the incoming exits that reference it.
 
@@ -64,7 +103,7 @@ Review the returned coordinates and endpoint IDs with the creator. Revising or d
 
 ## Package and installation target
 
-The catalog at `.agents/plugins/marketplace.json` points to `./plugins/cartquilt`. The plugin ships its manifest and icon, and its `mcp.json` launches the installed `cartquilt -mcp` executable over stdio. Bundle skills as the matching workflows ship. [Codex plugin packaging and marketplace reference](https://developers.openai.com/plugins/build/plugins)
+The catalog at `.agents/plugins/marketplace.json` points to `./plugins/cartquilt`. The plugin ships its manifest and icon, and its `mcp.json` launches the installed executable in headless and live stdio modes. Bundle skills as the matching workflows ship. [Codex plugin packaging and marketplace reference](https://developers.openai.com/plugins/build/plugins)
 
 Verify these installation paths for the GitHub-backed release:
 

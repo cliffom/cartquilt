@@ -61,6 +61,7 @@ import {
   type SceneAction,
   type SceneMenuTarget,
 } from "./world-scene-menu.js";
+import { LiveProject } from "./live-project.js";
 import { WorldMap } from "./world-map.js";
 import { SceneDesk } from "./scene-desk.js";
 import { readProjectSnapshot, saveWorldEdit } from "./world-service.js";
@@ -696,6 +697,23 @@ export function WorldWorkbench() {
             </ActionButton>
           )}
         </header>
+      )}
+      {inDesktop() && (
+        <LiveProject
+          workspace={w}
+          loading={loading}
+          canSwitch={() =>
+            !hasDraft &&
+            !w?.layoutDirty &&
+            !switchUnavailable &&
+            !activeStroke.current &&
+            !document.querySelector(
+              "dialog[open], .world-picker form[aria-busy=true], .world-picker input",
+            )
+          }
+          canRefresh={() => !busy && !activeStroke.current && !keyboardMove && !dragPreview}
+          refresh={refresh}
+        />
       )}
       {loading ? (
         <p role="status">Opening workspace…</p>

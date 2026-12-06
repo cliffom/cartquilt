@@ -81,7 +81,7 @@ In Blockout, **Select (V)** picks or drags one painted terrain cell. Clicking an
 
 The Canvas uses 8×8-pixel tiles. Use the zoom buttons or **Fit scene** to adjust the view. Arrow keys select a cell and Enter applies the current tool. A completed paint or erase stroke, artwork move, layer action, or sprite placement is one Undo step. Blockout and artwork drafts stay in the current tab when switching desks, and failed saves preserve them. When another writer changes the same layer, the workbench shows the saved and draft versions for comparison.
 
-For agent-assisted authoring, use the bundled [Cartquilt blockout skill](docs/codex-plugin.md#author-a-blockout).
+For agent-assisted authoring, use `cartquilt -mcp` headlessly or open the desktop app and use `cartquilt -mcp -live`. A project created in the live session opens in the workbench, where you can edit it and review proposals. [Plugin setup, examples and tool inventory](docs/codex-plugin.md)
 
 ### Play a scene
 

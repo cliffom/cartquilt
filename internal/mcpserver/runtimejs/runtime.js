@@ -1,0 +1,1138 @@
+var CartquiltRuntime = (function(exports) {
+	Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
+	// web/src/world-settings.ts
+	var standardMovement = {
+		id: "standard",
+		name: "Standard",
+		speed: 60,
+		acceleration: 0,
+		braking: 0,
+		directions: 4,
+		normalize: true,
+		airControl: 1,
+		gravity: 900,
+		launchSpeed: 210,
+		maxFallSpeed: 240
+	};
+	var standardCamera = {
+		id: "follow",
+		name: "Follow player",
+		mode: "follow",
+		deadX: 0,
+		deadY: 0,
+		clamp: true
+	};
+	var standardFootprint = {
+		x: 0,
+		y: 0,
+		width: 8,
+		height: 8
+	};
+	var facings = [
+		"up",
+		"down",
+		"left",
+		"right"
+	];
+	function resolveProfiles(w = {}, o = {}) {
+		var _w$movements$find, _w$movements, _w$cameras$find, _w$cameras, _w$footprint;
+		return {
+			movement: (_w$movements$find = (_w$movements = w.movements) === null || _w$movements === void 0 ? void 0 : _w$movements.find((v) => v.id === (o.movement || w.movement))) !== null && _w$movements$find !== void 0 ? _w$movements$find : standardMovement,
+			camera: (_w$cameras$find = (_w$cameras = w.cameras) === null || _w$cameras === void 0 ? void 0 : _w$cameras.find((v) => v.id === (o.camera || w.camera))) !== null && _w$cameras$find !== void 0 ? _w$cameras$find : standardCamera,
+			movementSource: o.movement ? "Scene" : "World",
+			cameraSource: o.camera ? "Scene" : "World",
+			footprint: (_w$footprint = w.footprint) !== null && _w$footprint !== void 0 ? _w$footprint : standardFootprint
+		};
+	}
+	function check(ok, label) {
+		if (!ok) throw Error(`Invalid ${label}`);
+	}
+	function number(n, min, max, whole = false) {
+		return typeof n === "number" && Number.isFinite(n) && n >= min && n <= max && (!whole || Number.isInteger(n));
+	}
+	function object(v) {
+		return v !== null && typeof v === "object" && !Array.isArray(v);
+	}
+	function checkFacing(v) {
+		check(v === void 0 || v === "" || facings.includes(v), "arrival facing");
+	}
+	function checkVelocity(v) {
+		check(v === void 0 || v === "" || v === "carry" || v === "reset", "arrival velocity");
+	}
+	function validateWorld(w = {}, scenes) {
+		var _w$movements2, _w$cameras2, _w$presets;
+		check(object(w), "World settings");
+		const catalogs = [
+			w.movements,
+			w.cameras,
+			w.presets,
+			w.regions,
+			w.floors
+		];
+		for (const list of catalogs) {
+			if (list === void 0) continue;
+			check(Array.isArray(list), "World catalog");
+			const ids = /* @__PURE__ */ new Set();
+			for (const item of list) {
+				check(object(item) && typeof item.id === "string" && /^[a-z][a-z0-9-]*$/.test(item.id) && typeof item.name === "string" && item.name.trim() && !ids.has(item.id), "profile, preset or group name and ID");
+				ids.add(item.id);
+			}
+		}
+		function ref(list, id, label) {
+			check(id === void 0 || id === "" || (list === null || list === void 0 ? void 0 : list.some((p) => p.id === id)), label + " reference");
+		}
+		for (const m of (_w$movements2 = w.movements) !== null && _w$movements2 !== void 0 ? _w$movements2 : []) {
+			check(number(m.speed, .001, 960) && number(m.acceleration, 0, 57600) && number(m.braking, 0, 57600) && (m.directions === 4 || m.directions === 8) && typeof m.normalize === "boolean" && number(m.airControl, 0, 1), "movement controls");
+			check(number(m.gravity, .001, 57600) && number(m.launchSpeed, .001, 1920) && m.launchSpeed * 60 >= m.gravity && number(m.maxFallSpeed, .001, 1920), "jump trajectory (allow at least one tick to apex)");
+		}
+		for (const c of (_w$cameras2 = w.cameras) !== null && _w$cameras2 !== void 0 ? _w$cameras2 : []) check((c.mode === "follow" || c.mode === "fixed") && typeof c.clamp === "boolean" && number(c.deadX, 0, 160, true) && number(c.deadY, 0, 144, true), "gameplay camera");
+		for (const p of (_w$presets = w.presets) !== null && _w$presets !== void 0 ? _w$presets : []) {
+			check(number(p.width, 1, 1024, true) && number(p.height, 1, 1024, true) && (p.layers === void 0 || Array.isArray(p.layers) && p.layers.every((n) => typeof n === "string" && n.trim())), "preset dimensions or layers");
+			ref(w.movements, p.movement, "preset movement");
+		}
+		ref(w.movements, w.movement, "World movement");
+		ref(w.cameras, w.camera, "World camera");
+		ref(w.presets, w.preset, "World preset");
+		if (w.sceneSize !== void 0) check(object(w.sceneSize) && number(w.sceneSize.width, 1, 1024, true) && number(w.sceneSize.height, 1, 1024, true), "World scene dimensions");
+		const f = w.footprint;
+		if (f !== void 0) check(object(f) && number(f.width, 1, 8192, true) && number(f.height, 1, 8192, true) && number(f.x, -8192, 8192, true) && number(f.y, -8192, 8192, true), "player footprint");
+		checkFacing(w.facing);
+		checkVelocity(w.velocity);
+		check(w.returnRoute === void 0 || typeof w.returnRoute === "boolean", "return route");
+		if (w.start !== void 0) {
+			check(object(w.start), "World start");
+			const s = scenes.find((s) => {
+				var _w$start;
+				return s.id === ((_w$start = w.start) === null || _w$start === void 0 ? void 0 : _w$start.sceneId);
+			});
+			check(s && (w.start.entranceId === "" || s.entrances.some((e) => {
+				var _w$start2;
+				return e.id === ((_w$start2 = w.start) === null || _w$start2 === void 0 ? void 0 : _w$start2.entranceId);
+			})), "World starting scene or entrance");
+		}
+		for (const s of scenes) {
+			const o = s.options;
+			if (o === void 0) continue;
+			check(object(o), "scene options");
+			ref(w.movements, o.movement, "scene movement");
+			ref(w.cameras, o.camera, "scene camera");
+			ref(w.regions, o.region, "scene region");
+			ref(w.floors, o.floor, "scene floor");
+			checkFacing(o.facing);
+			check(o.isolated === void 0 || typeof o.isolated === "boolean", "scene isolation");
+			const b = o.bounds;
+			if (b !== void 0) check(object(b) && number(b.x, 0, s.width - 1, true) && number(b.y, 0, s.height - 1, true) && number(b.width, 1, s.width - b.x, true) && number(b.height, 1, s.height - b.y, true), "scene camera bounds");
+		}
+	}
+	function startingScene(project) {
+		var _project$settings;
+		const id = (_project$settings = project.settings) === null || _project$settings === void 0 || (_project$settings = _project$settings.start) === null || _project$settings === void 0 ? void 0 : _project$settings.sceneId;
+		return id ? project.scenes.find((s) => s.id === id) : project.scenes[0];
+	}
+	function supportsTraversal(scene) {
+		return scene.blockout.profile === "top-down" || scene.blockout.profile === "platformer";
+	}
+	// web/src/grid-geometry.ts
+	function containsTile(area, x, y) {
+		return x >= area.x && x < area.x + area.width && y >= area.y && y < area.y + area.height;
+	}
+	// web/src/blockout-model.ts
+	var terrainKinds = {
+		walkable: "Walkable",
+		blocked: "Solid ground",
+		"one-way": "One-way platform",
+		water: "Water",
+		pit: "Pit",
+		hazard: "Damaging terrain",
+		climb: "Climb region"
+	};
+	var collisionOverrideKinds = {
+		open: "Force open",
+		blocked: "Force blocked"
+	};
+	var elementKinds = {
+		"player-spawn": {
+			label: "Player spawn",
+			symbol: "S",
+			point: true
+		},
+		checkpoint: {
+			label: "Checkpoint",
+			symbol: "C",
+			point: true
+		},
+		"stage-exit": {
+			label: "Stage exit",
+			symbol: "X",
+			point: true
+		},
+		enemy: {
+			label: "Enemy",
+			symbol: "E",
+			point: true
+		},
+		patrol: {
+			label: "Patrol range",
+			symbol: "↔",
+			point: false
+		},
+		"flying-approach": {
+			label: "Flying approach",
+			symbol: "↘",
+			point: false
+		},
+		"boss-entrance": {
+			label: "Boss entrance",
+			symbol: "B",
+			point: true
+		},
+		"boss-arena": {
+			label: "Boss arena",
+			symbol: "A",
+			point: false
+		},
+		reward: {
+			label: "Visible reward",
+			symbol: "+",
+			point: true
+		},
+		discoverable: {
+			label: "Hidden discoverable",
+			symbol: "?",
+			point: true
+		},
+		detour: {
+			label: "Optional detour",
+			symbol: "D",
+			point: false
+		},
+		section: {
+			label: "Named section",
+			symbol: "§",
+			point: false
+		},
+		note: {
+			label: "Design note",
+			symbol: "N",
+			point: true
+		},
+		camera: {
+			label: "Camera frame",
+			symbol: "CAM",
+			point: false
+		}
+	};
+	var sceneTypes = {
+		logo: "Logo",
+		platformer: "Platformer",
+		"top-down": "Top Down 2D"
+	};
+	var defaultMovementProfile = "top-down";
+	function isKeyOf(values, key) {
+		return typeof key === "string" && Object.hasOwn(values, key);
+	}
+	// web/src/artwork-model.ts
+	var roomTiles = {
+		floor: "Floor",
+		wall: "Wall",
+		doorway: "Doorway",
+		rug: "Rug"
+	};
+	var projectPNG = /^[a-zA-Z0-9_-]+\.png$/;
+	var importedID = /^asset-[a-f0-9]{32}$/;
+	function isArtworkReference(kind, value) {
+		return typeof value === "string" && ((kind === "tile" ? Object.hasOwn(roomTiles, value) : value === "starter:courier") || value.startsWith(`${kind}:`) && (projectPNG.test(value.slice(kind.length + 1)) || importedID.test(value.slice(kind.length + 1))));
+	}
+	// web/src/project-constants.ts
+	var maxSceneTilesPerAxis = 1024;
+	var gbcViewportTiles = {
+		width: 20,
+		height: 18
+	};
+	// web/src/model.ts
+	var maxFootprintPixels = maxSceneTilesPerAxis * 8;
+	function record(value) {
+		if (!value || typeof value !== "object" || Array.isArray(value)) throw Error("Expected an object");
+		return value;
+	}
+	function str(value, pattern) {
+		if (typeof value !== "string" || !value || pattern && !pattern.test(value)) throw Error("Invalid text field");
+		return value;
+	}
+	function integer(value, min = Number.MIN_SAFE_INTEGER, max = Number.MAX_SAFE_INTEGER) {
+		if (typeof value !== "number" || !Number.isSafeInteger(value) || value < min || value > max) throw Error("Invalid coordinate or dimension");
+		return value;
+	}
+	function worldPosition(value, sceneID) {
+		try {
+			const point = record(value);
+			return {
+				x: integer(point.x),
+				y: integer(point.y)
+			};
+		} catch (_unused) {
+			throw Error(`Invalid World position for scene "${sceneID}"`);
+		}
+	}
+	function items(value, decode) {
+		if (!Array.isArray(value)) throw Error("Expected a list");
+		const result = value.map((item) => decode(record(item)));
+		if (new Set(result.map((item) => item.id)).size !== result.length) throw Error("Duplicate ID");
+		return result;
+	}
+	var id = /^[a-z][a-z0-9-]*$/;
+	var asset = /^[a-zA-Z0-9_-]+\.png$/;
+	var sceneColor = /^#[0-9a-f]{6}$/i;
+	function decodeTileLayers(value, width, height) {
+		return items(value === void 0 ? [] : value, (layer) => {
+			if (!Array.isArray(layer.tiles) || layer.locked !== void 0 && typeof layer.locked !== "boolean" || layer.hidden !== void 0 && typeof layer.hidden !== "boolean") throw Error("Invalid tile layer");
+			const occupied = new Uint8Array(layer.tiles.length ? width * height : 0);
+			const tiles = layer.tiles.map((value) => {
+				const region = record(value);
+				const tile = region.tile;
+				if (!isArtworkReference("tile", tile)) throw Error("Invalid artwork tile");
+				const x = integer(region.x, 0, width - 1);
+				const y = integer(region.y, 0, height - 1);
+				const w = integer(region.width, 1, width - x);
+				const h = integer(region.height, 1, height - y);
+				for (let row = y; row < y + h; row++) for (let column = x; column < x + w; column++) {
+					const index = row * width + column;
+					if (occupied[index]) throw Error("Overlapping tiles on one layer");
+					occupied[index] = 1;
+				}
+				return {
+					tile,
+					x,
+					y,
+					width: w,
+					height: h
+				};
+			});
+			return {
+				id: str(layer.id, id),
+				name: str(layer.name),
+				hidden: layer.hidden === true,
+				tiles,
+				...layer.locked ? { locked: true } : {}
+			};
+		});
+	}
+	function decodeBlockout(value, width, height) {
+		var _layer$terrain, _layer$collisionOverr, _layer$elements;
+		if (value === void 0) return {
+			profile: defaultMovementProfile,
+			terrain: [],
+			elements: []
+		};
+		const layer = record(value);
+		const profile = layer.profile;
+		if (!isKeyOf(sceneTypes, profile)) throw Error("Invalid scene type");
+		const area = (entry) => {
+			const x = integer(entry.x, 0, width - 1);
+			const y = integer(entry.y, 0, height - 1);
+			return {
+				x,
+				y,
+				width: integer(entry.width, 1, width - x),
+				height: integer(entry.height, 1, height - y)
+			};
+		};
+		const decodeRegions = (regions, kinds, name) => {
+			if (!Array.isArray(regions) || regions.length > 4096) throw Error(`Invalid blockout ${name} list`);
+			const occupied = new Uint8Array(regions.length ? width * height : 0);
+			return regions.map((value) => {
+				const entry = record(value);
+				const kind = entry.kind;
+				if (!isKeyOf(kinds, kind)) throw Error(`Invalid blockout ${name} kind`);
+				const bounds = area(entry);
+				for (let y = bounds.y; y < bounds.y + bounds.height; y++) for (let x = bounds.x; x < bounds.x + bounds.width; x++) {
+					const index = y * width + x;
+					if (occupied[index]) throw Error(`Overlapping blockout ${name}`);
+					occupied[index] = 1;
+				}
+				return {
+					kind,
+					...bounds
+				};
+			});
+		};
+		const terrain = decodeRegions((_layer$terrain = layer.terrain) !== null && _layer$terrain !== void 0 ? _layer$terrain : [], terrainKinds, "terrain");
+		const collisionOverrides = decodeRegions((_layer$collisionOverr = layer.collisionOverrides) !== null && _layer$collisionOverr !== void 0 ? _layer$collisionOverr : [], collisionOverrideKinds, "collision override");
+		let hasSpawn = false;
+		const elements = items((_layer$elements = layer.elements) !== null && _layer$elements !== void 0 ? _layer$elements : [], (entry) => {
+			const kind = entry.kind;
+			if (!isKeyOf(elementKinds, kind)) throw Error("Invalid blockout element kind");
+			const bounds = area(entry);
+			if (elementKinds[kind].point && (bounds.width !== 1 || bounds.height !== 1)) throw Error("Blockout markers use one tile");
+			if (kind === "player-spawn") {
+				if (hasSpawn) throw Error("A scene can have one player spawn");
+				hasSpawn = true;
+			}
+			return {
+				id: str(entry.id, id),
+				kind,
+				...bounds,
+				label: entry.label === void 0 ? void 0 : str(entry.label)
+			};
+		});
+		if (elements.length > 4096) throw Error("Too many blockout elements");
+		return {
+			profile,
+			terrain,
+			elements,
+			...collisionOverrides.length && { collisionOverrides }
+		};
+	}
+	function decode(value) {
+		const snapshot = record(value), p = record(snapshot.project);
+		if (p.version !== 1) throw Error("Unsupported project version");
+		const scenes = items(p.scenes, (s) => {
+			const sceneID = str(s.id, id);
+			const width = integer(s.width, 1, maxSceneTilesPerAxis), height = integer(s.height, 1, maxSceneTilesPerAxis);
+			const actors = items(s.actors, (a) => {
+				var _raw$x, _raw$y;
+				const w = integer(a.width, 1, width * 8), h = integer(a.height, 1, height * 8);
+				const raw = a.footprint == null ? void 0 : record(a.footprint);
+				return {
+					id: str(a.id, id),
+					name: str(a.name),
+					width: w,
+					height: h,
+					sprite: isArtworkReference("sprite", a.sprite) ? a.sprite : str(a.sprite, asset),
+					x: integer(a.x, 0, width * 8 - w),
+					y: integer(a.y, 0, height * 8 - h),
+					...raw && { footprint: {
+						x: integer((_raw$x = raw.x) !== null && _raw$x !== void 0 ? _raw$x : 0, -maxFootprintPixels, maxFootprintPixels),
+						y: integer((_raw$y = raw.y) !== null && _raw$y !== void 0 ? _raw$y : 0, -maxFootprintPixels, maxFootprintPixels),
+						width: integer(raw.width, 1, maxFootprintPixels),
+						height: integer(raw.height, 1, maxFootprintPixels)
+					} }
+				};
+			});
+			return {
+				id: sceneID,
+				...s.options != null && { options: s.options },
+				name: str(s.name),
+				art: s.art === "" ? "" : str(s.art, asset),
+				color: s.color === void 0 || s.color === "" ? void 0 : str(s.color, sceneColor),
+				width,
+				height,
+				world: worldPosition(s.world, sceneID),
+				actors,
+				blockout: decodeBlockout(s.blockout, width, height),
+				tileLayers: decodeTileLayers(s.tileLayers, width, height),
+				entrances: items(s.entrances === void 0 ? [] : s.entrances, (entry) => ({
+					id: str(entry.id, id),
+					...entry.facing !== void 0 && { facing: entry.facing },
+					name: str(entry.name),
+					x: integer(entry.x, 0, width - 1),
+					y: integer(entry.y, 0, height - 1)
+				})),
+				exits: items(s.exits === void 0 ? [] : s.exits, (entry) => {
+					const x = integer(entry.x, 0, width - 1);
+					const y = integer(entry.y, 0, height - 1);
+					checkVelocity(entry.velocity);
+					checkFacing(entry.facing);
+					const destination = record(entry.destination);
+					return {
+						id: str(entry.id, id),
+						name: str(entry.name),
+						x,
+						y,
+						width: integer(entry.width, 1, width - x),
+						height: integer(entry.height, 1, height - y),
+						...entry.facing !== void 0 && { facing: entry.facing },
+						...entry.velocity !== void 0 && { velocity: entry.velocity },
+						destination: {
+							sceneId: str(destination.sceneId, id),
+							entranceId: str(destination.entranceId, id)
+						}
+					};
+				})
+			};
+		});
+		const settings = p.settings;
+		validateWorld(settings, scenes);
+		for (const scene of scenes) for (const entrance of scene.entrances) checkFacing(entrance.facing);
+		const entrancesByScene = new Map(scenes.map((scene) => [scene.id, new Set(scene.entrances.map((entry) => entry.id))]));
+		for (const scene of scenes) for (const exit of scene.exits) {
+			var _entrancesByScene$get;
+			const { sceneId, entranceId } = exit.destination;
+			if (sceneId === scene.id || !((_entrancesByScene$get = entrancesByScene.get(sceneId)) === null || _entrancesByScene$get === void 0 ? void 0 : _entrancesByScene$get.has(entranceId))) throw Error(`Invalid destination for exit ${exit.name}`);
+		}
+		return {
+			revision: str(snapshot.revision, /^[0-9a-f]{64}$/),
+			project: {
+				...settings && { settings },
+				version: 1,
+				id: str(p.id, id),
+				name: str(p.name),
+				scenes
+			}
+		};
+	}
+	// web/src/terrain-collision.ts
+	function indexCollisionTerrain(width, height, terrain, profile) {
+		const indices = new Uint8Array(width * height);
+		const code = (kind) => kind === "blocked" ? 1 : kind === "one-way" && profile === "platformer" ? 2 : 0;
+		for (const region of terrain) {
+			const value = code(region.kind);
+			if (!value) continue;
+			for (let y = region.y; y < region.y + region.height; y++) {
+				const start = y * width + region.x;
+				indices.fill(value, start, start + region.width);
+			}
+		}
+		return (x, y, preview) => {
+			const value = preview === void 0 ? indices[y * width + x] : code(preview);
+			return value === 1 ? "blocked" : value === 2 ? "one-way" : void 0;
+		};
+	}
+	function withCollisionOverrides(width, height, overrides, underlying) {
+		const overrideAt = (overrides === null || overrides === void 0 ? void 0 : overrides.length) ? new Uint8Array(width * height) : void 0;
+		if (overrideAt && overrides) for (const region of overrides) for (let y = region.y; y < region.y + region.height; y++) {
+			const start = y * width + region.x;
+			overrideAt.fill(region.kind === "open" ? 1 : 2, start, start + region.width);
+		}
+		return (x, y, preview) => {
+			if (x < 0 || y < 0 || x >= width || y >= height) return;
+			const cell = underlying(x, y, preview);
+			const saved = overrideAt === null || overrideAt === void 0 ? void 0 : overrideAt[y * width + x];
+			const override = (preview === null || preview === void 0 ? void 0 : preview.override) !== void 0 ? preview.override : saved === 1 ? "open" : saved === 2 ? "blocked" : void 0;
+			return override ? {
+				...cell,
+				override,
+				blocked: override === "blocked"
+			} : cell;
+		};
+	}
+	function isLandingOnly(cell) {
+		return (cell === null || cell === void 0 ? void 0 : cell.terrain) === "one-way" && !cell.override;
+	}
+	// web/src/top-down-collision.ts
+	function resolveTopDownCollision(width, height, terrain, actors, overrides) {
+		const terrainAt = indexCollisionTerrain(width, height, terrain, "top-down");
+		const physicalActors = actors.filter(({ footprint }) => footprint !== void 0);
+		const actorAt = physicalActors.length ? new Uint32Array(width * height) : void 0;
+		for (const [index, actor] of physicalActors.entries()) {
+			const { footprint } = actor;
+			if (!actorAt || !footprint) continue;
+			const x = actor.x + footprint.x;
+			const y = actor.y + footprint.y;
+			const left = Math.max(0, Math.floor(x / 8));
+			const top = Math.max(0, Math.floor(y / 8));
+			const right = Math.min(width, Math.ceil((x + footprint.width) / 8));
+			const bottom = Math.min(height, Math.ceil((y + footprint.height) / 8));
+			if (left >= right) continue;
+			for (let row = top; row < bottom; row++) actorAt.fill(index + 1, row * width + left, row * width + right);
+		}
+		return withCollisionOverrides(width, height, overrides, (x, y, preview) => {
+			const terrain = terrainAt(x, y, preview === null || preview === void 0 ? void 0 : preview.terrain);
+			const actor = actorAt && physicalActors[actorAt[y * width + x] - 1];
+			if (terrain || actor) return {
+				blocked: true,
+				terrain,
+				actor
+			};
+		});
+	}
+	// web/src/platformer-collision.ts
+	function resolvePlatformerCollision(width, height, terrain, overrides) {
+		const terrainAt = indexCollisionTerrain(width, height, terrain, "platformer");
+		return {
+			width,
+			height,
+			cellAt: withCollisionOverrides(width, height, overrides, (x, y, preview) => {
+				const terrain = terrainAt(x, y, preview === null || preview === void 0 ? void 0 : preview.terrain);
+				if (terrain) return {
+					terrain,
+					blocked: terrain === "blocked"
+				};
+			})
+		};
+	}
+	function sweepPlatformerAxis(collision, bounds, axis, delta) {
+		if (delta === 0) return 0;
+		const vertical = axis === "y";
+		const forward = delta > 0;
+		const extent = vertical ? bounds.height : bounds.width;
+		const crossStart = vertical ? bounds.x : bounds.y;
+		const crossExtent = vertical ? bounds.width : bounds.height;
+		const leading = bounds[axis] + (forward ? extent : 0);
+		const limit = (vertical ? collision.height : collision.width) * 8;
+		const end = forward ? Math.min(limit, leading + delta) : Math.max(0, leading + delta);
+		const startCrossCell = Math.floor(crossStart / 8);
+		const endCrossCell = Math.ceil((crossStart + crossExtent) / 8);
+		const startFace = forward ? Math.ceil(leading / 8) * 8 : Math.floor(leading / 8) * 8;
+		const step = forward ? 8 : -8;
+		for (let face = startFace; forward ? face < end : face > end; face += step) {
+			const cell = face / 8 - (forward ? 0 : 1);
+			for (let cross = startCrossCell; cross < endCrossCell; cross++) {
+				const hit = vertical ? collision.cellAt(cross, cell) : collision.cellAt(cell, cross);
+				if ((hit === null || hit === void 0 ? void 0 : hit.blocked) || vertical && forward && isLandingOnly(hit)) return face - leading;
+			}
+		}
+		return end === leading + delta ? delta : end - leading;
+	}
+	// web/src/playtest-spawn.ts
+	function playerBounds(position, footprint) {
+		return {
+			...footprint,
+			x: position.x + footprint.x,
+			y: position.y + footprint.y
+		};
+	}
+	function playtestSpawn(blockout, blockerAt, entrance, width, height, footprint = standardFootprint) {
+		var _blockerAt;
+		const spawn = entrance !== null && entrance !== void 0 ? entrance : blockout.elements.find((element) => element.kind === "player-spawn");
+		if (!spawn) throw Error("In Blockout, use Markers and guides to add a Player spawn on an open tile.");
+		const position = {
+			x: spawn.x * 8,
+			y: spawn.y * 8
+		};
+		const b = playerBounds(position, footprint);
+		const message = entrance ? `${entrance.name} is on a blocked tile.` : "The player spawn is on a blocked tile. Move the spawn or remove the blocker before playing.";
+		if (b.x < 0 || b.y < 0 || b.x + b.width > width * 8 || b.y + b.height > height * 8) throw Error(message + " Keep the whole player footprint inside the room.");
+		for (let y = Math.floor(b.y / 8); y < Math.ceil((b.y + b.height) / 8); y++) for (let x = Math.floor(b.x / 8); x < Math.ceil((b.x + b.width) / 8); x++) if ((_blockerAt = blockerAt(x, y)) === null || _blockerAt === void 0 ? void 0 : _blockerAt.blocked) throw Error(message);
+		return position;
+	}
+	// web/src/world-checks.ts
+	function worldChecks(project) {
+		const findings = [];
+		const start = startingScene(project);
+		if (!start) return findings;
+		const byId = new Map(project.scenes.map((s) => [s.id, s]));
+		const reached = /* @__PURE__ */ new Set([start.id]);
+		for (const id of reached) {
+			const source = byId.get(id);
+			if (!source || !supportsTraversal(source)) continue;
+			for (const exit of source.exits) {
+				const target = byId.get(exit.destination.sceneId);
+				if (target && supportsTraversal(target)) reached.add(target.id);
+			}
+		}
+		for (const s of project.scenes) {
+			var _s$options;
+			if (!reached.has(s.id) && !((_s$options = s.options) === null || _s$options === void 0 ? void 0 : _s$options.isolated)) findings.push({
+				sceneId: s.id,
+				message: `${s.name} is unreachable from ${start.name}.`
+			});
+			if (!s.entrances.length || s.blockout.profile === "logo") continue;
+			const cellAt = s.blockout.profile === "platformer" ? resolvePlatformerCollision(s.width, s.height, s.blockout.terrain, s.blockout.collisionOverrides).cellAt : resolveTopDownCollision(s.width, s.height, s.blockout.terrain, s.actors, s.blockout.collisionOverrides);
+			for (const e of s.entrances) try {
+				var _project$settings;
+				playtestSpawn(s.blockout, cellAt, e, s.width, s.height, (_project$settings = project.settings) === null || _project$settings === void 0 ? void 0 : _project$settings.footprint);
+			} catch (error) {
+				findings.push({
+					sceneId: s.id,
+					entranceId: e.id,
+					message: `${s.name} · ${error.message}`
+				});
+			}
+		}
+		return findings;
+	}
+	// web/src/gbc-diagnostics.ts
+	function gbcCameraBounds(scene) {
+		return {
+			x: Math.max(0, scene.width - gbcViewportTiles.width) * 8,
+			y: Math.max(0, scene.height - gbcViewportTiles.height) * 8
+		};
+	}
+	function estimateGbcSprites(actors, origin) {
+		const width = gbcViewportTiles.width * 8;
+		const height = gbcViewportTiles.height * 8;
+		const rows = new Int32Array(height + 1);
+		let onscreen = 0;
+		const visible = [];
+		for (const actor of actors) {
+			const left = Math.max(0, Math.floor((origin.x - actor.x) / 8));
+			const right = Math.min(Math.ceil(actor.width / 8), Math.ceil((origin.x + width - actor.x) / 8));
+			const top = Math.max(0, Math.floor((origin.y - actor.y) / 8));
+			const bottom = Math.min(Math.ceil(actor.height / 8), Math.ceil((origin.y + height - actor.y) / 8));
+			if (left >= right || top >= bottom) continue;
+			const columns = right - left;
+			onscreen += columns * (bottom - top);
+			const start = Math.max(0, actor.y + top * 8 - origin.y);
+			const end = Math.min(height, actor.y + bottom * 8 - origin.y);
+			rows[start] += columns;
+			rows[end] -= columns;
+			visible.push({
+				actor,
+				start,
+				end
+			});
+		}
+		let current = 0;
+		let peak = 0;
+		let scanline = 0;
+		for (const [row, change] of rows.entries()) {
+			current += change;
+			if (current > peak) {
+				peak = current;
+				scanline = row;
+			}
+		}
+		const contributors = visible.filter(({ start, end }) => start <= scanline && scanline < end).map(({ actor }) => actor);
+		return {
+			onscreen,
+			peak,
+			scanline,
+			contributors
+		};
+	}
+	function approach(current, target, rate, control = 1) {
+		if (control === 0) return current;
+		if (!rate) return control === 1 ? target : current + (target - current) * control;
+		const change = rate * control / 3600;
+		return current + Math.sign(target - current) * Math.min(Math.abs(target - current), change);
+	}
+	function cameraAxis(profile, position, start, length, view, dead, previous) {
+		const center = Math.round(position) + 4 - view / 2;
+		const fixed = start + Math.min(0, (length - view) / 2);
+		if (profile.mode === "fixed" || profile.clamp && length <= view) return fixed;
+		const origin = Math.max(center - dead / 2, Math.min(center + dead / 2, previous !== null && previous !== void 0 ? previous : center));
+		return Math.round(profile.clamp ? Math.max(start, Math.min(start + length - view, origin)) : origin);
+	}
+	function gameplayCamera(scene, settings) {
+		var _scene$options$bounds, _scene$options;
+		const { camera } = resolveProfiles(settings, scene.options);
+		const bounds = (_scene$options$bounds = (_scene$options = scene.options) === null || _scene$options === void 0 ? void 0 : _scene$options.bounds) !== null && _scene$options$bounds !== void 0 ? _scene$options$bounds : {
+			x: 0,
+			y: 0,
+			width: scene.width,
+			height: scene.height
+		};
+		let position;
+		return (player) => {
+			position = {
+				x: cameraAxis(camera, player.x, bounds.x * 8, bounds.width * 8, gbcViewportTiles.width * 8, camera.deadX, position === null || position === void 0 ? void 0 : position.x),
+				y: cameraAxis(camera, player.y, bounds.y * 8, bounds.height * 8, gbcViewportTiles.height * 8, camera.deadY, position === null || position === void 0 ? void 0 : position.y)
+			};
+			return position;
+		};
+	}
+	// web/src/connections.ts
+	function sceneConnections(project) {
+		const scenes = new Map(project.scenes.map((scene) => [scene.id, scene]));
+		return project.scenes.flatMap((source) => {
+			var _source$exits;
+			return ((_source$exits = source.exits) !== null && _source$exits !== void 0 ? _source$exits : []).flatMap((exit) => {
+				const target = scenes.get(exit.destination.sceneId);
+				const entrance = target === null || target === void 0 ? void 0 : target.entrances.find((entry) => entry.id === exit.destination.entranceId);
+				return target && entrance ? [{
+					source,
+					exit,
+					target,
+					entrance
+				}] : [];
+			});
+		});
+	}
+	// web/src/platformer.ts
+	function startPlatformer(scene, entrance, settings) {
+		var _scene$options;
+		const collision = resolvePlatformerCollision(scene.width, scene.height, scene.blockout.terrain, scene.blockout.collisionOverrides);
+		const { movement, footprint } = resolveProfiles(settings, scene.options);
+		const gravity = movement.gravity / 3600, jumpSpeed = movement.launchSpeed / 60, maxFallSpeed = movement.maxFallSpeed / 60;
+		const start = playtestSpawn(scene.blockout, collision.cellAt, entrance, scene.width, scene.height, footprint);
+		const player = {
+			...start,
+			width: 8,
+			height: 8
+		};
+		const velocity = {
+			x: 0,
+			y: 0
+		};
+		const initialFacing = (entrance === null || entrance === void 0 ? void 0 : entrance.facing) || ((_scene$options = scene.options) === null || _scene$options === void 0 ? void 0 : _scene$options.facing) || "down";
+		return {
+			profile: "platformer",
+			facing: initialFacing,
+			scene,
+			player,
+			velocity,
+			step({ horizontal, jump }) {
+				const grounded = velocity.y >= 0 && sweepPlatformerAxis(collision, playerBounds(player, footprint), "y", 1) === 0;
+				const canJump = jump && grounded;
+				if (horizontal) this.facing = horizontal;
+				const target = (horizontal === "left" ? -1 : horizontal === "right" ? 1 : 0) * movement.speed / 60;
+				velocity.x = approach(velocity.x, target, target ? movement.acceleration : movement.braking, grounded ? 1 : movement.airControl);
+				const dx = sweepPlatformerAxis(collision, playerBounds(player, footprint), "x", velocity.x);
+				player.x += dx;
+				if (dx !== velocity.x) velocity.x = 0;
+				if (canJump) velocity.y = -jumpSpeed;
+				else velocity.y = Math.min(maxFallSpeed, velocity.y + gravity);
+				const dy = sweepPlatformerAxis(collision, playerBounds(player, footprint), "y", velocity.y);
+				player.y += dy;
+				if (dy !== velocity.y) velocity.y = 0;
+			},
+			restart() {
+				Object.assign(player, start);
+				velocity.x = 0;
+				this.facing = initialFacing;
+				velocity.y = 0;
+			}
+		};
+	}
+	// web/src/top-down.ts
+	var directionSteps = {
+		up: {
+			x: 0,
+			y: -1
+		},
+		down: {
+			x: 0,
+			y: 1
+		},
+		left: {
+			x: -1,
+			y: 0
+		},
+		right: {
+			x: 1,
+			y: 0
+		}
+	};
+	function startTopDown(scene, entrance, settings) {
+		var _scene$actors, _scene$options;
+		if (scene.blockout.profile !== "top-down") throw Error("This preview supports top-down movement. Choose Top-down in Blockout → Setup to play this scene.");
+		const { movement, footprint } = resolveProfiles(settings, scene.options);
+		const { width, height } = scene;
+		const cellAt = resolveTopDownCollision(width, height, scene.blockout.terrain, (_scene$actors = scene.actors) !== null && _scene$actors !== void 0 ? _scene$actors : [], scene.blockout.collisionOverrides);
+		const collision = {
+			width,
+			height,
+			cellAt
+		};
+		const start = playtestSpawn(scene.blockout, cellAt, entrance, width, height, footprint);
+		const player = { ...start }, velocity = {
+			x: 0,
+			y: 0
+		};
+		const initialFacing = (entrance === null || entrance === void 0 ? void 0 : entrance.facing) || ((_scene$options = scene.options) === null || _scene$options === void 0 ? void 0 : _scene$options.facing) || "down";
+		let ticks = 0;
+		return {
+			profile: "top-down",
+			player,
+			velocity,
+			facing: initialFacing,
+			step(direction, second) {
+				ticks++;
+				if (direction) this.facing = direction;
+				const a = direction && directionSteps[direction], b = movement.directions === 8 && second && directionSteps[second];
+				if (a && movement.directions === 4) velocity[a.x ? "y" : "x"] = 0;
+				const diagonal = a && b && a.x !== b.x && a.y !== b.y;
+				const scale = movement.speed / 60 / (diagonal && movement.normalize ? Math.SQRT2 : 1);
+				for (const axis of ["x", "y"]) {
+					var _a$axis;
+					const target = (((_a$axis = a === null || a === void 0 ? void 0 : a[axis]) !== null && _a$axis !== void 0 ? _a$axis : 0) + (diagonal ? b[axis] : 0)) * scale;
+					velocity[axis] = approach(velocity[axis], target, target ? movement.acceleration : movement.braking);
+					const d = sweepPlatformerAxis(collision, playerBounds(player, footprint), axis, velocity[axis]);
+					player[axis] += d;
+					if (d !== velocity[axis]) velocity[axis] = 0;
+				}
+			},
+			get seconds() {
+				return ticks / 60;
+			},
+			restart() {
+				Object.assign(player, start);
+				velocity.x = velocity.y = ticks = 0;
+				this.facing = initialFacing;
+			}
+		};
+	}
+	// web/src/top-down-playtest.ts
+	function centerTile(player) {
+		return {
+			x: Math.floor((player.x + 4) / 8),
+			y: Math.floor((player.y + 4) / 8)
+		};
+	}
+	function startConnectedPlaytest(snapshot, entrance) {
+		const initialScene = snapshot.scene;
+		const links = sceneConnections(snapshot);
+		function start(scene, entrance) {
+			return scene.blockout.profile === "platformer" ? startPlatformer(scene, entrance, snapshot.settings) : startTopDown(scene, entrance, snapshot.settings);
+		}
+		const initialRun = start(initialScene, entrance);
+		let scene = initialScene;
+		let run = initialRun;
+		return {
+			get profile() {
+				return run.profile;
+			},
+			get scene() {
+				return scene;
+			},
+			get facing() {
+				return run.facing;
+			},
+			get player() {
+				return run.player;
+			},
+			step(direction, secondary, jump = false) {
+				const before = centerTile(run.player);
+				if (run.profile === "platformer") run.step({
+					horizontal: direction === "right" || direction === "left" ? direction : void 0,
+					jump
+				});
+				else run.step(direction, secondary);
+				const after = centerTile(run.player);
+				if (before.x === after.x && before.y === after.y) return;
+				let link;
+				const tile = { ...before };
+				for (const axis of ["x", "y"]) while (!link && tile[axis] !== after[axis]) {
+					const previous = { ...tile };
+					tile[axis] += Math.sign(after[axis] - tile[axis]);
+					link = links.find(({ source, exit }) => source.id === scene.id && containsTile(exit, tile.x, tile.y) && !containsTile(exit, previous.x, previous.y));
+				}
+				if (!link) return;
+				const { exit, target, entrance } = link;
+				if (!supportsTraversal(target)) return {
+					kind: "blocked",
+					message: `${target.name} is a Logo scene and has no player movement.`
+				};
+				try {
+					var _snapshot$settings, _snapshot$settings2;
+					const destination = start(target, entrance);
+					destination.facing = exit.facing || ((_snapshot$settings = snapshot.settings) === null || _snapshot$settings === void 0 ? void 0 : _snapshot$settings.facing) || destination.facing;
+					if ((exit.velocity || ((_snapshot$settings2 = snapshot.settings) === null || _snapshot$settings2 === void 0 ? void 0 : _snapshot$settings2.velocity)) === "carry") Object.assign(destination.velocity, run.velocity);
+					scene = target;
+					run = destination;
+					return {
+						kind: "arrival",
+						message: `${exit.name} → ${target.name} · ${entrance.name}`
+					};
+				} catch (error) {
+					return {
+						kind: "blocked",
+						message: `Cannot enter ${target.name}. ${error.message}`
+					};
+				}
+			},
+			restart() {
+				initialRun.restart();
+				scene = initialScene;
+				run = initialRun;
+			}
+		};
+	}
+	// web/src/playtest.ts
+	function capturePlaytest(scene, sceneFor, entranceId, settings) {
+		const scenes = [scene];
+		const visited = /* @__PURE__ */ new Set([scene.id]);
+		for (let index = 0; index < scenes.length; index++) {
+			var _room$exits;
+			const room = scenes[index];
+			if (!supportsTraversal(room)) continue;
+			for (const exit of (_room$exits = room.exits) !== null && _room$exits !== void 0 ? _room$exits : []) {
+				const { destination } = exit;
+				if (visited.has(destination.sceneId)) continue;
+				visited.add(destination.sceneId);
+				scenes.push(sceneFor(destination.sceneId));
+			}
+		}
+		return structuredClone({
+			scene,
+			scenes,
+			entranceId,
+			settings
+		});
+	}
+	function canReplay(scene, recording) {
+		return Boolean((recording === null || recording === void 0 ? void 0 : recording.sceneId) === scene.id && recording.profile === scene.blockout.profile && recording.inputs.length);
+	}
+	function startPlaytest(snapshot) {
+		const { scene } = snapshot;
+		function createRun(entranceId) {
+			const entrance = entranceId === void 0 ? void 0 : scene.entrances.find((entry) => entry.id === entranceId);
+			if (entranceId !== void 0 && !entrance) throw Error("The recorded entrance is no longer in this scene.");
+			return startConnectedPlaytest(snapshot, entrance);
+		}
+		const liveRun = createRun(snapshot.entranceId);
+		const liveRunInitialProfile = liveRun.profile;
+		let run = liveRun;
+		let follow = gameplayCamera(run.scene, snapshot.settings);
+		let camera = follow(run.player);
+		function resetCamera() {
+			follow = gameplayCamera(run.scene, snapshot.settings);
+			camera = follow(run.player);
+		}
+		let ticks = 0;
+		let liveTicks = 0;
+		let captured;
+		let replay;
+		function restart() {
+			run = liveRun;
+			run.restart();
+			resetCamera();
+			ticks = 0;
+			liveTicks = 0;
+			captured = void 0;
+			replay = void 0;
+		}
+		return {
+			get profile() {
+				return run.profile;
+			},
+			get camera() {
+				return camera;
+			},
+			get scene() {
+				return run.scene;
+			},
+			get facing() {
+				return run.facing;
+			},
+			get player() {
+				return run.player;
+			},
+			get ticks() {
+				return ticks;
+			},
+			get elapsedTicks() {
+				return captured || replay ? ticks : liveTicks;
+			},
+			get replayTicks() {
+				return replay === null || replay === void 0 ? void 0 : replay.ticks;
+			},
+			get mode() {
+				if (replay) return replay.index < replay.inputs.length ? "replaying" : "complete";
+				return captured ? "recording" : "live";
+			},
+			restart,
+			startRecording() {
+				restart();
+				captured = [];
+			},
+			stopRecording() {
+				const inputs = captured;
+				captured = void 0;
+				if (inputs === null || inputs === void 0 ? void 0 : inputs.length) {
+					liveTicks = ticks;
+					return {
+						sceneId: scene.id,
+						profile: liveRunInitialProfile,
+						entranceId: snapshot.entranceId,
+						inputs
+					};
+				}
+			},
+			startReplay(recording) {
+				if (!canReplay(scene, recording)) throw Error("This recording uses a different scene or movement profile.");
+				const playbackRun = recording.entranceId === snapshot.entranceId ? liveRun : createRun(recording.entranceId);
+				restart();
+				run = playbackRun;
+				resetCamera();
+				replay = {
+					inputs: recording.inputs,
+					index: 0,
+					offset: 0,
+					ticks: recording.inputs.reduce((total, span) => total + span.ticks, 0)
+				};
+			},
+			step(input = {}) {
+				if (replay) {
+					const span = replay.inputs[replay.index];
+					if (!span) return;
+					input = span;
+					if (++replay.offset === span.ticks) {
+						replay.index++;
+						replay.offset = 0;
+					}
+				}
+				const { direction, secondary } = input;
+				const horizontal = direction === "left" || direction === "right" ? direction : void 0;
+				const jump = run.profile === "platformer" && Boolean(input.jump);
+				if (run.profile === "top-down" && ticks === 0 && !direction) return;
+				ticks++;
+				const gameplayInput = run.profile === "platformer" ? horizontal || jump : direction;
+				if (!captured && !replay && (liveTicks > 0 || gameplayInput)) liveTicks++;
+				if (captured) {
+					const last = captured.at(-1);
+					if (last && last.direction === direction && last.secondary === secondary && last.jump === jump) last.ticks++;
+					else captured.push({
+						direction,
+						secondary,
+						jump,
+						ticks: 1
+					});
+				}
+				const event = run.step(direction, secondary, jump);
+				if ((event === null || event === void 0 ? void 0 : event.kind) === "arrival") resetCamera();
+				else camera = follow(run.player);
+				return event;
+			}
+		};
+	}
+	// web/src/mcp-runtime.ts
+	function run(raw, options) {
+		var _options$entranceId, _project$settings, _options$inputs;
+		const { project, revision } = decode(raw);
+		const scene = options.sceneId ? project.scenes.find((s) => s.id === options.sceneId) : startingScene(project);
+		if (options.sceneId && !scene) throw Error("Unknown scene ID.");
+		if (options.operation === "diagnostics") {
+			var _options$camera;
+			const origin = (_options$camera = options.camera) !== null && _options$camera !== void 0 ? _options$camera : {
+				x: 0,
+				y: 0
+			};
+			if (scene) {
+				const bounds = gbcCameraBounds(scene);
+				if (origin.x < 0 || origin.y < 0 || origin.x > bounds.x || origin.y > bounds.y) throw Error("GBC camera is outside the scene.");
+			}
+			return {
+				revision,
+				findings: worldChecks(project),
+				sceneId: scene === null || scene === void 0 ? void 0 : scene.id,
+				sprites: scene && estimateGbcSprites(scene.actors, origin)
+			};
+		}
+		if (!scene) throw Error("Create a scene to play the World.");
+		const game = startPlaytest(capturePlaytest(scene, (id) => {
+			const target = project.scenes.find((s) => s.id === id);
+			if (!target) throw Error("Unknown destination.");
+			return target;
+		}, (_options$entranceId = options.entranceId) !== null && _options$entranceId !== void 0 ? _options$entranceId : options.sceneId ? void 0 : (_project$settings = project.settings) === null || _project$settings === void 0 || (_project$settings = _project$settings.start) === null || _project$settings === void 0 ? void 0 : _project$settings.entranceId, project.settings));
+		game.startRecording();
+		const events = [];
+		let total = 0;
+		for (const span of (_options$inputs = options.inputs) !== null && _options$inputs !== void 0 ? _options$inputs : []) {
+			for (const direction of [span.direction, span.secondary]) if (direction !== void 0 && ![
+				"left",
+				"right",
+				"up",
+				"down"
+			].includes(direction)) throw Error("Unknown movement direction.");
+			total += span.ticks;
+			if (!Number.isSafeInteger(span.ticks) || span.ticks < 1 || total > 36e3) throw Error("Use positive spans totaling at most 36000 ticks.");
+			for (let i = 0; i < span.ticks; i++) {
+				const event = game.step(span);
+				if (event) events.push({
+					tick: game.ticks,
+					...event
+				});
+			}
+		}
+		const recording = game.stopRecording();
+		if (options.replay && recording) {
+			var _game$replayTicks;
+			game.startReplay(recording);
+			for (let i = 0; i < ((_game$replayTicks = game.replayTicks) !== null && _game$replayTicks !== void 0 ? _game$replayTicks : 0); i++) game.step();
+		}
+		return {
+			revision,
+			sceneId: game.scene.id,
+			player: game.player,
+			camera: game.camera,
+			profile: game.profile,
+			ticks: game.ticks,
+			events,
+			recording
+		};
+	}
+	exports.run = run;
+	return exports;
+})({});

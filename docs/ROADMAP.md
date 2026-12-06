@@ -10,6 +10,8 @@
 4. Review proposed edits live in the open desktop project, starting with blockouts and connections. [#138](https://github.com/cliffom/cartquilt/issues/138)
 5. Record parity evidence and verify proposal review, conflicts and draft preservation in packaged macOS and Windows apps before closing the milestone. [#139](https://github.com/cliffom/cartquilt/issues/139)
 
+The [workflow inventory](codex-plugin.md#workflow-inventory) maps these issues to the shipped tools and regression fixtures. The packaged desktop scenario creates a project over real stdio, revises and dismisses a blockout, rejects a stale connection, accepts a fresh preview with an unsaved draft, exercises undo and reopens the project. Both desktop CI jobs run the scenario.
+
 Subsequent features must meet the [feature parity requirements](codex-plugin.md#feature-parity-requirements).
 
 ## Baseline

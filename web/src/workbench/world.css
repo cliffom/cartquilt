@@ -558,3 +558,7 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 .map-line-label { position: absolute; transform: translate(-50%, calc(4px + var(--label-offset))); white-space: nowrap; pointer-events: none; color: var(--editor-text); background: var(--panel); padding: 2px 4px; }
 
 .settings-play-actions .control-tooltip { inset-inline: auto 0; }
+
+.live-proposal { background: var(--panel); border-bottom: 1px solid var(--border); padding: 8px 16px; max-height: 36vh; overflow: auto; }
+.live-proposal figure, .live-proposal p { margin: 4px 0; }
+.live-proposal svg { display: block; width: min(100%, 320px); height: 100px; background: var(--editor-active); }

@@ -64,3 +64,5 @@ Run `npm run format`, `npm run check` and the browser spec for the affected work
 Use the same `useNativeDialog` lifecycle for World and Scene settings, artwork layer rename and the project switcher. Settings start on the section selector and hold the dialog open during Save. Layer rename selects the current name and returns focus to the layer’s Actions summary, including after the Scene desk has been suspended below 1024 px.
 
 The project switcher delegates Escape to its visible Cancel action through `requestCancel`. Opening another project can be cancelled during the request or subsequent navigation. Creating a project keeps Cancel disabled until the service acknowledges creation. Cancelling an OS picker restores the launching control or, for a File menu command, the control that had focus before the switcher opened.
+
+Live review uses an inline proposal panel above the active desk. Keep the reviewed room names, candidate geometry, revision feedback and keyboard-accessible Accept and Dismiss actions together. Leave the active scene document mounted throughout review.

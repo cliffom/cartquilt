@@ -3,7 +3,9 @@
 package main
 
 import (
+	"cartquilt/internal/mcpserver"
 	"log"
+	"net/http"
 	"path/filepath"
 
 	"cartquilt/internal/editor"
@@ -12,7 +14,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/events"
 )
 
-func runDesktop(windows application.WindowsOptions) {
+func runDesktop(windows application.WindowsOptions, setup ...func(*application.WebviewWindow, *http.ServeMux)) {
 	files, err := web.Files()
 	if err != nil {
 		log.Fatal(err)
@@ -46,10 +48,16 @@ func runDesktop(windows application.WindowsOptions) {
 		},
 	}
 	workspace := editor.NewWithFrontend(nil, files, application.AssetFileServerFS(files))
+	live := mcpserver.NewLive(workspace.RegisterProject)
+	routes := http.NewServeMux()
+	review := live.Handler(workspace.OpenProjectPath)
+	routes.Handle("/desktop/live", review)
+	routes.Handle("/desktop/live/", review)
+	routes.Handle("/", workspace)
 	projects := &ProjectDialogService{createProject: createSelectedProject, workspace: workspace, dialogs: dialogs, guard: guard}
 	app = application.New(application.Options{
 		Windows: windows, Name: "Cartquilt", ShouldQuit: func() bool { return guard.request(quitApp) },
-		Assets: application.AssetOptions{Handler: desktopHandler(workspace, dialogs, guard)},
+		Assets: application.AssetOptions{Handler: desktopHandler(routes, dialogs, guard)},
 		Services: []application.Service{
 			application.NewService(&SceneExportService{workspace: workspace, files: files, dialogs: dialogs}),
 			application.NewService(projects),
@@ -78,12 +86,21 @@ func runDesktop(windows application.WindowsOptions) {
 			event.Cancel()
 		}
 	})
+	for _, configure := range setup {
+		configure(window, routes)
+	}
 	installSceneListMenu(app, window)
 	menu := application.DefaultApplicationMenu()
 	projects.updateRecentMenu = installProjectMenu(menu, window.ExecJS, func() { refreshMenu(window, menu) })
 	menu.FindByRole(application.Reload).OnClick(func(*application.Context) { guard.request(reloadWindow) })
 	menu.FindByRole(application.ForceReload).OnClick(func(*application.Context) { guard.request(forceReloadWindow) })
 	configureMenu(app, window, menu, guard)
+	listener, err := mcpserver.ListenDesktop(mcpserver.NewWithLive(live))
+	if err != nil {
+		log.Printf("Live MCP unavailable: %v", err)
+	} else {
+		defer listener.Close()
+	}
 	if err := app.Run(); err != nil {
 		log.Fatal(err)
 	}

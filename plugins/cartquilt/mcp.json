@@ -4,7 +4,17 @@
     "cartquilt": {
       "type": "stdio",
       "command": "cartquilt",
-      "args": ["-mcp"]
+      "args": [
+        "-mcp"
+      ]
+    },
+    "cartquilt-live": {
+      "type": "stdio",
+      "command": "cartquilt",
+      "args": [
+        "-mcp",
+        "-live"
+      ]
     }
   }
 }

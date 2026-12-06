@@ -1,7 +1,7 @@
-import { spawn } from "node:child_process";
+import { withMCP } from "./helpers/mcp.mjs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { createInterface } from "node:readline";
+
 import { fileURLToPath } from "node:url";
 import { expect, test } from "./fixtures.mjs";
 import { stroke } from "./helpers/canvas.mjs";
@@ -12,45 +12,7 @@ import { snapshot } from "./helpers/project.mjs";
 const mcpTest = test.extend({
   callTool: async ({ workspace }, use) => {
     const binary = fileURLToPath(new URL("../../.local/cartquilt-e2e.exe", import.meta.url));
-    const child = spawn(binary, ["-mcp"], {
-      cwd: workspace.folder,
-      stdio: ["pipe", "pipe", "inherit"],
-    });
-    const closed = new Promise((resolve, reject) => {
-      child.once("error", reject);
-      child.once("close", resolve);
-    });
-    const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
-    let id = 0;
-    const send = (message) =>
-      child.stdin.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + "\n");
-    const request = async (method, params) => {
-      send({ id: ++id, method, params });
-      for (;;) {
-        const line = await lines.next();
-        if (line.done) throw Error("MCP server closed before replying to " + method);
-        const reply = JSON.parse(line.value);
-        if (reply.id !== id) continue;
-        if (reply.error) throw Error(reply.error.message);
-        return reply.result;
-      }
-    };
-    try {
-      await request("initialize", {
-        protocolVersion: "2025-06-18",
-        capabilities: {},
-        clientInfo: { name: "browser-test", version: "1" },
-      });
-      send({ method: "notifications/initialized" });
-      await use(async (name, args) => {
-        const result = await request("tools/call", { name, arguments: args });
-        if (result.isError) throw Error(result.content[0].text);
-        return result.structuredContent;
-      });
-    } finally {
-      child.stdin.end();
-      await closed;
-    }
+    await withMCP(binary, workspace.folder, ["-mcp"], use);
   },
 });
 
@@ -156,5 +118,83 @@ mcpTest(
     const player = arrival.getByRole("img", { name: "Player" });
     await expect(player).toHaveCSS("--player-x", String(accepted.entrance.x * 8));
     await expect(player).toHaveCSS("--player-y", String(accepted.entrance.y * 8));
+  },
+);
+
+mcpTest(
+  "matches editor authoring, diagnostics, playtest and export on the same revision",
+  async ({ workspace, page, callTool }) => {
+    const path = join(workspace.folder, "Parity");
+    const call = (name, args) => callTool(name, { path, ...args });
+    const initial = await call("create_project", { name: "Parity" });
+    let saved = await call("create_scene", {
+      baseRevision: initial.revision,
+      name: "Courtyard",
+      sceneId: "courtyard",
+      width: 20,
+      height: 18,
+    });
+    const opened = await page.request.post(workspace.origin + "/api/project-open", {
+      data: { path },
+    });
+    const root = new URL(opened.headers().location, workspace.origin);
+    const sceneId = saved.sceneId;
+    const compare = async (action) => {
+      const input = { ...action, baseRevision: saved.revision };
+      // Apply to byte-identical manifests through the two adapters.
+      const { cp } = await import("node:fs/promises");
+      const twin = join(workspace.folder, "Editor copy");
+      await cp(path, twin, { recursive: true });
+      const editor = await page.request.post(workspace.origin + "/api/project-open", {
+        data: { path: twin },
+      });
+      const url = new URL(
+        "api/project/scenes/" + sceneId + "/actions",
+        new URL(editor.headers().location, workspace.origin),
+      );
+      const response = await page.request.post(url.href, { data: input });
+      expect(response.ok(), await response.text()).toBe(true);
+      const expected = await response.json();
+      saved = await call("edit_scene", { sceneId, ...input });
+      expect(saved).toEqual(expected);
+    };
+    await compare({ action: "rename", name: "River Market" });
+    await compare({ action: "position", world: { x: 80, y: 56 } });
+    await compare({ action: "color", color: "#307060" });
+    await expect(
+      call("edit_scene", {
+        sceneId,
+        action: "rename",
+        name: "Old",
+        baseRevision: initial.revision,
+      }),
+    ).rejects.toThrow();
+    const marker = { op: "place", kind: "player-spawn", area: { x: 1, y: 2, width: 1, height: 1 } };
+    saved = await call("apply_blockout", {
+      sceneId,
+      baseRevision: saved.revision,
+      edits: [marker],
+    });
+    const args = { sceneId, baseRevision: saved.revision };
+    const diag = await call("diagnostics", args);
+    expect(diag.findings).toEqual([]);
+    expect(diag.sprites.onscreen).toBe(0);
+    const movement = { ...args, inputs: [{ direction: "right", ticks: 8 }] };
+    const run = await call("playtest", movement);
+    expect(run.ticks).toBe(8);
+    expect(run.player.x).toBeGreaterThan(8);
+    expect(await call("playtest", { ...movement, replay: true })).toEqual(run);
+    for (const format of ["gbdk", "tiled"]) {
+      const archive = await call("export_scene", { ...args, format });
+      const download = await page.request.get(
+        new URL(`api/project/scenes/${sceneId}/${format}`, root).href,
+      );
+      expect(download.ok()).toBe(true);
+      expect(Buffer.from(archive.zip, "base64")).toEqual(await download.body());
+    }
+    await page.goto(root.href);
+    await expect(
+      page.getByRole("button", { name: "River Market", exact: true }).first(),
+    ).toBeVisible();
   },
 );
