@@ -22,15 +22,35 @@ test("New scene fits at 390 px, preserves a rejected draft, and restores focus",
   expect(await dialog.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(
     1,
   );
+  const warnsOnUnload = () =>
+    page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
+  expect(await warnsOnUnload()).toBe(false);
   await name.fill("Spillway");
+  expect(await warnsOnUnload()).toBe(true);
   await width.fill("64");
   await expect(dialog.getByLabel("Scene size")).toHaveText("512 × 144 px");
+  const request = page.waitForRequest("**/api/project/scenes");
+  let release;
+  const pending = new Promise((resolve) => {
+    release = resolve;
+  });
   await page.route(
     "**/api/project/scenes",
-    (route) => route.fulfill({ status: 400, body: "Choose a unique name." }),
+    async (route) => {
+      await pending;
+      await route.fulfill({ status: 400, body: "Choose a unique name." });
+    },
     { times: 1 },
   );
   await name.press("Enter");
+  await request;
+  try {
+    await expect(dialog.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeVisible();
+  } finally {
+    release();
+  }
   await expect(dialog.getByRole("alert")).toHaveText(
     "Could not create scene. Choose a unique name.",
   );
@@ -57,6 +77,7 @@ test("scene context menus target the clicked card or list entry @platform-parity
   await expect(item("Rename scene")).toBeFocused();
   await page.keyboard.press("Enter");
   const rename = page.getByRole("dialog", { name: "Rename scene" });
+  await expect(rename.getByRole("textbox")).toBeFocused();
   await expect(rename.getByRole("textbox")).toHaveValue("Loom Yard");
   await rename.getByRole("textbox").fill("East Yard");
   await save(rename);
@@ -77,6 +98,7 @@ test("scene context menus target the clicked card or list entry @platform-parity
   await expect(item("Delete scene")).toBeFocused();
   await page.keyboard.press("Enter");
   const deletion = page.getByRole("dialog", { name: "Delete scene" });
+  await expect(deletion.getByRole("button", { name: "Cancel" })).toBeFocused();
   await expect(deletion).toContainText("Willow Bank");
   await page.keyboard.press("Escape");
   await expect(list).toBeFocused();

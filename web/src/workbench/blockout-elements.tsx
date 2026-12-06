@@ -1,8 +1,8 @@
+import { useNativeDialog } from "./ui/use-native-dialog.js";
 import { Fieldset, FieldLabel, Select, Input } from "./ui/fields.js";
 import { Button, ActionButton, DialogSurface } from "./ui/controls.js";
 import { Plus, X } from "lucide-react";
 import {
-  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -217,7 +217,7 @@ export function ElementDialog({
   change,
   pick,
   edit,
-  close,
+  close: dismiss,
 }: {
   draft: MarkerDraft;
   change: (draft: MarkerDraft) => void;
@@ -225,21 +225,16 @@ export function ElementDialog({
   edit: (operation: BlockoutElementEdit) => boolean;
   close: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const { dialogProps, close, cancel } = useNativeDialog(dismiss);
   const [error, setError] = useState("");
   const { id, kind, area } = draft;
   const title = id ? "Edit marker or guide" : "Add marker or guide";
   const point = elementKinds[kind].point;
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
 
   function finish(operation: BlockoutElementEdit) {
     try {
-      if (edit(operation)) {
-        dialog.current?.close();
-        close();
-      }
+      if (edit(operation)) close();
+      else setError("Finish the current edit before applying this change.");
     } catch (err) {
       setError((err as Error).message);
     }
@@ -260,20 +255,8 @@ export function ElementDialog({
       },
     });
   }
-  function cancel() {
-    dialog.current?.close();
-    close();
-  }
   return (
-    <DialogSurface
-      className="modal world-dialog"
-      ref={dialog}
-      aria-label={title}
-      onCancel={(event) => {
-        event.preventDefault();
-        cancel();
-      }}
-    >
+    <DialogSurface className="modal world-dialog" {...dialogProps} aria-label={title}>
       <form onSubmit={submit} autoComplete="off">
         <h2>{title}</h2>
         <p>

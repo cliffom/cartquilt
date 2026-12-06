@@ -1,3 +1,4 @@
+import { useNativeDialog } from "./ui/use-native-dialog.js";
 import { standardPreset, type Velocity } from "../world-settings.js";
 import { FacingField } from "./world-settings-dialog.js";
 import { ActionButton, DialogSurface } from "./ui/controls.js";
@@ -83,7 +84,6 @@ export function EditDialog({
   refresh: (snapshot: Snapshot) => void;
   placementForScene: (size: { width: number; height: number }) => Point | undefined;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const cancelButton = useRef<HTMLButtonElement>(null);
   const saving = useRef(false);
   const [busy, setBusy] = useState(false),
@@ -158,12 +158,13 @@ export function EditDialog({
         : "Add entrance",
     exit: target.objectId ? "Edit exit" : "Add exit",
   }[target.kind];
+  const { dialogProps, cancel } = useNativeDialog(close, {
+    pending: busy,
+    initialFocus: deleting ? cancelButton : sceneName,
+  });
   useEffect(() => {
     if (form.current) initialValues.current = formValues(form.current, connection);
-    dialog.current?.showModal();
-    sceneName.current?.focus();
-    if (deleting) cancelButton.current?.focus();
-  }, [connection, deleting]);
+  }, [connection]);
   useBeforeUnload(dirty || coordinatesChanged || busy);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
@@ -388,13 +389,9 @@ export function EditDialog({
           ? "modal world-dialog world-styled-dialog"
           : "modal world-dialog"
       }
-      ref={dialog}
+      {...dialogProps}
       aria-label={title}
       aria-describedby={sourceName ? "world-dialog-source" : undefined}
-      onCancel={(e) => {
-        e.preventDefault();
-        if (!saving.current) close();
-      }}
     >
       <form
         className={creating || connection ? "settings-edit-form" : undefined}
@@ -753,7 +750,7 @@ export function EditDialog({
               Remove {target.kind}
             </ActionButton>
           )}
-          <ActionButton ref={cancelButton} type="button" onClick={() => close()} disabled={busy}>
+          <ActionButton ref={cancelButton} type="button" onClick={cancel} disabled={busy}>
             Cancel
           </ActionButton>
           {conflict && (

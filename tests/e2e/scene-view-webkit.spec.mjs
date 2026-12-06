@@ -179,6 +179,14 @@ test("toggles anchored GBC diagnostics from the footer chevron with the viewport
   await expect(menu).not.toHaveAttribute("open");
   await expect(dialog.getByRole("heading", { name: "Estimated sprite usage" })).toBeVisible();
   await expect(page.locator(".scene-gbc-frame")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(chevron).toBeFocused();
+  await chevron.press("Enter");
+  await dialog.getByRole("button", { name: "Close GBC diagnostics" }).press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(chevron).toBeFocused();
+  await chevron.click();
   // Exercise dismissal without relying on the host WebView's native light dismiss.
   await dialog.evaluate((element) => element.setAttribute("closedby", "closerequest"));
   await dialog.getByRole("heading", { name: "Estimated sprite usage" }).click();
