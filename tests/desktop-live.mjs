@@ -233,6 +233,7 @@ try {
     assert.deepEqual(destinationRoom.entrances.at(-1), route.entrance);
     assert.deepEqual(destinationRoom.exits.at(-1), route.returnRoute.exit);
     assert.deepEqual(sourceRoom.entrances.at(-1), route.returnRoute.entrance);
+    gesture("interrupt-acknowledgement");
     const transition = await call("preview_exit", {
       sceneId: west.sceneId,
       baseRevision: linked.revision,
@@ -243,6 +244,15 @@ try {
       (s) =>
         s.proposal?.includes("Arrival facing · World default → left") &&
         s.proposal.includes("Arrival velocity · World default → carry"),
+    );
+    await until("failed preview acknowledgement", (s) => Boolean(s.proposalAlert));
+    gesture("resume-acknowledgement");
+    await until(
+      "acknowledgement alert cleared on the same preview",
+      (s) =>
+        s.acknowledgedURL?.endsWith(`/${transition.proposalId}/seen`) &&
+        s.proposal?.includes("World default → left") &&
+        !s.proposalAlert,
     );
     const updated = await acceptVisible(transition.proposalId);
     assert.deepEqual(

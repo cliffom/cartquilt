@@ -48,7 +48,7 @@ export function LiveProject({
   const [session, setSession] = useState<Session>();
   const [pollError, setPollError] = useState("");
   const [reviewError, setReviewError] = useState("");
-  const error = reviewError || pollError;
+  const [unacknowledgedId, setUnacknowledgedId] = useState<string>();
   const [saving, setSaving] = useState(false);
   const change = useRef("");
 
@@ -119,6 +119,11 @@ export function LiveProject({
   }, [root, slug]);
   const proposal = session?.project?.proposal;
   const proposalId = proposal?.id;
+  const acknowledgementError =
+    proposalId && unacknowledgedId === proposalId
+      ? "Could not acknowledge the preview. Retrying…"
+      : "";
+  const error = reviewError || acknowledgementError || pollError;
   const pane = useRef<HTMLElement>(null);
   const canAcknowledge = useEffectEvent(
     () =>
@@ -143,10 +148,15 @@ export function LiveProject({
             method: "POST",
             signal: controller.signal,
           });
-          if (response.ok) return;
+          if (controller.signal.aborted) return;
+          if (response.ok) {
+            setUnacknowledgedId(undefined);
+            return;
+          }
+          setUnacknowledgedId(proposalId);
         }
-      } catch (err) {
-        if (!controller.signal.aborted) setReviewError((err as Error).message);
+      } catch {
+        if (!controller.signal.aborted) setUnacknowledgedId(proposalId);
       }
       if (!controller.signal.aborted) timer = window.setTimeout(acknowledge, 250);
     }
