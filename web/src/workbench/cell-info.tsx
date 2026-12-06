@@ -6,7 +6,7 @@ import { areasOverlap, containsTile, type TileArea } from "../grid-geometry.js";
 import { roomTiles } from "../artwork-model.js";
 import {
   collisionOverrideKinds,
-  elementKinds,
+  blockoutElementName,
   isKeyOf,
   terrainKinds,
   type CollisionOverrideKind,
@@ -18,54 +18,6 @@ type ArtworkPreview = { layerId: string; tile: string | undefined };
 
 export function cellMarkers(scene: Scene, { x, y }: Point) {
   return scene.blockout.elements.filter((item) => containsTile(item, x, y));
-}
-
-export function CellMarkerPopup({
-  point,
-  markers,
-  disabled,
-  hidden,
-  edit,
-  dismiss,
-}: {
-  point: Point;
-  markers: ReturnType<typeof cellMarkers>;
-  disabled: boolean;
-  hidden: boolean;
-  edit: (id: string, trigger: HTMLButtonElement) => void;
-  dismiss: () => void;
-}) {
-  return (
-    <ul
-      className="cell-marker-popup"
-      aria-label={`Markers and guides at tile ${point.x}, ${point.y}`}
-      hidden={hidden}
-    >
-      {markers.map((item) => {
-        const name = item.label || elementKinds[item.kind].label;
-        return (
-          <li key={item.id}>
-            <span>{name}</span>
-            <ActionButton
-              variant="plain"
-              type="button"
-              aria-label={`Edit ${name}`}
-              aria-haspopup="dialog"
-              disabled={disabled}
-              onClick={(event) => edit(item.id, event.currentTarget)}
-              onKeyDown={(event) => {
-                if (event.key !== "Escape") return;
-                event.preventDefault();
-                dismiss();
-              }}
-            >
-              Edit
-            </ActionButton>
-          </li>
-        );
-      })}
-    </ul>
-  );
 }
 
 function cellEntries(scene: Scene, cell: Point, previewArtwork?: ArtworkPreview) {
@@ -148,7 +100,7 @@ export function CellContents({
         {editMarker && entries?.markers.length ? (
           <div className="cell-marker-values">
             {entries.markers.map((item) => {
-              const name = item.label || elementKinds[item.kind].label;
+              const name = blockoutElementName(item);
               return (
                 <ActionButton
                   key={item.id}
@@ -166,8 +118,7 @@ export function CellContents({
             })}
           </div>
         ) : (
-          entries?.markers.map((item) => item.label || elementKinds[item.kind].label).join(", ") ||
-          "-"
+          entries?.markers.map(blockoutElementName).join(", ") || "-"
         )}
       </CellDetail>
       <CellDetail label="Entrances">{entries?.entrances.join(", ") || "-"}</CellDetail>

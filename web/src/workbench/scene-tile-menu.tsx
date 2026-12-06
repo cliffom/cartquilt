@@ -5,10 +5,12 @@ import {
   Info,
   MapPinPlus,
   Move,
+  Pencil,
   Pipette,
   Scissors,
 } from "lucide-react";
 import type { CollisionOverrideBrush } from "../blockout-paint.js";
+import { blockoutElementName, type Blockout } from "../blockout-model.js";
 import type { Point } from "../model.js";
 import { overrideBrushes, overrideLabels } from "./collision-override-picker.js";
 import { ContextMenuGroup, ContextMenuItem } from "./ui/context-menu.js";
@@ -30,6 +32,8 @@ export function SceneTileMenu({
   edit,
   sample,
   collision,
+  markers,
+  editMarker,
   addMarker,
 }: {
   point: Point;
@@ -43,6 +47,8 @@ export function SceneTileMenu({
     apply: (brush: CollisionOverrideBrush) => void;
     disabled: boolean;
   };
+  markers: Blockout["elements"];
+  editMarker?: (id: string) => void;
   addMarker?: () => void;
 }) {
   return (
@@ -79,6 +85,15 @@ export function SceneTileMenu({
       )}
       {blockout && (
         <ContextMenuGroup label="Markers and guides">
+          {markers.map((item) => (
+            <ContextMenuItem
+              key={item.id}
+              disabled={!editMarker}
+              choose={() => editMarker?.(item.id)}
+            >
+              <Pencil size={14} aria-hidden="true" /> Edit {blockoutElementName(item)}
+            </ContextMenuItem>
+          ))}
           <ContextMenuItem disabled={!addMarker} choose={() => addMarker?.()}>
             <MapPinPlus size={14} aria-hidden="true" /> Add marker or guide…
           </ContextMenuItem>

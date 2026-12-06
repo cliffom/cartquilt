@@ -14,6 +14,7 @@ import {
   type FormEvent,
 } from "react";
 import {
+  blockoutElementName,
   elementKinds,
   isKeyOf,
   type BlockoutElementEdit,
@@ -146,7 +147,7 @@ export function BlockoutElements({
                   disabled={disabled}
                   onClick={(event) => edit(element.id, event.currentTarget)}
                 >
-                  {element.label || elementKinds[element.kind].label} ({element.x}, {element.y})
+                  {blockoutElementName(element)} ({element.x}, {element.y})
                 </ActionButton>
               </li>
             ))}

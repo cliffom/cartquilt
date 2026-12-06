@@ -87,30 +87,20 @@ mcpTest(
         await expect(info.getByText(label, { exact: true })).toHaveCount(1);
       }
     };
-    const popupAt = (x, y) =>
-      page.getByRole("list", { name: `Markers and guides at tile ${x}, ${y}` });
-    const expectPopup = async (x, y) => {
-      const popup = popupAt(x, y);
-      const matches = markersAt(x, y);
-      await expect(popup.getByRole("button")).toHaveCount(matches.length);
-      for (const { label } of matches) {
-        await expect(popup.getByText(label, { exact: true })).toBeVisible();
-        await expect(
-          popup.getByRole("button", { name: `Edit ${label}`, exact: true }),
-        ).toBeInViewport();
-      }
-      return popup;
+    const menu = page.getByRole("menu", { name: "Scene canvas actions" });
+    const show = menu.getByRole("menuitem", { name: "Show cell info" });
+    const expectMenuMarkers = async (x, y) => {
+      await expect(menu.getByRole("group", { name: `Tile (${x}, ${y})` })).toBeVisible();
+      await expect(menu.getByRole("menuitem", { name: /^Edit / })).toHaveText(
+        markersAt(x, y).map(({ label }) => `Edit ${label}`),
+      );
     };
-    const edit = async (scope, label) => {
-      const action = scope.getByRole("button", { name: `Edit ${label}`, exact: true });
-      await action.click();
+    const closeEditor = async (label) => {
       const dialog = page.getByRole("dialog", { name: "Edit marker or guide" });
       await expect(dialog.getByLabel("Label", { exact: true })).toHaveValue(label);
       await dialog.press("Escape");
-      await expect(action).toBeFocused();
+      await expect(canvas).toBeFocused();
     };
-    const menu = page.getByRole("menu", { name: "Scene canvas actions" });
-    const show = menu.getByRole("menuitem", { name: "Show cell info" });
     await button("Select").click();
     const notes = page.locator('.blockout-overlays [data-element="note"] .blockout-symbol');
     await expect(notes).toHaveText(Array(41).fill("N"));
@@ -186,15 +176,19 @@ mcpTest(
         await expect(list.locator("details")).toHaveJSProperty("open", false);
       }
       await selectAt(5, 1);
-      const bookcase = await expectPopup(5, 1);
       await expect(info.locator("details")).toHaveJSProperty("open", false);
       await expect(page.locator(".scene-selected-tile")).toBeVisible();
-      await page.screenshot({ path: testInfo.outputPath(`marker-popup-${width}.png`) });
-      await edit(bookcase, "West bookcase");
-      await edit(bookcase, "Alcove");
+      await expect(menu).toBeHidden();
+      for (const label of ["West bookcase", "Alcove"]) {
+        await selectAt(5, 1, { button: "right" });
+        await expectMenuMarkers(5, 1);
+        await menu.getByRole("menuitem", { name: `Edit ${label}`, exact: true }).click();
+        await closeEditor(label);
+      }
       await selectAt(10, 1);
-      await expectPopup(10, 1);
-      await expect(bookcase).toBeHidden();
+      await selectAt(10, 1, { button: "right" });
+      await expectMenuMarkers(10, 1);
+      await page.keyboard.press("Escape");
 
       await selectAt(5, 1, { button: "right" });
       await show.click();
@@ -209,33 +203,29 @@ mcpTest(
       await summary.press("Enter");
       for (let i = 0; i < 4; i++) await canvas.press("ArrowLeft");
       await canvas.press("Shift+F10");
-      await expect(menu.getByRole("group", { name: "Tile (6, 1)" })).toBeVisible();
+      await expectMenuMarkers(6, 1);
       await expect(show).toBeFocused();
+      await page.keyboard.press("End");
+      await page.keyboard.press("ArrowUp");
+      await expect(menu.getByRole("menuitem", { name: "Edit Alcove" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await closeEditor("Alcove");
+      await canvas.press("Shift+F10");
       await page.keyboard.press("Enter");
       await expect(summary).toBeFocused();
       await expectTile(6, 1);
       await page.keyboard.press(tab);
       await expect(actions.first()).toBeFocused();
       await summary.press("Enter");
-      await canvas.press("Enter");
-      await expect(canvas).toBeFocused();
-      const guide = await expectPopup(6, 1);
-      await page.keyboard.press(tab);
-      const guideEdit = guide.getByRole("button", { name: "Edit Alcove" });
-      await expect(guideEdit).toBeFocused();
-      await guideEdit.press("Escape");
-      await expect(guide).toBeHidden();
-      await expect(canvas).toBeFocused();
 
-      await selectAt(19, 13);
-      const edge = await expectPopup(19, 13);
-      const popupBounds = await edge.boundingBox();
-      const tileBounds = await page.locator(".scene-selected-tile").boundingBox();
-      const viewportBounds = await page.locator(".blockout-viewport").boundingBox();
-      expect(popupBounds.y + popupBounds.height).toBeLessThan(tileBounds.y);
-      expect(popupBounds.x + popupBounds.width).toBeLessThan(
-        viewportBounds.x + viewportBounds.width,
-      );
+      await selectAt(0, 0, { button: "right" });
+      await expectMenuMarkers(0, 0);
+      await expect(show).toBeEnabled();
+      await page.keyboard.press("Escape");
+      await selectAt(19, 13, { button: "right" });
+      await expectMenuMarkers(19, 13);
+      await expect(menu).toBeInViewport({ ratio: 1 });
+      await page.keyboard.press("Escape");
     }
     await expect(button("Save blockout")).toBeDisabled();
     expect(await inspect()).toEqual(before);
@@ -243,17 +233,12 @@ mcpTest(
 
     // Terrain at a marker still selects and moves independently of the marker.
     await selectAt(5, 1);
-    const bookcase = await expectPopup(5, 1);
-    await bookcase.getByRole("button", { name: "Edit West bookcase" }).press("Escape");
-    await expect(popupAt(5, 1)).toBeHidden();
     await selectAt(5, 1, { button: "right" });
     await show.click();
     await expect(info.getByRole("status", { name: "Selection" })).toHaveText(/5, 1/);
     await selectAt(5, 1);
-    await expectPopup(5, 1);
     await stroke(page, 5, 1, 5, 2);
     await page.mouse.up();
-    await expect(popupAt(5, 1)).toBeHidden();
     await expect(info.getByRole("status", { name: "Selection" })).toHaveText(/5, 2/);
     await button("Save blockout").click();
     await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");

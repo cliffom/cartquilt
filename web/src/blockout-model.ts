@@ -48,6 +48,11 @@ export type Blockout = {
   elements: (TileArea & { id: string; kind: ElementKind; label?: string })[];
   collisionOverrides?: (TileArea & { kind: CollisionOverrideKind })[];
 };
+
+export function blockoutElementName({ kind, label }: Blockout["elements"][number]) {
+  return label || elementKinds[kind].label;
+}
+
 export type BlockoutEdit =
   | { op: "paint"; kind: TerrainKind; area: TileArea }
   | { op: "paint-override"; kind: CollisionOverrideKind; area: TileArea }

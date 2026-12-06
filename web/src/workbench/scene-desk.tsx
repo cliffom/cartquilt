@@ -83,7 +83,7 @@ import type { HistoryDirection, Point, Scene, SceneLayer, Workspace } from "../m
 import { capturePlaytest, type PlaytestRecording, type PlaytestSnapshot } from "../playtest.js";
 import { downloadScene, sceneExportFormats, type SceneExportFormat } from "../scene-export.js";
 import { ArtworkLayers, ArtworkTiles, ProjectSprites } from "./artwork-inspector.js";
-import { CellActions } from "./cell-info.js";
+import { CellActions, cellMarkers } from "./cell-info.js";
 import { ResizeRoom } from "./resize-room.js";
 import { ArtworkImport } from "./artwork-import.js";
 import { CollisionOverridePicker, overrideLabels } from "./collision-override-picker.js";
@@ -247,7 +247,7 @@ export function SceneDesk({
   const [pickingMarker, setPickingMarker] = useState(false);
   const addMarkerButton = useRef<HTMLButtonElement>(null);
   const markerTrigger = useRef<HTMLElement | null>(null);
-  function openMarker(id: string, trigger: HTMLButtonElement) {
+  function openMarker(id: string, trigger: HTMLElement) {
     const element = doc.scene.blockout.elements.find((item) => item.id === id);
     if (!element) return;
     markerTrigger.current = trigger;
@@ -569,6 +569,8 @@ export function SceneDesk({
       <SceneTileMenu
         point={point}
         blockout={target === "blockout"}
+        markers={target === "blockout" ? cellMarkers(doc.scene, point) : []}
+        editMarker={saving ? undefined : (id) => choose(() => openMarker(id, trigger))}
         showCellInfo={() => choose(showCellInfo)}
         disabledReason={tileDisabledReason}
         edit={(command) =>
@@ -678,15 +680,15 @@ export function SceneDesk({
     );
   }
 
-  function moveArtwork(layerId: string, area: TileSelection, destination: Point) {
+  function moveSelection(layerId: string, area: TileSelection, destination: Point) {
     if (inFlight.current) return false;
     try {
       if (!doc.moveArea(layerId, area, destination)) return false;
-      setError("");
+      setToolFeedback("");
       changed();
       return true;
     } catch (err) {
-      setError((err as Error).message);
+      setToolFeedback((err as Error).message);
       return false;
     }
   }
@@ -1027,7 +1029,11 @@ export function SceneDesk({
   }
   function strokeStateChanged(state: StrokeState) {
     activeStroke.current = state === "active";
-    if (activeStroke.current || !saveAfterStroke.current) return;
+    if (activeStroke.current) {
+      setToolFeedback("");
+      return;
+    }
+    if (!saveAfterStroke.current) return;
     saveAfterStroke.current = false;
     if (state === "committed") void save();
   }
@@ -1117,7 +1123,7 @@ export function SceneDesk({
         "Click or tap a tile, or use the arrow keys and Enter. Save placement adds the sprite to this scene."
       );
     if (moving && activeTool === "select")
-      return "Click a tile or press Enter to select terrain and show its markers and guides. Tab to their Edit actions. Drag selected terrain or use Shift + arrows to move it.";
+      return "Click a tile or press Enter to select it. Right-click or press Shift + F10 for tile actions. Drag selected terrain or use Shift + arrows to move it.";
     if (moving)
       return "Drag to select, then drag inside to move. Use Enter to mark corners and Shift + arrows to move.";
     if (sampling) {
@@ -1591,6 +1597,7 @@ export function SceneDesk({
           bound={selectedArea}
           onSelectArea={(area) => {
             if (!targetId || target === "sprites") return;
+            setToolFeedback("");
             if (area) workspace.tileAreaSelections.set(sceneId, { layerId: targetId, area });
             else if (storedArea) workspace.tileAreaSelections.delete(sceneId);
             else return;
@@ -1643,7 +1650,7 @@ export function SceneDesk({
                   layerId: moving,
                   selection: selectedArea,
                   preview: (area, destination) => doc.previewAreaMove(moving, area, destination),
-                  commit: (area, destination) => moveArtwork(moving, area, destination),
+                  commit: (area, destination) => moveSelection(moving, area, destination),
                 }
               : undefined
           }
