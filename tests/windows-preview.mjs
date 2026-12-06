@@ -8,6 +8,7 @@ import { createInterface } from "node:readline";
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "@playwright/test";
 import { checkControlLabel, checkWorldControlLabels } from "./e2e/helpers/control-label.mjs";
+import { checkCollisionPicker } from "./e2e/helpers/collision-picker.mjs";
 import { placeMarkerArea, stroke } from "./e2e/helpers/canvas.mjs";
 
 const cwd = await mkdtemp(join(process.env.RUNNER_TEMP, "Cartquilt preview "));
@@ -279,6 +280,8 @@ try {
     horizontal: true,
   });
   await checkControlLabel(page.getByRole("button", { name: "Walkable", exact: true }));
+  await checkCollisionPicker(page);
+  await page.getByRole("button", { name: "Walkable", exact: true }).click();
   // The starter has no spawn. Place one through the editor to exercise a playable room.
   await page.getByRole("button", { name: "Add marker or guide", exact: true }).click();
   await placeMarkerArea(page, 2, 4);

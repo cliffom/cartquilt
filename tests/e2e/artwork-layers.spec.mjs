@@ -234,6 +234,17 @@ test("builds and reopens an Artwork stack from the empty Layers state", async ({
   const dialogBounds = await rename.boundingBox();
   expect(dialogBounds.x).toBeGreaterThanOrEqual(0);
   expect(dialogBounds.x + dialogBounds.width).toBeLessThanOrEqual(1024);
+  await layerName.fill("Suspended rename");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(rename).toBeHidden();
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect(layerName).toBeFocused();
+  await expect(layerName).toHaveValue("Suspended rename");
+  await rename.getByRole("button", { name: "Cancel" }).press("Enter");
+  await expect(layerMenu).toBeFocused();
+  await expect(renamed).toBeVisible();
+  await layerMenu.press("Enter");
+  await upper.getByRole("button", { name: "Rename layer" }).press("Enter");
   await layerName.fill("Discard this name");
   await layerName.press("Escape");
   await expect(rename).toBeHidden();

@@ -1,3 +1,4 @@
+import { SceneSelectionToolbar } from "./scene-selection-toolbar.js";
 import { Fieldset, FieldLabel, Select } from "./ui/fields.js";
 import { ControlLabel, Button, ActionButton, DisclosureSurface } from "./ui/controls.js";
 import { SettingsPlayActions } from "./ui/settings-play-actions.js";
@@ -17,9 +18,6 @@ import {
 import {
   ArrowLeft,
   Check,
-  ClipboardPaste,
-  Copy,
-  CopyPlus,
   ChevronDown,
   Eraser,
   Eye,
@@ -35,9 +33,7 @@ import {
   RectangleHorizontal,
   Redo2,
   Save,
-  Scissors,
   SquareDashed,
-  Trash2,
   Undo2,
   X,
 } from "lucide-react";
@@ -157,14 +153,6 @@ const areaTools = [
   { id: "rectangle", name: "Rectangle", shortcut: "R", Icon: RectangleHorizontal },
   { id: "fill", name: "Contiguous fill", shortcut: "G", Icon: PaintBucket },
   { id: "selection", name: "Fill selection", Icon: SquareDashed },
-] as const;
-
-const selectionActions = [
-  { id: "copy", name: "Copy", shortcut: "Ctrl/⌘+C", Icon: Copy },
-  { id: "cut", name: "Cut", shortcut: "Ctrl/⌘+X", Icon: Scissors },
-  { id: "duplicate", name: "Duplicate", shortcut: "Ctrl/⌘+D", Icon: CopyPlus },
-  { id: "paste", name: "Paste", shortcut: "Ctrl/⌘+V", Icon: ClipboardPaste },
-  { id: "clear", name: "Clear", shortcut: "Delete", Icon: Trash2 },
 ] as const;
 
 export function SceneDesk({
@@ -1408,22 +1396,10 @@ export function SceneDesk({
               })}
             </Fieldset>
             <span className="scene-tool-divider" aria-hidden="true" />
-            <Fieldset
-              className="scene-paint-tools scene-selection-actions"
-              aria-label="Selection actions"
-            >
-              {selectionActions.map(({ id, name, shortcut, Icon }) => (
-                <TooltipButton
-                  key={id}
-                  label={name}
-                  tooltip={`${name} (${shortcut})`}
-                  disabledReason={selectionDisabledReason(id, selection)}
-                  onClick={() => selectionCommand(id, selection)}
-                >
-                  <Icon size={16} aria-hidden="true" />
-                </TooltipButton>
-              ))}
-            </Fieldset>
+            <SceneSelectionToolbar
+              disabledReason={(id) => selectionDisabledReason(id, selection)}
+              dispatch={(id) => selectionCommand(id, selection)}
+            />
             {target === "blockout" && canvasAction && (
               <span className="scene-blockout-action" title={canvasAction}>
                 {canvasAction}
