@@ -39,7 +39,6 @@ jobs:
         env:
           RELEASE_TAG: ${{ inputs.tag }}
         run: |
-          go build -tags release -o "$env:RUNNER_TEMP/cartquilt-cli.exe" ./cmd/cartquilt
           # Exercise the native picker on a volume that cannot create hard links.
           $image = Join-Path $env:RUNNER_TEMP "cartquilt-project-test.vhd"
           $script = Join-Path $env:RUNNER_TEMP "cartquilt-create-vhd.txt"

@@ -7,6 +7,7 @@ app=.local/Cartquilt.app
 archive=".local/Cartquilt-$tag-macos-arm64.zip"
 verify_release_plist "$tag" "$app/Contents/Info.plist"
 test "$(lipo -archs "$app/Contents/MacOS/Cartquilt")" = arm64
+test "$(lipo -archs "$app/Contents/Helpers/cartquilt")" = arm64
 
 : "${MACOS_CERTIFICATE_P12_BASE64:?Missing signing identity}"
 : "${MACOS_CERTIFICATE_PASSWORD:?Missing P12 password}"
@@ -43,6 +44,7 @@ if ! [[ "$identity" =~ ^[[:xdigit:]]{40}$ ]]; then
   exit 1
 fi
 
+codesign --force --sign "$identity" --options runtime --timestamp "$app/Contents/Helpers/cartquilt"
 codesign --force --sign "$identity" --options runtime --timestamp "$app"
 codesign --verify --deep --strict "$app"
 ditto -c -k --keepParent "$app" "$work/submission.zip"
@@ -60,6 +62,7 @@ xcrun stapler staple "$app"
 verify() {
   verify_release_plist "$tag" "$1/Contents/Info.plist"
   codesign --verify --deep --strict "$1"
+  codesign --verify --strict "$1/Contents/Helpers/cartquilt"
   xcrun stapler validate "$1"
   spctl --assess --type execute --verbose=2 "$1"
 }
@@ -67,3 +70,4 @@ verify "$app"
 ditto -c -k --keepParent "$app" "$archive"
 ditto -x -k "$archive" "$work/download"
 verify "$work/download/Cartquilt.app"
+node tests/packaged-mcp.mjs "$work/download/Cartquilt.app/Contents/Helpers/cartquilt" "$work"

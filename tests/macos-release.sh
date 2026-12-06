@@ -44,7 +44,8 @@ plist=$app/Contents/Info.plist
 for tag in "$preview" "$final"; do
   npm run build:desktop -- "$tag"
   plutil -lint "$plist"
-  codesign --verify --strict "$app"
+  codesign --verify --deep --strict "$app"
+  node tests/packaged-mcp.mjs "$app/Contents/Helpers/cartquilt" "$work"
   expected_version=$version
   expected_build=$build
   if [[ $tag == "$preview" ]]; then
@@ -80,6 +81,8 @@ for tag in "$preview" "$final"; do
   publish
   if [[ $tag == "$preview" ]]; then grep -Fxq -- --prerelease "$work/mock/create"; fi
   grep -Fq "$win" "$work/release.md"
+  grep -Fq "/Contents/Helpers/cartquilt" "$work/release.md"
+  grep -Fq 'bin/cartquilt.exe' "$work/release.md"
   echo damaged >> "$assets/$win"
   expect_failure publish
 done

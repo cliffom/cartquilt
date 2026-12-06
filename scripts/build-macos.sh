@@ -29,6 +29,12 @@ if xcrun ld -no_warn_duplicate_libraries -v >/dev/null 2>&1; then
   link_flags="$link_flags -Wl,-no_warn_duplicate_libraries"
 fi
 go -C "$desktop" build -ldflags "-extldflags '$link_flags'" -tags "$tags" -o "../../../$app/Contents/MacOS/Cartquilt" .
+if [ "$tags" != dev ]; then
+  helper="$app/Contents/Helpers/cartquilt"
+  mkdir -p "${helper%/*}"
+  go build -trimpath -tags release -o "$helper" ./cmd/cartquilt
+  codesign --force --sign - "$helper"
+fi
 cp cmd/cartquilt/desktop/Info.plist "$app/Contents/"
 if [ "$tags" = dev ]; then
   plutil -replace CFBundleIdentifier -string io.github.cliffom.cartquilt.dev "$app/Contents/Info.plist"
