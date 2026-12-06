@@ -695,6 +695,50 @@ var CartquiltRuntime = (function(exports) {
 	function overlaps(a, b) {
 		return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 	}
+	function markerBranch(left, right) {
+		const a = left.bounds;
+		const b = right.bounds;
+		const x = Math.min(a.x, b.x);
+		const y = Math.min(a.y, b.y);
+		return {
+			bounds: {
+				x,
+				y,
+				width: Math.max(a.x + a.width, b.x + b.width) - x,
+				height: Math.max(a.y + a.height, b.y + b.height) - y
+			},
+			left,
+			right
+		};
+	}
+	function indexMarkers(markers) {
+		const first = markers[0];
+		let minX = first.x;
+		let maxX = first.x;
+		let minY = first.y;
+		let maxY = first.y;
+		for (const { x, y } of markers) {
+			minX = Math.min(minX, x);
+			maxX = Math.max(maxX, x);
+			minY = Math.min(minY, y);
+			maxY = Math.max(maxY, y);
+		}
+		if (minX === maxX && minY === maxY) return {
+			bounds: {
+				x: minX * 8,
+				y: minY * 8,
+				width: 8,
+				height: 8
+			},
+			markers
+		};
+		const axis = maxX - minX >= maxY - minY ? "x" : "y";
+		const middle = axis === "x" ? (minX + maxX) / 2 : (minY + maxY) / 2;
+		const left = [];
+		const right = [];
+		for (const marker of markers) (marker[axis] <= middle ? left : right).push(marker);
+		return markerBranch(indexMarkers(left), indexMarkers(right));
+	}
 	function platformerReachability(scene, settings, entranceId) {
 		if (scene.blockout.profile !== "platformer") return;
 		const entrance = scene.entrances.find(({ id }) => id === entranceId);
@@ -709,12 +753,8 @@ var CartquiltRuntime = (function(exports) {
 			var _collision$cellAt;
 			return (_collision$cellAt = collision.cellAt(x, y)) === null || _collision$cellAt === void 0 ? void 0 : _collision$cellAt.blocked;
 		}));
-		const remainingMarkers = new Map(markers.filter((marker) => !solid.has(marker)).map((marker) => [marker, {
-			x: marker.x * 8,
-			y: marker.y * 8,
-			width: 8,
-			height: 8
-		}]));
+		const openMarkers = markers.filter((marker) => !solid.has(marker));
+		let remainingMarkers = openMarkers.length ? indexMarkers(openMarkers) : void 0;
 		const visitedMarkers = /* @__PURE__ */ new Set();
 		const visitedExits = /* @__PURE__ */ new Set();
 		const flightTicks = levelJumpTicks(movement);
@@ -743,18 +783,24 @@ var CartquiltRuntime = (function(exports) {
 		let markerChecks = 0;
 		const seeds = [];
 		const sampled = /* @__PURE__ */ new Set();
+		function collectMarkers(node, bounds) {
+			markerChecks++;
+			if (!overlaps(bounds, node.bounds)) return node;
+			if ("markers" in node) {
+				for (const marker of node.markers) visitedMarkers.add(marker);
+				return;
+			}
+			const left = collectMarkers(node.left, bounds);
+			const right = collectMarkers(node.right, bounds);
+			if (!left || !right) return left !== null && left !== void 0 ? left : right;
+			return left === node.left && right === node.right ? node : markerBranch(left, right);
+		}
 		try {
 			const game = startPlatformer(scene, entrance, settings);
 			function record() {
 				var _platformRows$get;
 				const bounds = playerBounds(game.player, footprint);
-				for (const [marker, area] of remainingMarkers) {
-					markerChecks++;
-					if (overlaps(bounds, area)) {
-						visitedMarkers.add(marker);
-						remainingMarkers.delete(marker);
-					}
-				}
+				if (remainingMarkers) remainingMarkers = collectMarkers(remainingMarkers, bounds);
 				if (game.velocity.y < 0 || sweepPlatformerAxis(collision, bounds, "y", 1) !== 0) return;
 				const floor = bounds.y + bounds.height;
 				for (const platform of (_platformRows$get = platformRows.get(Math.round(floor / 8))) !== null && _platformRows$get !== void 0 ? _platformRows$get : []) if (Math.abs(platform.y * 8 - floor) < .01 && bounds.x + bounds.width > platform.x * 8 && bounds.x < platform.end * 8) platform.reached = true;

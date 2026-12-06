@@ -252,9 +252,40 @@ test("large footprints check authored markers only and stop revisiting collected
   });
   assert.equal(result.startError, undefined);
   assert.equal(result.assumptions.simulatedTicks, result.assumptions.tickLimit);
-  assert.equal(result.assumptions.markerChecks, result.assumptions.simulatedTicks + 2);
+  assert.ok(result.assumptions.markerChecks <= result.assumptions.simulatedTicks + 3);
   assert.deepEqual(
     result.reachedTargets.map(({ id }) => id),
     ["near"],
   );
+});
+
+test("dense unreachable marker clusters are pruned from each reachability sample", () => {
+  const scene = reachabilityRoom(512, 66, { x: 50, y: 64 }, [
+    { kind: "blocked", x: 0, y: 65, width: 512, height: 1 },
+    { kind: "blocked", x: 256, y: 0, width: 1, height: 65 },
+  ]);
+  const distant = Array.from({ length: 4093 }, (_, index) => ({
+    id: `distant-${index}`,
+    kind: "reward",
+    x: 300 + (index % 64),
+    y: Math.floor(index / 64),
+    width: 1,
+    height: 1,
+  }));
+  scene.blockout.elements.push(
+    ...distant,
+    { id: "coin", kind: "reward", x: 51, y: 64, width: 1, height: 1 },
+    { id: "gem", kind: "reward", x: 51, y: 64, width: 1, height: 1 },
+  );
+  const result = platformerReachability(scene);
+  assert.equal(result.startError, undefined);
+  assert.equal(result.assumptions.simulatedTicks, result.assumptions.tickLimit);
+  assert.ok(result.assumptions.markerChecks < 2 * result.assumptions.simulatedTicks);
+  assert.deepEqual(
+    result.reachedTargets.map(({ id }) => id),
+    ["coin", "gem"],
+  );
+  const unreached = result.findings.filter(({ id }) => id.startsWith("distant-"));
+  assert.equal(unreached.length, distant.length);
+  assert.ok(unreached.every(({ certainty }) => certainty === "uncertain"));
 });

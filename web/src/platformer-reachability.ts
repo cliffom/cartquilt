@@ -16,6 +16,60 @@ function overlaps(a: Area, b: Area) {
   return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 }
 
+type MarkerIndex = {
+  bounds: Area;
+} & ({ markers: Target[] } | { left: MarkerIndex; right: MarkerIndex });
+
+function markerBranch(left: MarkerIndex, right: MarkerIndex): MarkerIndex {
+  const a = left.bounds;
+  const b = right.bounds;
+  const x = Math.min(a.x, b.x);
+  const y = Math.min(a.y, b.y);
+  return {
+    bounds: {
+      x,
+      y,
+      width: Math.max(a.x + a.width, b.x + b.width) - x,
+      height: Math.max(a.y + a.height, b.y + b.height) - y,
+    },
+    left,
+    right,
+  };
+}
+
+// Split occupied space along its longest axis. A leaf represents one
+// occupied tile and can hold several markers.
+function indexMarkers(markers: Target[]): MarkerIndex {
+  const first = markers[0];
+  let minX = first.x;
+  let maxX = first.x;
+  let minY = first.y;
+  let maxY = first.y;
+  for (const { x, y } of markers) {
+    minX = Math.min(minX, x);
+    maxX = Math.max(maxX, x);
+    minY = Math.min(minY, y);
+    maxY = Math.max(maxY, y);
+  }
+  if (minX === maxX && minY === maxY) {
+    return {
+      bounds: {
+        x: minX * pixelsPerTile,
+        y: minY * pixelsPerTile,
+        width: pixelsPerTile,
+        height: pixelsPerTile,
+      },
+      markers,
+    };
+  }
+  const axis = maxX - minX >= maxY - minY ? "x" : "y";
+  const middle = axis === "x" ? (minX + maxX) / 2 : (minY + maxY) / 2;
+  const left: Target[] = [];
+  const right: Target[] = [];
+  for (const marker of markers) (marker[axis] <= middle ? left : right).push(marker);
+  return markerBranch(indexMarkers(left), indexMarkers(right));
+}
+
 export function platformerReachability(
   scene: Scene,
   settings?: WorldSettings,
@@ -37,19 +91,8 @@ export function platformerReachability(
   // These marker kinds always occupy a single tile. Exits instead use the
   // sprite center and may be triggered while the footprint is elsewhere.
   const solid = new Set(markers.filter(({ x, y }) => collision.cellAt(x, y)?.blocked));
-  const remainingMarkers = new Map(
-    markers
-      .filter((marker) => !solid.has(marker))
-      .map((marker) => [
-        marker,
-        {
-          x: marker.x * pixelsPerTile,
-          y: marker.y * pixelsPerTile,
-          width: pixelsPerTile,
-          height: pixelsPerTile,
-        },
-      ]),
-  );
+  const openMarkers = markers.filter((marker) => !solid.has(marker));
+  let remainingMarkers = openMarkers.length ? indexMarkers(openMarkers) : undefined;
   const visitedMarkers = new Set<Target>();
   const visitedExits = new Set<Scene["exits"][number]>();
   const flightTicks = levelJumpTicks(movement);
@@ -77,18 +120,25 @@ export function platformerReachability(
   let markerChecks = 0;
   const seeds: { position: Point; velocity: Point }[] = [];
   const sampled = new Set<string>();
+
+  function collectMarkers(node: MarkerIndex, bounds: Area): MarkerIndex | undefined {
+    markerChecks++;
+    if (!overlaps(bounds, node.bounds)) return node;
+    if ("markers" in node) {
+      for (const marker of node.markers) visitedMarkers.add(marker);
+      return;
+    }
+    const left = collectMarkers(node.left, bounds);
+    const right = collectMarkers(node.right, bounds);
+    if (!left || !right) return left ?? right;
+    return left === node.left && right === node.right ? node : markerBranch(left, right);
+  }
+
   try {
     const game = startPlatformer(scene, entrance, settings);
     function record() {
       const bounds = playerBounds(game.player, footprint);
-      // Check only authored markers. Footprint area does not determine this work.
-      for (const [marker, area] of remainingMarkers) {
-        markerChecks++;
-        if (overlaps(bounds, area)) {
-          visitedMarkers.add(marker);
-          remainingMarkers.delete(marker);
-        }
-      }
+      if (remainingMarkers) remainingMarkers = collectMarkers(remainingMarkers, bounds);
       if (game.velocity.y < 0 || sweepPlatformerAxis(collision, bounds, "y", 1) !== 0) return;
       const floor = bounds.y + bounds.height;
       for (const platform of platformRows.get(Math.round(floor / pixelsPerTile)) ?? []) {
