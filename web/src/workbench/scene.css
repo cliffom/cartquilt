@@ -1037,6 +1037,11 @@
 .sheet-palette { margin-block: 0.4rem; }
 .scene-inspector input[type=search], .sheet-palette select { max-width: 100%; width: 100%; }
 .cell-actions { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-block-end: 8px; }
+.cell-marker-values { display: grid; justify-items: end; gap: 2px; }
+.cell-marker-values .cell-marker-edit { max-inline-size: 100%; padding: 2px 0 2px 4px; border: 0; background: transparent; text-align: end; }
+.cell-marker-edit .ui-control-label { display: flex; align-items: center; gap: 6px; }
+.cell-marker-edit svg { color: var(--editor-muted); }
+.cell-marker-edit:enabled:hover :is(span, svg) { color: var(--editor-leaf); }
 .object-position-map { display: block; position: relative; overflow: hidden; padding: 0; touch-action: none; }
 .object-position-map .world-image-frame { position: absolute; inset: 0; pointer-events: none; }
 .object-position-outline { position: absolute; outline: 1px solid var(--editor-leaf); pointer-events: none; }

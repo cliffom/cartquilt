@@ -69,7 +69,10 @@ mcpTest(
     await button("Open scene").click();
     const info = page.getByRole("region", { name: "Cell info" });
     const summary = info.locator("summary");
-    const actions = info.getByRole("button", { name: /^Edit / });
+    const markerValues = info.locator(".cell-readout-row").filter({
+      has: page.locator("dt").filter({ hasText: /^Markers and guides$/ }),
+    });
+    const actions = markerValues.getByRole("button", { name: /^Edit / });
     const canvas = page.getByLabel("Blockout canvas", { exact: true });
     const selectAt = async (x, y, options) => {
       const point = await tilePoint(page, x, y);
@@ -77,8 +80,12 @@ mcpTest(
     };
     const expectTile = async (x, y) => {
       await expect(info.locator(".scene-coordinates")).toHaveText(`Tile ${x}, ${y}`);
-      await expect(actions).toHaveText(markersAt(x, y).map(({ label }) => `Edit ${label}`));
-      for (const action of await actions.all()) await expect(action).toBeInViewport();
+      const labels = markersAt(x, y).map(({ label }) => label);
+      await expect(actions).toHaveText(labels);
+      for (const label of labels) {
+        await expect(markerValues.getByRole("button", { name: `Edit ${label}` })).toBeInViewport();
+        await expect(info.getByText(label, { exact: true })).toHaveCount(1);
+      }
     };
     const popupAt = (x, y) =>
       page.getByRole("list", { name: `Markers and guides at tile ${x}, ${y}` });
@@ -193,6 +200,8 @@ mcpTest(
       await show.click();
       await expect(summary).toBeFocused();
       await expectTile(5, 1);
+      if (width === 1024)
+        await info.screenshot({ path: testInfo.outputPath("cell-info-inline-edit.png") });
       await actions.first().hover();
       await expectTile(5, 1);
       await expect(info.getByRole("status", { name: "Selection" })).toHaveText("Selection -");

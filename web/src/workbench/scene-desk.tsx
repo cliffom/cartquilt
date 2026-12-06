@@ -1177,7 +1177,10 @@ export function SceneDesk({
         if (key === "escape") {
           if (e.defaultPrevented) return;
           setToolFeedback("");
-          if (e.target instanceof HTMLElement && e.target.closest(".cell-actions"))
+          if (
+            e.target instanceof HTMLElement &&
+            e.target.closest(".cell-actions, .cell-marker-edit")
+          )
             cellInfoHost?.focus({ preventScroll: true });
           rememberCell(undefined);
           if (hand) {
@@ -1597,14 +1600,12 @@ export function SceneDesk({
           rememberedCell={rememberedCell}
           rememberCell={rememberCell}
           editMarker={openMarker}
-          cellActions={(point, showMarkers) => (
+          cellActions={(point) => (
             <CellActions
               scene={doc.scene}
               point={point}
               disabled={saving}
-              showMarkers={showMarkers}
               editObject={editObject}
-              editMarker={openMarker}
             />
           )}
           stamp={

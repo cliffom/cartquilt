@@ -142,7 +142,7 @@ export function SceneViewport({
     commit: (point: Point) => void;
   };
   cancelInteraction: Ref<() => void>;
-  cellActions: (cell: Point, showMarkers: boolean) => ReactNode;
+  cellActions: (cell: Point) => ReactNode;
   editMarker: (id: string, trigger: HTMLButtonElement) => void;
   rememberedCell?: number;
   rememberCell: (cell: number | undefined) => void;
@@ -1225,11 +1225,19 @@ export function SceneViewport({
       {cellInfoHost &&
         createPortal(
           <Disclosure ref={cellInfo} label="Cell info">
-            {editPoint && cellActions(editPoint, !popupMarkers.length)}
+            {editPoint && cellActions(editPoint)}
             {readout}
             <CellContents
               scene={preview}
               cell={inspected}
+              editMarker={
+                !popupMarkers.length &&
+                !proposalId &&
+                infoCell === (inspection?.cell ?? rememberedCell)
+                  ? editMarker
+                  : undefined
+              }
+              disabled={disabled}
               previewTerrain={
                 previewBrush?.target === "blockout" ? previewBrush.terrain : undefined
               }

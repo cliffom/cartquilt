@@ -822,14 +822,16 @@ test("inspects overlapping cell contents independently of visibility and without
   await page.mouse.click(selected.x, selected.y, { button: "right" });
   await page.getByRole("menuitem", { name: "Show cell info" }).click();
   await expect(popup).toBeHidden();
-  await expect(actions).toHaveText(["Edit Courier", "Edit East gate", "Edit Bridge"]);
-  await info.getByRole("button", { name: "Edit Bridge" }).click();
+  await expect(actions).toHaveText(["Edit Courier", "Edit East gate", "Bridge"]);
+  const inlineEdit = info.locator("dd").getByRole("button", { name: "Edit Bridge" });
+  await inlineEdit.click();
   const dialog = page.getByRole("dialog", { name: "Edit marker or guide" });
   await expect(dialog).toBeVisible();
   await dialog.press("Escape");
   await expect(info.locator(".scene-coordinates")).toHaveText("Tile 4, 3");
   const canvas = page.getByLabel("Blockout canvas", { exact: true });
-  await info.getByRole("button", { name: "Edit Bridge" }).press("Escape");
+  await expect(inlineEdit).toBeFocused();
+  await inlineEdit.press("Escape");
   await expect(info).toBeFocused();
   await expect(actions).toHaveCount(0);
   await expect(info.locator(".scene-coordinates")).toHaveText("Tile -");
@@ -840,7 +842,7 @@ test("inspects overlapping cell contents independently of visibility and without
   await expect(info.locator(".scene-coordinates")).toHaveText("Tile 4, 2");
   await expect(actions).toHaveCount(0);
   await canvas.press("ArrowDown");
-  await expect(actions).toHaveText(["Edit Courier", "Edit East gate", "Edit Bridge"]);
+  await expect(actions).toHaveText(["Edit Courier", "Edit East gate", "Bridge"]);
   await canvas.press("Escape");
   await expect(info.locator(".scene-coordinates")).toHaveText("Tile 0, 0");
   await expect(actions).toHaveCount(0);
