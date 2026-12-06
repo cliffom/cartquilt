@@ -150,7 +150,7 @@ type connectionInput struct {
 
 func addConnectionTools(server *mcp.Server, live *Live) {
 	addTool(server, &mcp.Tool{
-		Name: "inspect_scene", Description: "Read a saved scene by stable ID, its project revision, and incoming exits referencing its entrances.",
+		Name: "inspect_scene", Description: "Read a saved scene by stable ID, its project revision, and incoming exits. Blockout elements include stable IDs, kinds, optional labels, and tile bounds for locating all markers and guides at a tile.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input inspectSceneInput) (*mcp.CallToolResult, project.SceneInspection, error) {
 		saved, err := project.Open(input.OpenInput)
