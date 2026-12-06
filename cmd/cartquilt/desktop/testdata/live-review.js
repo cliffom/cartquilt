@@ -27,7 +27,23 @@ async function observe(command) {
       return fetch.call(window,url,...args);
     };
   }
+  if (command === "interrupt-poll") {
+    const originalFetch = window.fetch;
+    window.fetch = async function(url,...args) {
+      if (String(url).startsWith("/desktop/live?")) {
+        if (!window.resumeLivePoll) return new Response(null,{status:503});
+        const response = await originalFetch.call(window,url,...args);
+        window.recoveredPollStatus = response.status;
+        window.fetch = originalFetch;
+        return response;
+      }
+      return originalFetch.call(window,url,...args);
+    };
+  }
+  if (command === "resume-poll") window.resumeLivePoll = true;
   const status = {
+    pollAlert: [...document.querySelectorAll('[role="alert"]')].some(el => el.textContent.includes("Could not read the live session.")),
+    recoveredPollStatus: window.recoveredPollStatus,
     title: document.body.textContent.includes("West Market") ? "West Market" : "",
     assetRequests: window.assetRequests,
     modal: !!document.querySelector("dialog[open]"),

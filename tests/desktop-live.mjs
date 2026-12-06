@@ -233,13 +233,34 @@ try {
     assert.deepEqual(destinationRoom.entrances.at(-1), route.entrance);
     assert.deepEqual(destinationRoom.exits.at(-1), route.returnRoute.exit);
     assert.deepEqual(sourceRoom.entrances.at(-1), route.returnRoute.entrance);
+    const transition = await call("preview_exit", {
+      sceneId: west.sceneId,
+      baseRevision: linked.revision,
+      exit: { ...route.exit, facing: "left", velocity: "carry" },
+    });
+    await until(
+      "transition-only edit",
+      (s) =>
+        s.proposal?.includes("Arrival facing · World default → left") &&
+        s.proposal.includes("Arrival velocity · World default → carry"),
+    );
+    const updated = await acceptVisible(transition.proposalId);
+    assert.deepEqual(
+      (await call("inspect_scene", { sceneId: west.sceneId })).scene.exits.at(-1),
+      transition.exit,
+    );
+    await until("transition preview closed", (s) => !s.proposal);
+    gesture("interrupt-poll");
+    await until("lost live connection", (s) => s.pollAlert);
+    gesture("resume-poll");
+    await until("idle connection recovered", (s) => s.recoveredPollStatus === 204 && !s.pollAlert);
     gesture("count-assets");
     await until("asset counter", (s) => s.assetRequests === 0);
     gesture("artwork");
     await until("initial artwork catalog", (s) => s.assetRequests === 1);
     const renamed = await call("edit_scene", {
       sceneId: west.sceneId,
-      baseRevision: linked.revision,
+      baseRevision: updated.revision,
       action: "rename",
       name: "West Market",
     });

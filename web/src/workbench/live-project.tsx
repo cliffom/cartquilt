@@ -46,7 +46,9 @@ export function LiveProject({
   const root = projectRoot(location.pathname);
   const slug = root.split("/")[2] ?? "";
   const [session, setSession] = useState<Session>();
-  const [error, setError] = useState("");
+  const [pollError, setPollError] = useState("");
+  const [reviewError, setReviewError] = useState("");
+  const error = reviewError || pollError;
   const [saving, setSaving] = useState(false);
   const change = useRef("");
 
@@ -68,9 +70,10 @@ export function LiveProject({
           if (controller.signal.aborted) return;
           state = updated;
           setSession(updated);
-          setError("");
+          setReviewError("");
         }
-        if (!state || controller.signal.aborted) return;
+        if (controller.signal.aborted) return;
+        if (!state) return;
         const view = current();
         if (
           !view.loading &&
@@ -101,8 +104,9 @@ export function LiveProject({
             change.current = token;
           }
         }
+        if (!controller.signal.aborted) setPollError("");
       } catch (err) {
-        if (!controller.signal.aborted) setError((err as Error).message);
+        if (!controller.signal.aborted) setPollError((err as Error).message);
       } finally {
         if (!controller.signal.aborted) timer = window.setTimeout(poll, 500);
       }
@@ -142,7 +146,7 @@ export function LiveProject({
           if (response.ok) return;
         }
       } catch (err) {
-        if (!controller.signal.aborted) setError((err as Error).message);
+        if (!controller.signal.aborted) setReviewError((err as Error).message);
       }
       if (!controller.signal.aborted) timer = window.setTimeout(acknowledge, 250);
     }
@@ -167,7 +171,7 @@ export function LiveProject({
       );
       document.querySelector<HTMLElement>(".project-name")?.focus({ preventScroll: true });
     } catch (err) {
-      setError((err as Error).message);
+      setReviewError((err as Error).message);
     } finally {
       setSaving(false);
     }
@@ -233,15 +237,24 @@ function RouteMaps({
   scene: (id: string) => Scene | undefined;
   returning?: boolean;
 }) {
+  const source = scene(route.sourceSceneId);
+  const saved = source?.exits.find((exit) => exit.id === route.exit.id);
+  function exitSetting(key: "facing" | "velocity") {
+    const proposed = route.exit[key] || "World default";
+    const previous = saved?.[key] || "World default";
+    return saved && previous !== proposed ? `${previous} → ${proposed}` : proposed;
+  }
   return (
     <>
       <BlockoutMap
-        scene={scene(route.sourceSceneId)}
+        scene={source}
+        detail={`Arrival facing · ${exitSetting("facing")} · Arrival velocity · ${exitSetting("velocity")}`}
         endpoint={route.exit}
         label={returning ? "Return exit" : "Exit"}
       />
       <BlockoutMap
         scene={scene(route.destinationSceneId)}
+        detail={`Entrance facing · ${route.entrance.facing || "Scene facing"}`}
         endpoint={route.entrance}
         label={returning ? "Return arrival" : "Arrival"}
       />
@@ -252,11 +265,13 @@ function BlockoutMap({
   scene,
   candidate,
   endpoint,
+  detail,
   label,
 }: {
   scene?: Scene;
   candidate?: Blockout;
   endpoint?: Point & { name: string; width?: number; height?: number };
+  detail?: string;
   label?: string;
 }) {
   if (!scene) return null;
@@ -266,7 +281,10 @@ function BlockoutMap({
     : `${scene.name} · ${blockout.profile}`;
   return (
     <figure>
-      <figcaption>{caption}</figcaption>
+      <figcaption>
+        {caption}
+        {detail && <div>{detail}</div>}
+      </figcaption>
       <svg viewBox={`0 0 ${scene.width} ${scene.height}`} role="img" aria-label={caption}>
         <title>{caption}</title>
         {(blockout.terrain ?? []).map((t) => (
