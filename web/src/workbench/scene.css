@@ -691,7 +691,7 @@
   grid-template-columns: auto minmax(0, 1fr);
   gap: 4px 12px;
   margin: 0;
-  padding: 0 4px 8px;
+  padding: 4px 4px 8px;
 }
 .scene-playtest-endpoints dt { color: var(--editor-muted); }
 .scene-playtest-endpoints dd { margin: 0; }
