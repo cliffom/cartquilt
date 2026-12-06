@@ -701,3 +701,40 @@ test("Scene Play uses its selected entrance independently of World start and res
   const p = (await snapshot(page)).project;
   expect(p.settings.start.sceneId).toBe("sluice");
 });
+
+test("Scene settings keep a pending save across Escape and a narrow desk", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace);
+  await button(page, "Open scene").press("Enter");
+  const launcher = button(page, "Scene settings");
+  await launcher.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Scene gameplay settings" });
+  const isolated = dialog.getByLabel("Deliberately isolated scene");
+  await isolated.check();
+  let resume;
+  const gate = new Promise((resolve) => {
+    resume = resolve;
+  });
+  await page.route("**/api/project/settings", async (route) => {
+    await gate;
+    await route.continue();
+  });
+  try {
+    await button(dialog, "Save settings").press("Enter");
+    await expect(button(dialog, "Cancel")).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(dialog).toBeHidden();
+  } finally {
+    resume();
+  }
+  await expect(page.locator(".world-settings-dialog")).toHaveCount(0);
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await launcher.press("Enter");
+  await expect(isolated).toBeChecked();
+  await button(dialog, "Cancel").press("Enter");
+  await expect(launcher).toBeFocused();
+});

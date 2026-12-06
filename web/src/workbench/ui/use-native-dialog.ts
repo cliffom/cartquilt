@@ -3,8 +3,15 @@ import { useLayoutEffect, useRef, type RefObject, type SyntheticEvent } from "re
 /** Mount with the form. Native modality owns focus containment and Escape. */
 export function useNativeDialog(
   dismiss: () => void,
-  pending = false,
-  initialFocus?: RefObject<HTMLElement | null>,
+  {
+    pending = false,
+    initialFocus,
+    requestCancel,
+  }: {
+    pending?: boolean;
+    initialFocus?: RefObject<HTMLElement | null>;
+    requestCancel?: () => void;
+  } = {},
 ) {
   const ref = useRef<HTMLDialogElement>(null);
   const dismissed = useRef(false);
@@ -23,7 +30,7 @@ export function useNativeDialog(
     dismiss();
   }
   function cancel() {
-    if (!pending) close();
+    if (!pending) (requestCancel ?? close)();
   }
   function onCancel(event: SyntheticEvent<HTMLDialogElement>) {
     event.preventDefault();

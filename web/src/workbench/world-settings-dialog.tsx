@@ -1,3 +1,4 @@
+import { useNativeDialog } from "./ui/use-native-dialog.js";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { Workspace, Scene } from "../model.js";
 import {
@@ -49,7 +50,7 @@ const kinds = {
 export function SettingsDialog({
   workspace,
   scene,
-  close,
+  close: dismiss,
   changed,
 }: {
   workspace: Workspace;
@@ -62,7 +63,6 @@ export function SettingsDialog({
   const newItemId = useRef<string>(undefined);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const discardTrigger = useDialogTrigger(confirmDiscard);
-  const dialog = useRef<HTMLDialogElement>(null);
   const [revision] = useState(workspace.snapshot.revision);
   const [world, setWorld] = useState<WorldSettings>(() =>
     structuredClone(workspace.snapshot.project.settings ?? {}),
@@ -88,10 +88,10 @@ export function SettingsDialog({
   const [optionsDirty, setOptionsDirty] = useState(false);
   const dirty = worldDirty || optionsDirty;
   useBeforeUnload(dirty || busy);
-  useLayoutEffect(() => {
-    dialog.current?.showModal();
-    sectionField.current?.focus();
-  }, []);
+  const { dialogProps, close, cancel } = useNativeDialog(dismiss, {
+    pending: busy,
+    initialFocus: sectionField,
+  });
   useLayoutEffect(() => {
     if (newItemId.current === item?.id && newItemId.current && nameField.current) {
       newItemId.current = undefined;
@@ -146,13 +146,9 @@ export function SettingsDialog({
   }
   return (
     <DialogSurface
-      ref={dialog}
+      {...dialogProps}
       aria-label={scene ? "Scene gameplay settings" : "World settings"}
       className="modal world-styled-dialog world-settings-dialog"
-      onCancel={(e) => {
-        e.preventDefault();
-        if (!busy) close();
-      }}
     >
       <form
         onSubmit={(e) => {
@@ -530,7 +526,7 @@ export function SettingsDialog({
               Discard draft and load latest
             </ActionButton>
           )}
-          <ActionButton type="button" disabled={busy} onClick={close}>
+          <ActionButton type="button" disabled={busy} onClick={cancel}>
             Cancel
           </ActionButton>
           <ActionButton variant="primary" type="submit" disabled={!dirty || busy || conflict}>

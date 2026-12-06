@@ -1,3 +1,4 @@
+import { useNativeDialog } from "./ui/use-native-dialog.js";
 import { Fieldset, FieldLabel, Input } from "./ui/fields.js";
 import { AddActionButton, DialogSurface, ActionButton, Button } from "./ui/controls.js";
 import { Folder, FolderOpen } from "lucide-react";
@@ -39,29 +40,19 @@ export function SwitchProjectDialog({
   command?: ProjectFileCommand;
   close: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const cancelButton = useRef<HTMLButtonElement>(null);
   const unsaved = [...workspace.documents.values()].filter((doc) => doc.hasUnresolvedEdits);
   const detached = workspace.detachedBlockouts.size > 0;
   const blocked = unsaved.length > 0 || detached;
-  useLayoutEffect(() => {
-    dialog.current?.showModal();
-  }, []);
-
-  function dismiss() {
-    dialog.current?.close();
-    close();
-  }
+  const { dialogProps, close: dismiss } = useNativeDialog(close, {
+    requestCancel: () => cancelButton.current?.click(),
+  });
   return (
     <DialogSurface
-      ref={dialog}
+      {...dialogProps}
       className="modal world-dialog world-styled-dialog project-switch-dialog"
       aria-labelledby="switch-project-title"
       aria-describedby="switch-project-description"
-      onCancel={(event) => {
-        event.preventDefault();
-        cancelButton.current?.click();
-      }}
     >
       <h2 id="switch-project-title">
         {command?.action === "new" ? "New project" : command ? "Open project" : "Switch project"}

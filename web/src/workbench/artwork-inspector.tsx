@@ -1,3 +1,5 @@
+import { useDialogTrigger } from "./ui/use-dialog-trigger.js";
+import { useNativeDialog } from "./ui/use-native-dialog.js";
 import { FieldLabel, Input, Fieldset } from "./ui/fields.js";
 import {
   AddActionButton,
@@ -19,7 +21,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import { useEffect, useRef, useState, type DragEvent, type MouseEvent } from "react";
+import { useLayoutEffect, useRef, useState, type DragEvent, type MouseEvent } from "react";
 import { artworkImage, type ArtworkAsset, type TileLayer } from "../artwork-model.js";
 import { useBeforeUnload } from "./use-before-unload.js";
 import { ConfirmationDialog } from "./confirmation-dialog.js";
@@ -57,6 +59,7 @@ export function ArtworkLayers({
   const addButton = useRef<HTMLButtonElement>(null);
   const [renaming, setRenaming] = useState<TileLayer>();
   const [deleting, setDeleting] = useState<TileLayer>();
+  const layerTrigger = useDialogTrigger<HTMLElement>(!!renaming || !!deleting);
   const [dragged, setDragged] = useState<string>();
   const [dropTarget, setDropTarget] = useState<{ id: string; above: boolean }>();
 
@@ -89,7 +92,8 @@ export function ArtworkLayers({
   function openLayerDialog(event: MouseEvent<HTMLButtonElement>, open: () => void) {
     const menu = event.currentTarget.closest("details");
     if (menu) menu.open = false;
-    menu?.querySelector("summary")?.focus();
+    layerTrigger.current = menu?.querySelector("summary") ?? null;
+    layerTrigger.current?.focus();
     open();
   }
 
@@ -312,31 +316,21 @@ function RenameLayer({
   rename: (id: string, name: string) => boolean;
   close: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(layer.name);
   const [error, setError] = useState("");
   useBeforeUnload(name !== layer.name);
 
-  function dismiss() {
-    dialog.current?.close();
-    close();
-  }
-
-  useEffect(() => {
-    dialog.current?.showModal();
+  const { dialogProps, close: dismiss, cancel } = useNativeDialog(close, { initialFocus: field });
+  useLayoutEffect(() => {
     field.current?.select();
   }, []);
 
   return (
     <DialogSurface
+      {...dialogProps}
       className="modal world-dialog world-styled-dialog"
-      ref={dialog}
       aria-label="Rename layer"
-      onCancel={(event) => {
-        event.preventDefault();
-        dismiss();
-      }}
     >
       <form
         autoComplete="off"
@@ -374,7 +368,7 @@ function RenameLayer({
           </p>
         )}
         <div className="world-actions">
-          <ActionButton variant="plain" type="button" onClick={dismiss}>
+          <ActionButton variant="plain" type="button" onClick={cancel}>
             Cancel
           </ActionButton>
           <ActionButton variant="primary" type="submit">

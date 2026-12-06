@@ -19,7 +19,7 @@ export function ResizeRoom({
   save: (size: RoomSize) => Promise<boolean>;
   close: () => void;
 }) {
-  const { dialogProps, cancel, close: finish } = useNativeDialog(close, busy);
+  const { dialogProps, cancel, close: finish } = useNativeDialog(close, { pending: busy });
   const [size, setSize] = useState<RoomSize>({
     width: scene.width,
     height: scene.height,
