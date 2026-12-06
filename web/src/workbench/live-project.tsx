@@ -233,7 +233,6 @@ export function LiveProject({
       </div>
       {stale && <p role="status">Project changed. Request a fresh preview.</p>}
       {error && <p role="alert">{error}</p>}
-      <p>Accept, revise, or dismiss in chat.</p>
     </section>
   );
 }

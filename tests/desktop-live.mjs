@@ -78,7 +78,14 @@ try {
     gesture("cancel");
     await until(
       "revealed room geometry",
-      (s) => !s.modal && s.previewId === hiddenRoom.proposalId && s.path.includes(east.sceneId),
+      (s) =>
+        !s.modal &&
+        s.previewId === hiddenRoom.proposalId &&
+        s.path.includes(east.sceneId) &&
+        s.saveState === "Draft" &&
+        s.draft === "true" &&
+        s.toolbarVisible &&
+        !s.chatInstructions,
     );
     async function acceptVisible(proposalId) {
       for (let attempt = 0; ; attempt++) {
@@ -96,7 +103,10 @@ try {
       }
     }
     const reviewedRoom = await acceptVisible(hiddenRoom.proposalId);
-    await until("returned to scene editing", (s) => s.canvas && !s.previewId);
+    await until(
+      "returned to scene editing",
+      (s) => s.canvas && !s.previewId && s.saveState === "Saved" && s.draft === "false",
+    );
     gesture("world");
     await until("live rooms", (s) => s.scenes.join(",") === "West,East");
     gesture("select");

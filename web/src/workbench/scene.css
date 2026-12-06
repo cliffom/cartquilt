@@ -167,7 +167,6 @@
   background: var(--editor-raised);
   border-color: var(--editor-edge);
 }
-.scene-options[hidden] { display: none; }
 .scene-options {
   --tab-padding: 9px;
   --tool-icon-size: 34px;

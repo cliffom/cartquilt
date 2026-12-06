@@ -1053,7 +1053,7 @@ export function SceneDesk({
     return true;
   }
   const sceneDraft = [
-    doc.hasLayerChanges("blockout") && "blockout",
+    (proposal || doc.hasLayerChanges("blockout")) && "blockout",
     doc.hasLayerChanges("tileLayers") && "artwork",
     placement && "sprite placement",
   ]
@@ -1219,7 +1219,7 @@ export function SceneDesk({
           data-draft={!!sceneDraft}
           title={sceneDraft ? `Unsaved ${sceneDraft}` : undefined}
         >
-          {proposal ? "Preview" : saving ? "Saving…" : sceneDraft ? "Draft" : "Saved"}
+          {saving ? "Saving…" : sceneDraft ? "Draft" : "Saved"}
         </span>
         <div className="scene-command-actions" inert={!!proposal}>
           <Button
@@ -1331,14 +1331,7 @@ export function SceneDesk({
           canOpenBlockout={target !== "blockout"}
         />
       )}
-      {proposal && (
-        <div className="scene-options" role="status">
-          Proposed {proposal.candidate.blockout.profile} blockout · Accept, revise, or dismiss in
-          chat.{sceneDraft && " Your local draft is retained."}
-        </div>
-      )}
       <div
-        hidden={!!proposal}
         inert={!!proposal}
         className="scene-options"
         onClickCapture={(event) => {
