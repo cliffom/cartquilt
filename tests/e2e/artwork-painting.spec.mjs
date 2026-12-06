@@ -385,12 +385,18 @@ test("moves selected tiles across their source and protects unrelated artwork on
   await openCellInfo(page);
 
   const info = page.getByRole("region", { name: "Cell info" });
+  const moveFeedback = page.getByText(
+    "The destination overlaps another tile region on this layer.",
+    {
+      exact: true,
+    },
+  );
   await stroke(page, 2, 3, 4, 3);
   await expect(canvas).toHaveCSS("cursor", "grabbing");
   await expect(info.getByText("Floor · Ground", { exact: true })).toBeVisible();
   await page.mouse.up();
   await expect(canvas).toHaveCSS("cursor", "crosshair");
-  await expect(page.getByRole("alert")).toContainText("overlaps another tile region on this layer");
+  await expect(moveFeedback).toBeVisible();
   await expect.poll(readRow).toEqual(before);
   await expect(undo).toBeDisabled();
   await expect(saveArtwork).toBeDisabled();
@@ -401,6 +407,7 @@ test("moves selected tiles across their source and protects unrelated artwork on
   await expect(undo).toBeDisabled();
   await page.mouse.up();
   await expect(undo).toBeEnabled();
+  await expect(moveFeedback).toBeHidden();
   await expect(page.getByRole("alert")).toHaveCount(0);
   await canvas.press("Control+z");
   await expect.poll(readRow).toEqual(before);
