@@ -5,7 +5,7 @@ import { editorWrite } from "../desktop.js";
 import type { Blockout } from "../blockout-model.js";
 import type { Scene, Snapshot, Workspace, Point } from "../model.js";
 import { terrainColors } from "./blockout-renderer.js";
-import { ActionButton } from "./ui/controls.js";
+import { decodeBlockout } from "../model.js";
 import { readProjectSnapshot } from "./world-service.js";
 
 type Route = {
@@ -21,6 +21,7 @@ type Proposal = { id: string; revision: string; stale?: boolean } & (
       candidate: Route & { returnRoute?: Route };
     }
 );
+export type CanvasProposal = Extract<Proposal, { kind: "Blockout" }>;
 type Session = {
   version: string;
   url: string;
@@ -36,27 +37,35 @@ export function LiveProject({
   canSwitch,
   canRefresh,
   refresh,
+  showBlockout,
 }: {
   workspace?: Workspace;
   loading: boolean;
   canSwitch: () => boolean;
   canRefresh: () => boolean;
   refresh: (s: Snapshot) => void;
+  showBlockout: (p?: CanvasProposal) => void;
 }) {
   const root = projectRoot(location.pathname);
   const slug = root.split("/")[2] ?? "";
   const [session, setSession] = useState<Session>();
   const [pollError, setPollError] = useState("");
-  const [reviewError, setReviewError] = useState("");
   const [unacknowledgedId, setUnacknowledgedId] = useState<string>();
-  const [saving, setSaving] = useState(false);
   const change = useRef("");
 
-  const current = useEffectEvent(() => ({ workspace, loading, canSwitch, canRefresh, refresh }));
+  const current = useEffectEvent(() => ({
+    workspace,
+    loading,
+    canSwitch,
+    canRefresh,
+    refresh,
+    showBlockout,
+  }));
   useEffect(() => {
     const controller = new AbortController();
     let timer: number;
     let state: Session | undefined;
+    let presented: string | undefined;
     async function poll() {
       try {
         const query = new URLSearchParams({ slug, version: state?.version ?? "" });
@@ -70,7 +79,10 @@ export function LiveProject({
           if (controller.signal.aborted) return;
           state = updated;
           setSession(updated);
-          setReviewError("");
+          if (presented && presented !== updated.project?.proposal?.id) {
+            current().showBlockout();
+            presented = undefined;
+          }
         }
         if (controller.signal.aborted) return;
         if (!state) return;
@@ -104,6 +116,23 @@ export function LiveProject({
             change.current = token;
           }
         }
+        const pending = state.project?.proposal;
+        const ready = current();
+        if (
+          !controller.signal.aborted &&
+          pending?.kind === "Blockout" &&
+          pending.id !== presented &&
+          !pending.stale &&
+          ready.canRefresh() &&
+          ready.workspace?.snapshot.revision === pending.revision
+        ) {
+          const scene = ready.workspace.documents.get(pending.candidate.sceneId)?.scene;
+          if (scene) {
+            const blockout = decodeBlockout(pending.candidate.blockout, scene.width, scene.height);
+            ready.showBlockout({ ...pending, candidate: { sceneId: scene.id, blockout } });
+            presented = pending.id;
+          }
+        }
         if (!controller.signal.aborted) setPollError("");
       } catch (err) {
         if (!controller.signal.aborted) setPollError((err as Error).message);
@@ -123,20 +152,27 @@ export function LiveProject({
     proposalId && unacknowledgedId === proposalId
       ? "Could not acknowledge the preview. Retrying…"
       : "";
-  const error = reviewError || acknowledgementError || pollError;
+  const error = acknowledgementError || pollError;
   const pane = useRef<HTMLElement>(null);
-  const canAcknowledge = useEffectEvent(
-    () =>
+  const canAcknowledge = useEffectEvent(() => {
+    const canvas =
+      proposal?.kind === "Blockout"
+        ? document.querySelector<HTMLCanvasElement>(`canvas[data-live-proposal="${proposal.id}"]`)
+        : undefined;
+    return (
       proposal &&
       workspace &&
       !proposal.stale &&
       proposal.revision === workspace.snapshot.revision &&
       !document.hidden &&
       canRefresh() &&
-      pane.current?.getClientRects().length &&
-      pane.current.querySelectorAll("figure svg").length ===
-        (proposal.kind === "Connection" ? (proposal.candidate.returnRoute ? 4 : 2) : 1),
-  );
+      (proposal.kind === "Blockout"
+        ? canvas && canvas.width > 0 && canvas.height > 0 && canvas.getClientRects().length
+        : pane.current?.getClientRects().length &&
+          pane.current.querySelectorAll("figure svg").length ===
+            (proposal.candidate.returnRoute ? 4 : 2))
+    );
+  });
   useEffect(() => {
     if (!proposalId) return;
     const controller = new AbortController();
@@ -166,26 +202,6 @@ export function LiveProject({
       clearTimeout(timer);
     };
   }, [slug, proposalId]);
-  async function decide(action: string) {
-    if (!proposal || saving) return;
-    setSaving(true);
-    try {
-      const response = await editorWrite(`/desktop/live/${slug}/${proposal.id}/${action}`, {
-        method: "POST",
-      });
-      if (!response.ok) throw Error(await response.text());
-      setSession((s) =>
-        s?.project?.proposal?.id === proposal.id
-          ? { ...s, project: { ...s.project, proposal: undefined } }
-          : s,
-      );
-      document.querySelector<HTMLElement>(".project-name")?.focus({ preventScroll: true });
-    } catch (err) {
-      setReviewError((err as Error).message);
-    } finally {
-      setSaving(false);
-    }
-  }
   if (!proposal || !workspace)
     return error ? (
       <p role="alert">{error}</p>
@@ -196,45 +212,28 @@ export function LiveProject({
     ) : null;
   const scene = (id: string) => workspace.snapshot.project.scenes.find((s) => s.id === id);
   const stale = proposal.stale || proposal.revision !== workspace.snapshot.revision;
-  const hasGeometry =
-    proposal.kind === "Blockout"
-      ? scene(proposal.candidate.sceneId)
-      : scene(proposal.candidate.sourceSceneId) && scene(proposal.candidate.destinationSceneId);
+  if (proposal.kind === "Blockout") {
+    if (error) return <p role="alert">{error}</p>;
+    if (stale)
+      return (
+        <p role="status">
+          Waiting for the matching scene revision. Request a fresh preview if the project changed.
+        </p>
+      );
+    return null;
+  }
   return (
     <section ref={pane} className="live-proposal" aria-label="Live proposal">
       <h2>{proposal.kind} proposal</h2>
-      {proposal.kind === "Connection" ? (
-        <div className="live-endpoints">
-          <RouteMaps route={proposal.candidate} scene={scene} />
-          {proposal.candidate.returnRoute && (
-            <RouteMaps route={proposal.candidate.returnRoute} scene={scene} returning />
-          )}
-        </div>
-      ) : (
-        <BlockoutMap
-          scene={scene(proposal.candidate.sceneId)}
-          candidate={proposal.candidate.blockout}
-        />
-      )}
+      <div className="live-endpoints">
+        <RouteMaps route={proposal.candidate} scene={scene} />
+        {proposal.candidate.returnRoute && (
+          <RouteMaps route={proposal.candidate.returnRoute} scene={scene} returning />
+        )}
+      </div>
       {stale && <p role="status">Project changed. Request a fresh preview.</p>}
       {error && <p role="alert">{error}</p>}
-      <div className="world-actions">
-        <ActionButton
-          type="button"
-          disabled={saving || stale || !hasGeometry}
-          onClick={() => void decide("accept")}
-        >
-          Accept proposal
-        </ActionButton>
-        <ActionButton
-          variant="plain"
-          type="button"
-          disabled={saving}
-          onClick={() => void decide("dismiss")}
-        >
-          Dismiss
-        </ActionButton>
-      </div>
+      <p>Accept, revise, or dismiss in chat.</p>
     </section>
   );
 }
@@ -256,13 +255,13 @@ function RouteMaps({
   }
   return (
     <>
-      <BlockoutMap
+      <EndpointMap
         scene={source}
         detail={`Arrival facing · ${exitSetting("facing")} · Arrival velocity · ${exitSetting("velocity")}`}
         endpoint={route.exit}
         label={returning ? "Return exit" : "Exit"}
       />
-      <BlockoutMap
+      <EndpointMap
         scene={scene(route.destinationSceneId)}
         detail={`Entrance facing · ${route.entrance.facing || "Scene facing"}`}
         endpoint={route.entrance}
@@ -271,29 +270,25 @@ function RouteMaps({
     </>
   );
 }
-function BlockoutMap({
+function EndpointMap({
   scene,
-  candidate,
   endpoint,
   detail,
   label,
 }: {
   scene?: Scene;
-  candidate?: Blockout;
-  endpoint?: Point & { name: string; width?: number; height?: number };
-  detail?: string;
-  label?: string;
+  endpoint: Point & { name: string; width?: number; height?: number };
+  detail: string;
+  label: string;
 }) {
   if (!scene) return null;
-  const blockout = candidate ?? scene.blockout;
-  const caption = endpoint
-    ? `${label} · ${scene.name} · ${endpoint.name} (${endpoint.x}, ${endpoint.y})${endpoint.width ? ` · ${endpoint.width} × ${endpoint.height} tiles` : ""}`
-    : `${scene.name} · ${blockout.profile}`;
+  const blockout = scene.blockout;
+  const caption = `${label} · ${scene.name} · ${endpoint.name} (${endpoint.x}, ${endpoint.y})${endpoint.width ? ` · ${endpoint.width} × ${endpoint.height} tiles` : ""}`;
   return (
     <figure>
       <figcaption>
         {caption}
-        {detail && <div>{detail}</div>}
+        <div>{detail}</div>
       </figcaption>
       <svg viewBox={`0 0 ${scene.width} ${scene.height}`} role="img" aria-label={caption}>
         <title>{caption}</title>
@@ -343,17 +338,15 @@ function BlockoutMap({
             </title>
           </rect>
         ))}
-        {endpoint && (
-          <rect
-            x={endpoint.x}
-            y={endpoint.y}
-            width={endpoint.width ?? 1}
-            height={endpoint.height ?? 1}
-            fill="currentColor"
-          >
-            <title>{caption}</title>
-          </rect>
-        )}
+        <rect
+          x={endpoint.x}
+          y={endpoint.y}
+          width={endpoint.width ?? 1}
+          height={endpoint.height ?? 1}
+          fill="currentColor"
+        >
+          <title>{caption}</title>
+        </rect>
       </svg>
     </figure>
   );

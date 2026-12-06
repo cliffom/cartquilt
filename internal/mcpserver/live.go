@@ -78,7 +78,7 @@ func (l *Live) preview(path, kind, revision string, candidate any, apply func() 
 	return p.Proposal.ID
 }
 
-var errDesktopReview = errors.New("accept the preview in the desktop window or call review_proposal with its proposalId")
+var errDesktopReview = errors.New("use review_proposal in chat with the displayed proposalId")
 
 type decisionResult struct {
 	ID       string `json:"proposalId"`
@@ -109,7 +109,7 @@ func (l *Live) decide(path, id, action string, fromDesktop bool) (decisionResult
 		if proposal.Stale {
 			return decisionResult{}, project.ErrStaleRevision
 		}
-		if !fromDesktop && !proposal.seen {
+		if !proposal.seen {
 			return decisionResult{}, errors.New("open the matching project and wait for the desktop preview")
 		}
 		var err error
@@ -178,13 +178,13 @@ func (l *Live) Handler(resolve func(string) (string, bool)) http.Handler {
 			Project *liveProject `json:"project"`
 		}{version, l.openURL, l.openPath, l.openName, l.openID, p})
 	})
-	mux.HandleFunc("POST /desktop/live/{slug}/{id}/{decision}", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /desktop/live/{slug}/{id}/seen", func(w http.ResponseWriter, r *http.Request) {
 		path, ok := resolve(r.PathValue("slug"))
 		if !ok {
 			http.NotFound(w, r)
 			return
 		}
-		if _, err := l.decide(path, r.PathValue("id"), r.PathValue("decision"), true); err != nil {
+		if _, err := l.decide(path, r.PathValue("id"), "seen", true); err != nil {
 			http.Error(w, err.Error(), 409)
 			return
 		}

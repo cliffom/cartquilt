@@ -90,6 +90,7 @@ import { GbcViewportControl } from "./gbc-viewport-control.js";
 import { SceneHeaderNavigation } from "./scene-header-navigation.js";
 import { ScenePlaytest } from "./scene-playtest.js";
 import { SceneTileMenu } from "./scene-tile-menu.js";
+import type { CanvasProposal } from "./live-project.js";
 import { SceneViewport, type StrokeState } from "./scene-viewport.js";
 import { TooltipButton } from "./tooltip-button.js";
 import { useTouchButtonAction } from "./touch-button-action.js";
@@ -160,6 +161,7 @@ export function SceneDesk({
   sceneId,
   target,
   activeStroke,
+  proposal,
   setTarget,
   heading,
   editingAvailable,
@@ -178,6 +180,7 @@ export function SceneDesk({
   sceneId: string;
   target: SceneMode;
   activeStroke: RefObject<boolean>;
+  proposal?: CanvasProposal;
   setTarget: (target: SceneMode) => void;
   heading?: Ref<HTMLHeadingElement>;
   editingAvailable: boolean;
@@ -195,6 +198,7 @@ export function SceneDesk({
   const buttonAction = useTouchButtonAction();
 
   const doc = workspace.documentFor(sceneId);
+  const previewCamera = useRef({ x: 0, y: 0, zoom: 0 });
   const project = workspace.snapshot.project;
   const sceneExits = useMemo(
     () => sceneConnections(project).filter((link) => link.source.id === sceneId),
@@ -1119,6 +1123,7 @@ export function SceneDesk({
       onFocusCapture={(e) => dismissPlacementOutside(e.target)}
       onKeyDown={(e) => {
         if (
+          proposal ||
           importOpen ||
           entrancePicker.current?.matches(":popover-open") ||
           (e.key === "Escape" && terrainHelp.current?.matches(":popover-open")) ||
@@ -1189,7 +1194,7 @@ export function SceneDesk({
             scene={doc.scene}
             scenes={project.scenes}
             heading={heading ?? null}
-            disabled={saving}
+            disabled={saving || !!proposal}
             openScene={openScene}
             renameScene={renameScene}
             changeSceneType={(profile) => editBlockoutElement({ op: "profile", profile })}
@@ -1214,9 +1219,9 @@ export function SceneDesk({
           data-draft={!!sceneDraft}
           title={sceneDraft ? `Unsaved ${sceneDraft}` : undefined}
         >
-          {saving ? "Saving…" : sceneDraft ? "Draft" : "Saved"}
+          {proposal ? "Preview" : saving ? "Saving…" : sceneDraft ? "Draft" : "Saved"}
         </span>
-        <div className="scene-command-actions">
+        <div className="scene-command-actions" inert={!!proposal}>
           <Button
             type="button"
             data-history="undo"
@@ -1264,7 +1269,7 @@ export function SceneDesk({
         </div>
         <SettingsPlayActions
           scope="Scene"
-          busy={saving}
+          busy={saving || !!proposal}
           settingsRef={gameplayTrigger}
           playRef={playButton}
           openSettings={() => setGameplay(true)}
@@ -1326,7 +1331,15 @@ export function SceneDesk({
           canOpenBlockout={target !== "blockout"}
         />
       )}
+      {proposal && (
+        <div className="scene-options" role="status">
+          Proposed {proposal.candidate.blockout.profile} blockout · Accept, revise, or dismiss in
+          chat.{sceneDraft && " Your local draft is retained."}
+        </div>
+      )}
       <div
+        hidden={!!proposal}
+        inert={!!proposal}
         className="scene-options"
         onClickCapture={(event) => {
           // WebKit can leave focus on the page after a mouse click on a toolbar button.
@@ -1434,10 +1447,20 @@ export function SceneDesk({
       <div className="scene-editor">
         <SceneViewport
           cellInfoHost={cellInfoHost}
-          scene={doc.scene}
+          proposalId={proposal?.id}
+          scene={proposal ? { ...doc.scene, blockout: proposal.candidate.blockout } : doc.scene}
           artwork={doc.baseline}
           exits={sceneExits}
-          visibility={view}
+          visibility={
+            proposal
+              ? {
+                  ...view,
+                  blockout: true,
+                  collision:
+                    view.collision || !!proposal.candidate.blockout.collisionOverrides?.length,
+                }
+              : view
+          }
           gbcFrame={showGbcViewport ? gbcCamera : undefined}
           gbcPeak={highlightPeak ? gbcEstimate : undefined}
           changeGbcOrigin={changeGbcOrigin}
@@ -1502,7 +1525,7 @@ export function SceneDesk({
             </div>
           }
           grid={grid}
-          hand={hand}
+          hand={!!proposal || hand}
           shape={shape}
           markerGrid={
             pickingMarker && (
@@ -1543,7 +1566,7 @@ export function SceneDesk({
             />
           )}
           stamp={
-            activePattern && targetId
+            !proposal && activePattern && targetId
               ? {
                   pattern: activePattern,
                   preview: (point) => doc.previewPattern(targetId, activePattern, point, !pasting),
@@ -1553,20 +1576,20 @@ export function SceneDesk({
                 }
               : undefined
           }
-          camera={workspace.viewportCamera}
+          camera={proposal ? previewCamera.current : workspace.viewportCamera}
           editingAvailable={editingAvailable}
-          brush={brush}
+          brush={proposal ? undefined : brush}
           target={target}
-          disabled={saving}
+          disabled={saving || !!proposal}
           hasKeyboardHelp={!!keyboardHelp}
           commit={(stroke) => commit(stroke, shape === "fill")}
           onStrokeStateChange={strokeStateChanged}
           placeSprite={target === "sprites" ? selectSpritePosition : undefined}
-          sampleTile={sampling ? sampleTile : undefined}
-          tileMenu={tileMenu}
+          sampleTile={!proposal && sampling ? sampleTile : undefined}
+          tileMenu={proposal ? () => null : tileMenu}
           toggleGrid={() => setGrid(!grid)}
           tileMove={
-            moving
+            !proposal && moving
               ? {
                   mode:
                     activeTool === "select"
@@ -1585,7 +1608,7 @@ export function SceneDesk({
           spritePreview={target === "sprites" ? spritePreview : undefined}
         />
       </div>
-      <aside className="scene-inspector" aria-label="Scene inspector">
+      <aside inert={!!proposal} className="scene-inspector" aria-label="Scene inspector">
         {sampling && target === "tileLayers" && (
           <section className="scene-inspector-section">
             <FieldLabel>

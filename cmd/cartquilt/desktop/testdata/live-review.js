@@ -13,8 +13,8 @@ async function observe(command) {
   }
   if (command === "save") named("Save blockout")?.click();
   if (command === "undo") named("Undo")?.click();
-  if (command === "accept") named("Accept proposal")?.click();
-  if (command === "dismiss") named("Dismiss")?.click();
+  if (command === "world") named("World map")?.click();
+
   if (command === "reload") {location.reload();return;}
   if(command==="settings") named("World settings")?.click();
   if(command==="cancel") named("Cancel")?.click();
@@ -53,7 +53,23 @@ async function observe(command) {
     };
   }
   if (command === "resume-poll") window.resumeLivePoll = true;
+  const canvas = document.querySelector(".blockout-plane > canvas");
+  let terrain;
+  if (canvas && canvas.getClientRects().length) {
+    const plane = canvas.parentElement.getBoundingClientRect();
+    const bounds = canvas.getBoundingClientRect();
+    // Sample the center of tile (2,2) in the 20-column fixture, including viewport scrolling.
+    const tile = plane.width / 20;
+    const x = Math.floor(plane.left + 2.5 * tile - bounds.left);
+    const y = Math.floor(plane.top + 2.5 * tile - bounds.top);
+    const pixel = canvas.getContext("2d").getImageData(x,y,1,1).data;
+    terrain = [...pixel].slice(0,3);
+  }
   const status = {
+    visible: !document.hidden,
+    canvasSize: canvas && [canvas.width,canvas.height],
+    previewId: canvas?.dataset.liveProposal,
+    decisionButtons: !!named("Accept proposal") || !!named("Dismiss"),
     proposalAlert: pane?.querySelector('[role="alert"]')?.textContent,
     acknowledgedURL: window.acknowledgedURL,
     pollAlert: [...document.querySelectorAll('[role="alert"]')].some(el => el.textContent.includes("Could not read the live session.")),
@@ -68,10 +84,10 @@ async function observe(command) {
     project: document.querySelector(".project-name")?.textContent,
     scenes: [...document.querySelectorAll(".world-list-item")].map(e=>e.textContent),
     proposal: pane?.textContent,
-    terrain: pane?.querySelector("rect")?.getAttribute("fill"),
+    terrain,
     draft: document.querySelector(".scene-save-state")?.getAttribute("data-draft"),
     undo: named("Undo")?.disabled === false,
-    stale: named("Accept proposal")?.disabled,
+    stale: pane?.textContent.includes("Project changed."),
     path: location.pathname, width:innerWidth, overflow: document.documentElement.scrollWidth>innerWidth,focused:document.activeElement?.className,loaded:performance.timeOrigin,
   };
   await fetch("/desktop/test-observation",{method:"POST",headers:{"X-Cartquilt-Desktop":"1"},body:JSON.stringify(status)});

@@ -57,7 +57,7 @@ func NewWithLive(live *Live) *mcp.Server {
 	instructions := "Headless Cartquilt session. Use explicit project paths and saved revisions."
 	if live != nil {
 		name = "cartquilt-live"
-		instructions = "Live Cartquilt desktop session. Creating or opening a project shows it in the app. To commit a blockout or connection, preview it and use review_proposal with the displayed proposal ID."
+		instructions = "Live Cartquilt desktop session. Creating or opening a project shows it in the app. Blockout proposals open on the scene canvas. Wait for the user to accept, revise or dismiss in chat before calling review_proposal with the displayed proposal ID."
 	}
 	server := mcp.NewServer(&mcp.Implementation{Name: name, Version: "0.1.0"}, &mcp.ServerOptions{Instructions: instructions})
 	addTool(server, &mcp.Tool{

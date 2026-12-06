@@ -46,6 +46,8 @@ try {
     throw Error(`Timed out waiting for ${description}: ${JSON.stringify(last)}`);
   }
   await until("launcher", (s) => s.path === "/");
+  gesture("foreground");
+  await until("visible desktop window", (s) => s.visible);
   await withMCP(cli, folder, ["-mcp", "-live"], async (tool) => {
     const path = join(folder, "River Market");
     const call = (name, args = {}) => tool(name, { path, ...args });
@@ -67,25 +69,35 @@ try {
       baseRevision: east.revision,
       edits: [{ op: "profile", profile: "platformer" }],
     });
-    await until("deferred room refresh", (s) => s.modal && s.proposal && s.maps === 0);
+    await until("deferred room refresh", (s) => s.modal && !s.previewId);
     await delay(550);
     await assert.rejects(
       call("review_proposal", { proposalId: hiddenRoom.proposalId, decision: "accept" }),
       /desktop preview/,
     );
     gesture("cancel");
-    await until("revealed room geometry", (s) => !s.modal && s.maps === 1 && !s.stale);
+    await until(
+      "revealed room geometry",
+      (s) => !s.modal && s.previewId === hiddenRoom.proposalId && s.path.includes(east.sceneId),
+    );
     async function acceptVisible(proposalId) {
       for (let attempt = 0; ; attempt++) {
         try {
           return await call("review_proposal", { proposalId, decision: "accept" });
         } catch (err) {
-          if (attempt >= 20 || !/desktop preview/.test(err.message)) throw err;
+          if (!/desktop preview/.test(err.message)) throw err;
+          if (attempt >= 60)
+            throw Error(`Preview acknowledgement timed out: ${JSON.stringify(last)}`, {
+              cause: err,
+            });
+          gesture("status");
           await delay(150);
         }
       }
     }
     const reviewedRoom = await acceptVisible(hiddenRoom.proposalId);
+    await until("returned to scene editing", (s) => s.canvas && !s.previewId);
+    gesture("world");
     await until("live rooms", (s) => s.scenes.join(",") === "West,East");
     gesture("select");
     await until("selection", (s) => s.selected);
@@ -117,18 +129,31 @@ try {
       call("review_proposal", { proposalId: hidden.proposalId, decision: "dismiss" }),
       /proposal changed/,
     );
+    const matchesColor = (pixel, rgb) => pixel?.every((value, i) => Math.abs(value - rgb[i]) <= 2);
     const replaced = await preview("blocked");
-    await until("candidate terrain", (s) => s.terrain === "#df8077" && s.undo);
+    await until(
+      "candidate terrain",
+      (s) =>
+        s.previewId === replaced.proposalId &&
+        matchesColor(s.terrain, [223, 128, 119]) &&
+        !s.decisionButtons,
+    );
     const water = await preview("water");
-    await until("revised terrain", (s) => s.terrain === "#6da9c7");
+    await until("revised terrain", (s) => matchesColor(s.terrain, [109, 169, 199]));
     await assert.rejects(
       call("review_proposal", { proposalId: replaced.proposalId, decision: "accept" }),
     );
     gesture("narrow");
-    await until("narrow preview", (s) => s.width < 500 && !s.overflow && s.proposal);
-    gesture("dismiss");
-    await until("dismissed draft", (s) => !s.proposal && s.draft === "true" && s.undo);
-    await until("review focus restored", (s) => s.focused === "project-name");
+    await until(
+      "narrow preview",
+      (s) => s.width < 500 && !s.overflow && s.previewId === water.proposalId,
+    );
+    await call("review_proposal", { proposalId: water.proposalId, decision: "dismiss" });
+    await until(
+      "dismissed draft",
+      (s) => !s.previewId && !s.proposal && s.draft === "true" && s.undo,
+    );
+
     gesture("wide");
     await until("wide scene", (s) => s.width >= 1024 && s.canvas);
     assert.equal(await readFile(created.path, "utf8"), before);
@@ -140,7 +165,7 @@ try {
     await assert.rejects(call("restore_scene_layer", restoreArgs), /preview_blockout_restore/);
     const restore = await call("preview_blockout_restore", restoreArgs);
     assert.notEqual(restore.proposalId, water.proposalId);
-    await until("replacement preview", (s) => s.terrain === "#6da9c7");
+    await until("replacement preview", (s) => matchesColor(s.terrain, [109, 169, 199]));
     await call("review_proposal", { proposalId: restore.proposalId, decision: "dismiss" });
     assert.equal(await readFile(created.path, "utf8"), before);
     const door = {
@@ -169,8 +194,11 @@ try {
     await until("fresh review", (s) => s.proposal && !s.stale);
     gesture("paint");
     await until("second local draft", (s) => s.draft === "true" && s.undo);
-    gesture("accept");
-    await until("accepted with history", (s) => !s.proposal && s.draft === "true" && s.undo);
+    await acceptVisible(reviewed.proposalId);
+    await until(
+      "accepted with history",
+      (s) => !s.previewId && !s.proposal && s.draft === "true" && s.undo,
+    );
     assert.deepEqual((await call("inspect_scene", { sceneId: west.sceneId })).scene.exits, [
       reviewed.exit,
     ]);
@@ -195,11 +223,11 @@ try {
       baseRevision: reopened.revision,
       edits: [{ op: "paint", kind: "water", area: { x: 10, y: 5, width: 1, height: 1 } }],
     });
-    await until("chat review", (s) => s.proposal?.includes("Blockout proposal") && !s.stale);
+    await until("chat review", (s) => s.previewId === paint.proposalId && !s.decisionButtons);
     const decision = { proposalId: paint.proposalId, decision: "accept" };
     const accepted = await acceptVisible(paint.proposalId);
     assert.deepEqual(await call("review_proposal", decision), accepted);
-    await until("chat acceptance", (s) => !s.proposal);
+    await until("chat acceptance", (s) => !s.previewId);
     const confirmed = await call("inspect_scene", { sceneId: west.sceneId });
     assert.equal(confirmed.revision, accepted.revision);
     assert.deepEqual(confirmed.scene.blockout, paint.blockout);

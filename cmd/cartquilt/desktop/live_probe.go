@@ -33,6 +33,10 @@ func main() {
 			scanner := bufio.NewScanner(os.Stdin)
 			for scanner.Scan() {
 				switch scanner.Text() {
+				case "foreground":
+					window.Show()
+					window.SetAlwaysOnTop(true)
+					window.Focus()
 				case "narrow":
 					window.SetSize(400, 650)
 				case "wide":

@@ -186,7 +186,7 @@ function decodeTileLayers(value: unknown, width: number, height: number): TileLa
     };
   });
 }
-function decodeBlockout(value: unknown, width: number, height: number): Blockout {
+export function decodeBlockout(value: unknown, width: number, height: number): Blockout {
   if (value === undefined) return { profile: defaultMovementProfile, terrain: [], elements: [] };
   const layer = record(value);
   const profile = layer.profile;

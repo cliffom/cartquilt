@@ -65,4 +65,4 @@ Use the same `useNativeDialog` lifecycle for World and Scene settings, artwork l
 
 The project switcher delegates Escape to its visible Cancel action through `requestCancel`. Opening another project can be cancelled during the request or subsequent navigation. Creating a project keeps Cancel disabled until the service acknowledges creation. Cancelling an OS picker restores the launching control or, for a File menu command, the control that had focus before the switcher opened.
 
-Live review uses an inline proposal panel above the active desk. Keep the reviewed room names, candidate geometry, revision feedback and keyboard-accessible Accept and Dismiss actions together. Leave the active scene document mounted throughout review.
+Blockout proposals open the target scene and use its ordinary canvas, grid, camera and scene references. Identify the preview in the scene toolbar and keep it separate from local drafts and undo. Connections show both endpoints together. Accept, revise and dismiss proposals in chat.
