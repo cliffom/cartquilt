@@ -1,10 +1,17 @@
 import { Fieldset } from "./ui/fields.js";
-import { ControlLabel, Button, DialogSurface, ActionButton } from "./ui/controls.js";
+import {
+  ControlLabel,
+  Button,
+  DialogSurface,
+  DisclosureSurface,
+  ActionButton,
+} from "./ui/controls.js";
 import {
   ArrowDown,
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  ChevronDown,
   Circle,
   CircleQuestionMark,
   Pause,
@@ -169,6 +176,7 @@ export function ScenePlaytest({
   const focusCompletion = useRef(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const viewport = useRef<HTMLElement>(null);
+  const arrivalDisclosure = useRef<HTMLDetailsElement>(null);
   const room = useRef<HTMLDivElement>(null);
   const player = useRef<HTMLSpanElement>(null);
   const timer = useRef<HTMLSpanElement>(null);
@@ -370,7 +378,15 @@ export function ScenePlaytest({
         });
         pending.current = {};
         controllerJumpPending.current = false;
-        if (traversal) setTraversal({ ...traversal, tick: run.ticks });
+        if (traversal) {
+          if (
+            traversal.kind === "blocked" &&
+            arrivalDisclosure.current?.contains(document.activeElement)
+          ) {
+            viewport.current?.focus({ preventScroll: true });
+          }
+          setTraversal({ ...traversal, tick: run.ticks });
+        }
         if (traversal?.kind === "arrival") {
           // Rebinding for the new movement profile must not turn a held stick into a fresh press.
           lastControllerInput.current = readPlaytestGamepad(run.profile === "platformer");
@@ -574,6 +590,7 @@ export function ScenePlaytest({
           const target = event.target;
           if (
             key === " " &&
+            !(target instanceof Element && arrivalDisclosure.current?.contains(target)) &&
             (!(target instanceof HTMLButtonElement) || target.hasAttribute("data-gameplay-input"))
           ) {
             input = "a";
@@ -736,14 +753,32 @@ export function ScenePlaytest({
             <div className="scene-playtest-route" data-result={traversal?.kind}>
               <span role="status">{traversal?.message}</span>
               {traversal?.kind === "arrival" && (
-                <span
-                  className="scene-playtest-arrival"
-                  role="timer"
-                  aria-label="Arrival time"
-                  data-ticks={traversal.tick}
+                <DisclosureSurface
+                  className="ui-disclosure"
+                  ref={arrivalDisclosure}
+                  summaryProps={{ tabIndex: 0 }}
+                  summary={
+                    <>
+                      <span>Arrived from {traversal.sourceName}</span>
+                      <span
+                        className="scene-playtest-arrival"
+                        role="timer"
+                        aria-label="Arrival time"
+                        data-ticks={traversal.tick}
+                      >
+                        {playtestTime(traversal.tick)}
+                      </span>
+                      <ChevronDown size={16} aria-hidden="true" />
+                    </>
+                  }
                 >
-                  {playtestTime(traversal.tick)}
-                </span>
+                  <dl className="scene-playtest-endpoints">
+                    <dt>Exit</dt>
+                    <dd>{traversal.exitName}</dd>
+                    <dt>Entrance</dt>
+                    <dd>{traversal.entranceName}</dd>
+                  </dl>
+                </DisclosureSurface>
               )}
             </div>
             <Fieldset className="scene-playtest-directions" aria-label="D-pad">

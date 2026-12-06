@@ -425,22 +425,23 @@ test("walks through Sluice Walk Exit B and arrives at Pump House Entrance A", as
   expect(await snapshot(page)).toEqual(before);
 });
 
-test("keeps arrival notices outside the playfield at a lower-left entrance", async ({
-  page,
-  workspace,
-}) => {
+test("discloses arrival details outside the playfield on desktop and narrow screens", {
+  tag: "@platform-parity",
+}, async ({ page, workspace }) => {
   await mockStandardGamepad(page);
-  await page.setViewportSize({ width: 1024, height: 768 });
+  const source = "Sluice Walk from the Old Lockkeeper’s Crossing";
   const destination = "Pump House Maintenance Chamber";
+  const exit = "East Towpath Exit to the Pump House";
   const entrance = "West Gallery Maintenance Entrance";
   await openWorld(
     page,
     workspace,
     ({ scenes }) => {
+      scenes[0].name = source;
       scenes[0].exits = [
         {
           id: "exit-b",
-          name: "Exit B",
+          name: exit,
           x: 5,
           y: 8,
           width: 1,
@@ -461,35 +462,66 @@ test("keeps arrival notices outside the playfield at a lower-left entrance", asy
     },
     "lockkeepers-crossing",
   );
-  await page.getByRole("button", { name: "Open scene", exact: true }).click();
-  await sceneCommands(page).getByRole("button", { name: "Play scene", exact: true }).click();
-
-  await page.keyboard.down("ArrowRight");
+  const play = page.getByRole("button", { name: "Play World", exact: true });
+  const initial = page.getByRole("dialog", { name: `Playtest ${source}` });
   const dialog = page.getByRole("dialog", { name: `Playtest ${destination}` });
-  await expect(dialog.getByRole("status")).toHaveText(`Exit B → ${destination} · ${entrance}`);
-  await page.keyboard.up("ArrowRight");
-  await expect(dialog.getByRole("timer", { name: "Arrival time" })).toHaveText("0.33 s");
-  const player = dialog.getByRole("img", { name: "Player" });
-  await expect(player).toHaveCSS("--player-x", "16");
-  await expect(player).toHaveCSS("--player-y", "128");
-
+  const summary = dialog.locator("summary", { hasText: `Arrived from ${source}` });
+  const exitName = dialog.getByText(exit, { exact: true });
+  const entranceName = dialog.getByText(entrance, { exact: true });
   const view = dialog.getByRole("region", { name: "Playtest view" });
-  const notice = dialog.locator(".scene-playtest-route");
+  const player = dialog.getByRole("img", { name: "Player" });
+  const controls = (playtest) => playtest.getByRole("group", { name: "D-pad" });
+  const padOffset = async (playtest) => {
+    const pad = await controls(playtest).boundingBox();
+    const stage = await playtest.getByRole("region", { name: "Playtest view" }).boundingBox();
+    return { x: pad.x - stage.x, y: pad.y - stage.y - stage.height };
+  };
+
   for (const [width, height] of [
+    [1440, 900],
     [1024, 768],
     [1280, 720],
+    [390, 844],
   ]) {
     await page.setViewportSize({ width, height });
-    await expectPlaytestToFit(dialog);
-    await expect(notice).toBeInViewport({ ratio: 1 });
-    const stage = await view.boundingBox();
-    expect((await notice.boundingBox()).y).toBeGreaterThanOrEqual(stage.y + stage.height);
-    await expect(dialog.getByRole("group", { name: "D-pad" })).toBeInViewport({ ratio: 1 });
-  }
+    await play.press("Enter");
+    const initialPadOffset = await padOffset(initial);
 
-  await page.keyboard.press("ArrowRight");
-  await expect.poll(() => playtestPosition(player, "x")).toBeGreaterThan(16);
-  await expect(notice).toBeInViewport({ ratio: 1 });
+    await page.keyboard.down("ArrowRight");
+    await expect(dialog.getByRole("status")).toHaveText(`${exit} → ${destination} · ${entrance}`);
+    await page.keyboard.up("ArrowRight");
+    await expect(view).toBeFocused();
+    await expect(player).toHaveCSS("--player-x", "16");
+    await expect(player).toHaveCSS("--player-y", "128");
+    expect(await padOffset(dialog)).toEqual(initialPadOffset);
+    await page.keyboard.press("Tab");
+    await expect(summary).toBeFocused();
+    await expect(summary).toHaveCSS("outline-style", "solid");
+    await expect(summary).toBeInViewport({ ratio: 1 });
+    await expect(dialog.getByRole("timer", { name: "Arrival time" })).toHaveText("0.33 s");
+    await expect(controls(dialog)).toBeInViewport({ ratio: 1 });
+    await expect(exitName).toBeHidden();
+    await expect(entranceName).toBeHidden();
+    const stage = await view.boundingBox();
+    expect((await summary.boundingBox()).y).toBeGreaterThanOrEqual(stage.y + stage.height);
+    await expectPlaytestToFit(dialog);
+
+    await dialog.getByRole("button", { name: "Pause", exact: true }).press("Enter");
+    await expect(dialog.getByText("Live · Paused", { exact: true })).toBeVisible();
+    await summary.press("Space");
+    await expect(summary).toBeFocused();
+    await expect(exitName).toBeInViewport({ ratio: 1 });
+    await expect(entranceName).toBeInViewport({ ratio: 1 });
+    await summary.click();
+    await expect(exitName).toBeHidden();
+    await expect(entranceName).toBeHidden();
+    expect(await padOffset(dialog)).toEqual(initialPadOffset);
+
+    await dialog.getByRole("button", { name: "Restart", exact: true }).press("Enter");
+    await expect(initial.getByRole("status")).toBeEmpty();
+    await page.keyboard.press("Escape");
+    await expect(play).toBeFocused();
+  }
 });
 
 test("follows a chained playtest route using the final room's unsaved collision edit", async ({

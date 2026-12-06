@@ -257,6 +257,16 @@ for (const launcher of ["World", "Scene"]) {
     await expect(room).toHaveCSS("--camera-x", "-8");
     await expect(room.locator(".world-image")).toHaveCSS("--camera-x", "0");
 
+    const summary = dialog.locator("summary", { hasText: "Arrived from" });
+    await page.keyboard.press("Tab");
+    await expect(summary).toBeFocused();
+    await page.keyboard.down("Space");
+    await expect(jump).not.toHaveAttribute("data-input-pressed");
+    await page.keyboard.up("Space");
+    await expect(dialog.getByText("Entrance", { exact: true })).toBeVisible();
+    await summary.press("Enter");
+    await expect(dialog.getByText("Entrance", { exact: true })).toBeHidden();
+
     const close = dialog.getByRole("button", { name: "Close playtest", exact: true });
     await dialog.getByRole("button", { name: "Pause", exact: true }).focus();
     await page.keyboard.press("Shift+Tab");

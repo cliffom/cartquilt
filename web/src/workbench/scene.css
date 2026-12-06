@@ -653,26 +653,48 @@
 }
 .scene-playtest-controls {
   display: grid;
-  grid-template-areas: "directions route route" "directions system face" "directions . .";
+  grid-template-areas: "route route route" "directions system face";
   grid-template-columns: auto minmax(0, 1fr) auto;
-  /* Keep the 60px face buttons centered beside the 132px D-pad when a notice fits in two lines. */
-  grid-template-rows: minmax(36px, auto) auto minmax(8px, 1fr);
   align-items: center;
   column-gap: 12px;
   margin-top: 6px;
 }
-.scene-playtest-route { grid-area: route; min-inline-size: 0; align-self: start; }
-.scene-playtest-route[data-result] {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  padding-block-end: 8px;
-  color: var(--editor-text);
-  font-size: 12px;
-  line-height: 14px;
+.scene-playtest-route {
+  grid-area: route;
+  min-inline-size: 0;
+  min-block-size: 42px;
+  align-self: start;
+  font-size: 13px;
+  line-height: 16px;
   overflow-wrap: anywhere;
 }
-.scene-playtest-arrival { flex: none; color: var(--editor-muted); font: 12px var(--mono); }
+.scene-playtest-route[data-result="blocked"] { padding-block: 6px; }
+.scene-playtest-route[data-result="arrival"] > [role="status"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.scene-playtest-route .ui-disclosure { border-block-end: 1px solid var(--editor-edge); }
+.scene-playtest-route .ui-disclosure > summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 12px;
+  min-height: 40px;
+  color: var(--editor-text);
+}
+.scene-playtest-route .ui-disclosure[open] > summary svg { transform: rotate(180deg); }
+.scene-playtest-arrival { color: var(--editor-muted); font: 12px var(--mono); white-space: nowrap; }
+.scene-playtest-endpoints {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0 4px 8px;
+}
+.scene-playtest-endpoints dt { color: var(--editor-muted); }
+.scene-playtest-endpoints dd { margin: 0; }
 .scene-playtest-controls button { display: grid; place-items: center; line-height: 1; border-color: var(--editor-edge); touch-action: none; user-select: none; }
 .scene-playtest-system { grid-area: system; display: flex; position: relative; justify-self: center; align-items: center; gap: 6px; }
 .scene-playtest-system > button { min-height: 44px; min-width: 68px; border-radius: 22px; }
@@ -777,11 +799,17 @@
   color: var(--editor-ink);
 }
 .scene-playtest-controls button[data-input-pressed="true"]:disabled { border-color: var(--editor-leaf); }
-@media (max-height: 880px) {
+@media (max-height: 910px) {
   :is(.scene-desk,.world-desk) .scene-playtest { --play-pixel: 3px; }
 }
-@media (max-height: 740px) {
+@media (max-height: 780px) {
   :is(.scene-desk,.world-desk) .scene-playtest { padding-block: 8px; }
+}
+@media (min-width: 601px) and (max-height: 760px) {
+  .scene-playtest-controls {
+    grid-template-areas: "directions route route" "directions system face" "directions . .";
+    grid-template-rows: minmax(42px, auto) auto minmax(8px, 1fr);
+  }
 }
 @media (max-height: 600px) {
   :is(.scene-desk,.world-desk) .scene-playtest { --play-pixel: 2px; width: calc(var(--view-width) * 3px + 42px); }

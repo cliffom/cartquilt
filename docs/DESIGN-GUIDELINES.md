@@ -12,6 +12,8 @@ In the Scene inspector, align expandable titles with fixed section headings and 
 
 Give each group a visible heading or an accessible name. A command that opens a dialog has a button surface and a label describing its destination. A disclosure has a rotating chevron and reveals content inline. Reserve the ellipsis for a collection of secondary commands.
 
+In Play, show **Arrived from [scene name]** below the playfield, with the arrival time and disclosure chevron on the right. The summary starts collapsed. Enter, Space, or a click reveals the labeled exit and entrance names. Announce the route through the playtest status region and preserve keyboard focus during successful traversal.
+
 [Desktop inspector](design/reviews/world-options/scene-inspector-1440x900.png) · [Narrow inspector](design/reviews/world-options/scene-inspector-390x844.png)
 
 ## Choose a component
