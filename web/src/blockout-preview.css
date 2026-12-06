@@ -1,42 +1,14 @@
-.blockout-terrain,
+.blockout-terrain {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
 .blockout-marker,
 .blockout-guide {
   position: absolute;
   overflow: hidden;
-}
-.blockout-terrain {
-  border: 1px solid color-mix(in srgb, var(--terrain) 70%, transparent);
-  background: color-mix(in srgb, var(--terrain) 35%, transparent);
-}
-:is(.blockout-terrain, .blockout-brush-swatch)[data-terrain="walkable"] {
-  --terrain: #8cbf82;
-}
-:is(.blockout-terrain, .blockout-brush-swatch)[data-terrain="blocked"] {
-  --terrain: #df8077;
-}
-.blockout-terrain[data-terrain="blocked"] {
-  background-image: repeating-linear-gradient(135deg, transparent 0 4px, #df807780 4px 6px);
-}
-:is(.blockout-terrain, .blockout-brush-swatch)[data-terrain="one-way"] {
-  --terrain: #d3bf75;
-}
-.blockout-terrain[data-terrain="one-way"] {
-  border-top: 3px solid var(--terrain);
-}
-:is(.blockout-terrain, .blockout-brush-swatch)[data-terrain="water"] {
-  --terrain: #6da9c7;
-}
-:is(.blockout-terrain, .blockout-brush-swatch)[data-terrain="pit"] {
-  --terrain: #8b76ad;
-}
-:is(.blockout-terrain, .blockout-brush-swatch)[data-terrain="hazard"] {
-  --terrain: #e0915c;
-}
-.blockout-terrain[data-terrain="hazard"] {
-  background-image: repeating-linear-gradient(45deg, transparent 0 4px, #e0915c90 4px 6px);
-}
-:is(.blockout-terrain, .blockout-brush-swatch)[data-terrain="climb"] {
-  --terrain: #c68cc6;
 }
 .blockout-marker {
   display: grid;
