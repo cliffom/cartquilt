@@ -83,16 +83,36 @@ test("scene canvas context menus sample and stage without a paint stroke", async
   const before = await snapshot(page);
   const menu = page.getByRole("menu", { name: "Scene canvas actions" });
   const item = (name) => menu.getByRole("menuitem", { name });
+  const terrain = page.getByRole("menu", { name: "Terrain", exact: true });
   async function rightClickCell() {
     const at = await tilePoint(page, 3, 4);
     await page.mouse.click(at.x, at.y, { button: "right" });
   }
   await rightClickCell();
-  await expect(item("Sample terrain")).toBeDisabled();
   await expect(menu.getByRole("group", { name: "Tile (3, 4)" })).toBeVisible();
+  await expect(menu.getByRole("menuitem")).toHaveText([
+    "Cell info",
+    "Copy",
+    "Cut",
+    "Paste here",
+    "Move",
+    "Terrain",
+    "Collision override",
+    "Markers",
+  ]);
+  await item("Terrain").hover();
+  await expect(menu).toBeVisible();
+  await expect(terrain.getByRole("menuitem", { name: "Sample terrain" })).toBeDisabled();
+  await item("Terrain").press("ArrowRight");
+  await expect(terrain).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(item("Terrain")).toBeFocused();
   await page.keyboard.press("Escape");
   await page.getByLabel("Blockout canvas", { exact: true }).press("Shift+F10");
-  await expect(item("Sample terrain")).toBeDisabled();
+  await item("Terrain").press("ArrowRight");
+  await expect(terrain.getByRole("menuitem", { name: "Sample terrain" })).toBeDisabled();
+  await page.keyboard.press("ArrowLeft");
+  await expect(item("Terrain")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.getByLabel("Blockout canvas", { exact: true })).toBeFocused();
   await page.getByRole("button", { name: "Artwork", exact: true }).click();
@@ -158,6 +178,11 @@ for (const mode of ["Blockout", "Artwork"]) {
     const canvas = page.getByLabel(mode + " canvas", { exact: true });
     const menu = page.getByRole("menu", { name: "Scene canvas actions" });
     const item = (name) => menu.getByRole("menuitem", { name, exact: true });
+    const terrain = page.getByRole("menu", { name: "Terrain", exact: true });
+    const erase = (mode === "Blockout" ? terrain : menu).getByRole("menuitem", {
+      name: "Erase",
+      exact: true,
+    });
     async function open(x, y) {
       const p = await tilePoint(page, x, y);
       await page.mouse.click(p.x, p.y, { button: "right" });
@@ -178,7 +203,9 @@ for (const mode of ["Blockout", "Artwork"]) {
     );
     await page.keyboard.press("Escape");
     await open(5, 4);
-    await expect(item("Erase")).toBeDisabled();
+    if (mode === "Blockout") await item("Terrain").click();
+    await expect(erase).toBeDisabled();
+    if (mode === "Blockout") await page.keyboard.press("ArrowLeft");
     await item("Paste here").click();
     await open(3, 4);
     await item("Cut").click();
@@ -186,7 +213,8 @@ for (const mode of ["Blockout", "Artwork"]) {
     await expect(item("Copy")).toBeDisabled();
     await item("Paste here").click();
     await open(4, 4);
-    await item("Erase").click();
+    if (mode === "Blockout") await item("Terrain").click();
+    await erase.click();
     await button("Undo").click();
     await open(4, 4);
     await item("Move").click();
@@ -220,18 +248,26 @@ test("blockout tile collision and marker actions use the chosen coordinates", as
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
   const menu = page.getByRole("menu", { name: "Scene canvas actions" });
   const item = (name) => menu.getByRole("menuitem", { name, exact: true });
+  const collision = page.getByRole("menu", { name: "Collision override", exact: true });
+  const override = (name) => collision.getByRole("menuitem", { name, exact: true });
+  const markers = page.getByRole("menu", { name: "Markers", exact: true });
+  const addMarker = markers.getByRole("menuitem", { name: "Add marker or guide…" });
   const p = await tilePoint(page, 2, 3);
   const open = () => page.mouse.click(p.x, p.y, { button: "right" });
   await open();
-  await item("Force blocked").click();
+  await item("Collision override").click();
+  await override("Force blocked").click();
   await open();
-  await expect(item("Force blocked")).toBeDisabled();
-  await item("Clear override").click();
+  await item("Collision override").click();
+  await expect(override("Force blocked")).toBeDisabled();
+  await override("Clear override").click();
   await open();
-  await expect(item("Clear override")).toBeDisabled();
-  await item("Force open").click();
+  await item("Collision override").click();
+  await expect(override("Clear override")).toBeDisabled();
+  await override("Force open").click();
   await open();
-  await item("Add marker or guide…").click();
+  await item("Markers").click();
+  await addMarker.click();
   const dialog = page.getByRole("dialog", { name: "Add marker or guide" });
   await expect(dialog).toContainText("Tile (2, 3)");
   await dialog.getByLabel("Marker or guide type").selectOption("section");
@@ -260,7 +296,12 @@ test("blockout tile collision and marker actions use the chosen coordinates", as
   await canvas.press("Shift+F10");
   await expect(menu).toBeInViewport({ ratio: 1 });
   await page.keyboard.press("End");
-  await expect(item("Add marker or guide…")).toBeFocused();
+  await expect(item("Markers")).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("End");
+  await expect(addMarker).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(item("Markers")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(canvas).toBeFocused();
 });

@@ -40,7 +40,7 @@ mcpTest(
           { id: "bookcase", kind: "note", label: "West bookcase", x: 5, y: 1, width: 1, height: 1 },
           { id: "hearth", kind: "note", label: "Hearth", x: 10, y: 1, width: 1, height: 1 },
           { id: "alcove", kind: "section", label: "Alcove", x: 4, y: 1, width: 3, height: 2 },
-          ...["Edge note", "Corner note", "Boundary note"].map((label, i) => ({
+          ...["Edge note", "Corner note", "Boundary note near the east wall"].map((label, i) => ({
             id: `edge-${i}`,
             kind: "note",
             label,
@@ -88,10 +88,14 @@ mcpTest(
       }
     };
     const menu = page.getByRole("menu", { name: "Scene canvas actions" });
-    const show = menu.getByRole("menuitem", { name: "Show cell info" });
-    const expectMenuMarkers = async (x, y) => {
+    const show = menu.getByRole("menuitem", { name: "Cell info", exact: true });
+    const markersItem = menu.getByRole("menuitem", { name: "Markers", exact: true });
+    const markerMenu = page.getByRole("menu", { name: "Markers", exact: true });
+    const openMarkers = async (x, y) => {
       await expect(menu.getByRole("group", { name: `Tile (${x}, ${y})` })).toBeVisible();
-      await expect(menu.getByRole("menuitem", { name: /^Edit / })).toHaveText(
+      await markersItem.hover();
+      await expect(menu).toBeVisible();
+      await expect(markerMenu.getByRole("menuitem", { name: /^Edit / })).toHaveText(
         markersAt(x, y).map(({ label }) => `Edit ${label}`),
       );
     };
@@ -181,13 +185,15 @@ mcpTest(
       await expect(menu).toBeHidden();
       for (const label of ["West bookcase", "Alcove"]) {
         await selectAt(5, 1, { button: "right" });
-        await expectMenuMarkers(5, 1);
-        await menu.getByRole("menuitem", { name: `Edit ${label}`, exact: true }).click();
+        await openMarkers(5, 1);
+        await markerMenu.getByRole("menuitem", { name: `Edit ${label}`, exact: true }).click();
         await closeEditor(label);
       }
       await selectAt(10, 1);
       await selectAt(10, 1, { button: "right" });
-      await expectMenuMarkers(10, 1);
+      await openMarkers(10, 1);
+      await page.keyboard.press("Escape");
+      await expect(markersItem).toBeFocused();
       await page.keyboard.press("Escape");
 
       await selectAt(5, 1, { button: "right" });
@@ -203,11 +209,12 @@ mcpTest(
       await summary.press("Enter");
       for (let i = 0; i < 4; i++) await canvas.press("ArrowLeft");
       await canvas.press("Shift+F10");
-      await expectMenuMarkers(6, 1);
+      await expect(menu.getByRole("group", { name: "Tile (6, 1)" })).toBeVisible();
       await expect(show).toBeFocused();
       await page.keyboard.press("End");
-      await page.keyboard.press("ArrowUp");
-      await expect(menu.getByRole("menuitem", { name: "Edit Alcove" })).toBeFocused();
+      await expect(markersItem).toBeFocused();
+      await page.keyboard.press("ArrowRight");
+      await expect(markerMenu.getByRole("menuitem", { name: "Edit Alcove" })).toBeFocused();
       await page.keyboard.press("Enter");
       await closeEditor("Alcove");
       await canvas.press("Shift+F10");
@@ -219,12 +226,25 @@ mcpTest(
       await summary.press("Enter");
 
       await selectAt(0, 0, { button: "right" });
-      await expectMenuMarkers(0, 0);
       await expect(show).toBeEnabled();
+      await openMarkers(0, 0);
+      await markersItem.press("ArrowRight");
+      await page.keyboard.press("ArrowLeft");
+      await expect(markersItem).toBeFocused();
+      await expect(markerMenu).toBeHidden();
       await page.keyboard.press("Escape");
       await selectAt(19, 13, { button: "right" });
-      await expectMenuMarkers(19, 13);
       await expect(menu).toBeInViewport({ ratio: 1 });
+      await openMarkers(19, 13);
+      await expect(markerMenu).toBeInViewport({ ratio: 1 });
+      if (width === 1024) {
+        const root = await menu.boundingBox();
+        const flyout = await markerMenu.boundingBox();
+        expect(flyout.x + flyout.width).toBeCloseTo(root.x);
+        await page.screenshot({ path: testInfo.outputPath("marker-context-submenu.png") });
+      }
+      await page.keyboard.press("Escape");
+      await expect(markerMenu).toBeHidden();
       await page.keyboard.press("Escape");
     }
     await expect(button("Save blockout")).toBeDisabled();

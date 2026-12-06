@@ -904,6 +904,7 @@ test("pans a staged selection and sprite, then edits a guide and actor at a shar
   await expect(button("Edit Courier")).toBeVisible();
   await expect(button("Edit Gate")).toBeVisible();
   await canvas.press("Shift+F10");
+  await page.getByRole("menuitem", { name: "Markers", exact: true }).click();
   await page.getByRole("menuitem", { name: "Edit Patrol", exact: true }).click();
   const guide = page.getByRole("dialog", { name: "Edit marker or guide" });
   const redrawGuide = guide.getByRole("button", { name: "Redraw guide on grid" });

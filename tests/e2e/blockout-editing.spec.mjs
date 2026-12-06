@@ -825,7 +825,7 @@ test("inspects overlapping cell contents independently of visibility and without
   await dialog.press("Escape");
   await expect(inlineEdit).toBeFocused();
   await page.mouse.click(selected.x, selected.y, { button: "right" });
-  await page.getByRole("menuitem", { name: "Show cell info" }).click();
+  await page.getByRole("menuitem", { name: "Cell info", exact: true }).click();
   await expect(actions).toHaveText(["Edit Courier", "Edit East gate", "Bridge"]);
   await inlineEdit.click();
   await expect(dialog).toBeVisible();
