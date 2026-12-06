@@ -201,9 +201,12 @@ export function LiveProject({
     };
   }, [root, slug]);
   const proposal = session?.project?.proposal;
-  const proposalId = proposal?.id;
+  const acknowledgementId =
+    proposal && !proposal.stale && proposal.revision === workspace?.snapshot.revision
+      ? proposal.id
+      : undefined;
   const acknowledgementError =
-    proposalId && unacknowledgedId === proposalId
+    acknowledgementId && unacknowledgedId === acknowledgementId
       ? "Could not acknowledge the preview. Retrying…"
       : "";
   const error = acknowledgementError || pollError;
@@ -228,13 +231,13 @@ export function LiveProject({
     );
   });
   useEffect(() => {
-    if (!proposalId) return;
+    if (!acknowledgementId) return;
     const controller = new AbortController();
     let timer: number;
     async function acknowledge() {
       try {
         if (canAcknowledge()) {
-          const response = await editorWrite(`/desktop/live/${slug}/${proposalId}/seen`, {
+          const response = await editorWrite(`/desktop/live/${slug}/${acknowledgementId}/seen`, {
             method: "POST",
             signal: controller.signal,
           });
@@ -243,10 +246,10 @@ export function LiveProject({
             setUnacknowledgedId(undefined);
             return;
           }
-          setUnacknowledgedId(proposalId);
+          setUnacknowledgedId(acknowledgementId);
         }
       } catch {
-        if (!controller.signal.aborted) setUnacknowledgedId(proposalId);
+        if (!controller.signal.aborted) setUnacknowledgedId(acknowledgementId);
       }
       if (!controller.signal.aborted) timer = window.setTimeout(acknowledge, 250);
     }
@@ -255,7 +258,7 @@ export function LiveProject({
       controller.abort();
       clearTimeout(timer);
     };
-  }, [slug, proposalId]);
+  }, [slug, acknowledgementId]);
   const pendingOpen =
     session?.openId &&
     session.openId !== sessionStorage.getItem("cartquilt.live.open") &&

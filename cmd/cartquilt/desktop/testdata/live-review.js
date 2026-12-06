@@ -47,6 +47,7 @@ async function observe(command) {
     };
   }
   if (command === "interrupt-acknowledgement") {
+    window.resumeAcknowledgement = false;
     const originalFetch = window.fetch;
     window.fetch = async function(url, ...args) {
       if (!String(url).endsWith("/seen")) return originalFetch.call(window, url, ...args);

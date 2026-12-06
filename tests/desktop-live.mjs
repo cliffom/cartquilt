@@ -457,6 +457,7 @@ try {
       (await call("inspect_scene", { sceneId: east.sceneId })).scene.entrances.at(-1),
       pair.entrance,
     );
+    gesture("interrupt-acknowledgement");
     const externalPreview = await call("preview_blockout", {
       sceneId: west.sceneId,
       baseRevision: pair.revision,
@@ -465,6 +466,10 @@ try {
     await until(
       "visible before external edit",
       (s) => s.previewId === externalPreview.proposalId && s.profile === "Logo",
+    );
+    await until(
+      "retry toast before external save",
+      (s) => s.previewId === externalPreview.proposalId && Boolean(s.proposalAlert),
     );
     await withMCP(cli, folder, ["-mcp"], async (headless) => {
       await headless("apply_blockout", {
@@ -477,6 +482,10 @@ try {
     await until(
       "external save replaces preview without a chat decision",
       (s) => !s.previewId && s.profile === "Platformer" && s.saveState === "Saved",
+    );
+    await until(
+      "stale preview retry toast cleared without a successful acknowledgement",
+      (s) => !s.proposalAlert && s.profile === "Platformer" && !s.previewId,
     );
     await assert.rejects(
       call("review_proposal", { proposalId: externalPreview.proposalId, decision: "accept" }),
