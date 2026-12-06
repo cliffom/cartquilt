@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"sync"
+	"time"
 
 	"cartquilt/internal/project"
 
@@ -22,6 +23,8 @@ type Live struct {
 	projects                            map[string]*liveProject
 }
 type liveProject struct {
+	WriteID  string `json:"writeId,omitempty"`
+	pending  *desktopWrite
 	Change   string `json:"change"`
 	last     decisionResult
 	Proposal *proposal `json:"proposal,omitempty"`
@@ -58,13 +61,48 @@ func (l *Live) opened(saved project.Saved, err error) {
 	l.openID = rand.Text()
 	l.entry(saved.Path).Change = l.openID
 }
-func (l *Live) changed(path string, err error) {
-	if l == nil || err != nil {
-		return
+
+// The active editor makes a fresh draft check and holds input until the write finishes.
+type desktopWrite struct {
+	ready chan bool
+	done  chan struct{}
+}
+
+func liveWrite[T any](ctx context.Context, l *Live, path string, apply func() (T, error)) (result T, err error) {
+	if l == nil {
+		return apply()
 	}
 	l.mu.Lock()
-	defer l.mu.Unlock()
-	l.entry(path).Change = rand.Text()
+	p := l.entry(path)
+	if p.pending != nil {
+		l.mu.Unlock()
+		return result, errors.New("another live edit is in progress")
+	}
+	w := &desktopWrite{ready: make(chan bool, 1), done: make(chan struct{})}
+	p.pending, p.WriteID = w, rand.Text()
+	l.mu.Unlock()
+	defer func() {
+		l.mu.Lock()
+		p.pending, p.WriteID = nil, ""
+		if err == nil {
+			p.Change = rand.Text()
+		}
+		close(w.done)
+		l.mu.Unlock()
+	}()
+	timer := time.NewTimer(8 * time.Second)
+	defer timer.Stop()
+	select {
+	case clean := <-w.ready:
+		if !clean {
+			return result, errors.New("desktop has unsaved changes or an edit in progress; finish or save the human edit and inspect the scene again")
+		}
+		return apply()
+	case <-ctx.Done():
+		return result, ctx.Err()
+	case <-timer.C:
+		return result, errors.New("open the matching project in the desktop before saving")
+	}
 }
 func (l *Live) preview(path, kind, revision string, candidate any, apply func() (string, error)) string {
 	if l == nil {
@@ -89,6 +127,9 @@ type decisionResult struct {
 func (l *Live) decide(path, id, action string, fromDesktop bool) (decisionResult, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	return l.decideLocked(path, id, action, fromDesktop)
+}
+func (l *Live) decideLocked(path, id, action string, fromDesktop bool) (decisionResult, error) {
 	p := l.projects[path]
 	if p != nil && id != "" && p.last.ID == id && p.last.Decision == action {
 		return p.last, nil
@@ -138,12 +179,22 @@ type decisionInput struct {
 }
 
 func (l *Live) addReviewTool(server *mcp.Server) {
-	addTool(server, &mcp.Tool{Name: "review_proposal", Description: "Accept or dismiss the exact desktop preview by proposalId. Acceptance rechecks its base revision."}, func(_ context.Context, _ *mcp.CallToolRequest, in decisionInput) (*mcp.CallToolResult, decisionResult, error) {
+	addTool(server, &mcp.Tool{Name: "review_proposal", Description: "Accept or dismiss the exact desktop preview by proposalId. Acceptance rechecks its base revision."}, func(ctx context.Context, _ *mcp.CallToolRequest, in decisionInput) (*mcp.CallToolResult, decisionResult, error) {
 		saved, err := project.Open(in.OpenInput)
 		if err != nil {
 			return nil, decisionResult{}, err
 		}
-		result, err := l.decide(saved.Path, in.ProposalID, in.Decision, false)
+		decide := func() (decisionResult, error) { return l.decide(saved.Path, in.ProposalID, in.Decision, false) }
+		l.mu.Lock()
+		p := l.projects[saved.Path]
+		guard := in.Decision == "accept" && p != nil && p.Proposal != nil && p.Proposal.ID == in.ProposalID && p.Proposal.seen
+		if !guard {
+			result, err := l.decideLocked(saved.Path, in.ProposalID, in.Decision, false)
+			l.mu.Unlock()
+			return nil, result, err
+		}
+		l.mu.Unlock()
+		result, err := liveWrite(ctx, l, saved.Path, decide)
 		return nil, result, err
 	})
 }
@@ -159,7 +210,7 @@ func (l *Live) Handler(resolve func(string) (string, bool)) http.Handler {
 		p := l.projects[path]
 		version := l.openID + "/"
 		if p != nil {
-			version += p.Change
+			version += p.Change + p.WriteID
 			if p.Proposal != nil {
 				version += p.Proposal.ID
 			}
@@ -177,6 +228,24 @@ func (l *Live) Handler(resolve func(string) (string, bool)) http.Handler {
 			OpenID  string       `json:"openId"`
 			Project *liveProject `json:"project"`
 		}{version, l.openURL, l.openPath, l.openName, l.openID, p})
+	})
+	mux.HandleFunc("POST /desktop/live/{slug}/{id}/write", func(w http.ResponseWriter, r *http.Request) {
+		path, ok := resolve(r.PathValue("slug"))
+		l.mu.Lock()
+		p := l.projects[path]
+		if !ok || p == nil || p.WriteID != r.PathValue("id") || p.pending == nil {
+			l.mu.Unlock()
+			http.Error(w, "write expired", http.StatusConflict)
+			return
+		}
+		pending := p.pending
+		select {
+		case pending.ready <- r.URL.Query().Get("state") == "clean":
+		default:
+		}
+		l.mu.Unlock()
+		<-pending.done
+		w.WriteHeader(http.StatusNoContent)
 	})
 	mux.HandleFunc("POST /desktop/live/{slug}/{id}/seen", func(w http.ResponseWriter, r *http.Request) {
 		path, ok := resolve(r.PathValue("slug"))

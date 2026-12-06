@@ -3,8 +3,7 @@ import { projectDestination } from "../project-access.js";
 import { projectRoot } from "../editor-route.js";
 import { editorWrite } from "../desktop.js";
 import type { Blockout } from "../blockout-model.js";
-import type { Scene, Snapshot, Workspace, Point } from "../model.js";
-import { terrainColors } from "./blockout-renderer.js";
+import type { Scene, Snapshot, Workspace } from "../model.js";
 import { decodeBlockout } from "../model.js";
 import { readProjectSnapshot } from "./world-service.js";
 
@@ -14,7 +13,7 @@ type Route = {
   exit: Scene["exits"][number];
   entrance: Scene["entrances"][number];
 };
-type Proposal = { id: string; revision: string; stale?: boolean } & (
+export type Proposal = { id: string; revision: string; stale?: boolean } & (
   | { kind: "Blockout"; candidate: { sceneId: string; blockout: Blockout } }
   | {
       kind: "Connection";
@@ -28,7 +27,7 @@ type Session = {
   openId: string;
   path: string;
   name: string;
-  project?: { change: string; proposal?: Proposal } | null;
+  project?: { writeId?: string; change: string; proposal?: Proposal } | null;
 };
 
 export function LiveProject({
@@ -37,14 +36,14 @@ export function LiveProject({
   canSwitch,
   canRefresh,
   refresh,
-  showBlockout,
+  showProposal,
 }: {
   workspace?: Workspace;
   loading: boolean;
   canSwitch: () => boolean;
   canRefresh: () => boolean;
   refresh: (s: Snapshot) => void;
-  showBlockout: (p?: CanvasProposal) => void;
+  showProposal: (p?: Proposal) => void;
 }) {
   const root = projectRoot(location.pathname);
   const slug = root.split("/")[2] ?? "";
@@ -59,7 +58,7 @@ export function LiveProject({
     canSwitch,
     canRefresh,
     refresh,
-    showBlockout,
+    showProposal,
   }));
   useEffect(() => {
     const controller = new AbortController();
@@ -80,7 +79,7 @@ export function LiveProject({
           state = updated;
           setSession(updated);
           if (presented && presented !== updated.project?.proposal?.id) {
-            current().showBlockout();
+            current().showProposal();
             presented = undefined;
           }
         }
@@ -99,6 +98,38 @@ export function LiveProject({
             location.assign(state.url);
             return;
           }
+        }
+        const writeId = state.project?.writeId;
+        if (writeId && view.workspace) {
+          const clean = !view.loading && view.canSwitch() && view.canRefresh();
+          const rootElement = document.documentElement;
+          if (clean) rootElement.inert = true;
+          try {
+            const reply = await editorWrite(
+              `/desktop/live/${slug}/${writeId}/write?state=${clean ? "clean" : "busy"}`,
+              {
+                method: "POST",
+                signal: controller.signal,
+              },
+            );
+            if (!reply.ok && reply.status !== 409)
+              throw Error("Could not synchronize the live edit.");
+            if (reply.ok && clean) {
+              const latest = await readProjectSnapshot();
+              if (
+                latest &&
+                !controller.signal.aborted &&
+                current().workspace === view.workspace &&
+                latest.revision !== view.workspace.snapshot.revision
+              )
+                current().refresh(latest);
+            }
+          } finally {
+            if (clean) rootElement.inert = false;
+          }
+          // The write changed the session while the request was in flight.
+          state = undefined;
+          return;
         }
         const token = state.project?.change;
         if (token && token !== change.current && view.workspace && view.canRefresh()) {
@@ -120,17 +151,26 @@ export function LiveProject({
         const ready = current();
         if (
           !controller.signal.aborted &&
-          pending?.kind === "Blockout" &&
+          pending &&
           pending.id !== presented &&
           !pending.stale &&
           ready.canRefresh() &&
           ready.workspace?.snapshot.revision === pending.revision
         ) {
-          const scene = ready.workspace.documents.get(pending.candidate.sceneId)?.scene;
-          if (scene) {
-            const blockout = decodeBlockout(pending.candidate.blockout, scene.width, scene.height);
-            ready.showBlockout({ ...pending, candidate: { sceneId: scene.id, blockout } });
+          if (pending.kind === "Connection") {
+            ready.showProposal(pending);
             presented = pending.id;
+          } else {
+            const scene = ready.workspace.documents.get(pending.candidate.sceneId)?.scene;
+            if (scene) {
+              const blockout = decodeBlockout(
+                pending.candidate.blockout,
+                scene.width,
+                scene.height,
+              );
+              ready.showProposal({ ...pending, candidate: { sceneId: scene.id, blockout } });
+              presented = pending.id;
+            }
           }
         }
         if (!controller.signal.aborted) setPollError("");
@@ -153,7 +193,7 @@ export function LiveProject({
       ? "Could not acknowledge the preview. Retrying…"
       : "";
   const error = acknowledgementError || pollError;
-  const pane = useRef<HTMLElement>(null);
+
   const canAcknowledge = useEffectEvent(() => {
     const canvas =
       proposal?.kind === "Blockout"
@@ -168,9 +208,9 @@ export function LiveProject({
       canRefresh() &&
       (proposal.kind === "Blockout"
         ? canvas && canvas.width > 0 && canvas.height > 0 && canvas.getClientRects().length
-        : pane.current?.getClientRects().length &&
-          pane.current.querySelectorAll("figure svg").length ===
-            (proposal.candidate.returnRoute ? 4 : 2))
+        : [...document.querySelectorAll(`[data-live-route="${proposal.id}"]`)].filter(
+            (el) => el.getClientRects().length,
+          ).length === (proposal.candidate.returnRoute ? 2 : 1))
     );
   });
   useEffect(() => {
@@ -210,143 +250,8 @@ export function LiveProject({
       session.url !== root ? (
       <p role="status">Finish your current edits to open the live project.</p>
     ) : null;
-  const scene = (id: string) => workspace.snapshot.project.scenes.find((s) => s.id === id);
-  const stale = proposal.stale || proposal.revision !== workspace.snapshot.revision;
-  if (proposal.kind === "Blockout") {
-    if (error) return <p role="alert">{error}</p>;
-    if (stale)
-      return (
-        <p role="status">
-          Waiting for the matching scene revision. Request a fresh preview if the project changed.
-        </p>
-      );
-    return null;
-  }
-  return (
-    <section ref={pane} className="live-proposal" aria-label="Live proposal">
-      <h2>{proposal.kind} proposal</h2>
-      <div className="live-endpoints">
-        <RouteMaps route={proposal.candidate} scene={scene} />
-        {proposal.candidate.returnRoute && (
-          <RouteMaps route={proposal.candidate.returnRoute} scene={scene} returning />
-        )}
-      </div>
-      {stale && <p role="status">Project changed. Request a fresh preview.</p>}
-      {error && <p role="alert">{error}</p>}
-    </section>
-  );
-}
-function RouteMaps({
-  route,
-  scene,
-  returning = false,
-}: {
-  route: Route;
-  scene: (id: string) => Scene | undefined;
-  returning?: boolean;
-}) {
-  const source = scene(route.sourceSceneId);
-  const saved = source?.exits.find((exit) => exit.id === route.exit.id);
-  function exitSetting(key: "facing" | "velocity") {
-    const proposed = route.exit[key] || "World default";
-    const previous = saved?.[key] || "World default";
-    return saved && previous !== proposed ? `${previous} → ${proposed}` : proposed;
-  }
-  return (
-    <>
-      <EndpointMap
-        scene={source}
-        detail={`Arrival facing · ${exitSetting("facing")} · Arrival velocity · ${exitSetting("velocity")}`}
-        endpoint={route.exit}
-        label={returning ? "Return exit" : "Exit"}
-      />
-      <EndpointMap
-        scene={scene(route.destinationSceneId)}
-        detail={`Entrance facing · ${route.entrance.facing || "Scene facing"}`}
-        endpoint={route.entrance}
-        label={returning ? "Return arrival" : "Arrival"}
-      />
-    </>
-  );
-}
-function EndpointMap({
-  scene,
-  endpoint,
-  detail,
-  label,
-}: {
-  scene?: Scene;
-  endpoint: Point & { name: string; width?: number; height?: number };
-  detail: string;
-  label: string;
-}) {
-  if (!scene) return null;
-  const blockout = scene.blockout;
-  const caption = `${label} · ${scene.name} · ${endpoint.name} (${endpoint.x}, ${endpoint.y})${endpoint.width ? ` · ${endpoint.width} × ${endpoint.height} tiles` : ""}`;
-  return (
-    <figure>
-      <figcaption>
-        {caption}
-        <div>{detail}</div>
-      </figcaption>
-      <svg viewBox={`0 0 ${scene.width} ${scene.height}`} role="img" aria-label={caption}>
-        <title>{caption}</title>
-        {(blockout.terrain ?? []).map((t) => (
-          <rect
-            key={`${t.x},${t.y}`}
-            x={t.x}
-            y={t.y}
-            width={t.width}
-            height={t.height}
-            fill={terrainColors[t.kind]}
-          >
-            <title>
-              {t.kind} ({t.x}, {t.y}), {t.width} × {t.height}
-            </title>
-          </rect>
-        ))}
-        {(blockout.collisionOverrides ?? []).map((t) => (
-          <rect
-            key={`override-${t.x},${t.y}`}
-            x={t.x}
-            y={t.y}
-            width={t.width}
-            height={t.height}
-            fill="none"
-            stroke={t.kind === "blocked" ? "red" : "white"}
-            strokeWidth=".2"
-          >
-            <title>
-              {t.kind} ({t.x}, {t.y}), {t.width} × {t.height}
-            </title>
-          </rect>
-        ))}
-        {(blockout.elements ?? []).map((t) => (
-          <rect
-            key={t.id}
-            x={t.x}
-            y={t.y}
-            width={t.width}
-            height={t.height}
-            fill="none"
-            stroke="currentColor"
-            strokeWidth=".2"
-          >
-            <title>
-              {t.label || t.kind} ({t.x}, {t.y})
-            </title>
-          </rect>
-        ))}
-        <rect
-          x={endpoint.x}
-          y={endpoint.y}
-          width={endpoint.width ?? 1}
-          height={endpoint.height ?? 1}
-          fill="currentColor"
-        >
-          <title>{caption}</title>
-        </rect>
-      </svg>
-    </figure>
-  );
+  if (error) return <p role="alert">{error}</p>;
+  if (proposal.stale || proposal.revision !== workspace.snapshot.revision)
+    return <p role="status">Project changed. Request a fresh preview.</p>;
+  return null;
 }

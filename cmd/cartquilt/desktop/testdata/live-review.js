@@ -1,16 +1,34 @@
 async function observe(command) {
   const buttons = [...document.querySelectorAll("button")];
   const named = name => buttons.find(b => b.textContent.trim() === name || b.getAttribute("aria-label") === name);
-  const pane = document.querySelector(".live-proposal");
+  const links = [...document.querySelectorAll(".real-world-map [data-live-route]")].filter(el => el.getClientRects().length);
+  if (!window.trackingReview) {
+    window.trackingReview = true;
+    const fetch = window.fetch;
+    window.fetch = async function(url,...args) {
+      const response = await fetch.call(window,url,...args);
+      if (response.ok && String(url).endsWith("/seen")) window.lastSeen = String(url);
+      return response;
+    };
+  }
   if(command==="select") document.querySelector(".world-list-item")?.click();
   if (command === "open") named("Open scene")?.click();
-  if (command === "paint") {
+  if (command === "paint" || command === "paint-water") {
+    if (command === "paint-water") named("Water")?.click();
     const grid = document.querySelector(".blockout-plane canvas");
     grid?.focus();
     grid?.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true}));
     await new Promise(resolve=>setTimeout(resolve,50));
     grid?.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}));
   }
+  if (command === "edit-marker") document.querySelector(".scene-elements li button")?.click();
+  if (command === "move-marker") {
+    const input = document.querySelector('input[name="label"]');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(input,"Human label");
+    input.dispatchEvent(new Event("input",{bubbles:true}));
+    named("Move marker on grid")?.click();
+  }
+  if (command === "finish-marker-pick") document.querySelector(".marker-placement-grid")?.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}));
   if (command === "save") named("Save blockout")?.click();
   if (command === "undo") named("Undo")?.click();
   if (command === "world") named("World map")?.click();
@@ -66,6 +84,10 @@ async function observe(command) {
     terrain = [...pixel].slice(0,3);
   }
   const status = {
+    picking: !!document.querySelector(".marker-placement-grid"),
+    marker: document.querySelector(".scene-elements li button")?.textContent,
+    markerLabel: document.querySelector('input[name="label"]')?.value,
+    profile: document.querySelector(".scene-profile")?.innerText,
     visible: !document.hidden,
     canvasSize: canvas && [canvas.width,canvas.height],
     previewId: canvas?.dataset.liveProposal,
@@ -73,24 +95,27 @@ async function observe(command) {
     toolbarVisible: !!document.querySelector(".scene-target")?.getClientRects().length,
     chatInstructions: document.body.innerText.includes("dismiss in chat"),
     decisionButtons: !!named("Accept proposal") || !!named("Dismiss"),
-    proposalAlert: pane?.querySelector('[role="alert"]')?.textContent,
+    lastSeen: window.lastSeen,
+    separatePane: !!document.querySelector(".live-proposal"),
+    proposalAlert: [...document.querySelectorAll('[role="alert"]')].find(el=>el.textContent.includes("acknowledge"))?.textContent,
     acknowledgedURL: window.acknowledgedURL,
     pollAlert: [...document.querySelectorAll('[role="alert"]')].some(el => el.textContent.includes("Could not read the live session.")),
     recoveredPollStatus: window.recoveredPollStatus,
     title: document.body.textContent.includes("West Market") ? "West Market" : "",
     assetRequests: window.assetRequests,
     modal: !!document.querySelector("dialog[open]"),
-    maps: pane?.querySelectorAll("figure svg").length,
+    routeCount: links.length,
+    mapMarkers: document.querySelectorAll(".map-card .scene-marker-exit, .map-card .scene-marker-entrance").length,
     recent: JSON.parse(localStorage.getItem("cartquilt.recentProjects") ?? "[]")[0],
     selected: !!named("Open scene"),
     canvas: !!document.querySelector(".blockout-plane canvas"),
     project: document.querySelector(".project-name")?.textContent,
     scenes: [...document.querySelectorAll(".world-list-item")].map(e=>e.textContent),
-    proposal: pane?.textContent,
+    proposal: links.map(el=>el.innerText).join(" "),
     terrain,
     draft: document.querySelector(".scene-save-state")?.getAttribute("data-draft"),
     undo: named("Undo")?.disabled === false,
-    stale: pane?.textContent.includes("Project changed."),
+    stale: document.body.innerText.includes("Project changed."),
     path: location.pathname, width:innerWidth, overflow: document.documentElement.scrollWidth>innerWidth,focused:document.activeElement?.className,loaded:performance.timeOrigin,
   };
   await fetch("/desktop/test-observation",{method:"POST",headers:{"X-Cartquilt-Desktop":"1"},body:JSON.stringify(status)});

@@ -61,7 +61,7 @@ import {
   type SceneAction,
   type SceneMenuTarget,
 } from "./world-scene-menu.js";
-import { LiveProject, type CanvasProposal } from "./live-project.js";
+import { LiveProject, type Proposal } from "./live-project.js";
 import { WorldMap } from "./world-map.js";
 import { SceneDesk } from "./scene-desk.js";
 import { readProjectSnapshot, saveWorldEdit } from "./world-service.js";
@@ -172,7 +172,8 @@ export function WorldWorkbench() {
     const timer = window.setTimeout(() => setNotice(undefined), 3000);
     return () => window.clearTimeout(timer);
   }, [notice]);
-  const [canvasProposal, setCanvasProposal] = useState<CanvasProposal>();
+  const [proposal, setProposal] = useState<Proposal>();
+  const canvasProposal = proposal?.kind === "Blockout" ? proposal : undefined;
   const [mode, setMode] = useState<SceneMode>("blockout");
   const routeFocus = useRef<{ desk: EditorRoute["desk"]; keyboard?: boolean }>(undefined);
   const keyboardHistoryIndex = useRef<number>(undefined);
@@ -711,18 +712,23 @@ export function WorldWorkbench() {
             !switchUnavailable &&
             !activeStroke.current &&
             !document.querySelector(
-              "dialog[open], .world-picker form[aria-busy=true], .world-picker input",
+              "dialog[open], .marker-placement-grid, .world-picker form[aria-busy=true], .world-picker input",
             )
           }
           canRefresh={() =>
             !switchUnavailable &&
             !activeStroke.current &&
-            !workbench.current?.querySelector("dialog[open]")
+            !workbench.current?.querySelector("dialog[open], .marker-placement-grid")
           }
-          showBlockout={(p) => {
-            setCanvasProposal(p);
+          showProposal={(p) => {
+            setProposal(p);
+            if (p?.kind === "Connection" && w) {
+              navigate(w, { desk: "world", sceneId: p.candidate.sourceSceneId }, "push");
+              changed();
+              return;
+            }
             if (
-              p &&
+              p?.kind === "Blockout" &&
               w &&
               (w.desk !== "scene" || w.selected !== p.candidate.sceneId || mode !== "blockout")
             ) {
@@ -783,6 +789,13 @@ export function WorldWorkbench() {
             <section className="world-center">
               <div className="world-map-holder" ref={mapArea} hidden={w.desk !== "world"}>
                 <WorldMap
+                  proposal={
+                    proposal?.kind === "Connection" &&
+                    proposal.revision === w.snapshot.revision &&
+                    !proposal.stale
+                      ? proposal
+                      : undefined
+                  }
                   busy={busy}
                   changed={changed}
                   view={view}
@@ -812,7 +825,12 @@ export function WorldWorkbench() {
                   <div role="status" aria-atomic="true">
                     {pendingMove ? "Saving scene position…" : notice?.text}
                   </div>
-                  {hasDraft && <div className="world-draft-notice">Unsaved scene changes</div>}
+                  {(hasDraft ||
+                    (proposal?.kind === "Connection" &&
+                      !proposal.stale &&
+                      proposal.revision === w.snapshot.revision)) && (
+                    <div className="world-draft-notice">Unsaved scene changes</div>
+                  )}
                   {moveError && <div role="alert">{moveError}</div>}
                 </div>
               </div>

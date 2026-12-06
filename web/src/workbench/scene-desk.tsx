@@ -1052,6 +1052,9 @@ export function SceneDesk({
     changed();
     return true;
   }
+  const displayedScene = proposal
+    ? { ...doc.scene, blockout: proposal.candidate.blockout }
+    : doc.scene;
   const sceneDraft = [
     (proposal || doc.hasLayerChanges("blockout")) && "blockout",
     doc.hasLayerChanges("tileLayers") && "artwork",
@@ -1191,7 +1194,7 @@ export function SceneDesk({
             <ArrowLeft size={16} />
           </Button>
           <SceneHeaderNavigation
-            scene={doc.scene}
+            scene={displayedScene}
             scenes={project.scenes}
             heading={heading ?? null}
             disabled={saving || !!proposal}
@@ -1441,7 +1444,7 @@ export function SceneDesk({
         <SceneViewport
           cellInfoHost={cellInfoHost}
           proposalId={proposal?.id}
-          scene={proposal ? { ...doc.scene, blockout: proposal.candidate.blockout } : doc.scene}
+          scene={displayedScene}
           artwork={doc.baseline}
           exits={sceneExits}
           visibility={
@@ -1701,7 +1704,7 @@ export function SceneDesk({
                   else setPickingMarker(true);
                 }
               }}
-              scene={doc.scene}
+              scene={displayedScene}
               disabled={saving}
               edit={openMarker}
             />

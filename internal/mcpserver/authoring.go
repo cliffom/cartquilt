@@ -39,19 +39,18 @@ type assets struct {
 }
 
 func addAuthoringTools(server *mcp.Server, live *Live) {
-	addTool(server, &mcp.Tool{Name: "edit_scene", Description: "Apply an editor scene action: rename, color, position, duplicate, delete, resize, entrance, exit, remove-entrance, remove-exit, or artwork. Artwork supports layer, tile, sprite, actor and footprint edits."}, func(_ context.Context, _ *mcp.CallToolRequest, in sceneEdit) (*mcp.CallToolResult, project.SceneResult, error) {
+	addTool(server, &mcp.Tool{Name: "edit_scene", Description: "Apply an editor scene action: rename, color, position, duplicate, delete, resize, entrance, exit, remove-entrance, remove-exit, or artwork. Artwork supports layer, tile, sprite, actor and footprint edits."}, func(ctx context.Context, _ *mcp.CallToolRequest, in sceneEdit) (*mcp.CallToolResult, project.SceneResult, error) {
 		saved, err := project.Open(in.OpenInput)
 		if err != nil {
 			return nil, project.SceneResult{}, err
 		}
 		if in.Action == "blockout" {
-			return nil, project.SceneResult{}, fmt.Errorf("use preview_blockout to review blockout edits")
+			return nil, project.SceneResult{}, fmt.Errorf("use apply_blockout to save or preview_blockout to preview")
 		}
-		if live != nil && in.Action == "exit" {
-			return nil, project.SceneResult{}, fmt.Errorf("use preview_exit and review_proposal to save a live exit")
-		}
-		result, err := project.ApplySceneAction(saved.Path, in.SceneID, in.SceneActionInput)
-		live.changed(saved.Path, err)
+
+		result, err := liveWrite(ctx, live, saved.Path, func() (project.SceneResult, error) {
+			return project.ApplySceneAction(saved.Path, in.SceneID, in.SceneActionInput)
+		})
 		return nil, result, err
 	})
 	if live != nil {
@@ -77,7 +76,7 @@ func addAuthoringTools(server *mcp.Server, live *Live) {
 			return nil, exitReview{preview, live.preview(saved.Path, "Connection", preview.Revision, preview, apply)}, nil
 		})
 	}
-	addTool(server, &mcp.Tool{Name: "import_artwork", Description: "Import a tile sheet, sprite, or GBC atlas using the editor's PNG importer and stable import ID."}, func(_ context.Context, _ *mcp.CallToolRequest, in importInput) (*mcp.CallToolResult, project.Snapshot, error) {
+	addTool(server, &mcp.Tool{Name: "import_artwork", Description: "Import a tile sheet, sprite, or GBC atlas using the editor's PNG importer and stable import ID."}, func(ctx context.Context, _ *mcp.CallToolRequest, in importInput) (*mcp.CallToolResult, project.Snapshot, error) {
 		saved, err := project.Open(in.OpenInput)
 		if err != nil {
 			return nil, project.Snapshot{}, err
@@ -90,8 +89,9 @@ func addAuthoringTools(server *mcp.Server, live *Live) {
 		if err != nil {
 			return nil, project.Snapshot{}, fmt.Errorf("invalid base64 atlas: %w", err)
 		}
-		result, err := project.ImportArtwork(saved.Path, project.ImportArtworkInput{BaseRevision: in.BaseRevision, ImportID: in.ImportID, Kind: in.Kind, PNGName: in.PNGName, PNG: png, Manifest: manifest})
-		live.changed(saved.Path, err)
+		result, err := liveWrite(ctx, live, saved.Path, func() (project.Snapshot, error) {
+			return project.ImportArtwork(saved.Path, project.ImportArtworkInput{BaseRevision: in.BaseRevision, ImportID: in.ImportID, Kind: in.Kind, PNGName: in.PNGName, PNG: png, Manifest: manifest})
+		})
 		return nil, result, err
 	})
 	addTool(server, &mcp.Tool{Name: "list_artwork", Description: "List available artwork including starter, loose files and imported assets.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, func(_ context.Context, _ *mcp.CallToolRequest, in project.OpenInput) (*mcp.CallToolResult, assets, error) {
@@ -152,28 +152,27 @@ func addRestoreTool(server *mcp.Server, live *Live) {
 			return nil, blockoutReview{candidate, id}, nil
 		})
 	}
-	addTool(server, &mcp.Tool{Name: "restore_scene_layer", Description: "Save or restore a complete reviewed blockout, tile layer stack, or removed actor using the editor's revision-checked draft and history transactions."}, func(_ context.Context, _ *mcp.CallToolRequest, in restoreInput) (*mcp.CallToolResult, project.SceneResult, error) {
+	addTool(server, &mcp.Tool{Name: "restore_scene_layer", Description: "Save or restore a complete reviewed blockout, tile layer stack, or removed actor using the editor's revision-checked draft and history transactions."}, func(ctx context.Context, _ *mcp.CallToolRequest, in restoreInput) (*mcp.CallToolResult, project.SceneResult, error) {
 		saved, err := project.Open(in.OpenInput)
 		if err != nil {
 			return nil, project.SceneResult{}, err
 		}
 		var result project.SceneResult
 		if in.Blockout != nil {
-			if live != nil {
-				return nil, result, fmt.Errorf("use preview_blockout_restore and review_proposal in live mode")
-			}
 			if in.Actor != nil || in.Layers != nil || in.CancelPendingRedo {
 				return nil, result, fmt.Errorf("supply only one scene layer")
 			}
-			result, err = project.RestoreBlockout(saved.Path, in.SceneID, project.RestoreBlockoutInput{Blockout: in.Blockout, BaseRevision: in.BaseRevision, AdvanceRevision: in.AdvanceRevision})
+			result, err = liveWrite(ctx, live, saved.Path, func() (project.SceneResult, error) {
+				return project.RestoreBlockout(saved.Path, in.SceneID, project.RestoreBlockoutInput{Blockout: in.Blockout, BaseRevision: in.BaseRevision, AdvanceRevision: in.AdvanceRevision})
+			})
 		} else {
 			input := project.RestoreArtworkInput{BaseRevision: in.BaseRevision, Actor: in.Actor, AdvanceRevision: in.AdvanceRevision, CancelPendingRedo: in.CancelPendingRedo}
 			if in.Layers != nil {
 				input.Layers = *in.Layers
 			}
-			result, err = project.RestoreArtwork(saved.Path, in.SceneID, input)
+			result, err = liveWrite(ctx, live, saved.Path, func() (project.SceneResult, error) { return project.RestoreArtwork(saved.Path, in.SceneID, input) })
 		}
-		live.changed(saved.Path, err)
+
 		return nil, result, err
 	})
 }
