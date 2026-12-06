@@ -376,6 +376,7 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   overflow-y: auto;
   pointer-events: auto;
 }
+.context-menu-flyout { width: max-content; }
 .context-menu-group { margin: 0; padding: 0; min-width: 0; border: 0; }
 .context-menu-group + .context-menu-group { border-top: 1px solid var(--editor-edge); margin-top: 3px; padding-top: 3px; }
 .context-menu-group-label { padding: 3px 8px; font-size: 11px; color: var(--editor-muted); font-weight: 600; }

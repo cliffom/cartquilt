@@ -4,6 +4,98 @@ import { snapshot } from "./helpers/project.mjs";
 import { artworkTile } from "./helpers/artwork-layers.mjs";
 import { projectSprite } from "./helpers/sprites.mjs";
 
+test("keeps keyboard focus in the Blockout menu when hover switches flyouts", {
+  tag: "@platform-parity",
+}, async ({ page, workspace }) => {
+  await openWorld(page, workspace);
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  const canvas = page.getByLabel("Blockout canvas", { exact: true });
+  const menu = page.getByRole("menu", { name: "Scene canvas actions" });
+  const collision = menu.getByRole("menuitem", { name: "Collision override" });
+  const markers = menu.getByRole("menuitem", { name: "Markers" });
+  const markerMenu = page.getByRole("menu", { name: "Markers", exact: true });
+  const add = markerMenu.getByRole("menuitem", { name: "Add marker or guide…" });
+
+  await canvas.press("Shift+F10");
+  await collision.press("ArrowRight");
+  await expect(
+    page
+      .getByRole("menu", { name: "Collision override" })
+      .getByRole("menuitem", { name: "Force open" }),
+  ).toBeFocused();
+  await markers.hover();
+  await expect(markerMenu).toBeVisible();
+  await expect(markers).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(add).toBeFocused();
+
+  const paste = menu.getByRole("menuitem", { name: "Paste here" });
+  await expect(paste).toBeDisabled();
+  await paste.hover();
+  await expect(markerMenu).toBeHidden();
+  await expect(markers).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(canvas).toBeFocused();
+});
+
+test("cancels a delayed Blockout flyout when the pointer leaves the menu", {
+  tag: "@platform-parity",
+}, async ({ page, workspace }) => {
+  await openWorld(page, workspace);
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  await page.getByLabel("Blockout canvas", { exact: true }).press("Shift+F10");
+  const menu = page.getByRole("menu", { name: "Scene canvas actions" });
+  const markers = menu.getByRole("menuitem", { name: "Markers" });
+  const flyout = page.getByRole("menu", { name: "Markers", exact: true });
+  const box = await markers.boundingBox();
+  const hoverMarkers = () => page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)));
+  await hoverMarkers();
+  await page.mouse.move(5, 5);
+  await page.clock.runFor(200);
+  await expect(menu).toBeVisible();
+  await expect(flyout).toBeHidden();
+
+  await hoverMarkers();
+  await page.clock.runFor(200);
+  await expect(flyout).toBeVisible();
+});
+
+test("wraps a wide marker flyout beside the parent at the minimum editor width", {
+  tag: "@platform-parity",
+}, async ({ page, workspace }) => {
+  const label = "Long marker label near the eastern passage ".repeat(6).trim();
+  await page.setViewportSize({ width: 1024, height: 720 });
+  await openWorld(page, workspace, ({ scenes: [scene] }) => {
+    scene.blockout = {
+      profile: "top-down",
+      terrain: [],
+      elements: [{ id: "east-note", kind: "note", label, x: 10, y: 6, width: 1, height: 1 }],
+    };
+  });
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  const point = await tilePoint(page, 10, 6);
+  await page.mouse.click(point.x, point.y, { button: "right" });
+  const menu = page.getByRole("menu", { name: "Scene canvas actions" });
+  await menu.getByRole("menuitem", { name: "Markers" }).hover();
+  const flyout = page.getByRole("menu", { name: "Markers", exact: true });
+  await expect(flyout).toBeInViewport({ ratio: 1 });
+  const parent = await menu.boundingBox();
+  const child = await flyout.boundingBox();
+  const roomLeft = parent.x;
+  const roomRight = 1024 - (parent.x + parent.width);
+  if (roomLeft > roomRight) {
+    expect(child.x + child.width).toBeCloseTo(parent.x);
+  } else {
+    expect(child.x).toBeCloseTo(parent.x + parent.width);
+  }
+  await flyout.getByRole("menuitem", { name: `Edit ${label}` }).click();
+  await expect(page.getByRole("dialog").getByLabel("Label", { exact: true })).toHaveValue(label);
+});
+
 test("right-click stays silent on workbench chrome and preserves text editing", async ({
   page,
   workspace,

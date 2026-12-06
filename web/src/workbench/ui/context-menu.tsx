@@ -115,10 +115,13 @@ function ContextMenuFlyout({
       if (!element || !parent) return;
       const { left, right } = parent.getBoundingClientRect();
       const { top } = opener.getBoundingClientRect();
-      const { width, height } = element.getBoundingClientRect();
+      element.style.maxWidth = "";
+      const preferredWidth = element.getBoundingClientRect().width;
       const rightRoom = innerWidth - right;
-      const opensLeft = rightRoom < width && left > rightRoom;
-      element.style.left = `${clampMenuPosition(opensLeft ? left - width : right, width, innerWidth)}px`;
+      const opensLeft = rightRoom < preferredWidth && left > rightRoom;
+      element.style.maxWidth = `${opensLeft ? left : rightRoom}px`;
+      const { width, height } = element.getBoundingClientRect();
+      element.style.left = `${opensLeft ? left - width : right}px`;
       element.style.top = `${clampMenuPosition(top, height, innerHeight)}px`;
     }
     position();
@@ -138,7 +141,7 @@ function ContextMenuFlyout({
       role="menu"
       tabIndex={-1}
       aria-label={label}
-      className="world-title-menu-items world-context-menu"
+      className="world-title-menu-items world-context-menu context-menu-flyout"
       data-menu-depth={depth}
       style={{ zIndex: depth }}
       onPointerEnter={cancelHover}
@@ -236,6 +239,9 @@ export function ContextMenu({
   function open(level: MenuLevel) {
     cancelHover();
     const depth = menuDepth(level.opener);
+    if (!level.focus && menuDepth(document.activeElement) > depth) {
+      level.opener.focus({ preventScroll: true });
+    }
     setLevels((previous) => [...previous.slice(0, depth), level]);
   }
   function back(depth: number) {
@@ -287,6 +293,7 @@ export function ContextMenu({
         ref={setHost}
         popover="manual"
         className="context-menu-host"
+        onPointerLeave={cancelHover}
         onPointerOver={(event) => {
           if (event.pointerType === "touch" || !(event.target instanceof Element)) return;
           const item = event.target.closest<HTMLButtonElement>('button[role="menuitem"]');
@@ -298,7 +305,10 @@ export function ContextMenu({
             return;
           const depth = menuDepth(item);
           schedule(() => {
-            if (menuDepth(document.activeElement) > depth && !item.disabled) item.focus();
+            if (menuDepth(document.activeElement) > depth) {
+              const focusTarget = item.disabled ? levels[depth]?.opener : item;
+              focusTarget?.focus({ preventScroll: true });
+            }
             setLevels((previous) =>
               previous.length > depth ? previous.slice(0, depth) : previous,
             );
