@@ -287,13 +287,7 @@
 }
 .scene-override-trigger svg, .scene-override-menu svg { margin-inline-start: auto; }
 .scene-override-menu {
-  position: fixed;
-  position-anchor: --collision-brush;
-  inset: auto;
-  top: calc(anchor(bottom) + 3px);
-  left: anchor(left);
-  position-try-fallbacks: flip-block;
-  width: anchor-size(width);
+  width: var(--radix-dropdown-menu-trigger-width);
   margin: 0;
   padding: 3px;
   color: var(--editor-text);

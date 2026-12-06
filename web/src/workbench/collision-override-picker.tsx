@@ -1,6 +1,7 @@
 import { Button } from "./ui/controls.js";
 import { Check, ChevronDown } from "lucide-react";
-import { useId, useRef, useState, type KeyboardEvent } from "react";
+import { useId } from "react";
+import * as Menu from "@radix-ui/react-dropdown-menu";
 import { collisionOverrideKinds } from "../blockout-model.js";
 import type { CollisionOverrideBrush } from "../blockout-paint.js";
 
@@ -17,119 +18,52 @@ export function CollisionOverridePicker({
   choose: (brush: CollisionOverrideBrush) => void;
 }) {
   const id = useId();
-  const trigger = useRef<HTMLButtonElement>(null);
-  const menu = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
-  const typed = useRef({ prefix: "", time: 0 });
-
-  function focusItem(brush: CollisionOverrideBrush) {
-    menu.current
-      ?.querySelector<HTMLButtonElement>(`[value="${brush}"]`)
-      ?.focus({ preventScroll: true });
-  }
-  function select(brush: CollisionOverrideBrush) {
-    choose(brush);
-    menu.current?.hidePopover();
-    trigger.current?.focus({ preventScroll: true });
-  }
-  function navigate(event: KeyboardEvent, current?: CollisionOverrideBrush) {
-    if (event.ctrlKey || event.metaKey || event.altKey) return;
-    const key = event.key;
-    const index = current ? overrideBrushes.indexOf(current) : -1;
-    let next: CollisionOverrideBrush | undefined;
-    if (key === "Tab" || key === "Escape") {
-      if (!open) return;
-      menu.current?.hidePopover();
-      trigger.current?.focus({ preventScroll: true });
-      if (key === "Escape") event.preventDefault();
-      event.stopPropagation();
-      return;
-    }
-    if (key === "ArrowDown" || key === "ArrowUp") {
-      if (!open) {
-        event.preventDefault();
-        menu.current?.showPopover();
-        return;
-      }
-      next =
-        overrideBrushes[
-          (index + (key === "ArrowDown" ? 1 : -1) + overrideBrushes.length) % overrideBrushes.length
-        ];
-    } else if (key === "Home") next = overrideBrushes[0];
-    else if (key === "End") next = overrideBrushes[overrideBrushes.length - 1];
-    else if (key.length === 1 && key !== " ") {
-      const letter = key.toLowerCase();
-      const prefix = event.timeStamp - typed.current.time < 700 ? typed.current.prefix : "";
-      const search = prefix === letter ? letter : prefix + letter;
-      typed.current = { prefix: search, time: event.timeStamp };
-      const start = search.length === 1 ? index + 1 : Math.max(index, 0);
-      for (let i = 0; i < overrideBrushes.length; i++) {
-        const brush = overrideBrushes[(start + i) % overrideBrushes.length];
-        if (overrideLabels[brush].toLowerCase().startsWith(search)) {
-          next = brush;
-          break;
-        }
-      }
-    } else return;
-    event.preventDefault();
-    event.stopPropagation();
-    if (next) {
-      if (open) focusItem(next);
-      else choose(next);
-    }
-  }
   return (
     <section className="scene-inspector-section scene-override-picker">
       <h3 id={id}>Collision override</h3>
-      <Button
-        aria-labelledby={id}
-        ref={trigger}
-        type="button"
-        className="scene-override-trigger"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={`${id}-menu`}
-        aria-describedby={`${id}-value`}
-        popoverTarget={`${id}-menu`}
-        disabled={disabled}
-        onKeyDown={(event) => navigate(event, value)}
-      >
-        {value && <span aria-hidden="true" className="override-tile" data-brush={value} />}
-        <span id={`${id}-value`}>{value ? overrideLabels[value] : "Choose override…"}</span>
-        <ChevronDown size={15} aria-hidden="true" />
-      </Button>
-      <div
-        id={`${id}-menu`}
-        ref={menu}
-        role="menu"
-        aria-label="Collision override brushes"
-        popover="auto"
-        className="scene-override-menu"
-        onToggle={(event) => {
-          const visible = event.currentTarget.matches(":popover-open");
-          setOpen(visible);
-          typed.current = { prefix: "", time: 0 };
-          if (visible) focusItem(value ?? overrideBrushes[0]);
-        }}
-      >
-        {overrideBrushes.map((brush) => (
+      <Menu.Root modal={false}>
+        <Menu.Trigger asChild>
           <Button
-            key={brush}
+            aria-labelledby={id}
             type="button"
-            role="menuitemradio"
-            value={brush}
-            aria-checked={brush === value}
-            tabIndex={-1}
+            className="scene-override-trigger"
+            aria-describedby={`${id}-value`}
             disabled={disabled}
-            onKeyDown={(event) => navigate(event, brush)}
-            onClick={() => select(brush)}
           >
-            <span aria-hidden="true" className="override-tile" data-brush={brush} />
-            {overrideLabels[brush]}
-            {brush === value && <Check size={14} aria-hidden="true" />}
+            {value && <span aria-hidden="true" className="override-tile" data-brush={value} />}
+            <span id={`${id}-value`}>{value ? overrideLabels[value] : "Choose override…"}</span>
+            <ChevronDown size={15} aria-hidden="true" />
           </Button>
-        ))}
-      </div>
+        </Menu.Trigger>
+        <Menu.Content
+          aria-label="Collision override brushes"
+          className="scene-override-menu"
+          sideOffset={3}
+          loop
+          align="start"
+        >
+          <Menu.RadioGroup value={value}>
+            {overrideBrushes.map((brush) => (
+              <Menu.RadioItem
+                key={brush}
+                value={brush}
+                textValue={overrideLabels[brush]}
+                disabled={disabled}
+                onSelect={() => choose(brush)}
+                asChild
+              >
+                <Button type="button" value={brush}>
+                  <span aria-hidden="true" className="override-tile" data-brush={brush} />
+                  {overrideLabels[brush]}
+                  <Menu.ItemIndicator>
+                    <Check size={14} aria-hidden="true" />
+                  </Menu.ItemIndicator>
+                </Button>
+              </Menu.RadioItem>
+            ))}
+          </Menu.RadioGroup>
+        </Menu.Content>
+      </Menu.Root>
     </section>
   );
 }
