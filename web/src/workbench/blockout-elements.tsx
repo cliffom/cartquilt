@@ -1,8 +1,11 @@
 import { useNativeDialog } from "./ui/use-native-dialog.js";
 import { Fieldset, FieldLabel, Select, Input } from "./ui/fields.js";
 import { Button, ActionButton, DialogSurface, Disclosure } from "./ui/controls.js";
-import { Plus, X } from "lucide-react";
+import { filterBySearch } from "./ui/list-search.js";
+import { TooltipButton } from "./tooltip-button.js";
+import { Plus, Search, X } from "lucide-react";
 import {
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -46,24 +49,89 @@ export function BlockoutElements({
   edit: (id: string, trigger: HTMLButtonElement) => void;
 }) {
   const { elements } = scene.blockout;
+  const list = useRef<HTMLDetailsElement>(null);
+  const searchButton = useRef<HTMLButtonElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
+  const searchId = useId();
+  const [query, setQuery] = useState<string>();
+  const searching = query !== undefined;
+  const filtered = searching
+    ? filterBySearch(elements, query, (item) => [item.label, elementKinds[item.kind].label])
+    : elements;
+
+  useLayoutEffect(() => {
+    if (searching) searchInput.current?.focus();
+  }, [searching]);
+
+  function closeSearch() {
+    setQuery(undefined);
+    searchButton.current?.focus({ preventScroll: true });
+  }
+
   return (
     <section className="scene-inspector-section scene-elements" aria-label="Markers and guides">
-      <ActionButton
-        variant="plain"
-        icon={picking ? <X size={14} aria-hidden="true" /> : <Plus size={14} aria-hidden="true" />}
-        ref={addButton}
-        className="scene-inspector-add"
-        aria-haspopup={selection ? "dialog" : undefined}
-        type="button"
-        disabled={disabled}
-        onClick={add}
+      <div className="scene-element-tools">
+        <TooltipButton
+          ref={searchButton}
+          label="Search markers and guides"
+          aria-expanded={searching}
+          aria-controls={searching ? searchId : undefined}
+          onClick={() => {
+            if (searching) closeSearch();
+            else if (list.current) {
+              list.current.open = true;
+              setQuery("");
+            }
+          }}
+        >
+          <Search size={15} aria-hidden="true" />
+        </TooltipButton>
+        <TooltipButton
+          ref={addButton}
+          className="scene-element-add"
+          label={
+            picking ? "Cancel placement" : selection ? "Add at selection" : "Add marker or guide"
+          }
+          aria-haspopup={selection ? "dialog" : undefined}
+          disabled={disabled}
+          onClick={add}
+        >
+          {picking ? <X size={15} aria-hidden="true" /> : <Plus size={15} aria-hidden="true" />}
+        </TooltipButton>
+      </div>
+      <Disclosure
+        ref={list}
+        label={`Markers and guides (${elements.length})`}
+        onToggle={(event) => {
+          if (!event.currentTarget.open) setQuery(undefined);
+        }}
       >
-        {picking ? "Cancel placement" : selection ? "Add at selection" : "Add marker or guide"}
-      </ActionButton>
-      <Disclosure label={`Markers and guides (${elements.length})`}>
-        {elements.length ? (
+        {searching && (
+          <Input
+            ref={searchInput}
+            id={searchId}
+            type="search"
+            aria-label="Search markers and guides"
+            placeholder="Find a marker or guide"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== "Escape") return;
+              event.preventDefault();
+              closeSearch();
+            }}
+          />
+        )}
+        {query?.trim() && (
+          <small role="status">
+            {filtered.length
+              ? `${filtered.length} of ${elements.length} items`
+              : "No matching markers or guides."}
+          </small>
+        )}
+        {filtered.length > 0 && (
           <ul>
-            {elements.map((element) => (
+            {filtered.map((element) => (
               <li key={element.id}>
                 <ActionButton
                   variant="plain"
@@ -78,9 +146,8 @@ export function BlockoutElements({
               </li>
             ))}
           </ul>
-        ) : (
-          <p>No markers or guides.</p>
         )}
+        {!elements.length && !query?.trim() && <p>No markers or guides.</p>}
       </Disclosure>
     </section>
   );

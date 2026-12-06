@@ -245,8 +245,32 @@
 .scene-inspector .scene-inspector-section h3 { margin: 0 0 10px; font-size: 13px; }
 .scene-inspector-section button { border-color: var(--editor-edge); }
 .scene-inspector-section .world-list-item { margin-top: 4px; }
-.scene-inspector .scene-inspector-add { display: flex; align-items: center; justify-content: center; gap: 5px; width: 100%; color: var(--editor-leaf); }
-.scene-elements .ui-disclosure { margin-block-start: 6px; }
+.scene-elements {
+  --element-tool-width: 28px;
+  --element-tool-gap: 4px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.scene-elements .ui-disclosure { grid-area: 1 / 1 / 2 / 3; min-width: 0; }
+.scene-inspector .scene-elements .ui-disclosure > summary {
+  width: calc(100% - 2 * (var(--element-tool-width) + var(--element-tool-gap)));
+}
+.scene-element-tools {
+  display: flex;
+  gap: var(--element-tool-gap);
+  grid-area: 1 / 2;
+  align-self: start;
+  z-index: 1;
+}
+.scene-element-tools button {
+  display: grid;
+  place-items: center;
+  width: var(--element-tool-width);
+  height: 32px;
+  padding: 0;
+}
+.scene-element-tools .control-tooltip { inset-inline: auto 0; }
+.scene-element-tools .scene-element-add { color: var(--editor-leaf); }
 .scene-elements ul { list-style: none; margin: 0; padding: 0; }
 .scene-inspector .scene-feedback { color: var(--editor-muted); display: grid; justify-content: stretch; gap: 8px; padding: 10px 14px; min-width: 0; }
 .scene-inspector .scene-feedback:empty { display: none; }

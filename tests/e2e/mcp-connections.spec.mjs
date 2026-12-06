@@ -120,8 +120,41 @@ mcpTest(
       await expect(
         list.getByRole("button", { name: "Add marker or guide", exact: true }),
       ).toBeInViewport();
-      if (width === 1024)
+      if (width === 1024) {
         await page.screenshot({ path: testInfo.outputPath("collapsed-marker-list.png") });
+        const search = list.getByRole("button", { name: "Search markers and guides" });
+        const query = list.getByRole("searchbox", { name: "Search markers and guides" });
+        await search.press("Enter");
+        await expect(query).toBeFocused();
+        await expect(list.locator("details")).toHaveJSProperty("open", true);
+        await query.fill("  BOOKCASE  ");
+        const [match] = before.scene.blockout.elements.filter(({ label }) =>
+          label?.toLowerCase().includes("bookcase"),
+        );
+        const result = list.getByRole("button", {
+          name: `${match.label} (${match.x}, ${match.y})`,
+        });
+        await expect(list.locator("li")).toHaveCount(1);
+        await expect(result).toBeVisible();
+        await result.click();
+        const dialog = page.getByRole("dialog", { name: "Edit marker or guide" });
+        await expect(dialog.getByLabel("Label", { exact: true })).toHaveValue(match.label);
+        await dialog.press("Escape");
+        await expect(result).toBeFocused();
+        await query.fill("DESIGN NOTE");
+        await expect(list.locator("li")).toHaveCount(
+          before.scene.blockout.elements.filter(({ kind }) => kind === "note").length,
+        );
+        await query.fill("missing");
+        await expect(list.getByRole("status")).toHaveText("No matching markers or guides.");
+        await expect(list.locator("li")).toHaveCount(0);
+        await query.press("Escape");
+        await expect(search).toBeFocused();
+        await expect(query).toBeHidden();
+        await expect(list.locator("li")).toHaveCount(before.scene.blockout.elements.length);
+        await listSummary.press("Enter");
+        await expect(list.locator("details")).toHaveJSProperty("open", false);
+      }
       await selectAt(5, 1);
       const bookcase = await expectPopup(5, 1);
       await expect(info.locator("details")).toHaveJSProperty("open", false);
