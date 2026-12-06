@@ -90,9 +90,31 @@ GitHub milestone 8 establishes the parity baseline for shipped features. For eac
 
 Feature PRs require a link to the updated inventory and parity evidence, or a concrete presentation-only rationale. A follow-up ticket for missing MCP behavior leaves the feature incomplete.
 
-## Create a project
+## Install from GitHub
 
-From the repository root, run `go install ./cmd/cartquilt`. Make the installed `cartquilt` executable available on the local Codex process’s `PATH`. Register this checkout with `codex plugin marketplace add .`, then run `codex plugin add cartquilt@cartquilt`.
+Download the archive for your platform from a [Cartquilt release](https://github.com/cliffom/cartquilt/releases) at v0.5.0 or newer. Each archive includes the editor and the MCP executable. The Codex plugin launches the executable named `cartquilt` from its local `PATH`.
+
+On Apple silicon, move the extracted Cartquilt app to Applications and open it once in Finder. Add the bundled executable to a directory on Codex’s `PATH`. If `~/.local/bin` is on that path, run the following commands. If an older Cartquilt executable already occupies that location, move it aside first.
+
+```sh
+mkdir -p "$HOME/.local/bin"
+ln -s /Applications/Cartquilt.app/Contents/Helpers/cartquilt "$HOME/.local/bin/cartquilt"
+```
+
+On Windows x64, extract the ZIP to a permanent folder and add its `bin` directory to your user `Path`. Restart Codex after changing the path. Start `Cartquilt.exe` from the extracted folder when using live tools.
+
+Register the GitHub marketplace and install the matching plugin in Terminal or PowerShell. This example pins the marketplace to the v0.5.0 release.
+
+```sh
+codex plugin marketplace add cliffom/cartquilt --ref v0.5.0
+codex plugin add cartquilt@cartquilt
+```
+
+Restart Codex and open a new local chat. Use `@cartquilt` for headless project tools. For live tools, open the Cartquilt desktop app from the same release. Ask `@cartquilt` to use the live server and report the current desktop session.
+
+To install from a source checkout, run `go install ./cmd/cartquilt` and put the resulting executable on Codex’s `PATH`. From the checkout, register the local marketplace with `codex plugin marketplace add .` and install `cartquilt@cartquilt`.
+
+## Create a project
 
 In a local Codex chat, ask **“Use @cartquilt to create a project named Threadvale Draft at /absolute/path/to/threadvale-draft.”** The `create_project` tool takes `name` and `path`. Choose a new or existing project folder inside an existing parent directory. The tool returns the saved `cartquilt.json` path, project ID, and revision. Use the returned path in the editor's [Open dialog](../README.md#open-your-own-project).
 

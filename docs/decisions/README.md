@@ -438,3 +438,7 @@ Keep GBC diagnostics mounted with its footer trigger. Opening is a user action, 
 ### Scene migration and live verification
 
 **Accepted · Architecture · 2026-12-06.** The browser and MCP adapters send grid, connected batch and World layout requests to shared Go transactions. New scenes resolve stable IDs before a single manifest save. Retries can recognize the original committed batch. World layout scores free positions against full-size card bounds, nearby connections and crossings. Browser creation can supply its viewport placement as an explicit position. Live navigation and playtest use the existing workbench state and controls. Desktop capture reads the native rendered view over the visible map or scene bounds. Platformer diagnostics use the same simulation as playtest and retain uncertainty when the search misses a route. [Milestone 9](https://github.com/cliffom/cartquilt/milestone/9) · [Workflow inventory](../codex-plugin.md#workflow-inventory)
+
+### MCP executable in desktop releases
+
+**Accepted · Distribution · 2026-12-06.** The v0.5.0 desktop archives include the same-version Cartquilt CLI. macOS signs the executable in the app’s Helpers directory before signing and notarizing the app. Windows exposes the CLI in the archive’s bin directory. Codex installs the plugin from the release tag on GitHub and launches the bundled executable from its local PATH. The release jobs exercise MCP from the extracted archives. [Install from GitHub](../codex-plugin.md#install-from-github)

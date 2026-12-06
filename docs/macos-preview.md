@@ -31,7 +31,7 @@ Choose the reviewed commit on `main`. The release tag determines the bundle iden
 | Tag | macOS version | macOS build | GitHub release |
 | --- | --- | --- | --- |
 | `v0.1.0-preview.4` | `0.1.0` | `4`, from the preview suffix | Prerelease, excluded from Latest |
-| `v0.3.0` | `0.3.0` | `8`, from the checked-in app plist | Full release, eligible for Latest |
+| `v0.5.0` | `0.5.0` | `9`, from the checked-in app plist | Full release, eligible for Latest |
 
 For a final release, set the short version in the app plist to the version in the tag and choose a build number higher than the distributed previews. If another preview ships before the final, check the build number again. Run `bash tests/macos-release.sh` on a Mac to build and check both release types. [App plist](../cmd/cartquilt/desktop/Info.plist)
 
@@ -42,7 +42,7 @@ version=$(plutil -extract CFBundleShortVersionString raw cmd/cartquilt/desktop/I
 git tag -a "v$version" -m "Cartquilt $version" && git push origin "refs/tags/v$version"
 ```
 
-For a preview, use the next `vMAJOR.MINOR.PATCH-preview.N` tag when creating and pushing the tag. Each tagged build embeds its exact tag. The workflow tests the desktop adapter on Apple silicon, verifies the tag and bundle versions, signs with hardened runtime and a secure timestamp, and submits the ZIP to Apple. After acceptance, it staples the ticket and checks the signature, ticket, and Gatekeeper assessment on both the app and an extracted copy of the download. When both platform jobs pass, GitHub publishes the verified macOS ZIP alongside the Windows x64 ZIP and its checksum. A failed job can be rerun for the same tag after correcting credentials. Use a new tag for a changed commit. [Release workflow](../.github/workflows/publish.yml)
+For a preview, use the next `vMAJOR.MINOR.PATCH-preview.N` tag when creating and pushing the tag. Each tagged build embeds its exact tag. The workflow tests the desktop adapter on Apple silicon, verifies the tag and bundle versions, signs the embedded Cartquilt CLI and its enclosing app with hardened runtime and a secure timestamp, and submits the ZIP to Apple. After acceptance, it staples the ticket and checks the signature, ticket, and Gatekeeper assessment on both the app and an extracted copy of the download. The extracted macOS and Windows archives are both exercised as stdio MCP servers. When both platform jobs pass, GitHub publishes the verified macOS ZIP alongside the Windows x64 ZIP and its checksum. A failed job can be rerun for the same tag after correcting credentials. Use a new tag for a changed commit. [Release workflow](../.github/workflows/publish.yml)
 
 For both final and preview releases, GitHub appends a generated changelog after the installation and testing instructions. It lists merged pull requests and links to the full comparison against the previous release selected by GitHub.
 

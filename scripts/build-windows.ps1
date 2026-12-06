@@ -35,9 +35,11 @@ try {
     if ($TestHostPath) {
         go -C $desktop build -trimpath -tags production,release,webviewtest -ldflags '-H windowsgui' -o $TestHostPath .
     }
+    New-Item -Type Directory "$work/bin" | Out-Null
+    go build -trimpath -tags release -o "$work/bin/cartquilt.exe" ./cmd/cartquilt
     $output = New-Item -Force -Type Directory .local
     $name = "Cartquilt-$Tag-windows-x64.zip"
-    Compress-Archive -Force "$work/Cartquilt.exe" "$output/$name"
+    Compress-Archive -Force -Path "$work/Cartquilt.exe", "$work/bin" -DestinationPath "$output/$name"
     $hash = (Get-FileHash "$output/$name" -Algorithm SHA256).Hash.ToLowerInvariant()
     [System.IO.File]::WriteAllText("$output/$name.sha256", "$hash  $name`n", [System.Text.Encoding]::ASCII)
 } finally {

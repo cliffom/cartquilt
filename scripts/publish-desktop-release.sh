@@ -18,6 +18,8 @@ Download **$asset** for an Apple silicon Mac (arm64). The app is Developer ID si
 3. Download and extract the release’s source ZIP, then choose **Open Project…** and select its extracted examples/threadvale folder. Open **Willow Bank**, paint a tile in **Blockout**, and save with ⌘S.
 4. Quit with ⌘Q, relaunch from Finder, and open Threadvale from **Recent projects**. Check that Willow Bank still contains the edit.
 
+For Codex, the macOS app includes the MCP executable at \`Contents/Helpers/cartquilt\`. The Windows ZIP includes the MCP executable at \`bin/cartquilt.exe\`. [Install the bundled MCP executable and the GitHub plugin](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/codex-plugin.md#install-from-github).
+
 [Record the second-Mac result](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/macos-preview.md#test-the-download-on-a-second-mac).
 
 On Windows 11 x64, download **$windows_zip** and **$windows_zip.sha256**. Verify the ZIP with Get-FileHash, extract it, and launch Cartquilt.exe from Explorer. This unsigned build uses the Microsoft Edge WebView2 Evergreen Runtime. [Windows setup and acceptance steps](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/windows-preview.md).

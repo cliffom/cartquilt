@@ -8,12 +8,12 @@ import { createInterface } from "node:readline";
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium, expect } from "@playwright/test";
 import { checkControlLabel, checkWorldControlLabels } from "./e2e/helpers/control-label.mjs";
+import { checkPackagedMCP } from "./e2e/helpers/packaged-mcp.mjs";
 import { checkCollisionPicker } from "./e2e/helpers/collision-picker.mjs";
 import { placeMarkerArea, stroke } from "./e2e/helpers/canvas.mjs";
 
 const cwd = await mkdtemp(join(process.env.RUNNER_TEMP, "Cartquilt preview "));
 const project = join(cwd, "Threadvale – 雪");
-const cli = join(process.env.RUNNER_TEMP, "cartquilt-cli.exe");
 const children = [];
 function start(file, args, extraEnv = {}) {
   const child = spawn(file, args, { cwd, env: { ...process.env, ...extraEnv } });
@@ -32,31 +32,6 @@ const timeout = setTimeout(() => {
   process.exit(1);
 }, 120000);
 try {
-  const server = start(cli, ["-starter", project, "-port", "0"]);
-  const message = await firstLine(server.stderr, /Cartquilt at/);
-  const origin = message.match(/http:\/\/127\.0\.0\.1:\d+/)[0];
-  const html = await (await fetch(origin)).text();
-  const bundle = html.match(/src="(\/bundles\/[^"]+\.js)"/)[1];
-  assert.equal((await fetch(origin + bundle)).status, 200);
-  assert.equal((await (await fetch(origin + "/api/project")).json()).project.name, "Threadvale");
-
-  const mcp = start(cli, ["-mcp"]);
-  mcp.stdin.write(
-    JSON.stringify({
-      jsonrpc: "2.0",
-      id: 1,
-      method: "initialize",
-      params: {
-        protocolVersion: "2025-03-26",
-        capabilities: {},
-        clientInfo: { name: "preview-ci", version: "1" },
-      },
-    }) + "\n",
-  );
-  const reply = JSON.parse(await firstLine(mcp.stdout, /./));
-  assert.equal(reply.id, 1);
-  assert.ok(reply.result.serverInfo.name);
-
   const archive = resolve(".local", "Cartquilt-" + process.env.RELEASE_TAG + "-windows-x64.zip");
   const digest = createHash("sha256")
     .update(await readFile(archive))
@@ -76,6 +51,16 @@ try {
       env: { ...process.env, CQ_ARCHIVE: archive, CQ_EXTRACT: cwd },
     },
   );
+  const cli = join(cwd, "bin", "cartquilt.exe");
+  await checkPackagedMCP(cli, cwd);
+  const server = start(cli, ["-starter", project, "-port", "0"]);
+  const message = await firstLine(server.stderr, /Cartquilt at/);
+  const origin = message.match(/http:\/\/127\.0\.0\.1:\d+/)[0];
+  const html = await (await fetch(origin)).text();
+  const bundle = html.match(/src="(\/bundles\/[^"]+\.js)"/)[1];
+  assert.equal((await fetch(origin + bundle)).status, 200);
+  assert.equal((await (await fetch(origin + "/api/project")).json()).project.name, "Threadvale");
+
   const exe = join(cwd, "Cartquilt.exe");
   const productVersion = execFileSync(
     "pwsh",

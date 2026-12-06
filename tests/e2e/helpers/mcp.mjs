@@ -31,11 +31,12 @@ export async function withMCP(binary, cwd, args, use) {
       clientInfo: { name: "browser-test", version: "1" },
     });
     send({ method: "notifications/initialized" });
-    await use(async (name, args, { raw = false } = {}) => {
+    async function call(name, args, { raw = false } = {}) {
       const result = await request("tools/call", { name, arguments: args });
       if (result.isError) throw Error(result.content[0].text);
       return raw ? result : result.structuredContent;
-    });
+    }
+    await use(call, () => request("tools/list", {}));
   } finally {
     child.stdin.end();
     await closed;
