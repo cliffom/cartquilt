@@ -221,6 +221,8 @@
 
 
 .scene-inspector {
+  --inspector-chevron-inset: 8px;
+  --inspector-chevron-width: 14px;
   grid-column: 2;
   grid-row: 2 / -1;
   min-inline-size: 0;
@@ -231,8 +233,15 @@
   border-inline-start: 1px solid var(--editor-edge);
   overflow-wrap: anywhere;
 }
-.scene-cell-info .ui-disclosure > summary { width: 100%; font-weight: 600; color: var(--editor-text); }
-.scene-cell-info .ui-disclosure-body { display: block; padding: 0; }
+.scene-inspector .ui-disclosure > summary {
+  width: 100%;
+  box-sizing: border-box;
+  padding-inline: 0 var(--inspector-chevron-inset);
+  font-weight: 600;
+  color: var(--editor-text);
+}
+.scene-inspector .ui-disclosure > summary > svg { order: 1; margin-inline-start: auto; }
+:is(.scene-cell-info, .scene-comparison) .ui-disclosure-body { display: block; padding: 0; }
 .cell-readout { font-size: 12px; line-height: 1.45; }
 .cell-readout .scene-exit-inspection:not(:empty) { display: block; margin-top: 4px; }
 .cell-readout-row { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; font-size: 12px; line-height: 1.45; }
@@ -244,8 +253,33 @@
 .scene-inspector .scene-inspector-section h3 { margin: 0 0 10px; font-size: 13px; }
 .scene-inspector-section button { border-color: var(--editor-edge); }
 .scene-inspector-section .world-list-item { margin-top: 4px; }
-.scene-inspector .scene-inspector-add { display: flex; align-items: center; justify-content: center; gap: 5px; width: 100%; color: var(--editor-leaf); }
-.scene-elements ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.scene-elements {
+  --element-tool-width: 28px;
+  --element-tool-gap: 4px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.scene-elements .ui-disclosure { grid-area: 1 / 1 / 2 / 3; min-width: 0; }
+.scene-elements .ui-disclosure > summary { white-space: nowrap; }
+.scene-element-count { margin-inline-start: 3px; color: var(--editor-muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+.scene-element-tools {
+  display: flex;
+  gap: var(--element-tool-gap);
+  grid-area: 1 / 2;
+  align-self: start;
+  margin-inline-end: calc(var(--inspector-chevron-width) + 2 * var(--inspector-chevron-inset));
+  z-index: 1;
+}
+.scene-element-tools button {
+  display: grid;
+  place-items: center;
+  width: var(--element-tool-width);
+  height: 32px;
+  padding: 0;
+}
+.scene-element-tools .control-tooltip { inset-inline: auto 0; }
+.scene-element-tools .scene-element-add { color: var(--editor-leaf); }
+.scene-elements ul { list-style: none; margin: 0; padding: 0; }
 .scene-inspector .scene-feedback { color: var(--editor-muted); display: grid; justify-content: stretch; gap: 8px; padding: 10px 14px; min-width: 0; }
 .scene-inspector .scene-feedback:empty { display: none; }
 
@@ -409,7 +443,6 @@
 .blockout-plane .background { opacity: 0.75; }
 .blockout-plane[data-target="blockout"] :is(.background, .world-sprite) { opacity: .4; }
 .scene-comparison { min-inline-size: 0; max-inline-size: 100%; }
-.scene-comparison summary { cursor: pointer; width: fit-content; }
 .scene-comparison-controls { margin-block: 6px; max-inline-size: 100%; }
 .scene-comparison-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .scene-comparison figure { min-width: 0; margin: 6px 0 0; }
@@ -966,6 +999,11 @@
 .sheet-palette { margin-block: 0.4rem; }
 .scene-inspector input[type=search], .sheet-palette select { max-width: 100%; width: 100%; }
 .cell-actions { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-block-end: 8px; }
+.cell-marker-values { display: grid; justify-items: end; gap: 2px; }
+.cell-marker-values .cell-marker-edit { max-inline-size: 100%; padding: 2px 0 2px 4px; border: 0; background: transparent; text-align: end; }
+.cell-marker-edit .ui-control-label { display: flex; align-items: center; gap: 6px; }
+.cell-marker-edit svg { color: var(--editor-muted); }
+.cell-marker-edit:enabled:hover :is(span, svg) { color: var(--editor-leaf); }
 .object-position-map { display: block; position: relative; overflow: hidden; padding: 0; touch-action: none; }
 .object-position-map .world-image-frame { position: absolute; inset: 0; pointer-events: none; }
 .object-position-outline { position: absolute; outline: 1px solid var(--editor-leaf); pointer-events: none; }

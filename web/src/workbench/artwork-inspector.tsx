@@ -1,6 +1,7 @@
 import { useDialogTrigger } from "./ui/use-dialog-trigger.js";
 import { useNativeDialog } from "./ui/use-native-dialog.js";
 import { FieldLabel, Input, Fieldset } from "./ui/fields.js";
+import { filterBySearch } from "./ui/list-search.js";
 import {
   AddActionButton,
   ActionButton,
@@ -461,12 +462,7 @@ export function ArtworkTiles({
 }
 
 function filterAssets(assets: ArtworkAsset[], query: string) {
-  const term = query.trim().toLocaleLowerCase();
-  return assets.filter((asset) =>
-    [asset.name, asset.packName, asset.id].some((value) =>
-      value?.toLocaleLowerCase().includes(term),
-    ),
-  );
+  return filterBySearch(assets, query, ({ name, packName, id }) => [name, packName, id]);
 }
 
 export function ProjectSprites({

@@ -408,6 +408,52 @@ test("selects one Blockout cell or moves a marquee together in one undo step", a
   await expect(button("Save blockout")).toBeDisabled();
 });
 
+test("clears a rejected Blockout move when selection changes or Escape cancels", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace, ({ scenes: [room] }) => {
+    room.blockout = {
+      profile: "top-down",
+      terrain: [
+        { kind: "blocked", x: 0, y: 2, width: 1, height: 1 },
+        { kind: "water", x: 3, y: 2, width: 1, height: 1 },
+      ],
+    };
+  });
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await button("Open scene").click();
+  await openCellInfo(page);
+  await button("Select").click();
+  const canvas = page.getByLabel("Blockout canvas", { exact: true });
+  const selection = page.getByRole("status", { name: "Selection" });
+  const feedback = page.getByText("Keep the full selection inside the scene.", { exact: true });
+  const boundary = await tilePoint(page, 0, 2);
+  const rejectMove = async () => {
+    await page.mouse.click(boundary.x, boundary.y);
+    await canvas.press("Shift+ArrowLeft");
+    await expect(feedback).toBeVisible();
+    await expect(selection).toHaveText("Selection 0, 2 · 1 × 1");
+    await expect(button("Save blockout")).toBeDisabled();
+  };
+  await rejectMove();
+  const another = await tilePoint(page, 3, 2);
+  await page.mouse.click(another.x, another.y);
+  await expect(feedback).toBeHidden();
+  await expect(selection).toHaveText("Selection 3, 2 · 1 × 1");
+
+  await rejectMove();
+  await canvas.press("Escape");
+  await expect(feedback).toBeHidden();
+  await expect(selection).toHaveText("Selection -");
+
+  await rejectMove();
+  await canvas.press("Shift+ArrowRight");
+  await expect(feedback).toBeHidden();
+  await expect(selection).toHaveText("Selection 1, 2 · 1 × 1");
+  await expect(button("Save blockout")).toBeEnabled();
+});
+
 test("draws a free dashed marquee and selects only fully enclosed Blockout cells", async ({
   page,
   workspace,
@@ -857,7 +903,9 @@ test("pans a staged selection and sprite, then edits a guide and actor at a shar
   // Cell info offers all overlapping objects using their individual stable IDs.
   await expect(button("Edit Courier")).toBeVisible();
   await expect(button("Edit Gate")).toBeVisible();
-  await button("Edit Patrol").click();
+  await canvas.press("Shift+F10");
+  await page.getByRole("menuitem", { name: "Markers", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Edit Patrol", exact: true }).click();
   const guide = page.getByRole("dialog", { name: "Edit marker or guide" });
   const redrawGuide = guide.getByRole("button", { name: "Redraw guide on grid" });
   await redrawGuide.press("Enter");

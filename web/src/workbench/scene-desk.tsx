@@ -1,7 +1,13 @@
 import { ToastRegion } from "./ui/toast-region.js";
 import { SceneSelectionToolbar } from "./scene-selection-toolbar.js";
 import { Fieldset, FieldLabel, Select } from "./ui/fields.js";
-import { ControlLabel, Button, ActionButton, DisclosureSurface } from "./ui/controls.js";
+import {
+  ControlLabel,
+  Button,
+  ActionButton,
+  Disclosure,
+  DisclosureSurface,
+} from "./ui/controls.js";
 import { SettingsPlayActions } from "./ui/settings-play-actions.js";
 import { useDialogTrigger } from "./ui/use-dialog-trigger.js";
 import { SettingsDialog } from "./world-settings-dialog.js";
@@ -77,7 +83,7 @@ import type { HistoryDirection, Point, Scene, SceneLayer, Workspace } from "../m
 import { capturePlaytest, type PlaytestRecording, type PlaytestSnapshot } from "../playtest.js";
 import { downloadScene, sceneExportFormats, type SceneExportFormat } from "../scene-export.js";
 import { ArtworkLayers, ArtworkTiles, ProjectSprites } from "./artwork-inspector.js";
-import { CellActions } from "./cell-info.js";
+import { CellActions, cellMarkers } from "./cell-info.js";
 import { ResizeRoom } from "./resize-room.js";
 import { ArtworkImport } from "./artwork-import.js";
 import { CollisionOverridePicker, overrideLabels } from "./collision-override-picker.js";
@@ -241,7 +247,7 @@ export function SceneDesk({
   const [pickingMarker, setPickingMarker] = useState(false);
   const addMarkerButton = useRef<HTMLButtonElement>(null);
   const markerTrigger = useRef<HTMLElement | null>(null);
-  function openMarker(id: string, trigger: HTMLButtonElement) {
+  function openMarker(id: string, trigger: HTMLElement) {
     const element = doc.scene.blockout.elements.find((item) => item.id === id);
     if (!element) return;
     markerTrigger.current = trigger;
@@ -536,7 +542,12 @@ export function SceneDesk({
       setError((err as Error).message);
     }
   }
-  function tileMenu(point: Point, choose: (action: () => void) => void, trigger: HTMLElement) {
+  function tileMenu(
+    point: Point,
+    choose: (action: () => void) => void,
+    trigger: HTMLElement,
+    showCellInfo: () => void,
+  ) {
     const area = tileArea(point);
     const cell = point.y * doc.scene.width + point.x;
     const painted = !!paintRegions?.some((region) => containsTile(region, point.x, point.y));
@@ -558,6 +569,9 @@ export function SceneDesk({
       <SceneTileMenu
         point={point}
         blockout={target === "blockout"}
+        markers={target === "blockout" ? cellMarkers(doc.scene, point) : []}
+        editMarker={saving ? undefined : (id) => choose(() => openMarker(id, trigger))}
+        showCellInfo={() => choose(showCellInfo)}
         disabledReason={tileDisabledReason}
         edit={(command) =>
           choose(() => {
@@ -666,15 +680,15 @@ export function SceneDesk({
     );
   }
 
-  function moveArtwork(layerId: string, area: TileSelection, destination: Point) {
+  function moveSelection(layerId: string, area: TileSelection, destination: Point) {
     if (inFlight.current) return false;
     try {
       if (!doc.moveArea(layerId, area, destination)) return false;
-      setError("");
+      setToolFeedback("");
       changed();
       return true;
     } catch (err) {
-      setError((err as Error).message);
+      setToolFeedback((err as Error).message);
       return false;
     }
   }
@@ -1015,7 +1029,11 @@ export function SceneDesk({
   }
   function strokeStateChanged(state: StrokeState) {
     activeStroke.current = state === "active";
-    if (activeStroke.current || !saveAfterStroke.current) return;
+    if (activeStroke.current) {
+      setToolFeedback("");
+      return;
+    }
+    if (!saveAfterStroke.current) return;
     saveAfterStroke.current = false;
     if (state === "committed") void save();
   }
@@ -1105,7 +1123,7 @@ export function SceneDesk({
         "Click or tap a tile, or use the arrow keys and Enter. Save placement adds the sprite to this scene."
       );
     if (moving && activeTool === "select")
-      return "Click a painted cell or press Enter to select it. An empty cell clears the selection. Drag the selection or use Shift + arrows to move it.";
+      return "Click a tile or press Enter to select it. Right-click or press Shift + F10 for tile actions. Drag selected terrain or use Shift + arrows to move it.";
     if (moving)
       return "Drag to select, then drag inside to move. Use Enter to mark corners and Shift + arrows to move.";
     if (sampling) {
@@ -1165,7 +1183,10 @@ export function SceneDesk({
         if (key === "escape") {
           if (e.defaultPrevented) return;
           setToolFeedback("");
-          if (e.target instanceof HTMLElement && e.target.closest(".cell-actions"))
+          if (
+            e.target instanceof HTMLElement &&
+            e.target.closest(".cell-actions, .cell-marker-edit")
+          )
             cellInfoHost?.focus({ preventScroll: true });
           rememberCell(undefined);
           if (hand) {
@@ -1576,6 +1597,7 @@ export function SceneDesk({
           bound={selectedArea}
           onSelectArea={(area) => {
             if (!targetId || target === "sprites") return;
+            setToolFeedback("");
             if (area) workspace.tileAreaSelections.set(sceneId, { layerId: targetId, area });
             else if (storedArea) workspace.tileAreaSelections.delete(sceneId);
             else return;
@@ -1584,13 +1606,13 @@ export function SceneDesk({
           cancelInteraction={cancelCanvasInteraction}
           rememberedCell={rememberedCell}
           rememberCell={rememberCell}
+          editMarker={openMarker}
           cellActions={(point) => (
             <CellActions
               scene={doc.scene}
               point={point}
               disabled={saving}
               editObject={editObject}
-              editMarker={openMarker}
             />
           )}
           stamp={
@@ -1628,7 +1650,7 @@ export function SceneDesk({
                   layerId: moving,
                   selection: selectedArea,
                   preview: (area, destination) => doc.previewAreaMove(moving, area, destination),
-                  commit: (area, destination) => moveArtwork(moving, area, destination),
+                  commit: (area, destination) => moveSelection(moving, area, destination),
                 }
               : undefined
           }
@@ -1724,22 +1746,6 @@ export function SceneDesk({
                 }}
               />
             )}
-            <BlockoutElements
-              selection={selectedArea}
-              addButton={addMarkerButton}
-              picking={pickingMarker}
-              add={() => {
-                if (pickingMarker) cancelMarkerPick();
-                else if (!activeStroke.current) {
-                  markerTrigger.current = addMarkerButton.current;
-                  if (selectedArea) chooseMarkerArea(selectedArea);
-                  else setPickingMarker(true);
-                }
-              }}
-              scene={displayedScene}
-              disabled={saving}
-              edit={openMarker}
-            />
           </>
         )}
         {target === "tileLayers" && (
@@ -1847,6 +1853,24 @@ export function SceneDesk({
           className="scene-inspector-section scene-cell-info"
           aria-label="Cell info"
         />
+        {target === "blockout" && (
+          <BlockoutElements
+            selection={selectedArea}
+            addButton={addMarkerButton}
+            picking={pickingMarker}
+            add={() => {
+              if (pickingMarker) cancelMarkerPick();
+              else if (!activeStroke.current) {
+                markerTrigger.current = addMarkerButton.current;
+                if (selectedArea) chooseMarkerArea(selectedArea);
+                else setPickingMarker(true);
+              }
+            }}
+            scene={displayedScene}
+            disabled={saving}
+            edit={openMarker}
+          />
+        )}
         {detachedDrafts}
       </aside>
       {resizeOpen && (
@@ -1940,7 +1964,7 @@ function SceneConflictComparison({
   for (const name of layers.values()) nameCounts.set(name, (nameCounts.get(name) ?? 0) + 1);
   const selectedLayer = layers.has(layerId) ? layerId : "";
   return (
-    <DisclosureSurface summary={<>Review latest {label}</>} className="scene-comparison">
+    <Disclosure label={`Review latest ${label}`} className="scene-comparison">
       {artwork && layers.size > 0 && (
         <div className="scene-terrain scene-comparison-controls">
           <FieldLabel htmlFor="compare-artwork-layer">Compare artwork layer</FieldLabel>
@@ -1972,7 +1996,7 @@ function SceneConflictComparison({
           layerId={selectedLayer}
         />
       </div>
-    </DisclosureSurface>
+    </Disclosure>
   );
 }
 

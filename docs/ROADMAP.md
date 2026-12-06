@@ -14,6 +14,8 @@ The [workflow inventory](codex-plugin.md#workflow-inventory) maps these issues t
 
 Subsequent features must meet the [feature parity requirements](codex-plugin.md#feature-parity-requirements).
 
+[Blockout tile inspection](https://github.com/cliffom/cartquilt/issues/151) uses the tile context menu for marker edits, Cell info for the full readout, and saved element bounds from `inspect_scene` for MCP lookup. The [shared browser and stdio test](../tests/e2e/mcp-connections.spec.mjs) checks both paths on one revision, including repeated marker symbols and an overlapping area guide.
+
 ## Baseline
 
 The proof of concept ends at [1aafe99](https://github.com/cliffom/cartquilt/commit/1aafe995fe98bb599f5c50ab2f0d6f1028f23a0a). It demonstrates local project services, world/scene editing, artwork and blockout painting, sprite placement, asset imports, connections, undo, MCP blockout proposals, Tiled export and a single-scene top-down preview. These are migration baselines, not claims of production readiness. Preserve prior milestones and acceptance evidence in the [archived roadmap](archive/ROADMAP-poc.md).

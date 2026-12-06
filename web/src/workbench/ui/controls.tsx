@@ -80,12 +80,18 @@ export function Disclosure({
   label,
   children,
   className = "",
+  summaryProps,
   ...props
-}: ComponentPropsWithoutRef<"details"> & { label: string; children: ReactNode }) {
+}: ComponentPropsWithRef<"details"> & {
+  label: ReactNode;
+  children: ReactNode;
+  summaryProps?: ComponentPropsWithoutRef<"summary">;
+}) {
   return (
     <DisclosureSurface
       className={`ui-disclosure ${className}`}
       {...props}
+      summaryProps={summaryProps}
       summary={
         <>
           <ChevronRight size={14} aria-hidden="true" />

@@ -4,6 +4,135 @@ import { snapshot } from "./helpers/project.mjs";
 import { artworkTile } from "./helpers/artwork-layers.mjs";
 import { projectSprite } from "./helpers/sprites.mjs";
 
+test("keeps keyboard focus in the Blockout menu when hover switches flyouts", {
+  tag: "@platform-parity",
+}, async ({ page, workspace }) => {
+  await openWorld(page, workspace);
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  const canvas = page.getByLabel("Blockout canvas", { exact: true });
+  const menu = page.getByRole("menu", { name: "Scene canvas actions" });
+  const collision = menu.getByRole("menuitem", { name: "Collision override" });
+  const markers = menu.getByRole("menuitem", { name: "Markers" });
+  const markerMenu = page.getByRole("menu", { name: "Markers", exact: true });
+  const add = markerMenu.getByRole("menuitem", { name: "Add marker or guide…" });
+
+  await canvas.press("Shift+F10");
+  await collision.press("ArrowRight");
+  await expect(
+    page
+      .getByRole("menu", { name: "Collision override" })
+      .getByRole("menuitem", { name: "Force open" }),
+  ).toBeFocused();
+  await markers.hover();
+  await expect(markerMenu).toBeVisible();
+  await expect(markers).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(add).toBeFocused();
+
+  // WebKit does not focus buttons on click, so put focus on the opener first.
+  await markers.focus();
+  await markers.click();
+  await expect(add).toBeFocused();
+  await markers.press("ArrowRight");
+  await expect(add).toBeFocused();
+
+  const paste = menu.getByRole("menuitem", { name: "Paste here" });
+  await expect(paste).toBeDisabled();
+  await paste.hover();
+  await expect(markerMenu).toBeHidden();
+  await expect(markers).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(canvas).toBeFocused();
+});
+
+test("closes a hovered Blockout flyout when keyboard focus moves to another branch", {
+  tag: "@platform-parity",
+}, async ({ page, workspace }) => {
+  await openWorld(page, workspace);
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  const canvas = page.getByLabel("Blockout canvas", { exact: true });
+  const menu = page.getByRole("menu", { name: "Scene canvas actions" });
+  const markers = menu.getByRole("menuitem", { name: "Markers" });
+  const flyout = page.getByRole("menu", { name: "Markers", exact: true });
+
+  await canvas.press("Shift+F10");
+  await markers.hover();
+  await expect(flyout).toBeVisible();
+  await page.keyboard.press("End");
+  await expect(markers).toBeFocused();
+  await expect(flyout).toBeVisible();
+  await page.keyboard.press("ArrowUp");
+  await expect(menu.getByRole("menuitem", { name: "Collision override" })).toBeFocused();
+  await expect(flyout).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(canvas).toBeFocused();
+});
+
+test("cancels a delayed Blockout flyout when the pointer leaves the opener for the heading or canvas", {
+  tag: "@platform-parity",
+}, async ({ page, workspace }) => {
+  await openWorld(page, workspace);
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  await page.getByLabel("Blockout canvas", { exact: true }).press("Shift+F10");
+  const menu = page.getByRole("menu", { name: "Scene canvas actions" });
+  const markers = menu.getByRole("menuitem", { name: "Markers" });
+  const flyout = page.getByRole("menu", { name: "Markers", exact: true });
+  const box = await markers.boundingBox();
+  const heading = await menu.getByText("Tile (0, 0)", { exact: true }).boundingBox();
+  const hoverMarkers = () => page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)));
+  await hoverMarkers();
+  await page.mouse.move(heading.x + heading.width / 2, heading.y + heading.height / 2);
+  await page.clock.runFor(200);
+  await expect(flyout).toBeHidden();
+
+  await hoverMarkers();
+  await page.mouse.move(5, 5);
+  await page.clock.runFor(200);
+  await expect(menu).toBeVisible();
+  await expect(flyout).toBeHidden();
+
+  await hoverMarkers();
+  await page.clock.runFor(200);
+  await expect(flyout).toBeVisible();
+});
+
+test("wraps a wide marker flyout beside the parent at the minimum editor width", {
+  tag: "@platform-parity",
+}, async ({ page, workspace }) => {
+  const label = "Long marker label near the eastern passage ".repeat(6).trim();
+  await page.setViewportSize({ width: 1024, height: 720 });
+  await openWorld(page, workspace, ({ scenes: [scene] }) => {
+    scene.blockout = {
+      profile: "top-down",
+      terrain: [],
+      elements: [{ id: "east-note", kind: "note", label, x: 10, y: 6, width: 1, height: 1 }],
+    };
+  });
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  const point = await tilePoint(page, 10, 6);
+  await page.mouse.click(point.x, point.y, { button: "right" });
+  const menu = page.getByRole("menu", { name: "Scene canvas actions" });
+  await menu.getByRole("menuitem", { name: "Markers" }).hover();
+  const flyout = page.getByRole("menu", { name: "Markers", exact: true });
+  await expect(flyout).toBeInViewport({ ratio: 1 });
+  const parent = await menu.boundingBox();
+  const child = await flyout.boundingBox();
+  const roomLeft = parent.x;
+  const roomRight = 1024 - (parent.x + parent.width);
+  if (roomLeft > roomRight) {
+    expect(child.x + child.width).toBeCloseTo(parent.x);
+  } else {
+    expect(child.x).toBeCloseTo(parent.x + parent.width);
+  }
+  await flyout.getByRole("menuitem", { name: `Edit ${label}` }).click();
+  await expect(page.getByRole("dialog").getByLabel("Label", { exact: true })).toHaveValue(label);
+});
+
 test("right-click stays silent on workbench chrome and preserves text editing", async ({
   page,
   workspace,
@@ -83,16 +212,36 @@ test("scene canvas context menus sample and stage without a paint stroke", async
   const before = await snapshot(page);
   const menu = page.getByRole("menu", { name: "Scene canvas actions" });
   const item = (name) => menu.getByRole("menuitem", { name });
+  const terrain = page.getByRole("menu", { name: "Terrain", exact: true });
   async function rightClickCell() {
     const at = await tilePoint(page, 3, 4);
     await page.mouse.click(at.x, at.y, { button: "right" });
   }
   await rightClickCell();
-  await expect(item("Sample terrain")).toBeDisabled();
   await expect(menu.getByRole("group", { name: "Tile (3, 4)" })).toBeVisible();
+  await expect(menu.getByRole("menuitem")).toHaveText([
+    "Cell info",
+    "Copy",
+    "Cut",
+    "Paste here",
+    "Move",
+    "Terrain",
+    "Collision override",
+    "Markers",
+  ]);
+  await item("Terrain").hover();
+  await expect(menu).toBeVisible();
+  await expect(terrain.getByRole("menuitem", { name: "Sample terrain" })).toBeDisabled();
+  await item("Terrain").press("ArrowRight");
+  await expect(terrain).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(item("Terrain")).toBeFocused();
   await page.keyboard.press("Escape");
   await page.getByLabel("Blockout canvas", { exact: true }).press("Shift+F10");
-  await expect(item("Sample terrain")).toBeDisabled();
+  await item("Terrain").press("ArrowRight");
+  await expect(terrain.getByRole("menuitem", { name: "Sample terrain" })).toBeDisabled();
+  await page.keyboard.press("ArrowLeft");
+  await expect(item("Terrain")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.getByLabel("Blockout canvas", { exact: true })).toBeFocused();
   await page.getByRole("button", { name: "Artwork", exact: true }).click();
@@ -158,6 +307,11 @@ for (const mode of ["Blockout", "Artwork"]) {
     const canvas = page.getByLabel(mode + " canvas", { exact: true });
     const menu = page.getByRole("menu", { name: "Scene canvas actions" });
     const item = (name) => menu.getByRole("menuitem", { name, exact: true });
+    const terrain = page.getByRole("menu", { name: "Terrain", exact: true });
+    const erase = (mode === "Blockout" ? terrain : menu).getByRole("menuitem", {
+      name: "Erase",
+      exact: true,
+    });
     async function open(x, y) {
       const p = await tilePoint(page, x, y);
       await page.mouse.click(p.x, p.y, { button: "right" });
@@ -178,7 +332,9 @@ for (const mode of ["Blockout", "Artwork"]) {
     );
     await page.keyboard.press("Escape");
     await open(5, 4);
-    await expect(item("Erase")).toBeDisabled();
+    if (mode === "Blockout") await item("Terrain").click();
+    await expect(erase).toBeDisabled();
+    if (mode === "Blockout") await page.keyboard.press("ArrowLeft");
     await item("Paste here").click();
     await open(3, 4);
     await item("Cut").click();
@@ -186,7 +342,8 @@ for (const mode of ["Blockout", "Artwork"]) {
     await expect(item("Copy")).toBeDisabled();
     await item("Paste here").click();
     await open(4, 4);
-    await item("Erase").click();
+    if (mode === "Blockout") await item("Terrain").click();
+    await erase.click();
     await button("Undo").click();
     await open(4, 4);
     await item("Move").click();
@@ -220,18 +377,26 @@ test("blockout tile collision and marker actions use the chosen coordinates", as
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
   const menu = page.getByRole("menu", { name: "Scene canvas actions" });
   const item = (name) => menu.getByRole("menuitem", { name, exact: true });
+  const collision = page.getByRole("menu", { name: "Collision override", exact: true });
+  const override = (name) => collision.getByRole("menuitem", { name, exact: true });
+  const markers = page.getByRole("menu", { name: "Markers", exact: true });
+  const addMarker = markers.getByRole("menuitem", { name: "Add marker or guide…" });
   const p = await tilePoint(page, 2, 3);
   const open = () => page.mouse.click(p.x, p.y, { button: "right" });
   await open();
-  await item("Force blocked").click();
+  await item("Collision override").click();
+  await override("Force blocked").click();
   await open();
-  await expect(item("Force blocked")).toBeDisabled();
-  await item("Clear override").click();
+  await item("Collision override").click();
+  await expect(override("Force blocked")).toBeDisabled();
+  await override("Clear override").click();
   await open();
-  await expect(item("Clear override")).toBeDisabled();
-  await item("Force open").click();
+  await item("Collision override").click();
+  await expect(override("Clear override")).toBeDisabled();
+  await override("Force open").click();
   await open();
-  await item("Add marker or guide…").click();
+  await item("Markers").click();
+  await addMarker.click();
   const dialog = page.getByRole("dialog", { name: "Add marker or guide" });
   await expect(dialog).toContainText("Tile (2, 3)");
   await dialog.getByLabel("Marker or guide type").selectOption("section");
@@ -260,7 +425,12 @@ test("blockout tile collision and marker actions use the chosen coordinates", as
   await canvas.press("Shift+F10");
   await expect(menu).toBeInViewport({ ratio: 1 });
   await page.keyboard.press("End");
-  await expect(item("Add marker or guide…")).toBeFocused();
+  await expect(item("Markers")).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("End");
+  await expect(addMarker).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(item("Markers")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(canvas).toBeFocused();
 });

@@ -1,5 +1,5 @@
 import { FieldLabel, Select } from "./ui/fields.js";
-import { DisclosureSurface, Button } from "./ui/controls.js";
+import { Disclosure, Button } from "./ui/controls.js";
 import { useState, useRef } from "react";
 import { artworkImage, type ArtworkAsset } from "../artwork-model.js";
 import { containsTile, tileArea } from "../grid-geometry.js";
@@ -44,7 +44,7 @@ export function SheetPalette({
   }
   if (!packs.size) return null;
   return (
-    <DisclosureSurface summary={<>Sheet pattern</>} className="sheet-palette">
+    <Disclosure label="Sheet pattern" className="sheet-palette">
       <FieldLabel>
         Source sheet{" "}
         <Select
@@ -133,6 +133,6 @@ export function SheetPalette({
           {bounds.width} × {bounds.height}
         </output>
       )}
-    </DisclosureSurface>
+    </Disclosure>
   );
 }

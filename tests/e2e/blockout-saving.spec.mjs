@@ -148,9 +148,10 @@ test("keeps a blockout draft when another writer saves a different stroke", asyn
     other.locator("figure").filter({ hasText: caption }).locator(".blockout-terrain");
   const latest = comparison("Latest saved blockout");
   const draft = comparison("Your blockout draft");
-  expect(await terrainPreviewAlpha(latest, 2.5, 2.5)).toBeGreaterThan(0);
+  // A visible preview canvas can still be waiting for its first resize-driven paint.
+  await expect.poll(() => terrainPreviewAlpha(latest, 2.5, 2.5)).toBeGreaterThan(0);
   expect(await terrainPreviewAlpha(latest, 2.5, 4.5)).toBe(0);
-  expect(await terrainPreviewAlpha(draft, 2.5, 4.5)).toBeGreaterThan(0);
+  await expect.poll(() => terrainPreviewAlpha(draft, 2.5, 4.5)).toBeGreaterThan(0);
   expect(await terrainPreviewAlpha(draft, 2.5, 2.5)).toBe(0);
   expect((await snapshot(page)).project.scenes[0].blockout.terrain).toEqual([
     { kind: "blocked", x: 1, y: 2, width: 3, height: 1 },

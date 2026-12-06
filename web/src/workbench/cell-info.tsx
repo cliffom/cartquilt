@@ -1,11 +1,12 @@
 import { ActionButton } from "./ui/controls.js";
+import { Pencil } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Point, Scene } from "../model.js";
 import { areasOverlap, containsTile, type TileArea } from "../grid-geometry.js";
 import { roomTiles } from "../artwork-model.js";
 import {
   collisionOverrideKinds,
-  elementKinds,
+  blockoutElementName,
   isKeyOf,
   terrainKinds,
   type CollisionOverrideKind,
@@ -14,6 +15,10 @@ import type { TerrainBrush } from "../blockout-paint.js";
 import { pixelsPerTile } from "../project-constants.js";
 
 type ArtworkPreview = { layerId: string; tile: string | undefined };
+
+export function cellMarkers(scene: Scene, { x, y }: Point) {
+  return scene.blockout.elements.filter((item) => containsTile(item, x, y));
+}
 
 function cellEntries(scene: Scene, cell: Point, previewArtwork?: ArtworkPreview) {
   const { x, y } = cell;
@@ -24,14 +29,11 @@ function cellEntries(scene: Scene, cell: Point, previewArtwork?: ArtworkPreview)
     width: pixelsPerTile,
     height: pixelsPerTile,
   };
-  const { blockout } = scene;
   return {
     actors: scene.actors
       .filter((actor) => areasOverlap(pixelArea, actor))
       .map((actor) => actor.name),
-    markers: blockout.elements
-      .filter(covers)
-      .map((item) => item.label || elementKinds[item.kind].label),
+    markers: cellMarkers(scene, cell),
     entrances: scene.entrances
       .filter((item) => item.x === x && item.y === y)
       .map((item) => item.name),
@@ -60,12 +62,16 @@ export function CellContents({
   previewTerrain,
   previewArtwork,
   collision,
+  editMarker,
+  disabled,
 }: {
   scene: Scene;
   cell: Point | undefined;
   previewTerrain?: TerrainBrush;
   previewArtwork?: ArtworkPreview;
   collision?: { state: string; detail: string; override?: CollisionOverrideKind };
+  editMarker?: (id: string, trigger: HTMLButtonElement) => void;
+  disabled: boolean;
 }) {
   const terrain =
     cell &&
@@ -90,7 +96,31 @@ export function CellContents({
         </>
       )}
       <CellDetail label="Actors">{entries?.actors.join(", ") || "-"}</CellDetail>
-      <CellDetail label="Markers and guides">{entries?.markers.join(", ") || "-"}</CellDetail>
+      <CellDetail label="Markers and guides">
+        {editMarker && entries?.markers.length ? (
+          <div className="cell-marker-values">
+            {entries.markers.map((item) => {
+              const name = blockoutElementName(item);
+              return (
+                <ActionButton
+                  key={item.id}
+                  variant="plain"
+                  className="cell-marker-edit"
+                  aria-label={`Edit ${name}`}
+                  aria-haspopup="dialog"
+                  disabled={disabled}
+                  onClick={(event) => editMarker(item.id, event.currentTarget)}
+                >
+                  <span>{name}</span>
+                  <Pencil size={12} aria-hidden="true" />
+                </ActionButton>
+              );
+            })}
+          </div>
+        ) : (
+          entries?.markers.map(blockoutElementName).join(", ") || "-"
+        )}
+      </CellDetail>
       <CellDetail label="Entrances">{entries?.entrances.join(", ") || "-"}</CellDetail>
       <CellDetail label="Artwork">{entries?.artwork.join(", ") || "-"}</CellDetail>
     </dl>
@@ -106,7 +136,7 @@ function cellEditTargets(scene: Scene, point: Point) {
     height: pixelsPerTile,
   };
   const covers = (area: TileArea) => containsTile(area, x, y);
-  const items = [
+  return [
     ...scene.actors
       .filter((actor) => areasOverlap(actor, cell))
       .map((a) => ({ kind: "artwork" as const, id: a.id, name: a.name })),
@@ -115,8 +145,6 @@ function cellEditTargets(scene: Scene, point: Point) {
       .filter((e) => e.x === x && e.y === y)
       .map((e) => ({ kind: "entrance" as const, id: e.id, name: e.name })),
   ];
-  const markers = scene.blockout.elements.filter(covers);
-  return { items, markers };
 }
 
 export function CellActions({
@@ -124,16 +152,14 @@ export function CellActions({
   point,
   disabled,
   editObject,
-  editMarker,
 }: {
   scene: Scene;
   point: Point;
   disabled: boolean;
   editObject: (kind: "artwork" | "entrance" | "exit", id: string, trigger: HTMLElement) => void;
-  editMarker: (id: string, trigger: HTMLButtonElement) => void;
 }) {
-  const { items, markers } = cellEditTargets(scene, point);
-  if (!items.length && !markers.length) return null;
+  const items = cellEditTargets(scene, point);
+  if (!items.length) return null;
   return (
     <div className="cell-actions">
       {items.map(({ kind, id, name }) => (
@@ -147,18 +173,6 @@ export function CellActions({
           onClick={(event) => editObject(kind, id, event.currentTarget)}
         >
           Edit {name}
-        </ActionButton>
-      ))}
-      {markers.map((item) => (
-        <ActionButton
-          variant="plain"
-          type="button"
-          key={item.id}
-          aria-haspopup="dialog"
-          disabled={disabled}
-          onClick={(e) => editMarker(item.id, e.currentTarget)}
-        >
-          Edit {item.label || elementKinds[item.kind].label}
         </ActionButton>
       ))}
     </div>

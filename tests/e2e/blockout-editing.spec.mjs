@@ -80,21 +80,29 @@ test("authors, edits, and removes saved blockout markers and guides", async ({
     .getByRole("complementary", { name: "Scene inspector" })
     .getByRole("region", { name: "Markers and guides" });
   const add = markers.getByRole("button", { name: "Add marker or guide", exact: true });
+  const markerList = markers.locator("details");
+  const markerListSummary = markerList.locator("summary");
   const dialog = page.getByRole("dialog");
   const undo = page.getByRole("button", { name: "Undo", exact: true });
   const redo = page.getByRole("button", { name: "Redo", exact: true });
   const spawn = page.locator('.scene-desk .blockout-overlays [data-element="player-spawn"]');
   const guide = page.locator('.scene-desk .blockout-overlays [data-element="patrol"]');
+  await expect(markerList).toHaveJSProperty("open", false);
+  await expect(markerListSummary).toHaveText("Markers 0");
+  await expect(add).toBeVisible();
   await add.press("Enter");
   await placeMarkerArea(page, 2, 4);
   await dialog.getByRole("button", { name: "Add to blockout", exact: true }).click();
   await expect(spawn).toBeVisible();
+  await expect(markerListSummary).toHaveText("Markers 1");
   await add.click();
   await placeMarkerArea(page, 6, 6, 3, 5);
   await dialog.getByLabel("Marker or guide type").selectOption("patrol");
   await dialog.getByLabel("Label", { exact: true }).fill("East patrol");
   await dialog.getByRole("button", { name: "Add to blockout", exact: true }).click();
   await expect(guide).toBeVisible();
+  await expect(markerListSummary).toHaveText("Markers 2");
+  await expect(markerList).toHaveJSProperty("open", false);
   await undo.click();
   await expect(guide).toHaveCount(0);
   await expect(spawn).toBeVisible();
@@ -120,6 +128,10 @@ test("authors, edits, and removes saved blockout markers and guides", async ({
   await sceneTypeField(page).press("Escape");
   await expect(spawn).toBeVisible();
   await expect(guide).toBeVisible();
+  await expect(markerList).toHaveJSProperty("open", false);
+  await markerListSummary.press("Enter");
+  await expect(markerList).toHaveJSProperty("open", true);
+  await expect(add).toBeVisible();
   await markers.getByRole("button", { name: "East patrol (3, 5)", exact: true }).click();
   await expect(dialog.getByRole("spinbutton")).toHaveCount(0);
   await dialog.getByRole("button", { name: "Redraw guide on grid" }).click();
@@ -166,6 +178,7 @@ test("authors, edits, and removes saved blockout markers and guides", async ({
   await dialog.getByRole("button", { name: "Remove", exact: true }).click();
   await expect(add).toBeFocused();
   await expect(guide).toHaveCount(0);
+  await expect(markerListSummary).toHaveText("Markers 1");
   await undo.click();
   await expect(guide).toBeVisible();
   await redo.click();
@@ -214,6 +227,7 @@ test("moving a player spawn through Add preserves its label while Edit can clear
 
   await reopenWorld(page);
   await open.click();
+  await markers.locator("summary").press("Enter");
   await markers.getByRole("button", { name: "West landing (2, 3)", exact: true }).click();
   await expect(label).toHaveValue("West landing");
   await label.clear();
@@ -230,6 +244,7 @@ test("moving a player spawn through Add preserves its label while Edit can clear
   await expect(saved).toHaveText("Saved");
   await reopenWorld(page);
   await open.click();
+  await markers.locator("summary").click();
   await expect(
     markers.getByRole("button", { name: "Player spawn (4, 5)", exact: true }),
   ).toBeVisible();
@@ -788,19 +803,37 @@ test("inspects overlapping cell contents independently of visibility and without
   const selected = await tilePoint(page, 4, 3);
   await page.mouse.click(selected.x, selected.y);
   const actions = info.getByRole("button", { name: /^Edit / });
-  await expect(actions).toHaveText(["Edit Courier", "Edit East gate", "Edit Bridge"]);
+  const inlineEdit = info.locator("dd").getByRole("button", { name: "Edit Bridge" });
+  await expect(actions).toHaveText(["Edit Courier", "Edit East gate", "Bridge"]);
   const empty = await tilePoint(page, 0, 0);
   await page.mouse.move(empty.x, empty.y);
-  await expect(info.locator(".scene-coordinates")).toHaveText("Tile 0, 0");
-  await expect(info.locator("dd")).toHaveText(["Unpainted", "Open", "None", "-", "-", "-", "-"]);
-  await expect(actions).toHaveText(["Edit Courier", "Edit East gate", "Edit Bridge"]);
-  await info.getByRole("button", { name: "Edit Bridge" }).click();
+  await expect(info.locator(".scene-coordinates")).toHaveText("Tile 4, 3");
+  await expect(info.locator("dd")).toHaveText([
+    "Water",
+    "Open",
+    "Force open",
+    "Courier",
+    "Bridge",
+    "East gate",
+    "Floor · Ground (hidden)",
+  ]);
+  await inlineEdit.hover();
+  await expect(inlineEdit).toBeVisible();
+  await inlineEdit.click();
   const dialog = page.getByRole("dialog", { name: "Edit marker or guide" });
+  await expect(dialog).toBeVisible();
+  await dialog.press("Escape");
+  await expect(inlineEdit).toBeFocused();
+  await page.mouse.click(selected.x, selected.y, { button: "right" });
+  await page.getByRole("menuitem", { name: "Cell info", exact: true }).click();
+  await expect(actions).toHaveText(["Edit Courier", "Edit East gate", "Bridge"]);
+  await inlineEdit.click();
   await expect(dialog).toBeVisible();
   await dialog.press("Escape");
   await expect(info.locator(".scene-coordinates")).toHaveText("Tile 4, 3");
   const canvas = page.getByLabel("Blockout canvas", { exact: true });
-  await info.getByRole("button", { name: "Edit Bridge" }).press("Escape");
+  await expect(inlineEdit).toBeFocused();
+  await inlineEdit.press("Escape");
   await expect(info).toBeFocused();
   await expect(actions).toHaveCount(0);
   await expect(info.locator(".scene-coordinates")).toHaveText("Tile -");
@@ -811,7 +844,7 @@ test("inspects overlapping cell contents independently of visibility and without
   await expect(info.locator(".scene-coordinates")).toHaveText("Tile 4, 2");
   await expect(actions).toHaveCount(0);
   await canvas.press("ArrowDown");
-  await expect(actions).toHaveText(["Edit Courier", "Edit East gate", "Edit Bridge"]);
+  await expect(actions).toHaveText(["Edit Courier", "Edit East gate", "Bridge"]);
   await canvas.press("Escape");
   await expect(info.locator(".scene-coordinates")).toHaveText("Tile 0, 0");
   await expect(actions).toHaveCount(0);

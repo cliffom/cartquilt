@@ -234,7 +234,9 @@ test("shows saved and draft artwork separately after a conflict without writing 
   const saveArtwork = page.getByRole("button", { name: "Save artwork" });
   await saveArtwork.click();
   await expect(page.getByRole("alert")).toContainText("Another writer saved this artwork.");
-  const compare = page.getByText("Review latest artwork", { exact: true });
+  const compare = page
+    .locator(".scene-comparison > summary")
+    .filter({ hasText: "Review latest artwork" });
   await compare.focus();
   await expect(compare).toBeFocused();
   await compare.press("Enter");
@@ -301,7 +303,10 @@ test("isolates a conflicted lower artwork layer in both previews under an opaque
 
   await page.getByRole("button", { name: "Save artwork" }).click();
   await expect(page.getByRole("alert")).toContainText("Another writer saved this artwork.");
-  await page.getByText("Review latest artwork", { exact: true }).press("Enter");
+  await page
+    .locator(".scene-comparison > summary")
+    .filter({ hasText: "Review latest artwork" })
+    .press("Enter");
   const latest = page.locator("figure").filter({ hasText: "Latest saved artwork" });
   const draft = page.locator("figure").filter({ hasText: "Your artwork draft" });
   const selector = page.getByRole("combobox", { name: "Compare artwork layer" });
@@ -362,7 +367,10 @@ test("keeps artwork comparison inside the scene pane at 1024 px with duplicate l
   await expect(page.getByRole("alert")).toContainText("Another writer saved this artwork.");
 
   await page.setViewportSize({ width: 1024, height: 768 });
-  await page.getByText("Review latest artwork", { exact: true }).press("Enter");
+  await page
+    .locator(".scene-comparison > summary")
+    .filter({ hasText: "Review latest artwork" })
+    .press("Enter");
   const selector = page.getByRole("combobox", { name: "Compare artwork layer" });
   await expect(
     selector.getByRole("option", { name: `Artwork (${ground})`, exact: true }),
