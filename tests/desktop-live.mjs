@@ -51,13 +51,41 @@ try {
     const call = (name, args = {}) => tool(name, { path, ...args });
     const created = await call("create_project", { name: "River Market" });
     await until("created project", (s) => s.project === "River Market");
+    assert.deepEqual(last.recent, { name: "River Market", path: created.path });
     const room = { width: 20, height: 18 };
     const west = await call("create_scene", {
       ...room,
       name: "West",
       baseRevision: created.revision,
     });
+    await until("first room", (s) => s.scenes.includes("West"));
+    gesture("settings");
+    await until("settings modal", (s) => s.modal);
     const east = await call("create_scene", { ...room, name: "East", baseRevision: west.revision });
+    const hiddenRoom = await call("preview_blockout", {
+      sceneId: east.sceneId,
+      baseRevision: east.revision,
+      edits: [{ op: "profile", profile: "platformer" }],
+    });
+    await until("deferred room refresh", (s) => s.modal && s.proposal && s.maps === 0);
+    await delay(550);
+    await assert.rejects(
+      call("review_proposal", { proposalId: hiddenRoom.proposalId, decision: "accept" }),
+      /desktop preview/,
+    );
+    gesture("cancel");
+    await until("revealed room geometry", (s) => !s.modal && s.maps === 1 && !s.stale);
+    async function acceptVisible(proposalId) {
+      for (let attempt = 0; ; attempt++) {
+        try {
+          return await call("review_proposal", { proposalId, decision: "accept" });
+        } catch (err) {
+          if (attempt >= 20 || !/desktop preview/.test(err.message)) throw err;
+          await delay(150);
+        }
+      }
+    }
+    const reviewedRoom = await acceptVisible(hiddenRoom.proposalId);
     await until("live rooms", (s) => s.scenes.join(",") === "West,East");
     gesture("select");
     await until("selection", (s) => s.selected);
@@ -69,7 +97,7 @@ try {
     const preview = (kind) =>
       call("preview_blockout", {
         sceneId: west.sceneId,
-        baseRevision: east.revision,
+        baseRevision: reviewedRoom.revision,
         edits: [{ op: "paint", kind, area: { x: 2, y: 2, width: 1, height: 1 } }],
       });
     // A separate copy intentionally has the same project and scene IDs.
@@ -77,7 +105,7 @@ try {
     await cp(path, other, { recursive: true });
     const hidden = await tool("preview_blockout", {
       path: other,
-      baseRevision: east.revision,
+      baseRevision: reviewedRoom.revision,
       sceneId: west.sceneId,
       edits: [{ op: "profile", profile: "platformer" }],
     });
@@ -91,7 +119,7 @@ try {
     );
     const replaced = await preview("blocked");
     await until("candidate terrain", (s) => s.terrain === "#df8077" && s.undo);
-    await preview("water");
+    const water = await preview("water");
     await until("revised terrain", (s) => s.terrain === "#6da9c7");
     await assert.rejects(
       call("review_proposal", { proposalId: replaced.proposalId, decision: "accept" }),
@@ -104,8 +132,19 @@ try {
     gesture("wide");
     await until("wide scene", (s) => s.width >= 1024 && s.canvas);
     assert.equal(await readFile(created.path, "utf8"), before);
+    const restoreArgs = {
+      baseRevision: reviewedRoom.revision,
+      sceneId: west.sceneId,
+      blockout: water.blockout,
+    };
+    await assert.rejects(call("restore_scene_layer", restoreArgs), /preview_blockout_restore/);
+    const restore = await call("preview_blockout_restore", restoreArgs);
+    assert.notEqual(restore.proposalId, water.proposalId);
+    await until("replacement preview", (s) => s.terrain === "#6da9c7");
+    await call("review_proposal", { proposalId: restore.proposalId, decision: "dismiss" });
+    assert.equal(await readFile(created.path, "utf8"), before);
     const door = {
-      baseRevision: east.revision,
+      baseRevision: reviewedRoom.revision,
       sourceSceneId: west.sceneId,
       destinationSceneId: east.sceneId,
       exitName: "East gate",
@@ -121,7 +160,7 @@ try {
     gesture("save");
     await until("conflict after local save", (s) => s.stale && s.draft === "false");
     const local = await call("inspect_scene", { sceneId: west.sceneId });
-    assert.notEqual(local.revision, east.revision);
+    assert.notEqual(local.revision, reviewedRoom.revision);
     await assert.rejects(call("preview_connection", door));
     await assert.rejects(
       call("review_proposal", { proposalId: stale.proposalId, decision: "accept" }),
@@ -158,12 +197,34 @@ try {
     });
     await until("chat review", (s) => s.proposal?.includes("Blockout proposal") && !s.stale);
     const decision = { proposalId: paint.proposalId, decision: "accept" };
-    const accepted = await call("review_proposal", decision);
+    const accepted = await acceptVisible(paint.proposalId);
     assert.deepEqual(await call("review_proposal", decision), accepted);
     await until("chat acceptance", (s) => !s.proposal);
     const confirmed = await call("inspect_scene", { sceneId: west.sceneId });
     assert.equal(confirmed.revision, accepted.revision);
     assert.deepEqual(confirmed.scene.blockout, paint.blockout);
+    gesture("count-assets");
+    await until("asset counter", (s) => s.assetRequests === 0);
+    gesture("artwork");
+    await until("initial artwork catalog", (s) => s.assetRequests === 1);
+    const renamed = await call("edit_scene", {
+      sceneId: west.sceneId,
+      baseRevision: confirmed.revision,
+      action: "rename",
+      name: "West Market",
+    });
+    const source = new URL("./fixtures/atlas/", import.meta.url);
+    await until("remote scene rename", (s) => s.title?.includes("West Market"));
+    assert.equal(last.assetRequests, 1);
+    await call("import_artwork", {
+      baseRevision: renamed.revision,
+      kind: "gbc-atlas",
+      importId: "import-" + "1".repeat(32),
+      pngName: "room.png",
+      png: (await readFile(new URL("room.png", source))).toString("base64"),
+      manifest: (await readFile(new URL("room.atlas.json", source))).toString("base64"),
+    });
+    await until("refreshed artwork catalog", (s) => s.assetRequests === 2);
   });
   console.log("Packaged live review passed", process.platform);
 } finally {

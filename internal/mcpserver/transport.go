@@ -8,6 +8,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+
 	"time"
 
 	"github.com/gofrs/flock"
@@ -46,6 +47,16 @@ func ListenDesktop(server *mcp.Server) (io.Closer, error) {
 	}
 	// A terminated process releases its lock but can leave the socket behind.
 	if info, err := os.Lstat(path); err == nil && info.Mode()&os.ModeSocket != 0 {
+		conn, probeErr := net.DialTimeout("unix", path, time.Second)
+		if probeErr == nil {
+			conn.Close()
+			lock.Close()
+			return nil, fmt.Errorf("desktop socket %s is already in use", path)
+		}
+		if !errors.Is(probeErr, connectionRefused) {
+			lock.Close()
+			return nil, fmt.Errorf("check desktop socket %s: %w", path, probeErr)
+		}
 		if err = os.Remove(path); err != nil {
 			lock.Close()
 			return nil, err

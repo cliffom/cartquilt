@@ -345,8 +345,8 @@ export function SceneDesk({
   const [exportError, setExportError] = useState("");
   const [exporting, setExporting] = useState<SceneExportFormat>();
   const [conflict, setConflict] = useState<{ scene: Scene; target: SceneLayer }>();
-  const artworkRevision = workspace.snapshot.revision;
-  const loadedRevision = useRef("");
+  const catalogKey = workspace.snapshot.artworkCatalogKey ?? "";
+  const loadedCatalog = useRef<string | undefined>(undefined);
   const [assets, setAssets] = useState<ArtworkAsset[]>();
   const [importedAssets, setImportedAssets] = useState<ArtworkAsset[]>([]);
   const [importOpen, setImportOpen] = useState(false);
@@ -397,13 +397,13 @@ export function SceneDesk({
   const historyToolbar = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (target === "blockout" || loadedRevision.current === artworkRevision) return;
+    if (target === "blockout" || loadedCatalog.current === catalogKey) return;
     const controller = new AbortController();
     setAssetError("");
     void loadArtworkAssets(controller.signal)
       .then((result) => {
         if (!controller.signal.aborted) {
-          loadedRevision.current = artworkRevision;
+          loadedCatalog.current = catalogKey;
           setAssets(result);
         }
       })
@@ -411,7 +411,7 @@ export function SceneDesk({
         if (!controller.signal.aborted) setAssetError(err.message);
       });
     return () => controller.abort();
-  }, [target, artworkRevision]);
+  }, [target, catalogKey]);
 
   const tileAssets = [...library.values()].filter((asset) => asset.kind === "tile");
   const spriteAssets = [...library.values()].filter((asset) => asset.kind === "sprite");

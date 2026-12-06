@@ -461,6 +461,7 @@ var CartquiltRuntime = (function(exports) {
 			if (sceneId === scene.id || !((_entrancesByScene$get = entrancesByScene.get(sceneId)) === null || _entrancesByScene$get === void 0 ? void 0 : _entrancesByScene$get.has(entranceId))) throw Error(`Invalid destination for exit ${exit.name}`);
 		}
 		return {
+			...p.artworkImports !== void 0 && { artworkCatalogKey: JSON.stringify(p.artworkImports) },
 			revision: str(snapshot.revision, /^[0-9a-f]{64}$/),
 			project: {
 				...settings && { settings },

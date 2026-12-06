@@ -101,7 +101,7 @@ async function openedProject(response: Response) {
   return projectDestination(url, project.name, saved.path);
 }
 
-function projectDestination(url: string, name: string, path: unknown) {
+export function projectDestination(url: string, name: string, path: unknown) {
   if (typeof path === "string" && path) {
     const entry = { name, path };
     const recent = [entry, ...recentProjects().filter((item) => item.path !== entry.path)];

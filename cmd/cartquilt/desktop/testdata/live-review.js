@@ -16,7 +16,23 @@ async function observe(command) {
   if (command === "accept") named("Accept proposal")?.click();
   if (command === "dismiss") named("Dismiss")?.click();
   if (command === "reload") {location.reload();return;}
+  if(command==="settings") named("World settings")?.click();
+  if(command==="cancel") named("Cancel")?.click();
+  if(command==="artwork") named("Artwork")?.click();
+  if(command==="count-assets" && window.assetRequests === undefined) {
+    window.assetRequests = 0;
+    const fetch = window.fetch;
+    window.fetch = function(url,...args) {
+      if(String(url).endsWith("/api/artwork-assets")) window.assetRequests++;
+      return fetch.call(window,url,...args);
+    };
+  }
   const status = {
+    title: document.body.textContent.includes("West Market") ? "West Market" : "",
+    assetRequests: window.assetRequests,
+    modal: !!document.querySelector("dialog[open]"),
+    maps: pane?.querySelectorAll("figure svg").length,
+    recent: JSON.parse(localStorage.getItem("cartquilt.recentProjects") ?? "[]")[0],
     selected: !!named("Open scene"),
     canvas: !!document.querySelector(".blockout-plane canvas"),
     project: document.querySelector(".project-name")?.textContent,

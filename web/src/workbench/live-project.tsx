@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useEffectEvent } from "react";
+import { projectDestination } from "../project-access.js";
 import { projectRoot } from "../editor-route.js";
 import { editorWrite } from "../desktop.js";
 import type { Blockout } from "../blockout-model.js";
@@ -23,6 +24,8 @@ type Session = {
   version: string;
   url: string;
   openId: string;
+  path: string;
+  name: string;
   project?: { change: string; proposal?: Proposal } | null;
 };
 
@@ -74,6 +77,7 @@ export function LiveProject({
           state.openId !== sessionStorage.getItem("cartquilt.live.open") &&
           (root === state.url || view.canSwitch())
         ) {
+          projectDestination(state.url, state.name, state.path);
           sessionStorage.setItem("cartquilt.live.open", state.openId);
           if (root !== state.url) {
             location.assign(state.url);
@@ -110,17 +114,43 @@ export function LiveProject({
   }, [root, slug]);
   const proposal = session?.project?.proposal;
   const proposalId = proposal?.id;
+  const pane = useRef<HTMLElement>(null);
+  const canAcknowledge = useEffectEvent(
+    () =>
+      proposal &&
+      workspace &&
+      !proposal.stale &&
+      proposal.revision === workspace.snapshot.revision &&
+      !document.hidden &&
+      canRefresh() &&
+      pane.current?.getClientRects().length &&
+      pane.current.querySelectorAll("figure svg").length ===
+        (proposal.kind === "Connection" ? 2 : 1),
+  );
   useEffect(() => {
-    if (!proposalId || !workspace) return;
+    if (!proposalId) return;
     const controller = new AbortController();
-    void editorWrite(`/desktop/live/${slug}/${proposalId}/seen`, {
-      method: "POST",
-      signal: controller.signal,
-    }).catch((err) => {
-      if (!controller.signal.aborted) setError(err.message);
-    });
-    return () => controller.abort();
-  }, [slug, proposalId, workspace]);
+    let timer: number;
+    async function acknowledge() {
+      try {
+        if (canAcknowledge()) {
+          const response = await editorWrite(`/desktop/live/${slug}/${proposalId}/seen`, {
+            method: "POST",
+            signal: controller.signal,
+          });
+          if (response.ok) return;
+        }
+      } catch (err) {
+        if (!controller.signal.aborted) setError((err as Error).message);
+      }
+      if (!controller.signal.aborted) timer = window.setTimeout(acknowledge, 250);
+    }
+    void acknowledge();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [slug, proposalId]);
   async function decide(action: string) {
     if (!proposal || saving) return;
     setSaving(true);
@@ -151,8 +181,12 @@ export function LiveProject({
     ) : null;
   const scene = (id: string) => workspace.snapshot.project.scenes.find((s) => s.id === id);
   const stale = proposal.stale || proposal.revision !== workspace.snapshot.revision;
+  const hasGeometry =
+    proposal.kind === "Blockout"
+      ? scene(proposal.candidate.sceneId)
+      : scene(proposal.candidate.sourceSceneId) && scene(proposal.candidate.destinationSceneId);
   return (
-    <section className="live-proposal" aria-label="Live proposal">
+    <section ref={pane} className="live-proposal" aria-label="Live proposal">
       <h2>{proposal.kind} proposal</h2>
       {proposal.kind === "Connection" ? (
         <div className="live-endpoints">
@@ -178,7 +212,7 @@ export function LiveProject({
       <div className="world-actions">
         <ActionButton
           type="button"
-          disabled={saving || stale}
+          disabled={saving || stale || !hasGeometry}
           onClick={() => void decide("accept")}
         >
           Accept proposal

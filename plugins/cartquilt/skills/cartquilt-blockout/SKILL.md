@@ -15,3 +15,5 @@ Pass the chosen path, `sceneId`, `baseRevision`, and ordered `edits` to `preview
 - `remove` removes a single element by ID. `erase-elements` removes whole elements intersecting an area. Use `profile` with `logo`, `platformer`, or `top-down` to change the scene type.
 
 The MCP preview describes authored geometry. To test traversal, call `playtest` with the saved revision, scene ID and movement spans, or open the scene in the editor and choose **Play**. The run starts at the player spawn and checks blocked terrain and scene bounds.
+
+For a complete blockout restore in live mode, use `preview_blockout_restore` with the scene ID, saved revision, and replacement blockout. Review and accept its proposal just as for a brush edit.

@@ -16,10 +16,10 @@ import (
 
 // Live belongs to one desktop host. Paths are canonical manifest paths supplied by the loader.
 type Live struct {
-	mu              sync.Mutex
-	register        func(project.Saved) string
-	openURL, openID string
-	projects        map[string]*liveProject
+	mu                                  sync.Mutex
+	register                            func(project.Saved) string
+	openURL, openID, openPath, openName string
+	projects                            map[string]*liveProject
 }
 type liveProject struct {
 	Change   string `json:"change"`
@@ -54,6 +54,7 @@ func (l *Live) opened(saved project.Saved, err error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.openURL = l.register(saved)
+	l.openPath, l.openName = saved.Path, saved.Project.Name
 	l.openID = rand.Text()
 	l.entry(saved.Path).Change = l.openID
 }
@@ -171,9 +172,11 @@ func (l *Live) Handler(resolve func(string) (string, bool)) http.Handler {
 		json.NewEncoder(w).Encode(struct {
 			Version string       `json:"version"`
 			URL     string       `json:"url"`
+			Path    string       `json:"path"`
+			Name    string       `json:"name"`
 			OpenID  string       `json:"openId"`
 			Project *liveProject `json:"project"`
-		}{version, l.openURL, l.openID, p})
+		}{version, l.openURL, l.openPath, l.openName, l.openID, p})
 	})
 	mux.HandleFunc("POST /desktop/live/{slug}/{id}/{decision}", func(w http.ResponseWriter, r *http.Request) {
 		path, ok := resolve(r.PathValue("slug"))

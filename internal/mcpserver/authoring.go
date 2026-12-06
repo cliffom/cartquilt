@@ -103,7 +103,29 @@ type restoreInput struct {
 	CancelPendingRedo bool                 `json:"cancelPendingRedo,omitempty"`
 }
 
+type blockoutRestoreInput struct {
+	inspectSceneInput
+	project.RestoreBlockoutInput
+}
+
 func addRestoreTool(server *mcp.Server, live *Live) {
+	if live != nil {
+		addTool(server, &mcp.Tool{Name: "preview_blockout_restore", Description: "Review a complete replacement blockout in the desktop app. Accept with review_proposal."}, func(_ context.Context, _ *mcp.CallToolRequest, in blockoutRestoreInput) (*mcp.CallToolResult, blockoutReview, error) {
+			saved, err := project.Open(in.OpenInput)
+			if err != nil {
+				return nil, blockoutReview{}, err
+			}
+			candidate, err := project.PreviewBlockoutRestore(saved, in.SceneID, in.RestoreBlockoutInput)
+			if err != nil {
+				return nil, blockoutReview{}, err
+			}
+			id := live.preview(saved.Path, "Blockout", saved.Revision, candidate, func() (string, error) {
+				result, err := project.RestoreBlockout(saved.Path, in.SceneID, in.RestoreBlockoutInput)
+				return result.Revision, err
+			})
+			return nil, blockoutReview{candidate, id}, nil
+		})
+	}
 	addTool(server, &mcp.Tool{Name: "restore_scene_layer", Description: "Save or restore a complete reviewed blockout, tile layer stack, or removed actor using the editor's revision-checked draft and history transactions."}, func(_ context.Context, _ *mcp.CallToolRequest, in restoreInput) (*mcp.CallToolResult, project.SceneResult, error) {
 		saved, err := project.Open(in.OpenInput)
 		if err != nil {
@@ -111,6 +133,9 @@ func addRestoreTool(server *mcp.Server, live *Live) {
 		}
 		var result project.SceneResult
 		if in.Blockout != nil {
+			if live != nil {
+				return nil, result, fmt.Errorf("use preview_blockout_restore and review_proposal in live mode")
+			}
 			if in.Actor != nil || in.Layers != nil || in.CancelPendingRedo {
 				return nil, result, fmt.Errorf("supply only one scene layer")
 			}
