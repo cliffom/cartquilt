@@ -1111,7 +1111,7 @@ export function SceneDesk({
         "Click or tap a tile, or use the arrow keys and Enter. Save placement adds the sprite to this scene."
       );
     if (moving && activeTool === "select")
-      return "Click a tile or press Enter to inspect markers and guides and select any terrain there. Drag selected terrain or use Shift + arrows to move it.";
+      return "Click a tile or press Enter to select terrain and show its markers and guides. Tab to their Edit actions. Drag selected terrain or use Shift + arrows to move it.";
     if (moving)
       return "Drag to select, then drag inside to move. Use Enter to mark corners and Shift + arrows to move.";
     if (sampling) {
@@ -1590,11 +1590,13 @@ export function SceneDesk({
           cancelInteraction={cancelCanvasInteraction}
           rememberedCell={rememberedCell}
           rememberCell={rememberCell}
-          cellActions={(point) => (
+          editMarker={openMarker}
+          cellActions={(point, showMarkers) => (
             <CellActions
               scene={doc.scene}
               point={point}
               disabled={saving}
+              showMarkers={showMarkers}
               editObject={editObject}
               editMarker={openMarker}
             />

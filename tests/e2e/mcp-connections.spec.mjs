@@ -40,6 +40,15 @@ mcpTest(
           { id: "bookcase", kind: "note", label: "West bookcase", x: 5, y: 1, width: 1, height: 1 },
           { id: "hearth", kind: "note", label: "Hearth", x: 10, y: 1, width: 1, height: 1 },
           { id: "alcove", kind: "section", label: "Alcove", x: 4, y: 1, width: 3, height: 2 },
+          ...["Edge note", "Corner note", "Boundary note"].map((label, i) => ({
+            id: `edge-${i}`,
+            kind: "note",
+            label,
+            x: 19,
+            y: 13,
+            width: 1,
+            height: 1,
+          })),
         ],
       };
     });
@@ -71,8 +80,22 @@ mcpTest(
       await expect(actions).toHaveText(markersAt(x, y).map(({ label }) => `Edit ${label}`));
       for (const action of await actions.all()) await expect(action).toBeInViewport();
     };
-    const edit = async (label) => {
-      const action = info.getByRole("button", { name: `Edit ${label}`, exact: true });
+    const popupAt = (x, y) =>
+      page.getByRole("list", { name: `Markers and guides at tile ${x}, ${y}` });
+    const expectPopup = async (x, y) => {
+      const popup = popupAt(x, y);
+      const matches = markersAt(x, y);
+      await expect(popup.getByRole("button")).toHaveCount(matches.length);
+      for (const { label } of matches) {
+        await expect(popup.getByText(label, { exact: true })).toBeVisible();
+        await expect(
+          popup.getByRole("button", { name: `Edit ${label}`, exact: true }),
+        ).toBeInViewport();
+      }
+      return popup;
+    };
+    const edit = async (scope, label) => {
+      const action = scope.getByRole("button", { name: `Edit ${label}`, exact: true });
       await action.click();
       const dialog = page.getByRole("dialog", { name: "Edit marker or guide" });
       await expect(dialog.getByLabel("Label", { exact: true })).toHaveValue(label);
@@ -83,13 +106,14 @@ mcpTest(
     const show = menu.getByRole("menuitem", { name: "Show cell info" });
     await button("Select").click();
     const notes = page.locator('.blockout-overlays [data-element="note"] .blockout-symbol');
-    await expect(notes).toHaveText(Array(38).fill("N"));
+    await expect(notes).toHaveText(Array(41).fill("N"));
+    const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
     for (const width of [1440, 1024]) {
       await page.setViewportSize({ width, height: 720 });
       if (await summary.evaluate((node) => node.parentElement.open)) await summary.press("Enter");
       const list = page.getByRole("region", { name: "Markers and guides" });
       const listSummary = list.locator("summary");
-      await expect(listSummary).toHaveText("Markers and guides (39)");
+      await expect(listSummary).toHaveText("Markers and guides (42)");
       await expect(listSummary).toBeInViewport();
       await expect(list.locator("details")).toHaveJSProperty("open", false);
       await expect(list.getByText("West bookcase (5, 1)", { exact: true })).toBeHidden();
@@ -99,16 +123,16 @@ mcpTest(
       if (width === 1024)
         await page.screenshot({ path: testInfo.outputPath("collapsed-marker-list.png") });
       await selectAt(5, 1);
-      await expectTile(5, 1);
+      const bookcase = await expectPopup(5, 1);
+      await expect(info.locator("details")).toHaveJSProperty("open", false);
       await expect(page.locator(".scene-selected-tile")).toBeVisible();
-      await page.screenshot({ path: testInfo.outputPath(`cell-inspection-${width}.png`) });
-      await edit("West bookcase");
-      await edit("Alcove");
+      await page.screenshot({ path: testInfo.outputPath(`marker-popup-${width}.png`) });
+      await edit(bookcase, "West bookcase");
+      await edit(bookcase, "Alcove");
       await selectAt(10, 1);
-      await expectTile(10, 1);
-      await expect(info.getByRole("status", { name: "Selection" })).toHaveText("Selection -");
+      await expectPopup(10, 1);
+      await expect(bookcase).toBeHidden();
 
-      await summary.press("Enter");
       await selectAt(5, 1, { button: "right" });
       await show.click();
       await expect(summary).toBeFocused();
@@ -125,14 +149,28 @@ mcpTest(
       await page.keyboard.press("Enter");
       await expect(summary).toBeFocused();
       await expectTile(6, 1);
-      await page.keyboard.press(
-        browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab",
-      );
+      await page.keyboard.press(tab);
       await expect(actions.first()).toBeFocused();
       await summary.press("Enter");
       await canvas.press("Enter");
       await expect(canvas).toBeFocused();
-      await expectTile(6, 1);
+      const guide = await expectPopup(6, 1);
+      await page.keyboard.press(tab);
+      const guideEdit = guide.getByRole("button", { name: "Edit Alcove" });
+      await expect(guideEdit).toBeFocused();
+      await guideEdit.press("Escape");
+      await expect(guide).toBeHidden();
+      await expect(canvas).toBeFocused();
+
+      await selectAt(19, 13);
+      const edge = await expectPopup(19, 13);
+      const popupBounds = await edge.boundingBox();
+      const tileBounds = await page.locator(".scene-selected-tile").boundingBox();
+      const viewportBounds = await page.locator(".blockout-viewport").boundingBox();
+      expect(popupBounds.y + popupBounds.height).toBeLessThan(tileBounds.y);
+      expect(popupBounds.x + popupBounds.width).toBeLessThan(
+        viewportBounds.x + viewportBounds.width,
+      );
     }
     await expect(button("Save blockout")).toBeDisabled();
     expect(await inspect()).toEqual(before);
@@ -140,8 +178,17 @@ mcpTest(
 
     // Terrain at a marker still selects and moves independently of the marker.
     await selectAt(5, 1);
+    const bookcase = await expectPopup(5, 1);
+    await bookcase.getByRole("button", { name: "Edit West bookcase" }).press("Escape");
+    await expect(popupAt(5, 1)).toBeHidden();
+    await selectAt(5, 1, { button: "right" });
+    await show.click();
     await expect(info.getByRole("status", { name: "Selection" })).toHaveText(/5, 1/);
-    await canvas.press("Shift+ArrowDown");
+    await selectAt(5, 1);
+    await expectPopup(5, 1);
+    await stroke(page, 5, 1, 5, 2);
+    await page.mouse.up();
+    await expect(popupAt(5, 1)).toBeHidden();
     await expect(info.getByRole("status", { name: "Selection" })).toHaveText(/5, 2/);
     await button("Save blockout").click();
     await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");

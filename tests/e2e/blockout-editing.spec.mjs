@@ -803,7 +803,9 @@ test("inspects overlapping cell contents independently of visibility and without
   const selected = await tilePoint(page, 4, 3);
   await page.mouse.click(selected.x, selected.y);
   const actions = info.getByRole("button", { name: /^Edit / });
-  await expect(actions).toHaveText(["Edit Courier", "Edit East gate", "Edit Bridge"]);
+  const popup = page.getByRole("list", { name: "Markers and guides at tile 4, 3" });
+  await expect(popup.getByRole("button", { name: "Edit Bridge" })).toBeVisible();
+  await expect(actions).toHaveText(["Edit Courier", "Edit East gate"]);
   const empty = await tilePoint(page, 0, 0);
   await page.mouse.move(empty.x, empty.y);
   await expect(info.locator(".scene-coordinates")).toHaveText("Tile 4, 3");
@@ -816,6 +818,10 @@ test("inspects overlapping cell contents independently of visibility and without
     "East gate",
     "Floor · Ground (hidden)",
   ]);
+  await expect(actions).toHaveText(["Edit Courier", "Edit East gate"]);
+  await page.mouse.click(selected.x, selected.y, { button: "right" });
+  await page.getByRole("menuitem", { name: "Show cell info" }).click();
+  await expect(popup).toBeHidden();
   await expect(actions).toHaveText(["Edit Courier", "Edit East gate", "Edit Bridge"]);
   await info.getByRole("button", { name: "Edit Bridge" }).click();
   const dialog = page.getByRole("dialog", { name: "Edit marker or guide" });

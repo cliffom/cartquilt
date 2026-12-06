@@ -9,7 +9,7 @@ import {
   type ContextMenuTarget,
 } from "./ui/context-menu.js";
 import { createPortal } from "react-dom";
-import { CellContents, cellMarkers } from "./cell-info.js";
+import { CellContents, CellMarkerPopup, cellMarkers } from "./cell-info.js";
 import {
   useEffect,
   useEffectEvent,
@@ -97,6 +97,7 @@ export function SceneViewport({
   hand,
   cancelInteraction,
   cellActions,
+  editMarker,
   rememberedCell,
   rememberCell,
   selectedSprite,
@@ -141,7 +142,8 @@ export function SceneViewport({
     commit: (point: Point) => void;
   };
   cancelInteraction: Ref<() => void>;
-  cellActions: (cell: Point) => ReactNode;
+  cellActions: (cell: Point, showMarkers: boolean) => ReactNode;
+  editMarker: (id: string, trigger: HTMLButtonElement) => void;
   rememberedCell?: number;
   rememberCell: (cell: number | undefined) => void;
   tileMove?: {
@@ -165,13 +167,13 @@ export function SceneViewport({
   const [viewbar, setViewbar] = useState<HTMLDivElement | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const cellInfo = useRef<HTMLDetailsElement>(null);
-  const [inspection, setInspection] = useState<{ cell: number; focus: boolean }>();
+  const [inspection, setInspection] = useState<{ cell: number; view: "popup" | "inspector" }>();
   useLayoutEffect(() => {
     const details = cellInfo.current;
-    if (!inspection || !details) return;
+    if (inspection?.view !== "inspector" || !details) return;
     details.open = true;
     details.scrollIntoView({ block: "nearest" });
-    if (inspection.focus) details.querySelector("summary")?.focus({ preventScroll: true });
+    details.querySelector("summary")?.focus({ preventScroll: true });
   }, [inspection]);
   const [canvasMenu, setCanvasMenu] = useState<ContextMenuTarget & { cell?: number }>();
   function openCanvasMenu(location: Point, cell?: number) {
@@ -181,6 +183,7 @@ export function SceneViewport({
   function chooseMenuAction(action: () => void) {
     canvas.current?.focus({ preventScroll: true });
     setCanvasMenu(undefined);
+    if (inspection?.view === "popup") setInspection(undefined);
     action();
   }
   const collisionCanvas = useRef<HTMLCanvasElement>(null);
@@ -474,7 +477,7 @@ export function SceneViewport({
     const painted = paintedCell(cell);
     const hasMarkers = target === "blockout" && cellMarkers(scene, point(cell)).length > 0;
     selectArea(painted);
-    setInspection(hasMarkers ? { cell, focus: false } : undefined);
+    setInspection(hasMarkers ? { cell, view: "popup" } : undefined);
     if (hasMarkers) rememberCell(cell);
     else if (clearEmptyCursor) rememberCell(undefined);
   }
@@ -608,6 +611,8 @@ export function SceneViewport({
   const keyboardOrigin = rememberedCell ?? (placeSprite ? pointerCell : undefined) ?? 0;
   const cursorCell = hoverCell;
   const selectedPoint = rememberedCell === undefined ? undefined : point(rememberedCell);
+  const popupPoint = inspection?.view === "popup" ? point(inspection.cell) : undefined;
+  const popupMarkers = popupPoint ? cellMarkers(scene, popupPoint) : [];
   const menuCell = canvasMenu?.cell;
   const menuPoint = menuCell === undefined ? undefined : point(menuCell);
   const infoCell =
@@ -1125,6 +1130,7 @@ export function SceneViewport({
           {selectedPoint && !marquee && (tileMove?.mode !== "marquee" || keyboardTarget) && (
             <span
               className="scene-selected-tile"
+              data-marker-popup={popupMarkers.length > 0 || undefined}
               aria-hidden="true"
               style={{
                 left: selectedPoint.x * tile,
@@ -1152,6 +1158,19 @@ export function SceneViewport({
           )}
         </div>
       </div>
+      {popupPoint && popupMarkers.length > 0 && (
+        <CellMarkerPopup
+          point={popupPoint}
+          markers={popupMarkers}
+          disabled={disabled}
+          hidden={!editingAvailable || !!markerGrid || !!canvasMenu || !!proposalId}
+          edit={editMarker}
+          dismiss={() => {
+            setInspection(undefined);
+            canvas.current?.focus({ preventScroll: true });
+          }}
+        />
+      )}
       {canvasMenu && editingAvailable && (
         <ContextMenu
           label="Scene canvas actions"
@@ -1162,7 +1181,7 @@ export function SceneViewport({
             menuCell !== undefined &&
             target !== "sprites" &&
             tileMenu(menuPoint, chooseMenuAction, canvasMenu.trigger, () =>
-              setInspection({ cell: menuCell, focus: true }),
+              setInspection({ cell: menuCell, view: "inspector" }),
             )}
           {menuPoint && target === "sprites" && (
             <ContextMenuItem
@@ -1206,7 +1225,7 @@ export function SceneViewport({
       {cellInfoHost &&
         createPortal(
           <Disclosure ref={cellInfo} label="Cell info">
-            {editPoint && cellActions(editPoint)}
+            {editPoint && cellActions(editPoint, !popupMarkers.length)}
             {readout}
             <CellContents
               scene={preview}

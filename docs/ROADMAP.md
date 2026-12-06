@@ -14,7 +14,7 @@ The [workflow inventory](codex-plugin.md#workflow-inventory) maps these issues t
 
 Subsequent features must meet the [feature parity requirements](codex-plugin.md#feature-parity-requirements).
 
-[Blockout tile inspection](https://github.com/cliffom/cartquilt/issues/151) uses the existing Cell info edit actions and the saved element bounds from `inspect_scene`. The [shared browser and stdio test](../tests/e2e/mcp-connections.spec.mjs) checks both paths on one revision, including repeated marker symbols and an overlapping area guide.
+[Blockout tile inspection](https://github.com/cliffom/cartquilt/issues/151) uses a tile popup for marker edits, Cell info for the full readout, and saved element bounds from `inspect_scene` for MCP lookup. The [shared browser and stdio test](../tests/e2e/mcp-connections.spec.mjs) checks both paths on one revision, including repeated marker symbols and an overlapping area guide.
 
 ## Baseline
 

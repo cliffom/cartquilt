@@ -19,6 +19,54 @@ export function cellMarkers(scene: Scene, { x, y }: Point) {
   return scene.blockout.elements.filter((item) => containsTile(item, x, y));
 }
 
+export function CellMarkerPopup({
+  point,
+  markers,
+  disabled,
+  hidden,
+  edit,
+  dismiss,
+}: {
+  point: Point;
+  markers: ReturnType<typeof cellMarkers>;
+  disabled: boolean;
+  hidden: boolean;
+  edit: (id: string, trigger: HTMLButtonElement) => void;
+  dismiss: () => void;
+}) {
+  return (
+    <ul
+      className="cell-marker-popup"
+      aria-label={`Markers and guides at tile ${point.x}, ${point.y}`}
+      hidden={hidden}
+    >
+      {markers.map((item) => {
+        const name = item.label || elementKinds[item.kind].label;
+        return (
+          <li key={item.id}>
+            <span>{name}</span>
+            <ActionButton
+              variant="plain"
+              type="button"
+              aria-label={`Edit ${name}`}
+              aria-haspopup="dialog"
+              disabled={disabled}
+              onClick={(event) => edit(item.id, event.currentTarget)}
+              onKeyDown={(event) => {
+                if (event.key !== "Escape") return;
+                event.preventDefault();
+                dismiss();
+              }}
+            >
+              Edit
+            </ActionButton>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 function cellEntries(scene: Scene, cell: Point, previewArtwork?: ArtworkPreview) {
   const { x, y } = cell;
   const covers = (area: TileArea) => containsTile(area, x, y);
@@ -98,7 +146,7 @@ export function CellContents({
   );
 }
 
-function cellEditTargets(scene: Scene, point: Point) {
+function cellEditTargets(scene: Scene, point: Point, showMarkers: boolean) {
   const { x, y } = point;
   const cell = {
     x: x * pixelsPerTile,
@@ -116,23 +164,25 @@ function cellEditTargets(scene: Scene, point: Point) {
       .filter((e) => e.x === x && e.y === y)
       .map((e) => ({ kind: "entrance" as const, id: e.id, name: e.name })),
   ];
-  return { items, markers: cellMarkers(scene, point) };
+  return { items, markers: showMarkers ? cellMarkers(scene, point) : [] };
 }
 
 export function CellActions({
   scene,
   point,
   disabled,
+  showMarkers,
   editObject,
   editMarker,
 }: {
   scene: Scene;
   point: Point;
   disabled: boolean;
+  showMarkers: boolean;
   editObject: (kind: "artwork" | "entrance" | "exit", id: string, trigger: HTMLElement) => void;
   editMarker: (id: string, trigger: HTMLButtonElement) => void;
 }) {
-  const { items, markers } = cellEditTargets(scene, point);
+  const { items, markers } = cellEditTargets(scene, point, showMarkers);
   if (!items.length && !markers.length) return null;
   return (
     <div className="cell-actions">
