@@ -80,9 +80,16 @@ for (const viewport of [
     await page.getByRole("button", { name: "Assets", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Asset library" })).toBeVisible();
     await page.getByRole("button", { name: "Scene", exact: true }).click();
-    await page.getByRole("button", { name: "Play scene" }).click();
-    await expect(page.getByRole("dialog", { name: "Playtest preview" })).toBeVisible();
-    await page.getByRole("button", { name: "Back to workbench" }).click();
+    const play = page.getByRole("button", { name: "Play scene" });
+    const preview = page.getByRole("dialog", { name: "Playtest preview" });
+    for (const action of ["Escape", "Close preview", "Back to workbench"]) {
+      await play.press("Enter");
+      await expect(preview).toBeVisible();
+      if (action === "Escape") await page.keyboard.press("Escape");
+      else await preview.getByRole("button", { name: action }).click();
+      await expect(preview).toHaveCount(0);
+      await expect(play).toBeFocused();
+    }
     await expect(canvas).toBeVisible();
   });
 }

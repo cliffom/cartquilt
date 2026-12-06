@@ -415,3 +415,11 @@ Artwork saves include layer locks. A locked, visible layer remains available to 
 Both menus fit inside the tested windows and navigating either left Undo disabled. In the 1024 px Mac window the bottom item also received a hit test, and the trigger stayed disabled during a pending save. Vite’s minified production editor entry measured 515.86 kB (160.50 kB gzip) with the popover and 599.98 kB (189.34 kB gzip) with Radix, a difference of 84.12 kB (28.84 kB gzip).
 
 The retained picker handles arrow and endpoint navigation, timed prefix matching, Tab and Escape, selection, and focusing the checked item on open. The popover supplies top-layer placement and light dismissal. Radix supplied open-menu navigation but would still require custom behavior for the three differences above. The placement checks give us no reason to add Floating UI. Keep canvas context menus on their existing captured-target command path. Revisit a menu migration if a specific interaction or positioning defect warrants one.
+
+### Workbench dialog lifecycles
+
+**Accepted · Interaction · 2026-12-05.** Use `useNativeDialog` for the Blockout marker and guide form, the World edit form, and the fixture playtest preview. All three mount when opened. Blockout can temporarily hide its surface while the Scene desk is narrow. World owns the result of a successful save, including the entrance ID needed to open the next exit form. The fixture has one dismissal outcome and a persistent Play scene launcher.
+
+Keep Scene playtest’s lifecycle with the run controls. Escape first dismisses shortcut help and returns focus to its trigger. Exiting the run retains its recording and can return directly to Blockout. Launch, shortcut help, and replay completion each have their own focus target. [Playtest scenarios](../../tests/e2e/playtest-replay.spec.mjs)
+
+Keep GBC diagnostics mounted with its footer trigger. Opening is a user action, and the native toggle event synchronizes the trigger’s expanded state. A backdrop press and release over View closes diagnostics, opens the adjacent menu and focuses its summary. [WebKit backdrop and keyboard checks](../../tests/e2e/scene-view-webkit.spec.mjs)

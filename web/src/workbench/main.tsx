@@ -1,3 +1,5 @@
+import { useDialogTrigger } from "./ui/use-dialog-trigger.js";
+import { useNativeDialog } from "./ui/use-native-dialog.js";
 import { Input, Fieldset, FieldLabel } from "./ui/fields.js";
 import { Button, DialogSurface, ActionButton } from "./ui/controls.js";
 import { createRoot } from "react-dom/client";
@@ -121,21 +123,18 @@ function Swatch({ material }: { material: Material }) {
   return <canvas ref={ref} width={8} height={8} />;
 }
 function PlayPreview({ scene, close }: { scene: PreviewScene; close: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
+  const { dialogProps, cancel } = useNativeDialog(close);
   return (
-    <DialogSurface className="modal" ref={dialog} aria-label="Playtest preview" onClose={close}>
+    <DialogSurface className="modal" {...dialogProps} aria-label="Playtest preview">
       <header>
         <strong>Playtest preview</strong>
-        <IconButton label="Close preview" onClick={() => dialog.current?.close()}>
+        <IconButton label="Close preview" onClick={cancel}>
           <X size={18} />
         </IconButton>
       </header>
       <Thumbnail scene={scene} />
       <p>This preview shows fixture geometry and artwork. Interactive playtest returns in R6.</p>
-      <ActionButton variant="plain" type="button" onClick={() => dialog.current?.close()}>
+      <ActionButton variant="plain" type="button" onClick={cancel}>
         Back to workbench
       </ActionButton>
     </DialogSurface>
@@ -148,6 +147,7 @@ function App() {
   const [left, setLeft] = useState(() => (window.innerWidth < 1100 ? 175 : 225));
   const [right, setRight] = useState(() => (window.innerWidth < 1100 ? 200 : 260));
   const [play, setPlay] = useState(false);
+  const playTrigger = useDialogTrigger(play);
   const [palette, setPalette] = useState("Tiles");
   const [fitRequest, setFitRequest] = useState(0);
   const actor = scene.actors.find((a) => a.id === s.actorId);
@@ -247,6 +247,8 @@ function App() {
           icon={<Play size={15} fill="currentColor" />}
           type="button"
           className="play"
+          ref={playTrigger}
+          aria-haspopup="dialog"
           onClick={() => setPlay(true)}
         >
           Play scene

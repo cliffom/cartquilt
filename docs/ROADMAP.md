@@ -291,3 +291,15 @@ The Scene selection toolbar receives command availability and dispatches against
 Project switching, artwork layer rename and settings share the native HTML dialog lifecycle. At 390 px, an unfinished rename survives suspension and a pending settings save can finish while its dialog is hidden. At 1024 px, Cancel returns focus to the layer Actions summary. [Layer workflows](../tests/e2e/artwork-layers.spec.mjs) · [Settings workflows](../tests/e2e/world-settings.spec.mjs) · [Project switching](../tests/e2e/project-picker.spec.mjs)
 
 The [menu pilot](decisions/README.md#collision-override-menu-primitive) compares the shipped picker with Radix in WKWebView and WebView2. On macOS, cancelling the Wails New Project sheet restored the World settings launcher. Opening settings focused the section selector, and Escape returned to the launcher. Layer rename selected the current name and Escape restored the layer Actions summary. The [Windows native workflow](../tests/windows-preview.mjs) covers file-panel cancellation, settings saves, rename validation and picker navigation in the Wails host.
+
+## GitHub milestone 7 · Workbench dialog lifecycle
+
+| Dialog | Outcome and browser evidence |
+| --- | --- |
+| Blockout markers and guides | Adopted the shared hook. A duplicate player spawn keeps the selected type, label and validation feedback through a 390 → 1024 px suspension. Escape and Cancel return focus to the marker. Applying an edit produces one undo step. [Blockout editing](../tests/e2e/blockout-editing.spec.mjs) |
+| World edits | Adopted the shared hook for scenes, actors, entrances and exits. Editing focuses the initial field and deletion focuses Cancel. Checks cover dirty tracking, Escape during a pending save, rejected drafts, lost responses and multi-step connections. [World forms](../tests/e2e/world-map.spec.mjs) · [Connections](../tests/e2e/world-connections.spec.mjs) · [Actor recovery](../tests/e2e/actor-geometry.spec.mjs) |
+| Scene playtest | Retained its run-specific lifecycle. Checks cover focus on launch, Escape in shortcut help, return to the editor, focus on Play live at replay completion and keyboard movement after resuming. [Playtest and replay](../tests/e2e/playtest-replay.spec.mjs) |
+| GBC diagnostics | Retained the persistent dialog. The footer trigger, Escape, Close and backdrop clicks are exercised in WebKit, including opening View with its summary focused. [Diagnostics](../tests/e2e/scene-view-webkit.spec.mjs) |
+| Fixture playtest preview | Adopted the shared hook. Escape, Close preview and Back to workbench return keyboard focus to Play scene at 1024 and 1440 px. [Fixture workbench](../tests/e2e/workbench.spec.mjs) |
+
+[Lifecycle decisions](decisions/README.md#workbench-dialog-lifecycles) · [Milestone issues](https://github.com/cliffom/cartquilt/milestone/7)
