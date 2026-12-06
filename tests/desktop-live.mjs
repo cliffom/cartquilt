@@ -109,10 +109,32 @@ try {
         }
       }
     }
-    await acceptVisible(hiddenRoom.proposalId);
+    assert.equal(last.canSaveBlockout, true);
+    gesture("save");
     await until(
       "returned to scene editing",
       (s) => s.canvas && !s.previewId && s.saveState === "Saved" && s.draft === "false",
+    );
+    const manuallySaved = await call("inspect_scene", { sceneId: east.sceneId });
+    assert.deepEqual(manuallySaved.scene.blockout, hiddenRoom.blockout);
+    assert.equal(
+      (await call("review_proposal", { proposalId: hiddenRoom.proposalId, decision: "accept" }))
+        .revision,
+      manuallySaved.revision,
+    );
+    const same = await call("preview_blockout_restore", {
+      sceneId: east.sceneId,
+      baseRevision: manuallySaved.revision,
+      blockout: manuallySaved.scene.blockout,
+    });
+    await until(
+      "already saved blockout stays clean",
+      (s) => s.previewId === same.proposalId && s.saveState === "Saved" && s.canSaveBlockout,
+    );
+    gesture("save-shortcut");
+    await until(
+      "shortcut finishes the displayed preview",
+      (s) => s.canvas && !s.previewId && s.saveState === "Saved",
     );
     gesture("world");
     await until("live rooms", (s) => s.scenes.join(",") === "West,East");
@@ -199,6 +221,12 @@ try {
       }),
       /unsaved changes/,
     );
+    gesture("save");
+    await until(
+      "manual save protects a local draft",
+      (s) => s.previewId === replaced.proposalId && s.toastAlert,
+    );
+    assert.equal(await readFile(created.path, "utf8"), before);
     const water = await preview("water");
     await until("revised terrain", (s) => matchesColor(s.terrain, [109, 169, 199]));
     await assert.rejects(

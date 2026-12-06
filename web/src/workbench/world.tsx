@@ -848,6 +848,18 @@ export function WorldWorkbench() {
                       ? canvasProposal
                       : undefined
                   }
+                  saveProposal={async (id) => {
+                    if (hasDraft || w.layoutDirty)
+                      throw Error(
+                        "Local edits are pending. Dismiss the preview in chat and save those edits first.",
+                      );
+                    const slug = projectRoot(location.pathname).split("/")[2];
+                    const response = await editorWrite(
+                      `/desktop/live/${slug}/${id}/save-blockout`,
+                      { method: "POST" },
+                    );
+                    if (!response.ok) throw Error((await response.text()).trim());
+                  }}
                   activeStroke={activeStroke}
                   setTarget={(mode) => {
                     navigate(w, { desk: "scene", sceneId: scene.id, mode }, "push");

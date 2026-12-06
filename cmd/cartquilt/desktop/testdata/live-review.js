@@ -29,6 +29,7 @@ async function observe(command) {
     named("Move marker on grid")?.click();
   }
   if (command === "finish-marker-pick") document.querySelector(".marker-placement-grid")?.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}));
+  if (command === "save-shortcut") document.querySelector(".blockout-plane canvas")?.dispatchEvent(new KeyboardEvent("keydown",{key:"s",ctrlKey:true,bubbles:true}));
   if (command === "save") named("Save blockout")?.click();
   if (command === "undo") named("Undo")?.click();
   if (command === "world") named("World map")?.click();
@@ -98,6 +99,7 @@ async function observe(command) {
     saveState: document.querySelector(".scene-save-state")?.textContent,
     toolbarVisible: !!document.querySelector(".scene-target")?.getClientRects().length,
     chatInstructions: document.body.innerText.includes("dismiss in chat"),
+    canSaveBlockout: !!named("Save blockout") && !named("Save blockout").disabled && !named("Save blockout").closest("[inert]"),
     decisionButtons: !!named("Accept proposal") || !!named("Dismiss"),
     lastSeen: window.lastSeen,
     separatePane: !!document.querySelector(".live-proposal"),

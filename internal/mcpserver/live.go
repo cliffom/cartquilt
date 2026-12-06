@@ -188,7 +188,10 @@ func (l *Live) decideLocked(path, id, action string, fromDesktop bool) (decision
 		if proposal.Stale {
 			return decisionResult{}, project.ErrStaleRevision
 		}
-		if !proposal.seen {
+		if fromDesktop && proposal.Kind != "Blockout" {
+			return decisionResult{}, errDesktopReview
+		}
+		if !fromDesktop && !proposal.seen {
 			return decisionResult{}, errors.New("open the matching project and wait for the desktop preview")
 		}
 		var err error
@@ -289,6 +292,18 @@ func (l *Live) Handler(resolve func(string) (string, bool)) http.Handler {
 		}
 		l.mu.Unlock()
 		<-pending.done
+		w.WriteHeader(http.StatusNoContent)
+	})
+	mux.HandleFunc("POST /desktop/live/{slug}/{id}/save-blockout", func(w http.ResponseWriter, r *http.Request) {
+		path, ok := resolve(r.PathValue("slug"))
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		if _, err := l.decide(path, r.PathValue("id"), "accept", true); err != nil {
+			http.Error(w, err.Error(), http.StatusConflict)
+			return
+		}
 		w.WriteHeader(http.StatusNoContent)
 	})
 	mux.HandleFunc("POST /desktop/live/{slug}/{id}/seen", func(w http.ResponseWriter, r *http.Request) {

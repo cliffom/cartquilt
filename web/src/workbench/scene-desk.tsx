@@ -1,3 +1,4 @@
+import { ToastRegion } from "./ui/toast-region.js";
 import { SceneSelectionToolbar } from "./scene-selection-toolbar.js";
 import { Fieldset, FieldLabel, Select } from "./ui/fields.js";
 import { ControlLabel, Button, ActionButton, DisclosureSurface } from "./ui/controls.js";
@@ -162,6 +163,7 @@ export function SceneDesk({
   target,
   activeStroke,
   proposal,
+  saveProposal,
   setTarget,
   heading,
   editingAvailable,
@@ -181,6 +183,7 @@ export function SceneDesk({
   target: SceneMode;
   activeStroke: RefObject<boolean>;
   proposal?: CanvasProposal;
+  saveProposal: (id: string) => Promise<void>;
   setTarget: (target: SceneMode) => void;
   heading?: Ref<HTMLHeadingElement>;
   editingAvailable: boolean;
@@ -346,6 +349,7 @@ export function SceneDesk({
   const [artworkTool, setArtworkTool] = useState<CanvasTool>("paint");
   const [toolFeedback, setToolFeedback] = useState("");
   const [error, setError] = useState("");
+  const [previewSaveError, setPreviewSaveError] = useState<{ id: string; message: string }>();
   const [exportError, setExportError] = useState("");
   const [exporting, setExporting] = useState<SceneExportFormat>();
   const [conflict, setConflict] = useState<{ scene: Scene; target: SceneLayer }>();
@@ -960,7 +964,7 @@ export function SceneDesk({
         });
       return;
     }
-    if (!doc.hasLayerChanges(target)) return;
+    if (!proposal && !doc.hasLayerChanges(target)) return;
     inFlight.current = true;
     setSaving(true);
     setError("");
@@ -968,11 +972,18 @@ export function SceneDesk({
     setReviewActorSave(false);
     setBlockedHistory(undefined);
     try {
+      if (proposal) {
+        setPreviewSaveError(undefined);
+        await saveProposal(proposal.id);
+        return;
+      }
       const outcome = await saveSceneLayer(workspace, sceneId, target);
       if (outcome === "detached") onDraftDetached();
       else changed();
     } catch (err) {
-      setError(`Could not save ${label}. ${(err as Error).message}`);
+      const message = `Could not save ${label}. ${(err as Error).message}`;
+      if (proposal) setPreviewSaveError({ id: proposal.id, message });
+      else setError(message);
       if (err instanceof SceneLayerConflict) setConflict({ scene: err.saved, target });
     } finally {
       inFlight.current = false;
@@ -1055,8 +1066,14 @@ export function SceneDesk({
   const displayedScene = proposal
     ? { ...doc.scene, blockout: proposal.candidate.blockout }
     : doc.scene;
+  const previewChanged = useMemo(
+    () =>
+      proposal &&
+      JSON.stringify(proposal.candidate.blockout) !== JSON.stringify(doc.baseline.blockout),
+    [proposal, doc.baseline.blockout],
+  );
   const sceneDraft = [
-    (proposal || doc.hasLayerChanges("blockout")) && "blockout",
+    (previewChanged || doc.hasLayerChanges("blockout")) && "blockout",
     doc.hasLayerChanges("tileLayers") && "artwork",
     placement && "sprite placement",
   ]
@@ -1126,7 +1143,6 @@ export function SceneDesk({
       onFocusCapture={(e) => dismissPlacementOutside(e.target)}
       onKeyDown={(e) => {
         if (
-          proposal ||
           importOpen ||
           entrancePicker.current?.matches(":popover-open") ||
           (e.key === "Escape" && terrainHelp.current?.matches(":popover-open")) ||
@@ -1138,6 +1154,13 @@ export function SceneDesk({
         )
           return;
         const key = e.key.toLowerCase();
+        if (proposal) {
+          if ((e.metaKey || e.ctrlKey) && key === "s") {
+            e.preventDefault();
+            void save();
+          }
+          return;
+        }
         if (key === "escape") {
           if (e.defaultPrevented) return;
           setToolFeedback("");
@@ -1181,6 +1204,11 @@ export function SceneDesk({
         }
       }}
     >
+      {previewSaveError && previewSaveError.id === proposal?.id && (
+        <ToastRegion windowCorner>
+          <div role="alert">{previewSaveError.message}</div>
+        </ToastRegion>
+      )}
       <div className="world-toolbar scene-command-bar" ref={historyToolbar}>
         <div className="scene-header-leading">
           <Button
@@ -1224,13 +1252,14 @@ export function SceneDesk({
         >
           {saving ? "Saving…" : sceneDraft ? "Draft" : "Saved"}
         </span>
-        <div className="scene-command-actions" inert={!!proposal}>
+        <div className="scene-command-actions">
           <Button
             type="button"
             data-history="undo"
             onClick={() => history("undo")}
             disabled={
               saving ||
+              !!proposal ||
               (!(target === "sprites" && spritePreview) &&
                 !doc.hasDraftHistory("undo") &&
                 !doc.artworkHistory("undo") &&
@@ -1247,6 +1276,7 @@ export function SceneDesk({
             onClick={() => history("redo")}
             disabled={
               saving ||
+              !!proposal ||
               (target === "sprites" && !!spritePreview) ||
               (!doc.hasDraftHistory("redo") &&
                 !doc.artworkHistory("redo") &&
@@ -1263,7 +1293,8 @@ export function SceneDesk({
             type="button"
             {...buttonAction(save)}
             disabled={
-              saving || (target === "sprites" ? !spritePreview : !doc.hasLayerChanges(target))
+              saving ||
+              (!proposal && (target === "sprites" ? !spritePreview : !doc.hasLayerChanges(target)))
             }
             title={`Save ${label} (Ctrl/⌘+S)`}
           >
