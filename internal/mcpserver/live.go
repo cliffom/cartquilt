@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"sync"
 	"time"
 
@@ -30,13 +31,14 @@ type liveProject struct {
 	Proposal *proposal `json:"proposal,omitempty"`
 }
 type proposal struct {
-	ID        string `json:"id"`
-	Kind      string `json:"kind"`
-	Revision  string `json:"revision"`
-	Candidate any    `json:"candidate"`
-	Stale     bool   `json:"stale,omitempty"`
-	seen      bool
-	apply     func() (string, error)
+	ID          string `json:"id"`
+	Kind        string `json:"kind"`
+	Revision    string `json:"revision"`
+	Candidate   any    `json:"candidate"`
+	Stale       bool   `json:"stale,omitempty"`
+	checkedFile os.FileInfo
+	seen        bool
+	apply       func() (string, error)
 }
 
 func NewLive(register func(project.Saved) string) *Live {
@@ -116,6 +118,42 @@ func (l *Live) preview(path, kind, revision string, candidate any, apply func() 
 	return p.Proposal.ID
 }
 
+// A headless save replaces the manifest without notifying this host. While a
+// preview is open, validate its revision on the first poll and on file changes.
+func (l *Live) checkPreview(path string) {
+	l.mu.Lock()
+	p := l.projects[path]
+	if p == nil || p.Proposal == nil || p.Proposal.Stale {
+		l.mu.Unlock()
+		return
+	}
+	candidate := p.Proposal
+	previous := candidate.checkedFile
+	l.mu.Unlock()
+
+	revision, info, err := project.ChangedManifestRevision(path, previous)
+	if err != nil || revision == "" {
+		return
+	}
+
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if p.Proposal != candidate {
+		return
+	}
+	candidate.checkedFile = info
+	if revision != candidate.Revision {
+		p.invalidatePreview()
+	}
+}
+
+func (p *liveProject) invalidatePreview() {
+	if !p.Proposal.Stale {
+		p.Proposal.Stale = true
+		p.Change = rand.Text()
+	}
+}
+
 var errDesktopReview = errors.New("use review_proposal in chat with the displayed proposalId")
 
 type decisionResult struct {
@@ -157,8 +195,7 @@ func (l *Live) decideLocked(path, id, action string, fromDesktop bool) (decision
 		revision, err = proposal.apply()
 		if err != nil {
 			if errors.Is(err, project.ErrStaleRevision) {
-				proposal.Stale = true
-				p.Change = rand.Text()
+				p.invalidatePreview()
 			}
 			return decisionResult{}, err
 		}
@@ -189,6 +226,7 @@ func (l *Live) addReviewTool(server *mcp.Server) {
 		p := l.projects[saved.Path]
 		current := p != nil && p.Proposal != nil && p.Proposal.ID == in.ProposalID
 		if current && in.Decision == "accept" && saved.Revision != p.Proposal.Revision {
+			p.invalidatePreview()
 			l.mu.Unlock()
 			return nil, decisionResult{}, project.ErrStaleRevision
 		}
@@ -208,9 +246,10 @@ func (l *Live) addReviewTool(server *mcp.Server) {
 func (l *Live) Handler(resolve func(string) (string, bool)) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /desktop/live", func(w http.ResponseWriter, r *http.Request) {
+		path, _ := resolve(r.URL.Query().Get("slug"))
+		l.checkPreview(path)
 		l.mu.Lock()
 		defer l.mu.Unlock()
-		path, _ := resolve(r.URL.Query().Get("slug"))
 		w.Header().Set("Cache-Control", "no-store")
 		p := l.projects[path]
 		version := l.openID + "/"

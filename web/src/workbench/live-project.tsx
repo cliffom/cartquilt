@@ -79,7 +79,10 @@ export function LiveProject({
           if (controller.signal.aborted) return;
           state = updated;
           setSession(updated);
-          if (presented && presented !== updated.project?.proposal?.id) {
+          if (
+            presented &&
+            (presented !== updated.project?.proposal?.id || updated.project?.proposal?.stale)
+          ) {
             current().showProposal();
             presented = undefined;
           }
@@ -104,6 +107,7 @@ export function LiveProject({
         if (writeId && view.workspace) {
           const clean = !view.loading && view.canSwitch() && view.canRefresh();
           const rootElement = document.documentElement;
+          const focused = document.activeElement;
           if (clean) rootElement.inert = true;
           try {
             const reply = await editorWrite(
@@ -126,7 +130,16 @@ export function LiveProject({
                 current().refresh(latest);
             }
           } finally {
-            if (clean) rootElement.inert = false;
+            if (clean) {
+              rootElement.inert = false;
+              if (
+                !controller.signal.aborted &&
+                focused instanceof HTMLElement &&
+                focused.isConnected &&
+                document.activeElement === document.body
+              )
+                focused.focus({ preventScroll: true });
+            }
           }
           // The write changed the session while the request was in flight.
           state = undefined;

@@ -72,6 +72,7 @@ async function observe(command) {
   }
   if (command === "resume-poll") window.resumeLivePoll = true;
   const canvas = document.querySelector(".blockout-plane > canvas");
+  if (command === "focus-canvas") canvas?.focus();
   let terrain;
   if (canvas && canvas.getClientRects().length) {
     const plane = canvas.parentElement.getBoundingClientRect();
@@ -84,6 +85,7 @@ async function observe(command) {
     terrain = [...pixel].slice(0,3);
   }
   const status = {
+    canvasFocused: !!canvas && document.activeElement === canvas,
     canvasTop: (canvas ?? document.querySelector(".real-world-map"))?.getBoundingClientRect().top,
     toastAlert: !!document.querySelector(".toast-region [role=alert]"),
     picking: !!document.querySelector(".marker-placement-grid"),

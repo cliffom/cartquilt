@@ -384,6 +384,8 @@ try {
     await until("asset counter", (s) => s.assetRequests === 0);
     gesture("artwork");
     await until("initial artwork catalog", (s) => s.assetRequests === 1);
+    gesture("focus-canvas");
+    await until("keyboard focus before live save", (s) => s.canvasFocused);
     const renamed = await call("edit_scene", {
       sceneId: west.sceneId,
       baseRevision: updated.revision,
@@ -392,6 +394,10 @@ try {
     });
     const source = new URL("./fixtures/atlas/", import.meta.url);
     await until("remote scene rename", (s) => s.title?.includes("West Market"));
+    await until(
+      "restored keyboard focus after live save",
+      (s) => s.canvasFocused && s.title === "West Market",
+    );
     assert.equal(last.assetRequests, 1);
     const imported = await call("import_artwork", {
       baseRevision: renamed.revision,
@@ -422,6 +428,31 @@ try {
     assert.deepEqual(
       (await call("inspect_scene", { sceneId: east.sceneId })).scene.entrances.at(-1),
       pair.entrance,
+    );
+    const externalPreview = await call("preview_blockout", {
+      sceneId: west.sceneId,
+      baseRevision: pair.revision,
+      edits: [{ op: "profile", profile: "logo" }],
+    });
+    await until(
+      "visible before external edit",
+      (s) => s.previewId === externalPreview.proposalId && s.profile === "Logo",
+    );
+    await withMCP(cli, folder, ["-mcp"], async (headless) => {
+      await headless("apply_blockout", {
+        path,
+        sceneId: west.sceneId,
+        baseRevision: pair.revision,
+        edits: [{ op: "profile", profile: "platformer" }],
+      });
+    });
+    await until(
+      "external save replaces preview without a chat decision",
+      (s) => !s.previewId && s.profile === "Platformer" && s.saveState === "Saved",
+    );
+    await assert.rejects(
+      call("review_proposal", { proposalId: externalPreview.proposalId, decision: "accept" }),
+      /project changed on disk/,
     );
   });
   console.log("Packaged live review passed", process.platform);
