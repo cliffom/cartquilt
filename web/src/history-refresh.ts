@@ -44,6 +44,37 @@ function regionPatch<T extends TileArea>(before: T[], after: T[], value: keyof T
   };
 }
 
+// Insert missing IDs next to their nearest surviving neighbor in the incoming order.
+function insertMissing(order: string[], incoming: string[]) {
+  const present = new Set(order);
+  const insertions = new Map<string, string[]>();
+  let pending: string[] = [];
+  for (const id of incoming) {
+    if (!present.has(id)) pending.push(id);
+    else if (pending.length) {
+      insertions.set(id, pending);
+      pending = [];
+    }
+  }
+  return order.flatMap((id) => [...(insertions.get(id) ?? []), id]).concat(pending);
+}
+
+function historyOrder(before: string[], after: string[], history: string[]) {
+  if (equal(before, after)) return history;
+  const original = new Set(before),
+    saved = new Set(after),
+    historical = new Set(history);
+  const local = history.filter((id) => !original.has(id) || saved.has(id));
+  const remote = after.filter((id) => !original.has(id) || historical.has(id));
+  const common = before.filter((id) => saved.has(id) && historical.has(id));
+  const shared = new Set(common);
+  const remoteOrder = remote.filter((id) => shared.has(id));
+  if (equal(common, remoteOrder)) return insertMissing(local, remote);
+  const localOrder = local.filter((id) => shared.has(id));
+  if (equal(localOrder, common) || equal(localOrder, remoteOrder))
+    return insertMissing(remote, local);
+}
+
 export function blockoutHistoryPatch(before: Blockout, after: Blockout) {
   const terrainPatch = regionPatch(before.terrain, after.terrain, "kind");
   const overridePatch = regionPatch(
@@ -51,13 +82,33 @@ export function blockoutHistoryPatch(before: Blockout, after: Blockout) {
     after.collisionOverrides ?? [],
     "kind",
   );
+  const oldElements = new Map(before.elements.map((e) => [e.id, e]));
+  const changedElements = after.elements.filter((e) => !equal(oldElements.get(e.id), e));
+  const beforeIDs = [...oldElements.keys()];
+  const afterIDs = after.elements.map((e) => e.id);
+  const savedIDs = new Set(afterIDs);
   return (history: Blockout): Blockout | undefined => {
     const terrain = terrainPatch(history.terrain);
     const overrides = overridePatch(history.collisionOverrides ?? []);
     if (Math.max(terrain.length, overrides.length) > maxBlockoutEntries) return;
+    const local = new Map(history.elements.map((e) => [e.id, e]));
+    // A remote edit to a marker takes precedence over historical deletion.
+    for (const element of changedElements) local.set(element.id, element);
+    const order = historyOrder(
+      beforeIDs,
+      afterIDs,
+      [...local.keys()].filter((id) => oldElements.has(id) || !savedIDs.has(id)),
+    );
+    if (!order) return;
+    const elements = order.flatMap((id) => local.get(id) ?? []);
+    if (
+      elements.length > maxBlockoutEntries ||
+      elements.filter((e) => e.kind === "player-spawn").length > 1
+    )
+      return;
     return {
       profile: before.profile === after.profile ? history.profile : after.profile,
-      elements: equal(before.elements, after.elements) ? history.elements : after.elements,
+      elements,
       terrain,
       ...(overrides.length && { collisionOverrides: overrides }),
     };
@@ -73,9 +124,8 @@ export function tileHistoryPatch(before: TileLayer[], after: TileLayer[]) {
   );
   const ids = (layers: TileLayer[]) => layers.map((layer) => layer.id);
   return (history: TileLayer[]): TileLayer[] | undefined => {
-    // A concurrent stack edit can invalidate a historical reorder or removal.
-    if (!equal(ids(before), ids(after)) && !equal(ids(history), ids(before))) return;
-    const order = equal(ids(before), ids(after)) ? ids(history) : ids(after);
+    const order = historyOrder(ids(before), ids(after), ids(history));
+    if (!order) return;
     const result: TileLayer[] = [];
     for (const id of order) {
       const local = history.find((item) => item.id === id);

@@ -203,13 +203,43 @@ try {
     const confirmed = await call("inspect_scene", { sceneId: west.sceneId });
     assert.equal(confirmed.revision, accepted.revision);
     assert.deepEqual(confirmed.scene.blockout, paint.blockout);
+    const exitArgs = {
+      sceneId: west.sceneId,
+      baseRevision: confirmed.revision,
+      exit: { ...reviewed.exit, id: "", name: "Market stairs", x: 8, y: 7 },
+      returnRoute: { trigger: { x: 10, y: 3 }, arrival: { x: 8, y: 8 } },
+    };
+    for (const returnRoute of [undefined, exitArgs.returnRoute]) {
+      await assert.rejects(
+        call("edit_scene", { ...exitArgs, returnRoute, action: "exit" }),
+        /preview_exit/,
+      );
+    }
+    const discarded = await call("preview_exit", exitArgs);
+    await until(
+      "forward and return routes",
+      (s) => s.maps === 4 && s.proposal.includes("Return arrival"),
+    );
+    await call("review_proposal", { proposalId: discarded.proposalId, decision: "dismiss" });
+    assert.equal(
+      (await call("inspect_scene", { sceneId: east.sceneId })).revision,
+      confirmed.revision,
+    );
+    const route = await call("preview_exit", exitArgs);
+    const linked = await acceptVisible(route.proposalId);
+    const sourceRoom = (await call("inspect_scene", { sceneId: west.sceneId })).scene;
+    const destinationRoom = (await call("inspect_scene", { sceneId: east.sceneId })).scene;
+    assert.deepEqual(sourceRoom.exits.at(-1), route.exit);
+    assert.deepEqual(destinationRoom.entrances.at(-1), route.entrance);
+    assert.deepEqual(destinationRoom.exits.at(-1), route.returnRoute.exit);
+    assert.deepEqual(sourceRoom.entrances.at(-1), route.returnRoute.entrance);
     gesture("count-assets");
     await until("asset counter", (s) => s.assetRequests === 0);
     gesture("artwork");
     await until("initial artwork catalog", (s) => s.assetRequests === 1);
     const renamed = await call("edit_scene", {
       sceneId: west.sceneId,
-      baseRevision: confirmed.revision,
+      baseRevision: linked.revision,
       action: "rename",
       name: "West Market",
     });

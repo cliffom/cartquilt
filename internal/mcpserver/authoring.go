@@ -47,10 +47,36 @@ func addAuthoringTools(server *mcp.Server, live *Live) {
 		if in.Action == "blockout" {
 			return nil, project.SceneResult{}, fmt.Errorf("use preview_blockout to review blockout edits")
 		}
+		if live != nil && in.Action == "exit" {
+			return nil, project.SceneResult{}, fmt.Errorf("use preview_exit and review_proposal to save a live exit")
+		}
 		result, err := project.ApplySceneAction(saved.Path, in.SceneID, in.SceneActionInput)
 		live.changed(saved.Path, err)
 		return nil, result, err
 	})
+	if live != nil {
+		type exitInput struct {
+			inspectSceneInput
+			BaseRevision string                    `json:"baseRevision"`
+			Exit         project.Exit              `json:"exit"`
+			ReturnRoute  *project.ReturnRouteInput `json:"returnRoute,omitempty"`
+		}
+		type exitReview struct {
+			project.ExitPreview
+			ProposalID string `json:"proposalId"`
+		}
+		addTool(server, &mcp.Tool{Name: "preview_exit", Description: "Review a new or edited exit to an existing entrance, including an optional return route. Accept the displayed proposal with review_proposal."}, func(_ context.Context, _ *mcp.CallToolRequest, in exitInput) (*mcp.CallToolResult, exitReview, error) {
+			saved, err := project.Open(in.OpenInput)
+			if err != nil {
+				return nil, exitReview{}, err
+			}
+			preview, apply, err := project.PrepareExit(saved.Path, in.SceneID, project.SceneActionInput{Action: "exit", BaseRevision: in.BaseRevision, Exit: &in.Exit, ReturnRoute: in.ReturnRoute})
+			if err != nil {
+				return nil, exitReview{}, err
+			}
+			return nil, exitReview{preview, live.preview(saved.Path, "Connection", preview.Revision, preview, apply)}, nil
+		})
+	}
 	addTool(server, &mcp.Tool{Name: "import_artwork", Description: "Import a tile sheet, sprite, or GBC atlas using the editor's PNG importer and stable import ID."}, func(_ context.Context, _ *mcp.CallToolRequest, in importInput) (*mcp.CallToolResult, project.Snapshot, error) {
 		saved, err := project.Open(in.OpenInput)
 		if err != nil {

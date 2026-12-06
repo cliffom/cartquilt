@@ -99,7 +99,11 @@ func validateConnections(p Project) error {
 }
 
 func applyConnectionAction(path, sceneID string, input SceneActionInput) (SceneResult, error) {
-	return writeScenes(path, input.BaseRevision, func(current Project, entries []json.RawMessage) ([]json.RawMessage, string, error) {
+	return writeScenes(path, input.BaseRevision, connectionEdit(sceneID, input))
+}
+
+func connectionEdit(sceneID string, input SceneActionInput) func(Project, []json.RawMessage) ([]json.RawMessage, string, error) {
+	return func(current Project, entries []json.RawMessage) ([]json.RawMessage, string, error) {
 		index := slices.IndexFunc(current.Scenes, func(s Scene) bool { return s.ID == sceneID })
 		if index < 0 {
 			return nil, "", ErrSceneNotFound
@@ -151,7 +155,7 @@ func applyConnectionAction(path, sceneID string, input SceneActionInput) (SceneR
 			}
 		}
 		return entries, sceneID, err
-	})
+	}
 }
 
 // When decoding repeated scenes arrays, encoding/json reuses scene structs by

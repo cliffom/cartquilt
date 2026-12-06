@@ -8,16 +8,17 @@ import { terrainColors } from "./blockout-renderer.js";
 import { ActionButton } from "./ui/controls.js";
 import { readProjectSnapshot } from "./world-service.js";
 
+type Route = {
+  sourceSceneId: string;
+  destinationSceneId: string;
+  exit: Scene["exits"][number];
+  entrance: Scene["entrances"][number];
+};
 type Proposal = { id: string; revision: string; stale?: boolean } & (
   | { kind: "Blockout"; candidate: { sceneId: string; blockout: Blockout } }
   | {
       kind: "Connection";
-      candidate: {
-        sourceSceneId: string;
-        destinationSceneId: string;
-        exit: Scene["exits"][number];
-        entrance: Scene["entrances"][number];
-      };
+      candidate: Route & { returnRoute?: Route };
     }
 );
 type Session = {
@@ -125,7 +126,7 @@ export function LiveProject({
       canRefresh() &&
       pane.current?.getClientRects().length &&
       pane.current.querySelectorAll("figure svg").length ===
-        (proposal.kind === "Connection" ? 2 : 1),
+        (proposal.kind === "Connection" ? (proposal.candidate.returnRoute ? 4 : 2) : 1),
   );
   useEffect(() => {
     if (!proposalId) return;
@@ -190,16 +191,10 @@ export function LiveProject({
       <h2>{proposal.kind} proposal</h2>
       {proposal.kind === "Connection" ? (
         <div className="live-endpoints">
-          <BlockoutMap
-            scene={scene(proposal.candidate.sourceSceneId)}
-            endpoint={proposal.candidate.exit}
-            label="Exit"
-          />
-          <BlockoutMap
-            scene={scene(proposal.candidate.destinationSceneId)}
-            endpoint={proposal.candidate.entrance}
-            label="Arrival"
-          />
+          <RouteMaps route={proposal.candidate} scene={scene} />
+          {proposal.candidate.returnRoute && (
+            <RouteMaps route={proposal.candidate.returnRoute} scene={scene} returning />
+          )}
         </div>
       ) : (
         <BlockoutMap
@@ -227,6 +222,30 @@ export function LiveProject({
         </ActionButton>
       </div>
     </section>
+  );
+}
+function RouteMaps({
+  route,
+  scene,
+  returning = false,
+}: {
+  route: Route;
+  scene: (id: string) => Scene | undefined;
+  returning?: boolean;
+}) {
+  return (
+    <>
+      <BlockoutMap
+        scene={scene(route.sourceSceneId)}
+        endpoint={route.exit}
+        label={returning ? "Return exit" : "Exit"}
+      />
+      <BlockoutMap
+        scene={scene(route.destinationSceneId)}
+        endpoint={route.entrance}
+        label={returning ? "Return arrival" : "Arrival"}
+      />
+    </>
   );
 }
 function BlockoutMap({
