@@ -41,12 +41,12 @@ import type { Point, Scene, SceneCamera } from "../model.js";
 import { isLandingOnly } from "../terrain-collision.js";
 import { resolvePlatformerCollision } from "../platformer-collision.js";
 import { pixelsPerTile } from "../project-constants.js";
+import { terrainColors } from "../terrain-rendering.js";
 import { resolveTopDownCollision } from "../top-down-collision.js";
 import {
   drawCollisionOverlay,
   drawSceneViewport,
   isEraser,
-  terrainColors,
   type SceneBrush,
   type Stroke,
 } from "./blockout-renderer.js";

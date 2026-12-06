@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, openWorld, test } from "./fixtures.mjs";
-import { blockoutPixel, stroke, tilePoint } from "./helpers/canvas.mjs";
+import { blockoutPixel, stroke, terrainPreviewAlpha, tilePoint } from "./helpers/canvas.mjs";
 import { confirmAction, save } from "./helpers/dialogs.mjs";
 import { projectURL, reopenWorld, snapshot } from "./helpers/project.mjs";
 import { sceneCommands, switchScene } from "./helpers/scene-controls.mjs";
@@ -144,10 +144,14 @@ test("keeps a blockout draft when another writer saves a different stroke", asyn
   ).toBeVisible();
   await expect.poll(() => blockoutPixel(other, 2, 4)).toBeGreaterThan(0);
   await other.getByText("Review latest blockout", { exact: true }).click();
-  const latest = other.locator("figure").filter({ hasText: "Latest saved blockout" });
-  await expect(latest.locator("[data-terrain=blocked]")).toHaveAttribute("style", /top: 14\.2857%/);
-  const draft = other.locator("figure").filter({ hasText: "Your blockout draft" });
-  await expect(draft.locator("[data-terrain=blocked]")).toHaveAttribute("style", /top: 28\.5714%/);
+  const comparison = (caption) =>
+    other.locator("figure").filter({ hasText: caption }).locator(".blockout-terrain");
+  const latest = comparison("Latest saved blockout");
+  const draft = comparison("Your blockout draft");
+  expect(await terrainPreviewAlpha(latest, 2.5, 2.5)).toBeGreaterThan(0);
+  expect(await terrainPreviewAlpha(latest, 2.5, 4.5)).toBe(0);
+  expect(await terrainPreviewAlpha(draft, 2.5, 4.5)).toBeGreaterThan(0);
+  expect(await terrainPreviewAlpha(draft, 2.5, 2.5)).toBe(0);
   expect((await snapshot(page)).project.scenes[0].blockout.terrain).toEqual([
     { kind: "blocked", x: 1, y: 2, width: 3, height: 1 },
   ]);

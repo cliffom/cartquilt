@@ -20,6 +20,16 @@ export async function blockoutPixel(page, x, y) {
   );
 }
 
+export async function terrainPreviewAlpha(canvas, x, y, columns = 20, rows = 14) {
+  await expect(canvas).toBeVisible();
+  return canvas.evaluate(
+    (node, { x, y, columns, rows }) =>
+      node.getContext("2d").getImageData((x * node.width) / columns, (y * node.height) / rows, 1, 1)
+        .data[3],
+    { x, y, columns, rows },
+  );
+}
+
 export async function tilePoint(page, x, y, width = 20) {
   const plane = await page.locator(".blockout-plane").boundingBox();
   const tile = plane.width / width;
@@ -40,7 +50,7 @@ export async function tileEdgePixel(page, x, y) {
   });
 }
 
-async function scenePixel(page, point) {
+export async function scenePixel(page, point) {
   const image = await page.screenshot({
     clip: { x: Math.floor(point.x), y: Math.floor(point.y), width: 1, height: 1 },
   });

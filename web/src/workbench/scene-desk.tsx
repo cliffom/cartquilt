@@ -54,6 +54,7 @@ import {
   type TerrainKind,
 } from "../blockout-model.js";
 import { sceneConnections } from "../connections.js";
+import { terrainColors } from "../terrain-rendering.js";
 import type { SceneMode } from "../editor-route.js";
 import { estimateGbcSprites, gbcCameraBounds, gbcSpriteLimits } from "../gbc-diagnostics.js";
 import {
@@ -86,7 +87,7 @@ import {
   MarkerPlacementGrid,
   type MarkerDraft,
 } from "./blockout-elements.js";
-import { terrainColors, type Stroke } from "./blockout-renderer.js";
+import type { Stroke } from "./blockout-renderer.js";
 import { GbcViewportControl } from "./gbc-viewport-control.js";
 import { SceneHeaderNavigation } from "./scene-header-navigation.js";
 import { ScenePlaytest } from "./scene-playtest.js";

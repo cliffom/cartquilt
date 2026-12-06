@@ -1,20 +1,10 @@
-import type { TerrainKind } from "../blockout-model.js";
 import type { TerrainBrush, CollisionOverrideBrush } from "../blockout-paint.js";
 import { selectionParts, type TileSelection } from "../grid-geometry.js";
 import type { SceneMode } from "../editor-route.js";
 import type { Point, Scene } from "../model.js";
 import { pixelsPerTile } from "../project-constants.js";
 import { isLandingOnly, type SceneCollision } from "../terrain-collision.js";
-
-export const terrainColors: Record<TerrainKind, string> = {
-  walkable: "#8cbf82",
-  blocked: "#df8077",
-  "one-way": "#d3bf75",
-  water: "#6da9c7",
-  pit: "#8b76ad",
-  hazard: "#e0915c",
-  climb: "#c68cc6",
-};
+import { drawTerrain, terrainColors, terrainForRendering } from "../terrain-rendering.js";
 
 export type SceneBrush =
   | { target: "blockout"; terrain: TerrainBrush; override?: never }
@@ -48,8 +38,8 @@ export function drawSceneViewport(
   const xAt = (index: number) => (index % scene.width) * tile - offset.x;
   const yAt = (index: number) => Math.floor(index / scene.width) * tile - offset.y;
 
-  const blockoutStroke =
-    stroke?.brush.target === "blockout" && stroke.brush.terrain !== undefined ? stroke : undefined;
+  const paint = stroke?.brush.target === "blockout" ? stroke.brush.terrain : undefined;
+  const blockoutStroke = paint ? stroke : undefined;
   const artworkBrush = stroke?.brush.target === "tileLayers" ? stroke.brush : undefined;
   const erasedPreviewCells =
     previewLine && stroke && isEraser(stroke.brush) ? new Set<number>() : undefined;
@@ -123,43 +113,30 @@ export function drawSceneViewport(
       ctx.globalCompositeOperation = "source-over";
     }
   }
-  const terrainAlpha = target === "blockout" ? "a6" : "59";
-  for (const region of visibility.blockout ? scene.blockout.terrain : []) {
-    const x = region.x * tile - offset.x;
-    const y = region.y * tile - offset.y;
-    const w = region.width * tile;
-    const h = region.height * tile;
-    if (x >= width || y >= height || x + w <= 0 || y + h <= 0) continue;
-    ctx.fillStyle = `${terrainColors[region.kind]}${terrainAlpha}`;
-    if (!blockoutStroke || (previewLine && !erasedPreviewCells)) ctx.fillRect(x, y, w, h);
-    else {
-      // Keep the underlying tile artwork visible where the blockout stroke erases terrain.
-      const firstX = Math.max(region.x, Math.floor(offset.x / tile));
-      const firstY = Math.max(region.y, Math.floor(offset.y / tile));
-      const endX = Math.min(region.x + region.width, Math.ceil((offset.x + width) / tile));
-      const endY = Math.min(region.y + region.height, Math.ceil((offset.y + height) / tile));
-      for (let row = firstY; row < endY; row++) {
-        for (let column = firstX; column < endX; column++) {
-          const opacity = existingCellOpacity(row * scene.width + column, blockoutStroke.cells);
-          if (!opacity) continue;
-          ctx.globalAlpha = opacity;
-          ctx.fillRect(column * tile - offset.x, row * tile - offset.y, tile, tile);
-        }
-      }
-      ctx.globalAlpha = 1;
-    }
+  if (paint || (visibility.blockout && scene.blockout.terrain.length)) {
+    const underlying = terrainForRendering(scene);
+    const at = (column: number, row: number) => {
+      if (column < 0 || column >= scene.width || row < 0 || row >= scene.height) return;
+      if (!previewLine && blockoutStroke?.cells.has(row * scene.width + column))
+        return paint === "erase" ? undefined : paint;
+      return visibility.blockout ? underlying(column, row) : undefined;
+    };
+    drawTerrain(
+      ctx,
+      scene,
+      at,
+      { x: tile, y: tile },
+      offset,
+      target === "blockout" ? "a6" : "59",
+      erasedPreviewCells && blockoutStroke
+        ? (column, row) => existingCellOpacity(row * scene.width + column, blockoutStroke.cells)
+        : undefined,
+    );
   }
-  if (blockoutStroke?.brush.target === "blockout") {
-    ctx.globalAlpha = previewLine ? linePreviewOpacity : 1;
-    for (const index of blockoutStroke.cells) {
-      const x = xAt(index),
-        y = yAt(index);
-      if (x >= width || y >= height || x + tile <= 0 || y + tile <= 0) continue;
-      if (blockoutStroke.brush.terrain && blockoutStroke.brush.terrain !== "erase") {
-        ctx.fillStyle = `${terrainColors[blockoutStroke.brush.terrain]}a6`;
-        ctx.fillRect(x, y, tile, tile);
-      }
-    }
+  if (previewLine && blockoutStroke && paint && paint !== "erase") {
+    ctx.globalAlpha = linePreviewOpacity;
+    ctx.fillStyle = `${terrainColors[paint]}a6`;
+    for (const index of blockoutStroke.cells) ctx.fillRect(xAt(index), yAt(index), tile, tile);
     ctx.globalAlpha = 1;
   }
   if (visibility.grid !== false) {
