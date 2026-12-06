@@ -340,6 +340,21 @@ type RestoreBlockoutInput struct {
 	AdvanceRevision bool      `json:"advanceRevision,omitempty"`
 }
 
+func PreviewBlockoutRestore(saved Saved, sceneID string, input RestoreBlockoutInput) (BlockoutPreview, error) {
+	if saved.Revision != input.BaseRevision {
+		return BlockoutPreview{}, ErrStaleRevision
+	}
+	if input.Blockout == nil {
+		return BlockoutPreview{}, blockoutError("a blockout is required")
+	}
+	for _, scene := range saved.Project.Scenes {
+		if scene.ID == sceneID {
+			return BlockoutPreview{saved.Revision, sceneID, *input.Blockout}, validateBlockout(scene, *input.Blockout)
+		}
+	}
+	return BlockoutPreview{}, ErrSceneNotFound
+}
+
 func RestoreBlockout(path, sceneID string, input RestoreBlockoutInput) (SceneResult, error) {
 	if !idPattern.MatchString(sceneID) || input.BaseRevision == "" || input.Blockout == nil {
 		return SceneResult{}, blockoutError("a scene ID, current revision, and blockout are required")

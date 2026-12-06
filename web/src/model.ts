@@ -15,6 +15,7 @@ import {
   terrainTarget,
   type ScenePattern,
 } from "./scene-area.js";
+import { blockoutHistoryPatch, tileHistoryPatch } from "./history-refresh.js";
 import { paintRegions } from "./tile-paint.js";
 import {
   paintBlockout,
@@ -109,7 +110,7 @@ export type Project = {
   name: string;
   scenes: Scene[];
 };
-export type Snapshot = { project: Project; revision: string };
+export type Snapshot = { project: Project; revision: string; artworkCatalogKey?: string };
 
 function record(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value))
@@ -185,7 +186,7 @@ function decodeTileLayers(value: unknown, width: number, height: number): TileLa
     };
   });
 }
-function decodeBlockout(value: unknown, width: number, height: number): Blockout {
+export function decodeBlockout(value: unknown, width: number, height: number): Blockout {
   if (value === undefined) return { profile: defaultMovementProfile, terrain: [], elements: [] };
   const layer = record(value);
   const profile = layer.profile;
@@ -336,6 +337,7 @@ export function decode(value: unknown): Snapshot {
     }
   }
   return {
+    ...(p.artworkImports !== undefined && { artworkCatalogKey: JSON.stringify(p.artworkImports) }),
     revision: str(snapshot.revision, /^[0-9a-f]{64}$/),
     project: {
       ...(settings && { settings }),
@@ -724,16 +726,34 @@ export class SceneDocument {
       accepted !== "blockout" &&
       !sameSceneLayer(this.saved.blockout, saved.blockout)
     ) {
-      this.past = this.past.filter((entry) => !("blockoutDraft" in entry));
-      this.future = this.future.filter((entry) => !("blockoutDraft" in entry));
+      let patch: ReturnType<typeof blockoutHistoryPatch> | undefined;
+      const update = (entry: SceneHistory) => {
+        if (!("blockoutDraft" in entry)) return true;
+        patch ??= blockoutHistoryPatch(this.saved.blockout, saved.blockout);
+        const value = patch(entry.blockoutDraft);
+        if (!value) return false;
+        entry.blockoutDraft = value;
+        return true;
+      };
+      this.past = this.past.filter(update);
+      this.future = this.future.filter(update);
     }
     if (
       !keepTiles &&
       accepted !== "tileLayers" &&
       !sameSceneLayer(this.saved.tileLayers, saved.tileLayers)
     ) {
-      this.past = this.past.filter((entry) => !("tileLayerDraft" in entry));
-      this.future = this.future.filter((entry) => !("tileLayerDraft" in entry));
+      let patch: ReturnType<typeof tileHistoryPatch> | undefined;
+      const update = (entry: SceneHistory) => {
+        if (!("tileLayerDraft" in entry)) return true;
+        patch ??= tileHistoryPatch(this.saved.tileLayers, saved.tileLayers);
+        const value = patch(entry.tileLayerDraft);
+        if (!value) return false;
+        entry.tileLayerDraft = value;
+        return true;
+      };
+      this.past = this.past.filter(update);
+      this.future = this.future.filter(update);
     }
     const previous = this.scene;
     this.saved = {

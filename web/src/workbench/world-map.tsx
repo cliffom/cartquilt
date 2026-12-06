@@ -1,3 +1,4 @@
+import type { Proposal } from "./live-project.js";
 import { Fieldset } from "./ui/fields.js";
 import { AddActionButton, Button } from "./ui/controls.js";
 import { matchesView, type WorldView } from "../world-settings.js";
@@ -5,6 +6,7 @@ import { projectPath } from "../editor-route.js";
 import {
   Fragment,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -133,6 +135,7 @@ type Drag = { pointer: number; start: Point } & (
   | { kind: "card"; origin: Point; scene: string }
 );
 export function WorldMap({
+  proposal,
   w,
   changed,
   busy,
@@ -151,6 +154,7 @@ export function WorldMap({
   finishKeyboardMove,
   createScene,
 }: {
+  proposal?: Extract<Proposal, { kind: "Connection" }>;
   w: Workspace;
   changed: () => void;
   busy: boolean;
@@ -187,16 +191,48 @@ export function WorldMap({
   const drag = useRef<Drag | undefined>(undefined);
   const [panning, setPanning] = useState(false);
   const [, redraw] = useState(0);
-  const scenes = w.snapshot.project.scenes.filter((s) => matchesView(s, view));
+  const routes = useMemo(
+    () =>
+      proposal
+        ? [
+            proposal.candidate,
+            ...(proposal.candidate.returnRoute ? [proposal.candidate.returnRoute] : []),
+          ]
+        : [],
+    [proposal],
+  );
+  const scenes = useMemo(
+    () =>
+      w.snapshot.project.scenes.flatMap((scene) => {
+        let displayed = scene;
+        for (const route of routes) {
+          if (scene.id === route.sourceSceneId)
+            displayed = {
+              ...displayed,
+              exits: [...displayed.exits.filter((e) => e.id !== route.exit.id), route.exit],
+            };
+          if (scene.id === route.destinationSceneId)
+            displayed = {
+              ...displayed,
+              entrances: [
+                ...displayed.entrances.filter((e) => e.id !== route.entrance.id),
+                route.entrance,
+              ],
+            };
+        }
+        return displayed !== scene || matchesView(scene, view) ? [displayed] : [];
+      }),
+    [w.snapshot.project.scenes, routes, view],
+  );
   const scale = view.compact ? 0.7 : 1;
   const labelRows = new Map<string, number>();
   const camera = w.camera;
-  function fit() {
-    if (!map.current || !scenes.length) return;
-    const left = Math.min(...scenes.map((s) => s.world.x)),
-      top = Math.min(...scenes.map((s) => s.world.y));
-    const width = Math.max(...scenes.map((s) => s.world.x)) - left + cardWidth * scale;
-    const height = Math.max(...scenes.map((s) => s.world.y + cardHeight(s) * scale)) - top;
+  function fit(rooms = scenes) {
+    if (!map.current || !rooms.length) return;
+    const left = Math.min(...rooms.map((s) => s.world.x)),
+      top = Math.min(...rooms.map((s) => s.world.y));
+    const width = Math.max(...rooms.map((s) => s.world.x)) - left + cardWidth * scale;
+    const height = Math.max(...rooms.map((s) => s.world.y + cardHeight(s) * scale)) - top;
     const { clientWidth, clientHeight } = map.current;
     camera.zoom = Math.max(
       0.000001,
@@ -218,6 +254,17 @@ export function WorldMap({
       return;
     initialFitDone.current = true;
     fit();
+  });
+  const fittedProposal = useRef<string | undefined>(undefined);
+  useLayoutEffect(() => {
+    if (proposal && proposal.id !== fittedProposal.current && map.current?.clientWidth) {
+      fit(
+        scenes.filter((s) =>
+          routes.some((r) => r.sourceSceneId === s.id || r.destinationSceneId === s.id),
+        ),
+      );
+      fittedProposal.current = proposal.id;
+    }
   });
   useLayoutEffect(() => {
     if (!revealScene || !map.current) return;
@@ -269,7 +316,7 @@ export function WorldMap({
             percent={Math.round(camera.zoom * 100)}
             zoomOut={() => zoom(0.8)}
             zoomIn={() => zoom(1.25)}
-            fit={fit}
+            fit={() => fit()}
           />
         )}
       </WorldMapToolbar>
@@ -403,6 +450,23 @@ export function WorldMap({
           style={{ transform: `translate(${camera.x}px,${camera.y}px) scale(${camera.zoom})` }}
         >
           {sceneConnections({ scenes }).map((link) => {
+            const preview = routes.find(
+              (r) => r.sourceSceneId === link.source.id && r.exit.id === link.exit.id,
+            );
+            const saved =
+              preview &&
+              w.snapshot.project.scenes
+                .find((s) => s.id === link.source.id)
+                ?.exits.find((e) => e.id === link.exit.id);
+            const details =
+              preview &&
+              (["facing", "velocity"] as const).flatMap((setting) => {
+                return saved?.[setting] !== preview.exit[setting]
+                  ? [
+                      `Arrival ${setting} · ${saved?.[setting] || "World default"} → ${preview.exit[setting] || "World default"}`,
+                    ]
+                  : [];
+              });
             const from = positionFor(link.source.id),
               to = positionFor(link.target.id),
               dx = to.x - from.x,
@@ -429,10 +493,11 @@ export function WorldMap({
                     transform: `rotate(${Math.atan2(dy, dx)}rad)`,
                   }}
                 />
-                {view.labels && (
+                {(view.labels || preview) && (
                   <span
                     className="map-line-label"
-                    aria-hidden="true"
+                    data-live-route={preview ? proposal?.id : undefined}
+                    aria-hidden={preview ? undefined : true}
                     style={
                       {
                         left: x + dx / 2,
@@ -441,7 +506,16 @@ export function WorldMap({
                       } as CSSProperties
                     }
                   >
-                    {link.exit.name}
+                    {preview ? (
+                      <>
+                        {link.exit.name} → {link.entrance.name}
+                        {details?.map((detail) => (
+                          <small key={detail}>{detail}</small>
+                        ))}
+                      </>
+                    ) : (
+                      link.exit.name
+                    )}
                   </span>
                 )}
               </Fragment>

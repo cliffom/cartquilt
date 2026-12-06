@@ -1,4 +1,4 @@
-//go:build (darwin || windows) && !webviewtest
+//go:build (darwin || windows) && !webviewtest && !livereviewtest
 
 package main
 

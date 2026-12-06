@@ -71,6 +71,7 @@ type Gesture =
 export type StrokeState = "active" | "committed" | "canceled";
 
 export function SceneViewport({
+  proposalId,
   scene,
   artwork,
   exits,
@@ -107,6 +108,7 @@ export function SceneViewport({
   viewMenu,
   cellInfoHost,
 }: {
+  proposalId?: string;
   scene: Scene;
   artwork: Scene;
   exits: ReturnType<typeof sceneConnections>;
@@ -807,6 +809,7 @@ export function SceneViewport({
         >
           {showArtwork && <SceneImage scene={artwork} content="backdrop" />}
           <canvas
+            data-live-proposal={proposalId}
             ref={canvas}
             style={{
               cursor:

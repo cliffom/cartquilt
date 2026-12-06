@@ -54,8 +54,18 @@ func ExportTiledScene(path, id string, web fs.FS) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	return ExportSavedScene(saved, id, "tiled", web)
+}
+
+func ExportSavedScene(saved Saved, id, format string, web fs.FS) ([]byte, error) {
 	for _, scene := range saved.Project.Scenes {
 		if scene.ID == id {
+			if format == "gbdk" {
+				return exportGBDKScene(saved.Revision, scene)
+			}
+			if format != "tiled" {
+				return nil, fmt.Errorf("%w: choose tiled or gbdk", ErrInvalidInput)
+			}
 			return exportTiledScene(saved.Path, saved.Snapshot, scene, web)
 		}
 	}

@@ -3,7 +3,7 @@ import { ActionButton, Button } from "./ui/controls.js";
 import { sceneExportFormats, type SceneExportFormat } from "../scene-export.js";
 import { Check, ChevronDown, Download, Ellipsis, Pencil } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type Ref } from "react";
-import type { SceneType } from "../blockout-model.js";
+import { sceneTypes, type SceneType } from "../blockout-model.js";
 import type { Scene } from "../model.js";
 
 import { SceneTypeField } from "./scene-type-field.js";
@@ -118,7 +118,8 @@ export function SceneHeaderNavigation({
         </Fieldset>
       )}
       <span className="scene-dimensions">
-        {scene.width} × {scene.height} tiles
+        <span className="scene-profile">{sceneTypes[scene.blockout.profile]}</span> · {scene.width}{" "}
+        × {scene.height} tiles
       </span>
       <Button
         type="button"

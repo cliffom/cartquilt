@@ -1,7 +1,7 @@
-import { spawn } from "node:child_process";
-import { readFile } from "node:fs/promises";
+import { withMCP } from "./helpers/mcp.mjs";
+import { cp, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { createInterface } from "node:readline";
+
 import { fileURLToPath } from "node:url";
 import { expect, test } from "./fixtures.mjs";
 import { stroke } from "./helpers/canvas.mjs";
@@ -12,45 +12,7 @@ import { snapshot } from "./helpers/project.mjs";
 const mcpTest = test.extend({
   callTool: async ({ workspace }, use) => {
     const binary = fileURLToPath(new URL("../../.local/cartquilt-e2e.exe", import.meta.url));
-    const child = spawn(binary, ["-mcp"], {
-      cwd: workspace.folder,
-      stdio: ["pipe", "pipe", "inherit"],
-    });
-    const closed = new Promise((resolve, reject) => {
-      child.once("error", reject);
-      child.once("close", resolve);
-    });
-    const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
-    let id = 0;
-    const send = (message) =>
-      child.stdin.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + "\n");
-    const request = async (method, params) => {
-      send({ id: ++id, method, params });
-      for (;;) {
-        const line = await lines.next();
-        if (line.done) throw Error("MCP server closed before replying to " + method);
-        const reply = JSON.parse(line.value);
-        if (reply.id !== id) continue;
-        if (reply.error) throw Error(reply.error.message);
-        return reply.result;
-      }
-    };
-    try {
-      await request("initialize", {
-        protocolVersion: "2025-06-18",
-        capabilities: {},
-        clientInfo: { name: "browser-test", version: "1" },
-      });
-      send({ method: "notifications/initialized" });
-      await use(async (name, args) => {
-        const result = await request("tools/call", { name, arguments: args });
-        if (result.isError) throw Error(result.content[0].text);
-        return result.structuredContent;
-      });
-    } finally {
-      child.stdin.end();
-      await closed;
-    }
+    await withMCP(binary, workspace.folder, ["-mcp"], use);
   },
 });
 
@@ -156,5 +118,205 @@ mcpTest(
     const player = arrival.getByRole("img", { name: "Player" });
     await expect(player).toHaveCSS("--player-x", String(accepted.entrance.x * 8));
     await expect(player).toHaveCSS("--player-y", String(accepted.entrance.y * 8));
+  },
+);
+
+mcpTest(
+  "matches editor authoring, diagnostics, playtest and export on the same revision",
+  async ({ workspace, page, callTool }) => {
+    const path = join(workspace.folder, "Parity");
+    const call = (name, args) => callTool(name, { path, ...args });
+    const initial = await call("create_project", { name: "Parity" });
+    let saved = await call("create_scene", {
+      baseRevision: initial.revision,
+      name: "Courtyard",
+      sceneId: "courtyard",
+      width: 20,
+      height: 18,
+    });
+    const opened = await page.request.post(workspace.origin + "/api/project-open", {
+      data: { path },
+    });
+    const root = new URL(opened.headers().location, workspace.origin);
+    const sceneId = saved.sceneId;
+    const compare = async (action) => {
+      const input = { ...action, baseRevision: saved.revision };
+      // Apply to byte-identical manifests through the two adapters.
+      const twin = join(workspace.folder, "Editor copy");
+      await cp(path, twin, { recursive: true });
+      const editor = await page.request.post(workspace.origin + "/api/project-open", {
+        data: { path: twin },
+      });
+      const url = new URL(
+        "api/project/scenes/" + sceneId + "/actions",
+        new URL(editor.headers().location, workspace.origin),
+      );
+      const response = await page.request.post(url.href, { data: input });
+      expect(response.ok(), await response.text()).toBe(true);
+      const expected = await response.json();
+      saved = await call("edit_scene", { sceneId, ...input });
+      expect(saved).toEqual(expected);
+    };
+    await compare({ action: "rename", name: "River Market" });
+    await compare({ action: "position", world: { x: 80, y: 56 } });
+    await compare({ action: "color", color: "#307060" });
+    await expect(
+      call("edit_scene", {
+        sceneId,
+        action: "rename",
+        name: "Old",
+        baseRevision: initial.revision,
+      }),
+    ).rejects.toThrow();
+    await compare({
+      action: "resize",
+      size: { width: 21, height: 19, anchor: "top-left" },
+      resizeWriteId: "resize-courtyard",
+    });
+    await compare({
+      action: "artwork",
+      artwork: {
+        op: "place-sprite",
+        sprite: "starter:courier",
+        actorId: "actor-courier",
+        area: { x: 4, y: 4, width: 1, height: 1 },
+      },
+    });
+    await compare({
+      action: "artwork",
+      artwork: {
+        op: "edit-actor",
+        actorId: "actor-courier",
+        position: { x: 32, y: 32 },
+        footprint: { x: 0, y: 4, width: 6, height: 4 },
+      },
+    });
+    await compare({ action: "artwork", artwork: { op: "remove-actor", actorId: "actor-courier" } });
+    const marker = { op: "place", kind: "player-spawn", area: { x: 1, y: 2, width: 1, height: 1 } };
+    saved = await call("apply_blockout", {
+      sceneId,
+      baseRevision: saved.revision,
+      edits: [marker],
+    });
+    const args = { sceneId, baseRevision: saved.revision };
+    const diag = await call("diagnostics", args);
+    expect(diag.findings).toEqual([]);
+    expect(diag.sprites.onscreen).toBe(0);
+    const movement = { ...args, inputs: [{ direction: "right", ticks: 8 }] };
+    const run = await call("playtest", movement);
+    expect(run.ticks).toBe(8);
+    expect(run.player.x).toBeGreaterThan(8);
+    expect(await call("playtest", { ...movement, replay: true })).toEqual(run);
+    for (const format of ["gbdk", "tiled"]) {
+      const archive = await call("export_scene", { ...args, format });
+      const download = await page.request.get(
+        new URL(`api/project/scenes/${sceneId}/${format}`, root).href,
+      );
+      expect(download.ok()).toBe(true);
+      expect(Buffer.from(archive.zip, "base64")).toEqual(await download.body());
+    }
+    await page.goto(root.href);
+    await expect(
+      page.getByRole("button", { name: "River Market", exact: true }).first(),
+    ).toBeVisible();
+  },
+);
+
+mcpTest(
+  "imports an atlas, restores tile layers and reopens its original metadata",
+  async ({ callTool, workspace, page }) => {
+    const path = join(workspace.folder, "Atlas");
+    const call = (name, args = {}) => callTool(name, { path, ...args });
+    const created = await call("create_project", { name: "Atlas" });
+    const scene = await call("create_scene", {
+      name: "Shop",
+      width: 20,
+      height: 18,
+      baseRevision: created.revision,
+    });
+    const opened = await page.request.post(workspace.origin + "/api/project-open", {
+      data: { path },
+    });
+    const root = new URL(opened.headers().location, workspace.origin);
+    const source = new URL("../fixtures/atlas/", import.meta.url);
+    const png = await readFile(new URL("room.png", source));
+    const manifest = await readFile(new URL("room.atlas.json", source));
+    const input = {
+      baseRevision: scene.revision,
+      kind: "gbc-atlas",
+      importId: "import-" + "1".repeat(32),
+      pngName: "room.png",
+      png: png.toString("base64"),
+      manifest: manifest.toString("base64"),
+    };
+    const imported = await call("import_artwork", input);
+    expect(imported.project.artworkImports[0].gbcAtlas).toEqual(JSON.parse(manifest));
+    expect((await call("open_project")).project.artworkImports).toEqual(
+      imported.project.artworkImports,
+    );
+    const library = await call("list_artwork");
+    expect(library.assets).toEqual(
+      await (await page.request.get(new URL("api/artwork-assets", root).href)).json(),
+    );
+    const layers = [
+      {
+        id: "floor",
+        name: "Mosaic",
+        tiles: [
+          {
+            tile: library.assets.find((a) => a.packId === input.importId && a.kind === "tile").id,
+            x: 2,
+            y: 1,
+            width: 1,
+            height: 1,
+          },
+        ],
+      },
+    ];
+    const args = { baseRevision: imported.revision, sceneId: scene.sceneId, layers };
+    const result = await call("restore_scene_layer", args);
+    expect(result.project.scenes[0].tileLayers).toEqual(layers);
+    await expect(call("restore_scene_layer", args)).rejects.toThrow();
+    expect(await (await page.request.get(new URL("api/project", root).href)).json()).toEqual({
+      revision: result.revision,
+      project: result.project,
+    });
+  },
+);
+
+mcpTest(
+  "replays the editor's Forest Path jump and reports Reedwater scanline locations",
+  async ({ workspace, callTool }) => {
+    const fixtures = new URL("../fixtures/", import.meta.url);
+    const path = join(workspace.folder, "Forest");
+    await cp(new URL("forest-path/", fixtures), path, { recursive: true });
+    const forest = await callTool("open_project", { path });
+    // Same recording and landing coordinates as playtest.test.mjs.
+    const result = await callTool("playtest", {
+      path,
+      baseRevision: forest.revision,
+      replay: true,
+      inputs: [
+        { ticks: 20 },
+        { ticks: 1, jump: true },
+        { ticks: 45 },
+        { ticks: 60, direction: "right" },
+      ],
+    });
+    expect(result.ticks).toBe(126);
+    expect(result.player).toMatchObject({ x: 88, y: 104 });
+    const quay = join(workspace.folder, "Quay");
+    await cp(new URL("reedwater-quay/", fixtures), quay, { recursive: true });
+    const saved = await callTool("open_project", { path: quay });
+    const room = saved.project.scenes[0];
+    const camera = { x: (room.width - 20) * 8, y: 0 };
+    const diagnostics = await callTool("diagnostics", {
+      path: quay,
+      baseRevision: saved.revision,
+      sceneId: room.id,
+      camera,
+    });
+    expect(diagnostics.sprites.onscreen).toBe(24);
+    expect(diagnostics.sprites.contributors.length).toBeGreaterThan(0);
   },
 );

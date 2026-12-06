@@ -1,0 +1,129 @@
+async function observe(command) {
+  const buttons = [...document.querySelectorAll("button")];
+  const named = name => buttons.find(b => b.textContent.trim() === name || b.getAttribute("aria-label") === name);
+  const links = [...document.querySelectorAll(".real-world-map [data-live-route]")].filter(el => el.getClientRects().length);
+  if (!window.trackingReview) {
+    window.trackingReview = true;
+    const fetch = window.fetch;
+    window.fetch = async function(url,...args) {
+      const response = await fetch.call(window,url,...args);
+      if (response.ok && String(url).endsWith("/seen")) window.lastSeen = String(url);
+      return response;
+    };
+  }
+  if(command==="select") document.querySelector(".world-list-item")?.click();
+  if (command === "open") named("Open scene")?.click();
+  if (command === "paint" || command === "paint-water") {
+    if (command === "paint-water") named("Water")?.click();
+    const grid = document.querySelector(".blockout-plane canvas");
+    grid?.focus();
+    grid?.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true}));
+    await new Promise(resolve=>setTimeout(resolve,50));
+    grid?.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}));
+  }
+  if (command === "edit-marker") document.querySelector(".scene-elements li button")?.click();
+  if (command === "move-marker") {
+    const input = document.querySelector('input[name="label"]');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(input,"Human label");
+    input.dispatchEvent(new Event("input",{bubbles:true}));
+    named("Move marker on grid")?.click();
+  }
+  if (command === "finish-marker-pick") document.querySelector(".marker-placement-grid")?.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}));
+  if (command === "save-shortcut") document.querySelector(".blockout-plane canvas")?.dispatchEvent(new KeyboardEvent("keydown",{key:"s",ctrlKey:true,bubbles:true}));
+  if (command === "save") named("Save blockout")?.click();
+  if (command === "undo") named("Undo")?.click();
+  if (command === "world") named("World map")?.click();
+
+  if (command === "reload") {location.reload();return;}
+  if(command==="settings") named("World settings")?.click();
+  if(command==="cancel") named("Cancel")?.click();
+  if(command==="artwork") named("Artwork")?.click();
+  if(command==="count-assets" && window.assetRequests === undefined) {
+    window.assetRequests = 0;
+    const fetch = window.fetch;
+    window.fetch = function(url,...args) {
+      if(String(url).endsWith("/api/artwork-assets")) window.assetRequests++;
+      return fetch.call(window,url,...args);
+    };
+  }
+  if (command === "interrupt-acknowledgement") {
+    window.resumeAcknowledgement = false;
+    const originalFetch = window.fetch;
+    window.fetch = async function(url, ...args) {
+      if (!String(url).endsWith("/seen")) return originalFetch.call(window, url, ...args);
+      if (!window.resumeAcknowledgement) throw new TypeError("Acknowledgement connection interrupted");
+      const response = await originalFetch.call(window, url, ...args);
+      window.acknowledgedURL = response.ok ? String(url) : undefined;
+      if (response.ok) window.fetch = originalFetch;
+      return response;
+    };
+  }
+  if (command === "resume-acknowledgement") window.resumeAcknowledgement = true;
+  if (command === "interrupt-poll") {
+    const originalFetch = window.fetch;
+    window.fetch = async function(url,...args) {
+      if (String(url).startsWith("/desktop/live?")) {
+        if (!window.resumeLivePoll) return new Response(null,{status:503});
+        const response = await originalFetch.call(window,url,...args);
+        window.recoveredPollStatus = response.status;
+        if (response.status === 204) window.fetch = originalFetch;
+        return response;
+      }
+      return originalFetch.call(window,url,...args);
+    };
+  }
+  if (command === "resume-poll") window.resumeLivePoll = true;
+  const canvas = document.querySelector(".blockout-plane > canvas");
+  if (command === "focus-canvas") canvas?.focus();
+  let terrain;
+  if (canvas && canvas.getClientRects().length) {
+    const plane = canvas.parentElement.getBoundingClientRect();
+    const bounds = canvas.getBoundingClientRect();
+    // Sample the center of tile (2,2) in the 20-column fixture, including viewport scrolling.
+    const tile = plane.width / 20;
+    const x = Math.floor(plane.left + 2.5 * tile - bounds.left);
+    const y = Math.floor(plane.top + 2.5 * tile - bounds.top);
+    const pixel = canvas.getContext("2d").getImageData(x,y,1,1).data;
+    terrain = [...pixel].slice(0,3);
+  }
+  const status = {
+    canvasFocused: !!canvas && document.activeElement === canvas,
+    canvasTop: (canvas ?? document.querySelector(".real-world-map"))?.getBoundingClientRect().top,
+    toastAlert: !!document.querySelector(".toast-region [role=alert]"),
+    picking: !!document.querySelector(".marker-placement-grid"),
+    marker: document.querySelector(".scene-elements li button")?.textContent,
+    markerLabel: document.querySelector('input[name="label"]')?.value,
+    profile: document.querySelector(".scene-profile")?.innerText,
+    visible: !document.hidden,
+    canvasSize: canvas && [canvas.width,canvas.height],
+    previewId: canvas?.dataset.liveProposal,
+    saveState: document.querySelector(".scene-save-state")?.textContent,
+    toolbarVisible: !!document.querySelector(".scene-target")?.getClientRects().length,
+    chatInstructions: document.body.innerText.includes("dismiss in chat"),
+    canSaveBlockout: !!named("Save blockout") && !named("Save blockout").disabled && !named("Save blockout").closest("[inert]"),
+    decisionButtons: !!named("Accept proposal") || !!named("Dismiss"),
+    lastSeen: window.lastSeen,
+    separatePane: !!document.querySelector(".live-proposal"),
+    proposalAlert: [...document.querySelectorAll('[role="alert"]')].find(el=>el.textContent.includes("acknowledge"))?.textContent,
+    acknowledgedURL: window.acknowledgedURL,
+    pollAlert: [...document.querySelectorAll('[role="alert"]')].some(el => el.textContent.includes("Could not read the live session.")),
+    recoveredPollStatus: window.recoveredPollStatus,
+    title: document.body.textContent.includes("West Market") ? "West Market" : "",
+    assetRequests: window.assetRequests,
+    modal: !!document.querySelector("dialog[open]"),
+    routeCount: links.length,
+    mapMarkers: document.querySelectorAll(".map-card .scene-marker-exit, .map-card .scene-marker-entrance").length,
+    recent: JSON.parse(localStorage.getItem("cartquilt.recentProjects") ?? "[]")[0],
+    selected: !!named("Open scene"),
+    canvas: !!document.querySelector(".blockout-plane canvas"),
+    project: document.querySelector(".project-name")?.textContent,
+    scenes: [...document.querySelectorAll(".world-list-item")].map(e=>e.textContent),
+    proposal: links.map(el=>el.innerText).join(" "),
+    terrain,
+    draft: document.querySelector(".scene-save-state")?.getAttribute("data-draft"),
+    undo: named("Undo")?.disabled === false,
+    stale: document.body.innerText.includes("Project changed."),
+    path: location.pathname, width:innerWidth, overflow: document.documentElement.scrollWidth>innerWidth,focused:document.activeElement?.className,loaded:performance.timeOrigin,
+  };
+  await fetch("/desktop/test-observation",{method:"POST",headers:{"X-Cartquilt-Desktop":"1"},body:JSON.stringify(status)});
+}

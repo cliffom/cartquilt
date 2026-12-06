@@ -1,0 +1,505 @@
+import assert from "node:assert/strict";
+import { spawn, execFileSync } from "node:child_process";
+import { cp, mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { createInterface } from "node:readline";
+import { setTimeout as delay } from "node:timers/promises";
+import { withMCP } from "./e2e/helpers/mcp.mjs";
+
+// Use the production frontend, Wails runtime and desktop handler. The test entry
+// supplies fixed keyboard/button gestures and reads their rendered outcomes.
+const mac = process.platform === "darwin";
+const folder = await mkdtemp(join(mac ? "/tmp" : tmpdir(), "cq-live-"));
+const cli = join(folder, "cartquilt-cli.exe");
+let app = join(folder, "desktop.exe");
+let child;
+try {
+  if (mac) {
+    process.env.MACOSX_DEPLOYMENT_TARGET = "13.0";
+    const bundle = join(folder, "Cartquilt.app");
+    await cp(".local/Cartquilt.app", bundle, { recursive: true });
+    app = join(bundle, "Contents/MacOS/Cartquilt");
+  }
+  execFileSync("go", ["build", "-tags", "release", "-o", cli, "./cmd/cartquilt"], {
+    stdio: "inherit",
+  });
+  execFileSync("go", ["build", "-tags", "production,release,livereviewtest", "-o", app, "."], {
+    cwd: resolve("cmd/cartquilt/desktop"),
+    stdio: "inherit",
+  });
+  if (mac) execFileSync("codesign", ["--force", "--sign", "-", join(folder, "Cartquilt.app")]);
+  process.env.CARTQUILT_LIVE_SOCKET = join(folder, "live.sock");
+  child = spawn(app, [], { cwd: folder, stdio: ["pipe", "pipe", "inherit"] });
+  let last;
+  createInterface({ input: child.stdout }).on("line", (line) => {
+    if (line.startsWith("CARTQUILT_TEST ")) last = JSON.parse(line.slice(15));
+  });
+  const gesture = (name) => child.stdin.write(name + "\n");
+  async function until(description, match) {
+    for (let i = 0; i < 100; i++) {
+      assert.equal(child.exitCode, null, "desktop exited");
+      gesture("status");
+      await delay(150);
+      if (last && match(last)) return;
+    }
+    throw Error(`Timed out waiting for ${description}: ${JSON.stringify(last)}`);
+  }
+  await until("launcher", (s) => s.path === "/");
+  gesture("foreground");
+  await until("visible desktop window", (s) => s.visible);
+  await withMCP(cli, folder, ["-mcp", "-live"], async (tool) => {
+    const path = join(folder, "River Market");
+    const call = (name, args = {}) => tool(name, { path, ...args });
+    const created = await call("create_project", { name: "River Market" });
+    await until("created project", (s) => s.project === "River Market");
+    assert.deepEqual(last.recent, { name: "River Market", path: created.path });
+    const room = { width: 20, height: 18 };
+    const west = await call("create_scene", {
+      ...room,
+      name: "West",
+      baseRevision: created.revision,
+    });
+    await until("first room", (s) => s.scenes.includes("West"));
+    gesture("settings");
+    await until("settings modal", (s) => s.modal);
+    const eastArgs = { ...room, name: "East", baseRevision: west.revision };
+    await assert.rejects(call("create_scene", eastArgs), /unsaved changes/);
+    gesture("cancel");
+    await until("closed world settings", (s) => !s.modal);
+    const east = await call("create_scene", eastArgs);
+    gesture("settings");
+    await until("settings modal before preview", (s) => s.modal);
+    const hiddenRoom = await call("preview_blockout", {
+      sceneId: east.sceneId,
+      baseRevision: east.revision,
+      edits: [{ op: "profile", profile: "platformer" }],
+    });
+    await until("deferred room refresh", (s) => s.modal && !s.previewId);
+    await delay(550);
+    await assert.rejects(
+      call("review_proposal", { proposalId: hiddenRoom.proposalId, decision: "accept" }),
+      /desktop preview/,
+    );
+    gesture("cancel");
+    await until(
+      "revealed room geometry",
+      (s) =>
+        !s.modal &&
+        s.previewId === hiddenRoom.proposalId &&
+        s.path.includes(east.sceneId) &&
+        s.saveState === "Draft" &&
+        s.draft === "true" &&
+        s.profile === "Platformer" &&
+        s.toolbarVisible &&
+        !s.chatInstructions,
+    );
+    async function acceptVisible(proposalId) {
+      for (let attempt = 0; ; attempt++) {
+        try {
+          return await call("review_proposal", { proposalId, decision: "accept" });
+        } catch (err) {
+          if (!/desktop preview/.test(err.message)) throw err;
+          if (attempt >= 60)
+            throw Error(`Preview acknowledgement timed out: ${JSON.stringify(last)}`, {
+              cause: err,
+            });
+          gesture("status");
+          await delay(150);
+        }
+      }
+    }
+    assert.equal(last.canSaveBlockout, true);
+    gesture("save");
+    await until(
+      "returned to scene editing",
+      (s) => s.canvas && !s.previewId && s.saveState === "Saved" && s.draft === "false",
+    );
+    const manuallySaved = await call("inspect_scene", { sceneId: east.sceneId });
+    assert.deepEqual(manuallySaved.scene.blockout, hiddenRoom.blockout);
+    assert.equal(
+      (await call("review_proposal", { proposalId: hiddenRoom.proposalId, decision: "accept" }))
+        .revision,
+      manuallySaved.revision,
+    );
+    const same = await call("preview_blockout_restore", {
+      sceneId: east.sceneId,
+      baseRevision: manuallySaved.revision,
+      blockout: manuallySaved.scene.blockout,
+    });
+    await until(
+      "already saved blockout stays clean",
+      (s) => s.previewId === same.proposalId && s.saveState === "Saved" && s.canSaveBlockout,
+    );
+    gesture("save-shortcut");
+    await until(
+      "shortcut finishes the displayed preview",
+      (s) => s.canvas && !s.previewId && s.saveState === "Saved",
+    );
+    gesture("world");
+    await until("live rooms", (s) => s.scenes.join(",") === "West,East");
+    gesture("select");
+    await until("selection", (s) => s.selected);
+    gesture("open");
+    await until("scene desk", (s) => s.canvas);
+    const inspected = await call("inspect_scene", { sceneId: west.sceneId });
+    const marker = await call("apply_blockout", {
+      sceneId: west.sceneId,
+      baseRevision: inspected.revision,
+      edits: [
+        {
+          op: "place",
+          kind: "checkpoint",
+          label: "Pier",
+          area: { x: 1, y: 1, width: 1, height: 1 },
+        },
+      ],
+    });
+    await until(
+      "direct save updates the clean canvas",
+      (s) => s.marker && !s.previewId && s.saveState === "Saved",
+    );
+    gesture("edit-marker");
+    await until("editing saved marker", (s) => s.markerLabel === "Pier");
+    gesture("move-marker");
+    await until("picking position with unsaved label", (s) => s.picking);
+    const deferred = await call("preview_blockout", {
+      sceneId: east.sceneId,
+      baseRevision: marker.revision,
+      edits: [{ op: "profile", profile: "top-down" }],
+    });
+    await delay(750);
+    await until(
+      "marker placement survives another room's preview",
+      (s) => s.picking && s.path.includes(west.sceneId) && !s.previewId,
+    );
+    gesture("finish-marker-pick");
+    await until("preserved label", (s) => s.markerLabel === "Human label");
+    await call("review_proposal", { proposalId: deferred.proposalId, decision: "dismiss" });
+    gesture("cancel");
+    await until("finished marker edit", (s) => !s.modal);
+    gesture("paint");
+    await until("local draft and undo", (s) => s.draft === "true" && s.undo);
+    const before = await readFile(created.path, "utf8");
+    const preview = (kind) =>
+      call("preview_blockout", {
+        sceneId: west.sceneId,
+        baseRevision: marker.revision,
+        edits: [{ op: "paint", kind, area: { x: 2, y: 2, width: 1, height: 1 } }],
+      });
+    // A separate copy intentionally has the same project and scene IDs.
+    const other = join(folder, "Other project");
+    await cp(path, other, { recursive: true });
+    const hidden = await tool("preview_blockout", {
+      path: other,
+      baseRevision: marker.revision,
+      sceneId: west.sceneId,
+      edits: [{ op: "profile", profile: "platformer" }],
+    });
+    await assert.rejects(
+      tool("review_proposal", { path: other, proposalId: hidden.proposalId, decision: "accept" }),
+      /matching project/,
+    );
+    await assert.rejects(
+      call("review_proposal", { proposalId: hidden.proposalId, decision: "dismiss" }),
+      /proposal changed/,
+    );
+    const matchesColor = (pixel, rgb) => pixel?.every((value, i) => Math.abs(value - rgb[i]) <= 2);
+    const replaced = await preview("blocked");
+    await until(
+      "candidate terrain",
+      (s) =>
+        s.previewId === replaced.proposalId &&
+        matchesColor(s.terrain, [223, 128, 119]) &&
+        !s.decisionButtons,
+    );
+    await assert.rejects(
+      call("apply_blockout", {
+        sceneId: west.sceneId,
+        baseRevision: marker.revision,
+        edits: [{ op: "erase", area: { x: 0, y: 0, width: 3, height: 3 } }],
+      }),
+      /unsaved changes/,
+    );
+    gesture("save");
+    await until(
+      "manual save protects a local draft",
+      (s) => s.previewId === replaced.proposalId && s.toastAlert,
+    );
+    assert.equal(await readFile(created.path, "utf8"), before);
+    const water = await preview("water");
+    await until("revised terrain", (s) => matchesColor(s.terrain, [109, 169, 199]));
+    await assert.rejects(
+      call("review_proposal", { proposalId: replaced.proposalId, decision: "accept" }),
+    );
+    gesture("narrow");
+    await until(
+      "narrow preview",
+      (s) => s.width < 500 && !s.overflow && s.previewId === water.proposalId,
+    );
+    await call("review_proposal", { proposalId: water.proposalId, decision: "dismiss" });
+    await until(
+      "dismissed draft",
+      (s) => !s.previewId && !s.proposal && s.draft === "true" && s.undo,
+    );
+
+    gesture("wide");
+    await until("wide scene", (s) => s.width >= 1024 && s.canvas);
+    assert.equal(await readFile(created.path, "utf8"), before);
+    const restoreArgs = {
+      baseRevision: marker.revision,
+      sceneId: west.sceneId,
+      blockout: water.blockout,
+    };
+    await assert.rejects(call("restore_scene_layer", restoreArgs), /unsaved changes/);
+    const restore = await call("preview_blockout_restore", restoreArgs);
+    assert.notEqual(restore.proposalId, water.proposalId);
+    await until("replacement preview", (s) => matchesColor(s.terrain, [109, 169, 199]));
+    await call("review_proposal", { proposalId: restore.proposalId, decision: "dismiss" });
+    assert.equal(await readFile(created.path, "utf8"), before);
+    const door = {
+      baseRevision: marker.revision,
+      sourceSceneId: west.sceneId,
+      destinationSceneId: east.sceneId,
+      exitName: "East gate",
+      trigger: { x: 5, y: 4, width: 1, height: 1 },
+      entranceName: "Arrival",
+      arrival: { x: 2, y: 2 },
+    };
+    const stale = await call("preview_connection", door);
+    await until(
+      "both endpoints",
+      (s) => s.proposal?.includes("East gate") && s.proposal.includes("Arrival"),
+    );
+    assert.equal(last.separatePane, false);
+    assert.ok(last.mapMarkers >= 2);
+    gesture("open");
+    await until("source scene draft", (s) => s.draft === "true");
+    const sceneTop = last.canvasTop;
+    gesture("save");
+    await until(
+      "conflict after local save",
+      (s) => !s.stale && s.draft === "false" && s.canvasTop === sceneTop,
+    );
+    const local = await call("inspect_scene", { sceneId: west.sceneId });
+    assert.notEqual(local.revision, marker.revision);
+    await assert.rejects(call("preview_connection", door));
+    await assert.rejects(
+      call("apply_blockout", {
+        sceneId: west.sceneId,
+        baseRevision: marker.revision,
+        edits: [{ op: "erase", area: { x: 0, y: 0, width: 3, height: 3 } }],
+      }),
+    );
+    assert.deepEqual((await call("inspect_scene", { sceneId: west.sceneId })).scene, local.scene);
+    await assert.rejects(
+      call("review_proposal", { proposalId: stale.proposalId, decision: "accept" }),
+      /project changed on disk/,
+    );
+    const reviewed = await call("preview_connection", { ...door, baseRevision: local.revision });
+    await until(
+      "fresh review",
+      (s) => s.proposal && !s.stale && s.lastSeen?.endsWith(`/${reviewed.proposalId}/seen`),
+    );
+    gesture("open");
+    await until("source room", (s) => s.canvas);
+    gesture("paint-water");
+    await until("second local draft", (s) => s.draft === "true" && s.undo);
+    await assert.rejects(acceptVisible(reviewed.proposalId), /unsaved changes/);
+    gesture("undo");
+    await until("human draft cleared", (s) => s.draft === "false");
+    await acceptVisible(reviewed.proposalId);
+    await until(
+      "accepted on clean scene",
+      (s) => !s.previewId && !s.proposal && s.draft === "false",
+    );
+    assert.deepEqual((await call("inspect_scene", { sceneId: west.sceneId })).scene.exits, [
+      reviewed.exit,
+    ]);
+    const receipt = await call("review_proposal", {
+      proposalId: reviewed.proposalId,
+      decision: "accept",
+    });
+    assert.equal(
+      receipt.revision,
+      (await call("inspect_scene", { sceneId: west.sceneId })).revision,
+    );
+
+    const previousPage = last.loaded;
+    last = undefined;
+    gesture("reload");
+    await until("reopened scene", (s) => s.loaded !== previousPage && s.canvas && !s.proposal);
+    const reopened = await call("open_project");
+    assert.deepEqual(reopened.project.scenes[1].entrances, [reviewed.entrance]);
+    const paint = await call("preview_blockout", {
+      sceneId: west.sceneId,
+      baseRevision: reopened.revision,
+      edits: [{ op: "paint", kind: "water", area: { x: 10, y: 5, width: 1, height: 1 } }],
+    });
+    await until("chat review", (s) => s.previewId === paint.proposalId && !s.decisionButtons);
+    const decision = { proposalId: paint.proposalId, decision: "accept" };
+    const accepted = await acceptVisible(paint.proposalId);
+    assert.deepEqual(await call("review_proposal", decision), accepted);
+    await until("chat acceptance", (s) => !s.previewId);
+    const confirmed = await call("inspect_scene", { sceneId: west.sceneId });
+    assert.equal(confirmed.revision, accepted.revision);
+    assert.deepEqual(confirmed.scene.blockout, paint.blockout);
+    const exitArgs = {
+      sceneId: west.sceneId,
+      baseRevision: confirmed.revision,
+      exit: { ...reviewed.exit, id: "", name: "Market stairs", x: 8, y: 7 },
+      returnRoute: { trigger: { x: 10, y: 3 }, arrival: { x: 8, y: 8 } },
+    };
+    const discarded = await call("preview_exit", exitArgs);
+    await until(
+      "forward and return routes",
+      (s) => s.routeCount === 2 && s.mapMarkers >= 4 && !s.separatePane,
+    );
+    await call("review_proposal", { proposalId: discarded.proposalId, decision: "dismiss" });
+    assert.equal(
+      (await call("inspect_scene", { sceneId: east.sceneId })).revision,
+      confirmed.revision,
+    );
+    const route = await call("preview_exit", exitArgs);
+    const linked = await acceptVisible(route.proposalId);
+    const sourceRoom = (await call("inspect_scene", { sceneId: west.sceneId })).scene;
+    const destinationRoom = (await call("inspect_scene", { sceneId: east.sceneId })).scene;
+    assert.deepEqual(sourceRoom.exits.at(-1), route.exit);
+    assert.deepEqual(destinationRoom.entrances.at(-1), route.entrance);
+    assert.deepEqual(destinationRoom.exits.at(-1), route.returnRoute.exit);
+    assert.deepEqual(sourceRoom.entrances.at(-1), route.returnRoute.entrance);
+    gesture("interrupt-acknowledgement");
+    const transition = await call("preview_exit", {
+      sceneId: west.sceneId,
+      baseRevision: linked.revision,
+      exit: { ...route.exit, facing: "left", velocity: "carry" },
+    });
+    await until(
+      "transition-only edit",
+      (s) =>
+        s.proposal?.includes("Arrival facing · World default → left") &&
+        s.proposal.includes("Arrival velocity · World default → carry"),
+    );
+    await until("failed preview acknowledgement", (s) => Boolean(s.proposalAlert));
+    gesture("resume-acknowledgement");
+    await until(
+      "acknowledgement alert cleared on the same preview",
+      (s) =>
+        s.acknowledgedURL?.endsWith(`/${transition.proposalId}/seen`) &&
+        s.proposal?.includes("World default → left") &&
+        !s.proposalAlert,
+    );
+    const updated = await acceptVisible(transition.proposalId);
+    assert.deepEqual(
+      (await call("inspect_scene", { sceneId: west.sceneId })).scene.exits.at(-1),
+      transition.exit,
+    );
+    await until("transition preview closed", (s) => !s.proposal);
+    const mapTop = last.canvasTop;
+    gesture("interrupt-poll");
+    await until(
+      "lost live connection",
+      (s) => s.pollAlert && s.toastAlert && s.canvasTop === mapTop,
+    );
+    gesture("resume-poll");
+    await until(
+      "idle connection recovered",
+      (s) => s.recoveredPollStatus === 204 && !s.pollAlert && s.canvasTop === mapTop,
+    );
+    gesture("open");
+    await until("source scene for artwork", (s) => s.canvas);
+    gesture("count-assets");
+    await until("asset counter", (s) => s.assetRequests === 0);
+    gesture("artwork");
+    await until("initial artwork catalog", (s) => s.assetRequests === 1);
+    gesture("focus-canvas");
+    await until("keyboard focus before live save", (s) => s.canvasFocused);
+    const renamed = await call("edit_scene", {
+      sceneId: west.sceneId,
+      baseRevision: updated.revision,
+      action: "rename",
+      name: "West Market",
+    });
+    const source = new URL("./fixtures/atlas/", import.meta.url);
+    await until("remote scene rename", (s) => s.title?.includes("West Market"));
+    await until(
+      "restored keyboard focus after live save",
+      (s) => s.canvasFocused && s.title === "West Market",
+    );
+    assert.equal(last.assetRequests, 1);
+    const imported = await call("import_artwork", {
+      baseRevision: renamed.revision,
+      kind: "gbc-atlas",
+      importId: "import-" + "1".repeat(32),
+      pngName: "room.png",
+      png: (await readFile(new URL("room.png", source))).toString("base64"),
+      manifest: (await readFile(new URL("room.atlas.json", source))).toString("base64"),
+    });
+    await until("refreshed artwork catalog", (s) => s.assetRequests === 2);
+    const directExit = await call("edit_scene", {
+      sceneId: west.sceneId,
+      baseRevision: imported.revision,
+      action: "exit",
+      exit: { ...transition.exit, name: "West steps" },
+    });
+    const afterExit = await call("inspect_scene", { sceneId: west.sceneId });
+    assert.equal(afterExit.revision, directExit.revision);
+    assert.equal(afterExit.scene.exits.at(-1).name, "West steps");
+    const pair = await call("apply_connection", {
+      ...door,
+      baseRevision: afterExit.revision,
+      arrival: { x: 3, y: 3 },
+      exitName: "North gate",
+      entranceName: "North pier",
+      trigger: { x: 4, y: 1, width: 1, height: 1 },
+    });
+    assert.deepEqual(
+      (await call("inspect_scene", { sceneId: east.sceneId })).scene.entrances.at(-1),
+      pair.entrance,
+    );
+    gesture("interrupt-acknowledgement");
+    const externalPreview = await call("preview_blockout", {
+      sceneId: west.sceneId,
+      baseRevision: pair.revision,
+      edits: [{ op: "profile", profile: "logo" }],
+    });
+    await until(
+      "visible before external edit",
+      (s) => s.previewId === externalPreview.proposalId && s.profile === "Logo",
+    );
+    await until(
+      "retry toast before external save",
+      (s) => s.previewId === externalPreview.proposalId && Boolean(s.proposalAlert),
+    );
+    await withMCP(cli, folder, ["-mcp"], async (headless) => {
+      await headless("apply_blockout", {
+        path,
+        sceneId: west.sceneId,
+        baseRevision: pair.revision,
+        edits: [{ op: "profile", profile: "platformer" }],
+      });
+    });
+    await until(
+      "external save replaces preview without a chat decision",
+      (s) => !s.previewId && s.profile === "Platformer" && s.saveState === "Saved",
+    );
+    await until(
+      "stale preview retry toast cleared without a successful acknowledgement",
+      (s) => !s.proposalAlert && s.profile === "Platformer" && !s.previewId,
+    );
+    await assert.rejects(
+      call("review_proposal", { proposalId: externalPreview.proposalId, decision: "accept" }),
+      /project changed on disk/,
+    );
+  });
+  console.log("Packaged live review passed", process.platform);
+} finally {
+  if (child) {
+    const closed = new Promise((resolve) => child.once("close", resolve));
+    if (child.exitCode === null && child.signalCode === null) {
+      child.kill();
+      await closed;
+    }
+  }
+  await rm(folder, { recursive: true, force: true });
+}

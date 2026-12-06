@@ -19,7 +19,7 @@ export function CollisionOverridePicker({
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const typed = useRef({ prefix: "", time: 0 });
 
   function focusItem(brush: CollisionOverrideBrush) {
@@ -34,6 +34,8 @@ export function CollisionOverridePicker({
   }
   function navigate(event: KeyboardEvent, current?: CollisionOverrideBrush) {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
+    // Native visibility changes before the queued toggle event updates aria-expanded.
+    const open = menu.current?.matches(":popover-open");
     const key = event.key;
     const index = current ? overrideBrushes.indexOf(current) : -1;
     let next: CollisionOverrideBrush | undefined;
@@ -49,6 +51,7 @@ export function CollisionOverridePicker({
       if (!open) {
         event.preventDefault();
         menu.current?.showPopover();
+        focusItem(value ?? overrideBrushes[0]);
         return;
       }
       next =
@@ -87,7 +90,7 @@ export function CollisionOverridePicker({
         type="button"
         className="scene-override-trigger"
         aria-haspopup="menu"
-        aria-expanded={open}
+        aria-expanded={expanded}
         aria-controls={`${id}-menu`}
         aria-describedby={`${id}-value`}
         popoverTarget={`${id}-menu`}
@@ -107,9 +110,10 @@ export function CollisionOverridePicker({
         className="scene-override-menu"
         onToggle={(event) => {
           const visible = event.currentTarget.matches(":popover-open");
-          setOpen(visible);
+          setExpanded(visible);
           typed.current = { prefix: "", time: 0 };
-          if (visible) focusItem(value ?? overrideBrushes[0]);
+          if (visible && !event.currentTarget.contains(document.activeElement))
+            focusItem(value ?? overrideBrushes[0]);
         }}
       >
         {overrideBrushes.map((brush) => (

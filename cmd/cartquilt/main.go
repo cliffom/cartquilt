@@ -28,7 +28,17 @@ func main() {
 	starter := flag.String("starter", "", "create and open a Threadvale starter in a new project folder")
 	port := flag.Int("port", defaultHTTPPort, "local HTTP port")
 	mcpMode := flag.Bool("mcp", false, "serve Cartquilt MCP over standard input and output")
+	live := flag.Bool("live", false, "connect stdio MCP to the running Cartquilt desktop app")
 	flag.Parse()
+	if *live {
+		if !*mcpMode {
+			log.Fatal("-live requires -mcp")
+		}
+		if err := mcpserver.ForwardDesktop(os.Stdin, os.Stdout); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	if *mcpMode {
 		if err := mcpserver.New().Run(context.Background(), &mcp.StdioTransport{}); err != nil {
 			log.Fatal(err)

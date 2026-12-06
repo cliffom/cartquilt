@@ -47,6 +47,7 @@ jobs:
 
       - run: npm ci
       - run: npm run check
+      - run: git diff --exit-code -- internal/mcpserver/runtimejs
       - name: Verify regression fixtures work without editable examples
         run: |
           mv examples "$RUNNER_TEMP/cartquilt-examples"
@@ -88,6 +89,7 @@ jobs:
       - run: npm ci
       - name: Test final and preview release builds
         run: bash tests/macos-release.sh
+      - run: node tests/desktop-live.mjs
       - run: go -C cmd/cartquilt/desktop vet -tags production,release ./...
       - run: go -C cmd/cartquilt/desktop test -race -tags production,release ./...
 

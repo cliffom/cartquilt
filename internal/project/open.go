@@ -29,6 +29,20 @@ func Open(input OpenInput) (Saved, error) {
 	return OpenPath(input.Path)
 }
 
+// ChangedManifestRevision checks a canonical manifest path previously returned by Open.
+// Cartquilt replaces the manifest on save, so an unchanged file needs no decoding.
+func ChangedManifestRevision(path string, previous os.FileInfo) (string, os.FileInfo, error) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return "", nil, err
+	}
+	if previous != nil && info.Size() == previous.Size() && info.ModTime().Equal(previous.ModTime()) && os.SameFile(info, previous) {
+		return "", previous, nil
+	}
+	saved, err := OpenPath(path)
+	return saved.Revision, info, err
+}
+
 // OpenPath accepts the relative paths supported by the command-line editor.
 func OpenPath(path string) (Saved, error) {
 	path, err := canonicalPath(path)

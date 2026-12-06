@@ -2,11 +2,25 @@ package mcpserver
 
 import (
 	"context"
+	"encoding/json"
+	"reflect"
 
 	"cartquilt/internal/project"
 
+	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
+
+// The project keeps the original atlas JSON so unknown metadata survives a save.
+// Its wire representation is JSON, whereas reflection sees a slice of bytes.
+func addTool[In, Out any](server *mcp.Server, tool *mcp.Tool, handler mcp.ToolHandlerFor[In, Out]) {
+	schema, err := jsonschema.For[Out](&jsonschema.ForOptions{TypeSchemas: map[reflect.Type]*jsonschema.Schema{reflect.TypeFor[json.RawMessage](): {}}})
+	if err != nil {
+		panic(err)
+	}
+	tool.OutputSchema = schema
+	mcp.AddTool(server, tool, handler)
+}
 
 type createSceneInput struct {
 	project.OpenInput
@@ -17,7 +31,16 @@ type blockoutInput struct {
 	project.OpenInput
 	SceneID      string                 `json:"sceneId" jsonschema:"Stable ID of the scene returned by open_project or create_scene"`
 	BaseRevision string                 `json:"baseRevision" jsonschema:"Project revision returned by open_project or the previous save"`
-	Edits        []project.BlockoutEdit `json:"edits" jsonschema:"Ordered blockout edits applied together. For placement changes preview this batch before saving."`
+	Edits        []project.BlockoutEdit `json:"edits" jsonschema:"Ordered blockout edits applied together."`
+}
+
+type blockoutReview struct {
+	project.BlockoutPreview
+	ProposalID string `json:"proposalId,omitempty"`
+}
+type connectionReview struct {
+	project.ConnectionResult
+	ProposalID string `json:"proposalId,omitempty"`
 }
 
 type settingsInput struct {
@@ -26,65 +49,92 @@ type settingsInput struct {
 }
 
 func New() *mcp.Server {
-	server := mcp.NewServer(&mcp.Implementation{Name: "cartquilt", Version: "0.1.0"}, nil)
-	mcp.AddTool(server, &mcp.Tool{
+	return NewWithLive(nil)
+}
+
+func NewWithLive(live *Live) *mcp.Server {
+	name := "cartquilt"
+	instructions := "Headless Cartquilt session. Inspect the latest scene before every edit. Save requested edits directly. Use preview tools for explicit preview requests."
+	if live != nil {
+		name = "cartquilt-live"
+		instructions = "Live Cartquilt desktop session. Creating or opening a project shows it in the app. Inspect the latest scene before every edit. Save requested changes directly. For explicit previews, blockout proposals open on the scene canvas. Wait for the user to accept, revise or dismiss in chat before calling review_proposal with the displayed proposal ID."
+	}
+	server := mcp.NewServer(&mcp.Implementation{Name: name, Version: "0.1.0"}, &mcp.ServerOptions{Instructions: instructions})
+	addTool(server, &mcp.Tool{
 		Name:        "create_project",
 		Description: "Create an empty Cartquilt project in the chosen local folder. Returns the saved cartquilt.json path and revision.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: new(bool)},
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input project.CreateInput) (*mcp.CallToolResult, project.Saved, error) {
 		project, err := project.Create(input)
+		live.opened(project, err)
 		return nil, project, err
 	})
-	mcp.AddTool(server, &mcp.Tool{
+	addTool(server, &mcp.Tool{
 		Name: "create_scene", Description: "Create a blank scene in a saved Cartquilt project using its current revision. Returns the scene ID and new revision.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: new(bool)},
-	}, func(_ context.Context, _ *mcp.CallToolRequest, input createSceneInput) (*mcp.CallToolResult, project.SceneResult, error) {
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, input createSceneInput) (*mcp.CallToolResult, project.SceneResult, error) {
 		saved, err := project.Open(input.OpenInput)
 		if err != nil {
 			return nil, project.SceneResult{}, err
 		}
-		result, err := project.AddScene(saved.Path, input.AddSceneInput)
+		result, err := liveWrite(ctx, live, saved.Path, func() (project.SceneResult, error) { return project.AddScene(saved.Path, input.AddSceneInput) })
 		return nil, result, err
 	})
-	mcp.AddTool(server, &mcp.Tool{
+	addTool(server, &mcp.Tool{
 		Name: "preview_blockout", Description: "Validate and preview an ordered batch of blockout edits against a saved scene revision. Returns candidate terrain and elements without writing. Applying the same edits at the same revision preserves the previewed element IDs. Terrain: walkable, blocked, one-way, water, pit, hazard, climb. Elements: enemy, patrol, flying-approach, reward, discoverable, detour, player-spawn, checkpoint, boss-entrance, boss-arena, stage-exit, section, note, camera.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
-	}, func(_ context.Context, _ *mcp.CallToolRequest, input blockoutInput) (*mcp.CallToolResult, project.BlockoutPreview, error) {
+	}, func(_ context.Context, _ *mcp.CallToolRequest, input blockoutInput) (*mcp.CallToolResult, blockoutReview, error) {
 		saved, err := project.Open(input.OpenInput)
 		if err != nil {
-			return nil, project.BlockoutPreview{}, err
+			return nil, blockoutReview{}, err
 		}
 		preview, err := project.PreviewBlockout(saved.Path, input.SceneID, input.BaseRevision, input.Edits)
-		return nil, preview, err
+		review := blockoutReview{BlockoutPreview: preview}
+		if err == nil {
+			review.ProposalID = live.preview(saved.Path, "Blockout", input.BaseRevision, preview, func() (string, error) {
+				saved, err := project.ApplySceneAction(saved.Path, input.SceneID, project.SceneActionInput{BaseRevision: input.BaseRevision, Action: "blockout", Blockout: input.Edits})
+				return saved.Revision, err
+			})
+		}
+		return nil, review, err
 	})
-	mcp.AddTool(server, &mcp.Tool{
+	addTool(server, &mcp.Tool{
 		Name: "apply_blockout", Description: "Save an ordered blockout edit batch atomically against the current project revision. Uses the same terrain, elements, and validation as the editor and preview_blockout.",
-	}, func(_ context.Context, _ *mcp.CallToolRequest, input blockoutInput) (*mcp.CallToolResult, project.SceneResult, error) {
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, input blockoutInput) (*mcp.CallToolResult, project.SceneResult, error) {
 		saved, err := project.Open(input.OpenInput)
 		if err != nil {
 			return nil, project.SceneResult{}, err
 		}
-		result, err := project.ApplySceneAction(saved.Path, input.SceneID, project.SceneActionInput{BaseRevision: input.BaseRevision, Action: "blockout", Blockout: input.Edits})
+		result, err := liveWrite(ctx, live, saved.Path, func() (project.SceneResult, error) {
+			return project.ApplySceneAction(saved.Path, input.SceneID, project.SceneActionInput{BaseRevision: input.BaseRevision, Action: "blockout", Blockout: input.Edits})
+		})
 		return nil, result, err
 	})
-	mcp.AddTool(server, &mcp.Tool{
+	addTool(server, &mcp.Tool{
 		Name:        "open_project",
 		Description: "Read the saved snapshot of a Cartquilt project from an explicitly chosen local folder or JSON file. Returns its project ID and revision so you can identify it across sessions.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input project.OpenInput) (*mcp.CallToolResult, project.Saved, error) {
 		project, err := project.Open(input)
+		live.opened(project, err)
 		return nil, project, err
 	})
 
-	mcp.AddTool(server, &mcp.Tool{Name: "save_world_settings", Description: "Save World settings and/or scene options atomically against the reviewed project revision."}, func(_ context.Context, _ *mcp.CallToolRequest, input settingsInput) (*mcp.CallToolResult, project.SceneResult, error) {
+	addTool(server, &mcp.Tool{Name: "save_world_settings", Description: "Save World settings and/or scene options atomically against the reviewed project revision."}, func(ctx context.Context, _ *mcp.CallToolRequest, input settingsInput) (*mcp.CallToolResult, project.SceneResult, error) {
 		saved, err := project.Open(input.OpenInput)
 		if err != nil {
 			return nil, project.SceneResult{}, err
 		}
-		result, err := project.SaveSettings(saved.Path, input.SettingsInput)
+		result, err := liveWrite(ctx, live, saved.Path, func() (project.SceneResult, error) { return project.SaveSettings(saved.Path, input.SettingsInput) })
 		return nil, result, err
 	})
-	addConnectionTools(server)
+	if live != nil {
+		live.addReviewTool(server)
+	}
+	addConnectionTools(server, live)
+	addAuthoringTools(server, live)
+	addRestoreTool(server, live)
+	addRuntimeTools(server)
 	return server
 }
 
@@ -98,8 +148,8 @@ type connectionInput struct {
 	project.ConnectionInput
 }
 
-func addConnectionTools(server *mcp.Server) {
-	mcp.AddTool(server, &mcp.Tool{
+func addConnectionTools(server *mcp.Server, live *Live) {
+	addTool(server, &mcp.Tool{
 		Name: "inspect_scene", Description: "Read a saved scene by stable ID, its project revision, and incoming exits referencing its entrances.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input inspectSceneInput) (*mcp.CallToolResult, project.SceneInspection, error) {
@@ -110,26 +160,35 @@ func addConnectionTools(server *mcp.Server) {
 		result, err := project.InspectScene(saved.Snapshot, input.SceneID)
 		return nil, result, err
 	})
-	mcp.AddTool(server, &mcp.Tool{
+	addTool(server, &mcp.Tool{
 		Name: "preview_connection", Description: "Preview a new one-way exit and a new entrance in another saved room, in tile coordinates. Returns both stable endpoint IDs. Revise or discard without writing.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
-	}, func(_ context.Context, _ *mcp.CallToolRequest, input connectionInput) (*mcp.CallToolResult, project.ConnectionResult, error) {
+	}, func(_ context.Context, _ *mcp.CallToolRequest, input connectionInput) (*mcp.CallToolResult, connectionReview, error) {
 		saved, err := project.Open(input.OpenInput)
 		if err != nil {
-			return nil, project.ConnectionResult{}, err
+			return nil, connectionReview{}, err
 		}
 		result, err := project.PreviewConnection(saved.Snapshot, input.ConnectionInput)
-		return nil, result, err
+		review := connectionReview{ConnectionResult: result}
+		if err == nil {
+			review.ProposalID = live.preview(saved.Path, "Connection", input.BaseRevision, result, func() (string, error) {
+				saved, err := project.ApplyConnection(saved.Path, input.ConnectionInput)
+				return saved.Revision, err
+			})
+		}
+		return nil, review, err
 	})
-	mcp.AddTool(server, &mcp.Tool{
-		Name: "apply_connection", Description: "Save both ends of an approved preview_connection together. Send the same arguments, including the reviewed baseRevision. An exact retry returns the saved endpoints if both are still present.",
+	addTool(server, &mcp.Tool{
+		Name: "apply_connection", Description: "Save both connection endpoints together against the inspected revision. An exact retry returns the saved endpoints if both are still present.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: new(bool), IdempotentHint: true},
-	}, func(_ context.Context, _ *mcp.CallToolRequest, input connectionInput) (*mcp.CallToolResult, project.ConnectionResult, error) {
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, input connectionInput) (*mcp.CallToolResult, project.ConnectionResult, error) {
 		saved, err := project.Open(input.OpenInput)
 		if err != nil {
 			return nil, project.ConnectionResult{}, err
 		}
-		result, err := project.ApplyConnection(saved.Path, input.ConnectionInput)
+		result, err := liveWrite(ctx, live, saved.Path, func() (project.ConnectionResult, error) {
+			return project.ApplyConnection(saved.Path, input.ConnectionInput)
+		})
 		return nil, result, err
 	})
 }

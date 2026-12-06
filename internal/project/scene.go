@@ -180,31 +180,36 @@ func manifestFieldSpans(data []byte, field string) ([]fieldSpan, error) {
 
 func writeManifestArray(path, baseRevision, field string, edit func(string, Project, []json.RawMessage) ([]json.RawMessage, string, error)) (SceneResult, error) {
 	return writeManifest(path, baseRevision, func(path string, current Project, data []byte) ([]byte, string, error) {
-		start, end, matches, err := manifestFieldSpan(data, field)
-		if err != nil {
-			return nil, "", err
-		}
-		var entries []json.RawMessage
-		if start < end {
-			if err := json.Unmarshal(data[start:end], &entries); err != nil {
-				return nil, "", err
-			}
-		}
-		if field == "scenes" && matches > 1 {
-			if err := preserveInheritedConnections(data, entries); err != nil {
-				return nil, "", err
-			}
-		}
-		entries, id, err := edit(path, current, entries)
-		if err != nil {
-			return nil, "", err
-		}
-		array, err := json.Marshal(entries)
-		if err != nil {
-			return nil, "", err
-		}
-		return replaceManifestField(data, field, start, end, array), id, nil
+		return editManifestArray(current, data, field, func(p Project, entries []json.RawMessage) ([]json.RawMessage, string, error) {
+			return edit(path, p, entries)
+		})
 	})
+}
+func editManifestArray(current Project, data []byte, field string, edit func(Project, []json.RawMessage) ([]json.RawMessage, string, error)) ([]byte, string, error) {
+	start, end, matches, err := manifestFieldSpan(data, field)
+	if err != nil {
+		return nil, "", err
+	}
+	var entries []json.RawMessage
+	if start < end {
+		if err := json.Unmarshal(data[start:end], &entries); err != nil {
+			return nil, "", err
+		}
+	}
+	if field == "scenes" && matches > 1 {
+		if err := preserveInheritedConnections(data, entries); err != nil {
+			return nil, "", err
+		}
+	}
+	entries, id, err := edit(current, entries)
+	if err != nil {
+		return nil, "", err
+	}
+	array, err := json.Marshal(entries)
+	if err != nil {
+		return nil, "", err
+	}
+	return replaceManifestField(data, field, start, end, array), id, nil
 }
 
 func writeManifest(path, baseRevision string, edit func(string, Project, []byte) ([]byte, string, error)) (SceneResult, error) {

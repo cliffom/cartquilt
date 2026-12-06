@@ -278,7 +278,7 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 .world-group-heading button:disabled:hover { background: transparent; }
 .world-connection-group p { margin: 5px 0; font-size: 12px; }
 .world-map-holder { position: relative; }
-.world-map-feedback {
+.toast-region {
   position: absolute;
   inset-inline-start: 12px;
   inset-block-end: 12px;
@@ -288,7 +288,7 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   gap: 4px;
   pointer-events: none;
 }
-.world-map-feedback > :not(:empty) {
+.toast-region > :not(:empty) {
   padding: 4px 8px;
   border: 1px solid var(--editor-edge);
   border-radius: 4px;
@@ -296,8 +296,8 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   color: var(--editor-text);
   font-size: 12px;
 }
-.world-map-feedback > .world-draft-notice { color: var(--draft); }
-.world-map-feedback > [role="alert"] { color: var(--editor-error); }
+.toast-region > .world-draft-notice { color: var(--draft); }
+.toast-region > [role="alert"] { color: var(--editor-error); }
 
 @media (max-width: 760px) {
   .world-desk { grid-template-columns: minmax(0, 1fr) minmax(190px, 33%); }
@@ -558,3 +558,8 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 .map-line-label { position: absolute; transform: translate(-50%, calc(4px + var(--label-offset))); white-space: nowrap; pointer-events: none; color: var(--editor-text); background: var(--panel); padding: 2px 4px; }
 
 .settings-play-actions .control-tooltip { inset-inline: auto 0; }
+
+.map-line-label[data-live-route] { z-index: 1; }
+.map-line-label small { display: block; }
+
+.toast-region.window-toasts { position: fixed; inset-inline: auto 12px; z-index: 10; }

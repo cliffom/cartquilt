@@ -1,3 +1,4 @@
+import { ToastRegion } from "./ui/toast-region.js";
 import { SceneSelectionToolbar } from "./scene-selection-toolbar.js";
 import { Fieldset, FieldLabel, Select } from "./ui/fields.js";
 import { ControlLabel, Button, ActionButton, DisclosureSurface } from "./ui/controls.js";
@@ -90,6 +91,7 @@ import { GbcViewportControl } from "./gbc-viewport-control.js";
 import { SceneHeaderNavigation } from "./scene-header-navigation.js";
 import { ScenePlaytest } from "./scene-playtest.js";
 import { SceneTileMenu } from "./scene-tile-menu.js";
+import type { CanvasProposal } from "./live-project.js";
 import { SceneViewport, type StrokeState } from "./scene-viewport.js";
 import { TooltipButton } from "./tooltip-button.js";
 import { useTouchButtonAction } from "./touch-button-action.js";
@@ -160,6 +162,8 @@ export function SceneDesk({
   sceneId,
   target,
   activeStroke,
+  proposal,
+  saveProposal,
   setTarget,
   heading,
   editingAvailable,
@@ -178,6 +182,8 @@ export function SceneDesk({
   sceneId: string;
   target: SceneMode;
   activeStroke: RefObject<boolean>;
+  proposal?: CanvasProposal;
+  saveProposal: (id: string) => Promise<void>;
   setTarget: (target: SceneMode) => void;
   heading?: Ref<HTMLHeadingElement>;
   editingAvailable: boolean;
@@ -195,6 +201,7 @@ export function SceneDesk({
   const buttonAction = useTouchButtonAction();
 
   const doc = workspace.documentFor(sceneId);
+  const previewCamera = useRef({ x: 0, y: 0, zoom: 0 });
   const project = workspace.snapshot.project;
   const sceneExits = useMemo(
     () => sceneConnections(project).filter((link) => link.source.id === sceneId),
@@ -342,9 +349,12 @@ export function SceneDesk({
   const [artworkTool, setArtworkTool] = useState<CanvasTool>("paint");
   const [toolFeedback, setToolFeedback] = useState("");
   const [error, setError] = useState("");
+  const [previewSaveError, setPreviewSaveError] = useState<{ id: string; message: string }>();
   const [exportError, setExportError] = useState("");
   const [exporting, setExporting] = useState<SceneExportFormat>();
   const [conflict, setConflict] = useState<{ scene: Scene; target: SceneLayer }>();
+  const catalogKey = workspace.snapshot.artworkCatalogKey ?? "";
+  const loadedCatalog = useRef<string | undefined>(undefined);
   const [assets, setAssets] = useState<ArtworkAsset[]>();
   const [importedAssets, setImportedAssets] = useState<ArtworkAsset[]>([]);
   const [importOpen, setImportOpen] = useState(false);
@@ -395,18 +405,21 @@ export function SceneDesk({
   const historyToolbar = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (target === "blockout" || assets) return;
+    if (target === "blockout" || loadedCatalog.current === catalogKey) return;
     const controller = new AbortController();
     setAssetError("");
     void loadArtworkAssets(controller.signal)
       .then((result) => {
-        if (!controller.signal.aborted) setAssets(result);
+        if (!controller.signal.aborted) {
+          loadedCatalog.current = catalogKey;
+          setAssets(result);
+        }
       })
       .catch((err: Error) => {
         if (!controller.signal.aborted) setAssetError(err.message);
       });
     return () => controller.abort();
-  }, [target, assets]);
+  }, [target, catalogKey]);
 
   const tileAssets = [...library.values()].filter((asset) => asset.kind === "tile");
   const spriteAssets = [...library.values()].filter((asset) => asset.kind === "sprite");
@@ -951,7 +964,7 @@ export function SceneDesk({
         });
       return;
     }
-    if (!doc.hasLayerChanges(target)) return;
+    if (!proposal && !doc.hasLayerChanges(target)) return;
     inFlight.current = true;
     setSaving(true);
     setError("");
@@ -959,11 +972,18 @@ export function SceneDesk({
     setReviewActorSave(false);
     setBlockedHistory(undefined);
     try {
+      if (proposal) {
+        setPreviewSaveError(undefined);
+        await saveProposal(proposal.id);
+        return;
+      }
       const outcome = await saveSceneLayer(workspace, sceneId, target);
       if (outcome === "detached") onDraftDetached();
       else changed();
     } catch (err) {
-      setError(`Could not save ${label}. ${(err as Error).message}`);
+      const message = `Could not save ${label}. ${(err as Error).message}`;
+      if (proposal) setPreviewSaveError({ id: proposal.id, message });
+      else setError(message);
       if (err instanceof SceneLayerConflict) setConflict({ scene: err.saved, target });
     } finally {
       inFlight.current = false;
@@ -1043,8 +1063,17 @@ export function SceneDesk({
     changed();
     return true;
   }
+  const displayedScene = proposal
+    ? { ...doc.scene, blockout: proposal.candidate.blockout }
+    : doc.scene;
+  const previewChanged = useMemo(
+    () =>
+      proposal &&
+      JSON.stringify(proposal.candidate.blockout) !== JSON.stringify(doc.baseline.blockout),
+    [proposal, doc.baseline.blockout],
+  );
   const sceneDraft = [
-    doc.hasLayerChanges("blockout") && "blockout",
+    (previewChanged || doc.hasLayerChanges("blockout")) && "blockout",
     doc.hasLayerChanges("tileLayers") && "artwork",
     placement && "sprite placement",
   ]
@@ -1125,6 +1154,13 @@ export function SceneDesk({
         )
           return;
         const key = e.key.toLowerCase();
+        if (proposal) {
+          if ((e.metaKey || e.ctrlKey) && key === "s") {
+            e.preventDefault();
+            void save();
+          }
+          return;
+        }
         if (key === "escape") {
           if (e.defaultPrevented) return;
           setToolFeedback("");
@@ -1168,6 +1204,11 @@ export function SceneDesk({
         }
       }}
     >
+      {previewSaveError && previewSaveError.id === proposal?.id && (
+        <ToastRegion windowCorner>
+          <div role="alert">{previewSaveError.message}</div>
+        </ToastRegion>
+      )}
       <div className="world-toolbar scene-command-bar" ref={historyToolbar}>
         <div className="scene-header-leading">
           <Button
@@ -1181,10 +1222,10 @@ export function SceneDesk({
             <ArrowLeft size={16} />
           </Button>
           <SceneHeaderNavigation
-            scene={doc.scene}
+            scene={displayedScene}
             scenes={project.scenes}
             heading={heading ?? null}
-            disabled={saving}
+            disabled={saving || !!proposal}
             openScene={openScene}
             renameScene={renameScene}
             changeSceneType={(profile) => editBlockoutElement({ op: "profile", profile })}
@@ -1218,6 +1259,7 @@ export function SceneDesk({
             onClick={() => history("undo")}
             disabled={
               saving ||
+              !!proposal ||
               (!(target === "sprites" && spritePreview) &&
                 !doc.hasDraftHistory("undo") &&
                 !doc.artworkHistory("undo") &&
@@ -1234,6 +1276,7 @@ export function SceneDesk({
             onClick={() => history("redo")}
             disabled={
               saving ||
+              !!proposal ||
               (target === "sprites" && !!spritePreview) ||
               (!doc.hasDraftHistory("redo") &&
                 !doc.artworkHistory("redo") &&
@@ -1250,7 +1293,8 @@ export function SceneDesk({
             type="button"
             {...buttonAction(save)}
             disabled={
-              saving || (target === "sprites" ? !spritePreview : !doc.hasLayerChanges(target))
+              saving ||
+              (!proposal && (target === "sprites" ? !spritePreview : !doc.hasLayerChanges(target)))
             }
             title={`Save ${label} (Ctrl/⌘+S)`}
           >
@@ -1259,7 +1303,7 @@ export function SceneDesk({
         </div>
         <SettingsPlayActions
           scope="Scene"
-          busy={saving}
+          busy={saving || !!proposal}
           settingsRef={gameplayTrigger}
           playRef={playButton}
           openSettings={() => setGameplay(true)}
@@ -1322,6 +1366,7 @@ export function SceneDesk({
         />
       )}
       <div
+        inert={!!proposal}
         className="scene-options"
         onClickCapture={(event) => {
           // WebKit can leave focus on the page after a mouse click on a toolbar button.
@@ -1429,10 +1474,20 @@ export function SceneDesk({
       <div className="scene-editor">
         <SceneViewport
           cellInfoHost={cellInfoHost}
-          scene={doc.scene}
+          proposalId={proposal?.id}
+          scene={displayedScene}
           artwork={doc.baseline}
           exits={sceneExits}
-          visibility={view}
+          visibility={
+            proposal
+              ? {
+                  ...view,
+                  blockout: true,
+                  collision:
+                    view.collision || !!proposal.candidate.blockout.collisionOverrides?.length,
+                }
+              : view
+          }
           gbcFrame={showGbcViewport ? gbcCamera : undefined}
           gbcPeak={highlightPeak ? gbcEstimate : undefined}
           changeGbcOrigin={changeGbcOrigin}
@@ -1497,7 +1552,7 @@ export function SceneDesk({
             </div>
           }
           grid={grid}
-          hand={hand}
+          hand={!!proposal || hand}
           shape={shape}
           markerGrid={
             pickingMarker && (
@@ -1538,7 +1593,7 @@ export function SceneDesk({
             />
           )}
           stamp={
-            activePattern && targetId
+            !proposal && activePattern && targetId
               ? {
                   pattern: activePattern,
                   preview: (point) => doc.previewPattern(targetId, activePattern, point, !pasting),
@@ -1548,20 +1603,20 @@ export function SceneDesk({
                 }
               : undefined
           }
-          camera={workspace.viewportCamera}
+          camera={proposal ? previewCamera.current : workspace.viewportCamera}
           editingAvailable={editingAvailable}
-          brush={brush}
+          brush={proposal ? undefined : brush}
           target={target}
-          disabled={saving}
+          disabled={saving || !!proposal}
           hasKeyboardHelp={!!keyboardHelp}
           commit={(stroke) => commit(stroke, shape === "fill")}
           onStrokeStateChange={strokeStateChanged}
           placeSprite={target === "sprites" ? selectSpritePosition : undefined}
-          sampleTile={sampling ? sampleTile : undefined}
-          tileMenu={tileMenu}
+          sampleTile={!proposal && sampling ? sampleTile : undefined}
+          tileMenu={proposal ? () => null : tileMenu}
           toggleGrid={() => setGrid(!grid)}
           tileMove={
-            moving
+            !proposal && moving
               ? {
                   mode:
                     activeTool === "select"
@@ -1580,7 +1635,7 @@ export function SceneDesk({
           spritePreview={target === "sprites" ? spritePreview : undefined}
         />
       </div>
-      <aside className="scene-inspector" aria-label="Scene inspector">
+      <aside inert={!!proposal} className="scene-inspector" aria-label="Scene inspector">
         {sampling && target === "tileLayers" && (
           <section className="scene-inspector-section">
             <FieldLabel>
@@ -1680,7 +1735,7 @@ export function SceneDesk({
                   else setPickingMarker(true);
                 }
               }}
-              scene={doc.scene}
+              scene={displayedScene}
               disabled={saving}
               edit={openMarker}
             />

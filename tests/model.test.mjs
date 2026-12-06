@@ -552,3 +552,83 @@ test("scene replacement isolates pending actor writes and skips confirmed edits"
     }
   }
 });
+
+test("undo and redo saved paint after live terrain and artwork edits preserve remote cells", () => {
+  const scene = decode(response).project.scenes[0];
+  const doc = new SceneDocument({
+    ...scene,
+    tileLayers: [{ id: "floor", name: "Floor", hidden: false, tiles: [] }],
+  });
+  doc.paintBlockout(new Set([0, 1]), "blocked");
+  doc.paintTiles("floor", "wall", new Set([0, 1]));
+  doc.acceptSceneMetadata(doc.scene);
+  const region = { x: 1, y: 0, width: 2, height: 1 };
+  const local = { ...region, x: 0, width: 1 };
+  doc.refreshSceneLayers({
+    ...doc.scene,
+    blockout: {
+      ...doc.scene.blockout,
+      terrain: [
+        { ...local, kind: "blocked" },
+        { ...region, kind: "water" },
+      ],
+    },
+    tileLayers: [
+      {
+        ...doc.scene.tileLayers[0],
+        tiles: [
+          { ...local, tile: "wall" },
+          { ...region, tile: "rug" },
+        ],
+      },
+    ],
+  });
+  doc.restoreDraft("undo");
+  assert.deepEqual(doc.scene.tileLayers[0].tiles, [{ ...region, tile: "rug" }]);
+  doc.restoreDraft("undo");
+  assert.deepEqual(doc.scene.blockout.terrain, [{ ...region, kind: "water" }]);
+  doc.restoreDraft("redo");
+  doc.restoreDraft("redo");
+  assert.deepEqual(doc.scene.blockout.terrain, [
+    { ...local, kind: "blocked" },
+    { ...region, kind: "water" },
+  ]);
+  assert.deepEqual(doc.scene.tileLayers[0].tiles, [
+    { ...local, tile: "wall" },
+    { ...region, tile: "rug" },
+  ]);
+});
+
+test("marker undo and redo retain an independently added live marker", () => {
+  const doc = new SceneDocument(decode(response).project.scenes[0]);
+  doc.editBlockoutElement({
+    op: "place",
+    kind: "note",
+    label: "Local",
+    area: { x: 1, y: 1, width: 1, height: 1 },
+  });
+  doc.acceptSceneMetadata(doc.scene);
+  const local = doc.scene.blockout.elements[0];
+  const remote = { ...local, id: "remote-note", label: "Remote", x: 3 };
+  doc.refreshSceneLayers({
+    ...doc.scene,
+    blockout: { ...doc.scene.blockout, elements: [local, remote] },
+  });
+  doc.restoreDraft("undo");
+  assert.deepEqual(doc.scene.blockout.elements, [remote]);
+  doc.restoreDraft("redo");
+  assert.deepEqual(doc.scene.blockout.elements, [local, remote]);
+});
+
+test("layer undo and redo retain an independently added live layer in stack order", () => {
+  const doc = new SceneDocument({ ...decode(response).project.scenes[0], tileLayers: [] });
+  doc.addTileLayer("local", "Local");
+  doc.acceptSceneMetadata(doc.scene);
+  const local = doc.scene.tileLayers[0];
+  const remote = { ...local, id: "remote", name: "Remote" };
+  doc.refreshSceneLayers({ ...doc.scene, tileLayers: [remote, local] });
+  doc.restoreDraft("undo");
+  assert.deepEqual(doc.scene.tileLayers, [remote]);
+  doc.restoreDraft("redo");
+  assert.deepEqual(doc.scene.tileLayers, [remote, local]);
+});
