@@ -2,6 +2,17 @@
 
 Cartquilt can create local projects and scenes, inspect saved rooms, and preview and save blockouts and one-way connections. [Current roadmap](ROADMAP.md) · [Historical POC milestones](archive/ROADMAP-poc.md)
 
+## Feature parity requirements
+
+GitHub milestone 8 establishes the parity baseline for shipped features. For each subsequent feature, describe the author’s workflow and its MCP equivalent during planning. Keep the workflow inventory, tool descriptions, examples and regression coverage current in the PR that delivers or changes the capability.
+
+- For project edits, exercise both entry points against the same starting project. Compare the resulting saved state, stable references, validation errors and revision handling. Cover retry and conflict behavior when a write can be repeated or race with another writer.
+- For inspection, playtest, diagnostics and export, compare observable results from the same inputs and project revision. An existing tool can satisfy a feature when tests demonstrate the new behavior through that tool.
+- For proposal-producing features, verify that the matching open desktop project displays the candidate before apply. Dismissal must preserve the saved revision. Acceptance must commit the reviewed change and require fresh review after a conflicting save. Verify that local drafts and undo history survive review.
+- For presentation-only changes such as focus styling or native window placement, record the reason in PR review. A new authoring action behind a button, menu or shortcut still requires MCP coverage.
+
+Feature PRs require a link to the updated inventory and parity evidence, or a concrete presentation-only rationale. A follow-up ticket for missing MCP behavior leaves the feature incomplete.
+
 ## Create a project
 
 From the repository root, run `go install ./cmd/cartquilt`. Make the installed `cartquilt` executable available on the local Codex process’s `PATH`. Register this checkout with `codex plugin marketplace add .`, then run `codex plugin add cartquilt@cartquilt`.

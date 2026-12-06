@@ -1,5 +1,17 @@
 # Cartquilt product roadmap
 
+## MCP parity and live desktop review
+
+**Next feature milestone.** Complete [GitHub milestone 8 · MCP feature parity and live desktop proposal review](https://github.com/cliffom/cartquilt/milestone/8) before starting further product features. This follows GitHub milestones 6 and 7. The historical R8 World Map work is listed separately below.
+
+1. Inventory shipped workflows and record the editor entry point, MCP operation and test evidence for each. [#135](https://github.com/cliffom/cartquilt/issues/135)
+2. Close authoring gaps across World, Scene, artwork and actors. [#136](https://github.com/cliffom/cartquilt/issues/136)
+3. Deliver equivalent playtest, diagnostic and export results through MCP. [#137](https://github.com/cliffom/cartquilt/issues/137)
+4. Review proposed edits live in the open desktop project, starting with blockouts and connections. [#138](https://github.com/cliffom/cartquilt/issues/138)
+5. Record parity evidence and verify proposal review, conflicts and draft preservation in packaged macOS and Windows apps before closing the milestone. [#139](https://github.com/cliffom/cartquilt/issues/139)
+
+Subsequent features must meet the [feature parity requirements](codex-plugin.md#feature-parity-requirements).
+
 ## Baseline
 
 The proof of concept ends at [1aafe99](https://github.com/cliffom/cartquilt/commit/1aafe995fe98bb599f5c50ab2f0d6f1028f23a0a). It demonstrates local project services, world/scene editing, artwork and blockout painting, sprite placement, asset imports, connections, undo, MCP blockout proposals, Tiled export and a single-scene top-down preview. These are migration baselines, not claims of production readiness. Preserve prior milestones and acceptance evidence in the [archived roadmap](archive/ROADMAP-poc.md).

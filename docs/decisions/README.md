@@ -423,3 +423,7 @@ The retained picker handles arrow and endpoint navigation, timed prefix matching
 Keep Scene playtest’s lifecycle with the run controls. Escape first dismisses shortcut help and returns focus to its trigger. Exiting the run retains its recording and can return directly to Blockout. Launch, shortcut help, and replay completion each have their own focus target. [Playtest scenarios](../../tests/e2e/playtest-replay.spec.mjs)
 
 Keep GBC diagnostics mounted with its footer trigger. Opening is a user action, and the native toggle event synchronizes the trigger’s expanded state. A backdrop press and release over View closes diagnostics, opens the adjacent menu and focuses its summary. [WebKit backdrop and keyboard checks](../../tests/e2e/scene-view-webkit.spec.mjs)
+
+### Editor and MCP feature parity
+
+**Accepted direction · 2026-12-05.** Complete the MCP parity baseline and live desktop proposal review before starting future product features. Each subsequent project capability ships with equivalent editor and MCP outcomes. Reviewers use the workflow inventory and parity tests to verify coverage. Presentation-only behavior is documented at review. [Milestone 8](https://github.com/cliffom/cartquilt/milestone/8) · [Feature parity requirements](../codex-plugin.md#feature-parity-requirements)
