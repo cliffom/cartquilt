@@ -18,7 +18,7 @@ Subsequent features must meet the [feature parity requirements](codex-plugin.md#
 
 ## Agent-driven scene authoring and migration
 
-[GitHub milestone 9](https://github.com/cliffom/cartquilt/milestone/9) extends the editor and MCP paths for migrating and verifying connected scenes.
+**Complete.** All eight issues in milestone 9 closed when PR #153 merged. The milestone extends the editor and MCP paths for migrating and verifying connected scenes. All three PR checks passed, covering formatting, linting and tests, plus the packaged macOS and Windows builds. [Closed milestone](https://github.com/cliffom/cartquilt/milestone/9) · [Merged PR #153](https://github.com/cliffom/cartquilt/pull/153) · [Passing checks](https://github.com/cliffom/cartquilt/actions/runs/47694372729)
 
 | Issues | Evidence |
 | --- | --- |
