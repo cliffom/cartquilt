@@ -1,6 +1,6 @@
 import { checkControlLabel } from "./helpers/control-label.mjs";
 import { expect, openWorld, test } from "./fixtures.mjs";
-import { tilePoint } from "./helpers/canvas.mjs";
+import { terrainPreviewAlpha, tilePoint } from "./helpers/canvas.mjs";
 import {
   expectGbcControlsToFit,
   mockStandardGamepad,
@@ -52,7 +52,8 @@ test("plays Forest Path with solid ground, walls, and one-way landings", {
   await expect(dialog.getByRole("tooltip", { name: "Restart", exact: true })).toBeVisible();
   await expect(restart).toHaveCSS("outline-style", "solid");
   await viewport.focus();
-  await expect(dialog.locator('[data-terrain="one-way"]').first()).toBeVisible();
+  const terrain = dialog.locator(".blockout-terrain");
+  expect(await terrainPreviewAlpha(terrain, 5.5, 11.5, 24, 18)).toBeGreaterThan(0);
   await expect(player).toHaveCSS("--player-x", "40");
   // The spawn starts below the branch. With no input the player falls to solid ground.
   await expect(player).toHaveCSS("--player-y", "104");
