@@ -1,14 +1,15 @@
 package mcpserver
 
 import (
-	"cartquilt/internal/project"
 	"context"
 	_ "embed"
 	"encoding/json"
 	"fmt"
-	"github.com/dop251/goja"
 	"sync"
 
+	"cartquilt/internal/project"
+
+	"github.com/dop251/goja"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -39,7 +40,7 @@ type runtimeInput struct {
 
 func addRuntimeTools(server *mcp.Server) {
 	for name, description := range map[string]string{"playtest": "Start at the configured World start, a scene, or an entrance. Run tick spans and optionally replay the recording.", "diagnostics": "Run World checks and estimate GBC sprite usage in the chosen scene and pixel camera position."} {
-		mcp.AddTool(server, &mcp.Tool{Name: name, Description: description, Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, func(ctx context.Context, _ *mcp.CallToolRequest, in runtimeInput) (*mcp.CallToolResult, map[string]any, error) {
+		addTool(server, &mcp.Tool{Name: name, Description: description, Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, func(ctx context.Context, _ *mcp.CallToolRequest, in runtimeInput) (*mcp.CallToolResult, map[string]any, error) {
 			saved, err := project.Open(in.OpenInput)
 			if err != nil {
 				return nil, nil, err

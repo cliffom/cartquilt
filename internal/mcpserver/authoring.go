@@ -1,11 +1,13 @@
 package mcpserver
 
 import (
-	"cartquilt/internal/project"
-	"cartquilt/web"
 	"context"
 	"encoding/base64"
 	"fmt"
+
+	"cartquilt/internal/project"
+	"cartquilt/web"
+
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -37,19 +39,19 @@ type assets struct {
 }
 
 func addAuthoringTools(server *mcp.Server, live *Live) {
-	mcp.AddTool(server, &mcp.Tool{Name: "edit_scene", Description: "Apply an editor scene action: rename, color, position, duplicate, delete, resize, entrance, exit, remove-entrance, remove-exit, or artwork. Artwork supports layer, tile, sprite, actor and footprint edits."}, func(_ context.Context, _ *mcp.CallToolRequest, in sceneEdit) (*mcp.CallToolResult, project.SceneResult, error) {
+	addTool(server, &mcp.Tool{Name: "edit_scene", Description: "Apply an editor scene action: rename, color, position, duplicate, delete, resize, entrance, exit, remove-entrance, remove-exit, or artwork. Artwork supports layer, tile, sprite, actor and footprint edits."}, func(_ context.Context, _ *mcp.CallToolRequest, in sceneEdit) (*mcp.CallToolResult, project.SceneResult, error) {
 		saved, err := project.Open(in.OpenInput)
 		if err != nil {
 			return nil, project.SceneResult{}, err
 		}
 		if in.Action == "blockout" {
-			return nil, project.SceneResult{}, fmt.Errorf("use preview_blockout and apply_blockout")
+			return nil, project.SceneResult{}, fmt.Errorf("use preview_blockout to review blockout edits")
 		}
 		result, err := project.ApplySceneAction(saved.Path, in.SceneID, in.SceneActionInput)
 		live.changed(saved.Path, err)
 		return nil, result, err
 	})
-	mcp.AddTool(server, &mcp.Tool{Name: "import_artwork", Description: "Import a tile sheet, sprite, or GBC atlas using the editor's PNG importer and stable import ID."}, func(_ context.Context, _ *mcp.CallToolRequest, in importInput) (*mcp.CallToolResult, project.Snapshot, error) {
+	addTool(server, &mcp.Tool{Name: "import_artwork", Description: "Import a tile sheet, sprite, or GBC atlas using the editor's PNG importer and stable import ID."}, func(_ context.Context, _ *mcp.CallToolRequest, in importInput) (*mcp.CallToolResult, project.Snapshot, error) {
 		saved, err := project.Open(in.OpenInput)
 		if err != nil {
 			return nil, project.Snapshot{}, err
@@ -66,15 +68,15 @@ func addAuthoringTools(server *mcp.Server, live *Live) {
 		live.changed(saved.Path, err)
 		return nil, result, err
 	})
-	mcp.AddTool(server, &mcp.Tool{Name: "list_artwork", Description: "List available artwork including starter, loose files and imported assets.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, func(_ context.Context, _ *mcp.CallToolRequest, in project.OpenInput) (*mcp.CallToolResult, assets, error) {
+	addTool(server, &mcp.Tool{Name: "list_artwork", Description: "List available artwork including starter, loose files and imported assets.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, func(_ context.Context, _ *mcp.CallToolRequest, in project.OpenInput) (*mcp.CallToolResult, assets, error) {
 		saved, err := project.Open(in)
 		if err != nil {
 			return nil, assets{}, err
 		}
-		items, err := project.ListArtworkAssets(saved.Path)
+		items, err := project.ListSavedArtworkAssets(saved)
 		return nil, assets{items, saved.Revision}, err
 	})
-	mcp.AddTool(server, &mcp.Tool{Name: "export_scene", Description: "Export the selected saved revision as a Tiled or GBDK ZIP archive.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, func(_ context.Context, _ *mcp.CallToolRequest, in exportInput) (*mcp.CallToolResult, archive, error) {
+	addTool(server, &mcp.Tool{Name: "export_scene", Description: "Export the selected saved revision as a Tiled or GBDK ZIP archive.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, func(_ context.Context, _ *mcp.CallToolRequest, in exportInput) (*mcp.CallToolResult, archive, error) {
 		saved, err := project.Open(in.OpenInput)
 		if err != nil {
 			return nil, archive{}, err
@@ -102,7 +104,7 @@ type restoreInput struct {
 }
 
 func addRestoreTool(server *mcp.Server, live *Live) {
-	mcp.AddTool(server, &mcp.Tool{Name: "restore_scene_layer", Description: "Save or restore a complete reviewed blockout, tile layer stack, or removed actor using the editor's revision-checked draft and history transactions."}, func(_ context.Context, _ *mcp.CallToolRequest, in restoreInput) (*mcp.CallToolResult, project.SceneResult, error) {
+	addTool(server, &mcp.Tool{Name: "restore_scene_layer", Description: "Save or restore a complete reviewed blockout, tile layer stack, or removed actor using the editor's revision-checked draft and history transactions."}, func(_ context.Context, _ *mcp.CallToolRequest, in restoreInput) (*mcp.CallToolResult, project.SceneResult, error) {
 		saved, err := project.Open(in.OpenInput)
 		if err != nil {
 			return nil, project.SceneResult{}, err

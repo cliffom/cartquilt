@@ -1,5 +1,5 @@
 import { withMCP } from "./helpers/mcp.mjs";
-import { readFile } from "node:fs/promises";
+import { cp, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { fileURLToPath } from "node:url";
@@ -142,7 +142,6 @@ mcpTest(
     const compare = async (action) => {
       const input = { ...action, baseRevision: saved.revision };
       // Apply to byte-identical manifests through the two adapters.
-      const { cp } = await import("node:fs/promises");
       const twin = join(workspace.folder, "Editor copy");
       await cp(path, twin, { recursive: true });
       const editor = await page.request.post(workspace.origin + "/api/project-open", {
@@ -169,6 +168,30 @@ mcpTest(
         baseRevision: initial.revision,
       }),
     ).rejects.toThrow();
+    await compare({
+      action: "resize",
+      size: { width: 21, height: 19, anchor: "top-left" },
+      resizeWriteId: "resize-courtyard",
+    });
+    await compare({
+      action: "artwork",
+      artwork: {
+        op: "place-sprite",
+        sprite: "starter:courier",
+        actorId: "actor-courier",
+        area: { x: 4, y: 4, width: 1, height: 1 },
+      },
+    });
+    await compare({
+      action: "artwork",
+      artwork: {
+        op: "edit-actor",
+        actorId: "actor-courier",
+        position: { x: 32, y: 32 },
+        footprint: { x: 0, y: 4, width: 6, height: 4 },
+      },
+    });
+    await compare({ action: "artwork", artwork: { op: "remove-actor", actorId: "actor-courier" } });
     const marker = { op: "place", kind: "player-spawn", area: { x: 1, y: 2, width: 1, height: 1 } };
     saved = await call("apply_blockout", {
       sceneId,
@@ -196,5 +219,104 @@ mcpTest(
     await expect(
       page.getByRole("button", { name: "River Market", exact: true }).first(),
     ).toBeVisible();
+  },
+);
+
+mcpTest(
+  "imports an atlas, restores tile layers and reopens its original metadata",
+  async ({ callTool, workspace, page }) => {
+    const path = join(workspace.folder, "Atlas");
+    const call = (name, args = {}) => callTool(name, { path, ...args });
+    const created = await call("create_project", { name: "Atlas" });
+    const scene = await call("create_scene", {
+      name: "Shop",
+      width: 20,
+      height: 18,
+      baseRevision: created.revision,
+    });
+    const opened = await page.request.post(workspace.origin + "/api/project-open", {
+      data: { path },
+    });
+    const root = new URL(opened.headers().location, workspace.origin);
+    const source = new URL("../fixtures/atlas/", import.meta.url);
+    const png = await readFile(new URL("room.png", source));
+    const manifest = await readFile(new URL("room.atlas.json", source));
+    const input = {
+      baseRevision: scene.revision,
+      kind: "gbc-atlas",
+      importId: "import-" + "1".repeat(32),
+      pngName: "room.png",
+      png: png.toString("base64"),
+      manifest: manifest.toString("base64"),
+    };
+    const imported = await call("import_artwork", input);
+    expect(imported.project.artworkImports[0].gbcAtlas).toEqual(JSON.parse(manifest));
+    expect((await call("open_project")).project.artworkImports).toEqual(
+      imported.project.artworkImports,
+    );
+    const library = await call("list_artwork");
+    expect(library.assets).toEqual(
+      await (await page.request.get(new URL("api/artwork-assets", root).href)).json(),
+    );
+    const layers = [
+      {
+        id: "floor",
+        name: "Mosaic",
+        tiles: [
+          {
+            tile: library.assets.find((a) => a.packId === input.importId && a.kind === "tile").id,
+            x: 2,
+            y: 1,
+            width: 1,
+            height: 1,
+          },
+        ],
+      },
+    ];
+    const args = { baseRevision: imported.revision, sceneId: scene.sceneId, layers };
+    const result = await call("restore_scene_layer", args);
+    expect(result.project.scenes[0].tileLayers).toEqual(layers);
+    await expect(call("restore_scene_layer", args)).rejects.toThrow();
+    expect(await (await page.request.get(new URL("api/project", root).href)).json()).toEqual({
+      revision: result.revision,
+      project: result.project,
+    });
+  },
+);
+
+mcpTest(
+  "replays the editor's Forest Path jump and reports Reedwater scanline locations",
+  async ({ workspace, callTool }) => {
+    const fixtures = new URL("../fixtures/", import.meta.url);
+    const path = join(workspace.folder, "Forest");
+    await cp(new URL("forest-path/", fixtures), path, { recursive: true });
+    const forest = await callTool("open_project", { path });
+    // Same recording and landing coordinates as playtest.test.mjs.
+    const result = await callTool("playtest", {
+      path,
+      baseRevision: forest.revision,
+      replay: true,
+      inputs: [
+        { ticks: 20 },
+        { ticks: 1, jump: true },
+        { ticks: 45 },
+        { ticks: 60, direction: "right" },
+      ],
+    });
+    expect(result.ticks).toBe(126);
+    expect(result.player).toMatchObject({ x: 88, y: 104 });
+    const quay = join(workspace.folder, "Quay");
+    await cp(new URL("reedwater-quay/", fixtures), quay, { recursive: true });
+    const saved = await callTool("open_project", { path: quay });
+    const room = saved.project.scenes[0];
+    const camera = { x: (room.width - 20) * 8, y: 0 };
+    const diagnostics = await callTool("diagnostics", {
+      path: quay,
+      baseRevision: saved.revision,
+      sceneId: room.id,
+      camera,
+    });
+    expect(diagnostics.sprites.onscreen).toBe(24);
+    expect(diagnostics.sprites.contributors.length).toBeGreaterThan(0);
   },
 );

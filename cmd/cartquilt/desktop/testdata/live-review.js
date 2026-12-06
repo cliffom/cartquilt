@@ -26,7 +26,7 @@ async function observe(command) {
     draft: document.querySelector(".scene-save-state")?.getAttribute("data-draft"),
     undo: named("Undo")?.disabled === false,
     stale: named("Accept proposal")?.disabled,
-    path: location.pathname,
+    path: location.pathname, width:innerWidth, overflow: document.documentElement.scrollWidth>innerWidth,focused:document.activeElement?.className,loaded:performance.timeOrigin,
   };
   await fetch("/desktop/test-observation",{method:"POST",headers:{"X-Cartquilt-Desktop":"1"},body:JSON.stringify(status)});
 }

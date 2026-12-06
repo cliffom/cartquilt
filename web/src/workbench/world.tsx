@@ -683,7 +683,9 @@ export function WorldWorkbench() {
             <img src="/cartquilt-32.png" alt="" />
             cartquilt<span>WORKBENCH</span>
           </div>
-          <strong className="project-name">{w.snapshot.project.name}</strong>
+          <strong className="project-name" tabIndex={-1}>
+            {w.snapshot.project.name}
+          </strong>
           {!inDesktop() && (
             <ActionButton
               variant="plain"
@@ -711,7 +713,11 @@ export function WorldWorkbench() {
               "dialog[open], .world-picker form[aria-busy=true], .world-picker input",
             )
           }
-          canRefresh={() => !busy && !activeStroke.current && !keyboardMove && !dragPreview}
+          canRefresh={() =>
+            !switchUnavailable &&
+            !activeStroke.current &&
+            !workbench.current?.querySelector("dialog[open]")
+          }
           refresh={refresh}
         />
       )}

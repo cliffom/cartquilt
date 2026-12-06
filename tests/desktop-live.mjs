@@ -16,6 +16,7 @@ let app = join(folder, "desktop.exe");
 let child;
 try {
   if (mac) {
+    process.env.MACOSX_DEPLOYMENT_TARGET = "13.0";
     const bundle = join(folder, "Cartquilt.app");
     await cp(".local/Cartquilt.app", bundle, { recursive: true });
     app = join(bundle, "Contents/MacOS/Cartquilt");
@@ -71,12 +72,37 @@ try {
         baseRevision: east.revision,
         edits: [{ op: "paint", kind, area: { x: 2, y: 2, width: 1, height: 1 } }],
       });
-    await preview("blocked");
+    // A separate copy intentionally has the same project and scene IDs.
+    const other = join(folder, "Other project");
+    await cp(path, other, { recursive: true });
+    const hidden = await tool("preview_blockout", {
+      path: other,
+      baseRevision: east.revision,
+      sceneId: west.sceneId,
+      edits: [{ op: "profile", profile: "platformer" }],
+    });
+    await assert.rejects(
+      tool("review_proposal", { path: other, proposalId: hidden.proposalId, decision: "accept" }),
+      /matching project/,
+    );
+    await assert.rejects(
+      call("review_proposal", { proposalId: hidden.proposalId, decision: "dismiss" }),
+      /proposal changed/,
+    );
+    const replaced = await preview("blocked");
     await until("candidate terrain", (s) => s.terrain === "#df8077" && s.undo);
     await preview("water");
     await until("revised terrain", (s) => s.terrain === "#6da9c7");
+    await assert.rejects(
+      call("review_proposal", { proposalId: replaced.proposalId, decision: "accept" }),
+    );
+    gesture("narrow");
+    await until("narrow preview", (s) => s.width < 500 && !s.overflow && s.proposal);
     gesture("dismiss");
     await until("dismissed draft", (s) => !s.proposal && s.draft === "true" && s.undo);
+    await until("review focus restored", (s) => s.focused === "project-name");
+    gesture("wide");
+    await until("wide scene", (s) => s.width >= 1024 && s.canvas);
     assert.equal(await readFile(created.path, "utf8"), before);
     const door = {
       baseRevision: east.revision,
@@ -87,7 +113,7 @@ try {
       entranceName: "Arrival",
       arrival: { x: 2, y: 2 },
     };
-    await call("preview_connection", door);
+    const stale = await call("preview_connection", door);
     await until(
       "both endpoints",
       (s) => s.proposal?.includes("East gate") && s.proposal.includes("Arrival"),
@@ -97,6 +123,9 @@ try {
     const local = await call("inspect_scene", { sceneId: west.sceneId });
     assert.notEqual(local.revision, east.revision);
     await assert.rejects(call("preview_connection", door));
+    await assert.rejects(
+      call("review_proposal", { proposalId: stale.proposalId, decision: "accept" }),
+    );
     const reviewed = await call("preview_connection", { ...door, baseRevision: local.revision });
     await until("fresh review", (s) => s.proposal && !s.stale);
     gesture("paint");
@@ -106,12 +135,35 @@ try {
     assert.deepEqual((await call("inspect_scene", { sceneId: west.sceneId })).scene.exits, [
       reviewed.exit,
     ]);
+    const receipt = await call("review_proposal", {
+      proposalId: reviewed.proposalId,
+      decision: "accept",
+    });
+    assert.equal(
+      receipt.revision,
+      (await call("inspect_scene", { sceneId: west.sceneId })).revision,
+    );
     gesture("undo");
     await until("undo preserved", (s) => s.draft === "false");
+    const previousPage = last.loaded;
+    last = undefined;
     gesture("reload");
-    await until("reopened scene", (s) => s.canvas && !s.proposal);
+    await until("reopened scene", (s) => s.loaded !== previousPage && s.canvas && !s.proposal);
     const reopened = await call("open_project");
     assert.deepEqual(reopened.project.scenes[1].entrances, [reviewed.entrance]);
+    const paint = await call("preview_blockout", {
+      sceneId: west.sceneId,
+      baseRevision: reopened.revision,
+      edits: [{ op: "paint", kind: "water", area: { x: 10, y: 5, width: 1, height: 1 } }],
+    });
+    await until("chat review", (s) => s.proposal?.includes("Blockout proposal") && !s.stale);
+    const decision = { proposalId: paint.proposalId, decision: "accept" };
+    const accepted = await call("review_proposal", decision);
+    assert.deepEqual(await call("review_proposal", decision), accepted);
+    await until("chat acceptance", (s) => !s.proposal);
+    const confirmed = await call("inspect_scene", { sceneId: west.sceneId });
+    assert.equal(confirmed.revision, accepted.revision);
+    assert.deepEqual(confirmed.scene.blockout, paint.blockout);
   });
   console.log("Packaged live review passed", process.platform);
 } finally {

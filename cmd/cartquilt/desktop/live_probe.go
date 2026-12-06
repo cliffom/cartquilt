@@ -32,6 +32,12 @@ func main() {
 		go func() {
 			scanner := bufio.NewScanner(os.Stdin)
 			for scanner.Scan() {
+				switch scanner.Text() {
+				case "narrow":
+					window.SetSize(400, 650)
+				case "wide":
+					window.SetSize(1200, 800)
+				}
 				command, _ := json.Marshal(scanner.Text())
 				window.ExecJS("(" + liveProbe + ")(" + string(command) + ")")
 			}

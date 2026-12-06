@@ -601,17 +601,23 @@ test("Forest Path creates a low-gravity scene profile and retries the jump from 
   await page.reload();
   const { project: p } = await snapshot(page);
   expect(p.scenes[0].options.movement).toBe(p.settings.movements[0].id);
+  // Advance actual animation frames so a busy runner cannot trigger the playtest's
+  // long-frame auto-pause or miss the brief apex between polling assertions.
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)));
   await button(page, "Play scene").press("Enter");
   const player = page.getByRole("img", { name: "Player", exact: true });
+  await page.clock.runFor(600);
   await expect(player).toHaveCSS("--player-y", "104");
   await page.keyboard.press("Space");
-  await expect
-    .poll(async () =>
-      Number(await player.evaluate((el) => el.style.getPropertyValue("--player-y"))),
-    )
-    .toBeLessThan(80);
+  await page.clock.runFor(320);
+  expect(
+    Number(await player.evaluate((el) => el.style.getPropertyValue("--player-y"))),
+  ).toBeLessThan(80);
+  await page.clock.runFor(800);
   await expect(player).toHaveCSS("--player-y", "80");
   await button(page, "Restart").press("Enter");
+  await page.clock.runFor(600);
   await expect(player).toHaveCSS("--player-x", "40");
   await expect(player).toHaveCSS("--player-y", "104");
   await page.keyboard.press("Escape");

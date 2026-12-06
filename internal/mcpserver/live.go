@@ -6,11 +6,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"net/http"
 	"sync"
 
 	"cartquilt/internal/project"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // Live belongs to one desktop host. Paths are canonical manifest paths supplied by the loader.
@@ -30,6 +31,7 @@ type proposal struct {
 	Kind      string `json:"kind"`
 	Revision  string `json:"revision"`
 	Candidate any    `json:"candidate"`
+	Stale     bool   `json:"stale,omitempty"`
 	seen      bool
 	apply     func() (string, error)
 }
@@ -53,6 +55,7 @@ func (l *Live) opened(saved project.Saved, err error) {
 	defer l.mu.Unlock()
 	l.openURL = l.register(saved)
 	l.openID = rand.Text()
+	l.entry(saved.Path).Change = l.openID
 }
 func (l *Live) changed(path string, err error) {
 	if l == nil || err != nil {
@@ -69,6 +72,7 @@ func (l *Live) preview(path, kind, revision string, candidate any, apply func() 
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	p := l.entry(path)
+	p.Change = rand.Text()
 	p.Proposal = &proposal{ID: rand.Text(), Kind: kind, Revision: revision, Candidate: candidate, apply: apply}
 	return p.Proposal.ID
 }
@@ -101,6 +105,9 @@ func (l *Live) decide(path, id, action string, fromDesktop bool) (decisionResult
 		proposal.seen = true
 		return decisionResult{}, nil
 	case "accept":
+		if proposal.Stale {
+			return decisionResult{}, project.ErrStaleRevision
+		}
 		if !fromDesktop && !proposal.seen {
 			return decisionResult{}, errors.New("open the matching project and wait for the desktop preview")
 		}
@@ -108,6 +115,7 @@ func (l *Live) decide(path, id, action string, fromDesktop bool) (decisionResult
 		revision, err = proposal.apply()
 		if err != nil {
 			if errors.Is(err, project.ErrStaleRevision) {
+				proposal.Stale = true
 				p.Change = rand.Text()
 			}
 			return decisionResult{}, err
@@ -129,7 +137,7 @@ type decisionInput struct {
 }
 
 func (l *Live) addReviewTool(server *mcp.Server) {
-	mcp.AddTool(server, &mcp.Tool{Name: "review_proposal", Description: "Accept or dismiss the exact desktop preview by proposalId. Acceptance rechecks its base revision."}, func(_ context.Context, _ *mcp.CallToolRequest, in decisionInput) (*mcp.CallToolResult, decisionResult, error) {
+	addTool(server, &mcp.Tool{Name: "review_proposal", Description: "Accept or dismiss the exact desktop preview by proposalId. Acceptance rechecks its base revision."}, func(_ context.Context, _ *mcp.CallToolRequest, in decisionInput) (*mcp.CallToolResult, decisionResult, error) {
 		saved, err := project.Open(in.OpenInput)
 		if err != nil {
 			return nil, decisionResult{}, err
@@ -147,12 +155,25 @@ func (l *Live) Handler(resolve func(string) (string, bool)) http.Handler {
 		defer l.mu.Unlock()
 		path, _ := resolve(r.URL.Query().Get("slug"))
 		w.Header().Set("Cache-Control", "no-store")
+		p := l.projects[path]
+		version := l.openID + "/"
+		if p != nil {
+			version += p.Change
+			if p.Proposal != nil {
+				version += p.Proposal.ID
+			}
+		}
+		if r.URL.Query().Get("version") == version {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(struct {
+			Version string       `json:"version"`
 			URL     string       `json:"url"`
 			OpenID  string       `json:"openId"`
 			Project *liveProject `json:"project"`
-		}{l.openURL, l.openID, l.projects[path]})
+		}{version, l.openURL, l.openID, p})
 	})
 	mux.HandleFunc("POST /desktop/live/{slug}/{id}/{decision}", func(w http.ResponseWriter, r *http.Request) {
 		path, ok := resolve(r.PathValue("slug"))

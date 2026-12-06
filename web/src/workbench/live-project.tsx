@@ -2,12 +2,12 @@ import { useEffect, useRef, useState, useEffectEvent } from "react";
 import { projectRoot } from "../editor-route.js";
 import { editorWrite } from "../desktop.js";
 import type { Blockout } from "../blockout-model.js";
-import type { Scene, Snapshot, Workspace } from "../model.js";
+import type { Scene, Snapshot, Workspace, Point } from "../model.js";
 import { terrainColors } from "./blockout-renderer.js";
 import { ActionButton } from "./ui/controls.js";
 import { readProjectSnapshot } from "./world-service.js";
 
-type Proposal = { id: string; revision: string } & (
+type Proposal = { id: string; revision: string; stale?: boolean } & (
   | { kind: "Blockout"; candidate: { sceneId: string; blockout: Blockout } }
   | {
       kind: "Connection";
@@ -20,6 +20,7 @@ type Proposal = { id: string; revision: string } & (
     }
 );
 type Session = {
+  version: string;
   url: string;
   openId: string;
   project?: { change: string; proposal?: Proposal } | null;
@@ -44,26 +45,28 @@ export function LiveProject({
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const change = useRef("");
-  const previous = useRef("");
+
   const current = useEffectEvent(() => ({ workspace, loading, canSwitch, canRefresh, refresh }));
   useEffect(() => {
     const controller = new AbortController();
     let timer: number;
+    let state: Session | undefined;
     async function poll() {
       try {
-        const response = await fetch("/desktop/live?slug=" + encodeURIComponent(slug), {
+        const query = new URLSearchParams({ slug, version: state?.version ?? "" });
+        const response = await fetch(`/desktop/live?${query}`, {
           cache: "no-store",
           signal: controller.signal,
         });
         if (!response.ok) throw Error("Could not read the live session.");
-        const raw = await response.text();
-        const state: Session = JSON.parse(raw);
-        if (controller.signal.aborted) return;
-        if (raw !== previous.current) {
-          setSession(state);
-          previous.current = raw;
+        if (response.status !== 204) {
+          const updated: Session = await response.json();
+          if (controller.signal.aborted) return;
+          state = updated;
+          setSession(updated);
           setError("");
         }
+        if (!state || controller.signal.aborted) return;
         const view = current();
         if (
           !view.loading &&
@@ -126,7 +129,12 @@ export function LiveProject({
         method: "POST",
       });
       if (!response.ok) throw Error(await response.text());
-      setSession((s) => s && { ...s, project: s.project && { ...s.project, proposal: undefined } });
+      setSession((s) =>
+        s?.project?.proposal?.id === proposal.id
+          ? { ...s, project: { ...s.project, proposal: undefined } }
+          : s,
+      );
+      document.querySelector<HTMLElement>(".project-name")?.focus({ preventScroll: true });
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -142,22 +150,23 @@ export function LiveProject({
       <p role="status">Finish your current edits to open the live project.</p>
     ) : null;
   const scene = (id: string) => workspace.snapshot.project.scenes.find((s) => s.id === id);
-  const stale = proposal.revision !== workspace.snapshot.revision;
+  const stale = proposal.stale || proposal.revision !== workspace.snapshot.revision;
   return (
     <section className="live-proposal" aria-label="Live proposal">
       <h2>{proposal.kind} proposal</h2>
       {proposal.kind === "Connection" ? (
-        [
-          { id: proposal.candidate.sourceSceneId, point: proposal.candidate.exit },
-          { id: proposal.candidate.destinationSceneId, point: proposal.candidate.entrance },
-        ].map(({ id, point }) => (
-          <p key={point.id}>
-            {scene(id)?.name ?? id} · {point.name} ({point.x}, {point.y}){" "}
-            {"width" in point && "height" in point
-              ? ` · ${point.width} × ${point.height} tiles`
-              : ""}
-          </p>
-        ))
+        <div className="live-endpoints">
+          <BlockoutMap
+            scene={scene(proposal.candidate.sourceSceneId)}
+            endpoint={proposal.candidate.exit}
+            label="Exit"
+          />
+          <BlockoutMap
+            scene={scene(proposal.candidate.destinationSceneId)}
+            endpoint={proposal.candidate.entrance}
+            label="Arrival"
+          />
+        </div>
       ) : (
         <BlockoutMap
           scene={scene(proposal.candidate.sceneId)}
@@ -186,20 +195,28 @@ export function LiveProject({
     </section>
   );
 }
-function BlockoutMap({ scene, candidate }: { scene?: Scene; candidate: Blockout }) {
+function BlockoutMap({
+  scene,
+  candidate,
+  endpoint,
+  label,
+}: {
+  scene?: Scene;
+  candidate?: Blockout;
+  endpoint?: Point & { name: string; width?: number; height?: number };
+  label?: string;
+}) {
   if (!scene) return null;
+  const blockout = candidate ?? scene.blockout;
+  const caption = endpoint
+    ? `${label} · ${scene.name} · ${endpoint.name} (${endpoint.x}, ${endpoint.y})${endpoint.width ? ` · ${endpoint.width} × ${endpoint.height} tiles` : ""}`
+    : `${scene.name} · ${blockout.profile}`;
   return (
     <figure>
-      <figcaption>
-        {scene.name} · {candidate.profile}
-      </figcaption>
-      <svg
-        viewBox={`0 0 ${scene.width} ${scene.height}`}
-        role="img"
-        aria-label={`Candidate terrain and elements for ${scene.name}`}
-      >
-        <title>Proposed blockout</title>
-        {(candidate.terrain ?? []).map((t) => (
+      <figcaption>{caption}</figcaption>
+      <svg viewBox={`0 0 ${scene.width} ${scene.height}`} role="img" aria-label={caption}>
+        <title>{caption}</title>
+        {(blockout.terrain ?? []).map((t) => (
           <rect
             key={`${t.x},${t.y}`}
             x={t.x}
@@ -208,10 +225,12 @@ function BlockoutMap({ scene, candidate }: { scene?: Scene; candidate: Blockout 
             height={t.height}
             fill={terrainColors[t.kind]}
           >
-            <title>{t.kind}</title>
+            <title>
+              {t.kind} ({t.x}, {t.y}), {t.width} × {t.height}
+            </title>
           </rect>
         ))}
-        {(candidate.collisionOverrides ?? []).map((t) => (
+        {(blockout.collisionOverrides ?? []).map((t) => (
           <rect
             key={`override-${t.x},${t.y}`}
             x={t.x}
@@ -222,10 +241,12 @@ function BlockoutMap({ scene, candidate }: { scene?: Scene; candidate: Blockout 
             stroke={t.kind === "blocked" ? "red" : "white"}
             strokeWidth=".2"
           >
-            <title>{t.kind}</title>
+            <title>
+              {t.kind} ({t.x}, {t.y}), {t.width} × {t.height}
+            </title>
           </rect>
         ))}
-        {(candidate.elements ?? []).map((t) => (
+        {(blockout.elements ?? []).map((t) => (
           <rect
             key={t.id}
             x={t.x}
@@ -236,9 +257,22 @@ function BlockoutMap({ scene, candidate }: { scene?: Scene; candidate: Blockout 
             stroke="currentColor"
             strokeWidth=".2"
           >
-            <title>{t.label || t.kind}</title>
+            <title>
+              {t.label || t.kind} ({t.x}, {t.y})
+            </title>
           </rect>
         ))}
+        {endpoint && (
+          <rect
+            x={endpoint.x}
+            y={endpoint.y}
+            width={endpoint.width ?? 1}
+            height={endpoint.height ?? 1}
+            fill="currentColor"
+          >
+            <title>{caption}</title>
+          </rect>
+        )}
       </svg>
     </figure>
   );

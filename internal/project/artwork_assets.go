@@ -130,6 +130,10 @@ func ListArtworkAssets(manifest string) ([]ArtworkAsset, error) {
 	if err != nil {
 		return nil, err
 	}
+	return ListSavedArtworkAssets(current)
+}
+
+func ListSavedArtworkAssets(current Saved) ([]ArtworkAsset, error) {
 	assets := append([]ArtworkAsset(nil), starterArtwork...)
 	for _, pack := range current.Project.ArtworkImports {
 		for _, asset := range pack.Assets {
