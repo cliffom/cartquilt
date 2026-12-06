@@ -31,6 +31,17 @@ export async function checkCollisionPicker(page) {
   await expect(trigger).toHaveText("Force blocked");
   await trigger.press("ArrowUp");
   await expect(blocked).toBeChecked();
+  await expect(blocked).toBeFocused();
+  // Reopen before the browser delivers the queued popover toggle event.
+  await blocked.evaluate((item) => {
+    item.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+    );
+    document.activeElement.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }),
+    );
+  });
+  await expect(blocked).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
   await trigger.press("ArrowDown");
