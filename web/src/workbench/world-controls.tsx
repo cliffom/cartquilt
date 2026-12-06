@@ -15,16 +15,19 @@ export function WorldMapToolbar({
   changed,
   busy,
   children,
+  play,
+  setPlay,
 }: {
   workspace: Workspace;
   changed: () => void;
   busy: boolean;
   children: ReactNode;
+  play?: PlaytestSnapshot;
+  setPlay: (snapshot?: PlaytestSnapshot) => void;
 }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsTrigger = useDialogTrigger(settingsOpen);
-  const [play, setPlay] = useState<PlaytestSnapshot>(),
-    [recording, setRecording] = useState<PlaytestRecording>();
+  const [recording, setRecording] = useState<PlaytestRecording>();
   const playTrigger = useDialogTrigger(!!play);
   const p = workspace.snapshot.project;
   const start = startingScene(p);

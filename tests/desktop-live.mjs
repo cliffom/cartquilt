@@ -180,6 +180,11 @@ try {
     await until("finished marker edit", (s) => !s.modal);
     gesture("paint");
     await until("local draft and undo", (s) => s.draft === "true" && s.undo);
+    const dirty = await tool("desktop_session", {});
+    assert.equal(dirty.sceneId, west.sceneId);
+    assert.equal(dirty.dirty, true);
+    await assert.rejects(call("navigate_desktop", { action: "world" }), /unsaved changes/);
+    assert.equal((await tool("desktop_session", {})).sceneId, west.sceneId);
     const before = await readFile(created.path, "utf8");
     const preview = (kind) =>
       call("preview_blockout", {
@@ -490,6 +495,57 @@ try {
     await assert.rejects(
       call("review_proposal", { proposalId: externalPreview.proposalId, decision: "accept" }),
       /project changed on disk/,
+    );
+    const desk = await call("navigate_desktop", { action: "scene", sceneId: west.sceneId });
+    assert.equal(desk.mode, "blockout");
+    assert.equal(desk.sceneId, west.sceneId);
+    async function capture(desk) {
+      const result = await tool("capture_desktop", { path }, { raw: true });
+      const png = Buffer.from(result.content.find((item) => item.type === "image").data, "base64");
+      assert.equal(png.subarray(1, 4).toString(), "PNG");
+      assert.equal(result.structuredContent.desk, desk);
+      assert.equal(result.structuredContent.path, created.path);
+      assert.ok(result.structuredContent.width > 100);
+      assert.ok(result.structuredContent.height > 100);
+      assert.equal(png.readUInt32BE(16), result.structuredContent.width);
+      assert.equal(png.readUInt32BE(20), result.structuredContent.height);
+      return png;
+    }
+    const sceneImage = await capture("scene");
+    await call("navigate_desktop", { action: "world", sceneId: east.sceneId });
+    assert.notDeepEqual(await capture("world"), sceneImage);
+    const current = await call("inspect_scene", { sceneId: west.sceneId });
+    const spawn = await call("apply_blockout", {
+      sceneId: west.sceneId,
+      baseRevision: current.revision,
+      edits: [{ op: "place", kind: "player-spawn", area: { x: 9, y: 6, width: 1, height: 1 } }],
+    });
+    const started = await call("desktop_playtest", { action: "start", sceneId: west.sceneId });
+    assert.equal(started.playtest, true);
+    assert.equal(started.playtestSceneId, west.sceneId);
+    await assert.rejects(
+      call("edit_scene", {
+        sceneId: west.sceneId,
+        baseRevision: spawn.revision,
+        action: "rename",
+        name: "West",
+      }),
+      /Stop the desktop playtest/,
+    );
+    assert.equal((await call("desktop_playtest", { action: "status" })).playtest, true);
+    const stopped = await call("desktop_playtest", { action: "stop" });
+    assert.equal(stopped.playtest, false);
+    assert.equal(stopped.desk, "world");
+    assert.equal(
+      (
+        await call("edit_scene", {
+          sceneId: west.sceneId,
+          baseRevision: spawn.revision,
+          action: "rename",
+          name: "West",
+        })
+      ).project.scenes.find(({ id }) => id === west.sceneId).name,
+      "West",
     );
   });
   console.log("Packaged live review passed", process.platform);

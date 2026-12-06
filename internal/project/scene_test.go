@@ -297,3 +297,37 @@ func TestScenePositionIsSavedWithItsRevision(t *testing.T) {
 		t.Fatalf("reopened: %+v (%v)", reopened, err)
 	}
 }
+
+func TestRepeatedWorldPlacementLeavesRoomForFullCards(t *testing.T) {
+	saved, err := Create(CreateInput{Name: "Signal Route", Path: filepath.Join(t.TempDir(), "world")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	revision := saved.Revision
+	var placed []Scene
+	for i := 0; i < 18; i++ {
+		input := AddSceneInput{
+			Name: fmt.Sprintf("Station %d", i), BaseRevision: revision, Width: 2 + i%5, Height: 2 + i%7,
+		}
+		if i == 0 {
+			input.World = &Point{X: 50, Y: -100}
+		}
+		result, err := AddScene(saved.Path, input)
+		if err != nil {
+			t.Fatal(err)
+		}
+		revision = result.Revision
+		scene := result.Project.Scenes[i]
+		for _, other := range placed {
+			dx, dy := scene.World.X-other.World.X, scene.World.Y-other.World.Y
+			if dx < worldCardWidth+worldCardGap && dx > -worldCardWidth-worldCardGap &&
+				dy < worldCardHeight(other)+worldCardGap && dy > -worldCardHeight(scene)-worldCardGap {
+				t.Fatalf("overlapping cards: %s at %+v and %s at %+v", scene.Name, scene.World, other.Name, other.World)
+			}
+		}
+		if result.Project.Scenes[0].World != (Point{X: 50, Y: -100}) {
+			t.Fatal("new scene placement moved an existing card")
+		}
+		placed = append(placed, scene)
+	}
+}

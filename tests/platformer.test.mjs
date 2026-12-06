@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { platformerReachability } from "../.local/test-js/platformer-reachability.js";
 import { startPlatformer } from "../.local/test-js/platformer.js";
 
 const {
@@ -105,5 +106,46 @@ test("platformer play uses overrides for jump clearance, landings and spawn vali
   assert.throws(
     () => startPlatformer(scene, { ...cell, name: "Branch" }),
     /Branch is on a blocked tile/,
+  );
+});
+
+test("reachability reports solid targets separately from unobserved platforms and routes", () => {
+  const tile = (kind, x, y, width = 1, height = 1) => ({ kind, x, y, width, height });
+  const scene = {
+    ...forest,
+    width: 100,
+    height: 32,
+    entrances: [],
+    exits: [],
+    blockout: {
+      profile: "platformer",
+      terrain: [
+        tile("blocked", 0, 24, 14, 1),
+        tile("one-way", 2, 5, 4, 1),
+        tile("blocked", 85, 24, 15, 1),
+        tile("blocked", 4, 22),
+      ],
+      elements: [
+        { id: "spawn", ...tile("player-spawn", 2, 23) },
+        { id: "reward", ...tile("reward", 4, 23) },
+        { id: "solid", ...tile("reward", 4, 22) },
+        { id: "far", ...tile("stage-exit", 86, 23) },
+      ],
+    },
+  };
+  const result = platformerReachability(scene);
+  assert.equal(result.startError, undefined);
+  assert.ok(result.reachedTargets.some(({ id }) => id === "reward"));
+  assert.equal(result.findings.find(({ id }) => id === "solid").certainty, "definite");
+  assert.equal(result.findings.find(({ id }) => id === "far").certainty, "uncertain");
+  assert.ok(result.transfers.some(({ kind, to }) => kind === "gap" && to.x === 85));
+  assert.ok(result.transfers.some(({ kind, to }) => kind === "rise" && to.y === 5));
+  assert.ok(result.assumptions.simulatedTicks <= result.assumptions.tickLimit);
+
+  scene.blockout.collisionOverrides = [tile("open", 4, 22)];
+  assert.ok(
+    !platformerReachability(scene).findings.some(
+      ({ id, certainty }) => id === "solid" && certainty === "definite",
+    ),
   );
 });

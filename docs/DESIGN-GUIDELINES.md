@@ -68,3 +68,9 @@ Use the same `useNativeDialog` lifecycle for World and Scene settings, artwork l
 The project switcher delegates Escape to its visible Cancel action through `requestCancel`. Opening another project can be cancelled during the request or subsequent navigation. Creating a project keeps Cancel disabled until the service acknowledges creation. Cancelling an OS picker restores the launching control or, for a File menu command, the control that had focus before the switcher opened.
 
 Blockout proposals open the target scene and use its ordinary canvas, grid, camera and scene references. Show the displayed movement profile beside scene dimensions for saved scenes and previews. Keep the ordinary scene toolbar visible. Use the same Draft and Saved indicator for human and chat edits while preserving local drafts and undo history. Connection previews use the ordinary World map links and endpoint markers on scene cards. Accept, revise and dismiss proposals in chat. The scene desk’s standard Save button and keyboard shortcut can also save the displayed blockout.
+
+### Scene migration and World arrangement
+
+Open bulk imports in a native form with the JSON field focused. State the scope of replacement beside the grid instructions. Show validation beside the form, keep the input on failure, and offer Review latest for revision conflicts. Cancel and successful submission return focus to the launching action. In Arrange World map, use labeled checkboxes for the cards to move and describe the empty selection before the author submits.
+
+Show platformer reachability in a Scene inspector disclosure. Offer a spawn or entrance selection, report results in tile coordinates, and distinguish a solid target from one that sampled play did not reach.

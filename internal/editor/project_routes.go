@@ -121,6 +121,30 @@ func projectRoutes(path string, files http.Handler, web fs.FS) http.Handler {
 		added, err := project.AddScene(path, input)
 		writeSceneResult(w, added, err, http.StatusCreated)
 	})
+	mux.HandleFunc("POST /api/project/scenes/batch", func(w http.ResponseWriter, r *http.Request) {
+		var input project.SceneBatchInput
+		if !decodeLocalRequestWithLimit(w, r, &input, maxSceneRestoreSize) {
+			return
+		}
+		result, err := project.CreateSceneBatch(path, input)
+		writeSceneResult(w, result, err, http.StatusCreated)
+	})
+	mux.HandleFunc("POST /api/project/layout", func(w http.ResponseWriter, r *http.Request) {
+		var input project.WorldLayoutInput
+		if !decodeLocalRequestWithLimit(w, r, &input, maxSceneRestoreSize) {
+			return
+		}
+		result, err := project.ArrangeWorld(path, input)
+		writeSceneResult(w, result, err, http.StatusOK)
+	})
+	mux.HandleFunc("PUT /api/project/scenes/{scene}/grid", func(w http.ResponseWriter, r *http.Request) {
+		var input project.GridImportInput
+		if !decodeLocalRequestWithLimit(w, r, &input, maxSceneRestoreSize) {
+			return
+		}
+		result, err := project.ImportGrid(path, r.PathValue("scene"), input)
+		writeSceneResult(w, result, err, http.StatusOK)
+	})
 	mux.HandleFunc("POST /api/project/scenes/{scene}/actions", func(w http.ResponseWriter, r *http.Request) {
 		var input project.SceneActionInput
 		if !decodeLocalRequest(w, r, &input) {

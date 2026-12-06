@@ -1,5 +1,6 @@
 import { decode, type Point } from "./model.js";
 import { startingScene } from "./world-settings.js";
+import { platformerReachability } from "./platformer-reachability.js";
 import { worldChecks } from "./world-checks.js";
 import { gbcCameraBounds, estimateGbcSprites } from "./gbc-diagnostics.js";
 import { capturePlaytest, startPlaytest, type PlaytestInput } from "./playtest.js";
@@ -29,6 +30,7 @@ export function run(raw: unknown, options: Options) {
       revision,
       findings: worldChecks(project),
       sceneId: scene?.id,
+      reachability: scene && platformerReachability(scene, project.settings, options.entranceId),
       sprites: scene && estimateGbcSprites(scene.actors, origin),
     };
   }

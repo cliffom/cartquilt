@@ -1,6 +1,7 @@
+import { capturePlaytest, startPlaytest, type PlaytestSnapshot } from "../playtest.js";
 import { ToastRegion } from "./ui/toast-region.js";
 import { FieldLabel, Select } from "./ui/fields.js";
-import { defaultView, matchesView, type WorldView } from "../world-settings.js";
+import { defaultView, matchesView, startingScene, type WorldView } from "../world-settings.js";
 import { SettingsAction } from "./settings-action.js";
 import {
   AddActionButton,
@@ -62,7 +63,9 @@ import {
   type SceneAction,
   type SceneMenuTarget,
 } from "./world-scene-menu.js";
-import { LiveProject, type Proposal } from "./live-project.js";
+import { LiveProject, type Proposal, type DesktopCommand } from "./live-project.js";
+import { MigrationDialog, type Migration } from "./migration-dialog.js";
+import { useDialogTrigger } from "./ui/use-dialog-trigger.js";
 import { WorldMap } from "./world-map.js";
 import { SceneDesk } from "./scene-desk.js";
 import { readProjectSnapshot, saveWorldEdit } from "./world-service.js";
@@ -175,6 +178,7 @@ export function WorldWorkbench() {
   }, [notice]);
   const [proposal, setProposal] = useState<Proposal>();
   const canvasProposal = proposal?.kind === "Blockout" ? proposal : undefined;
+  const [play, setPlay] = useState<PlaytestSnapshot>();
   const [mode, setMode] = useState<SceneMode>("blockout");
   const routeFocus = useRef<{ desk: EditorRoute["desk"]; keyboard?: boolean }>(undefined);
   const keyboardHistoryIndex = useRef<number>(undefined);
@@ -182,6 +186,12 @@ export function WorldWorkbench() {
   const [switchingProject, setSwitchingProject] = useState<ProjectFileCommand | "choose">();
   const switchReturnFocus = useRef<HTMLElement | null>(null);
   const [savingScene, setSavingScene] = useState(false);
+  const [migration, setMigration] = useState<Migration>();
+  const migrationTrigger = useDialogTrigger(!!migration);
+  function openMigration(migration: Migration, trigger: HTMLButtonElement) {
+    migrationTrigger.current = trigger;
+    setMigration(migration);
+  }
   const [inspectorScope, setInspectorScope] = useState<"world" | "scene">("scene");
   const [sceneMenu, setSceneMenu] = useState<SceneMenuTarget>();
   const [nativeMenuReady, setNativeMenuReady] = useState(false);
@@ -258,7 +268,8 @@ export function WorldWorkbench() {
         mapArea.current?.querySelector("h2"));
     focus?.focus({ preventScroll: true });
   }, [target]);
-  const switchUnavailable = busy || !!suspended?.dialogs.length || !!keyboardMove || !!dragPreview;
+  const switchUnavailable =
+    busy || !!migration || !!suspended?.dialogs.length || !!keyboardMove || !!dragPreview;
   function switchProject(
     trigger: HTMLElement | null,
     command: ProjectFileCommand | "choose" = "choose",
@@ -673,6 +684,95 @@ export function WorldWorkbench() {
     select(id);
     setRevealScene({ id, focusEntrance });
   }
+  function desktopBlockers(includeDrafts = true) {
+    const blockers: string[] = [];
+    if (!w) blockers.push("Open the project in the desktop before editing.");
+    if (play) blockers.push("Stop the desktop playtest before editing.");
+    if (includeDrafts && (hasDraft || w?.layoutDirty))
+      blockers.push(
+        "The desktop has unsaved changes. Save or resolve the local draft before editing.",
+      );
+    if (
+      switchUnavailable ||
+      activeStroke.current ||
+      workbench.current?.querySelector("dialog[open], .marker-placement-grid")
+    )
+      blockers.push(
+        "The desktop has an edit in progress or unsaved changes. Finish the edit or close its dialog.",
+      );
+    return blockers;
+  }
+
+  function desktopState() {
+    return {
+      desk: w?.desk ?? "picker",
+      sceneId: w?.selected,
+      mode: w?.desk === "scene" ? mode : (w?.desk ?? "picker"),
+      projectId: w?.snapshot.project.id ?? "",
+      revision: w?.snapshot.revision ?? "",
+      dirty: !!(hasDraft || w?.layoutDirty),
+      playtest: !!play,
+      playtestSceneId: play?.scene.id,
+      blockers: desktopBlockers(),
+    };
+  }
+
+  function runDesktopCommand(command: DesktopCommand) {
+    if (command.action === "status") return;
+    if (!w) throw Error("Open a project in the desktop first.");
+    if (command.action === "stop") {
+      setPlay(undefined);
+      return;
+    }
+    if (command.action === "capture") {
+      if (document.querySelector("dialog[open]"))
+        throw Error("Close the desktop dialog to capture the canvas.");
+      return;
+    }
+    // Starting a playtest snapshots working data and leaves drafts in their documents.
+    const blocker = desktopBlockers(command.action !== "start")[0];
+    if (blocker) throw Error(blocker);
+    if (proposal && !proposal.stale) throw Error("Accept or dismiss the desktop proposal first.");
+    if (command.sceneId && !w.documents.has(command.sceneId))
+      throw Error(`Unknown scene ID "${command.sceneId}".`);
+    if (command.action === "start") {
+      if (!editingAvailable && w.desk === "scene")
+        throw Error("Widen the desktop window to start a scene playtest.");
+      const project = w.snapshot.project;
+      const requested = command.sceneId ?? (w.desk === "scene" ? w.selected : undefined);
+      const id = requested ?? startingScene(project)?.id;
+      if (!id) throw Error("Create a scene before starting a playtest.");
+      const scene = w.documentFor(id).scene;
+      const entrance =
+        command.entranceId ?? (requested ? undefined : project.settings?.start?.entranceId);
+      if (entrance && !scene.entrances.some(({ id }) => id === entrance))
+        throw Error(`Unknown entrance ID "${entrance}" in ${scene.name}.`);
+      const snapshot = capturePlaytest(
+        scene,
+        (id) => w.documentFor(id).scene,
+        entrance,
+        project.settings,
+      );
+      startPlaytest(snapshot);
+      setPlay(snapshot);
+    } else {
+      if (command.action === "scene") {
+        if (!command.sceneId) throw Error("Provide a scene ID.");
+        navigate(
+          w,
+          { desk: "scene", sceneId: command.sceneId, mode: command.mode ?? "blockout" },
+          "push",
+        );
+      } else {
+        const target = w.snapshot.project.scenes.find(({ id }) => id === command.sceneId);
+        if (target && !matchesView(target, w.worldView))
+          w.worldView = { ...w.worldView, region: "", floor: "" };
+        navigate(w, { desk: "world", sceneId: command.sceneId }, "push");
+        if (target) routeFocus.current = { desk: "world" };
+      }
+      changed();
+    }
+  }
   const workspaceClass = w
     ? inScene
       ? " project-workspace scene-workspace"
@@ -707,7 +807,10 @@ export function WorldWorkbench() {
         <LiveProject
           workspace={w}
           loading={loading}
+          desktopState={desktopState}
+          runCommand={runDesktopCommand}
           canSwitch={() =>
+            !play &&
             !hasDraft &&
             !w?.layoutDirty &&
             !switchUnavailable &&
@@ -765,6 +868,22 @@ export function WorldWorkbench() {
                 >
                   New scene
                 </AddActionButton>
+                <ActionButton
+                  type="button"
+                  aria-haspopup="dialog"
+                  onClick={(event) => openMigration({ kind: "batch" }, event.currentTarget)}
+                >
+                  Import scenes
+                </ActionButton>
+                {scenes.length > 1 && (
+                  <ActionButton
+                    type="button"
+                    aria-haspopup="dialog"
+                    onClick={(event) => openMigration({ kind: "layout" }, event.currentTarget)}
+                  >
+                    Arrange World map
+                  </ActionButton>
+                )}
                 {scenes
                   .filter((s) => matchesView(s, view))
                   .map((s) => (
@@ -798,6 +917,8 @@ export function WorldWorkbench() {
                       : undefined
                   }
                   busy={busy}
+                  play={!inScene ? play : undefined}
+                  setPlay={setPlay}
                   changed={changed}
                   view={view}
                   w={w}
@@ -839,6 +960,9 @@ export function WorldWorkbench() {
                 <SceneDesk
                   key={`${scene.id}/${scene.width}/${scene.height}`}
                   workspace={w}
+                  playSnapshot={play}
+                  setPlaySnapshot={setPlay}
+                  importGrid={(trigger) => openMigration({ kind: "grid", scene }, trigger)}
                   sceneId={scene.id}
                   target={mode}
                   proposal={
@@ -1284,6 +1408,15 @@ export function WorldWorkbench() {
                     : (sceneHeading.current ?? mapArea.current?.querySelector("h2"));
                 focus?.focus({ preventScroll: true });
               }}
+            />
+          )}
+          {migration && (
+            <MigrationDialog
+              workspace={w}
+              migration={migration}
+              close={() => setMigration(undefined)}
+              refresh={refresh}
+              setSaving={setSavingScene}
             />
           )}
           {target && (

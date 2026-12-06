@@ -3,7 +3,6 @@ package editor
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"math"
 	"net/http"
 	"net/http/httptest"
@@ -58,29 +57,28 @@ func TestWorldPositionSnapshotResponse(t *testing.T) {
 		t.Fatal(err)
 	}
 	add := project.AddSceneInput{Name: "Gate", Width: 4, Height: 4, BaseRevision: saved.Revision,
-		World: &project.Point{X: high - 280, Y: low}}
+		World: &project.Point{X: high - 232, Y: low}}
 	first, err := project.AddScene(saved.Path, add)
 	if err != nil {
 		t.Fatal(err)
 	}
 	duplicate := project.SceneActionInput{Action: "duplicate", BaseRevision: first.Revision}
 	edge, err := project.ApplySceneAction(saved.Path, first.SceneID, duplicate)
-	if err != nil || edge.Project.Scenes[1].World != (project.Point{X: high}) {
-		t.Fatalf("automatic placement at the last valid coordinate: %+v, %v", edge, err)
+	if err != nil || edge.Project.Scenes[1].World != (project.Point{X: high, Y: low}) {
+		t.Fatalf("duplicate should fit next to a card at the World boundary: %+v, %v", edge, err)
 	}
 
 	add.BaseRevision, add.World = edge.Revision, nil
-	if _, err := project.AddScene(saved.Path, add); !errors.Is(err, project.ErrInvalidInput) {
-		t.Fatalf("automatic add past the boundary: %v", err)
-	}
-	duplicate.BaseRevision = edge.Revision
-	if _, err := project.ApplySceneAction(saved.Path, first.SceneID, duplicate); !errors.Is(err, project.ErrInvalidInput) {
-		t.Fatalf("duplicate past the boundary: %v", err)
+	add.Near, add.Direction = edge.SceneID, "right"
+	boundary, err := project.AddScene(saved.Path, add)
+	if err != nil {
+		t.Fatalf("automatic placement should use another side at the World boundary: %v", err)
 	}
 	reopened, err := project.Open(project.OpenInput{Path: saved.Path})
-	if err != nil || reopened.Revision != edge.Revision {
-		t.Fatalf("reopen after rejected writes: revision %q, want %q, error %v", reopened.Revision, edge.Revision, err)
+	if err != nil || reopened.Revision != boundary.Revision {
+		t.Fatalf("reopen: revision %q, want %q, error %v", reopened.Revision, boundary.Revision, err)
 	}
+	add.BaseRevision = boundary.Revision
 	add.World = &project.Point{X: low, Y: high}
 	placed, err := project.AddScene(saved.Path, add)
 	if err != nil {

@@ -9,7 +9,6 @@ const (
 	minSceneTiles          = 1
 	maxSceneTiles          = 1024
 	pixelsPerTile          = 8
-	newSceneSpacing        = 280 // World layout pixels.
 	objectIDBytes          = 16
 	privateFileMode        = 0o600
 	privateFolderMode      = 0o700

@@ -1,3 +1,4 @@
+import type { PlaytestSnapshot } from "../playtest.js";
 import type { Proposal } from "./live-project.js";
 import { Fieldset } from "./ui/fields.js";
 import { AddActionButton, Button } from "./ui/controls.js";
@@ -154,7 +155,11 @@ export function WorldMap({
   previewKeyboardMove,
   finishKeyboardMove,
   createScene,
+  play,
+  setPlay,
 }: {
+  play?: PlaytestSnapshot;
+  setPlay: (snapshot?: PlaytestSnapshot) => void;
   proposal?: Extract<Proposal, { kind: "Connection" }>;
   w: Workspace;
   changed: () => void;
@@ -309,7 +314,7 @@ export function WorldMap({
   }
   return (
     <div className="world-map-pane">
-      <WorldMapToolbar workspace={w} changed={changed} busy={busy}>
+      <WorldMapToolbar workspace={w} changed={changed} busy={busy} play={play} setPlay={setPlay}>
         {scenes.length > 0 && (
           <ViewportZoom
             label="Map view controls"

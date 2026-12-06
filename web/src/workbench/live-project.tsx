@@ -22,6 +22,42 @@ export type Proposal = { id: string; revision: string; stale?: boolean } & (
     }
 );
 export type CanvasProposal = Extract<Proposal, { kind: "Blockout" }>;
+export type DesktopState = {
+  projectId: string;
+  revision: string;
+  desk: string;
+  sceneId?: string;
+  mode: string;
+  dirty: boolean;
+  playtest: boolean;
+  playtestSceneId?: string;
+  blockers: string[];
+};
+export type DesktopCommand = {
+  id: string;
+  action: "status" | "world" | "scene" | "start" | "stop" | "capture";
+  sceneId?: string;
+  mode?: import("../editor-route.js").SceneMode;
+  entranceId?: string;
+};
+type Bounds = { x: number; y: number; width: number; height: number; scale: number };
+
+function captureBounds(desk: string): Bounds {
+  const view = document.querySelector(desk === "world" ? ".real-world-map" : ".blockout-viewport");
+  if (!view?.getClientRects().length || document.hidden)
+    throw Error("The desktop canvas is hidden.");
+  const rect = view.getBoundingClientRect();
+  const x = Math.max(0, rect.left);
+  const y = Math.max(0, rect.top);
+  return {
+    x,
+    y,
+    width: Math.min(rect.right, window.innerWidth) - x,
+    height: Math.min(rect.bottom, window.innerHeight) - y,
+    scale: window.devicePixelRatio,
+  };
+}
+
 type Session = {
   version: string;
   url: string;
@@ -29,6 +65,7 @@ type Session = {
   path: string;
   name: string;
   project?: { writeId?: string; change: string; proposal?: Proposal } | null;
+  command?: DesktopCommand;
 };
 
 export function LiveProject({
@@ -38,6 +75,8 @@ export function LiveProject({
   canRefresh,
   refresh,
   showProposal,
+  desktopState,
+  runCommand,
 }: {
   workspace?: Workspace;
   loading: boolean;
@@ -45,6 +84,8 @@ export function LiveProject({
   canRefresh: () => boolean;
   refresh: (s: Snapshot) => void;
   showProposal: (p?: Proposal) => void;
+  desktopState: () => DesktopState;
+  runCommand: (command: DesktopCommand) => void;
 }) {
   const root = projectRoot(location.pathname);
   const slug = root.split("/")[2] ?? "";
@@ -60,12 +101,15 @@ export function LiveProject({
     canRefresh,
     refresh,
     showProposal,
+    desktopState,
+    runCommand,
   }));
   useEffect(() => {
     const controller = new AbortController();
     let timer: number;
     let state: Session | undefined;
     let presented: string | undefined;
+    let handled: string | undefined;
     async function poll() {
       try {
         const query = new URLSearchParams({ slug, version: state?.version ?? "" });
@@ -105,13 +149,14 @@ export function LiveProject({
         }
         const writeId = state.project?.writeId;
         if (writeId && view.workspace) {
-          const clean = !view.loading && view.canSwitch() && view.canRefresh();
+          const blocker = view.desktopState().blockers[0];
+          const clean = !blocker && !view.loading && view.canSwitch() && view.canRefresh();
           const rootElement = document.documentElement;
           const focused = document.activeElement;
           if (clean) rootElement.inert = true;
           try {
             const reply = await editorWrite(
-              `/desktop/live/${slug}/${writeId}/write?state=${clean ? "clean" : "busy"}`,
+              `/desktop/live/${slug}/${writeId}/write?state=${encodeURIComponent(clean ? "clean" : (blocker ?? "busy"))}`,
               {
                 method: "POST",
                 signal: controller.signal,
@@ -186,6 +231,34 @@ export function LiveProject({
               presented = pending.id;
             }
           }
+        }
+        const command = state.command;
+        if (command && handled !== command.id && !current().loading) {
+          handled = command.id;
+          let bounds: Bounds | undefined;
+          let error: string | undefined;
+          try {
+            current().runCommand(command);
+            if (command.action === "capture") bounds = captureBounds(current().desktopState().desk);
+          } catch (err) {
+            error = (err as Error).message;
+          }
+          if (command.action !== "capture" && command.action !== "status")
+            await new Promise<void>((resolve) =>
+              requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+            );
+          if (controller.signal.aborted) return;
+          const reply = await editorWrite(
+            `/desktop/live/command/${command.id}?${new URLSearchParams({ slug })}`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ state: current().desktopState(), bounds, error }),
+              signal: controller.signal,
+            },
+          );
+          if (!reply.ok && reply.status !== 409)
+            throw Error("Could not answer the desktop command.");
         }
         if (!controller.signal.aborted) setPollError("");
       } catch (err) {
