@@ -4,6 +4,7 @@ package main
 
 import (
 	"cartquilt/internal/mcpserver"
+	"context"
 	"log"
 	"net/http"
 	"path/filepath"
@@ -80,6 +81,9 @@ func runDesktop(windows application.WindowsOptions, setup ...func(*application.W
 			script.src = "/wails/runtime.js";
 			document.head.append(script);
 		}`,
+	})
+	live.SetCapture(func(ctx context.Context, bounds mcpserver.DesktopBounds) ([]byte, error) {
+		return captureCanvas(ctx, window, bounds)
 	})
 	window.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
 		if !guard.request(quitApp) {

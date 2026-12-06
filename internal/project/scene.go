@@ -29,6 +29,8 @@ type AddSceneInput struct {
 	Name         string        `json:"name"`
 	Width        int           `json:"width"`
 	Height       int           `json:"height"`
+	Near         string        `json:"near,omitempty" jsonschema:"Existing scene ID to place this new card near."`
+	Direction    string        `json:"direction,omitempty" jsonschema:"Preferred placement direction: left, right, up, or down."`
 	World        *Point        `json:"world,omitempty" jsonschema:"Optional initial position on the World map."`
 }
 
@@ -72,7 +74,7 @@ func AddScene(path string, input AddSceneInput) (SceneResult, error) {
 		}
 		world := input.World
 		if world == nil {
-			position, err := nextScenePosition(current)
+			position, err := placeScene(current.Scenes, Scene{Width: input.Width, Height: input.Height}, input.Near, input.Direction)
 			if err != nil {
 				return nil, "", err
 			}
@@ -117,17 +119,6 @@ func validWorldPosition(point *Point) bool {
 	return point != nil &&
 		point.X >= minWorldCoordinate && point.X <= maxWorldCoordinate &&
 		point.Y >= minWorldCoordinate && point.Y <= maxWorldCoordinate
-}
-
-func nextScenePosition(current Project) (Point, error) {
-	last := -newSceneSpacing
-	for _, scene := range current.Scenes {
-		last = max(last, scene.World.X)
-	}
-	if last > maxWorldCoordinate-newSceneSpacing {
-		return Point{}, fmt.Errorf("%w: move the rightmost scene left to make room for another scene", ErrInvalidInput)
-	}
-	return Point{X: last + newSceneSpacing}, nil
 }
 
 func newObjectID(kind string) string {

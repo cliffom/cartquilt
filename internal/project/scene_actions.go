@@ -105,10 +105,11 @@ func ApplySceneAction(path, id string, input SceneActionInput) (SceneResult, err
 		case "position":
 			fields["world"], _ = json.Marshal(input.World)
 		case "duplicate":
-			world, err := nextScenePosition(current)
+			world, err := placeScene(current.Scenes, current.Scenes[index], id, "")
 			if err != nil {
 				return nil, "", err
 			}
+			delete(fields, batchReceiptKey)
 			delete(fields, resizeReceiptKey)
 			delete(fields, "actorHistoryReceipts")
 			delete(fields, actorRemovalReceiptsKey)

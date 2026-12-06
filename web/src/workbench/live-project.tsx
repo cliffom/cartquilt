@@ -1,5 +1,5 @@
 import { ToastRegion } from "./ui/toast-region.js";
-import { useEffect, useRef, useState, useEffectEvent } from "react";
+import { useEffect, useRef, useState, useEffectEvent, useLayoutEffect } from "react";
 import { projectDestination } from "../project-access.js";
 import { projectRoot } from "../editor-route.js";
 import { editorWrite } from "../desktop.js";
@@ -22,6 +22,58 @@ export type Proposal = { id: string; revision: string; stale?: boolean } & (
     }
 );
 export type CanvasProposal = Extract<Proposal, { kind: "Blockout" }>;
+export type DesktopState = {
+  projectId: string;
+  revision: string;
+  desk: string;
+  sceneId?: string;
+  mode: string;
+  dirty: boolean;
+  playtest: boolean;
+  playtestSceneId?: string;
+  blockers: string[];
+};
+export type DesktopCommand = {
+  id: string;
+  action: "status" | "world" | "scene" | "start" | "stop" | "capture";
+  sceneId?: string;
+  mode?: import("../editor-route.js").SceneMode;
+  entranceId?: string;
+};
+type Bounds = { x: number; y: number; width: number; height: number; scale: number };
+
+function captureBounds(desk: string): Bounds {
+  const view = document.querySelector(desk === "world" ? ".real-world-map" : ".blockout-viewport");
+  if (!view?.getClientRects().length || document.hidden)
+    throw Error("The desktop canvas is hidden.");
+  const rect = view.getBoundingClientRect();
+  const x = Math.max(0, rect.left);
+  const y = Math.max(0, rect.top);
+  return {
+    x,
+    y,
+    width: Math.min(rect.right, window.innerWidth) - x,
+    height: Math.min(rect.bottom, window.innerHeight) - y,
+    scale: window.devicePixelRatio,
+  };
+}
+
+// A background webview may suspend animation frames. Leave the poll running
+// if the view cannot paint immediately.
+function waitForDesktopRender() {
+  return new Promise<void>((resolve) => {
+    const timeout = window.setTimeout(finish, 100);
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(finish);
+    });
+    function finish() {
+      clearTimeout(timeout);
+      cancelAnimationFrame(frame);
+      resolve();
+    }
+  });
+}
+
 type Session = {
   version: string;
   url: string;
@@ -29,6 +81,7 @@ type Session = {
   path: string;
   name: string;
   project?: { writeId?: string; change: string; proposal?: Proposal } | null;
+  command?: DesktopCommand;
 };
 
 export function LiveProject({
@@ -38,6 +91,9 @@ export function LiveProject({
   canRefresh,
   refresh,
   showProposal,
+  desktopState,
+  runCommand,
+  captureView,
 }: {
   workspace?: Workspace;
   loading: boolean;
@@ -45,6 +101,9 @@ export function LiveProject({
   canRefresh: () => boolean;
   refresh: (s: Snapshot) => void;
   showProposal: (p?: Proposal) => void;
+  desktopState: () => DesktopState;
+  runCommand: (command: DesktopCommand) => void;
+  captureView: string;
 }) {
   const root = projectRoot(location.pathname);
   const slug = root.split("/")[2] ?? "";
@@ -53,6 +112,12 @@ export function LiveProject({
   const [unacknowledgedId, setUnacknowledgedId] = useState<string>();
   const change = useRef("");
 
+  const capturedView = useRef({ key: captureView, epoch: 0 });
+  useLayoutEffect(() => {
+    if (capturedView.current.key !== captureView)
+      capturedView.current = { key: captureView, epoch: capturedView.current.epoch + 1 };
+  }, [captureView]);
+
   const current = useEffectEvent(() => ({
     workspace,
     loading,
@@ -60,12 +125,22 @@ export function LiveProject({
     canRefresh,
     refresh,
     showProposal,
+    desktopState,
+    runCommand,
   }));
   useEffect(() => {
     const controller = new AbortController();
     let timer: number;
     let state: Session | undefined;
     let presented: string | undefined;
+    let commandReply: { id: string; body: string; delivered: boolean } | undefined;
+    const documentId = crypto.randomUUID();
+    const invalidateView = () => {
+      capturedView.current.epoch++;
+    };
+    window.addEventListener("pagehide", invalidateView, { signal: controller.signal });
+    window.addEventListener("resize", invalidateView, { signal: controller.signal });
+    document.addEventListener("visibilitychange", invalidateView, { signal: controller.signal });
     async function poll() {
       try {
         const query = new URLSearchParams({ slug, version: state?.version ?? "" });
@@ -105,13 +180,14 @@ export function LiveProject({
         }
         const writeId = state.project?.writeId;
         if (writeId && view.workspace) {
-          const clean = !view.loading && view.canSwitch() && view.canRefresh();
+          const blocker = view.desktopState().blockers[0];
+          const clean = !blocker && !view.loading && view.canSwitch() && view.canRefresh();
           const rootElement = document.documentElement;
           const focused = document.activeElement;
           if (clean) rootElement.inert = true;
           try {
             const reply = await editorWrite(
-              `/desktop/live/${slug}/${writeId}/write?state=${clean ? "clean" : "busy"}`,
+              `/desktop/live/${slug}/${writeId}/write?state=${encodeURIComponent(clean ? "clean" : (blocker ?? "busy"))}`,
               {
                 method: "POST",
                 signal: controller.signal,
@@ -185,6 +261,49 @@ export function LiveProject({
               ready.showProposal({ ...pending, candidate: { sceneId: scene.id, blockout } });
               presented = pending.id;
             }
+          }
+        }
+        const command = state.command;
+        if (command && !current().loading) {
+          if (commandReply?.id !== command.id) {
+            let bounds: Bounds | undefined;
+            let error: string | undefined;
+            try {
+              if (command.action === "capture") await waitForDesktopRender();
+              if (controller.signal.aborted) return;
+              current().runCommand(command);
+              if (command.action === "capture")
+                bounds = captureBounds(current().desktopState().desk);
+            } catch (err) {
+              error = (err as Error).message;
+            }
+            if (command.action !== "capture" && command.action !== "status")
+              await waitForDesktopRender();
+            if (controller.signal.aborted) return;
+            commandReply = {
+              id: command.id,
+              body: JSON.stringify({
+                state: current().desktopState(),
+                bounds,
+                error,
+                viewToken: bounds ? `${documentId}/${capturedView.current.epoch}` : undefined,
+              }),
+              delivered: false,
+            };
+          }
+          if (!commandReply.delivered) {
+            const reply = await editorWrite(
+              `/desktop/live/command/${command.id}?${new URLSearchParams({ slug })}`,
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: commandReply.body,
+                signal: controller.signal,
+              },
+            );
+            if (!reply.ok && reply.status !== 409)
+              throw Error("Could not answer the desktop command.");
+            commandReply.delivered = true;
           }
         }
         if (!controller.signal.aborted) setPollError("");

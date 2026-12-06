@@ -70,19 +70,21 @@ test("service snapshot decodes with stable scene and actor IDs", () => {
   );
   assert.equal(snapshot.project.scenes[0].actors[0].id, "courier");
 });
-test("the browser reads saved World positions at both limits after rejected placements", () => {
+test("the browser reads saved World positions at both limits after alternate-side placement", () => {
   const scenes = decode(worldResponse).project.scenes;
   const high = scenes[1].world.x;
   assert.ok(high === Number.MAX_SAFE_INTEGER || high === 2 ** 31 - 1);
   const low = high === Number.MAX_SAFE_INTEGER ? Number.MIN_SAFE_INTEGER : -(2 ** 31);
   assert.deepEqual(
-    scenes.map((scene) => scene.world),
+    [scenes[0], scenes[1], scenes.at(-1)].map((scene) => scene.world),
     [
-      { x: high - 280, y: low },
-      { x: high, y: 0 },
+      { x: high - 232, y: low },
+      { x: high, y: low },
       { x: low, y: high },
     ],
   );
+  assert.equal(scenes.length, 4);
+  assert.notDeepEqual(scenes[2].world, scenes[1].world);
   for (const axis of ["x", "y"]) {
     for (const value of [Number.MIN_SAFE_INTEGER - 1, Number.MAX_SAFE_INTEGER + 1]) {
       const bad = structuredClone(worldResponse);

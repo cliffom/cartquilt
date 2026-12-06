@@ -130,9 +130,11 @@ func NewWithLive(live *Live) *mcp.Server {
 	})
 	if live != nil {
 		live.addReviewTool(server)
+		live.addDesktopTools(server)
 	}
 	addConnectionTools(server, live)
 	addAuthoringTools(server, live)
+	addMigrationTools(server, live)
 	addRestoreTool(server, live)
 	addRuntimeTools(server)
 	return server

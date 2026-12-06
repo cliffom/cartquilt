@@ -22,6 +22,8 @@ type Live struct {
 	register                            func(project.Saved) string
 	openURL, openID, openPath, openName string
 	projects                            map[string]*liveProject
+	command                             *activeCommand
+	capture                             func(context.Context, DesktopBounds) ([]byte, error)
 }
 type liveProject struct {
 	WriteID  string `json:"writeId,omitempty"`
@@ -66,7 +68,7 @@ func (l *Live) opened(saved project.Saved, err error) {
 
 // The active editor makes a fresh draft check and holds input until the write finishes.
 type desktopWrite struct {
-	ready chan bool
+	ready chan string
 	done  chan struct{}
 }
 
@@ -80,7 +82,7 @@ func liveWrite[T any](ctx context.Context, l *Live, path string, apply func() (T
 		l.mu.Unlock()
 		return result, errors.New("another live edit is in progress")
 	}
-	w := &desktopWrite{ready: make(chan bool, 1), done: make(chan struct{})}
+	w := &desktopWrite{ready: make(chan string, 1), done: make(chan struct{})}
 	p.pending, p.WriteID = w, rand.Text()
 	l.mu.Unlock()
 	defer func() {
@@ -95,8 +97,11 @@ func liveWrite[T any](ctx context.Context, l *Live, path string, apply func() (T
 	timer := time.NewTimer(8 * time.Second)
 	defer timer.Stop()
 	select {
-	case clean := <-w.ready:
-		if !clean {
+	case blocker := <-w.ready:
+		if blocker != "" {
+			if blocker != "busy" {
+				return result, errors.New(blocker)
+			}
 			return result, errors.New("desktop has unsaved changes or an edit in progress; finish or save the human edit and inspect the scene again")
 		}
 		return apply()
@@ -262,19 +267,32 @@ func (l *Live) Handler(resolve func(string) (string, bool)) http.Handler {
 				version += p.Proposal.ID
 			}
 		}
+		var command *desktopCommand
+		if l.command != nil {
+			version += "/" + l.command.ID
+			if l.command.path == "" || l.command.path == path {
+				command = l.command.desktopCommand
+			} else {
+				select {
+				case l.command.reply <- desktopReply{Error: "open the matching project in the desktop and retry"}:
+				default:
+				}
+			}
+		}
 		if r.URL.Query().Get("version") == version {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(struct {
-			Version string       `json:"version"`
-			URL     string       `json:"url"`
-			Path    string       `json:"path"`
-			Name    string       `json:"name"`
-			OpenID  string       `json:"openId"`
-			Project *liveProject `json:"project"`
-		}{version, l.openURL, l.openPath, l.openName, l.openID, p})
+			Version string          `json:"version"`
+			URL     string          `json:"url"`
+			Path    string          `json:"path"`
+			Name    string          `json:"name"`
+			OpenID  string          `json:"openId"`
+			Project *liveProject    `json:"project"`
+			Command *desktopCommand `json:"command,omitempty"`
+		}{version, l.openURL, l.openPath, l.openName, l.openID, p, command})
 	})
 	mux.HandleFunc("POST /desktop/live/{slug}/{id}/write", func(w http.ResponseWriter, r *http.Request) {
 		path, ok := resolve(r.PathValue("slug"))
@@ -286,8 +304,14 @@ func (l *Live) Handler(resolve func(string) (string, bool)) http.Handler {
 			return
 		}
 		pending := p.pending
+		state := r.URL.Query().Get("state")
+		if state == "clean" {
+			state = ""
+		} else if state == "" {
+			state = "busy"
+		}
 		select {
-		case pending.ready <- r.URL.Query().Get("state") == "clean":
+		case pending.ready <- state:
 		default:
 		}
 		l.mu.Unlock()
@@ -317,6 +341,10 @@ func (l *Live) Handler(resolve func(string) (string, bool)) http.Handler {
 			return
 		}
 		w.WriteHeader(204)
+	})
+	mux.HandleFunc("POST /desktop/live/command/{id}", func(w http.ResponseWriter, r *http.Request) {
+		path, _ := resolve(r.URL.Query().Get("slug"))
+		l.acknowledgeCommand(w, r, path)
 	})
 	return mux
 }

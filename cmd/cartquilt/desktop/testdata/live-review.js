@@ -59,6 +59,30 @@ async function observe(command) {
     };
   }
   if (command === "resume-acknowledgement") window.resumeAcknowledgement = true;
+  if (command === "drop-command-reply") {
+    window.commandReplies = [];
+    const originalFetch = window.fetch;
+    window.fetch = async function(url, ...args) {
+      if (!String(url).startsWith("/desktop/live/command/")) return originalFetch.call(window, url, ...args);
+      window.commandReplies.push(args[0].body);
+      if (window.commandReplies.length === 1) throw new TypeError("Lost desktop command reply");
+      const response = await originalFetch.call(window, url, ...args);
+      if (response.ok) window.fetch = originalFetch;
+      return response;
+    };
+  }
+  if (command === "switch-during-capture") {
+    window.switchDuringCapture = true;
+    const originalFetch = window.fetch;
+    window.fetch = async function(url, ...args) {
+      const response = await originalFetch.call(window, url, ...args);
+      if (String(url).startsWith("/desktop/live/command/") && response.ok && JSON.parse(args[0].body).bounds) {
+        window.fetch = originalFetch;
+        named("World map")?.click();
+      }
+      return response;
+    };
+  }
   if (command === "interrupt-poll") {
     const originalFetch = window.fetch;
     window.fetch = async function(url,...args) {
@@ -107,6 +131,8 @@ async function observe(command) {
     proposalAlert: [...document.querySelectorAll('[role="alert"]')].find(el=>el.textContent.includes("acknowledge"))?.textContent,
     acknowledgedURL: window.acknowledgedURL,
     pollAlert: [...document.querySelectorAll('[role="alert"]')].some(el => el.textContent.includes("Could not read the live session.")),
+    commandReplies: window.commandReplies,
+    switchDuringCapture: window.switchDuringCapture,
     recoveredPollStatus: window.recoveredPollStatus,
     title: document.body.textContent.includes("West Market") ? "West Market" : "",
     assetRequests: window.assetRequests,

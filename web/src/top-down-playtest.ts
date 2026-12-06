@@ -1,23 +1,21 @@
 import { sceneConnections } from "./connections.js";
-import { containsTile } from "./grid-geometry.js";
+import { firstCrossedExit, playerCenterTile } from "./exit-trigger.js";
 import { startPlatformer } from "./platformer.js";
-import type { Entrance, Point, Scene } from "./model.js";
+import type { Entrance, Scene } from "./model.js";
 import type { PlaytestSnapshot } from "./playtest.js";
-import { pixelsPerTile } from "./project-constants.js";
 import { startTopDown, type Direction } from "./top-down.js";
 import { supportsTraversal } from "./world-settings.js";
 
 export type Traversal = { kind: "arrival" | "blocked"; message: string };
-function centerTile(player: Point) {
-  return {
-    x: Math.floor((player.x + pixelsPerTile / 2) / pixelsPerTile),
-    y: Math.floor((player.y + pixelsPerTile / 2) / pixelsPerTile),
-  };
-}
-
 export function startConnectedPlaytest(snapshot: PlaytestSnapshot, entrance?: Entrance) {
   const initialScene = snapshot.scene;
   const links = sceneConnections(snapshot);
+  const byScene = new Map<string, typeof links>();
+  for (const link of links) {
+    const exits = byScene.get(link.source.id);
+    if (exits) exits.push(link);
+    else byScene.set(link.source.id, [link]);
+  }
   function start(scene: Scene, entrance?: Entrance) {
     return scene.blockout.profile === "platformer"
       ? startPlatformer(scene, entrance, snapshot.settings)
@@ -41,30 +39,19 @@ export function startConnectedPlaytest(snapshot: PlaytestSnapshot, entrance?: En
       return run.player;
     },
     step(direction?: Direction, secondary?: Direction, jump = false): Traversal | undefined {
-      const before = centerTile(run.player);
+      const before = playerCenterTile(run.player);
       if (run.profile === "platformer") {
         run.step({
           horizontal: direction === "right" || direction === "left" ? direction : undefined,
           jump,
         });
       } else run.step(direction, secondary);
-      const after = centerTile(run.player);
-      if (before.x === after.x && before.y === after.y) return;
-      // Movement sweeps X then Y. Visit each crossed tile even at speeds above one tile per tick.
-      let link: (typeof links)[number] | undefined;
-      const tile = { ...before };
-      for (const axis of ["x", "y"] as const) {
-        while (!link && tile[axis] !== after[axis]) {
-          const previous = { ...tile };
-          tile[axis] += Math.sign(after[axis] - tile[axis]);
-          link = links.find(
-            ({ source, exit }) =>
-              source.id === scene.id &&
-              containsTile(exit, tile.x, tile.y) &&
-              !containsTile(exit, previous.x, previous.y),
-          );
-        }
-      }
+      const link = firstCrossedExit(
+        before,
+        playerCenterTile(run.player),
+        byScene.get(scene.id) ?? [],
+        ({ exit }) => exit,
+      );
       if (!link) return;
 
       const { exit, target, entrance } = link;

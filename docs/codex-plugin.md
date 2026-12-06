@@ -33,6 +33,10 @@ Live mode connects to the first desktop host through a Unix-domain socket in the
 | Start from World, a scene or an entrance, traverse, record inputs and replay | `playtest` on the chosen revision | [Shared simulation and recordings](../web/src/playtest.ts), [replay tests](../tests/playtest.test.mjs), [stdio parity](../tests/e2e/mcp-connections.spec.mjs) |
 | World checks, GBC viewport sprite counts, peak scanline and contributing actors | `diagnostics` | [World checks](../web/src/world-checks.ts), [sprite estimates](../tests/gbc-diagnostics.test.mjs), [stdio parity](../tests/e2e/mcp-connections.spec.mjs) |
 | Export a saved scene to Tiled or GBDK | `export_scene` | [Archive comparison](../tests/e2e/mcp-connections.spec.mjs) |
+| Place a new World card automatically or arrange chosen cards | `create_scene`, `arrange_world`; use `open_project` to read saved positions | [Migration parity scenario](../tests/e2e/scene-migration.spec.mjs) |
+| Import an ASCII blockout or a connected set of rooms | `import_blockout_grid`, `create_scene_batch` | [Migration parity scenario](../tests/e2e/scene-migration.spec.mjs) |
+| Check platformer traversal from the spawn or an entrance | `diagnostics` returns `reachability` for platformer rooms | [Migration parity scenario](../tests/e2e/scene-migration.spec.mjs) |
+| View the desktop session, navigate, start or stop the visible playtest, inspect the canvas as rendered | `desktop_session`, `navigate_desktop`, `desktop_playtest`, `capture_desktop` in live mode | [Packaged desktop scenario](../tests/desktop-live.mjs) |
 | Review, revise, dismiss, accept, reconcile with a local draft and reopen | Live preview tools and `review_proposal` | [Packaged WKWebView and WebView2 scenario](../tests/desktop-live.mjs) |
 
 Selection, free pan, zoom, keyboard focus, inspector disclosure, reference overlays, native file panels and recent-project menus control the view. MCP selects a path, scene, actor or camera explicitly. Local brush strokes, clipboard and undo history belong to the editor session. MCP can submit the resulting layer contents or inverse actor transaction against an inspected revision.
@@ -46,6 +50,34 @@ Selection, free pan, zoom, keyboard focus, inspector disclosure, reference overl
 - `playtest` takes `path`, `baseRevision` and optional `sceneId` and `entranceId`. Omit the scene for the World start. For a recorded walk, pass `"inputs":[{"direction":"right","ticks":30}],"replay":true`. Platformer spans accept `jump`. The result includes the recording, traversal events, final room, player and camera.
 - `diagnostics` takes the same saved revision and optional scene and pixel `camera`, such as `{"x":0,"y":0}`. It returns World findings with object references and GBC sprite counts with contributing actors.
 - `export_scene` takes `path`, `sceneId`, `baseRevision` and `format` (`tiled` or `gbdk`). Decode the returned base64 `zip` as a ZIP file. Target constraints and archive contents come from the editor exporters.
+
+## Migrate a blockout or a connected world
+
+- `import_blockout_grid` takes `path`, `sceneId`, `baseRevision` and `grid`. In the scene desk, **Import grid** accepts the grid object. The operation replaces the saved terrain, collision overrides and markers while retaining the scene type. Save any local blockout draft first.
+- A grid's `rows` must match the scene's width and height. Each Unicode character occupies one tile and must have an entry in `legend`. Each entry can combine `terrain`, `collision` (`open` or `blocked`), `marker` and an optional marker `label`. Use an empty object for empty cells. Markers occupy one tile and receive stable coordinate IDs such as `grid-2-3`.
+
+```json
+{
+  "rows": ["S..", "..R", "###"],
+  "legend": {
+    ".": {},
+    "S": { "marker": "player-spawn" },
+    "R": { "terrain": "one-way", "collision": "open", "marker": "reward", "label": "Courier reward" },
+    "#": { "terrain": "blocked" }
+  }
+}
+```
+
+- `create_scene_batch` takes `path`, `baseRevision` and a `scenes` array containing up to 100 new definitions. The editor's **Import scenes** accepts an object with that same array. Each scene needs `id`, `name`, `width` and `height`. Supply optional `sceneType`, `blockout` or `grid`, `entrances` and `exits` using the same fields returned by `inspect_scene`. An exit's `destination` contains `sceneId` and `entranceId`. It can reference another scene in the batch or a saved scene. Validation failures save none of the batch. Retry an uncertain save with the exact original request and revision.
+- When omitting `world` for `create_scene` or a batch definition, Cartquilt chooses free space with full-size cards and a 24-pixel gap. Positions are integer World layout pixels from each card's top-left corner, independent of canvas zoom. Pass `near` with a scene ID and optional `direction` (`left`, `right`, `up`, `down`) to influence placement. Batch placement also considers existing connections. Explicit `world` coordinates are used as supplied. Use `arrange_world` with `path`, `baseRevision` and optional `sceneIds` to arrange a selection or the entire map. Unselected cards stay fixed.
+- `diagnostics` returns platformer `reachability` for the chosen scene and optional `entranceId`. It samples the playtest physics using the effective movement, footprint and collision overrides. Coordinates are zero-based tiles. Markers inside solid terrain are definite failures. A missed surface, marker or exit is uncertain. Exits use the playtest’s swept center-tile trigger, and an exit crossing ends a room sample. Gap estimates include the configured fall-speed cap. Gap and rise entries describe direct transfers and allow for alternate routes.
+
+## Control and inspect the live desktop
+
+- `desktop_session` takes no arguments and reports the project path and revision, desk, selected scene, editing mode, draft state, active playtest, pending proposal and reasons normal edits may be blocked.
+- `navigate_desktop` accepts `action: "world"` with optional `sceneId`, or `action: "scene"` with a stable `sceneId` and optional `mode` (`blockout`, `tileLayers` or `sprites`). An optional `path` guards against acting on a different open project. Save or resolve existing drafts before agent navigation.
+- `desktop_playtest` takes `action: "start"`, `"status"` or `"stop"` and an optional project `path`. Start uses the current desk or an explicit `sceneId` and optional `entranceId`. The playtest captures the workbench's current scene data and returns to the same desk on stop. The saved-revision `playtest` tool can still run recorded inputs without opening this desktop view.
+- `capture_desktop` returns the visible World map or Scene viewport as MCP PNG image content and includes the active project, revision, mode, dirty state and image dimensions in pixels. Pass `path` to require a matching open project. The image includes visible previews and drafts. Close any modal and make the desktop window visible before capture. If the project, scene, revision or viewport changes during capture, the tool asks you to retry.
 
 ## Feature parity requirements
 

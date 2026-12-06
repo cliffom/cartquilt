@@ -1,0 +1,221 @@
+package mcpserver
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"image/png"
+	"net/http"
+	"time"
+
+	"cartquilt/internal/project"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+type DesktopBounds struct {
+	X      float64 `json:"x"`
+	Y      float64 `json:"y"`
+	Width  float64 `json:"width"`
+	Height float64 `json:"height"`
+	Scale  float64 `json:"scale"`
+}
+
+type desktopState struct {
+	Path            string   `json:"path"`
+	ProjectID       string   `json:"projectId"`
+	Revision        string   `json:"revision"`
+	Desk            string   `json:"desk"`
+	SceneID         string   `json:"sceneId,omitempty"`
+	Mode            string   `json:"mode"`
+	Dirty           bool     `json:"dirty"`
+	Playtest        bool     `json:"playtest"`
+	PlaytestSceneID string   `json:"playtestSceneId,omitempty"`
+	ProposalID      string   `json:"proposalId,omitempty"`
+	Blockers        []string `json:"blockers"`
+}
+
+type desktopCommand struct {
+	ID         string `json:"id"`
+	Action     string `json:"action"`
+	SceneID    string `json:"sceneId,omitempty"`
+	Mode       string `json:"mode,omitempty"`
+	EntranceID string `json:"entranceId,omitempty"`
+	reply      chan desktopReply
+}
+
+type desktopReply struct {
+	State     desktopState   `json:"state"`
+	Bounds    *DesktopBounds `json:"bounds,omitempty"`
+	ViewToken string         `json:"viewToken,omitempty"`
+	Error     string         `json:"error,omitempty"`
+	path      string
+}
+
+type activeCommand struct {
+	*desktopCommand
+	path string
+}
+
+func (l *Live) SetCapture(capture func(context.Context, DesktopBounds) ([]byte, error)) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.capture = capture
+}
+
+func (l *Live) control(ctx context.Context, path string, command desktopCommand) (desktopReply, error) {
+	l.mu.Lock()
+	if l.command != nil {
+		l.mu.Unlock()
+		return desktopReply{}, errors.New("another desktop command is in progress")
+	}
+	command.ID = rand.Text()
+	command.reply = make(chan desktopReply, 1)
+	pending := &activeCommand{&command, path}
+	l.command = pending
+	l.mu.Unlock()
+	defer func() {
+		l.mu.Lock()
+		l.command = nil
+		l.mu.Unlock()
+	}()
+	timer := time.NewTimer(8 * time.Second)
+	defer timer.Stop()
+	var reply desktopReply
+	select {
+	case reply = <-command.reply:
+	case <-ctx.Done():
+		return reply, ctx.Err()
+	case <-timer.C:
+		return reply, errors.New("desktop did not respond; open the project in the running Cartquilt window and retry")
+	}
+	if reply.Error != "" {
+		return reply, errors.New(reply.Error)
+	}
+	reply.State.Path = reply.path
+	return reply, nil
+}
+
+func (l *Live) acknowledgeCommand(w http.ResponseWriter, r *http.Request, path string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.command == nil || l.command.ID != r.PathValue("id") || (l.command.path != "" && l.command.path != path) {
+		http.Error(w, "desktop command expired", http.StatusConflict)
+		return
+	}
+	var reply desktopReply
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16384)).Decode(&reply); err != nil {
+		http.Error(w, "invalid desktop reply", http.StatusBadRequest)
+		return
+	}
+	reply.path = path
+	if p := l.projects[path]; p != nil && p.Proposal != nil && !p.Proposal.Stale {
+		reply.State.ProposalID = p.Proposal.ID
+	}
+	select {
+	case l.command.reply <- reply:
+	default:
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+type desktopInput struct {
+	Path       string `json:"path,omitempty" jsonschema:"Optional active project path. If supplied, it must match the open desktop project."`
+	Action     string `json:"action,omitempty"`
+	SceneID    string `json:"sceneId,omitempty"`
+	Mode       string `json:"mode,omitempty"`
+	EntranceID string `json:"entranceId,omitempty"`
+}
+
+type desktopOutput struct {
+	desktopState
+}
+
+func (l *Live) addDesktopTools(server *mcp.Server) {
+	addTool(server, &mcp.Tool{Name: "desktop_session", Description: "Report the active desktop project, scene, editor mode, unsaved changes, playtest, pending proposal and mutation blockers.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, desktopOutput, error) {
+		reply, err := l.control(ctx, "", desktopCommand{Action: "status"})
+		return nil, desktopOutput{reply.State}, err
+	})
+	addTool(server, &mcp.Tool{Name: "navigate_desktop", Description: "Focus the World map with action world (optional sceneId), or open a scene with action scene and its stable sceneId. Modes: blockout, tileLayers, sprites."}, func(ctx context.Context, _ *mcp.CallToolRequest, in desktopInput) (*mcp.CallToolResult, desktopOutput, error) {
+		if (in.Action != "world" && in.Action != "scene") || (in.Action == "scene" && in.SceneID == "") ||
+			(in.Mode != "" && (in.Action != "scene" || (in.Mode != "blockout" && in.Mode != "tileLayers" && in.Mode != "sprites"))) {
+			return nil, desktopOutput{}, errors.New("choose world or scene, with a stable scene ID and valid editor mode for scene")
+		}
+		reply, err := l.runDesktop(ctx, in, in.Action)
+		return nil, desktopOutput{reply.State}, err
+	})
+	addTool(server, &mcp.Tool{Name: "desktop_playtest", Description: "Start, inspect, or stop the actual desktop playtest. Start from the current view or pass a sceneId and optional entranceId."}, func(ctx context.Context, _ *mcp.CallToolRequest, in desktopInput) (*mcp.CallToolResult, desktopOutput, error) {
+		if in.Action != "start" && in.Action != "stop" && in.Action != "status" {
+			return nil, desktopOutput{}, errors.New("choose start, status or stop")
+		}
+		reply, err := l.runDesktop(ctx, in, in.Action)
+		return nil, desktopOutput{reply.State}, err
+	})
+	type captureOutput struct {
+		desktopState
+		Width  int `json:"width"`
+		Height int `json:"height"`
+	}
+	addTool(server, &mcp.Tool{Name: "capture_desktop", Description: "Capture a PNG of the visible desktop World map or scene canvas with project, scene and revision context.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, func(ctx context.Context, _ *mcp.CallToolRequest, in struct {
+		Path string `json:"path,omitempty"`
+	}) (*mcp.CallToolResult, captureOutput, error) {
+		reply, err := l.runDesktop(ctx, desktopInput{Path: in.Path}, "capture")
+		if err != nil {
+			return nil, captureOutput{}, err
+		}
+		l.mu.Lock()
+		capture := l.capture
+		l.mu.Unlock()
+		bounds := reply.Bounds
+		if capture == nil || reply.ViewToken == "" || bounds == nil || bounds.X < 0 || bounds.Y < 0 || bounds.X > 8192 || bounds.Y > 8192 || bounds.Width <= 0 || bounds.Height <= 0 || bounds.Width > 8192 || bounds.Height > 8192 || bounds.Scale <= 0 || bounds.Scale > 8 {
+			return nil, captureOutput{}, errors.New("no visible desktop canvas; open the World map or a scene")
+		}
+		data, err := capture(ctx, *bounds)
+		if err != nil {
+			return nil, captureOutput{}, err
+		}
+		// The native snapshot runs asynchronously on the UI thread. A second
+		// observation fences route, project and revision changes while it ran.
+		current, err := l.control(ctx, reply.path, desktopCommand{Action: "capture"})
+		if err != nil {
+			return nil, captureOutput{}, fmt.Errorf("could not verify the desktop view after capture: %w", err)
+		}
+		if !sameCaptureView(reply, current) {
+			return nil, captureOutput{}, errors.New("desktop view changed during capture; retry from the current view")
+		}
+		config, err := png.DecodeConfig(bytes.NewReader(data))
+		if err != nil {
+			return nil, captureOutput{}, fmt.Errorf("invalid desktop PNG: %w", err)
+		}
+		result := &mcp.CallToolResult{Content: []mcp.Content{&mcp.ImageContent{Data: data, MIMEType: "image/png"}}}
+		return result, captureOutput{reply.State, config.Width, config.Height}, nil
+	})
+}
+
+func sameCaptureView(before, after desktopReply) bool {
+	return before.Bounds != nil && after.Bounds != nil && *before.Bounds == *after.Bounds &&
+		before.ViewToken == after.ViewToken && before.path == after.path &&
+		before.State.ProjectID == after.State.ProjectID && before.State.Revision == after.State.Revision &&
+		before.State.Desk == after.State.Desk && before.State.SceneID == after.State.SceneID &&
+		before.State.Mode == after.State.Mode && before.State.Dirty == after.State.Dirty &&
+		before.State.ProposalID == after.State.ProposalID && before.State.Playtest == after.State.Playtest
+}
+
+func (l *Live) runDesktop(ctx context.Context, in desktopInput, action string) (desktopReply, error) {
+	path := ""
+	if in.Path != "" {
+		saved, err := project.Open(project.OpenInput{Path: in.Path})
+		if err != nil {
+			return desktopReply{}, err
+		}
+		path = saved.Path
+	}
+	reply, err := l.control(ctx, path, desktopCommand{Action: action, SceneID: in.SceneID, Mode: in.Mode, EntranceID: in.EntranceID})
+	if err == nil && action != "status" && reply.State.ProjectID == "" {
+		err = fmt.Errorf("open a project in the desktop before using %s", action)
+	}
+	return reply, err
+}

@@ -1,3 +1,4 @@
+import { PlatformerChecks } from "./platformer-checks.js";
 import { ToastRegion } from "./ui/toast-region.js";
 import { SceneSelectionToolbar } from "./scene-selection-toolbar.js";
 import { Fieldset, FieldLabel, Select } from "./ui/fields.js";
@@ -183,6 +184,9 @@ export function SceneDesk({
   renameScene,
   detachedDrafts,
   actors,
+  playSnapshot,
+  setPlaySnapshot,
+  importGrid,
   editObject,
 }: {
   workspace: Workspace;
@@ -203,6 +207,9 @@ export function SceneDesk({
   renameScene: (trigger: HTMLButtonElement) => void;
   detachedDrafts: ReactNode;
   actors: ReactNode;
+  playSnapshot?: PlaytestSnapshot;
+  setPlaySnapshot: (snapshot?: PlaytestSnapshot) => void;
+  importGrid: (trigger: HTMLButtonElement) => void;
   editObject: (kind: "artwork" | "exit" | "entrance", id: string, trigger: HTMLElement) => void;
 }) {
   const buttonAction = useTouchButtonAction();
@@ -222,7 +229,6 @@ export function SceneDesk({
   const entrancePicker = useRef<HTMLFieldSetElement>(null);
   const [gameplay, setGameplay] = useState(false);
   const gameplayTrigger = useDialogTrigger(gameplay);
-  const [playSnapshot, setPlaySnapshot] = useState<PlaytestSnapshot>();
   const [playRecording, setPlayRecording] = useState<PlaytestRecording>();
   const [terrain, setTerrain] = useState<TerrainKind>("blocked");
   const [cellInfoHost, setCellInfoHost] = useState<HTMLElement | null>(null);
@@ -1870,6 +1876,20 @@ export function SceneDesk({
             disabled={saving}
             edit={openMarker}
           />
+        )}
+        {target === "blockout" && doc.scene.blockout.profile === "platformer" && (
+          <PlatformerChecks scene={doc.scene} settings={workspace.snapshot.project.settings} />
+        )}
+        {target === "blockout" && (
+          <ActionButton
+            type="button"
+            fullWidth
+            disabled={saving || doc.hasUnresolvedEdits}
+            aria-haspopup="dialog"
+            onClick={(event) => importGrid(event.currentTarget)}
+          >
+            Import grid
+          </ActionButton>
         )}
         {detachedDrafts}
       </aside>
