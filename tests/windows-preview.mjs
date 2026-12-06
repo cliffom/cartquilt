@@ -8,6 +8,7 @@ import { createInterface } from "node:readline";
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "@playwright/test";
 import { checkControlLabel, checkWorldControlLabels } from "./e2e/helpers/control-label.mjs";
+import { checkCollisionPicker } from "./e2e/helpers/collision-picker.mjs";
 import { placeMarkerArea, stroke } from "./e2e/helpers/canvas.mjs";
 
 const cwd = await mkdtemp(join(process.env.RUNNER_TEMP, "Cartquilt preview "));
@@ -279,47 +280,7 @@ try {
     horizontal: true,
   });
   await checkControlLabel(page.getByRole("button", { name: "Walkable", exact: true }));
-  const trigger = page.getByRole("button", { name: "Collision override" });
-  await trigger.focus();
-  const menuProbe = async (key) => {
-    await page.keyboard.press(key);
-    await delay(120);
-    const result = await page.evaluate(() => {
-      const menu = document.querySelector('[role="menu"][aria-label="Collision override brushes"]');
-      const bounds = menu?.getBoundingClientRect();
-      return {
-        value: document.querySelector(".scene-override-trigger").textContent,
-        focus: document.activeElement.textContent.trim().slice(0, 50),
-        checked: menu?.querySelector('[aria-checked="true"]')?.textContent,
-        visible: bounds && bounds.height > 0,
-        fits:
-          bounds &&
-          bounds.left >= 0 &&
-          bounds.right <= innerWidth &&
-          bounds.top >= 0 &&
-          bounds.bottom <= innerHeight,
-        undoDisabled: document.querySelector('[data-history="undo"]').disabled,
-      };
-    });
-    console.log("Menu pilot", key, JSON.stringify(result));
-  };
-  for (const key of [
-    "c",
-    "ArrowDown",
-    "End",
-    "Home",
-    "ArrowDown",
-    "ArrowUp",
-    "End",
-    "Enter",
-    "ArrowDown",
-    "Escape",
-    "ArrowDown",
-    "Tab",
-    "Escape",
-  ])
-    await menuProbe(key);
-
+  await checkCollisionPicker(page);
   await page.getByRole("button", { name: "Walkable", exact: true }).click();
   // The starter has no spawn. Place one through the editor to exercise a playable room.
   await page.getByRole("button", { name: "Add marker or guide", exact: true }).click();
