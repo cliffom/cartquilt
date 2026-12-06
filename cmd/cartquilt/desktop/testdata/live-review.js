@@ -64,7 +64,7 @@ async function observe(command) {
         if (!window.resumeLivePoll) return new Response(null,{status:503});
         const response = await originalFetch.call(window,url,...args);
         window.recoveredPollStatus = response.status;
-        window.fetch = originalFetch;
+        if (response.status === 204) window.fetch = originalFetch;
         return response;
       }
       return originalFetch.call(window,url,...args);
@@ -84,6 +84,8 @@ async function observe(command) {
     terrain = [...pixel].slice(0,3);
   }
   const status = {
+    canvasTop: (canvas ?? document.querySelector(".real-world-map"))?.getBoundingClientRect().top,
+    toastAlert: !!document.querySelector(".toast-region [role=alert]"),
     picking: !!document.querySelector(".marker-placement-grid"),
     marker: document.querySelector(".scene-elements li button")?.textContent,
     markerLabel: document.querySelector('input[name="label"]')?.value,

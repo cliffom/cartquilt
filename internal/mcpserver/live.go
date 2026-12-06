@@ -187,7 +187,12 @@ func (l *Live) addReviewTool(server *mcp.Server) {
 		decide := func() (decisionResult, error) { return l.decide(saved.Path, in.ProposalID, in.Decision, false) }
 		l.mu.Lock()
 		p := l.projects[saved.Path]
-		guard := in.Decision == "accept" && p != nil && p.Proposal != nil && p.Proposal.ID == in.ProposalID && p.Proposal.seen
+		current := p != nil && p.Proposal != nil && p.Proposal.ID == in.ProposalID
+		if current && in.Decision == "accept" && saved.Revision != p.Proposal.Revision {
+			l.mu.Unlock()
+			return nil, decisionResult{}, project.ErrStaleRevision
+		}
+		guard := in.Decision == "accept" && current && p.Proposal.seen
 		if !guard {
 			result, err := l.decideLocked(saved.Path, in.ProposalID, in.Decision, false)
 			l.mu.Unlock()

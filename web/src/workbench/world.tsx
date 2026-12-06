@@ -1,3 +1,4 @@
+import { ToastRegion } from "./ui/toast-region.js";
 import { FieldLabel, Select } from "./ui/fields.js";
 import { defaultView, matchesView, type WorldView } from "../world-settings.js";
 import { SettingsAction } from "./settings-action.js";
@@ -821,7 +822,7 @@ export function WorldWorkbench() {
                   finishKeyboardMove={finishKeyboardMove}
                   createScene={(trigger, world) => createScene(trigger, undefined, world)}
                 />
-                <div className="world-map-feedback">
+                <ToastRegion>
                   <div role="status" aria-atomic="true">
                     {pendingMove ? "Saving scene position…" : notice?.text}
                   </div>
@@ -832,7 +833,7 @@ export function WorldWorkbench() {
                     <div className="world-draft-notice">Unsaved scene changes</div>
                   )}
                   {moveError && <div role="alert">{moveError}</div>}
-                </div>
+                </ToastRegion>
               </div>
               {scene && w.desk === "scene" && (
                 <SceneDesk

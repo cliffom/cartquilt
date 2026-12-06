@@ -247,8 +247,12 @@ try {
     assert.ok(last.mapMarkers >= 2);
     gesture("open");
     await until("source scene draft", (s) => s.draft === "true");
+    const sceneTop = last.canvasTop;
     gesture("save");
-    await until("conflict after local save", (s) => s.stale && s.draft === "false");
+    await until(
+      "conflict after local save",
+      (s) => !s.stale && s.draft === "false" && s.canvasTop === sceneTop,
+    );
     const local = await call("inspect_scene", { sceneId: west.sceneId });
     assert.notEqual(local.revision, marker.revision);
     await assert.rejects(call("preview_connection", door));
@@ -262,6 +266,7 @@ try {
     assert.deepEqual((await call("inspect_scene", { sceneId: west.sceneId })).scene, local.scene);
     await assert.rejects(
       call("review_proposal", { proposalId: stale.proposalId, decision: "accept" }),
+      /project changed on disk/,
     );
     const reviewed = await call("preview_connection", { ...door, baseRevision: local.revision });
     await until(
@@ -362,10 +367,17 @@ try {
       transition.exit,
     );
     await until("transition preview closed", (s) => !s.proposal);
+    const mapTop = last.canvasTop;
     gesture("interrupt-poll");
-    await until("lost live connection", (s) => s.pollAlert);
+    await until(
+      "lost live connection",
+      (s) => s.pollAlert && s.toastAlert && s.canvasTop === mapTop,
+    );
     gesture("resume-poll");
-    await until("idle connection recovered", (s) => s.recoveredPollStatus === 204 && !s.pollAlert);
+    await until(
+      "idle connection recovered",
+      (s) => s.recoveredPollStatus === 204 && !s.pollAlert && s.canvasTop === mapTop,
+    );
     gesture("open");
     await until("source scene for artwork", (s) => s.canvas);
     gesture("count-assets");

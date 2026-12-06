@@ -1,3 +1,4 @@
+import { ToastRegion } from "./ui/toast-region.js";
 import { useEffect, useRef, useState, useEffectEvent } from "react";
 import { projectDestination } from "../project-access.js";
 import { projectRoot } from "../editor-route.js";
@@ -242,16 +243,17 @@ export function LiveProject({
       clearTimeout(timer);
     };
   }, [slug, proposalId]);
-  if (!proposal || !workspace)
-    return error ? (
-      <p role="alert">{error}</p>
-    ) : session?.openId &&
-      session.openId !== sessionStorage.getItem("cartquilt.live.open") &&
-      session.url !== root ? (
-      <p role="status">Finish your current edits to open the live project.</p>
-    ) : null;
-  if (error) return <p role="alert">{error}</p>;
-  if (proposal.stale || proposal.revision !== workspace.snapshot.revision)
-    return <p role="status">Project changed. Request a fresh preview.</p>;
-  return null;
+  const pendingOpen =
+    session?.openId &&
+    session.openId !== sessionStorage.getItem("cartquilt.live.open") &&
+    session.url !== root;
+  return (
+    <ToastRegion windowCorner>
+      {error ? (
+        <div role="alert">{error}</div>
+      ) : pendingOpen ? (
+        <div role="status">Finish your current edits to open the live project.</div>
+      ) : null}
+    </ToastRegion>
+  );
 }
