@@ -231,7 +231,7 @@
   border-inline-start: 1px solid var(--editor-edge);
   overflow-wrap: anywhere;
 }
-.scene-cell-info .ui-disclosure > summary { width: 100%; font-weight: 600; color: var(--editor-text); }
+.scene-inspector :is(.scene-cell-info, .scene-elements) .ui-disclosure > summary { width: 100%; font-weight: 600; color: var(--editor-text); }
 .scene-cell-info .ui-disclosure-body { display: block; padding: 0; }
 .cell-readout { font-size: 12px; line-height: 1.45; }
 .cell-readout .scene-exit-inspection:not(:empty) { display: block; margin-top: 4px; }
@@ -245,7 +245,8 @@
 .scene-inspector-section button { border-color: var(--editor-edge); }
 .scene-inspector-section .world-list-item { margin-top: 4px; }
 .scene-inspector .scene-inspector-add { display: flex; align-items: center; justify-content: center; gap: 5px; width: 100%; color: var(--editor-leaf); }
-.scene-elements ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.scene-elements .ui-disclosure { margin-block-start: 6px; }
+.scene-elements ul { list-style: none; margin: 0; padding: 0; }
 .scene-inspector .scene-feedback { color: var(--editor-muted); display: grid; justify-content: stretch; gap: 8px; padding: 10px 14px; min-width: 0; }
 .scene-inspector .scene-feedback:empty { display: none; }
 

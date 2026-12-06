@@ -1,6 +1,6 @@
 import { useNativeDialog } from "./ui/use-native-dialog.js";
 import { Fieldset, FieldLabel, Select, Input } from "./ui/fields.js";
-import { Button, ActionButton, DialogSurface } from "./ui/controls.js";
+import { Button, ActionButton, DialogSurface, Disclosure } from "./ui/controls.js";
 import { Plus, X } from "lucide-react";
 import {
   useLayoutEffect,
@@ -45,9 +45,9 @@ export function BlockoutElements({
   picking: boolean;
   edit: (id: string, trigger: HTMLButtonElement) => void;
 }) {
+  const { elements } = scene.blockout;
   return (
     <section className="scene-inspector-section scene-elements" aria-label="Markers and guides">
-      <h3>Markers and guides</h3>
       <ActionButton
         variant="plain"
         icon={picking ? <X size={14} aria-hidden="true" /> : <Plus size={14} aria-hidden="true" />}
@@ -60,24 +60,28 @@ export function BlockoutElements({
       >
         {picking ? "Cancel placement" : selection ? "Add at selection" : "Add marker or guide"}
       </ActionButton>
-      {scene.blockout.elements.length > 0 && (
-        <ul>
-          {scene.blockout.elements.map((element) => (
-            <li key={element.id}>
-              <ActionButton
-                variant="plain"
-                className="world-list-item"
-                type="button"
-                aria-haspopup="dialog"
-                disabled={disabled}
-                onClick={(event) => edit(element.id, event.currentTarget)}
-              >
-                {element.label || elementKinds[element.kind].label} ({element.x}, {element.y})
-              </ActionButton>
-            </li>
-          ))}
-        </ul>
-      )}
+      <Disclosure label={`Markers and guides (${elements.length})`}>
+        {elements.length ? (
+          <ul>
+            {elements.map((element) => (
+              <li key={element.id}>
+                <ActionButton
+                  variant="plain"
+                  className="world-list-item"
+                  type="button"
+                  aria-haspopup="dialog"
+                  disabled={disabled}
+                  onClick={(event) => edit(element.id, event.currentTarget)}
+                >
+                  {element.label || elementKinds[element.kind].label} ({element.x}, {element.y})
+                </ActionButton>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p>No markers or guides.</p>
+        )}
+      </Disclosure>
     </section>
   );
 }

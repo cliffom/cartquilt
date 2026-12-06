@@ -88,7 +88,16 @@ mcpTest(
       await page.setViewportSize({ width, height: 720 });
       if (await summary.evaluate((node) => node.parentElement.open)) await summary.press("Enter");
       const list = page.getByRole("region", { name: "Markers and guides" });
-      await expect(list.getByRole("button", { name: "West bookcase (5, 1)" })).not.toBeInViewport();
+      const listSummary = list.locator("summary");
+      await expect(listSummary).toHaveText("Markers and guides (39)");
+      await expect(listSummary).toBeInViewport();
+      await expect(list.locator("details")).toHaveJSProperty("open", false);
+      await expect(list.getByText("West bookcase (5, 1)", { exact: true })).toBeHidden();
+      await expect(
+        list.getByRole("button", { name: "Add marker or guide", exact: true }),
+      ).toBeInViewport();
+      if (width === 1024)
+        await page.screenshot({ path: testInfo.outputPath("collapsed-marker-list.png") });
       await selectAt(5, 1);
       await expectTile(5, 1);
       await expect(page.locator(".scene-selected-tile")).toBeVisible();
