@@ -512,6 +512,10 @@ try {
       return png;
     }
     const sceneImage = await capture("scene");
+    gesture("switch-during-capture");
+    await until("canvas switch armed", (s) => s.switchDuringCapture);
+    await assert.rejects(capture("scene"), /desktop view changed during capture/);
+    await until("World map after switching during capture", (s) => !s.canvas);
     await call("navigate_desktop", { action: "world", sceneId: east.sceneId });
     assert.notDeepEqual(await capture("world"), sceneImage);
     const current = await call("inspect_scene", { sceneId: west.sceneId });
@@ -520,7 +524,11 @@ try {
       baseRevision: current.revision,
       edits: [{ op: "place", kind: "player-spawn", area: { x: 9, y: 6, width: 1, height: 1 } }],
     });
+    gesture("drop-command-reply");
+    await until("command retry armed", (s) => s.commandReplies?.length === 0);
     const started = await call("desktop_playtest", { action: "start", sceneId: west.sceneId });
+    await until("desktop command acknowledged on retry", (s) => s.commandReplies?.length === 2);
+    assert.equal(last.commandReplies[0], last.commandReplies[1]);
     assert.equal(started.playtest, true);
     assert.equal(started.playtestSceneId, west.sceneId);
     await assert.rejects(

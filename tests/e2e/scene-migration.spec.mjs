@@ -183,3 +183,55 @@ test("imports a connected hub and exact tile grid through the editor and MCP", {
     await expect(button("Import scenes")).toBeFocused();
   });
 });
+
+for (const preserveSelection of [false, true]) {
+  test(`reconciles a deleted card after a layout conflict with ${preserveSelection ? "a remaining selection" : "no remaining selection"}`, async ({
+    page,
+    workspace,
+  }) => {
+    await openWorld(page, workspace, (project) => {
+      project.scenes.push({
+        id: "temporary-card",
+        name: "Temporary card",
+        width: 4,
+        height: 4,
+        world: { x: 1200, y: 300 },
+        art: "",
+        actors: [],
+      });
+    });
+    const dialog = page.getByRole("dialog", { name: "Arrange World map" });
+    const arrange = dialog.getByRole("button", { name: "Arrange cards", exact: true });
+    const before = await snapshot(page);
+    const [fixed, survivor] = before.project.scenes;
+    await page.getByRole("button", { name: "Arrange World map", exact: true }).click();
+    await dialog.getByRole("checkbox", { name: "Temporary card" }).check();
+    if (preserveSelection) await dialog.getByRole("checkbox", { name: survivor.name }).check();
+
+    const path = join(workspace.folder, "threadvale");
+    const binary = fileURLToPath(new URL("../../.local/cartquilt-e2e.exe", import.meta.url));
+    await withMCP(binary, workspace.folder, ["-mcp"], (tool) =>
+      tool("edit_scene", {
+        path,
+        baseRevision: before.revision,
+        sceneId: "temporary-card",
+        action: "delete",
+      }),
+    );
+
+    await arrange.click();
+    await expect(dialog.getByRole("alert")).toContainText("Another writer");
+    await dialog.getByRole("button", { name: "Review latest" }).click();
+    await expect(dialog.getByRole("checkbox", { name: "Temporary card" })).toHaveCount(0);
+    if (preserveSelection) {
+      await expect(dialog.getByRole("checkbox", { name: survivor.name })).toBeChecked();
+    } else {
+      await expect(arrange).toHaveCount(0);
+      await expect(dialog.getByRole("status")).toContainText("selected cards were removed");
+      await dialog.getByRole("checkbox", { name: survivor.name }).check();
+    }
+    await arrange.click();
+    await expect(dialog).toHaveCount(0);
+    expect((await snapshot(page)).project.scenes.find(({ id }) => id === fixed.id)).toEqual(fixed);
+  });
+}

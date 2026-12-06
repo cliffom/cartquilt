@@ -3,6 +3,9 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { platformerReachability } from "../.local/test-js/platformer-reachability.js";
 import { startPlatformer } from "../.local/test-js/platformer.js";
+import { startConnectedPlaytest } from "../.local/test-js/top-down-playtest.js";
+import { levelJumpTicks } from "../.local/test-js/play-physics.js";
+import { standardMovement } from "../.local/test-js/world-settings.js";
 
 const {
   scenes: [forest],
@@ -147,5 +150,111 @@ test("reachability reports solid targets separately from unobserved platforms an
     !platformerReachability(scene).findings.some(
       ({ id, certainty }) => id === "solid" && certainty === "definite",
     ),
+  );
+});
+
+function reachabilityRoom(width, height, spawn, terrain) {
+  return {
+    ...forest,
+    id: "room",
+    width,
+    height,
+    entrances: [],
+    exits: [],
+    blockout: {
+      profile: "platformer",
+      elements: [{ id: "spawn", kind: "player-spawn", width: 1, height: 1, ...spawn }],
+      terrain,
+    },
+  };
+}
+
+test("reachability uses the same swept center tile as playtest exits with shifted footprints", () => {
+  const base = reachabilityRoom(12, 6, { x: 1, y: 3 }, [
+    { kind: "blocked", x: 0, y: 4, width: 12, height: 2 },
+  ]);
+  const destination = {
+    ...base,
+    id: "other",
+    entrances: [{ id: "arrival", name: "Arrival", x: 2, y: 3 }],
+  };
+  for (const offset of [8, -8]) {
+    const scene = structuredClone(base);
+    scene.exits = [
+      {
+        id: "gate",
+        name: "Gate",
+        x: 5,
+        y: 3,
+        width: 1,
+        height: 1,
+        destination: { sceneId: destination.id, entranceId: "arrival" },
+      },
+    ];
+    scene.blockout.terrain.push({
+      kind: "blocked",
+      x: offset === 8 ? 6 : 5,
+      y: 0,
+      width: 1,
+      height: 4,
+    });
+    const settings = { footprint: { x: offset, y: 0, width: 8, height: 8 } };
+    const run = startConnectedPlaytest({ scene, scenes: [scene, destination], settings });
+    for (let tick = 0; tick < 120 && run.scene.id === scene.id; tick++) run.step("right");
+    assert.equal(run.scene.id === destination.id, offset === -8);
+    const diagnostics = platformerReachability(scene, settings);
+    assert.equal(
+      diagnostics.reachedTargets.some(({ id }) => id === "gate"),
+      offset === -8,
+    );
+    if (offset === 8)
+      assert.equal(diagnostics.findings.find(({ id }) => id === "gate").certainty, "uncertain");
+  }
+});
+
+test("wide gap diagnostics account for capped fall speed", () => {
+  const scene = reachabilityRoom(44, 20, { x: 4, y: 13 }, [
+    { kind: "blocked", x: 0, y: 14, width: 6, height: 1 },
+    { kind: "blocked", x: 15, y: 14, width: 29, height: 1 },
+  ]);
+  const movement = { ...standardMovement, speed: 100, maxFallSpeed: 24 };
+  const settings = { movements: [movement], movement: movement.id };
+  const run = startPlatformer(scene, undefined, settings);
+  run.step({ horizontal: "right", jump: true });
+  let landingTick = 1;
+  while (run.player.y < 13 * 8 && landingTick < 200) {
+    run.step({ horizontal: "right" });
+    landingTick++;
+  }
+  assert.equal(run.player.y, 13 * 8);
+  assert.ok(run.player.x >= 15 * 8);
+  assert.equal(levelJumpTicks(movement), landingTick);
+  assert.ok(platformerReachability(scene, settings).assumptions.nominalLevelJumpTiles >= 9);
+  assert.ok(!platformerReachability(scene, settings).transfers.some(({ kind }) => kind === "gap"));
+  assert.ok(
+    platformerReachability(scene, {
+      ...settings,
+      movements: [{ ...movement, maxFallSpeed: 240 }],
+    }).transfers.some(({ kind }) => kind === "gap"),
+  );
+});
+
+test("large footprints check authored markers only and stop revisiting collected markers", () => {
+  const scene = reachabilityRoom(512, 512, { x: 50, y: 1 }, [
+    { kind: "blocked", x: 0, y: 301, width: 512, height: 1 },
+  ]);
+  scene.blockout.elements.push(
+    { id: "near", kind: "reward", x: 51, y: 2, width: 1, height: 1 },
+    { id: "distant", kind: "reward", x: 500, y: 510, width: 1, height: 1 },
+  );
+  const result = platformerReachability(scene, {
+    footprint: { x: 0, y: 0, width: 1200, height: 2400 },
+  });
+  assert.equal(result.startError, undefined);
+  assert.equal(result.assumptions.simulatedTicks, result.assumptions.tickLimit);
+  assert.equal(result.assumptions.markerChecks, result.assumptions.simulatedTicks + 2);
+  assert.deepEqual(
+    result.reachedTargets.map(({ id }) => id),
+    ["near"],
   );
 });

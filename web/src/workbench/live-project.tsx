@@ -1,5 +1,5 @@
 import { ToastRegion } from "./ui/toast-region.js";
-import { useEffect, useRef, useState, useEffectEvent } from "react";
+import { useEffect, useRef, useState, useEffectEvent, useLayoutEffect } from "react";
 import { projectDestination } from "../project-access.js";
 import { projectRoot } from "../editor-route.js";
 import { editorWrite } from "../desktop.js";
@@ -58,6 +58,22 @@ function captureBounds(desk: string): Bounds {
   };
 }
 
+// A background webview may suspend animation frames. Leave the poll running
+// if the view cannot paint immediately.
+function waitForDesktopRender() {
+  return new Promise<void>((resolve) => {
+    const timeout = window.setTimeout(finish, 100);
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(finish);
+    });
+    function finish() {
+      clearTimeout(timeout);
+      cancelAnimationFrame(frame);
+      resolve();
+    }
+  });
+}
+
 type Session = {
   version: string;
   url: string;
@@ -77,6 +93,7 @@ export function LiveProject({
   showProposal,
   desktopState,
   runCommand,
+  captureView,
 }: {
   workspace?: Workspace;
   loading: boolean;
@@ -86,6 +103,7 @@ export function LiveProject({
   showProposal: (p?: Proposal) => void;
   desktopState: () => DesktopState;
   runCommand: (command: DesktopCommand) => void;
+  captureView: string;
 }) {
   const root = projectRoot(location.pathname);
   const slug = root.split("/")[2] ?? "";
@@ -93,6 +111,12 @@ export function LiveProject({
   const [pollError, setPollError] = useState("");
   const [unacknowledgedId, setUnacknowledgedId] = useState<string>();
   const change = useRef("");
+
+  const capturedView = useRef({ key: captureView, epoch: 0 });
+  useLayoutEffect(() => {
+    if (capturedView.current.key !== captureView)
+      capturedView.current = { key: captureView, epoch: capturedView.current.epoch + 1 };
+  }, [captureView]);
 
   const current = useEffectEvent(() => ({
     workspace,
@@ -109,7 +133,14 @@ export function LiveProject({
     let timer: number;
     let state: Session | undefined;
     let presented: string | undefined;
-    let handled: string | undefined;
+    let commandReply: { id: string; body: string; delivered: boolean } | undefined;
+    const documentId = crypto.randomUUID();
+    const invalidateView = () => {
+      capturedView.current.epoch++;
+    };
+    window.addEventListener("pagehide", invalidateView, { signal: controller.signal });
+    window.addEventListener("resize", invalidateView, { signal: controller.signal });
+    document.addEventListener("visibilitychange", invalidateView, { signal: controller.signal });
     async function poll() {
       try {
         const query = new URLSearchParams({ slug, version: state?.version ?? "" });
@@ -233,32 +264,47 @@ export function LiveProject({
           }
         }
         const command = state.command;
-        if (command && handled !== command.id && !current().loading) {
-          handled = command.id;
-          let bounds: Bounds | undefined;
-          let error: string | undefined;
-          try {
-            current().runCommand(command);
-            if (command.action === "capture") bounds = captureBounds(current().desktopState().desk);
-          } catch (err) {
-            error = (err as Error).message;
+        if (command && !current().loading) {
+          if (commandReply?.id !== command.id) {
+            let bounds: Bounds | undefined;
+            let error: string | undefined;
+            try {
+              if (command.action === "capture") await waitForDesktopRender();
+              if (controller.signal.aborted) return;
+              current().runCommand(command);
+              if (command.action === "capture")
+                bounds = captureBounds(current().desktopState().desk);
+            } catch (err) {
+              error = (err as Error).message;
+            }
+            if (command.action !== "capture" && command.action !== "status")
+              await waitForDesktopRender();
+            if (controller.signal.aborted) return;
+            commandReply = {
+              id: command.id,
+              body: JSON.stringify({
+                state: current().desktopState(),
+                bounds,
+                error,
+                viewToken: bounds ? `${documentId}/${capturedView.current.epoch}` : undefined,
+              }),
+              delivered: false,
+            };
           }
-          if (command.action !== "capture" && command.action !== "status")
-            await new Promise<void>((resolve) =>
-              requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          if (!commandReply.delivered) {
+            const reply = await editorWrite(
+              `/desktop/live/command/${command.id}?${new URLSearchParams({ slug })}`,
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: commandReply.body,
+                signal: controller.signal,
+              },
             );
-          if (controller.signal.aborted) return;
-          const reply = await editorWrite(
-            `/desktop/live/command/${command.id}?${new URLSearchParams({ slug })}`,
-            {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ state: current().desktopState(), bounds, error }),
-              signal: controller.signal,
-            },
-          );
-          if (!reply.ok && reply.status !== 409)
-            throw Error("Could not answer the desktop command.");
+            if (!reply.ok && reply.status !== 409)
+              throw Error("Could not answer the desktop command.");
+            commandReply.delivered = true;
+          }
         }
         if (!controller.signal.aborted) setPollError("");
       } catch (err) {

@@ -25,6 +25,7 @@ export function MigrationDialog({
   const input = useRef<HTMLTextAreaElement>(null);
   const cancelButton = useRef<HTMLButtonElement>(null);
   const [selected, setSelected] = useState<string[]>([]);
+  const [chooseLayoutScope, setChooseLayoutScope] = useState(false);
   const [text, setText] = useState("");
   const [baseRevision, setBaseRevision] = useState(workspace.snapshot.revision);
   const [pending, setPending] = useState(false);
@@ -49,6 +50,14 @@ export function MigrationDialog({
       if (!snapshot) throw Error("The project is unavailable.");
       if (grid && !snapshot.project.scenes.some(({ id }) => id === migration.scene.id))
         throw Error("The scene was removed. Close this dialog to return to the project.");
+      if (layout) {
+        const present = new Set(snapshot.project.scenes.map(({ id }) => id));
+        const surviving = selected.filter((id) => present.has(id));
+        if (surviving.length !== selected.length) {
+          setSelected(surviving);
+          setChooseLayoutScope(surviving.length === 0);
+        }
+      }
       refresh(snapshot);
       setBaseRevision(snapshot.revision);
       setConflict(false);
@@ -62,7 +71,7 @@ export function MigrationDialog({
   }
 
   async function submit() {
-    if (pending || conflict) return;
+    if (pending || conflict || chooseLayoutScope) return;
     setError("");
     setNotice("");
     setPending(true);
@@ -126,13 +135,14 @@ export function MigrationDialog({
                 key={scene.id}
                 label={scene.name}
                 checked={selected.includes(scene.id)}
-                onChange={(event) =>
+                onChange={(event) => {
                   setSelected(
                     event.target.checked
                       ? [...selected, scene.id]
                       : selected.filter((id) => id !== scene.id),
-                  )
-                }
+                  );
+                  setChooseLayoutScope(false);
+                }}
               />
             ))}
           </Fieldset>
@@ -149,7 +159,11 @@ export function MigrationDialog({
             />
           </Field>
         )}
-        {notice && <p role="status">{notice}</p>}
+        {chooseLayoutScope ? (
+          <p role="status">The selected cards were removed. Choose which cards to arrange.</p>
+        ) : (
+          notice && <p role="status">{notice}</p>
+        )}
         {error && <p role="alert">{error}</p>}
         <div className="world-actions">
           <ActionButton ref={cancelButton} type="button" disabled={pending} onClick={cancel}>
@@ -158,6 +172,14 @@ export function MigrationDialog({
           {conflict ? (
             <ActionButton type="button" disabled={pending} onClick={() => void review()}>
               Review latest
+            </ActionButton>
+          ) : chooseLayoutScope ? (
+            <ActionButton
+              type="button"
+              disabled={pending}
+              onClick={() => setChooseLayoutScope(false)}
+            >
+              Use all cards
             </ActionButton>
           ) : (
             <ActionButton type="submit" variant="primary" disabled={pending}>

@@ -3,7 +3,7 @@ import { resolvePlatformerCollision, sweepPlatformerAxis } from "./platformer-co
 import { playtestSpawn, playerBounds } from "./playtest-spawn.js";
 import { pixelsPerTile } from "./project-constants.js";
 
-import { approach, ticksPerSecond } from "./play-physics.js";
+import { approach, platformerVerticalStep, ticksPerSecond } from "./play-physics.js";
 import { resolveProfiles, type WorldSettings } from "./world-settings.js";
 export type PlatformerInput = { horizontal?: "left" | "right"; jump?: boolean };
 
@@ -15,9 +15,7 @@ export function startPlatformer(scene: Scene, entrance?: Entrance, settings?: Wo
     scene.blockout.collisionOverrides,
   );
   const { movement, footprint } = resolveProfiles(settings, scene.options);
-  const gravity = movement.gravity / ticksPerSecond ** 2,
-    jumpSpeed = movement.launchSpeed / ticksPerSecond,
-    maxFallSpeed = movement.maxFallSpeed / ticksPerSecond;
+  const { gravity, jumpSpeed, maxFallSpeed } = platformerVerticalStep(movement);
   const start = playtestSpawn(
     scene.blockout,
     collision.cellAt,

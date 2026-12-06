@@ -809,6 +809,19 @@ export function WorldWorkbench() {
           loading={loading}
           desktopState={desktopState}
           runCommand={runDesktopCommand}
+          captureView={JSON.stringify([
+            w?.snapshot.project.id,
+            w?.snapshot.revision,
+            w?.desk,
+            w?.selected,
+            mode,
+            hasDraft,
+            proposal?.id,
+            proposal?.stale,
+            !!play,
+            !!migration,
+            editingAvailable,
+          ])}
           canSwitch={() =>
             !play &&
             !hasDraft &&

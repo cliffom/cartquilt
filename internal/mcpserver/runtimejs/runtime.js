@@ -472,6 +472,25 @@ var CartquiltRuntime = (function(exports) {
 			}
 		};
 	}
+	// web/src/exit-trigger.ts
+	function playerCenterTile(player) {
+		return {
+			x: Math.floor((player.x + 4) / 8),
+			y: Math.floor((player.y + 4) / 8)
+		};
+	}
+	function firstCrossedExit(before, after, candidates, areaFor) {
+		if (!candidates.length) return;
+		const tile = { ...before };
+		for (const axis of ["x", "y"]) while (tile[axis] !== after[axis]) {
+			const previous = { ...tile };
+			tile[axis] += Math.sign(after[axis] - tile[axis]);
+			for (const candidate of candidates) {
+				const exit = areaFor(candidate);
+				if (containsTile(exit, tile.x, tile.y) && !containsTile(exit, previous.x, previous.y)) return candidate;
+			}
+		}
+	}
 	// web/src/terrain-collision.ts
 	function indexCollisionTerrain(width, height, terrain, profile) {
 		const indices = new Uint8Array(width * height);
@@ -583,6 +602,23 @@ var CartquiltRuntime = (function(exports) {
 			tiles: m.gravity * seconds ** 2 / 16
 		};
 	}
+	function platformerVerticalStep(movement) {
+		return {
+			gravity: movement.gravity / 3600,
+			jumpSpeed: movement.launchSpeed / 60,
+			maxFallSpeed: movement.maxFallSpeed / 60
+		};
+	}
+	function levelJumpTicks(movement) {
+		const { gravity, jumpSpeed, maxFallSpeed } = platformerVerticalStep(movement);
+		const ascent = Math.ceil(jumpSpeed / gravity);
+		const height = ascent * (jumpSpeed - gravity * (ascent - 1) / 2);
+		const apexVelocity = -jumpSpeed + gravity * (ascent - 1);
+		const ramp = Math.max(0, Math.ceil((maxFallSpeed - apexVelocity) / gravity) - 1);
+		const rampDistance = ramp * (apexVelocity + gravity * (ramp + 1) / 2);
+		if (rampDistance >= height) return Math.ceil(1 + 2 * jumpSpeed / gravity);
+		return ascent + ramp + Math.ceil((height - rampDistance) / maxFallSpeed);
+	}
 	function cameraAxis(profile, position, start, length, view, dead, previous) {
 		const center = Math.round(position) + 4 - view / 2;
 		const fixed = start + Math.min(0, (length - view) / 2);
@@ -613,7 +649,7 @@ var CartquiltRuntime = (function(exports) {
 		var _scene$options;
 		const collision = resolvePlatformerCollision(scene.width, scene.height, scene.blockout.terrain, scene.blockout.collisionOverrides);
 		const { movement, footprint } = resolveProfiles(settings, scene.options);
-		const gravity = movement.gravity / 3600, jumpSpeed = movement.launchSpeed / 60, maxFallSpeed = movement.maxFallSpeed / 60;
+		const { gravity, jumpSpeed, maxFallSpeed } = platformerVerticalStep(movement);
 		const start = playtestSpawn(scene.blockout, collision.cellAt, entrance, scene.width, scene.height, footprint);
 		const player = {
 			...start,
@@ -665,29 +701,23 @@ var CartquiltRuntime = (function(exports) {
 		if (entranceId && !entrance) throw Error("Unknown platformer entrance ID.");
 		const collision = resolvePlatformerCollision(scene.width, scene.height, scene.blockout.terrain, scene.blockout.collisionOverrides);
 		const { movement, footprint } = resolveProfiles(settings, scene.options);
-		const targets = [...scene.blockout.elements.filter(({ kind }) => kind === "reward" || kind === "stage-exit" || kind === "boss-entrance").map((e) => ({
-			...e,
-			name: e.label || e.kind
-		})), ...scene.exits.map((e) => ({
-			...e,
-			kind: "exit"
-		}))];
-		const targetCells = /* @__PURE__ */ new Map();
-		const solid = /* @__PURE__ */ new Set();
-		const visited = /* @__PURE__ */ new Set();
-		for (const target of targets) {
-			let open = false;
-			for (let y = target.y; y < target.y + target.height; y++) for (let x = target.x; x < target.x + target.width; x++) {
-				var _collision$cellAt;
-				if ((_collision$cellAt = collision.cellAt(x, y)) === null || _collision$cellAt === void 0 ? void 0 : _collision$cellAt.blocked) continue;
-				open = true;
-				const id = y * scene.width + x;
-				const list = targetCells.get(id);
-				if (list) list.push(target);
-				else targetCells.set(id, [target]);
-			}
-			if (!open) solid.add(target);
-		}
+		const markers = scene.blockout.elements.filter(({ kind }) => kind === "reward" || kind === "stage-exit" || kind === "boss-entrance").map((element) => ({
+			...element,
+			name: element.label || element.kind
+		}));
+		const solid = new Set(markers.filter(({ x, y }) => {
+			var _collision$cellAt;
+			return (_collision$cellAt = collision.cellAt(x, y)) === null || _collision$cellAt === void 0 ? void 0 : _collision$cellAt.blocked;
+		}));
+		const remainingMarkers = new Map(markers.filter((marker) => !solid.has(marker)).map((marker) => [marker, {
+			x: marker.x * 8,
+			y: marker.y * 8,
+			width: 8,
+			height: 8
+		}]));
+		const visitedMarkers = /* @__PURE__ */ new Set();
+		const visitedExits = /* @__PURE__ */ new Set();
+		const flightTicks = levelJumpTicks(movement);
 		const platforms = [];
 		const platformRows = /* @__PURE__ */ new Map();
 		for (let y = 0; y < scene.height; y++) {
@@ -710,6 +740,7 @@ var CartquiltRuntime = (function(exports) {
 		}
 		let startError;
 		let ticks = 0;
+		let markerChecks = 0;
 		const seeds = [];
 		const sampled = /* @__PURE__ */ new Set();
 		try {
@@ -717,14 +748,12 @@ var CartquiltRuntime = (function(exports) {
 			function record() {
 				var _platformRows$get;
 				const bounds = playerBounds(game.player, footprint);
-				for (let y = Math.floor(bounds.y / 8); y < Math.ceil((bounds.y + bounds.height) / 8); y++) for (let x = Math.floor(bounds.x / 8); x < Math.ceil((bounds.x + bounds.width) / 8); x++) {
-					var _targetCells$get;
-					for (const target of (_targetCells$get = targetCells.get(y * scene.width + x)) !== null && _targetCells$get !== void 0 ? _targetCells$get : []) if (overlaps(bounds, {
-						x: target.x * 8,
-						y: target.y * 8,
-						width: target.width * 8,
-						height: target.height * 8
-					})) visited.add(target);
+				for (const [marker, area] of remainingMarkers) {
+					markerChecks++;
+					if (overlaps(bounds, area)) {
+						visitedMarkers.add(marker);
+						remainingMarkers.delete(marker);
+					}
 				}
 				if (game.velocity.y < 0 || sweepPlatformerAxis(collision, bounds, "y", 1) !== 0) return;
 				const floor = bounds.y + bounds.height;
@@ -771,7 +800,7 @@ var CartquiltRuntime = (function(exports) {
 					switchAfter: 12
 				}
 			];
-			const duration = Math.min(360, Math.max(24, Math.ceil(2 * jumpLayout(movement).seconds * 60) + 12));
+			const duration = Math.min(360, Math.max(24, flightTicks + 12));
 			for (let index = 0; index < seeds.length && ticks < maxTicks; index++) {
 				const seed = seeds[index];
 				for (const { input, switchAfter } of patterns) {
@@ -780,10 +809,17 @@ var CartquiltRuntime = (function(exports) {
 					for (let tick = 0; tick < (input.jump ? duration : 24) && ticks < maxTicks; tick++, ticks++) {
 						const x = game.player.x;
 						const y = game.player.y;
+						const before = playerCenterTile(game.player);
 						game.step({
 							horizontal: switchAfter === void 0 || tick < switchAfter ? input.horizontal : void 0,
 							jump: tick === 0 && input.jump
 						});
+						const exit = firstCrossedExit(before, playerCenterTile(game.player), scene.exits, (candidate) => candidate);
+						if (exit) {
+							visitedExits.add(exit);
+							ticks++;
+							break;
+						}
 						record();
 						if (x === game.player.x && y === game.player.y && !game.velocity.x && !game.velocity.y) {
 							ticks++;
@@ -796,12 +832,18 @@ var CartquiltRuntime = (function(exports) {
 			startError = error.message;
 		}
 		const rise = jumpLayout(movement).tiles;
-		const equalHeightRange = movement.speed * 2 * jumpLayout(movement).seconds / 8;
-		const findings = targets.filter((target) => !visited.has(target)).map((target) => ({
+		const equalHeightRange = movement.speed * flightTicks / 480;
+		const findings = markers.filter((target) => !visitedMarkers.has(target)).map((target) => ({
 			...target,
 			certainty: solid.has(target) ? "definite" : "uncertain",
 			message: solid.has(target) ? "The target is entirely inside solid tiles." : "No sampled trajectory reached this target."
 		}));
+		for (const exit of scene.exits) if (!visitedExits.has(exit)) findings.push({
+			...exit,
+			kind: "exit",
+			certainty: "uncertain",
+			message: "No sampled trajectory triggered this exit."
+		});
 		for (const platform of platforms) if (!platform.reached) findings.push({
 			id: `platform-${platform.x}-${platform.y}`,
 			kind: "platform",
@@ -865,17 +907,23 @@ var CartquiltRuntime = (function(exports) {
 				ticksPerSecond: 60,
 				simulatedTicks: ticks,
 				tickLimit: maxTicks,
+				markerChecks,
 				jumpRiseTiles: rise,
 				nominalLevelJumpTiles: equalHeightRange,
-				method: "Sampled walking, jumps and released direction using the platformer simulation. Tile coordinates are zero-based. Direct-transfer estimates allow alternate routes and do not prove scene-wide unreachability."
+				method: "Sampled walking, jumps and released direction using the platformer simulation. Exit crossings end a room sample. Tile coordinates are zero-based. Direct-transfer estimates allow alternate routes and do not prove scene-wide unreachability."
 			},
 			reachedPlatforms: platforms.length - findings.filter(({ kind }) => kind === "platform").length,
-			reachedTargets: targets.filter((target) => visited.has(target)).map(({ id, kind, x, y }) => ({
+			reachedTargets: [...markers.filter((marker) => visitedMarkers.has(marker)).map(({ id, kind, x, y }) => ({
 				id,
 				kind,
 				x,
 				y
-			})),
+			})), ...scene.exits.filter((exit) => visitedExits.has(exit)).map(({ id, x, y }) => ({
+				id,
+				kind: "exit",
+				x,
+				y
+			}))],
 			findings,
 			transfers
 		};
@@ -1078,15 +1126,15 @@ var CartquiltRuntime = (function(exports) {
 		};
 	}
 	// web/src/top-down-playtest.ts
-	function centerTile(player) {
-		return {
-			x: Math.floor((player.x + 4) / 8),
-			y: Math.floor((player.y + 4) / 8)
-		};
-	}
 	function startConnectedPlaytest(snapshot, entrance) {
 		const initialScene = snapshot.scene;
 		const links = sceneConnections(snapshot);
+		const byScene = /* @__PURE__ */ new Map();
+		for (const link of links) {
+			const exits = byScene.get(link.source.id);
+			if (exits) exits.push(link);
+			else byScene.set(link.source.id, [link]);
+		}
 		function start(scene, entrance) {
 			return scene.blockout.profile === "platformer" ? startPlatformer(scene, entrance, snapshot.settings) : startTopDown(scene, entrance, snapshot.settings);
 		}
@@ -1107,21 +1155,14 @@ var CartquiltRuntime = (function(exports) {
 				return run.player;
 			},
 			step(direction, secondary, jump = false) {
-				const before = centerTile(run.player);
+				var _byScene$get;
+				const before = playerCenterTile(run.player);
 				if (run.profile === "platformer") run.step({
 					horizontal: direction === "right" || direction === "left" ? direction : void 0,
 					jump
 				});
 				else run.step(direction, secondary);
-				const after = centerTile(run.player);
-				if (before.x === after.x && before.y === after.y) return;
-				let link;
-				const tile = { ...before };
-				for (const axis of ["x", "y"]) while (!link && tile[axis] !== after[axis]) {
-					const previous = { ...tile };
-					tile[axis] += Math.sign(after[axis] - tile[axis]);
-					link = links.find(({ source, exit }) => source.id === scene.id && containsTile(exit, tile.x, tile.y) && !containsTile(exit, previous.x, previous.y));
-				}
+				const link = firstCrossedExit(before, playerCenterTile(run.player), (_byScene$get = byScene.get(scene.id)) !== null && _byScene$get !== void 0 ? _byScene$get : [], ({ exit }) => exit);
 				if (!link) return;
 				const { exit, target, entrance } = link;
 				if (!supportsTraversal(target)) return {

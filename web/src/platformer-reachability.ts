@@ -1,9 +1,10 @@
+import { firstCrossedExit, playerCenterTile } from "./exit-trigger.js";
 import type { Point, Scene } from "./model.js";
 import { startPlatformer, type PlatformerInput } from "./platformer.js";
 import { resolvePlatformerCollision, sweepPlatformerAxis } from "./platformer-collision.js";
 import { playerBounds } from "./playtest-spawn.js";
 import { pixelsPerTile } from "./project-constants.js";
-import { jumpLayout, ticksPerSecond } from "./play-physics.js";
+import { jumpLayout, levelJumpTicks, ticksPerSecond } from "./play-physics.js";
 import { isLandingOnly } from "./terrain-collision.js";
 import { resolveProfiles, type WorldSettings } from "./world-settings.js";
 
@@ -30,29 +31,28 @@ export function platformerReachability(
     scene.blockout.collisionOverrides,
   );
   const { movement, footprint } = resolveProfiles(settings, scene.options);
-  const targets: Target[] = [
-    ...scene.blockout.elements
-      .filter(({ kind }) => kind === "reward" || kind === "stage-exit" || kind === "boss-entrance")
-      .map((e) => ({ ...e, name: e.label || e.kind })),
-    ...scene.exits.map((e) => ({ ...e, kind: "exit" })),
-  ];
-  const targetCells = new Map<number, Target[]>();
-  const solid = new Set<Target>();
-  const visited = new Set<Target>();
-  for (const target of targets) {
-    let open = false;
-    for (let y = target.y; y < target.y + target.height; y++) {
-      for (let x = target.x; x < target.x + target.width; x++) {
-        if (collision.cellAt(x, y)?.blocked) continue;
-        open = true;
-        const id = y * scene.width + x;
-        const list = targetCells.get(id);
-        if (list) list.push(target);
-        else targetCells.set(id, [target]);
-      }
-    }
-    if (!open) solid.add(target);
-  }
+  const markers: Target[] = scene.blockout.elements
+    .filter(({ kind }) => kind === "reward" || kind === "stage-exit" || kind === "boss-entrance")
+    .map((element) => ({ ...element, name: element.label || element.kind }));
+  // These marker kinds always occupy a single tile. Exits instead use the
+  // sprite center and may be triggered while the footprint is elsewhere.
+  const solid = new Set(markers.filter(({ x, y }) => collision.cellAt(x, y)?.blocked));
+  const remainingMarkers = new Map(
+    markers
+      .filter((marker) => !solid.has(marker))
+      .map((marker) => [
+        marker,
+        {
+          x: marker.x * pixelsPerTile,
+          y: marker.y * pixelsPerTile,
+          width: pixelsPerTile,
+          height: pixelsPerTile,
+        },
+      ]),
+  );
+  const visitedMarkers = new Set<Target>();
+  const visitedExits = new Set<Scene["exits"][number]>();
+  const flightTicks = levelJumpTicks(movement);
   const platforms: { x: number; y: number; end: number; reached: boolean }[] = [];
   const platformRows = new Map<number, { x: number; y: number; end: number; reached: boolean }[]>();
   for (let y = 0; y < scene.height; y++) {
@@ -74,31 +74,19 @@ export function platformerReachability(
 
   let startError: string | undefined;
   let ticks = 0;
+  let markerChecks = 0;
   const seeds: { position: Point; velocity: Point }[] = [];
   const sampled = new Set<string>();
   try {
     const game = startPlatformer(scene, entrance, settings);
     function record() {
       const bounds = playerBounds(game.player, footprint);
-      for (
-        let y = Math.floor(bounds.y / pixelsPerTile);
-        y < Math.ceil((bounds.y + bounds.height) / pixelsPerTile);
-        y++
-      ) {
-        for (
-          let x = Math.floor(bounds.x / pixelsPerTile);
-          x < Math.ceil((bounds.x + bounds.width) / pixelsPerTile);
-          x++
-        ) {
-          for (const target of targetCells.get(y * scene.width + x) ?? []) {
-            const area = {
-              x: target.x * pixelsPerTile,
-              y: target.y * pixelsPerTile,
-              width: target.width * pixelsPerTile,
-              height: target.height * pixelsPerTile,
-            };
-            if (overlaps(bounds, area)) visited.add(target);
-          }
+      // Check only authored markers. Footprint area does not determine this work.
+      for (const [marker, area] of remainingMarkers) {
+        markerChecks++;
+        if (overlaps(bounds, area)) {
+          visitedMarkers.add(marker);
+          remainingMarkers.delete(marker);
         }
       }
       if (game.velocity.y < 0 || sweepPlatformerAxis(collision, bounds, "y", 1) !== 0) return;
@@ -129,10 +117,7 @@ export function platformerReachability(
       { input: { jump: true, horizontal: "left" }, switchAfter: 12 },
       { input: { jump: true, horizontal: "right" }, switchAfter: 12 },
     ];
-    const duration = Math.min(
-      360,
-      Math.max(24, Math.ceil(2 * jumpLayout(movement).seconds * ticksPerSecond) + 12),
-    );
+    const duration = Math.min(360, Math.max(24, flightTicks + 12));
     for (let index = 0; index < seeds.length && ticks < maxTicks; index++) {
       const seed = seeds[index];
       for (const { input, switchAfter } of patterns) {
@@ -145,11 +130,23 @@ export function platformerReachability(
         ) {
           const x = game.player.x;
           const y = game.player.y;
+          const before = playerCenterTile(game.player);
           game.step({
             horizontal:
               switchAfter === undefined || tick < switchAfter ? input.horizontal : undefined,
             jump: tick === 0 && input.jump,
           });
+          const exit = firstCrossedExit(
+            before,
+            playerCenterTile(game.player),
+            scene.exits,
+            (candidate) => candidate,
+          );
+          if (exit) {
+            visitedExits.add(exit);
+            ticks++;
+            break;
+          }
           record();
           if (x === game.player.x && y === game.player.y && !game.velocity.x && !game.velocity.y) {
             ticks++;
@@ -163,9 +160,9 @@ export function platformerReachability(
   }
 
   const rise = jumpLayout(movement).tiles;
-  const equalHeightRange = (movement.speed * 2 * jumpLayout(movement).seconds) / pixelsPerTile;
-  const findings = targets
-    .filter((target) => !visited.has(target))
+  const equalHeightRange = (movement.speed * flightTicks) / (ticksPerSecond * pixelsPerTile);
+  const findings = markers
+    .filter((target) => !visitedMarkers.has(target))
     .map((target) => ({
       ...target,
       certainty: solid.has(target) ? "definite" : "uncertain",
@@ -173,6 +170,14 @@ export function platformerReachability(
         ? "The target is entirely inside solid tiles."
         : "No sampled trajectory reached this target.",
     }));
+  for (const exit of scene.exits)
+    if (!visitedExits.has(exit))
+      findings.push({
+        ...exit,
+        kind: "exit",
+        certainty: "uncertain",
+        message: "No sampled trajectory triggered this exit.",
+      });
   for (const platform of platforms) {
     if (!platform.reached)
       findings.push({
@@ -236,15 +241,21 @@ export function platformerReachability(
       ticksPerSecond,
       simulatedTicks: ticks,
       tickLimit: maxTicks,
+      markerChecks,
       jumpRiseTiles: rise,
       nominalLevelJumpTiles: equalHeightRange,
       method:
-        "Sampled walking, jumps and released direction using the platformer simulation. Tile coordinates are zero-based. Direct-transfer estimates allow alternate routes and do not prove scene-wide unreachability.",
+        "Sampled walking, jumps and released direction using the platformer simulation. Exit crossings end a room sample. Tile coordinates are zero-based. Direct-transfer estimates allow alternate routes and do not prove scene-wide unreachability.",
     },
     reachedPlatforms: platforms.length - findings.filter(({ kind }) => kind === "platform").length,
-    reachedTargets: targets
-      .filter((target) => visited.has(target))
-      .map(({ id, kind, x, y }) => ({ id, kind, x, y })),
+    reachedTargets: [
+      ...markers
+        .filter((marker) => visitedMarkers.has(marker))
+        .map(({ id, kind, x, y }) => ({ id, kind, x, y })),
+      ...scene.exits
+        .filter((exit) => visitedExits.has(exit))
+        .map(({ id, x, y }) => ({ id, kind: "exit", x, y })),
+    ],
     findings,
     transfers,
   };

@@ -48,10 +48,11 @@ type desktopCommand struct {
 }
 
 type desktopReply struct {
-	State  desktopState   `json:"state"`
-	Bounds *DesktopBounds `json:"bounds,omitempty"`
-	Error  string         `json:"error,omitempty"`
-	path   string
+	State     desktopState   `json:"state"`
+	Bounds    *DesktopBounds `json:"bounds,omitempty"`
+	ViewToken string         `json:"viewToken,omitempty"`
+	Error     string         `json:"error,omitempty"`
+	path      string
 }
 
 type activeCommand struct {
@@ -169,12 +170,21 @@ func (l *Live) addDesktopTools(server *mcp.Server) {
 		capture := l.capture
 		l.mu.Unlock()
 		bounds := reply.Bounds
-		if capture == nil || bounds == nil || bounds.X < 0 || bounds.Y < 0 || bounds.X > 8192 || bounds.Y > 8192 || bounds.Width <= 0 || bounds.Height <= 0 || bounds.Width > 8192 || bounds.Height > 8192 || bounds.Scale <= 0 || bounds.Scale > 8 {
+		if capture == nil || reply.ViewToken == "" || bounds == nil || bounds.X < 0 || bounds.Y < 0 || bounds.X > 8192 || bounds.Y > 8192 || bounds.Width <= 0 || bounds.Height <= 0 || bounds.Width > 8192 || bounds.Height > 8192 || bounds.Scale <= 0 || bounds.Scale > 8 {
 			return nil, captureOutput{}, errors.New("no visible desktop canvas; open the World map or a scene")
 		}
 		data, err := capture(ctx, *bounds)
 		if err != nil {
 			return nil, captureOutput{}, err
+		}
+		// The native snapshot runs asynchronously on the UI thread. A second
+		// observation fences route, project and revision changes while it ran.
+		current, err := l.control(ctx, reply.path, desktopCommand{Action: "capture"})
+		if err != nil {
+			return nil, captureOutput{}, fmt.Errorf("could not verify the desktop view after capture: %w", err)
+		}
+		if !sameCaptureView(reply, current) {
+			return nil, captureOutput{}, errors.New("desktop view changed during capture; retry from the current view")
 		}
 		config, err := png.DecodeConfig(bytes.NewReader(data))
 		if err != nil {
@@ -183,6 +193,15 @@ func (l *Live) addDesktopTools(server *mcp.Server) {
 		result := &mcp.CallToolResult{Content: []mcp.Content{&mcp.ImageContent{Data: data, MIMEType: "image/png"}}}
 		return result, captureOutput{reply.State, config.Width, config.Height}, nil
 	})
+}
+
+func sameCaptureView(before, after desktopReply) bool {
+	return before.Bounds != nil && after.Bounds != nil && *before.Bounds == *after.Bounds &&
+		before.ViewToken == after.ViewToken && before.path == after.path &&
+		before.State.ProjectID == after.State.ProjectID && before.State.Revision == after.State.Revision &&
+		before.State.Desk == after.State.Desk && before.State.SceneID == after.State.SceneID &&
+		before.State.Mode == after.State.Mode && before.State.Dirty == after.State.Dirty &&
+		before.State.ProposalID == after.State.ProposalID && before.State.Playtest == after.State.Playtest
 }
 
 func (l *Live) runDesktop(ctx context.Context, in desktopInput, action string) (desktopReply, error) {
