@@ -399,3 +399,19 @@ Artwork saves include layer locks. A locked, visible layer remains available to 
 ### Shared workbench controls
 
 **Accepted · Interaction · 2026-12-05.** The browser and both desktop hosts use one React control library. Headless UI supplies unstyled button and form primitives. Cartquilt supplies the shared appearance, native dialog and disclosure surfaces, and editor-specific compositions. A Biome rule rejects direct control markup in feature components. Painted-label tests measure both the icon and text together for centered actions.
+
+### Collision override menu primitive
+
+**Accepted · Interaction · 2026-12-05.** Retain the native popover for the three collision brushes. We tested Radix Dropdown Menu 2.2.2 behind the existing picker API using a non-modal Root, a shared Button trigger, a RadioGroup and three RadioItems. Both trials used the Wails 3.1.0 host. The Mac ran macOS 27.2.1 with WebKit 22625.2.8.11.9. The Windows Server 2025 runner used WebView2 158.0.4370.45. [Prototype source](https://github.com/cliffom/cartquilt/commit/8129ead) · [Windows prototype run](https://github.com/cliffom/cartquilt/actions/runs/47589640236/job/145892730467)
+
+| Keyboard action | Native popover | Radix pilot |
+| --- | --- | --- |
+| Press C on the closed trigger | Selects Clear override and stays closed | Leaves the brush unchanged |
+| Open with the down arrow after choosing Clear override | Focuses the checked brush | Focuses Force open while Clear override remains checked |
+| Use arrows, Home and End while open | Moves focus between brushes | Moves focus between brushes |
+| Press Enter or Escape | Enter selects, Escape cancels, focus returns to the trigger | Same |
+| Press Tab while open | Closes and continues in the host’s tab order | Keeps the menu open and focus on the item |
+
+Both menus fit inside the tested windows and navigating either left Undo disabled. In the 1024 px Mac window the bottom item also received a hit test, and the trigger stayed disabled during a pending save. Vite’s minified production editor entry measured 515.86 kB (160.50 kB gzip) with the popover and 599.98 kB (189.34 kB gzip) with Radix, a difference of 84.12 kB (28.84 kB gzip).
+
+The retained picker handles arrow and endpoint navigation, timed prefix matching, Tab and Escape, selection, and focusing the checked item on open. The popover supplies top-layer placement and light dismissal. Radix supplied open-menu navigation but would still require custom behavior for the three differences above. The placement checks give us no reason to add Floating UI. Keep canvas context menus on their existing captured-target command path. Revisit a menu migration if a specific interaction or positioning defect warrants one.

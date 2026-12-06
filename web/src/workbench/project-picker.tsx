@@ -44,9 +44,9 @@ export function SwitchProjectDialog({
   const unsaved = [...workspace.documents.values()].filter((doc) => doc.hasUnresolvedEdits);
   const detached = workspace.detachedBlockouts.size > 0;
   const blocked = unsaved.length > 0 || detached;
-  const { dialogProps, close: dismiss } = useNativeDialog(close, false, undefined, () =>
-    cancelButton.current?.click(),
-  );
+  const { dialogProps, close: dismiss } = useNativeDialog(close, {
+    requestCancel: () => cancelButton.current?.click(),
+  });
   return (
     <DialogSurface
       {...dialogProps}

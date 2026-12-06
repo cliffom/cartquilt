@@ -24,7 +24,7 @@ export function ArtworkImport({
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState("");
 
-  const { dialogProps, close, cancel } = useNativeDialog(dismiss, importing);
+  const { dialogProps, close, cancel } = useNativeDialog(dismiss, { pending: importing });
 
   function changeFiles() {
     requestId.current = undefined;

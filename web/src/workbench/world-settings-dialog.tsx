@@ -88,7 +88,10 @@ export function SettingsDialog({
   const [optionsDirty, setOptionsDirty] = useState(false);
   const dirty = worldDirty || optionsDirty;
   useBeforeUnload(dirty || busy);
-  const { dialogProps, close, cancel } = useNativeDialog(dismiss, busy, sectionField);
+  const { dialogProps, close, cancel } = useNativeDialog(dismiss, {
+    pending: busy,
+    initialFocus: sectionField,
+  });
   useLayoutEffect(() => {
     if (newItemId.current === item?.id && newItemId.current && nameField.current) {
       newItemId.current = undefined;

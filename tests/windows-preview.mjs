@@ -6,7 +6,7 @@ import { readFile, mkdtemp, mkdir, readdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { setTimeout as delay } from "node:timers/promises";
-import { chromium } from "@playwright/test";
+import { chromium, expect } from "@playwright/test";
 import { checkControlLabel, checkWorldControlLabels } from "./e2e/helpers/control-label.mjs";
 import { checkCollisionPicker } from "./e2e/helpers/collision-picker.mjs";
 import { placeMarkerArea, stroke } from "./e2e/helpers/canvas.mjs";
@@ -204,6 +204,16 @@ try {
   assert.equal(open.status, 200, open.body);
   await page.goto(new URL(open.url, page.url()).href);
   await checkWorldControlLabels(page);
+  // Native menu commands enter the switcher through this event. Cancel its
+  // folder panel and verify focus returns to the control active before the menu.
+  const settingsLauncher = page.getByRole("button", { name: "World settings", exact: true });
+  await settingsLauncher.focus();
+  await page.evaluate(() =>
+    window.dispatchEvent(new CustomEvent("cartquilt:file-project", { detail: { action: "new" } })),
+  );
+  button("Cancel");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(settingsLauncher).toBeFocused();
   const rows = page.locator(".world-sidebar .world-list-item");
   const sceneRow = rows.nth(1);
   const sceneName = await sceneRow.textContent();
@@ -281,6 +291,23 @@ try {
   });
   await checkControlLabel(page.getByRole("button", { name: "Walkable", exact: true }));
   await checkCollisionPicker(page);
+  await page.getByRole("button", { name: "Artwork", exact: true }).click();
+  await page.getByRole("button", { name: "Add artwork layer", exact: true }).click();
+  const layer = page
+    .locator(".artwork-layers li")
+    .filter({ has: page.locator('[aria-pressed="true"].artwork-layer-select') });
+  const layerActions = layer.locator("summary");
+  await layerActions.press("Enter");
+  await layer.getByRole("button", { name: "Rename layer" }).press("Enter");
+  const nameField = page.getByRole("textbox", { name: "Layer name" });
+  await expect(nameField).toBeFocused();
+  await nameField.fill("   ");
+  await nameField.press("Enter");
+  await expect(page.getByRole("alert")).toHaveText("Enter a layer name.");
+  await nameField.press("Escape");
+  await expect(layerActions).toBeFocused();
+  await page.locator('[data-history="undo"]').click();
+  await page.getByRole("button", { name: "Blockout", exact: true }).click();
   await page.getByRole("button", { name: "Walkable", exact: true }).click();
   // The starter has no spawn. Place one through the editor to exercise a playable room.
   await page.getByRole("button", { name: "Add marker or guide", exact: true }).click();
@@ -315,6 +342,7 @@ try {
   });
   await page.getByRole("button", { name: "Save blockout" }).click();
   await page.waitForFunction(() => typeof window.resumeBlockoutSave === "function");
+  await expect(page.getByRole("button", { name: "Collision override" })).toBeDisabled();
   await page.waitForFunction(
     () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })),
   );

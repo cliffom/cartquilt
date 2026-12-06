@@ -321,7 +321,7 @@ function RenameLayer({
   const [error, setError] = useState("");
   useBeforeUnload(name !== layer.name);
 
-  const { dialogProps, close: dismiss, cancel } = useNativeDialog(close, false, field);
+  const { dialogProps, close: dismiss, cancel } = useNativeDialog(close, { initialFocus: field });
   useLayoutEffect(() => {
     field.current?.select();
   }, []);

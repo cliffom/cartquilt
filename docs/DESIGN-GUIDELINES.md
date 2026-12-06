@@ -58,3 +58,9 @@ Mount modal forms while open and spread `useNativeDialog`’s `dialogProps` on t
 Open a real project and try the control with both pointer and keyboard. Inspect its resting appearance before opening it. Check the selected and empty states, visible focus, Escape, Cancel, Save and the focus destination. Resize to 1440 × 900, 1024 × 768 and 390 × 844. Check wrapping, scroll access, pixel edges and reachable dialog actions at each size.
 
 Run `npm run format`, `npm run check` and the browser spec for the affected workflow. The [settings regression](../tests/e2e/world-settings.spec.mjs) checks placement, visible button surfaces and focus in the running editor and captures the inspector screenshots. Run it with `npm run test:e2e -- world-settings.spec`.
+
+### Workbench form cancellation
+
+Use the same `useNativeDialog` lifecycle for World and Scene settings, artwork layer rename and the project switcher. Settings start on the section selector and hold the dialog open during Save. Layer rename selects the current name and returns focus to the layer’s Actions summary, including after the Scene desk has been suspended below 1024 px.
+
+The project switcher delegates Escape to its visible Cancel action through `requestCancel`. Opening another project can be cancelled during the request or subsequent navigation. Creating a project keeps Cancel disabled until the service acknowledges creation. Cancelling an OS picker restores the launching control or, for a File menu command, the control that had focus before the switcher opened.

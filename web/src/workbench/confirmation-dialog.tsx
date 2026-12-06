@@ -19,7 +19,7 @@ export function ConfirmationDialog({
   const descriptionId = useId();
 
   const cancelButton = useRef<HTMLButtonElement>(null);
-  const { dialogProps, cancel } = useNativeDialog(close, false, cancelButton);
+  const { dialogProps, cancel } = useNativeDialog(close, { initialFocus: cancelButton });
 
   return (
     <DialogSurface

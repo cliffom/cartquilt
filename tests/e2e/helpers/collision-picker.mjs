@@ -8,6 +8,10 @@ export async function checkCollisionPicker(page) {
   const clear = menu.getByRole("menuitemradio", { name: "Clear override" });
   const undo = page.getByRole("button", { name: "Undo", exact: true });
   await expect(undo).toBeDisabled();
+  // Respect the host's keyboard navigation preference when leaving the picker.
+  await trigger.press("Tab");
+  await expect(trigger).not.toBeFocused();
+  const nextTabStop = await page.evaluateHandle(() => document.activeElement);
   await trigger.press("c");
   await expect(trigger).toHaveText("Clear override");
   await trigger.press("ArrowDown");
@@ -33,8 +37,7 @@ export async function checkCollisionPicker(page) {
   await expect(blocked).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(menu).toBeHidden();
-  await expect(
-    page.getByRole("button", { name: "Add marker or guide", exact: true }),
-  ).toBeFocused();
+  expect(await nextTabStop.evaluate((element) => element === document.activeElement)).toBe(true);
+  await nextTabStop.dispose();
   await expect(undo).toBeDisabled();
 }

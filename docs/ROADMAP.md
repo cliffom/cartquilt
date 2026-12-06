@@ -283,3 +283,11 @@ Full visual scripting, native tracker/audio production, full pixel-art applicati
 ## Windows x64 desktop preview
 
 [PR #123](https://github.com/cliffom/cartquilt/pull/123) shares the editor and Wails services across WKWebView and WebView2. Windows CI exercises the release CLI, MCP initialization and launch and close of the extracted executable. A separate instrumented WebView2 host exercises editor saves. The [Windows acceptance procedure](windows-preview.md) covers the Explorer launch, native controls, exports and save after relaunch. Published-tag verification and clean Windows 11 observations are pending in [#117](https://github.com/cliffom/cartquilt/issues/117) and [#118](https://github.com/cliffom/cartquilt/issues/118).
+
+## Milestone 6 verification
+
+The Scene selection toolbar receives command availability and dispatches against the active selection. The [authoring scenarios](../tests/e2e/scene-authoring.spec.mjs) exercise locked layers, mismatched clipboard contents and undo. The [canvas menu scenarios](../tests/e2e/canvas-context-menu.spec.mjs) continue to exercise commands at the captured tile.
+
+Project switching, artwork layer rename and settings share the native HTML dialog lifecycle. At 390 px, an unfinished rename survives suspension and a pending settings save can finish while its dialog is hidden. At 1024 px, Cancel returns focus to the layer Actions summary. [Layer workflows](../tests/e2e/artwork-layers.spec.mjs) · [Settings workflows](../tests/e2e/world-settings.spec.mjs) · [Project switching](../tests/e2e/project-picker.spec.mjs)
+
+The [menu pilot](decisions/README.md#collision-override-menu-primitive) compares the shipped picker with Radix in WKWebView and WebView2. On macOS, cancelling the Wails New Project sheet restored the World settings launcher. Opening settings focused the section selector, and Escape returned to the launcher. Layer rename selected the current name and Escape restored the layer Actions summary. The [Windows native workflow](../tests/windows-preview.mjs) covers file-panel cancellation, settings saves, rename validation and picker navigation in the Wails host.
