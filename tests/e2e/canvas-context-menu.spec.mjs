@@ -29,6 +29,13 @@ test("keeps keyboard focus in the Blockout menu when hover switches flyouts", {
   await page.keyboard.press("ArrowRight");
   await expect(add).toBeFocused();
 
+  // WebKit does not focus buttons on click, so put focus on the opener first.
+  await markers.focus();
+  await markers.click();
+  await expect(add).toBeFocused();
+  await markers.press("ArrowRight");
+  await expect(add).toBeFocused();
+
   const paste = menu.getByRole("menuitem", { name: "Paste here" });
   await expect(paste).toBeDisabled();
   await paste.hover();
@@ -39,7 +46,31 @@ test("keeps keyboard focus in the Blockout menu when hover switches flyouts", {
   await expect(canvas).toBeFocused();
 });
 
-test("cancels a delayed Blockout flyout when the pointer leaves the menu", {
+test("closes a hovered Blockout flyout when keyboard focus moves to another branch", {
+  tag: "@platform-parity",
+}, async ({ page, workspace }) => {
+  await openWorld(page, workspace);
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  const canvas = page.getByLabel("Blockout canvas", { exact: true });
+  const menu = page.getByRole("menu", { name: "Scene canvas actions" });
+  const markers = menu.getByRole("menuitem", { name: "Markers" });
+  const flyout = page.getByRole("menu", { name: "Markers", exact: true });
+
+  await canvas.press("Shift+F10");
+  await markers.hover();
+  await expect(flyout).toBeVisible();
+  await page.keyboard.press("End");
+  await expect(markers).toBeFocused();
+  await expect(flyout).toBeVisible();
+  await page.keyboard.press("ArrowUp");
+  await expect(menu.getByRole("menuitem", { name: "Collision override" })).toBeFocused();
+  await expect(flyout).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(canvas).toBeFocused();
+});
+
+test("cancels a delayed Blockout flyout when the pointer leaves the opener for the heading or canvas", {
   tag: "@platform-parity",
 }, async ({ page, workspace }) => {
   await openWorld(page, workspace);
@@ -49,10 +80,16 @@ test("cancels a delayed Blockout flyout when the pointer leaves the menu", {
   const markers = menu.getByRole("menuitem", { name: "Markers" });
   const flyout = page.getByRole("menu", { name: "Markers", exact: true });
   const box = await markers.boundingBox();
+  const heading = await menu.getByText("Tile (0, 0)", { exact: true }).boundingBox();
   const hoverMarkers = () => page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
 
   await page.clock.install();
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)));
+  await hoverMarkers();
+  await page.mouse.move(heading.x + heading.width / 2, heading.y + heading.height / 2);
+  await page.clock.runFor(200);
+  await expect(flyout).toBeHidden();
+
   await hoverMarkers();
   await page.mouse.move(5, 5);
   await page.clock.runFor(200);

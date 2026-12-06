@@ -106,7 +106,7 @@ function ContextMenuFlyout({
   cancelHover: () => void;
 }) {
   const panel = useRef<HTMLDivElement>(null);
-  const { opener, focus, id } = level;
+  const { opener, id } = level;
   useLayoutEffect(() => {
     const element = panel.current;
     const parent = menuPanel(opener);
@@ -125,7 +125,6 @@ function ContextMenuFlyout({
       element.style.top = `${clampMenuPosition(top, height, innerHeight)}px`;
     }
     position();
-    if (focus) (menuActions(element)[0] ?? element).focus();
     const resize = new ResizeObserver(position);
     resize.observe(element);
     parent.addEventListener("scroll", position);
@@ -133,7 +132,11 @@ function ContextMenuFlyout({
       resize.disconnect();
       parent.removeEventListener("scroll", position);
     };
-  }, [opener, focus]);
+  }, [opener]);
+  useLayoutEffect(() => {
+    const element = panel.current;
+    if (level.focus && element) (menuActions(element)[0] ?? element).focus();
+  }, [level]);
   return (
     <div
       ref={panel}
@@ -297,8 +300,11 @@ export function ContextMenu({
         onPointerOver={(event) => {
           if (event.pointerType === "touch" || !(event.target instanceof Element)) return;
           const item = event.target.closest<HTMLButtonElement>('button[role="menuitem"]');
+          if (!item) {
+            cancelHover();
+            return;
+          }
           if (
-            !item ||
             item.getAttribute("aria-haspopup") === "menu" ||
             (event.relatedTarget instanceof Node && item.contains(event.relatedTarget))
           )
@@ -357,7 +363,11 @@ export function ContextMenu({
               return;
           }
           event.preventDefault();
-          items[next]?.focus();
+          const nextItem = items[next];
+          if (levels[depth] && levels[depth].opener !== nextItem) {
+            setLevels(levels.slice(0, depth));
+          }
+          nextItem?.focus();
         }}
       >
         <div
