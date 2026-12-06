@@ -39,7 +39,7 @@ type runtimeInput struct {
 }
 
 func addRuntimeTools(server *mcp.Server) {
-	for name, description := range map[string]string{"playtest": "Start at the configured World start, a scene, or an entrance. Run tick spans and optionally replay the recording.", "diagnostics": "Run World checks, platformer reachability from the spawn or selected entrance, and estimate GBC sprite usage at a pixel camera position."} {
+	for name, description := range map[string]string{"playtest": "Start at the configured World start, a scene, or an entrance. Run tick spans and optionally replay the recording. Arrival events include the source scene, exit and entrance names.", "diagnostics": "Run World checks, platformer reachability from the spawn or selected entrance, and estimate GBC sprite usage at a pixel camera position."} {
 		addTool(server, &mcp.Tool{Name: name, Description: description, Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, func(ctx context.Context, _ *mcp.CallToolRequest, in runtimeInput) (*mcp.CallToolResult, map[string]any, error) {
 			saved, err := project.Open(in.OpenInput)
 			if err != nil {

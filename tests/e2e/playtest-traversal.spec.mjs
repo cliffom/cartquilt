@@ -1,7 +1,10 @@
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { expect, openWorld, test } from "./fixtures.mjs";
 import { artworkTile } from "./helpers/artwork-layers.mjs";
 import { placeMarkerArea, stroke, tilePoint } from "./helpers/canvas.mjs";
 import { save } from "./helpers/dialogs.mjs";
+import { withMCP } from "./helpers/mcp.mjs";
 import {
   expectGbcControlsToFit,
   expectPlaytestToFit,
@@ -429,10 +432,12 @@ test("discloses arrival details outside the playfield on desktop and narrow scre
   tag: "@platform-parity",
 }, async ({ page, workspace }) => {
   await mockStandardGamepad(page);
-  const source = "Sluice Walk from the Old Lockkeeper’s Crossing";
+  const source =
+    "Sluice Walk on the East Towpath from the Old Lockkeeper’s Crossing to the Upper Canal";
   const destination = "Pump House Maintenance Chamber";
   const exit = "East Towpath Exit to the Pump House";
   const entrance = "West Gallery Maintenance Entrance";
+  const message = `${exit} → ${destination} · ${entrance}`;
   await openWorld(
     page,
     workspace,
@@ -462,6 +467,25 @@ test("discloses arrival details outside the playfield on desktop and narrow scre
     },
     "lockkeepers-crossing",
   );
+  const { revision } = await snapshot(page);
+  const binary = fileURLToPath(new URL("../../.local/cartquilt-e2e.exe", import.meta.url));
+  await withMCP(binary, workspace.folder, ["-mcp"], async (call) => {
+    const result = await call("playtest", {
+      path: join(workspace.folder, "lockkeepers-crossing"),
+      baseRevision: revision,
+      inputs: [{ direction: "right", ticks: 20 }],
+    });
+    expect(result.events).toEqual([
+      {
+        kind: "arrival",
+        tick: 20,
+        message,
+        sourceName: source,
+        exitName: exit,
+        entranceName: entrance,
+      },
+    ]);
+  });
   const play = page.getByRole("button", { name: "Play World", exact: true });
   const initial = page.getByRole("dialog", { name: `Playtest ${source}` });
   const dialog = page.getByRole("dialog", { name: `Playtest ${destination}` });
@@ -488,7 +512,7 @@ test("discloses arrival details outside the playfield on desktop and narrow scre
     const initialPadOffset = await padOffset(initial);
 
     await page.keyboard.down("ArrowRight");
-    await expect(dialog.getByRole("status")).toHaveText(`${exit} → ${destination} · ${entrance}`);
+    await expect(dialog.getByRole("status")).toHaveText(message);
     await page.keyboard.up("ArrowRight");
     await expect(view).toBeFocused();
     await expect(player).toHaveCSS("--player-x", "16");

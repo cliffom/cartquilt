@@ -759,7 +759,9 @@ export function ScenePlaytest({
                   summaryProps={{ tabIndex: 0 }}
                   summary={
                     <>
-                      <span>Arrived from {traversal.sourceName}</span>
+                      <span className="scene-playtest-source">
+                        Arrived from {traversal.sourceName}
+                      </span>
                       <span
                         className="scene-playtest-arrival"
                         role="timer"

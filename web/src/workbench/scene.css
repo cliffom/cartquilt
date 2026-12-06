@@ -684,6 +684,12 @@
   min-height: 40px;
   color: var(--editor-text);
 }
+.scene-playtest-route details:not([open]) .scene-playtest-source {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
 .scene-playtest-route .ui-disclosure[open] > summary svg { transform: rotate(180deg); }
 .scene-playtest-arrival { color: var(--editor-muted); font: 12px var(--mono); white-space: nowrap; }
 .scene-playtest-endpoints {
