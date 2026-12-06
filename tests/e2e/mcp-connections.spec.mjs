@@ -113,8 +113,31 @@ mcpTest(
       if (await summary.evaluate((node) => node.parentElement.open)) await summary.press("Enter");
       const list = page.getByRole("region", { name: "Markers and guides" });
       const listSummary = list.locator("summary");
-      await expect(listSummary).toHaveText("Markers and guides (42)");
+      await expect(listSummary).toHaveText("Markers 42");
+      await expect(listSummary).toHaveAccessibleName("Markers and guides (42)");
       await expect(listSummary).toBeInViewport();
+      const layout = await listSummary.evaluate((summary) => {
+        const inspector = summary.closest(".scene-inspector");
+        const bounds = (selector) => inspector.querySelector(selector).getBoundingClientRect();
+        const label = bounds(".scene-elements summary .ui-control-label");
+        const search = bounds(".scene-element-tools button");
+        const add = bounds(".scene-element-add");
+        const markerChevron = bounds(".scene-elements summary > svg");
+        return {
+          labelFits: label.right <= search.left && label.height <= search.height,
+          markerLeft: label.left,
+          cellInfoLeft: bounds(".scene-cell-info summary .ui-control-label").left,
+          terrainLeft: bounds(".scene-terrain-heading h3").left,
+          markerChevronRight: markerChevron.right,
+          cellChevronRight: bounds(".scene-cell-info summary > svg").right,
+          addBeforeChevron: add.right <= markerChevron.left,
+        };
+      });
+      expect(layout.labelFits).toBe(true);
+      expect(layout.markerLeft).toBeCloseTo(layout.terrainLeft);
+      expect(layout.cellInfoLeft).toBeCloseTo(layout.terrainLeft);
+      expect(layout.markerChevronRight).toBeCloseTo(layout.cellChevronRight);
+      expect(layout.addBeforeChevron).toBe(true);
       await expect(list.locator("details")).toHaveJSProperty("open", false);
       await expect(list.getByText("West bookcase (5, 1)", { exact: true })).toBeHidden();
       await expect(

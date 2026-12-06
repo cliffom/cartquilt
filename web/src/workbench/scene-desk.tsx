@@ -1,7 +1,13 @@
 import { ToastRegion } from "./ui/toast-region.js";
 import { SceneSelectionToolbar } from "./scene-selection-toolbar.js";
 import { Fieldset, FieldLabel, Select } from "./ui/fields.js";
-import { ControlLabel, Button, ActionButton, DisclosureSurface } from "./ui/controls.js";
+import {
+  ControlLabel,
+  Button,
+  ActionButton,
+  Disclosure,
+  DisclosureSurface,
+} from "./ui/controls.js";
 import { SettingsPlayActions } from "./ui/settings-play-actions.js";
 import { useDialogTrigger } from "./ui/use-dialog-trigger.js";
 import { SettingsDialog } from "./world-settings-dialog.js";
@@ -1950,7 +1956,7 @@ function SceneConflictComparison({
   for (const name of layers.values()) nameCounts.set(name, (nameCounts.get(name) ?? 0) + 1);
   const selectedLayer = layers.has(layerId) ? layerId : "";
   return (
-    <DisclosureSurface summary={<>Review latest {label}</>} className="scene-comparison">
+    <Disclosure label={`Review latest ${label}`} className="scene-comparison">
       {artwork && layers.size > 0 && (
         <div className="scene-terrain scene-comparison-controls">
           <FieldLabel htmlFor="compare-artwork-layer">Compare artwork layer</FieldLabel>
@@ -1982,7 +1988,7 @@ function SceneConflictComparison({
           layerId={selectedLayer}
         />
       </div>
-    </DisclosureSurface>
+    </Disclosure>
   );
 }
 

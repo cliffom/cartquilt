@@ -101,7 +101,12 @@ export function BlockoutElements({
       </div>
       <Disclosure
         ref={list}
-        label={`Markers and guides (${elements.length})`}
+        label={
+          <>
+            Markers <small className="scene-element-count">{elements.length}</small>
+          </>
+        }
+        summaryProps={{ "aria-label": `Markers and guides (${elements.length})` }}
         onToggle={(event) => {
           if (!event.currentTarget.open) setQuery(undefined);
         }}
