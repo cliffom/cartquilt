@@ -136,5 +136,11 @@ def check(tag, assets, marketplace, work):
 
 if __name__ == "__main__":
     tag, assets, marketplace = sys.argv[1:]
-    with tempfile.TemporaryDirectory(prefix="Cartquilt plugin ") as work:
+    if runner_temp := os.environ.get("RUNNER_TEMP"):
+        # Actions removes its temp directory after stopping background processes.
+        # Codex can still have a marketplace Git lock open on Windows after stdio exits.
+        work = tempfile.mkdtemp(prefix="Cartquilt plugin ", dir=runner_temp)
         check(tag, Path(assets).resolve(), marketplace, Path(work).resolve())
+    else:
+        with tempfile.TemporaryDirectory(prefix="Cartquilt plugin ") as work:
+            check(tag, Path(assets).resolve(), marketplace, Path(work).resolve())

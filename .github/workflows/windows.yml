@@ -3,7 +3,8 @@ on:
   workflow_call:
     inputs:
       tag:
-        required: true
+        description: Source release tag. PR builds use the version in the plugin manifest.
+        required: false
         type: string
 permissions:
   contents: read
@@ -26,14 +27,17 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - name: Build versioned desktop archive
+      - name: Select release version
         env:
-          RELEASE_TAG: ${{ inputs.tag }}
+          SOURCE_TAG: ${{ inputs.tag }}
+        run: |
+          $tag = $env:SOURCE_TAG
+          if (!$tag) { $tag = "v" + (Get-Content plugins/cartquilt/plugin.json -Raw | ConvertFrom-Json).version }
+          "RELEASE_TAG=$tag" >> $env:GITHUB_ENV
+      - name: Build versioned desktop archive
         run: ./scripts/build-windows.ps1 $env:RELEASE_TAG -TestHostPath "$env:RUNNER_TEMP/cartquilt-webview-test.exe"
       - name: Exercise a clean Codex plugin install
         if: github.event_name == 'pull_request'
-        env:
-          RELEASE_TAG: ${{ inputs.tag }}
         run: |
           npm install --global @openai/codex@0.174.0
           python scripts/package-plugin.py $env:RELEASE_TAG windows-x64 .local "$env:RUNNER_TEMP/marketplace"
@@ -44,8 +48,6 @@ jobs:
       - run: npm run test:ts
       - run: go -C cmd/cartquilt/desktop test -tags production,release ./...
       - name: Exercise CLI, MCP and packaged desktop
-        env:
-          RELEASE_TAG: ${{ inputs.tag }}
         run: |
           # Exercise the native picker on a volume that cannot create hard links.
           $image = Join-Path $env:RUNNER_TEMP "cartquilt-project-test.vhd"
@@ -65,6 +67,6 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: windows-x64
-          path: .local/Cartquilt-${{ inputs.tag }}-windows-x64.zip*
+          path: .local/Cartquilt-${{ env.RELEASE_TAG }}-windows-x64.zip*
           include-hidden-files: true
           if-no-files-found: error

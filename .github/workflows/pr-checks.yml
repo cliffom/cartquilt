@@ -102,5 +102,3 @@ jobs:
 
   windows:
     uses: ./.github/workflows/windows.yml
-    with:
-      tag: v0.0.0-preview.1
