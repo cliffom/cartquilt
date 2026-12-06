@@ -81,8 +81,8 @@ for tag in "$preview" "$final"; do
   publish
   if [[ $tag == "$preview" ]]; then grep -Fxq -- --prerelease "$work/mock/create"; fi
   grep -Fq "$win" "$work/release.md"
-  grep -Fq "Contents/Helpers/cartquilt" "$work/release.md"
-  grep -Fq 'bin/cartquilt.exe' "$work/release.md"
+  grep -Fq "plugin-$tag-macos-arm64" "$work/release.md"
+  grep -Fq "plugin-$tag-windows-x64" "$work/release.md"
   echo damaged >> "$assets/$win"
   expect_failure publish
 done

@@ -1,0 +1,36 @@
+# Development
+
+Install Go 1.27.4 or later and Node.js 20.19+ on the Node 20 line, or Node.js 22.12+ with npm. Run `npm ci` from the repository root.
+
+For native macOS development, run `npm run dev:desktop` from the repository root. It opens a development app with its own **Recent projects**, serves the frontend through Vite on loopback port 5174, and watches the desktop and shared Go code with Air. Go edits rebuild the app and return you to the launcher. A failed rebuild closes the app. Correcting the error relaunches it automatically. Save scene edits before a page reload or rebuild because drafts and undo history live in memory. Press Ctrl+C in the terminal to stop the app and both watchers.
+
+For browser development, run `npm run dev` from the repository root and open [the Vite editor](http://127.0.0.1:5173). It starts Air and Vite in the same terminal. Press Ctrl+C to stop both. The first run downloads the pinned Air version and may fetch its Go toolchain.
+
+Both development modes use React Fast Refresh. Editing a label or JSX layout in a component-only module preserves compatible component state, including an open scene draft. Changing a component’s hook order can remount it. Changes to the HTML entry, or to a module whose update reaches the entry without a refresh boundary, can reload the page. Save in-memory edits before those changes. CSS updates apply in place.
+
+## Tests
+
+Keep project validation and persistence tests with their Go packages. Use TypeScript tests for decoder, workspace, and undo behavior. Use Playwright for workflows that need the browser and service together.
+
+- `npm run check` builds the editor and runs formatting, linting, Go tests, and TypeScript tests. Run `npm run test:go` or `npm run test:ts` for a narrower pass. The TypeScript suite uses Go to capture an actual HTTP response for the shared contract tests.
+- Run `npx playwright install chromium webkit` once, then `npm run test:e2e` for browser flows. The suite starts Cartquilt on an available loopback port and uses disposable project folders. Pull request checks run `npm run check` and the browser suite. CI runs the browser suite with four workers and allows tests in the same file to run in parallel. Failed tests save traces under `.local/playwright-results/` locally. In GitHub Actions, download the `playwright-failures-attempt-<n>` artifact within seven days and open a trace with `npx playwright show-trace path/to/trace.zip`.
+
+Air rebuilds and restarts Go on source changes behind the same Vite address. A successful Go rebuild leaves the page open. Reopen a project from **Recent projects** if refreshing after a rebuild invalidates its session URL.
+
+Pass `npm run dev -- -project examples/threadvale/project.json` to start with the sample. Set `CARTQUILT_SERVICE_PORT` when running `npm run dev` to use an existing Go service with its own lifecycle.
+
+Use `npm start` for a single-server setup. It builds the frontend into `web/dist/` and serves it from Go alongside the project API.
+
+The Go executable lives in [cmd/cartquilt](../cmd/cartquilt/). [internal/project](../internal/project/) owns the project format, validation, and file operations. The [HTTP editor](../internal/editor/) and [MCP server](../internal/mcpserver/) share that package.
+
+From the repository root, run `npm run format` to apply gofmt to Go code and Biome to TypeScript and JavaScript source, tests, and tooling. Use `npm run format:check` for a read-only formatting check.
+
+Run `npm run lint` for Go vet, Biome’s recommended lint rules, and strict TypeScript checking. Before handing off a change, run `npm run check` to verify formatting, lint, and tests together.
+
+Run `npm test` to build the TypeScript client and check the Go service, the project data exchanged with the browser, and scene undo/redo. The [engineering guide](../AGENTS.md) describes how the service, scene documents, and workspace share responsibility.
+
+See the [product vision](VISION.md), [architecture](ARCHITECTURE.md), [UX specification](design/UX.md), [design guidelines](DESIGN-GUIDELINES.md), [roadmap](ROADMAP.md), [plugin delivery plan](codex-plugin.md), and [decision log](decisions/README.md).
+
+## Fixture preview
+
+With `npm run dev` running, open the [Vite fixture preview](http://127.0.0.1:5173/fixture.html) to exercise the in-memory workbench prototype. The preview makes no project writes. The Go-served production build contains the real-project editor.

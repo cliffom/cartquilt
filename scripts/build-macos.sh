@@ -28,11 +28,15 @@ link_flags="-mmacosx-version-min=$MACOSX_DEPLOYMENT_TARGET"
 if xcrun ld -no_warn_duplicate_libraries -v >/dev/null 2>&1; then
   link_flags="$link_flags -Wl,-no_warn_duplicate_libraries"
 fi
-go -C "$desktop" build -ldflags "-extldflags '$link_flags'" -tags "$tags" -o "../../../$app/Contents/MacOS/Cartquilt" .
+version_flag=""
+if [ "$#" -eq 1 ]; then
+  version_flag="-X cartquilt/internal/mcpserver.version=${1#v}"
+fi
+go -C "$desktop" build -ldflags "$version_flag -extldflags '$link_flags'" -tags "$tags" -o "../../../$app/Contents/MacOS/Cartquilt" .
 if [ "$tags" != dev ]; then
   helper="$app/Contents/Helpers/cartquilt"
   mkdir -p "${helper%/*}"
-  go build -trimpath -tags release -o "$helper" ./cmd/cartquilt
+  go build -trimpath -tags release -ldflags "$version_flag" -o "$helper" ./cmd/cartquilt
   codesign --force --sign - "$helper"
 fi
 cp cmd/cartquilt/desktop/Info.plist "$app/Contents/"

@@ -48,6 +48,9 @@ type settingsInput struct {
 	project.SettingsInput
 }
 
+// Tagged desktop and plugin builds set this to their shared release version.
+var version = "0.5.1"
+
 func New() *mcp.Server {
 	return NewWithLive(nil)
 }
@@ -59,7 +62,7 @@ func NewWithLive(live *Live) *mcp.Server {
 		name = "cartquilt-live"
 		instructions = "Live Cartquilt desktop session. Creating or opening a project shows it in the app. Inspect the latest scene before every edit. Save requested changes directly. For explicit previews, blockout proposals open on the scene canvas. Wait for the user to accept, revise or dismiss in chat before calling review_proposal with the displayed proposal ID."
 	}
-	server := mcp.NewServer(&mcp.Implementation{Name: name, Version: "0.1.0"}, &mcp.ServerOptions{Instructions: instructions})
+	server := mcp.NewServer(&mcp.Implementation{Name: name, Version: version}, &mcp.ServerOptions{Instructions: instructions})
 	addTool(server, &mcp.Tool{
 		Name:        "create_project",
 		Description: "Create an empty Cartquilt project in the chosen local folder. Returns the saved cartquilt.json path and revision.",

@@ -92,37 +92,37 @@ Feature PRs require a link to the updated inventory and parity evidence, or a co
 
 ## Install from GitHub
 
-Download the archive for your platform from a [Cartquilt release](https://github.com/cliffom/cartquilt/releases) at v0.5.0 or newer. Each archive includes the editor and the MCP executable. The Codex plugin launches the executable named `cartquilt` from its local `PATH`.
-
-On Apple silicon, move the extracted Cartquilt app to Applications and open it once in Finder. Add the bundled executable to a directory on Codex’s `PATH`. If `~/.local/bin` is on that path, run the following commands. If an older Cartquilt executable already occupies that location, move it aside first.
+The v0.5.1 marketplace has a separate ref for each supported platform. Run the matching command:
 
 ```sh
-mkdir -p "$HOME/.local/bin"
-ln -s /Applications/Cartquilt.app/Contents/Helpers/cartquilt "$HOME/.local/bin/cartquilt"
+# Apple silicon Mac
+codex plugin marketplace add cliffom/cartquilt --ref plugin-v0.5.1-macos-arm64
 ```
 
-On Windows x64, extract the ZIP to a permanent folder and add its `bin` directory to your user `Path`. Restart Codex after changing the path. Start `Cartquilt.exe` from the extracted folder when using live tools.
-
-Register the GitHub marketplace and install the matching plugin in Terminal or PowerShell. This example pins the marketplace to the v0.5.0 release.
-
-```sh
-codex plugin marketplace add cliffom/cartquilt --ref v0.5.0
-codex plugin add cartquilt@cartquilt
+```powershell
+# Windows x64
+codex plugin marketplace add cliffom/cartquilt --ref plugin-v0.5.1-windows-x64
 ```
 
-Restart Codex and open a new local chat. Use `@cartquilt` for headless project tools. For live tools, open the Cartquilt desktop app from the same release. Ask `@cartquilt` to use the live server and report the current desktop session.
+Then run `codex plugin add cartquilt@cartquilt` and start a fresh local chat. Both servers launch the executable inside the installed plugin. For headless work, the plugin is the only Cartquilt download. Create a project in a writable folder and reopen it by its saved path.
 
-To install from a source checkout, run `go install ./cmd/cartquilt` and put the resulting executable on Codex’s `PATH`. From the checkout, register the local marketplace with `codex plugin marketplace add .` and install `cartquilt@cartquilt`.
+If you registered the v0.5.0 marketplace, remove that registration with `codex plugin marketplace remove cartquilt`, then run the installation commands above.
+
+For live work, extract and launch the matching desktop app before starting your local chat. Ask **“Use @cartquilt live to open my project at its saved path and report the current desktop session.”** The live server discovers the running app automatically. [Desktop release](https://github.com/cliffom/cartquilt/releases/tag/v0.5.1) · [Live tools](#control-and-inspect-the-live-desktop)
+
+## Install from a source checkout
+
+For plugin development, the source marketplace launches `cartquilt` from Codex's `PATH`. Run `go install ./cmd/cartquilt`, make the Go install directory available to Codex, then run `codex plugin marketplace add .` from the repository root and `codex plugin add cartquilt@cartquilt`.
 
 ## Create a project
 
-In a local Codex chat, ask **“Use @cartquilt to create a project named Threadvale Draft at /absolute/path/to/threadvale-draft.”** The `create_project` tool takes `name` and `path`. Choose a new or existing project folder inside an existing parent directory. The tool returns the saved `cartquilt.json` path, project ID, and revision. Use the returned path in the editor's [Open dialog](../README.md#open-your-own-project).
+In a local Codex chat, ask **“Use @cartquilt to create a project named Threadvale Draft at /absolute/path/to/threadvale-draft.”** The `create_project` tool takes `name` and `path`. Choose a new or existing project folder inside an existing parent directory. The tool returns the saved `cartquilt.json` path, project ID, and revision. Use the returned path in the editor's [Open dialog](editor-guide.md#run-the-standalone-executable).
 
 In a new chat, ask **“Use @cartquilt to open /absolute/path/to/threadvale-draft.”** The read-only `open_project` tool accepts the same project folder or saved JSON path as the editor's **Open** dialog and reports its current saved revision.
 
 ## Author a headless blockout
 
-Try **“Use @cartquilt-blockout to lay out Willow Bank as a top-down scene. Put a wall along the north edge, a walkable path through the center, and a player spawn near the west gate. Show me the proposed layout before saving.”** Use the updated local `cartquilt` binary with the bundled skill.
+Try **“Use @cartquilt-blockout to lay out Willow Bank as a top-down scene. Put a wall along the north edge, a walkable path through the center, and a player spawn near the west gate. Show me the proposed layout before saving.”**
 
 `create_scene` adds a scene when needed. `preview_blockout` checks an ordered edit batch against the saved revision and returns candidate terrain and elements. `apply_blockout` saves that batch atomically if the revision still matches. Open the project in Cartquilt to inspect the saved result. [Bundled skill](../plugins/cartquilt/skills/cartquilt-blockout/SKILL.md)
 
@@ -165,14 +165,7 @@ Review the returned coordinates and endpoint IDs with the creator. Revising or d
 
 ## Package and installation target
 
-The catalog at `.agents/plugins/marketplace.json` points to `./plugins/cartquilt`. The plugin ships its manifest and icon, and its `mcp.json` launches the installed executable in headless and live stdio modes. Bundle skills as the matching workflows ship. [Codex plugin packaging and marketplace reference](https://developers.openai.com/plugins/build/plugins)
-
-Verify these installation paths for the GitHub-backed release:
-
-- **CLI:** register the GitHub marketplace with `codex plugin marketplace add cliffom/cartquilt`, then install its entry with `codex plugin add cartquilt@cartquilt`. Start a fresh chat and invoke `@cartquilt`.
-- **Desktop:** from the plugin directory, add the repository marketplace source, choose Cartquilt, and install it. In a new local chat, verify the mention resolves and run the same demonstration. Record the tested client version and actual UI steps at release.
-
-Before publishing, validate the catalog, manifest, relative paths, skill discovery, and MCP startup from the installed package. Test on a clean host for every advertised platform. Cover upgrade from the preceding release, an unavailable service, and a protocol mismatch. Return an actionable diagnostic and preserve the selected project in each failure case.
+The release workflow copies the marketplace catalog and plugin into each platform ref and adds the CLI from that platform's desktop archive. The plugin manifest, skills, icon and MCP configuration install together. On each native runner the installation check registers the GitHub ref in a fresh Codex home, creates and reopens a project headlessly, then opens the desktop app and checks the visible project and revision with `desktop_session`. [Distribution decision](decisions/README.md#platform-specific-plugin-marketplaces) · [Installation check](../tests/plugin-install.py)
 
 ## MCP responsibilities
 

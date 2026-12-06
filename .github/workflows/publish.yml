@@ -26,8 +26,49 @@ jobs:
       APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
       APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
 
-  publish:
+  plugin-refs:
     needs: [macos, windows]
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: '*64'
+          path: .local
+          merge-multiple: true
+      - run: bash scripts/publish-plugin-refs.sh
+
+  plugin-install:
+    needs: plugin-refs
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, platform: macos-arm64 }
+          - { os: windows-latest, platform: windows-x64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: tests/plugin-install.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - run: npm install --global @openai/codex@0.174.0
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ matrix.platform }}
+          path: .local
+      - name: Install from GitHub and exercise headless and live tools
+        run: python tests/plugin-install.py "${{ github.ref_name }}" .local "${{ github.repository }}"
+
+  publish:
+    needs: plugin-install
     runs-on: macos-latest
     permissions:
       contents: write

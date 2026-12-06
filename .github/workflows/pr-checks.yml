@@ -89,11 +89,16 @@ jobs:
       - run: npm ci
       - name: Test final and preview release builds
         run: bash tests/macos-release.sh
+      - name: Exercise a clean Codex plugin install
+        run: |
+          npm install --global @openai/codex@0.174.0
+          tag=v$(plutil -extract CFBundleShortVersionString raw cmd/cartquilt/desktop/Info.plist)
+          ditto -c -k --keepParent .local/Cartquilt.app ".local/Cartquilt-$tag-macos-arm64.zip"
+          python3 scripts/package-plugin.py "$tag" macos-arm64 .local "$RUNNER_TEMP/marketplace"
+          python3 tests/plugin-install.py "$tag" .local "$RUNNER_TEMP/marketplace"
       - run: node tests/desktop-live.mjs
       - run: go -C cmd/cartquilt/desktop vet -tags production,release ./...
       - run: go -C cmd/cartquilt/desktop test -race -tags production,release ./...
 
   windows:
     uses: ./.github/workflows/windows.yml
-    with:
-      tag: v0.0.0-preview.1

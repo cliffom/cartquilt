@@ -14,6 +14,7 @@ if (!$build) {
     if ($version -ne $expected) { throw "Expected final version $expected" }
     $build = ($keys | Where-Object InnerText -eq CFBundleVersion).NextSibling.InnerText
 }
+$mcpVersionFlag = "-X cartquilt/internal/mcpserver.version=$($Tag.Substring(1))"
 $fileVersion = "$version.$build"
 foreach ($part in $fileVersion.Split('.')) { [void][uint16]::Parse($part) }
 $wails = 'github.com/wailsapp/wails/v3'
@@ -30,13 +31,13 @@ try {
         ProductName='Cartquilt'; FileDescription='Cartquilt scene editor'; ProductVersion=$Tag; FileVersion=$fileVersion
     }}} | ConvertTo-Json -Depth 4 | Set-Content "$work/info.json" -Encoding utf8NoBOM
     go -C $desktop run $cli generate syso -arch amd64 -icon "$work/icon.ico" -manifest windows.manifest -info "$work/info.json" -out $resource
-    go -C $desktop build -trimpath -tags production,release -ldflags '-H windowsgui' -o "$work/Cartquilt.exe" .
+    go -C $desktop build -trimpath -tags production,release -ldflags "-H windowsgui $mcpVersionFlag" -o "$work/Cartquilt.exe" .
     # Compile the test-only host with the same manifest and native controls.
     if ($TestHostPath) {
-        go -C $desktop build -trimpath -tags production,release,webviewtest -ldflags '-H windowsgui' -o $TestHostPath .
+        go -C $desktop build -trimpath -tags production,release,webviewtest -ldflags "-H windowsgui $mcpVersionFlag" -o $TestHostPath .
     }
     New-Item -Type Directory "$work/bin" | Out-Null
-    go build -trimpath -tags release -o "$work/bin/cartquilt.exe" ./cmd/cartquilt
+    go build -trimpath -tags release -ldflags $mcpVersionFlag -o "$work/bin/cartquilt.exe" ./cmd/cartquilt
     $output = New-Item -Force -Type Directory .local
     $name = "Cartquilt-$Tag-windows-x64.zip"
     Compress-Archive -Force -Path "$work/Cartquilt.exe", "$work/bin" -DestinationPath "$output/$name"
