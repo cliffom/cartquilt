@@ -92,7 +92,7 @@ Feature PRs require a link to the updated inventory and parity evidence, or a co
 
 ## Install from GitHub
 
-Download the archive for your platform from a [Cartquilt release](https://github.com/cliffom/cartquilt/releases) at v0.4.0 or newer. Each archive includes the editor and the MCP executable. The Codex plugin launches the executable named `cartquilt` from its local `PATH`.
+Download the archive for your platform from a [Cartquilt release](https://github.com/cliffom/cartquilt/releases) at v0.5.0 or newer. Each archive includes the editor and the MCP executable. The Codex plugin launches the executable named `cartquilt` from its local `PATH`.
 
 On Apple silicon, move the extracted Cartquilt app to Applications and open it once in Finder. Add the bundled executable to a directory on Codex’s `PATH`. If `~/.local/bin` is on that path, run the following commands. If an older Cartquilt executable already occupies that location, move it aside first.
 
@@ -103,10 +103,10 @@ ln -s /Applications/Cartquilt.app/Contents/Helpers/cartquilt "$HOME/.local/bin/c
 
 On Windows x64, extract the ZIP to a permanent folder and add its `bin` directory to your user `Path`. Restart Codex after changing the path. Start `Cartquilt.exe` from the extracted folder when using live tools.
 
-Register the GitHub marketplace and install the matching plugin in Terminal or PowerShell. This example pins the marketplace to the v0.4.0 release.
+Register the GitHub marketplace and install the matching plugin in Terminal or PowerShell. This example pins the marketplace to the v0.5.0 release.
 
 ```sh
-codex plugin marketplace add cliffom/cartquilt --ref v0.4.0
+codex plugin marketplace add cliffom/cartquilt --ref v0.5.0
 codex plugin add cartquilt@cartquilt
 ```
 

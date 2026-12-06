@@ -441,4 +441,4 @@ Keep GBC diagnostics mounted with its footer trigger. Opening is a user action, 
 
 ### MCP executable in desktop releases
 
-**Accepted · Distribution · 2026-12-06.** The v0.4.0 desktop archives include the same-version Cartquilt CLI. macOS signs the executable in the app’s Helpers directory before signing and notarizing the app. Windows exposes the CLI in the archive’s bin directory. Codex installs the plugin from the release tag on GitHub and launches the bundled executable from its local PATH. The release jobs exercise MCP from the extracted archives. [Install from GitHub](../codex-plugin.md#install-from-github)
+**Accepted · Distribution · 2026-12-06.** The v0.5.0 desktop archives include the same-version Cartquilt CLI. macOS signs the executable in the app’s Helpers directory before signing and notarizing the app. Windows exposes the CLI in the archive’s bin directory. Codex installs the plugin from the release tag on GitHub and launches the bundled executable from its local PATH. The release jobs exercise MCP from the extracted archives. [Install from GitHub](../codex-plugin.md#install-from-github)
