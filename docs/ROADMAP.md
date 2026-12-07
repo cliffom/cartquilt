@@ -43,7 +43,7 @@ For [#155](https://github.com/cliffom/cartquilt/issues/155), the [native install
 
 ## MCP room connections and collision inspection
 
-[GitHub milestone 10](https://github.com/cliffom/cartquilt/milestone/10) follows up on the Settlement 2x86 blockout migration.
+**Complete.** All three issues in milestone 10 closed when PR #173 merged. The milestone follows up on the Settlement 2x86 blockout migration. The Linux, macOS arm64, and Windows x64 CI jobs all passed. [Closed milestone](https://github.com/cliffom/cartquilt/milestone/10) · [Merged PR #173](https://github.com/cliffom/cartquilt/pull/173) · [Passing checks](https://github.com/cliffom/cartquilt/actions/runs/47908442238)
 
 | Issue | Evidence |
 | --- | --- |
