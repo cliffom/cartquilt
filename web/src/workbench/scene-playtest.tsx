@@ -650,13 +650,13 @@ export function ScenePlaytest({
       data-gameplay-keys=""
       data-shortcuts-open={helpOpen || undefined}
       onPointerDownCapture={(event) => {
-        if (helpOpen && event.button === 0) {
+        if (helpOpen && !infoOpen && event.button === 0) {
           event.preventDefault();
           event.stopPropagation();
         }
       }}
       onClickCapture={(event) => {
-        if (helpOpen && event.detail > 0) {
+        if (helpOpen && !infoOpen && event.detail > 0) {
           event.preventDefault();
           event.stopPropagation();
           closeHelp();

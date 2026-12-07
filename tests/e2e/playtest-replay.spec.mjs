@@ -609,6 +609,15 @@ test("reveals Keyboard shortcuts when Escape restores focus in a short dialog", 
 
   await shortcuts.press("Enter");
   await expect(help).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  const infoTrigger = dialog.getByRole("button", { name: "Open playtest info" });
+  await expect(infoTrigger).toBeFocused();
+  await page.keyboard.press("Enter");
+  const info = page.getByRole("dialog", { name: "Playtest info" });
+  await info.getByRole("button", { name: "Close playtest info" }).click();
+  await expect(info).toBeHidden();
+  await expect(infoTrigger).toBeFocused();
+  await expect(help).toBeVisible();
   await dialog
     .locator(".scene-playtest-device-scroll")
     .evaluate((node) => node.scrollTo({ top: 0, behavior: "instant" }));
