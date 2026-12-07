@@ -118,7 +118,11 @@ func connectionEdit(sceneID string, input SceneActionInput) func(Project, []json
 			value := *input.Entrance
 			value.Name = strings.TrimSpace(value.Name)
 			remove := input.Action == "remove-entrance"
+			pointIndex := slices.IndexFunc(scene.Entrances, func(e Entrance) bool { return e.ID == value.ID })
 			if !remove {
+				if value.ID != "" && pointIndex < 0 {
+					return nil, "", fmt.Errorf("%w: entrance %q does not exist. Omit the entrance ID or use an empty ID to create a new entrance", ErrInvalidInput, value.ID)
+				}
 				if err := validatePlacement(scene, "entrance", value.ID, value.area()); err != nil {
 					return nil, "", err
 				}
@@ -127,7 +131,6 @@ func connectionEdit(sceneID string, input SceneActionInput) func(Project, []json
 			if add {
 				value.ID = newObjectID("entrance")
 			}
-			pointIndex := slices.IndexFunc(scene.Entrances, func(e Entrance) bool { return e.ID == value.ID })
 			entries[index], err = editConnection(entries[index], "entrances", value, pointIndex, add, remove)
 		case "exit", "remove-exit":
 			if input.Exit == nil {
@@ -194,32 +197,17 @@ func preserveInheritedConnections(data []byte, scenes []json.RawMessage) error {
 	return nil
 }
 
-// Edit only the effective array member so legacy key casing and unknown fields
-// on the scene and its other endpoints survive both editor and MCP saves.
 func editConnection[T Entrance | Exit](scene json.RawMessage, field string, value T, index int, add, remove bool) (json.RawMessage, error) {
-	if !add && index < 0 {
+	if add {
+		return appendConnections(scene, field, []T{value})
+	}
+	if index < 0 {
 		return nil, fmt.Errorf("%w: connection point no longer exists", ErrInvalidInput)
 	}
-	start, end, _, err := manifestFieldSpan(scene, field)
-	if err != nil {
-		return nil, err
-	}
-	var entries []json.RawMessage
-	if start != end {
-		if err := json.Unmarshal(scene[start:end], &entries); err != nil {
-			return nil, err
+	return rewriteConnections(scene, field, func(entries []json.RawMessage) ([]json.RawMessage, error) {
+		if remove {
+			return slices.Delete(entries, index, index+1), nil
 		}
-	}
-	switch {
-	case remove:
-		entries = slices.Delete(entries, index, index+1)
-	case add:
-		entry, err := json.Marshal(value)
-		if err != nil {
-			return nil, err
-		}
-		entries = append(entries, entry)
-	default:
 		// Merge the authored fields over the saved point, retaining extra fields.
 		var fields map[string]json.RawMessage
 		if err := json.Unmarshal(entries[index], &fields); err != nil {
@@ -238,9 +226,43 @@ func editConnection[T Entrance | Exit](scene json.RawMessage, field string, valu
 			return nil, err
 		}
 		entries[index], err = json.Marshal(fields)
-		if err != nil {
+		return entries, err
+	})
+}
+
+func appendConnections[T Entrance | Exit](scene json.RawMessage, field string, additions []T) (json.RawMessage, error) {
+	if len(additions) == 0 {
+		return scene, nil
+	}
+	return rewriteConnections(scene, field, func(entries []json.RawMessage) ([]json.RawMessage, error) {
+		entries = slices.Grow(entries, len(additions))
+		for _, value := range additions {
+			entry, err := json.Marshal(value)
+			if err != nil {
+				return nil, err
+			}
+			entries = append(entries, entry)
+		}
+		return entries, nil
+	})
+}
+
+// Rewrite only the effective array member so legacy key casing and unknown
+// fields on the scene and its other endpoints survive both editor and MCP saves.
+func rewriteConnections(scene json.RawMessage, field string, edit func([]json.RawMessage) ([]json.RawMessage, error)) (json.RawMessage, error) {
+	start, end, _, err := manifestFieldSpan(scene, field)
+	if err != nil {
+		return nil, err
+	}
+	var entries []json.RawMessage
+	if start != end {
+		if err := json.Unmarshal(scene[start:end], &entries); err != nil {
 			return nil, err
 		}
+	}
+	entries, err = edit(entries)
+	if err != nil {
+		return nil, err
 	}
 	array, err := json.Marshal(entries)
 	if err != nil {

@@ -154,16 +154,32 @@ type connectionInput struct {
 }
 
 func addConnectionTools(server *mcp.Server, live *Live) {
+	type inspectionInput struct {
+		inspectSceneInput
+		IncludeCollision bool `json:"includeCollision,omitempty" jsonschema:"Include effective Play collision as rows of tile symbols."`
+	}
+	type inspectionResult struct {
+		project.SceneInspection
+		CollisionGrid []string `json:"collisionGrid,omitempty" jsonschema:"Rows from top to bottom, one character per tile from left to right: . open, # blocked, = platformer landing only."`
+	}
 	addTool(server, &mcp.Tool{
-		Name: "inspect_scene", Description: "Read a saved scene by stable ID, its project revision, and incoming exits. Blockout elements include stable IDs, kinds, optional labels, and tile bounds for locating all markers and guides at a tile.",
+		Name: "inspect_scene", Description: "Read a saved scene by stable ID, its project revision, and incoming exits. Blockout elements include stable IDs, kinds, optional labels, and tile bounds for locating all markers and guides at a tile. Set includeCollision to true for the effective Play collision grid. Each string is one row from the top, starting at tile (0,0). Left to right: . open, # blocked, = platformer landing only. Logo scenes have no Play collision grid.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
-	}, func(_ context.Context, _ *mcp.CallToolRequest, input inspectSceneInput) (*mcp.CallToolResult, project.SceneInspection, error) {
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, input inspectionInput) (*mcp.CallToolResult, inspectionResult, error) {
 		saved, err := project.Open(input.OpenInput)
 		if err != nil {
-			return nil, project.SceneInspection{}, err
+			return nil, inspectionResult{}, err
 		}
 		result, err := project.InspectScene(saved.Snapshot, input.SceneID)
-		return nil, result, err
+		out := inspectionResult{SceneInspection: result}
+		if err == nil && input.IncludeCollision {
+			var grid struct {
+				Rows []string `json:"rows"`
+			}
+			err = runRuntime(ctx, saved.Snapshot, runtimeOptions{runtimeInput{SceneID: input.SceneID}, "collision"}, &grid)
+			out.CollisionGrid = grid.Rows
+		}
+		return nil, out, err
 	})
 	addTool(server, &mcp.Tool{
 		Name: "preview_connection", Description: "Preview a new one-way exit and a new entrance in another saved room, in tile coordinates. Returns both stable endpoint IDs. Revise or discard without writing.",

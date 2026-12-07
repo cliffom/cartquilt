@@ -22,7 +22,7 @@ func addMigrationTools(server *mcp.Server, live *Live) {
 		project.OpenInput
 		project.SceneBatchInput
 	}
-	addTool(server, &mcp.Tool{Name: "create_scene_batch", Description: "Create a connected set of rooms with stable IDs, blockouts or grids, entrances and exits in one revision-checked save."}, func(ctx context.Context, _ *mcp.CallToolRequest, in batchInput) (*mcp.CallToolResult, project.SceneResult, error) {
+	addTool(server, &mcp.Tool{Name: "create_scene_batch", Description: "Create rooms and optionally append entrances and exits to saved rooms via existingSceneConnections in one revision-checked save. Exits can target entrances added anywhere in the batch or already saved. Define each direction separately. Retry with the exact original request and revision.", Annotations: &mcp.ToolAnnotations{IdempotentHint: true}}, func(ctx context.Context, _ *mcp.CallToolRequest, in batchInput) (*mcp.CallToolResult, project.SceneResult, error) {
 		return migrationWrite(ctx, live, in.OpenInput, func(path string) (project.SceneResult, error) {
 			return project.CreateSceneBatch(path, in.SceneBatchInput)
 		})

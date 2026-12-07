@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"unicode"
 )
@@ -111,8 +112,15 @@ type SceneDefinition struct {
 }
 
 type SceneBatchInput struct {
-	BaseRevision string            `json:"baseRevision"`
-	Scenes       []SceneDefinition `json:"scenes" jsonschema:"New scenes with stable IDs. Exits may reference any scene created in this batch."`
+	BaseRevision             string                     `json:"baseRevision"`
+	Scenes                   []SceneDefinition          `json:"scenes" jsonschema:"1 to 100 new scenes with stable IDs. Exits may reference new or saved scenes."`
+	ExistingSceneConnections []ExistingSceneConnections `json:"existingSceneConnections,omitempty" jsonschema:"Append endpoints with new stable IDs to saved scenes. Use one entry per saved scene."`
+}
+
+type ExistingSceneConnections struct {
+	SceneID   string     `json:"sceneId"`
+	Entrances []Entrance `json:"entrances,omitempty"`
+	Exits     []Exit     `json:"exits,omitempty"`
 }
 
 const batchReceiptKey = "sceneBatchReceipt"
@@ -128,6 +136,9 @@ func CreateSceneBatch(path string, input SceneBatchInput) (SceneResult, error) {
 	receipt := fmt.Sprintf("%x", sha256.Sum256(payload))
 	first := input.Scenes[0].ID
 	result, err := writeScenes(path, input.BaseRevision, func(current Project, entries []json.RawMessage) ([]json.RawMessage, string, error) {
+		if err := attachBatchConnections(&current, entries, input.ExistingSceneConnections); err != nil {
+			return nil, "", err
+		}
 		scenes, err := prepareSceneBatch(current, input.Scenes)
 		if err != nil {
 			return nil, "", err
@@ -171,10 +182,73 @@ func CreateSceneBatch(path string, input SceneBatchInput) (SceneResult, error) {
 			found++
 		}
 	}
-	if found == len(input.Scenes) {
+	if found == len(input.Scenes) && input.connectionsStillSaved(saved.Project) {
 		return SceneResult{Snapshot: saved, SceneID: first}, nil
 	}
 	return result, err
+}
+
+// A receipt proves the batch committed. An attachment retry also requires
+// that subsequent edits have preserved its endpoints in both sets of rooms.
+func (input SceneBatchInput) connectionsStillSaved(current Project) bool {
+	if len(input.ExistingSceneConnections) == 0 {
+		return true
+	}
+	contains := func(id string, entrances []Entrance, exits []Exit) bool {
+		index := sceneIndex(current, id)
+		if index < 0 {
+			return false
+		}
+		scene := current.Scenes[index]
+		for _, entrance := range entrances {
+			if !slices.Contains(scene.Entrances, entrance) {
+				return false
+			}
+		}
+		for _, exit := range exits {
+			if !slices.Contains(scene.Exits, exit) {
+				return false
+			}
+		}
+		return true
+	}
+	for _, addition := range input.ExistingSceneConnections {
+		if !contains(addition.SceneID, addition.Entrances, addition.Exits) {
+			return false
+		}
+	}
+	for _, definition := range input.Scenes {
+		if !contains(definition.ID, definition.Entrances, definition.Exits) {
+			return false
+		}
+	}
+	return true
+}
+
+func attachBatchConnections(current *Project, entries []json.RawMessage, additions []ExistingSceneConnections) error {
+	seen := make(map[string]bool, len(additions))
+	for _, addition := range additions {
+		index := sceneIndex(*current, addition.SceneID)
+		if index < 0 {
+			return blockoutError("unknown saved scene %q", addition.SceneID)
+		}
+		if seen[addition.SceneID] || len(addition.Entrances)+len(addition.Exits) == 0 {
+			return blockoutError("provide endpoints in one entry for saved scene %q", addition.SceneID)
+		}
+		seen[addition.SceneID] = true
+		if err := appendBatchEndpoints(&current.Scenes[index], addition.Entrances, addition.Exits); err != nil {
+			return fmt.Errorf("scene %q: %w", addition.SceneID, err)
+		}
+		entry, err := appendConnections(entries[index], "entrances", addition.Entrances)
+		if err != nil {
+			return err
+		}
+		entries[index], err = appendConnections(entry, "exits", addition.Exits)
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func prepareSceneBatch(current Project, definitions []SceneDefinition) ([]Scene, error) {
@@ -250,7 +324,7 @@ func prepareSceneBatch(current Project, definitions []SceneDefinition) ([]Scene,
 func batchScene(def SceneDefinition) (Scene, error) {
 	scene := Scene{
 		ID: def.ID, Name: strings.TrimSpace(def.Name), Width: def.Width, Height: def.Height,
-		Actors: []Actor{}, Entrances: def.Entrances, Exits: def.Exits,
+		Actors: []Actor{},
 	}
 	if !idPattern.MatchString(scene.ID) || scene.Name == "" || !validSceneDimensions(scene.Width, scene.Height) {
 		return Scene{}, blockoutError("provide a unique stable ID, name, and dimensions from %d to %d tiles", minSceneTiles, maxSceneTiles)
@@ -284,19 +358,28 @@ func batchScene(def SceneDefinition) (Scene, error) {
 	if err := validateBlockout(scene, *scene.Blockout); err != nil {
 		return Scene{}, err
 	}
-	// Use the same overlap rule as the editor for every new endpoint.
-	geometry := Scene{Width: scene.Width, Height: scene.Height}
-	for _, entrance := range scene.Entrances {
-		if err := validatePlacement(geometry, "entrance", entrance.ID, entrance.area()); err != nil {
-			return Scene{}, fmt.Errorf("entrance %q: %w", entrance.ID, err)
-		}
-		geometry.Entrances = append(geometry.Entrances, entrance)
-	}
-	for _, exit := range scene.Exits {
-		if err := validatePlacement(geometry, "exit", exit.ID, exit.area()); err != nil {
-			return Scene{}, fmt.Errorf("exit %q: %w", exit.ID, err)
-		}
-		geometry.Exits = append(geometry.Exits, exit)
+	if err := appendBatchEndpoints(&scene, def.Entrances, def.Exits); err != nil {
+		return Scene{}, err
 	}
 	return scene, nil
+}
+
+// Validate additions against saved and earlier new geometry. Validate IDs,
+// facing and destinations once all rooms and endpoints have been assembled.
+func appendBatchEndpoints(scene *Scene, entrances []Entrance, exits []Exit) error {
+	scene.Entrances = slices.Clip(scene.Entrances)
+	scene.Exits = slices.Clip(scene.Exits)
+	for _, entrance := range entrances {
+		if err := validatePlacement(*scene, "entrance", "", entrance.area()); err != nil {
+			return fmt.Errorf("entrance %q: %w", entrance.ID, err)
+		}
+		scene.Entrances = append(scene.Entrances, entrance)
+	}
+	for _, exit := range exits {
+		if err := validatePlacement(*scene, "exit", "", exit.area()); err != nil {
+			return fmt.Errorf("exit %q: %w", exit.ID, err)
+		}
+		scene.Exits = append(scene.Exits, exit)
+	}
+	return nil
 }

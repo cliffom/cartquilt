@@ -619,22 +619,41 @@ try {
     );
 
     await call("navigate_desktop", { action: "world" });
+    const roomId = "migration-room";
     const batch = await call("create_scene_batch", {
       baseRevision: renamedAfterPlaytest.revision,
       scenes: [
         {
-          id: "migration-room",
+          id: roomId,
           name: "Migration room",
           width: 4,
           height: 4,
           world: { x: 1600, y: 900 },
+          entrances: [{ id: "migration-landing", name: "Migration landing", x: 1, y: 2 }],
+        },
+      ],
+      existingSceneConnections: [
+        {
+          sceneId: west.sceneId,
+          exits: [
+            {
+              id: "migration-door",
+              name: "Migration door",
+              x: 15,
+              y: 16,
+              width: 1,
+              height: 1,
+              destination: { sceneId: roomId, entranceId: "migration-landing" },
+            },
+          ],
         },
       ],
     });
-    const roomId = "migration-room";
     await until(
-      "MCP-imported room on the open World map",
-      (s) => s.mapPositions?.[roomId]?.[0] === 1600,
+      "MCP-imported room and connection on the open World map",
+      (s) =>
+        s.mapPositions?.[roomId]?.[0] === 1600 &&
+        s.mapConnections.includes("West · Migration door → Migration room · Migration landing"),
     );
     const originalWest = last.mapPositions[west.sceneId];
     const layout = await call("arrange_world", {
