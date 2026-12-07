@@ -2,7 +2,7 @@
 
 Keep `README.md` and `AGENTS.md` at the repository root. Put supporting project documentation under `docs/`.
 
-- Complete [GitHub milestone 8](https://github.com/cliffom/cartquilt/milestone/8) before starting subsequent product features. For each new or changed project capability, deliver equivalent editor and MCP behavior, parity tests and updated tool documentation in the same feature change unless the capability has a documented MCP-only exception. Reviewers must block feature PRs that lack the applicable evidence. Follow the [MCP parity and exception criteria](docs/codex-plugin.md#feature-parity-requirements).
+- For each new or changed project capability, deliver equivalent editor and MCP behavior, parity tests and updated tool documentation in the same feature change unless the capability has a documented MCP-only exception. Reviewers must block feature PRs that lack the applicable evidence. Follow the [MCP parity and exception criteria](docs/codex-plugin.md#feature-parity-requirements).
 
 - Keep executable startup in `cmd/cartquilt/`. Keep project data, validation, and filesystem operations in `internal/project/`. Use `internal/editor/` for browser HTTP routes and `internal/mcpserver/` for plugin tools. Keep adapter tests with their respective package.
 - Run the development service from the repository root so relative project and web asset paths resolve consistently. Use `npm run dev` for Air's Go reload and Vite's frontend reload. The release build embeds `web/dist/` and runs from any working directory.
