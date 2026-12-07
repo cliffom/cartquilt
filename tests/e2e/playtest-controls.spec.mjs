@@ -26,7 +26,7 @@ test("plays Forest Path with solid ground, walls, and one-way landings", {
   const player = dialog.getByRole("img", { name: "Player" });
   const viewport = dialog.getByRole("region", { name: "Playtest view" });
 
-  // A slow viewport resize must not trigger the frame-gap pause during layout checks.
+  // Advance play explicitly so slow browser actions cannot trigger the frame-gap pause.
   const setupTime = new Date();
   await page.clock.install({ time: setupTime });
   await page.clock.pauseAt(new Date(setupTime.getTime() + 1000));
@@ -41,7 +41,6 @@ test("plays Forest Path with solid ground, walls, and one-way landings", {
   }
   await page.setViewportSize({ width: 1280, height: 820 });
   await expectGbcControlsToFit(dialog, true);
-  await page.clock.resume();
   const pause = dialog.getByRole("button", { name: "Pause", exact: true });
   const resume = dialog.getByRole("button", { name: "Resume", exact: true });
   const restart = dialog.getByRole("button", { name: "Restart", exact: true });
@@ -60,22 +59,17 @@ test("plays Forest Path with solid ground, walls, and one-way landings", {
   expect(await terrainPreviewAlpha(terrain, 5.5, 11.5, 24, 18)).toBeGreaterThan(0);
   await expect(player).toHaveCSS("--player-x", "40");
   // The spawn starts below the branch. With no input the player falls to solid ground.
+  await page.clock.runFor(250);
   await expect(player).toHaveCSS("--player-y", "104");
   await page.keyboard.press("Space");
-  // Reaching the resting height above the branch proves the jump passed through it from below.
-  await expect
-    .poll(() =>
-      player.evaluate(async (node) => {
-        for (let frame = 0; frame < 8; frame++) {
-          await new Promise((resolve) => requestAnimationFrame(resolve));
-          if (node.style.getPropertyValue("--player-y") !== "80") return false;
-        }
-        return true;
-      }),
-    )
-    .toBe(true);
+  // Check that the player passes through the branch and stays on it after landing.
+  await page.clock.runFor(500);
+  await expect(player).toHaveCSS("--player-y", "80");
+  await page.clock.runFor(150);
+  await expect(player).toHaveCSS("--player-y", "80");
 
   await page.keyboard.down("ArrowRight");
+  await page.clock.runFor(1000);
   await expect(player).toHaveCSS("--player-x", "88");
   await expect(player).toHaveCSS("--player-y", "104");
   await expect(dialog).toBeVisible();
@@ -86,16 +80,19 @@ test("plays Forest Path with solid ground, walls, and one-way landings", {
   await expect(startPaused).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(resume.locator("svg.lucide-play")).toBeVisible();
   await page.keyboard.press("ArrowLeft");
+  await page.clock.runFor(100);
   await expect(player).toHaveCSS("--player-x", "88");
   await startPaused.press("Space");
   await expect(dialog.getByRole("button", { name: "Start (Pause)", exact: true })).toBeVisible();
   await expect(pause.locator("svg.lucide-pause")).toBeVisible();
   await page.keyboard.press("ArrowLeft");
+  await page.clock.runFor(50);
   await expect
     .poll(() => player.evaluate((node) => Number(node.style.getPropertyValue("--player-x"))))
     .toBeLessThan(88);
 
   await restart.press("Enter");
+  await page.clock.runFor(250);
   await expect(player).toHaveCSS("--player-x", "40");
   await expect(player).toHaveCSS("--player-y", "104");
   await expect(viewport).toBeFocused();
@@ -107,8 +104,10 @@ test("plays Forest Path with solid ground, walls, and one-way landings", {
   const saveBlockout = button("Save blockout");
   await expect(saveBlockout).toBeEnabled();
   await play.press("Enter");
+  await page.clock.runFor(250);
   await expect(player).toHaveCSS("--player-y", "104");
   await page.keyboard.down("ArrowRight");
+  await page.clock.runFor(650);
   await expect(player).toHaveCSS("--player-x", "72");
   await page.keyboard.up("ArrowRight");
   await dialog.getByRole("button", { name: "Close playtest", exact: true }).click();
