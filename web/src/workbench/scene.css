@@ -572,7 +572,11 @@
   white-space: nowrap;
   font-size: 14px;
 }
-.scene-playtest-shell > header { padding-inline: var(--play-shell-inset) 5px; color: var(--play-control-ink); }
+.scene-playtest .scene-playtest-shell > header {
+  margin: 0;
+  padding-inline: var(--play-shell-inset) 5px;
+  color: var(--play-control-ink);
+}
 .scene-playtest :is(.scene-playtest-close, .scene-playtest-toolbar button) {
   display: flex;
   align-items: center;
@@ -599,9 +603,9 @@
 .scene-playtest .scene-playtest-shell .scene-playtest-close {
   position: relative;
   isolation: isolate;
-  width: 36px;
-  min-width: 36px;
-  min-height: 36px;
+  width: 32px;
+  min-width: 32px;
+  min-height: 32px;
   color: var(--play-control-ink);
   background: transparent;
 }
@@ -736,10 +740,10 @@
   position: relative;
   display: grid;
   grid-template-areas: "directions system face";
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: start;
   column-gap: 2px;
-  margin-block-start: 18px;
+  margin-block-start: var(--play-shell-inset);
 }
 .scene-playtest-traversal-status {
   position: absolute;
@@ -773,15 +777,17 @@
 .scene-playtest-info p { margin: 12px 0 0; color: var(--editor-text); overflow-wrap: anywhere; }
 .scene-playtest-controls button { display: grid; place-items: center; line-height: 1; touch-action: none; user-select: none; }
 .scene-playtest-system {
+  --play-system-button-width: 44px;
   grid-area: system;
+  align-self: center;
   display: grid;
   grid-template-areas: "info info" "select start";
-  grid-template-columns: repeat(2, 44px);
+  grid-template-columns: repeat(2, var(--play-system-button-width));
   gap: 0 4px;
 }
 .scene-playtest-system > button {
   min-height: 44px;
-  min-width: 44px;
+  min-width: var(--play-system-button-width);
   padding: 0;
   align-content: center;
   gap: 4px;
@@ -854,8 +860,9 @@
 }
 .scene-playtest-controls fieldset { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
 .scene-playtest-directions {
-  --pad-arm: 40px;
+  --pad-arm: 32px;
   grid-area: directions;
+  align-self: center;
   justify-self: start;
   filter: drop-shadow(0 2px 2px #0005);
   display: grid;
@@ -904,12 +911,12 @@
 }
 .scene-playtest-controls button[data-input-pressed="true"]:disabled { border-color: var(--editor-leaf); }
 @media (max-width: 430px) {
-  .scene-playtest-directions { --pad-arm: 32px; }
-  .scene-playtest-face button { width: 40px; height: 40px; }
+  .scene-playtest-directions { --pad-arm: 28px; }
+  .scene-playtest-face button { width: 38px; height: 38px; }
 }
 @media (max-width: 360px) {
-  .scene-playtest-directions { --pad-arm: 26px; }
-  .scene-playtest-system { row-gap: 9px; }
+  .scene-playtest-directions { --pad-arm: 24px; }
+  .scene-playtest-system { --play-system-button-width: 38px; row-gap: 9px; }
   .scene-playtest-face { gap: 2px; }
   .scene-playtest-face button { width: 31px; height: 31px; }
 }

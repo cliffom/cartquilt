@@ -500,6 +500,7 @@ test("opens Playtest info without moving the screen or centered gamepad", {
       [
         playtest,
         ...[
+          ".scene-playtest-shell",
           ".scene-playtest-device-face",
           ".scene-playtest-bezel",
           ".scene-playtest-viewport",
@@ -522,16 +523,24 @@ test("opens Playtest info without moving the screen or centered gamepad", {
     await page.setViewportSize({ width, height });
     await play.press("Enter");
     const initialLayout = await layout();
-    const [, shell, bezel, screen, pad, system, face, close, toolbar] = initialLayout;
-    expect(bezel.y - shell.y).toBeCloseTo(bezel.x - shell.x);
-    expect(bezel.y - shell.y).toBeCloseTo(shell.x + shell.width - bezel.x - bezel.width);
+    const [, shell, deviceFace, bezel, screen, pad, system, face, close, toolbar] = initialLayout;
+    expect(bezel.y - shell.y).toBeCloseTo(44);
+    expect(bezel.y - deviceFace.y).toBeCloseTo(bezel.x - deviceFace.x);
+    expect(bezel.y - deviceFace.y).toBeCloseTo(
+      deviceFace.x + deviceFace.width - bezel.x - bezel.width,
+    );
     expect(screen.width / screen.height).toBeCloseTo(10 / 9);
     expect(screen.width / shell.width).toBeGreaterThan(0.8);
-    if (width > 360) expect(pad.x + pad.width).toBeLessThanOrEqual(system.x);
+    expect(system.x + system.width / 2).toBeCloseTo(shell.x + shell.width / 2, 1);
+    expect(pad.y + pad.height / 2).toBeCloseTo(system.y + system.height / 2, 1);
+    expect(pad.y - bezel.y - bezel.height).toBeCloseTo(
+      deviceFace.y + deviceFace.height - pad.y - pad.height,
+    );
+    expect(pad.x + pad.width).toBeLessThanOrEqual(system.x);
     expect(system.x + system.width).toBeLessThanOrEqual(face.x);
     expect(toolbar.x).toBeGreaterThan(shell.x + shell.width);
     expect(toolbar.height).toBeGreaterThan(toolbar.width);
-    expect(close.height).toBe(36);
+    expect(close.height).toBe(32);
 
     await initial.getByRole("button", { name: "Open playtest info" }).press("Enter");
     await expect(info.getByText("No arrivals yet.")).toBeVisible();

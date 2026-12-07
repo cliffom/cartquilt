@@ -84,8 +84,7 @@ export async function expectGbcControlsToFit(dialog, platformer) {
   ]) {
     await expect(button).toBeInViewport({ ratio: 1 });
     const bounds = await button.boundingBox();
-    const minimum =
-      button === closeButton ? 36 : [up, left, right, down].includes(button) ? 40 : 44;
+    const minimum = button === closeButton || [up, left, right, down].includes(button) ? 32 : 44;
     expect(bounds.height).toBeGreaterThanOrEqual(minimum);
     expect(bounds.width).toBeGreaterThanOrEqual(minimum);
   }
