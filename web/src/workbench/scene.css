@@ -78,7 +78,6 @@
 .scene-type-feedback p { margin: 0 0 6px; color: #f3b39f; line-height: 1.4; }
 .scene-details { display: grid; gap: 8px; }
 .scene-detail-name { display: flex; align-items: center; gap: 6px; }
-.scene-inspector .scene-detail-name h3 { margin: 0; overflow-wrap: anywhere; }
 .scene-details .tooltip-control { flex: none; }
 .scene-details .tooltip-control > button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; }
 .scene-detail-name .control-tooltip { inset-inline: 0 auto; }
@@ -226,6 +225,7 @@
 .cell-readout-row > :last-child { min-width: 0; margin: 0; margin-inline-start: auto; }
 .scene-inspector-section { padding: 12px 14px; border-bottom: 1px solid var(--editor-edge); min-width: 0; }
 .scene-inspector .scene-inspector-section h3 { margin: 0 0 10px; font-size: 13px; }
+.scene-inspector .scene-detail-name h3 { margin: 0; overflow-wrap: anywhere; }
 .scene-inspector-section button { border-color: var(--editor-edge); }
 .scene-inspector-section .world-list-item { margin-top: 4px; }
 .scene-elements {

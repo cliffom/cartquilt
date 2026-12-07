@@ -57,10 +57,22 @@ test("keeps scene controls on one row and reports independent drafts in the shar
 
   await showSceneInspector(page, "Details");
   const nameRow = inspector.locator(".scene-detail-name");
-  await expect(nameRow.getByRole("heading", { name: "Sluice Walk" })).toBeVisible();
-  await expect(nameRow.getByRole("button", { name: "Rename scene…" })).toBeVisible();
+  const name = nameRow.getByRole("heading", { name: "Sluice Walk" });
+  const rename = nameRow.getByRole("button", { name: "Rename scene…" });
   const sizeRow = inspector.locator(".scene-detail-size");
-  await expect(sizeRow.getByRole("button", { name: "Resize room…" })).toBeVisible();
+  const size = sizeRow.locator(".scene-detail-dimensions");
+  const resize = sizeRow.getByRole("button", { name: "Resize room…" });
+  for (const [label, pencil] of [
+    [name, rename],
+    [size, resize],
+  ]) {
+    await expect(label).toBeVisible();
+    await expect(pencil).toBeVisible();
+    const textBounds = await label.boundingBox();
+    const iconBounds = await pencil.locator("svg").boundingBox();
+    const delta = textBounds.y + textBounds.height / 2 - iconBounds.y - iconBounds.height / 2;
+    expect(Math.abs(delta)).toBeLessThan(1);
+  }
   await expect(inspector.getByRole("combobox", { name: "Scene type" })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("scene-details-1024.png") });
   await showSceneInspector(page, "Editing");

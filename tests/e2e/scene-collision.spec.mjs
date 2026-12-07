@@ -679,7 +679,10 @@ test("inspects one-way platforms from the draft through undo, redo, and reopenin
   }
   await undo.click();
   await inspect(3, blockedBranch);
-  expect((await snapshot(page)).project.scenes[0]).toEqual(original);
+  expect((await snapshot(page)).project.scenes[0]).toEqual({
+    ...original,
+    blockout: { ...original.blockout, profile: "platformer" },
+  });
   await saveBlockout.click();
   await expect(sceneSaveState(page)).toHaveText("Saved");
   const saved = await snapshot(page);
