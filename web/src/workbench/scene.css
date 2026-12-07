@@ -216,6 +216,7 @@
 }
 .scene-inspector .ui-disclosure > summary > svg { order: 1; margin-inline-start: auto; }
 :is(.scene-cell-info, .scene-comparison) .ui-disclosure-body { display: block; padding: 0; }
+.scene-reachability .ui-disclosure-body { padding-inline: 0; }
 .cell-readout { font-size: 12px; line-height: 1.45; }
 .cell-readout .scene-exit-inspection:not(:empty) { display: block; margin-top: 4px; }
 .cell-readout-row { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; font-size: 12px; line-height: 1.45; }

@@ -76,7 +76,7 @@ Blockout proposals open the target scene and use its ordinary canvas, grid, came
 
 ### Platformer reachability
 
-Show platformer reachability in a Scene inspector disclosure. Offer a spawn or entrance selection, report results in tile coordinates, and distinguish a solid target from one that sampled play did not reach.
+Show platformer reachability in a Scene inspector disclosure with the same row padding and chevron alignment as Cell info. Offer a spawn or entrance selection, report results in tile coordinates, and distinguish a solid target from one that sampled play did not reach.
 
 ### Scene toolbar and save status
 

@@ -174,8 +174,22 @@ test("renders a connected hub and tile grid saved through MCP", {
     await expect.poll(() => pixelAt(0, 3)).not.toEqual(await pixelAt(0, 1));
 
     const result = await call("diagnostics", { sceneId: "hub", baseRevision: imported.revision });
-    const checks = page.getByText("Platformer reachability", { exact: true });
-    await checks.click();
+    await page.setViewportSize({ width: 1024, height: 768 });
+    const checks = page.locator("summary").filter({ hasText: /^Platformer reachability$/ });
+    await expect(checks).toBeVisible();
+    const rowLayout = await checks.evaluate((summary) => {
+      const inspector = summary.closest(".scene-inspector");
+      const row = (header) => ({
+        labelLeft: header.querySelector(".ui-control-label").getBoundingClientRect().left,
+        chevronRight: header.querySelector("svg").getBoundingClientRect().right,
+        height: header.getBoundingClientRect().height,
+      });
+      const expected = row(inspector.querySelector(".scene-cell-info summary"));
+      return { actual: row(summary), expected };
+    });
+    expect(rowLayout.actual).toEqual(rowLayout.expected);
+    await checks.press("Enter");
+    await expect(checks).toBeFocused();
     await button("Check reachability").click();
     await expect(
       page.getByText(
