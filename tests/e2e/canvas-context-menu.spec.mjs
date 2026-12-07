@@ -133,6 +133,54 @@ test("wraps a wide marker flyout beside the parent at the minimum editor width",
   await expect(page.getByRole("dialog").getByLabel("Label", { exact: true })).toHaveValue(label);
 });
 
+for (const input of ["pointer", "keyboard"]) {
+  test(`closing a marker editor preserves focus for the next ${input} command`, {
+    tag: "@platform-parity",
+  }, async ({ page, workspace }) => {
+    await openWorld(page, workspace, ({ scenes: [scene] }) => {
+      scene.blockout = {
+        profile: "top-down",
+        terrain: [],
+        elements: [
+          { id: "note", kind: "note", label: "Corner note", x: 0, y: 0, width: 1, height: 1 },
+        ],
+      };
+    });
+    await page.getByRole("button", { name: "Open scene", exact: true }).click();
+    const canvas = page.getByLabel("Blockout canvas", { exact: true });
+    const menu = page.getByRole("menu", { name: "Scene canvas actions" });
+    const cellInfo = menu.getByRole("menuitem", { name: "Cell info" });
+    const summary = page.getByRole("region", { name: "Cell info" }).locator("summary");
+    const dialog = page.getByRole("dialog", { name: "Edit marker or guide" });
+
+    await canvas.press("Shift+F10");
+    await menu.getByRole("menuitem", { name: "Markers" }).press("ArrowRight");
+    await expect(page.getByRole("menuitem", { name: "Edit Corner note" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(dialog).toBeVisible();
+
+    // Run the next command before any frame scheduled by the editor's close can fire.
+    await page.clock.install();
+    await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)));
+    await dialog.press("Escape");
+    await expect(dialog).toBeHidden();
+
+    let destination = cellInfo;
+    if (input === "pointer") {
+      const point = await tilePoint(page, 0, 0);
+      await page.mouse.click(point.x, point.y, { button: "right" });
+    } else {
+      await canvas.press("Shift+F10");
+      await expect(cellInfo).toBeFocused();
+      await page.keyboard.press("Enter");
+      destination = summary;
+    }
+    await expect(destination).toBeFocused();
+    await page.clock.runFor(32);
+    await expect(destination).toBeFocused();
+  });
+}
+
 test("right-click stays silent on workbench chrome and preserves text editing", async ({
   page,
   workspace,

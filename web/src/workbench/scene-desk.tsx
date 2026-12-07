@@ -261,6 +261,15 @@ export function SceneDesk({
   const [pickingMarker, setPickingMarker] = useState(false);
   const addMarkerButton = useRef<HTMLButtonElement>(null);
   const markerTrigger = useRef<HTMLElement | null>(null);
+  const restoreMarkerFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (!restoreMarkerFocus.current || markerDraft || pickingMarker) return;
+    restoreMarkerFocus.current = false;
+    const trigger = markerTrigger.current;
+    (trigger?.isConnected ? trigger : (addMarkerButton.current ?? cellInfoHost))?.focus({
+      preventScroll: true,
+    });
+  }, [markerDraft, pickingMarker, cellInfoHost]);
   function openMarker(id: string, trigger: HTMLElement) {
     const element = doc.scene.blockout.elements.find((item) => item.id === id);
     if (!element) return;
@@ -281,14 +290,9 @@ export function SceneDesk({
     );
   }
   function closeMarkerEditor() {
+    restoreMarkerFocus.current = true;
     setMarkerDraft(undefined);
     setPickingMarker(false);
-    const trigger = markerTrigger.current;
-    requestAnimationFrame(() => {
-      (trigger?.isConnected ? trigger : (addMarkerButton.current ?? cellInfoHost))?.focus({
-        preventScroll: true,
-      });
-    });
   }
   function cancelMarkerPick() {
     if (markerDraft) setPickingMarker(false);

@@ -47,7 +47,7 @@ Keep shared components independent of Workspace, project data and save operation
 
 Apply `.editor-theme` to the desk root and import the shared controls stylesheet when using a standalone control. Fields inherit typography from their container. Pass a ref, native constraints and `aria-describedby` to the interactive element. Movement settings associate the horizontal speed with its conversion to tiles per second.
 
-Mount modal forms while open and spread `useNativeDialog`’s `dialogProps` on the native dialog. The form supplies its accessible name and description. Pass a ref for explicit initial focus, such as Cancel on a destructive confirmation. Connect Cancel to `cancel` and successful completion to `close`. Pass the pending flag to keep Escape and Cancel from dismissing an upload in progress. Use `useDialogTrigger` on a persistent launcher, or choose a surviving focus target when an action removes its launcher.
+Mount modal forms while open and spread `useNativeDialog`’s `dialogProps` on the native dialog. The form supplies its accessible name and description. Pass a ref for explicit initial focus, such as Cancel on a destructive confirmation. Connect Cancel to `cancel` and successful completion to `close`. Pass the pending flag to keep Escape and Cancel from dismissing an upload in progress. Use `useDialogTrigger` on a persistent launcher, or choose a surviving focus target when an action removes its launcher. Restore focus in the layout effect for the close so the next pointer or keyboard action can move focus without a delayed callback taking it back.
 
 ## Visual and interaction rules
 
