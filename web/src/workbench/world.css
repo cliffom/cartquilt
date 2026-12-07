@@ -29,8 +29,16 @@
 .map-line { position: absolute; height: 2px; background: #92afb0; transform-origin: left center; pointer-events: none; }
 .map-card { position: absolute; display: grid; grid-template-rows: minmax(0,1fr) auto auto; gap: 3px; padding: 6px; background: #2c3339; border: 1px solid #64727c; border-radius: 5px; text-align: left; user-select: none; touch-action: none; }
 .map-card strong, .map-card small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.map-card-meta { display: flex; justify-content: space-between; gap: 6px; }
-.map-card .map-card-draft { flex-shrink: 0; color: var(--editor-muted); }
+.map-card-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.map-status-dot { display: inline-grid; place-items: center; flex: none; width: 12px; height: 12px; color: var(--editor-leaf); }
+.map-status-dot::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.map-status-dot[data-status="unsaved"] { color: var(--draft); }
+.map-status-dot[data-status="unsaved"]::before { width: 11px; height: 11px; }
+.world-map-legend { display: flex; justify-content: end; gap: 12px; padding: 3px 12px; background: var(--editor-raised); color: var(--editor-muted); font-size: 11px; }
+.world-map-legend > span { display: inline-flex; align-items: center; gap: 5px; }
+@media (forced-colors: active) {
+  .map-status-dot[data-status] { forced-color-adjust: none; color: CanvasText; }
+}
 .world-first-scene {
   position: absolute;
   inset-block-start: 50%;

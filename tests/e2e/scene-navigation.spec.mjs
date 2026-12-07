@@ -245,7 +245,7 @@ test("keeps an unsaved scene stroke when traversing editor history", async ({
     page
       .getByLabel("World map canvas")
       .getByRole("button", { name: "Willow Bank", exact: true })
-      .getByText("Unsaved", { exact: true }),
+      .locator('.map-status-dot[data-status="unsaved"]'),
   ).toBeInViewport();
   await page.evaluate(() => history.forward());
   const canvas = page.getByLabel("Blockout canvas", { exact: true });
@@ -279,7 +279,7 @@ test("keeps an unsaved scene stroke when traversing editor history", async ({
   await expect.poll(() => blockoutPixel(page, 2, 2)).toBe(0);
 });
 
-test("marks only unsaved World map cards at desktop and narrow widths @platform-parity", async ({
+test("distinguishes saved and unsaved World map cards at desktop and narrow widths @platform-parity", async ({
   page,
   workspace,
   browserName,
@@ -289,7 +289,8 @@ test("marks only unsaved World map cards at desktop and narrow widths @platform-
   const button = (name) => page.getByRole("button", { name, exact: true });
   const map = page.getByLabel("World map canvas");
   const card = (name) => map.getByRole("button", { name, exact: true });
-  const label = (name) => card(name).getByText("Unsaved", { exact: true });
+  const dot = (name) => card(name).locator(".map-status-dot");
+  const legend = page.locator(".world-map-legend");
   const willow = "Willow Bank";
   const loom = "Loom Yard";
   const clean = "Clean room";
@@ -305,13 +306,9 @@ test("marks only unsaved World map cards at desktop and narrow widths @platform-
   }
   async function expectDrafts(names) {
     for (const name of [willow, loom, clean]) {
-      if (names.includes(name)) {
-        await expect(label(name)).toBeInViewport();
-        await expect(card(name)).toHaveAccessibleDescription("Unsaved");
-      } else {
-        await expect(label(name)).toHaveCount(0);
-        await expect(card(name)).toHaveAccessibleDescription("");
-      }
+      const unsaved = names.includes(name);
+      await expect(dot(name)).toHaveAttribute("data-status", unsaved ? "unsaved" : "saved");
+      await expect(card(name)).toHaveAccessibleDescription(unsaved ? "Unsaved" : "Saved");
     }
   }
 
@@ -330,6 +327,21 @@ test("marks only unsaved World map cards at desktop and narrow widths @platform-
     await page.setViewportSize({ width, height: 900 });
     await fit();
     await expectDrafts([willow, loom]);
+    await expect(legend.getByText("Saved", { exact: true })).toBeInViewport();
+    await expect(legend.getByText("Unsaved", { exact: true })).toBeInViewport();
+    await expect(dot(willow)).toBeInViewport();
+    await expect(dot(loom)).toBeInViewport();
+    await expect(dot(clean)).toBeInViewport();
+    for (const [name, diameter, fill] of [
+      [willow, "11px", "rgb(222, 192, 133)"],
+      [clean, "7px", "rgb(196, 223, 160)"],
+    ]) {
+      const rendered = await dot(name).evaluate((element) => {
+        const style = getComputedStyle(element, "::before");
+        return { width: style.width, height: style.height, fill: style.backgroundColor };
+      });
+      expect(rendered).toEqual({ width: diameter, height: diameter, fill });
+    }
     await map.focus();
     await page.keyboard.press(tabThroughControls(browserName));
     await expect(card(willow)).toBeFocused();
@@ -338,7 +350,9 @@ test("marks only unsaved World map cards at desktop and narrow widths @platform-
     await expect(card(loom)).toBeFocused();
     await page.keyboard.press(tabThroughControls(browserName));
     await expect(card(clean)).toBeFocused();
-    await map.screenshot({ path: testInfo.outputPath(`draft-cards-${width}.png`) });
+    await page
+      .locator(".world-map-pane")
+      .screenshot({ path: testInfo.outputPath(`draft-cards-${width}.png`) });
   }
 
   await page.setViewportSize({ width: 1440, height: 900 });

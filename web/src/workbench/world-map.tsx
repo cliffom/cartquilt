@@ -183,7 +183,7 @@ export function WorldMap({
   createScene: (trigger: HTMLElement, world?: Point) => void;
 }) {
   const map = useRef<HTMLFieldSetElement>(null);
-  const draftPrefix = useId();
+  const statusPrefix = useId();
   const [backgroundMenu, setBackgroundMenu] = useState<ContextMenuTarget & { world: Point }>();
   function openBackgroundMenu(trigger: HTMLElement, point: Point) {
     if (busy || drag.current || keyboardMove) return;
@@ -533,8 +533,9 @@ export function WorldMap({
           })}
           {scenes.map((scene) => {
             const p = positionFor(scene.id);
-            const draftId = dirtySceneIds.has(scene.id) ? `${draftPrefix}-${scene.id}` : undefined;
+            const status = dirtySceneIds.has(scene.id) ? "unsaved" : "saved";
             const moveHint = keyboardMove?.id === scene.id ? "world-move-hint" : undefined;
+            const description = `${statusPrefix}-${status}`;
             return (
               <Button
                 type="button"
@@ -544,7 +545,7 @@ export function WorldMap({
                 key={scene.id}
                 aria-label={scene.name}
                 aria-keyshortcuts="Enter"
-                aria-describedby={[moveHint, draftId].filter(Boolean).join(" ") || undefined}
+                aria-describedby={moveHint ? `${description} ${moveHint}` : description}
                 onBlur={() => {
                   if (keyboardMove?.id === scene.id) finishKeyboardMove(false, false);
                 }}
@@ -565,11 +566,7 @@ export function WorldMap({
                   <small>
                     {scene.width} × {scene.height} tiles
                   </small>
-                  {draftId && (
-                    <small className="map-card-draft" id={draftId}>
-                      Unsaved
-                    </small>
-                  )}
+                  <span className="map-status-dot" data-status={status} aria-hidden="true" />
                 </span>
               </Button>
             );
@@ -590,6 +587,16 @@ export function WorldMap({
           </AddActionButton>
         )}
       </Fieldset>
+      {scenes.length > 0 && (
+        <div className="world-map-legend">
+          {(["saved", "unsaved"] as const).map((status) => (
+            <span key={status} id={`${statusPrefix}-${status}`}>
+              <span className="map-status-dot" data-status={status} aria-hidden="true" />
+              {status === "saved" ? "Saved" : "Unsaved"}
+            </span>
+          ))}
+        </div>
+      )}
       {backgroundMenu && w.desk === "world" && (
         <ContextMenu
           target={backgroundMenu}

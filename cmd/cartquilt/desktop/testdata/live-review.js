@@ -152,7 +152,7 @@ async function observe(command) {
     )),
     mapMarkers: document.querySelectorAll(".map-card .scene-marker-exit, .map-card .scene-marker-entrance").length,
     dirtyCards: [...document.querySelectorAll(".map-card[data-scene]")].filter(
-      card => card.getClientRects().length && card.querySelector(".map-card-draft"),
+      card => card.getClientRects().length && card.querySelector('.map-status-dot[data-status="unsaved"]'),
     ).map(card => card.dataset.scene),
     recent: JSON.parse(localStorage.getItem("cartquilt.recentProjects") ?? "[]")[0],
     selected: !!named("Open scene"),
