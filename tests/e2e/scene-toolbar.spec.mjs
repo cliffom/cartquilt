@@ -9,6 +9,23 @@ import {
 import { tilePoint } from "./helpers/canvas.mjs";
 import { snapshot } from "./helpers/project.mjs";
 
+test("undoing a rejected blockout draft clears its save failure", async ({ page, workspace }) => {
+  await openWorld(page, workspace);
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  const scene = page.getByRole("status", { name: "Scene save state" });
+  const save = page.getByRole("button", { name: "Save blockout", exact: true });
+  const point = await tilePoint(page, 2, 2);
+  await page.mouse.click(point.x, point.y);
+  await page.route("**/api/project/scenes/*/blockout", (route) => route.fulfill({ status: 400 }), {
+    times: 1,
+  });
+  await save.click();
+  await expect(scene).toContainText("Save failed · blockout");
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(save).toBeDisabled();
+  await expect(scene).toContainText("Saved");
+});
+
 test("keeps scene controls on one row and reports independent drafts in the shared header", async ({
   page,
   workspace,

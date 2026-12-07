@@ -437,6 +437,22 @@ test("places a retried sprite after the intervening stroke in undo history if th
   await expect(sceneDraftState(page)).toBeVisible();
 });
 
+test("discarding a rejected sprite preview clears the scene save failure", async ({
+  page,
+  workspace,
+}) => {
+  const { actions, preview, save } = await previewWillowSprite(page, workspace);
+  await page.route(actions, (route) => route.fulfill({ status: 400, body: "Placement rejected" }), {
+    times: 1,
+  });
+  await save.click();
+  await expect(sceneSaveState(page)).toHaveText("Save failed · placement");
+  await page.getByRole("button", { name: "Cancel preview" }).click();
+  await expect(preview).toHaveCount(0);
+  await expect(save).toBeDisabled();
+  await expect(sceneSaveState(page)).toHaveText("Saved");
+});
+
 test("retains placement undo after dismissing and replacing an unconfirmed sprite preview", async ({
   page,
   workspace,
@@ -458,6 +474,14 @@ test("retains placement undo after dismissing and replacing an unconfirmed sprit
   await canvas.press("Escape");
   await expect(preview).toHaveCount(0);
   await expect(page.locator(".scene-coordinates")).toHaveText("Tile -");
+  await expect(editingMode(page)).toHaveAccessibleName(/Unsaved: Sprites/);
+  await editingMode(page).press("Enter");
+  const sprites = page
+    .getByRole("group", { name: "Editing target" })
+    .getByRole("button", { name: "Sprites", exact: true });
+  await expect(sprites).toHaveAccessibleDescription("Unsaved changes");
+  await sprites.press("Escape");
+  await expect(sceneSaveState(page)).toHaveText("Save failed · placement");
   const replacement = await tilePoint(page, 3, 3);
   await page.mouse.click(replacement.x, replacement.y);
   await expect(

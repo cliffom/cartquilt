@@ -229,7 +229,9 @@ export function WorldWorkbench() {
       changed();
     }
   }
-  const [moveError, setMoveError] = useState("");
+  const [moveFailure, setMoveFailure] = useState<{ revision: string; message: string }>();
+  const moveError =
+    moveFailure?.revision === w?.snapshot.revision ? moveFailure?.message : undefined;
   const busy = savingScene || !!pendingMove;
   const dirtySceneIds = w?.dirtySceneIds ?? new Set<string>();
   const hasDraft = dirtySceneIds.size > 0 || (w?.detachedBlockouts.size ?? 0) > 0;
@@ -528,7 +530,7 @@ export function WorldWorkbench() {
     const previous = w.positionFor(id);
     if (previous.x === point.x && previous.y === point.y) return;
     setPendingMove({ id, point });
-    setMoveError("");
+    setMoveFailure(undefined);
     setNotice(undefined);
     try {
       await saveWorldEdit(w, id, { action: "position", world: point });
@@ -541,9 +543,16 @@ export function WorldWorkbench() {
         const saved = latest.project.scenes.find((scene) => scene.id === id)?.world;
         if (saved?.x === point.x && saved.y === point.y)
           setNotice({ text: "Scene position saved", temporary: true });
-        else setMoveError("Could not save the scene position. Showing the latest saved position.");
+        else
+          setMoveFailure({
+            revision: latest.revision,
+            message: "Could not save the scene position. Showing the latest saved position.",
+          });
       } catch {
-        setMoveError("Could not confirm the scene position. Reopen the project to check it.");
+        setMoveFailure({
+          revision: w.snapshot.revision,
+          message: "Could not confirm the scene position. Reopen the project to check it.",
+        });
       }
     } finally {
       setPendingMove(undefined);
@@ -787,12 +796,12 @@ export function WorldWorkbench() {
               state={
                 pendingMove
                   ? "Saving…"
-                  : moveError
-                    ? "Save failed"
-                    : hasDraft ||
-                        w.layoutDirty ||
-                        (proposal && !proposal.stale && proposal.revision === w.snapshot.revision)
-                      ? "Unsaved changes"
+                  : hasDraft ||
+                      w.layoutDirty ||
+                      (proposal && !proposal.stale && proposal.revision === w.snapshot.revision)
+                    ? "Unsaved changes"
+                    : moveError
+                      ? "Save failed"
                       : "Saved"
               }
               detail={pendingMove ? "Saving scene position…" : undefined}

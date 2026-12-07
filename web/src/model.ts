@@ -720,12 +720,14 @@ export class SceneDocument {
   }
   get hasUnresolvedEdits() {
     return (
-      !!this.actorFormDraft ||
-      !!this.stagedSprite ||
-      this.hasLayerChanges("blockout") ||
-      this.hasLayerChanges("tileLayers") ||
-      this.pendingActorHistory.size > 0
+      this.hasActorChanges || this.hasLayerChanges("blockout") || this.hasLayerChanges("tileLayers")
     );
+  }
+  get hasActorChanges() {
+    return !!this.actorFormDraft || !!this.stagedSprite || this.pendingActorHistory.size > 0;
+  }
+  get hasPendingSpritePlacement() {
+    return [...this.pendingActorHistory.keys()].some((edit) => edit.op === "place-sprite");
   }
   refreshSceneLayers(saved: Scene, accepted?: SceneLayer) {
     const retain = (layer: SceneLayer) => layer !== accepted && this.hasLayerChanges(layer);

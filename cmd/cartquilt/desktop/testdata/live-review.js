@@ -46,7 +46,12 @@ async function observe(command) {
   if (command === "reload") {location.reload();return;}
   if(command==="settings") named("World settings")?.click();
   if(command==="cancel") named("Cancel")?.click();
-  if(command==="artwork") named("Artwork")?.click();
+  if(command==="artwork") {
+    if (!document.querySelector(".scene-mode-menu:popover-open")) {
+      document.querySelector(".scene-mode-trigger")?.click();
+    }
+    document.querySelector('.scene-mode-menu:popover-open button[aria-label="Artwork"]')?.click();
+  }
   if(command==="count-assets" && window.assetRequests === undefined) {
     window.assetRequests = 0;
     const fetch = window.fetch;
@@ -120,6 +125,7 @@ async function observe(command) {
     terrain = [...pixel].slice(0,3);
   }
   const playtest = document.querySelector(".scene-playtest[open]");
+  const sceneStatus = document.querySelector('[role="status"][aria-label="Scene save state"]');
   const status = {
     canvasFocused: !!canvas && document.activeElement === canvas,
     canvasTop: (canvas ?? document.querySelector(".real-world-map"))?.getBoundingClientRect().top,
@@ -127,12 +133,12 @@ async function observe(command) {
     picking: !!document.querySelector(".marker-placement-grid"),
     marker: document.querySelector(".scene-elements li button")?.textContent,
     markerLabel: document.querySelector('input[name="label"]')?.value,
-    profile: document.querySelector(".scene-profile")?.innerText,
+    profile: document.querySelector('.scene-details select[name="sceneType"]')?.selectedOptions[0]?.textContent,
     visible: !document.hidden,
     canvasSize: canvas && [canvas.width,canvas.height],
     previewId: canvas?.dataset.liveProposal,
-    saveState: document.querySelector(".scene-save-state")?.textContent,
-    toolbarVisible: !!document.querySelector(".scene-target")?.getClientRects().length,
+    saveState: sceneStatus?.querySelector(".project-save-value")?.dataset.state,
+    toolbarVisible: !!document.querySelector(".scene-mode-trigger")?.getClientRects().length,
     chatInstructions: document.body.innerText.includes("dismiss in chat"),
     canSaveBlockout: !!named("Save blockout") && !named("Save blockout").disabled && !named("Save blockout").closest("[inert]"),
     decisionButtons: !!named("Accept proposal") || !!named("Dismiss"),
@@ -169,7 +175,7 @@ async function observe(command) {
     scenes: [...document.querySelectorAll(".world-list-item")].map(e=>e.textContent),
     proposal: links.map(el=>el.innerText).join(" "),
     terrain,
-    draft: document.querySelector(".scene-save-state")?.getAttribute("data-draft"),
+    draft: sceneStatus ? Boolean(document.querySelector('.scene-mode-trigger .map-status-dot[data-status="unsaved"]')) : undefined,
     undo: named("Undo")?.disabled === false,
     stale: document.body.innerText.includes("Project changed."),
     path: location.pathname, width:innerWidth, overflow: document.documentElement.scrollWidth>innerWidth,focused:document.activeElement?.className,loaded:performance.timeOrigin,

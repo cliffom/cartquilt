@@ -172,6 +172,8 @@ const areaTools = [
   { id: "selection", name: "Fill selection", Icon: SquareDashed },
 ] as const;
 
+type SceneSaveTarget = "blockout" | "artwork" | "placement" | "scene type";
+
 export function SceneDesk({
   workspace,
   sceneId,
@@ -221,8 +223,8 @@ export function SceneDesk({
 }) {
   const buttonAction = useTouchButtonAction();
   const [inspectorScope, setInspectorScope] = useState<"editing" | "details">("editing");
-  const [saveFailures, setSaveFailures] = useState<string[]>([]);
-  const [saveTarget, setSaveTarget] = useState<string>();
+  const [saveFailures, setSaveFailures] = useState<SceneSaveTarget[]>([]);
+  const [saveTarget, setSaveTarget] = useState<SceneSaveTarget>();
   const [sceneTypeError, setSceneTypeError] = useState("");
   const sceneTypeField = useRef<HTMLSelectElement>(null);
   const restoreSceneTypeFocus = useRef(false);
@@ -239,9 +241,7 @@ export function SceneDesk({
   const exportMenu = useRef<HTMLFieldSetElement>(null);
   const modeTrigger = useRef<HTMLButtonElement>(null);
   const exportTrigger = useRef<HTMLButtonElement>(null);
-  const saveFailure = saveFailures.at(-1);
-
-  function updateSaveFailure(name: string, failed: boolean) {
+  function updateSaveFailure(name: SceneSaveTarget, failed: boolean) {
     setSaveFailures((previous) => {
       const others = previous.filter((target) => target !== name);
       return failed ? [...others, name] : others;
@@ -1157,10 +1157,28 @@ export function SceneDesk({
   const dirtyModes = {
     blockout: !!previewChanged || doc.hasLayerChanges("blockout"),
     tileLayers: doc.hasLayerChanges("tileLayers"),
-    sprites: !!placement,
+    sprites: doc.hasActorChanges,
   };
   const draftModes = sceneModes.filter(({ id }) => dirtyModes[id]).map(({ label }) => label);
-  const sceneDraft = doc.hasUnresolvedEdits || draftModes.length > 0;
+  const sceneDraft = draftModes.length > 0;
+  const placementPending = !!placement || doc.hasPendingSpritePlacement;
+  const pendingBlockout = doc.pendingLayers.blockout?.value;
+  const sceneTypePending =
+    doc.scene.blockout.profile !== doc.baseline.blockout.profile ||
+    (!!pendingBlockout &&
+      !Array.isArray(pendingBlockout) &&
+      pendingBlockout.profile !== doc.baseline.blockout.profile);
+  const pendingSaveTargets: Record<SceneSaveTarget, boolean> = {
+    blockout: dirtyModes.blockout,
+    artwork: dirtyModes.tileLayers,
+    placement: placementPending,
+    "scene type": sceneTypePending,
+  };
+  const activeSaveFailures = saveFailures.filter((target) => pendingSaveTargets[target]);
+  const saveFailure = activeSaveFailures.at(-1);
+  // Forget resolved failures before a later draft can reactivate them.
+  if (activeSaveFailures.length !== saveFailures.length) setSaveFailures(activeSaveFailures);
+  if (!sceneTypePending && sceneTypeError) setSceneTypeError("");
   const modeLabel = sceneModes.find(({ id }) => id === target)?.label;
   const unconfirmedSave = !saving && target !== "sprites" && doc.pendingLayers[target];
   function describeAction() {
