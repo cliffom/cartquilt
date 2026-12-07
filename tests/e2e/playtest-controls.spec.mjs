@@ -26,7 +26,7 @@ test("plays Forest Path with solid ground, walls, and one-way landings", {
   const player = dialog.getByRole("img", { name: "Player" });
   const viewport = dialog.getByRole("region", { name: "Playtest view" });
 
-  // A slow viewport resize must not trigger the frame-gap pause during layout checks.
+  // Advance play explicitly so slow browser actions cannot trigger the frame-gap pause.
   const setupTime = new Date();
   await page.clock.install({ time: setupTime });
   await page.clock.pauseAt(new Date(setupTime.getTime() + 1000));
@@ -41,7 +41,6 @@ test("plays Forest Path with solid ground, walls, and one-way landings", {
   }
   await page.setViewportSize({ width: 1280, height: 820 });
   await expectGbcControlsToFit(dialog, true);
-  await page.clock.resume();
   const pause = dialog.getByRole("button", { name: "Pause", exact: true });
   const resume = dialog.getByRole("button", { name: "Resume", exact: true });
   const restart = dialog.getByRole("button", { name: "Restart", exact: true });
@@ -60,22 +59,17 @@ test("plays Forest Path with solid ground, walls, and one-way landings", {
   expect(await terrainPreviewAlpha(terrain, 5.5, 11.5, 24, 18)).toBeGreaterThan(0);
   await expect(player).toHaveCSS("--player-x", "40");
   // The spawn starts below the branch. With no input the player falls to solid ground.
+  await page.clock.runFor(250);
   await expect(player).toHaveCSS("--player-y", "104");
   await page.keyboard.press("Space");
-  // Reaching the resting height above the branch proves the jump passed through it from below.
-  await expect
-    .poll(() =>
-      player.evaluate(async (node) => {
-        for (let frame = 0; frame < 8; frame++) {
-          await new Promise((resolve) => requestAnimationFrame(resolve));
-          if (node.style.getPropertyValue("--player-y") !== "80") return false;
-        }
-        return true;
-      }),
-    )
-    .toBe(true);
+  // Check that the player passes through the branch and stays on it after landing.
+  await page.clock.runFor(500);
+  await expect(player).toHaveCSS("--player-y", "80");
+  await page.clock.runFor(150);
+  await expect(player).toHaveCSS("--player-y", "80");
 
   await page.keyboard.down("ArrowRight");
+  await page.clock.runFor(1000);
   await expect(player).toHaveCSS("--player-x", "88");
   await expect(player).toHaveCSS("--player-y", "104");
   await expect(dialog).toBeVisible();
@@ -86,16 +80,19 @@ test("plays Forest Path with solid ground, walls, and one-way landings", {
   await expect(startPaused).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(resume.locator("svg.lucide-play")).toBeVisible();
   await page.keyboard.press("ArrowLeft");
+  await page.clock.runFor(100);
   await expect(player).toHaveCSS("--player-x", "88");
   await startPaused.press("Space");
   await expect(dialog.getByRole("button", { name: "Start (Pause)", exact: true })).toBeVisible();
   await expect(pause.locator("svg.lucide-pause")).toBeVisible();
   await page.keyboard.press("ArrowLeft");
+  await page.clock.runFor(50);
   await expect
     .poll(() => player.evaluate((node) => Number(node.style.getPropertyValue("--player-x"))))
     .toBeLessThan(88);
 
   await restart.press("Enter");
+  await page.clock.runFor(250);
   await expect(player).toHaveCSS("--player-x", "40");
   await expect(player).toHaveCSS("--player-y", "104");
   await expect(viewport).toBeFocused();
@@ -107,8 +104,10 @@ test("plays Forest Path with solid ground, walls, and one-way landings", {
   const saveBlockout = button("Save blockout");
   await expect(saveBlockout).toBeEnabled();
   await play.press("Enter");
+  await page.clock.runFor(250);
   await expect(player).toHaveCSS("--player-y", "104");
   await page.keyboard.down("ArrowRight");
+  await page.clock.runFor(650);
   await expect(player).toHaveCSS("--player-x", "72");
   await page.keyboard.up("ArrowRight");
   await dialog.getByRole("button", { name: "Close playtest", exact: true }).click();
@@ -341,6 +340,99 @@ for (const launcher of ["World", "Scene"]) {
     await expect(info.getByText("20 FPS", { exact: true })).toBeInViewport({ ratio: 1 });
   });
 }
+
+test("keeps platformer scrolling evenly paced through consecutive exits", {
+  tag: "@platform-parity",
+}, async ({ page, workspace }) => {
+  const names = ["Forest Entryway", "Fern Path", "Oak Walk"];
+  await openWorld(
+    page,
+    workspace,
+    (project) => {
+      const first = project.scenes[0];
+      const ids = [first.id, "fern-path", "oak-walk"];
+      project.scenes = names.map((name, index) => ({
+        ...first,
+        id: ids[index],
+        name,
+        world: { x: index * 32, y: 0 },
+        width: 32,
+        blockout: {
+          profile: "platformer",
+          terrain: [{ kind: "blocked", x: 0, y: 14, width: 32, height: 4 }],
+          elements: [{ kind: "player-spawn", id: "spawn", x: 11, y: 13, width: 1, height: 1 }],
+        },
+        entrances: [{ id: "arrival", name: "Arrival", x: 11, y: 13 }],
+        exits:
+          index === names.length - 1
+            ? []
+            : [
+                {
+                  id: "exit",
+                  name: "Continue",
+                  x: 15,
+                  y: 13,
+                  width: 1,
+                  height: 1,
+                  destination: { sceneId: ids[index + 1], entranceId: "arrival" },
+                },
+              ],
+      }));
+    },
+    "forest-path",
+  );
+  await page.evaluate(() => {
+    let now = 0;
+    let nextId = 0;
+    const callbacks = new Map();
+    performance.now = () => now;
+    window.requestAnimationFrame = (callback) => {
+      callbacks.set(++nextId, callback);
+      return nextId;
+    };
+    window.cancelAnimationFrame = (id) => callbacks.delete(id);
+    window.advancePlaytestFrame = (delta) => {
+      now += delta;
+      const frame = [...callbacks.values()];
+      callbacks.clear();
+      for (const callback of frame) callback(now);
+      const player = document.querySelector(".scene-playtest-player");
+      const room = document.querySelector(".scene-playtest-room");
+      return [
+        Number(player.style.getPropertyValue("--player-x")),
+        -Number(room.style.getPropertyValue("--camera-x")),
+      ];
+    };
+  });
+  const advance = (deltas) =>
+    page.evaluate((deltas) => deltas.map(window.advancePlaytestFrame), deltas);
+  const tick = 1000 / 60;
+  const exitX = 116;
+  const walkToExit = (x) => advance([...Array(exitX - x - 1).fill(tick), 3 * tick]);
+  await page.getByRole("button", { name: "Play World", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Playtest Forest Entryway" })).toBeVisible();
+
+  // Establish a half-millisecond remainder before entering the first destination.
+  await advance([0.5]);
+  await page.keyboard.down("ArrowRight");
+  // The crossing frame also has two queued ticks, which must not run in the new room.
+  await walkToExit(88);
+
+  for (const name of names.slice(1)) {
+    const room = page.getByRole("dialog", { name: `Playtest ${name}`, exact: true });
+    await expect(room).toBeVisible();
+    await page.keyboard.up("ArrowRight");
+    await page.keyboard.down("ArrowRight");
+
+    // The average is 60 FPS, with individual frames slightly shorter and longer than a tick.
+    const deltas = Array.from({ length: 12 }, (_, index) => (index % 2 ? 2 * tick - 16.5 : 16.5));
+    const positions = await advance(deltas);
+    expect.soft(positions, name).toEqual(deltas.map((_, index) => [89 + index, 13 + index]));
+
+    if (name === names[1]) await walkToExit(positions.at(-1)[0]);
+  }
+  await page.keyboard.up("ArrowRight");
+});
 
 test("uses a standard gamepad to move and jump in Forest Entryway and stops on disconnect", async ({
   page,
