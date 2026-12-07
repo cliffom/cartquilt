@@ -9,6 +9,9 @@ export async function expectPlaytestToFit(dialog) {
       node.scrollHeight - node.clientHeight,
     ]),
   ).toEqual([0, 0]);
+  const device = dialog.locator(".scene-playtest-device-scroll");
+  await expect(device).toBeInViewport({ ratio: 1 });
+  expect(await device.evaluate((node) => node.scrollHeight - node.clientHeight)).toBe(0);
 }
 
 export async function expectGbcControlsToFit(dialog, platformer) {
@@ -94,7 +97,9 @@ export async function expectGbcControlsToFit(dialog, platformer) {
   const recordBounds = await runActions.first().boundingBox();
   expect(playbackBounds.x + playbackBounds.width).toBeLessThan(recordBounds.x);
   expect(playbackBounds.y).toBe(recordBounds.y);
-  expect(recordBounds.y + recordBounds.height).toBeLessThanOrEqual(stage.y);
+  expect(recordBounds.y).toBeGreaterThanOrEqual(
+    (await faces.boundingBox()).y + (await faces.boundingBox()).height,
+  );
   await expect(run.getByRole("timer")).toHaveCSS("font-variant-numeric", "tabular-nums");
   expect(bBounds.y).toBeGreaterThan(aBounds.y);
   expect(leftBounds.x).toBeLessThan(stage.x);

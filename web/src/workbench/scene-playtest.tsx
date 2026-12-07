@@ -618,10 +618,34 @@ export function ScenePlaytest({
   const replayTicks = run?.replayTicks;
   const ready = mode === "live" && !clockStarted;
 
+  const header = (
+    <header>
+      <h2 title={run ? scene.name : undefined}>{scene.name}</h2>
+      {run && (
+        <span className="scene-playtest-traversal-status" role="status">
+          {traversal?.message}
+        </span>
+      )}
+      {run && traversal?.kind === "blocked" && (
+        <span className="scene-playtest-issue">Check Playtest info</span>
+      )}
+      <TooltipButton
+        label="Close playtest"
+        tabIndex={0}
+        className="scene-playtest-close"
+        ref={closeButton}
+        onClick={() => finish()}
+      >
+        <X size={18} aria-hidden="true" />
+      </TooltipButton>
+    </header>
+  );
+
   return (
     <DialogSurface
       className="modal world-styled-dialog scene-playtest"
       aria-label={`Playtest ${scene.name}`}
+      data-device={Boolean(run) || undefined}
       data-gameplay-keys=""
       data-shortcuts-open={helpOpen || undefined}
       onPointerDownCapture={(event) => {
@@ -676,32 +700,112 @@ export function ScenePlaytest({
       }}
       onKeyUp={(event) => endInput(event.key.toLowerCase())}
     >
-      <header>
-        <h2 title={run ? scene.name : undefined}>{scene.name}</h2>
-        {run && (
-          <span className="scene-playtest-traversal-status" role="status">
-            {traversal?.message}
-          </span>
-        )}
-        {run && traversal?.kind === "blocked" && (
-          <span className="scene-playtest-issue">Check Playtest info</span>
-        )}
-        <TooltipButton
-          label="Close playtest"
-          tabIndex={0}
-          className="scene-playtest-close"
-          ref={closeButton}
-          onClick={() => finish()}
-        >
-          <X size={18} aria-hidden="true" />
-        </TooltipButton>
-      </header>
+      {!run && header}
       {scene.blockout.profile === "logo" ? (
         <section className="scene-logo-preview" aria-label="Logo preview">
           <SceneImage scene={scene} content="artwork" />
         </section>
       ) : run ? (
         <>
+          <div className="scene-playtest-device-scroll">
+            <div className="scene-playtest-shell">
+              {header}
+              <div className="scene-playtest-device-face">
+                <div className="scene-playtest-bezel">
+                  <section
+                    className="scene-playtest-viewport"
+                    ref={viewport}
+                    aria-label="Playtest view"
+                    tabIndex={-1}
+                  >
+                    <div
+                      className="scene-playtest-room"
+                      ref={room}
+                      style={{ "--room-width": width, "--room-height": height } as CSSProperties}
+                    >
+                      <SceneImage scene={scene} showBlockoutMarkers={false} />
+                      <span
+                        className="scene-playtest-player"
+                        ref={player}
+                        role="img"
+                        aria-label="Player"
+                      />
+                    </div>
+                  </section>
+                </div>
+                <div className="scene-playtest-controls">
+                  <Fieldset className="scene-playtest-directions" aria-label="D-pad">
+                    {directions.map(([direction, Icon]) =>
+                      controlButton(
+                        direction,
+                        `Move ${direction}`,
+                        <Icon size={19} aria-hidden="true" />,
+                      ),
+                    )}
+                  </Fieldset>
+                  <div className="scene-playtest-system">
+                    {controlButton("select", "Select", "Select")}
+                    <TooltipButton
+                      tabIndex={0}
+                      label="Keyboard shortcuts"
+                      className="scene-playtest-help-trigger"
+                      ref={helpTrigger}
+                      aria-expanded={helpOpen}
+                      aria-controls={helpId}
+                      onClick={() => {
+                        if (helpOpen) closeHelp();
+                        else {
+                          clearInputs();
+                          setHelpOpen(true);
+                        }
+                      }}
+                    >
+                      <CircleQuestionMark size={19} aria-hidden="true" />
+                    </TooltipButton>
+                    <ActionButton
+                      variant="plain"
+                      tabIndex={0}
+                      type="button"
+                      aria-label={paused ? "Start (Resume)" : "Start (Pause)"}
+                      ref={startButton}
+                      disabled={mode === "complete"}
+                      data-paused={paused || undefined}
+                      data-input-pressed={controllerInput?.buttons.includes("start") || undefined}
+                      onClick={togglePauseFromControl}
+                    >
+                      Start
+                    </ActionButton>
+                    <TooltipButton
+                      label="Open playtest info"
+                      className="scene-playtest-info-trigger"
+                      ref={infoTrigger}
+                      aria-haspopup="dialog"
+                      onClick={() => {
+                        clearInputs();
+                        setInfoFps(fpsOutput.current?.textContent ?? "— FPS");
+                      }}
+                    >
+                      <Info size={19} aria-hidden="true" />
+                    </TooltipButton>
+                    <section
+                      id={helpId}
+                      className="scene-playtest-help"
+                      aria-label="Keyboard shortcuts"
+                      tabIndex={-1}
+                      hidden={!helpOpen}
+                      ref={helpOpen ? helpPanel : undefined}
+                    >
+                      <KeyboardShortcuts platformer={platformer} />
+                    </section>
+                  </div>
+                  <Fieldset className="scene-playtest-face" aria-label="Face buttons">
+                    {controlButton("b", "B", "B")}
+                    {controlButton("a", "A", "A")}
+                  </Fieldset>
+                </div>
+              </div>
+            </div>
+          </div>
           <section className="scene-playtest-run" data-mode={mode} aria-label="Run">
             <div className="scene-playtest-readout">
               <span className="scene-playtest-run-status" aria-live="polite">
@@ -814,100 +918,6 @@ export function ScenePlaytest({
               />
             )}
           </section>
-          <div className="scene-playtest-shell">
-            <div className="scene-playtest-bezel">
-              <section
-                className="scene-playtest-viewport"
-                ref={viewport}
-                aria-label="Playtest view"
-                tabIndex={-1}
-              >
-                <div
-                  className="scene-playtest-room"
-                  ref={room}
-                  style={{ "--room-width": width, "--room-height": height } as CSSProperties}
-                >
-                  <SceneImage scene={scene} showBlockoutMarkers={false} />
-                  <span
-                    className="scene-playtest-player"
-                    ref={player}
-                    role="img"
-                    aria-label="Player"
-                  />
-                </div>
-              </section>
-            </div>
-            <div className="scene-playtest-controls">
-              <Fieldset className="scene-playtest-directions" aria-label="D-pad">
-                {directions.map(([direction, Icon]) =>
-                  controlButton(
-                    direction,
-                    `Move ${direction}`,
-                    <Icon size={19} aria-hidden="true" />,
-                  ),
-                )}
-              </Fieldset>
-              <div className="scene-playtest-system">
-                {controlButton("select", "Select", "Select")}
-                <TooltipButton
-                  tabIndex={0}
-                  label="Keyboard shortcuts"
-                  className="scene-playtest-help-trigger"
-                  ref={helpTrigger}
-                  aria-expanded={helpOpen}
-                  aria-controls={helpId}
-                  onClick={() => {
-                    if (helpOpen) closeHelp();
-                    else {
-                      clearInputs();
-                      setHelpOpen(true);
-                    }
-                  }}
-                >
-                  <CircleQuestionMark size={19} aria-hidden="true" />
-                </TooltipButton>
-                <ActionButton
-                  variant="plain"
-                  tabIndex={0}
-                  type="button"
-                  aria-label={paused ? "Start (Resume)" : "Start (Pause)"}
-                  ref={startButton}
-                  disabled={mode === "complete"}
-                  data-paused={paused || undefined}
-                  data-input-pressed={controllerInput?.buttons.includes("start") || undefined}
-                  onClick={togglePauseFromControl}
-                >
-                  Start
-                </ActionButton>
-                <TooltipButton
-                  label="Open playtest info"
-                  className="scene-playtest-info-trigger"
-                  ref={infoTrigger}
-                  aria-haspopup="dialog"
-                  onClick={() => {
-                    clearInputs();
-                    setInfoFps(fpsOutput.current?.textContent ?? "— FPS");
-                  }}
-                >
-                  <Info size={19} aria-hidden="true" />
-                </TooltipButton>
-                <section
-                  id={helpId}
-                  className="scene-playtest-help"
-                  aria-label="Keyboard shortcuts"
-                  tabIndex={-1}
-                  hidden={!helpOpen}
-                  ref={helpOpen ? helpPanel : undefined}
-                >
-                  <KeyboardShortcuts platformer={platformer} />
-                </section>
-              </div>
-              <Fieldset className="scene-playtest-face" aria-label="Face buttons">
-                {controlButton("b", "B", "B")}
-                {controlButton("a", "A", "A")}
-              </Fieldset>
-            </div>
-          </div>
         </>
       ) : (
         <>

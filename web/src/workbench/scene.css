@@ -547,15 +547,28 @@
   color: var(--editor-text);
 }
 .scene-logo-preview > .world-image-frame { width: 100%; aspect-ratio: 10 / 9; max-height: 70dvh; }
-.scene-playtest > header { position: relative; gap: 8px; margin-block-end: 2px; }
-.scene-playtest > header h2 { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
-.scene-playtest > header h2[title] {
+.scene-playtest.modal[data-device][open] {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 8px;
+  padding: 0 11px 4px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: hidden;
+}
+.scene-playtest-device-scroll { min-block-size: 0; overflow: auto; scrollbar-width: none; }
+.scene-playtest > header, .scene-playtest-shell > header { position: relative; gap: 8px; margin-block-end: 0; }
+.scene-playtest > header h2, .scene-playtest-shell > header h2 { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.scene-playtest-shell > header h2 {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
+  font-size: 16px;
   line-height: 22px;
 }
+.scene-playtest-shell > header { padding-inline: var(--play-shell-inset) 4px; color: var(--play-control-ink); }
 .scene-playtest :is(.scene-playtest-close, .scene-playtest-toolbar button) {
   display: flex;
   align-items: center;
@@ -577,39 +590,38 @@
   color: var(--editor-leaf);
 }
 .scene-playtest .scene-playtest-close { width: 44px; padding: 0; color: var(--editor-muted); }
+.scene-playtest-shell .scene-playtest-close { color: var(--play-control-ink); }
 .scene-playtest-run {
   position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  block-size: 59px;
-  padding-block-end: 8px;
+  justify-content: center;
+  justify-self: center;
+  inline-size: min(100%, 264px);
+  padding: 2px 5px 5px;
+  border: 1px solid var(--editor-edge);
+  border-radius: 12px;
+  background: var(--editor-panel);
+  box-shadow: 0 2px 6px #0006;
 }
+.scene-playtest-run .control-tooltip { inset-block: auto 100%; }
 .scene-playtest-readout {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  column-gap: 5px;
-  line-height: 17px;
-  min-inline-size: 0;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
-.scene-playtest-run:is([data-mode="replaying"], [data-mode="complete"]) .scene-playtest-readout {
-  flex-direction: column;
-}
-.scene-playtest-run:is([data-mode="replaying"], [data-mode="complete"]) .scene-playtest-clock { white-space: normal; }
-.scene-playtest-run-status { font-weight: 650; }
-.scene-playtest-run[data-mode="recording"] .scene-playtest-run-status { color: var(--draft); }
-.scene-playtest-run[data-mode="complete"] :is(.scene-playtest-run-status, .scene-playtest-replay-again) {
+.scene-playtest-run[data-mode="complete"] .scene-playtest-replay-again {
   color: var(--editor-leaf);
 }
 .scene-playtest-run button.scene-playtest-replay-again { background: var(--editor-active); }
-.scene-playtest-fps { margin-inline-start: 0.5em; }
 .scene-playtest-clock { color: var(--editor-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .scene-playtest-run progress {
   position: absolute;
-  inset: auto 0 3px;
-  width: 100%;
+  inset: auto 8px 3px;
+  width: calc(100% - 16px);
   height: 2px;
   margin: 0;
   appearance: none;
@@ -620,7 +632,6 @@
 .scene-playtest-run progress::-webkit-progress-value { background: var(--editor-leaf); }
 .scene-playtest-run progress::-moz-progress-bar { background: var(--editor-leaf); }
 .scene-playtest-toolbar, .scene-playtest-playback { display: flex; flex: none; align-items: center; gap: 4px; }
-.scene-playtest-toolbar { justify-self: end; }
 .scene-playtest-playback { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
 .scene-playtest-run-actions {
   display: flex;
@@ -636,12 +647,12 @@
   --play-shell-inset: 11px;
   --play-control: #2b2d30;
   --play-control-ink: #f2f3f3;
-  padding: var(--play-shell-inset);
   border: 1px solid #34373b;
   border-radius: 16px 16px 30px 30px;
   background: linear-gradient(146deg, #82868b, #64696f 39%, #494d53);
   box-shadow: inset 0 1px 2px #fff5, inset 0 -3px 5px #0004;
 }
+.scene-playtest-device-face { padding: var(--play-shell-inset); }
 .scene-playtest-bezel {
   display: grid;
   place-items: center;
@@ -1093,11 +1104,3 @@
 .scene-playtest-player[data-facing="left"]::after { left: 10%; top: 40%; }
 .scene-playtest-player[data-facing="right"]::after { left: 70%; top: 40%; }
 .scene-playtest-player[data-facing="up"]::after { top: 10%; }
-@media (max-width: 360px) {
-  .world-desk .scene-playtest-run {
-    display: grid;
-    grid-template-rows: 34px 44px;
-    block-size: auto;
-    gap: 4px;
-  }
-}

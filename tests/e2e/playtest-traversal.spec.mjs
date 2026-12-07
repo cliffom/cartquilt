@@ -500,13 +500,14 @@ test("opens Playtest info without moving the screen or centered gamepad", {
       [
         playtest,
         ...[
-          ".scene-playtest-shell",
+          ".scene-playtest-device-face",
           ".scene-playtest-bezel",
           ".scene-playtest-viewport",
           ".scene-playtest-directions",
           ".scene-playtest-system",
           ".scene-playtest-face",
           ".scene-playtest-close",
+          ".scene-playtest-run",
         ].map((selector) => playtest.locator(selector)),
       ].map((item) => item.boundingBox()),
     );

@@ -45,10 +45,9 @@ test("plays Forest Path with solid ground, walls, and one-way landings", {
   await expect(pause).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(dialog.getByRole("tooltip", { name: "Pause", exact: true })).toBeVisible();
   await viewport.hover();
-  for (const name of ["Record", "Restart"]) {
-    await page.keyboard.press("Shift+Tab");
-    await expect(button(name)).toBeFocused();
-  }
+  await button("Record").focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(restart).toBeFocused();
   await expect(dialog.getByRole("tooltip", { name: "Restart", exact: true })).toBeVisible();
   await expect(restart).toHaveCSS("outline-style", "solid");
   await viewport.focus();
@@ -268,7 +267,7 @@ for (const launcher of ["World", "Scene"]) {
     await expect(info).toBeHidden();
 
     const close = dialog.getByRole("button", { name: "Close playtest", exact: true });
-    await dialog.getByRole("button", { name: "Pause", exact: true }).focus();
+    await dialog.getByRole("button", { name: "Move left", exact: true }).focus();
     await page.keyboard.press("Shift+Tab");
     await expect(close).toBeFocused();
     await expect(close.locator("svg.lucide-x")).toBeVisible();
@@ -312,7 +311,6 @@ for (const launcher of ["World", "Scene"]) {
     const fps = dialog.getByTitle("Frames per second");
     await page.clock.runFor(650);
     await expect(fps).toHaveText("20 FPS");
-    await expect(fps).toBeInViewport({ ratio: 1 });
     await page.keyboard.down("ArrowRight");
     await page.clock.runFor(350);
     await page.keyboard.up("ArrowRight");
@@ -324,6 +322,9 @@ for (const launcher of ["World", "Scene"]) {
     await dialog.getByRole("button", { name: "Resume", exact: true }).click();
     await page.clock.runFor(650);
     await expect(fps).toHaveText("20 FPS");
+    await dialog.getByRole("button", { name: "Open playtest info" }).press("Enter");
+    const info = page.getByRole("dialog", { name: "Playtest info" });
+    await expect(info.getByText("20 FPS", { exact: true })).toBeInViewport({ ratio: 1 });
   });
 }
 
