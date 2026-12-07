@@ -12,6 +12,7 @@ async function observe(command) {
     };
   }
   if(command==="select") document.querySelector(".world-list-item")?.click();
+  if (command === "select-east") named("East")?.click();
   if (command === "open") named("Open scene")?.click();
   if (command === "paint" || command === "paint-water") {
     if (command === "paint-water") named("Water")?.click();
@@ -150,8 +151,12 @@ async function observe(command) {
       card => [card.dataset.scene, [parseFloat(card.style.left), parseFloat(card.style.top)]],
     )),
     mapMarkers: document.querySelectorAll(".map-card .scene-marker-exit, .map-card .scene-marker-entrance").length,
+    dirtyCards: [...document.querySelectorAll(".map-card[data-scene]")].filter(
+      card => card.getClientRects().length && card.querySelector(".map-card-draft"),
+    ).map(card => card.dataset.scene),
     recent: JSON.parse(localStorage.getItem("cartquilt.recentProjects") ?? "[]")[0],
     selected: !!named("Open scene"),
+    selectedCard: document.querySelector('.map-card[aria-pressed="true"]')?.dataset.scene,
     canvas: !!document.querySelector(".blockout-plane canvas"),
     project: document.querySelector(".project-name")?.textContent,
     scenes: [...document.querySelectorAll(".world-list-item")].map(e=>e.textContent),

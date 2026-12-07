@@ -16,6 +16,8 @@ Subsequent features must meet the [feature parity requirements](codex-plugin.md#
 
 [Blockout tile inspection](https://github.com/cliffom/cartquilt/issues/151) uses the tile context menu for marker edits, Cell info for the full readout, and saved element bounds from `inspect_scene` for MCP lookup. The [shared browser and stdio test](../tests/e2e/mcp-connections.spec.mjs) checks both paths on one revision, including repeated marker symbols and an overlapping area guide.
 
+[World map draft indicators](https://github.com/cliffom/cartquilt/issues/162) identify unsaved scenes on their cards and through `desktop_session.dirtySceneIds`. [Browser coverage](../tests/e2e/scene-navigation.spec.mjs) checks concurrent drafts, failed saves, save, undo, discard, and keyboard access at desktop and narrow map sizes. The [packaged live scenario](../tests/desktop-live.mjs) compares the marked cards with the MCP response.
+
 ## Plugin distribution for v0.5.1
 
 For [#155](https://github.com/cliffom/cartquilt/issues/155), the [native installation check](../tests/plugin-install.py) exercises headless project creation and reopening through Codex, then checks the same project ID, manifest path and revision through the visible desktop session. PR jobs exercise staged packages. The [tagged release workflow](../.github/workflows/publish.yml) runs the check against both GitHub marketplace refs before publishing the desktop downloads.

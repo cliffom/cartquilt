@@ -229,10 +229,8 @@ export function WorldWorkbench() {
   }
   const [moveError, setMoveError] = useState("");
   const busy = savingScene || !!pendingMove;
-  const hasDraft =
-    w &&
-    (w.detachedBlockouts.size > 0 ||
-      [...w.documents.values()].some((doc) => doc.hasUnresolvedEdits));
+  const dirtySceneIds = w?.dirtySceneIds ?? new Set<string>();
+  const hasDraft = dirtySceneIds.size > 0 || (w?.detachedBlockouts.size ?? 0) > 0;
   const sceneHeading = useRef<HTMLHeadingElement>(null);
   const activeStroke = useRef(false);
   const workbench = useRef<HTMLDivElement>(null);
@@ -702,6 +700,7 @@ export function WorldWorkbench() {
       projectId: w?.snapshot.project.id ?? "",
       revision: w?.snapshot.revision ?? "",
       dirty: !!(hasDraft || w?.layoutDirty),
+      dirtySceneIds: [...dirtySceneIds],
       playtest: !!play,
       playtestSceneId: play?.scene.id,
       blockers: desktopBlockers(),
@@ -807,6 +806,7 @@ export function WorldWorkbench() {
             w?.selected,
             mode,
             hasDraft,
+            [...dirtySceneIds],
             proposal?.id,
             proposal?.stale,
             !!play,
@@ -909,6 +909,7 @@ export function WorldWorkbench() {
                   changed={changed}
                   view={view}
                   w={w}
+                  dirtySceneIds={dirtySceneIds}
                   open={open}
                   select={select}
                   showSceneMenu={showSceneMenu}
@@ -934,12 +935,11 @@ export function WorldWorkbench() {
                   <div role="status" aria-atomic="true">
                     {pendingMove ? "Saving scene position…" : notice?.text}
                   </div>
-                  {(hasDraft ||
-                    (proposal?.kind === "Connection" &&
-                      !proposal.stale &&
-                      proposal.revision === w.snapshot.revision)) && (
-                    <div className="world-draft-notice">Unsaved scene changes</div>
-                  )}
+                  {proposal?.kind === "Connection" &&
+                    !proposal.stale &&
+                    proposal.revision === w.snapshot.revision && (
+                      <div className="world-draft-notice">Unsaved connection preview</div>
+                    )}
                   {moveError && <div role="alert">{moveError}</div>}
                 </ToastRegion>
               </div>

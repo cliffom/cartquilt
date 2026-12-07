@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"image/png"
 	"net/http"
+	"slices"
 	"time"
 
 	"cartquilt/internal/project"
@@ -32,6 +33,7 @@ type desktopState struct {
 	SceneID         string   `json:"sceneId,omitempty"`
 	Mode            string   `json:"mode"`
 	Dirty           bool     `json:"dirty"`
+	DirtySceneIDs   []string `json:"dirtySceneIds"`
 	Playtest        bool     `json:"playtest"`
 	PlaytestSceneID string   `json:"playtestSceneId,omitempty"`
 	ProposalID      string   `json:"proposalId,omitempty"`
@@ -107,11 +109,15 @@ func (l *Live) acknowledgeCommand(w http.ResponseWriter, r *http.Request, path s
 		return
 	}
 	var reply desktopReply
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16384)).Decode(&reply); err != nil {
+	// A reply can list drafts for every scene in a large World.
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&reply); err != nil {
 		http.Error(w, "invalid desktop reply", http.StatusBadRequest)
 		return
 	}
 	reply.path = path
+	if reply.State.DirtySceneIDs == nil {
+		reply.State.DirtySceneIDs = []string{}
+	}
 	if p := l.projects[path]; p != nil && p.Proposal != nil && !p.Proposal.Stale {
 		reply.State.ProposalID = p.Proposal.ID
 	}
@@ -135,7 +141,7 @@ type desktopOutput struct {
 }
 
 func (l *Live) addDesktopTools(server *mcp.Server) {
-	addTool(server, &mcp.Tool{Name: "desktop_session", Description: "Report the active desktop project, scene, editor mode, unsaved changes, playtest, pending proposal and mutation blockers.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, desktopOutput, error) {
+	addTool(server, &mcp.Tool{Name: "desktop_session", Description: "Report the active desktop project, scene, editor mode, unsaved changes (including dirtySceneIds for World map cards), playtest, pending proposal and mutation blockers.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, desktopOutput, error) {
 		reply, err := l.control(ctx, "", desktopCommand{Action: "status"})
 		return nil, desktopOutput{reply.State}, err
 	})
@@ -201,6 +207,7 @@ func sameCaptureView(before, after desktopReply) bool {
 		before.State.ProjectID == after.State.ProjectID && before.State.Revision == after.State.Revision &&
 		before.State.Desk == after.State.Desk && before.State.SceneID == after.State.SceneID &&
 		before.State.Mode == after.State.Mode && before.State.Dirty == after.State.Dirty &&
+		slices.Equal(before.State.DirtySceneIDs, after.State.DirtySceneIDs) &&
 		before.State.ProposalID == after.State.ProposalID && before.State.Playtest == after.State.Playtest
 }
 

@@ -29,6 +29,8 @@
 .map-line { position: absolute; height: 2px; background: #92afb0; transform-origin: left center; pointer-events: none; }
 .map-card { position: absolute; display: grid; grid-template-rows: minmax(0,1fr) auto auto; gap: 3px; padding: 6px; background: #2c3339; border: 1px solid #64727c; border-radius: 5px; text-align: left; user-select: none; touch-action: none; }
 .map-card strong, .map-card small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.map-card-meta { display: flex; justify-content: space-between; gap: 6px; }
+.map-card .map-card-draft { flex-shrink: 0; color: var(--editor-muted); }
 .world-first-scene {
   position: absolute;
   inset-block-start: 50%;

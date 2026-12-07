@@ -6,6 +6,7 @@ import { matchesView, type WorldView } from "../world-settings.js";
 import { projectPath } from "../editor-route.js";
 import {
   Fragment,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -139,6 +140,7 @@ type Drag = { pointer: number; start: Point } & (
 export function WorldMap({
   proposal,
   w,
+  dirtySceneIds,
   changed,
   busy,
   select,
@@ -162,6 +164,7 @@ export function WorldMap({
   setPlay: (snapshot?: PlaytestSnapshot) => void;
   proposal?: Extract<Proposal, { kind: "Connection" }>;
   w: Workspace;
+  dirtySceneIds: ReadonlySet<string>;
   changed: () => void;
   busy: boolean;
   view: WorldView;
@@ -180,6 +183,7 @@ export function WorldMap({
   createScene: (trigger: HTMLElement, world?: Point) => void;
 }) {
   const map = useRef<HTMLFieldSetElement>(null);
+  const draftPrefix = useId();
   const [backgroundMenu, setBackgroundMenu] = useState<ContextMenuTarget & { world: Point }>();
   function openBackgroundMenu(trigger: HTMLElement, point: Point) {
     if (busy || drag.current || keyboardMove) return;
@@ -529,6 +533,8 @@ export function WorldMap({
           })}
           {scenes.map((scene) => {
             const p = positionFor(scene.id);
+            const draftId = dirtySceneIds.has(scene.id) ? `${draftPrefix}-${scene.id}` : undefined;
+            const moveHint = keyboardMove?.id === scene.id ? "world-move-hint" : undefined;
             return (
               <Button
                 type="button"
@@ -538,7 +544,7 @@ export function WorldMap({
                 key={scene.id}
                 aria-label={scene.name}
                 aria-keyshortcuts="Enter"
-                aria-describedby={keyboardMove?.id === scene.id ? "world-move-hint" : undefined}
+                aria-describedby={[moveHint, draftId].filter(Boolean).join(" ") || undefined}
                 onBlur={() => {
                   if (keyboardMove?.id === scene.id) finishKeyboardMove(false, false);
                 }}
@@ -555,9 +561,16 @@ export function WorldMap({
               >
                 <SceneImage scene={scene} showEmptyGrid />
                 <strong>{scene.name}</strong>
-                <small>
-                  {scene.width} × {scene.height} tiles
-                </small>
+                <span className="map-card-meta">
+                  <small>
+                    {scene.width} × {scene.height} tiles
+                  </small>
+                  {draftId && (
+                    <small className="map-card-draft" id={draftId}>
+                      Unsaved
+                    </small>
+                  )}
+                </span>
               </Button>
             );
           })}

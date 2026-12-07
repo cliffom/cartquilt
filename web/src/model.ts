@@ -1195,6 +1195,14 @@ export class Workspace {
   get snapshot() {
     return this.saved;
   }
+  get dirtySceneIds() {
+    const detached = new Set([...this.detachedBlockouts.values()].map((doc) => doc.scene.id));
+    const ids = new Set<string>();
+    for (const [id, doc] of this.documents) {
+      if (detached.has(id) || doc.hasUnresolvedEdits) ids.add(id);
+    }
+    return ids;
+  }
   get viewportCamera() {
     return this.desk === "scene" ? this.sceneCamera : this.camera;
   }
