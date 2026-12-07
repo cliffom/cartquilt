@@ -455,7 +455,8 @@ export function ScenePlaytest({
           setControllerInput(lastControllerInput.current);
           waitForDirectionChange.current = !!lastControllerInput.current?.direction;
           clearInputs();
-          remainder = 0;
+          // Skip queued ticks on arrival while keeping the fractional time until the next tick.
+          remainder %= 1000;
           arrived = true;
           break;
         }

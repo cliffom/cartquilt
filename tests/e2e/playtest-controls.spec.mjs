@@ -342,6 +342,99 @@ for (const launcher of ["World", "Scene"]) {
   });
 }
 
+test("keeps platformer scrolling evenly paced through consecutive exits", {
+  tag: "@platform-parity",
+}, async ({ page, workspace }) => {
+  const names = ["Forest Entryway", "Fern Path", "Oak Walk"];
+  await openWorld(
+    page,
+    workspace,
+    (project) => {
+      const first = project.scenes[0];
+      const ids = [first.id, "fern-path", "oak-walk"];
+      project.scenes = names.map((name, index) => ({
+        ...first,
+        id: ids[index],
+        name,
+        world: { x: index * 32, y: 0 },
+        width: 32,
+        blockout: {
+          profile: "platformer",
+          terrain: [{ kind: "blocked", x: 0, y: 14, width: 32, height: 4 }],
+          elements: [{ kind: "player-spawn", id: "spawn", x: 11, y: 13, width: 1, height: 1 }],
+        },
+        entrances: [{ id: "arrival", name: "Arrival", x: 11, y: 13 }],
+        exits:
+          index === names.length - 1
+            ? []
+            : [
+                {
+                  id: "exit",
+                  name: "Continue",
+                  x: 15,
+                  y: 13,
+                  width: 1,
+                  height: 1,
+                  destination: { sceneId: ids[index + 1], entranceId: "arrival" },
+                },
+              ],
+      }));
+    },
+    "forest-path",
+  );
+  await page.evaluate(() => {
+    let now = 0;
+    let nextId = 0;
+    const callbacks = new Map();
+    performance.now = () => now;
+    window.requestAnimationFrame = (callback) => {
+      callbacks.set(++nextId, callback);
+      return nextId;
+    };
+    window.cancelAnimationFrame = (id) => callbacks.delete(id);
+    window.advancePlaytestFrame = (delta) => {
+      now += delta;
+      const frame = [...callbacks.values()];
+      callbacks.clear();
+      for (const callback of frame) callback(now);
+      const player = document.querySelector(".scene-playtest-player");
+      const room = document.querySelector(".scene-playtest-room");
+      return [
+        Number(player.style.getPropertyValue("--player-x")),
+        -Number(room.style.getPropertyValue("--camera-x")),
+      ];
+    };
+  });
+  const advance = (deltas) =>
+    page.evaluate((deltas) => deltas.map(window.advancePlaytestFrame), deltas);
+  const tick = 1000 / 60;
+  const exitX = 116;
+  const walkToExit = (x) => advance([...Array(exitX - x - 1).fill(tick), 3 * tick]);
+  await page.getByRole("button", { name: "Play World", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Playtest Forest Entryway" })).toBeVisible();
+
+  // Establish a half-millisecond remainder before entering the first destination.
+  await advance([0.5]);
+  await page.keyboard.down("ArrowRight");
+  // The crossing frame also has two queued ticks, which must not run in the new room.
+  await walkToExit(88);
+
+  for (const name of names.slice(1)) {
+    const room = page.getByRole("dialog", { name: `Playtest ${name}`, exact: true });
+    await expect(room).toBeVisible();
+    await page.keyboard.up("ArrowRight");
+    await page.keyboard.down("ArrowRight");
+
+    // The average is 60 FPS, with individual frames slightly shorter and longer than a tick.
+    const deltas = Array.from({ length: 12 }, (_, index) => (index % 2 ? 2 * tick - 16.5 : 16.5));
+    const positions = await advance(deltas);
+    expect.soft(positions, name).toEqual(deltas.map((_, index) => [89 + index, 13 + index]));
+
+    if (name === names[1]) await walkToExit(positions.at(-1)[0]);
+  }
+  await page.keyboard.up("ArrowRight");
+});
+
 test("uses a standard gamepad to move and jump in Forest Entryway and stops on disconnect", async ({
   page,
   workspace,
