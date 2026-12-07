@@ -910,6 +910,7 @@ export function WorldWorkbench() {
                   view={view}
                   w={w}
                   dirtySceneIds={dirtySceneIds}
+                  hasUnsavedChanges={hasDraft || w.layoutDirty}
                   open={open}
                   select={select}
                   showSceneMenu={showSceneMenu}

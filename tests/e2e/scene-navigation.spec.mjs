@@ -290,7 +290,7 @@ test("distinguishes saved and unsaved World map cards at desktop and narrow widt
   const map = page.getByLabel("World map canvas");
   const card = (name) => map.getByRole("button", { name, exact: true });
   const dot = (name) => card(name).locator(".map-status-dot");
-  const legend = page.locator(".world-map-legend");
+  const worldStatus = page.locator(".world-map-toolbar").getByRole("status");
   const willow = "Willow Bank";
   const loom = "Loom Yard";
   const clean = "Clean room";
@@ -305,6 +305,8 @@ test("distinguishes saved and unsaved World map cards at desktop and narrow widt
     await expect(savedState).toHaveText("Draft");
   }
   async function expectDrafts(names) {
+    if (names.length) await expect(worldStatus).toHaveText("Unsaved changes");
+    else await expect(worldStatus).toHaveCount(0);
     for (const name of [willow, loom, clean]) {
       const unsaved = names.includes(name);
       await expect(dot(name)).toHaveAttribute("data-status", unsaved ? "unsaved" : "saved");
@@ -327,8 +329,7 @@ test("distinguishes saved and unsaved World map cards at desktop and narrow widt
     await page.setViewportSize({ width, height: 900 });
     await fit();
     await expectDrafts([willow, loom]);
-    await expect(legend.getByText("Saved", { exact: true })).toBeInViewport();
-    await expect(legend.getByText("Unsaved", { exact: true })).toBeInViewport();
+    await expect(worldStatus).toBeInViewport();
     await expect(dot(willow)).toBeInViewport();
     await expect(dot(loom)).toBeInViewport();
     await expect(dot(clean)).toBeInViewport();

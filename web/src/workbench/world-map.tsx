@@ -141,6 +141,7 @@ export function WorldMap({
   proposal,
   w,
   dirtySceneIds,
+  hasUnsavedChanges,
   changed,
   busy,
   select,
@@ -165,6 +166,7 @@ export function WorldMap({
   proposal?: Extract<Proposal, { kind: "Connection" }>;
   w: Workspace;
   dirtySceneIds: ReadonlySet<string>;
+  hasUnsavedChanges: boolean;
   changed: () => void;
   busy: boolean;
   view: WorldView;
@@ -324,18 +326,7 @@ export function WorldMap({
         busy={busy}
         play={play}
         setPlay={setPlay}
-        legend={
-          scenes.length > 0 && (
-            <div className="world-map-legend">
-              {(["saved", "unsaved"] as const).map((status) => (
-                <span key={status} id={`${statusPrefix}-${status}`}>
-                  <span className="map-status-dot" data-status={status} aria-hidden="true" />
-                  {status === "saved" ? "Saved" : "Unsaved"}
-                </span>
-              ))}
-            </div>
-          )
-        }
+        hasUnsavedChanges={hasUnsavedChanges}
       >
         {scenes.length > 0 && (
           <ViewportZoom
@@ -348,6 +339,12 @@ export function WorldMap({
           />
         )}
       </WorldMapToolbar>
+      <span id={`${statusPrefix}-saved`} hidden>
+        Saved
+      </span>
+      <span id={`${statusPrefix}-unsaved`} hidden>
+        Unsaved
+      </span>
       <Fieldset
         ref={map}
         className="real-world-map"
