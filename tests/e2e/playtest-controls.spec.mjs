@@ -277,6 +277,7 @@ for (const launcher of ["World", "Scene"]) {
     await dialog.getByRole("button", { name: "Move left", exact: true }).focus();
     await page.keyboard.press("Shift+Tab");
     await expect(close).toBeFocused();
+    await expect(close).toHaveCSS("outline-offset", "-3px");
     await expect(close.locator("svg.lucide-x")).toBeVisible();
     await close.hover();
     await expect(close).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");

@@ -522,6 +522,9 @@ test("opens Playtest info without moving the screen or centered gamepad", {
   ]) {
     await page.setViewportSize({ width, height });
     await play.press("Enter");
+    expect(
+      await playtest.evaluate((dialog) => getComputedStyle(dialog, "::backdrop").backgroundColor),
+    ).toBe("rgba(12, 18, 19, 0.8)");
     const initialLayout = await layout();
     const [, shell, deviceFace, bezel, screen, pad, system, face, close, toolbar] = initialLayout;
     expect(bezel.y - shell.y).toBeCloseTo(44);

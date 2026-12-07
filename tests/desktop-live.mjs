@@ -524,6 +524,17 @@ try {
       baseRevision: current.revision,
       edits: [{ op: "place", kind: "player-spawn", area: { x: 9, y: 6, width: 1, height: 1 } }],
     });
+    const playtestBackdrop = "rgba(12, 18, 19, 0.8)";
+    gesture("play-world");
+    await until("dimmed editor-launched playtest", (s) => s.playtestViewFocused);
+    assert.equal(last.playtestBackdrop, playtestBackdrop);
+    gesture("close-playtest");
+    await until(
+      "editor appearance and focus restored after Play World",
+      (s) => !s.modal && s.playWorldFocused,
+    );
+    assert.equal(last.playtestBackdrop, null);
+
     gesture("drop-command-reply");
     await until("command retry armed", (s) => s.commandReplies?.length === 0);
     const started = await call("desktop_playtest", { action: "start", sceneId: west.sceneId });
@@ -531,6 +542,8 @@ try {
     assert.equal(last.commandReplies[0], last.commandReplies[1]);
     assert.equal(started.playtest, true);
     assert.equal(started.playtestSceneId, west.sceneId);
+    await until("dimmed MCP-launched playtest", (s) => s.playtestViewFocused);
+    assert.equal(last.playtestBackdrop, playtestBackdrop);
     await assert.rejects(
       call("edit_scene", {
         sceneId: west.sceneId,
@@ -544,6 +557,11 @@ try {
     const stopped = await call("desktop_playtest", { action: "stop" });
     assert.equal(stopped.playtest, false);
     assert.equal(stopped.desk, "world");
+    await until(
+      "editor appearance and focus restored after live stop",
+      (s) => !s.modal && s.playWorldFocused,
+    );
+    assert.equal(last.playtestBackdrop, null);
     assert.equal(
       (
         await call("edit_scene", {

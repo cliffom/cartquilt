@@ -563,6 +563,7 @@
   box-shadow: none;
   overflow: hidden;
 }
+.scene-playtest.world-styled-dialog.modal::backdrop { background-color: #0c1213cc; }
 .scene-playtest-device-scroll { min-block-size: 0; overflow: auto; scrollbar-width: none; }
 .scene-playtest > header, .scene-playtest-shell > header { position: relative; gap: 8px; margin-block-end: 0; }
 .scene-playtest > header h2, .scene-playtest-shell > header h2 { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
@@ -613,6 +614,7 @@
   color: var(--play-control-ink);
   background: transparent;
 }
+:where(html:not([data-pointer-input])) .scene-playtest-shell .scene-playtest-close:focus-visible { outline-offset: -3px; }
 .scene-playtest-shell .scene-playtest-close::before {
   content: "";
   position: absolute;

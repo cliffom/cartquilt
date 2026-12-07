@@ -33,6 +33,8 @@ async function observe(command) {
   if (command === "save") named("Save blockout")?.click();
   if (command === "undo") named("Undo")?.click();
   if (command === "world") named("World map")?.click();
+  if (command === "play-world") named("Play World")?.click();
+  if (command === "close-playtest") named("Close playtest")?.click();
 
   if (command === "reload") {location.reload();return;}
   if(command==="settings") named("World settings")?.click();
@@ -110,6 +112,7 @@ async function observe(command) {
     const pixel = canvas.getContext("2d").getImageData(x,y,1,1).data;
     terrain = [...pixel].slice(0,3);
   }
+  const playtest = document.querySelector(".scene-playtest[open]");
   const status = {
     canvasFocused: !!canvas && document.activeElement === canvas,
     canvasTop: (canvas ?? document.querySelector(".real-world-map"))?.getBoundingClientRect().top,
@@ -137,6 +140,9 @@ async function observe(command) {
     title: document.body.textContent.includes("West Market") ? "West Market" : "",
     assetRequests: window.assetRequests,
     modal: !!document.querySelector("dialog[open]"),
+    playtestBackdrop: playtest && getComputedStyle(playtest,"::backdrop").backgroundColor,
+    playtestViewFocused: !!playtest && document.activeElement === playtest.querySelector(".scene-playtest-viewport"),
+    playWorldFocused: document.activeElement === named("Play World"),
     routeCount: links.length,
     mapMarkers: document.querySelectorAll(".map-card .scene-marker-exit, .map-card .scene-marker-entrance").length,
     recent: JSON.parse(localStorage.getItem("cartquilt.recentProjects") ?? "[]")[0],

@@ -14,6 +14,8 @@ Give each group a visible heading or an accessible name. A command that opens a 
 
 In Play, use the compact graphite device as the modal surface. Put the scene title and Close playtest in a single line on the shell, with the close highlight inset from the shell edges. Keep equal spacing above and beside the thin screen bezel on the device face. Show run status, elapsed time, and FPS in a fixed row beneath the playfield inside the bezel. Keep the cross D-pad on the left and stagger B below A on the right. Center **Playtest info** above Select and Start. The circled info button opens a modal with the current scene, elapsed time, frame rate, and latest arrival. Its circled info button and Escape close it and return focus to the launcher. Pause the run while the info modal is open. Keep the playfield and gamepad fixed on arrival and while opening or closing Playtest info. Pin the floating playback and recording bar vertically to the right of the device so it stays accessible when the device scrolls in a short window. Announce traversal through the playtest status region and preserve gameplay focus during traversal.
 
+Use the playtest dialog backdrop to dim the editor for both editor and live MCP launches. Keep the game pixels and controls at full contrast. Inset the Close playtest keyboard outline so the device edge cannot clip it.
+
 [Desktop inspector](design/reviews/world-options/scene-inspector-1440x900.png) · [Narrow inspector](design/reviews/world-options/scene-inspector-390x844.png)
 
 ## Choose a component
