@@ -26,6 +26,10 @@ test("plays Forest Path with solid ground, walls, and one-way landings", {
   const player = dialog.getByRole("img", { name: "Player" });
   const viewport = dialog.getByRole("region", { name: "Playtest view" });
 
+  // A slow viewport resize must not trigger the frame-gap pause during layout checks.
+  const setupTime = new Date();
+  await page.clock.install({ time: setupTime });
+  await page.clock.pauseAt(new Date(setupTime.getTime() + 1000));
   await play.press("Enter");
   await expect(viewport).toBeFocused();
   await expect(viewport).toHaveCSS("outline-style", "none");
@@ -37,6 +41,7 @@ test("plays Forest Path with solid ground, walls, and one-way landings", {
   }
   await page.setViewportSize({ width: 1280, height: 820 });
   await expectGbcControlsToFit(dialog, true);
+  await page.clock.resume();
   const pause = dialog.getByRole("button", { name: "Pause", exact: true });
   const resume = dialog.getByRole("button", { name: "Resume", exact: true });
   const restart = dialog.getByRole("button", { name: "Restart", exact: true });
@@ -76,11 +81,13 @@ test("plays Forest Path with solid ground, walls, and one-way landings", {
   await expect(dialog).toBeVisible();
   await page.keyboard.up("ArrowRight");
   await pause.press("Space");
-  await expect(dialog.getByRole("button", { name: "Start (Resume)", exact: true })).toBeVisible();
+  const startPaused = dialog.getByRole("button", { name: "Start (Resume)", exact: true });
+  await startPaused.hover();
+  await expect(startPaused).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(resume.locator("svg.lucide-play")).toBeVisible();
   await page.keyboard.press("ArrowLeft");
   await expect(player).toHaveCSS("--player-x", "88");
-  await dialog.getByRole("button", { name: "Start (Resume)", exact: true }).press("Space");
+  await startPaused.press("Space");
   await expect(dialog.getByRole("button", { name: "Start (Pause)", exact: true })).toBeVisible();
   await expect(pause.locator("svg.lucide-pause")).toBeVisible();
   await page.keyboard.press("ArrowLeft");
@@ -382,24 +389,35 @@ test("uses a standard gamepad to move and jump in Forest Entryway and stops on d
   await setGamepad({});
   await expect(active).toHaveCount(0);
 
+  const startPillColor = () =>
+    dialog
+      .locator(".scene-playtest-system .ui-action")
+      .evaluate((node) => getComputedStyle(node, "::before").backgroundColor);
+  const idlePillColor = await startPillColor();
+  const startLabelColor = await button("Start (Pause)").evaluate(
+    (node) => getComputedStyle(node).color,
+  );
   await setGamepad({ held: [9] });
   await expect(button("Resume")).toBeVisible();
   const startPaused = button("Start (Resume)");
   await expect(startPaused).toHaveAttribute("data-input-pressed", "true");
-  await expect(startPaused).toHaveCSS("background-color", "rgb(196, 223, 160)");
+  await expect(startPaused).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(startPaused).toHaveCSS("color", startLabelColor);
+  await expect.poll(startPillColor).toBe("rgb(196, 223, 160)");
   const pausedX = await playtestPosition(player, "x");
   expect(await playtestPositionsAcrossFrames(player, "x")).toEqual([pausedX]);
   await setGamepad({});
   await expect(active).toHaveCount(0);
-  await expect(startPaused).toHaveCSS("background-color", "rgb(52, 70, 52)");
+  await expect.poll(startPillColor).toBe("rgb(196, 223, 160)");
   await setGamepad({ held: [9] });
   await expect(button("Pause")).toBeVisible();
   const startRunning = button("Start (Pause)");
   await expect(startRunning).toHaveAttribute("data-input-pressed", "true");
-  await expect(startRunning).toHaveCSS("background-color", "rgb(196, 223, 160)");
+  await expect(startRunning).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect.poll(startPillColor).toBe("rgb(196, 223, 160)");
   await setGamepad({});
   await expect(startRunning).not.toHaveAttribute("data-input-pressed");
-  await expect(startRunning).not.toHaveCSS("background-color", "rgb(196, 223, 160)");
+  await expect.poll(startPillColor).toBe(idlePillColor);
 });
 
 test("uses the left stick and D-pad for top-down gamepad movement in Sluice Walk", async ({

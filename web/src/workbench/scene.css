@@ -785,12 +785,13 @@
   grid-template-columns: repeat(2, var(--play-system-button-width));
   gap: 0 4px;
 }
-.scene-playtest-system > button {
+.scene-playtest .scene-playtest-system > button {
   min-height: 44px;
   min-width: var(--play-system-button-width);
   padding: 0;
   align-content: center;
   gap: 4px;
+  background: transparent;
   color: var(--play-control-ink);
   font-size: 11px;
 }
@@ -804,8 +805,7 @@
 }
 .scene-playtest-system > [data-gameplay-input="select"] { grid-area: select; }
 .scene-playtest-system > .ui-action { grid-area: start; }
-.scene-playtest-system button[data-paused] { background: var(--editor-active); }
-.scene-playtest-system button[data-paused]::before { background: var(--editor-leaf); }
+.scene-playtest-system > button:is(:active:enabled, [data-paused], [data-input-pressed="true"])::before { background: var(--editor-leaf); }
 .scene-playtest-system > .tooltip-control:has(.scene-playtest-info-trigger) { grid-area: info; justify-self: center; }
 .scene-playtest-system > .tooltip-control:has(.scene-playtest-help-trigger) { position: absolute; inset: auto 0 0 auto; }
 .scene-playtest-system :is(.scene-playtest-info-trigger, .scene-playtest-help-trigger) {
@@ -904,12 +904,12 @@
 .scene-playtest-controls .scene-playtest-face { padding-block: 8px; }
 .scene-playtest-face button[data-gameplay-input="b"] { transform: translateY(8px); }
 .scene-playtest-face button[data-gameplay-input="a"] { transform: translateY(-8px); }
-.scene-playtest .scene-playtest-controls :is([data-gameplay-input]:active, [data-input-pressed="true"]):not(:disabled) {
+.scene-playtest :is(.scene-playtest-directions, .scene-playtest-face) button:is(:active, [data-input-pressed="true"]):enabled {
   background: var(--editor-leaf);
   border-color: var(--editor-leaf);
   color: var(--editor-ink);
 }
-.scene-playtest-controls button[data-input-pressed="true"]:disabled { border-color: var(--editor-leaf); }
+.scene-playtest :is(.scene-playtest-directions, .scene-playtest-face) button[data-input-pressed="true"]:disabled { border-color: var(--editor-leaf); }
 @media (max-width: 430px) {
   .scene-playtest-directions { --pad-arm: 28px; }
   .scene-playtest-face button { width: 38px; height: 38px; }
