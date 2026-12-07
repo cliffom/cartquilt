@@ -555,6 +555,55 @@ test("scene replacement isolates pending actor writes and skips confirmed edits"
   }
 });
 
+test("a deleted scene's recovery draft stays separate when a new scene reuses its ID", () => {
+  for (const resizeFirst of [false, true]) {
+    const snapshot = decode(response);
+    const workspace = new Workspace(snapshot);
+    const scene = snapshot.project.scenes[0];
+    const draft = workspace.documentFor(scene.id);
+    draft.stagedSprite = {
+      spriteId: "starter:courier",
+      point: { x: 1, y: 1 },
+      actorId: "courier-draft",
+    };
+    assert.deepEqual([...workspace.dirtySceneIds], [scene.id]);
+    if (resizeFirst) {
+      const resized = structuredClone(snapshot);
+      resized.project.scenes[0].width++;
+      workspace.refreshSceneSnapshot(resized);
+      assert.deepEqual([...workspace.dirtySceneIds], [scene.id]);
+    }
+    const deleted = structuredClone(workspace.snapshot);
+    deleted.project.scenes.shift();
+    if (resizeFirst) workspace.acceptSceneAction(deleted, scene.id, "delete");
+    else workspace.refreshSceneSnapshot(deleted);
+
+    const recreated = structuredClone(deleted);
+    recreated.project.scenes.push({ ...scene, name: "Replacement room" });
+    workspace.acceptSceneAdditions(recreated);
+
+    assert.deepEqual([...workspace.detachedBlockouts.values()], [draft]);
+    assert.deepEqual([...workspace.dirtySceneIds], []);
+  }
+});
+
+test("per-scene status reuses unchanged layer comparisons and reflects layer edits", (t) => {
+  const workspace = new Workspace(decode(response));
+  assert.deepEqual([...workspace.dirtySceneIds], []);
+
+  const stringify = t.mock.method(JSON, "stringify");
+  const unchanged = [...workspace.dirtySceneIds];
+  stringify.mock.restore();
+  assert.equal(stringify.mock.callCount(), 0);
+  assert.deepEqual(unchanged, []);
+
+  const doc = workspace.active;
+  doc.addTileLayer("new-layer", "New layer");
+  assert.deepEqual([...workspace.dirtySceneIds], [doc.scene.id]);
+  doc.restoreDraft("undo");
+  assert.deepEqual([...workspace.dirtySceneIds], []);
+});
+
 test("undo and redo saved paint after live terrain and artwork edits preserve remote cells", () => {
   const scene = decode(response).project.scenes[0];
   const doc = new SceneDocument({

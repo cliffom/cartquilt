@@ -29,6 +29,7 @@ export type DesktopState = {
   sceneId?: string;
   mode: string;
   dirty: boolean;
+  dirtySceneIds: string[];
   playtest: boolean;
   playtestSceneId?: string;
   blockers: string[];

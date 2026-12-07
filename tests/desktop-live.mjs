@@ -110,6 +110,7 @@ try {
       }
     }
     assert.equal(last.canSaveBlockout, true);
+    assert.deepEqual((await tool("desktop_session", {})).dirtySceneIds, []);
     gesture("save");
     await until(
       "returned to scene editing",
@@ -183,8 +184,35 @@ try {
     const dirty = await tool("desktop_session", {});
     assert.equal(dirty.sceneId, west.sceneId);
     assert.equal(dirty.dirty, true);
+    assert.deepEqual(dirty.dirtySceneIds, [west.sceneId]);
     await assert.rejects(call("navigate_desktop", { action: "world" }), /unsaved changes/);
     assert.equal((await tool("desktop_session", {})).sceneId, west.sceneId);
+    gesture("world");
+    await until("West card marked", (s) => s.dirtyCards.join() === west.sceneId);
+    assert.deepEqual((await tool("desktop_session", {})).dirtySceneIds, last.dirtyCards);
+    gesture("select-east");
+    await until("East selected", (s) => s.selectedCard === east.sceneId);
+    gesture("open");
+    await until("clean East scene", (s) => s.canvas && s.path.includes(east.sceneId));
+    gesture("paint");
+    await until("East draft", (s) => s.draft === "true" && s.undo);
+    gesture("world");
+    await until(
+      "both cards marked",
+      (s) => s.dirtyCards.join() === [west.sceneId, east.sceneId].join(),
+    );
+    assert.deepEqual((await tool("desktop_session", {})).dirtySceneIds, last.dirtyCards);
+    gesture("open");
+    await until("reopened East draft", (s) => s.canvas && s.path.includes(east.sceneId));
+    gesture("undo");
+    await until("East draft undone", (s) => s.draft === "false");
+    gesture("world");
+    await until("only West card marked", (s) => s.dirtyCards.join() === west.sceneId);
+    assert.deepEqual((await tool("desktop_session", {})).dirtySceneIds, last.dirtyCards);
+    gesture("select");
+    await until("West selected", (s) => s.selectedCard === west.sceneId);
+    gesture("open");
+    await until("reopened West draft", (s) => s.draft === "true" && s.path.includes(west.sceneId));
     const before = await readFile(created.path, "utf8");
     const preview = (kind) =>
       call("preview_blockout", {
@@ -287,6 +315,7 @@ try {
       (s) => !s.stale && s.draft === "false" && s.canvasTop === sceneTop,
     );
     const local = await call("inspect_scene", { sceneId: west.sceneId });
+    assert.deepEqual((await tool("desktop_session", {})).dirtySceneIds, []);
     assert.notEqual(local.revision, marker.revision);
     await assert.rejects(call("preview_connection", door));
     await assert.rejects(

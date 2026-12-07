@@ -20,7 +20,7 @@ import (
 )
 
 func TestDesktopCaptureDiscardsImageWhenTheViewChanges(t *testing.T) {
-	for _, change := range []string{"none", "project", "scene", "revision", "round trip"} {
+	for _, change := range []string{"none", "project", "scene", "revision", "round trip", "draft scenes"} {
 		t.Run(change, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
@@ -105,7 +105,7 @@ func TestDesktopCaptureDiscardsImageWhenTheViewChanges(t *testing.T) {
 				}
 			}
 			view := desktopReply{
-				State:     desktopState{ProjectID: saved.Project.ID, Revision: saved.Revision, Desk: "scene", SceneID: "one", Mode: "blockout"},
+				State:     desktopState{ProjectID: saved.Project.ID, Revision: saved.Revision, Desk: "scene", SceneID: "one", Mode: "blockout", Dirty: true, DirtySceneIDs: []string{"one"}},
 				Bounds:    &DesktopBounds{Width: 200, Height: 200, Scale: 1},
 				ViewToken: "original-view",
 			}
@@ -124,6 +124,8 @@ func TestDesktopCaptureDiscardsImageWhenTheViewChanges(t *testing.T) {
 				view.State.Revision = "new-revision"
 			case "round trip":
 				view.ViewToken = "returned-view"
+			case "draft scenes":
+				view.State.DirtySceneIDs = []string{"two"}
 			}
 			if change == "project" {
 				// Wait for verification to start and then poll from the switched window.

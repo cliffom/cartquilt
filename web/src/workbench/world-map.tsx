@@ -6,6 +6,7 @@ import { matchesView, type WorldView } from "../world-settings.js";
 import { projectPath } from "../editor-route.js";
 import {
   Fragment,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -139,6 +140,8 @@ type Drag = { pointer: number; start: Point } & (
 export function WorldMap({
   proposal,
   w,
+  dirtySceneIds,
+  hasUnsavedChanges,
   changed,
   busy,
   select,
@@ -162,6 +165,8 @@ export function WorldMap({
   setPlay: (snapshot?: PlaytestSnapshot) => void;
   proposal?: Extract<Proposal, { kind: "Connection" }>;
   w: Workspace;
+  dirtySceneIds: ReadonlySet<string>;
+  hasUnsavedChanges: boolean;
   changed: () => void;
   busy: boolean;
   view: WorldView;
@@ -180,6 +185,7 @@ export function WorldMap({
   createScene: (trigger: HTMLElement, world?: Point) => void;
 }) {
   const map = useRef<HTMLFieldSetElement>(null);
+  const statusPrefix = useId();
   const [backgroundMenu, setBackgroundMenu] = useState<ContextMenuTarget & { world: Point }>();
   function openBackgroundMenu(trigger: HTMLElement, point: Point) {
     if (busy || drag.current || keyboardMove) return;
@@ -314,7 +320,14 @@ export function WorldMap({
   }
   return (
     <div className="world-map-pane">
-      <WorldMapToolbar workspace={w} changed={changed} busy={busy} play={play} setPlay={setPlay}>
+      <WorldMapToolbar
+        workspace={w}
+        changed={changed}
+        busy={busy}
+        play={play}
+        setPlay={setPlay}
+        hasUnsavedChanges={hasUnsavedChanges}
+      >
         {scenes.length > 0 && (
           <ViewportZoom
             label="Map view controls"
@@ -326,6 +339,12 @@ export function WorldMap({
           />
         )}
       </WorldMapToolbar>
+      <span id={`${statusPrefix}-saved`} hidden>
+        Saved
+      </span>
+      <span id={`${statusPrefix}-unsaved`} hidden>
+        Unsaved
+      </span>
       <Fieldset
         ref={map}
         className="real-world-map"
@@ -529,6 +548,9 @@ export function WorldMap({
           })}
           {scenes.map((scene) => {
             const p = positionFor(scene.id);
+            const status = dirtySceneIds.has(scene.id) ? "unsaved" : "saved";
+            const moveHint = keyboardMove?.id === scene.id ? "world-move-hint" : undefined;
+            const description = `${statusPrefix}-${status}`;
             return (
               <Button
                 type="button"
@@ -538,7 +560,7 @@ export function WorldMap({
                 key={scene.id}
                 aria-label={scene.name}
                 aria-keyshortcuts="Enter"
-                aria-describedby={keyboardMove?.id === scene.id ? "world-move-hint" : undefined}
+                aria-describedby={moveHint ? `${moveHint} ${description}` : description}
                 onBlur={() => {
                   if (keyboardMove?.id === scene.id) finishKeyboardMove(false, false);
                 }}
@@ -555,9 +577,12 @@ export function WorldMap({
               >
                 <SceneImage scene={scene} showEmptyGrid />
                 <strong>{scene.name}</strong>
-                <small>
-                  {scene.width} × {scene.height} tiles
-                </small>
+                <span className="map-card-meta">
+                  <small>
+                    {scene.width} × {scene.height} tiles
+                  </small>
+                  <span className="map-status-dot" data-status={status} aria-hidden="true" />
+                </span>
               </Button>
             );
           })}

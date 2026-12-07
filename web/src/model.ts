@@ -408,6 +408,9 @@ export class SceneDocument {
   private nextHistoryOrder = 0;
   private group?: symbol;
   private restoringBlockout = false;
+  private layerDirtyCache: Partial<
+    Record<SceneLayer, { working: Scene[SceneLayer]; saved: Scene[SceneLayer]; dirty: boolean }>
+  > = {};
   actorFormDraft?: { actorId: string; fields: Record<string, string> };
   stagedSprite?: { spriteId: string; point: Point; actorId: string };
   resizeWriteId?: string;
@@ -693,7 +696,14 @@ export class SceneDocument {
     };
   }
   layerDirty(layer: SceneLayer) {
-    return !sameSceneLayer(this.scene[layer], this.saved[layer]);
+    const working = this.scene[layer];
+    const saved = this.saved[layer];
+    // Layer edits replace their data, so unchanged documents can reuse the comparison.
+    const cached = this.layerDirtyCache[layer];
+    if (cached?.working === working && cached.saved === saved) return cached.dirty;
+    const dirty = !sameSceneLayer(working, saved);
+    this.layerDirtyCache[layer] = { working, saved, dirty };
+    return dirty;
   }
   hasLayerChanges(layer: SceneLayer) {
     return this.layerDirty(layer) || !!this.pendingLayers[layer];
@@ -1180,6 +1190,7 @@ export class Workspace {
   clipboard?: ScenePattern;
   tileAreaSelections = new Map<string, { layerId: string; area: TileSelection }>();
   detachedBlockouts = new Map<number, SceneDocument>();
+  private readonly deletedSceneDrafts = new WeakSet<SceneDocument>();
   private nextDetachedBlockout = 0;
   camera: Camera = { x: 0, y: 0, zoom: 1 };
   private retainedSceneCameras = new Map<string, SceneCamera>();
@@ -1194,6 +1205,17 @@ export class Workspace {
   }
   get snapshot() {
     return this.saved;
+  }
+  get dirtySceneIds() {
+    const detached = new Set<string>();
+    for (const doc of this.detachedBlockouts.values()) {
+      if (!this.deletedSceneDrafts.has(doc)) detached.add(doc.scene.id);
+    }
+    const ids = new Set<string>();
+    for (const [id, doc] of this.documents) {
+      if (detached.has(id) || doc.hasUnresolvedEdits) ids.add(id);
+    }
+    return ids;
   }
   get viewportCamera() {
     return this.desk === "scene" ? this.sceneCamera : this.camera;
@@ -1329,6 +1351,7 @@ export class Workspace {
       );
 
     if (action === "delete") {
+      this.markDeletedSceneDrafts(target);
       this.documents.delete(target);
       this.retainedSceneCameras.delete(target);
       this.gbcCameras.delete(target);
@@ -1364,6 +1387,11 @@ export class Workspace {
     const before = this.documentFor(id).baseline;
     if (scene?.width === before.width && scene.height === before.height) return scene;
   }
+  private markDeletedSceneDrafts(sceneId: string) {
+    for (const doc of this.detachedBlockouts.values()) {
+      if (doc.scene.id === sceneId) this.deletedSceneDrafts.add(doc);
+    }
+  }
   refreshSceneSnapshot(next: Snapshot, target?: string, accepted?: SceneLayer) {
     if (next.project.id !== this.saved.project.id) throw Error("The open project changed.");
 
@@ -1385,6 +1413,7 @@ export class Workspace {
       if (document.hasUnresolvedEdits) {
         this.detachedBlockouts.set(this.nextDetachedBlockout++, document);
       }
+      if (!replacement) this.markDeletedSceneDrafts(id);
       this.objects.delete(id);
       this.gbcCameras.delete(id);
       this.tileLayerSelections.delete(id);

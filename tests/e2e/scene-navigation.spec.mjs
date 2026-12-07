@@ -1,7 +1,7 @@
 import { expect, openWorld, test } from "./fixtures.mjs";
 import { activeArtworkLayer, artworkTile, starterLayerPixel } from "./helpers/artwork-layers.mjs";
 import { blockoutPixel, sceneCellPixel, stroke, tilePoint } from "./helpers/canvas.mjs";
-import { save } from "./helpers/dialogs.mjs";
+import { confirmAction, save } from "./helpers/dialogs.mjs";
 import { projectURL, snapshot } from "./helpers/project.mjs";
 import {
   openCellInfo,
@@ -241,7 +241,12 @@ test("keeps an unsaved scene stroke when traversing editor history", async ({
   await expect(page.getByLabel("Blockout canvas", { exact: true })).toBeVisible();
   await page.evaluate(() => history.back());
   await expect(page.getByLabel("World map canvas")).toBeVisible();
-  await expect(page.getByText("Unsaved scene changes", { exact: true })).toBeInViewport();
+  await expect(
+    page
+      .getByLabel("World map canvas")
+      .getByRole("button", { name: "Willow Bank", exact: true })
+      .locator('.map-status-dot[data-status="unsaved"]'),
+  ).toBeInViewport();
   await page.evaluate(() => history.forward());
   const canvas = page.getByLabel("Blockout canvas", { exact: true });
   await expect(canvas).toBeVisible();
@@ -272,6 +277,131 @@ test("keeps an unsaved scene stroke when traversing editor history", async ({
   await expect(canvas).toBeVisible();
   await canvas.press("Control+z");
   await expect.poll(() => blockoutPixel(page, 2, 2)).toBe(0);
+});
+
+test("distinguishes saved and unsaved World map cards at desktop and narrow widths @platform-parity", async ({
+  page,
+  workspace,
+  browserName,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openWorld(page, workspace);
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const map = page.getByLabel("World map canvas");
+  const card = (name) => map.getByRole("button", { name, exact: true });
+  const dot = (name) => card(name).locator(".map-status-dot");
+  const worldStatus = page.locator(".world-map-toolbar").getByRole("status");
+  const willow = "Willow Bank";
+  const loom = "Loom Yard";
+  const clean = "Clean room";
+  const world = () => button("World map").click();
+  const enter = (name) => card(name).press("Enter");
+  const fit = () => button("Fit all scenes in view").click();
+  const saveBlockout = button("Save blockout");
+  const savedState = page.getByRole("status", { name: "Scene save state" });
+  async function paint() {
+    await stroke(page, 1, 2, 4, 2);
+    await page.mouse.up();
+    await expect(savedState).toHaveText("Draft");
+  }
+  async function expectDrafts(names) {
+    if (names.length) await expect(worldStatus).toHaveText("Unsaved changes");
+    else await expect(worldStatus).toHaveCount(0);
+    for (const name of [willow, loom, clean]) {
+      const unsaved = names.includes(name);
+      await expect(dot(name)).toHaveAttribute("data-status", unsaved ? "unsaved" : "saved");
+      await expect(card(name)).toHaveAccessibleDescription(unsaved ? "Unsaved" : "Saved");
+    }
+  }
+
+  await button("New scene").click();
+  const create = page.getByRole("dialog", { name: "New scene", exact: true });
+  await create.getByLabel("Scene name").fill(clean);
+  await save(create, "Create scene");
+  await expectDrafts([]);
+  await enter(willow);
+  await paint();
+  await switchScene(page, loom);
+  await paint();
+  await world();
+
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await fit();
+    await expectDrafts([willow, loom]);
+    await expect(worldStatus).toBeInViewport();
+    await expect(dot(willow)).toBeInViewport();
+    await expect(dot(loom)).toBeInViewport();
+    await expect(dot(clean)).toBeInViewport();
+    for (const [name, diameter, fill] of [
+      [willow, "11px", "rgb(222, 192, 133)"],
+      [clean, "7px", "rgb(196, 223, 160)"],
+    ]) {
+      const rendered = await dot(name).evaluate((element) => {
+        const style = getComputedStyle(element, "::before");
+        return { width: style.width, height: style.height, fill: style.backgroundColor };
+      });
+      expect(rendered).toEqual({ width: diameter, height: diameter, fill });
+    }
+    await map.focus();
+    await page.keyboard.press(tabThroughControls(browserName));
+    await expect(card(willow)).toBeFocused();
+    await expect(card(willow)).toHaveCSS("outline-style", "solid");
+    await page.keyboard.press(tabThroughControls(browserName));
+    await expect(card(loom)).toBeFocused();
+    await page.keyboard.press(tabThroughControls(browserName));
+    await expect(card(clean)).toBeFocused();
+    await page
+      .locator(".world-map-pane")
+      .screenshot({ path: testInfo.outputPath(`draft-cards-${width}.png`) });
+  }
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await fit();
+  await enter(willow);
+  await expect(sceneCommands(page).getByRole("heading", { name: willow })).toBeFocused();
+  await page.route(
+    "**/api/project/scenes/willow-bank/blockout",
+    (route) => route.fulfill({ status: 503, body: "Service temporarily unavailable" }),
+    { times: 1 },
+  );
+  await saveBlockout.click();
+  await expect(page.getByRole("alert")).toContainText("Service temporarily unavailable");
+  await world();
+  await expectDrafts([willow, loom]);
+  await enter(willow);
+  await saveBlockout.click();
+  await expect(savedState).toHaveText("Saved");
+  await world();
+  await expectDrafts([loom]);
+  await enter(loom);
+  await button("Undo").click();
+  await expect(savedState).toHaveText("Saved");
+  await world();
+  await expectDrafts([]);
+
+  await enter(loom);
+  await paint();
+  const { revision } = await snapshot(page);
+  const resize = await page.request.post(
+    new URL("./api/project/scenes/loom-yard/actions", projectURL(page)).href,
+    {
+      data: {
+        action: "resize",
+        baseRevision: revision,
+        size: { width: 21, height: 14, anchor: "top-left" },
+      },
+    },
+  );
+  await expect(resize).toBeOK();
+  await saveBlockout.click();
+  const drafts = page.getByRole("region", { name: "Detached blockout drafts" });
+  await expect(drafts).toBeVisible();
+  if (await button("World map").isVisible()) await world();
+  await expectDrafts([loom]);
+  await drafts.getByRole("button", { name: "Discard Loom Yard blockout draft" }).click();
+  await confirmAction(page, "Discard draft");
+  await expectDrafts([]);
 });
 
 const sceneWidthMessage =
