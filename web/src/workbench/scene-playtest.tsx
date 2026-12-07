@@ -164,6 +164,7 @@ export function ScenePlaytest({
   const recordingAction = useTouchButtonAction(mode === "recording");
   const [paused, setPaused] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [routeOpen, setRouteOpen] = useState(false);
   const [localInputs, setLocalInputs] = useState<ReadonlyMap<string | number, GbcInput>>(new Map());
   const [controllerInput, setControllerInput] = useState<PlaytestGamepadInput>();
   const helpId = useId();
@@ -243,7 +244,8 @@ export function ScenePlaytest({
     }
   }, [helpOpen, mode]);
 
-  const measuringFrames = !!run && editingAvailable && !paused && !helpOpen && mode !== "complete";
+  const suspended = paused || helpOpen || routeOpen;
+  const measuringFrames = !!run && editingAvailable && !suspended && mode !== "complete";
   useLayoutEffect(() => {
     if (!measuringFrames) {
       fpsSample.current = undefined;
@@ -257,26 +259,34 @@ export function ScenePlaytest({
     controllerJumpPending.current = false;
   }, []);
 
+  const closeRoute = useCallback(() => {
+    setRouteOpen(false);
+    if (arrivalDisclosure.current?.contains(document.activeElement)) {
+      arrivalDisclosure.current.querySelector("summary")?.focus({ preventScroll: true });
+    }
+  }, []);
+
   // A transition consumes movement until the next press. The controls still show
   // the physical keys and pointers held until release, just like the gamepad.
   useLayoutEffect(() => {
-    if (paused || helpOpen || !acceptsInput || !editingAvailable) setLocalInputs(new Map());
-  }, [acceptsInput, paused, helpOpen, editingAvailable]);
+    if (suspended || !acceptsInput || !editingAvailable) setLocalInputs(new Map());
+  }, [acceptsInput, suspended, editingAvailable]);
 
   const pressButton = useCallback(
     (button: GbcButton, fromController = false) => {
       const action = bindings[button];
       if (action === "pause") {
-        setPaused((value) => !value);
+        setPaused((value) => (routeOpen ? false : !value));
+        if (routeOpen) closeRoute();
         return true;
       }
-      if (action === "jump" && !paused && acceptsInput) {
+      if (action === "jump" && !suspended && acceptsInput) {
         if (fromController) controllerJumpPending.current = true;
         else pending.current.jump = true;
       }
       return false;
     },
-    [acceptsInput, bindings, paused],
+    [acceptsInput, bindings, closeRoute, routeOpen, suspended],
   );
 
   useLayoutEffect(() => {
@@ -336,12 +346,12 @@ export function ScenePlaytest({
       if (resetClock.current) remainder = 0;
       resetClock.current = false;
       previous = now;
-      if (!paused && delta > maxFrameGapMs) {
+      if (!suspended && delta > maxFrameGapMs) {
         pause();
         return;
       }
       const toggledPause = !document.hidden && document.hasFocus() && pollController();
-      if (paused || toggledPause || helpPanel.current) {
+      if (suspended || toggledPause) {
         frame = requestAnimationFrame(advance);
         return;
       }
@@ -378,15 +388,7 @@ export function ScenePlaytest({
         });
         pending.current = {};
         controllerJumpPending.current = false;
-        if (traversal) {
-          if (
-            traversal.kind === "blocked" &&
-            arrivalDisclosure.current?.contains(document.activeElement)
-          ) {
-            viewport.current?.focus({ preventScroll: true });
-          }
-          setTraversal({ ...traversal, tick: run.ticks });
-        }
+        if (traversal) setTraversal({ ...traversal, tick: run.ticks });
         if (traversal?.kind === "arrival") {
           // Rebinding for the new movement profile must not turn a held stick into a fresh press.
           lastControllerInput.current = readPlaytestGamepad(run.profile === "platformer");
@@ -420,16 +422,16 @@ export function ScenePlaytest({
       window.removeEventListener("blur", pause);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [clearInputs, draw, editingAvailable, mode, paused, platformer, pressButton, run]);
+  }, [clearInputs, draw, editingAvailable, mode, platformer, pressButton, run, suspended]);
 
   function press(input: GbcInput) {
-    if (helpOpen || paused || !acceptsInput) return;
+    if (suspended || !acceptsInput) return;
     if (isGbcButton(input)) pressButton(input);
     else pending.current.direction = input;
   }
 
   function beginInput(key: string | number, input: GbcInput) {
-    if (!run || helpOpen || paused || !acceptsInput || held.current.has(key)) return;
+    if (!run || suspended || !acceptsInput || held.current.has(key)) return;
     held.current.set(key, input);
     setLocalInputs((current) => new Map(current).set(key, input));
     press(input);
@@ -462,8 +464,8 @@ export function ScenePlaytest({
         type="button"
         aria-label={label}
         data-gameplay-input={input}
-        data-input-pressed={(!helpOpen && !paused && acceptsInput && pressed) || undefined}
-        disabled={helpOpen || paused || !acceptsInput || !enabled}
+        data-input-pressed={(!suspended && acceptsInput && pressed) || undefined}
+        disabled={suspended || !acceptsInput || !enabled}
         onPointerDown={(event) => {
           if (event.button !== 0) return;
           event.currentTarget.setPointerCapture(event.pointerId);
@@ -500,6 +502,7 @@ export function ScenePlaytest({
     setTraversal(undefined);
     setPaused(false);
     setHelpOpen(false);
+    setRouteOpen(false);
     draw();
     viewport.current?.focus();
   }
@@ -511,6 +514,7 @@ export function ScenePlaytest({
       setMode("live");
       setPaused(true);
       setHelpOpen(false);
+      setRouteOpen(false);
       viewport.current?.focus();
     } else {
       run.startRecording();
@@ -534,7 +538,7 @@ export function ScenePlaytest({
 
   function togglePauseFromControl(event: MouseEvent<HTMLButtonElement>) {
     pressButton("start");
-    if (paused && event.detail > 0) viewport.current?.focus();
+    if ((paused || routeOpen) && event.detail > 0) viewport.current?.focus();
   }
 
   function closeHelp() {
@@ -544,13 +548,11 @@ export function ScenePlaytest({
 
   const replayTicks = run?.replayTicks;
   const ready = mode === "live" && !clockStarted;
-  const hasRoutes = Boolean(run && snapshot.scene.exits.length);
 
   return (
     <DialogSurface
       className="modal world-styled-dialog scene-playtest"
       aria-label={`Playtest ${scene.name}`}
-      data-has-routes={hasRoutes || undefined}
       data-gameplay-keys=""
       data-shortcuts-open={helpOpen || undefined}
       onPointerDownCapture={(event) => {
@@ -577,6 +579,7 @@ export function ScenePlaytest({
       onCancel={(event) => {
         event.preventDefault();
         if (helpOpen) closeHelp();
+        else if (routeOpen) closeRoute();
         else finish();
       }}
       onKeyDown={(event) => {
@@ -612,7 +615,76 @@ export function ScenePlaytest({
       onKeyUp={(event) => endInput(event.key.toLowerCase())}
     >
       <header>
-        <h2 title={hasRoutes ? scene.name : undefined}>{scene.name}</h2>
+        <h2 title={run ? scene.name : undefined}>{scene.name}</h2>
+        {run && (
+          <span className="scene-playtest-traversal-status" role="status">
+            {traversal?.message}
+          </span>
+        )}
+        {run && traversal && (
+          <DisclosureSurface
+            className="ui-disclosure scene-playtest-route"
+            ref={arrivalDisclosure}
+            open={routeOpen}
+            summaryProps={{
+              tabIndex: 0,
+              onClick: (event) => {
+                event.preventDefault();
+                event.currentTarget.focus({ preventScroll: true });
+                setRouteOpen(!routeOpen);
+              },
+            }}
+            summary={
+              <>
+                <span className="scene-playtest-source">
+                  {traversal.kind === "arrival"
+                    ? `Arrived from ${traversal.sourceName}`
+                    : traversal.message}
+                </span>
+                <ChevronDown size={16} aria-hidden="true" />
+              </>
+            }
+          >
+            <section
+              className="scene-playtest-route-details"
+              aria-label="Route details"
+              // biome-ignore lint/a11y/noNoninteractiveTabindex: The scrollable region needs keyboard focus.
+              tabIndex={0}
+            >
+              <div className="scene-playtest-route-heading">
+                <h3>{traversal.kind === "arrival" ? "Arrival details" : "Playtest issue"}</h3>
+                <TooltipButton
+                  label="Close route details"
+                  className="scene-playtest-route-close"
+                  onClick={closeRoute}
+                >
+                  <X size={16} aria-hidden="true" />
+                </TooltipButton>
+              </div>
+              {traversal.kind === "arrival" ? (
+                <dl className="scene-playtest-endpoints">
+                  <dt>From</dt>
+                  <dd>{traversal.sourceName}</dd>
+                  <dt>Exit</dt>
+                  <dd>{traversal.exitName}</dd>
+                  <dt>Entrance</dt>
+                  <dd>{traversal.entranceName}</dd>
+                  <dt>Arrival time</dt>
+                  <dd
+                    className="scene-playtest-arrival"
+                    role="timer"
+                    aria-label="Arrival time"
+                    data-ticks={traversal.tick}
+                  >
+                    {playtestTime(traversal.tick)}
+                  </dd>
+                </dl>
+              ) : (
+                <p>{traversal.message}</p>
+              )}
+            </section>
+          </DisclosureSurface>
+        )}
         <TooltipButton
           label="Close playtest"
           tabIndex={0}
@@ -633,7 +705,7 @@ export function ScenePlaytest({
             <div className="scene-playtest-readout">
               <span className="scene-playtest-run-status" aria-live="polite">
                 {ready ? "Ready" : runStatuses[mode]}
-                {!ready && mode !== "complete" && (paused || helpOpen) && " · Paused"}
+                {!ready && mode !== "complete" && suspended && " · Paused"}
               </span>
               <span className="scene-playtest-clock">
                 {replayTicks === undefined && <span aria-hidden="true">{"· "}</span>}
@@ -650,12 +722,12 @@ export function ScenePlaytest({
               <Fieldset className="scene-playtest-playback" aria-label="Playback">
                 <TooltipButton
                   tabIndex={0}
-                  label={paused ? "Resume" : "Pause"}
+                  label={paused || routeOpen ? "Resume" : "Pause"}
                   ref={pauseButton}
                   disabled={mode === "complete"}
                   onClick={togglePauseFromControl}
                 >
-                  {paused ? (
+                  {paused || routeOpen ? (
                     <Play size={18} aria-hidden="true" />
                   ) : (
                     <Pause size={18} aria-hidden="true" />
@@ -757,48 +829,6 @@ export function ScenePlaytest({
             </div>
           </section>
           <div className="scene-playtest-controls">
-            <div className="scene-playtest-route" data-result={traversal?.kind}>
-              <span role="status">{traversal?.message}</span>
-              {traversal?.kind === "arrival" && (
-                <DisclosureSurface
-                  className="ui-disclosure"
-                  ref={arrivalDisclosure}
-                  summaryProps={{ tabIndex: 0 }}
-                  summary={
-                    <>
-                      <span className="scene-playtest-source">
-                        Arrived from {traversal.sourceName}
-                      </span>
-                      <span
-                        className="scene-playtest-arrival"
-                        role="timer"
-                        aria-label="Arrival time"
-                        data-ticks={traversal.tick}
-                      >
-                        {playtestTime(traversal.tick)}
-                      </span>
-                      <ChevronDown size={16} aria-hidden="true" />
-                    </>
-                  }
-                >
-                  <section
-                    className="scene-playtest-route-details"
-                    aria-label="Route details"
-                    // biome-ignore lint/a11y/noNoninteractiveTabindex: The scrollable region needs keyboard focus.
-                    tabIndex={0}
-                  >
-                    <dl className="scene-playtest-endpoints">
-                      <dt>Exit</dt>
-                      <dd>{traversal.exitName}</dd>
-                      <dt>Entrance</dt>
-                      <dd>{traversal.entranceName}</dd>
-                      <dt>From</dt>
-                      <dd>{traversal.sourceName}</dd>
-                    </dl>
-                  </section>
-                </DisclosureSurface>
-              )}
-            </div>
             <Fieldset className="scene-playtest-directions" aria-label="D-pad">
               {directions.map(([direction, Icon]) =>
                 controlButton(
@@ -821,6 +851,7 @@ export function ScenePlaytest({
                   if (helpOpen) closeHelp();
                   else {
                     clearInputs();
+                    setRouteOpen(false);
                     setHelpOpen(true);
                   }
                 }}
@@ -831,10 +862,10 @@ export function ScenePlaytest({
                 variant="plain"
                 tabIndex={0}
                 type="button"
-                aria-label={paused ? "Start (Resume)" : "Start (Pause)"}
+                aria-label={paused || routeOpen ? "Start (Resume)" : "Start (Pause)"}
                 ref={startButton}
                 disabled={mode === "complete"}
-                data-paused={paused || undefined}
+                data-paused={paused || routeOpen || undefined}
                 data-input-pressed={controllerInput?.buttons.includes("start") || undefined}
                 onClick={togglePauseFromControl}
               >

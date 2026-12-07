@@ -12,7 +12,7 @@ In the Scene inspector, align expandable titles with fixed section headings and 
 
 Give each group a visible heading or an accessible name. A command that opens a dialog has a button surface and a label describing its destination. A disclosure has a rotating chevron and reveals content inline. Reserve the ellipsis for a collection of secondary commands.
 
-In Play, reserve space between the playfield and the gamepad for the arrival disclosure when the starting scene has exits. **Arrived from [scene name]**, the arrival time and the chevron share a fixed row. Enter, Space, or a click reveals the full source name and the labeled exit and entrance names within that reserved space. Authors can scroll long names there. Keep the playfield and gamepad fixed when the arrival appears and when the disclosure opens or closes. Announce the route through the playtest status region and preserve keyboard focus during successful traversal.
+In Play, place **Arrived from [scene name]** and its chevron in the header beside Close playtest. Enter, Space, or a click opens a scrollable panel with the full source, exit, entrance, and arrival time. Pause the run while the panel is open. Escape closes the panel first, and the window’s Close playtest button stays available. Keep the playfield and gamepad fixed when the arrival appears and when the panel opens or closes. Announce the route through the playtest status region and preserve keyboard focus during traversal.
 
 [Desktop inspector](design/reviews/world-options/scene-inspector-1440x900.png) · [Narrow inspector](design/reviews/world-options/scene-inspector-390x844.png)
 

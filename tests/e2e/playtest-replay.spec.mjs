@@ -260,8 +260,11 @@ test("replays the same timed Sluice Walk exit after an artwork edit", async ({
   const arrival = pump.getByRole("timer", { name: "Arrival time" });
   const expectArrival = async () => {
     await expect(pump.getByRole("status")).toHaveText("Exit B → Pump House · Entrance A");
+    const summary = pump.locator("summary", { hasText: "Arrived from Sluice Walk" });
+    await summary.press("Enter");
     await expect(arrival).toHaveAttribute("data-ticks", "20");
     await expect(arrival).toHaveText("0.33 s");
+    await summary.press("Enter");
     const player = pump.getByRole("img", { name: "Player" });
     await expect(player).toHaveCSS("--player-x", "32");
     await expect(player).toHaveCSS("--player-y", "40");

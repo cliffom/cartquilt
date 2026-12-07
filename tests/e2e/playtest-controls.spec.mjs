@@ -258,7 +258,8 @@ for (const launcher of ["World", "Scene"]) {
     await expect(room.locator(".world-image")).toHaveCSS("--camera-x", "0");
 
     const summary = dialog.locator("summary", { hasText: "Arrived from" });
-    await page.keyboard.press("Tab");
+    await dialog.getByRole("button", { name: "Close playtest", exact: true }).focus();
+    await page.keyboard.press("Shift+Tab");
     await expect(summary).toBeFocused();
     await page.keyboard.down("Space");
     await expect(jump).not.toHaveAttribute("data-input-pressed");
