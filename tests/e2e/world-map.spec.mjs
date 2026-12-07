@@ -2,6 +2,7 @@ import { expect, openWorld, test } from "./fixtures.mjs";
 import { save } from "./helpers/dialogs.mjs";
 import { snapshot } from "./helpers/project.mjs";
 import { expectCenteredInMap } from "./helpers/world-map.mjs";
+import { stroke } from "./helpers/canvas.mjs";
 
 test("New scene fits at 390 px, preserves a rejected draft, and restores focus", async ({
   page,
@@ -329,6 +330,29 @@ async function beginCardDrag(page, card) {
   await page.mouse.down();
   await page.mouse.move(x + 48, y + 24, { steps: 4 });
 }
+
+test("a failed map move gives way to a later scene draft and save", async ({ page, workspace }) => {
+  await openWorld(page, workspace);
+  const card = page.getByLabel("World map canvas").getByRole("button", { name: "Willow Bank" });
+  const status = page.getByRole("status", { name: "World save state" });
+  await page.route(
+    "**/api/project/scenes/willow-bank/actions",
+    (route) => route.fulfill({ status: 500 }),
+    {
+      times: 1,
+    },
+  );
+  await dragCard(page, card);
+  await expect(status).toContainText("Save failed");
+  await card.press("Enter");
+  await stroke(page, 1, 1, 2, 1);
+  await page.mouse.up();
+  await expect(status).toContainText("Unsaved changes");
+  await page.getByRole("button", { name: "Save blockout", exact: true }).click();
+  await expect(status).toContainText("Saved");
+  await page.getByRole("button", { name: "World map", exact: true }).click();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
 
 test("a rejected card drop returns to the saved position and can be retried", async ({
   page,

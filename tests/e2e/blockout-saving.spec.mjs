@@ -1,9 +1,15 @@
+import {
+  sceneCommands,
+  sceneDraftState,
+  sceneSaveState,
+  showSceneInspector,
+  switchScene,
+} from "./helpers/scene-controls.mjs";
 import { readFile } from "node:fs/promises";
 import { expect, openWorld, test } from "./fixtures.mjs";
 import { blockoutPixel, stroke, terrainPreviewAlpha, tilePoint } from "./helpers/canvas.mjs";
 import { confirmAction, save } from "./helpers/dialogs.mjs";
 import { projectURL, reopenWorld, snapshot } from "./helpers/project.mjs";
-import { sceneCommands, switchScene } from "./helpers/scene-controls.mjs";
 
 test("paints and undoes an entire real stroke, retains a failed save, and reopens the saved geometry", async ({
   page,
@@ -49,9 +55,7 @@ test("paints and undoes an entire real stroke, retains a failed save, and reopen
   );
   await saveBlockout.click();
   await expect(page.getByRole("alert")).toContainText("Service temporarily unavailable");
-  await expect(
-    page.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
-  ).toBeVisible();
+  await expect(sceneDraftState(page)).toBeVisible();
   await expect.poll(() => blockoutPixel(page, 2, 5)).toBeGreaterThan(0);
   expect(await snapshot(page)).toEqual(before);
 
@@ -60,11 +64,9 @@ test("paints and undoes an entire real stroke, retains a failed save, and reopen
   await expect(willow).toHaveAttribute("aria-pressed", "true");
   await expect(map.locator(".world-plane")).toHaveAttribute("style", transform);
   await willow.dblclick();
-  await expect(
-    page.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
-  ).toBeVisible();
+  await expect(sceneDraftState(page)).toBeVisible();
   await saveBlockout.click();
-  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+  await expect(sceneSaveState(page)).toHaveText("Saved");
   const saved = await snapshot(page);
   const target = saved.project.scenes[0];
   expect(target).toMatchObject({
@@ -110,7 +112,7 @@ test("paints and undoes an entire real stroke, retains a failed save, and reopen
   await expect(saveBlockout).toBeDisabled();
   await page.getByRole("button", { name: "Redo", exact: true }).click();
   await saveBlockout.click();
-  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+  await expect(sceneSaveState(page)).toHaveText("Saved");
   await reopenWorld(page);
   await page.getByRole("button", { name: "Open scene" }).click();
   await expect.poll(() => blockoutPixel(page, 2, 5)).toBeGreaterThan(0);
@@ -136,12 +138,10 @@ test("keeps a blockout draft when another writer saves a different stroke", asyn
   await stroke(other, 1, 4, 3, 4);
   await other.mouse.up();
   await page.getByRole("button", { name: "Save blockout" }).click();
-  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+  await expect(sceneSaveState(page)).toHaveText("Saved");
   await other.getByRole("button", { name: "Save blockout" }).click();
   await expect(other.getByRole("alert")).toContainText("Another writer saved");
-  await expect(
-    other.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
-  ).toBeVisible();
+  await expect(sceneDraftState(other)).toBeVisible();
   await expect.poll(() => blockoutPixel(other, 2, 4)).toBeGreaterThan(0);
   await other.getByText("Review latest blockout", { exact: true }).click();
   const comparison = (caption) =>
@@ -194,7 +194,7 @@ test("paints a scrolled tile and recovers when the successful save response is l
     { kind: "blocked", x: 12, y: 7, width: 3, height: 1 },
   ]);
   await save.click();
-  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+  await expect(sceneSaveState(page)).toHaveText("Saved");
   expect(await snapshot(page)).toEqual(committed);
   await page.getByRole("button", { name: "World map", exact: true }).click();
   await page.getByRole("button", { name: "Open scene" }).click();
@@ -236,7 +236,7 @@ test("saves an undo after a committed save loses its response", async ({ page, w
   expect(await snapshot(page)).toEqual(committed);
 
   await save.click();
-  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+  await expect(sceneSaveState(page)).toHaveText("Saved");
   expect((await snapshot(page)).project.scenes[0].blockout.terrain ?? []).toEqual([]);
   await expect(save).toBeDisabled();
   await canvas.press("Control+Shift+z");
@@ -261,11 +261,11 @@ test("refreshes the revision after another scene is saved without losing the dra
   await stroke(other, 2, 4, 5, 4);
   await other.mouse.up();
   await other.getByRole("button", { name: "Save blockout" }).click();
-  await expect(other.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+  await expect(sceneSaveState(other)).toHaveText("Saved");
   const latest = await snapshot(other);
 
   await page.getByRole("button", { name: "Save blockout" }).click();
-  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+  await expect(sceneSaveState(page)).toHaveText("Saved");
   const saved = await snapshot(page);
   expect(saved.project.scenes[0].blockout.terrain).toEqual([
     { kind: "blocked", x: 1, y: 2, width: 4, height: 1 },
@@ -274,12 +274,10 @@ test("refreshes the revision after another scene is saved without losing the dra
   const canvas = page.getByLabel("Blockout canvas");
   await canvas.press("Control+z");
   await expect.poll(() => blockoutPixel(page, 3, 2)).toBe(0);
-  await expect(
-    page.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
-  ).toBeVisible();
+  await expect(sceneDraftState(page)).toBeVisible();
   expect(await snapshot(page)).toEqual(saved);
   await canvas.press("Control+Shift+z");
-  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+  await expect(sceneSaveState(page)).toHaveText("Saved");
 });
 
 test("defers the save shortcut until the active stroke commits", async ({ page, workspace }) => {
@@ -299,7 +297,7 @@ test("defers the save shortcut until the active stroke commits", async ({ page, 
   await expect(save).toBeEnabled();
   expect(requests).toHaveLength(0);
   await page.mouse.up();
-  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+  await expect(sceneSaveState(page)).toHaveText("Saved");
   expect(requests).toHaveLength(1);
   expect((await snapshot(page)).project.scenes[0].blockout.terrain).toEqual([
     { kind: "blocked", x: 1, y: 2, width: 4, height: 1 },
@@ -318,10 +316,6 @@ test("a scene metadata save keeps the original baseline for a conflicting blocko
   await openWorld(page, workspace);
   const other = await context.newPage();
   await other.goto(page.url());
-  const sceneActions = sceneCommands(page).getByRole("button", {
-    name: "Scene actions",
-    exact: true,
-  });
   await page.getByRole("button", { name: "Open scene" }).click();
   await stroke(page, 1, 2, 4, 2);
   await page.mouse.up();
@@ -338,14 +332,14 @@ test("a scene metadata save keeps the original baseline for a conflicting blocko
   await stroke(other, 1, 5, 4, 5);
   await other.mouse.up();
   await other.getByRole("button", { name: "Save blockout" }).click();
-  await expect(other.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+  await expect(sceneSaveState(other)).toHaveText("Saved");
   const external = (await snapshot(other)).project.scenes[1].blockout;
 
   await switchScene(page, "Willow Bank");
   await page.getByRole("button", { name: "Save blockout" }).click();
-  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+  await expect(sceneSaveState(page)).toHaveText("Saved");
   await switchScene(page, "Loom Yard");
-  await sceneActions.click();
+  await showSceneInspector(page, "Details");
   await sceneCommands(page).getByRole("button", { name: "Rename scene…", exact: true }).click();
   const rename = page.getByRole("dialog", { name: "Rename scene" });
   await rename.getByLabel("Name", { exact: true }).fill("Loom Court");
@@ -354,9 +348,7 @@ test("a scene metadata save keeps the original baseline for a conflicting blocko
 
   await page.getByRole("button", { name: "Save blockout" }).click();
   await expect(page.getByRole("alert")).toContainText("Another writer saved this blockout.");
-  await expect(
-    page.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
-  ).toBeVisible();
+  await expect(sceneDraftState(page)).toBeVisible();
   await expect.poll(() => blockoutPixel(page, 3, 3)).toBeGreaterThan(0);
   expect((await snapshot(other)).project.scenes[1]).toMatchObject({
     name: "Loom Court",
@@ -388,7 +380,7 @@ test("saves an intact scene and retains a deleted scene's draft for download", a
   ).toBeOK();
 
   await page.getByRole("button", { name: "Save blockout" }).click();
-  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+  await expect(sceneSaveState(page)).toHaveText("Saved");
   const disk = await snapshot(page);
   expect(disk.project.scenes).toHaveLength(1);
   expect(disk.project.scenes[0].blockout.terrain).toEqual([
@@ -521,7 +513,7 @@ test("undo and save fence out a PUT that arrives after its response was lost", a
   await page.getByLabel("Blockout canvas").press("Control+z");
   await expect(page.getByText("Save outcome unconfirmed")).toBeVisible();
   await saveBlockout.click();
-  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+  await expect(sceneSaveState(page)).toHaveText("Saved");
   const undone = await snapshot(page);
   expect(undone.revision).not.toBe(original.revision);
   expect(undone.project).toEqual(original.project);

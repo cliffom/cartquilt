@@ -1,10 +1,16 @@
+import {
+  chooseEditingMode,
+  editingMode,
+  sceneDraftState,
+  sceneSaveState,
+  switchScene,
+} from "./helpers/scene-controls.mjs";
 import { cp, mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, openWorld, test } from "./fixtures.mjs";
 import { saveWillowBlockoutStroke, stroke, tilePoint } from "./helpers/canvas.mjs";
 import { projectURL, reopenWorld, snapshot } from "./helpers/project.mjs";
-import { switchScene } from "./helpers/scene-controls.mjs";
 import {
   previewWillowSprite,
   projectSprite,
@@ -21,7 +27,7 @@ test("downloads a staged sprite when another writer deletes its scene", async ({
     .getByRole("button", { name: "Loom Yard", exact: true })
     .click();
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
-  await page.getByRole("button", { name: "Sprites", exact: true }).click();
+  await chooseEditingMode(page, "Sprites");
   await projectSprite(page, "starter:courier").click();
   const shortcut =
     "Click or tap a tile, or use the arrow keys and Enter. Save placement adds the sprite to this scene.";
@@ -35,7 +41,7 @@ test("downloads a staged sprite when another writer deletes its scene", async ({
     page.getByRole("img", { name: "Sprite preview at (24, 32) px", exact: true }),
   ).toBeVisible();
   await switchScene(page, "Willow Bank");
-  await page.getByRole("button", { name: "Blockout", exact: true }).click();
+  await chooseEditingMode(page, "Blockout");
   await stroke(page, 1, 2, 4, 2);
   await page.mouse.up();
   const before = await snapshot(page);
@@ -46,7 +52,7 @@ test("downloads a staged sprite when another writer deletes its scene", async ({
     ),
   ).toBeOK();
   await page.getByRole("button", { name: "Save blockout" }).click();
-  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+  await expect(sceneSaveState(page)).toHaveText("Saved");
   const disk = await snapshot(page);
   expect(disk.project.scenes).toHaveLength(1);
   expect(disk.project.scenes[0].actors).toEqual(
@@ -105,9 +111,8 @@ test("places a project sprite on a zoomed and scrolled scene and undoes just tha
   await reopenWorld(page);
   await page.getByRole("button", { name: "Open scene" }).click();
   await expect(page.locator(".scene-desk h2")).toBeFocused();
-  const spritesTarget = page.getByRole("button", { name: "Sprites", exact: true });
-  await spritesTarget.press("Enter");
-  await expect(spritesTarget).toHaveAttribute("aria-pressed", "true");
+  await chooseEditingMode(page, "Sprites", "keyboard");
+  await expect(editingMode(page)).toHaveAccessibleName(/^Editing mode: Sprites/);
   await projectSprite(page, "sprite:scout.png").click();
   const viewport = page.locator(".blockout-viewport");
   const zoom = page.getByRole("button", { name: "Zoom in" });
@@ -137,7 +142,7 @@ test("places a project sprite on a zoomed and scrolled scene and undoes just tha
   ).toBeVisible();
   expect(await readScene()).toEqual(before);
   await save.click();
-  await expect(page.locator(".scene-save-state")).toHaveText("Saved");
+  await expect(sceneSaveState(page)).toHaveText("Saved");
   await expect(page.getByText("Sprite edits saved", { exact: true })).toHaveCount(0);
   const first = (await readScene()).actors[1];
   expect(first).toMatchObject({ sprite: "sprite:scout.png", x: 96, y: 56 });
@@ -161,7 +166,7 @@ test("places a project sprite on a zoomed and scrolled scene and undoes just tha
     page.getByRole("img", { name: "Sprite preview at (104, 56) px", exact: true }),
   ).toBeVisible();
   await save.click();
-  await expect(page.locator(".scene-save-state")).toHaveText("Saved");
+  await expect(sceneSaveState(page)).toHaveText("Saved");
   const second = (await readScene()).actors[1];
   expect(second).toMatchObject({ sprite: "sprite:scout.png", x: 104, y: 56 });
   expect(second.id).toBeTruthy();
@@ -171,7 +176,7 @@ test("places a project sprite on a zoomed and scrolled scene and undoes just tha
   await page.setViewportSize({ width: 1024, height: 768 });
   await reopenWorld(page);
   await page.getByRole("button", { name: "Open scene" }).click();
-  await page.getByRole("button", { name: "Sprites", exact: true }).click();
+  await chooseEditingMode(page, "Sprites");
   await expect(actorImage(second.id)).toBeVisible();
   await expect(actorImage(second.id)).toHaveCSS("image-rendering", "pixelated");
   await expect(page.getByRole("button", { name: /scout.*\(104, 56\) px/i })).toBeVisible();
@@ -286,7 +291,7 @@ test("settling a placement undo does not consume a later redo that also lost its
   const canvas = page.getByLabel("Sprite canvas");
   const actors = async () => (await snapshot(page)).project.scenes[0].actors;
   await save.click();
-  await expect(page.locator(".scene-save-state")).toHaveText("Saved");
+  await expect(sceneSaveState(page)).toHaveText("Saved");
   const [original, first] = await actors();
   await undo.click();
   await expect(redo).toBeEnabled();
@@ -335,7 +340,7 @@ test("canceling a placement that never reached Go preserves an older redo", asyn
 }) => {
   const { actions, save } = await previewWillowSprite(page, workspace);
   await save.click();
-  await expect(page.locator(".scene-save-state")).toHaveText("Saved");
+  await expect(sceneSaveState(page)).toHaveText("Saved");
   const [original, first] = (await snapshot(page)).project.scenes[0].actors;
   const undo = page.getByRole("button", { name: "Undo", exact: true });
   const redo = page.getByRole("button", { name: "Redo", exact: true });
@@ -395,7 +400,7 @@ test("Save placement places the actor after Go cancels its earlier write and los
   expect((await snapshot(page)).project.scenes[0]).toEqual(original);
 
   await save.click();
-  await expect(page.locator(".scene-save-state")).toHaveText("Saved");
+  await expect(sceneSaveState(page)).toHaveText("Saved");
   const saved = await snapshot(page);
   const placed = saved.project.scenes[0].actors[1];
   expect(placed).toMatchObject({ id: firstWrite.artwork.actorId, x: 16, y: 24 });
@@ -410,7 +415,7 @@ test("places a retried sprite after the intervening stroke in undo history if th
   page,
   workspace,
 }) => {
-  const { actions, save, target } = await previewWillowSprite(page, workspace);
+  const { actions, save } = await previewWillowSprite(page, workspace);
   const original = (await snapshot(page)).project.scenes[0];
   await page.route(actions, (route) => route.abort("connectionreset"), { times: 1 });
   await save.click();
@@ -419,19 +424,33 @@ test("places a retried sprite after the intervening stroke in undo history if th
   const afterStroke = (await snapshot(page)).project.scenes[0];
   expect(afterStroke.actors).toEqual(original.actors);
 
-  await target.click();
+  await chooseEditingMode(page, "Sprites");
   await save.click();
-  await expect(page.locator(".scene-save-state")).toHaveText("Saved");
+  await expect(sceneSaveState(page)).toHaveText("Saved");
   const placed = (await snapshot(page)).project.scenes[0].actors[1];
   const undo = page.getByRole("button", { name: "Undo", exact: true });
   await undo.click();
   await expect(page.locator(`.blockout-viewport [data-actor="${placed.id}"]`)).toHaveCount(0);
   expect((await snapshot(page)).project.scenes[0]).toEqual(afterStroke);
-  await page.getByRole("button", { name: "Blockout", exact: true }).click();
+  await chooseEditingMode(page, "Blockout");
   await undo.click();
-  await expect(
-    page.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
-  ).toBeVisible();
+  await expect(sceneDraftState(page)).toBeVisible();
+});
+
+test("discarding a rejected sprite preview clears the scene save failure", async ({
+  page,
+  workspace,
+}) => {
+  const { actions, preview, save } = await previewWillowSprite(page, workspace);
+  await page.route(actions, (route) => route.fulfill({ status: 400, body: "Placement rejected" }), {
+    times: 1,
+  });
+  await save.click();
+  await expect(sceneSaveState(page)).toHaveText("Save failed · placement");
+  await page.getByRole("button", { name: "Cancel preview" }).click();
+  await expect(preview).toHaveCount(0);
+  await expect(save).toBeDisabled();
+  await expect(sceneSaveState(page)).toHaveText("Saved");
 });
 
 test("retains placement undo after dismissing and replacing an unconfirmed sprite preview", async ({
@@ -455,6 +474,14 @@ test("retains placement undo after dismissing and replacing an unconfirmed sprit
   await canvas.press("Escape");
   await expect(preview).toHaveCount(0);
   await expect(page.locator(".scene-coordinates")).toHaveText("Tile -");
+  await expect(editingMode(page)).toHaveAccessibleName(/Unsaved: Sprites/);
+  await editingMode(page).press("Enter");
+  const sprites = page
+    .getByRole("group", { name: "Editing target" })
+    .getByRole("button", { name: "Sprites", exact: true });
+  await expect(sprites).toHaveAccessibleDescription("Unsaved changes");
+  await sprites.press("Escape");
+  await expect(sceneSaveState(page)).toHaveText("Save failed · placement");
   const replacement = await tilePoint(page, 3, 3);
   await page.mouse.click(replacement.x, replacement.y);
   await expect(
@@ -465,7 +492,7 @@ test("retains placement undo after dismissing and replacing an unconfirmed sprit
   await page.getByRole("button", { name: "Review latest", exact: true }).click();
   await expect(page.getByRole("alert")).toHaveCount(0);
   await save.click();
-  await expect(page.locator(".scene-save-state")).toHaveText("Saved");
+  await expect(sceneSaveState(page)).toHaveText("Unsaved changes");
   const second = (await snapshot(page)).project.scenes[0].actors[2];
   expect(second).toMatchObject({ x: 24, y: 24 });
   const undo = page.getByRole("button", { name: "Undo", exact: true });
@@ -482,7 +509,7 @@ test("recovers a saved sprite without duplicating it after the response is lost"
   page,
   workspace,
 }) => {
-  const { actions, preview, target, save } = await previewWillowSprite(page, workspace);
+  const { actions, preview, save } = await previewWillowSprite(page, workspace);
   await page.route(
     actions,
     async (route) => {
@@ -500,26 +527,22 @@ test("recovers a saved sprite without duplicating it after the response is lost"
   await saveWillowBlockoutStroke(page);
   const afterBlockout = await snapshot(page);
   await page.getByLabel("Blockout canvas").press("Control+z");
-  await expect(
-    page.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
-  ).toBeVisible();
-  await target.click();
+  await expect(sceneDraftState(page)).toBeVisible();
+  await chooseEditingMode(page, "Sprites");
   await expect(preview).toBeVisible();
   await save.click();
-  await expect(page.locator(".scene-save-state")).toHaveAttribute("title", "Unsaved blockout");
+  await expect(sceneSaveState(page)).toHaveText("Unsaved changes");
   expect(await snapshot(page)).toEqual(afterBlockout);
 
-  await page.getByRole("button", { name: "Blockout", exact: true }).click();
+  await chooseEditingMode(page, "Blockout");
   const redo = page.getByRole("button", { name: "Redo", exact: true });
   await expect(redo).toBeEnabled();
   await redo.click();
   await expect(page.getByRole("button", { name: "Save blockout" })).toBeDisabled();
   await page.getByLabel("Blockout canvas").press("Control+z");
-  await expect(
-    page.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
-  ).toBeVisible();
+  await expect(sceneDraftState(page)).toBeVisible();
   expect(await snapshot(page)).toEqual(afterBlockout);
-  await target.click();
+  await chooseEditingMode(page, "Sprites");
   await page.getByLabel("Sprite canvas").press("Control+z");
   await expect(page.locator(`.blockout-viewport [data-actor="${actors[1].id}"]`)).toHaveCount(0);
   const undone = (await snapshot(page)).project.scenes[0];
@@ -585,7 +608,7 @@ test("reviews latest after a stale sprite save and keeps the preview available t
   expect(await snapshot(page)).toEqual(renamed);
 
   await save.click();
-  await expect(page.locator(".scene-save-state")).toHaveText("Saved");
+  await expect(sceneSaveState(page)).toHaveText("Saved");
   const scene = (await snapshot(page)).project.scenes[0];
   const actor = scene.actors[1];
   expect(actor).toMatchObject({ sprite: "starter:courier", x: 16, y: 24 });

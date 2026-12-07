@@ -1,3 +1,10 @@
+import {
+  chooseEditingMode,
+  editingMode,
+  openCellInfo,
+  sceneSaveState,
+  setSceneReference,
+} from "./helpers/scene-controls.mjs";
 import { cp, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,7 +17,6 @@ import {
 } from "./helpers/artwork-layers.mjs";
 import { stroke, tilePoint } from "./helpers/canvas.mjs";
 import { projectURL, reopenWorld, snapshot } from "./helpers/project.mjs";
-import { openCellInfo, setSceneReference } from "./helpers/scene-controls.mjs";
 
 test("paints and undoes a project tile stroke without changing saved blockout or actors", async ({
   page,
@@ -52,10 +58,9 @@ test("paints and undoes a project tile stroke without changing saved blockout or
   await expect(
     page.locator(".scene-desk").getByRole("heading", { name: "Willow Bank" }),
   ).toBeFocused();
-  const target = page.getByRole("button", { name: "Artwork", exact: true });
-  await target.focus();
-  await target.press("Enter");
-  await expect(target).toHaveAttribute("aria-pressed", "true");
+  await editingMode(page).focus();
+  await chooseEditingMode(page, "Artwork", "keyboard");
+  await expect(editingMode(page)).toHaveAccessibleName(/^Editing mode: Artwork/);
   await setSceneReference(page, "Blockout", false);
   await selectArtworkLayer(page, "ground");
   const mosaic = artworkTile(page, "tile:mosaic.png");
@@ -118,7 +123,7 @@ test("paints and undoes a project tile stroke without changing saved blockout or
   await page.keyboard.up("Shift");
   await expect.poll(readStroke).toEqual(painted);
   await saveArtwork.click();
-  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+  await expect(sceneSaveState(page)).toHaveText("Saved");
   const saved = await snapshot(page);
   const willow = saved.project.scenes.find(({ id }) => id === "willow-bank");
   const before = baseline.project.scenes.find(({ id }) => id === "willow-bank");
@@ -132,7 +137,7 @@ test("paints and undoes a project tile stroke without changing saved blockout or
 
   await reopenWorld(page);
   await page.getByRole("button", { name: "Open scene" }).click();
-  await target.click();
+  await chooseEditingMode(page, "Artwork");
   await setSceneReference(page, "Blockout", false);
   await expect.poll(readStroke).toEqual(painted);
   await expect(saveArtwork).toBeDisabled();
@@ -176,7 +181,7 @@ test("samples and erases only the active artwork layer across undo, redo, and re
   const original = starting.project.scenes[0];
   await reopenWorld(page);
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
-  await page.getByRole("button", { name: "Artwork", exact: true }).click();
+  await chooseEditingMode(page, "Artwork");
   const canvas = page.getByLabel("Artwork canvas");
   const saveArtwork = page.getByRole("button", { name: "Save artwork", exact: true });
   const sample = page.getByRole("button", { name: "Eyedropper", exact: true });
@@ -266,7 +271,7 @@ test("samples and erases only the active artwork layer across undo, redo, and re
   await expect.poll(rowPixels).toEqual(erasedPixels);
   expect(await snapshot(page)).toEqual(starting);
   await saveArtwork.click();
-  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+  await expect(sceneSaveState(page)).toHaveText("Saved");
 
   await reopenWorld(page);
   await openWillowArtwork(page, "wall");
@@ -417,7 +422,7 @@ test("moves selected tiles across their source and protects unrelated artwork on
   await expect.poll(readRow).toEqual(moved);
   expect(await snapshot(page)).toEqual(starting);
   await saveArtwork.click();
-  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+  await expect(sceneSaveState(page)).toHaveText("Saved");
 
   await reopenWorld(page);
   await openWillowArtwork(page, "wall");

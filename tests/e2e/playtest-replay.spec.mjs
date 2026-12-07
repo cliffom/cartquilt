@@ -1,3 +1,4 @@
+import { chooseEditingMode, sceneCommands, switchScene } from "./helpers/scene-controls.mjs";
 import { expect, openWorld, test } from "./fixtures.mjs";
 import { artworkTile } from "./helpers/artwork-layers.mjs";
 import { tilePoint } from "./helpers/canvas.mjs";
@@ -9,11 +10,10 @@ import {
   playtestPositionsAcrossFrames,
 } from "./helpers/playtest.mjs";
 import { snapshot } from "./helpers/project.mjs";
-import { sceneCommands, switchScene } from "./helpers/scene-controls.mjs";
 
 async function paintReplayArtwork(page, width, x, y) {
   await page.getByRole("button", { name: "Close playtest", exact: true }).click();
-  await page.getByRole("button", { name: "Artwork", exact: true }).click();
+  await chooseEditingMode(page, "Artwork");
   await artworkTile(page, "rug").click();
   const tile = await tilePoint(page, x, y, width);
   await page.mouse.click(tile.x, tile.y);

@@ -8,6 +8,8 @@
 
 [GitHub milestone 8 · MCP feature parity and live desktop proposal review](https://github.com/cliffom/cartquilt/milestone/8) closed with all five issues complete. The historical R8 World Map work is listed separately below.
 
+The Scene desk now shares the World inspector layout and project-header save status. The [browser regression](../tests/e2e/scene-toolbar.spec.mjs) checks the 1024 px toolbar, keyboard navigation, save failure and retry, and the World header at 390 px. [Issue #167](https://github.com/cliffom/cartquilt/issues/167)
+
 1. Inventory shipped workflows and record the editor entry point, MCP operation and test evidence for each. [#135](https://github.com/cliffom/cartquilt/issues/135)
 2. Close authoring gaps across World, Scene, artwork and actors. [#136](https://github.com/cliffom/cartquilt/issues/136)
 3. Deliver equivalent playtest, diagnostic and export results through MCP. [#137](https://github.com/cliffom/cartquilt/issues/137)
@@ -91,7 +93,7 @@ Each Cell info row sizes its label independently. “Solid ground” fits on one
 
 Reloading or opening a scene URL leaves initial focus to the browser. Opening or switching scenes moves focus to the scene heading. Returning to the World map restores focus to the selected card, which keeps its selection border for both mouse and keyboard users. Across the workbench, keyboard navigation shows focus outlines and pointer navigation suppresses them. Browser Back and Forward restore focus to the card or heading. The ring appears when the editor receives the history shortcut. [History navigation checks](../tests/e2e/scene-navigation.spec.mjs)
 
-The scene header reports save progress across Blockout, Artwork, and Sprites. Saving one tab leaves the header on Draft when another tab has pending edits. Browser tests cover that transition in both painting tabs and verify that an interrupted save still reports an unconfirmed outcome. [Mixed draft checks](../tests/e2e/scene-collision.spec.mjs) · [Save recovery checks](../tests/e2e/blockout-saving.spec.mjs)
+The project header reports save progress across Blockout, Artwork, and Sprites. Saving one mode leaves the scene status on Unsaved changes when another mode has pending edits. Browser tests cover that transition in both painting tabs and verify that an interrupted save still reports an unconfirmed outcome. [Mixed draft checks](../tests/e2e/scene-collision.spec.mjs) · [Save recovery checks](../tests/e2e/blockout-saving.spec.mjs)
 
 The World map thumbnail and Scene canvas outline terrain by tile coverage. Browser checks compare two rectangle layouts for the same tapered footprint in desktop and narrow World maps, verify the Scene canvas edges and collision override, and exercise outline width in thumbnails and Playtest at the scene size limits. [Rendering checks](../tests/e2e/terrain-rendering.spec.mjs) · [Issue #141](https://github.com/cliffom/cartquilt/issues/141)
 
@@ -190,7 +192,7 @@ On December 4, 2026, `npm run check` passed the Go suites and 63 TypeScript test
 
 - Scene switching, Rename, Movement profile, and Tiled export share a header across Blockout, Artwork, and Sprites. Browser coverage switches from Sluice Walk to Pump House, checks keyboard focus and the tablet layout, and verifies that the export note appears with a draft and the ZIP uses the last saved scene. It also changes Movement profile from Artwork and saves it with Blockout.
 
-- Blockout, Artwork, and Sprites share a toolbar above both panes. The Sluice Walk workflow checks keyboard switching, stable tab and canvas bounds, the canvas footer, and the inspector’s Terrain and Layers sections at desktop and tablet widths.
+- Blockout, Artwork, and Sprites share a mode picker and toolbar above the canvas. The Sluice Walk workflow checks keyboard switching, stable tab and canvas bounds, the canvas footer, and the inspector’s Terrain and Layers sections at desktop and tablet widths.
 
 - Scene editing starts at 1024 CSS px of viewport width. Tests cover touch painting at 1024 × 768, retaining an unsaved stroke and camera at 1023 → 1024 px, Fit scene and dialog actions at 1280 × 720, and returning to World at 390 px.
 

@@ -1,3 +1,12 @@
+import {
+  chooseCollisionBrush,
+  chooseEditingMode,
+  editingMode,
+  openCellInfo,
+  sceneCommands,
+  switchScene,
+  toggleCollisionOverlay,
+} from "./helpers/scene-controls.mjs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, openWorld, test } from "./fixtures.mjs";
@@ -13,13 +22,6 @@ import {
   playtestPositionsAcrossFrames,
 } from "./helpers/playtest.mjs";
 import { snapshot } from "./helpers/project.mjs";
-import {
-  openCellInfo,
-  chooseCollisionBrush,
-  sceneCommands,
-  switchScene,
-  toggleCollisionOverlay,
-} from "./helpers/scene-controls.mjs";
 import { projectSprite } from "./helpers/sprites.mjs";
 
 test("plays an unsaved Sluice Walk wall, returns to the same editing context, and undoes it", async ({
@@ -139,10 +141,7 @@ test("plays an unsaved Sluice Walk wall, returns to the same editing context, an
   await expect(dialog).toBeHidden();
   await expect(play).toBeFocused();
   await expect(page).toHaveURL(editorURL);
-  await expect(page.getByRole("button", { name: "Blockout", exact: true })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await expect(editingMode(page)).toHaveAccessibleName(/^Editing mode: Blockout(?:\.|$)/);
   await expect(zoom).toHaveText(scale);
   expect(await camera()).toEqual(cameraBefore);
   await expect(page.getByRole("button", { name: "Brush", exact: true })).toHaveAttribute(
@@ -172,23 +171,20 @@ test("plays an unsaved Sluice Walk wall, returns to the same editing context, an
   await expect(collision).toHaveText("Blocked");
   await expect(collision).toHaveAttribute("title", /Actor · Crate$/);
 
-  await page.getByRole("button", { name: "Artwork", exact: true }).click();
+  await chooseEditingMode(page, "Artwork");
   await artworkTile(page, "rug").click();
   const rug = await tilePoint(page, 2, 10);
   await page.mouse.click(rug.x, rug.y);
-  await expect(page.getByTitle(/^Unsaved .*artwork/)).toBeVisible();
+  await expect(page.getByTitle(/unsaved .*Artwork/)).toBeVisible();
   await play.press("Enter");
   await expect(dialog.locator('[data-tile="rug"]')).toBeVisible();
   await moveRightTo(32, "ArrowRight");
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(play).toBeFocused();
-  await expect(page.getByRole("button", { name: "Artwork", exact: true })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await expect(editingMode(page)).toHaveAccessibleName(/^Editing mode: Artwork(?:\.|$)/);
 
-  await page.getByRole("button", { name: "Sprites", exact: true }).click();
+  await chooseEditingMode(page, "Sprites");
   await projectSprite(page, "starter:courier").click();
   const staged = await tilePoint(page, 3, 8);
   await page.mouse.click(staged.x, staged.y);
@@ -302,7 +298,7 @@ test("offers Blockout recovery when a top-down scene lacks a spawn", async ({
   );
   const before = await snapshot(page);
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
-  await page.getByRole("button", { name: "Artwork", exact: true }).click();
+  await chooseEditingMode(page, "Artwork");
   const play = sceneCommands(page).getByRole("button", { name: "Play scene", exact: true });
   await play.click();
   const dialog = page.getByRole("dialog", { name: "Playtest Sluice Walk" });
@@ -310,10 +306,7 @@ test("offers Blockout recovery when a top-down scene lacks a spawn", async ({
   await dialog.getByRole("button", { name: "Open Blockout", exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(play).toBeFocused();
-  await expect(page.getByRole("button", { name: "Blockout", exact: true })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await expect(editingMode(page)).toHaveAccessibleName(/^Editing mode: Blockout(?:\.|$)/);
   const markers = page.getByRole("region", { name: "Markers and guides" });
   await markers.getByRole("button", { name: "Add marker or guide" }).click();
   const marker = page.getByRole("dialog", { name: "Add marker or guide" });
@@ -424,7 +417,7 @@ test("walks through Sluice Walk Exit B and arrives at Pump House Entrance A", as
   await expect(pumpHouse).toBeHidden();
   await expect(play).toBeFocused();
   await expect(page).toHaveURL(editorURL);
-  await expect(button("Blockout")).toHaveAttribute("aria-pressed", "true");
+  await expect(editingMode(page)).toHaveAccessibleName(/^Editing mode: Blockout/);
   expect(await snapshot(page)).toEqual(before);
 });
 

@@ -1,28 +1,26 @@
 import { expect } from "../fixtures.mjs";
 
 export async function openCellInfo(page) {
+  await showSceneInspector(page, "Editing");
   const details = page.getByRole("region", { name: "Cell info" }).locator("details");
   if (!(await details.evaluate((node) => node.open))) await details.locator("summary").click();
 }
 
 export function sceneCommands(page) {
-  return page.locator(".scene-command-bar");
-}
-
-export function sceneActionsMenu(page) {
-  return sceneCommands(page).getByRole("button", { name: "Scene actions", exact: true });
+  return page.locator(".scene-desk");
 }
 
 export function sceneTypeField(page) {
-  return sceneCommands(page).getByRole("combobox", { name: "Scene type", exact: true });
+  return sceneInspector(page).getByRole("combobox", { name: "Scene type", exact: true });
 }
 
 export async function chooseSceneType(page, name) {
-  await sceneActionsMenu(page).press("Enter");
+  await showSceneInspector(page, "Details");
   const profile = sceneTypeField(page);
   await profile.selectOption({ label: name });
   await expect(profile.locator("option:checked")).toHaveText(name);
-  await profile.press("Escape");
+  await expect(profile).toBeEnabled();
+  await showSceneInspector(page, "Editing");
 }
 
 export async function switchScene(page, name) {
@@ -58,4 +56,46 @@ export async function setSceneReference(page, name, visible) {
 export async function chooseCollisionBrush(page, name) {
   await page.getByRole("button", { name: "Collision override", exact: true }).click();
   await page.getByRole("menuitemradio", { name, exact: true }).click();
+}
+
+export function editingMode(page) {
+  return page.getByRole("button", { name: /^Editing mode:/ });
+}
+
+export async function chooseEditingMode(page, name, input = "click") {
+  const picker = editingMode(page);
+  const choice = page.getByRole("group", { name: "Editing target" }).getByRole("button", {
+    name,
+    exact: true,
+  });
+  if (input === "keyboard") {
+    await picker.press("Enter");
+    await choice.press("Enter");
+  } else if (input === "tap") {
+    await picker.tap();
+    await choice.tap();
+  } else {
+    await picker.click();
+    await choice.click();
+  }
+  await expect(picker).toHaveAccessibleName(new RegExp(`^Editing mode: ${name}(?:\\.|$)`));
+}
+
+export function sceneInspector(page) {
+  return page.getByRole("complementary", { name: "Scene inspector" });
+}
+
+export async function showSceneInspector(page, scope) {
+  const option = sceneInspector(page).getByRole("radio", { name: scope, exact: true });
+  if (!(await option.isChecked())) await option.check();
+}
+
+export function sceneSaveState(page) {
+  return page.getByRole("status", { name: "Scene save state" }).locator(".project-save-value");
+}
+
+export function sceneDraftState(page) {
+  return sceneSaveState(page).and(
+    page.locator('[data-state="Unsaved changes"], [data-state="Save failed"]'),
+  );
 }

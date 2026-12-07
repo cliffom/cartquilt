@@ -1,3 +1,4 @@
+import { chooseEditingMode } from "./helpers/scene-controls.mjs";
 import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, openWorld, test } from "./fixtures.mjs";
@@ -181,7 +182,7 @@ test("confirms a project switch and returns to the current scene after cancel or
 }) => {
   await openWorld(page, workspace);
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
-  await page.getByRole("button", { name: "Artwork", exact: true }).click();
+  await chooseEditingMode(page, "Artwork");
   const url = page.url();
   const trigger = page.getByRole("button", { name: "Switch project", exact: true });
   const switcher = page.getByRole("dialog", { name: "Switch project" });

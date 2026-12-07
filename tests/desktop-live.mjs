@@ -93,8 +93,8 @@ try {
         !s.modal &&
         s.previewId === hiddenRoom.proposalId &&
         s.path.includes(east.sceneId) &&
-        s.saveState === "Draft" &&
-        s.draft === "true" &&
+        s.saveState === "Unsaved changes" &&
+        s.draft === true &&
         s.profile === "Platformer" &&
         s.toolbarVisible &&
         !s.chatInstructions,
@@ -119,7 +119,7 @@ try {
     gesture("save");
     await until(
       "returned to scene editing",
-      (s) => s.canvas && !s.previewId && s.saveState === "Saved" && s.draft === "false",
+      (s) => s.canvas && !s.previewId && s.saveState === "Saved" && s.draft === false,
     );
     const manuallySaved = await call("inspect_scene", { sceneId: east.sceneId });
     assert.deepEqual(manuallySaved.scene.blockout, hiddenRoom.blockout);
@@ -185,7 +185,7 @@ try {
     gesture("cancel");
     await until("finished marker edit", (s) => !s.modal);
     gesture("paint");
-    await until("local draft and undo", (s) => s.draft === "true" && s.undo);
+    await until("local draft and undo", (s) => s.draft === true && s.undo);
     const dirty = await tool("desktop_session", {});
     assert.equal(dirty.sceneId, west.sceneId);
     assert.equal(dirty.dirty, true);
@@ -200,7 +200,7 @@ try {
     gesture("open");
     await until("clean East scene", (s) => s.canvas && s.path.includes(east.sceneId));
     gesture("paint");
-    await until("East draft", (s) => s.draft === "true" && s.undo);
+    await until("East draft", (s) => s.draft === true && s.undo);
     gesture("world");
     await until(
       "both cards marked",
@@ -210,14 +210,14 @@ try {
     gesture("open");
     await until("reopened East draft", (s) => s.canvas && s.path.includes(east.sceneId));
     gesture("undo");
-    await until("East draft undone", (s) => s.draft === "false");
+    await until("East draft undone", (s) => s.draft === false);
     gesture("world");
     await until("only West card marked", (s) => s.dirtyCards.join() === west.sceneId);
     assert.deepEqual((await tool("desktop_session", {})).dirtySceneIds, last.dirtyCards);
     gesture("select");
     await until("West selected", (s) => s.selectedCard === west.sceneId);
     gesture("open");
-    await until("reopened West draft", (s) => s.draft === "true" && s.path.includes(west.sceneId));
+    await until("reopened West draft", (s) => s.draft === true && s.path.includes(west.sceneId));
     const before = await readFile(created.path, "utf8");
     const preview = (kind) =>
       call("preview_blockout", {
@@ -278,7 +278,7 @@ try {
     await call("review_proposal", { proposalId: water.proposalId, decision: "dismiss" });
     await until(
       "dismissed draft",
-      (s) => !s.previewId && !s.proposal && s.draft === "true" && s.undo,
+      (s) => !s.previewId && !s.proposal && s.draft === true && s.undo,
     );
 
     gesture("wide");
@@ -312,12 +312,12 @@ try {
     assert.equal(last.separatePane, false);
     assert.ok(last.mapMarkers >= 2);
     gesture("open");
-    await until("source scene draft", (s) => s.draft === "true");
+    await until("source scene draft", (s) => s.draft === true);
     const sceneTop = last.canvasTop;
     gesture("save");
     await until(
       "conflict after local save",
-      (s) => !s.stale && s.draft === "false" && s.canvasTop === sceneTop,
+      (s) => !s.stale && s.draft === false && s.canvasTop === sceneTop,
     );
     const local = await call("inspect_scene", { sceneId: west.sceneId });
     assert.deepEqual((await tool("desktop_session", {})).dirtySceneIds, []);
@@ -343,15 +343,12 @@ try {
     gesture("open");
     await until("source room", (s) => s.canvas);
     gesture("paint-water");
-    await until("second local draft", (s) => s.draft === "true" && s.undo);
+    await until("second local draft", (s) => s.draft === true && s.undo);
     await assert.rejects(acceptVisible(reviewed.proposalId), /unsaved changes/);
     gesture("undo");
-    await until("human draft cleared", (s) => s.draft === "false");
+    await until("human draft cleared", (s) => s.draft === false);
     await acceptVisible(reviewed.proposalId);
-    await until(
-      "accepted on clean scene",
-      (s) => !s.previewId && !s.proposal && s.draft === "false",
-    );
+    await until("accepted on clean scene", (s) => !s.previewId && !s.proposal && s.draft === false);
     assert.deepEqual((await call("inspect_scene", { sceneId: west.sceneId })).scene.exits, [
       reviewed.exit,
     ]);

@@ -1,3 +1,4 @@
+import { chooseEditingMode } from "./helpers/scene-controls.mjs";
 import { join, resolve } from "node:path";
 import { createServer, normalizePath } from "vite";
 import { expect, openWorld, test } from "./fixtures.mjs";
@@ -36,7 +37,7 @@ test("refreshing WorldWorkbench preserves the active Scene document and undo his
     await openWorld(page, { ...workspace, origin: vite.resolvedUrls.local[0].replace(/\/$/, "") });
     const button = (name) => page.getByRole("button", { name, exact: true });
     await button("Open scene").click();
-    await button("Artwork").click();
+    await chooseEditingMode(page, "Artwork");
     await button("Add artwork layer").click();
     const save = button("Save artwork");
     await expect(save).toBeEnabled();

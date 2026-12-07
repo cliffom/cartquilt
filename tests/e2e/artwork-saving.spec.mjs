@@ -1,3 +1,4 @@
+import { sceneSaveState } from "./helpers/scene-controls.mjs";
 import { cp, mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,7 +32,7 @@ test("saves undo of a deleted layer with a missing PNG without accepting new mis
   const original = starting.project.scenes[0];
   const pick = activeArtworkLayer(page);
   const saveArtwork = page.getByRole("button", { name: "Save artwork", exact: true });
-  const savedStatus = page.getByRole("status", { name: "Scene save state" });
+  const savedStatus = sceneSaveState(page);
 
   await selectArtworkLayer(page, decor.id);
   await artworkLayerMenu(page, decor.id).press("Enter");
@@ -98,7 +99,7 @@ test("rejects new cells for a removed tile and retains the existing references",
   const saveArtwork = page.getByRole("button", { name: "Save artwork" });
   await saveArtwork.click();
   await expect(page.getByRole("alert")).toContainText("the artwork file is unavailable");
-  await expect(page.getByTitle(/^Unsaved .*artwork/)).toBeVisible();
+  await expect(page.getByTitle(/unsaved .*Artwork/)).toBeVisible();
   await expect(saveArtwork).toBeEnabled();
   expect(await snapshot(page)).toEqual(before);
 
@@ -108,7 +109,7 @@ test("rejects new cells for a removed tile and retains the existing references",
   await stroke(page, 3, 3, 5, 3);
   await page.mouse.up();
   await saveArtwork.click();
-  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+  await expect(sceneSaveState(page)).toHaveText("Saved");
   expect((await snapshot(page)).project.scenes[0].tileLayers).toEqual([
     { ...layer, tiles: [oldTile, { tile: "wall", x: 3, y: 3, width: 3, height: 1 }] },
   ]);
@@ -188,7 +189,7 @@ for (const originalArrivesFirst of [false, true]) {
       await page.unroute(endpoint);
       await saveArtwork.click();
     }
-    await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+    await expect(sceneSaveState(page)).toHaveText("Saved");
     const saved = await snapshot(page);
     expect(saved.revision).not.toBe(before.revision);
     expect(saved.project.scenes[0].tileLayers).toEqual([
@@ -228,7 +229,7 @@ test("shows saved and draft artwork separately after a conflict without writing 
   await stroke(other, 6, 3, 8, 3);
   await other.mouse.up();
   await other.getByRole("button", { name: "Save artwork" }).click();
-  await expect(other.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+  await expect(sceneSaveState(other)).toHaveText("Saved");
   const external = await snapshot(other);
 
   const saveArtwork = page.getByRole("button", { name: "Save artwork" });
@@ -248,7 +249,7 @@ test("shows saved and draft artwork separately after a conflict without writing 
   await expect(draft.locator("[data-tile=wall]")).toHaveCount(0);
   await expect(latest.getByRole("listitem")).toHaveText("Ground");
   await expect(draft.getByRole("listitem")).toHaveText("Ground");
-  await expect(page.getByTitle(/^Unsaved .*artwork/)).toBeVisible();
+  await expect(page.getByTitle(/unsaved .*Artwork/)).toBeVisible();
   expect(await snapshot(page)).toEqual(external);
 });
 
@@ -298,7 +299,7 @@ test("isolates a conflicted lower artwork layer in both previews under an opaque
     await tab.mouse.up();
   }
   await other.getByRole("button", { name: "Save artwork" }).click();
-  await expect(other.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+  await expect(sceneSaveState(other)).toHaveText("Saved");
   const external = await snapshot(other);
 
   await page.getByRole("button", { name: "Save artwork" }).click();
@@ -327,7 +328,7 @@ test("isolates a conflicted lower artwork layer in both previews under an opaque
   await expect(draft.locator("[data-tile=floor]")).toBeVisible();
   await expect(latest.locator("[data-tile=wall]")).toHaveCount(0);
   await expect(draft.locator("[data-tile=rug]")).toHaveCount(0);
-  await expect(page.getByTitle(/^Unsaved .*artwork/)).toBeVisible();
+  await expect(page.getByTitle(/unsaved .*Artwork/)).toBeVisible();
   expect(await snapshot(page)).toEqual(external);
 });
 
@@ -361,7 +362,7 @@ test("keeps artwork comparison inside the scene pane at 1024 px with duplicate l
     await tab.mouse.up();
   }
   await other.getByRole("button", { name: "Save artwork" }).click();
-  await expect(other.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+  await expect(sceneSaveState(other)).toHaveText("Saved");
   const external = await snapshot(other);
   await page.getByRole("button", { name: "Save artwork" }).click();
   await expect(page.getByRole("alert")).toContainText("Another writer saved this artwork.");

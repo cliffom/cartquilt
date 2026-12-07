@@ -1,16 +1,17 @@
 // Smoke-test the two shipped entry points outside the checkout on the Windows runner.
 import assert from "node:assert/strict";
-import { spawn, execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFile, mkdtemp, mkdir, readdir } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium, expect } from "@playwright/test";
+import { placeMarkerArea, stroke } from "./e2e/helpers/canvas.mjs";
+import { checkCollisionPicker } from "./e2e/helpers/collision-picker.mjs";
 import { checkControlLabel, checkWorldControlLabels } from "./e2e/helpers/control-label.mjs";
 import { checkPackagedMCP } from "./e2e/helpers/packaged-mcp.mjs";
-import { checkCollisionPicker } from "./e2e/helpers/collision-picker.mjs";
-import { placeMarkerArea, stroke } from "./e2e/helpers/canvas.mjs";
+import { chooseEditingMode, editingMode } from "./e2e/helpers/scene-controls.mjs";
 
 const cwd = await mkdtemp(join(process.env.RUNNER_TEMP, "Cartquilt preview "));
 const project = join(cwd, "Threadvale – 雪");
@@ -271,12 +272,10 @@ try {
   // Hold one save before it reaches the host, then remove the scene through
   // the CLI's ordinary editor API. Both processes share the same saved project.
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
-  await checkControlLabel(page.getByRole("button", { name: "Blockout", exact: true }), {
-    horizontal: true,
-  });
+  await expect(editingMode(page)).toHaveAccessibleName("Editing mode: Blockout");
   await checkControlLabel(page.getByRole("button", { name: "Walkable", exact: true }));
   await checkCollisionPicker(page);
-  await page.getByRole("button", { name: "Artwork", exact: true }).click();
+  await chooseEditingMode(page, "Artwork", "keyboard");
   await page.getByRole("button", { name: "Add artwork layer", exact: true }).click();
   const layer = page
     .locator(".artwork-layers li")
@@ -292,7 +291,7 @@ try {
   await nameField.press("Escape");
   await expect(layerActions).toBeFocused();
   await page.locator('[data-history="undo"]').click();
-  await page.getByRole("button", { name: "Blockout", exact: true }).click();
+  await chooseEditingMode(page, "Blockout", "keyboard");
   await page.getByRole("button", { name: "Walkable", exact: true }).click();
   // The starter has no spawn. Place one through the editor to exercise a playable room.
   await page.getByRole("button", { name: "Add marker or guide", exact: true }).click();

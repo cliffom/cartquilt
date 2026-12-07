@@ -1,3 +1,4 @@
+import { chooseEditingMode, editingMode, sceneDraftState } from "./helpers/scene-controls.mjs";
 import { expect, openWorld, test } from "./fixtures.mjs";
 
 for (const [width, height, hasTouch] of [
@@ -28,7 +29,6 @@ for (const [width, height, hasTouch] of [
       const line = frame.locator(".scene-gbc-scanline");
       const contributors = desk.locator(".scene-gbc-contributor");
       const warning = usage.getByRole("button", { name: /Peak objects per scanline/ });
-      const tabs = desk.getByRole("group", { name: "Editing target" });
       const endpoint = new URL("../../api/project", page.url()).href;
       const snapshot = () => page.request.get(endpoint).then((response) => response.json());
       const before = await snapshot();
@@ -149,9 +149,7 @@ for (const [width, height, hasTouch] of [
         ["Sprites", desk.getByRole("button", { name: "Import sprite", exact: true })],
         ["Blockout", desk.getByRole("button", { name: "Solid ground", exact: true })],
       ]) {
-        const tab = tabs.getByRole("button", { name, exact: true });
-        await activate(tab);
-        await expect(tab).toHaveAttribute("aria-pressed", "true");
+        await chooseEditingMode(page, name, hasTouch ? "tap" : "click");
         await expect(control).toBeInViewport();
         await activate(view);
         await expect(guide).toHaveAttribute("aria-pressed", "true");
@@ -174,27 +172,21 @@ for (const [width, height, hasTouch] of [
       });
       if (hasTouch) await page.touchscreen.tap(paintPoint.x, paintPoint.y);
       else await page.mouse.click(paintPoint.x, paintPoint.y);
-      await expect(
-        desk.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
-      ).toBeVisible();
+      await expect(sceneDraftState(page)).toBeVisible();
       await expect(contributors).toHaveCount(6);
       await activate(diagnostics);
       await expect(x).toHaveValue("96");
       await expect(y).toHaveValue("0");
       await activate(close);
       await expect(panel).toHaveCount(0);
-      await expect(
-        desk.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
-      ).toBeVisible();
+      await expect(sceneDraftState(page)).toBeVisible();
       await expect(diagnostics).toHaveAccessibleDescription("Over sprite budget");
       await activate(undo);
-      await expect(
-        desk.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
-      ).toHaveCount(0);
+      await expect(sceneDraftState(page)).toHaveCount(0);
       expect(await snapshot()).toEqual(before);
       const actor = desk.getByRole("button", { name: /^Dockhand 1 / });
       await expect(actor).toHaveCount(0);
-      await activate(tabs.getByRole("button", { name: "Sprites", exact: true }));
+      await chooseEditingMode(page, "Sprites", hasTouch ? "tap" : "click");
       await expect(dockhand).toBeVisible();
       await activate(actor);
       const dialog = page.getByRole("dialog", { name: "Move actor", exact: true });
@@ -205,7 +197,7 @@ for (const [width, height, hasTouch] of [
       await activate(dialog.getByRole("button", { name: "Save", exact: true }));
       await expect(dialog).toBeHidden();
       await expect(actor).toContainText("(168, 104)");
-      await activate(tabs.getByRole("button", { name: "Blockout", exact: true }));
+      await chooseEditingMode(page, "Blockout", hasTouch ? "tap" : "click");
       await expect(dockhand).toBeHidden();
       await activate(view);
       await expect(actors).toHaveAttribute("aria-pressed", "false");
@@ -213,10 +205,7 @@ for (const [width, height, hasTouch] of [
       await activate(view);
       await expect(dockhand).toHaveCSS("opacity", "0.4");
       await expect.poll(dockhandY).toBe(104);
-      await expect(tabs.getByRole("button", { name: "Blockout", exact: true })).toHaveAttribute(
-        "aria-pressed",
-        "true",
-      );
+      await expect(editingMode(page)).toHaveAccessibleName(/^Editing mode: Blockout(?:\.|$)/);
       await expect(panel).toHaveCount(0);
       await expect(diagnostics).not.toHaveAccessibleDescription("Over sprite budget");
       await activate(diagnostics);

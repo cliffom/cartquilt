@@ -1,3 +1,4 @@
+import { chooseEditingMode, sceneDraftState } from "./helpers/scene-controls.mjs";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, openWorld, test } from "./fixtures.mjs";
@@ -15,7 +16,7 @@ test("two writers moving the same actor retain the losing draft for explicit rec
   await other.goto(page.url());
   for (const p of [page, other]) {
     await p.getByRole("button", { name: "Open scene" }).click();
-    await p.getByRole("button", { name: "Sprites", exact: true }).click();
+    await chooseEditingMode(p, "Sprites");
     await p.getByRole("button", { name: /^Courier \(/ }).click();
   }
   const first = page.getByRole("dialog"),
@@ -47,7 +48,7 @@ async function openFootprintEditor(page, workspace) {
   await openWorld(page, workspace);
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
   const original = (await snapshot(page)).project.scenes[0];
-  await page.getByRole("button", { name: "Sprites", exact: true }).click();
+  await chooseEditingMode(page, "Sprites");
   await page.getByRole("button", { name: /^Courier \(/ }).click();
   const dialog = page.getByRole("dialog", { name: "Move actor" });
   await dialog.getByRole("checkbox", { name: "Blocking footprint" }).check();
@@ -300,12 +301,10 @@ for (const committed of [true, false]) {
     await expect(alert).toContainText("Could not redo.");
     expect((await snapshot(page)).project.scenes[0]).toEqual(committed ? withFootprint : original);
 
-    await page.getByRole("button", { name: "Blockout", exact: true }).click();
+    await chooseEditingMode(page, "Blockout");
     await stroke(page, 1, 1, 2, 1);
     await page.mouse.up();
-    await expect(
-      page.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
-    ).toBeVisible();
+    await expect(sceneDraftState(page)).toBeVisible();
     const beforeUndo = await snapshot(page);
     await undo.click();
     await expect(page.getByRole("button", { name: "Save blockout" })).toBeDisabled();

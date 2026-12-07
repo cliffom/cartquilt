@@ -15,7 +15,10 @@ export function PlatformerChecks({ scene, settings }: { scene: Scene; settings?:
   const result =
     checked?.scene === scene && checked.settings === settings ? checked.result : undefined;
   return (
-    <Disclosure label="Platformer reachability">
+    <Disclosure
+      label="Platformer reachability"
+      className="scene-inspector-section scene-reachability"
+    >
       {scene.entrances.length > 0 && (
         <Choice
           label="Start at"
