@@ -36,10 +36,10 @@ try {
     if (line.startsWith("CARTQUILT_TEST ")) last = JSON.parse(line.slice(15));
   });
   const gesture = (name) => child.stdin.write(name + "\n");
-  async function until(description, match) {
+  async function until(description, match, command = "status") {
     for (let i = 0; i < 100; i++) {
       assert.equal(child.exitCode, null, "desktop exited");
-      gesture("status");
+      gesture(command);
       await delay(150);
       if (last && match(last)) return;
     }
@@ -61,6 +61,11 @@ try {
       baseRevision: created.revision,
     });
     await until("first room", (s) => s.scenes.includes("West"));
+    await until(
+      "lazy Wails scene-menu listener",
+      (s) => s.nativeSceneMenuReady,
+      "check-native-scene-menu",
+    );
     gesture("settings");
     await until("settings modal", (s) => s.modal);
     const eastArgs = { ...room, name: "East", baseRevision: west.revision };

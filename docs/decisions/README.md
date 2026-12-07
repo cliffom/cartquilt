@@ -402,6 +402,8 @@ Artwork saves include layer locks. A locked, visible layer remains available to 
 
 **Accepted · Interaction · 2026-12-05.** The browser and both desktop hosts use one React control library. Headless UI supplies unstyled button and form primitives. Cartquilt supplies the shared appearance, native dialog and disclosure surfaces, and editor-specific compositions. A Biome rule rejects direct control markup in feature components. Painted-label tests measure both the icon and text together for centered actions.
 
+**Accepted · Interaction · 2026-12-07.** The shared library now uses native buttons and form controls. Cartquilt styles their native interaction states and keeps each control's name, validation, and focus behavior in the shared library. This supersedes the choice of Headless UI for these primitives and reduces startup JavaScript by 22,123 raw bytes. New dependencies for control behavior require a specific interaction need and measured production cost. [Bundle measurements and review guidelines](../editor-bundles.md)
+
 ### Collision override menu primitive
 
 **Accepted · Interaction · 2026-12-05.** Retain the native popover for the three collision brushes. We tested Radix Dropdown Menu 2.2.2 behind the existing picker API using a non-modal Root, a shared Button trigger, a RadioGroup and three RadioItems. Both trials used the Wails 3.1.0 host. The Mac ran macOS 27.2.1 with WebKit 22625.2.8.11.9. The Windows Server 2025 runner used WebView2 158.0.4370.45. [Prototype source](https://github.com/cliffom/cartquilt/commit/8129ead) · [Windows prototype run](https://github.com/cliffom/cartquilt/actions/runs/47589640236/job/145892730467)

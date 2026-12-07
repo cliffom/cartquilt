@@ -1,19 +1,18 @@
-import { DataInteractive, Fieldset } from "@headlessui/react";
 import type { ComponentPropsWithRef, ReactNode } from "react";
 import "./controls.css";
 
-export { Fieldset };
+export function Fieldset(props: ComponentPropsWithRef<"fieldset">) {
+  return <fieldset {...props} />;
+}
 
-// Keep author-supplied accessible names, descriptions and validation on the native
-// control. DataInteractive supplies Headless UI's focus, hover and press states.
 export function Input(props: ComponentPropsWithRef<"input">) {
-  return <DataInteractive as="input" data-1p-ignore="" {...props} />;
+  return <input data-1p-ignore="" {...props} />;
 }
 export function Select(props: ComponentPropsWithRef<"select">) {
-  return <DataInteractive as="select" data-1p-ignore="" {...props} />;
+  return <select data-1p-ignore="" {...props} />;
 }
 export function Textarea(props: ComponentPropsWithRef<"textarea">) {
-  return <DataInteractive as="textarea" data-1p-ignore="" {...props} />;
+  return <textarea data-1p-ignore="" {...props} />;
 }
 
 export function FieldLabel(props: ComponentPropsWithRef<"label">) {

@@ -25,7 +25,7 @@ if (Test-Path $resource) { throw "Resource file already exists at $resource" }
 try {
     node scripts/desktop-bindings.mjs
     npm run build
-    $icon = (Resolve-Path web/static/cartquilt-512.png).Path
+    $icon = (Resolve-Path web/branding/cartquilt-512.png).Path
     go -C $desktop run $cli generate icons -input $icon -windowsfilename "$work/icon.ico" -macfilename "$work/icon.icns"
     @{fixed=@{file_version=$fileVersion; product_version=$fileVersion}; info=@{'0000'=@{
         ProductName='Cartquilt'; FileDescription='Cartquilt scene editor'; ProductVersion=$Tag; FileVersion=$fileVersion
