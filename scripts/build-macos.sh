@@ -47,6 +47,6 @@ elif [ "$#" -eq 1 ]; then
   plutil -replace CFBundleShortVersionString -string "$release_version" "$app/Contents/Info.plist"
   plutil -replace CFBundleVersion -string "$release_build" "$app/Contents/Info.plist"
 fi
-sips -s format icns web/static/cartquilt-512.png --out "$app/Contents/Resources/Cartquilt.icns" >/dev/null
+sips -s format icns web/branding/cartquilt-512.png --out "$app/Contents/Resources/Cartquilt.icns" >/dev/null
 codesign --force --sign - "$app"
 echo "Built $app"

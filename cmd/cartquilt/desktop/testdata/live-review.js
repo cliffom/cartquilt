@@ -12,6 +12,12 @@ async function observe(command) {
     };
   }
   if(command==="select") document.querySelector(".world-list-item")?.click();
+  if (command === "check-native-scene-menu") {
+    const row = document.querySelector(".world-list-item");
+    // A synthetic event exercises the adapter without opening the OS menu.
+    row?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    window.nativeSceneMenuReady = row?.style.getPropertyValue("--custom-contextmenu") === "scene-list";
+  }
   if (command === "select-east") named("East")?.click();
   if (command === "open") named("Open scene")?.click();
   if (command === "paint" || command === "paint-water") {
@@ -156,6 +162,7 @@ async function observe(command) {
     ).map(card => card.dataset.scene),
     recent: JSON.parse(localStorage.getItem("cartquilt.recentProjects") ?? "[]")[0],
     selected: !!named("Open scene"),
+    nativeSceneMenuReady: window.nativeSceneMenuReady,
     selectedCard: document.querySelector('.map-card[aria-pressed="true"]')?.dataset.scene,
     canvas: !!document.querySelector(".blockout-plane canvas"),
     project: document.querySelector(".project-name")?.textContent,

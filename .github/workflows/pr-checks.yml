@@ -47,6 +47,8 @@ jobs:
 
       - run: npm ci
       - run: npm run check
+      - name: Report production editor bundle sizes
+        run: node scripts/measure-editor-bundle.mjs
       - run: git diff --exit-code -- internal/mcpserver/runtimejs
       - name: Verify regression fixtures work without editable examples
         run: |

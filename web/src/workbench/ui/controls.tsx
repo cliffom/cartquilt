@@ -1,4 +1,3 @@
-import { Button } from "@headlessui/react";
 import { FieldLabel, Fieldset, Input } from "./fields.js";
 import { ChevronRight, Plus } from "lucide-react";
 import {
@@ -9,7 +8,9 @@ import {
 } from "react";
 import "./controls.css";
 
-export { Button };
+export function Button({ type = "button", ...props }: ComponentPropsWithRef<"button">) {
+  return <button type={type} {...props} />;
+}
 
 export function ControlLabel({ children }: { children: ReactNode }) {
   return <span className="ui-control-label">{children}</span>;

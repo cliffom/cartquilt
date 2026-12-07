@@ -1,5 +1,9 @@
 # Cartquilt product roadmap
 
+## Production editor bundle
+
+[#168](https://github.com/cliffom/cartquilt/issues/168) measured the cold release launcher and reduced its startup JavaScript and embedded assets. The [bundle report](editor-bundles.md) records the baseline, request trace, and review procedure. The PR checks report the production asset sizes.
+
 ## MCP parity and live desktop review
 
 [GitHub milestone 8 · MCP feature parity and live desktop proposal review](https://github.com/cliffom/cartquilt/milestone/8) closed with all five issues complete. The historical R8 World Map work is listed separately below.
