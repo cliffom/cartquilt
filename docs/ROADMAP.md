@@ -51,6 +51,10 @@ For [#155](https://github.com/cliffom/cartquilt/issues/155), the [native install
 | [#159](https://github.com/cliffom/cartquilt/issues/159) | [Stdio and recorded replay](../tests/e2e/scene-migration.spec.mjs) cover the hub-to-hut round trip at the Settlement doorway coordinates, one-way routes, byte-for-byte preservation on rejection and exact retries. The [packaged desktop scenario](../tests/desktop-live.mjs) checks that the room and route appear on the open map. |
 | [#160](https://github.com/cliffom/cartquilt/issues/160) | [Cell info and collision grid parity](../tests/e2e/scene-migration.spec.mjs) covers the 18 × 13 hut, both override directions and platformer landing surfaces. |
 
+## v0.6.0 release
+
+Published December 7, 2026. The tagged workflow signed and notarized the macOS arm64 archive, tested the Windows x64 archive, and verified clean Codex plugin installs from both platform marketplace refs. The publisher verified both downloadable archives and the Windows SHA-256 checksum. [Published release](https://github.com/cliffom/cartquilt/releases/tag/v0.6.0) · [Passing release workflow](https://github.com/cliffom/cartquilt/actions/runs/47912772249)
+
 ## Baseline
 
 The proof of concept ends at [1aafe99](https://github.com/cliffom/cartquilt/commit/1aafe995fe98bb599f5c50ab2f0d6f1028f23a0a). It demonstrates local project services, world/scene editing, artwork and blockout painting, sprite placement, asset imports, connections, undo, MCP blockout proposals, Tiled export and a single-scene top-down preview. These are migration baselines, not claims of production readiness. Preserve prior milestones and acceptance evidence in the [archived roadmap](archive/ROADMAP-poc.md).
