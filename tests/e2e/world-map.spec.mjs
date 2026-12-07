@@ -280,7 +280,7 @@ test("persists pointer and keyboard card moves without changing connections", as
     await expect(move).toBeHidden();
     await expect(willow).toBeFocused();
     await expect(hint).toBeVisible();
-    await expect(willow).toHaveAccessibleDescription(await hint.textContent());
+    await expect(willow).toHaveAccessibleDescription(`${await hint.textContent()} Saved`);
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("ArrowUp");
@@ -381,7 +381,7 @@ test("recovers a committed create after a lost response and reveals the saved ca
 }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   await openWorld(page, workspace);
-  const zoom = page.locator(".world-toolbar span").first();
+  const zoom = page.getByRole("group", { name: "Map view controls" }).locator(".zoom-level");
   const scale = await zoom.textContent();
   const before = await snapshot(page);
   await loseCreateResponse(page);

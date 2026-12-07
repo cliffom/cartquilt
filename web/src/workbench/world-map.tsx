@@ -318,7 +318,25 @@ export function WorldMap({
   }
   return (
     <div className="world-map-pane">
-      <WorldMapToolbar workspace={w} changed={changed} busy={busy} play={play} setPlay={setPlay}>
+      <WorldMapToolbar
+        workspace={w}
+        changed={changed}
+        busy={busy}
+        play={play}
+        setPlay={setPlay}
+        legend={
+          scenes.length > 0 && (
+            <div className="world-map-legend">
+              {(["saved", "unsaved"] as const).map((status) => (
+                <span key={status} id={`${statusPrefix}-${status}`}>
+                  <span className="map-status-dot" data-status={status} aria-hidden="true" />
+                  {status === "saved" ? "Saved" : "Unsaved"}
+                </span>
+              ))}
+            </div>
+          )
+        }
+      >
         {scenes.length > 0 && (
           <ViewportZoom
             label="Map view controls"
@@ -545,7 +563,7 @@ export function WorldMap({
                 key={scene.id}
                 aria-label={scene.name}
                 aria-keyshortcuts="Enter"
-                aria-describedby={moveHint ? `${description} ${moveHint}` : description}
+                aria-describedby={moveHint ? `${moveHint} ${description}` : description}
                 onBlur={() => {
                   if (keyboardMove?.id === scene.id) finishKeyboardMove(false, false);
                 }}
@@ -587,16 +605,6 @@ export function WorldMap({
           </AddActionButton>
         )}
       </Fieldset>
-      {scenes.length > 0 && (
-        <div className="world-map-legend">
-          {(["saved", "unsaved"] as const).map((status) => (
-            <span key={status} id={`${statusPrefix}-${status}`}>
-              <span className="map-status-dot" data-status={status} aria-hidden="true" />
-              {status === "saved" ? "Saved" : "Unsaved"}
-            </span>
-          ))}
-        </div>
-      )}
       {backgroundMenu && w.desk === "world" && (
         <ContextMenu
           target={backgroundMenu}

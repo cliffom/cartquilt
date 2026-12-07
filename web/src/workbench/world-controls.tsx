@@ -15,6 +15,7 @@ export function WorldMapToolbar({
   changed,
   busy,
   children,
+  legend,
   play,
   setPlay,
 }: {
@@ -22,6 +23,7 @@ export function WorldMapToolbar({
   changed: () => void;
   busy: boolean;
   children: ReactNode;
+  legend?: ReactNode;
   play?: PlaytestSnapshot;
   setPlay: (snapshot?: PlaytestSnapshot) => void;
 }) {
@@ -56,6 +58,7 @@ export function WorldMapToolbar({
             }
           }}
         />
+        {legend}
       </div>
       {settingsOpen && (
         <SettingsDialog

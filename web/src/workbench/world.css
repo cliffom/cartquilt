@@ -34,7 +34,7 @@
 .map-status-dot::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .map-status-dot[data-status="unsaved"] { color: var(--draft); }
 .map-status-dot[data-status="unsaved"]::before { width: 11px; height: 11px; }
-.world-map-legend { display: flex; justify-content: end; gap: 12px; padding: 3px 12px; background: var(--editor-raised); color: var(--editor-muted); font-size: 11px; }
+.world-map-legend { display: flex; gap: 12px; padding-inline-start: 8px; color: var(--editor-muted); font-size: 11px; }
 .world-map-legend > span { display: inline-flex; align-items: center; gap: 5px; }
 @media (forced-colors: active) {
   .map-status-dot[data-status] { forced-color-adjust: none; color: CanvasText; }
@@ -325,6 +325,7 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   }
   .world-desk .world-inspector { border-inline-start: 0; border-block-start: 1px solid var(--editor-edge); }
   .world-desk .world-sidebar .world-list-item { max-width: 165px; }
+  .world-map-legend { flex-basis: 100%; justify-content: end; padding-inline-start: 0; }
   .project-workspace .app-header { padding-inline: 9px; gap: 9px; }
   .project-workspace .project-name { padding-inline-start: 9px; }
 }
