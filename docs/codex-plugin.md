@@ -33,9 +33,8 @@ Live mode connects to the first desktop host through a Unix-domain socket in the
 | Start from World, a scene or an entrance, traverse, record inputs and replay | `playtest` on the chosen revision | [Shared simulation and recordings](../web/src/playtest.ts), [replay tests](../tests/playtest.test.mjs), [stdio parity](../tests/e2e/mcp-connections.spec.mjs) |
 | World checks, GBC viewport sprite counts, peak scanline and contributing actors | `diagnostics` | [World checks](../web/src/world-checks.ts), [sprite estimates](../tests/gbc-diagnostics.test.mjs), [stdio parity](../tests/e2e/mcp-connections.spec.mjs) |
 | Export a saved scene to Tiled or GBDK | `export_scene` | [Archive comparison](../tests/e2e/mcp-connections.spec.mjs) |
-| Place a new World card automatically or arrange chosen cards | `create_scene`, `arrange_world`; use `open_project` to read saved positions | [Migration parity scenario](../tests/e2e/scene-migration.spec.mjs) |
-| Import an ASCII blockout or a connected set of rooms | `import_blockout_grid`, `create_scene_batch` | [Migration parity scenario](../tests/e2e/scene-migration.spec.mjs) |
-| Check platformer traversal from the spawn or an entrance | `diagnostics` returns `reachability` for platformer rooms | [Migration parity scenario](../tests/e2e/scene-migration.spec.mjs) |
+| Place a new World card automatically | `create_scene`; use `open_project` to read saved positions | [Placement tests](../internal/project/scene_test.go) |
+| Check platformer traversal from the spawn or an entrance | `diagnostics` returns `reachability` for platformer rooms | [Scene migration and diagnostics checks](../tests/e2e/scene-migration.spec.mjs) |
 | View the desktop session, navigate, start or stop the visible playtest, inspect the canvas as rendered | `desktop_session`, `navigate_desktop`, `desktop_playtest`, `capture_desktop` in live mode | [Packaged desktop scenario](../tests/desktop-live.mjs) |
 | Review, revise, dismiss, accept, reconcile with a local draft and reopen | Live preview tools and `review_proposal` | [Packaged WKWebView and WebView2 scenario](../tests/desktop-live.mjs) |
 
@@ -53,7 +52,9 @@ Selection, free pan, zoom, keyboard focus, inspector disclosure, reference overl
 
 ## Migrate a blockout or a connected world
 
-- `import_blockout_grid` takes `path`, `sceneId`, `baseRevision` and `grid`. In the scene desk, **Import grid** accepts the grid object. The operation replaces the saved terrain, collision overrides and markers while retaining the scene type. Save any local blockout draft first.
+Grid import, connected batch creation, and bulk World arrangement are [MCP-only workflows](#mcp-only-exceptions). They run in headless and live sessions.
+
+- `import_blockout_grid` takes `path`, `sceneId`, `baseRevision` and `grid`. The operation replaces the saved terrain, collision overrides and markers while retaining the scene type. Save any local blockout draft first.
 - A grid's `rows` must match the scene's width and height. Each Unicode character occupies one tile and must have an entry in `legend`. Each entry can combine `terrain`, `collision` (`open` or `blocked`), `marker` and an optional marker `label`. Use an empty object for empty cells. Markers occupy one tile and receive stable coordinate IDs such as `grid-2-3`.
 
 ```json
@@ -68,7 +69,7 @@ Selection, free pan, zoom, keyboard focus, inspector disclosure, reference overl
 }
 ```
 
-- `create_scene_batch` takes `path`, `baseRevision` and a `scenes` array containing up to 100 new definitions. The editor's **Import scenes** accepts an object with that same array. Each scene needs `id`, `name`, `width` and `height`. Supply optional `sceneType`, `blockout` or `grid`, `entrances` and `exits` using the same fields returned by `inspect_scene`. An exit's `destination` contains `sceneId` and `entranceId`. It can reference another scene in the batch or a saved scene. Validation failures save none of the batch. Retry an uncertain save with the exact original request and revision.
+- `create_scene_batch` takes `path`, `baseRevision` and a `scenes` array containing up to 100 new definitions. Each scene needs `id`, `name`, `width` and `height`. Supply optional `sceneType`, `blockout` or `grid`, `entrances` and `exits` using the same fields returned by `inspect_scene`. An exit's `destination` contains `sceneId` and `entranceId`. It can reference another scene in the batch or a saved scene. Validation failures save none of the batch. Retry an uncertain save with the exact original request and revision.
 - When omitting `world` for `create_scene` or a batch definition, Cartquilt chooses free space with full-size cards and a 24-pixel gap. Positions are integer World layout pixels from each card's top-left corner, independent of canvas zoom. Pass `near` with a scene ID and optional `direction` (`left`, `right`, `up`, `down`) to influence placement. Batch placement also considers existing connections. Explicit `world` coordinates are used as supplied. Use `arrange_world` with `path`, `baseRevision` and optional `sceneIds` to arrange a selection or the entire map. Unselected cards stay fixed.
 - `diagnostics` returns platformer `reachability` for the chosen scene and optional `entranceId`. It samples the playtest physics using the effective movement, footprint and collision overrides. Coordinates are zero-based tiles. Markers inside solid terrain are definite failures. A missed surface, marker or exit is uncertain. Exits use the playtest’s swept center-tile trigger, and an exit crossing ends a room sample. Gap estimates include the configured fall-speed cap. Gap and rise entries describe direct transfers and allow for alternate routes.
 
@@ -81,14 +82,26 @@ Selection, free pan, zoom, keyboard focus, inspector disclosure, reference overl
 
 ## Feature parity requirements
 
-GitHub milestone 8 establishes the parity baseline for shipped features. For each subsequent feature, describe the author’s workflow and its MCP equivalent during planning. Keep the workflow inventory, tool descriptions, examples and regression coverage current in the PR that delivers or changes the capability.
+GitHub milestone 8 establishes the parity baseline for shipped features. For each subsequent feature, describe the author’s workflow and its MCP equivalent during planning, or document a qualifying MCP-only exception. Keep the workflow inventory, tool descriptions, examples and regression coverage current in the PR that delivers or changes the capability.
 
 - For project edits, exercise both entry points against the same starting project. Compare the resulting saved state, stable references, validation errors and revision handling. Cover retry and conflict behavior when a write can be repeated or race with another writer.
 - For inspection, playtest, diagnostics and export, compare observable results from the same inputs and project revision. An existing tool can satisfy a feature when tests demonstrate the new behavior through that tool.
 - For proposal-producing features, verify that the matching open desktop project displays the candidate before apply. Dismissal must preserve the saved revision. Acceptance must commit the reviewed change and require fresh review after a conflicting save. Verify that local drafts and undo history survive review.
 - For presentation-only changes such as focus styling or native window placement, record the reason in PR review. A new authoring action behind a button, menu or shortcut still requires MCP coverage.
 
-Feature PRs require a link to the updated inventory and parity evidence, or a concrete presentation-only rationale. A follow-up ticket for missing MCP behavior leaves the feature incomplete.
+Feature PRs require a link to the updated inventory and parity evidence, evidence for a documented MCP-only exception, or a concrete presentation-only rationale. A follow-up ticket for missing MCP behavior leaves the feature incomplete.
+
+### MCP-only exceptions
+
+Use an exception for a specific automation or migration operation when its primary inputs and users are programs or agents, a dedicated editor action would add little to ordinary authoring, and authors can inspect and continue editing the result in the workbench. Record each approved operation, rationale and evidence in the table below. The exception applies to the listed operation. Normal scene creation, positioning, and Blockout editing retain editor and MCP entry points.
+
+Exercise the tool through stdio. For writes, verify saved state, stable references, validation, revision conflicts, and the documented retry behavior. For tools available in live MCP, verify that the open workbench renders the committed changes without reopening the project.
+
+| MCP operation | Reason for the exception | Evidence |
+| --- | --- | --- |
+| `create_scene_batch` | Atomically imports a machine-authored set of connected rooms and references. | [Stdio and browser checks](../tests/e2e/scene-migration.spec.mjs), [live refresh](../tests/desktop-live.mjs) |
+| `import_blockout_grid` | Converts structured symbol grids and legends during migration. | [Stdio and browser checks](../tests/e2e/scene-migration.spec.mjs), [live refresh](../tests/desktop-live.mjs) |
+| `arrange_world` | Repositions groups of cards after agent-driven scene creation. | [Stdio and browser checks](../tests/e2e/scene-migration.spec.mjs), [live refresh](../tests/desktop-live.mjs) |
 
 ## Install from GitHub
 

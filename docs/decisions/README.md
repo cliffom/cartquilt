@@ -428,7 +428,7 @@ Keep GBC diagnostics mounted with its footer trigger. Opening is a user action, 
 
 ### Editor and MCP feature parity
 
-**Accepted direction · 2026-12-05.** Complete the MCP parity baseline and live desktop proposal review before starting future product features. Each subsequent project capability ships with equivalent editor and MCP outcomes. Reviewers use the workflow inventory and parity tests to verify coverage. Presentation-only behavior is documented at review. [Milestone 8](https://github.com/cliffom/cartquilt/milestone/8) · [Feature parity requirements](../codex-plugin.md#feature-parity-requirements)
+**Accepted direction · 2026-12-05.** Complete the MCP parity baseline and live desktop proposal review before starting future product features. Equivalent editor and MCP outcomes are the default for subsequent project capabilities. See [MCP-only authoring workflows](#mcp-only-authoring-workflows) for approved exceptions. Reviewers use the workflow inventory and parity tests to verify coverage. Presentation-only behavior is documented at review. [Milestone 8](https://github.com/cliffom/cartquilt/milestone/8) · [Feature parity requirements](../codex-plugin.md#feature-parity-requirements)
 
 
 ### Headless and live MCP sessions
@@ -438,6 +438,10 @@ Keep GBC diagnostics mounted with its footer trigger. Opening is a user action, 
 ### Scene migration and live verification
 
 **Accepted · Architecture · 2026-12-06.** The browser and MCP adapters send grid, connected batch and World layout requests to shared Go transactions. New scenes resolve stable IDs before a single manifest save. Retries can recognize the original committed batch. World layout scores free positions against full-size card bounds, nearby connections and crossings. Browser creation can supply its viewport placement as an explicit position. Live navigation and playtest use the existing workbench state and controls. Desktop capture reads the native rendered view over the visible map or scene bounds. Platformer diagnostics use the same simulation as playtest and retain uncertainty when the search misses a route. [Milestone 9](https://github.com/cliffom/cartquilt/milestone/9) · [Workflow inventory](../codex-plugin.md#workflow-inventory)
+
+### MCP-only authoring workflows
+
+**Accepted · Interaction · 2026-12-06.** Issue #164 removes the dedicated editor entry points for ASCII grid import, atomic scene batch creation, and bulk World arrangement. Their primary workflows use structured inputs from an agent or migration script. Authors continue to inspect and edit the resulting scenes and layout on the ordinary desks. Keep the operations in MCP and verify revision handling, documented retry behavior, and live refresh. Review exceptions individually and record the rationale in the [MCP-only inventory](../codex-plugin.md#mcp-only-exceptions). Revisit an exception when a direct authoring workflow makes an editor action useful.
 
 ### MCP executable in desktop releases
 

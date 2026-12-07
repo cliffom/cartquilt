@@ -576,16 +576,64 @@ try {
     await until("Scene desk focus after live stop", (s) => !s.modal && s.playSceneFocused);
     assert.equal(last.playtestBackdrop, null);
 
+    const renamedAfterPlaytest = await call("edit_scene", {
+      sceneId: west.sceneId,
+      baseRevision: spawn.revision,
+      action: "rename",
+      name: "West",
+    });
     assert.equal(
-      (
-        await call("edit_scene", {
-          sceneId: west.sceneId,
-          baseRevision: spawn.revision,
-          action: "rename",
-          name: "West",
-        })
-      ).project.scenes.find(({ id }) => id === west.sceneId).name,
+      renamedAfterPlaytest.project.scenes.find(({ id }) => id === west.sceneId).name,
       "West",
+    );
+
+    await call("navigate_desktop", { action: "world" });
+    const batch = await call("create_scene_batch", {
+      baseRevision: renamedAfterPlaytest.revision,
+      scenes: [
+        {
+          id: "migration-room",
+          name: "Migration room",
+          width: 4,
+          height: 4,
+          world: { x: 1600, y: 900 },
+        },
+      ],
+    });
+    const roomId = "migration-room";
+    await until(
+      "MCP-imported room on the open World map",
+      (s) => s.mapPositions?.[roomId]?.[0] === 1600,
+    );
+    const originalWest = last.mapPositions[west.sceneId];
+    const layout = await call("arrange_world", {
+      baseRevision: batch.revision,
+      sceneIds: [roomId],
+    });
+    const { x, y } = layout.project.scenes.find(({ id }) => id === roomId).world;
+    assert.notDeepEqual([x, y], [1600, 900]);
+    await until("MCP-arranged room on the open World map", (s) => {
+      const position = s.mapPositions?.[roomId];
+      return position?.[0] === x && position[1] === y;
+    });
+    assert.deepEqual(last.mapPositions[west.sceneId], originalWest);
+
+    await call("navigate_desktop", { action: "scene", sceneId: roomId });
+    await until(
+      "empty scene before MCP grid import",
+      (s) => s.canvas && s.path.includes(roomId) && !s.marker,
+    );
+    await call("import_blockout_grid", {
+      sceneId: roomId,
+      baseRevision: layout.revision,
+      grid: {
+        rows: ["....", ".R..", "....", "...."],
+        legend: { ".": {}, R: { marker: "reward", label: "Imported reward" } },
+      },
+    });
+    await until(
+      "MCP-imported grid marker on the open Scene desk",
+      (s) => s.canvas && s.path.includes(roomId) && s.marker === "Imported reward (1, 1)",
     );
   });
   console.log("Packaged live review passed", process.platform);
