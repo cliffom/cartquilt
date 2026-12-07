@@ -33,7 +33,7 @@ async function observe(command) {
   if (command === "save") named("Save blockout")?.click();
   if (command === "undo") named("Undo")?.click();
   if (command === "world") named("World map")?.click();
-  if (command === "play-world") named("Play World")?.click();
+  if (command === "play-scene") named("Play scene")?.click();
   if (command === "close-playtest") named("Close playtest")?.click();
 
   if (command === "reload") {location.reload();return;}
@@ -141,7 +141,9 @@ async function observe(command) {
     assetRequests: window.assetRequests,
     modal: !!document.querySelector("dialog[open]"),
     playtestBackdrop: playtest && getComputedStyle(playtest,"::backdrop").backgroundColor,
+    playtestIssue: playtest?.querySelector("[role=alert]")?.textContent,
     playtestViewFocused: !!playtest && document.activeElement === playtest.querySelector(".scene-playtest-viewport"),
+    playSceneFocused: document.activeElement === named("Play scene"),
     playWorldFocused: document.activeElement === named("Play World"),
     routeCount: links.length,
     mapMarkers: document.querySelectorAll(".map-card .scene-marker-exit, .map-card .scene-marker-entrance").length,
