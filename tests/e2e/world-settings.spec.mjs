@@ -445,9 +445,10 @@ test("a new platformer exit takes the player from Water Way to Forest with defau
   await expect(play.locator(".scene-marker-exit")).toBeVisible();
   await expect(play.getByRole("region", { name: "Playtest view" })).toBeFocused();
   await page.keyboard.down("ArrowRight");
-  await expect(page.getByText("Forest gate → Forest · A", { exact: true })).toBeVisible();
+  const forest = page.getByRole("dialog", { name: "Playtest Forest" });
+  await expect(forest.getByRole("status")).toHaveText("Forest gate → Forest · A");
   await page.keyboard.up("ArrowRight");
-  await expect(page.getByRole("dialog", { name: "Playtest Forest" })).toBeVisible();
+  await expect(forest.locator("summary")).toHaveText("Arrived from Water Way");
 });
 
 test("World checks and Play World see the same unsaved entrance blocker", async ({
@@ -468,10 +469,17 @@ test("World checks and Play World see the same unsaved entrance blocker", async 
   await expect(button(page, "Pump House · Dock is on a blocked tile.")).toBeVisible();
   await button(page, "Play World").click();
   await page.keyboard.down("ArrowRight");
-  await expect(
-    page.getByText("Cannot enter Pump House. Dock is on a blocked tile.", { exact: true }),
-  ).toBeVisible();
+  const play = page.getByRole("dialog", { name: "Playtest Sluice Walk" });
+  const message = "Cannot enter Pump House. Dock is on a blocked tile.";
+  await expect(play.getByRole("status")).toHaveText(message);
   await page.keyboard.up("ArrowRight");
+  const summary = play.locator("summary");
+  await expect(summary).toBeVisible();
+  await expect(summary).toHaveText(message);
+  await summary.press("Enter");
+  await expect(
+    play.getByRole("region", { name: "Route details" }).getByText(message),
+  ).toBeVisible();
   expect((await snapshot(page)).revision).toBe(revision);
 });
 
