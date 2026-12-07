@@ -10,7 +10,15 @@ export async function expectPlaytestToFit(dialog) {
     ]),
   ).toEqual([0, 0]);
   const device = dialog.locator(".scene-playtest-device-scroll");
-  await expect(device).toBeInViewport({ ratio: 1 });
+  const [modalBounds, deviceBounds] = await Promise.all([
+    dialog.boundingBox(),
+    device.boundingBox(),
+  ]);
+  // WebKit can round the modal's overflow clip by a fraction of a CSS pixel.
+  expect(deviceBounds.y).toBeGreaterThanOrEqual(modalBounds.y - 1);
+  expect(deviceBounds.y + deviceBounds.height).toBeLessThanOrEqual(
+    modalBounds.y + modalBounds.height + 1,
+  );
   expect(await device.evaluate((node) => node.scrollHeight - node.clientHeight)).toBe(0);
 }
 
