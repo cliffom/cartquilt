@@ -513,6 +513,9 @@ test("opens Playtest info without moving the screen or centered gamepad", {
       ].map((item) => item.boundingBox()),
     );
 
+  const setupTime = new Date();
+  await page.clock.install({ time: setupTime });
+  await page.clock.pauseAt(new Date(setupTime.getTime() + 1000));
   for (const [width, height] of [
     [1440, 900],
     [1024, 768],
@@ -554,6 +557,7 @@ test("opens Playtest info without moving the screen or centered gamepad", {
     await initial.getByRole("region", { name: "Playtest view" }).focus();
 
     await page.keyboard.down("ArrowRight");
+    await page.clock.runFor(400);
     await expect(dialog.getByRole("status")).toHaveText(message);
     await page.keyboard.up("ArrowRight");
     await expect(view).toBeFocused();
