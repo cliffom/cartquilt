@@ -26,10 +26,12 @@ For [#155](https://github.com/cliffom/cartquilt/issues/155), the [native install
 
 | Issues | Evidence |
 | --- | --- |
-| [#142](https://github.com/cliffom/cartquilt/issues/142), World map placement and arrangement | Connected, explicitly placed and mixed-size cards in the [migration parity scenario](../tests/e2e/scene-migration.spec.mjs) and boundary positions in the [editor contract test](../internal/editor/project_routes_test.go) |
+| [#142](https://github.com/cliffom/cartquilt/issues/142), World map placement and arrangement | Connected, explicitly placed and mixed-size cards in the [scene migration checks](../tests/e2e/scene-migration.spec.mjs) and boundary positions in the [editor contract test](../internal/editor/project_routes_test.go) |
 | [#143](https://github.com/cliffom/cartquilt/issues/143), [#144](https://github.com/cliffom/cartquilt/issues/144), [#146](https://github.com/cliffom/cartquilt/issues/146) and [#147](https://github.com/cliffom/cartquilt/issues/147), desktop playtest, navigation, status and capture | The [packaged desktop scenario](../tests/desktop-live.mjs) checks draft protection, visible canvas PNGs, and resuming authoring after stopping a playtest |
-| [#145](https://github.com/cliffom/cartquilt/issues/145) and [#149](https://github.com/cliffom/cartquilt/issues/149), grid and connected batch imports | [Migration parity scenario](../tests/e2e/scene-migration.spec.mjs) checks editor and stdio results, rejected references, revision conflicts and exact batch retries |
-| [#148](https://github.com/cliffom/cartquilt/issues/148), platformer reachability | [Migration parity scenario](../tests/e2e/scene-migration.spec.mjs) compares the Scene inspector with MCP diagnostics using the same grid and movement settings. [Platformer tests](../tests/platformer.test.mjs) cover large footprints and prune unreachable marker clusters on dense maps. |
+| [#145](https://github.com/cliffom/cartquilt/issues/145) and [#149](https://github.com/cliffom/cartquilt/issues/149), grid and connected batch imports | [Scene migration checks](../tests/e2e/scene-migration.spec.mjs) cover stdio writes, browser rendering, rejected references, revision conflicts and exact batch retries |
+| [#148](https://github.com/cliffom/cartquilt/issues/148), platformer reachability | [Scene migration checks](../tests/e2e/scene-migration.spec.mjs) compare the Scene inspector with MCP diagnostics using the same grid and movement settings. [Platformer tests](../tests/platformer.test.mjs) cover large footprints and prune unreachable marker clusters on dense maps. |
+
+[#164](https://github.com/cliffom/cartquilt/issues/164) makes grid import, connected batch creation, and bulk arrangement [MCP-only exceptions](codex-plugin.md#mcp-only-exceptions). The [packaged desktop scenario](../tests/desktop-live.mjs) verifies that live MCP results appear on the open World and Scene desks.
 
 ## Baseline
 

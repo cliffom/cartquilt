@@ -146,6 +146,9 @@ async function observe(command) {
     playSceneFocused: document.activeElement === named("Play scene"),
     playWorldFocused: document.activeElement === named("Play World"),
     routeCount: links.length,
+    mapPositions: Object.fromEntries([...document.querySelectorAll(".map-card[data-scene]")].map(
+      card => [card.dataset.scene, [parseFloat(card.style.left), parseFloat(card.style.top)]],
+    )),
     mapMarkers: document.querySelectorAll(".map-card .scene-marker-exit, .map-card .scene-marker-entrance").length,
     recent: JSON.parse(localStorage.getItem("cartquilt.recentProjects") ?? "[]")[0],
     selected: !!named("Open scene"),

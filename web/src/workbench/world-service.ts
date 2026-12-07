@@ -821,17 +821,3 @@ export async function saveWorldSettings(
   );
   w.acceptSettings(next, sceneId);
 }
-
-export async function saveSceneMigration(
-  path: "scenes/batch" | "layout" | `scenes/${string}/grid`,
-  baseRevision: string,
-  fields: object,
-) {
-  return decode(
-    await writeWorldEdit(
-      projectPath(`api/project/${path}`),
-      { ...fields, baseRevision },
-      path.endsWith("/grid") ? "PUT" : "POST",
-    ),
-  );
-}

@@ -64,8 +64,6 @@ import {
   type SceneMenuTarget,
 } from "./world-scene-menu.js";
 import { LiveProject, type Proposal, type DesktopCommand } from "./live-project.js";
-import { MigrationDialog, type Migration } from "./migration-dialog.js";
-import { useDialogTrigger } from "./ui/use-dialog-trigger.js";
 import { WorldMap } from "./world-map.js";
 import { SceneDesk } from "./scene-desk.js";
 import { readProjectSnapshot, saveWorldEdit } from "./world-service.js";
@@ -186,12 +184,6 @@ export function WorldWorkbench() {
   const [switchingProject, setSwitchingProject] = useState<ProjectFileCommand | "choose">();
   const switchReturnFocus = useRef<HTMLElement | null>(null);
   const [savingScene, setSavingScene] = useState(false);
-  const [migration, setMigration] = useState<Migration>();
-  const migrationTrigger = useDialogTrigger(!!migration);
-  function openMigration(migration: Migration, trigger: HTMLButtonElement) {
-    migrationTrigger.current = trigger;
-    setMigration(migration);
-  }
   const [inspectorScope, setInspectorScope] = useState<"world" | "scene">("scene");
   const [sceneMenu, setSceneMenu] = useState<SceneMenuTarget>();
   const [nativeMenuReady, setNativeMenuReady] = useState(false);
@@ -268,8 +260,7 @@ export function WorldWorkbench() {
         mapArea.current?.querySelector("h2"));
     focus?.focus({ preventScroll: true });
   }, [target]);
-  const switchUnavailable =
-    busy || !!migration || !!suspended?.dialogs.length || !!keyboardMove || !!dragPreview;
+  const switchUnavailable = busy || !!suspended?.dialogs.length || !!keyboardMove || !!dragPreview;
   function switchProject(
     trigger: HTMLElement | null,
     command: ProjectFileCommand | "choose" = "choose",
@@ -819,7 +810,6 @@ export function WorldWorkbench() {
             proposal?.id,
             proposal?.stale,
             !!play,
-            !!migration,
             editingAvailable,
           ])}
           canSwitch={() =>
@@ -881,22 +871,6 @@ export function WorldWorkbench() {
                 >
                   New scene
                 </AddActionButton>
-                <ActionButton
-                  type="button"
-                  aria-haspopup="dialog"
-                  onClick={(event) => openMigration({ kind: "batch" }, event.currentTarget)}
-                >
-                  Import scenes
-                </ActionButton>
-                {scenes.length > 1 && (
-                  <ActionButton
-                    type="button"
-                    aria-haspopup="dialog"
-                    onClick={(event) => openMigration({ kind: "layout" }, event.currentTarget)}
-                  >
-                    Arrange World map
-                  </ActionButton>
-                )}
                 {scenes
                   .filter((s) => matchesView(s, view))
                   .map((s) => (
@@ -975,7 +949,6 @@ export function WorldWorkbench() {
                   workspace={w}
                   playSnapshot={play}
                   setPlaySnapshot={setPlay}
-                  importGrid={(trigger) => openMigration({ kind: "grid", scene }, trigger)}
                   sceneId={scene.id}
                   target={mode}
                   proposal={
@@ -1421,15 +1394,6 @@ export function WorldWorkbench() {
                     : (sceneHeading.current ?? mapArea.current?.querySelector("h2"));
                 focus?.focus({ preventScroll: true });
               }}
-            />
-          )}
-          {migration && (
-            <MigrationDialog
-              workspace={w}
-              migration={migration}
-              close={() => setMigration(undefined)}
-              refresh={refresh}
-              setSaving={setSavingScene}
             />
           )}
           {target && (

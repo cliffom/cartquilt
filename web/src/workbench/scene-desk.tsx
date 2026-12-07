@@ -187,7 +187,6 @@ export function SceneDesk({
   actors,
   playSnapshot,
   setPlaySnapshot,
-  importGrid,
   editObject,
 }: {
   workspace: Workspace;
@@ -210,7 +209,6 @@ export function SceneDesk({
   actors: ReactNode;
   playSnapshot?: PlaytestSnapshot;
   setPlaySnapshot: (snapshot?: PlaytestSnapshot) => void;
-  importGrid: (trigger: HTMLButtonElement) => void;
   editObject: (kind: "artwork" | "exit" | "entrance", id: string, trigger: HTMLElement) => void;
 }) {
   const buttonAction = useTouchButtonAction();
@@ -1887,17 +1885,6 @@ export function SceneDesk({
         )}
         {target === "blockout" && doc.scene.blockout.profile === "platformer" && (
           <PlatformerChecks scene={doc.scene} settings={workspace.snapshot.project.settings} />
-        )}
-        {target === "blockout" && (
-          <ActionButton
-            type="button"
-            fullWidth
-            disabled={saving || doc.hasUnresolvedEdits}
-            aria-haspopup="dialog"
-            onClick={(event) => importGrid(event.currentTarget)}
-          >
-            Import grid
-          </ActionButton>
         )}
         {detachedDrafts}
       </aside>
