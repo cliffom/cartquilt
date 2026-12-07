@@ -6,19 +6,19 @@
 
 ## MCP parity and live desktop review
 
-[GitHub milestone 8 · MCP feature parity and live desktop proposal review](https://github.com/cliffom/cartquilt/milestone/8) closed with all five issues complete. The historical R8 World Map work is listed separately below.
+**Complete.** GitHub milestone 8 closed on December 6, 2026, with all five issues complete. The historical R8 World Map work is listed separately below. [Closed milestone](https://github.com/cliffom/cartquilt/milestone/8)
 
 The Scene desk now shares the World inspector layout and project-header save status. The [browser regression](../tests/e2e/scene-toolbar.spec.mjs) checks the 1024 px toolbar, keyboard navigation, save failure and retry, and the World header at 390 px. [Issue #167](https://github.com/cliffom/cartquilt/issues/167)
 
-1. Inventory shipped workflows and record the editor entry point, MCP operation and test evidence for each. [#135](https://github.com/cliffom/cartquilt/issues/135)
-2. Close authoring gaps across World, Scene, artwork and actors. [#136](https://github.com/cliffom/cartquilt/issues/136)
-3. Deliver equivalent playtest, diagnostic and export results through MCP. [#137](https://github.com/cliffom/cartquilt/issues/137)
-4. Review proposed edits live in the open desktop project, starting with blockouts and connections. [#138](https://github.com/cliffom/cartquilt/issues/138)
-5. Record parity evidence and verify proposal review, conflicts and draft preservation in packaged macOS and Windows apps before closing the milestone. [#139](https://github.com/cliffom/cartquilt/issues/139)
+1. Cataloged shipped workflows with their editor entry points, MCP operations and test evidence. [#135](https://github.com/cliffom/cartquilt/issues/135)
+2. Closed authoring gaps across World, Scene, artwork and actors. [#136](https://github.com/cliffom/cartquilt/issues/136)
+3. Delivered equivalent playtest, diagnostic and export results through MCP. [#137](https://github.com/cliffom/cartquilt/issues/137)
+4. Added live review of proposed edits in the open desktop project, starting with blockouts and connections. [#138](https://github.com/cliffom/cartquilt/issues/138)
+5. Recorded parity evidence and verified proposal review, conflicts and draft preservation in packaged macOS and Windows apps. [#139](https://github.com/cliffom/cartquilt/issues/139)
 
 The [workflow inventory](codex-plugin.md#workflow-inventory) maps these issues to the shipped tools and regression fixtures. The packaged desktop scenario creates a project over real stdio, checks proposed terrain pixels on the target scene canvas, revises and dismisses a blockout in chat, rejects a stale connection, refuses writes over unsaved drafts, applies a direct chat edit, verifies scene-type previews and preserves marker labels during grid placement, exercises undo and reopens the project. It also checks that modal dialogs defer review, blockout restores support explicit previews, live opens update recent projects, artwork imports refresh the asset catalog, and the ordinary World map shows both directions of a proposed return route without a separate proposal pane. The packaged test also verifies transition-only previews and recovery from a failed live poll while the project is idle, and acknowledgement alerts clearing after a successful retry or when an external save invalidates the preview during a retry. The packaged test exercises saving a displayed blockout by button and keyboard, keeping an identical preview clean, and protecting a local draft. It verifies keyboard focus on the canvas after a live save and uses a separate headless process to invalidate an open preview. SceneDocument tests exercise undo and redo across independent live marker and layer additions. The macOS WKWebView and Windows WebView2 jobs run it against the packaged frontend. [Milestone PR and platform checks](https://github.com/cliffom/cartquilt/pull/140/checks)
 
-Subsequent features must meet the [feature parity requirements](codex-plugin.md#feature-parity-requirements).
+New or changed project capabilities must meet the [feature parity requirements](codex-plugin.md#feature-parity-requirements).
 
 [Blockout tile inspection](https://github.com/cliffom/cartquilt/issues/151) uses the tile context menu for marker edits, Cell info for the full readout, and saved element bounds from `inspect_scene` for MCP lookup. The [shared browser and stdio test](../tests/e2e/mcp-connections.spec.mjs) checks both paths on one revision, including repeated marker symbols and an overlapping area guide.
 
