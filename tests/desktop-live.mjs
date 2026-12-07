@@ -566,6 +566,16 @@ try {
       (s) => !s.modal && s.playWorldFocused,
     );
     assert.equal(last.playtestBackdrop, null);
+
+    await call("navigate_desktop", { action: "scene", sceneId: west.sceneId });
+    await until("scene desk for live playtest", (s) => s.canvas && s.path.includes(west.sceneId));
+    await call("desktop_playtest", { action: "start" });
+    await until("dimmed live playtest on the Scene desk", (s) => s.playtestViewFocused);
+    assert.equal(last.playtestBackdrop, playtestBackdrop);
+    assert.equal((await call("desktop_playtest", { action: "stop" })).desk, "scene");
+    await until("Scene desk focus after live stop", (s) => !s.modal && s.playSceneFocused);
+    assert.equal(last.playtestBackdrop, null);
+
     assert.equal(
       (
         await call("edit_scene", {
