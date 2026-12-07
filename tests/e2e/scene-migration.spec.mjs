@@ -447,6 +447,28 @@ test("attaches an 18 by 13 hut in one save and replays both doorway crossings", 
     expect(oneWay.project.scenes.at(-1).exits ?? []).toEqual([]);
     expect(oneWay.project.scenes[0].exits.at(-1).destination.sceneId).toBe("shed");
     expect(await batch(input)).toEqual({ ...oneWay, sceneId: "hut" });
+
+    const returnExit = input.scenes[0].exits[0];
+    const changeReturn = (baseRevision, name) =>
+      call("edit_scene", {
+        sceneId: "hut",
+        baseRevision,
+        action: "exit",
+        exit: { ...returnExit, name },
+      });
+    const renamed = await changeReturn(oneWay.revision, "Renamed return");
+    await expect(batch(input)).rejects.toThrow(/changed on disk/);
+    const restored = await changeReturn(renamed.revision, returnExit.name);
+    expect(await batch(input)).toEqual(restored);
+
+    const removed = await call("edit_scene", {
+      sceneId: hubId,
+      baseRevision: restored.revision,
+      action: "remove-exit",
+      exit: toHut,
+    });
+    await expect(batch(input)).rejects.toThrow(/changed on disk/);
+    expect(await snapshot(page)).toEqual({ project: removed.project, revision: removed.revision });
   });
 });
 

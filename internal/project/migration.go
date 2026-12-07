@@ -182,10 +182,47 @@ func CreateSceneBatch(path string, input SceneBatchInput) (SceneResult, error) {
 			found++
 		}
 	}
-	if found == len(input.Scenes) {
+	if found == len(input.Scenes) && input.connectionsStillSaved(saved.Project) {
 		return SceneResult{Snapshot: saved, SceneID: first}, nil
 	}
 	return result, err
+}
+
+// A receipt proves the batch committed. An attachment retry also requires
+// that subsequent edits have preserved its endpoints in both sets of rooms.
+func (input SceneBatchInput) connectionsStillSaved(current Project) bool {
+	if len(input.ExistingSceneConnections) == 0 {
+		return true
+	}
+	contains := func(id string, entrances []Entrance, exits []Exit) bool {
+		index := sceneIndex(current, id)
+		if index < 0 {
+			return false
+		}
+		scene := current.Scenes[index]
+		for _, entrance := range entrances {
+			if !slices.Contains(scene.Entrances, entrance) {
+				return false
+			}
+		}
+		for _, exit := range exits {
+			if !slices.Contains(scene.Exits, exit) {
+				return false
+			}
+		}
+		return true
+	}
+	for _, addition := range input.ExistingSceneConnections {
+		if !contains(addition.SceneID, addition.Entrances, addition.Exits) {
+			return false
+		}
+	}
+	for _, definition := range input.Scenes {
+		if !contains(definition.ID, definition.Entrances, definition.Exits) {
+			return false
+		}
+	}
+	return true
 }
 
 func attachBatchConnections(current *Project, entries []json.RawMessage, additions []ExistingSceneConnections) error {
@@ -202,19 +239,13 @@ func attachBatchConnections(current *Project, entries []json.RawMessage, additio
 		if err := appendBatchEndpoints(&current.Scenes[index], addition.Entrances, addition.Exits); err != nil {
 			return fmt.Errorf("scene %q: %w", addition.SceneID, err)
 		}
-		for _, entrance := range addition.Entrances {
-			entry, err := editConnection(entries[index], "entrances", entrance, -1, true, false)
-			if err != nil {
-				return err
-			}
-			entries[index] = entry
+		entry, err := appendConnections(entries[index], "entrances", addition.Entrances)
+		if err != nil {
+			return err
 		}
-		for _, exit := range addition.Exits {
-			entry, err := editConnection(entries[index], "exits", exit, -1, true, false)
-			if err != nil {
-				return err
-			}
-			entries[index] = entry
+		entries[index], err = appendConnections(entry, "exits", addition.Exits)
+		if err != nil {
+			return err
 		}
 	}
 	return nil
