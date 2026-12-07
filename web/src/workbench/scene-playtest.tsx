@@ -629,15 +629,16 @@ export function ScenePlaytest({
       {run && traversal?.kind === "blocked" && (
         <span className="scene-playtest-issue">Check Playtest info</span>
       )}
-      <TooltipButton
-        label="Close playtest"
+      <Button
+        type="button"
+        aria-label="Close playtest"
         tabIndex={0}
         className="scene-playtest-close"
         ref={closeButton}
         onClick={() => finish()}
       >
         <X size={18} aria-hidden="true" />
-      </TooltipButton>
+      </Button>
     </header>
   );
 
@@ -732,6 +733,29 @@ export function ScenePlaytest({
                       />
                     </div>
                   </section>
+                  <section
+                    className="scene-playtest-readout"
+                    aria-label="Run readout"
+                    data-mode={mode}
+                  >
+                    <span className="scene-playtest-run-status" aria-live="polite">
+                      {ready ? "Ready" : runStatuses[mode]}
+                      {!ready && mode !== "complete" && suspended && " · Paused"}
+                    </span>
+                    <span className="scene-playtest-clock">
+                      <span role="timer" aria-label="Elapsed playtest time" ref={timer}>
+                        0.00 s
+                      </span>
+                      {replayTicks !== undefined && <span> / {playtestTime(replayTicks)}</span>}
+                      <span
+                        className="scene-playtest-fps"
+                        ref={fpsOutput}
+                        title="Frames per second"
+                      >
+                        — FPS
+                      </span>
+                    </span>
+                  </section>
                 </div>
                 <div className="scene-playtest-controls">
                   <Fieldset className="scene-playtest-directions" aria-label="D-pad">
@@ -807,22 +831,6 @@ export function ScenePlaytest({
             </div>
           </div>
           <section className="scene-playtest-run" data-mode={mode} aria-label="Run">
-            <div className="scene-playtest-readout">
-              <span className="scene-playtest-run-status" aria-live="polite">
-                {ready ? "Ready" : runStatuses[mode]}
-                {!ready && mode !== "complete" && suspended && " · Paused"}
-              </span>
-              <span className="scene-playtest-clock">
-                {replayTicks === undefined && <span aria-hidden="true">{"· "}</span>}
-                <span role="timer" aria-label="Elapsed playtest time" ref={timer}>
-                  0.00 s
-                </span>
-                {replayTicks !== undefined && <span> / {playtestTime(replayTicks)}</span>}
-                <span className="scene-playtest-fps" ref={fpsOutput} title="Frames per second">
-                  — FPS
-                </span>
-              </span>
-            </div>
             <div className="scene-playtest-toolbar">
               <Fieldset className="scene-playtest-playback" aria-label="Playback">
                 <TooltipButton
@@ -853,10 +861,9 @@ export function ScenePlaytest({
               <div className="scene-playtest-run-actions">
                 {mode === "complete" ? (
                   <>
-                    <ActionButton
-                      variant="plain"
+                    <TooltipButton
+                      label="Play live"
                       tabIndex={0}
-                      type="button"
                       disabled={!liveRun}
                       ref={liveRun ? completionButton : undefined}
                       onClick={() => {
@@ -864,18 +871,17 @@ export function ScenePlaytest({
                         beginRun("live");
                       }}
                     >
-                      Play live
-                    </ActionButton>
-                    <ActionButton
-                      variant="plain"
+                      <Play size={18} aria-hidden="true" />
+                    </TooltipButton>
+                    <TooltipButton
+                      label="Replay again"
                       tabIndex={0}
-                      type="button"
                       ref={liveRun ? undefined : completionButton}
                       className="scene-playtest-replay-again"
                       onClick={replayRecording}
                     >
-                      Replay again
-                    </ActionButton>
+                      <RotateCw size={18} aria-hidden="true" />
+                    </TooltipButton>
                   </>
                 ) : (
                   <>

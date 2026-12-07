@@ -522,13 +522,16 @@ test("opens Playtest info without moving the screen or centered gamepad", {
     await page.setViewportSize({ width, height });
     await play.press("Enter");
     const initialLayout = await layout();
-    const [, shell, bezel, screen, pad, system, face] = initialLayout;
+    const [, shell, bezel, screen, pad, system, face, close, toolbar] = initialLayout;
     expect(bezel.y - shell.y).toBeCloseTo(bezel.x - shell.x);
     expect(bezel.y - shell.y).toBeCloseTo(shell.x + shell.width - bezel.x - bezel.width);
     expect(screen.width / screen.height).toBeCloseTo(10 / 9);
     expect(screen.width / shell.width).toBeGreaterThan(0.8);
-    expect(pad.x + pad.width).toBeLessThanOrEqual(system.x);
+    if (width > 360) expect(pad.x + pad.width).toBeLessThanOrEqual(system.x);
     expect(system.x + system.width).toBeLessThanOrEqual(face.x);
+    expect(toolbar.x).toBeGreaterThan(shell.x + shell.width);
+    expect(toolbar.height).toBeGreaterThan(toolbar.width);
+    expect(close.height).toBe(36);
 
     await initial.getByRole("button", { name: "Open playtest info" }).press("Enter");
     await expect(info.getByText("No arrivals yet.")).toBeVisible();

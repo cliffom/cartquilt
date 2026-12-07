@@ -271,7 +271,12 @@ for (const launcher of ["World", "Scene"]) {
     await page.keyboard.press("Shift+Tab");
     await expect(close).toBeFocused();
     await expect(close.locator("svg.lucide-x")).toBeVisible();
-    await expect(dialog.getByRole("tooltip", { name: "Close playtest" })).toBeVisible();
+    await close.hover();
+    await expect(close).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    expect(await close.evaluate((button) => getComputedStyle(button, "::before").inset)).toBe(
+      "4px",
+    );
+    await expect(dialog.getByRole("tooltip", { name: "Close playtest" })).toHaveCount(0);
     await close.press("Enter");
     await expect(dialog).toBeHidden();
     await expect(
@@ -311,6 +316,7 @@ for (const launcher of ["World", "Scene"]) {
     const fps = dialog.getByTitle("Frames per second");
     await page.clock.runFor(650);
     await expect(fps).toHaveText("20 FPS");
+    await expect(fps).toBeInViewport({ ratio: 1 });
     await page.keyboard.down("ArrowRight");
     await page.clock.runFor(350);
     await page.keyboard.up("ArrowRight");

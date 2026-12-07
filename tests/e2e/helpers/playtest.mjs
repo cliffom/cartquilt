@@ -84,7 +84,8 @@ export async function expectGbcControlsToFit(dialog, platformer) {
   ]) {
     await expect(button).toBeInViewport({ ratio: 1 });
     const bounds = await button.boundingBox();
-    const minimum = [up, left, right, down].includes(button) ? 40 : 44;
+    const minimum =
+      button === closeButton ? 36 : [up, left, right, down].includes(button) ? 40 : 44;
     expect(bounds.height).toBeGreaterThanOrEqual(minimum);
     expect(bounds.width).toBeGreaterThanOrEqual(minimum);
   }
@@ -95,12 +96,13 @@ export async function expectGbcControlsToFit(dialog, platformer) {
   const aBounds = await a.boundingBox();
   const bBounds = await b.boundingBox();
   const recordBounds = await runActions.first().boundingBox();
-  expect(playbackBounds.x + playbackBounds.width).toBeLessThan(recordBounds.x);
-  expect(playbackBounds.y).toBe(recordBounds.y);
-  expect(recordBounds.y).toBeGreaterThanOrEqual(
-    (await faces.boundingBox()).y + (await faces.boundingBox()).height,
-  );
-  await expect(run.getByRole("timer")).toHaveCSS("font-variant-numeric", "tabular-nums");
+  expect(playbackBounds.y + playbackBounds.height).toBeLessThan(recordBounds.y);
+  expect(playbackBounds.x).toBe(recordBounds.x);
+  const shellBounds = await dialog.locator(".scene-playtest-shell").boundingBox();
+  expect(recordBounds.x).toBeGreaterThan(shellBounds.x + shellBounds.width);
+  const readout = dialog.getByRole("region", { name: "Run readout" });
+  await expect(readout.getByRole("timer")).toHaveCSS("font-variant-numeric", "tabular-nums");
+  expect((await readout.boundingBox()).y).toBeGreaterThanOrEqual(stage.y + stage.height);
   expect(bBounds.y).toBeGreaterThan(aBounds.y);
   expect(leftBounds.x).toBeLessThan(stage.x);
   expect(leftBounds.x + leftBounds.width).toBeLessThan(rightBounds.x);

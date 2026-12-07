@@ -374,7 +374,7 @@ test("gameplay keys leave the device scroll and pinned playback bar alone during
   await button("Replay").click();
   await expect(dialog.getByRole("region", { name: "Playtest view" })).toBeFocused();
   const device = dialog.locator(".scene-playtest-device-scroll");
-  const toolbar = dialog.getByRole("region", { name: "Run" });
+  const toolbar = dialog.getByRole("region", { name: "Run", exact: true });
   const bar = await toolbar.boundingBox();
   const bottom = await device.evaluate((node) => node.scrollHeight - node.clientHeight);
   expect(bottom).toBeGreaterThan(0);
@@ -452,11 +452,12 @@ for (const [width, height] of [
     const dialog = page.getByRole("dialog", { name: "Playtest Forest Entryway" });
     const view = dialog.getByRole("region", { name: "Playtest view" });
     const run = dialog.getByRole("region", { name: "Run", exact: true });
-    const time = run.getByRole("timer");
+    const readout = dialog.getByRole("region", { name: "Run readout" });
+    const time = readout.getByRole("timer");
     const player = dialog.getByRole("img", { name: "Player" });
     const button = (name) => dialog.getByRole("button", { name, exact: true });
     await expectGbcControlsToFit(dialog, true);
-    await expect(run.getByText("Ready", { exact: true })).toBeVisible();
+    await expect(readout.getByText("Ready", { exact: true })).toBeVisible();
     const layout = async () =>
       Promise.all([
         view.boundingBox(),
@@ -471,7 +472,7 @@ for (const [width, height] of [
     await button("Record").hover();
     await expect(dialog.getByRole("tooltip", { name: "Record", exact: true })).toBeVisible();
     await button("Record").click();
-    await expect(run.getByText("Recording", { exact: true })).toBeVisible();
+    await expect(readout.getByText("Recording", { exact: true })).toBeVisible();
     const stop = button("Stop recording");
     const stopIcon = stop.locator("svg.lucide-square");
     await stop.hover();
@@ -499,7 +500,7 @@ for (const [width, height] of [
       .toBeGreaterThan(60);
     await stop.click();
     const duration = await time.getAttribute("data-ticks");
-    await expect(run.getByText("Live · Paused", { exact: true })).toBeVisible();
+    await expect(readout.getByText("Live · Paused", { exact: true })).toBeVisible();
     await view.hover();
     await button("Record").focus();
     await page.keyboard.press("Tab");
@@ -509,13 +510,13 @@ for (const [width, height] of [
     const progress = run.getByRole("progressbar", { name: "Replay progress" });
     for (const action of ["Replay", "Replay again"]) {
       await button(action).click();
-      await expect(run.getByText("Replaying", { exact: true })).toBeVisible();
+      await expect(readout.getByText("Replaying", { exact: true })).toBeVisible();
       await expect(progress).toHaveAttribute("max", duration);
       await expect
         .poll(() => progress.evaluate((bar) => bar.value > 0 && bar.value < bar.max))
         .toBe(true);
       expect(await layout()).toEqual(initialLayout);
-      await expect(run.getByText("Replay complete", { exact: true })).toBeVisible();
+      await expect(readout.getByText("Replay complete", { exact: true })).toBeVisible();
       await expect(progress).toHaveAttribute("value", duration);
       await expect(time).toHaveAttribute("data-ticks", duration);
       await expect(player).toHaveCSS("--player-y", "80");
@@ -524,7 +525,7 @@ for (const [width, height] of [
       expect(await layout()).toEqual(initialLayout);
     }
     await page.keyboard.press("Enter");
-    await expect(run.getByText("Ready", { exact: true })).toBeVisible();
+    await expect(readout.getByText("Ready", { exact: true })).toBeVisible();
     await expect(view).toBeFocused();
     await expect(progress).toHaveCount(0);
     await expect(button("Move right")).toBeEnabled();

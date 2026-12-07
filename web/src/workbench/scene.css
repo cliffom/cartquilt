@@ -548,10 +548,16 @@
 }
 .scene-logo-preview > .world-image-frame { width: 100%; aspect-ratio: 10 / 9; max-height: 70dvh; }
 .scene-playtest.modal[data-device][open] {
+  --play-tools-width: 52px;
+  --play-tools-gap: 8px;
+  --play-pixel: min(2px, calc((100vw - 56px - var(--play-tools-width) - var(--play-tools-gap)) / var(--view-width)));
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
-  gap: 8px;
-  padding: 0 11px 4px;
+  grid-template-columns: minmax(0, 1fr) var(--play-tools-width);
+  grid-template-rows: minmax(0, 1fr);
+  width: calc(var(--view-width) * var(--play-pixel) + 44px + var(--play-tools-width) + var(--play-tools-gap));
+  max-width: calc(100vw - 12px);
+  gap: var(--play-tools-gap);
+  padding: 0;
   border: 0;
   background: transparent;
   box-shadow: none;
@@ -561,14 +567,12 @@
 .scene-playtest > header, .scene-playtest-shell > header { position: relative; gap: 8px; margin-block-end: 0; }
 .scene-playtest > header h2, .scene-playtest-shell > header h2 { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .scene-playtest-shell > header h2 {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
   overflow: hidden;
-  font-size: 16px;
-  line-height: 22px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
 }
-.scene-playtest-shell > header { padding-inline: var(--play-shell-inset) 4px; color: var(--play-control-ink); }
+.scene-playtest-shell > header { padding-inline: var(--play-shell-inset) 5px; color: var(--play-control-ink); }
 .scene-playtest :is(.scene-playtest-close, .scene-playtest-toolbar button) {
   display: flex;
   align-items: center;
@@ -581,43 +585,78 @@
   background: transparent;
   white-space: nowrap;
 }
-.scene-playtest :is(.scene-playtest-close, .scene-playtest-toolbar button):not(:disabled):hover {
+.scene-playtest .scene-playtest-toolbar button:not(:disabled):hover,
+.scene-playtest > header .scene-playtest-close:hover {
   background: var(--editor-raised);
   color: var(--editor-text);
 }
-.scene-playtest :is(.scene-playtest-close, .scene-playtest-toolbar button):not(:disabled):active {
+.scene-playtest .scene-playtest-toolbar button:not(:disabled):active,
+.scene-playtest > header .scene-playtest-close:active {
   background: var(--editor-active);
   color: var(--editor-leaf);
 }
 .scene-playtest .scene-playtest-close { width: 44px; padding: 0; color: var(--editor-muted); }
-.scene-playtest-shell .scene-playtest-close { color: var(--play-control-ink); }
+.scene-playtest .scene-playtest-shell .scene-playtest-close {
+  position: relative;
+  isolation: isolate;
+  width: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  color: var(--play-control-ink);
+  background: transparent;
+}
+.scene-playtest .scene-playtest-shell .scene-playtest-close:is(:hover, :active) {
+  color: var(--play-control-ink);
+  background: transparent;
+}
+.scene-playtest-shell .scene-playtest-close::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  z-index: -1;
+  border-radius: 5px;
+}
+.scene-playtest-shell .scene-playtest-close:hover::before { background: var(--play-control); }
+.scene-playtest-shell .scene-playtest-close:active::before { background: var(--editor-active); }
 .scene-playtest-run {
   position: relative;
   z-index: 1;
   display: flex;
   align-items: center;
+  align-self: center;
   justify-content: center;
-  justify-self: center;
-  inline-size: min(100%, 264px);
-  padding: 2px 5px 5px;
+  min-inline-size: 0;
+  padding: 3px 0 7px;
   border: 1px solid var(--editor-edge);
   border-radius: 12px;
   background: var(--editor-panel);
   box-shadow: 0 2px 6px #0006;
 }
-.scene-playtest-run .control-tooltip { inset-block: auto 100%; }
-.scene-playtest-readout {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
+.scene-playtest-run .control-tooltip {
+  inset-block-start: 50%;
+  inset-inline-end: calc(100% + 4px);
+  translate: 0 -50%;
 }
+.scene-playtest-readout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 6px;
+  inline-size: 100%;
+  block-size: 23px;
+  padding-inline: 2px;
+  color: var(--play-control-ink);
+  font-size: 11px;
+  line-height: 15px;
+}
+.scene-playtest-run-status { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scene-playtest-readout[data-mode="recording"] .scene-playtest-run-status { color: var(--draft); }
 .scene-playtest-run[data-mode="complete"] .scene-playtest-replay-again {
   color: var(--editor-leaf);
 }
 .scene-playtest-run button.scene-playtest-replay-again { background: var(--editor-active); }
-.scene-playtest-clock { color: var(--editor-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.scene-playtest-clock { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.scene-playtest-fps { margin-inline-start: 0.65em; }
 .scene-playtest-run progress {
   position: absolute;
   inset: auto 8px 3px;
@@ -631,14 +670,15 @@
 .scene-playtest-run progress::-webkit-progress-bar { background: var(--editor-raised); }
 .scene-playtest-run progress::-webkit-progress-value { background: var(--editor-leaf); }
 .scene-playtest-run progress::-moz-progress-bar { background: var(--editor-leaf); }
-.scene-playtest-toolbar, .scene-playtest-playback { display: flex; flex: none; align-items: center; gap: 4px; }
+.scene-playtest-toolbar, .scene-playtest-playback { display: flex; flex: none; flex-direction: column; align-items: center; gap: 4px; }
 .scene-playtest-playback { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
 .scene-playtest-run-actions {
   display: flex;
+  flex-direction: column;
   align-items: center;
   gap: 4px;
-  padding-inline-start: 4px;
-  background: linear-gradient(var(--editor-edge), var(--editor-edge)) left center / 1px 20px no-repeat;
+  padding-block-start: 4px;
+  background: linear-gradient(var(--editor-edge), var(--editor-edge)) center top / 20px 1px no-repeat;
 }
 .scene-playtest-toolbar .scene-playtest-run-actions > button { padding-inline: 6px; font-size: 12px; font-weight: 600; }
 .scene-playtest-run-actions .tooltip-control button { width: 44px; padding: 0; }
@@ -864,11 +904,12 @@
 }
 .scene-playtest-controls button[data-input-pressed="true"]:disabled { border-color: var(--editor-leaf); }
 @media (max-width: 430px) {
-  .scene-playtest-directions { --pad-arm: 36px; }
+  .scene-playtest-directions { --pad-arm: 32px; }
   .scene-playtest-face button { width: 40px; height: 40px; }
 }
 @media (max-width: 360px) {
   .scene-playtest-directions { --pad-arm: 26px; }
+  .scene-playtest-system { row-gap: 9px; }
   .scene-playtest-face { gap: 2px; }
   .scene-playtest-face button { width: 31px; height: 31px; }
 }
