@@ -12,7 +12,7 @@ In the Scene inspector, align expandable titles with fixed section headings and 
 
 Give each group a visible heading or an accessible name. A command that opens a dialog has a button surface and a label describing its destination. A disclosure has a rotating chevron and reveals content inline. Reserve the ellipsis for a collection of secondary commands.
 
-In Play, place **Arrived from [scene name]** and its chevron in the header beside Close playtest. Enter, Space, or a click opens a scrollable panel with the full source, exit, entrance, and arrival time. Pause the run while the panel is open. Escape closes the panel first, and the window’s Close playtest button stays available. Keep the playfield and gamepad fixed when the arrival appears and when the panel opens or closes. Announce the route through the playtest status region and preserve keyboard focus during traversal.
+In Play, use a compact graphite shell with equal shell spacing above and beside the thin screen bezel. Keep the cross D-pad on the left and stagger B below A on the right. Center **Playtest info** above Select and Start. The circled info button opens a modal with the current scene, elapsed time, frame rate, and latest arrival. Its circled info button and Escape close it and return focus to the launcher. Pause the run while the modal is open. Keep the playfield and gamepad fixed on arrival and while opening or closing the modal. Announce traversal through the playtest status region and preserve gameplay focus during traversal.
 
 [Desktop inspector](design/reviews/world-options/scene-inspector-1440x900.png) · [Narrow inspector](design/reviews/world-options/scene-inspector-390x844.png)
 

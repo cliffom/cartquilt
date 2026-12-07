@@ -59,8 +59,8 @@ for (const size of [
         const pad = await play.getByRole("group", { name: "D-pad" }).boundingBox();
         const start = await button(play, "Start (Pause)").boundingBox();
         const face = await play.getByRole("group", { name: "Face buttons" }).boundingBox();
-        expect(start.y).toBeGreaterThanOrEqual(pad.y + pad.height);
-        expect(start.y).toBeGreaterThanOrEqual(face.y + face.height);
+        expect(start.x).toBeGreaterThanOrEqual(pad.x + pad.width);
+        expect(start.x + start.width).toBeLessThanOrEqual(face.x);
       }
       await page.screenshot({ path: testInfo.outputPath("play-world.png") });
       await page.keyboard.press("Escape");
@@ -448,7 +448,7 @@ test("a new platformer exit takes the player from Water Way to Forest with defau
   const forest = page.getByRole("dialog", { name: "Playtest Forest" });
   await expect(forest.getByRole("status")).toHaveText("Forest gate → Forest · A");
   await page.keyboard.up("ArrowRight");
-  await expect(forest.locator("summary")).toHaveText("Arrived from Water Way");
+  await expect(forest.getByRole("button", { name: "Open playtest info" })).toBeVisible();
 });
 
 test("World checks and Play World see the same unsaved entrance blocker", async ({
@@ -473,12 +473,10 @@ test("World checks and Play World see the same unsaved entrance blocker", async 
   const message = "Cannot enter Pump House. Dock is on a blocked tile.";
   await expect(play.getByRole("status")).toHaveText(message);
   await page.keyboard.up("ArrowRight");
-  const summary = play.locator("summary");
-  await expect(summary).toBeVisible();
-  await expect(summary).toHaveText(message);
-  await summary.press("Enter");
+  await expect(play.getByText("Check Playtest info", { exact: true })).toBeVisible();
+  await play.getByRole("button", { name: "Open playtest info" }).press("Enter");
   await expect(
-    play.getByRole("region", { name: "Route details" }).getByText(message),
+    page.getByRole("dialog", { name: "Playtest info" }).getByText(message),
   ).toBeVisible();
   expect((await snapshot(page)).revision).toBe(revision);
 });

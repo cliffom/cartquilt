@@ -400,7 +400,7 @@ test("walks through Sluice Walk Exit B and arrives at Pump House Entrance A", as
     const player = pumpHouse.getByRole("img", { name: "Player" });
     await expect(player).toHaveCSS("--player-x", "32");
     await expect(player).toHaveCSS("--player-y", "40");
-    await expect(pumpHouse.locator(".scene-playtest-room")).toHaveCSS("width", "384px");
+    await expect(pumpHouse.locator(".scene-playtest-room")).toHaveCSS("width", "256px");
     await expect(pumpHouse.locator(".scene-marker-entrance")).toHaveCount(2);
     await expect(pumpHouse.locator(".scene-marker-exit")).toHaveCount(0);
     await expect(pumpHouse.getByRole("region", { name: "Playtest view" })).toBeFocused();
@@ -428,7 +428,7 @@ test("walks through Sluice Walk Exit B and arrives at Pump House Entrance A", as
   expect(await snapshot(page)).toEqual(before);
 });
 
-test("opens arrival details from the header without moving the playfield or controls", {
+test("opens Playtest info without moving the screen or centered gamepad", {
   tag: "@platform-parity",
 }, async ({ page, workspace }) => {
   await mockStandardGamepad(page);
@@ -489,34 +489,53 @@ test("opens arrival details from the header without moving the playfield or cont
   const play = page.getByRole("button", { name: "Play World", exact: true });
   const initial = page.getByRole("dialog", { name: `Playtest ${source}` });
   const dialog = page.getByRole("dialog", { name: `Playtest ${destination}` });
-  const summary = dialog.locator("header summary", { hasText: `Arrived from ${source}` });
-  const exitName = dialog.getByText(exit, { exact: true });
-  const entranceName = dialog.getByText(entrance, { exact: true });
+  const info = page.getByRole("dialog", { name: "Playtest info" });
+  const exitName = info.getByText(exit, { exact: true });
+  const entranceName = info.getByText(entrance, { exact: true });
   const view = dialog.getByRole("region", { name: "Playtest view" });
   const player = dialog.getByRole("img", { name: "Player" });
-  const controls = (playtest) => playtest.getByRole("group", { name: "D-pad" });
-  const layout = (playtest) =>
+  const playtest = page.locator("dialog.scene-playtest");
+  const layout = () =>
     Promise.all(
       [
         playtest,
-        playtest.getByRole("region", { name: "Playtest view" }),
-        controls(playtest),
-        playtest.getByRole("group", { name: "Face buttons" }),
-        playtest.getByRole("button", { name: /^Start \(/ }),
-        playtest.getByRole("button", { name: "Close playtest" }),
+        ...[
+          ".scene-playtest-shell",
+          ".scene-playtest-bezel",
+          ".scene-playtest-viewport",
+          ".scene-playtest-directions",
+          ".scene-playtest-system",
+          ".scene-playtest-face",
+          ".scene-playtest-close",
+        ].map((selector) => playtest.locator(selector)),
       ].map((item) => item.boundingBox()),
     );
 
-  for (const [width, height, playfieldWidth] of [
-    [1440, 900, 640],
-    [1024, 768, 480],
-    [1280, 720, 480],
-    [390, 844, 320],
-    [320, 640, 256],
+  for (const [width, height] of [
+    [1440, 900],
+    [1024, 768],
+    [1280, 720],
+    [390, 844],
+    [320, 640],
   ]) {
     await page.setViewportSize({ width, height });
     await play.press("Enter");
-    const initialLayout = await layout(initial);
+    const initialLayout = await layout();
+    const [, shell, bezel, screen, pad, system, face] = initialLayout;
+    expect(bezel.y - shell.y).toBeCloseTo(bezel.x - shell.x);
+    expect(bezel.y - shell.y).toBeCloseTo(shell.x + shell.width - bezel.x - bezel.width);
+    expect(screen.width / screen.height).toBeCloseTo(10 / 9);
+    expect(screen.width / shell.width).toBeGreaterThan(0.8);
+    expect(pad.x + pad.width).toBeLessThanOrEqual(system.x);
+    expect(system.x + system.width).toBeLessThanOrEqual(face.x);
+
+    await initial.getByRole("button", { name: "Open playtest info" }).press("Enter");
+    await expect(info.getByText("No arrivals yet.")).toBeVisible();
+    expect(await layout()).toEqual(initialLayout);
+    await page.keyboard.press("Escape");
+    await expect(info).toBeHidden();
+    await expect(initial.getByRole("button", { name: "Open playtest info" })).toBeFocused();
+    await initial.getByRole("region", { name: "Playtest view" }).focus();
 
     await page.keyboard.down("ArrowRight");
     await expect(dialog.getByRole("status")).toHaveText(message);
@@ -524,50 +543,21 @@ test("opens arrival details from the header without moving the playfield or cont
     await expect(view).toBeFocused();
     await expect(player).toHaveCSS("--player-x", "16");
     await expect(player).toHaveCSS("--player-y", "128");
-    expect(await layout(dialog)).toEqual(initialLayout);
-    await dialog.getByRole("button", { name: "Close playtest" }).focus();
-    await page.keyboard.press("Shift+Tab");
-    await expect(summary).toBeFocused();
-    await expect(summary).toHaveCSS("outline-style", "solid");
-    await expect(summary).toBeInViewport({ ratio: 1 });
-    const arrivalTime = dialog.getByRole("timer", { name: "Arrival time" });
-    await expect(arrivalTime).toBeHidden();
-    await expect(controls(dialog)).toBeInViewport({ ratio: 1 });
-    await expect(exitName).toBeHidden();
-    await expect(entranceName).toBeHidden();
-    const stage = await view.boundingBox();
-    expect(stage.width).toBe(playfieldWidth);
-    expect((await summary.boundingBox()).y).toBeLessThan(stage.y);
+    expect(await layout()).toEqual(initialLayout);
     await expectPlaytestToFit(dialog);
 
-    await summary.press("Space");
-    await expect(dialog.getByText("Live · Paused", { exact: true })).toBeVisible();
-    expect(await layout(dialog)).toEqual(initialLayout);
-    await expect(summary).toBeFocused();
-    const details = dialog.getByRole("region", { name: "Route details" });
-    const detailsBox = await details.boundingBox();
-    expect(detailsBox.y).toBeGreaterThanOrEqual(stage.y);
-    expect(detailsBox.y + detailsBox.height).toBeLessThanOrEqual(stage.y + stage.height);
+    const trigger = dialog.getByRole("button", { name: "Open playtest info" });
+    await trigger.press("Space");
+    const closeInfo = info.getByRole("button", { name: "Close playtest info" });
+    await expect(closeInfo).toBeFocused();
     await expect(exitName).toBeInViewport({ ratio: 1 });
     await expect(entranceName).toBeInViewport({ ratio: 1 });
-    await page.keyboard.press("Tab");
-    await expect(details).toBeFocused();
-    await page.keyboard.press("End");
-    await expect(arrivalTime).toHaveText("0.33 s");
-    await expect(arrivalTime).toBeInViewport({ ratio: 1 });
-    expect(await layout(dialog)).toEqual(initialLayout);
-    await page.keyboard.press("Escape");
-    await expect(summary).toBeFocused();
-    await expect(dialog.getByText("Live", { exact: true })).toBeVisible();
-    await expect(exitName).toBeHidden();
-    await expect(entranceName).toBeHidden();
-    expect(await layout(dialog)).toEqual(initialLayout);
-
-    await summary.click();
-    await details.getByRole("button", { name: "Close route details" }).click();
-    await expect(details).toBeHidden();
-
-    await summary.click();
+    await expect(info.getByRole("timer", { name: "Arrival time" })).toHaveText("0.33 s");
+    expect(await layout()).toEqual(initialLayout);
+    await closeInfo.click();
+    await expect(info).toBeHidden();
+    await expect(trigger).toBeFocused();
+    expect(await layout()).toEqual(initialLayout);
     await dialog.getByRole("button", { name: "Close playtest", exact: true }).click();
     await expect(dialog).toBeHidden();
     await expect(play).toBeFocused();

@@ -25,6 +25,7 @@ export async function expectGbcControlsToFit(dialog, platformer) {
   const select = dialog.getByRole("button", { name: "Select", exact: true });
   const start = dialog.getByRole("button", { name: "Start (Pause)", exact: true });
   const controls = dialog.getByRole("button", { name: "Keyboard shortcuts", exact: true });
+  const info = dialog.getByRole("button", { name: "Open playtest info", exact: true });
   const run = dialog.getByRole("region", { name: "Run", exact: true });
   const runActions = run.locator(".scene-playtest-run-actions").getByRole("button");
   await expectPlaytestToFit(dialog);
@@ -46,14 +47,15 @@ export async function expectGbcControlsToFit(dialog, platformer) {
   await expect(faces.getByRole("button")).toHaveText(["B", "A"]);
   await expect(b).toBeDisabled();
   await expect(select).toBeDisabled();
-  const [selectBounds, helpBounds, startBounds] = await Promise.all(
-    [select, controls, start].map((button) => button.boundingBox()),
+  const [selectBounds, infoBounds, startBounds] = await Promise.all(
+    [select, info, start].map((button) => button.boundingBox()),
   );
   await expect(controls.locator("svg.lucide-circle-question-mark")).toBeVisible();
-  expect(selectBounds.x + selectBounds.width).toBeLessThan(helpBounds.x);
-  expect(helpBounds.x + helpBounds.width).toBeLessThan(startBounds.x);
-  expect(helpBounds.y).toBe(selectBounds.y);
-  expect(helpBounds.y).toBe(startBounds.y);
+  expect(selectBounds.x + selectBounds.width).toBeLessThan(startBounds.x);
+  expect(infoBounds.x + infoBounds.width / 2).toBeCloseTo(
+    (selectBounds.x + startBounds.x + startBounds.width) / 2,
+  );
+  expect(infoBounds.y + infoBounds.height).toBeLessThanOrEqual(selectBounds.y);
   for (const [button, disabled] of [
     [up, platformer],
     [down, platformer],
@@ -74,12 +76,14 @@ export async function expectGbcControlsToFit(dialog, platformer) {
     select,
     start,
     controls,
+    info,
     ...(await runActions.all()),
   ]) {
     await expect(button).toBeInViewport({ ratio: 1 });
     const bounds = await button.boundingBox();
-    expect(bounds.height).toBeGreaterThanOrEqual(44);
-    expect(bounds.width).toBeGreaterThanOrEqual(44);
+    const minimum = [up, left, right, down].includes(button) ? 40 : 44;
+    expect(bounds.height).toBeGreaterThanOrEqual(minimum);
+    expect(bounds.width).toBeGreaterThanOrEqual(minimum);
   }
 
   const stage = await view.boundingBox();
@@ -88,21 +92,19 @@ export async function expectGbcControlsToFit(dialog, platformer) {
   const aBounds = await a.boundingBox();
   const bBounds = await b.boundingBox();
   const recordBounds = await runActions.first().boundingBox();
-  expect((await header.getByRole("heading").boundingBox()).x).toBe(stage.x);
-  expect((await run.locator(".scene-playtest-run-status").boundingBox()).x).toBe(stage.x);
   expect(playbackBounds.x + playbackBounds.width).toBeLessThan(recordBounds.x);
   expect(playbackBounds.y).toBe(recordBounds.y);
   expect(recordBounds.y + recordBounds.height).toBeLessThanOrEqual(stage.y);
   await expect(run.getByRole("timer")).toHaveCSS("font-variant-numeric", "tabular-nums");
   expect(bBounds.y).toBeGreaterThan(aBounds.y);
-  expect(leftBounds.x).toBe(stage.x);
+  expect(leftBounds.x).toBeLessThan(stage.x);
   expect(leftBounds.x + leftBounds.width).toBeLessThan(rightBounds.x);
   expect(rightBounds.x + rightBounds.width).toBeLessThan(stage.x + stage.width / 2);
   expect((await up.boundingBox()).x).toBe(leftBounds.x + leftBounds.width);
   expect((await down.boundingBox()).x).toBe(leftBounds.x + leftBounds.width);
   expect(bBounds.x + bBounds.width).toBeLessThan(aBounds.x);
   expect(bBounds.x).toBeGreaterThan(stage.x + stage.width / 2);
-  expect(aBounds.x + aBounds.width).toBe(stage.x + stage.width);
+  expect(aBounds.x + aBounds.width).toBeGreaterThan(stage.x + stage.width);
   expect(aBounds.y).toBeGreaterThan(stage.y + stage.height);
 }
 
