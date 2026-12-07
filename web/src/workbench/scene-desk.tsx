@@ -8,6 +8,7 @@ import {
   ActionButton,
   Disclosure,
   DisclosureSurface,
+  SegmentedChoice,
 } from "./ui/controls.js";
 import { SettingsPlayActions } from "./ui/settings-play-actions.js";
 import { useDialogTrigger } from "./ui/use-dialog-trigger.js";
@@ -28,6 +29,7 @@ import {
   ArrowLeft,
   Check,
   ChevronDown,
+  Download,
   Eraser,
   Eye,
   EyeOff,
@@ -39,6 +41,7 @@ import {
   Paintbrush,
   PencilLine,
   Pipette,
+  Pencil,
   RectangleHorizontal,
   Redo2,
   Save,
@@ -61,6 +64,9 @@ import {
   terrainKinds,
   type TerrainKind,
 } from "../blockout-model.js";
+import { createPortal } from "react-dom";
+import { SaveStatus } from "./save-status.js";
+import { SceneTypeField } from "./scene-type-field.js";
 import { sceneConnections } from "../connections.js";
 import { terrainColors } from "../terrain-rendering.js";
 import type { SceneMode } from "../editor-route.js";
@@ -179,6 +185,7 @@ export function SceneDesk({
   back,
   saving,
   setSaving,
+  saveStatusHost,
   changed,
   onDraftDetached,
   openScene,
@@ -201,6 +208,7 @@ export function SceneDesk({
   back: () => void;
   saving: boolean;
   setSaving: (saving: boolean) => void;
+  saveStatusHost: HTMLElement | null;
   changed: () => void;
   onDraftDetached: () => void;
   openScene: (id: string) => void;
@@ -212,6 +220,33 @@ export function SceneDesk({
   editObject: (kind: "artwork" | "exit" | "entrance", id: string, trigger: HTMLElement) => void;
 }) {
   const buttonAction = useTouchButtonAction();
+  const [inspectorScope, setInspectorScope] = useState<"editing" | "details">("editing");
+  const [saveFailures, setSaveFailures] = useState<string[]>([]);
+  const [saveTarget, setSaveTarget] = useState<string>();
+  const [sceneTypeError, setSceneTypeError] = useState("");
+  const sceneTypeField = useRef<HTMLSelectElement>(null);
+  const restoreSceneTypeFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (saving || !restoreSceneTypeFocus.current) return;
+    restoreSceneTypeFocus.current = false;
+    if (document.activeElement === document.body) {
+      sceneTypeField.current?.focus({ preventScroll: true });
+    }
+  }, [saving]);
+  const modePickerId = useId();
+  const exportPickerId = useId();
+  const modeMenu = useRef<HTMLFieldSetElement>(null);
+  const exportMenu = useRef<HTMLFieldSetElement>(null);
+  const modeTrigger = useRef<HTMLButtonElement>(null);
+  const exportTrigger = useRef<HTMLButtonElement>(null);
+  const saveFailure = saveFailures.at(-1);
+
+  function updateSaveFailure(name: string, failed: boolean) {
+    setSaveFailures((previous) => {
+      const others = previous.filter((target) => target !== name);
+      return failed ? [...others, name] : others;
+    });
+  }
 
   const doc = workspace.documentFor(sceneId);
   const previewCamera = useRef({ x: 0, y: 0, zoom: 0 });
@@ -862,6 +897,8 @@ export function SceneDesk({
     direction?: HistoryDirection,
   ) {
     inFlight.current = true;
+    if (!direction) updateSaveFailure("placement", false);
+    setSaveTarget(direction ? undefined : "placement");
     setSaving(true);
     setError("");
     setBlockedHistory(undefined);
@@ -877,6 +914,7 @@ export function SceneDesk({
       setReviewActorSave(false);
       changed();
     } catch (err) {
+      if (!direction) updateSaveFailure("placement", true);
       setError(`Could not ${direction ?? "save placement"}. ${(err as Error).message}`);
       setReviewActorSave(err instanceof RevisionConflict || err instanceof TypeError);
       if (
@@ -902,6 +940,7 @@ export function SceneDesk({
       }
     } finally {
       inFlight.current = false;
+      setSaveTarget(undefined);
       setSaving(false);
     }
   }
@@ -997,6 +1036,8 @@ export function SceneDesk({
     }
     if (!proposal && !doc.hasLayerChanges(target)) return;
     inFlight.current = true;
+    updateSaveFailure(label, false);
+    setSaveTarget(label);
     setSaving(true);
     setError("");
     setConflict(undefined);
@@ -1010,36 +1051,42 @@ export function SceneDesk({
       }
       const outcome = await saveSceneLayer(workspace, sceneId, target);
       if (outcome === "detached") onDraftDetached();
-      else changed();
+      else {
+        if (target === "blockout") {
+          updateSaveFailure("scene type", false);
+          setSceneTypeError("");
+        }
+        changed();
+      }
     } catch (err) {
+      updateSaveFailure(label, true);
       const message = `Could not save ${label}. ${(err as Error).message}`;
       if (proposal) setPreviewSaveError({ id: proposal.id, message });
       else setError(message);
       if (err instanceof SceneLayerConflict) setConflict({ scene: err.saved, target });
     } finally {
       inFlight.current = false;
+      setSaveTarget(undefined);
       setSaving(false);
     }
   }
-  async function saveSettings() {
-    if (inFlight.current || activeStroke.current) return false;
+  async function saveSceneType() {
+    if (inFlight.current || activeStroke.current) return;
     inFlight.current = true;
+    updateSaveFailure("scene type", false);
+    setSaveTarget("scene type");
     setSaving(true);
-    setError("");
+    setSceneTypeError("");
     try {
       const outcome = await saveSceneLayer(workspace, sceneId, "blockout", true);
-      if (outcome === "detached") {
-        onDraftDetached();
-        return false;
-      }
-      setError("");
-      changed();
-      return true;
+      if (outcome === "detached") onDraftDetached();
+      else changed();
     } catch (err) {
-      setError(`Could not save scene settings. ${(err as Error).message}`);
-      return false;
+      updateSaveFailure("scene type", true);
+      setSceneTypeError(`Could not save scene type. ${(err as Error).message}`);
     } finally {
       inFlight.current = false;
+      setSaveTarget(undefined);
       setSaving(false);
     }
   }
@@ -1107,13 +1154,14 @@ export function SceneDesk({
       JSON.stringify(proposal.candidate.blockout) !== JSON.stringify(doc.baseline.blockout),
     [proposal, doc.baseline.blockout],
   );
-  const sceneDraft = [
-    (previewChanged || doc.hasLayerChanges("blockout")) && "blockout",
-    doc.hasLayerChanges("tileLayers") && "artwork",
-    placement && "sprite placement",
-  ]
-    .filter(Boolean)
-    .join(", ");
+  const dirtyModes = {
+    blockout: !!previewChanged || doc.hasLayerChanges("blockout"),
+    tileLayers: doc.hasLayerChanges("tileLayers"),
+    sprites: !!placement,
+  };
+  const draftModes = sceneModes.filter(({ id }) => dirtyModes[id]).map(({ label }) => label);
+  const sceneDraft = doc.hasUnresolvedEdits || draftModes.length > 0;
+  const modeLabel = sceneModes.find(({ id }) => id === target)?.label;
   const unconfirmedSave = !saving && target !== "sprites" && doc.pendingLayers[target];
   function describeAction() {
     if (hand) return "";
@@ -1180,6 +1228,8 @@ export function SceneDesk({
         if (
           importOpen ||
           entrancePicker.current?.matches(":popover-open") ||
+          modeMenu.current?.matches(":popover-open") ||
+          exportMenu.current?.matches(":popover-open") ||
           (e.key === "Escape" && terrainHelp.current?.matches(":popover-open")) ||
           e.target instanceof HTMLSelectElement ||
           (e.target instanceof HTMLElement &&
@@ -1247,7 +1297,7 @@ export function SceneDesk({
           <div role="alert">{previewSaveError.message}</div>
         </ToastRegion>
       )}
-      <div className="world-toolbar scene-command-bar" ref={historyToolbar}>
+      <div className="world-toolbar scene-heading-bar">
         <div className="scene-header-leading">
           <Button
             type="button"
@@ -1265,126 +1315,38 @@ export function SceneDesk({
             heading={heading ?? null}
             disabled={saving || !!proposal}
             openScene={openScene}
-            renameScene={renameScene}
-            changeSceneType={(profile) => editBlockoutElement({ op: "profile", profile })}
-            saveSettings={saveSettings}
-            settingsDirty={
-              doc.scene.blockout.profile !== doc.baseline.blockout.profile ||
-              !!doc.pendingLayers.blockout
-            }
-            resize={(trigger) => {
-              resizeTrigger.current = trigger;
-              setResizeOpen(true);
-            }}
-            hasDraft={!!sceneDraft}
-            exportScene={exportScene}
-            exporting={exporting}
           />
         </div>
-        <span
-          className="scene-save-state"
-          role="status"
-          aria-label="Scene save state"
-          data-draft={!!sceneDraft}
-          title={sceneDraft ? `Unsaved ${sceneDraft}` : undefined}
-        >
-          {saving ? "Saving…" : sceneDraft ? "Draft" : "Saved"}
-        </span>
-        <div className="scene-command-actions">
-          <Button
-            type="button"
-            data-history="undo"
-            onClick={() => history("undo")}
-            disabled={
-              saving ||
-              !!proposal ||
-              (!(target === "sprites" && spritePreview) &&
-                !doc.hasDraftHistory("undo") &&
-                !doc.artworkHistory("undo") &&
-                !doc.resizeHistory("undo"))
-            }
-            title="Undo (Ctrl/⌘+Z)"
-          >
-            <Undo2 size={14} />
-            <span className="scene-icon-label">Undo</span>
-          </Button>
-          <Button
-            type="button"
-            data-history="redo"
-            onClick={() => history("redo")}
-            disabled={
-              saving ||
-              !!proposal ||
-              (target === "sprites" && !!spritePreview) ||
-              (!doc.hasDraftHistory("redo") &&
-                !doc.artworkHistory("redo") &&
-                !doc.resizeHistory("redo"))
-            }
-            title="Redo (Ctrl/⌘+Shift+Z)"
-          >
-            <Redo2 size={14} />
-            <span className="scene-icon-label">Redo</span>
-          </Button>
-          <ActionButton
-            variant="primary"
-            icon={<Save size={14} />}
-            type="button"
-            {...buttonAction(save)}
-            disabled={
-              saving ||
-              (!proposal && (target === "sprites" ? !spritePreview : !doc.hasLayerChanges(target)))
-            }
-            title={`Save ${label} (Ctrl/⌘+S)`}
-          >
-            Save {label}
-          </ActionButton>
-        </div>
-        <SettingsPlayActions
-          scope="Scene"
-          busy={saving || !!proposal}
-          settingsRef={gameplayTrigger}
-          playRef={playButton}
-          openSettings={() => setGameplay(true)}
-          play={() => startPlaytest()}
-        >
-          {editingAvailable &&
-            doc.scene.blockout.profile !== "logo" &&
-            doc.scene.entrances.length > 0 && (
-              <>
-                <TooltipButton
-                  className="scene-play-entrance-trigger"
-                  ref={entranceButton}
-                  label="Play from entrance"
-                  popoverTarget={entrancePickerId}
-                  onBlur={dismissEntrancePicker}
-                  disabled={saving}
-                >
-                  <ChevronDown size={15} aria-hidden="true" />
-                </TooltipButton>
-                <Fieldset
-                  id={entrancePickerId}
-                  ref={entrancePicker}
-                  popover="auto"
-                  className="world-title-menu-items scene-play-entrances"
-                  aria-label="Play from entrance"
-                >
-                  {doc.scene.entrances.map(({ id, name }) => (
-                    <ActionButton
-                      variant="plain"
-                      type="button"
-                      key={id}
-                      disabled={saving}
-                      onBlur={dismissEntrancePicker}
-                      onClick={() => startPlaytest(id)}
-                    >
-                      {name}
-                    </ActionButton>
-                  ))}
-                </Fieldset>
-              </>
-            )}
-        </SettingsPlayActions>
       </div>
+      {saveStatusHost &&
+        createPortal(
+          <SaveStatus
+            scope="Scene"
+            name={displayedScene.name}
+            state={
+              saving
+                ? "Saving…"
+                : saveFailure
+                  ? "Save failed"
+                  : sceneDraft
+                    ? "Unsaved changes"
+                    : "Saved"
+            }
+            detail={
+              saving
+                ? saveTarget && `Saving ${saveTarget}…`
+                : saveFailure
+                  ? `Save failed · ${saveFailure}`
+                  : undefined
+            }
+            title={
+              draftModes.length
+                ? `${displayedScene.name}: unsaved ${draftModes.join(", ")}`
+                : displayedScene.name
+            }
+          />,
+          saveStatusHost,
+        )}
       {gameplay && (
         <SettingsDialog
           workspace={workspace}
@@ -1404,110 +1366,261 @@ export function SceneDesk({
         />
       )}
       <div
-        inert={!!proposal}
         className="scene-options"
+        ref={historyToolbar}
         onClickCapture={(event) => {
           // WebKit can leave focus on the page after a mouse click on a toolbar button.
           if (event.detail && event.target instanceof Element)
             event.target.closest("button")?.focus({ preventScroll: true });
         }}
       >
-        <Fieldset className="scene-target" aria-label="Editing target">
+        <Button
+          ref={modeTrigger}
+          className="scene-mode-trigger"
+          aria-label={`Editing mode: ${modeLabel}${draftModes.length ? `. Unsaved: ${draftModes.join(", ")}` : ""}`}
+          popoverTarget={modePickerId}
+          disabled={saving || !!proposal}
+        >
+          {modeLabel}
+          {sceneDraft && (
+            <span className="map-status-dot" data-status="unsaved" aria-hidden="true" />
+          )}
+          <ChevronDown size={14} aria-hidden="true" />
+        </Button>
+        <Fieldset
+          id={modePickerId}
+          ref={modeMenu}
+          className="world-title-menu-items scene-mode-menu"
+          popover="auto"
+          aria-label="Editing target"
+        >
           {sceneModes.map(({ id, label }) => (
-            <ActionButton
-              variant="plain"
+            <Button
               key={id}
-              type="button"
-              aria-pressed={target === id}
-              disabled={saving}
+              aria-label={label}
+              aria-current={target === id ? "true" : undefined}
+              aria-description={dirtyModes[id] ? "Unsaved changes" : undefined}
+              disabled={saving || !!proposal}
               onClick={() => {
-                if (!activeStroke.current) {
-                  setTarget(id);
-                  setPasting(false);
-                  setShape("freehand");
-                  setToolFeedback("");
-                }
+                if (activeStroke.current) return;
+                modeMenu.current?.hidePopover();
+                modeTrigger.current?.focus({ preventScroll: true });
+                setInspectorScope("editing");
+                setTarget(id);
+                setPasting(false);
+                setShape("freehand");
+                setToolFeedback("");
               }}
             >
+              <Check
+                size={14}
+                aria-hidden="true"
+                className={target === id ? "" : "scene-mode-unselected"}
+              />
               {label}
-            </ActionButton>
+              {dirtyModes[id] && <small aria-hidden="true">Unsaved</small>}
+            </Button>
           ))}
         </Fieldset>
-        {target !== "sprites" ? (
-          <>
-            <span className="scene-tool-divider" aria-hidden="true" />
-            <Fieldset className="scene-paint-tools scene-canvas-tools" aria-label="Canvas tools">
-              {canvasTools.map((tool) => (
-                <TooltipButton
-                  key={tool.id}
-                  label={tool.name}
-                  aria-description={"hint" in tool ? tool.hint : undefined}
-                  tooltip={`${tool.name} (${tool.shortcut})${"hint" in tool ? " · " + tool.hint : ""}`}
-                  disabledReason={canvasToolDisabledReason(tool.id)}
-                  aria-pressed={activeTool === tool.id && (target !== "blockout" || !override)}
-                  {...buttonAction(() => chooseCanvasTool(tool.id))}
-                >
-                  <tool.Icon size={16} aria-hidden="true" />
-                </TooltipButton>
-              ))}
-            </Fieldset>
-            <span className="scene-tool-divider" aria-hidden="true" />
-            <Fieldset className="scene-paint-tools" aria-label="Area tool">
-              {areaTools.map((tool) => {
-                const reason =
-                  editingReason ??
-                  (tool.id === "selection" && !selectedArea
-                    ? target === "blockout"
-                      ? "Use Marquee to select an area first."
-                      : "Use Move to select an area first."
-                    : undefined);
-                const tooltip = "shortcut" in tool ? `${tool.name} (${tool.shortcut})` : tool.name;
-                return (
+        <div className="scene-canvas-actions" inert={!!proposal}>
+          {target !== "sprites" ? (
+            <>
+              <Fieldset className="scene-paint-tools scene-canvas-tools" aria-label="Canvas tools">
+                {canvasTools.map((tool) => (
                   <TooltipButton
                     key={tool.id}
                     label={tool.name}
-                    tooltip={tooltip}
-                    disabledReason={reason}
-                    aria-pressed={
-                      !!brush && (target !== "blockout" || !override) && !hand && shape === tool.id
-                    }
-                    {...buttonAction(() => chooseShape(tool.id))}
+                    aria-description={"hint" in tool ? tool.hint : undefined}
+                    tooltip={`${tool.name} (${tool.shortcut})${"hint" in tool ? " · " + tool.hint : ""}`}
+                    disabledReason={canvasToolDisabledReason(tool.id)}
+                    aria-pressed={activeTool === tool.id && (target !== "blockout" || !override)}
+                    {...buttonAction(() => chooseCanvasTool(tool.id))}
                   >
                     <tool.Icon size={16} aria-hidden="true" />
                   </TooltipButton>
-                );
-              })}
-            </Fieldset>
-            <span className="scene-tool-divider" aria-hidden="true" />
-            <SceneSelectionToolbar
-              disabledReason={(id) => selectionDisabledReason(id, selection)}
-              dispatch={(id) => selectionCommand(id, selection)}
-            />
-            {target === "blockout" && canvasAction && (
-              <span className="scene-blockout-action" title={canvasAction}>
-                {canvasAction}
-              </span>
-            )}
-            {target === "tileLayers" && canvasAction && (
-              <span className="scene-artwork-action" title={canvasAction}>
-                {canvasAction}
-              </span>
-            )}
-          </>
-        ) : (
-          <>
-            <span className="scene-tool-divider" aria-hidden="true" />
-            <Fieldset className="scene-paint-tools" aria-label="Sprite preview actions">
-              <TooltipButton
-                label="Cancel preview"
-                disabledReason={cancelPreviewReason}
-                onClick={cancelPlacement}
+                ))}
+              </Fieldset>
+              <Fieldset className="scene-paint-tools" aria-label="Area tool">
+                {areaTools.map((tool) => {
+                  const reason =
+                    editingReason ??
+                    (tool.id === "selection" && !selectedArea
+                      ? target === "blockout"
+                        ? "Use Marquee to select an area first."
+                        : "Use Move to select an area first."
+                      : undefined);
+                  const tooltip =
+                    "shortcut" in tool ? `${tool.name} (${tool.shortcut})` : tool.name;
+                  return (
+                    <TooltipButton
+                      key={tool.id}
+                      label={tool.name}
+                      tooltip={tooltip}
+                      disabledReason={reason}
+                      aria-pressed={
+                        !!brush &&
+                        (target !== "blockout" || !override) &&
+                        !hand &&
+                        shape === tool.id
+                      }
+                      {...buttonAction(() => chooseShape(tool.id))}
+                    >
+                      <tool.Icon size={16} aria-hidden="true" />
+                    </TooltipButton>
+                  );
+                })}
+              </Fieldset>
+              <SceneSelectionToolbar
+                disabledReason={(id) => selectionDisabledReason(id, selection)}
+                dispatch={(id) => selectionCommand(id, selection)}
+              />
+            </>
+          ) : (
+            <>
+              <Fieldset className="scene-paint-tools" aria-label="Sprite preview actions">
+                <TooltipButton
+                  label="Cancel preview"
+                  disabledReason={cancelPreviewReason}
+                  onClick={cancelPlacement}
+                >
+                  <X size={16} aria-hidden="true" />
+                </TooltipButton>
+              </Fieldset>
+            </>
+          )}
+        </div>
+        <div className="scene-command-bar">
+          <div className="scene-command-actions">
+            <Button
+              type="button"
+              data-history="undo"
+              onClick={() => history("undo")}
+              disabled={
+                saving ||
+                !!proposal ||
+                (!(target === "sprites" && spritePreview) &&
+                  !doc.hasDraftHistory("undo") &&
+                  !doc.artworkHistory("undo") &&
+                  !doc.resizeHistory("undo"))
+              }
+              title="Undo (Ctrl/⌘+Z)"
+            >
+              <Undo2 size={14} />
+              <span className="scene-icon-label">Undo</span>
+            </Button>
+            <Button
+              type="button"
+              data-history="redo"
+              onClick={() => history("redo")}
+              disabled={
+                saving ||
+                !!proposal ||
+                (target === "sprites" && !!spritePreview) ||
+                (!doc.hasDraftHistory("redo") &&
+                  !doc.artworkHistory("redo") &&
+                  !doc.resizeHistory("redo"))
+              }
+              title="Redo (Ctrl/⌘+Shift+Z)"
+            >
+              <Redo2 size={14} />
+              <span className="scene-icon-label">Redo</span>
+            </Button>
+            <TooltipButton
+              className="scene-save-button"
+              label={`Save ${label}`}
+              tooltip={`Save ${label} (Ctrl/⌘+S)`}
+              {...buttonAction(save)}
+              disabled={
+                saving ||
+                (!proposal &&
+                  (target === "sprites" ? !spritePreview : !doc.hasLayerChanges(target)))
+              }
+            >
+              <Save size={16} aria-hidden="true" />
+            </TooltipButton>
+          </div>
+          <TooltipButton
+            className="scene-export-trigger"
+            ref={exportTrigger}
+            label="Export scene"
+            popoverTarget={exportPickerId}
+            disabled={saving || !!proposal}
+          >
+            <Download size={16} aria-hidden="true" />
+          </TooltipButton>
+          <Fieldset
+            id={exportPickerId}
+            ref={exportMenu}
+            className="world-title-menu-items scene-export-menu"
+            popover="auto"
+            aria-label="Export scene"
+          >
+            <small id={`${exportPickerId}-note`}>Exports the last saved scene</small>
+            {(["tiled", "gbdk"] as const).map((format) => (
+              <Button
+                key={format}
+                aria-label={`Export to ${sceneExportFormats[format]}`}
+                aria-describedby={`${exportPickerId}-note`}
+                aria-disabled={saving || !!exporting}
+                aria-busy={exporting === format || undefined}
+                onClick={async () => {
+                  if (saving || exporting || !(await exportScene(format))) return;
+                  if (!exportMenu.current?.matches(":popover-open")) return;
+                  const restoreFocus = exportMenu.current.contains(document.activeElement);
+                  exportMenu.current.hidePopover();
+                  if (restoreFocus) exportTrigger.current?.focus({ preventScroll: true });
+                }}
               >
-                <X size={16} aria-hidden="true" />
-              </TooltipButton>
-            </Fieldset>
-          </>
-        )}
+                {exporting === format ? "Exporting…" : `Export to ${sceneExportFormats[format]}`}
+              </Button>
+            ))}
+          </Fieldset>
+          <SettingsPlayActions
+            scope="Scene"
+            busy={saving || !!proposal}
+            settingsRef={gameplayTrigger}
+            playRef={playButton}
+            openSettings={() => setGameplay(true)}
+            play={() => startPlaytest()}
+          >
+            {editingAvailable &&
+              doc.scene.blockout.profile !== "logo" &&
+              doc.scene.entrances.length > 0 && (
+                <>
+                  <TooltipButton
+                    className="scene-play-entrance-trigger"
+                    ref={entranceButton}
+                    label="Play from entrance"
+                    popoverTarget={entrancePickerId}
+                    onBlur={dismissEntrancePicker}
+                    disabled={saving}
+                  >
+                    <ChevronDown size={15} aria-hidden="true" />
+                  </TooltipButton>
+                  <Fieldset
+                    id={entrancePickerId}
+                    ref={entrancePicker}
+                    popover="auto"
+                    className="world-title-menu-items scene-play-entrances"
+                    aria-label="Play from entrance"
+                  >
+                    {doc.scene.entrances.map(({ id, name }) => (
+                      <ActionButton
+                        variant="plain"
+                        type="button"
+                        key={id}
+                        disabled={saving}
+                        onBlur={dismissEntrancePicker}
+                        onClick={() => startPlaytest(id)}
+                      >
+                        {name}
+                      </ActionButton>
+                    ))}
+                  </Fieldset>
+                </>
+              )}
+          </SettingsPlayActions>
+        </div>
       </div>
       <div className="scene-editor">
         <SceneViewport
@@ -1674,159 +1787,228 @@ export function SceneDesk({
           spritePreview={target === "sprites" ? spritePreview : undefined}
         />
       </div>
-      <aside inert={!!proposal} className="scene-inspector" aria-label="Scene inspector">
-        {sampling && target === "tileLayers" && (
-          <section className="scene-inspector-section">
-            <FieldLabel>
-              Sample source{" "}
-              <Select
-                value={topVisible ? "visible" : "active"}
-                onChange={(e) => setTopVisible(e.target.value === "visible")}
+      <aside className="scene-inspector" aria-label="Scene inspector">
+        <SegmentedChoice
+          label="Inspector scope"
+          value={inspectorScope}
+          options={[
+            { value: "editing", label: "Editing" },
+            { value: "details", label: "Details" },
+          ]}
+          onChange={setInspectorScope}
+        />
+        <div hidden={inspectorScope !== "details"}>
+          <section className="scene-inspector-section scene-details" aria-label="Scene details">
+            <div className="scene-detail-name">
+              <h3>{displayedScene.name}</h3>
+              <TooltipButton
+                label="Rename scene…"
+                aria-haspopup="dialog"
+                disabled={saving || !!proposal}
+                onClick={(event) => renameScene(event.currentTarget)}
               >
-                <option value="active">Active layer</option>
-                <option value="visible">Top visible artwork tile</option>
-              </Select>
-            </FieldLabel>
-          </section>
-        )}
-        {target === "blockout" && (
-          <>
-            <section className="scene-inspector-section">
-              <div className="artwork-section-heading scene-terrain-heading">
-                <h3>Terrain</h3>
-                <TooltipButton
-                  label="Terrain help"
-                  className="scene-terrain-help-trigger"
-                  popoverTarget={terrainHelpId}
-                >
-                  <Info size={16} aria-hidden="true" />
-                </TooltipButton>
-              </div>
-              <p
-                id={terrainHelpId}
-                ref={terrainHelp}
-                className="scene-terrain-help"
-                popover="auto"
-                role="note"
-                aria-label="Terrain behavior in Play"
-              >
-                {doc.scene.blockout.profile === "logo" ? (
-                  "Logo previews artwork only."
-                ) : (
-                  <>
-                    {terrain === "blocked"
-                      ? "Solid terrain blocks movement."
-                      : terrain === "one-way" && doc.scene.blockout.profile === "platformer"
-                        ? "Land on this surface while descending. Jump through from below."
-                        : `${terrainKinds[terrain]} leaves movement open.`}{" "}
-                    Collision overrides take precedence.{" "}
-                    {doc.scene.blockout.profile === "top-down"
-                      ? "Actor footprints block traversal."
-                      : "Actor footprints do not block platformer movement."}{" "}
-                    Stage-exit markers are planning notes. Enter a linked exit to travel to its
-                    destination entrance in a platformer or top-down scene.
-                  </>
-                )}
-              </p>
-              <Fieldset className="scene-brush-palette" aria-label="Terrain palette">
-                {Object.entries(terrainKinds).map(
-                  ([kind, name]) =>
-                    isKeyOf(terrainColors, kind) && (
-                      <Button
-                        type="button"
-                        key={kind}
-                        aria-pressed={!override && terrain === kind}
-                        disabled={saving}
-                        onClick={() => chooseTerrain(kind)}
-                      >
-                        <span
-                          className="scene-terrain-swatch"
-                          style={{ backgroundColor: terrainColors[kind] }}
-                        />
-                        <ControlLabel>{name}</ControlLabel>
-                        {!override && terrain === kind && <Check size={14} aria-hidden="true" />}
-                      </Button>
-                    ),
-                )}
-              </Fieldset>
-            </section>
-            {canEditOverrides && (
-              <CollisionOverridePicker
-                value={override}
-                disabled={saving}
-                choose={(brush) => {
-                  if (activeStroke.current) return;
-                  chooseTerrainBrush(false);
-                  setOverrideBrush(brush);
-                  setReference("collision", true);
+                <Pencil size={14} aria-hidden="true" />
+              </TooltipButton>
+            </div>
+            <div className="scene-type-setting">
+              <SceneTypeField
+                ref={sceneTypeField}
+                value={displayedScene.blockout.profile}
+                onChange={(profile) => {
+                  if (!editBlockoutElement({ op: "profile", profile })) return;
+                  restoreSceneTypeFocus.current = document.activeElement === sceneTypeField.current;
+                  void saveSceneType();
                 }}
+                disabled={saving || !!proposal}
               />
-            )}
-          </>
-        )}
-        {target === "tileLayers" && (
-          <>
-            <ArtworkLayers
-              layers={layers.slice().reverse()}
-              active={layer?.id}
-              disabled={saving}
-              select={selectLayer}
-              add={addLayer}
-              reorder={reorderLayer}
-              move={moveLayer}
-              rename={renameLayer}
-              lock={(id) => {
-                if (!activeStroke.current && !inFlight.current) {
-                  doc.toggleLayerLock(id);
-                  changed();
-                }
-              }}
-              toggle={(id) => editLayer(id, "toggle-layer")}
-              remove={(id) => editLayer(id, "remove-layer")}
-            />
-            <ArtworkTiles
-              pattern={(value) => {
-                chooseEditingTool("paint");
-                setPattern(value);
-              }}
-              tiles={tileAssets}
-              selected={tile}
+              {sceneTypeError && (
+                <div className="scene-type-feedback">
+                  <p role="alert">{sceneTypeError}</p>
+                  <ActionButton
+                    disabled={saving || !!proposal}
+                    onClick={() => {
+                      restoreSceneTypeFocus.current = true;
+                      void saveSceneType();
+                    }}
+                  >
+                    Retry scene type
+                  </ActionButton>
+                </div>
+              )}
+            </div>
+            <div className="scene-detail-size">
+              <span>Size</span>
+              <span className="scene-detail-dimensions">
+                {displayedScene.width} × {displayedScene.height} tiles
+              </span>
+              <TooltipButton
+                label="Resize room…"
+                aria-haspopup="dialog"
+                disabled={saving || !!proposal}
+                onClick={(event) => {
+                  resizeTrigger.current = event.currentTarget;
+                  setResizeOpen(true);
+                }}
+              >
+                <Pencil size={14} aria-hidden="true" />
+              </TooltipButton>
+            </div>
+          </section>
+        </div>
+        <div hidden={inspectorScope !== "editing"} inert={!!proposal}>
+          {sampling && target === "tileLayers" && (
+            <section className="scene-inspector-section">
+              <FieldLabel>
+                Sample source{" "}
+                <Select
+                  value={topVisible ? "visible" : "active"}
+                  onChange={(e) => setTopVisible(e.target.value === "visible")}
+                >
+                  <option value="active">Active layer</option>
+                  <option value="visible">Top visible artwork tile</option>
+                </Select>
+              </FieldLabel>
+            </section>
+          )}
+          {target === "blockout" && (
+            <>
+              <section className="scene-inspector-section">
+                <div className="artwork-section-heading scene-terrain-heading">
+                  <h3>Terrain</h3>
+                  <TooltipButton
+                    label="Terrain help"
+                    className="scene-terrain-help-trigger"
+                    popoverTarget={terrainHelpId}
+                  >
+                    <Info size={16} aria-hidden="true" />
+                  </TooltipButton>
+                </div>
+                <p
+                  id={terrainHelpId}
+                  ref={terrainHelp}
+                  className="scene-terrain-help"
+                  popover="auto"
+                  role="note"
+                  aria-label="Terrain behavior in Play"
+                >
+                  {doc.scene.blockout.profile === "logo" ? (
+                    "Logo previews artwork only."
+                  ) : (
+                    <>
+                      {terrain === "blocked"
+                        ? "Solid terrain blocks movement."
+                        : terrain === "one-way" && doc.scene.blockout.profile === "platformer"
+                          ? "Land on this surface while descending. Jump through from below."
+                          : `${terrainKinds[terrain]} leaves movement open.`}{" "}
+                      Collision overrides take precedence.{" "}
+                      {doc.scene.blockout.profile === "top-down"
+                        ? "Actor footprints block traversal."
+                        : "Actor footprints do not block platformer movement."}{" "}
+                      Stage-exit markers are planning notes. Enter a linked exit to travel to its
+                      destination entrance in a platformer or top-down scene.
+                    </>
+                  )}
+                </p>
+                <Fieldset className="scene-brush-palette" aria-label="Terrain palette">
+                  {Object.entries(terrainKinds).map(
+                    ([kind, name]) =>
+                      isKeyOf(terrainColors, kind) && (
+                        <Button
+                          type="button"
+                          key={kind}
+                          aria-pressed={!override && terrain === kind}
+                          disabled={saving}
+                          onClick={() => chooseTerrain(kind)}
+                        >
+                          <span
+                            className="scene-terrain-swatch"
+                            style={{ backgroundColor: terrainColors[kind] }}
+                          />
+                          <ControlLabel>{name}</ControlLabel>
+                          {!override && terrain === kind && <Check size={14} aria-hidden="true" />}
+                        </Button>
+                      ),
+                  )}
+                </Fieldset>
+              </section>
+              {canEditOverrides && (
+                <CollisionOverridePicker
+                  value={override}
+                  disabled={saving}
+                  choose={(brush) => {
+                    if (activeStroke.current) return;
+                    chooseTerrainBrush(false);
+                    setOverrideBrush(brush);
+                    setReference("collision", true);
+                  }}
+                />
+              )}
+            </>
+          )}
+          {target === "tileLayers" && (
+            <>
+              <ArtworkLayers
+                layers={layers.slice().reverse()}
+                active={layer?.id}
+                disabled={saving}
+                select={selectLayer}
+                add={addLayer}
+                reorder={reorderLayer}
+                move={moveLayer}
+                rename={renameLayer}
+                lock={(id) => {
+                  if (!activeStroke.current && !inFlight.current) {
+                    doc.toggleLayerLock(id);
+                    changed();
+                  }
+                }}
+                toggle={(id) => editLayer(id, "toggle-layer")}
+                remove={(id) => editLayer(id, "remove-layer")}
+              />
+              <ArtworkTiles
+                pattern={(value) => {
+                  chooseEditingTool("paint");
+                  setPattern(value);
+                }}
+                tiles={tileAssets}
+                selected={tile}
+                disabled={saving}
+                loading={!assets && !assetError}
+                choose={chooseTile}
+                openImport={openArtworkImport}
+              />
+            </>
+          )}
+          {target === "sprites" && (
+            <ProjectSprites
+              sprites={spriteAssets}
+              selected={spriteId}
               disabled={saving}
               loading={!assets && !assetError}
-              choose={chooseTile}
+              choose={(id) => {
+                if (inFlight.current || spriteId === id) return;
+                setSpriteId(id);
+                cancelPlacement();
+              }}
               openImport={openArtworkImport}
             />
-          </>
-        )}
-        {target === "sprites" && (
-          <ProjectSprites
-            sprites={spriteAssets}
-            selected={spriteId}
-            disabled={saving}
-            loading={!assets && !assetError}
-            choose={(id) => {
-              if (inFlight.current || spriteId === id) return;
-              setSpriteId(id);
-              cancelPlacement();
-            }}
-            openImport={openArtworkImport}
-          />
-        )}
-        {(unconfirmedSave || importStatus) && (
-          <div className="scene-feedback">
-            {importStatus && <span role="status">{importStatus}</span>}
-            {unconfirmedSave && (
-              <span role="status" className="scene-draft">
-                Save outcome unconfirmed
-              </span>
-            )}
-          </div>
-        )}
-        {target !== "sprites" && (
-          <div aria-live="polite">
-            {toolFeedback && <span className="scene-feedback">{toolFeedback}</span>}
-          </div>
-        )}
+          )}
+          {(unconfirmedSave || importStatus) && (
+            <div className="scene-feedback">
+              {importStatus && <span role="status">{importStatus}</span>}
+              {unconfirmedSave && (
+                <span role="status" className="scene-draft">
+                  Save outcome unconfirmed
+                </span>
+              )}
+            </div>
+          )}
+          {target !== "sprites" && (
+            <div aria-live="polite">
+              {toolFeedback && <span className="scene-feedback">{toolFeedback}</span>}
+            </div>
+          )}
+        </div>
         <div className="scene-feedback">
           {target !== "blockout" && assetError && <p role="alert">{assetError}</p>}
           {error && <p role="alert">{error}</p>}
@@ -1857,39 +2039,48 @@ export function SceneDesk({
             <SceneConflictComparison saved={conflict.scene} draft={doc.scene} target={target} />
           )}
         </div>
-        {keyboardHelp && (
-          <span id="scene-canvas-keys" hidden>
-            {keyboardHelp}
-          </span>
+        {canvasAction && (
+          <div
+            className={`scene-feedback ${target === "blockout" ? "scene-blockout-action" : "scene-artwork-action"}`}
+          >
+            {canvasAction}
+          </div>
         )}
-        {target === "sprites" && actors}
-        <section
-          ref={setCellInfoHost}
-          tabIndex={-1}
-          className="scene-inspector-section scene-cell-info"
-          aria-label="Cell info"
-        />
-        {target === "blockout" && (
-          <BlockoutElements
-            selection={selectedArea}
-            addButton={addMarkerButton}
-            picking={pickingMarker}
-            add={() => {
-              if (pickingMarker) cancelMarkerPick();
-              else if (!activeStroke.current) {
-                markerTrigger.current = addMarkerButton.current;
-                if (selectedArea) chooseMarkerArea(selectedArea);
-                else setPickingMarker(true);
-              }
-            }}
-            scene={displayedScene}
-            disabled={saving}
-            edit={openMarker}
+        <div hidden={inspectorScope !== "editing"} inert={!!proposal}>
+          {keyboardHelp && (
+            <span id="scene-canvas-keys" hidden>
+              {keyboardHelp}
+            </span>
+          )}
+          {target === "sprites" && actors}
+          <section
+            ref={setCellInfoHost}
+            tabIndex={-1}
+            className="scene-inspector-section scene-cell-info"
+            aria-label="Cell info"
           />
-        )}
-        {target === "blockout" && doc.scene.blockout.profile === "platformer" && (
-          <PlatformerChecks scene={doc.scene} settings={workspace.snapshot.project.settings} />
-        )}
+          {target === "blockout" && (
+            <BlockoutElements
+              selection={selectedArea}
+              addButton={addMarkerButton}
+              picking={pickingMarker}
+              add={() => {
+                if (pickingMarker) cancelMarkerPick();
+                else if (!activeStroke.current) {
+                  markerTrigger.current = addMarkerButton.current;
+                  if (selectedArea) chooseMarkerArea(selectedArea);
+                  else setPickingMarker(true);
+                }
+              }}
+              scene={displayedScene}
+              disabled={saving}
+              edit={openMarker}
+            />
+          )}
+          {target === "blockout" && doc.scene.blockout.profile === "platformer" && (
+            <PlatformerChecks scene={doc.scene} settings={workspace.snapshot.project.settings} />
+          )}
+        </div>
         {detachedDrafts}
       </aside>
       {resizeOpen && (

@@ -141,7 +141,6 @@ export function WorldMap({
   proposal,
   w,
   dirtySceneIds,
-  hasUnsavedChanges,
   changed,
   busy,
   select,
@@ -166,7 +165,6 @@ export function WorldMap({
   proposal?: Extract<Proposal, { kind: "Connection" }>;
   w: Workspace;
   dirtySceneIds: ReadonlySet<string>;
-  hasUnsavedChanges: boolean;
   changed: () => void;
   busy: boolean;
   view: WorldView;
@@ -320,14 +318,7 @@ export function WorldMap({
   }
   return (
     <div className="world-map-pane">
-      <WorldMapToolbar
-        workspace={w}
-        changed={changed}
-        busy={busy}
-        play={play}
-        setPlay={setPlay}
-        hasUnsavedChanges={hasUnsavedChanges}
-      >
+      <WorldMapToolbar workspace={w} changed={changed} busy={busy} play={play} setPlay={setPlay}>
         {scenes.length > 0 && (
           <ViewportZoom
             label="Map view controls"

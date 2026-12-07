@@ -1,3 +1,11 @@
+import {
+  chooseEditingMode,
+  editingMode,
+  sceneCommands,
+  sceneSaveState,
+  setSceneReference,
+  switchScene,
+} from "./helpers/scene-controls.mjs";
 import { join } from "node:path";
 import { expect, openWorld, test } from "./fixtures.mjs";
 import {
@@ -9,7 +17,6 @@ import {
 import { blockoutPixel, sceneCellPixel, tileEdgePixel, tilePoint } from "./helpers/canvas.mjs";
 import { save } from "./helpers/dialogs.mjs";
 import { reopenWorld, snapshot } from "./helpers/project.mjs";
-import { sceneCommands, setSceneReference, switchScene } from "./helpers/scene-controls.mjs";
 import { projectSprite } from "./helpers/sprites.mjs";
 
 test.describe("landscape tablet scene editing", () => {
@@ -36,7 +43,7 @@ test.describe("landscape tablet scene editing", () => {
       await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
       await expect(coordinates).toHaveText(`Tile ${toX}, ${y}`);
     }
-    const modes = page.getByRole("group", { name: "Editing target" });
+    const modes = editingMode(page);
     const editor = page.locator(".scene-desk");
     const tools = editor.getByRole("group", { name: "Canvas tools" });
     const initialPixel = await sceneCellPixel(page, 3, 3);
@@ -49,7 +56,7 @@ test.describe("landscape tablet scene editing", () => {
     await touchStroke(2, 4, 3);
     for (const x of [2, 3, 4]) await expect.poll(() => blockoutPixel(page, x, 3)).toBe(0);
     await page.getByRole("button", { name: "Save blockout" }).tap();
-    await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+    await expect(sceneSaveState(page)).toHaveText("Saved");
     await expect(page.getByText("Blockout saved", { exact: true })).toHaveCount(0);
     const { terrain } = (await snapshot(page)).project.scenes[0].blockout;
     expect(
@@ -59,9 +66,9 @@ test.describe("landscape tablet scene editing", () => {
     ).toEqual([]);
 
     const position = await tilePoint(page, 3, 3);
-    await modes.getByRole("button", { name: "Sprites", exact: true }).tap();
+    await chooseEditingMode(page, "Sprites", "tap");
     expect(await tilePoint(page, 3, 3)).toEqual(position);
-    await modes.getByRole("button", { name: "Artwork", exact: true }).tap();
+    await chooseEditingMode(page, "Artwork", "tap");
     expect(await tilePoint(page, 3, 3)).toEqual(position);
     const layers = artworkStack(page);
     await layers.getByRole("button", { name: "Add artwork layer" }).tap();
@@ -83,7 +90,7 @@ test.describe("landscape tablet scene editing", () => {
       .poll(() => sceneCellPixel(page, 9, 6))
       .toEqual(await starterLayerPixel(page, "rug"));
     await page.getByRole("button", { name: "Save artwork" }).tap();
-    await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+    await expect(sceneSaveState(page)).toHaveText("Saved");
     await expect(page.getByText("Artwork saved", { exact: true })).toHaveCount(0);
     expect((await snapshot(page)).project.scenes[0].tileLayers[0].tiles).toEqual([
       { tile: "rug", x: 8, y: 6, width: 3, height: 1 },
@@ -165,7 +172,7 @@ test.describe("landscape tablet scene editing", () => {
     await expect.poll(() => blockoutPixel(page, 1, 1)).toBe(0);
     await expect(saveBlockout).toBeDisabled();
 
-    await page.getByRole("button", { name: "Artwork", exact: true }).click();
+    await chooseEditingMode(page, "Artwork");
     await expect(coordinates).toHaveText("Tile -");
     expect(await tileEdgePixel(page, 0, 0)).not.toEqual(cursor);
     await page.mouse.click(otherTile.x, otherTile.y);
@@ -178,7 +185,7 @@ test.describe("landscape tablet scene editing", () => {
     await artwork.press("Tab");
     await expect(coordinates).toHaveText("Tile 6, 4");
 
-    await page.getByRole("button", { name: "Blockout", exact: true }).click();
+    await chooseEditingMode(page, "Blockout");
     await expect(coordinates).toHaveText("Tile 1, 1");
     const touch = await tilePoint(page, 3, 3);
     const client = await context.newCDPSession(page);
@@ -214,7 +221,7 @@ test.describe("landscape tablet scene editing", () => {
     await page.locator(".world-sidebar").getByRole("button", { name: "Sluice Walk" }).tap();
     const open = page.getByRole("button", { name: "Open scene", exact: true });
     await open.tap();
-    await page.getByRole("button", { name: "Sprites", exact: true }).tap();
+    await chooseEditingMode(page, "Sprites", "tap");
     const courier = page.getByRole("button", { name: "Courier", exact: true });
     await courier.tap();
 
@@ -278,7 +285,7 @@ test.describe("landscape tablet scene editing", () => {
     ).toBeVisible();
 
     await page.getByRole("button", { name: "Save placement", exact: true }).tap();
-    await expect(page.locator(".scene-save-state")).toHaveText("Saved");
+    await expect(sceneSaveState(page)).toHaveText("Saved");
     const sluice = savedBefore.project.scenes.find(({ name }) => name === "Sluice Walk");
     const pump = savedBefore.project.scenes.find(({ name }) => name === "Pump House");
     const scenes = (await snapshot(page)).project.scenes;
@@ -303,7 +310,7 @@ test.describe("landscape tablet scene editing", () => {
   }) => {
     await openWorld(page, workspace, undefined, "lockkeepers-crossing");
     await page.getByRole("button", { name: "Open scene", exact: true }).tap();
-    await page.getByRole("button", { name: "Sprites", exact: true }).tap();
+    await chooseEditingMode(page, "Sprites", "tap");
     await projectSprite(page, "starter:courier").tap();
     const tile = await tilePoint(page, 5, 4);
     await page.touchscreen.tap(tile.x, tile.y);
@@ -341,11 +348,8 @@ test.describe("landscape tablet scene editing", () => {
       };
     });
     await page.getByRole("button", { name: "Open scene" }).tap();
-    const modes = page.getByRole("group", { name: "Editing target" });
-    const artwork = modes.getByRole("button", { name: "Artwork", exact: true });
-    const sprites = modes.getByRole("button", { name: "Sprites", exact: true });
     const before = await snapshot(page);
-    await artwork.tap();
+    await chooseEditingMode(page, "Artwork", "tap");
     await page.getByRole("button", { name: "Add artwork layer", exact: true }).tap();
     await artworkTile(page, "floor").tap();
     await setSceneReference(page, "Blockout", false);
@@ -354,7 +358,7 @@ test.describe("landscape tablet scene editing", () => {
     const floor = await starterLayerPixel(page, "floor");
     await expect.poll(() => sceneCellPixel(page, 4, 4)).toEqual(floor);
 
-    await sprites.tap();
+    await chooseEditingMode(page, "Sprites", "tap");
     const view = page.locator(".scene-view-menu > summary");
     const blockout = page.getByRole("button", { name: "Blockout reference", exact: true });
     await view.tap();
@@ -451,10 +455,10 @@ test.describe("landscape tablet scene editing", () => {
     expect(adjustedPreview.y).toBe(initialPreview.y);
     expect(await snapshot(page)).toEqual(before);
 
-    await artwork.tap();
-    await expect(page.getByTitle(/^Unsaved .*artwork/)).toBeVisible();
+    await chooseEditingMode(page, "Artwork", "tap");
+    await expect(page.getByTitle(/unsaved .*Artwork/)).toBeVisible();
     await expect.poll(() => sceneCellPixel(page, 4, 4)).toEqual(floor);
-    await sprites.tap();
+    await chooseEditingMode(page, "Sprites", "tap");
     await expect.poll(() => sceneCellPixel(page, 4, 4)).toEqual(tintedFloor);
     await view.press("Enter");
     await expect(blockout).toHaveAttribute("aria-pressed", "true");
@@ -466,6 +470,9 @@ test.describe("landscape tablet scene editing", () => {
     const diagnostics = page.getByRole("button", { name: "GBC diagnostics", exact: true });
     await expect(diagnostics).toBeFocused();
     await diagnostics.press("Tab");
+    const editing = page.getByRole("radio", { name: "Editing", exact: true });
+    await expect(editing).toBeFocused();
+    await editing.press("Tab");
     await expect(picker.getByRole("button", { name: "Import sprite", exact: true })).toBeFocused();
     await expect(artworkReference).toBeHidden();
     await expect(savePlacement).toBeEnabled();
@@ -487,7 +494,7 @@ test.describe("landscape tablet scene editing", () => {
     await expect(coordinates).toHaveText("Tile 8, 6");
     expect(await preview.boundingBox()).toEqual(adjustedPreview);
     await savePlacement.click();
-    await expect(page.locator(".scene-save-state")).toHaveAttribute("title", "Unsaved artwork");
+    await expect(sceneSaveState(page)).toHaveText("Unsaved changes");
     const saved = (await snapshot(page)).project.scenes[0];
     expect(saved.tileLayers).toEqual(before.project.scenes[0].tileLayers);
     expect(saved.actors).toEqual([
@@ -500,15 +507,15 @@ test.describe("landscape tablet scene editing", () => {
     await canvas.press("Control+Shift+z");
     await expect(actor).toBeVisible();
     expect((await snapshot(page)).project.scenes[0]).toEqual(saved);
-    await artwork.tap();
-    await expect(page.getByTitle(/^Unsaved .*artwork/)).toBeVisible();
+    await chooseEditingMode(page, "Artwork", "tap");
+    await expect(page.getByTitle(/unsaved .*Artwork/)).toBeVisible();
     await page.getByRole("button", { name: "Save artwork", exact: true }).tap();
-    await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+    await expect(sceneSaveState(page)).toHaveText("Saved");
 
     await reopenWorld(page);
     await page.getByRole("button", { name: "Open scene" }).tap();
     await expect(actor).toBeHidden();
-    await sprites.tap();
+    await chooseEditingMode(page, "Sprites", "tap");
     await expect(actor).toBeVisible();
     await picker.getByRole("button", { name: "Import sprite", exact: true }).tap();
     const importSprite = page.getByRole("dialog", { name: "Import sprite", exact: true });

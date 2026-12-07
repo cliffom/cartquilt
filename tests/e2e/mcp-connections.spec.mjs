@@ -1,3 +1,4 @@
+import { sceneDraftState, sceneSaveState } from "./helpers/scene-controls.mjs";
 import { withMCP } from "./helpers/mcp.mjs";
 import { cp, readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -261,7 +262,7 @@ mcpTest(
     await page.mouse.up();
     await expect(info.getByRole("status", { name: "Selection" })).toHaveText(/5, 2/);
     await button("Save blockout").click();
-    await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+    await expect(sceneSaveState(page)).toHaveText("Saved");
     const after = await inspect();
     expect(after.scene.blockout.elements).toEqual(before.scene.blockout.elements);
     expect(after.scene.blockout.terrain).toEqual([
@@ -324,7 +325,7 @@ mcpTest(
     };
     await paint(1);
     await button("Save blockout").click();
-    await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+    await expect(sceneSaveState(page)).toHaveText("Saved");
     const afterSave = await manifest();
     await expect(call("apply_connection", args)).rejects.toThrow("project changed on disk");
     expect(await manifest()).toBe(afterSave);
@@ -346,11 +347,9 @@ mcpTest(
     expect(destination.scene.entrances).toEqual([accepted.entrance]);
     expect(destination.incoming).toEqual([{ sourceSceneId: west.sceneId, exit: accepted.exit }]);
 
-    await expect(
-      page.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
-    ).toBeVisible();
+    await expect(sceneDraftState(page)).toBeVisible();
     await button("Save blockout").click();
-    await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+    await expect(sceneSaveState(page)).toHaveText("Saved");
     const saved = (await snapshot(page)).project.scenes;
     expect(saved[0].blockout.terrain).toEqual([
       {

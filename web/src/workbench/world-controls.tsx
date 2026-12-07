@@ -15,7 +15,7 @@ export function WorldMapToolbar({
   changed,
   busy,
   children,
-  hasUnsavedChanges,
+
   play,
   setPlay,
 }: {
@@ -23,7 +23,6 @@ export function WorldMapToolbar({
   changed: () => void;
   busy: boolean;
   children: ReactNode;
-  hasUnsavedChanges: boolean;
   play?: PlaytestSnapshot;
   setPlay: (snapshot?: PlaytestSnapshot) => void;
 }) {
@@ -58,12 +57,6 @@ export function WorldMapToolbar({
             }
           }}
         />
-        {hasUnsavedChanges && (
-          <span className="world-map-save-status" role="status">
-            <span className="map-status-dot" data-status="unsaved" aria-hidden="true" />
-            Unsaved changes
-          </span>
-        )}
       </div>
       {settingsOpen && (
         <SettingsDialog

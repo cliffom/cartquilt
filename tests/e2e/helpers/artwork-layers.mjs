@@ -1,8 +1,8 @@
+import { chooseEditingMode, setSceneReference } from "./scene-controls.mjs";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { openWorld } from "../fixtures.mjs";
 import { reopenWorld, snapshot } from "./project.mjs";
-import { setSceneReference } from "./scene-controls.mjs";
 
 export async function seedArtworkLayerControls(page, workspace, layers) {
   await openWorld(page, workspace);
@@ -80,7 +80,7 @@ export function artworkLayerMenu(page, id) {
 
 export async function openWillowArtwork(page, tile) {
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
-  await page.getByRole("button", { name: "Artwork", exact: true }).click();
+  await chooseEditingMode(page, "Artwork");
   await artworkTile(page, tile).click();
   await artworkTile(page, tile)
     .locator("img")

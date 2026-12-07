@@ -1,3 +1,4 @@
+import { chooseEditingMode, sceneSaveState, setSceneReference } from "./helpers/scene-controls.mjs";
 import { expect, openWorld, test } from "./fixtures.mjs";
 import {
   activeArtworkLayer,
@@ -13,7 +14,6 @@ import {
 import { sceneCellPixel, stroke } from "./helpers/canvas.mjs";
 import { confirmAction } from "./helpers/dialogs.mjs";
 import { projectURL, reopenWorld, snapshot } from "./helpers/project.mjs";
-import { setSceneReference } from "./helpers/scene-controls.mjs";
 
 test("protects an unfinished layer rename on refresh in a clean scene", async ({
   page,
@@ -23,7 +23,7 @@ test("protects an unfinished layer rename on refresh in a clean scene", async ({
     project.scenes[0].tileLayers = [{ id: "ground", name: "Ground", tiles: [] }];
   });
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
-  await page.getByRole("button", { name: "Artwork", exact: true }).click();
+  await chooseEditingMode(page, "Artwork");
   const saved = await snapshot(page);
   const menu = artworkLayerMenu(page, "ground");
   await menu.press("Enter");
@@ -65,9 +65,7 @@ test("builds and reopens an Artwork stack from the empty Layers state", async ({
   expect(original.tileLayers ?? []).toEqual([]);
   const open = page.getByRole("button", { name: "Open scene", exact: true });
   await open.click();
-  const editingTarget = page.getByRole("group", { name: "Editing target" });
-  const artwork = editingTarget.getByRole("button", { name: "Artwork", exact: true });
-  await artwork.click();
+  await chooseEditingMode(page, "Artwork");
   await setSceneReference(page, "Blockout", false);
   const stack = artworkStack(page);
   const add = stack.getByRole("button", { name: "Add artwork layer", exact: true });
@@ -203,7 +201,7 @@ test("builds and reopens an Artwork stack from the empty Layers state", async ({
   await upper.getByRole("button", { name: "Hide Rug detail" }).click();
   expect(await canvas.boundingBox()).toEqual(bounds);
   await page.getByRole("button", { name: "Save artwork", exact: true }).click();
-  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+  await expect(sceneSaveState(page)).toHaveText("Saved");
   const saved = await snapshot(page);
   const scene = saved.project.scenes.find(({ id }) => id === original.id);
   expect(scene.blockout).toEqual(original.blockout);
@@ -219,7 +217,7 @@ test("builds and reopens an Artwork stack from the empty Layers state", async ({
 
   await reopenWorld(page);
   await open.click();
-  await artwork.click();
+  await chooseEditingMode(page, "Artwork");
   await setSceneReference(page, "Blockout", false);
   await expect(rows.first()).toHaveAttribute("data-layer-id", upperId);
   await expect(rows.first()).toHaveAttribute("data-hidden", "true");
@@ -358,7 +356,7 @@ test("raises and lowers the active artwork layer without changing its selection 
   await expect.poll(visibleTile).toEqual(wall);
   expect(await snapshot(page)).toEqual(starting);
   await saveArtwork.click();
-  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+  await expect(sceneSaveState(page)).toHaveText("Saved");
 
   await reopenWorld(page);
   await openWillowArtwork(page, "wall");
@@ -448,7 +446,7 @@ test("shows a saved hidden layer and undoes visibility without changing its artw
   await expect.poll(() => artworkLayerPixel(page)).toEqual(rug);
   expect(await snapshot(page)).toEqual(starting);
   await saveArtwork.click();
-  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+  await expect(sceneSaveState(page)).toHaveText("Saved");
   const { hidden, ...visible } = decor;
   const revealed = await snapshot(page);
   expect(revealed.project.scenes).toEqual([
@@ -473,7 +471,7 @@ test("shows a saved hidden layer and undoes visibility without changing its artw
   await expect(undo).toBeEnabled();
   expect(await snapshot(page)).toEqual(revealed);
   await saveArtwork.click();
-  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+  await expect(sceneSaveState(page)).toHaveText("Saved");
   await page.getByRole("button", { name: "World map", exact: true }).click();
   await expect(
     page.getByLabel("World map canvas").getByRole("button", { name: "Willow Bank" }),
@@ -552,7 +550,7 @@ test("deletes the selected artwork layer and restores its ID, tiles, and order i
   await expect(saveArtwork).toBeDisabled();
   await redo.click();
   await saveArtwork.click();
-  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+  await expect(sceneSaveState(page)).toHaveText("Saved");
   await reopenWorld(page);
   await openWillowArtwork(page, "wall");
   await setSceneReference(page, "Blockout", false);
@@ -572,7 +570,7 @@ test("deletes the selected artwork layer and restores its ID, tiles, and order i
     artworkStack(page).getByRole("button", { name: "Add artwork layer", exact: true }),
   ).toBeFocused();
   await saveArtwork.click();
-  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+  await expect(sceneSaveState(page)).toHaveText("Saved");
   expect((await snapshot(page)).project.scenes[0].tileLayers ?? []).toEqual([]);
   await undo.click();
   await expect(pick).toHaveAttribute("data-layer-id", ground.id);

@@ -1,8 +1,13 @@
+import {
+  chooseEditingMode,
+  sceneDraftState,
+  sceneSaveState,
+  setSceneReference,
+} from "./helpers/scene-controls.mjs";
 import { expect, openWorld, test } from "./fixtures.mjs";
 import { artworkLayerPixel, artworkTile, starterLayerPixel } from "./helpers/artwork-layers.mjs";
 import { blockoutPixel, tilePoint } from "./helpers/canvas.mjs";
 import { snapshot } from "./helpers/project.mjs";
-import { setSceneReference } from "./helpers/scene-controls.mjs";
 
 test.describe("scene references on a landscape touch screen", () => {
   test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true });
@@ -51,15 +56,13 @@ test.describe("scene references on a landscape touch screen", () => {
     expect(point.x).toBeGreaterThan(actorBounds.x);
     expect(point.x).toBeLessThan(actorBounds.x + actorBounds.width);
     await page.touchscreen.tap(point.x, point.y);
-    await expect(
-      desk.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
-    ).toBeVisible();
+    await expect(sceneDraftState(page)).toBeVisible();
     await button("Eraser").tap();
     await page.touchscreen.tap(point.x, point.y);
     await expect(button("Save blockout")).toBeDisabled();
     await button("Undo").tap();
     await button("Save blockout").tap();
-    await expect(desk.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+    await expect(sceneSaveState(page)).toHaveText("Saved");
     const after = await snapshot(page);
     const original = before.project.scenes[0];
     expect(after.project.scenes[0]).toEqual({
@@ -70,7 +73,7 @@ test.describe("scene references on a landscape touch screen", () => {
       },
     });
 
-    await button("Artwork").tap();
+    await chooseEditingMode(page, "Artwork", "tap");
     await expect(courier).toBeHidden();
     await setSceneReference(page, "Blockout", false);
     await expect
@@ -81,7 +84,7 @@ test.describe("scene references on a landscape touch screen", () => {
     await expect(actors).toHaveAttribute("aria-pressed", "false");
     await actors.tap();
     await expect(courier).toBeVisible();
-    await button("Sprites").tap();
+    await chooseEditingMode(page, "Sprites", "tap");
     await expect(courier).toBeVisible();
     await view.tap();
     await expect(actors).toHaveCount(0);
@@ -91,13 +94,13 @@ test.describe("scene references on a landscape touch screen", () => {
     await expect(art).toHaveAttribute("aria-pressed", "true");
     await art.tap();
     await expect(background).toBeHidden();
-    await button("Blockout").tap();
+    await chooseEditingMode(page, "Blockout", "tap");
     await expect(background).toBeVisible();
     await expect(courier).toBeVisible();
     await expect(button("Undo")).toBeEnabled();
-    await button("Artwork").tap();
+    await chooseEditingMode(page, "Artwork", "tap");
     await expect(courier).toBeVisible();
-    await button("Sprites").tap();
+    await chooseEditingMode(page, "Sprites", "tap");
     await expect(background).toBeHidden();
     expect(await snapshot(page)).toEqual(after);
   });
@@ -130,7 +133,7 @@ for (const [width, height, hasTouch] of [
       const paint = () =>
         hasTouch ? page.touchscreen.tap(point.x, point.y) : page.mouse.click(point.x, point.y);
       await paint();
-      await button("Artwork").click();
+      await chooseEditingMode(page, "Artwork");
       const floor = await starterLayerPixel(page, "floor");
       const view = page.locator(".scene-view-menu > summary");
       const blockout = page.getByRole("button", { name: "Blockout reference", exact: true });
@@ -144,12 +147,10 @@ for (const [width, height, hasTouch] of [
 
       await artworkTile(page, "rug").click();
       await paint();
-      await expect(page.getByTitle(/^Unsaved .*artwork/)).toBeVisible();
-      await button("Blockout").click();
-      await expect(
-        page.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
-      ).toBeVisible();
-      await button("Artwork").click();
+      await expect(page.getByTitle(/unsaved .*Artwork/)).toBeVisible();
+      await chooseEditingMode(page, "Blockout");
+      await expect(sceneDraftState(page)).toBeVisible();
+      await chooseEditingMode(page, "Artwork");
       await view.click();
       await expect(blockout).toHaveAttribute("aria-pressed", "true");
       const rug = await starterLayerPixel(page, "rug");

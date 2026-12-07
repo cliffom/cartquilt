@@ -65,6 +65,7 @@ import {
 } from "./world-scene-menu.js";
 import { LiveProject, type Proposal, type DesktopCommand } from "./live-project.js";
 import { WorldMap } from "./world-map.js";
+import { SaveStatus } from "./save-status.js";
 import { SceneDesk } from "./scene-desk.js";
 import { readProjectSnapshot, saveWorldEdit } from "./world-service.js";
 import "./world.css";
@@ -184,6 +185,7 @@ export function WorldWorkbench() {
   const [switchingProject, setSwitchingProject] = useState<ProjectFileCommand | "choose">();
   const switchReturnFocus = useRef<HTMLElement | null>(null);
   const [savingScene, setSavingScene] = useState(false);
+  const [saveStatusHost, setSaveStatusHost] = useState<HTMLDivElement | null>(null);
   const [inspectorScope, setInspectorScope] = useState<"world" | "scene">("scene");
   const [sceneMenu, setSceneMenu] = useState<SceneMenuTarget>();
   const [nativeMenuReady, setNativeMenuReady] = useState(false);
@@ -779,6 +781,24 @@ export function WorldWorkbench() {
           <strong className="project-name" tabIndex={-1}>
             {w.snapshot.project.name}
           </strong>
+          <div className="project-save-statuses">
+            <SaveStatus
+              scope="World"
+              state={
+                pendingMove
+                  ? "Saving…"
+                  : moveError
+                    ? "Save failed"
+                    : hasDraft ||
+                        w.layoutDirty ||
+                        (proposal && !proposal.stale && proposal.revision === w.snapshot.revision)
+                      ? "Unsaved changes"
+                      : "Saved"
+              }
+              detail={pendingMove ? "Saving scene position…" : undefined}
+            />
+            {inScene && <div className="scene-save-status-host" ref={setSaveStatusHost} />}
+          </div>
           {!inDesktop() && (
             <ActionButton
               variant="plain"
@@ -910,7 +930,6 @@ export function WorldWorkbench() {
                   view={view}
                   w={w}
                   dirtySceneIds={dirtySceneIds}
-                  hasUnsavedChanges={hasDraft || w.layoutDirty}
                   open={open}
                   select={select}
                   showSceneMenu={showSceneMenu}
@@ -981,6 +1000,7 @@ export function WorldWorkbench() {
                   back={back}
                   saving={savingScene}
                   setSaving={setSavingScene}
+                  saveStatusHost={saveStatusHost}
                   changed={changed}
                   editObject={(kind, objectId, trigger) =>
                     edit({ kind, objectId, sceneId: scene.id }, trigger)

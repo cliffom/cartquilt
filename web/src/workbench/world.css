@@ -34,7 +34,6 @@
 .map-status-dot::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .map-status-dot[data-status="unsaved"] { color: var(--draft); }
 .map-status-dot[data-status="unsaved"]::before { width: 11px; height: 11px; }
-.world-map-save-status { display: inline-flex; align-items: center; gap: 5px; padding-inline-start: 8px; color: var(--editor-muted); font-size: 11px; }
 @media (forced-colors: active) {
   .map-status-dot[data-status] { forced-color-adjust: none; color: CanvasText; }
 }
@@ -117,11 +116,25 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 .detached-blockouts .world-actions { margin-block: 4px 8px; }
 
 /* World shares the Scene palette and puts the map ahead of its supporting panels. */
+.project-workspace { --inspector-width: clamp(250px, 21vw, 302px); }
 .project-workspace .app-header {
   min-height: 38px;
   background: var(--editor-ink);
   border-color: var(--editor-edge);
   gap: 14px;
+}
+
+.project-save-statuses { margin-inline-start: auto; display: flex; align-items: center; gap: 12px; }
+.project-save-status { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; white-space: nowrap; }
+.project-save-scope { max-width: 18ch; overflow: hidden; text-overflow: ellipsis; color: var(--editor-muted); }
+.project-save-value { display: inline-flex; gap: 4px; align-items: center; }
+.project-save-value::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #8ab791; }
+.project-save-value[data-state="Unsaved changes"]::before { background: var(--draft); }
+.project-save-value[data-state="Saving…"]::before { background: var(--editor-muted); }
+.project-save-value[data-state="Save failed"]::before { background: #f3b39f; }
+@media (max-width: 600px) {
+  .project-workspace .app-header { flex-wrap: wrap; }
+  .project-save-statuses { flex-basis: 100%; order: 1; margin-inline-start: 0; flex-wrap: wrap; }
 }
 
 .project-workspace .brand { font-size: 17px; }
@@ -157,7 +170,7 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   outline-offset: 2px;
 }
 .world-desk {
-  grid-template-columns: minmax(160px, 15%) minmax(0, 1fr) clamp(250px, 21vw, 302px);
+  grid-template-columns: minmax(160px, 15%) minmax(0, 1fr) var(--inspector-width);
   color: var(--editor-text);
 }
 :where(html:not([data-pointer-input])) .world-desk :is(button, summary):focus-visible {
@@ -217,7 +230,7 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   align-items: center;
   gap: 4px;
 }
-.viewport-zoom + .settings-play-actions, .scene-command-actions + .settings-play-actions { padding-inline-start: 8px; border-inline-start: 1px solid var(--editor-edge); }
+.viewport-zoom + .settings-play-actions { padding-inline-start: 8px; border-inline-start: 1px solid var(--editor-edge); }
 .settings-play-actions > .tooltip-control > button, .viewport-zoom button { display: grid; place-items: center; width: 30px; height: 30px; justify-content: center; padding: 0; border-color: var(--editor-edge); }
 .viewport-zoom .zoom-level { min-width: 5ch; text-align: center; font: 11px var(--mono); color: var(--editor-muted); }
 .world-desk .real-world-map {
@@ -324,7 +337,6 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   }
   .world-desk .world-inspector { border-inline-start: 0; border-block-start: 1px solid var(--editor-edge); }
   .world-desk .world-sidebar .world-list-item { max-width: 165px; }
-  .world-map-save-status { flex-basis: 100%; justify-content: end; padding-inline-start: 0; }
   .project-workspace .app-header { padding-inline: 9px; gap: 9px; }
   .project-workspace .project-name { padding-inline-start: 9px; }
 }

@@ -1,5 +1,6 @@
+import { editingMode } from "./scene-controls.mjs";
+import { chooseEditingMode, openCellInfo, setSceneReference } from "./scene-controls.mjs";
 import { expect, openWorld } from "../fixtures.mjs";
-import { openCellInfo, setSceneReference } from "./scene-controls.mjs";
 
 export async function blockoutPixel(page, x, y) {
   return page.getByLabel("Blockout canvas").evaluate(
@@ -84,15 +85,13 @@ export async function placeMarkerArea(page, x, y, endX = x, endY = y, columns = 
   await page.mouse.up();
 }
 export async function saveWillowBlockoutStroke(page) {
-  await page.getByRole("button", { name: "Blockout", exact: true }).click();
+  await chooseEditingMode(page, "Blockout");
   await setSceneReference(page, "Actors", true);
   await stroke(page, 1, 1, 2, 1);
   await page.mouse.up();
-  await page.getByRole("button", { name: "Save blockout" }).click();
-  await expect(page.getByRole("status", { name: "Scene save state" })).not.toHaveAttribute(
-    "title",
-    /blockout/,
-  );
+  const save = page.getByRole("button", { name: "Save blockout" });
+  await save.click();
+  await expect(editingMode(page)).not.toHaveAccessibleName(/Unsaved:.*Blockout/);
 }
 
 export async function checkToolbarEscape({ page, workspace }) {
@@ -108,7 +107,7 @@ export async function checkToolbarEscape({ page, workspace }) {
     ["Blockout", "Select", "Save blockout"],
     ["Artwork", "Move", "Save artwork"],
   ]) {
-    await button(tab).click();
+    await chooseEditingMode(page, tab);
     await button(tool).click();
     await stroke(page, 2, 2, 2, 2);
     await page.mouse.up();

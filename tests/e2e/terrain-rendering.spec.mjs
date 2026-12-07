@@ -1,11 +1,12 @@
-import { expect, openWorld, test } from "./fixtures.mjs";
-import { scenePixel } from "./helpers/canvas.mjs";
-import { snapshot } from "./helpers/project.mjs";
 import {
+  chooseEditingMode,
   sceneCommands,
   toggleCollisionOverlay,
   toggleSceneViewOption,
 } from "./helpers/scene-controls.mjs";
+import { expect, openWorld, test } from "./fixtures.mjs";
+import { scenePixel } from "./helpers/canvas.mjs";
+import { snapshot } from "./helpers/project.mjs";
 
 function pixel(canvas, x, y, dx = 0, dy = 0) {
   return canvas.evaluate(
@@ -93,7 +94,7 @@ for (const width of [1440, 1024, 390]) {
       await checkEdges(first);
       return;
     }
-    await page.getByRole("button", { name: "Blockout", exact: true }).click();
+    await chooseEditingMode(page, "Blockout");
     await toggleSceneViewOption(page, "Tile grid");
     const canvas = page.getByLabel("Blockout canvas", { exact: true });
     await checkEdges(canvas);

@@ -1,3 +1,4 @@
+import { chooseEditingMode, sceneSaveState } from "./helpers/scene-controls.mjs";
 import { expect, openWorld, test } from "./fixtures.mjs";
 import { placeMarkerArea, tilePoint } from "./helpers/canvas.mjs";
 import { snapshot } from "./helpers/project.mjs";
@@ -292,11 +293,11 @@ test("scene canvas context menus sample and stage without a paint stroke", async
   await expect(item("Terrain")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.getByLabel("Blockout canvas", { exact: true })).toBeFocused();
-  await page.getByRole("button", { name: "Artwork", exact: true }).click();
+  await chooseEditingMode(page, "Artwork");
   await rightClickCell();
   // The starter scene has no artwork layer and therefore no tile commands.
   await expect(menu).toHaveCount(0);
-  await page.getByRole("button", { name: "Sprites", exact: true }).click();
+  await chooseEditingMode(page, "Sprites");
   await projectSprite(page, "starter:courier").click();
   await rightClickCell();
   await item("Stage sprite here").click();
@@ -323,7 +324,7 @@ test("tile sampling follows the source selected for the toolbar Eyedropper", asy
   });
   const button = (name) => page.getByRole("button", { name, exact: true });
   await button("Open scene").click();
-  await button("Artwork").click();
+  await chooseEditingMode(page, "Artwork");
   await button("Eyedropper").click();
   const point = await tilePoint(page, 3, 4);
   const open = () => page.mouse.click(point.x, point.y, { button: "right" });
@@ -351,7 +352,7 @@ for (const mode of ["Blockout", "Artwork"]) {
     });
     const button = (name) => page.getByRole("button", { name, exact: true });
     await button("Open scene").click();
-    await button(mode).click();
+    await chooseEditingMode(page, mode);
     const canvas = page.getByLabel(mode + " canvas", { exact: true });
     const menu = page.getByRole("menu", { name: "Scene canvas actions" });
     const item = (name) => menu.getByRole("menuitem", { name, exact: true });
@@ -404,7 +405,7 @@ for (const mode of ["Blockout", "Artwork"]) {
     await expect(item("Move")).toBeEnabled();
     await page.keyboard.press("Escape");
     await button(mode === "Blockout" ? "Save blockout" : "Save artwork").click();
-    await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+    await expect(sceneSaveState(page)).toHaveText("Saved");
     const scene = (await snapshot(page)).project.scenes[0];
     const regions = mode === "Blockout" ? scene.blockout.terrain : scene.tileLayers[0].tiles;
     const cells = regions.flatMap((r) =>
@@ -456,7 +457,7 @@ test("blockout tile collision and marker actions use the chosen coordinates", as
   await expect(page.getByLabel("Blockout canvas", { exact: true })).toBeFocused();
   const save = page.getByRole("button", { name: "Save blockout" });
   await save.click();
-  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+  await expect(sceneSaveState(page)).toHaveText("Saved");
   const { collisionOverrides, elements } = (await snapshot(page)).project.scenes[0].blockout;
   expect(collisionOverrides).toContainEqual({ x: 2, y: 3, width: 1, height: 1, kind: "open" });
   expect(elements).toContainEqual(

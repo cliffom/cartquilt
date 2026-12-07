@@ -1,3 +1,4 @@
+import { chooseEditingMode, sceneDraftState } from "./helpers/scene-controls.mjs";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, openWorld, test } from "./fixtures.mjs";
@@ -52,7 +53,7 @@ for (const loseResponse of [false, true]) {
     await reopenWorld(page);
     const before = sceneIn(await snapshot(page));
     await page.getByRole("button", { name: "Open scene", exact: true }).click();
-    await page.getByRole("button", { name: "Sprites", exact: true }).click();
+    await chooseEditingMode(page, "Sprites");
     const heading = page
       .locator(".scene-desk")
       .getByRole("heading", { name: "Willow Bank", exact: true });
@@ -118,7 +119,7 @@ for (const loseResponse of [false, true]) {
     expect(sceneIn(await snapshot(page))).toEqual(without);
     await reopenWorld(page);
     await page.getByRole("button", { name: "Open scene", exact: true }).click();
-    await page.getByRole("button", { name: "Sprites", exact: true }).click();
+    await chooseEditingMode(page, "Sprites");
     await expect(actorButton).toHaveCount(0);
     await expect(actorImage).toHaveCount(0);
     expect(await order()).toEqual(["behind", "front"]);
@@ -153,7 +154,7 @@ for (const committed of [true, false]) {
       },
       { times: 2 },
     );
-    await page.getByRole("button", { name: "Sprites", exact: true }).click();
+    await chooseEditingMode(page, "Sprites");
     await actor.click();
     const dialog = page.getByRole("dialog", { name: "Move actor" });
     await dialog.getByRole("button", { name: "Remove actor", exact: true }).press("Enter");
@@ -175,9 +176,7 @@ for (const committed of [true, false]) {
     const afterStroke = (await snapshot(page)).project.scenes[0];
     if (committed) await expect(image).toHaveCount(0);
     await undo.click();
-    await expect(
-      page.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
-    ).toBeVisible();
+    await expect(sceneDraftState(page)).toBeVisible();
     await expect(undo).toBeEnabled();
     const settling = page.waitForResponse(
       (response) =>
@@ -234,7 +233,7 @@ for (const scenario of ["committed", "delayed", "receipt rollover"]) {
     const image = page.locator('.scene-desk .world-sprite[data-actor="courier"]');
     const undo = page.getByRole("button", { name: "Undo", exact: true });
     const redo = page.getByRole("button", { name: "Redo", exact: true });
-    await page.getByRole("button", { name: "Sprites", exact: true }).click();
+    await chooseEditingMode(page, "Sprites");
     await actor.click();
     await page.getByRole("button", { name: "Remove actor", exact: true }).press("Enter");
     await confirmAction(page, "Remove actor");
@@ -290,9 +289,7 @@ for (const scenario of ["committed", "delayed", "receipt rollover"]) {
     const afterStroke = (await snapshot(page)).project.scenes[0];
     if (committed) await expect(image).toHaveCount(0);
     await undo.click();
-    await expect(
-      page.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
-    ).toBeVisible();
+    await expect(sceneDraftState(page)).toBeVisible();
     expect((await snapshot(page)).project.scenes[0]).toEqual(afterStroke);
     await expect(undo).toBeEnabled();
 
@@ -312,9 +309,7 @@ for (const scenario of ["committed", "delayed", "receipt rollover"]) {
     );
     await expect(image).toBeVisible();
     await expect(undo).toBeDisabled();
-    await expect(
-      page.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
-    ).toBeVisible();
+    await expect(sceneDraftState(page)).toBeVisible();
     expect((await snapshot(page)).project.scenes[0]).toEqual({
       ...afterStroke,
       actors: committed ? [...original.actors, ...afterStroke.actors] : original.actors,
@@ -374,7 +369,7 @@ for (const lostResponses of [false, true]) {
         { times: 2 },
       );
     }
-    await page.getByRole("button", { name: "Sprites", exact: true }).click();
+    await chooseEditingMode(page, "Sprites");
     await actor.click();
     const dialog = page.getByRole("dialog", { name: "Move actor" });
     const removing = lostResponses
@@ -424,9 +419,7 @@ for (const lostResponses of [false, true]) {
     const beforeUndo = await snapshot(page);
     await expect(actor).toHaveCount(0);
     await undo.click();
-    await expect(
-      page.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
-    ).toBeVisible();
+    await expect(sceneDraftState(page)).toBeVisible();
     const reversing = page.waitForResponse(
       (response) => response.url() === artwork && response.request().method() === "PUT",
     );
@@ -440,9 +433,7 @@ for (const lostResponses of [false, true]) {
     await expect(page.getByRole("alert")).toHaveCount(0);
     await expect(actor).toHaveCount(0);
     await expect(image).toHaveCount(0);
-    await expect(
-      page.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
-    ).toBeVisible();
+    await expect(sceneDraftState(page)).toBeVisible();
     expect(await snapshot(page)).toEqual(beforeUndo);
   });
 }

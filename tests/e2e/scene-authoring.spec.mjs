@@ -1,3 +1,11 @@
+import {
+  chooseEditingMode,
+  openCellInfo,
+  sceneSaveState,
+  sceneTypeField,
+  showSceneInspector,
+  switchScene,
+} from "./helpers/scene-controls.mjs";
 import { expect, openWorld, test } from "./fixtures.mjs";
 import { artworkLayerMenu, artworkTile, selectArtworkLayer } from "./helpers/artwork-layers.mjs";
 import {
@@ -8,7 +16,6 @@ import {
   tilePoint,
 } from "./helpers/canvas.mjs";
 import { snapshot, reopenWorld, projectURL } from "./helpers/project.mjs";
-import { openCellInfo, sceneActionsMenu, switchScene } from "./helpers/scene-controls.mjs";
 
 test.use({ hasTouch: true, viewport: { width: 1024, height: 768 } });
 
@@ -114,7 +121,7 @@ test("enables Copy, Cut, Duplicate, and Clear only for paint on the selected tar
   await button("Brush").click();
   expect(await commands.boundingBox()).toEqual(commandBounds);
   await expect(button("Paste")).toBeEnabled();
-  await button("Artwork").click();
+  await chooseEditingMode(page, "Artwork");
   await expect(fillSelection).toHaveAccessibleDescription("Use Move to select an area first.");
   expect(await commands.boundingBox()).toEqual(commandBounds);
   await expectDisabledHint("Paste", "The clipboard contains terrain. Copy or cut artwork cells.");
@@ -209,7 +216,7 @@ test("places horizontal and vertical guides and a single-tile marker from their 
     await dialog.getByRole("button", { name: "Add to blockout" }).click();
   }
   await button("Save blockout").click();
-  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+  await expect(sceneSaveState(page)).toHaveText("Saved");
   const [room] = (await snapshot(page)).project.scenes;
   expect(room.blockout.elements).toEqual(
     expect.arrayContaining(placements.map((p) => expect.objectContaining(p))),
@@ -236,7 +243,7 @@ test("places a marker on an empty tile by touch without painting terrain", async
   await page.touchscreen.tap(tile.x, tile.y);
   await dialog.getByRole("button", { name: "Add to blockout" }).tap();
   await button("Save blockout").click();
-  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+  await expect(sceneSaveState(page)).toHaveText("Saved");
   const { blockout } = (await snapshot(page)).project.scenes[0];
   expect(blockout.elements).toMatchObject([
     { kind: "player-spawn", x: 5, y: 3, width: 1, height: 1 },
@@ -306,7 +313,7 @@ test("keeps contiguous fill active when choosing terrain and respects connected 
   await expect(fill).toHaveAttribute("aria-pressed", "true");
   await clickCell(1, 1);
   await save.click();
-  const saveState = page.getByRole("status", { name: "Scene save state" });
+  const saveState = sceneSaveState(page);
   await expect(saveState).toHaveText("Saved");
   const room = (await snapshot(page)).project.scenes[0];
   const wall = { kind: "blocked", x: 3, y: 0, width: 1, height: room.height };
@@ -378,7 +385,7 @@ test("selects one Blockout cell or moves a marquee together in one undo step", a
   await expect(selection).toHaveText("Selection 2 cells");
   const saveTerrain = async () => {
     await button("Save blockout").click();
-    await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+    await expect(sceneSaveState(page)).toHaveText("Saved");
     const terrain = (await snapshot(page)).project.scenes[0].blockout.terrain;
     expect(terrain).toHaveLength(2);
     return terrain;
@@ -561,7 +568,7 @@ test("authors, copies and reopens a six-tile doorway with independent terrain, s
     await page.mouse.up();
   };
   await button("Open scene").click();
-  await button("Artwork").click();
+  await chooseEditingMode(page, "Artwork");
   const image = await page.evaluate(() => {
     const canvas = document.createElement("canvas");
     canvas.width = 16;
@@ -613,7 +620,7 @@ test("authors, copies and reopens a six-tile doorway with independent terrain, s
   await button("Undo").click();
   await button("Redo").click();
   await button("Save artwork").click();
-  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+  await expect(sceneSaveState(page)).toHaveText("Saved");
   const saved = await snapshot(page);
   const motif = pack.assets.map((a) => ({
     tile: a.id,
@@ -652,16 +659,16 @@ test("authors, copies and reopens a six-tile doorway with independent terrain, s
   await canvas.press("Escape");
   expect((await snapshot(page)).revision).toBe(saved.revision);
   await switchScene(page, "Loom Yard");
-  await button("Artwork").click();
+  await chooseEditingMode(page, "Artwork");
   await canvas.press("Control+v");
   await tap(6, 4);
   await button("Save artwork").click();
-  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+  await expect(sceneSaveState(page)).toHaveText("Saved");
   expect((await snapshot(page)).project.scenes[1].tileLayers[0].tiles).toEqual(
     motif.map((r) => ({ ...r, x: r.x + 4, y: r.y + 2 })),
   );
   await switchScene(page, "Willow Bank");
-  await button("Blockout").click();
+  await chooseEditingMode(page, "Blockout");
   await button("Rectangle").click();
   await drag(6, 6, 3, 5);
   await button("Marquee").click();
@@ -669,12 +676,11 @@ test("authors, copies and reopens a six-tile doorway with independent terrain, s
   await button("Water").click();
   await button("Contiguous fill").click();
   await tap(4, 6);
-  await button("Artwork").click();
+  await chooseEditingMode(page, "Artwork");
   await selectArtworkLayer(page, "doors");
   await artworkTile(page, "rug").click();
   await tap(1, 1);
-  await sceneActionsMenu(page).click();
-  await page.getByRole("combobox", { name: "Scene type", exact: true }).selectOption("platformer");
+  await showSceneInspector(page, "Details");
   let releaseSave;
   const saveGate = new Promise((resolve) => {
     releaseSave = resolve;
@@ -687,27 +693,24 @@ test("authors, copies and reopens a six-tile doorway with independent terrain, s
     },
     { times: 1 },
   );
-  await button("Save scene settings").click();
+  await sceneTypeField(page).selectOption("platformer");
   try {
-    await expect(sceneActionsMenu(page)).toBeDisabled();
+    await expect(sceneTypeField(page)).toBeDisabled();
   } finally {
     releaseSave();
   }
-  await expect(sceneActionsMenu(page)).toBeFocused();
+  await expect(sceneTypeField(page)).toBeEnabled();
   const settings = await snapshot(page);
   expect(settings.project.scenes[0].blockout).toEqual({ profile: "platformer" });
   expect(settings.project.scenes[0].tileLayers).toEqual(saved.project.scenes[0].tileLayers);
   await expect(button("Save artwork")).toBeEnabled();
-  await button("Blockout").click();
+  await chooseEditingMode(page, "Blockout");
   await button("Save blockout").click();
-  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveAttribute(
-    "title",
-    "Unsaved artwork",
-  );
+  await expect(sceneSaveState(page)).toHaveText("Unsaved changes");
   expect((await snapshot(page)).project.scenes[0].blockout.terrain).toEqual([
     { kind: "water", x: 3, y: 5, width: 4, height: 2 },
   ]);
-  await button("Sprites").click();
+  await chooseEditingMode(page, "Sprites");
   await openCellInfo(page);
   await tap(9, 8);
   await button("Edit Courier").click();
@@ -717,14 +720,14 @@ test("authors, copies and reopens a six-tile doorway with independent terrain, s
     .press("ArrowRight");
   await actor.getByRole("button", { name: "Save", exact: true }).click();
   await expect(actor).toBeHidden();
-  await button("Artwork").click();
+  await chooseEditingMode(page, "Artwork");
   await button("Save artwork").click();
-  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+  await expect(sceneSaveState(page)).toHaveText("Saved");
   const final = await snapshot(page);
   expect(final.project.scenes[0].actors[0]).toMatchObject({ id: "courier", x: 74 });
   await reopenWorld(page);
   await button("Open scene").click();
-  await button("Artwork").click();
+  await chooseEditingMode(page, "Artwork");
   await selectArtworkLayer(page, "ground");
   await expect(button("Eraser")).toBeDisabled();
   expect(await snapshot(page)).toEqual(final);
@@ -754,7 +757,7 @@ test("previews clipping and preserves connected geometry through anchored resize
   const baseline = await snapshot(page);
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
   async function openResize() {
-    await sceneActionsMenu(page).click();
+    await showSceneInspector(page, "Details");
     await page.getByRole("button", { name: "Resize room…" }).click();
     return page.getByRole("dialog", { name: "Resize room" });
   }
@@ -807,7 +810,7 @@ test("recovers a committed resize after repeated lost responses with one undo st
   const baseline = await snapshot(page);
   const button = (name) => page.getByRole("button", { name, exact: true });
   await button("Open scene").click();
-  await sceneActionsMenu(page).click();
+  await showSceneInspector(page, "Details");
   await button("Resize room…").click();
   const dialog = page.getByRole("dialog", { name: "Resize room" });
   await dialog.getByLabel("Width (tiles)").fill("23");
@@ -927,11 +930,11 @@ test("pans a staged selection and sprite, then edits a guide and actor at a shar
   await marker.getByRole("button", { name: "Add to blockout" }).click();
   expect((await snapshot(page)).revision).toBe(baseline.revision);
   await button("Save blockout").click();
-  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+  await expect(sceneSaveState(page)).toHaveText("Saved");
   const [room] = (await snapshot(page)).project.scenes;
   expect(room.blockout.elements[0]).toMatchObject({ id: "patrol", x: 7, width: 3 });
   expect(room.blockout.elements[1]).toMatchObject({ kind: "player-spawn", x: 0, y: 0 });
-  await button("Sprites").click();
+  await chooseEditingMode(page, "Sprites");
   await page.locator('[data-sprite-id="starter:courier"]').click();
   await page.touchscreen.tap(tile.x, tile.y);
   const preview = page.getByRole("img", { name: "Sprite preview at (72, 64) px", exact: true });
@@ -958,14 +961,13 @@ test("a stale settings save keeps terrain, placement and artwork drafts availabl
   };
   await button("Open scene").click();
   await cell();
-  await button("Sprites").click();
+  await chooseEditingMode(page, "Sprites");
   await page.locator('[data-sprite-id="starter:courier"]').click();
   await cell();
-  await button("Artwork").click();
+  await chooseEditingMode(page, "Artwork");
   await artworkTile(page, "floor").click();
   await cell();
-  await sceneActionsMenu(page).click();
-  await page.getByRole("combobox", { name: "Scene type", exact: true }).selectOption("logo");
+  await showSceneInspector(page, "Details");
   const baseline = await snapshot(page);
   const response = await page.request.put(
     new URL("./api/project/scenes/willow-bank/blockout", projectURL(page)).href,
@@ -980,14 +982,14 @@ test("a stale settings save keeps terrain, placement and artwork drafts availabl
     },
   );
   await expect(response).toBeOK();
-  await button("Save scene settings").click();
+  await sceneTypeField(page).selectOption("logo");
   await expect(page.getByRole("alert")).toContainText("Another writer saved this blockout");
   await expect(button("Save artwork")).toBeEnabled();
-  await button("Sprites").click();
+  await chooseEditingMode(page, "Sprites");
   await expect(button("Save placement")).toBeEnabled();
-  await button("Blockout").click();
+  await chooseEditingMode(page, "Blockout");
   await expect(button("Save blockout")).toBeEnabled();
-  await sceneActionsMenu(page).click();
+  await showSceneInspector(page, "Details");
   await expect(page.getByRole("combobox", { name: "Scene type", exact: true })).toHaveValue("logo");
   expect((await snapshot(page)).project.scenes[0].blockout.terrain[0].kind).toBe("pit");
 });
@@ -1009,7 +1011,7 @@ test("previews keyboard rectangles and selected fills on one artwork layer at zo
   });
   const button = (name) => page.getByRole("button", { name, exact: true });
   await button("Open scene").click();
-  await button("Artwork").click();
+  await chooseEditingMode(page, "Artwork");
   await artworkTile(page, "wall").click();
   await button("Zoom in").click();
   const canvas = page.getByLabel("Artwork canvas");
@@ -1032,7 +1034,7 @@ test("previews keyboard rectangles and selected fills on one artwork layer at zo
   await expect(save).toBeDisabled();
   await canvas.press("Control+Shift+z");
   await save.click();
-  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+  await expect(sceneSaveState(page)).toHaveText("Saved");
   const baseline = await snapshot(page);
   expect(baseline.project.scenes[0].tileLayers[1].tiles).toEqual([
     { tile: "wall", x: 0, y: 0, width: 2, height: 2 },
@@ -1046,7 +1048,7 @@ test("previews keyboard rectangles and selected fills on one artwork layer at zo
   await canvas.press("Enter");
   await canvas.press("Enter");
   await save.click();
-  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+  await expect(sceneSaveState(page)).toHaveText("Saved");
   const filled = await snapshot(page);
   expect(filled.project.scenes[0].tileLayers[1].tiles).toContainEqual({
     tile: "rug",
@@ -1061,7 +1063,7 @@ test("previews keyboard rectangles and selected fills on one artwork layer at zo
   await canvas.press("ArrowDown");
   await canvas.press("Enter");
   await save.click();
-  await expect(page.getByRole("status", { name: "Scene save state" })).toHaveText("Saved");
+  await expect(sceneSaveState(page)).toHaveText("Saved");
   const room = (await snapshot(page)).project.scenes[0];
   expect(room.tileLayers[1].tiles).toEqual(
     expect.arrayContaining([

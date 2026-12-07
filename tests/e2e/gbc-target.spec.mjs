@@ -1,4 +1,4 @@
-import { toggleSceneViewOption } from "./helpers/scene-controls.mjs";
+import { sceneDraftState, toggleSceneViewOption } from "./helpers/scene-controls.mjs";
 import { readFile } from "node:fs/promises";
 import { unzipSync } from "fflate";
 import { expect, openWorld, test } from "./fixtures.mjs";
@@ -64,11 +64,9 @@ for (const viewport of [
       return { x: plane.left + 20 * zoom, y: plane.top + 68 * zoom };
     });
     await page.mouse.click(spawn.x, spawn.y);
-    await expect(
-      desk.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
-    ).toBeVisible();
+    await expect(sceneDraftState(page)).toBeVisible();
 
-    const actions = desk.getByRole("button", { name: "Scene actions", exact: true });
+    const actions = desk.getByRole("button", { name: "Export scene", exact: true });
     await actions.press("Enter");
     const exportButton = desk.getByRole("button", { name: "Export to GBDK blockout", exact: true });
     await expect(exportButton).toHaveAccessibleDescription("Exports the last saved scene");
@@ -82,9 +80,7 @@ for (const viewport of [
     expect(Buffer.from(archive["main.c"]).toString()).toContain("move_bkg(camera_x, camera_y)");
     await download.saveAs(testInfo.outputPath("towpath-gbdk.zip"));
     await expect(actions).toBeFocused();
-    await expect(
-      desk.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
-    ).toBeVisible();
+    await expect(sceneDraftState(page)).toBeVisible();
     await expect(desk.getByRole("button", { name: "Undo", exact: true })).toBeEnabled();
     expect(await page.request.get(endpoint).then((response) => response.json())).toEqual(saved);
     await desk.getByRole("button", { name: "World map", exact: true }).click();

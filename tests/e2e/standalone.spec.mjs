@@ -1,3 +1,4 @@
+import { chooseEditingMode, showSceneInspector } from "./helpers/scene-controls.mjs";
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "./fixtures.mjs";
@@ -29,9 +30,9 @@ test("a copied executable serves the editor and edits its bundled starter", asyn
       await image.decode();
     }
   });
-  await page.getByRole("button", { name: "Sprites", exact: true }).click();
+  await chooseEditingMode(page, "Sprites");
   await page.locator(".scene-actor img").evaluate((image) => image.decode());
-  await page.getByRole("button", { name: "Scene actions", exact: true }).click();
+  await showSceneInspector(page, "Details");
   await page.getByRole("button", { name: "Rename scene…", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Rename scene" });
   await dialog.getByLabel("Name", { exact: true }).fill("Willow Landing");

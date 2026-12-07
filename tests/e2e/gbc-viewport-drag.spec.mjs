@@ -1,4 +1,9 @@
-import { toggleSceneViewOption } from "./helpers/scene-controls.mjs";
+import {
+  chooseEditingMode,
+  editingMode,
+  sceneDraftState,
+  toggleSceneViewOption,
+} from "./helpers/scene-controls.mjs";
 import { expect, openWorld, test } from "./fixtures.mjs";
 
 async function openTowpath(page, workspace) {
@@ -61,7 +66,6 @@ test.describe("GBC viewport movement at 1024 × 768", () => {
     const x = desk.getByRole("slider", { name: "Camera X" });
     const y = desk.getByRole("slider", { name: "Camera Y" });
     const undo = desk.getByRole("button", { name: "Undo", exact: true });
-    const tabs = desk.getByRole("group", { name: "Editing target" });
     const endpoint = new URL("../../api/project", page.url()).href;
     const snapshot = () => page.request.get(endpoint).then((response) => response.json());
     const before = await snapshot();
@@ -101,26 +105,19 @@ test.describe("GBC viewport movement at 1024 × 768", () => {
     const outline = await frame.boundingBox();
     const justInside = { x: outline.x + 2, y: outline.y + 10 };
     await page.mouse.click(justInside.x, justInside.y);
-    await expect(
-      desk.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
-    ).toBeVisible();
+    await expect(sceneDraftState(page)).toBeVisible();
     const canvas = desk.getByLabel("Blockout canvas", { exact: true });
     await canvas.press("ArrowRight");
     await canvas.press("Enter");
     expect(await framePosition(frame)).toEqual({ x: 96, y: 0 });
     await undo.click();
-    await expect(
-      desk.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
-    ).toBeVisible();
+    await expect(sceneDraftState(page)).toBeVisible();
     await undo.click();
-    await expect(
-      desk.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
-    ).toHaveCount(0);
+    await expect(sceneDraftState(page)).toHaveCount(0);
 
-    await tabs.getByRole("button", { name: "Artwork", exact: true }).click();
+    await chooseEditingMode(page, "Artwork");
     expect(await framePosition(frame)).toEqual({ x: 96, y: 0 });
-    const sprites = tabs.getByRole("button", { name: "Sprites", exact: true });
-    await sprites.click();
+    await chooseEditingMode(page, "Sprites");
     expect(await framePosition(frame)).toEqual({ x: 96, y: 0 });
     await desk.getByRole("button", { name: "Courier", exact: true }).click();
     await page.mouse.click(justInside.x, justInside.y);
@@ -159,7 +156,7 @@ test.describe("GBC viewport movement at 1024 × 768", () => {
     await dialog.getByLabel("Y (pixels)", { exact: true }).fill("104");
     await dialog.getByRole("button", { name: "Save", exact: true }).click();
     await expect(actor).toContainText("(168, 104)");
-    await expect(sprites).toHaveAttribute("aria-pressed", "true");
+    await expect(editingMode(page)).toHaveAccessibleName(/^Editing mode: Sprites/);
     await expect(diagnostics).toHaveAttribute("aria-expanded", "false");
     await expect(diagnostics).not.toHaveAccessibleDescription("Over sprite budget");
     await diagnostics.click();
@@ -252,9 +249,7 @@ test.describe("GBC viewport movement at 1024 × 768", () => {
     await expect(desk.locator(".scene-gbc-frame")).toHaveCSS("width", "8px");
     await expect(desk.getByRole("button", { name: "Move GBC viewport" })).toHaveCount(0);
     await desk.getByLabel("Blockout canvas", { exact: true }).click({ position: { x: 0, y: 0 } });
-    await expect(
-      desk.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
-    ).toBeVisible();
+    await expect(sceneDraftState(page)).toBeVisible();
   });
 
   test.describe("touch", () => {
@@ -273,10 +268,11 @@ test.describe("GBC viewport movement at 1024 × 768", () => {
         touch.send("Input.dispatchTouchEvent", { type, touchPoints: point ? [point] : [] });
 
       const grip = await handle.boundingBox();
+      const scale = await frame.evaluate((node) => node.getBoundingClientRect().width / 160);
       expect(grip.height).toBeGreaterThanOrEqual(44);
       const first = { x: grip.x + grip.width / 2, y: grip.y + grip.height - 3 };
       await send("touchStart", first);
-      await send("touchMove", { x: first.x + 60, y: first.y + 72 });
+      await send("touchMove", { x: first.x + 20 * scale, y: first.y + 24 * scale });
       await expect(readout).toHaveText("X 20, Y 24 px");
       await send("touchCancel");
       await expect(readout).toBeHidden();
@@ -286,15 +282,13 @@ test.describe("GBC viewport movement at 1024 × 768", () => {
       const newGrip = await handle.boundingBox();
       const second = { x: newGrip.x + newGrip.width / 2, y: newGrip.y + 22 };
       await send("touchStart", second);
-      await send("touchMove", { x: second.x + 225, y: second.y - 76 });
+      await send("touchMove", { x: second.x + 75 * scale, y: second.y - 26 * scale });
       await expect(readout).toHaveText("X 95, Y 0 px");
       await send("touchEnd");
       await expect(readout).toBeHidden();
       expect(await framePosition(frame)).toEqual({ x: 95, y: 0 });
       await expect(desk.getByRole("button", { name: "Undo", exact: true })).toBeDisabled();
-      await expect(
-        desk.locator('.scene-save-state[data-draft="true"][title*="blockout"]'),
-      ).toHaveCount(0);
+      await expect(sceneDraftState(page)).toHaveCount(0);
       await touch.detach();
     });
   });
