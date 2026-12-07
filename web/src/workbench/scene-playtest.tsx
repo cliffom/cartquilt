@@ -544,11 +544,13 @@ export function ScenePlaytest({
 
   const replayTicks = run?.replayTicks;
   const ready = mode === "live" && !clockStarted;
+  const hasRoutes = Boolean(run && snapshot.scene.exits.length);
 
   return (
     <DialogSurface
       className="modal world-styled-dialog scene-playtest"
       aria-label={`Playtest ${scene.name}`}
+      data-has-routes={hasRoutes || undefined}
       data-gameplay-keys=""
       data-shortcuts-open={helpOpen || undefined}
       onPointerDownCapture={(event) => {
@@ -585,6 +587,11 @@ export function ScenePlaytest({
           return;
         }
         if (!run || event.ctrlKey || event.metaKey || event.altKey) return;
+        if (
+          event.target instanceof Element &&
+          event.target.closest(".scene-playtest-route-details")
+        )
+          return;
         let input: GbcInput | undefined = movementKeys.get(key);
         if (platformer) {
           const target = event.target;
@@ -605,7 +612,7 @@ export function ScenePlaytest({
       onKeyUp={(event) => endInput(event.key.toLowerCase())}
     >
       <header>
-        <h2>{scene.name}</h2>
+        <h2 title={hasRoutes ? scene.name : undefined}>{scene.name}</h2>
         <TooltipButton
           label="Close playtest"
           tabIndex={0}
@@ -774,12 +781,21 @@ export function ScenePlaytest({
                     </>
                   }
                 >
-                  <dl className="scene-playtest-endpoints">
-                    <dt>Exit</dt>
-                    <dd>{traversal.exitName}</dd>
-                    <dt>Entrance</dt>
-                    <dd>{traversal.entranceName}</dd>
-                  </dl>
+                  <section
+                    className="scene-playtest-route-details"
+                    aria-label="Route details"
+                    // biome-ignore lint/a11y/noNoninteractiveTabindex: The scrollable region needs keyboard focus.
+                    tabIndex={0}
+                  >
+                    <dl className="scene-playtest-endpoints">
+                      <dt>Exit</dt>
+                      <dd>{traversal.exitName}</dd>
+                      <dt>Entrance</dt>
+                      <dd>{traversal.entranceName}</dd>
+                      <dt>From</dt>
+                      <dd>{traversal.sourceName}</dd>
+                    </dl>
+                  </section>
                 </DisclosureSurface>
               )}
             </div>

@@ -400,7 +400,7 @@ test("walks through Sluice Walk Exit B and arrives at Pump House Entrance A", as
     const player = pumpHouse.getByRole("img", { name: "Player" });
     await expect(player).toHaveCSS("--player-x", "32");
     await expect(player).toHaveCSS("--player-y", "40");
-    await expect(pumpHouse.locator(".scene-playtest-room")).toHaveCSS("width", "384px");
+    await expect(pumpHouse.locator(".scene-playtest-room")).toHaveCSS("width", "256px");
     await expect(pumpHouse.locator(".scene-marker-entrance")).toHaveCount(2);
     await expect(pumpHouse.locator(".scene-marker-exit")).toHaveCount(0);
     await expect(pumpHouse.getByRole("region", { name: "Playtest view" })).toBeFocused();
@@ -495,11 +495,16 @@ test("discloses arrival details outside the playfield on desktop and narrow scre
   const view = dialog.getByRole("region", { name: "Playtest view" });
   const player = dialog.getByRole("img", { name: "Player" });
   const controls = (playtest) => playtest.getByRole("group", { name: "D-pad" });
-  const padOffset = async (playtest) => {
-    const pad = await controls(playtest).boundingBox();
-    const stage = await playtest.getByRole("region", { name: "Playtest view" }).boundingBox();
-    return { x: pad.x - stage.x, y: pad.y - stage.y - stage.height };
-  };
+  const layout = (playtest) =>
+    Promise.all(
+      [
+        playtest,
+        playtest.getByRole("region", { name: "Playtest view" }),
+        controls(playtest),
+        playtest.getByRole("group", { name: "Face buttons" }),
+        playtest.getByRole("button", { name: /^Start \(/ }),
+      ].map((item) => item.boundingBox()),
+    );
 
   for (const [width, height] of [
     [1440, 900],
@@ -509,7 +514,7 @@ test("discloses arrival details outside the playfield on desktop and narrow scre
   ]) {
     await page.setViewportSize({ width, height });
     await play.press("Enter");
-    const initialPadOffset = await padOffset(initial);
+    const initialLayout = await layout(initial);
 
     await page.keyboard.down("ArrowRight");
     await expect(dialog.getByRole("status")).toHaveText(message);
@@ -517,7 +522,7 @@ test("discloses arrival details outside the playfield on desktop and narrow scre
     await expect(view).toBeFocused();
     await expect(player).toHaveCSS("--player-x", "16");
     await expect(player).toHaveCSS("--player-y", "128");
-    expect(await padOffset(dialog)).toEqual(initialPadOffset);
+    expect(await layout(dialog)).toEqual(initialLayout);
     await page.keyboard.press("Tab");
     await expect(summary).toBeFocused();
     await expect(summary).toHaveCSS("outline-style", "solid");
@@ -532,14 +537,24 @@ test("discloses arrival details outside the playfield on desktop and narrow scre
 
     await dialog.getByRole("button", { name: "Pause", exact: true }).press("Enter");
     await expect(dialog.getByText("Live · Paused", { exact: true })).toBeVisible();
+    expect(await layout(dialog)).toEqual(initialLayout);
     await summary.press("Space");
     await expect(summary).toBeFocused();
+    const details = dialog.getByRole("region", { name: "Route details" });
+    const detailsBox = await details.boundingBox();
+    expect(detailsBox.y).toBeGreaterThanOrEqual(stage.y + stage.height);
+    expect(detailsBox.y + detailsBox.height).toBeLessThanOrEqual(initialLayout[2].y);
     await expect(exitName).toBeInViewport({ ratio: 1 });
     await expect(entranceName).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press("Tab");
+    await expect(details).toBeFocused();
+    await page.keyboard.press("End");
+    await expect(details.getByText(source, { exact: true })).toBeInViewport({ ratio: 1 });
+    expect(await layout(dialog)).toEqual(initialLayout);
     await summary.click();
     await expect(exitName).toBeHidden();
     await expect(entranceName).toBeHidden();
-    expect(await padOffset(dialog)).toEqual(initialPadOffset);
+    expect(await layout(dialog)).toEqual(initialLayout);
 
     await dialog.getByRole("button", { name: "Restart", exact: true }).press("Enter");
     await expect(initial.getByRole("status")).toBeEmpty();

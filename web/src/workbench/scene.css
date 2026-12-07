@@ -549,6 +549,13 @@
 .scene-logo-preview > .world-image-frame { width: 100%; aspect-ratio: 10 / 9; max-height: 70dvh; }
 .scene-playtest > header { gap: 12px; margin-block-end: 2px; }
 .scene-playtest header h2 { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.scene-playtest[data-has-routes] header h2 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  line-height: 22px;
+}
 .scene-playtest :is(.scene-playtest-close, .scene-playtest-toolbar button) {
   display: flex;
   align-items: center;
@@ -662,13 +669,18 @@
 .scene-playtest-route {
   grid-area: route;
   min-inline-size: 0;
-  min-block-size: 42px;
-  align-self: start;
   font-size: 13px;
   line-height: 16px;
   overflow-wrap: anywhere;
 }
-.scene-playtest-route[data-result="blocked"] { padding-block: 6px; }
+.scene-playtest[data-has-routes] .scene-playtest-route {
+  --route-height: 120px;
+  --route-summary-height: 42px;
+  block-size: var(--route-height);
+  border-block-end: 1px solid var(--editor-edge);
+  margin-block-end: 6px;
+}
+.scene-playtest-route[data-result="blocked"] { padding-block: 6px; overflow: auto; }
 .scene-playtest-route[data-result="arrival"] > [role="status"] {
   position: absolute;
   width: 1px;
@@ -676,15 +688,14 @@
   overflow: hidden;
   clip-path: inset(50%);
 }
-.scene-playtest-route .ui-disclosure { border-block-end: 1px solid var(--editor-edge); }
 .scene-playtest-route .ui-disclosure > summary {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
   gap: 12px;
-  min-height: 40px;
+  block-size: var(--route-summary-height);
   color: var(--editor-text);
 }
-.scene-playtest-route details:not([open]) .scene-playtest-source {
+.scene-playtest-source {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -692,6 +703,12 @@
 }
 .scene-playtest-route .ui-disclosure[open] > summary svg { transform: rotate(180deg); }
 .scene-playtest-arrival { color: var(--editor-muted); font: 12px var(--mono); white-space: nowrap; }
+.scene-playtest-route-details {
+  max-block-size: calc(var(--route-height) - var(--route-summary-height) - 1px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.scene-playtest-route-details:focus-visible { outline-offset: -2px; }
 .scene-playtest-endpoints {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -805,17 +822,21 @@
   color: var(--editor-ink);
 }
 .scene-playtest-controls button[data-input-pressed="true"]:disabled { border-color: var(--editor-leaf); }
-@media (max-height: 910px) {
+@media (max-height: 880px) {
   :is(.scene-desk,.world-desk) .scene-playtest { --play-pixel: 3px; }
 }
-@media (max-height: 780px) {
+@media (max-height: 990px) {
+  :is(.scene-desk,.world-desk) .scene-playtest:where([data-has-routes]) { --play-pixel: 3px; }
+}
+@media (max-height: 740px) {
   :is(.scene-desk,.world-desk) .scene-playtest { padding-block: 8px; }
 }
-@media (min-width: 601px) and (max-height: 760px) {
-  .scene-playtest-controls {
-    grid-template-areas: "directions route route" "directions system face" "directions . .";
-    grid-template-rows: minmax(42px, auto) auto minmax(8px, 1fr);
+@media (min-width: 601px) and (max-height: 850px) {
+  :is(.scene-desk,.world-desk) .scene-playtest:where([data-has-routes]) {
+    --play-pixel: 2px;
+    width: calc(var(--view-width) * 3px + 42px);
   }
+  .scene-playtest[data-has-routes] .scene-playtest-viewport { margin-inline: auto; }
 }
 @media (max-height: 600px) {
   :is(.scene-desk,.world-desk) .scene-playtest { --play-pixel: 2px; width: calc(var(--view-width) * 3px + 42px); }
@@ -1058,8 +1079,8 @@
  .world-desk .scene-playtest-controls {
    grid-template-areas: "route route" "directions face" "system system";
    grid-template-columns: 1fr auto;
-   grid-template-rows: auto auto auto;
-   gap: 8px;
+   gap: 0 8px;
  }
+ .world-desk .scene-playtest-system { margin-top: 8px; }
  .world-desk .scene-playtest-face { justify-self: end; }
 }
