@@ -524,6 +524,21 @@ try {
       baseRevision: current.revision,
       edits: [{ op: "place", kind: "player-spawn", area: { x: 9, y: 6, width: 1, height: 1 } }],
     });
+    const playtestBackdrop = "rgba(12, 18, 19, 0.8)";
+    await call("navigate_desktop", { action: "scene", sceneId: west.sceneId });
+    await until("scene desk for editor playtest", (s) => s.canvas && s.path.includes(west.sceneId));
+    gesture("play-scene");
+    await until("dimmed editor-launched playtest", (s) => s.playtestViewFocused);
+    assert.equal(last.playtestBackdrop, playtestBackdrop);
+    gesture("close-playtest");
+    await until(
+      "editor appearance and focus restored after Play scene",
+      (s) => !s.modal && s.playSceneFocused,
+    );
+    assert.equal(last.playtestBackdrop, null);
+
+    await call("navigate_desktop", { action: "world", sceneId: east.sceneId });
+    await until("World desk for live playtest", (s) => !s.canvas);
     gesture("drop-command-reply");
     await until("command retry armed", (s) => s.commandReplies?.length === 0);
     const started = await call("desktop_playtest", { action: "start", sceneId: west.sceneId });
@@ -531,6 +546,8 @@ try {
     assert.equal(last.commandReplies[0], last.commandReplies[1]);
     assert.equal(started.playtest, true);
     assert.equal(started.playtestSceneId, west.sceneId);
+    await until("dimmed MCP-launched playtest", (s) => s.playtestViewFocused);
+    assert.equal(last.playtestBackdrop, playtestBackdrop);
     await assert.rejects(
       call("edit_scene", {
         sceneId: west.sceneId,
@@ -544,6 +561,21 @@ try {
     const stopped = await call("desktop_playtest", { action: "stop" });
     assert.equal(stopped.playtest, false);
     assert.equal(stopped.desk, "world");
+    await until(
+      "editor appearance and focus restored after live stop",
+      (s) => !s.modal && s.playWorldFocused,
+    );
+    assert.equal(last.playtestBackdrop, null);
+
+    await call("navigate_desktop", { action: "scene", sceneId: west.sceneId });
+    await until("scene desk for live playtest", (s) => s.canvas && s.path.includes(west.sceneId));
+    await call("desktop_playtest", { action: "start" });
+    await until("dimmed live playtest on the Scene desk", (s) => s.playtestViewFocused);
+    assert.equal(last.playtestBackdrop, playtestBackdrop);
+    assert.equal((await call("desktop_playtest", { action: "stop" })).desk, "scene");
+    await until("Scene desk focus after live stop", (s) => !s.modal && s.playSceneFocused);
+    assert.equal(last.playtestBackdrop, null);
+
     assert.equal(
       (
         await call("edit_scene", {

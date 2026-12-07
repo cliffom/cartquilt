@@ -1210,7 +1210,7 @@ var CartquiltRuntime = (function(exports) {
 				else run.step(direction, secondary);
 				const link = firstCrossedExit(before, playerCenterTile(run.player), (_byScene$get = byScene.get(scene.id)) !== null && _byScene$get !== void 0 ? _byScene$get : [], ({ exit }) => exit);
 				if (!link) return;
-				const { exit, target, entrance } = link;
+				const { source, exit, target, entrance } = link;
 				if (!supportsTraversal(target)) return {
 					kind: "blocked",
 					message: `${target.name} is a Logo scene and has no player movement.`
@@ -1224,7 +1224,10 @@ var CartquiltRuntime = (function(exports) {
 					run = destination;
 					return {
 						kind: "arrival",
-						message: `${exit.name} → ${target.name} · ${entrance.name}`
+						message: `${exit.name} → ${target.name} · ${entrance.name}`,
+						sourceName: source.name,
+						exitName: exit.name,
+						entranceName: entrance.name
 					};
 				} catch (error) {
 					return {

@@ -257,11 +257,14 @@ test("replays the same timed Sluice Walk exit after an artwork edit", async ({
   const sluice = page.getByRole("dialog", { name: "Playtest Sluice Walk" });
   const pump = page.getByRole("dialog", { name: "Playtest Pump House" });
   const timer = page.getByRole("timer", { name: "Elapsed playtest time" });
-  const arrival = pump.getByRole("timer", { name: "Arrival time" });
+  const info = page.getByRole("dialog", { name: "Playtest info" });
+  const arrival = info.getByRole("timer", { name: "Arrival time" });
   const expectArrival = async () => {
     await expect(pump.getByRole("status")).toHaveText("Exit B → Pump House · Entrance A");
+    await pump.getByRole("button", { name: "Open playtest info" }).press("Enter");
     await expect(arrival).toHaveAttribute("data-ticks", "20");
     await expect(arrival).toHaveText("0.33 s");
+    await info.getByRole("button", { name: "Close playtest info" }).press("Enter");
     const player = pump.getByRole("img", { name: "Player" });
     await expect(player).toHaveCSS("--player-x", "32");
     await expect(player).toHaveCSS("--player-y", "40");
@@ -352,7 +355,7 @@ test("replays the timed Forest Entryway jump with an artwork draft", async ({
   expect(await snapshot(page)).toEqual(saved);
 });
 
-test("gameplay keys leave the modal scroll position alone during replay", async ({
+test("gameplay keys leave the device scroll and pinned playback bar alone during replay", async ({
   page,
   workspace,
 }) => {
@@ -370,18 +373,21 @@ test("gameplay keys leave the modal scroll position alone during replay", async 
   await button("Stop recording").click();
   await button("Replay").click();
   await expect(dialog.getByRole("region", { name: "Playtest view" })).toBeFocused();
-  const bottom = await dialog.evaluate((node) => node.scrollHeight - node.clientHeight);
+  const device = dialog.locator(".scene-playtest-device-scroll");
+  const toolbar = dialog.getByRole("region", { name: "Run", exact: true });
+  const bar = await toolbar.boundingBox();
+  const bottom = await device.evaluate((node) => node.scrollHeight - node.clientHeight);
   expect(bottom).toBeGreaterThan(0);
 
   for (const [key, top] of [
     ["Space", 0],
     ["ArrowUp", bottom],
   ]) {
-    await dialog.evaluate((node, top) => {
+    await device.evaluate((node, top) => {
       node.scrollTop = top;
     }, top);
     await page.keyboard.press(key);
-    const offsets = await dialog.evaluate(async (node) => {
+    const offsets = await device.evaluate(async (node) => {
       const offsets = new Set();
       for (let frame = 0; frame < 12; frame++) {
         await new Promise(requestAnimationFrame);
@@ -390,6 +396,7 @@ test("gameplay keys leave the modal scroll position alone during replay", async 
       return [...offsets];
     });
     expect(offsets).toEqual([top]);
+    expect(await toolbar.boundingBox()).toEqual(bar);
   }
   await expect(dialog.getByText("Replaying", { exact: true })).toBeVisible();
 });
@@ -420,7 +427,7 @@ test("focuses Play live and scrolls it into view when replay completes", async (
     await expect(button(resume)).toBeFocused();
     await button(resume).press("Enter");
     await expect(button(pause)).toBeFocused();
-    if (pause === "Start (Pause)") await expect(button("Restart")).not.toBeInViewport();
+    await expect(button("Restart")).toBeInViewport({ ratio: 1 });
     await expect(dialog.getByText("Replay complete", { exact: true })).toBeVisible();
     await expect(button("Play live")).toBeFocused();
     await expect(button("Play live")).toBeInViewport({ ratio: 1 });
@@ -445,11 +452,12 @@ for (const [width, height] of [
     const dialog = page.getByRole("dialog", { name: "Playtest Forest Entryway" });
     const view = dialog.getByRole("region", { name: "Playtest view" });
     const run = dialog.getByRole("region", { name: "Run", exact: true });
-    const time = run.getByRole("timer");
+    const readout = dialog.getByRole("region", { name: "Run readout" });
+    const time = readout.getByRole("timer");
     const player = dialog.getByRole("img", { name: "Player" });
     const button = (name) => dialog.getByRole("button", { name, exact: true });
     await expectGbcControlsToFit(dialog, true);
-    await expect(run.getByText("Ready", { exact: true })).toBeVisible();
+    await expect(readout.getByText("Ready", { exact: true })).toBeVisible();
     const layout = async () =>
       Promise.all([
         view.boundingBox(),
@@ -464,7 +472,7 @@ for (const [width, height] of [
     await button("Record").hover();
     await expect(dialog.getByRole("tooltip", { name: "Record", exact: true })).toBeVisible();
     await button("Record").click();
-    await expect(run.getByText("Recording", { exact: true })).toBeVisible();
+    await expect(readout.getByText("Recording", { exact: true })).toBeVisible();
     const stop = button("Stop recording");
     const stopIcon = stop.locator("svg.lucide-square");
     await stop.hover();
@@ -492,22 +500,23 @@ for (const [width, height] of [
       .toBeGreaterThan(60);
     await stop.click();
     const duration = await time.getAttribute("data-ticks");
-    await expect(run.getByText("Live · Paused", { exact: true })).toBeVisible();
+    await expect(readout.getByText("Live · Paused", { exact: true })).toBeVisible();
     await view.hover();
-    await page.keyboard.press("Shift+Tab");
+    await button("Record").focus();
+    await page.keyboard.press("Tab");
     await expect(button("Replay")).toBeFocused();
     await expect(button("Replay").locator("svg.lucide-rotate-cw polygon")).toBeVisible();
     await expect(dialog.getByRole("tooltip", { name: "Replay", exact: true })).toBeVisible();
     const progress = run.getByRole("progressbar", { name: "Replay progress" });
     for (const action of ["Replay", "Replay again"]) {
       await button(action).click();
-      await expect(run.getByText("Replaying", { exact: true })).toBeVisible();
+      await expect(readout.getByText("Replaying", { exact: true })).toBeVisible();
       await expect(progress).toHaveAttribute("max", duration);
       await expect
         .poll(() => progress.evaluate((bar) => bar.value > 0 && bar.value < bar.max))
         .toBe(true);
       expect(await layout()).toEqual(initialLayout);
-      await expect(run.getByText("Replay complete", { exact: true })).toBeVisible();
+      await expect(readout.getByText("Replay complete", { exact: true })).toBeVisible();
       await expect(progress).toHaveAttribute("value", duration);
       await expect(time).toHaveAttribute("data-ticks", duration);
       await expect(player).toHaveCSS("--player-y", "80");
@@ -516,7 +525,7 @@ for (const [width, height] of [
       expect(await layout()).toEqual(initialLayout);
     }
     await page.keyboard.press("Enter");
-    await expect(run.getByText("Ready", { exact: true })).toBeVisible();
+    await expect(readout.getByText("Ready", { exact: true })).toBeVisible();
     await expect(view).toBeFocused();
     await expect(progress).toHaveCount(0);
     await expect(button("Move right")).toBeEnabled();
@@ -600,7 +609,18 @@ test("reveals Keyboard shortcuts when Escape restores focus in a short dialog", 
 
   await shortcuts.press("Enter");
   await expect(help).toBeFocused();
-  await dialog.evaluate((node) => node.scrollTo({ top: 0, behavior: "instant" }));
+  await page.keyboard.press("Shift+Tab");
+  const infoTrigger = dialog.getByRole("button", { name: "Open playtest info" });
+  await expect(infoTrigger).toBeFocused();
+  await page.keyboard.press("Enter");
+  const info = page.getByRole("dialog", { name: "Playtest info" });
+  await info.getByRole("button", { name: "Close playtest info" }).click();
+  await expect(info).toBeHidden();
+  await expect(infoTrigger).toBeFocused();
+  await expect(help).toBeVisible();
+  await dialog
+    .locator(".scene-playtest-device-scroll")
+    .evaluate((node) => node.scrollTo({ top: 0, behavior: "instant" }));
   await expect(shortcuts).not.toBeInViewport();
 
   await page.keyboard.press("Escape");

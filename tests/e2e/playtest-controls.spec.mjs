@@ -26,6 +26,10 @@ test("plays Forest Path with solid ground, walls, and one-way landings", {
   const player = dialog.getByRole("img", { name: "Player" });
   const viewport = dialog.getByRole("region", { name: "Playtest view" });
 
+  // A slow viewport resize must not trigger the frame-gap pause during layout checks.
+  const setupTime = new Date();
+  await page.clock.install({ time: setupTime });
+  await page.clock.pauseAt(new Date(setupTime.getTime() + 1000));
   await play.press("Enter");
   await expect(viewport).toBeFocused();
   await expect(viewport).toHaveCSS("outline-style", "none");
@@ -37,6 +41,7 @@ test("plays Forest Path with solid ground, walls, and one-way landings", {
   }
   await page.setViewportSize({ width: 1280, height: 820 });
   await expectGbcControlsToFit(dialog, true);
+  await page.clock.resume();
   const pause = dialog.getByRole("button", { name: "Pause", exact: true });
   const resume = dialog.getByRole("button", { name: "Resume", exact: true });
   const restart = dialog.getByRole("button", { name: "Restart", exact: true });
@@ -45,10 +50,9 @@ test("plays Forest Path with solid ground, walls, and one-way landings", {
   await expect(pause).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(dialog.getByRole("tooltip", { name: "Pause", exact: true })).toBeVisible();
   await viewport.hover();
-  for (const name of ["Record", "Restart"]) {
-    await page.keyboard.press("Shift+Tab");
-    await expect(button(name)).toBeFocused();
-  }
+  await button("Record").focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(restart).toBeFocused();
   await expect(dialog.getByRole("tooltip", { name: "Restart", exact: true })).toBeVisible();
   await expect(restart).toHaveCSS("outline-style", "solid");
   await viewport.focus();
@@ -77,11 +81,13 @@ test("plays Forest Path with solid ground, walls, and one-way landings", {
   await expect(dialog).toBeVisible();
   await page.keyboard.up("ArrowRight");
   await pause.press("Space");
-  await expect(dialog.getByRole("button", { name: "Start (Resume)", exact: true })).toBeVisible();
+  const startPaused = dialog.getByRole("button", { name: "Start (Resume)", exact: true });
+  await startPaused.hover();
+  await expect(startPaused).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(resume.locator("svg.lucide-play")).toBeVisible();
   await page.keyboard.press("ArrowLeft");
   await expect(player).toHaveCSS("--player-x", "88");
-  await dialog.getByRole("button", { name: "Start (Resume)", exact: true }).press("Space");
+  await startPaused.press("Space");
   await expect(dialog.getByRole("button", { name: "Start (Pause)", exact: true })).toBeVisible();
   await expect(pause.locator("svg.lucide-pause")).toBeVisible();
   await page.keyboard.press("ArrowLeft");
@@ -257,12 +263,28 @@ for (const launcher of ["World", "Scene"]) {
     await expect(room).toHaveCSS("--camera-x", "-8");
     await expect(room.locator(".world-image")).toHaveCSS("--camera-x", "0");
 
+    const infoTrigger = dialog.getByRole("button", { name: "Open playtest info" });
+    await infoTrigger.focus();
+    await page.keyboard.down("Space");
+    await expect(jump).not.toHaveAttribute("data-input-pressed");
+    await page.keyboard.up("Space");
+    const info = page.getByRole("dialog", { name: "Playtest info" });
+    await expect(info.getByText("Entrance", { exact: true })).toBeVisible();
+    await info.getByRole("button", { name: "Close playtest info" }).press("Enter");
+    await expect(info).toBeHidden();
+
     const close = dialog.getByRole("button", { name: "Close playtest", exact: true });
-    await dialog.getByRole("button", { name: "Pause", exact: true }).focus();
+    await dialog.getByRole("button", { name: "Move left", exact: true }).focus();
     await page.keyboard.press("Shift+Tab");
     await expect(close).toBeFocused();
+    await expect(close).toHaveCSS("outline-offset", "-3px");
     await expect(close.locator("svg.lucide-x")).toBeVisible();
-    await expect(dialog.getByRole("tooltip", { name: "Close playtest" })).toBeVisible();
+    await close.hover();
+    await expect(close).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    expect(await close.evaluate((button) => getComputedStyle(button, "::before").inset)).toBe(
+      "4px",
+    );
+    await expect(dialog.getByRole("tooltip", { name: "Close playtest" })).toHaveCount(0);
     await close.press("Enter");
     await expect(dialog).toBeHidden();
     await expect(
@@ -314,6 +336,9 @@ for (const launcher of ["World", "Scene"]) {
     await dialog.getByRole("button", { name: "Resume", exact: true }).click();
     await page.clock.runFor(650);
     await expect(fps).toHaveText("20 FPS");
+    await dialog.getByRole("button", { name: "Open playtest info" }).press("Enter");
+    const info = page.getByRole("dialog", { name: "Playtest info" });
+    await expect(info.getByText("20 FPS", { exact: true })).toBeInViewport({ ratio: 1 });
   });
 }
 
@@ -365,24 +390,35 @@ test("uses a standard gamepad to move and jump in Forest Entryway and stops on d
   await setGamepad({});
   await expect(active).toHaveCount(0);
 
+  const startPillColor = () =>
+    dialog
+      .locator(".scene-playtest-system .ui-action")
+      .evaluate((node) => getComputedStyle(node, "::before").backgroundColor);
+  const idlePillColor = await startPillColor();
+  const startLabelColor = await button("Start (Pause)").evaluate(
+    (node) => getComputedStyle(node).color,
+  );
   await setGamepad({ held: [9] });
   await expect(button("Resume")).toBeVisible();
   const startPaused = button("Start (Resume)");
   await expect(startPaused).toHaveAttribute("data-input-pressed", "true");
-  await expect(startPaused).toHaveCSS("background-color", "rgb(196, 223, 160)");
+  await expect(startPaused).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(startPaused).toHaveCSS("color", startLabelColor);
+  await expect.poll(startPillColor).toBe("rgb(196, 223, 160)");
   const pausedX = await playtestPosition(player, "x");
   expect(await playtestPositionsAcrossFrames(player, "x")).toEqual([pausedX]);
   await setGamepad({});
   await expect(active).toHaveCount(0);
-  await expect(startPaused).toHaveCSS("background-color", "rgb(52, 70, 52)");
+  await expect.poll(startPillColor).toBe("rgb(196, 223, 160)");
   await setGamepad({ held: [9] });
   await expect(button("Pause")).toBeVisible();
   const startRunning = button("Start (Pause)");
   await expect(startRunning).toHaveAttribute("data-input-pressed", "true");
-  await expect(startRunning).toHaveCSS("background-color", "rgb(196, 223, 160)");
+  await expect(startRunning).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect.poll(startPillColor).toBe("rgb(196, 223, 160)");
   await setGamepad({});
   await expect(startRunning).not.toHaveAttribute("data-input-pressed");
-  await expect(startRunning).not.toHaveCSS("background-color", "rgb(196, 223, 160)");
+  await expect.poll(startPillColor).toBe(idlePillColor);
 });
 
 test("uses the left stick and D-pad for top-down gamepad movement in Sluice Walk", async ({

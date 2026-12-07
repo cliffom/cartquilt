@@ -6,7 +6,9 @@ import type { PlaytestSnapshot } from "./playtest.js";
 import { startTopDown, type Direction } from "./top-down.js";
 import { supportsTraversal } from "./world-settings.js";
 
-export type Traversal = { kind: "arrival" | "blocked"; message: string };
+export type Traversal =
+  | { kind: "arrival"; message: string; sourceName: string; exitName: string; entranceName: string }
+  | { kind: "blocked"; message: string };
 export function startConnectedPlaytest(snapshot: PlaytestSnapshot, entrance?: Entrance) {
   const initialScene = snapshot.scene;
   const links = sceneConnections(snapshot);
@@ -54,7 +56,7 @@ export function startConnectedPlaytest(snapshot: PlaytestSnapshot, entrance?: En
       );
       if (!link) return;
 
-      const { exit, target, entrance } = link;
+      const { source, exit, target, entrance } = link;
       if (!supportsTraversal(target))
         return {
           kind: "blocked",
@@ -68,7 +70,13 @@ export function startConnectedPlaytest(snapshot: PlaytestSnapshot, entrance?: En
           Object.assign(destination.velocity, run.velocity);
         scene = target;
         run = destination;
-        return { kind: "arrival", message: `${exit.name} → ${target.name} · ${entrance.name}` };
+        return {
+          kind: "arrival",
+          message: `${exit.name} → ${target.name} · ${entrance.name}`,
+          sourceName: source.name,
+          exitName: exit.name,
+          entranceName: entrance.name,
+        };
       } catch (error) {
         return {
           kind: "blocked",

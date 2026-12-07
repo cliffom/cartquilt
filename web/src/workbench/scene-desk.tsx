@@ -15,6 +15,7 @@ import { SettingsDialog } from "./world-settings-dialog.js";
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -227,6 +228,15 @@ export function SceneDesk({
   const terrainHelp = useRef<HTMLParagraphElement>(null);
   const entranceButton = useRef<HTMLButtonElement>(null);
   const entrancePicker = useRef<HTMLFieldSetElement>(null);
+  const previousPlay = useRef<PlaytestSnapshot>(undefined);
+  useLayoutEffect(() => {
+    const finished = previousPlay.current;
+    previousPlay.current = playSnapshot;
+    if (!playSnapshot && finished) {
+      const trigger = finished.entranceId ? entranceButton.current : playButton.current;
+      (trigger ?? playButton.current)?.focus({ preventScroll: true });
+    }
+  }, [playSnapshot]);
   const [gameplay, setGameplay] = useState(false);
   const gameplayTrigger = useDialogTrigger(gameplay);
   const [playRecording, setPlayRecording] = useState<PlaytestRecording>();
@@ -640,8 +650,6 @@ export function SceneDesk({
   function finishPlaytest(openBlockout = false) {
     setPlaySnapshot(undefined);
     if (openBlockout) setTarget("blockout");
-    const trigger = playSnapshot?.entranceId ? entranceButton.current : playButton.current;
-    (trigger ?? playButton.current)?.focus({ preventScroll: true });
   }
 
   function chooseEditingTool(tool: CanvasTool, nextShape: typeof shape = "freehand") {

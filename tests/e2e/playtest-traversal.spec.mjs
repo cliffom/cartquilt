@@ -1,7 +1,10 @@
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { expect, openWorld, test } from "./fixtures.mjs";
 import { artworkTile } from "./helpers/artwork-layers.mjs";
 import { placeMarkerArea, stroke, tilePoint } from "./helpers/canvas.mjs";
 import { save } from "./helpers/dialogs.mjs";
+import { withMCP } from "./helpers/mcp.mjs";
 import {
   expectGbcControlsToFit,
   expectPlaytestToFit,
@@ -397,7 +400,7 @@ test("walks through Sluice Walk Exit B and arrives at Pump House Entrance A", as
     const player = pumpHouse.getByRole("img", { name: "Player" });
     await expect(player).toHaveCSS("--player-x", "32");
     await expect(player).toHaveCSS("--player-y", "40");
-    await expect(pumpHouse.locator(".scene-playtest-room")).toHaveCSS("width", "384px");
+    await expect(pumpHouse.locator(".scene-playtest-room")).toHaveCSS("width", "256px");
     await expect(pumpHouse.locator(".scene-marker-entrance")).toHaveCount(2);
     await expect(pumpHouse.locator(".scene-marker-exit")).toHaveCount(0);
     await expect(pumpHouse.getByRole("region", { name: "Playtest view" })).toBeFocused();
@@ -425,22 +428,25 @@ test("walks through Sluice Walk Exit B and arrives at Pump House Entrance A", as
   expect(await snapshot(page)).toEqual(before);
 });
 
-test("keeps arrival notices outside the playfield at a lower-left entrance", async ({
-  page,
-  workspace,
-}) => {
+test("opens Playtest info without moving the screen or centered gamepad", {
+  tag: "@platform-parity",
+}, async ({ page, workspace }) => {
   await mockStandardGamepad(page);
-  await page.setViewportSize({ width: 1024, height: 768 });
+  const source =
+    "Sluice Walk on the East Towpath from the Old Lockkeeper’s Crossing to the Upper Canal";
   const destination = "Pump House Maintenance Chamber";
+  const exit = "East Towpath Exit to the Pump House";
   const entrance = "West Gallery Maintenance Entrance";
+  const message = `${exit} → ${destination} · ${entrance}`;
   await openWorld(
     page,
     workspace,
     ({ scenes }) => {
+      scenes[0].name = source;
       scenes[0].exits = [
         {
           id: "exit-b",
-          name: "Exit B",
+          name: exit,
           x: 5,
           y: 8,
           width: 1,
@@ -461,35 +467,121 @@ test("keeps arrival notices outside the playfield at a lower-left entrance", asy
     },
     "lockkeepers-crossing",
   );
-  await page.getByRole("button", { name: "Open scene", exact: true }).click();
-  await sceneCommands(page).getByRole("button", { name: "Play scene", exact: true }).click();
-
-  await page.keyboard.down("ArrowRight");
+  const { revision } = await snapshot(page);
+  const binary = fileURLToPath(new URL("../../.local/cartquilt-e2e.exe", import.meta.url));
+  await withMCP(binary, workspace.folder, ["-mcp"], async (call) => {
+    const result = await call("playtest", {
+      path: join(workspace.folder, "lockkeepers-crossing"),
+      baseRevision: revision,
+      inputs: [{ direction: "right", ticks: 20 }],
+    });
+    expect(result.events).toEqual([
+      {
+        kind: "arrival",
+        tick: 20,
+        message,
+        sourceName: source,
+        exitName: exit,
+        entranceName: entrance,
+      },
+    ]);
+  });
+  const play = page.getByRole("button", { name: "Play World", exact: true });
+  const initial = page.getByRole("dialog", { name: `Playtest ${source}` });
   const dialog = page.getByRole("dialog", { name: `Playtest ${destination}` });
-  await expect(dialog.getByRole("status")).toHaveText(`Exit B → ${destination} · ${entrance}`);
-  await page.keyboard.up("ArrowRight");
-  await expect(dialog.getByRole("timer", { name: "Arrival time" })).toHaveText("0.33 s");
-  const player = dialog.getByRole("img", { name: "Player" });
-  await expect(player).toHaveCSS("--player-x", "16");
-  await expect(player).toHaveCSS("--player-y", "128");
-
+  const info = page.getByRole("dialog", { name: "Playtest info" });
+  const exitName = info.getByText(exit, { exact: true });
+  const entranceName = info.getByText(entrance, { exact: true });
   const view = dialog.getByRole("region", { name: "Playtest view" });
-  const notice = dialog.locator(".scene-playtest-route");
+  const player = dialog.getByRole("img", { name: "Player" });
+  const playtest = page.locator("dialog.scene-playtest");
+  const layout = () =>
+    Promise.all(
+      [
+        playtest,
+        ...[
+          ".scene-playtest-shell",
+          ".scene-playtest-device-face",
+          ".scene-playtest-bezel",
+          ".scene-playtest-viewport",
+          ".scene-playtest-directions",
+          ".scene-playtest-system",
+          ".scene-playtest-face",
+          ".scene-playtest-close",
+          ".scene-playtest-run",
+        ].map((selector) => playtest.locator(selector)),
+      ].map((item) => item.boundingBox()),
+    );
+
+  const setupTime = new Date();
+  await page.clock.install({ time: setupTime });
+  await page.clock.pauseAt(new Date(setupTime.getTime() + 1000));
   for (const [width, height] of [
+    [1440, 900],
     [1024, 768],
     [1280, 720],
+    [390, 844],
+    [320, 640],
   ]) {
     await page.setViewportSize({ width, height });
-    await expectPlaytestToFit(dialog);
-    await expect(notice).toBeInViewport({ ratio: 1 });
-    const stage = await view.boundingBox();
-    expect((await notice.boundingBox()).y).toBeGreaterThanOrEqual(stage.y + stage.height);
-    await expect(dialog.getByRole("group", { name: "D-pad" })).toBeInViewport({ ratio: 1 });
-  }
+    await play.press("Enter");
+    expect(
+      await playtest.evaluate((dialog) => getComputedStyle(dialog, "::backdrop").backgroundColor),
+    ).toBe("rgba(12, 18, 19, 0.8)");
+    const initialLayout = await layout();
+    const [, shell, deviceFace, bezel, screen, pad, system, face, close, toolbar] = initialLayout;
+    expect(bezel.y - shell.y).toBeCloseTo(44);
+    expect(bezel.y - deviceFace.y).toBeCloseTo(bezel.x - deviceFace.x);
+    expect(bezel.y - deviceFace.y).toBeCloseTo(
+      deviceFace.x + deviceFace.width - bezel.x - bezel.width,
+    );
+    expect(screen.width / screen.height).toBeCloseTo(10 / 9);
+    expect(screen.width / shell.width).toBeGreaterThan(0.8);
+    expect(system.x + system.width / 2).toBeCloseTo(shell.x + shell.width / 2, 1);
+    expect(pad.y + pad.height / 2).toBeCloseTo(system.y + system.height / 2, 1);
+    expect(pad.y - bezel.y - bezel.height).toBeCloseTo(
+      deviceFace.y + deviceFace.height - pad.y - pad.height,
+    );
+    expect(pad.x + pad.width).toBeLessThanOrEqual(system.x);
+    expect(system.x + system.width).toBeLessThanOrEqual(face.x);
+    expect(toolbar.x).toBeGreaterThan(shell.x + shell.width);
+    expect(toolbar.height).toBeGreaterThan(toolbar.width);
+    expect(close.height).toBe(32);
 
-  await page.keyboard.press("ArrowRight");
-  await expect.poll(() => playtestPosition(player, "x")).toBeGreaterThan(16);
-  await expect(notice).toBeInViewport({ ratio: 1 });
+    await initial.getByRole("button", { name: "Open playtest info" }).press("Enter");
+    await expect(info.getByText("No arrivals yet.")).toBeVisible();
+    expect(await layout()).toEqual(initialLayout);
+    await page.keyboard.press("Escape");
+    await expect(info).toBeHidden();
+    await expect(initial.getByRole("button", { name: "Open playtest info" })).toBeFocused();
+    await initial.getByRole("region", { name: "Playtest view" }).focus();
+
+    await page.keyboard.down("ArrowRight");
+    await page.clock.runFor(400);
+    await expect(dialog.getByRole("status")).toHaveText(message);
+    await page.keyboard.up("ArrowRight");
+    await expect(view).toBeFocused();
+    await expect(player).toHaveCSS("--player-x", "16");
+    await expect(player).toHaveCSS("--player-y", "128");
+    expect(await layout()).toEqual(initialLayout);
+    await expectPlaytestToFit(dialog);
+
+    const trigger = dialog.getByRole("button", { name: "Open playtest info" });
+    await trigger.press("Space");
+    const closeInfo = info.getByRole("button", { name: "Close playtest info" });
+    await expect(closeInfo).toBeFocused();
+    await expect(exitName).toBeInViewport({ ratio: 1 });
+    await expect(entranceName).toBeInViewport({ ratio: 1 });
+    await expect(info.getByRole("timer", { name: "Arrival time" })).toHaveText("0.33 s");
+    expect(await layout()).toEqual(initialLayout);
+    await closeInfo.click();
+    await expect(info).toBeHidden();
+    await expect(trigger).toBeFocused();
+    expect(await layout()).toEqual(initialLayout);
+    await dialog.getByRole("button", { name: "Close playtest", exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(play).toBeFocused();
+  }
 });
 
 test("follows a chained playtest route using the final room's unsaved collision edit", async ({

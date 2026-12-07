@@ -7,6 +7,7 @@ import {
   ArrowUp,
   Circle,
   CircleQuestionMark,
+  Info,
   Pause,
   Play,
   RotateCcw,
@@ -47,6 +48,73 @@ import {
 import { TooltipButton } from "./tooltip-button.js";
 import { useTouchButtonAction } from "./touch-button-action.js";
 import { SceneImage } from "./world-map.js";
+import { useNativeDialog } from "./ui/use-native-dialog.js";
+
+type TimedArrival = Extract<Traversal, { kind: "arrival" }> & { tick: number };
+
+function PlaytestInfo({
+  scene,
+  elapsed,
+  fps,
+  arrival,
+  issue,
+  close,
+}: {
+  scene: string;
+  elapsed: number;
+  fps: string;
+  arrival?: TimedArrival;
+  issue?: string;
+  close: () => void;
+}) {
+  const heading = useId();
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const dialog = useNativeDialog(close, { initialFocus: closeButton });
+  return (
+    <DialogSurface
+      {...dialog.dialogProps}
+      className="modal scene-playtest-info"
+      aria-labelledby={heading}
+      onKeyDown={(event) => {
+        event.stopPropagation();
+        if (event.key === "Escape" && event.repeat) event.preventDefault();
+      }}
+    >
+      <header>
+        <h2 id={heading}>Playtest info</h2>
+        <TooltipButton label="Close playtest info" ref={closeButton} onClick={dialog.close}>
+          <Info size={19} aria-hidden="true" />
+        </TooltipButton>
+      </header>
+      <dl>
+        <dt>Scene</dt>
+        <dd>{scene}</dd>
+        <dt>Elapsed</dt>
+        <dd>{playtestTime(elapsed)}</dd>
+        <dt>Frame rate</dt>
+        <dd>{fps}</dd>
+      </dl>
+      {issue && <p>{issue}</p>}
+      <h3>Last arrival</h3>
+      {arrival ? (
+        <dl>
+          <dt>From</dt>
+          <dd>{arrival.sourceName}</dd>
+          <dt>Exit</dt>
+          <dd>{arrival.exitName}</dd>
+          <dt>Entrance</dt>
+          <dd>{arrival.entranceName}</dd>
+          <dt>Time</dt>
+          <dd role="timer" aria-label="Arrival time" data-ticks={arrival.tick}>
+            {playtestTime(arrival.tick)}
+          </dd>
+        </dl>
+      ) : (
+        <p>No arrivals yet.</p>
+      )}
+    </DialogSurface>
+  );
+}
 
 const movementKeys = new Map<string, Direction>([
   ["arrowup", "up"],
@@ -151,12 +219,15 @@ export function ScenePlaytest({
   });
   const [recoveredReplay, setRecoveredReplay] = useState<ReturnType<typeof startPlaytest>>();
   const run = liveRun ?? recoveredReplay;
-  const [traversal, setTraversal] = useState<Traversal & { tick: number }>();
+  const [traversal, setTraversal] = useState<Traversal>();
+  const [arrival, setArrival] = useState<TimedArrival>();
   const [mode, setMode] = useState<PlaytestMode>("live");
   const [clockStarted, setClockStarted] = useState(false);
   const recordingAction = useTouchButtonAction(mode === "recording");
   const [paused, setPaused] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [infoFps, setInfoFps] = useState<string>();
+  const infoOpen = infoFps !== undefined;
   const [localInputs, setLocalInputs] = useState<ReadonlyMap<string | number, GbcInput>>(new Map());
   const [controllerInput, setControllerInput] = useState<PlaytestGamepadInput>();
   const helpId = useId();
@@ -169,6 +240,7 @@ export function ScenePlaytest({
   const focusCompletion = useRef(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const viewport = useRef<HTMLElement>(null);
+  const infoTrigger = useRef<HTMLButtonElement>(null);
   const room = useRef<HTMLDivElement>(null);
   const player = useRef<HTMLSpanElement>(null);
   const timer = useRef<HTMLSpanElement>(null);
@@ -235,7 +307,8 @@ export function ScenePlaytest({
     }
   }, [helpOpen, mode]);
 
-  const measuringFrames = !!run && editingAvailable && !paused && !helpOpen && mode !== "complete";
+  const suspended = paused || helpOpen || infoOpen;
+  const measuringFrames = !!run && editingAvailable && !suspended && mode !== "complete";
   useLayoutEffect(() => {
     if (!measuringFrames) {
       fpsSample.current = undefined;
@@ -252,8 +325,8 @@ export function ScenePlaytest({
   // A transition consumes movement until the next press. The controls still show
   // the physical keys and pointers held until release, just like the gamepad.
   useLayoutEffect(() => {
-    if (paused || helpOpen || !acceptsInput || !editingAvailable) setLocalInputs(new Map());
-  }, [acceptsInput, paused, helpOpen, editingAvailable]);
+    if (suspended || !acceptsInput || !editingAvailable) setLocalInputs(new Map());
+  }, [acceptsInput, suspended, editingAvailable]);
 
   const pressButton = useCallback(
     (button: GbcButton, fromController = false) => {
@@ -262,13 +335,13 @@ export function ScenePlaytest({
         setPaused((value) => !value);
         return true;
       }
-      if (action === "jump" && !paused && acceptsInput) {
+      if (action === "jump" && !suspended && acceptsInput) {
         if (fromController) controllerJumpPending.current = true;
         else pending.current.jump = true;
       }
       return false;
     },
-    [acceptsInput, bindings, paused],
+    [acceptsInput, bindings, suspended],
   );
 
   useLayoutEffect(() => {
@@ -312,7 +385,11 @@ export function ScenePlaytest({
         buttons.some((button) => !lastButtons.includes(button));
       let toggledPause = false;
       for (const button of buttons) {
-        if (!helpPanel.current && (changedController || !lastButtons.includes(button))) {
+        if (
+          !helpPanel.current &&
+          !infoOpen &&
+          (changedController || !lastButtons.includes(button))
+        ) {
           toggledPause = pressButton(button, true) || toggledPause;
         }
       }
@@ -328,12 +405,12 @@ export function ScenePlaytest({
       if (resetClock.current) remainder = 0;
       resetClock.current = false;
       previous = now;
-      if (!paused && delta > maxFrameGapMs) {
+      if (!suspended && delta > maxFrameGapMs) {
         pause();
         return;
       }
       const toggledPause = !document.hidden && document.hasFocus() && pollController();
-      if (paused || toggledPause || helpPanel.current) {
+      if (suspended || toggledPause) {
         frame = requestAnimationFrame(advance);
         return;
       }
@@ -370,8 +447,9 @@ export function ScenePlaytest({
         });
         pending.current = {};
         controllerJumpPending.current = false;
-        if (traversal) setTraversal({ ...traversal, tick: run.ticks });
+        if (traversal) setTraversal(traversal);
         if (traversal?.kind === "arrival") {
+          setArrival({ ...traversal, tick: run.ticks });
           // Rebinding for the new movement profile must not turn a held stick into a fresh press.
           lastControllerInput.current = readPlaytestGamepad(run.profile === "platformer");
           setControllerInput(lastControllerInput.current);
@@ -404,16 +482,26 @@ export function ScenePlaytest({
       window.removeEventListener("blur", pause);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [clearInputs, draw, editingAvailable, mode, paused, platformer, pressButton, run]);
+  }, [
+    clearInputs,
+    draw,
+    editingAvailable,
+    infoOpen,
+    mode,
+    platformer,
+    pressButton,
+    run,
+    suspended,
+  ]);
 
   function press(input: GbcInput) {
-    if (helpOpen || paused || !acceptsInput) return;
+    if (suspended || !acceptsInput) return;
     if (isGbcButton(input)) pressButton(input);
     else pending.current.direction = input;
   }
 
   function beginInput(key: string | number, input: GbcInput) {
-    if (!run || helpOpen || paused || !acceptsInput || held.current.has(key)) return;
+    if (!run || suspended || !acceptsInput || held.current.has(key)) return;
     held.current.set(key, input);
     setLocalInputs((current) => new Map(current).set(key, input));
     press(input);
@@ -446,8 +534,8 @@ export function ScenePlaytest({
         type="button"
         aria-label={label}
         data-gameplay-input={input}
-        data-input-pressed={(!helpOpen && !paused && acceptsInput && pressed) || undefined}
-        disabled={helpOpen || paused || !acceptsInput || !enabled}
+        data-input-pressed={(!suspended && acceptsInput && pressed) || undefined}
+        disabled={suspended || !acceptsInput || !enabled}
         onPointerDown={(event) => {
           if (event.button !== 0) return;
           event.currentTarget.setPointerCapture(event.pointerId);
@@ -482,6 +570,7 @@ export function ScenePlaytest({
     resetClock.current = true;
     setMode(nextMode);
     setTraversal(undefined);
+    setArrival(undefined);
     setPaused(false);
     setHelpOpen(false);
     draw();
@@ -509,7 +598,7 @@ export function ScenePlaytest({
       playback.startReplay(recording);
       if (!run) setRecoveredReplay(playback);
     } catch (error) {
-      setTraversal({ kind: "blocked", message: (error as Error).message, tick: run?.ticks ?? 0 });
+      setTraversal({ kind: "blocked", message: (error as Error).message });
       setPaused(true);
       return;
     }
@@ -529,20 +618,45 @@ export function ScenePlaytest({
   const replayTicks = run?.replayTicks;
   const ready = mode === "live" && !clockStarted;
 
+  const header = (
+    <header>
+      <h2 title={run ? scene.name : undefined}>{scene.name}</h2>
+      {run && (
+        <span className="scene-playtest-traversal-status" role="status">
+          {traversal?.message}
+        </span>
+      )}
+      {run && traversal?.kind === "blocked" && (
+        <span className="scene-playtest-issue">Check Playtest info</span>
+      )}
+      <Button
+        type="button"
+        aria-label="Close playtest"
+        tabIndex={0}
+        className="scene-playtest-close"
+        ref={closeButton}
+        onClick={() => finish()}
+      >
+        <X size={18} aria-hidden="true" />
+      </Button>
+    </header>
+  );
+
   return (
     <DialogSurface
       className="modal world-styled-dialog scene-playtest"
       aria-label={`Playtest ${scene.name}`}
+      data-device={Boolean(run) || undefined}
       data-gameplay-keys=""
       data-shortcuts-open={helpOpen || undefined}
       onPointerDownCapture={(event) => {
-        if (helpOpen && event.button === 0) {
+        if (helpOpen && !infoOpen && event.button === 0) {
           event.preventDefault();
           event.stopPropagation();
         }
       }}
       onClickCapture={(event) => {
-        if (helpOpen && event.detail > 0) {
+        if (helpOpen && !infoOpen && event.detail > 0) {
           event.preventDefault();
           event.stopPropagation();
           closeHelp();
@@ -587,41 +701,136 @@ export function ScenePlaytest({
       }}
       onKeyUp={(event) => endInput(event.key.toLowerCase())}
     >
-      <header>
-        <h2>{scene.name}</h2>
-        <TooltipButton
-          label="Close playtest"
-          tabIndex={0}
-          className="scene-playtest-close"
-          ref={closeButton}
-          onClick={() => finish()}
-        >
-          <X size={18} aria-hidden="true" />
-        </TooltipButton>
-      </header>
+      {!run && header}
       {scene.blockout.profile === "logo" ? (
         <section className="scene-logo-preview" aria-label="Logo preview">
           <SceneImage scene={scene} content="artwork" />
         </section>
       ) : run ? (
         <>
-          <section className="scene-playtest-run" data-mode={mode} aria-label="Run">
-            <div className="scene-playtest-readout">
-              <span className="scene-playtest-run-status" aria-live="polite">
-                {ready ? "Ready" : runStatuses[mode]}
-                {!ready && mode !== "complete" && (paused || helpOpen) && " · Paused"}
-              </span>
-              <span className="scene-playtest-clock">
-                {replayTicks === undefined && <span aria-hidden="true">{"· "}</span>}
-                <span role="timer" aria-label="Elapsed playtest time" ref={timer}>
-                  0.00 s
-                </span>
-                {replayTicks !== undefined && <span> / {playtestTime(replayTicks)}</span>}
-                <span className="scene-playtest-fps" ref={fpsOutput} title="Frames per second">
-                  — FPS
-                </span>
-              </span>
+          <div className="scene-playtest-device-scroll">
+            <div className="scene-playtest-shell">
+              {header}
+              <div className="scene-playtest-device-face">
+                <div className="scene-playtest-bezel">
+                  <section
+                    className="scene-playtest-viewport"
+                    ref={viewport}
+                    aria-label="Playtest view"
+                    tabIndex={-1}
+                  >
+                    <div
+                      className="scene-playtest-room"
+                      ref={room}
+                      style={{ "--room-width": width, "--room-height": height } as CSSProperties}
+                    >
+                      <SceneImage scene={scene} showBlockoutMarkers={false} />
+                      <span
+                        className="scene-playtest-player"
+                        ref={player}
+                        role="img"
+                        aria-label="Player"
+                      />
+                    </div>
+                  </section>
+                  <section
+                    className="scene-playtest-readout"
+                    aria-label="Run readout"
+                    data-mode={mode}
+                  >
+                    <span className="scene-playtest-run-status" aria-live="polite">
+                      {ready ? "Ready" : runStatuses[mode]}
+                      {!ready && mode !== "complete" && suspended && " · Paused"}
+                    </span>
+                    <span className="scene-playtest-clock">
+                      <span role="timer" aria-label="Elapsed playtest time" ref={timer}>
+                        0.00 s
+                      </span>
+                      {replayTicks !== undefined && <span> / {playtestTime(replayTicks)}</span>}
+                      <span
+                        className="scene-playtest-fps"
+                        ref={fpsOutput}
+                        title="Frames per second"
+                      >
+                        — FPS
+                      </span>
+                    </span>
+                  </section>
+                </div>
+                <div className="scene-playtest-controls">
+                  <Fieldset className="scene-playtest-directions" aria-label="D-pad">
+                    {directions.map(([direction, Icon]) =>
+                      controlButton(
+                        direction,
+                        `Move ${direction}`,
+                        <Icon size={19} aria-hidden="true" />,
+                      ),
+                    )}
+                  </Fieldset>
+                  <div className="scene-playtest-system">
+                    {controlButton("select", "Select", "Select")}
+                    <TooltipButton
+                      tabIndex={0}
+                      label="Keyboard shortcuts"
+                      className="scene-playtest-help-trigger"
+                      ref={helpTrigger}
+                      aria-expanded={helpOpen}
+                      aria-controls={helpId}
+                      onClick={() => {
+                        if (helpOpen) closeHelp();
+                        else {
+                          clearInputs();
+                          setHelpOpen(true);
+                        }
+                      }}
+                    >
+                      <CircleQuestionMark size={19} aria-hidden="true" />
+                    </TooltipButton>
+                    <ActionButton
+                      variant="plain"
+                      tabIndex={0}
+                      type="button"
+                      aria-label={paused ? "Start (Resume)" : "Start (Pause)"}
+                      ref={startButton}
+                      disabled={mode === "complete"}
+                      data-paused={paused || undefined}
+                      data-input-pressed={controllerInput?.buttons.includes("start") || undefined}
+                      onClick={togglePauseFromControl}
+                    >
+                      Start
+                    </ActionButton>
+                    <TooltipButton
+                      label="Open playtest info"
+                      className="scene-playtest-info-trigger"
+                      ref={infoTrigger}
+                      aria-haspopup="dialog"
+                      onClick={() => {
+                        clearInputs();
+                        setInfoFps(fpsOutput.current?.textContent ?? "— FPS");
+                      }}
+                    >
+                      <Info size={19} aria-hidden="true" />
+                    </TooltipButton>
+                    <section
+                      id={helpId}
+                      className="scene-playtest-help"
+                      aria-label="Keyboard shortcuts"
+                      tabIndex={-1}
+                      hidden={!helpOpen}
+                      ref={helpOpen ? helpPanel : undefined}
+                    >
+                      <KeyboardShortcuts platformer={platformer} />
+                    </section>
+                  </div>
+                  <Fieldset className="scene-playtest-face" aria-label="Face buttons">
+                    {controlButton("b", "B", "B")}
+                    {controlButton("a", "A", "A")}
+                  </Fieldset>
+                </div>
+              </div>
             </div>
+          </div>
+          <section className="scene-playtest-run" data-mode={mode} aria-label="Run">
             <div className="scene-playtest-toolbar">
               <Fieldset className="scene-playtest-playback" aria-label="Playback">
                 <TooltipButton
@@ -652,10 +861,9 @@ export function ScenePlaytest({
               <div className="scene-playtest-run-actions">
                 {mode === "complete" ? (
                   <>
-                    <ActionButton
-                      variant="plain"
+                    <TooltipButton
+                      label="Play live"
                       tabIndex={0}
-                      type="button"
                       disabled={!liveRun}
                       ref={liveRun ? completionButton : undefined}
                       onClick={() => {
@@ -663,18 +871,17 @@ export function ScenePlaytest({
                         beginRun("live");
                       }}
                     >
-                      Play live
-                    </ActionButton>
-                    <ActionButton
-                      variant="plain"
+                      <Play size={18} aria-hidden="true" />
+                    </TooltipButton>
+                    <TooltipButton
+                      label="Replay again"
                       tabIndex={0}
-                      type="button"
                       ref={liveRun ? undefined : completionButton}
                       className="scene-playtest-replay-again"
                       onClick={replayRecording}
                     >
-                      Replay again
-                    </ActionButton>
+                      <RotateCw size={18} aria-hidden="true" />
+                    </TooltipButton>
                   </>
                 ) : (
                   <>
@@ -717,92 +924,6 @@ export function ScenePlaytest({
               />
             )}
           </section>
-          <section
-            className="scene-playtest-viewport"
-            ref={viewport}
-            aria-label="Playtest view"
-            tabIndex={-1}
-          >
-            <div
-              className="scene-playtest-room"
-              ref={room}
-              style={{ "--room-width": width, "--room-height": height } as CSSProperties}
-            >
-              <SceneImage scene={scene} showBlockoutMarkers={false} />
-              <span className="scene-playtest-player" ref={player} role="img" aria-label="Player" />
-            </div>
-          </section>
-          <div className="scene-playtest-controls">
-            <div className="scene-playtest-route" data-result={traversal?.kind}>
-              <span role="status">{traversal?.message}</span>
-              {traversal?.kind === "arrival" && (
-                <span
-                  className="scene-playtest-arrival"
-                  role="timer"
-                  aria-label="Arrival time"
-                  data-ticks={traversal.tick}
-                >
-                  {playtestTime(traversal.tick)}
-                </span>
-              )}
-            </div>
-            <Fieldset className="scene-playtest-directions" aria-label="D-pad">
-              {directions.map(([direction, Icon]) =>
-                controlButton(
-                  direction,
-                  `Move ${direction}`,
-                  <Icon size={19} aria-hidden="true" />,
-                ),
-              )}
-            </Fieldset>
-            <div className="scene-playtest-system">
-              {controlButton("select", "Select", "Select")}
-              <TooltipButton
-                tabIndex={0}
-                label="Keyboard shortcuts"
-                className="scene-playtest-help-trigger"
-                ref={helpTrigger}
-                aria-expanded={helpOpen}
-                aria-controls={helpId}
-                onClick={() => {
-                  if (helpOpen) closeHelp();
-                  else {
-                    clearInputs();
-                    setHelpOpen(true);
-                  }
-                }}
-              >
-                <CircleQuestionMark size={19} aria-hidden="true" />
-              </TooltipButton>
-              <ActionButton
-                variant="plain"
-                tabIndex={0}
-                type="button"
-                aria-label={paused ? "Start (Resume)" : "Start (Pause)"}
-                ref={startButton}
-                disabled={mode === "complete"}
-                data-paused={paused || undefined}
-                data-input-pressed={controllerInput?.buttons.includes("start") || undefined}
-                onClick={togglePauseFromControl}
-              >
-                Start
-              </ActionButton>
-              <section
-                id={helpId}
-                className="scene-playtest-help"
-                aria-label="Keyboard shortcuts"
-                tabIndex={-1}
-                hidden={!helpOpen}
-                ref={helpOpen ? helpPanel : undefined}
-              >
-                <KeyboardShortcuts platformer={platformer} />
-              </section>
-            </div>
-            <Fieldset className="scene-playtest-face" aria-label="Face buttons">
-              {controlButton("b", "B", "B")}
-              {controlButton("a", "A", "A")}
-            </Fieldset>
-          </div>
         </>
       ) : (
         <>
@@ -819,6 +940,19 @@ export function ScenePlaytest({
             </ActionButton>
           )}
         </>
+      )}
+      {run && infoFps !== undefined && (
+        <PlaytestInfo
+          scene={scene.name}
+          elapsed={run.elapsedTicks}
+          fps={infoFps}
+          arrival={arrival}
+          issue={traversal?.kind === "blocked" ? traversal.message : undefined}
+          close={() => {
+            setInfoFps(undefined);
+            infoTrigger.current?.focus({ preventScroll: true });
+          }}
+        />
       )}
     </DialogSurface>
   );
