@@ -48,39 +48,44 @@ func addRuntimeTools(server *mcp.Server) {
 			if saved.Revision != in.BaseRevision {
 				return nil, nil, project.ErrStaleRevision
 			}
-			program, err := runtimeProgram()
-			if err != nil {
-				return nil, nil, err
-			}
-			vm := goja.New()
-			stop := context.AfterFunc(ctx, func() { vm.Interrupt(ctx.Err()) })
-			defer stop()
-			if _, err = vm.RunProgram(program); err != nil {
-				return nil, nil, err
-			}
-			run, ok := goja.AssertFunction(vm.Get("runProject"))
-			if !ok {
-				return nil, nil, fmt.Errorf("missing Cartquilt runtime")
-			}
-			snapshot, err := json.Marshal(saved.Snapshot)
-			if err != nil {
-				return nil, nil, err
-			}
-			options, err := json.Marshal(struct {
-				runtimeInput
-				Operation string `json:"operation"`
-			}{in, name})
-			if err != nil {
-				return nil, nil, err
-			}
-			value, err := run(goja.Undefined(), vm.ToValue(string(snapshot)), vm.ToValue(string(options)))
-			if err != nil {
-				return nil, nil, err
-			}
-			output := []byte(value.String())
 			var result map[string]any
-			err = json.Unmarshal(output, &result)
+			err = runRuntime(ctx, saved.Snapshot, runtimeOptions{in, name}, &result)
 			return nil, result, err
 		})
 	}
+}
+
+type runtimeOptions struct {
+	runtimeInput
+	Operation string `json:"operation"`
+}
+
+func runRuntime(ctx context.Context, saved project.Snapshot, options runtimeOptions, result any) error {
+	program, err := runtimeProgram()
+	if err != nil {
+		return err
+	}
+	vm := goja.New()
+	stop := context.AfterFunc(ctx, func() { vm.Interrupt(ctx.Err()) })
+	defer stop()
+	if _, err = vm.RunProgram(program); err != nil {
+		return err
+	}
+	run, ok := goja.AssertFunction(vm.Get("runProject"))
+	if !ok {
+		return fmt.Errorf("missing Cartquilt runtime")
+	}
+	snapshot, err := json.Marshal(saved)
+	if err != nil {
+		return err
+	}
+	settings, err := json.Marshal(options)
+	if err != nil {
+		return err
+	}
+	value, err := run(goja.Undefined(), vm.ToValue(string(snapshot)), vm.ToValue(string(settings)))
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal([]byte(value.String()), result)
 }

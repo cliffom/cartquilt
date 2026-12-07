@@ -14,6 +14,19 @@ import (
 type sceneEdit struct {
 	inspectSceneInput
 	project.SceneActionInput
+	Entrance *entranceEdit `json:"entrance,omitempty"`
+}
+
+type entranceEdit struct {
+	ID     string `json:"id,omitempty" jsonschema:"Omit or use an empty string to create an entrance. Supply a saved entrance ID to update it."`
+	Name   string `json:"name"`
+	Facing string `json:"facing,omitempty"`
+	project.Point
+}
+
+type sceneEditResult struct {
+	project.SceneResult
+	EntranceID string `json:"entranceId,omitempty" jsonschema:"Stable ID of the entrance created or updated by the entrance action."`
 }
 type importInput struct {
 	project.OpenInput
@@ -39,19 +52,38 @@ type assets struct {
 }
 
 func addAuthoringTools(server *mcp.Server, live *Live) {
-	addTool(server, &mcp.Tool{Name: "edit_scene", Description: "Apply an editor scene action: rename, color, position, duplicate, delete, resize, entrance, exit, remove-entrance, remove-exit, or artwork. Artwork supports layer, tile, sprite, actor and footprint edits."}, func(ctx context.Context, _ *mcp.CallToolRequest, in sceneEdit) (*mcp.CallToolResult, project.SceneResult, error) {
+	addTool(server, &mcp.Tool{Name: "edit_scene", Description: `Apply an editor scene action: rename, color, position, duplicate, delete, resize, entrance, exit, remove-entrance, remove-exit, or artwork. Artwork supports layer, tile, sprite, actor and footprint edits.
+To create an entrance, omit entrance.id or pass an empty string. The response includes entranceId. Supply an existing entrance.id to update it.
+Example (substitute the saved path, scene ID and revision, and choose an empty tile):
+{"path":"/path/to/project.json","sceneId":"hub","baseRevision":"CURRENT_REVISION","action":"entrance","entrance":{"name":"Hut return","x":5,"y":6,"facing":"down"}}`}, func(ctx context.Context, _ *mcp.CallToolRequest, in sceneEdit) (*mcp.CallToolResult, sceneEditResult, error) {
 		saved, err := project.Open(in.OpenInput)
 		if err != nil {
-			return nil, project.SceneResult{}, err
+			return nil, sceneEditResult{}, err
 		}
 		if in.Action == "blockout" {
-			return nil, project.SceneResult{}, fmt.Errorf("use apply_blockout to save or preview_blockout to preview")
+			return nil, sceneEditResult{}, fmt.Errorf("use apply_blockout to save or preview_blockout to preview")
+		}
+		if entrance := in.Entrance; entrance != nil {
+			in.SceneActionInput.Entrance = &project.Entrance{ID: entrance.ID, Name: entrance.Name, Facing: entrance.Facing, Point: entrance.Point}
 		}
 
 		result, err := liveWrite(ctx, live, saved.Path, func() (project.SceneResult, error) {
 			return project.ApplySceneAction(saved.Path, in.SceneID, in.SceneActionInput)
 		})
-		return nil, result, err
+		out := sceneEditResult{SceneResult: result}
+		if err == nil && in.Action == "entrance" {
+			out.EntranceID = in.Entrance.ID
+			if out.EntranceID == "" {
+				for _, scene := range result.Project.Scenes {
+					if scene.ID == in.SceneID {
+						// Creation appends to the saved array in the shared transaction.
+						out.EntranceID = scene.Entrances[len(scene.Entrances)-1].ID
+						break
+					}
+				}
+			}
+		}
+		return nil, out, err
 	})
 	if live != nil {
 		type exitInput struct {

@@ -4,9 +4,12 @@ import { platformerReachability } from "./platformer-reachability.js";
 import { worldChecks } from "./world-checks.js";
 import { gbcCameraBounds, estimateGbcSprites } from "./gbc-diagnostics.js";
 import { capturePlaytest, startPlaytest, type PlaytestInput } from "./playtest.js";
+import { resolvePlatformerCollision } from "./platformer-collision.js";
+import { isLandingOnly } from "./terrain-collision.js";
+import { resolveTopDownCollision } from "./top-down-collision.js";
 
 type Options = {
-  operation: "diagnostics" | "playtest";
+  operation: "diagnostics" | "playtest" | "collision";
   sceneId?: string;
   entranceId?: string;
   camera?: Point;
@@ -19,6 +22,26 @@ export function run(raw: unknown, options: Options) {
     ? project.scenes.find((s) => s.id === options.sceneId)
     : startingScene(project);
   if (options.sceneId && !scene) throw Error("Unknown scene ID.");
+  if (options.operation === "collision") {
+    if (!scene || scene.blockout.profile === "logo")
+      throw Error("Logo scenes have no Play collision grid.");
+    const { width, height, actors, blockout } = scene;
+    const { profile, terrain, collisionOverrides } = blockout;
+    const cellAt =
+      profile === "platformer"
+        ? resolvePlatformerCollision(width, height, terrain, collisionOverrides).cellAt
+        : resolveTopDownCollision(width, height, terrain, actors, collisionOverrides);
+    const rows = [];
+    for (let y = 0; y < height; y++) {
+      let row = "";
+      for (let x = 0; x < width; x++) {
+        const cell = cellAt(x, y);
+        row += cell?.blocked ? "#" : isLandingOnly(cell) ? "=" : ".";
+      }
+      rows.push(row);
+    }
+    return { rows };
+  }
   if (options.operation === "diagnostics") {
     const origin = options.camera ?? { x: 0, y: 0 };
     if (scene) {

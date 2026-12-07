@@ -1,6 +1,10 @@
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, openWorld, test } from "./fixtures.mjs";
+import { tilePoint } from "./helpers/canvas.mjs";
+import { save } from "./helpers/dialogs.mjs";
+import { openCellInfo, switchScene } from "./helpers/scene-controls.mjs";
 import { withMCP } from "./helpers/mcp.mjs";
 import { reopenWorld, snapshot } from "./helpers/project.mjs";
 
@@ -12,11 +16,12 @@ test("renders a connected hub and tile grid saved through MCP", {
   const path = join(workspace.folder, "threadvale");
   const before = await snapshot(page);
   const grid = {
-    rows: ["S.....", "......", "...#R.", "######"],
+    rows: ["S.....", "......", "..=#R.", "######"],
     legend: {
       S: { marker: "player-spawn" },
       ".": {},
       "#": { terrain: "blocked" },
+      "=": { terrain: "one-way" },
       R: { terrain: "one-way", collision: "open", marker: "reward", label: "Courier reward" },
     },
   };
@@ -84,6 +89,10 @@ test("renders a connected hub and tile grid saved through MCP", {
     expect(byID("hub").world).toEqual({ x: 540, y: -20 });
     expect(byID("yard").world.x).toBeGreaterThanOrEqual(540 + 208 + 24);
     expect(byID("tower").world.y).toBeGreaterThan(byID("yard").world.y);
+    expect(await call("inspect_scene", { sceneId: "hub", includeCollision: true })).toMatchObject({
+      revision: batch.revision,
+      collisionGrid: ["......", "......", "..=#..", "######"],
+    });
     await expect(
       call("create_scene_batch", {
         baseRevision: before.revision,
@@ -200,5 +209,300 @@ test("renders a connected hub and tile grid saved through MCP", {
     await expect(canvas).toBeHidden();
     await button("World map").click();
     await expectNoWorldMigrationButtons();
+  });
+});
+
+test("attaches an 18 by 13 hut in one save and replays both doorway crossings", {
+  tag: "@platform-parity",
+}, async ({ page, workspace }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const hubId = "willow-bank";
+  await openWorld(page, workspace, ({ scenes: [hub, yard] }) => {
+    hub.entrances = [
+      { id: "start", name: "South path", x: 5, y: 7 },
+      { id: "dock", name: "Dock", x: 1, y: 1 },
+    ];
+    yard.entrances = [{ id: "yard-entry", name: "Yard entry", x: 1, y: 1 }];
+    hub.exits = [
+      {
+        id: "to-yard",
+        name: "To yard",
+        x: 0,
+        y: 0,
+        width: 1,
+        height: 1,
+        destination: { sceneId: yard.id, entranceId: "yard-entry" },
+      },
+    ];
+    hub.entrances[1].sourceNote = "keep the existing endpoint metadata";
+    hub.actors[0].footprint = { x: 0, y: 0, width: 8, height: 8 };
+  });
+  const path = join(workspace.folder, "threadvale");
+  const binary = fileURLToPath(new URL("../../.local/cartquilt-e2e.exe", import.meta.url));
+  const before = await snapshot(page);
+  const hub = before.project.scenes[0];
+  const toHut = {
+    id: "to-hut",
+    name: "Hut door",
+    x: 5,
+    y: 5,
+    width: 1,
+    height: 1,
+    destination: { sceneId: "hut", entranceId: "inside" },
+  };
+  const outside = { id: "outside", name: "Outside hut", x: 5, y: 6, facing: "down" };
+  const inside = { id: "inside", name: "Inside hut", x: 9, y: 11, facing: "up" };
+  const input = {
+    baseRevision: before.revision,
+    scenes: [
+      {
+        id: "hut",
+        name: "Willow Hut",
+        width: 18,
+        height: 13,
+        grid: {
+          rows: Array.from({ length: 13 }, (_, y) => {
+            const row = Array(18).fill(".");
+            if (y === 4) row[9] = "E";
+            if (y === 12) row[9] = "D";
+            return row.join("");
+          }),
+          legend: {
+            ".": { terrain: "walkable" },
+            E: { terrain: "walkable", collision: "blocked" },
+            D: { terrain: "blocked", collision: "open" },
+          },
+        },
+        entrances: [inside],
+        exits: [
+          {
+            id: "to-hub",
+            name: "Back to Willow Bank",
+            x: 9,
+            y: 12,
+            width: 1,
+            height: 1,
+            destination: { sceneId: hubId, entranceId: outside.id },
+          },
+        ],
+      },
+    ],
+    existingSceneConnections: [{ sceneId: hubId, entrances: [outside], exits: [toHut] }],
+  };
+
+  await withMCP(binary, workspace.folder, ["-mcp"], async (tool) => {
+    const call = (name, args) => tool(name, { path, ...args });
+    const batch = (args) => call("create_scene_batch", args);
+    const manifest = join(path, "project.json");
+    const original = await readFile(manifest, "utf8");
+    for (const [amend, error] of [
+      [(draft) => (draft.existingSceneConnections[0].sceneId = "missing"), /unknown saved scene/],
+      [(draft) => (draft.existingSceneConnections[0].exits[0].y = 6), /overlaps entrance/],
+      [(draft) => (draft.existingSceneConnections[0].entrances[0].id = "dock"), /invalid entrance/],
+      [
+        (draft) => (draft.scenes[0].exits[0].destination.entranceId = "missing"),
+        /needs an entrance/,
+      ],
+      [(draft) => (draft.baseRevision = "stale"), /changed on disk/],
+    ]) {
+      const invalid = structuredClone(input);
+      amend(invalid);
+      await expect(batch(invalid)).rejects.toThrow(error);
+      expect(await readFile(manifest, "utf8")).toBe(original);
+    }
+    const saved = await batch(input);
+    expect(await batch(input)).toEqual(saved);
+    expect(await snapshot(page)).toEqual({ project: saved.project, revision: saved.revision });
+    expect(saved.project.scenes).toHaveLength(before.project.scenes.length + 1);
+    expect(saved.project.scenes.slice(0, -1)).toEqual([
+      { ...hub, entrances: [...hub.entrances, outside], exits: [...hub.exits, toHut] },
+      ...before.project.scenes.slice(1),
+    ]);
+    expect(JSON.parse(await readFile(manifest, "utf8")).scenes[0].entrances[1].sourceNote).toBe(
+      "keep the existing endpoint metadata",
+    );
+    const changedRetry = structuredClone(input);
+    changedRetry.existingSceneConnections[0].entrances[0].name = "Different request";
+    await expect(batch(changedRetry)).rejects.toThrow(/changed on disk/);
+
+    const play = (inputs) =>
+      call("playtest", {
+        sceneId: hubId,
+        entranceId: "start",
+        baseRevision: saved.revision,
+        inputs,
+        replay: true,
+      });
+    const intoHut = [{ direction: "up", ticks: 13 }];
+    expect(await play(intoHut)).toMatchObject({
+      sceneId: "hut",
+      player: { x: 9 * 8, y: 11 * 8 },
+      events: [{ kind: "arrival", entranceName: inside.name }],
+    });
+    const roundTrip = [...intoHut, { direction: "down", ticks: 4 }];
+    expect(await play(roundTrip)).toMatchObject({
+      sceneId: hubId,
+      player: { x: 5 * 8, y: 6 * 8 },
+      events: [
+        {
+          kind: "arrival",
+          tick: 13,
+          sourceName: hub.name,
+          exitName: toHut.name,
+          entranceName: inside.name,
+        },
+        {
+          kind: "arrival",
+          tick: 17,
+          sourceName: "Willow Hut",
+          exitName: "Back to Willow Bank",
+          entranceName: outside.name,
+        },
+      ],
+      recording: { sceneId: hubId, entranceId: "start", inputs: roundTrip },
+    });
+
+    const compact = await call("inspect_scene", { sceneId: "hut" });
+    expect(compact).not.toHaveProperty("collisionGrid");
+    expect(await call("inspect_scene", { sceneId: "hut", includeCollision: false })).toEqual(
+      compact,
+    );
+    const { collisionGrid, ...inspection } = await call("inspect_scene", {
+      sceneId: "hut",
+      includeCollision: true,
+    });
+    expect(inspection).toEqual(compact);
+    expect(inspection.scene.entrances).toEqual([inside]);
+    expect(collisionGrid).toHaveLength(13);
+    expect(collisionGrid.every((row) => row.length === 18)).toBe(true);
+    expect(collisionGrid[4]).toBe(".........#........");
+    expect(collisionGrid[12]).toBe("..................");
+    const hubInspection = await call("inspect_scene", { sceneId: hubId, includeCollision: true });
+    expect(hubInspection.collisionGrid[8].slice(8, 12)).toBe(".##.");
+
+    await reopenWorld(page);
+    const map = page.getByRole("group", { name: "World map canvas" });
+    await expect(map.locator(".map-line[title*='Hut door']")).toHaveCount(1);
+    await expect(map.locator(".map-line[title*='Back to Willow Bank']")).toHaveCount(1);
+    const card = map.getByRole("button", { name: "Willow Hut", exact: true });
+    await card.focus();
+    await expect(card).toBeFocused();
+    await card.press("Enter");
+    const canvas = page.getByLabel("Blockout canvas", { exact: true });
+    await expect(canvas).toHaveCSS("image-rendering", "pixelated");
+    await openCellInfo(page);
+    const collision = page.getByLabel("Cell collision", { exact: true });
+    const inspect = async (y) => {
+      const { x, y: pixelY } = await tilePoint(page, 9, y, 18);
+      await page.mouse.move(x, pixelY);
+    };
+    await inspect(4);
+    await expect(collision).toHaveText("Blocked");
+    await inspect(12);
+    await expect(collision).toHaveText("Open");
+
+    await switchScene(page, hub.name);
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    await button("Play from entrance").click();
+    await button("South path").click();
+    const hutPlay = page.getByRole("dialog", { name: "Playtest Willow Hut" });
+    const hubPlay = page.getByRole("dialog", { name: "Playtest Willow Bank" });
+    await page.keyboard.down("ArrowUp");
+    await expect(hutPlay.getByRole("status")).toHaveText("Hut door → Willow Hut · Inside hut");
+    await page.keyboard.up("ArrowUp");
+    await expect(hutPlay.getByRole("img", { name: "Player" })).toHaveAttribute(
+      "title",
+      "Facing up",
+    );
+    await page.keyboard.down("ArrowDown");
+    await expect(hubPlay.getByRole("status")).toHaveText(
+      "Back to Willow Bank → Willow Bank · Outside hut",
+    );
+    await page.keyboard.up("ArrowDown");
+    await expect(hubPlay.getByRole("img", { name: "Player" })).toHaveAttribute(
+      "title",
+      "Facing down",
+    );
+    await button("Close playtest").click();
+
+    const oneWay = await batch({
+      baseRevision: saved.revision,
+      scenes: [
+        { id: "shed", name: "Shed", width: 4, height: 4, entrances: [{ ...inside, x: 1, y: 1 }] },
+      ],
+      existingSceneConnections: [
+        {
+          sceneId: hubId,
+          exits: [
+            {
+              ...toHut,
+              id: "to-shed",
+              x: 4,
+              destination: { sceneId: "shed", entranceId: inside.id },
+            },
+          ],
+        },
+      ],
+    });
+    expect(oneWay.project.scenes.at(-1).exits ?? []).toEqual([]);
+    expect(oneWay.project.scenes[0].exits.at(-1).destination.sceneId).toBe("shed");
+    expect(await batch(input)).toEqual({ ...oneWay, sceneId: "hut" });
+  });
+});
+
+test("creates an entrance from the published MCP example and matches the editor", {
+  tag: "@platform-parity",
+}, async ({ page, workspace }) => {
+  await openWorld(page, workspace);
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const binary = fileURLToPath(new URL("../../.local/cartquilt-e2e.exe", import.meta.url));
+  await withMCP(binary, workspace.folder, ["-mcp"], async (tool, list) => {
+    const { tools } = await list();
+    const { description } = tools.find(({ name }) => name === "edit_scene");
+    const example = JSON.parse(description.split("\n").at(-1));
+    expect(example.entrance).not.toHaveProperty("id");
+    await button("Add entrance").click();
+    const dialog = page.getByRole("dialog", { name: "Add entrance" });
+    await dialog.getByLabel("Name", { exact: true }).fill(example.entrance.name);
+    await dialog.getByLabel("X (tiles)").fill(String(example.entrance.x));
+    await dialog.getByLabel("Y (tiles)").fill(String(example.entrance.y));
+    await dialog.getByLabel("Entrance facing").selectOption(example.entrance.facing);
+    await save(dialog, "Add entrance");
+
+    const afterEditor = await snapshot(page);
+    const [willow, yard] = afterEditor.project.scenes;
+    const args = {
+      ...example,
+      path: join(workspace.folder, "threadvale"),
+      sceneId: yard.id,
+      baseRevision: afterEditor.revision,
+    };
+    const call = (input) => tool("edit_scene", input);
+    const created = await call(args);
+    expect(created.entranceId).toMatch(/^entrance-/);
+    expect(created.project.scenes[1].entrances).toEqual([
+      { ...willow.entrances[0], id: created.entranceId },
+    ]);
+    await expect(call(args)).rejects.toThrow(/changed on disk/);
+
+    const entrance = { ...args.entrance, id: created.entranceId, name: "Renamed entrance" };
+    const updated = await call({ ...args, baseRevision: created.revision, entrance });
+    expect(updated.entranceId).toBe(created.entranceId);
+    expect(updated.project.scenes[1].entrances).toEqual([entrance]);
+
+    const legacy = {
+      ...args,
+      baseRevision: updated.revision,
+      entrance: { ...entrance, x: 7, id: "" },
+    };
+    await expect(
+      call({ ...legacy, entrance: { ...legacy.entrance, id: "missing" } }),
+    ).rejects.toThrow(/Omit the entrance ID or use an empty ID/);
+    expect((await snapshot(page)).revision).toBe(updated.revision);
+    const added = await call(legacy);
+    expect(added.project.scenes[1].entrances).toEqual([
+      entrance,
+      { ...legacy.entrance, id: added.entranceId },
+    ]);
   });
 });

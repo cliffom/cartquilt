@@ -1397,6 +1397,22 @@ var CartquiltRuntime = (function(exports) {
 		const { project, revision } = decode(raw);
 		const scene = options.sceneId ? project.scenes.find((s) => s.id === options.sceneId) : startingScene(project);
 		if (options.sceneId && !scene) throw Error("Unknown scene ID.");
+		if (options.operation === "collision") {
+			if (!scene || scene.blockout.profile === "logo") throw Error("Logo scenes have no Play collision grid.");
+			const { width, height, actors, blockout } = scene;
+			const { profile, terrain, collisionOverrides } = blockout;
+			const cellAt = profile === "platformer" ? resolvePlatformerCollision(width, height, terrain, collisionOverrides).cellAt : resolveTopDownCollision(width, height, terrain, actors, collisionOverrides);
+			const rows = [];
+			for (let y = 0; y < height; y++) {
+				let row = "";
+				for (let x = 0; x < width; x++) {
+					const cell = cellAt(x, y);
+					row += (cell === null || cell === void 0 ? void 0 : cell.blocked) ? "#" : isLandingOnly(cell) ? "=" : ".";
+				}
+				rows.push(row);
+			}
+			return { rows };
+		}
 		if (options.operation === "diagnostics") {
 			var _options$camera;
 			const origin = (_options$camera = options.camera) !== null && _options$camera !== void 0 ? _options$camera : {

@@ -41,6 +41,16 @@ For [#155](https://github.com/cliffom/cartquilt/issues/155), the [native install
 
 [#164](https://github.com/cliffom/cartquilt/issues/164) makes grid import, connected batch creation, and bulk arrangement [MCP-only exceptions](codex-plugin.md#mcp-only-exceptions). The [packaged desktop scenario](../tests/desktop-live.mjs) verifies that live MCP results appear on the open World and Scene desks.
 
+## MCP room connections and collision inspection
+
+[GitHub milestone 10](https://github.com/cliffom/cartquilt/milestone/10) follows up on the Settlement 2x86 blockout migration.
+
+| Issue | Evidence |
+| --- | --- |
+| [#158](https://github.com/cliffom/cartquilt/issues/158) | [Published tool example and browser parity](../tests/e2e/scene-migration.spec.mjs) cover generated IDs, legacy empty IDs, updates and unknown IDs. |
+| [#159](https://github.com/cliffom/cartquilt/issues/159) | [Stdio and recorded replay](../tests/e2e/scene-migration.spec.mjs) cover the hub-to-hut round trip at the Settlement doorway coordinates, one-way routes, byte-for-byte preservation on rejection and exact retries. The [packaged desktop scenario](../tests/desktop-live.mjs) checks that the room and route appear on the open map. |
+| [#160](https://github.com/cliffom/cartquilt/issues/160) | [Cell info and collision grid parity](../tests/e2e/scene-migration.spec.mjs) covers the 18 × 13 hut, both override directions and platformer landing surfaces. |
+
 ## Baseline
 
 The proof of concept ends at [1aafe99](https://github.com/cliffom/cartquilt/commit/1aafe995fe98bb599f5c50ab2f0d6f1028f23a0a). It demonstrates local project services, world/scene editing, artwork and blockout painting, sprite placement, asset imports, connections, undo, MCP blockout proposals, Tiled export and a single-scene top-down preview. These are migration baselines, not claims of production readiness. Preserve prior milestones and acceptance evidence in the [archived roadmap](archive/ROADMAP-poc.md).

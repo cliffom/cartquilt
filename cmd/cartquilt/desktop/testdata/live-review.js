@@ -159,6 +159,7 @@ async function observe(command) {
     playSceneFocused: document.activeElement === named("Play scene"),
     playWorldFocused: document.activeElement === named("Play World"),
     routeCount: links.length,
+    mapConnections: [...document.querySelectorAll(".map-line")].map(line => line.title),
     mapPositions: Object.fromEntries([...document.querySelectorAll(".map-card[data-scene]")].map(
       card => [card.dataset.scene, [parseFloat(card.style.left), parseFloat(card.style.top)]],
     )),

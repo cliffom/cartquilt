@@ -118,7 +118,11 @@ func connectionEdit(sceneID string, input SceneActionInput) func(Project, []json
 			value := *input.Entrance
 			value.Name = strings.TrimSpace(value.Name)
 			remove := input.Action == "remove-entrance"
+			pointIndex := slices.IndexFunc(scene.Entrances, func(e Entrance) bool { return e.ID == value.ID })
 			if !remove {
+				if value.ID != "" && pointIndex < 0 {
+					return nil, "", fmt.Errorf("%w: entrance %q does not exist. Omit the entrance ID or use an empty ID to create a new entrance", ErrInvalidInput, value.ID)
+				}
 				if err := validatePlacement(scene, "entrance", value.ID, value.area()); err != nil {
 					return nil, "", err
 				}
@@ -127,7 +131,6 @@ func connectionEdit(sceneID string, input SceneActionInput) func(Project, []json
 			if add {
 				value.ID = newObjectID("entrance")
 			}
-			pointIndex := slices.IndexFunc(scene.Entrances, func(e Entrance) bool { return e.ID == value.ID })
 			entries[index], err = editConnection(entries[index], "entrances", value, pointIndex, add, remove)
 		case "exit", "remove-exit":
 			if input.Exit == nil {
