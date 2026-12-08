@@ -105,4 +105,10 @@ jobs:
           CARTQUILT_RUN_UPDATE_SMOKE: "1"
 
   windows:
-    uses: ./.github/workflows/windows.yml
+    name: Build and test Windows x64
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/desktop/windows

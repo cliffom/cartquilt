@@ -10,7 +10,9 @@ The [browser regressions](../tests/e2e/milestone-11.spec.mjs) exercise keyboard 
 
 ## Desktop updates
 
-[#179](https://github.com/cliffom/cartquilt/issues/179) adds an explicit desktop update check and restart. [Release selection and signature tests](../cmd/cartquilt/desktop/update_provider_test.go) exercise both platform assets. [Installed fixtures](../cmd/cartquilt/desktop/update_installed_test.go) exercise the platform helpers, relaunch, replacement CLI and an untouched saved project. Desktop tests also cover nested macOS bundle rejection, Windows helpers competing for the same installation, and keeping the Windows GUI unavailable until its matching CLI is installed or restored. Record signed production upgrades after the first pair of updater-enabled stable releases. [Release procedure and evidence](desktop-updates.md#verify-an-installed-upgrade)
+The signed desktop updater remains under review. PR #186 reverted the initial implementation before v0.6.3 was tagged. [Draft PR #187](https://github.com/cliffom/cartquilt/pull/187) · [Merged revert](https://github.com/cliffom/cartquilt/pull/186)
+
+[#179](https://github.com/cliffom/cartquilt/issues/179) tracks the desktop update check and restart. [Release selection and signature tests](../cmd/cartquilt/desktop/update_provider_test.go) exercise both platform assets. [Installed fixtures](../cmd/cartquilt/desktop/update_installed_test.go) exercise the platform helpers, relaunch, replacement CLI and an untouched saved project. Desktop tests also cover nested macOS bundle rejection, Windows helpers competing for the same installation, and keeping the Windows GUI unavailable until its matching CLI is installed or restored. Record signed production upgrades after the first pair of updater-enabled stable releases. [Release procedure and evidence](desktop-updates.md#verify-an-installed-upgrade)
 
 ## Production editor bundle
 
@@ -64,6 +66,12 @@ For [#155](https://github.com/cliffom/cartquilt/issues/155), the [native install
 | [#158](https://github.com/cliffom/cartquilt/issues/158) | [Published tool example and browser parity](../tests/e2e/scene-migration.spec.mjs) cover generated IDs, legacy empty IDs, updates and unknown IDs. |
 | [#159](https://github.com/cliffom/cartquilt/issues/159) | [Stdio and recorded replay](../tests/e2e/scene-migration.spec.mjs) cover the hub-to-hut round trip at the Settlement doorway coordinates, one-way routes, byte-for-byte preservation on rejection and exact retries. The [packaged desktop scenario](../tests/desktop-live.mjs) checks that the room and route appear on the open map. |
 | [#160](https://github.com/cliffom/cartquilt/issues/160) | [Cell info and collision grid parity](../tests/e2e/scene-migration.spec.mjs) covers the 18 × 13 hut, both override directions and platformer landing surfaces. |
+
+## v0.6.3 release
+
+Published December 8, 2026, from commit `9a032b4` with the milestone 11 MCP improvements. [Published release](https://github.com/cliffom/cartquilt/releases/tag/v0.6.3) · [MCP improvements PR](https://github.com/cliffom/cartquilt/pull/184)
+
+The tagged workflow signed, notarized and verified the macOS arm64 archive and tested the packaged Windows x64 app and CLI. Clean installs from both GitHub marketplace refs passed headless and live Codex plugin checks. The publisher checked the Windows ZIP against its SHA-256 checksum and compared both downloadable archives and the checksum file with the workflow artifacts before publication. [Passing release workflow](https://github.com/cliffom/cartquilt/actions/runs/48108770567)
 
 ## v0.6.0 release
 
