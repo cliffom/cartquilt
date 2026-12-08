@@ -7,6 +7,7 @@ import (
 	"crypto/ed25519"
 	_ "embed"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
@@ -30,9 +31,9 @@ var updateHTML string
 
 type updateView struct {
 	Status  string `json:"status"`
-	Message string `json:"-"`
+	Message string `json:"message,omitempty"`
 	Version string `json:"version,omitempty"`
-	Notes   string `json:"-"`
+	Notes   string `json:"notes,omitempty"`
 	Action  string `json:"action,omitempty"`
 }
 
@@ -149,11 +150,11 @@ func runUpdateWindow(app *application.App, editor *application.WebviewWindow, gu
 		return
 	}
 	show := func(view updateView) {
-		window.EmitEvent("cartquilt:update:state", view)
-		emitUpdateText(window, "cartquilt:update:message", view.Message)
-		emitUpdateText(window, "cartquilt:update:notes", view.Notes)
+		// Deliver a complete snapshot to this window. Wails can send larger
+		// events by URL, which an inline webview cannot fetch.
+		data, _ := json.Marshal(view)
+		window.ExecJS("window.renderCartquiltUpdate?.(" + string(data) + ")")
 	}
-	show(updateView{Status: "Checking for updates", Version: updateVersion})
 	checkCtx, stopCheck := context.WithTimeout(ctx, 25*time.Second)
 	release, err := app.Updater.Check(checkCtx)
 	stopCheck()
@@ -179,7 +180,7 @@ func runUpdateWindow(app *application.App, editor *application.WebviewWindow, gu
 	}
 	show(updateView{Status: "Downloading update", Version: release.Version})
 	stopProgress := app.Event.On(updater.EventDownloadProgress, func(e *application.CustomEvent) {
-		window.EmitEvent("cartquilt:update:progress", e.Data)
+		window.DispatchWailsEvent(&application.CustomEvent{Name: "cartquilt:update:progress", Data: e.Data})
 	})
 	err = app.Updater.DownloadAndInstall(ctx)
 	stopProgress()
@@ -233,23 +234,6 @@ func runUpdateWindow(app *application.App, editor *application.WebviewWindow, gu
 		if applyErr != nil {
 			view.Message = "Couldn’t start the update.\n\n" + applyErr.Error()
 		}
-	}
-}
-
-func emitUpdateText(window *application.WebviewWindow, event, value string) {
-	// Wails sends events larger than 8 KiB by URL. An inline webview
-	// cannot fetch that URL. With JSON escaping, 1 KiB of UTF-8 text
-	// expands to at most 6 KiB. Split only at rune boundaries.
-	const chunkSize = 1024
-	start := 0
-	for end := range value {
-		if end-start >= chunkSize {
-			window.EmitEvent(event, value[start:end])
-			start = end
-		}
-	}
-	if start < len(value) {
-		window.EmitEvent(event, value[start:])
 	}
 }
 

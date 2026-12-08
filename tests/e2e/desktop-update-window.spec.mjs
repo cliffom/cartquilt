@@ -19,7 +19,7 @@ test("desktop updater shows progress and requires an explicit keyboard restart",
       window.dispatchEvent(new Event("wails:runtime-config-ready"));
     };
   </script>${html.replace("__UPDATE_WINDOW_NAME__", "smoke")}`);
-  const update = (data) => page.evaluate((value) => window.sendUpdate("state", value), data);
+  const update = (data) => page.evaluate((value) => window.renderCartquiltUpdate(value), data);
   const requests = () => page.evaluate(() => window.updateRequests);
   const title = page.getByRole("heading", { level: 1 });
   const close = page.getByRole("button", { name: "Close" });
@@ -32,11 +32,7 @@ test("desktop updater shows progress and requires an explicit keyboard restart",
   await expect(page.getByText("Version 1.0.0")).toBeVisible();
 
   const notes = "<img src=unused onerror=alert(1)>\n" + "More release notes. ".repeat(90);
-  await update({ status: "Update available", version: "2.0.0", action: "download" });
-  await page.evaluate((value) => {
-    window.sendUpdate("notes", value.slice(0, 100));
-    window.sendUpdate("notes", value.slice(100));
-  }, notes);
+  await update({ status: "Update available", version: "2.0.0", notes, action: "download" });
   const releaseNotes = page.getByRole("region", { name: "Release notes" });
   await expect(releaseNotes).toContainText("<img src=unused onerror=alert(1)>");
   await expect(releaseNotes.locator("img")).toHaveCount(0);
@@ -66,8 +62,8 @@ test("desktop updater shows progress and requires an explicit keyboard restart",
 
   await update({
     status: "Couldn’t prepare the update",
+    message: "The archive signature is invalid.",
   });
-  await page.evaluate(() => window.sendUpdate("message", "The archive signature is invalid."));
   await expect(page.getByText("The archive signature is invalid.")).toBeVisible();
   await page.setViewportSize({ width: 510, height: 420 });
   await page.keyboard.press("Escape");

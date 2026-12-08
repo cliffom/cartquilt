@@ -52,7 +52,13 @@ func runNativeUpdateWindowFixture() error {
 	defer cancel()
 	const editorName, updateName = "editor-test", "updater-test"
 	const artifact = "native updater fixture archive"
-	notes := strings.Repeat("Changes ☀ & <em>plain text</em>\n", 400)
+	// Different lines make lost or reordered notes visible in the native
+	// webview. The snapshot exceeds Wails' inline event size limit.
+	var notesBuilder strings.Builder
+	for line := range 400 {
+		fmt.Fprintf(&notesBuilder, "Change %d ☀ & <em>plain text</em>\n", line)
+	}
+	notes := notesBuilder.String()
 	var editor *application.WebviewWindow
 	var restartPrompts atomic.Int32
 	guard := &leaveGuard{
