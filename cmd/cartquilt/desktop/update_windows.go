@@ -20,6 +20,7 @@ import (
 
 const updateCleanupEnv = "CARTQUILT_UPDATE_CLEANUP"
 
+// The entry point comes first so it is moved aside first and published last.
 var windowsUpdateFiles = []string{"Cartquilt.exe", "bin/cartquilt.exe"}
 
 func desktopInstallForExecutable(exe string) (desktopUpdateInstall, error) {

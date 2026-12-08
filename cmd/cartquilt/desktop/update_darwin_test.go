@@ -101,7 +101,7 @@ func TestMacUpdatePreservesExistingBackupAndRollsBackFailedLaunch(t *testing.T) 
 		t.Fatal(err)
 	}
 	launchErr := errors.New("fixture failed to launch")
-	err = replaceDesktopUpdate(install, stage, func() error {
+	err = replaceDesktopUpdate(install, stage, os.Rename, func() error {
 		assertFile(exe, "new app")
 		assertFile(userBackup, "my backup")
 		return launchErr

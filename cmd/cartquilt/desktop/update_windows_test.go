@@ -9,8 +9,8 @@ import (
 	"testing"
 )
 
-func TestWindowsUpdateReplacesBothExecutablesAndRecovers(t *testing.T) {
-	for _, test := range []string{"success", "missing CLI", "failed launch"} {
+func TestWindowsUpdatePublishesGUIOnlyWithMatchingCLI(t *testing.T) {
+	for _, test := range []string{"success", "missing CLI", "failed launch", "failed CLI restore"} {
 		t.Run(test, func(t *testing.T) {
 			root := t.TempDir()
 			stage := filepath.Join(root, "wails-update-test")
@@ -42,12 +42,32 @@ func TestWindowsUpdateReplacesBothExecutablesAndRecovers(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			err = replaceDesktopUpdate(install, stage, func() error {
+			gui, cli := windowsUpdateFiles[0], windowsUpdateFiles[1]
+			restoreErr := errors.New("fixture failed to restore CLI")
+			rename := func(from, to string) error {
+				if test == "failed CLI restore" && from == filepath.Join(stage, "backup", cli) {
+					return restoreErr
+				}
+				if err := os.Rename(from, to); err != nil {
+					return err
+				}
+				data, err := os.ReadFile(filepath.Join(root, gui))
+				if errors.Is(err, os.ErrNotExist) {
+					return nil
+				}
+				version, _, _ := strings.Cut(string(data), " ")
+				if err != nil || (version != "old" && version != "new") {
+					t.Fatalf("after %s → %s: unexpected GUI %q, %v", from, to, data, err)
+				}
+				want(root, cli, version+" "+cli)
+				return nil
+			}
+			err = replaceDesktopUpdate(install, stage, rename, func() error {
 				launched = true
 				for _, name := range windowsUpdateFiles {
 					want(root, name, "new "+name)
 				}
-				if test == "failed launch" {
+				if test == "failed launch" || test == "failed CLI restore" {
 					return errors.New("launch failed")
 				}
 				return nil
@@ -55,12 +75,24 @@ func TestWindowsUpdateReplacesBothExecutablesAndRecovers(t *testing.T) {
 			if (err == nil) != (test == "success") || launched != (test != "missing CLI") {
 				t.Fatalf("launch=%v error=%v", launched, err)
 			}
-			for _, name := range windowsUpdateFiles {
+			if test == "failed CLI restore" {
+				var rollback *updateRollbackError
+				if !errors.As(err, &rollback) || !errors.Is(rollback.error, restoreErr) {
+					t.Fatalf("expected an incomplete rollback, got %v", err)
+				}
+				if _, err := os.Stat(filepath.Join(root, gui)); !errors.Is(err, os.ErrNotExist) {
+					t.Fatalf("GUI should stay unavailable after a CLI restore failure, got %v", err)
+				}
+				want(filepath.Join(stage, "backup"), gui, "old "+gui)
+				want(filepath.Join(stage, "backup"), cli, "old "+cli)
+			} else {
 				version := "old"
 				if test == "success" {
 					version = "new"
 				}
-				want(root, name, version+" "+name)
+				for _, name := range windowsUpdateFiles {
+					want(root, name, version+" "+name)
+				}
 			}
 			want(root, "my-project/project.json", "saved project")
 		})
@@ -110,7 +142,7 @@ func TestWindowsUpdateSerializesAndRejectsStaleImage(t *testing.T) {
 		}
 	}
 	err = withDesktopUpdateLock(install, digest, func() error {
-		return replaceDesktopUpdate(install, stage, func() error {
+		return replaceDesktopUpdate(install, stage, os.Rename, func() error {
 			probe(errUpdateInProgress)
 			return nil
 		})

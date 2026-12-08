@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -156,7 +157,7 @@ func handleDesktopUpdateHelper() {
 		}
 
 		launch := func() error { return launchDesktopUpdate(install, stage) }
-		err := replaceDesktopUpdate(install, stage, launch)
+		err := replaceDesktopUpdate(install, stage, os.Rename, launch)
 		if err != nil {
 			var rollback *updateRollbackError
 			if !errors.As(err, &rollback) {
@@ -220,42 +221,48 @@ func updateImageDigest(image io.Reader) (string, error) {
 	return fmt.Sprintf("%x", h.Sum(nil)), nil
 }
 
-func replaceDesktopUpdate(install desktopUpdateInstall, stage string, launch func() error) (err error) {
+func replaceDesktopUpdate(install desktopUpdateInstall, stage string, rename func(string, string) error, launch func() error) (err error) {
 	backup := filepath.Join(stage, "backup")
 	if err := os.Mkdir(backup, 0o700); err != nil {
 		return err
 	}
-	var moved []string
-	var installed []updateFile
+	// The GUI is the first file in the install order. Move it away before
+	// changing its companions and bring it back only after they are ready.
+	backedUp := 0
+	firstInstalled := len(install.files)
 	defer func() {
 		if err == nil {
 			return
 		}
-		for _, file := range installed {
-			if moveErr := os.Rename(filepath.Join(install.root, file.target), filepath.Join(stage, "unpacked", file.staged)); moveErr != nil {
-				err = &updateRollbackError{errors.Join(err, moveErr)}
+		for _, file := range install.files[firstInstalled:] {
+			if moveErr := rename(filepath.Join(install.root, file.target), filepath.Join(stage, "unpacked", file.staged)); moveErr != nil {
+				err = &updateRollbackError{errors.Join(err, fmt.Errorf("move updated %s aside: %w", file.target, moveErr))}
+				return
 			}
 		}
-		for _, name := range moved {
-			if restoreErr := os.Rename(filepath.Join(backup, name), filepath.Join(install.root, name)); restoreErr != nil {
-				err = &updateRollbackError{errors.Join(err, fmt.Errorf("restore %s from %s: %w", name, backup, restoreErr))}
+		for _, file := range slices.Backward(install.files[:backedUp]) {
+			if restoreErr := rename(filepath.Join(backup, file.target), filepath.Join(install.root, file.target)); restoreErr != nil {
+				err = &updateRollbackError{errors.Join(err, fmt.Errorf("restore %s from %s: %w", file.target, backup, restoreErr))}
+				return
 			}
 		}
 	}()
 	for _, file := range install.files {
-		target := filepath.Join(install.root, file.target)
 		saved := filepath.Join(backup, file.target)
 		if err := os.MkdirAll(filepath.Dir(saved), 0o700); err != nil {
 			return err
 		}
-		if err := os.Rename(target, saved); err != nil {
+		if err := rename(filepath.Join(install.root, file.target), saved); err != nil {
 			return err
 		}
-		moved = append(moved, file.target)
-		if err := os.Rename(filepath.Join(stage, "unpacked", file.staged), target); err != nil {
+		backedUp++
+	}
+	for idx, file := range slices.Backward(install.files) {
+		target := filepath.Join(install.root, file.target)
+		if err := rename(filepath.Join(stage, "unpacked", file.staged), target); err != nil {
 			return err
 		}
-		installed = append(installed, file)
+		firstInstalled = idx
 	}
 	return launch()
 }
