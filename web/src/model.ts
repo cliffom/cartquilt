@@ -1487,13 +1487,19 @@ export class Workspace {
     const positions = new Map<string, Point>();
     for (const scene of next.project.scenes) {
       const document = this.documents.get(scene.id);
+      const position = this.positions.get(scene.id);
+      const originalPosition = document?.baseline.world;
+      const hasPositionDraft =
+        position &&
+        originalPosition &&
+        (position.x !== originalPosition.x || position.y !== originalPosition.y);
       const sameSize =
         scene.width === document?.baseline.width && scene.height === document?.baseline.height;
       if (document && sameSize) {
         document.refreshSceneLayers(scene, scene.id === target ? accepted : undefined);
         documents.set(scene.id, document);
       } else documents.set(scene.id, new SceneDocument(scene));
-      positions.set(scene.id, { ...scene.world });
+      positions.set(scene.id, { ...(hasPositionDraft ? position : scene.world) });
     }
     for (const [id, document] of this.documents) {
       const replacement = documents.get(id);

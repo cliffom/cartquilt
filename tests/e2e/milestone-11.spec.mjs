@@ -104,6 +104,16 @@ mcpTest(
     await expect(page.getByRole("status", { name: "World save state" })).toContainText(
       "Unsaved changes",
     );
+    await button(page, "Open scene").click();
+    await stroke(page, 1, 1, 2, 1);
+    await page.mouse.up();
+    await button(page, "Save blockout").click();
+    await expect(sceneSaveState(page)).toHaveText("Saved");
+    await button(page, "World map").click();
+    expect(await position(willow)).toEqual(draft);
+    await expect(page.getByRole("status", { name: "World save state" })).toContainText(
+      "Unsaved changes",
+    );
     await button(page, "Save position for Willow Bank").click();
     await expect(page.getByRole("status", { name: "World save state" })).toContainText("Saved");
     expect((await snapshot(page)).project.scenes[0].world).toEqual({

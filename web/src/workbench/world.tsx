@@ -236,10 +236,11 @@ export function WorldWorkbench() {
   const [keyboardMove, setKeyboardMove] = useState<{ id: string; point: Point }>();
   const [dragPreview, setDragPreview] = useState<{ id: string; point: Point }>();
   const [pendingMove, setPendingMove] = useState<{ id: string; point: Point }>();
-  const [external, setExternal] = useState<Snapshot>();
+  const [pendingExternal, setExternal] = useState<{ snapshot: Snapshot; baseRevision: string }>();
   const [reviewExternal, setReviewExternal] = useState(false);
-  const externalRevision =
-    external?.revision !== w?.snapshot.revision ? external?.revision : undefined;
+  const external =
+    pendingExternal?.baseRevision === w?.snapshot.revision ? pendingExternal?.snapshot : undefined;
+  const externalRevision = external?.revision;
   const positionDrafts = w && worldPositionDrafts(w);
   const draftPositionsForReview = new Map(positionDrafts);
   for (const move of [keyboardMove, dragPreview]) {
@@ -572,7 +573,12 @@ export function WorldWorkbench() {
       target ||
       workbench.current?.querySelector("dialog[open]")
     ) {
-      setExternal((current) => (current?.revision === next.revision ? current : next));
+      const baseRevision = w.snapshot.revision;
+      setExternal((current) =>
+        current?.snapshot.revision === next.revision && current.baseRevision === baseRevision
+          ? current
+          : { snapshot: next, baseRevision },
+      );
     } else {
       setExternal(undefined);
       refresh(next);
@@ -628,7 +634,12 @@ export function WorldWorkbench() {
     );
     refresh(external);
     for (const [id, point] of draftPositionsForReview) {
-      if (w.documents.has(id) && (keepPositions || !conflicts.has(id))) w.positions.set(id, point);
+      const doc = w.documents.get(id);
+      if (doc)
+        w.positions.set(
+          id,
+          keepPositions || !conflicts.has(id) ? point : { ...doc.baseline.world },
+        );
     }
     setKeyboardMove(undefined);
     setDragPreview(undefined);
@@ -663,7 +674,7 @@ export function WorldWorkbench() {
         const landed = saved && samePosition(saved, point);
         if (latest.revision !== w.snapshot.revision && !landed) {
           w.positions.set(id, point);
-          setExternal(latest);
+          setExternal({ snapshot: latest, baseRevision: w.snapshot.revision });
           return;
         }
         if (err instanceof RevisionConflict && !landed) {
@@ -671,10 +682,7 @@ export function WorldWorkbench() {
           setMoveFailure({ revision: w.snapshot.revision, message: (err as Error).message });
           return;
         }
-        const otherDrafts = worldPositionDrafts(w);
         refresh(latest);
-        for (const [draftId, draft] of otherDrafts)
-          if (draftId !== id && w.documents.has(draftId)) w.positions.set(draftId, draft);
         if (landed) setNotice({ text: "Scene position saved", temporary: true });
         else
           setMoveFailure({
