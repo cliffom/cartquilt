@@ -1,0 +1,19 @@
+name: Build and test macOS desktop
+description: Build and test the macOS arm64 desktop release
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@v7
+      with:
+        go-version-file: cmd/cartquilt/desktop/go.mod
+        cache-dependency-path: cmd/cartquilt/desktop/go.sum
+    - uses: actions/setup-node@v7
+      with:
+        node-version: '24'
+        cache: npm
+    - run: npm ci
+      shell: bash
+    - run: npm run build:desktop -- "$GITHUB_REF_NAME"
+      shell: bash
+    - run: go -C cmd/cartquilt/desktop test -race -tags production,release ./...
+      shell: bash
