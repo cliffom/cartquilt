@@ -122,9 +122,11 @@ func runUpdateWindow(app *application.App, editor *application.WebviewWindow, gu
 	var applying atomic.Bool
 	html := strings.Replace(updateHTML, "__UPDATE_WINDOW_NAME__", name, 1)
 	window := application.InvokeSyncWithResult(func() *application.WebviewWindow {
+		var mac application.MacWindow
+		mac.WebviewPreferences.TabFocusesLinks.Set(true)
 		w := app.Window.NewWithOptions(application.WebviewWindowOptions{
 			Name: name, Title: "Cartquilt Updates", HTML: html, Width: 510, Height: 420,
-			MinWidth: 340, MinHeight: 330, Hidden: true, AllowSimpleEventEmit: true,
+			MinWidth: 340, MinHeight: 330, Mac: mac, Hidden: true, AllowSimpleEventEmit: true,
 		})
 		w.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
 			if applying.Load() {

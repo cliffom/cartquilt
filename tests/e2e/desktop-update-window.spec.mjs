@@ -1,9 +1,9 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 
-test("desktop updater shows progress and requires an explicit keyboard restart", async ({
-  page,
-}) => {
+test("desktop updater shows progress and requires an explicit keyboard restart", {
+  tag: "@platform-parity",
+}, async ({ browserName, page }) => {
   const html = await readFile("cmd/cartquilt/desktop/update.html", "utf8");
   await page.setViewportSize({ width: 340, height: 360 });
   await page.setContent(`<script>
@@ -37,7 +37,8 @@ test("desktop updater shows progress and requires an explicit keyboard restart",
   await expect(releaseNotes).toContainText("<img src=unused onerror=alert(1)>");
   await expect(releaseNotes.locator("img")).toHaveCount(0);
   const download = page.getByRole("button", { name: "Download Update" });
-  await page.keyboard.press("Tab");
+  const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+  await page.keyboard.press(tab);
   await expect(download).toBeFocused();
   await page.keyboard.press("Enter");
   expect(await requests()).toEqual([
