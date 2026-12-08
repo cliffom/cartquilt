@@ -68,7 +68,7 @@ func TestGuardedWindowActions(t *testing.T) {
 					}
 					settled()
 				}
-				g.check(action, 2, answer)
+				g.check(action, 2, answer, nil)
 				if !checked || prompted != tc.dirty || performed != tc.perform || g.answer != nil || g.quitting != (tc.perform && action == quitApp) {
 					t.Fatalf("checked=%v, prompted=%v, performed=%v, quitting=%v", checked, prompted, performed, g.quitting)
 				}
@@ -181,7 +181,7 @@ func TestProjectCreationDuringPendingReload(t *testing.T) {
 			begin := func() {
 				guard.id++
 				guard.answer = make(chan bool, 1)
-				guard.check(action, guard.id, guard.answer)
+				guard.check(action, guard.id, guard.answer, nil)
 			}
 			begin()
 			firstReload := settled
@@ -205,6 +205,41 @@ func TestProjectCreationDuringPendingReload(t *testing.T) {
 			}
 			if pickerCalls != 1 {
 				t.Fatalf("New Project opened %d sheets, want 1", pickerCalls)
+			}
+		})
+	}
+}
+
+func TestUpdateRestartHonorsLeaveGuard(t *testing.T) {
+	for _, tc := range []struct {
+		name                                           string
+		dirty, discard, helperOK, wantHelper, wantQuit bool
+	}{
+		{"clean", false, false, true, true, true},
+		{"cancel dirty or pending save", true, false, true, false, false},
+		{"discard", true, true, true, true, true},
+		{"helper failed", false, false, false, true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			guard := &leaveGuard{
+				quit: func() { t.Error("quit without the update helper") },
+				confirm: func(action leaveAction) bool {
+					if action != restartForUpdate {
+						t.Errorf("unexpected confirmation action %v", action)
+					}
+					return tc.discard
+				},
+			}
+			guard.eval = func(string) {
+				guard.reply(httptest.NewRecorder(), httptest.NewRequest("POST", "/desktop/leave-check", strings.NewReader(fmt.Sprintf(`{"id":1,"dirty":%t}`, tc.dirty))))
+			}
+			helperCalled := false
+			applied := guard.requestUpdateRestart(func() bool {
+				helperCalled = true
+				return tc.helperOK
+			})
+			if helperCalled != tc.wantHelper || applied != tc.wantQuit || guard.quitting != tc.wantQuit {
+				t.Fatalf("helper called=%v, applied=%v, quitting=%v", helperCalled, applied, guard.quitting)
 			}
 		})
 	}

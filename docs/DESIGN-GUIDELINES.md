@@ -93,3 +93,7 @@ The Scene inspector starts below the project header and shares the World inspect
 At the 1024 px desktop editing minimum, keep the mode picker, canvas tools, and scene commands on one row. Label the picker with the current mode and mark unsaved modes inside its dropdown. Use even spacing within each tool group and a single short divider before the scene commands. Give Save and Export accessible labels and tooltips. Export uses the last saved scene. Keep Scene settings and Play together at the end.
 
 Put World and Scene save status in the project header. World reflects outstanding project edits, while Scene reflects the open scene. Name the save target during a scene save and when a save fails. Keep the World card markers and mode draft indicators visible when another target is saved.
+
+### Desktop update window
+
+Use a separate native window so authors can keep working during an update check or download. Keep release notes in a scrollable, keyboard-accessible region and show download progress with a labeled progress bar. Focus Close on open, support Escape to close or cancel, and make Restart & Apply a separate action once the verified update is ready. Pause editor input while checking for unsaved changes and handing off the restart. Restore editing if the author cancels or the handoff fails. [Desktop update interaction test](../tests/e2e/desktop-update-window.spec.mjs) · [Native webview smoke test](../cmd/cartquilt/desktop/update_window_test.go)

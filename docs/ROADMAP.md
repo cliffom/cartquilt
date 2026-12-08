@@ -8,6 +8,10 @@
 
 The [browser regressions](../tests/e2e/milestone-11.spec.mjs) exercise keyboard and pointer editing, canvas pixels, Play and second-session writes. The [packaged desktop scenario](../tests/desktop-live.mjs) exercises matching Live MCP tools and verifies the displayed results.
 
+## Desktop updates
+
+[#179](https://github.com/cliffom/cartquilt/issues/179) adds an explicit desktop update check and restart. [Release selection and signature tests](../cmd/cartquilt/desktop/update_provider_test.go) exercise both platform assets. [Installed fixtures](../cmd/cartquilt/desktop/update_installed_test.go) exercise the platform helpers, relaunch, replacement CLI and an untouched saved project. Desktop tests also cover nested macOS bundle rejection, Windows helpers competing for the same installation, and keeping the Windows GUI unavailable until its matching CLI is installed or restored. Record signed production upgrades after the first pair of updater-enabled stable releases. [Release procedure and evidence](desktop-updates.md#verify-an-installed-upgrade)
+
 ## Production editor bundle
 
 [#168](https://github.com/cliffom/cartquilt/issues/168) measured the cold release launcher and reduced its startup JavaScript and embedded assets. The [bundle report](editor-bundles.md) records the baseline, request trace, and review procedure. The PR checks report the production asset sizes.
