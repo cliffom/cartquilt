@@ -49,8 +49,8 @@
         const hadActionFocus = document.activeElement === action;
         status.textContent = data.status;
         setText(version, data.version && "Version " + data.version);
-        setText(message, data.message);
-        setText(notes, data.notes);
+        setText(message, "");
+        setText(notes, "");
         action.dataset.action = data.action || "";
         setText(action, {download: "Download Update", restart: "Restart & Apply"}[data.action]);
         action.disabled = false;
@@ -59,6 +59,15 @@
         close.textContent = progress.hidden ? "Close" : "Cancel";
         if (hadActionFocus && action.hidden && !close.disabled) close.focus();
       });
+
+      function receiveText(event, element) {
+        events.On("cartquilt:update:" + event, ({data}) => {
+          element.append(data);
+          element.hidden = false;
+        });
+      }
+      receiveText("message", message);
+      receiveText("notes", notes);
 
       events.On("cartquilt:update:progress", ({data}) => {
         if (!progress.hidden && data.total > 0) {
@@ -76,7 +85,10 @@
         if (event.key === "Escape" && !close.disabled) close.click();
       });
       close.focus();
-      events.Emit("cartquilt:update:ready:" + name);
+      const announce = () => events.Emit("cartquilt:update:ready:" + name);
+      // Wails installs invoke after native navigation completes.
+      if (typeof window._wails?.invoke === "function") announce();
+      else window.addEventListener("wails:runtime-config-ready", announce, {once: true});
     })();
   </script>
 </html>

@@ -30,9 +30,9 @@ var updateHTML string
 
 type updateView struct {
 	Status  string `json:"status"`
-	Message string `json:"message,omitempty"`
+	Message string `json:"-"`
 	Version string `json:"version,omitempty"`
-	Notes   string `json:"notes,omitempty"`
+	Notes   string `json:"-"`
 	Action  string `json:"action,omitempty"`
 }
 
@@ -83,12 +83,14 @@ func installUpdateMenu(app *application.App, editor *application.WebviewWindow, 
 		name := fmt.Sprintf("cartquilt-updates-%d", sequence.Add(1))
 		go func() {
 			defer active.Store(false)
-			runUpdateWindow(app, editor, guard, name)
+			runUpdateWindow(app, editor, guard, name, prepareDesktopUpdate, func() error {
+				return applyDesktopUpdate(app.Updater, app.Quit)
+			})
 		}()
 	})
 }
 
-func runUpdateWindow(app *application.App, editor *application.WebviewWindow, guard *leaveGuard, name string) {
+func runUpdateWindow(app *application.App, editor *application.WebviewWindow, guard *leaveGuard, name string, prepare func(context.Context, string) error, apply func() error) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
@@ -146,7 +148,11 @@ func runUpdateWindow(app *application.App, editor *application.WebviewWindow, gu
 	case <-ctx.Done():
 		return
 	}
-	show := func(view updateView) { window.EmitEvent("cartquilt:update:state", view) }
+	show := func(view updateView) {
+		window.EmitEvent("cartquilt:update:state", view)
+		emitUpdateText(window, "cartquilt:update:message", view.Message)
+		emitUpdateText(window, "cartquilt:update:notes", view.Notes)
+	}
 	show(updateView{Status: "Checking for updates", Version: updateVersion})
 	checkCtx, stopCheck := context.WithTimeout(ctx, 25*time.Second)
 	release, err := app.Updater.Check(checkCtx)
@@ -188,7 +194,7 @@ func runUpdateWindow(app *application.App, editor *application.WebviewWindow, gu
 			return
 		}
 		show(updateView{Status: "Preparing verified update", Version: release.Version})
-		err = prepareDesktopUpdate(ctx, staged)
+		err = prepare(ctx, staged)
 	}
 	if ctx.Err() != nil {
 		return
@@ -216,7 +222,7 @@ func runUpdateWindow(app *application.App, editor *application.WebviewWindow, gu
 		editor.Focus()
 		var applyErr error
 		if guard.requestUpdateRestart(func() bool {
-			applyErr = applyDesktopUpdate(app.Updater, app.Quit)
+			applyErr = apply()
 			return applyErr == nil
 		}) {
 			return
@@ -227,6 +233,23 @@ func runUpdateWindow(app *application.App, editor *application.WebviewWindow, gu
 		if applyErr != nil {
 			view.Message = "Check that Cartquilt is in a writable location, then try again.\n\n" + applyErr.Error()
 		}
+	}
+}
+
+func emitUpdateText(window *application.WebviewWindow, event, value string) {
+	// Wails sends events larger than 8 KiB by URL. An inline webview
+	// cannot fetch that URL. With JSON escaping, 1 KiB of UTF-8 text
+	// expands to at most 6 KiB. Split only at rune boundaries.
+	const chunkSize = 1024
+	start := 0
+	for end := range value {
+		if end-start >= chunkSize {
+			window.EmitEvent(event, value[start:end])
+			start = end
+		}
+	}
+	if start < len(value) {
+		window.EmitEvent(event, value[start:])
 	}
 }
 

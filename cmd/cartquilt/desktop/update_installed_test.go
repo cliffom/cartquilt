@@ -25,6 +25,13 @@ import (
 func TestMain(m *testing.M) {
 	updater.HandleHelperMode()
 	handleDesktopUpdateHelper()
+	if os.Getenv("CARTQUILT_NATIVE_UPDATE_WINDOW_TEST") == "1" {
+		if err := runNativeUpdateWindowFixture(); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		os.Exit(0)
+	}
 	exe, _ := os.Executable()
 	var cli, version, result string
 	if runtime.GOOS == "darwin" && filepath.Base(exe) == "Cartquilt" {
