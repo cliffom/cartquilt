@@ -1,4 +1,5 @@
 import { expect, openWorld, test } from "./fixtures.mjs";
+import { mockStandardGamepad, playtestPosition } from "./helpers/playtest.mjs";
 import { snapshot } from "./helpers/project.mjs";
 
 for (const width of [1024, 390]) {
@@ -85,7 +86,7 @@ for (const width of [1024, 390]) {
     await expect(blockout).toBeFocused();
     await blockout.press("Space");
     await expect(trigger).toHaveAccessibleName("Playtest view: Blockout only");
-    await expect(trigger).toBeFocused();
+    await expect(view).toBeFocused();
     await expect(art).toHaveCount(0);
     await expect(terrain).toBeVisible();
     await expect
@@ -128,3 +129,31 @@ for (const width of [1024, 390]) {
     expect(await snapshot(page)).toEqual(before);
   });
 }
+
+test("jumps immediately after choosing a Playtest view with the keyboard @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await mockStandardGamepad(page);
+  await openWorld(page, workspace, undefined, "forest-path");
+  await page.getByRole("button", { name: "Play World", exact: true }).click();
+
+  const dialog = page.getByRole("dialog", { name: "Playtest Forest Entryway" });
+  const view = dialog.getByRole("region", { name: "Playtest view" });
+  const trigger = dialog.getByRole("button", { name: "Playtest view: Artwork" });
+  const menu = dialog.getByRole("menu", { name: "Playtest view" });
+  const player = view.getByRole("img", { name: "Player" });
+  await expect(player).toHaveCSS("--player-y", "104");
+
+  await trigger.press("Enter");
+  await expect(menu.getByRole("menuitemradio", { name: "Artwork" })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(menu.getByRole("menuitemradio", { name: "Blockout only" })).toBeFocused();
+  await page.keyboard.press("Enter");
+
+  await page.keyboard.press("Space");
+  await expect.poll(() => playtestPosition(player, "y")).toBeLessThan(104);
+  await expect(view).toBeFocused();
+  await expect(menu).toBeHidden();
+  await expect(dialog.getByRole("button", { name: "Playtest view: Blockout only" })).toBeVisible();
+});

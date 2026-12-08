@@ -90,11 +90,10 @@ export function PlaytestViewMenu({
               items.current[index] = item;
             }}
             onKeyDown={(event) => navigate(event, index)}
-            onClick={(event) => {
+            onClick={() => {
               choose(view.blockoutOnly);
               menu.current?.hidePopover();
-              if (event.detail) focusViewport();
-              else focusTrigger();
+              focusViewport();
             }}
           >
             <Check size={14} aria-hidden="true" />
