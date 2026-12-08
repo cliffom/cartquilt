@@ -29,10 +29,16 @@ if xcrun ld -no_warn_duplicate_libraries -v >/dev/null 2>&1; then
   link_flags="$link_flags -Wl,-no_warn_duplicate_libraries"
 fi
 version_flag=""
+update_flags=""
 if [ "$#" -eq 1 ]; then
   version_flag="-X cartquilt/internal/mcpserver.version=${1#v}"
+  update_flags="-X main.updateVersion=${1#v}"
+  if [[ -n ${CARTQUILT_UPDATE_PUBLIC_KEY:-} ]]; then
+    [[ $CARTQUILT_UPDATE_PUBLIC_KEY =~ ^[A-Za-z0-9+/]{43}=$ ]] || { echo 'Invalid update public key' >&2; exit 1; }
+    update_flags="$update_flags -X main.updatePublicKey=$CARTQUILT_UPDATE_PUBLIC_KEY"
+  fi
 fi
-go -C "$desktop" build -ldflags "$version_flag -extldflags '$link_flags'" -tags "$tags" -o "../../../$app/Contents/MacOS/Cartquilt" .
+go -C "$desktop" build -ldflags "$version_flag $update_flags -extldflags '$link_flags'" -tags "$tags" -o "../../../$app/Contents/MacOS/Cartquilt" .
 if [ "$tags" != dev ]; then
   helper="$app/Contents/Helpers/cartquilt"
   mkdir -p "${helper%/*}"

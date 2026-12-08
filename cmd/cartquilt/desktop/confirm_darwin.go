@@ -3,7 +3,7 @@ package main
 /*
 #include <stdbool.h>
 #include <stdint.h>
-void showDiscardSheet(void *window, bool quitting, uintptr_t result);
+void showDiscardSheet(void *window, bool quitting, bool restarting, uintptr_t result);
 */
 import "C"
 
@@ -24,7 +24,7 @@ func confirmDiscard(window *application.WebviewWindow, action leaveAction) bool 
 			answer <- false
 			return
 		}
-		C.showDiscardSheet(parent, C.bool(action == quitApp), C.uintptr_t(handle))
+		C.showDiscardSheet(parent, C.bool(action == quitApp), C.bool(action == restartForUpdate), C.uintptr_t(handle))
 	})
 	return <-answer
 }

@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cartquilt Updates</title>
+  <style>
+    :root { color-scheme: light dark; font: 15px system-ui, sans-serif; }
+    [hidden] { display: none !important; }
+    body { margin: 0; min-height: 100vh; display: grid; }
+    main { display: flex; flex-direction: column; gap: 14px; padding: 24px; }
+    h1, p { margin: 0; }
+    h1 { font-size: 1.4rem; }
+    #message, #notes { white-space: pre-wrap; overflow-wrap: anywhere; }
+    #notes { overflow: auto; max-height: 42vh; border: 1px solid GrayText; border-radius: 6px; padding: 12px; }
+    progress { width: 100%; }
+    footer { margin-top: auto; display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+    button { font: inherit; min-height: 32px; padding: 4px 12px; }
+    button:focus-visible, #notes:focus-visible { outline: 2px solid Highlight; outline-offset: 3px; }
+  </style>
+  <main>
+    <h1 id="status" aria-live="polite">Checking for updates</h1>
+    <p id="version" hidden></p>
+    <p id="message" role="status" hidden></p>
+    <div id="notes" role="region" aria-label="Release notes" tabindex="0" hidden></div>
+    <progress id="progress" aria-label="Update download progress" hidden></progress>
+    <footer>
+      <button id="close" type="button">Close</button>
+      <button id="action" type="button" hidden></button>
+    </footer>
+  </main>
+  <script>
+    (() => {
+      const name = "__UPDATE_WINDOW_NAME__";
+      const events = window.wails.Events;
+      const status = document.getElementById("status");
+      const version = document.getElementById("version");
+      const message = document.getElementById("message");
+      const notes = document.getElementById("notes");
+      const progress = document.getElementById("progress");
+      const action = document.getElementById("action");
+      const close = document.getElementById("close");
+
+      function setText(element, value) {
+        element.textContent = value || "";
+        element.hidden = !value;
+      }
+
+      window.renderCartquiltUpdate = (data) => {
+        const hadActionFocus = document.activeElement === action;
+        status.textContent = data.status;
+        setText(version, data.version && "Version " + data.version);
+        setText(message, data.message);
+        setText(notes, data.notes);
+        action.dataset.action = data.action || "";
+        setText(action, {download: "Download Update", restart: "Restart & Apply"}[data.action]);
+        action.disabled = false;
+        progress.hidden = data.status !== "Downloading update";
+        close.disabled = data.status === "Waiting to restart";
+        close.textContent = progress.hidden ? "Close" : "Cancel";
+        if (hadActionFocus && action.hidden && !close.disabled) close.focus();
+      };
+
+      events.On("cartquilt:update:progress", ({data}) => {
+        if (!progress.hidden && data.total > 0) {
+          progress.max = data.total;
+          progress.value = data.written;
+        }
+      });
+
+      action.addEventListener("click", () => {
+        action.disabled = true;
+        events.Emit("cartquilt:update:" + action.dataset.action + ":" + name);
+      });
+      close.addEventListener("click", () => events.Emit("cartquilt:update:close:" + name));
+      document.addEventListener("keydown", event => {
+        if (event.key === "Escape" && !close.disabled) close.click();
+      });
+      close.focus();
+      const announce = () => {
+        // Flush Wails' pending JavaScript before the host sends the first state.
+        window._wails.invoke("wails:runtime:ready");
+        events.Emit("cartquilt:update:ready:" + name);
+      };
+      // Wails installs invoke after native navigation completes.
+      if (typeof window._wails?.invoke === "function") announce();
+      else window.addEventListener("wails:runtime-config-ready", announce, {once: true});
+    })();
+  </script>
+</html>

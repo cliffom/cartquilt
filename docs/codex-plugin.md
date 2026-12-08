@@ -114,6 +114,8 @@ Exercise the tool through stdio. For writes, verify saved state, stable referenc
 | `import_blockout_grid` | Converts structured symbol grids and legends during migration. | [Stdio and browser checks](../tests/e2e/scene-migration.spec.mjs), [live refresh](../tests/desktop-live.mjs) |
 | `arrange_world` | Repositions groups of cards after agent-driven scene creation. | [Stdio and browser checks](../tests/e2e/scene-migration.spec.mjs), [live refresh](../tests/desktop-live.mjs) |
 
+Desktop application updates are an installation workflow. Use the [native updater](desktop-updates.md) for the desktop app and the marketplace for plugin releases.
+
 ## Install from GitHub
 
 The v0.6.2 marketplace has a separate ref for each supported platform. Run the matching command:
