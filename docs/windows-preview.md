@@ -28,5 +28,3 @@ npm ci
 ```
 
 Headless Codex users can install the [Windows plugin](codex-plugin.md#install-from-github) on its own. For live editing, open the matching desktop app. Both platform jobs use the same release tag. The publisher downloads the macOS and Windows archives, compares the bytes downloaded from the draft release with the verified build artifacts, and publishes after both comparisons pass.
-
-For an installed copy of an updater-enabled build, choose **Help → Check for Updates…**. [Desktop update procedure](desktop-updates.md)
