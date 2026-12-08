@@ -524,8 +524,16 @@ test("opens Playtest info without moving the screen or centered gamepad", {
     const initialLayout = await layout();
     const [, shell, deviceFace, bezel, screen, pad, system, face, close, toolbar] = initialLayout;
     expect(bezel.y - shell.y).toBeCloseTo(44);
-    expect(bezel.y - deviceFace.y).toBeCloseTo(bezel.x - deviceFace.x);
-    expect(bezel.y - deviceFace.y).toBeCloseTo(
+    expect(close.y - shell.y - 1).toBeCloseTo(bezel.y - close.y - close.height);
+    const title = await initial.getByRole("heading", { name: source }).boundingBox();
+    const closeIcon = await initial
+      .getByRole("button", { name: "Close playtest" })
+      .locator("svg")
+      .boundingBox();
+    expect(title.x - shell.x).toBeCloseTo(16);
+    // The X's stroke stops 3.75px short of the SVG's right edge.
+    expect(shell.x + shell.width - (closeIcon.x + closeIcon.width - 3.75)).toBeCloseTo(16, 0);
+    expect(bezel.x - deviceFace.x).toBeCloseTo(
       deviceFace.x + deviceFace.width - bezel.x - bezel.width,
     );
     expect(screen.width / screen.height).toBeCloseTo(10 / 9);

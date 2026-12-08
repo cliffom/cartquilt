@@ -31,7 +31,7 @@ Choose the reviewed commit on `main`. The release tag determines the bundle iden
 | Tag | macOS version | macOS build | GitHub release |
 | --- | --- | --- | --- |
 | `v0.1.0-preview.4` | `0.1.0` | `4`, from the preview suffix | Prerelease, excluded from Latest |
-| `v0.6.1` | `0.6.1` | `12`, from the checked-in app plist | Full release, eligible for Latest |
+| `v0.6.2` | `0.6.2` | `13`, from the checked-in app plist | Full release, eligible for Latest |
 
 For a final release, set the short version in the app plist to the version in the tag and choose a build number higher than the distributed previews. If another preview ships before the final, check the build number again. Run `bash tests/macos-release.sh` on a Mac to build and check both release types. [App plist](../cmd/cartquilt/desktop/Info.plist)
 

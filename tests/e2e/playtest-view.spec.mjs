@@ -69,16 +69,27 @@ for (const width of [1024, 390]) {
     const closeBounds = await close.boundingBox();
     const triggerBounds = await trigger.boundingBox();
     expect(triggerBounds.x + triggerBounds.width).toBeLessThan(closeBounds.x);
+    const highlightColor = () =>
+      trigger.evaluate((button) => getComputedStyle(button, "::before").backgroundColor);
+    await trigger.hover();
+    const transparent = "rgba(0, 0, 0, 0)";
+    await expect(trigger).toHaveCSS("background-color", transparent);
+    expect(await highlightColor()).toBe(transparent);
 
     await trigger.press("ArrowDown");
     await expect(artwork).toBeFocused();
     await expect(artwork).toHaveAttribute("aria-checked", "true");
+    await expect.poll(highlightColor).not.toBe(transparent);
+    await expect(trigger).toHaveCSS("background-color", transparent);
     const bounds = await menu.boundingBox();
     expect(bounds.y).toBeGreaterThanOrEqual(triggerBounds.y + triggerBounds.height);
+    expect(bounds.x).toBeCloseTo(triggerBounds.x, 0);
     expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
     await artwork.press("Escape");
     await expect(menu).toBeHidden();
     await expect(trigger).toBeFocused();
+    await expect(trigger).toHaveCSS("outline-style", "solid");
+    await expect(trigger).toHaveCSS("outline-offset", "-3px");
     await expect(dialog).toBeVisible();
 
     await trigger.press("ArrowDown");
@@ -86,6 +97,9 @@ for (const width of [1024, 390]) {
     await expect(blockout).toBeFocused();
     await blockout.press("Space");
     await expect(trigger).toHaveAccessibleName("Playtest view: Blockout only");
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await expect(trigger).toHaveCSS("background-color", transparent);
+    expect(await highlightColor()).toBe(transparent);
     await expect(view).toBeFocused();
     await expect(art).toHaveCount(0);
     await expect(terrain).toBeVisible();
