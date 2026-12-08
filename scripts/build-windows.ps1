@@ -15,6 +15,11 @@ if (!$build) {
     $build = ($keys | Where-Object InnerText -eq CFBundleVersion).NextSibling.InnerText
 }
 $mcpVersionFlag = "-X cartquilt/internal/mcpserver.version=$($Tag.Substring(1))"
+$updateFlags = "-X main.updateVersion=$($Tag.Substring(1))"
+if ($env:CARTQUILT_UPDATE_PUBLIC_KEY) {
+    if ($env:CARTQUILT_UPDATE_PUBLIC_KEY -cnotmatch '\A[A-Za-z0-9+/]{43}=\z') { throw 'Invalid update public key.' }
+    $updateFlags += " -X main.updatePublicKey=$env:CARTQUILT_UPDATE_PUBLIC_KEY"
+}
 $fileVersion = "$version.$build"
 foreach ($part in $fileVersion.Split('.')) { [void][uint16]::Parse($part) }
 $wails = 'github.com/wailsapp/wails/v3'
@@ -31,10 +36,10 @@ try {
         ProductName='Cartquilt'; FileDescription='Cartquilt scene editor'; ProductVersion=$Tag; FileVersion=$fileVersion
     }}} | ConvertTo-Json -Depth 4 | Set-Content "$work/info.json" -Encoding utf8NoBOM
     go -C $desktop run $cli generate syso -arch amd64 -icon "$work/icon.ico" -manifest windows.manifest -info "$work/info.json" -out $resource
-    go -C $desktop build -trimpath -tags production,release -ldflags "-H windowsgui $mcpVersionFlag" -o "$work/Cartquilt.exe" .
+    go -C $desktop build -trimpath -tags production,release -ldflags "-H windowsgui $mcpVersionFlag $updateFlags" -o "$work/Cartquilt.exe" .
     # Compile the test-only host with the same manifest and native controls.
     if ($TestHostPath) {
-        go -C $desktop build -trimpath -tags production,release,webviewtest -ldflags "-H windowsgui $mcpVersionFlag" -o $TestHostPath .
+        go -C $desktop build -trimpath -tags production,release,webviewtest -ldflags "-H windowsgui $mcpVersionFlag $updateFlags" -o $TestHostPath .
     }
     New-Item -Type Directory "$work/bin" | Out-Null
     go build -trimpath -tags release -ldflags $mcpVersionFlag -o "$work/bin/cartquilt.exe" ./cmd/cartquilt

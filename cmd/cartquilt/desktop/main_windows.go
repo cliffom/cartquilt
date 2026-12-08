@@ -100,8 +100,11 @@ func nativeSelection(path string, err error) (string, error) {
 func confirmDiscard(window *application.WebviewWindow, action leaveAction) bool {
 	discard := false
 	label := "Discard and reload"
-	if action == quitApp {
+	switch action {
+	case quitApp:
 		label = "Discard and quit"
+	case restartForUpdate:
+		label = "Discard and restart"
 	}
 	dialog := application.Get().Dialog.Question().AttachToWindow(window).SetTitle("Unsaved changes").SetMessage("Discard your unsaved changes?")
 	dialog.AddButton("Keep editing").SetAsDefault().SetAsCancel()

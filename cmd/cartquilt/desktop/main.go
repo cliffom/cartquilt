@@ -16,6 +16,7 @@ import (
 )
 
 func runDesktop(windows application.WindowsOptions, setup ...func(*application.WebviewWindow, *http.ServeMux)) {
+	handleDesktopUpdateHelper()
 	files, err := web.Files()
 	if err != nil {
 		log.Fatal(err)
@@ -98,6 +99,7 @@ func runDesktop(windows application.WindowsOptions, setup ...func(*application.W
 	projects.updateRecentMenu = installProjectMenu(menu, window.ExecJS, func() { refreshMenu(window, menu) })
 	menu.FindByRole(application.Reload).OnClick(func(*application.Context) { guard.request(reloadWindow) })
 	menu.FindByRole(application.ForceReload).OnClick(func(*application.Context) { guard.request(forceReloadWindow) })
+	installUpdateMenu(app, window, menu, guard)
 	configureMenu(app, window, menu, guard)
 	listener, err := mcpserver.ListenDesktop(mcpserver.NewWithLive(live))
 	if err != nil {

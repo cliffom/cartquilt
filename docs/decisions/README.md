@@ -458,3 +458,7 @@ Keep GBC diagnostics mounted with its footer trigger. Opening is a user action, 
 ### Scene desk toolbar and save status
 
 **Accepted · Interaction design · 2026-12-07.** Use the World inspector’s width, full-height layout, and scope selector in Scene, with tabs for Editing and Details. Keep editing controls and scene details distinct, and put authoring commands in one row at the 1024 px editing minimum. Save scene type on selection through the type-only write, and use in-place pencil controls to open Rename and Resize. A mode dropdown saves space for tools and makes draft indicators available in the same control. Put scoped save status in the common project header so it stays predictable when moving between desks. Verify tool bounds, keyboard focus, per-mode draft visibility, and save recovery. [Issue #167](https://github.com/cliffom/cartquilt/issues/167)
+
+### D39 · Signed updates for installed desktop apps
+
+**Proposed · Distribution · 2026-12-07 · #179.** Use the existing GitHub ZIPs and a pinned Ed25519 release key with Wails. A checksum alone detects corruption. Signing the manifest also binds the release tag and platform filenames to the approved archives. Keep the macOS notarized bundle intact through extraction and replace only the two shipped executables in a Windows installation. Confirm the design with the installed platform smoke tests and the first signed production pair. [Release procedure](../desktop-updates.md)

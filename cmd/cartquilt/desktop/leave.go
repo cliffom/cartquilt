@@ -15,6 +15,7 @@ const (
 	quitApp leaveAction = iota
 	reloadWindow
 	forceReloadWindow
+	restartForUpdate
 )
 
 // Check the active document before quitting or replacing it. A lost response
@@ -33,6 +34,30 @@ type leaveGuard struct {
 
 // Native menu callbacks return immediately so the webview can answer on the main thread.
 func (g *leaveGuard) request(action leaveAction) bool {
+	if action == restartForUpdate {
+		return false
+	}
+	return g.begin(action, nil)
+}
+
+// The Wails restart helper must only start after the editor accepts leaving.
+func (g *leaveGuard) requestUpdateRestart(restart func() bool) bool {
+	done := make(chan bool, 1)
+	if !g.begin(restartForUpdate, func(allow bool) {
+		applied := allow && restart()
+		if allow && !applied {
+			g.mu.Lock()
+			g.quitting = false
+			g.mu.Unlock()
+		}
+		done <- applied
+	}) {
+		return false
+	}
+	return <-done
+}
+
+func (g *leaveGuard) begin(action leaveAction, restartDecision func(bool)) bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if g.quitting {
@@ -44,11 +69,11 @@ func (g *leaveGuard) request(action leaveAction) bool {
 	g.id++
 	answer := make(chan bool, 1)
 	g.answer = answer
-	go g.check(action, g.id, answer)
-	return false
+	go g.check(action, g.id, answer, restartDecision)
+	return action == restartForUpdate
 }
 
-func (g *leaveGuard) check(action leaveAction, id uint64, answer <-chan bool) {
+func (g *leaveGuard) check(action leaveAction, id uint64, answer <-chan bool, restartDecision func(bool)) {
 	g.eval(fmt.Sprintf(`if (location.origin === "`+desktopOrigin+`") {
 		const dirty = !window.dispatchEvent(new Event("beforeunload", {cancelable:true}));
 		fetch("/desktop/leave-check", {method:"POST", headers:{"Content-Type":"application/json","X-Cartquilt-Desktop":"1"}, body:JSON.stringify({id:%d,dirty})});
@@ -56,16 +81,16 @@ func (g *leaveGuard) check(action leaveAction, id uint64, answer <-chan bool) {
 	select {
 	case dirty := <-answer:
 		if !dirty {
-			g.finish(action, id, true)
+			g.finish(action, id, true, restartDecision)
 			return
 		}
 	case <-time.After(2 * time.Second):
 	}
-	g.finish(action, id, g.confirm(action))
+	g.finish(action, id, g.confirm(action), restartDecision)
 }
 
-func (g *leaveGuard) finish(action leaveAction, id uint64, allow bool) {
-	if allow && action != quitApp {
+func (g *leaveGuard) finish(action leaveAction, id uint64, allow bool, restartDecision func(bool)) {
+	if allow && (action == reloadWindow || action == forceReloadWindow) {
 		// WebKit starts navigation asynchronously. The outgoing picker can
 		// still submit requests until the reload or its replacement commits or fails.
 		g.reload(action == forceReloadWindow, func() {
@@ -81,7 +106,9 @@ func (g *leaveGuard) finish(action leaveAction, id uint64, allow bool) {
 	g.answer = nil
 	g.quitting = allow
 	g.mu.Unlock()
-	if allow {
+	if restartDecision != nil {
+		restartDecision(allow)
+	} else if allow {
 		g.quit()
 	}
 }
