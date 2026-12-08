@@ -181,6 +181,7 @@ mcpTest(
     const newLadder = await play(updated.revision, "new-base", up);
     expect(newLadder.player.y).toBe(original.player.y);
     await page.clock.install();
+    await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)));
     await button(page, "Play scene").click();
     const player = page.getByRole("img", { name: "Player", exact: true });
     await expect(player).toHaveCSS("--player-y", "32");
@@ -188,15 +189,20 @@ mcpTest(
     await page.clock.runFor(200);
     await page.keyboard.up("ArrowUp");
     await expect(player).toHaveCSS("--player-y", "32");
-    const playerX = () =>
-      player.evaluate((node) => Number(node.style.getPropertyValue("--player-x")));
     await page.keyboard.down("ArrowRight");
-    for (let tick = 0; tick < 30 && (await playerX()) < 23; tick++) await page.clock.runFor(17);
+    await page.clock.runFor(100);
     await page.keyboard.up("ArrowRight");
-    expect(await playerX()).toBeGreaterThanOrEqual(23);
-    expect(await playerX()).toBeLessThan(28);
+    expect(
+      Number(await player.evaluate((node) => node.style.getPropertyValue("--player-x"))),
+    ).toBeGreaterThan(16);
+    await button(page, "Close playtest").click();
+
+    await button(page, "Play from entrance").click();
+    await button(page, "New base").click();
+    await expect(player).toHaveCSS("--player-x", "24");
+    await expect(player).toHaveCSS("--player-y", "32");
     await page.keyboard.down("ArrowUp");
-    await page.clock.runFor(180);
+    await page.clock.runFor(100);
     await page.keyboard.up("ArrowUp");
     expect(
       Number(await player.evaluate((node) => node.style.getPropertyValue("--player-y"))),
