@@ -55,7 +55,7 @@ func TestSignedDesktopRelease(t *testing.T) {
 		{"tampered metadata", "darwin", "arm64", "1.0.0", mac, "metadata signature is invalid"},
 		{"preview ignored", "darwin", "arm64", "1.0.0", mac, "outside the stable channel"},
 		{"tampered download", "windows", "amd64", "1.0.0", win, "digest mismatch"},
-		{"offline", "windows", "amd64", "1.0.0", win, "connection refused"},
+		{"offline", "windows", "amd64", "1.0.0", win, "github: api request"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
