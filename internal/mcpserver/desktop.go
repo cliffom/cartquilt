@@ -26,27 +26,29 @@ type DesktopBounds struct {
 }
 
 type desktopState struct {
-	Path            string   `json:"path"`
-	ProjectID       string   `json:"projectId"`
-	Revision        string   `json:"revision"`
-	Desk            string   `json:"desk"`
-	SceneID         string   `json:"sceneId,omitempty"`
-	Mode            string   `json:"mode"`
-	Dirty           bool     `json:"dirty"`
-	DirtySceneIDs   []string `json:"dirtySceneIds"`
-	Playtest        bool     `json:"playtest"`
-	PlaytestSceneID string   `json:"playtestSceneId,omitempty"`
-	ProposalID      string   `json:"proposalId,omitempty"`
-	Blockers        []string `json:"blockers"`
+	Path                 string   `json:"path"`
+	ProjectID            string   `json:"projectId"`
+	Revision             string   `json:"revision"`
+	Desk                 string   `json:"desk"`
+	SceneID              string   `json:"sceneId,omitempty"`
+	Mode                 string   `json:"mode"`
+	Dirty                bool     `json:"dirty"`
+	DirtySceneIDs        []string `json:"dirtySceneIds"`
+	Playtest             bool     `json:"playtest"`
+	PlaytestSceneID      string   `json:"playtestSceneId,omitempty"`
+	PlaytestBlockoutOnly *bool    `json:"playtestBlockoutOnly,omitempty"`
+	ProposalID           string   `json:"proposalId,omitempty"`
+	Blockers             []string `json:"blockers"`
 }
 
 type desktopCommand struct {
-	ID         string `json:"id"`
-	Action     string `json:"action"`
-	SceneID    string `json:"sceneId,omitempty"`
-	Mode       string `json:"mode,omitempty"`
-	EntranceID string `json:"entranceId,omitempty"`
-	reply      chan desktopReply
+	ID           string `json:"id"`
+	Action       string `json:"action"`
+	SceneID      string `json:"sceneId,omitempty"`
+	Mode         string `json:"mode,omitempty"`
+	EntranceID   string `json:"entranceId,omitempty"`
+	BlockoutOnly bool   `json:"blockoutOnly,omitempty"`
+	reply        chan desktopReply
 }
 
 type desktopReply struct {
@@ -136,6 +138,11 @@ type desktopInput struct {
 	EntranceID string `json:"entranceId,omitempty"`
 }
 
+type desktopPlaytestInput struct {
+	desktopInput
+	BlockoutOnly bool `json:"blockoutOnly,omitempty" jsonschema:"For start, show blockout terrain and hide scene artwork. Defaults to false."`
+}
+
 type desktopOutput struct {
 	desktopState
 }
@@ -150,14 +157,17 @@ func (l *Live) addDesktopTools(server *mcp.Server) {
 			(in.Mode != "" && (in.Action != "scene" || (in.Mode != "blockout" && in.Mode != "tileLayers" && in.Mode != "sprites"))) {
 			return nil, desktopOutput{}, errors.New("choose world or scene, with a stable scene ID and valid editor mode for scene")
 		}
-		reply, err := l.runDesktop(ctx, in, in.Action)
+		reply, err := l.runDesktop(ctx, in, in.Action, false)
 		return nil, desktopOutput{reply.State}, err
 	})
-	addTool(server, &mcp.Tool{Name: "desktop_playtest", Description: "Start, inspect, or stop the actual desktop playtest. Start from the current view or pass a sceneId and optional entranceId."}, func(ctx context.Context, _ *mcp.CallToolRequest, in desktopInput) (*mcp.CallToolResult, desktopOutput, error) {
+	addTool(server, &mcp.Tool{Name: "desktop_playtest", Description: "Start, inspect, or stop the actual desktop playtest. Start from the current view or pass a sceneId and optional entranceId. Set blockoutOnly on start to hide scene artwork."}, func(ctx context.Context, _ *mcp.CallToolRequest, in desktopPlaytestInput) (*mcp.CallToolResult, desktopOutput, error) {
 		if in.Action != "start" && in.Action != "stop" && in.Action != "status" {
 			return nil, desktopOutput{}, errors.New("choose start, status or stop")
 		}
-		reply, err := l.runDesktop(ctx, in, in.Action)
+		if in.BlockoutOnly && in.Action != "start" {
+			return nil, desktopOutput{}, errors.New("blockoutOnly applies to start")
+		}
+		reply, err := l.runDesktop(ctx, in.desktopInput, in.Action, in.BlockoutOnly)
 		return nil, desktopOutput{reply.State}, err
 	})
 	type captureOutput struct {
@@ -168,7 +178,7 @@ func (l *Live) addDesktopTools(server *mcp.Server) {
 	addTool(server, &mcp.Tool{Name: "capture_desktop", Description: "Capture a PNG of the visible desktop World map or scene canvas with project, scene and revision context.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, func(ctx context.Context, _ *mcp.CallToolRequest, in struct {
 		Path string `json:"path,omitempty"`
 	}) (*mcp.CallToolResult, captureOutput, error) {
-		reply, err := l.runDesktop(ctx, desktopInput{Path: in.Path}, "capture")
+		reply, err := l.runDesktop(ctx, desktopInput{Path: in.Path}, "capture", false)
 		if err != nil {
 			return nil, captureOutput{}, err
 		}
@@ -211,7 +221,7 @@ func sameCaptureView(before, after desktopReply) bool {
 		before.State.ProposalID == after.State.ProposalID && before.State.Playtest == after.State.Playtest
 }
 
-func (l *Live) runDesktop(ctx context.Context, in desktopInput, action string) (desktopReply, error) {
+func (l *Live) runDesktop(ctx context.Context, in desktopInput, action string, blockoutOnly bool) (desktopReply, error) {
 	path := ""
 	if in.Path != "" {
 		saved, err := project.Open(project.OpenInput{Path: in.Path})
@@ -220,7 +230,7 @@ func (l *Live) runDesktop(ctx context.Context, in desktopInput, action string) (
 		}
 		path = saved.Path
 	}
-	reply, err := l.control(ctx, path, desktopCommand{Action: action, SceneID: in.SceneID, Mode: in.Mode, EntranceID: in.EntranceID})
+	reply, err := l.control(ctx, path, desktopCommand{Action: action, SceneID: in.SceneID, Mode: in.Mode, EntranceID: in.EntranceID, BlockoutOnly: blockoutOnly})
 	if err == nil && action != "status" && reply.State.ProjectID == "" {
 		err = fmt.Errorf("open a project in the desktop before using %s", action)
 	}

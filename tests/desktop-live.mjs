@@ -561,6 +561,7 @@ try {
     gesture("play-scene");
     await until("dimmed editor-launched playtest", (s) => s.playtestViewFocused);
     assert.equal(last.playtestBackdrop, playtestBackdrop);
+    assert.equal(last.playtestBlockoutOnly, false);
     gesture("close-playtest");
     await until(
       "editor appearance and focus restored after Play scene",
@@ -572,12 +573,18 @@ try {
     await until("World desk for live playtest", (s) => !s.canvas);
     gesture("drop-command-reply");
     await until("command retry armed", (s) => s.commandReplies?.length === 0);
-    const started = await call("desktop_playtest", { action: "start", sceneId: west.sceneId });
+    const started = await call("desktop_playtest", {
+      action: "start",
+      sceneId: west.sceneId,
+      blockoutOnly: true,
+    });
     await until("desktop command acknowledged on retry", (s) => s.commandReplies?.length === 2);
     assert.equal(last.commandReplies[0], last.commandReplies[1]);
     assert.equal(started.playtest, true);
     assert.equal(started.playtestSceneId, west.sceneId);
+    assert.equal(started.playtestBlockoutOnly, true);
     await until("dimmed MCP-launched playtest", (s) => s.playtestViewFocused);
+    assert.equal(last.playtestBlockoutOnly, true);
     assert.equal(last.playtestBackdrop, playtestBackdrop);
     await assert.rejects(
       call("edit_scene", {
@@ -588,9 +595,18 @@ try {
       }),
       /Stop the desktop playtest/,
     );
-    assert.equal((await call("desktop_playtest", { action: "status" })).playtest, true);
+    const blockoutStatus = await call("desktop_playtest", { action: "status" });
+    assert.equal(blockoutStatus.playtest, true);
+    assert.equal(blockoutStatus.playtestBlockoutOnly, true);
+    gesture("playtest-artwork");
+    await until("switched to Artwork with the view menu", (s) => s.playtestBlockoutOnly === false);
+    assert.equal(
+      (await call("desktop_playtest", { action: "status" })).playtestBlockoutOnly,
+      false,
+    );
     const stopped = await call("desktop_playtest", { action: "stop" });
     assert.equal(stopped.playtest, false);
+    assert.equal(stopped.playtestBlockoutOnly, undefined);
     assert.equal(stopped.desk, "world");
     await until(
       "editor appearance and focus restored after live stop",

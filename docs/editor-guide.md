@@ -81,6 +81,8 @@ Choose **Play** from the Scene header to start at the authored player spawn with
 
 Open the included `examples/forest-path` project to try the platformer. Move with the D-pad, Left and Right, or the A and D keys. Jump with the on-screen **A** button or Space. **Start** and the header playback button pause or resume. **Restart** returns to the starting point you chose for this session, and the **Close playtest** (×) button returns to the desk where you started.
 
+Open the chevron next to the scene title and choose **Blockout only** to hide backdrops, painted tiles, and actor sprites. Choose **Artwork** to restore the normal view. The player and connection cues stay visible, and the same view carries through restarts, replays, and connected rooms until you close Play.
+
 With a controller that the browser recognizes as a standard gamepad, use the D-pad or left stick to move in either playtest mode. The bottom face button maps to **A** by default. A gamepad identified as an 8BitDo SN30 Pro uses its printed A and B labels. The matching on-screen controls respond as you play.
 
 Choose the **Record** dot to start a timed run at the same starting point and the **Stop recording** square to keep it. The circular **Replay** arrow starts at the recorded spawn or entrance, repeats those inputs, and stops at the recorded duration. Hover or focus an icon to see its label. The timer measures simulation time, and connected routes also show the time at arrival. To compare an artwork change, return to the editor, paint, then open Play again and choose **Replay**. If the live spawn is missing or blocked, the dialog still offers **Replay** for a run recorded from an entrance. The last recording stays available while you work in the same Scene desk.

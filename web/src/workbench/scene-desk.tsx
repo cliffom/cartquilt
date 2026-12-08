@@ -104,7 +104,7 @@ import {
 import type { Stroke } from "./blockout-renderer.js";
 import { GbcViewportControl } from "./gbc-viewport-control.js";
 import { SceneHeaderNavigation } from "./scene-header-navigation.js";
-import { ScenePlaytest } from "./scene-playtest.js";
+import { ScenePlaytest, type PlaytestSession } from "./scene-playtest.js";
 import { SceneTileMenu } from "./scene-tile-menu.js";
 import type { CanvasProposal } from "./live-project.js";
 import { SceneViewport, type StrokeState } from "./scene-viewport.js";
@@ -194,7 +194,7 @@ export function SceneDesk({
   renameScene,
   detachedDrafts,
   actors,
-  playSnapshot,
+  playSession,
   setPlaySnapshot,
   editObject,
 }: {
@@ -217,10 +217,11 @@ export function SceneDesk({
   renameScene: (trigger: HTMLButtonElement) => void;
   detachedDrafts: ReactNode;
   actors: ReactNode;
-  playSnapshot?: PlaytestSnapshot;
+  playSession?: PlaytestSession;
   setPlaySnapshot: (snapshot?: PlaytestSnapshot) => void;
   editObject: (kind: "artwork" | "exit" | "entrance", id: string, trigger: HTMLElement) => void;
 }) {
+  const playSnapshot = playSession?.snapshot;
   const buttonAction = useTouchButtonAction();
   const [inspectorScope, setInspectorScope] = useState<"editing" | "details">("editing");
   const [saveFailures, setSaveFailures] = useState<SceneSaveTarget[]>([]);
@@ -1373,9 +1374,9 @@ export function SceneDesk({
           close={() => setGameplay(false)}
         />
       )}
-      {playSnapshot && (
+      {playSession && (
         <ScenePlaytest
-          snapshot={playSnapshot}
+          session={playSession}
           recording={playRecording}
           saveRecording={setPlayRecording}
           editingAvailable={editingAvailable}

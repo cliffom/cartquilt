@@ -47,6 +47,7 @@ import {
 } from "./playtest-gamepad.js";
 import { TooltipButton } from "./tooltip-button.js";
 import { useTouchButtonAction } from "./touch-button-action.js";
+import { PlaytestViewMenu } from "./playtest-view-menu.js";
 import { SceneImage } from "./world-map.js";
 import { useNativeDialog } from "./ui/use-native-dialog.js";
 
@@ -194,15 +195,21 @@ function KeyboardShortcuts({ platformer }: { platformer: boolean }) {
   );
 }
 
+export type PlaytestSession = {
+  snapshot: PlaytestSnapshot;
+  blockoutOnly: boolean;
+  setBlockoutOnly: (blockoutOnly: boolean) => void;
+};
+
 export function ScenePlaytest({
-  snapshot,
+  session: { snapshot, blockoutOnly, setBlockoutOnly },
   editingAvailable,
   canOpenBlockout,
   recording,
   saveRecording,
   close,
 }: {
-  snapshot: PlaytestSnapshot;
+  session: PlaytestSession;
   editingAvailable: boolean;
   canOpenBlockout: boolean;
   recording?: PlaytestRecording;
@@ -620,7 +627,18 @@ export function ScenePlaytest({
 
   const header = (
     <header>
-      <h2 title={run ? scene.name : undefined}>{scene.name}</h2>
+      {run ? (
+        <div className="scene-playtest-title">
+          <h2 title={scene.name}>{scene.name}</h2>
+          <PlaytestViewMenu
+            blockoutOnly={blockoutOnly}
+            choose={setBlockoutOnly}
+            focusViewport={() => viewport.current?.focus({ preventScroll: true })}
+          />
+        </div>
+      ) : (
+        <h2>{scene.name}</h2>
+      )}
       {run && (
         <span className="scene-playtest-traversal-status" role="status">
           {traversal?.message}
@@ -724,7 +742,11 @@ export function ScenePlaytest({
                       ref={room}
                       style={{ "--room-width": width, "--room-height": height } as CSSProperties}
                     >
-                      <SceneImage scene={scene} showBlockoutMarkers={false} />
+                      <SceneImage
+                        scene={scene}
+                        content={blockoutOnly ? "blockout" : "all"}
+                        showBlockoutMarkers={false}
+                      />
                       <span
                         className="scene-playtest-player"
                         ref={player}

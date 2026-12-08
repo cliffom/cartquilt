@@ -32,6 +32,7 @@ export type DesktopState = {
   dirtySceneIds: string[];
   playtest: boolean;
   playtestSceneId?: string;
+  playtestBlockoutOnly?: boolean;
   blockers: string[];
 };
 export type DesktopCommand = {
@@ -40,6 +41,7 @@ export type DesktopCommand = {
   sceneId?: string;
   mode?: import("../editor-route.js").SceneMode;
   entranceId?: string;
+  blockoutOnly?: boolean;
 };
 type Bounds = { x: number; y: number; width: number; height: number; scale: number };
 
