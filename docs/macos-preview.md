@@ -1,12 +1,12 @@
 # Release Cartquilt for Apple silicon
 
-## Configure the release environment
+## Configure the release environments
 
-In the `macos-release` environment, choose **Selected branches and tags**. Add a deployment rule with ref type **Tag** and pattern `v[0-9]*.[0-9]*.[0-9]*`. This one rule covers finals such as `v0.1.0` and previews such as `v12.10.3-preview.4`. Configure it once for all versions. [Repository environments](https://github.com/cliffom/cartquilt/settings/environments)
+In each of the `macos-release` and `windows-release` environments, choose **Selected branches and tags**. Add a deployment rule with ref type **Tag** and pattern `v[0-9]*.[0-9]*.[0-9]*`. The rule covers finals such as `v0.1.0` and previews such as `v12.10.3-preview.4`. Tagged desktop builds record a deployment for each platform, and pull request checks run outside the release environments. [Repository environments](https://github.com/cliffom/cartquilt/settings/environments)
 
 Environment rules use Ruby glob syntax. Each `[0-9]` requires a digit, but each `*` can also match letters or punctuation. For example, the environment rule also matches `v1.2.3-rc.1`. The release workflow filters and build script enforce the two supported tag formats. Limit creation of matching tags to release maintainers with a tag ruleset. [GitHub environment pattern syntax](https://docs.github.com/en/rest/deployments/branch-policies#create-a-deployment-branch-policy) · [Release workflow](../.github/workflows/publish.yml) · [Tag rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository)
 
-Add these five entries under **Environment secrets**. The workflow uses an Apple Developer Program team and a Developer ID Application signing identity whose private key can be exported.
+Add these five entries under **Environment secrets** in `macos-release`. The workflow uses an Apple Developer Program team and a Developer ID Application signing identity whose private key can be exported.
 
 | Secret | Where to get the value |
 | --- | --- |

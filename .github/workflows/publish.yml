@@ -11,10 +11,17 @@ permissions:
 
 jobs:
   windows:
+    name: Package Windows x64 release
     if: github.event.created && !github.event.deleted
-    uses: ./.github/workflows/windows.yml
-    with:
-      tag: ${{ github.ref_name }}
+    runs-on: windows-latest
+    environment: windows-release
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/windows-desktop
+        with:
+          tag: ${{ github.ref_name }}
 
   macos:
     if: github.event.created && !github.event.deleted
