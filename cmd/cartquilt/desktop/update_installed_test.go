@@ -23,7 +23,6 @@ import (
 // production helper entry points and writes a marker when the new install is
 // launched, then exits so the smoke test needs no interaction with the editor.
 func TestMain(m *testing.M) {
-	updater.HandleHelperMode()
 	handleDesktopUpdateHelper()
 	if os.Getenv("CARTQUILT_NATIVE_UPDATE_WINDOW_TEST") == "1" {
 		if err := runNativeUpdateWindowFixture(); err != nil {
@@ -156,8 +155,7 @@ func TestInstalledDesktopUpdate(t *testing.T) {
 		time.Sleep(100 * time.Millisecond)
 	}
 	if ctx.Err() != nil {
-		log, _ := os.ReadFile(filepath.Join(os.TempDir(), fmt.Sprintf("wails-update-%d.log", cmd.Process.Pid)))
-		t.Fatalf("updated installation did not relaunch\n%s", log)
+		t.Fatal("updated installation did not relaunch")
 	}
 	if data, err := os.ReadFile(project); err != nil || string(data) != "saved project" {
 		t.Fatalf("project changed: %q, %v", data, err)
@@ -197,7 +195,7 @@ func TestInstalledDesktopUpdateChild(t *testing.T) {
 	if err := prepareDesktopUpdate(t.Context(), engine.DownloadedPath()); err != nil {
 		t.Fatal(err)
 	}
-	if err := applyDesktopUpdate(engine, func() { os.Exit(0) }); err != nil {
+	if err := applyDesktopUpdate(engine, runningDesktopImage(), func() { os.Exit(0) }); err != nil {
 		t.Fatal(err)
 	}
 }

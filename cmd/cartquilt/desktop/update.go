@@ -36,7 +36,7 @@ type updateView struct {
 	Action  string `json:"action,omitempty"`
 }
 
-func installUpdateMenu(app *application.App, editor *application.WebviewWindow, menu *application.Menu, guard *leaveGuard) {
+func installUpdateMenu(app *application.App, editor *application.WebviewWindow, menu *application.Menu, guard *leaveGuard, running os.FileInfo) {
 	label := "Help"
 	if runtime.GOOS == "darwin" {
 		label = "Cartquilt"
@@ -84,7 +84,7 @@ func installUpdateMenu(app *application.App, editor *application.WebviewWindow, 
 		go func() {
 			defer active.Store(false)
 			runUpdateWindow(app, editor, guard, name, prepareDesktopUpdate, func() error {
-				return applyDesktopUpdate(app.Updater, app.Quit)
+				return applyDesktopUpdate(app.Updater, running, app.Quit)
 			})
 		}()
 	})
@@ -231,7 +231,7 @@ func runUpdateWindow(app *application.App, editor *application.WebviewWindow, gu
 		window.Focus()
 		view.Message = "Cartquilt is still open. Finish any pending work, then try restarting again."
 		if applyErr != nil {
-			view.Message = "Check that Cartquilt is in a writable location, then try again.\n\n" + applyErr.Error()
+			view.Message = "Couldn’t start the update.\n\n" + applyErr.Error()
 		}
 	}
 }

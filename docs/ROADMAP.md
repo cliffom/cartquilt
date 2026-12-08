@@ -2,7 +2,7 @@
 
 ## Desktop updates
 
-[#179](https://github.com/cliffom/cartquilt/issues/179) adds an explicit desktop update check and restart. [Release selection and signature tests](../cmd/cartquilt/desktop/update_provider_test.go) exercise both platform assets. [Installed fixtures](../cmd/cartquilt/desktop/update_installed_test.go) exercise the platform helpers, relaunch, replacement CLI and an untouched saved project. Record signed production upgrades after the first pair of updater-enabled stable releases. [Release procedure and evidence](desktop-updates.md#verify-an-installed-upgrade)
+[#179](https://github.com/cliffom/cartquilt/issues/179) adds an explicit desktop update check and restart. [Release selection and signature tests](../cmd/cartquilt/desktop/update_provider_test.go) exercise both platform assets. [Installed fixtures](../cmd/cartquilt/desktop/update_installed_test.go) exercise the platform helpers, relaunch, replacement CLI and an untouched saved project. Desktop tests also cover nested macOS bundle rejection and Windows helpers competing for the same installation. Record signed production upgrades after the first pair of updater-enabled stable releases. [Release procedure and evidence](desktop-updates.md#verify-an-installed-upgrade)
 
 ## Production editor bundle
 
