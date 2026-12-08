@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"cartquilt/internal/project"
@@ -19,14 +20,41 @@ const maxArtworkUploadSize = 24 * 1024 * 1024
 
 func projectRoutes(path string, files http.Handler, web fs.FS) http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/project", func(w http.ResponseWriter, r *http.Request) {
+	var snapshotCache struct {
+		sync.Mutex
+		file  os.FileInfo
+		value project.Snapshot
+	}
+	readSnapshot := func() (project.Snapshot, error) {
+		snapshotCache.Lock()
+		defer snapshotCache.Unlock()
+		info, err := os.Stat(path)
+		if err != nil {
+			return project.Snapshot{}, err
+		}
+		previous := snapshotCache.file
+		if previous != nil && info.Size() == previous.Size() &&
+			info.ModTime().Equal(previous.ModTime()) && os.SameFile(info, previous) {
+			return snapshotCache.value, nil
+		}
 		snapshot, err := project.Load(path)
+		if err == nil {
+			snapshotCache.file, snapshotCache.value = info, snapshot
+		}
+		return snapshot, err
+	}
+	mux.HandleFunc("GET /api/project", func(w http.ResponseWriter, r *http.Request) {
+		snapshot, err := readSnapshot()
 		if err != nil {
 			http.Error(w, "Could not read the saved project.", http.StatusUnprocessableEntity)
 			return
 		}
-		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
+		if r.URL.Query().Get("since") == snapshot.Revision {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(snapshot)
 	})
 	mux.HandleFunc("GET /api/artwork-assets", func(w http.ResponseWriter, r *http.Request) {
@@ -99,6 +127,30 @@ func projectRoutes(path string, files http.Handler, web fs.FS) http.Handler {
 		}
 		writeSceneResult(w, project.SceneResult{Snapshot: snapshot}, err, http.StatusCreated)
 	})
+	mux.HandleFunc("POST /api/artwork-assets/{pack}/update", func(w http.ResponseWriter, r *http.Request) {
+		if !requireLocalEditor(w, r) {
+			return
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, maxArtworkUploadSize)
+		data, err := io.ReadAll(r.Body)
+		if err != nil {
+			http.Error(w, "Could not read the replacement PNG or it exceeds 24 MiB.", http.StatusBadRequest)
+			return
+		}
+		review, apply, err := project.PrepareTilesetUpdate(path, r.URL.Query().Get("revision"), r.PathValue("pack"), data)
+		if err != nil {
+			writeSceneResult(w, project.SceneResult{}, err, http.StatusOK)
+			return
+		}
+		if r.URL.Query().Get("apply") == "true" {
+			next, err := apply()
+			writeSceneResult(w, project.SceneResult{Snapshot: next}, err, http.StatusOK)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		json.NewEncoder(w).Encode(review)
+	})
 	mux.HandleFunc("GET /api/project/scenes/{scene}/tiled", sceneDownload("tiled", func(id string) ([]byte, error) {
 		return project.ExportTiledScene(path, id, web)
 	}))
@@ -167,6 +219,14 @@ func projectRoutes(path string, files http.Handler, web fs.FS) http.Handler {
 			return
 		}
 		updated, err := project.RestoreArtwork(path, r.PathValue("scene"), input)
+		writeSceneResult(w, updated, err, http.StatusOK)
+	})
+	mux.HandleFunc("PUT /api/project/scenes/{scene}/layers", func(w http.ResponseWriter, r *http.Request) {
+		var input project.SceneLayersInput
+		if !decodeLocalRequestWithLimit(w, r, &input, maxSceneRestoreSize*2) {
+			return
+		}
+		updated, err := project.RestoreSceneLayers(path, r.PathValue("scene"), input)
 		writeSceneResult(w, updated, err, http.StatusOK)
 	})
 	mux.HandleFunc("GET /assets/{name}", func(w http.ResponseWriter, r *http.Request) {

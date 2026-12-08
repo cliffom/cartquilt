@@ -17,6 +17,7 @@ export type ArtworkAsset = {
   name: string;
   kind: ArtworkKind;
   packId?: string;
+  updatable?: boolean;
   packName?: string;
   sourceCell?: Point;
   width: number;
@@ -77,10 +78,13 @@ export function isArtworkReference(kind: ArtworkKind, value: unknown): value is 
   );
 }
 
-export function artworkImage(kind: ArtworkKind, id: string) {
+export function artworkImage(kind: ArtworkKind, id: string, version?: string) {
   if (kind === "sprite" && projectPNG.test(id)) return projectPath(`assets/${id}`);
   if (id.startsWith(`${kind}:`))
-    return projectPath(`api/artwork-assets/${kind}/${id.slice(kind.length + 1)}`);
+    return (
+      projectPath(`api/artwork-assets/${kind}/${id.slice(kind.length + 1)}`) +
+      (version ? `?image=${encodeURIComponent(version)}` : "")
+    );
   return `/starter/${id === courierSprite ? "courier" : id}.png`;
 }
 
@@ -97,6 +101,7 @@ export function decodeArtworkAssets(data: unknown): ArtworkAsset[] {
       entry &&
       (entry.kind === "tile" || entry.kind === "sprite") &&
       isArtworkReference(entry.kind, entry.id) &&
+      (entry.updatable === undefined || typeof entry.updatable === "boolean") &&
       (entry.packId === undefined || typeof entry.packId === "string") &&
       (entry.packName === undefined || typeof entry.packName === "string") &&
       (entry.sourceCell === undefined ||

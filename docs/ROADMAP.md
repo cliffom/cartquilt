@@ -1,5 +1,13 @@
 # Cartquilt product roadmap
 
+## GitHub milestone 11 · MCP improvements
+
+- [#181](https://github.com/cliffom/cartquilt/issues/181) preserves imported tilesheet IDs and placements through reviewed PNG replacement.
+- [#182](https://github.com/cliffom/cartquilt/issues/182) moves an artwork rectangle and its terrain together with one history step and one save. Platformer Play and recorded MCP input climb the terrain at its new location.
+- [#183](https://github.com/cliffom/cartquilt/issues/183) refreshes the open World after a second writer saves and lets the creator reconcile overlapping card positions.
+
+The [browser regressions](../tests/e2e/milestone-11.spec.mjs) exercise keyboard and pointer editing, canvas pixels, Play and second-session writes. The [packaged desktop scenario](../tests/desktop-live.mjs) exercises matching Live MCP tools and verifies the displayed results.
+
 ## Desktop updates
 
 [#179](https://github.com/cliffom/cartquilt/issues/179) adds an explicit desktop update check and restart. [Release selection and signature tests](../cmd/cartquilt/desktop/update_provider_test.go) exercise both platform assets. [Installed fixtures](../cmd/cartquilt/desktop/update_installed_test.go) exercise the platform helpers, relaunch, replacement CLI and an untouched saved project. Desktop tests also cover nested macOS bundle rejection, Windows helpers competing for the same installation, and keeping the Windows GUI unavailable until its matching CLI is installed or restored. Record signed production upgrades after the first pair of updater-enabled stable releases. [Release procedure and evidence](desktop-updates.md#verify-an-installed-upgrade)

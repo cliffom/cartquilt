@@ -9,8 +9,14 @@ import type { ScenePattern } from "../scene-area.js";
 export function SheetPalette({
   tiles,
   choose,
+  versions,
+  update,
+  disabled,
 }: {
   tiles: ArtworkAsset[];
+  versions?: ReadonlyMap<string, string>;
+  update: (pack: { id: string; name: string }, trigger: HTMLButtonElement) => void;
+  disabled: boolean;
   choose: (pattern: ScenePattern) => void;
 }) {
   const packs = new Map<string, string>();
@@ -65,6 +71,18 @@ export function SheetPalette({
       </FieldLabel>
       {sheet && (
         <>
+          {source.some((tile) => tile.updatable) && (
+            <Button
+              type="button"
+              aria-haspopup="dialog"
+              disabled={disabled}
+              onClick={(event) =>
+                update({ id: sheet, name: packs.get(sheet) ?? sheet }, event.currentTarget)
+              }
+            >
+              Update from PNG
+            </Button>
+          )}
           <small>Drag across tiles or activate two corners with Enter. Escape cancels.</small>
           <div className="sheet-scroll">
             <div
@@ -120,7 +138,11 @@ export function SheetPalette({
                         }
                       }}
                     >
-                      <img alt="" src={artworkImage("tile", id)} loading="lazy" />
+                      <img
+                        alt=""
+                        src={artworkImage("tile", id, versions?.get(id))}
+                        loading="lazy"
+                      />
                     </Button>
                   ),
               )}

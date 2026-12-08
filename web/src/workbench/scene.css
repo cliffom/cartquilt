@@ -1175,3 +1175,8 @@
 .scene-playtest-player[data-facing="left"]::after { left: 10%; top: 40%; }
 .scene-playtest-player[data-facing="right"]::after { left: 70%; top: 40%; }
 .scene-playtest-player[data-facing="up"]::after { top: 10%; }
+
+.tileset-changes {
+  max-height: 16rem;
+  overflow: auto;
+}

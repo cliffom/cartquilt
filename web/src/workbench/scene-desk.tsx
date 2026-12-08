@@ -93,6 +93,7 @@ import { downloadScene, sceneExportFormats, type SceneExportFormat } from "../sc
 import { ArtworkLayers, ArtworkTiles, ProjectSprites } from "./artwork-inspector.js";
 import { CellActions, cellMarkers } from "./cell-info.js";
 import { ResizeRoom } from "./resize-room.js";
+import { TilesetUpdateDialog } from "./tileset-update.js";
 import { ArtworkImport } from "./artwork-import.js";
 import { CollisionOverridePicker, overrideLabels } from "./collision-override-picker.js";
 import {
@@ -121,6 +122,7 @@ import {
   saveActorGeometry,
   saveSceneActorEdit,
   saveSceneLayer,
+  saveCombinedMove,
   type ArtworkImportRequest,
 } from "./world-service.js";
 
@@ -407,6 +409,7 @@ export function SceneDesk({
   const highlightPeak = showPeak && overScanlineBudget;
   const canEditOverrides = doc.scene.blockout.profile !== "logo";
   const override = canEditOverrides ? overrideBrush : undefined;
+  const [includeTerrain, setIncludeTerrain] = useState(false);
   const [artworkTool, setArtworkTool] = useState<CanvasTool>("paint");
   const [toolFeedback, setToolFeedback] = useState("");
   const [error, setError] = useState("");
@@ -419,6 +422,8 @@ export function SceneDesk({
   const [assets, setAssets] = useState<ArtworkAsset[]>();
   const [importedAssets, setImportedAssets] = useState<ArtworkAsset[]>([]);
   const [importOpen, setImportOpen] = useState(false);
+  const [updatePack, setUpdatePack] = useState<{ id: string; name: string }>();
+  const updateTrigger = useDialogTrigger(!!updatePack);
   const importTrigger = useDialogTrigger(importOpen);
   const [importStatus, setImportStatus] = useState("");
   const [assetError, setAssetError] = useState("");
@@ -732,10 +737,15 @@ export function SceneDesk({
     );
   }
 
-  function moveSelection(layerId: string, area: TileSelection, destination: Point) {
+  function moveSelection(
+    layerId: string,
+    area: TileSelection,
+    destination: Point,
+    withTerrain: boolean,
+  ) {
     if (inFlight.current) return false;
     try {
-      if (!doc.moveArea(layerId, area, destination)) return false;
+      if (!doc.moveArea(layerId, area, destination, withTerrain)) return false;
       setToolFeedback("");
       changed();
       return true;
@@ -1019,6 +1029,14 @@ export function SceneDesk({
     setBlockedHistory(undefined);
     changed();
   }
+  function canSaveLayers(layer: SceneLayer) {
+    return (
+      doc.hasLayerChanges(layer) ||
+      (doc.combinedMovePending &&
+        (doc.hasLayerChanges("blockout") || doc.hasLayerChanges("tileLayers")))
+    );
+  }
+
   async function save() {
     if (inFlight.current) return;
     if (activeStroke.current) {
@@ -1035,7 +1053,7 @@ export function SceneDesk({
         });
       return;
     }
-    if (!proposal && !doc.hasLayerChanges(target)) return;
+    if (!proposal && !canSaveLayers(target)) return;
     inFlight.current = true;
     updateSaveFailure(label, false);
     setSaveTarget(label);
@@ -1050,7 +1068,9 @@ export function SceneDesk({
         await saveProposal(proposal.id);
         return;
       }
-      const outcome = await saveSceneLayer(workspace, sceneId, target);
+      const outcome = doc.combinedMovePending
+        ? await saveCombinedMove(workspace, sceneId)
+        : await saveSceneLayer(workspace, sceneId, target);
       if (outcome === "detached") onDraftDetached();
       else {
         if (target === "blockout") {
@@ -1246,6 +1266,7 @@ export function SceneDesk({
       onKeyDown={(e) => {
         if (
           importOpen ||
+          !!updatePack ||
           entrancePicker.current?.matches(":popover-open") ||
           modeMenu.current?.matches(":popover-open") ||
           exportMenu.current?.matches(":popover-open") ||
@@ -1489,6 +1510,20 @@ export function SceneDesk({
                   );
                 })}
               </Fieldset>
+              {target === "tileLayers" && artworkTool === "move" && (
+                <Button
+                  type="button"
+                  aria-pressed={includeTerrain}
+                  disabled={saving || !!proposal}
+                  onClick={() => {
+                    if (activeStroke.current) return;
+                    setToolFeedback("");
+                    setIncludeTerrain(!includeTerrain);
+                  }}
+                >
+                  Include terrain
+                </Button>
+              )}
               <SceneSelectionToolbar
                 disabledReason={(id) => selectionDisabledReason(id, selection)}
                 dispatch={(id) => selectionCommand(id, selection)}
@@ -1551,8 +1586,7 @@ export function SceneDesk({
               {...buttonAction(save)}
               disabled={
                 saving ||
-                (!proposal &&
-                  (target === "sprites" ? !spritePreview : !doc.hasLayerChanges(target)))
+                (!proposal && (target === "sprites" ? !spritePreview : !canSaveLayers(target)))
               }
             >
               <Save size={16} aria-hidden="true" />
@@ -1643,6 +1677,7 @@ export function SceneDesk({
       </div>
       <div className="scene-editor">
         <SceneViewport
+          tileImageVersions={workspace.snapshot.tileImageVersions}
           cellInfoHost={cellInfoHost}
           proposalId={proposal?.id}
           scene={displayedScene}
@@ -1656,7 +1691,9 @@ export function SceneDesk({
                   collision:
                     view.collision || !!proposal.candidate.blockout.collisionOverrides?.length,
                 }
-              : view
+              : target === "tileLayers" && moving && includeTerrain
+                ? { ...view, artwork: true, blockout: true }
+                : view
           }
           gbcFrame={showGbcViewport ? gbcCamera : undefined}
           gbcPeak={highlightPeak ? gbcEstimate : undefined}
@@ -1797,8 +1834,21 @@ export function SceneDesk({
                         : "rectangle",
                   layerId: moving,
                   selection: selectedArea,
-                  preview: (area, destination) => doc.previewAreaMove(moving, area, destination),
-                  commit: (area, destination) => moveSelection(moving, area, destination),
+                  includeTerrain: target === "tileLayers" && includeTerrain,
+                  preview: (area, destination) =>
+                    doc.previewAreaMove(
+                      moving,
+                      area,
+                      destination,
+                      target === "tileLayers" && includeTerrain,
+                    ),
+                  commit: (area, destination) =>
+                    moveSelection(
+                      moving,
+                      area,
+                      destination,
+                      target === "tileLayers" && includeTerrain,
+                    ),
                 }
               : undefined
           }
@@ -1918,7 +1968,9 @@ export function SceneDesk({
                         ? "Solid terrain blocks movement."
                         : terrain === "one-way" && doc.scene.blockout.profile === "platformer"
                           ? "Land on this surface while descending. Jump through from below."
-                          : `${terrainKinds[terrain]} leaves movement open.`}{" "}
+                          : terrain === "climb" && doc.scene.blockout.profile === "platformer"
+                            ? "Hold Up or Down to climb here in Play."
+                            : `${terrainKinds[terrain]} leaves movement open.`}{" "}
                       Collision overrides take precedence.{" "}
                       {doc.scene.blockout.profile === "top-down"
                         ? "Actor footprints block traversal."
@@ -1995,6 +2047,12 @@ export function SceneDesk({
                 loading={!assets && !assetError}
                 choose={chooseTile}
                 openImport={openArtworkImport}
+                versions={workspace.snapshot.tileImageVersions}
+                update={(pack, trigger) => {
+                  if (inFlight.current || activeStroke.current) return;
+                  updateTrigger.current = trigger;
+                  setUpdatePack(pack);
+                }}
               />
             </>
           )}
@@ -2133,6 +2191,14 @@ export function SceneDesk({
           pick={() => setPickingMarker(true)}
           edit={editBlockoutElement}
           close={closeMarkerEditor}
+        />
+      )}
+      {updatePack && (
+        <TilesetUpdateDialog
+          workspace={workspace}
+          pack={updatePack}
+          dismiss={() => setUpdatePack(undefined)}
+          changed={changed}
         />
       )}
       {importOpen && (

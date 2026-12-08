@@ -6,7 +6,7 @@ export function SaveStatus({
   name,
 }: {
   scope: "World" | "Scene";
-  state: "Saved" | "Unsaved changes" | "Saving…" | "Save failed";
+  state: "Saved" | "Unsaved changes" | "Saving…" | "Save failed" | "External changes";
   detail?: string;
   title?: string;
   name?: string;

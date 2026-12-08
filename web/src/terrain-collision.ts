@@ -13,7 +13,7 @@ export type SceneCollision = (
 ) =>
   | {
       blocked: boolean;
-      terrain?: "blocked" | "one-way";
+      terrain?: "blocked" | "one-way" | "climb";
       actor?: Pick<Actor, "id" | "name">;
       override?: CollisionOverrideKind;
     }
@@ -27,7 +27,13 @@ export function indexCollisionTerrain(
 ) {
   const indices = new Uint8Array(width * height);
   const code = (kind?: TerrainKind | null) =>
-    kind === "blocked" ? 1 : kind === "one-way" && profile === "platformer" ? 2 : 0;
+    kind === "blocked"
+      ? 1
+      : kind === "one-way" && profile === "platformer"
+        ? 2
+        : kind === "climb" && profile === "platformer"
+          ? 3
+          : 0;
   for (const region of terrain) {
     const value = code(region.kind);
     if (!value) continue;
@@ -38,7 +44,7 @@ export function indexCollisionTerrain(
   }
   return (x: number, y: number, preview?: TerrainKind | null) => {
     const value = preview === undefined ? indices[y * width + x] : code(preview);
-    return value === 1 ? "blocked" : value === 2 ? "one-way" : undefined;
+    return value === 1 ? "blocked" : value === 2 ? "one-way" : value === 3 ? "climb" : undefined;
   };
 }
 

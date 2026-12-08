@@ -18,13 +18,15 @@ import {
   type Point,
   type Scene,
   type SceneLayer,
+  type SceneLayers,
   type RoomSize,
   type LayerSubmission,
   type Snapshot,
 } from "../model.js";
 
-export async function readProjectSnapshot() {
-  const response = await fetch(projectPath("api/project"), { cache: "no-store" });
+export async function readProjectSnapshot(since?: string, signal?: AbortSignal) {
+  const query = since ? `?${new URLSearchParams({ since })}` : "";
+  const response = await fetch(projectPath(`api/project${query}`), { cache: "no-store", signal });
   if (response.status === 204 || response.status === 404) return;
   if (!response.ok) throw Error((await response.text()).trim());
   return decode(await response.json());
@@ -103,7 +105,12 @@ export async function importSceneArtwork(w: Workspace, request: ArtworkImportReq
     if (!assets.length || assets.length !== pack.assets.length || wrongKind) {
       throw Error("Could not confirm the imported assets.");
     }
-    return assets.map((asset) => ({ ...asset, packId: pack.id, packName: pack.name }));
+    return assets.map((asset) => ({
+      ...asset,
+      packId: pack.id,
+      packName: pack.name,
+      updatable: kind === "tiles",
+    }));
   }
 
   async function checkImport() {
@@ -163,6 +170,49 @@ export async function importSceneArtwork(w: Workspace, request: ArtworkImportReq
     if (!assets) throw error;
     w.refreshSceneSnapshot(snapshot);
     return assets;
+  }
+}
+
+export type TilesetReview = {
+  revision: string;
+  packId: string;
+  packName: string;
+  source: string;
+  changes: { tileId: string; cell: Point; scenes: { id: string; name: string }[] }[];
+};
+
+async function requestTilesetUpdate(packId: string, revision: string, png: File, apply: boolean) {
+  const query = new URLSearchParams({ revision, apply: String(apply) });
+  const response = await editorWrite(
+    projectPath(`api/artwork-assets/${encodeURIComponent(packId)}/update?${query}`),
+    { method: "POST", body: png },
+  );
+  if (!response.ok) throw Error((await response.text()).trim());
+  return response.json();
+}
+
+export async function reviewTilesetUpdate(packId: string, revision: string, png: File) {
+  const review: TilesetReview = await requestTilesetUpdate(packId, revision, png, false);
+  return review;
+}
+
+export async function applyTilesetUpdate(w: Workspace, review: TilesetReview, png: File) {
+  try {
+    const next = decode(await requestTilesetUpdate(review.packId, review.revision, png, true));
+    w.acceptArtworkImport(next);
+  } catch (error) {
+    // A dropped response can leave a successfully committed replacement on disk.
+    const response = await fetch(projectPath("api/project"), { cache: "no-store" });
+    if (!response.ok) throw error;
+    const saved = await response.json();
+    if (
+      !saved.project?.artworkImports?.some(
+        (pack: { id: string; source: string }) =>
+          pack.id === review.packId && pack.source === review.source,
+      )
+    )
+      throw error;
+    w.refreshSceneSnapshot(decode(saved));
   }
 }
 
@@ -679,6 +729,54 @@ export class SceneLayerConflict extends RevisionConflict {
       `Another writer saved this ${layer === "blockout" ? "blockout" : "artwork"}. Your draft is still here.`,
     );
   }
+}
+
+export async function saveCombinedMove(w: Workspace, sceneId: string) {
+  const doc = w.documentFor(sceneId);
+  const desired = { blockout: doc.scene.blockout, tileLayers: doc.scene.tileLayers };
+  const layers = ["blockout", "tileLayers"] as const;
+  let next = w.snapshot;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const saved = w.compatibleSceneIn(next, sceneId);
+    if (!saved) {
+      w.refreshSceneSnapshot(next);
+      return "detached";
+    }
+    const pending = doc.pendingCombinedMove;
+    const matches = (value: SceneLayers) =>
+      layers.every((layer) => sameSceneLayer(saved[layer], value[layer]));
+    const accepted = (pending && matches(pending.value)) || matches(desired);
+    if (!accepted && !matches(doc.baseline)) {
+      const changed = layers.filter((layer) => !sameSceneLayer(saved[layer], doc.baseline[layer]));
+      throw Error(
+        `Another writer saved ${changed.join(" and ")} in this scene. Your combined move is still here.`,
+      );
+    }
+    if (matches(desired) && pending?.baseRevision !== next.revision) {
+      w.refreshSceneSnapshot(next, sceneId, "both");
+      doc.pendingCombinedMove = undefined;
+      doc.combinedMovePending = false;
+      return "saved";
+    }
+    const submission = pending?.baseRevision === next.revision ? pending.value : desired;
+    doc.pendingCombinedMove = { baseRevision: next.revision, value: submission };
+    try {
+      next = decode(
+        await writeWorldEdit(
+          projectPath(`api/project/scenes/${encodeURIComponent(sceneId)}/layers`),
+          { baseRevision: next.revision, ...submission },
+          "PUT",
+        ),
+      );
+    } catch (err) {
+      if (err instanceof RejectedWorldWrite) doc.pendingCombinedMove = pending;
+      if (!(err instanceof RevisionConflict)) throw err;
+      const latest = await readProjectSnapshot();
+      if (!latest) throw Error("The open project is unavailable. Your move is still here.");
+      next = latest;
+    }
+  }
+  throw Error("Save again to confirm the combined move.");
 }
 
 export async function saveSceneLayer<K extends SceneLayer>(

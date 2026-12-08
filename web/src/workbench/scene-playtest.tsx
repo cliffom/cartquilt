@@ -149,7 +149,7 @@ const runStatuses: Record<PlaytestMode, string> = {
   complete: "Replay complete",
 };
 
-function KeyboardShortcuts({ platformer }: { platformer: boolean }) {
+function KeyboardShortcuts({ platformer, climb }: { platformer: boolean; climb: boolean }) {
   return (
     <>
       <dl aria-label="Gameplay">
@@ -168,6 +168,14 @@ function KeyboardShortcuts({ platformer }: { platformer: boolean }) {
           )}
           <kbd>A</kbd> <kbd>D</kbd>
         </dd>
+        {climb && (
+          <>
+            <dt>Climb</dt>
+            <dd>
+              <kbd>↑</kbd> <kbd>↓</kbd> or <kbd>W</kbd> <kbd>S</kbd>
+            </dd>
+          </>
+        )}
         {platformer && (
           <>
             <dt>Jump</dt>
@@ -197,12 +205,13 @@ function KeyboardShortcuts({ platformer }: { platformer: boolean }) {
 
 export type PlaytestSession = {
   snapshot: PlaytestSnapshot;
+  tileImageVersions?: ReadonlyMap<string, string>;
   blockoutOnly: boolean;
   setBlockoutOnly: (blockoutOnly: boolean) => void;
 };
 
 export function ScenePlaytest({
-  session: { snapshot, blockoutOnly, setBlockoutOnly },
+  session: { snapshot, blockoutOnly, setBlockoutOnly, tileImageVersions },
   editingAvailable,
   canOpenBlockout,
   recording,
@@ -265,6 +274,7 @@ export function ScenePlaytest({
   const bindings = platformer ? platformerButtons : topDownButtons;
   const acceptsInput = mode === "live" || mode === "recording";
   const scene = run?.scene ?? snapshot.scene;
+  const climb = platformer && scene.blockout.terrain.some(({ kind }) => kind === "climb");
   const width = scene.width * pixelsPerTile;
   const height = scene.height * pixelsPerTile;
 
@@ -370,7 +380,7 @@ export function ScenePlaytest({
     let frame = requestAnimationFrame(advance);
     let firstPoll = true;
     function pollController() {
-      const next = readPlaytestGamepad(platformer);
+      const next = readPlaytestGamepad(platformer && !climb);
       const last = lastControllerInput.current;
       const changedController = next?.index !== last?.index || next?.id !== last?.id;
       const changedDirection =
@@ -458,7 +468,10 @@ export function ScenePlaytest({
         if (traversal?.kind === "arrival") {
           setArrival({ ...traversal, tick: run.ticks });
           // Rebinding for the new movement profile must not turn a held stick into a fresh press.
-          lastControllerInput.current = readPlaytestGamepad(run.profile === "platformer");
+          lastControllerInput.current = readPlaytestGamepad(
+            run.profile === "platformer" &&
+              !run.scene.blockout.terrain.some(({ kind }) => kind === "climb"),
+          );
           setControllerInput(lastControllerInput.current);
           waitForDirectionChange.current = !!lastControllerInput.current?.direction;
           clearInputs();
@@ -492,6 +505,7 @@ export function ScenePlaytest({
     };
   }, [
     clearInputs,
+    climb,
     draw,
     editingAvailable,
     infoOpen,
@@ -529,7 +543,7 @@ export function ScenePlaytest({
     const isButton = isGbcButton(input);
     const enabled = isButton
       ? Boolean(bindings[input])
-      : !platformer || input === "left" || input === "right";
+      : !platformer || climb || input === "left" || input === "right";
     const pressed =
       Array.from(localInputs.values()).includes(input) ||
       (isButton
@@ -711,8 +725,8 @@ export function ScenePlaytest({
           ) {
             input = "a";
           }
-          if (input === "up") input = "a";
-          if (input === "down") return;
+          if (!climb && input === "up") input = "a";
+          if (!climb && input === "down") return;
         }
         if (!input) return;
         event.preventDefault();
@@ -723,7 +737,7 @@ export function ScenePlaytest({
       {!run && header}
       {scene.blockout.profile === "logo" ? (
         <section className="scene-logo-preview" aria-label="Logo preview">
-          <SceneImage scene={scene} content="artwork" />
+          <SceneImage scene={scene} content="artwork" tileImageVersions={tileImageVersions} />
         </section>
       ) : run ? (
         <>
@@ -747,6 +761,7 @@ export function ScenePlaytest({
                         scene={scene}
                         content={blockoutOnly ? "blockout" : "all"}
                         showBlockoutMarkers={false}
+                        tileImageVersions={tileImageVersions}
                       />
                       <span
                         className="scene-playtest-player"
@@ -842,7 +857,7 @@ export function ScenePlaytest({
                       hidden={!helpOpen}
                       ref={helpOpen ? helpPanel : undefined}
                     >
-                      <KeyboardShortcuts platformer={platformer} />
+                      <KeyboardShortcuts platformer={platformer} climb={climb} />
                     </section>
                   </div>
                   <Fieldset className="scene-playtest-face" aria-label="Face buttons">

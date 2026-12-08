@@ -86,6 +86,41 @@ Example (substitute the saved path, scene ID and revision, and choose an empty t
 		return nil, out, err
 	})
 	if live != nil {
+		type tilesetInput struct {
+			project.OpenInput
+			BaseRevision string `json:"baseRevision"`
+			PackID       string `json:"packId"`
+			PNG          string `json:"png" jsonschema:"Base64 encoded replacement PNG with the original sheet dimensions"`
+		}
+		type tilesetReview struct {
+			project.TilesetUpdate
+			ProposalID string `json:"proposalId,omitempty"`
+		}
+		addTool(server, &mcp.Tool{Name: "preview_tileset_update", Description: "Review changed cells and affected scenes for an imported PNG tilesheet. Accept or dismiss the desktop proposal with review_proposal. Pack and tile IDs stay stable."}, func(_ context.Context, _ *mcp.CallToolRequest, in tilesetInput) (*mcp.CallToolResult, tilesetReview, error) {
+			saved, err := project.Open(in.OpenInput)
+			if err != nil {
+				return nil, tilesetReview{}, err
+			}
+			if base64.StdEncoding.DecodedLen(len(in.PNG)) > 24*1024*1024+2 {
+				return nil, tilesetReview{}, fmt.Errorf("replacement PNG exceeds 24 MiB")
+			}
+			png, err := base64.StdEncoding.DecodeString(in.PNG)
+			if err != nil {
+				return nil, tilesetReview{}, fmt.Errorf("invalid base64 PNG: %w", err)
+			}
+			review, apply, err := project.PrepareTilesetUpdate(saved.Path, in.BaseRevision, in.PackID, png)
+			if err != nil {
+				return nil, tilesetReview{}, err
+			}
+			result := tilesetReview{TilesetUpdate: review}
+			if len(review.Changes) != 0 {
+				result.ProposalID = live.preview(saved.Path, "Tileset", review.Revision, review, func() (string, error) {
+					next, err := apply()
+					return next.Revision, err
+				})
+			}
+			return nil, result, nil
+		})
 		type exitInput struct {
 			inspectSceneInput
 			BaseRevision string                    `json:"baseRevision"`

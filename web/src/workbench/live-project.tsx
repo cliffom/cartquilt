@@ -6,7 +6,7 @@ import { editorWrite } from "../desktop.js";
 import type { Blockout } from "../blockout-model.js";
 import type { Scene, Snapshot, Workspace } from "../model.js";
 import { decodeBlockout } from "../model.js";
-import { readProjectSnapshot } from "./world-service.js";
+import { readProjectSnapshot, type TilesetReview } from "./world-service.js";
 
 type Route = {
   sourceSceneId: string;
@@ -15,6 +15,7 @@ type Route = {
   entrance: Scene["entrances"][number];
 };
 export type Proposal = { id: string; revision: string; stale?: boolean } & (
+  | { kind: "Tileset"; candidate: TilesetReview }
   | { kind: "Blockout"; candidate: { sceneId: string; blockout: Blockout } }
   | {
       kind: "Connection";
@@ -30,6 +31,8 @@ export type DesktopState = {
   mode: string;
   dirty: boolean;
   dirtySceneIds: string[];
+  externalRevision?: string;
+  externalChanges?: import("../world-refresh.js").ExternalWorldChange[];
   playtest: boolean;
   playtestSceneId?: string;
   playtestBlockoutOnly?: boolean;
@@ -37,7 +40,23 @@ export type DesktopState = {
 };
 export type DesktopCommand = {
   id: string;
-  action: "status" | "world" | "scene" | "start" | "stop" | "capture";
+  externalRevision?: string;
+  keepPositions?: boolean;
+  move?: {
+    layerId: string;
+    area: import("../grid-geometry.js").TileArea;
+    offset: import("../model.js").Point;
+    baseRevision: string;
+  };
+  action:
+    | "status"
+    | "world"
+    | "scene"
+    | "start"
+    | "stop"
+    | "capture"
+    | "move-artwork-and-terrain"
+    | "review-world-changes";
   sceneId?: string;
   mode?: import("../editor-route.js").SceneMode;
   entranceId?: string;
@@ -250,7 +269,7 @@ export function LiveProject({
           ready.canRefresh() &&
           ready.workspace?.snapshot.revision === pending.revision
         ) {
-          if (pending.kind === "Connection") {
+          if (pending.kind !== "Blockout") {
             ready.showProposal(pending);
             presented = pending.id;
           } else {
@@ -347,9 +366,14 @@ export function LiveProject({
       canRefresh() &&
       (proposal.kind === "Blockout"
         ? canvas && canvas.width > 0 && canvas.height > 0 && canvas.getClientRects().length
-        : [...document.querySelectorAll(`[data-live-route="${proposal.id}"]`)].filter(
-            (el) => el.getClientRects().length,
-          ).length === (proposal.candidate.returnRoute ? 2 : 1))
+        : proposal.kind === "Tileset"
+          ? [...document.querySelectorAll("[data-live-tileset]")].some(
+              (el) =>
+                el.getAttribute("data-live-tileset") === proposal.id && el.getClientRects().length,
+            )
+          : [...document.querySelectorAll(`[data-live-route="${proposal.id}"]`)].filter(
+              (el) => el.getClientRects().length,
+            ).length === (proposal.candidate.returnRoute ? 2 : 1))
     );
   });
   useEffect(() => {

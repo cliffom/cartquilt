@@ -42,12 +42,14 @@ export function SceneImage({
   showBlockoutMarkers = true,
   content = "all",
   showEmptyGrid = false,
+  tileImageVersions,
 }: {
   scene: Scene;
   showTerrain?: boolean;
   showOverrides?: boolean;
   showBlockoutMarkers?: boolean;
   showEmptyGrid?: boolean;
+  tileImageVersions?: ReadonlyMap<string, string>;
   content?: "all" | "backdrop" | "overlay" | "artwork" | "blockout";
 }) {
   const image = useRef<HTMLSpanElement>(null);
@@ -73,7 +75,7 @@ export function SceneImage({
     }
     if (content === "backdrop") return;
     if (content === "artwork") {
-      drawTileLayers(art, scene, true);
+      drawTileLayers(art, scene, true, tileImageVersions);
       return;
     }
     const stopObservingTerrain = drawBlockout(
@@ -88,7 +90,7 @@ export function SceneImage({
       },
       showOverrides,
     );
-    if (content === "all") drawTileLayers(art, scene, true);
+    if (content === "all") drawTileLayers(art, scene, true, tileImageVersions);
     for (const actor of content === "blockout" ? [] : scene.actors) {
       const img = new Image();
       img.alt = "";
@@ -107,7 +109,7 @@ export function SceneImage({
     }
     drawConnectionMarkers(art, scene);
     return stopObservingTerrain;
-  }, [scene, showTerrain, showOverrides, showBlockoutMarkers, content]);
+  }, [scene, showTerrain, showOverrides, showBlockoutMarkers, content, tileImageVersions]);
   return (
     <span className="world-image-frame">
       <span
@@ -180,7 +182,7 @@ export function WorldMap({
   move: (scene: string, point: Point) => void;
   keyboardMove?: { id: string; point: Point };
   previewKeyboardMove: (point: Point) => void;
-  finishKeyboardMove: (apply: boolean, reveal?: boolean) => void;
+  finishKeyboardMove: (apply: boolean, reveal?: boolean, leavingCard?: boolean) => void;
   createScene: (trigger: HTMLElement, world?: Point) => void;
 }) {
   const map = useRef<HTMLFieldSetElement>(null);
@@ -554,7 +556,7 @@ export function WorldMap({
                 aria-keyshortcuts="Enter"
                 aria-describedby={moveHint ? `${moveHint} ${description}` : description}
                 onBlur={() => {
-                  if (keyboardMove?.id === scene.id) finishKeyboardMove(false, false);
+                  if (keyboardMove?.id === scene.id) finishKeyboardMove(false, false, true);
                 }}
                 aria-pressed={w.selected === scene.id}
                 onClick={() => select(scene.id)}
@@ -567,7 +569,11 @@ export function WorldMap({
                   borderTopColor: scene.color,
                 }}
               >
-                <SceneImage scene={scene} showEmptyGrid />
+                <SceneImage
+                  scene={scene}
+                  showEmptyGrid
+                  tileImageVersions={w.snapshot.tileImageVersions}
+                />
                 <strong>{scene.name}</strong>
                 <span className="map-card-meta">
                   <small>
