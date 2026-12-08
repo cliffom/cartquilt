@@ -169,12 +169,11 @@ export function startPlaytest(snapshot: PlaytestSnapshot) {
         }
       }
       const { direction, secondary } = input;
-      const horizontal = direction === "left" || direction === "right" ? direction : undefined;
       const jump = run.profile === "platformer" && Boolean(input.jump);
       // Preserve the recorded timeline. Platformer gravity runs from spawn.
       if (run.profile === "top-down" && ticks === 0 && !direction) return;
       ticks++;
-      const gameplayInput = run.profile === "platformer" ? horizontal || jump : direction;
+      const gameplayInput = direction || jump;
       if (!captured && !replay && (liveTicks > 0 || gameplayInput)) liveTicks++;
       if (captured) {
         const last = captured.at(-1);

@@ -460,8 +460,14 @@ var CartquiltRuntime = (function(exports) {
 			const { sceneId, entranceId } = exit.destination;
 			if (sceneId === scene.id || !((_entrancesByScene$get = entrancesByScene.get(sceneId)) === null || _entrancesByScene$get === void 0 ? void 0 : _entrancesByScene$get.has(entranceId))) throw Error(`Invalid destination for exit ${exit.name}`);
 		}
+		const tileImageVersions = /* @__PURE__ */ new Map();
+		if (Array.isArray(p.artworkImports)) for (const pack of p.artworkImports) {
+			if (!Array.isArray(pack === null || pack === void 0 ? void 0 : pack.assets)) continue;
+			for (const entry of pack.assets) if (typeof (entry === null || entry === void 0 ? void 0 : entry.id) === "string" && typeof entry.image === "string" && entry.id.startsWith("tile:") && /^[0-9a-f]{64}$/.test(entry.image)) tileImageVersions.set(entry.id, entry.image);
+		}
 		return {
 			...p.artworkImports !== void 0 && { artworkCatalogKey: JSON.stringify(p.artworkImports) },
+			...tileImageVersions.size > 0 && { tileImageVersions },
 			revision: str(snapshot.revision, /^[0-9a-f]{64}$/),
 			project: {
 				...settings && { settings },
@@ -494,7 +500,7 @@ var CartquiltRuntime = (function(exports) {
 	// web/src/terrain-collision.ts
 	function indexCollisionTerrain(width, height, terrain, profile) {
 		const indices = new Uint8Array(width * height);
-		const code = (kind) => kind === "blocked" ? 1 : kind === "one-way" && profile === "platformer" ? 2 : 0;
+		const code = (kind) => kind === "blocked" ? 1 : kind === "one-way" && profile === "platformer" ? 2 : kind === "climb" && profile === "platformer" ? 3 : 0;
 		for (const region of terrain) {
 			const value = code(region.kind);
 			if (!value) continue;
@@ -505,7 +511,7 @@ var CartquiltRuntime = (function(exports) {
 		}
 		return (x, y, preview) => {
 			const value = preview === void 0 ? indices[y * width + x] : code(preview);
-			return value === 1 ? "blocked" : value === 2 ? "one-way" : void 0;
+			return value === 1 ? "blocked" : value === 2 ? "one-way" : value === 3 ? "climb" : void 0;
 		};
 	}
 	function withCollisionOverrides(width, height, overrides, underlying) {
@@ -667,7 +673,7 @@ var CartquiltRuntime = (function(exports) {
 			scene,
 			player,
 			velocity,
-			step({ horizontal, jump }) {
+			step({ horizontal, vertical, jump }) {
 				const grounded = velocity.y >= 0 && sweepPlatformerAxis(collision, playerBounds(player, footprint), "y", 1) === 0;
 				const canJump = jump && grounded;
 				if (horizontal) this.facing = horizontal;
@@ -676,11 +682,26 @@ var CartquiltRuntime = (function(exports) {
 				const dx = sweepPlatformerAxis(collision, playerBounds(player, footprint), "x", velocity.x);
 				player.x += dx;
 				if (dx !== velocity.x) velocity.x = 0;
+				const bounds = playerBounds(player, footprint);
+				const column = Math.floor((bounds.x + bounds.width / 2) / 8);
+				const top = Math.floor(bounds.y / 8);
+				const bottom = Math.ceil((bounds.y + bounds.height) / 8);
+				let climbing = false;
+				if (vertical && !canJump) for (let row = top; row < bottom; row++) {
+					const cell = collision.cellAt(column, row);
+					if ((cell === null || cell === void 0 ? void 0 : cell.terrain) === "climb" && !cell.blocked) {
+						climbing = true;
+						break;
+					}
+				}
 				if (canJump) velocity.y = -jumpSpeed;
-				else velocity.y = Math.min(maxFallSpeed, velocity.y + gravity);
-				const dy = sweepPlatformerAxis(collision, playerBounds(player, footprint), "y", velocity.y);
+				else if (climbing) {
+					velocity.y = (vertical === "up" ? -1 : 1) * movement.speed / 60;
+					this.facing = vertical !== null && vertical !== void 0 ? vertical : this.facing;
+				} else velocity.y = Math.min(maxFallSpeed, velocity.y + gravity);
+				const dy = sweepPlatformerAxis(collision, bounds, "y", velocity.y);
 				player.y += dy;
-				if (dy !== velocity.y) velocity.y = 0;
+				if (climbing || dy !== velocity.y) velocity.y = 0;
 			},
 			restart() {
 				Object.assign(player, start);
@@ -1204,7 +1225,8 @@ var CartquiltRuntime = (function(exports) {
 				var _byScene$get;
 				const before = playerCenterTile(run.player);
 				if (run.profile === "platformer") run.step({
-					horizontal: direction === "right" || direction === "left" ? direction : void 0,
+					horizontal: [direction, secondary].find((value) => value === "right" || value === "left"),
+					vertical: [direction, secondary].find((value) => value === "up" || value === "down"),
 					jump
 				});
 				else run.step(direction, secondary);
@@ -1368,12 +1390,10 @@ var CartquiltRuntime = (function(exports) {
 					}
 				}
 				const { direction, secondary } = input;
-				const horizontal = direction === "left" || direction === "right" ? direction : void 0;
 				const jump = run.profile === "platformer" && Boolean(input.jump);
 				if (run.profile === "top-down" && ticks === 0 && !direction) return;
 				ticks++;
-				const gameplayInput = run.profile === "platformer" ? horizontal || jump : direction;
-				if (!captured && !replay && (liveTicks > 0 || gameplayInput)) liveTicks++;
+				if (!captured && !replay && (liveTicks > 0 || direction || jump)) liveTicks++;
 				if (captured) {
 					const last = captured.at(-1);
 					if (last && last.direction === direction && last.secondary === secondary && last.jump === jump) last.ticks++;

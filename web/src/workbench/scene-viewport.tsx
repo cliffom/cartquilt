@@ -88,6 +88,7 @@ export function SceneViewport({
   tileMenu,
   toggleGrid,
   tileMove,
+  tileImageVersions,
   shape,
   bound,
   markerGrid,
@@ -110,6 +111,7 @@ export function SceneViewport({
   cellInfoHost,
 }: {
   proposalId?: string;
+  tileImageVersions?: ReadonlyMap<string, string>;
   scene: Scene;
   artwork: Scene;
   exits: ReturnType<typeof sceneConnections>;
@@ -149,6 +151,7 @@ export function SceneViewport({
   tileMove?: {
     mode: "single" | "marquee" | "rectangle";
     layerId: string;
+    includeTerrain?: boolean;
     selection?: TileSelection;
     preview: (area: TileSelection, destination: Point) => Scene;
     commit: (area: TileSelection, destination: Point) => boolean;
@@ -213,6 +216,7 @@ export function SceneViewport({
     brush?.target === "blockout" && !!brush.override,
     tileMove?.layerId,
     tileMove?.mode,
+    tileMove?.includeTerrain,
     !!stamp,
     !!sampleTile,
     brush?.target === "tileLayers" ? brush.layerId : "",
@@ -274,13 +278,21 @@ export function SceneViewport({
       if (!layer.hidden) for (const region of layer.tiles) needed.add(region.tile);
     }
     for (const id of needed) {
-      if (images.current.has(id)) continue;
+      const url = artworkImage("tile", id, tileImageVersions?.get(id));
+      if (images.current.get(id)?.getAttribute("src") === url) continue;
       const image = new Image();
       image.onload = () => redraw((n) => n + 1);
-      image.src = artworkImage("tile", id);
+      image.src = url;
       images.current.set(id, image);
     }
-  }, [scene.tileLayers, selectedTile, showArtwork, previewTiles, stamp?.pattern.target]);
+  }, [
+    scene.tileLayers,
+    selectedTile,
+    showArtwork,
+    previewTiles,
+    stamp?.pattern.target,
+    tileImageVersions,
+  ]);
   const fit = Math.max(
     1,
     Math.min(

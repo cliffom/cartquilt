@@ -1,5 +1,13 @@
 # Cartquilt product roadmap
 
+## GitHub milestone 11 · MCP improvements
+
+- [#181](https://github.com/cliffom/cartquilt/issues/181) preserves imported tilesheet IDs and placements through reviewed PNG replacement.
+- [#182](https://github.com/cliffom/cartquilt/issues/182) moves an artwork rectangle and its terrain together with one history step and one save. Platformer Play and recorded MCP input climb the terrain at its new location.
+- [#183](https://github.com/cliffom/cartquilt/issues/183) refreshes the open World after a second writer saves and lets the creator reconcile overlapping card positions.
+
+The [browser regressions](../tests/e2e/milestone-11.spec.mjs) exercise keyboard and pointer editing, canvas pixels, Play and second-session writes. The [packaged desktop scenario](../tests/desktop-live.mjs) exercises matching Live MCP tools and verifies the displayed results.
+
 ## Production editor bundle
 
 [#168](https://github.com/cliffom/cartquilt/issues/168) measured the cold release launcher and reduced its startup JavaScript and embedded assets. The [bundle report](editor-bundles.md) records the baseline, request trace, and review procedure. The PR checks report the production asset sizes.

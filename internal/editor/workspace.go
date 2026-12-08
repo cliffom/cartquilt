@@ -134,9 +134,11 @@ func NewWithFrontend(initial *project.Saved, web fs.FS, frontend http.Handler) *
 	mux.HandleFunc("POST /projects/{slug}/api/project/layout", serveOpenedProject)
 	mux.HandleFunc("PUT /projects/{slug}/api/project/scenes/{scene}/grid", serveOpenedProject)
 	mux.HandleFunc("POST /projects/{slug}/api/artwork-assets/import", serveOpenedProject)
+	mux.HandleFunc("POST /projects/{slug}/api/artwork-assets/{pack}/update", serveOpenedProject)
 	mux.HandleFunc("POST /projects/{slug}/api/project/scenes/{scene}/actions", serveOpenedProject)
 	mux.HandleFunc("PUT /projects/{slug}/api/project/scenes/{scene}/blockout", serveOpenedProject)
 	mux.HandleFunc("PUT /projects/{slug}/api/project/scenes/{scene}/artwork", serveOpenedProject)
+	mux.HandleFunc("PUT /projects/{slug}/api/project/scenes/{scene}/layers", serveOpenedProject)
 	mux.HandleFunc("POST /api/projects", func(w http.ResponseWriter, r *http.Request) {
 		var input project.CreateInput
 		if !decodeLocalRequest(w, r, &input) {

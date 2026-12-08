@@ -5,7 +5,11 @@ import { pixelsPerTile } from "./project-constants.js";
 
 import { approach, platformerVerticalStep, ticksPerSecond } from "./play-physics.js";
 import { resolveProfiles, type WorldSettings } from "./world-settings.js";
-export type PlatformerInput = { horizontal?: "left" | "right"; jump?: boolean };
+export type PlatformerInput = {
+  horizontal?: "left" | "right";
+  vertical?: "up" | "down";
+  jump?: boolean;
+};
 
 export function startPlatformer(scene: Scene, entrance?: Entrance, settings?: WorldSettings) {
   const collision = resolvePlatformerCollision(
@@ -34,7 +38,7 @@ export function startPlatformer(scene: Scene, entrance?: Entrance, settings?: Wo
     scene,
     player,
     velocity,
-    step({ horizontal, jump }: PlatformerInput) {
+    step({ horizontal, vertical, jump }: PlatformerInput) {
       const grounded =
         velocity.y >= 0 &&
         sweepPlatformerAxis(collision, playerBounds(player, footprint), "y", 1) === 0;
@@ -52,12 +56,29 @@ export function startPlatformer(scene: Scene, entrance?: Entrance, settings?: Wo
       const dx = sweepPlatformerAxis(collision, playerBounds(player, footprint), "x", velocity.x);
       player.x += dx;
       if (dx !== velocity.x) velocity.x = 0;
+      const bounds = playerBounds(player, footprint);
+      const column = Math.floor((bounds.x + bounds.width / 2) / pixelsPerTile);
+      const top = Math.floor(bounds.y / pixelsPerTile);
+      const bottom = Math.ceil((bounds.y + bounds.height) / pixelsPerTile);
+      let climbing = false;
+      if (vertical && !canJump) {
+        for (let row = top; row < bottom; row++) {
+          const cell = collision.cellAt(column, row);
+          if (cell?.terrain === "climb" && !cell.blocked) {
+            climbing = true;
+            break;
+          }
+        }
+      }
       if (canJump) velocity.y = -jumpSpeed;
-      else velocity.y = Math.min(maxFallSpeed, velocity.y + gravity);
+      else if (climbing) {
+        velocity.y = ((vertical === "up" ? -1 : 1) * movement.speed) / ticksPerSecond;
+        this.facing = vertical ?? this.facing;
+      } else velocity.y = Math.min(maxFallSpeed, velocity.y + gravity);
 
-      const dy = sweepPlatformerAxis(collision, playerBounds(player, footprint), "y", velocity.y);
+      const dy = sweepPlatformerAxis(collision, bounds, "y", velocity.y);
       player.y += dy;
-      if (dy !== velocity.y) velocity.y = 0;
+      if (climbing || dy !== velocity.y) velocity.y = 0;
     },
     restart() {
       Object.assign(player, start);

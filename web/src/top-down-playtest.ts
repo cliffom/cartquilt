@@ -44,7 +44,8 @@ export function startConnectedPlaytest(snapshot: PlaytestSnapshot, entrance?: En
       const before = playerCenterTile(run.player);
       if (run.profile === "platformer") {
         run.step({
-          horizontal: direction === "right" || direction === "left" ? direction : undefined,
+          horizontal: [direction, secondary].find((value) => value === "right" || value === "left"),
+          vertical: [direction, secondary].find((value) => value === "up" || value === "down"),
           jump,
         });
       } else run.step(direction, secondary);

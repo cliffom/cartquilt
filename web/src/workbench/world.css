@@ -129,6 +129,7 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 .project-save-scope { max-width: 18ch; overflow: hidden; text-overflow: ellipsis; color: var(--editor-muted); }
 .project-save-value { display: inline-flex; gap: 4px; align-items: center; }
 .project-save-value::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #8ab791; }
+.project-save-value[data-state="External changes"]::before,
 .project-save-value[data-state="Unsaved changes"]::before { background: var(--draft); }
 .project-save-value[data-state="Saving…"]::before { background: var(--editor-muted); }
 .project-save-value[data-state="Save failed"]::before { background: #f3b39f; }
@@ -611,3 +612,11 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 .map-line-label small { display: block; }
 
 .toast-region.window-toasts { position: fixed; inset-inline: auto 12px; z-index: 10; }
+
+.toast-region > .world-external-action {
+  pointer-events: auto;
+}
+
+.toast-region > [data-live-tileset] {
+  pointer-events: auto;
+}

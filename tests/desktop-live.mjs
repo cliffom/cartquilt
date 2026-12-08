@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { setTimeout as delay } from "node:timers/promises";
+import { originalSheet, replacementSheet } from "./e2e/helpers/tileset.mjs";
 import { withMCP } from "./e2e/helpers/mcp.mjs";
 
 // Use the production frontend, Wails runtime and desktop handler. The test entry
@@ -701,6 +702,181 @@ try {
       "MCP-imported grid marker on the open Scene desk",
       (s) => s.canvas && s.path.includes(roomId) && s.marker === "Imported reward (1, 1)",
     );
+
+    {
+      const ladderPath = join(folder, "Ladder Works");
+      const ladder = (name, args = {}) => tool(name, { path: ladderPath, ...args });
+      const ladderProject = await ladder("create_project", { name: "Ladder Works" });
+      const lower = "lower";
+      const upper = "upper";
+      const rooms = await ladder("create_scene_batch", {
+        baseRevision: ladderProject.revision,
+        scenes: [
+          { id: lower, name: "Lower", width: 20, height: 14, sceneType: "platformer" },
+          { id: upper, name: "Upper", width: 20, height: 14, sceneType: "platformer" },
+        ],
+      });
+      const imported = await ladder("import_artwork", {
+        baseRevision: rooms.revision,
+        importId: "import-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        kind: "tiles",
+        pngName: "Rungs.png",
+        png: originalSheet,
+      });
+      const pack = imported.project.artworkImports[0];
+      const area = { x: 2, y: 2, width: 1, height: 3 };
+      let revision = imported.revision;
+      const layerIds = [];
+      for (const sceneId of [lower, upper]) {
+        const layer = await ladder("edit_scene", {
+          sceneId,
+          baseRevision: revision,
+          action: "artwork",
+          artwork: { op: "add-layer", name: "Rungs" },
+        });
+        const layerId = layer.project.scenes.find(({ id }) => id === sceneId).tileLayers.at(-1).id;
+        layerIds.push(layerId);
+        const painted = await ladder("edit_scene", {
+          sceneId,
+          baseRevision: layer.revision,
+          action: "artwork",
+          artwork: { op: "paint", layerId, tile: pack.assets[0].id, area },
+        });
+        revision = painted.revision;
+      }
+
+      // A separate headless save must reach the open World with no desktop change token.
+      const cameraBefore = await ladder("navigate_desktop", { action: "world", sceneId: lower });
+      assert.equal(cameraBefore.sceneId, lower);
+      await until("World for external saves", (s) => s.selectedCard === lower && !s.canvas);
+      const worldCamera = last.worldCamera;
+      await withMCP(cli, folder, ["-mcp"], async (headless) => {
+        const created = await headless("create_scene", {
+          path: ladderPath,
+          baseRevision: revision,
+          name: "Side room",
+          width: 12,
+          height: 10,
+        });
+        revision = created.revision;
+        await until("externally created room", (s) => s.scenes.includes("Side room"));
+        assert.equal(last.worldCamera, worldCamera);
+        assert.equal(last.selectedCard, lower);
+
+        const before = last.mapPositions[lower];
+        gesture("move-map-preview");
+        await until("unsaved card move", (s) => s.mapPositions[lower]?.[0] === before[0] + 16);
+        const moved = await headless("edit_scene", {
+          path: ladderPath,
+          sceneId: lower,
+          baseRevision: revision,
+          action: "position",
+          world: { x: 112, y: 64 },
+        });
+        revision = moved.revision;
+        await until("external map conflict", (s) => s.externalReview);
+        const reported = await tool("desktop_session", {});
+        assert.equal(reported.externalRevision, revision);
+        assert.deepEqual(
+          reported.externalChanges.find((change) => change.sceneId === lower).overlaps,
+          ["map position"],
+        );
+        assert.deepEqual(last.mapPositions[lower], [before[0] + 16, before[1]]);
+        await ladder("review_world_changes", {
+          externalRevision: revision,
+          decision: "use-saved-positions",
+        });
+        await until(
+          "resolved map position",
+          (s) => !s.externalReview && s.mapPositions[lower]?.[0] === 112,
+        );
+      });
+
+      await ladder("navigate_desktop", { action: "scene", sceneId: lower, mode: "tileLayers" });
+      await until(
+        "original imported pixel in open Artwork",
+        (s) => s.terrain?.join() === "255,0,0",
+      );
+      gesture("zoom-scene");
+      await until(
+        "zoomed Artwork pixel",
+        (s) => s.sceneCamera?.[2] > 320 && s.terrain?.join() === "255,0,0",
+      );
+      const sceneCamera = last.sceneCamera;
+      const tilesetPreview = () =>
+        ladder("preview_tileset_update", {
+          baseRevision: revision,
+          packId: pack.id,
+          png: replacementSheet,
+        });
+      const preview = await tilesetPreview();
+      assert.deepEqual(preview.changes, [
+        {
+          tileId: pack.assets[0].id,
+          cell: { x: 0, y: 0 },
+          scenes: [
+            { id: lower, name: "Lower" },
+            { id: upper, name: "Upper" },
+          ],
+        },
+      ]);
+      await until(
+        "visible tileset preview",
+        (s) =>
+          s.tilesetReview?.includes("Lower, Upper") && s.lastSeen?.includes(preview.proposalId),
+      );
+      await ladder("review_proposal", { proposalId: preview.proposalId, decision: "dismiss" });
+      await until(
+        "dismissed tileset preview",
+        (s) => !s.tilesetReview && s.terrain?.join() === "255,0,0",
+      );
+      assert.equal((await ladder("inspect_scene", { sceneId: lower })).revision, revision);
+      const apply = await tilesetPreview();
+      await until("replacement tileset acknowledged", (s) =>
+        s.lastSeen?.includes(apply.proposalId),
+      );
+      revision = (
+        await ladder("review_proposal", { proposalId: apply.proposalId, decision: "accept" })
+      ).revision;
+      await until(
+        "updated pixel on the same canvas",
+        (s) => !s.tilesetReview && s.terrain?.join() === "0,255,0",
+      );
+      assert.deepEqual(last.sceneCamera, sceneCamera);
+
+      revision = (
+        await ladder("apply_blockout", {
+          sceneId: lower,
+          baseRevision: revision,
+          edits: [{ op: "paint", kind: "climb", area }],
+        })
+      ).revision;
+      const moved = await ladder("move_artwork_and_terrain", {
+        sceneId: lower,
+        baseRevision: revision,
+        layerId: layerIds[0],
+        area,
+        offset: { x: 1, y: 0 },
+      });
+      assert.ok(moved.dirtySceneIds.includes(lower));
+      await until(
+        "combined draft and moved canvas pixels",
+        (s) =>
+          s.draft &&
+          s.undo &&
+          s.ladderDestination?.some((channel) => channel > 0) &&
+          s.terrain?.join() === "0,0,0",
+      );
+      gesture("undo");
+      await until(
+        "one Undo restores the combined draft",
+        (s) =>
+          !s.draft &&
+          s.terrain?.some((channel) => channel > 0) &&
+          s.ladderDestination?.join() === "0,0,0",
+      );
+      assert.equal((await ladder("inspect_scene", { sceneId: lower })).revision, revision);
+    }
   });
   console.log("Packaged live review passed", process.platform);
 } finally {

@@ -9,6 +9,7 @@ import (
 )
 
 type ArtworkAsset struct {
+	Updatable  bool   `json:"updatable,omitempty"`
 	PackID     string `json:"packId,omitempty"`
 	PackName   string `json:"packName,omitempty"`
 	SourceCell *Point `json:"sourceCell,omitempty"`
@@ -136,9 +137,10 @@ func ListArtworkAssets(manifest string) ([]ArtworkAsset, error) {
 func ListSavedArtworkAssets(current Saved) ([]ArtworkAsset, error) {
 	assets := append([]ArtworkAsset(nil), starterArtwork...)
 	for _, pack := range current.Project.ArtworkImports {
+		updatable := pack.isTilesheet()
 		for _, asset := range pack.Assets {
 			entry := asset.ArtworkAsset
-			entry.PackID, entry.PackName = pack.ID, pack.Name
+			entry.PackID, entry.PackName, entry.Updatable = pack.ID, pack.Name, updatable
 			assets = append(assets, entry)
 		}
 	}
