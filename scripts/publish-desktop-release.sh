@@ -5,7 +5,7 @@ read_release_tag "${GITHUB_REF_NAME:?Missing release tag}"
 asset="Cartquilt-$GITHUB_REF_NAME-macos-arm64.zip"
 windows_zip="Cartquilt-$GITHUB_REF_NAME-windows-x64.zip"
 assets_dir=${RELEASE_ASSETS_DIR:-.local}
-files=("$assets_dir/$asset" "$assets_dir/$windows_zip" "$assets_dir/$windows_zip.sha256" "$assets_dir/Cartquilt-update.json")
+files=("$assets_dir/$asset" "$assets_dir/$windows_zip" "$assets_dir/$windows_zip.sha256")
 for file in "${files[@]}"; do test -s "$file"; done
 expected=$(awk '{print $1}' "$assets_dir/$windows_zip.sha256")
 actual=$(shasum -a 256 "$assets_dir/$windows_zip" | cut -d' ' -f1)

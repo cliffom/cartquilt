@@ -101,8 +101,6 @@ jobs:
       - run: node tests/desktop-live.mjs
       - run: go -C cmd/cartquilt/desktop vet -tags production,release ./...
       - run: go -C cmd/cartquilt/desktop test -race -tags production,release ./...
-        env:
-          CARTQUILT_RUN_UPDATE_SMOKE: "1"
 
   windows:
     uses: ./.github/workflows/windows.yml

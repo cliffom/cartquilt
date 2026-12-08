@@ -35,8 +35,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build:desktop -- "$GITHUB_REF_NAME"
-        env:
-          CARTQUILT_UPDATE_PUBLIC_KEY: ${{ vars.CARTQUILT_UPDATE_PUBLIC_KEY }}
       - run: go -C cmd/cartquilt/desktop test -race -tags production,release ./...
 
       - name: Sign, notarize and verify the download
@@ -47,11 +45,6 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
         run: bash scripts/notarize-macos-release.sh
-
-      - name: Verify notarization through the updater’s extraction path
-        run: |
-          export CARTQUILT_NOTARIZED_UPDATE_ARCHIVE="$GITHUB_WORKSPACE/.local/Cartquilt-$GITHUB_REF_NAME-macos-arm64.zip"
-          go -C cmd/cartquilt/desktop test -tags production,release -run '^TestNotarizedUpdateArchive$' ./...
 
       - uses: actions/upload-artifact@v7
         with:

@@ -35,8 +35,6 @@ jobs:
           if (!$tag) { $tag = "v" + (Get-Content plugins/cartquilt/plugin.json -Raw | ConvertFrom-Json).version }
           "RELEASE_TAG=$tag" >> $env:GITHUB_ENV
       - name: Build versioned desktop archive
-        env:
-          CARTQUILT_UPDATE_PUBLIC_KEY: ${{ inputs.tag && vars.CARTQUILT_UPDATE_PUBLIC_KEY || '' }}
         run: ./scripts/build-windows.ps1 $env:RELEASE_TAG -TestHostPath "$env:RUNNER_TEMP/cartquilt-webview-test.exe"
       - name: Exercise a clean Codex plugin install
         if: github.event_name == 'pull_request'
@@ -49,8 +47,6 @@ jobs:
       - run: go test ./...
       - run: npm run test:ts
       - run: go -C cmd/cartquilt/desktop test -tags production,release ./...
-        env:
-          CARTQUILT_RUN_UPDATE_SMOKE: "1"
       - name: Exercise CLI, MCP and packaged desktop
         run: |
           # Exercise the native picker on a volume that cannot create hard links.
