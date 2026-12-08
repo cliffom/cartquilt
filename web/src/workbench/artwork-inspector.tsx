@@ -389,9 +389,13 @@ export function ArtworkTiles({
   loading,
   choose,
   openImport,
+  versions,
+  update,
 }: {
   pattern: (pattern: ScenePattern) => void;
   tiles: ArtworkAsset[];
+  versions?: ReadonlyMap<string, string>;
+  update: (pack: { id: string; name: string }, trigger: HTMLButtonElement) => void;
   selected: string;
   disabled: boolean;
   loading: boolean;
@@ -445,11 +449,21 @@ export function ArtworkTiles({
                 onFocus={() => setFocus(asset.id)}
                 onBlur={() => setFocus(undefined)}
               >
-                <img src={artworkImage("tile", asset.id)} alt="" loading="lazy" />
+                <img
+                  src={artworkImage("tile", asset.id, versions?.get(asset.id))}
+                  alt=""
+                  loading="lazy"
+                />
               </Button>
             ))}
           </Fieldset>
-          <SheetPalette tiles={tiles} choose={pattern} />
+          <SheetPalette
+            tiles={tiles}
+            choose={pattern}
+            versions={versions}
+            update={update}
+            disabled={disabled}
+          />
           <div className="artwork-tile-name" title={inspected?.id}>
             {[inspected?.name, inspected?.packName].filter(Boolean).join(" · ")}
           </div>

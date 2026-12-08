@@ -458,3 +458,10 @@ Keep GBC diagnostics mounted with its footer trigger. Opening is a user action, 
 ### Scene desk toolbar and save status
 
 **Accepted · Interaction design · 2026-12-07.** Use the World inspector’s width, full-height layout, and scope selector in Scene, with tabs for Editing and Details. Keep editing controls and scene details distinct, and put authoring commands in one row at the 1024 px editing minimum. Save scene type on selection through the type-only write, and use in-place pencil controls to open Rename and Resize. A mode dropdown saves space for tools and makes draft indicators available in the same control. Put scoped save status in the common project header so it stays predictable when moving between desks. Verify tool bounds, keyboard focus, per-mode draft visibility, and save recovery. [Issue #167](https://github.com/cliffom/cartquilt/issues/167)
+
+
+### External World review and paired artwork edits
+
+**Accepted · Architecture and interaction · 2026-12-08.** World observes revision changes through a conditional local project read. Apply a clean update in place. Keep a dirty World on its current revision until the creator can compare changes and choose how to handle overlapping positions. This also detects a separate headless write without the Live host's notification token.
+
+An artwork selection can carry the terrain in the same area as an explicit operation. Keep both layers in one SceneDocument history entry and one revision-checked save, without a new persistent link between their cells. Reimport plain PNG tilesheets by matching sheet coordinates, preserve the pack and tile records, and publish new content-addressed images under the existing references after review. [Milestone evidence](../ROADMAP.md#github-milestone-11--mcp-improvements)

@@ -1,3 +1,6 @@
+import { ExternalWorldReview } from "./external-world-review.js";
+import { describeExternalWorld, samePosition, worldPositionDrafts } from "../world-refresh.js";
+import { TilesetChanges } from "./tileset-update.js";
 import { capturePlaytest, startPlaytest, type PlaytestSnapshot } from "../playtest.js";
 import { ToastRegion } from "./ui/toast-region.js";
 import { FieldLabel, Select } from "./ui/fields.js";
@@ -67,7 +70,7 @@ import { LiveProject, type Proposal, type DesktopCommand } from "./live-project.
 import { WorldMap } from "./world-map.js";
 import { SaveStatus } from "./save-status.js";
 import { SceneDesk } from "./scene-desk.js";
-import { readProjectSnapshot, saveWorldEdit } from "./world-service.js";
+import { readProjectSnapshot, RevisionConflict, saveWorldEdit } from "./world-service.js";
 import "./world.css";
 import "./scene.css";
 
@@ -179,7 +182,12 @@ export function WorldWorkbench() {
   const canvasProposal = proposal?.kind === "Blockout" ? proposal : undefined;
   const [play, setPlaySnapshot] = useState<PlaytestSnapshot>();
   const [blockoutOnly, setBlockoutOnly] = useState(false);
-  const playSession = play && { snapshot: play, blockoutOnly, setBlockoutOnly };
+  const playSession = play && {
+    snapshot: play,
+    blockoutOnly,
+    setBlockoutOnly,
+    tileImageVersions: w?.snapshot.tileImageVersions,
+  };
   function setPlay(snapshot?: PlaytestSnapshot, initialBlockoutOnly = false) {
     setPlaySnapshot(snapshot);
     setBlockoutOnly(initialBlockoutOnly);
@@ -228,6 +236,21 @@ export function WorldWorkbench() {
   const [keyboardMove, setKeyboardMove] = useState<{ id: string; point: Point }>();
   const [dragPreview, setDragPreview] = useState<{ id: string; point: Point }>();
   const [pendingMove, setPendingMove] = useState<{ id: string; point: Point }>();
+  const [external, setExternal] = useState<Snapshot>();
+  const [reviewExternal, setReviewExternal] = useState(false);
+  const externalRevision =
+    external?.revision !== w?.snapshot.revision ? external?.revision : undefined;
+  const positionDrafts = w && worldPositionDrafts(w);
+  const draftPositionsForReview = new Map(positionDrafts);
+  for (const move of [keyboardMove, dragPreview]) {
+    const original = move && w?.snapshot.project.scenes.find(({ id }) => id === move.id);
+    if (move && original && !samePosition(move.point, original.world))
+      draftPositionsForReview.set(move.id, move.point);
+  }
+  const externalChanges =
+    w && external && externalRevision
+      ? describeExternalWorld(w, external, draftPositionsForReview)
+      : [];
   const view = w?.worldView ?? defaultView;
   function setView(next: WorldView) {
     if (w) {
@@ -371,7 +394,7 @@ export function WorldWorkbench() {
       active = false;
     };
   }, [loading]);
-  useBeforeUnload(!!hasDraft || busy);
+  useBeforeUnload(!!hasDraft || !!w?.layoutDirty || busy);
   function recordRoute(route: EditorRoute, action: "push" | "replace", index?: number) {
     const url = editorURL(projectRoot(location.pathname), route);
     const previousIndex = index ?? entry.current?.index ?? historyIndex(history.state) ?? 0;
@@ -531,24 +554,128 @@ export function WorldWorkbench() {
     }
     changed();
   }
+  function receiveExternal(next: Snapshot) {
+    if (!w || next.project.id !== w.snapshot.project.id) return;
+    if (next.revision === w.snapshot.revision) {
+      setExternal(undefined);
+      return;
+    }
+    if (w.desk !== "world") {
+      setExternal(undefined);
+      refresh(next);
+      return;
+    }
+    if (
+      hasDraft ||
+      draftPositionsForReview.size ||
+      reviewExternal ||
+      target ||
+      workbench.current?.querySelector("dialog[open]")
+    ) {
+      setExternal((current) => (current?.revision === next.revision ? current : next));
+    } else {
+      setExternal(undefined);
+      refresh(next);
+    }
+  }
+
+  const worldWatch = useEffectEvent(() => {
+    if (w?.desk !== "world" || loading || busy || play || document.documentElement.inert) return;
+    return {
+      workspace: w,
+      revision: w.snapshot.revision,
+      since: externalRevision ?? w.snapshot.revision,
+    };
+  });
+  const receiveWorldWatch = useEffectEvent((snapshot: Snapshot) => receiveExternal(snapshot));
+  useEffect(() => {
+    if (!w) return;
+    const controller = new AbortController();
+    let timer: number;
+    async function poll() {
+      try {
+        const before = worldWatch();
+        if (!before) return;
+        const snapshot = await readProjectSnapshot(before.since, controller.signal);
+        const after = worldWatch();
+        if (
+          controller.signal.aborted ||
+          before.workspace !== after?.workspace ||
+          before.revision !== after.revision ||
+          before.since !== after.since
+        )
+          return;
+        if (snapshot) receiveWorldWatch(snapshot);
+      } catch {
+        // An incomplete or temporarily unavailable manifest can be read on the next poll.
+      } finally {
+        if (!controller.signal.aborted) timer = window.setTimeout(poll, 750);
+      }
+    }
+    timer = window.setTimeout(poll, 750);
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [w]);
+
+  function resolveExternal(keepPositions: boolean) {
+    if (!w || !external || !externalRevision) return;
+    const conflicts = new Set(
+      externalChanges
+        .filter(({ overlaps }) => overlaps.includes("map position"))
+        .map(({ sceneId }) => sceneId),
+    );
+    refresh(external);
+    for (const [id, point] of draftPositionsForReview) {
+      if (w.documents.has(id) && (keepPositions || !conflicts.has(id))) w.positions.set(id, point);
+    }
+    setKeyboardMove(undefined);
+    setDragPreview(undefined);
+    setExternal(undefined);
+  }
+
   async function moveScene(id: string, point: Point) {
     if (!w || busy || target) return;
-    const previous = w.positionFor(id);
-    if (previous.x === point.x && previous.y === point.y) return;
+    const previous = w.snapshot.project.scenes.find((scene) => scene.id === id)?.world;
+    if (!previous) return;
+    if (samePosition(previous, point)) {
+      w.positions.set(id, point);
+      changed();
+      return;
+    }
+    if (externalRevision) {
+      w.positions.set(id, point);
+      changed();
+      return;
+    }
     setPendingMove({ id, point });
     setMoveFailure(undefined);
     setNotice(undefined);
     try {
       await saveWorldEdit(w, id, { action: "position", world: point });
       setNotice({ text: "Scene position saved", temporary: true });
-    } catch {
+    } catch (err) {
       try {
         const latest = await readProjectSnapshot();
         if (!latest) throw Error("The project is unavailable.");
-        refresh(latest);
         const saved = latest.project.scenes.find((scene) => scene.id === id)?.world;
-        if (saved?.x === point.x && saved.y === point.y)
-          setNotice({ text: "Scene position saved", temporary: true });
+        const landed = saved && samePosition(saved, point);
+        if (latest.revision !== w.snapshot.revision && !landed) {
+          w.positions.set(id, point);
+          setExternal(latest);
+          return;
+        }
+        if (err instanceof RevisionConflict && !landed) {
+          w.positions.set(id, point);
+          setMoveFailure({ revision: w.snapshot.revision, message: (err as Error).message });
+          return;
+        }
+        const otherDrafts = worldPositionDrafts(w);
+        refresh(latest);
+        for (const [draftId, draft] of otherDrafts)
+          if (draftId !== id && w.documents.has(draftId)) w.positions.set(draftId, draft);
+        if (landed) setNotice({ text: "Scene position saved", temporary: true });
         else
           setMoveFailure({
             revision: latest.revision,
@@ -598,10 +725,11 @@ export function WorldWorkbench() {
     setKeyboardMove({ id: keyboardMove.id, point });
     setRevealScene({ id: keyboardMove.id });
   }
-  function finishKeyboardMove(apply: boolean, reveal = true) {
+  function finishKeyboardMove(apply: boolean, reveal = true, leavingCard = false) {
     if (!keyboardMove) return;
     setKeyboardMove(undefined);
-    if (apply) void moveScene(keyboardMove.id, keyboardMove.point);
+    if (apply || (leavingCard && externalRevision))
+      void moveScene(keyboardMove.id, keyboardMove.point);
     if (reveal) setRevealScene({ id: keyboardMove.id });
   }
   function positionFor(workspace: Workspace, id: string) {
@@ -716,7 +844,9 @@ export function WorldWorkbench() {
       mode: w?.desk === "scene" ? mode : (w?.desk ?? "picker"),
       projectId: w?.snapshot.project.id ?? "",
       revision: w?.snapshot.revision ?? "",
-      dirty: !!(hasDraft || w?.layoutDirty),
+      dirty: !!(hasDraft || w?.layoutDirty || (externalRevision && draftPositionsForReview.size)),
+      externalRevision,
+      externalChanges: externalRevision ? externalChanges : undefined,
       dirtySceneIds: [...dirtySceneIds],
       playtest: !!play,
       playtestSceneId: play?.scene.id,
@@ -737,12 +867,34 @@ export function WorldWorkbench() {
         throw Error("Close the desktop dialog to capture the canvas.");
       return;
     }
+    if (command.action === "review-world-changes") {
+      if (w.desk !== "world" || !externalRevision || command.externalRevision !== externalRevision)
+        throw Error("The external changes have moved on. Inspect desktop_session again.");
+      if (busy || dragPreview || play || workbench.current?.querySelector("dialog[open]"))
+        throw Error("Finish the desktop interaction before resolving external changes.");
+      resolveExternal(command.keepPositions === true);
+      return;
+    }
     // Starting a playtest snapshots working data and leaves drafts in their documents.
     const blocker = desktopBlockers(command.action !== "start")[0];
     if (blocker) throw Error(blocker);
     if (proposal && !proposal.stale) throw Error("Accept or dismiss the desktop proposal first.");
     if (command.sceneId && !w.documents.has(command.sceneId))
       throw Error(`Unknown scene ID "${command.sceneId}".`);
+    if (command.action === "move-artwork-and-terrain") {
+      const { move, sceneId } = command;
+      if (!move || !sceneId || !editingAvailable)
+        throw Error("Open a scene in a wide desktop window to move artwork and terrain.");
+      if (move.baseRevision !== w.snapshot.revision) throw Error("The desktop revision changed.");
+      const destination = { x: move.area.x + move.offset.x, y: move.area.y + move.offset.y };
+      if (w.moveSceneArea(sceneId, move.layerId, move.area, destination, true)) {
+        w.tileLayerSelections.set(sceneId, move.layerId);
+        if (w.desk !== "scene" || w.selected !== sceneId || mode !== "tileLayers")
+          navigate(w, { desk: "scene", sceneId, mode: "tileLayers" }, "push");
+        changed();
+      }
+      return;
+    }
     if (command.action === "start") {
       if (!editingAvailable && w.desk === "scene")
         throw Error("Widen the desktop window to start a scene playtest.");
@@ -803,13 +955,15 @@ export function WorldWorkbench() {
               state={
                 pendingMove
                   ? "Saving…"
-                  : hasDraft ||
-                      w.layoutDirty ||
-                      (proposal && !proposal.stale && proposal.revision === w.snapshot.revision)
-                    ? "Unsaved changes"
-                    : moveError
-                      ? "Save failed"
-                      : "Saved"
+                  : externalRevision
+                    ? "External changes"
+                    : hasDraft ||
+                        w.layoutDirty ||
+                        (proposal && !proposal.stale && proposal.revision === w.snapshot.revision)
+                      ? "Unsaved changes"
+                      : moveError
+                        ? "Save failed"
+                        : "Saved"
               }
               detail={pendingMove ? "Saving scene position…" : undefined}
             />
@@ -859,7 +1013,9 @@ export function WorldWorkbench() {
             )
           }
           canRefresh={() =>
-            !switchUnavailable &&
+            !busy &&
+            !dragPreview &&
+            !suspended?.dialogs.length &&
             !activeStroke.current &&
             !workbench.current?.querySelector("dialog[open], .marker-placement-grid")
           }
@@ -883,7 +1039,7 @@ export function WorldWorkbench() {
               changed();
             }
           }}
-          refresh={refresh}
+          refresh={receiveExternal}
         />
       )}
       {loading ? (
@@ -894,6 +1050,28 @@ export function WorldWorkbench() {
         </main>
       ) : (
         <>
+          <ToastRegion windowCorner>
+            {proposal?.kind === "Tileset" &&
+              !proposal.stale &&
+              proposal.revision === w.snapshot.revision && (
+                <section
+                  className="world-draft-notice"
+                  data-live-tileset={proposal.id}
+                  aria-label="Tileset update preview"
+                >
+                  <strong>Update {proposal.candidate.packName} from PNG</strong>
+                  <TilesetChanges review={proposal.candidate} />
+                  <span>Accept or dismiss the preview in chat.</span>
+                </section>
+              )}
+          </ToastRegion>
+          {!inScene && reviewExternal && externalRevision && (
+            <ExternalWorldReview
+              changes={externalChanges}
+              dismiss={() => setReviewExternal(false)}
+              resolve={resolveExternal}
+            />
+          )}
           <main className={inScene ? "world-layout scene-layout" : "world-layout world-desk"}>
             {!inScene && (
               <aside className="world-sidebar" inert={busy}>
@@ -976,6 +1154,30 @@ export function WorldWorkbench() {
                     proposal.revision === w.snapshot.revision && (
                       <div className="world-draft-notice">Unsaved connection preview</div>
                     )}
+                  {externalRevision && (
+                    <div className="world-external-action">
+                      <ActionButton
+                        type="button"
+                        aria-haspopup="dialog"
+                        disabled={busy || !!dragPreview}
+                        onClick={() => setReviewExternal(true)}
+                      >
+                        Review external changes
+                      </ActionButton>
+                    </div>
+                  )}
+                  {!externalRevision &&
+                    [...(positionDrafts ?? [])].map(([id, point]) => (
+                      <div className="world-external-action" key={id}>
+                        <ActionButton
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void moveScene(id, point)}
+                        >
+                          Save position for {w.documentFor(id).scene.name}
+                        </ActionButton>
+                      </div>
+                    ))}
                   {moveError && <div role="alert">{moveError}</div>}
                 </ToastRegion>
               </div>

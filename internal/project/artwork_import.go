@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"image"
+	"image/draw"
 	"image/png"
 	"io/fs"
 	"os"
@@ -164,16 +165,11 @@ func ImportArtwork(path string, input ImportArtworkInput) (Snapshot, error) {
 	} else if !artworkImportID.MatchString(importID) {
 		return Snapshot{}, artworkError("invalid artwork import ID")
 	}
-	config, err := png.DecodeConfig(bytes.NewReader(input.PNG))
-	if err != nil || config.Width < 1 || config.Height < 1 ||
-		config.Width > maxSceneTiles*pixelsPerTile || config.Height > maxSceneTiles*pixelsPerTile ||
-		config.Width > maxImportedPixels/config.Height {
-		return Snapshot{}, artworkError("choose a valid PNG within the import size limit")
-	}
-	img, err := png.Decode(bytes.NewReader(input.PNG))
+	img, err := decodeArtworkPNG(input.PNG)
 	if err != nil {
-		return Snapshot{}, artworkError("could not decode the PNG")
+		return Snapshot{}, err
 	}
+	width, height := img.Bounds().Dx(), img.Bounds().Dy()
 	name := strings.TrimSpace(strings.TrimSuffix(filepath.Base(input.PNGName), filepath.Ext(input.PNGName)))
 	if name == "" {
 		name = "Artwork"
@@ -182,8 +178,8 @@ func ImportArtwork(path string, input ImportArtworkInput) (Snapshot, error) {
 	pack := ArtworkImport{ID: importID, Name: name, Source: artworkDigest(input.PNG)}
 	switch input.Kind {
 	case "tiles":
-		if config.Width%pixelsPerTile != 0 || config.Height%pixelsPerTile != 0 ||
-			config.Width/pixelsPerTile*(config.Height/pixelsPerTile) > maxImportedTiles {
+		if width%pixelsPerTile != 0 || height%pixelsPerTile != 0 ||
+			width/pixelsPerTile*(height/pixelsPerTile) > maxImportedTiles {
 			return Snapshot{}, artworkError("the tile sheet must contain up to 4096 complete 8×8 tiles")
 		}
 		cuts = gridCuts(name, img.Bounds())
@@ -203,18 +199,12 @@ func ImportArtwork(path string, input ImportArtworkInput) (Snapshot, error) {
 	for _, cut := range cuts {
 		digest := pack.Source
 		if cut.bounds != img.Bounds() {
-			view := image.NewNRGBA(image.Rect(0, 0, cut.bounds.Dx(), cut.bounds.Dy()))
-			for y := 0; y < view.Bounds().Dy(); y++ {
-				for x := 0; x < view.Bounds().Dx(); x++ {
-					view.Set(x, y, img.At(x+cut.bounds.Min.X, y+cut.bounds.Min.Y))
-				}
-			}
-			var encoded bytes.Buffer
-			if err := png.Encode(&encoded, view); err != nil {
+			data, err := encodeArtworkCell(artworkCell(img, cut.bounds))
+			if err != nil {
 				return Snapshot{}, err
 			}
-			digest = artworkDigest(encoded.Bytes())
-			blobs[digest] = encoded.Bytes()
+			digest = artworkDigest(data)
+			blobs[digest] = data
 		}
 		asset := ArtworkAsset{ID: cut.kind + ":" + newObjectID("asset"), Name: cut.name, Kind: cut.kind, Width: cut.bounds.Dx(), Height: cut.bounds.Dy()}
 		if asset.Kind == "tile" && cut.bounds.Min.X%pixelsPerTile == 0 && cut.bounds.Min.Y%pixelsPerTile == 0 {
@@ -250,4 +240,30 @@ func gridCuts(name string, bounds image.Rectangle) []artworkCut {
 		}
 	}
 	return cuts
+}
+
+func decodeArtworkPNG(data []byte) (image.Image, error) {
+	config, err := png.DecodeConfig(bytes.NewReader(data))
+	if err != nil || config.Width < 1 || config.Height < 1 ||
+		config.Width > maxSceneTiles*pixelsPerTile || config.Height > maxSceneTiles*pixelsPerTile ||
+		config.Width > maxImportedPixels/config.Height {
+		return nil, artworkError("choose a valid PNG within the import size limit")
+	}
+	img, err := png.Decode(bytes.NewReader(data))
+	if err != nil {
+		return nil, artworkError("could not decode the PNG")
+	}
+	return img, nil
+}
+
+func artworkCell(img image.Image, bounds image.Rectangle) *image.NRGBA {
+	view := image.NewNRGBA(image.Rect(0, 0, bounds.Dx(), bounds.Dy()))
+	draw.Draw(view, view.Bounds(), img, bounds.Min, draw.Src)
+	return view
+}
+
+func encodeArtworkCell(cell *image.NRGBA) ([]byte, error) {
+	var data bytes.Buffer
+	err := png.Encode(&data, cell)
+	return data.Bytes(), err
 }

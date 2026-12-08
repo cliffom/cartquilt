@@ -118,6 +118,16 @@ async function observe(command) {
   if (command === "resume-poll") window.resumeLivePoll = true;
   const canvas = document.querySelector(".blockout-plane > canvas");
   if (command === "focus-canvas") canvas?.focus();
+  if (command === "zoom-scene") named("Zoom in")?.click();
+  if (command === "move-map-preview") {
+    const actions = document.querySelector(".world-title-menu");
+    if (actions) actions.open = true;
+    named("Move on map")?.click();
+    await new Promise(resolve=>setTimeout(resolve,100));
+    document.querySelector('.map-card[aria-pressed="true"]')?.dispatchEvent(
+      new KeyboardEvent("keydown", {key:"ArrowRight",bubbles:true}),
+    );
+  }
   let terrain;
   if (canvas && canvas.getClientRects().length) {
     const plane = canvas.parentElement.getBoundingClientRect();
@@ -128,6 +138,16 @@ async function observe(command) {
     const y = Math.floor(plane.top + 2.5 * tile - bounds.top);
     const pixel = canvas.getContext("2d").getImageData(x,y,1,1).data;
     terrain = [...pixel].slice(0,3);
+  }
+  const viewport = canvas?.closest(".blockout-viewport");
+  let ladderDestination;
+  if (canvas && viewport && canvas.getClientRects().length) {
+    const plane = canvas.parentElement.getBoundingClientRect();
+    const bounds = canvas.getBoundingClientRect();
+    const tile = plane.width / 20;
+    const x = Math.floor(plane.left + 3.5 * tile - bounds.left);
+    const y = Math.floor(plane.top + 2.5 * tile - bounds.top);
+    ladderDestination = [...canvas.getContext("2d").getImageData(x,y,1,1).data].slice(0,3);
   }
   const playtest = document.querySelector(".scene-playtest[open]");
   const sceneStatus = document.querySelector('[role="status"][aria-label="Scene save state"]');
@@ -182,6 +202,12 @@ async function observe(command) {
     scenes: [...document.querySelectorAll(".world-list-item")].map(e=>e.textContent),
     proposal: links.map(el=>el.innerText).join(" "),
     terrain,
+    ladderDestination,
+    sceneCamera: viewport && [viewport.scrollLeft, viewport.scrollTop, canvas.parentElement.clientWidth],
+    tilesetReview: document.querySelector("[data-live-tileset]")?.textContent,
+    externalReview: !!named("Review external changes"),
+    worldCamera: document.querySelector(".world-plane")?.getAttribute("style"),
+
     draft: sceneStatus ? Boolean(document.querySelector('.scene-mode-trigger .map-status-dot[data-status="unsaved"]')) : undefined,
     undo: named("Undo")?.disabled === false,
     stale: document.body.innerText.includes("Project changed."),

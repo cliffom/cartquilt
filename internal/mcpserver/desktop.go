@@ -25,30 +25,49 @@ type DesktopBounds struct {
 	Scale  float64 `json:"scale"`
 }
 
+type externalWorldChange struct {
+	SceneID  string   `json:"sceneId,omitempty"`
+	Name     string   `json:"name"`
+	Changes  []string `json:"changes"`
+	Overlaps []string `json:"overlaps"`
+}
+
 type desktopState struct {
-	Path                 string   `json:"path"`
-	ProjectID            string   `json:"projectId"`
-	Revision             string   `json:"revision"`
-	Desk                 string   `json:"desk"`
-	SceneID              string   `json:"sceneId,omitempty"`
-	Mode                 string   `json:"mode"`
-	Dirty                bool     `json:"dirty"`
-	DirtySceneIDs        []string `json:"dirtySceneIds"`
-	Playtest             bool     `json:"playtest"`
-	PlaytestSceneID      string   `json:"playtestSceneId,omitempty"`
-	PlaytestBlockoutOnly *bool    `json:"playtestBlockoutOnly,omitempty"`
-	ProposalID           string   `json:"proposalId,omitempty"`
-	Blockers             []string `json:"blockers"`
+	ExternalRevision     string                `json:"externalRevision,omitempty"`
+	ExternalChanges      []externalWorldChange `json:"externalChanges,omitempty"`
+	Path                 string                `json:"path"`
+	ProjectID            string                `json:"projectId"`
+	Revision             string                `json:"revision"`
+	Desk                 string                `json:"desk"`
+	SceneID              string                `json:"sceneId,omitempty"`
+	Mode                 string                `json:"mode"`
+	Dirty                bool                  `json:"dirty"`
+	DirtySceneIDs        []string              `json:"dirtySceneIds"`
+	Playtest             bool                  `json:"playtest"`
+	PlaytestSceneID      string                `json:"playtestSceneId,omitempty"`
+	PlaytestBlockoutOnly *bool                 `json:"playtestBlockoutOnly,omitempty"`
+	ProposalID           string                `json:"proposalId,omitempty"`
+	Blockers             []string              `json:"blockers"`
+}
+
+type desktopAreaMove struct {
+	LayerID      string           `json:"layerId"`
+	Area         project.TileArea `json:"area"`
+	Offset       project.Point    `json:"offset"`
+	BaseRevision string           `json:"baseRevision"`
 }
 
 type desktopCommand struct {
-	ID           string `json:"id"`
-	Action       string `json:"action"`
-	SceneID      string `json:"sceneId,omitempty"`
-	Mode         string `json:"mode,omitempty"`
-	EntranceID   string `json:"entranceId,omitempty"`
-	BlockoutOnly bool   `json:"blockoutOnly,omitempty"`
-	reply        chan desktopReply
+	ExternalRevision string           `json:"externalRevision,omitempty"`
+	KeepPositions    bool             `json:"keepPositions,omitempty"`
+	Move             *desktopAreaMove `json:"move,omitempty"`
+	ID               string           `json:"id"`
+	Action           string           `json:"action"`
+	SceneID          string           `json:"sceneId,omitempty"`
+	Mode             string           `json:"mode,omitempty"`
+	EntranceID       string           `json:"entranceId,omitempty"`
+	BlockoutOnly     bool             `json:"blockoutOnly,omitempty"`
+	reply            chan desktopReply
 }
 
 type desktopReply struct {
@@ -148,7 +167,7 @@ type desktopOutput struct {
 }
 
 func (l *Live) addDesktopTools(server *mcp.Server) {
-	addTool(server, &mcp.Tool{Name: "desktop_session", Description: "Report the active desktop project, scene, editor mode, unsaved changes (including dirtySceneIds for World map cards), playtest, pending proposal and mutation blockers.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, desktopOutput, error) {
+	addTool(server, &mcp.Tool{Name: "desktop_session", Description: "Report the active desktop project, scene, editor mode, unsaved changes (including dirtySceneIds for World map cards), playtest, pending proposal, external World changes and mutation blockers.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, desktopOutput, error) {
 		reply, err := l.control(ctx, "", desktopCommand{Action: "status"})
 		return nil, desktopOutput{reply.State}, err
 	})
@@ -168,6 +187,41 @@ func (l *Live) addDesktopTools(server *mcp.Server) {
 			return nil, desktopOutput{}, errors.New("blockoutOnly applies to start")
 		}
 		reply, err := l.runDesktop(ctx, in.desktopInput, in.Action, in.BlockoutOnly)
+		return nil, desktopOutput{reply.State}, err
+	})
+	type moveInput struct {
+		project.OpenInput
+		SceneID string `json:"sceneId"`
+		desktopAreaMove
+	}
+	addTool(server, &mcp.Tool{Name: "move_artwork_and_terrain", Description: "Stage one undoable move of the painted cells on a visible artwork layer and authored terrain inside the same scene rectangle. Offset is in tiles. A blocked move leaves both layers intact. Save or Undo in the desktop."}, func(ctx context.Context, _ *mcp.CallToolRequest, in moveInput) (*mcp.CallToolResult, desktopOutput, error) {
+		saved, err := project.Open(in.OpenInput)
+		if err != nil {
+			return nil, desktopOutput{}, err
+		}
+		if saved.Revision != in.BaseRevision {
+			return nil, desktopOutput{}, project.ErrStaleRevision
+		}
+		reply, err := l.control(ctx, saved.Path, desktopCommand{Action: "move-artwork-and-terrain", SceneID: in.SceneID, Move: &in.desktopAreaMove})
+		return nil, desktopOutput{reply.State}, err
+	})
+	type worldReviewInput struct {
+		project.OpenInput
+		ExternalRevision string `json:"externalRevision"`
+		Decision         string `json:"decision" jsonschema:"keep-local-positions or use-saved-positions"`
+	}
+	addTool(server, &mcp.Tool{Name: "review_world_changes", Description: "Load the external World revision reported by desktop_session. Explicitly keep pending map positions or replace overlapping positions with the saved values. Other scene drafts remain available."}, func(ctx context.Context, _ *mcp.CallToolRequest, in worldReviewInput) (*mcp.CallToolResult, desktopOutput, error) {
+		if in.Decision != "keep-local-positions" && in.Decision != "use-saved-positions" {
+			return nil, desktopOutput{}, errors.New("choose keep-local-positions or use-saved-positions")
+		}
+		saved, err := project.Open(in.OpenInput)
+		if err != nil {
+			return nil, desktopOutput{}, err
+		}
+		if saved.Revision != in.ExternalRevision {
+			return nil, desktopOutput{}, project.ErrStaleRevision
+		}
+		reply, err := l.control(ctx, saved.Path, desktopCommand{Action: "review-world-changes", ExternalRevision: in.ExternalRevision, KeepPositions: in.Decision == "keep-local-positions"})
 		return nil, desktopOutput{reply.State}, err
 	})
 	type captureOutput struct {
