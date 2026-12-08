@@ -45,7 +45,11 @@ export async function expectGbcControlsToFit(dialog, platformer) {
   await expect(playback.getByRole("button").first()).toHaveAccessibleName("Pause");
   await expect(playback.getByRole("button").last()).toHaveAccessibleName("Restart");
   const closeButton = header.getByRole("button", { name: "Close playtest", exact: true });
-  await expect(header.getByRole("button")).toHaveText([""]);
+  const viewButton = header.getByRole("button", { name: /^Playtest view:/ });
+  await expect(header.getByRole("button")).toHaveText(["", ""]);
+  await expect(viewButton.locator("svg.lucide-chevron-down")).toBeVisible();
+  await expect(viewButton).toHaveAttribute("aria-haspopup", "menu");
+  await expect(header.getByRole("button").last()).toHaveAccessibleName("Close playtest");
   await expect(closeButton.locator("svg.lucide-x")).toBeVisible();
   await expect(closeButton).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   const playbackBounds = await playback.boundingBox();
@@ -77,6 +81,7 @@ export async function expectGbcControlsToFit(dialog, platformer) {
   }
   for (const button of [
     closeButton,
+    viewButton,
     ...(await playback.getByRole("button").all()),
     up,
     left,
@@ -92,7 +97,7 @@ export async function expectGbcControlsToFit(dialog, platformer) {
   ]) {
     await expect(button).toBeInViewport({ ratio: 1 });
     const bounds = await button.boundingBox();
-    const minimum = button === closeButton || [up, left, right, down].includes(button) ? 32 : 44;
+    const minimum = [closeButton, viewButton, up, left, right, down].includes(button) ? 32 : 44;
     expect(bounds.height).toBeGreaterThanOrEqual(minimum);
     expect(bounds.width).toBeGreaterThanOrEqual(minimum);
   }

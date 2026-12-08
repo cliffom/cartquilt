@@ -177,7 +177,13 @@ export function WorldWorkbench() {
   }, [notice]);
   const [proposal, setProposal] = useState<Proposal>();
   const canvasProposal = proposal?.kind === "Blockout" ? proposal : undefined;
-  const [play, setPlay] = useState<PlaytestSnapshot>();
+  const [play, setPlaySnapshot] = useState<PlaytestSnapshot>();
+  const [blockoutOnly, setBlockoutOnly] = useState(false);
+  const playSession = play && { snapshot: play, blockoutOnly, setBlockoutOnly };
+  function setPlay(snapshot?: PlaytestSnapshot, initialBlockoutOnly = false) {
+    setPlaySnapshot(snapshot);
+    setBlockoutOnly(initialBlockoutOnly);
+  }
   const [mode, setMode] = useState<SceneMode>("blockout");
   const routeFocus = useRef<{ desk: EditorRoute["desk"]; keyboard?: boolean }>(undefined);
   const keyboardHistoryIndex = useRef<number>(undefined);
@@ -714,6 +720,7 @@ export function WorldWorkbench() {
       dirtySceneIds: [...dirtySceneIds],
       playtest: !!play,
       playtestSceneId: play?.scene.id,
+      playtestBlockoutOnly: play && blockoutOnly,
       blockers: desktopBlockers(),
     };
   }
@@ -755,7 +762,7 @@ export function WorldWorkbench() {
         project.settings,
       );
       startPlaytest(snapshot);
-      setPlay(snapshot);
+      setPlay(snapshot, command.blockoutOnly);
     } else {
       if (command.action === "scene") {
         if (!command.sceneId) throw Error("Provide a scene ID.");
@@ -933,7 +940,7 @@ export function WorldWorkbench() {
                       : undefined
                   }
                   busy={busy}
-                  play={!inScene ? play : undefined}
+                  play={!inScene ? playSession : undefined}
                   setPlay={setPlay}
                   changed={changed}
                   view={view}
@@ -976,7 +983,7 @@ export function WorldWorkbench() {
                 <SceneDesk
                   key={`${scene.id}/${scene.width}/${scene.height}`}
                   workspace={w}
-                  playSnapshot={play}
+                  playSession={playSession}
                   setPlaySnapshot={setPlay}
                   sceneId={scene.id}
                   target={mode}

@@ -41,6 +41,11 @@ async function observe(command) {
   if (command === "undo") named("Undo")?.click();
   if (command === "world") named("World map")?.click();
   if (command === "play-scene") named("Play scene")?.click();
+  if (command === "playtest-artwork") {
+    const menu = document.querySelector(".scene-playtest-view-menu");
+    if (menu && !menu.matches(":popover-open")) menu.showPopover();
+    menu?.querySelector("button")?.click();
+  }
   if (command === "close-playtest") named("Close playtest")?.click();
 
   if (command === "reload") {location.reload();return;}
@@ -154,6 +159,7 @@ async function observe(command) {
     assetRequests: window.assetRequests,
     modal: !!document.querySelector("dialog[open]"),
     playtestBackdrop: playtest && getComputedStyle(playtest,"::backdrop").backgroundColor,
+    playtestBlockoutOnly: playtest?.querySelector(".scene-playtest-view-trigger")?.hasAttribute("data-blockout-only"),
     playtestIssue: playtest?.querySelector("[role=alert]")?.textContent,
     playtestViewFocused: !!playtest && document.activeElement === playtest.querySelector(".scene-playtest-viewport"),
     playSceneFocused: document.activeElement === named("Play scene"),

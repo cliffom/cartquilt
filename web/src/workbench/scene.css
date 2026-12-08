@@ -524,6 +524,67 @@
   white-space: nowrap;
   font-size: 14px;
 }
+.scene-playtest-title {
+  anchor-name: --playtest-view-title;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  margin-inline-end: auto;
+}
+.scene-playtest-title .scene-playtest-view-trigger {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  min-height: 32px;
+  padding: 0;
+  border-color: transparent;
+  color: var(--play-control-ink);
+  background: transparent;
+}
+.scene-playtest-title .scene-playtest-view-trigger:is(:hover, [aria-expanded="true"]) {
+  background: var(--play-control);
+}
+.scene-playtest-title .scene-playtest-view-trigger[data-blockout-only] {
+  color: var(--editor-ink);
+  background: var(--editor-leaf);
+}
+.scene-playtest-view-trigger[aria-expanded="true"] svg { rotate: 180deg; }
+.scene-playtest-view-menu {
+  position: fixed;
+  position-anchor: --playtest-view-title;
+  inset: auto;
+  top: calc(anchor(bottom) + 3px);
+  left: anchor(left);
+  position-try-fallbacks: flip-block, flip-inline;
+  min-width: 155px;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--editor-edge);
+  border-radius: 6px;
+  color: var(--editor-text);
+  background: var(--editor-panel);
+  box-shadow: 0 4px 12px #0005;
+}
+.scene-playtest-view-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 5px 7px;
+  border-color: transparent;
+  background: transparent;
+}
+.scene-playtest-view-menu button:is(:hover, :focus-visible) { background: var(--editor-active); }
+.scene-playtest-view-menu button[aria-checked="true"] { color: var(--editor-leaf); }
+.scene-playtest-view-menu button[aria-checked="false"] svg { visibility: hidden; }
+@media (pointer: coarse) {
+  .scene-playtest-title .scene-playtest-view-trigger,
+  .scene-playtest-view-menu button { min-height: 44px; }
+  .scene-playtest-title .scene-playtest-view-trigger { width: 44px; }
+}
 .scene-playtest .scene-playtest-shell > header {
   margin: 0;
   padding-inline: var(--play-shell-inset) 5px;

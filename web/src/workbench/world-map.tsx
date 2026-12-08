@@ -1,4 +1,5 @@
 import type { PlaytestSnapshot } from "../playtest.js";
+import type { PlaytestSession } from "./scene-playtest.js";
 import type { Proposal } from "./live-project.js";
 import { Fieldset } from "./ui/fields.js";
 import { AddActionButton, Button } from "./ui/controls.js";
@@ -47,7 +48,7 @@ export function SceneImage({
   showOverrides?: boolean;
   showBlockoutMarkers?: boolean;
   showEmptyGrid?: boolean;
-  content?: "all" | "backdrop" | "overlay" | "artwork";
+  content?: "all" | "backdrop" | "overlay" | "artwork" | "blockout";
 }) {
   const image = useRef<HTMLSpanElement>(null);
   const empty =
@@ -63,7 +64,7 @@ export function SceneImage({
     if (!art) return;
     // The shared preview painters own only the children of this node.
     art.replaceChildren();
-    if (scene.art && content !== "overlay") {
+    if (scene.art && content !== "overlay" && content !== "blockout") {
       const bg = new Image();
       bg.alt = "";
       bg.className = "background";
@@ -88,7 +89,7 @@ export function SceneImage({
       showOverrides,
     );
     if (content === "all") drawTileLayers(art, scene, true);
-    for (const actor of scene.actors) {
+    for (const actor of content === "blockout" ? [] : scene.actors) {
       const img = new Image();
       img.alt = "";
       img.className = "world-sprite";
@@ -160,7 +161,7 @@ export function WorldMap({
   play,
   setPlay,
 }: {
-  play?: PlaytestSnapshot;
+  play?: PlaytestSession;
   setPlay: (snapshot?: PlaytestSnapshot) => void;
   proposal?: Extract<Proposal, { kind: "Connection" }>;
   w: Workspace;

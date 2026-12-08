@@ -39,6 +39,8 @@ For [#155](https://github.com/cliffom/cartquilt/issues/155), the [native install
 | [#145](https://github.com/cliffom/cartquilt/issues/145) and [#149](https://github.com/cliffom/cartquilt/issues/149), grid and connected batch imports | [Scene migration checks](../tests/e2e/scene-migration.spec.mjs) cover stdio writes, browser rendering, rejected references, revision conflicts and exact batch retries |
 | [#148](https://github.com/cliffom/cartquilt/issues/148), platformer reachability | [Scene migration checks](../tests/e2e/scene-migration.spec.mjs) compare the Scene inspector with MCP diagnostics using the same grid and movement settings. [Platformer tests](../tests/platformer.test.mjs) cover large footprints and prune unreachable marker clusters on dense maps. |
 
+[#176](https://github.com/cliffom/cartquilt/issues/176) adds a Blockout only view to Playtest. [Browser coverage](../tests/e2e/playtest-view.spec.mjs) exercises artwork, terrain, and linked room arrivals. The [packaged desktop scenario](../tests/desktop-live.mjs) checks the live MCP launch option and menu changes in status.
+
 [#164](https://github.com/cliffom/cartquilt/issues/164) makes grid import, connected batch creation, and bulk arrangement [MCP-only exceptions](codex-plugin.md#mcp-only-exceptions). The [packaged desktop scenario](../tests/desktop-live.mjs) verifies that live MCP results appear on the open World and Scene desks.
 
 ## MCP room connections and collision inspection

@@ -6,7 +6,7 @@ import { worldChecks } from "../world-checks.js";
 import { SettingsDialog } from "./world-settings-dialog.js";
 import { SettingsPlayActions } from "./ui/settings-play-actions.js";
 import { ActionButton, Disclosure } from "./ui/controls.js";
-import { ScenePlaytest } from "./scene-playtest.js";
+import { ScenePlaytest, type PlaytestSession } from "./scene-playtest.js";
 import { Choice, CheckField } from "./ui/fields.js";
 import { useDialogTrigger } from "./ui/use-dialog-trigger.js";
 
@@ -23,7 +23,7 @@ export function WorldMapToolbar({
   changed: () => void;
   busy: boolean;
   children: ReactNode;
-  play?: PlaytestSnapshot;
+  play?: PlaytestSession;
   setPlay: (snapshot?: PlaytestSnapshot) => void;
 }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -67,7 +67,7 @@ export function WorldMapToolbar({
       )}
       {play && (
         <ScenePlaytest
-          snapshot={play}
+          session={play}
           editingAvailable
           canOpenBlockout={false}
           close={() => setPlay(undefined)}
