@@ -243,6 +243,10 @@ var CartquiltRuntime = (function(exports) {
 	function isArtworkReference(kind, value) {
 		return typeof value === "string" && ((kind === "tile" ? Object.hasOwn(roomTiles, value) : value === "starter:courier") || value.startsWith(`${kind}:`) && (projectPNG.test(value.slice(kind.length + 1)) || importedID.test(value.slice(kind.length + 1))));
 	}
+	var importID = /^import-[a-f0-9]{32}$/;
+	function isArtworkImportID(value) {
+		return typeof value === "string" && importID.test(value);
+	}
 	// web/src/project-constants.ts
 	var maxSceneTilesPerAxis = 1024;
 	var gbcViewportTiles = {
@@ -460,13 +464,16 @@ var CartquiltRuntime = (function(exports) {
 			const { sceneId, entranceId } = exit.destination;
 			if (sceneId === scene.id || !((_entrancesByScene$get = entrancesByScene.get(sceneId)) === null || _entrancesByScene$get === void 0 ? void 0 : _entrancesByScene$get.has(entranceId))) throw Error(`Invalid destination for exit ${exit.name}`);
 		}
+		const artworkImportIDs = /* @__PURE__ */ new Set();
 		const tileImageVersions = /* @__PURE__ */ new Map();
 		if (Array.isArray(p.artworkImports)) for (const pack of p.artworkImports) {
+			if (isArtworkImportID(pack === null || pack === void 0 ? void 0 : pack.id)) artworkImportIDs.add(pack.id);
 			if (!Array.isArray(pack === null || pack === void 0 ? void 0 : pack.assets)) continue;
 			for (const entry of pack.assets) if (typeof (entry === null || entry === void 0 ? void 0 : entry.id) === "string" && typeof entry.image === "string" && entry.id.startsWith("tile:") && /^[0-9a-f]{64}$/.test(entry.image)) tileImageVersions.set(entry.id, entry.image);
 		}
 		return {
 			...p.artworkImports !== void 0 && { artworkCatalogKey: JSON.stringify(p.artworkImports) },
+			...artworkImportIDs.size > 0 && { artworkImportIDs },
 			...tileImageVersions.size > 0 && { tileImageVersions },
 			revision: str(snapshot.revision, /^[0-9a-f]{64}$/),
 			project: {

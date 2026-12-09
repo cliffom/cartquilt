@@ -3,6 +3,7 @@ package mcpserver
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 
 	"cartquilt/internal/project"
@@ -46,9 +47,22 @@ type archive struct {
 	Revision string `json:"revision"`
 	ZIP      string `json:"zip" jsonschema:"Base64 encoded ZIP archive"`
 }
+type deleteImportInput struct {
+	project.OpenInput
+	project.DeleteArtworkImportInput
+}
+
+type deleteImportResult struct {
+	PackID   string                 `json:"packId"`
+	Revision string                 `json:"revision,omitempty"`
+	Code     string                 `json:"code,omitempty"`
+	UsedBy   []project.ArtworkUsage `json:"usedBy,omitempty"`
+}
+
 type assets struct {
-	Assets   []project.ArtworkAsset `json:"assets"`
-	Revision string                 `json:"revision"`
+	Imports  []project.ArtworkImportSummary `json:"imports"`
+	Assets   []project.ArtworkAsset         `json:"assets"`
+	Revision string                         `json:"revision"`
 }
 
 func addAuthoringTools(server *mcp.Server, live *Live) {
@@ -161,13 +175,27 @@ Example (substitute the saved path, scene ID and revision, and choose an empty t
 		})
 		return nil, result, err
 	})
-	addTool(server, &mcp.Tool{Name: "list_artwork", Description: "List available artwork including starter, loose files and imported assets.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, func(_ context.Context, _ *mcp.CallToolRequest, in project.OpenInput) (*mcp.CallToolResult, assets, error) {
+	addTool(server, &mcp.Tool{Name: "list_artwork", Description: "List available artwork including starter, loose files, imported assets and saved scene usage by import.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, func(_ context.Context, _ *mcp.CallToolRequest, in project.OpenInput) (*mcp.CallToolResult, assets, error) {
 		saved, err := project.Open(in)
 		if err != nil {
 			return nil, assets{}, err
 		}
 		items, err := project.ListSavedArtworkAssets(saved)
-		return nil, assets{items, saved.Revision}, err
+		return nil, assets{Imports: project.ArtworkImportSummaries(saved.Project), Assets: items, Revision: saved.Revision}, err
+	})
+	addTool(server, &mcp.Tool{Name: "delete_artwork_import", Description: "Delete one unused artwork import by packId and saved baseRevision from list_artwork. If used, returns import_in_use with the referencing scenes."}, func(ctx context.Context, _ *mcp.CallToolRequest, in deleteImportInput) (*mcp.CallToolResult, deleteImportResult, error) {
+		saved, err := project.Open(in.OpenInput)
+		if err != nil {
+			return nil, deleteImportResult{}, err
+		}
+		next, err := liveWrite(ctx, live, saved.Path, func() (project.Snapshot, error) {
+			return project.DeleteArtworkImport(saved.Path, in.DeleteArtworkImportInput)
+		})
+		var inUse *project.ArtworkImportInUse
+		if errors.As(err, &inUse) {
+			return &mcp.CallToolResult{IsError: true}, deleteImportResult{PackID: in.PackID, Code: "import_in_use", UsedBy: inUse.UsedBy}, nil
+		}
+		return nil, deleteImportResult{PackID: in.PackID, Revision: next.Revision}, err
 	})
 	addTool(server, &mcp.Tool{Name: "export_scene", Description: "Export the selected saved revision as a Tiled or GBDK ZIP archive.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, func(_ context.Context, _ *mcp.CallToolRequest, in exportInput) (*mcp.CallToolResult, archive, error) {
 		saved, err := project.Open(in.OpenInput)

@@ -57,6 +57,25 @@ async function observe(command) {
     }
     document.querySelector('.scene-mode-menu:popover-open button[aria-label="Artwork"]')?.click();
   }
+  if (command === "imported-tile-draft") {
+    const tile = document.querySelector('[data-tile-id^="tile:asset-"]');
+    if (!tile) throw Error("Expected an imported tile in the picker");
+    window.addedDraftLayer = !document.querySelector(".artwork-layer-select[aria-pressed=true]");
+    if (window.addedDraftLayer) named("Add artwork layer")?.click();
+    await new Promise(resolve=>setTimeout(resolve,50));
+    tile.click();
+    const grid = document.querySelector(".blockout-plane canvas");
+    grid?.focus();
+    grid?.dispatchEvent(new KeyboardEvent("keydown", {key:"Enter", bubbles:true}));
+  }
+  if (command === "undo-import-draft") {
+    named("Undo")?.click();
+    if (window.addedDraftLayer) {
+      await new Promise(resolve=>setTimeout(resolve,50));
+      if (document.querySelector('.scene-mode-trigger .map-status-dot[data-status="unsaved"]'))
+        named("Undo")?.click();
+    }
+  }
   if(command==="count-assets" && window.assetRequests === undefined) {
     window.assetRequests = 0;
     const fetch = window.fetch;
@@ -208,6 +227,7 @@ async function observe(command) {
     externalReview: !!named("Review external changes"),
     worldCamera: document.querySelector(".world-plane")?.getAttribute("style"),
 
+    importedTile: !!document.querySelector('[data-tile-id^="tile:asset-"]'),
     draft: sceneStatus ? Boolean(document.querySelector('.scene-mode-trigger .map-status-dot[data-status="unsaved"]')) : undefined,
     undo: named("Undo")?.disabled === false,
     stale: document.body.innerText.includes("Project changed."),

@@ -389,6 +389,7 @@ export function ArtworkTiles({
   loading,
   choose,
   openImport,
+  openManager,
   versions,
   update,
 }: {
@@ -401,6 +402,7 @@ export function ArtworkTiles({
   loading: boolean;
   choose: (id: string) => void;
   openImport: (trigger: HTMLButtonElement) => void;
+  openManager: (trigger: HTMLButtonElement) => void;
 }) {
   const [query, setQuery] = useState("");
   const filtered = filterAssets(tiles, query);
@@ -411,6 +413,15 @@ export function ArtworkTiles({
     <section className="scene-inspector-section artwork-tiles" aria-label="Tiles">
       <div className="artwork-section-heading">
         <h3>Tiles</h3>
+        <ActionButton
+          type="button"
+          variant="plain"
+          aria-haspopup="dialog"
+          disabled={disabled}
+          onClick={(event) => openManager(event.currentTarget)}
+        >
+          Manage imports
+        </ActionButton>
         <ActionButton
           icon={<Upload size={14} aria-hidden="true" />}
           type="button"
@@ -486,6 +497,7 @@ export function ProjectSprites({
   loading,
   choose,
   openImport,
+  openManager,
 }: {
   sprites: ArtworkAsset[];
   selected: string;
@@ -493,6 +505,7 @@ export function ProjectSprites({
   loading: boolean;
   choose: (id: string) => void;
   openImport: (trigger: HTMLButtonElement) => void;
+  openManager: (trigger: HTMLButtonElement) => void;
 }) {
   const [query, setQuery] = useState("");
   const filtered = filterAssets(sprites, query);
@@ -500,6 +513,15 @@ export function ProjectSprites({
     <section className="scene-inspector-section project-sprites" aria-label="Project sprites">
       <div className="artwork-section-heading">
         <h3>Project sprites</h3>
+        <ActionButton
+          type="button"
+          variant="plain"
+          aria-haspopup="dialog"
+          disabled={disabled}
+          onClick={(event) => openManager(event.currentTarget)}
+        >
+          Manage imports
+        </ActionButton>
         <ActionButton
           icon={<Upload size={14} aria-hidden="true" />}
           type="button"

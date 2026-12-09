@@ -473,9 +473,26 @@ try {
       manifest: (await readFile(new URL("room.atlas.json", source))).toString("base64"),
     });
     await until("refreshed artwork catalog", (s) => s.assetRequests === 2);
+    const unused = (await call("list_artwork")).imports[0];
+    assert.deepEqual(unused.usedBy, []);
+    const deleteImport = { packId: unused.packId, baseRevision: imported.revision };
+    gesture("imported-tile-draft");
+    await until("unsaved imported tile placement", (s) => s.draft && s.undo);
+    await assert.rejects(call("delete_artwork_import", deleteImport), /unsaved changes/);
+    assert.equal((await call("list_artwork")).revision, imported.revision);
+    await until("imported tile draft preserved", (s) => s.draft);
+    gesture("undo-import-draft");
+    await until("imported tile draft undone", (s) => !s.draft);
+    const removedImport = await call("delete_artwork_import", deleteImport);
+    assert.equal(removedImport.packId, unused.packId);
+    await until(
+      "refreshed artwork catalog after deletion",
+      (s) => s.assetRequests >= 3 && !s.importedTile,
+    );
+    assert.deepEqual((await call("list_artwork")).imports, []);
     const directExit = await call("edit_scene", {
       sceneId: west.sceneId,
-      baseRevision: imported.revision,
+      baseRevision: removedImport.revision,
       action: "exit",
       exit: { ...transition.exit, name: "West steps" },
     });

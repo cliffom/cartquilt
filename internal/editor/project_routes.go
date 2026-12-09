@@ -67,6 +67,33 @@ func projectRoutes(path string, files http.Handler, web fs.FS) http.Handler {
 		w.Header().Set("Cache-Control", "no-store")
 		json.NewEncoder(w).Encode(assets)
 	})
+	mux.HandleFunc("GET /api/artwork-imports", func(w http.ResponseWriter, _ *http.Request) {
+		snapshot, err := readSnapshot()
+		if err != nil {
+			http.Error(w, "Could not read the artwork imports.", http.StatusUnprocessableEntity)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		json.NewEncoder(w).Encode(map[string]any{"revision": snapshot.Revision, "imports": project.ArtworkImportSummaries(snapshot.Project)})
+	})
+	mux.HandleFunc("DELETE /api/artwork-imports/{pack}", func(w http.ResponseWriter, r *http.Request) {
+		if !requireLocalEditor(w, r) {
+			return
+		}
+		snapshot, err := project.DeleteArtworkImport(path, project.DeleteArtworkImportInput{
+			PackID: r.PathValue("pack"), BaseRevision: r.URL.Query().Get("revision"),
+		})
+		var inUse *project.ArtworkImportInUse
+		if errors.As(err, &inUse) {
+			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("Cache-Control", "no-store")
+			w.WriteHeader(http.StatusConflict)
+			json.NewEncoder(w).Encode(map[string]any{"code": "import_in_use", "usedBy": inUse.UsedBy})
+			return
+		}
+		writeSceneResult(w, project.SceneResult{Snapshot: snapshot}, err, http.StatusOK)
+	})
 	mux.HandleFunc("GET /api/artwork-assets/{kind}/{name}", func(w http.ResponseWriter, r *http.Request) {
 		data, managed, err := project.ReadImportedArtwork(path, r.PathValue("kind"), r.PathValue("name"))
 		if managed {

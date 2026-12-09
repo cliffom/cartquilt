@@ -94,6 +94,7 @@ import { ArtworkLayers, ArtworkTiles, ProjectSprites } from "./artwork-inspector
 import { CellActions, cellMarkers } from "./cell-info.js";
 import { ResizeRoom } from "./resize-room.js";
 import { TilesetUpdateDialog } from "./tileset-update.js";
+import { ManageImports } from "./manage-imports.js";
 import { ArtworkImport } from "./artwork-import.js";
 import { CollisionOverridePicker, overrideLabels } from "./collision-override-picker.js";
 import {
@@ -115,6 +116,7 @@ import { SceneImage } from "./world-map.js";
 import {
   ActorHistoryConflict,
   importSceneArtwork,
+  deleteSceneArtwork,
   reviewLatestScene,
   RevisionConflict,
   SceneLayerConflict,
@@ -422,12 +424,14 @@ export function SceneDesk({
   const [assets, setAssets] = useState<ArtworkAsset[]>();
   const [importedAssets, setImportedAssets] = useState<ArtworkAsset[]>([]);
   const [importOpen, setImportOpen] = useState(false);
+  const [manageOpen, setManageOpen] = useState(false);
+  const manageTrigger = useDialogTrigger(manageOpen);
   const [updatePack, setUpdatePack] = useState<{ id: string; name: string }>();
   const updateTrigger = useDialogTrigger(!!updatePack);
   const importTrigger = useDialogTrigger(importOpen);
   const [importStatus, setImportStatus] = useState("");
   const [assetError, setAssetError] = useState("");
-  const [tile, setTile] = useState("");
+  const [pickedTile, setTile] = useState("");
   const placement = doc.stagedSprite;
   const [spriteId, setSpriteId] = useState(placement?.spriteId ?? "");
   const [reviewActorSave, setReviewActorSave] = useState(false);
@@ -435,8 +439,12 @@ export function SceneDesk({
     direction: HistoryDirection;
     edit: ActorHistoryEdit | ActorGeometryEdit;
   }>();
-  const library = new Map(assets?.map((asset) => [asset.id, asset]));
-  for (const asset of importedAssets) library.set(asset.id, asset);
+  const library = new Map<string, ArtworkAsset>();
+  for (const asset of [...(assets ?? []), ...importedAssets]) {
+    if (!asset.packId || workspace.snapshot.artworkImportIDs?.has(asset.packId))
+      library.set(asset.id, asset);
+  }
+  const tile = !pickedTile.startsWith("tile:asset-") || library.has(pickedTile) ? pickedTile : "";
   const sprite = library.get(spriteId);
   const spritePreview = sprite && placement ? { asset: sprite, ...placement } : undefined;
   const cancelPreviewReason = !spritePreview
@@ -832,6 +840,12 @@ export function SceneDesk({
     setToolFeedback("");
     changed();
     return true;
+  }
+
+  function openImportManager(trigger: HTMLButtonElement) {
+    if (saving || activeStroke.current || inFlight.current) return;
+    manageTrigger.current = trigger;
+    setManageOpen(true);
   }
 
   function openArtworkImport(trigger: HTMLButtonElement) {
@@ -2047,6 +2061,7 @@ export function SceneDesk({
                 loading={!assets && !assetError}
                 choose={chooseTile}
                 openImport={openArtworkImport}
+                openManager={openImportManager}
                 versions={workspace.snapshot.tileImageVersions}
                 update={(pack, trigger) => {
                   if (inFlight.current || activeStroke.current) return;
@@ -2068,6 +2083,7 @@ export function SceneDesk({
                 cancelPlacement();
               }}
               openImport={openArtworkImport}
+              openManager={openImportManager}
             />
           )}
           {(unconfirmedSave || importStatus) && (
@@ -2199,6 +2215,30 @@ export function SceneDesk({
           pack={updatePack}
           dismiss={() => setUpdatePack(undefined)}
           changed={changed}
+        />
+      )}
+      {manageOpen && (
+        <ManageImports
+          assets={[...library.values()]}
+          revision={workspace.snapshot.revision}
+          hasDrafts={workspace.dirtySceneIds.size > 0}
+          dismiss={() => setManageOpen(false)}
+          openScene={openScene}
+          remove={async (packId, revision) => {
+            if (inFlight.current || activeStroke.current)
+              throw Error("Wait for the edit to finish.");
+            inFlight.current = true;
+            setSaving(true);
+            try {
+              await deleteSceneArtwork(workspace, packId, revision);
+              setImportedAssets((current) => current.filter((asset) => asset.packId !== packId));
+              setImportStatus("Artwork import deleted.");
+            } finally {
+              inFlight.current = false;
+              setSaving(false);
+              changed();
+            }
+          }}
         />
       )}
       {importOpen && (
