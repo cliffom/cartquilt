@@ -1,8 +1,14 @@
+import { checkArtworkCanvasSelection } from "./helpers/artwork-layers.mjs";
 import { openCellInfo, chooseCollisionBrush } from "./helpers/scene-controls.mjs";
 import { expect, openWorld, test } from "./fixtures.mjs";
 import { checkToolbarEscape, tilePoint } from "./helpers/canvas.mjs";
 
 test.use({ browserName: "webkit" });
+
+test(
+  "keeps paint and erase separate from explicit selection and keyboard focus",
+  checkArtworkCanvasSelection,
+);
 
 test("Escape after clicking Copy clears the selection in both tabs", checkToolbarEscape);
 
@@ -69,7 +75,7 @@ test("activates View labels and marker controls before dismissing outside", asyn
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
   await expect(page.locator(".scene-desk h2")).toBeFocused();
   const shortcut =
-    "Arrow keys select a tile. Enter applies the brush. Shift-click or Shift+Enter paints a line from the last tile.";
+    "Arrow keys move the canvas cursor. Enter applies the brush. Shift-click or Shift+Enter paints a line from the last tile.";
   await expect(page.getByText(shortcut, { exact: true })).toBeHidden();
   await expect(page.getByLabel("Blockout canvas", { exact: true })).toHaveAccessibleDescription(
     shortcut,

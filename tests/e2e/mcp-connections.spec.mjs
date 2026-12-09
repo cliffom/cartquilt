@@ -191,7 +191,7 @@ mcpTest(
       }
       await selectAt(5, 1);
       await expect(info.locator("details")).toHaveJSProperty("open", false);
-      await expect(page.locator(".scene-selected-tile")).toBeVisible();
+      await expect(page.locator(".scene-cell-outline")).toHaveCSS("border-top-style", "solid");
       await expect(menu).toBeHidden();
       for (const label of ["West bookcase", "Alcove"]) {
         await selectAt(5, 1, { button: "right" });
@@ -210,6 +210,7 @@ mcpTest(
       await show.click();
       await expect(summary).toBeFocused();
       await expectTile(5, 1);
+      await expect(page.locator(".scene-cell-outline")).toHaveCSS("border-top-style", "solid");
       if (width === 1024)
         await info.screenshot({ path: testInfo.outputPath("cell-info-inline-edit.png") });
       await actions.first().hover();
@@ -1881,6 +1882,10 @@ mcpTest(
     await click(5, 5);
     await move(15, 9);
     await expect.poll(() => pixelAt(4, 4)).toEqual([125, 160, 80, 255]);
+    await expect(page.locator(".scene-cell-outline")).toHaveCount(0);
+    await page.locator(".scene-desk h2").hover();
+    await expect(page.locator(".scene-cell-outline")).toHaveCount(0);
+    await expect(button("Copy")).toBeDisabled();
     await button("Undo").click();
     await expect(save).toBeEnabled();
     await button("Undo").click();

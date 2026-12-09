@@ -549,7 +549,7 @@ export function SceneViewport({
         offset,
         zoom,
         cursorCell !== undefined &&
-          cursorCell !== rememberedCell &&
+          cursorCell !== outlinedCell &&
           (tileMove?.mode !== "marquee" || keyboardTarget) &&
           !selectionCursor &&
           !spriteAnchor
@@ -771,7 +771,8 @@ export function SceneViewport({
   }
   const keyboardOrigin = rememberedCell ?? (placeSprite ? pointerCell : undefined) ?? 0;
   const cursorCell = hoverCell;
-  const selectedPoint = rememberedCell === undefined ? undefined : point(rememberedCell);
+  const outlinedCell = keyboardTarget ? rememberedCell : inspection?.cell;
+  const outlinedPoint = outlinedCell === undefined ? undefined : point(outlinedCell);
   const menuCell = canvasMenu?.cell;
   const menuPoint = menuCell === undefined ? undefined : point(menuCell);
   const infoCell =
@@ -779,7 +780,8 @@ export function SceneViewport({
     inspection?.cell ??
     (tileMove?.mode === "marquee" ? rememberedCell : (cursorCell ?? rememberedCell));
   const inspected = infoCell === undefined ? undefined : point(infoCell);
-  const editPoint = inspection ? point(inspection.cell) : selectedPoint;
+  const editCell = inspection?.cell ?? rememberedCell;
+  const editPoint = editCell === undefined ? undefined : point(editCell);
   const cursorPoint = cursorCell === undefined ? undefined : point(cursorCell);
   const overSelection =
     !active &&
@@ -1188,7 +1190,6 @@ export function SceneViewport({
             }}
             onPointerLeave={() => {
               setPointerCell(undefined);
-              setKeyboardTarget(false);
             }}
             onPointerUp={(e) => {
               const target = index(e);
@@ -1312,19 +1313,17 @@ export function SceneViewport({
               }}
             />
           )}
-          {selectedPoint && !marquee && (tileMove?.mode !== "marquee" || keyboardTarget) && (
+          {outlinedPoint && !marquee && (
             <span
-              className="scene-selected-tile"
+              className={keyboardTarget ? "scene-cell-outline keyboard" : "scene-cell-outline"}
               aria-hidden="true"
               style={{
-                left: selectedPoint.x * tile,
-                top: selectedPoint.y * tile,
+                left: outlinedPoint.x * tile,
+                top: outlinedPoint.y * tile,
                 width: tile,
                 height: tile,
                 borderColor:
-                  spriteBlocked && cursorCell === rememberedCell
-                    ? terrainColors.blocked
-                    : undefined,
+                  spriteBlocked && cursorCell === outlinedCell ? terrainColors.blocked : undefined,
               }}
             />
           )}
@@ -1401,11 +1400,7 @@ export function SceneViewport({
             <CellContents
               scene={preview}
               cell={inspected}
-              editMarker={
-                !proposalId && infoCell === (inspection?.cell ?? rememberedCell)
-                  ? editMarker
-                  : undefined
-              }
+              editMarker={!proposalId && infoCell === editCell ? editMarker : undefined}
               disabled={disabled}
               previewTerrain={
                 previewBrush?.target === "blockout" ? previewBrush.terrain : undefined

@@ -1,7 +1,8 @@
+import { scenePixel, tilePoint } from "./canvas.mjs";
 import { chooseEditingMode, setSceneReference } from "./scene-controls.mjs";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { openWorld } from "../fixtures.mjs";
+import { expect, openWorld } from "../fixtures.mjs";
 import { reopenWorld, snapshot } from "./project.mjs";
 
 export async function seedArtworkLayerControls(page, workspace, layers) {
@@ -85,4 +86,54 @@ export async function openWillowArtwork(page, tile) {
   await artworkTile(page, tile)
     .locator("img")
     .evaluate((image) => image.decode());
+}
+
+export async function checkArtworkCanvasSelection({ page, workspace }) {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await openWorld(page, workspace, ({ scenes: [scene] }) => {
+    scene.tileLayers = [{ id: "floor", name: "Floor", tiles: [] }];
+  });
+  await openWillowArtwork(page, "floor");
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const canvas = page.getByLabel("Artwork canvas");
+  const outline = page.locator(".scene-cell-outline");
+  const heading = page.locator(".scene-desk h2");
+  const cell = await tilePoint(page, 4, 3);
+  const next = await tilePoint(page, 5, 3);
+  const left = { x: Math.round(cell.x - (next.x - cell.x) / 2) + 1, y: cell.y };
+  const edge = { x: left.x - 1, y: left.y };
+  const selectionColor = [246, 230, 160, 255];
+
+  await page.mouse.click(cell.x, cell.y);
+  await heading.hover();
+  await expect(outline).toHaveCount(0);
+  await expect(button("Copy")).toBeDisabled();
+  expect(await scenePixel(page, edge)).not.toEqual(selectionColor);
+
+  await button("Move").click();
+  await page.mouse.click(cell.x, cell.y);
+  await heading.hover();
+  await expect(button("Copy")).toBeEnabled();
+  await expect.poll(() => scenePixel(page, left)).toEqual(selectionColor);
+
+  await canvas.press("ArrowRight");
+  await expect(canvas).toBeFocused();
+  await expect(outline).toHaveCSS("border-top-style", "dashed");
+  const focus = await outline.boundingBox();
+  expect(focus.x + focus.width / 2).toBeCloseTo(next.x, 0);
+  await expect(button("Copy")).toBeEnabled();
+  await page.keyboard.press("Tab");
+  await expect(canvas).not.toBeFocused();
+  await expect(outline).toHaveCount(0);
+  await expect(button("Copy")).toBeEnabled();
+  await canvas.press("Escape");
+  await expect(button("Copy")).toBeDisabled();
+
+  await button("Eraser").click();
+  await page.mouse.click(cell.x, cell.y);
+  await heading.hover();
+  await expect(outline).toHaveCount(0);
+  await expect(button("Copy")).toBeDisabled();
+  expect(await scenePixel(page, edge)).not.toEqual(selectionColor);
+  await expect(button("Save artwork")).toBeDisabled();
 }
