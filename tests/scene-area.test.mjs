@@ -203,3 +203,51 @@ test("a rectangular Tiled stamp keeps all six cells in order and undoes together
   doc.restoreDraft("undo");
   assert.deepEqual(doc.scene.tileLayers, before);
 });
+
+test("the terrain contract preserves complete stamps and rejects stale or malformed identity", () => {
+  const data = project();
+  const cells = Array.from({ length: 4 }, (_, i) => `tile:asset-${String(i).repeat(32)}`);
+  const stamp = { id: 0, width: 2, height: 2, cells };
+  const packId = `import-${"a".repeat(32)}`;
+  const setId = `${packId}-terrain-1`;
+  const pack = {
+    id: packId,
+    name: "Test tiles",
+    assets: cells.map((id, i) => ({ id, ...(i === 0 && { tiled: stamp }) })),
+    terrainSets: [
+      {
+        id: setId,
+        name: "Paths",
+        type: "edge",
+        size: 2,
+        colors: ["Stone"],
+        variants: [{ tile: cells[0], wang: [0, 0, 1, 0, 0, 0, 0, 0] }],
+      },
+    ],
+  };
+  data.project.artworkImports = [pack];
+  const { project: decoded, terrainSets } = decode(data);
+  assert.deepEqual(terrainSets, [
+    { id: setId, name: "Paths", packName: "Test tiles", size: 2, colors: ["Stone"] },
+  ]);
+  const doc = new SceneDocument(decoded.scenes[0]);
+  doc.placePattern("door", tiledStampPattern(stamp), { x: 1, y: 1 }, true);
+  const [layer] = decode({
+    ...data,
+    project: { ...decoded, scenes: [doc.scene] },
+  }).project.scenes[0].tileLayers.filter(({ id }) => id === "door");
+  assert.deepEqual(layer.terrainPlacements, [{ x: 1, y: 1, cells }]);
+  doc.paintTiles("door", "wall", new Set([7]));
+  assert.equal(doc.scene.tileLayers[1].terrainPlacements, undefined);
+  doc.restoreDraft("undo");
+  assert.deepEqual(doc.scene.tileLayers[1].terrainPlacements, layer.terrainPlacements);
+
+  const badPlacement = { ...layer, terrainPlacements: [{ x: 2, y: 1, cells }] };
+  const badScene = { ...doc.scene, tileLayers: [badPlacement] };
+  assert.throws(
+    () => decode({ ...data, project: { ...decoded, scenes: [badScene] } }),
+    /must match the painted tiles/,
+  );
+  pack.terrainSets[0].variants[0].wang[1] = 1;
+  assert.throws(() => decode(data), /Invalid Tiled terrain slot/);
+});

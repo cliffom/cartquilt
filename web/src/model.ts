@@ -34,6 +34,10 @@ import {
   type ActorRestoreHistory,
   type SpritePlacement,
   isArtworkReference,
+  matchingTerrainPlacements,
+  withMatchingTerrainPlacements,
+  terrainPlacementArea,
+  type ArtworkTerrainSet,
   isArtworkImportID,
   type TileLayer,
 } from "./artwork-model.js";
@@ -116,6 +120,7 @@ export type Snapshot = {
   revision: string;
   artworkCatalogKey?: string;
   artworkImportIDs?: ReadonlySet<string>;
+  terrainSets?: ArtworkTerrainSet[];
   tileImageVersions?: ReadonlyMap<string, string>;
 };
 
@@ -158,7 +163,7 @@ function items<T extends { id: string }>(
 const id = /^[a-z][a-z0-9-]*$/;
 const asset = /^[a-zA-Z0-9_-]+\.png$/;
 const sceneColor = /^#[0-9a-f]{6}$/i;
-function decodeTileLayers(value: unknown, width: number, height: number): TileLayer[] {
+export function decodeTileLayers(value: unknown, width: number, height: number): TileLayer[] {
   return items(value === undefined ? [] : value, (layer) => {
     if (
       !Array.isArray(layer.tiles) ||
@@ -184,13 +189,40 @@ function decodeTileLayers(value: unknown, width: number, height: number): TileLa
       }
       return { tile, x, y, width: w, height: h };
     });
-    return {
+    const placements = layer.terrainPlacements;
+    if (placements !== undefined && !Array.isArray(placements))
+      throw Error("Invalid terrain placements");
+    const terrainPlacements = placements?.map((value) => {
+      const placement = record(value);
+      const { cells } = placement;
+      if (
+        !Array.isArray(cells) ||
+        (cells.length !== 1 && cells.length !== 4) ||
+        !cells.every((tile) => typeof tile === "string" && /^tile:asset-[a-f0-9]{32}$/.test(tile))
+      )
+        throw Error("Invalid terrain placement cells");
+      const size = cells.length === 4 ? 2 : 1;
+      return {
+        x: integer(placement.x, 0, width - size),
+        y: integer(placement.y, 0, height - size),
+        ...(placement.setId !== undefined && { setId: str(placement.setId, id) }),
+        cells,
+      };
+    });
+    const decoded = {
       id: str(layer.id, id),
       name: str(layer.name),
       hidden: layer.hidden === true,
       tiles,
       ...(layer.locked ? { locked: true } : {}),
+      ...(terrainPlacements?.length && { terrainPlacements }),
     };
+    if (
+      terrainPlacements?.length &&
+      matchingTerrainPlacements(decoded, width, height).length !== terrainPlacements.length
+    )
+      throw Error("Terrain placements must match the painted tiles.");
+    return decoded;
   });
 }
 export function decodeBlockout(value: unknown, width: number, height: number): Blockout {
@@ -344,11 +376,67 @@ export function decode(value: unknown): Snapshot {
     }
   }
   const artworkImportIDs = new Set<string>();
+  const terrainSets: ArtworkTerrainSet[] = [];
   const tileImageVersions = new Map<string, string>();
   if (Array.isArray(p.artworkImports)) {
     for (const pack of p.artworkImports) {
       if (isArtworkImportID(pack?.id)) artworkImportIDs.add(pack.id);
       if (!Array.isArray(pack?.assets)) continue;
+      if (pack.terrainSets !== undefined) {
+        const assets: unknown[] = pack.assets;
+        const stamps = new Map<string, unknown>(
+          assets
+            .map(record)
+            .filter((entry) => typeof entry.id === "string")
+            .map((entry) => [str(entry.id), entry.tiled]),
+        );
+        const decoded = items(pack.terrainSets, (set) => {
+          const setId = str(set.id, id);
+          const size = integer(set.size, 1, 2) as 1 | 2;
+          if (
+            !isArtworkImportID(pack.id) ||
+            !setId.startsWith(pack.id + "-") ||
+            !Array.isArray(set.colors) ||
+            set.colors.length < 1 ||
+            set.colors.length > 255 ||
+            (set.type !== "edge" && set.type !== "corner" && set.type !== "mixed") ||
+            !Array.isArray(set.variants) ||
+            !set.variants.length
+          )
+            throw Error("Invalid Tiled terrain set");
+          const colors = set.colors.map((name) => str(name));
+          const seen = new Set<string>();
+          for (const value of set.variants) {
+            const variant = record(value);
+            const tile = str(variant.tile);
+            const stamp = record(stamps.get(tile));
+            if (
+              stamp.width !== size ||
+              stamp.height !== size ||
+              !Array.isArray(stamp.cells) ||
+              stamp.cells.length !== size * size ||
+              stamp.cells[0] !== tile ||
+              seen.has(tile) ||
+              !Array.isArray(variant.wang) ||
+              variant.wang.length !== 8 ||
+              (variant.excluded !== undefined && typeof variant.excluded !== "boolean")
+            )
+              throw Error("Invalid Tiled terrain variant");
+            for (const [slot, value] of variant.wang.entries()) {
+              const color = integer(value, 0, colors.length);
+              if (
+                color &&
+                ((set.type === "edge" && slot % 2 === 1) ||
+                  (set.type === "corner" && slot % 2 === 0))
+              )
+                throw Error("Invalid Tiled terrain slot");
+            }
+            seen.add(tile);
+          }
+          return { id: setId, name: str(set.name), packName: str(pack.name), size, colors };
+        });
+        terrainSets.push(...decoded);
+      }
       for (const entry of pack.assets) {
         if (
           typeof entry?.id === "string" &&
@@ -360,7 +448,10 @@ export function decode(value: unknown): Snapshot {
       }
     }
   }
+  if (new Set(terrainSets.map(({ id }) => id)).size !== terrainSets.length)
+    throw Error("Duplicate Tiled terrain set");
   return {
+    ...(terrainSets.length > 0 && { terrainSets }),
     ...(p.artworkImports !== undefined && { artworkCatalogKey: JSON.stringify(p.artworkImports) }),
     ...(artworkImportIDs.size > 0 && { artworkImportIDs }),
     ...(tileImageVersions.size > 0 && { tileImageVersions }),
@@ -797,7 +888,12 @@ export class SceneDocument {
       let patch: ReturnType<typeof tileHistoryPatch> | undefined;
       const update = (entry: SceneHistory) => {
         if (!("tileLayerDraft" in entry || "selectionMove" in entry)) return true;
-        patch ??= tileHistoryPatch(this.saved.tileLayers, saved.tileLayers);
+        patch ??= tileHistoryPatch(
+          this.saved.tileLayers,
+          saved.tileLayers,
+          saved.width,
+          saved.height,
+        );
         const value = patch(
           "selectionMove" in entry ? entry.selectionMove.tileLayers : entry.tileLayerDraft,
         );
@@ -893,7 +989,11 @@ export class SceneDocument {
     const tiles = paintRegions(layer.tiles, "tile", width, height, stroke, tile);
     if (tiles !== layer.tiles) {
       this.changeTileLayers(
-        tileLayers.map((entry) => (entry === layer ? { ...layer, tiles } : entry)),
+        tileLayers.map((entry) =>
+          entry === layer
+            ? withMatchingTerrainPlacements({ ...layer, tiles }, width, height)
+            : entry,
+        ),
       );
     }
   }
@@ -904,7 +1004,15 @@ export class SceneDocument {
     const tiles = moveTileRegions(layer.tiles, this.scene, area, destination);
     return tiles === layer.tiles
       ? this.scene.tileLayers
-      : this.scene.tileLayers.map((entry) => (entry === layer ? { ...layer, tiles } : entry));
+      : this.scene.tileLayers.map((entry) =>
+          entry === layer
+            ? withMatchingTerrainPlacements(
+                { ...layer, tiles },
+                this.scene.width,
+                this.scene.height,
+              )
+            : entry,
+        );
   }
   moveTiles(layerId: string, area: TileArea, destination: Point) {
     const layers = this.previewTileMove(layerId, area, destination);
@@ -997,7 +1105,9 @@ export class SceneDocument {
     const layer = this.scene.tileLayers.find((entry) => entry.id === layerId);
     if (!layer || layer.hidden || layer.locked) throw Error("Choose a visible, unlocked layer.");
     const layers = this.scene.tileLayers.map((entry) =>
-      entry === layer ? { ...entry, tiles } : entry,
+      entry === layer
+        ? withMatchingTerrainPlacements({ ...entry, tiles }, this.scene.width, this.scene.height)
+        : entry,
     );
     return {
       ...this.scene,
@@ -1037,7 +1147,32 @@ export class SceneDocument {
   placePattern(layerId: string, pattern: ScenePattern, position: Point, overwrite: boolean) {
     const next = this.previewPattern(layerId, pattern, position, overwrite);
     if (layerId === terrainTarget) this.changeBlockout(next.blockout);
-    else this.changeTileLayers(next.tileLayers);
+    else if (pattern.tiled?.width === 2 && pattern.tiled.height === 2) {
+      const cells = pattern.tiled.cells;
+      const bounds = { ...position, width: 2, height: 2 };
+      this.changeTileLayers(
+        next.tileLayers.map((layer) =>
+          layer.id === layerId
+            ? {
+                ...layer,
+                terrainPlacements: [
+                  ...(layer.terrainPlacements ?? []).filter(
+                    (placement) => !areasOverlap(terrainPlacementArea(placement), bounds),
+                  ),
+                  { ...position, cells },
+                ],
+              }
+            : layer,
+        ),
+      );
+    } else this.changeTileLayers(next.tileLayers);
+  }
+  applyTerrainLayer(previous: TileLayer, layer: TileLayer) {
+    if (layer.id !== previous.id || !this.scene.tileLayers.includes(previous))
+      throw Error("The artwork layer changed. Try the terrain stroke again.");
+    this.changeTileLayers(
+      this.scene.tileLayers.map((entry) => (entry === previous ? layer : entry)),
+    );
   }
   private changeTileLayers(tileLayers: TileLayer[], tileMove?: TileMoveHistory) {
     this.branchHistory();

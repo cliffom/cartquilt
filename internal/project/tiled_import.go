@@ -23,33 +23,42 @@ type tiledSheet struct {
 }
 
 type tiledArtwork struct {
-	name        string
-	cuts        []artworkCut
-	stamps      []TiledStamp
-	transparent *color.NRGBA
+	name          string
+	cuts          []artworkCut
+	stamps        []TiledStamp
+	transparent   *color.NRGBA
+	sets          []tiledWangSet
+	probabilities []tiledTileProbability
 }
 
 func readTiledSheet(img image.Image, input ImportArtworkInput) (tiledArtwork, error) {
 	var sheet tiledSheet
 	var source, transparent string
 	var err error
+	var sets []tiledWangSet
+	var probabilities []tiledTileProbability
 	switch strings.ToLower(filepath.Ext(input.ManifestName)) {
 	case ".tsj":
 		var data struct {
 			tiledSheet
-			Type        string `json:"type"`
-			Image       string `json:"image"`
-			Transparent string `json:"transparentcolor"`
+			Type        string                 `json:"type"`
+			Image       string                 `json:"image"`
+			Transparent string                 `json:"transparentcolor"`
+			Sets        []tiledWangSet         `json:"wangsets"`
+			Tiles       []tiledTileProbability `json:"tiles"`
 		}
 		err = json.Unmarshal(input.Manifest, &data)
 		if err == nil && data.Type != "tileset" {
 			err = fmt.Errorf("expected a tileset")
 		}
 		sheet, source, transparent = data.tiledSheet, data.Image, data.Transparent
+		sets, probabilities = data.Sets, data.Tiles
 	case ".tsx":
 		var data struct {
 			XMLName xml.Name `xml:"tileset"`
 			tiledSheet
+			Sets   []tiledWangSet         `xml:"wangsets>wangset"`
+			Tiles  []tiledTileProbability `xml:"tile"`
 			Images []struct {
 				Source      string `xml:"source,attr"`
 				Transparent string `xml:"trans,attr"`
@@ -57,6 +66,7 @@ func readTiledSheet(img image.Image, input ImportArtworkInput) (tiledArtwork, er
 		}
 		err = xml.Unmarshal(input.Manifest, &data)
 		sheet = data.tiledSheet
+		sets, probabilities = data.Sets, data.Tiles
 		if len(data.Images) == 1 {
 			source, transparent = data.Images[0].Source, data.Images[0].Transparent
 		}
@@ -117,7 +127,7 @@ func readTiledSheet(img image.Image, input ImportArtworkInput) (tiledArtwork, er
 			}
 		}
 	}
-	return tiledArtwork{name: name, cuts: cuts, stamps: stamps, transparent: colorKey}, nil
+	return tiledArtwork{name: name, cuts: cuts, stamps: stamps, transparent: colorKey, sets: sets, probabilities: probabilities}, nil
 }
 
 // Imported cells are tightly packed NRGBA images.

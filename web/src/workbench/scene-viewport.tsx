@@ -22,7 +22,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from "react";
-import { artworkImage, type ArtworkAsset } from "../artwork-model.js";
+import { artworkImage, type ArtworkAsset, type TileLayer } from "../artwork-model.js";
 import { fitsScene } from "../artwork-preview.js";
 import { terrainKinds, collisionOverrideKinds } from "../blockout-model.js";
 import type { sceneConnections } from "../connections.js";
@@ -41,6 +41,7 @@ import type { Point, Scene, SceneCamera } from "../model.js";
 import { isLandingOnly } from "../terrain-collision.js";
 import { resolvePlatformerCollision } from "../platformer-collision.js";
 import { pixelsPerTile } from "../project-constants.js";
+import { terrainStrokeCells, type TerrainBrushPreview } from "../terrain-brush.js";
 import { terrainColors } from "../terrain-rendering.js";
 import { resolveTopDownCollision } from "../top-down-collision.js";
 import {
@@ -78,6 +79,8 @@ export function SceneViewport({
   camera,
   editingAvailable,
   brush,
+  terrainBrush,
+  terrainFeedback,
   target,
   disabled,
   hasKeyboardHelp,
@@ -118,6 +121,8 @@ export function SceneViewport({
   camera: SceneCamera;
   editingAvailable: boolean;
   brush?: SceneBrush;
+  terrainBrush?: TerrainBrushPreview;
+  terrainFeedback?: string;
   target: SceneMode;
   disabled: boolean;
   hasKeyboardHelp: boolean;
@@ -192,7 +197,7 @@ export function SceneViewport({
   const gesture = useRef<Gesture | null>(null);
   const pan = useRef<{ pointer: number; start: Point; origin: Point }>(undefined);
   const [corner, setCorner] = useState<number>();
-  const lineBrush = shape === "freehand" && !hand && !markerGrid && brush;
+  const lineBrush = shape === "freehand" && !hand && !markerGrid && !terrainBrush && brush;
   const [brushAnchor, setBrushAnchor] = useState<number>();
   const [shiftHeld, setShiftHeld] = useState(false);
   useEffect(() => {
@@ -266,33 +271,6 @@ export function SceneViewport({
     }),
     [artwork, actors, elements, showActors, visibility.blockout],
   );
-  const previewTiles = stamp?.pattern.tiles;
-  const selectedTile = brush?.target === "tileLayers" ? brush.tile : undefined;
-  useEffect(() => {
-    if (!showArtwork) return;
-    const needed = new Set<string>();
-    if (selectedTile) needed.add(selectedTile);
-    if (previewTiles && stamp?.pattern.target === "artwork")
-      for (const region of previewTiles) needed.add(region.tile);
-    for (const layer of scene.tileLayers) {
-      if (!layer.hidden) for (const region of layer.tiles) needed.add(region.tile);
-    }
-    for (const id of needed) {
-      const url = artworkImage("tile", id, tileImageVersions?.get(id));
-      if (images.current.get(id)?.getAttribute("src") === url) continue;
-      const image = new Image();
-      image.onload = () => redraw((n) => n + 1);
-      image.src = url;
-      images.current.set(id, image);
-    }
-  }, [
-    scene.tileLayers,
-    selectedTile,
-    showArtwork,
-    previewTiles,
-    stamp?.pattern.target,
-    tileImageVersions,
-  ]);
   const fit = Math.max(
     1,
     Math.min(
@@ -390,6 +368,90 @@ export function SceneViewport({
       ? { brush, cells: strokeCells(previewStart, hoverCell, brush) }
       : undefined;
   const displayStroke = active?.kind === "stroke" ? active : pendingStroke;
+  const terrainCells =
+    terrainBrush && !disabled && !hand && !panning && !markerGrid
+      ? (displayStroke?.cells ?? (hoverCell !== undefined ? [hoverCell] : undefined))
+      : undefined;
+  const terrainKey =
+    terrainCells && terrainBrush
+      ? terrainStrokeCells(terrainCells, columns, terrainBrush.size).join(",")
+      : undefined;
+  const [terrainResult, setTerrainResult] = useState<{
+    brush: TerrainBrushPreview;
+    key: string;
+    layer?: TileLayer;
+    error?: string;
+  }>();
+  useEffect(() => {
+    if (!terrainBrush || !terrainKey) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      void terrainBrush.request(terrainKey.split(",").map(Number), controller.signal).then(
+        (layer) => {
+          if (!controller.signal.aborted)
+            setTerrainResult({ brush: terrainBrush, key: terrainKey, layer });
+        },
+        (err: Error) => {
+          if (!controller.signal.aborted)
+            setTerrainResult({ brush: terrainBrush, key: terrainKey, error: err.message });
+        },
+      );
+    }, 40);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [terrainBrush, terrainKey]);
+
+  const terrainCandidate =
+    terrainResult?.brush === terrainBrush && terrainResult?.key === terrainKey
+      ? terrainResult
+      : undefined;
+  const candidateLayer = terrainCandidate?.layer;
+  const previewError = terrainFeedback || terrainCandidate?.error || stampError;
+  if (candidateLayer)
+    preview = {
+      ...scene,
+      tileLayers: scene.tileLayers.map((layer) =>
+        layer.id === candidateLayer.id ? candidateLayer : layer,
+      ),
+    };
+  if (terrainBrush && terrainKey && hoverCell !== undefined) {
+    const size = terrainBrush.size;
+    const { x, y } = point(hoverCell);
+    area = { x: x - (x % size), y: y - (y % size), width: size, height: size };
+    blocked = !!terrainCandidate?.error;
+  }
+
+  const previewTiles = stamp?.pattern.tiles;
+  const selectedTile = brush?.target === "tileLayers" ? brush.tile : undefined;
+  useEffect(() => {
+    if (!showArtwork) return;
+    const needed = new Set<string>();
+    if (selectedTile) needed.add(selectedTile);
+    if (candidateLayer) for (const region of candidateLayer.tiles) needed.add(region.tile);
+    if (previewTiles && stamp?.pattern.target === "artwork")
+      for (const region of previewTiles) needed.add(region.tile);
+    for (const layer of scene.tileLayers) {
+      if (!layer.hidden) for (const region of layer.tiles) needed.add(region.tile);
+    }
+    for (const id of needed) {
+      const url = artworkImage("tile", id, tileImageVersions?.get(id));
+      if (images.current.get(id)?.getAttribute("src") === url) continue;
+      const image = new Image();
+      image.onload = () => redraw((n) => n + 1);
+      image.src = url;
+      images.current.set(id, image);
+    }
+  }, [
+    candidateLayer,
+    scene.tileLayers,
+    selectedTile,
+    showArtwork,
+    previewTiles,
+    stamp?.pattern.target,
+    tileImageVersions,
+  ]);
   const collisionAt =
     draftCollision &&
     ((x: number, y: number) => {
@@ -427,7 +489,7 @@ export function SceneViewport({
         target,
         { ...visibility, grid },
         images.current,
-        displayStroke,
+        terrainBrush ? undefined : displayStroke,
         marquee
           ? inspectedSelection && { area: inspectedSelection, blocked: false }
           : area && { area, blocked },
@@ -1213,8 +1275,8 @@ export function SceneViewport({
           />
           {viewMenu}
         </div>
-        {(spriteBlocked || stampError) && (
-          <small role="status">{spriteBlocked ? "Sprite won’t fit" : stampError}</small>
+        {(spriteBlocked || previewError) && (
+          <small role="status">{spriteBlocked ? "Sprite won’t fit" : previewError}</small>
         )}
       </div>
       {cellInfoHost &&

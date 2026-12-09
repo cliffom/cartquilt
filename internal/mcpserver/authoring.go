@@ -60,6 +60,13 @@ type deleteImportResult struct {
 	UsedBy   []project.ArtworkUsage `json:"usedBy,omitempty"`
 }
 
+type terrainPreviewInput struct {
+	inspectSceneInput
+	BaseRevision string                `json:"baseRevision"`
+	LayerID      string                `json:"layerId"`
+	Terrain      project.TerrainStroke `json:"terrain"`
+}
+
 type assets struct {
 	Imports  []project.ArtworkImportSummary `json:"imports"`
 	Assets   []project.ArtworkAsset         `json:"assets"`
@@ -67,7 +74,7 @@ type assets struct {
 }
 
 func addAuthoringTools(server *mcp.Server, live *Live) {
-	addTool(server, &mcp.Tool{Name: "edit_scene", Description: `Apply an editor scene action: rename, color, position, duplicate, delete, resize, entrance, exit, remove-entrance, remove-exit, or artwork. Artwork supports layer, tile, sprite, actor and footprint edits. Use artwork.op paint-stamp with layerId, tile (the Tiled stamp artwork ID from list_artwork), and position to apply the complete stamp.
+	addTool(server, &mcp.Tool{Name: "edit_scene", Description: `Apply an editor scene action: rename, color, position, duplicate, delete, resize, entrance, exit, remove-entrance, remove-exit, or artwork. Artwork supports layer, tile, sprite, actor and footprint edits. Use artwork.op paint-stamp with layerId, tile (the Tiled stamp artwork ID from list_artwork), and position to apply the complete stamp. Use artwork.op paint-terrain with layerId and the terrain object from preview_terrain to apply the entire stroke atomically. Reuse the preview baseRevision.
 To create an entrance, omit entrance.id or pass an empty string. The response includes entranceId. Supply an existing entrance.id to update it.
 Example (substitute the saved path, scene ID and revision, and choose an empty tile):
 {"path":"/path/to/project.json","sceneId":"hub","baseRevision":"CURRENT_REVISION","action":"entrance","entrance":{"name":"Hut return","x":5,"y":6,"facing":"down"}}`}, func(ctx context.Context, _ *mcp.CallToolRequest, in sceneEdit) (*mcp.CallToolResult, sceneEditResult, error) {
@@ -176,7 +183,15 @@ Example (substitute the saved path, scene ID and revision, and choose an empty t
 		})
 		return nil, result, err
 	})
-	addTool(server, &mcp.Tool{Name: "list_artwork", Description: "List available artwork including starter, loose files, imported assets and saved scene usage by import.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, func(_ context.Context, _ *mcp.CallToolRequest, in project.OpenInput) (*mcp.CallToolResult, assets, error) {
+	addTool(server, &mcp.Tool{Name: "preview_terrain", Description: "Preview a terrain paint or erase stroke on a visible, unlocked saved artwork layer. Find setId and color indexes in list_artwork. Returns the proposed layer, including neighboring variants. Apply with edit_scene artwork.op paint-terrain using the same baseRevision, layerId and terrain.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, func(_ context.Context, _ *mcp.CallToolRequest, in terrainPreviewInput) (*mcp.CallToolResult, project.TerrainPreview, error) {
+		saved, err := project.Open(in.OpenInput)
+		if err != nil {
+			return nil, project.TerrainPreview{}, err
+		}
+		preview, err := project.PreviewTerrain(saved, in.SceneID, in.BaseRevision, in.LayerID, in.Terrain, nil)
+		return nil, preview, err
+	})
+	addTool(server, &mcp.Tool{Name: "list_artwork", Description: "List available artwork including starter, loose files, imported assets, Tiled terrain sets and saved scene usage by import.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, func(_ context.Context, _ *mcp.CallToolRequest, in project.OpenInput) (*mcp.CallToolResult, assets, error) {
 		saved, err := project.Open(in)
 		if err != nil {
 			return nil, assets{}, err

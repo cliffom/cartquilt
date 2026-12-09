@@ -136,6 +136,48 @@ var CartquiltRuntime = (function(exports) {
 	function containsTile(area, x, y) {
 		return x >= area.x && x < area.x + area.width && y >= area.y && y < area.y + area.height;
 	}
+	// web/src/artwork-model.ts
+	var roomTiles = {
+		floor: "Floor",
+		wall: "Wall",
+		doorway: "Doorway",
+		rug: "Rug"
+	};
+	var projectPNG = /^[a-zA-Z0-9_-]+\.png$/;
+	var importedID = /^asset-[a-f0-9]{32}$/;
+	function isArtworkReference(kind, value) {
+		return typeof value === "string" && ((kind === "tile" ? Object.hasOwn(roomTiles, value) : value === "starter:courier") || value.startsWith(`${kind}:`) && (projectPNG.test(value.slice(kind.length + 1)) || importedID.test(value.slice(kind.length + 1))));
+	}
+	var importID = /^[a-z][a-z0-9-]*$/;
+	function isArtworkImportID(value) {
+		return typeof value === "string" && importID.test(value);
+	}
+	function terrainPlacementArea(placement) {
+		const size = placement.cells.length === 4 ? 2 : 1;
+		return {
+			x: placement.x,
+			y: placement.y,
+			width: size,
+			height: size
+		};
+	}
+	function matchingTerrainPlacements(layer, width, height) {
+		var _layer$terrainPlaceme;
+		if (!((_layer$terrainPlaceme = layer.terrainPlacements) === null || _layer$terrainPlaceme === void 0 ? void 0 : _layer$terrainPlaceme.length)) return [];
+		const cells = new Array(width * height);
+		for (const tile of layer.tiles) for (let y = tile.y; y < tile.y + tile.height; y++) {
+			const start = y * width + tile.x;
+			cells.fill(tile.tile, start, start + tile.width);
+		}
+		const occupied = /* @__PURE__ */ new Set();
+		return layer.terrainPlacements.filter((placement) => {
+			const size = terrainPlacementArea(placement).width;
+			const indices = placement.cells.map((_, i) => (placement.y + Math.floor(i / size)) * width + placement.x + i % size);
+			if (indices.some((index, i) => occupied.has(index) || cells[index] !== placement.cells[i])) return false;
+			for (const index of indices) occupied.add(index);
+			return true;
+		});
+	}
 	// web/src/blockout-model.ts
 	var terrainKinds = {
 		walkable: "Walkable",
@@ -231,22 +273,6 @@ var CartquiltRuntime = (function(exports) {
 	function isKeyOf(values, key) {
 		return typeof key === "string" && Object.hasOwn(values, key);
 	}
-	// web/src/artwork-model.ts
-	var roomTiles = {
-		floor: "Floor",
-		wall: "Wall",
-		doorway: "Doorway",
-		rug: "Rug"
-	};
-	var projectPNG = /^[a-zA-Z0-9_-]+\.png$/;
-	var importedID = /^asset-[a-f0-9]{32}$/;
-	function isArtworkReference(kind, value) {
-		return typeof value === "string" && ((kind === "tile" ? Object.hasOwn(roomTiles, value) : value === "starter:courier") || value.startsWith(`${kind}:`) && (projectPNG.test(value.slice(kind.length + 1)) || importedID.test(value.slice(kind.length + 1))));
-	}
-	var importID = /^[a-z][a-z0-9-]*$/;
-	function isArtworkImportID(value) {
-		return typeof value === "string" && importID.test(value);
-	}
 	// web/src/project-constants.ts
 	var maxSceneTilesPerAxis = 1024;
 	var gbcViewportTiles = {
@@ -312,13 +338,30 @@ var CartquiltRuntime = (function(exports) {
 					height: h
 				};
 			});
-			return {
+			const placements = layer.terrainPlacements;
+			if (placements !== void 0 && !Array.isArray(placements)) throw Error("Invalid terrain placements");
+			const terrainPlacements = placements === null || placements === void 0 ? void 0 : placements.map((value) => {
+				const placement = record(value);
+				const { cells } = placement;
+				if (!Array.isArray(cells) || cells.length !== 1 && cells.length !== 4 || !cells.every((tile) => typeof tile === "string" && /^tile:asset-[a-f0-9]{32}$/.test(tile))) throw Error("Invalid terrain placement cells");
+				const size = cells.length === 4 ? 2 : 1;
+				return {
+					x: integer(placement.x, 0, width - size),
+					y: integer(placement.y, 0, height - size),
+					...placement.setId !== void 0 && { setId: str(placement.setId, id) },
+					cells
+				};
+			});
+			const decoded = {
 				id: str(layer.id, id),
 				name: str(layer.name),
 				hidden: layer.hidden === true,
 				tiles,
-				...layer.locked ? { locked: true } : {}
+				...layer.locked ? { locked: true } : {},
+				...(terrainPlacements === null || terrainPlacements === void 0 ? void 0 : terrainPlacements.length) && { terrainPlacements }
 			};
+			if ((terrainPlacements === null || terrainPlacements === void 0 ? void 0 : terrainPlacements.length) && matchingTerrainPlacements(decoded, width, height).length !== terrainPlacements.length) throw Error("Terrain placements must match the painted tiles.");
+			return decoded;
 		});
 	}
 	function decodeBlockout(value, width, height) {
@@ -465,13 +508,43 @@ var CartquiltRuntime = (function(exports) {
 			if (sceneId === scene.id || !((_entrancesByScene$get = entrancesByScene.get(sceneId)) === null || _entrancesByScene$get === void 0 ? void 0 : _entrancesByScene$get.has(entranceId))) throw Error(`Invalid destination for exit ${exit.name}`);
 		}
 		const artworkImportIDs = /* @__PURE__ */ new Set();
+		const terrainSets = [];
 		const tileImageVersions = /* @__PURE__ */ new Map();
 		if (Array.isArray(p.artworkImports)) for (const pack of p.artworkImports) {
 			if (isArtworkImportID(pack === null || pack === void 0 ? void 0 : pack.id)) artworkImportIDs.add(pack.id);
 			if (!Array.isArray(pack === null || pack === void 0 ? void 0 : pack.assets)) continue;
+			if (pack.terrainSets !== void 0) {
+				const assets = pack.assets;
+				const stamps = new Map(assets.map(record).filter((entry) => typeof entry.id === "string").map((entry) => [str(entry.id), entry.tiled]));
+				const decoded = items(pack.terrainSets, (set) => {
+					const setId = str(set.id, id);
+					const size = integer(set.size, 1, 2);
+					if (!isArtworkImportID(pack.id) || !setId.startsWith(pack.id + "-") || !Array.isArray(set.colors) || set.colors.length < 1 || set.colors.length > 255 || set.type !== "edge" && set.type !== "corner" && set.type !== "mixed" || !Array.isArray(set.variants) || !set.variants.length) throw Error("Invalid Tiled terrain set");
+					const colors = set.colors.map((name) => str(name));
+					const seen = /* @__PURE__ */ new Set();
+					for (const value of set.variants) {
+						const variant = record(value);
+						const tile = str(variant.tile);
+						const stamp = record(stamps.get(tile));
+						if (stamp.width !== size || stamp.height !== size || !Array.isArray(stamp.cells) || stamp.cells.length !== size * size || stamp.cells[0] !== tile || seen.has(tile) || !Array.isArray(variant.wang) || variant.wang.length !== 8 || variant.excluded !== void 0 && typeof variant.excluded !== "boolean") throw Error("Invalid Tiled terrain variant");
+						for (const [slot, value] of variant.wang.entries()) if (integer(value, 0, colors.length) && (set.type === "edge" && slot % 2 === 1 || set.type === "corner" && slot % 2 === 0)) throw Error("Invalid Tiled terrain slot");
+						seen.add(tile);
+					}
+					return {
+						id: setId,
+						name: str(set.name),
+						packName: str(pack.name),
+						size,
+						colors
+					};
+				});
+				terrainSets.push(...decoded);
+			}
 			for (const entry of pack.assets) if (typeof (entry === null || entry === void 0 ? void 0 : entry.id) === "string" && typeof entry.image === "string" && entry.id.startsWith("tile:") && /^[0-9a-f]{64}$/.test(entry.image)) tileImageVersions.set(entry.id, entry.image);
 		}
+		if (new Set(terrainSets.map(({ id }) => id)).size !== terrainSets.length) throw Error("Duplicate Tiled terrain set");
 		return {
+			...terrainSets.length > 0 && { terrainSets },
 			...p.artworkImports !== void 0 && { artworkCatalogKey: JSON.stringify(p.artworkImports) },
 			...artworkImportIDs.size > 0 && { artworkImportIDs },
 			...tileImageVersions.size > 0 && { tileImageVersions },

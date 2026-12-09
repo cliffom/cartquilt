@@ -1,4 +1,4 @@
-import type { TileLayer } from "./artwork-model.js";
+import { type TileLayer, withMatchingTerrainPlacements } from "./artwork-model.js";
 import { maxBlockoutEntries, type Blockout } from "./blockout-model.js";
 import { intersection, type TileArea } from "./grid-geometry.js";
 
@@ -115,7 +115,12 @@ export function blockoutHistoryPatch(before: Blockout, after: Blockout) {
   };
 }
 
-export function tileHistoryPatch(before: TileLayer[], after: TileLayer[]) {
+export function tileHistoryPatch(
+  before: TileLayer[],
+  after: TileLayer[],
+  width: number,
+  height: number,
+) {
   const patches = new Map(
     after.map((layer) => {
       const previous = before.find((item) => item.id === layer.id);
@@ -138,13 +143,29 @@ export function tileHistoryPatch(before: TileLayer[], after: TileLayer[]) {
       }
       const patch = patches.get(id);
       if (!patch) return;
-      result.push({
-        ...local,
-        name: old.name === remote.name ? local.name : remote.name,
-        hidden: old.hidden === remote.hidden ? local.hidden : remote.hidden,
-        locked: old.locked === remote.locked ? local.locked : remote.locked,
-        tiles: patch(local.tiles),
-      });
+      const key = ({ x, y }: { x: number; y: number }) => y * width + x;
+      const oldPlacements = new Map((old.terrainPlacements ?? []).map((p) => [key(p), p]));
+      const newPlacements = new Map((remote.terrainPlacements ?? []).map((p) => [key(p), p]));
+      const added = [...newPlacements.values()].filter((p) => !equal(p, oldPlacements.get(key(p))));
+      const retained = local.terrainPlacements?.filter((p) =>
+        equal(oldPlacements.get(key(p)), newPlacements.get(key(p))),
+      );
+      const { terrainPlacements: _, ...localFields } = local;
+      const terrainPlacements = [...added, ...(retained ?? [])];
+      result.push(
+        withMatchingTerrainPlacements(
+          {
+            ...localFields,
+            ...(terrainPlacements.length > 0 && { terrainPlacements }),
+            name: old.name === remote.name ? local.name : remote.name,
+            hidden: old.hidden === remote.hidden ? local.hidden : remote.hidden,
+            locked: old.locked === remote.locked ? local.locked : remote.locked,
+            tiles: patch(local.tiles),
+          },
+          width,
+          height,
+        ),
+      );
     }
     // Restoring a stack that omits a remotely edited layer would lose its changes.
     if (

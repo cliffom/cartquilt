@@ -1,6 +1,6 @@
 import { useDialogTrigger } from "./ui/use-dialog-trigger.js";
 import { useNativeDialog } from "./ui/use-native-dialog.js";
-import { FieldLabel, Input, Fieldset } from "./ui/fields.js";
+import { Field, FieldLabel, Input, Fieldset, Select } from "./ui/fields.js";
 import { filterBySearch } from "./ui/list-search.js";
 import {
   AddActionButton,
@@ -23,7 +23,12 @@ import {
   Upload,
 } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type DragEvent, type MouseEvent } from "react";
-import { artworkImage, type ArtworkAsset, type TileLayer } from "../artwork-model.js";
+import {
+  artworkImage,
+  type ArtworkAsset,
+  type ArtworkTerrainSet,
+  type TileLayer,
+} from "../artwork-model.js";
 import { useBeforeUnload } from "./use-before-unload.js";
 import { ConfirmationDialog } from "./confirmation-dialog.js";
 import { TooltipButton } from "./tooltip-button.js";
@@ -384,6 +389,9 @@ function RenameLayer({
 export function ArtworkTiles({
   pattern,
   tiles,
+  terrainSets,
+  terrainValue,
+  chooseTerrain,
   selected,
   disabled,
   loading,
@@ -395,6 +403,9 @@ export function ArtworkTiles({
 }: {
   pattern: (pattern: ScenePattern) => void;
   tiles: ArtworkAsset[];
+  terrainSets: ArtworkTerrainSet[];
+  terrainValue: string;
+  chooseTerrain: (value: string) => void;
   versions?: ReadonlyMap<string, string>;
   update: (pack: { id: string; name: string }, trigger: HTMLButtonElement) => void;
   selected: string;
@@ -438,6 +449,30 @@ export function ArtworkTiles({
           Manage imports
         </ActionButton>
       </div>
+      {terrainSets.length > 0 && (
+        <Field label="Terrain brush">
+          <Select
+            value={terrainValue}
+            disabled={disabled}
+            onChange={(event) => chooseTerrain(event.target.value)}
+          >
+            <option value="">Manual tiles</option>
+            {terrainSets.map((set) => (
+              <optgroup
+                key={set.id}
+                label={set.name === set.packName ? set.name : `${set.name} · ${set.packName}`}
+              >
+                {set.colors.map((name, index) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: Tiled color indexes are stable identifiers within a set.
+                  <option key={index + 1} value={`${set.id}/${index + 1}`}>
+                    {name}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </Select>
+        </Field>
+      )}
       {tiles.length > 0 ? (
         <>
           <Input

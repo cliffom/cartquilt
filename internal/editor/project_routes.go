@@ -245,6 +245,29 @@ func projectRoutes(path string, files http.Handler, web fs.FS) http.Handler {
 		updated, err := project.RestoreBlockout(path, r.PathValue("scene"), input)
 		writeSceneResult(w, updated, err, http.StatusOK)
 	})
+	mux.HandleFunc("POST /api/project/scenes/{scene}/terrain-preview", func(w http.ResponseWriter, r *http.Request) {
+		var input struct {
+			BaseRevision string                `json:"baseRevision"`
+			Layer        project.TileLayer     `json:"layer"`
+			Stroke       project.TerrainStroke `json:"stroke"`
+		}
+		if !decodeLocalRequestWithLimit(w, r, &input, maxSceneRestoreSize) {
+			return
+		}
+		snapshot, err := readSnapshot()
+		var preview project.TerrainPreview
+		if err == nil {
+			saved := project.Saved{Path: path, Snapshot: snapshot}
+			preview, err = project.PreviewTerrain(saved, r.PathValue("scene"), input.BaseRevision, input.Layer.ID, input.Stroke, &input.Layer)
+		}
+		if err != nil {
+			writeSceneResult(w, project.SceneResult{}, err, http.StatusOK)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		json.NewEncoder(w).Encode(preview)
+	})
 	mux.HandleFunc("PUT /api/project/scenes/{scene}/artwork", func(w http.ResponseWriter, r *http.Request) {
 		var input project.RestoreArtworkInput
 		if !decodeLocalRequestWithLimit(w, r, &input, maxSceneRestoreSize) {

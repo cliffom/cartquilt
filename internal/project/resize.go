@@ -102,7 +102,7 @@ func resizeRoom(raw json.RawMessage, before Scene, size *RoomSize) (json.RawMess
 	}
 	bounds := Scene{Width: size.Width, Height: size.Height}
 	var err error
-	for _, path := range [][]string{{"entrances"}, {"exits"}, {"options", "bounds"}, {"blockout", "elements"}, {"blockout", "terrain"}, {"blockout", "collisionOverrides"}, {"tileLayers", "tiles"}} {
+	for _, path := range [][]string{{"entrances"}, {"exits"}, {"options", "bounds"}, {"blockout", "elements"}, {"blockout", "terrain"}, {"blockout", "collisionOverrides"}, {"tileLayers", "tiles"}, {"tileLayers", "terrainPlacements"}} {
 		raw, err = translateRoomField(raw, path, shift, bounds)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", path[len(path)-1], err)

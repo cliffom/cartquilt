@@ -138,6 +138,7 @@ func NewWithFrontend(initial *project.Saved, web fs.FS, frontend http.Handler) *
 	mux.HandleFunc("POST /projects/{slug}/api/artwork-assets/{pack}/update", serveOpenedProject)
 	mux.HandleFunc("POST /projects/{slug}/api/project/scenes/{scene}/actions", serveOpenedProject)
 	mux.HandleFunc("PUT /projects/{slug}/api/project/scenes/{scene}/blockout", serveOpenedProject)
+	mux.HandleFunc("POST /projects/{slug}/api/project/scenes/{scene}/terrain-preview", serveOpenedProject)
 	mux.HandleFunc("PUT /projects/{slug}/api/project/scenes/{scene}/artwork", serveOpenedProject)
 	mux.HandleFunc("PUT /projects/{slug}/api/project/scenes/{scene}/layers", serveOpenedProject)
 	mux.HandleFunc("POST /api/projects", func(w http.ResponseWriter, r *http.Request) {

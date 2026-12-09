@@ -119,6 +119,8 @@ The [Fast Refresh regression](../tests/e2e/fast-refresh.spec.mjs) edits the work
 
 [Issue #192](https://github.com/cliffom/cartquilt/issues/192) adds single-sheet Tiled import on the artwork desk and in MCP. [Parity coverage](../tests/e2e/mcp-connections.spec.mjs) exercises file validation, stamp painting, undo, save and reopen. [The rectangular stamp regression](../tests/scene-area.test.mjs) covers a 2×3 placement through SceneDocument.
 
+[Issue #193](https://github.com/cliffom/cartquilt/issues/193) adds connected artwork strokes from imported Tiled terrain rules. The [browser and MCP scenario](../tests/e2e/mcp-connections.spec.mjs) exercises equivalent TSX and TSJ imports, pixel previews, keyboard erasing, save and reopen, whole-stroke undo, and preservation of other layers. [Project tests](../internal/project/terrain_paint_test.go) cover edge, corner and mixed matching, variant probabilities, and invalidated stamp identity.
+
 ## Pre-R8 Scene editing tools and correctness
 
 Shipped in v0.3.0. The design audit traces the original findings to the released tools and records the remaining follow-ups. [Scene editing audit](design/reviews/scene-workspace/pre-r8-audit.md#outcome-in-v030) · [PR #106](https://github.com/cliffom/cartquilt/pull/106)
