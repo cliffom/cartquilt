@@ -1408,12 +1408,14 @@ export function SceneDesk({
           modeMenu.current?.matches(":popover-open") ||
           exportMenu.current?.matches(":popover-open") ||
           (e.key === "Escape" &&
-            e.currentTarget.querySelector(".artwork-import-menu:popover-open")) ||
+            e.currentTarget.querySelector(
+              ":is(.artwork-import-menu, .artwork-terrain-picker):popover-open",
+            )) ||
           (e.key === "Escape" && terrainHelp.current?.matches(":popover-open")) ||
           e.target instanceof HTMLSelectElement ||
           (e.target instanceof HTMLElement &&
             e.target.closest(
-              "dialog, input, textarea, [contenteditable=true], .scene-override-picker, .artwork-import-menu",
+              "dialog, input, textarea, [contenteditable=true], .scene-override-picker, .artwork-import-menu, .artwork-terrain-picker",
             ))
         )
           return;
