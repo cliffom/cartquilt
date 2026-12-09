@@ -404,10 +404,15 @@ test("attaches an 18 by 13 hut in one save and replays both doorway crossings", 
     await switchScene(page, hub.name);
     const button = (name) => page.getByRole("button", { name, exact: true });
     await button("Play from entrance").click();
+    // Live playtest pauses on frame gaps. Advance frames explicitly for the keyboard round trip.
+    await page.clock.install();
+    await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)));
     await button("South path").click();
     const hutPlay = page.getByRole("dialog", { name: "Playtest Willow Hut" });
     const hubPlay = page.getByRole("dialog", { name: "Playtest Willow Bank" });
+    await expect(hubPlay.getByRole("region", { name: "Playtest view" })).toBeFocused();
     await page.keyboard.down("ArrowUp");
+    await page.clock.runFor(300);
     await expect(hutPlay.getByRole("status")).toHaveText("Hut door → Willow Hut · Inside hut");
     await page.keyboard.up("ArrowUp");
     await expect(hutPlay.getByRole("img", { name: "Player" })).toHaveAttribute(
@@ -415,6 +420,7 @@ test("attaches an 18 by 13 hut in one save and replays both doorway crossings", 
       "Facing up",
     );
     await page.keyboard.down("ArrowDown");
+    await page.clock.runFor(300);
     await expect(hubPlay.getByRole("status")).toHaveText(
       "Back to Willow Bank → Willow Bank · Outside hut",
     );
@@ -424,6 +430,7 @@ test("attaches an 18 by 13 hut in one save and replays both doorway crossings", 
       "Facing down",
     );
     await button("Close playtest").click();
+    await page.clock.resume();
 
     const oneWay = await batch({
       baseRevision: saved.revision,
