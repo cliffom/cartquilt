@@ -38,7 +38,7 @@ In Blockout, V selects a painted cell and M starts a marquee. In Artwork, V acti
 
 ### Browse source sheets
 
-Open **Artwork → Tiles → Browse tiles** to see a pack in its original sheet layout. Switch sources or zoom in to distinguish similar variants. Search by tile name or original Tiled ID. Matches stay in their original positions, and Enter in the search field moves focus to the first match. Click or activate a tile to use it as the brush. Close or Escape keeps the current brush.
+Open **Artwork → Tiles → Browse** to see a pack in its original sheet layout. Switch sources or zoom in to distinguish similar variants. Search by tile name or original Tiled ID. Matches stay in their original positions, and Enter in the search field moves focus to the first match. Click or activate a tile to use it as the brush. Close or Escape keeps the current brush. Use the **Imports** menu in **Tiles** to add or manage packs.
 
 ### Paint connected artwork
 

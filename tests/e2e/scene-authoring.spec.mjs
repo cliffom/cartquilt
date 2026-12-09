@@ -1,6 +1,7 @@
 import {
   chooseEditingMode,
   openCellInfo,
+  openTileImportAction,
   sceneSaveState,
   sceneTypeField,
   showSceneInspector,
@@ -580,7 +581,7 @@ test("authors, copies and reopens a six-tile doorway with independent terrain, s
     }
     return canvas.toDataURL().split(",")[1];
   });
-  await button("Import artwork").click();
+  await openTileImportAction(page);
   const dialog = page.getByRole("dialog", { name: "Import artwork" });
   await dialog.getByLabel("PNG image").setInputFiles({
     name: "Quay doorway.png",
@@ -589,7 +590,7 @@ test("authors, copies and reopens a six-tile doorway with independent terrain, s
   });
   await dialog.getByRole("button", { name: "Import", exact: true }).click();
   await expect(dialog).toBeHidden();
-  await button("Import artwork").click();
+  await openTileImportAction(page);
   await dialog.getByLabel("PNG image").setInputFiles({
     name: "Quay lintel.png",
     mimeType: "image/png",

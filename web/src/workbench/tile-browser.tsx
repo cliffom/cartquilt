@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -30,6 +31,18 @@ type SheetTile = { tile: ArtworkAsset; column: number; row: number };
 
 function tileSources(tiles: ArtworkAsset[], packs: ArtworkImportSummary[]) {
   const catalog = new Map(packs.map((pack) => [pack.packId, pack]));
+  const nameCounts = new Map<string, number>();
+  const nameOrdinals = new Map<string, number>();
+  const sourceLabels = new Map<string, string>();
+  for (const { name, tileSheet } of packs) {
+    if (tileSheet) nameCounts.set(name, (nameCounts.get(name) ?? 0) + 1);
+  }
+  for (const { name, packId, tileSheet } of packs) {
+    if (!tileSheet || nameCounts.get(name) === 1) continue;
+    const ordinal = (nameOrdinals.get(name) ?? 0) + 1;
+    nameOrdinals.set(name, ordinal);
+    sourceLabels.set(packId, `${name} · Import ${ordinal}`);
+  }
   const byPack = new Map<string, ArtworkAsset[]>();
   for (const tile of tiles) {
     if (tile.packId && !catalog.get(tile.packId)?.tileSheet) continue;
@@ -61,7 +74,7 @@ function tileSources(tiles: ArtworkAsset[], packs: ArtworkImportSummary[]) {
     positions.sort((a, b) => a.row - b.row || a.column - b.column);
     return {
       id,
-      name: pack?.name ?? group[0]?.packName ?? "Starter and loose tiles",
+      name: sourceLabels.get(id) ?? pack?.name ?? "Starter and loose tiles",
       layout,
       tileSize,
       width: layout?.width ?? columns * step - spacing,
@@ -76,9 +89,22 @@ function tileSources(tiles: ArtworkAsset[], packs: ArtworkImportSummary[]) {
 }
 
 function tileMatches(tiles: SheetTile[], query: string) {
-  const number = /^(?:tile +)?(\d+)$/i.exec(query.trim());
-  if (number) return tiles.filter(({ tile }) => tile.tiled?.id === Number(number[1]));
-  return filterBySearch(tiles, query, ({ tile }) => [tileDisplayName(tile), tile.id]);
+  const term = query.trim();
+  const numeric = /^(?:tile +)?(\d+)$/i.exec(term);
+  return filterBySearch(tiles, term, ({ tile }) =>
+    numeric && tile.tiled
+      ? [tile.tiled.id === Number(numeric[1]) ? term : undefined]
+      : [tileDisplayName(tile), tile.id],
+  );
+}
+
+function paperOffset(viewport: HTMLElement, paper: HTMLElement) {
+  const view = viewport.getBoundingClientRect();
+  const sheet = paper.getBoundingClientRect();
+  return {
+    x: sheet.left - view.left - viewport.clientLeft,
+    y: sheet.top - view.top - viewport.clientTop,
+  };
 }
 
 function nextTile(tiles: SheetTile[], current: SheetTile, event: KeyboardEvent<HTMLButtonElement>) {
@@ -114,6 +140,7 @@ function nextTile(tiles: SheetTile[], current: SheetTile, event: KeyboardEvent<H
 export function TileBrowser({
   tiles,
   revision,
+  refreshCatalog,
   versions,
   selected,
   brushName,
@@ -126,6 +153,7 @@ export function TileBrowser({
 }: {
   tiles: ArtworkAsset[];
   revision: string;
+  refreshCatalog: (revision: string, signal: AbortSignal) => Promise<void>;
   versions?: ReadonlyMap<string, string>;
   selected: string;
   brushName: string;
@@ -138,9 +166,10 @@ export function TileBrowser({
 }) {
   const search = useRef<HTMLInputElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
+  const paper = useRef<HTMLDivElement>(null);
   const centerAfterZoom = useRef<{ x: number; y: number }>(undefined);
   const { dialogProps, close, cancel } = useNativeDialog(dismiss, { initialFocus: search });
-  const [catalog, setCatalog] = useState<ArtworkImportSummary[]>();
+  const [catalog, setCatalog] = useState<Awaited<ReturnType<typeof loadArtworkImports>>>();
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [focusId, setFocusId] = useState<string>();
@@ -148,16 +177,20 @@ export function TileBrowser({
   const [fit, setFit] = useState(1);
   const [failedImage, setFailedImage] = useState<string>();
   const { source: sourceId, query, zoom } = preferences;
+  const refresh = useEffectEvent(refreshCatalog);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: Retry reloads the same saved revision.
   useEffect(() => {
     const controller = new AbortController();
+    setError("");
     loadArtworkImports(controller.signal)
-      .then((result) => {
+      .then(async (result) => {
         if (controller.signal.aborted) return;
-        if (result.revision !== revision)
-          throw Error("Artwork changed on disk. Close Browse tiles to refresh the library.");
-        setCatalog(result.imports);
+        if (result.revision !== revision) {
+          await refresh(revision, controller.signal);
+          return;
+        }
+        setCatalog(result);
       })
       .catch((err: Error) => {
         if (!controller.signal.aborted) setError(err.message);
@@ -165,7 +198,8 @@ export function TileBrowser({
     return () => controller.abort();
   }, [revision, attempt]);
 
-  const sources = useMemo(() => (catalog ? tileSources(tiles, catalog) : []), [tiles, catalog]);
+  const imports = catalog?.revision === revision ? catalog.imports : undefined;
+  const sources = useMemo(() => (imports ? tileSources(tiles, imports) : []), [tiles, imports]);
   const source =
     sources.find(({ id }) => sourceId === id) ??
     sources.find(({ positions }) => positions.some(({ tile }) => tile.id === selected)) ??
@@ -183,7 +217,7 @@ export function TileBrowser({
 
   useLayoutEffect(() => {
     const element = viewport.current;
-    if (!element || !width || !height) return;
+    if (error || !element || !width || !height) return;
     const measure = () => {
       if (!element.clientWidth || !element.clientHeight) return;
       setFit(
@@ -200,7 +234,7 @@ export function TileBrowser({
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [width, height]);
+  }, [width, height, error]);
 
   const matching = useMemo(
     () => (source ? tileMatches(source.positions, query) : []),
@@ -230,13 +264,15 @@ export function TileBrowser({
 
   useLayoutEffect(() => {
     const element = viewport.current;
-    if (!element) return;
+    const sheet = paper.current;
+    if (!element || !sheet) return;
     const center = centerAfterZoom.current;
     if (center) {
       centerAfterZoom.current = undefined;
+      const offset = paperOffset(element, sheet);
       element.scrollTo(
-        center.x * scale - element.clientWidth / 2,
-        center.y * scale - element.clientHeight / 2,
+        element.scrollLeft + offset.x + center.x * scale - element.clientWidth / 2,
+        element.scrollTop + offset.y + center.y * scale - element.clientHeight / 2,
       );
       return;
     }
@@ -255,12 +291,15 @@ export function TileBrowser({
 
   function changeZoom(value: string) {
     const element = viewport.current;
+    const sheet = paper.current;
     const next = value === "fit" ? value : Number(value);
-    if (element && (next === "fit" ? fit : next) !== scale)
+    if (element && sheet && (next === "fit" ? fit : next) !== scale) {
+      const offset = paperOffset(element, sheet);
       centerAfterZoom.current = {
-        x: (element.scrollLeft + element.clientWidth / 2) / scale,
-        y: (element.scrollTop + element.clientHeight / 2) / scale,
+        x: (element.clientWidth / 2 - offset.x) / scale,
+        y: (element.clientHeight / 2 - offset.y) / scale,
       };
+    }
     setPreferences({ ...preferences, zoom: next });
   }
 
@@ -342,7 +381,7 @@ export function TileBrowser({
           </ActionButton>
         </div>
       ) : !source ? (
-        <p role="status">{catalog ? "No tiles are available." : "Loading tiles…"}</p>
+        <p role="status">{imports ? "No tiles are available." : "Loading tiles…"}</p>
       ) : (
         <>
           <div className="tile-browser-sheet-heading">
@@ -366,6 +405,7 @@ export function TileBrowser({
             style={{ "--tile-browser-viewport-height": `${height * 4}px` } as CSSProperties}
           >
             <div
+              ref={paper}
               className="tile-browser-paper"
               style={{ width: width * scale, height: height * scale }}
             >

@@ -1,11 +1,13 @@
 import {
   chooseEditingMode,
+  openTileImportAction,
+  tileImportsTrigger,
   sceneDraftState,
   sceneSaveState,
   setSceneReference,
 } from "./helpers/scene-controls.mjs";
 import { withMCP } from "./helpers/mcp.mjs";
-import { cp, readFile, rename, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { fileURLToPath } from "node:url";
@@ -708,8 +710,7 @@ mcpTest(
     await page.getByRole("menuitem", { name: "Copy", exact: true }).click();
     await page.getByRole("button", { name: "Undo", exact: true }).click();
     await expect(sceneSaveState(page)).toHaveText("Saved");
-    const manage = page.getByRole("button", { name: "Manage imports" });
-    await manage.press("Enter");
+    await openTileImportAction(page, "Manage imports", "keyboard");
     const manager = page.getByRole("dialog", { name: "Manage imports" });
     await manager.getByRole("button", { name: /atlas_room.*Used in 2 scenes/i }).click();
     await expect(manager.getByText("6 painted cells")).toBeVisible();
@@ -748,7 +749,7 @@ mcpTest(
     await confirm.getByRole("button", { name: "Delete import" }).click();
     await expect(manager.getByRole("button", { name: /Background Trees/ })).toBeFocused();
     await manager.getByRole("button", { name: "Close" }).click();
-    await expect(manage).toBeFocused();
+    await expect(tileImportsTrigger(page)).toBeFocused();
     await expect(
       page.getByText("This pattern uses deleted artwork. Choose a new pattern or tile.").first(),
     ).toBeVisible();
@@ -794,7 +795,7 @@ mcpTest(
     expect((await call("list_artwork")).imports.map(({ packId }) => packId)).toEqual([approved.id]);
     await page.reload();
     await chooseEditingMode(page, "Artwork");
-    await manage.click();
+    await openTileImportAction(page, "Manage imports");
     await manager.getByRole("button", { name: "Delete import" }).click();
     await confirm.getByRole("button", { name: "Delete import" }).click();
     await expect(manager.getByText("No artwork imports.")).toBeVisible();
@@ -806,7 +807,7 @@ mcpTest(
 mcpTest(
   "imports a Tiled sheet and paints matching editor and MCP stamps",
   { tag: "@platform-parity" },
-  async ({ page, workspace, callTool, browserName }) => {
+  async ({ page, workspace, callTool, browserName }, testInfo) => {
     const verdant = process.env.CARTQUILT_VERDANT_TILED;
     const pngName = verdant ? "autotile_v05_mason_on_flag.png" : "room.png";
     const source = verdant
@@ -841,8 +842,8 @@ mcpTest(
     await page.getByRole("button", { name: sceneName, exact: true }).first().click();
     await page.getByRole("button", { name: "Open scene", exact: true }).click();
     await chooseEditingMode(page, "Artwork");
-    const launcher = page.getByRole("button", { name: "Import artwork", exact: true });
-    await launcher.click();
+    const launcher = tileImportsTrigger(page);
+    await openTileImportAction(page);
     await page.getByLabel("Import format").selectOption("tiled");
     const dialog = page.getByRole("dialog", { name: "Import Tiled tileset" });
     await dialog.getByLabel("Tiled tileset", { exact: true }).setInputFiles({
@@ -888,6 +889,7 @@ mcpTest(
     const brush = tiles.getByRole("status", { name: "Current brush" });
     const packName = imported.project.artworkImports[0].name;
     const manage = tiles.getByRole("button", { name: "Manage imports" });
+    const importCommand = tiles.getByRole("button", { name: "Import artwork", exact: true });
     const manager = page.getByRole("dialog", { name: "Manage imports" });
     const search = tiles.getByRole("searchbox");
     const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
@@ -896,43 +898,52 @@ mcpTest(
       await expect(brush.locator("strong")).toHaveText("Tile 0");
       await expect(brush.getByText(packName, { exact: true })).toBeVisible();
       expect(await brush.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
-      for (const locator of [
-        tiles.getByRole("heading", { name: "Tiles", exact: true }),
-        launcher.locator(".ui-control-label"),
-        manage.locator(".ui-control-label"),
-      ]) {
-        expect(
-          await locator.evaluate((node) => {
-            const text = document.createRange();
-            text.selectNodeContents(node);
-            const runs = text.getClientRects();
-            return runs.length === 1 && runs[0].width <= node.getBoundingClientRect().width + 1;
-          }),
-        ).toBe(true);
+      await expect(tiles.getByRole("button", { name: "Browse tiles" })).toBeVisible();
+      await expect(manage).toBeHidden();
+      expect(
+        await search.evaluate((node) => {
+          const section = node.closest("section");
+          const layout = getComputedStyle(section);
+          return (
+            Math.abs(
+              node.getBoundingClientRect().width +
+                parseFloat(layout.paddingLeft) +
+                parseFloat(layout.paddingRight) -
+                section.clientWidth,
+            ) <= 1
+          );
+        }),
+      ).toBe(true);
+      await launcher.press("Enter");
+      if (width === 1024) {
+        await expect(importCommand).toBeVisible();
+        await page.screenshot({ path: testInfo.outputPath("tile-import-menu-narrow.png") });
       }
-      await launcher.focus();
+      await page.keyboard.press(tab);
+      await expect(importCommand).toBeFocused();
       await page.keyboard.press(tab);
       await expect(manage).toBeFocused();
       await manage.press("Enter");
       await expect(manager).toBeVisible();
       await page.keyboard.press("Escape");
-      await expect(manage).toBeFocused();
-      await launcher.press("Enter");
+      await expect(launcher).toBeFocused();
+      await openTileImportAction(page, "Import artwork", "keyboard");
       const importDialog = page.getByRole("dialog", { name: /^Import/ });
       await expect(importDialog).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(launcher).toBeFocused();
-      await manage.click();
+      await openTileImportAction(page, "Manage imports");
       await expect(manager).toBeVisible();
       await page.keyboard.press("Escape");
-      await launcher.click();
+      await openTileImportAction(page);
       await expect(importDialog).toBeVisible();
       await page.keyboard.press("Escape");
     }
     const narrowInspector = await page.addStyleTag({
       content: ".scene-desk { --inspector-width: 180px; }",
     });
-    expect((await manage.boundingBox()).y).toBeGreaterThan((await launcher.boundingBox()).y);
+    await expect(launcher).toBeVisible();
+    expect(await search.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
     await narrowInspector.evaluate((node) => node.remove());
     await search.fill("no tile matches this query");
     await expect(button).toHaveCount(0);
@@ -1109,10 +1120,15 @@ mcpTest(
       baseRevision: tiled.revision,
       importId: `import-${"c".repeat(32)}`,
       kind: "tiles",
-      pngName: "Long Breakwater.png",
+      pngName: "River banks.png",
       png: largePNG,
     });
     const [pack, widePack] = large.project.artworkImports;
+    await mkdir(join(path, "assets", "tiles"), { recursive: true });
+    await cp(
+      new URL("../../web/static/starter/floor.png", import.meta.url),
+      join(path, "assets", "tiles", "42.png"),
+    );
     await page.reload();
     const catalog = await call("list_artwork");
     const response = await page.request.get(new URL("api/artwork-imports", editorRoot).href);
@@ -1136,6 +1152,15 @@ mcpTest(
     await page.getByRole("button", { name: "Open scene", exact: true }).click();
     await chooseEditingMode(page, "Artwork");
     await artworkTile(page, "floor").click();
+    const draftPoint = await tilePoint(page, 2, 2);
+    await page.mouse.click(draftPoint.x, draftPoint.y);
+    await expect(page.getByRole("button", { name: "Save artwork", exact: true })).toBeEnabled();
+    const external = await call("edit_scene", {
+      sceneId,
+      action: "rename",
+      name: "River Court",
+      baseRevision: catalog.revision,
+    });
     const launcher = page.getByRole("button", { name: "Browse tiles", exact: true });
     await launcher.press("Enter");
     const browser = page.getByRole("dialog", { name: "Browse tiles" });
@@ -1148,10 +1173,38 @@ mcpTest(
       .getByRole("status", { name: "Current brush" })
       .locator("strong");
     await expect(search).toBeFocused();
+    await expect(
+      source.getByRole("option", { name: "River banks · Import 1", exact: true }),
+    ).toHaveAttribute("value", pack.id);
+    await expect(
+      source.getByRole("option", { name: "River banks · Import 2", exact: true }),
+    ).toHaveAttribute("value", widePack.id);
+    await source.selectOption({ label: "Starter and loose tiles" });
+    await search.fill("42");
+    await expect(browser.getByRole("status")).toHaveText("1 of 5 tiles match");
+    await search.press("Enter");
+    await expect(browser.getByRole("button", { name: "42", exact: true })).toBeFocused();
+    await search.clear();
     await source.selectOption(widePack.id);
     await expect(grid.getByRole("button")).toHaveCount(768);
     await expect(grid.locator("img")).toHaveCount(0);
+    const paper = browser.locator(".tile-browser-paper");
+    const centeredColumn = () =>
+      paper.evaluate((node) => {
+        const viewport = node.parentElement;
+        const sheet = node.getBoundingClientRect();
+        return (
+          ((viewport.getBoundingClientRect().left +
+            viewport.clientLeft +
+            viewport.clientWidth / 2 -
+            sheet.left) /
+            sheet.width) *
+          256
+        );
+      });
+    await expect.poll(centeredColumn).toBeCloseTo(128, 0);
     await browser.getByRole("combobox", { name: "Zoom" }).selectOption("6");
+    await expect.poll(centeredColumn).toBeCloseTo(128, 0);
     await search.fill("(31, 24)");
     await expect(browser.getByRole("status")).toHaveText("1 of 768 tiles match");
     await expect
@@ -1163,7 +1216,7 @@ mcpTest(
       .toBeTruthy();
     await search.press("Enter");
     await expect(
-      grid.getByRole("button", { name: "Long Breakwater (31, 24)", exact: true }),
+      grid.getByRole("button", { name: "River banks (31, 24)", exact: true }),
     ).toBeFocused();
     await expect(browser.locator(".tile-browser-details > :last-child")).toContainText("Floor");
     await search.clear();
@@ -1224,7 +1277,10 @@ mcpTest(
     await expect(browser).toBeHidden();
     await expect(launcher).toBeFocused();
     await expect(current).toHaveText("Floor");
-    expect((await snapshot(page)).revision).toBe(catalog.revision);
+    expect((await snapshot(page)).revision).toBe(external.revision);
+    await expect(page.getByRole("button", { name: "Save artwork", exact: true })).toBeEnabled();
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Save artwork", exact: true })).toBeDisabled();
 
     await launcher.click();
     await tile(0).click();
@@ -1240,7 +1296,7 @@ mcpTest(
     await expect(browser).toBeHidden();
     await expect(launcher).toBeFocused();
     await expect(current).toHaveText("Tile 4");
-    expect((await snapshot(page)).revision).toBe(catalog.revision);
+    expect((await snapshot(page)).revision).toBe(external.revision);
     await launcher.click();
     await expect(tile(4)).toHaveAttribute("aria-pressed", "true");
     await expect(tile(4)).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
@@ -1310,7 +1366,7 @@ mcpTest(
     await openArtwork();
     const select = page.getByRole("combobox", { name: "Terrain brush" });
     await expect(select).toHaveCount(0);
-    await page.getByRole("button", { name: "Import artwork", exact: true }).click();
+    await openTileImportAction(page);
     await page.getByLabel("Import format").selectOption("tiled");
     const dialog = page.getByRole("dialog", { name: "Import Tiled tileset" });
     await dialog.getByLabel("Tiled tileset", { exact: true }).setInputFiles({

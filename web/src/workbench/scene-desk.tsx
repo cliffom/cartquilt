@@ -118,6 +118,7 @@ import {
   ActorHistoryConflict,
   importSceneArtwork,
   deleteSceneArtwork,
+  readProjectSnapshot,
   reviewLatestScene,
   RevisionConflict,
   SceneLayerConflict,
@@ -902,6 +903,14 @@ export function SceneDesk({
     setManageOpen(true);
   }
 
+  async function refreshTileCatalog(revision: string, signal: AbortSignal) {
+    const latest = await readProjectSnapshot(revision, signal);
+    if (signal.aborted || workspace.snapshot.revision !== revision) return;
+    if (!latest) throw Error("Could not refresh the tile library. Try again.");
+    workspace.refreshSceneSnapshot(latest);
+    changed();
+  }
+
   function openArtworkImport(trigger: HTMLButtonElement) {
     if (saving || activeStroke.current || inFlight.current) return;
     importTrigger.current = trigger;
@@ -1394,11 +1403,13 @@ export function SceneDesk({
           entrancePicker.current?.matches(":popover-open") ||
           modeMenu.current?.matches(":popover-open") ||
           exportMenu.current?.matches(":popover-open") ||
+          (e.key === "Escape" &&
+            e.currentTarget.querySelector(".artwork-import-menu:popover-open")) ||
           (e.key === "Escape" && terrainHelp.current?.matches(":popover-open")) ||
           e.target instanceof HTMLSelectElement ||
           (e.target instanceof HTMLElement &&
             e.target.closest(
-              "dialog, input, textarea, [contenteditable=true], .scene-override-picker",
+              "dialog, input, textarea, [contenteditable=true], .scene-override-picker, .artwork-import-menu",
             ))
         )
           return;
@@ -2179,6 +2190,7 @@ export function SceneDesk({
                 chooseTerrain={chooseArtworkTerrain}
                 selected={terrainSet || pattern ? "" : tile}
                 revision={workspace.snapshot.revision}
+                refreshCatalog={refreshTileCatalog}
                 disabled={saving}
                 loading={!assets && !assetError}
                 choose={chooseTile}
