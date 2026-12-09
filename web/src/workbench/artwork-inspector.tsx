@@ -44,6 +44,7 @@ import { ConfirmationDialog } from "./confirmation-dialog.js";
 import { TooltipButton } from "./tooltip-button.js";
 import { TileBrowser, type TileBrowserPreferences } from "./tile-browser.js";
 import { TileThumbnail, tileDisplayName } from "./tile-thumbnail.js";
+import { TerrainPicker } from "./terrain-picker.js";
 
 import { SheetPalette } from "./sheet-palette.js";
 import type { ScenePattern } from "../scene-area.js";
@@ -437,9 +438,6 @@ export function ArtworkTiles({
   const [browseOpen, setBrowseOpen] = useState(false);
   const browseTrigger = useDialogTrigger(browseOpen);
   const importsId = useId();
-  const terrainPickerId = useId();
-  const terrainTrigger = useRef<HTMLButtonElement>(null);
-  const terrainPicker = useRef<HTMLFieldSetElement>(null);
   const importsTrigger = useRef<HTMLButtonElement>(null);
   const importsMenu = useRef<HTMLFieldSetElement>(null);
   const [browsePreferences, setBrowsePreferences] = useState<TileBrowserPreferences>({
@@ -464,24 +462,6 @@ export function ArtworkTiles({
   const brushDimensions = brushSize
     ? `${brushSize.width} × ${brushSize.height} ${patternBrush ? "tiles" : "cells"}`
     : undefined;
-
-  function terrainChoice(value: string, name: string) {
-    const selected = terrainValue === value;
-    return (
-      <Button
-        key={value}
-        aria-pressed={selected}
-        onClick={() => {
-          chooseTerrain(value);
-          terrainPicker.current?.hidePopover();
-          terrainTrigger.current?.focus({ preventScroll: true });
-        }}
-      >
-        <span>{name}</span>
-        {selected && <Check size={13} aria-hidden="true" />}
-      </Button>
-    );
-  }
 
   function openFromImports(open: (trigger: HTMLButtonElement) => void) {
     const trigger = importsTrigger.current;
@@ -546,53 +526,13 @@ export function ArtworkTiles({
         </ActionButton>
       </Fieldset>
       {terrainSets.length > 0 && (
-        <div className="ui-field">
-          <span id={`${terrainPickerId}-label`}>Terrain brush</span>
-          <Button
-            ref={terrainTrigger}
-            className="artwork-terrain-trigger"
-            aria-labelledby={`${terrainPickerId}-label ${terrainPickerId}-value`}
-            popoverTarget={terrainPickerId}
-            disabled={disabled}
-          >
-            <span id={`${terrainPickerId}-value`}>{terrainName ?? "Manual tiles"}</span>
-            <ChevronDown size={13} aria-hidden="true" />
-          </Button>
-          <Fieldset
-            ref={terrainPicker}
-            id={terrainPickerId}
-            aria-labelledby={`${terrainPickerId}-label`}
-            className="artwork-terrain-picker world-title-menu-items"
-            popover="auto"
-            onToggle={(event) => {
-              const menu = event.currentTarget;
-              if (
-                menu.matches(":popover-open") &&
-                !menu.ownerDocument.documentElement.hasAttribute("data-pointer-input")
-              )
-                menu.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')?.focus();
-            }}
-            onKeyDown={(event) => {
-              const menu = event.currentTarget;
-              const offset = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
-              if (!offset) return;
-              event.preventDefault();
-              const options = [...menu.querySelectorAll("button")];
-              const index = options.findIndex((option) => option === event.target);
-              options[(index + offset + options.length) % options.length]?.focus();
-            }}
-          >
-            {terrainChoice("", "Manual tiles")}
-            {terrainSets.map((set) => (
-              <Fieldset key={set.id} className="artwork-terrain-group">
-                <legend>
-                  {set.name === set.packName ? set.name : `${set.name} · ${set.packName}`}
-                </legend>
-                {set.colors.map((name, index) => terrainChoice(`${set.id}/${index + 1}`, name))}
-              </Fieldset>
-            ))}
-          </Fieldset>
-        </div>
+        <TerrainPicker
+          sets={terrainSets}
+          value={terrainValue}
+          name={terrainName}
+          disabled={disabled}
+          choose={chooseTerrain}
+        />
       )}
       {tiles.length > 0 ? (
         <>

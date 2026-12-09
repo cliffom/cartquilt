@@ -486,7 +486,6 @@
 .artwork-import-menu:not(:popover-open) { display: none; }
 .artwork-import-menu button { justify-content: flex-start; text-align: start; min-height: 32px; }
 .artwork-terrain-trigger {
-  anchor-name: --artwork-terrain-trigger;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -507,19 +506,14 @@
 .artwork-terrain-picker svg { flex: none; }
 .artwork-terrain-picker {
   position: fixed;
-  position-anchor: --artwork-terrain-trigger;
   inset: auto;
-  top: calc(anchor(bottom) + 3px);
-  right: anchor(right);
-  position-try-fallbacks: flip-block;
   margin: 0;
   min-width: 0;
-  width: anchor-size(width);
-  max-height: min(360px, 50dvh);
   overflow: auto;
   overscroll-behavior: contain;
 }
 .artwork-terrain-picker:not(:popover-open) { display: none; }
+.artwork-terrain-picker:not([data-positioned]) { visibility: hidden; }
 .artwork-terrain-picker > button:first-child { margin-block-end: 4px; }
 .artwork-terrain-group { min-width: 0; margin: 0; padding: 0; border: 0; }
 .artwork-terrain-group + .artwork-terrain-group { margin-block-start: 4px; }

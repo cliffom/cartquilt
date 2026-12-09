@@ -1725,6 +1725,15 @@ mcpTest(
     await expect(terrainOption("Manual tiles")).toBeFocused();
     await page.keyboard.press("ArrowDown");
     await expect(terrainOption("Road")).toBeFocused();
+    await page.keyboard.press("Home");
+    await expect(terrainOption("Manual tiles")).toBeFocused();
+    await page.keyboard.type("ro");
+    await expect(terrainOption("Road")).toBeFocused();
+    const pickerBounds = await terrainOptions.boundingBox();
+    const triggerBounds = await select.boundingBox();
+    expect(pickerBounds.x).toBeCloseTo(triggerBounds.x, 0);
+    expect(pickerBounds.width).toBeCloseTo(triggerBounds.width, 0);
+    expect(pickerBounds.y).toBeCloseTo(triggerBounds.y + triggerBounds.height + 3, 0);
     await page.keyboard.press("Enter");
     await expect(terrainOptions).toBeHidden();
     await expect(select).toBeFocused();
@@ -1901,5 +1910,43 @@ mcpTest(
       ).rejects.toThrow(message);
     }
     expect((await call("list_artwork", {})).revision).toBe(erased.revision);
+
+    await artworkTile(page, "floor").click();
+    await click(2, 2);
+    await expect(save).toBeEnabled();
+    await select.click();
+    await select.focus();
+    const saveStarted = Promise.withResolvers();
+    const finishSave = Promise.withResolvers();
+    await page.route(
+      "**/api/project/scenes/*/artwork",
+      async (route) => {
+        saveStarted.resolve();
+        await finishSave.promise;
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    try {
+      await page.keyboard.press("ControlOrMeta+s");
+      await saveStarted.promise;
+      await expect(terrainOptions).toBeVisible();
+      await expect(terrainOption("Manual tiles")).toBeDisabled();
+      await expect(terrainOption("Road")).toBeDisabled();
+    } finally {
+      finishSave.resolve();
+    }
+    await expect(sceneSaveState(page)).toHaveText("Saved");
+    await expect(terrainOption("Road")).toBeEnabled();
+    await terrainOption("Road").click();
+    await expect(select).toHaveAccessibleName("Terrain brush Road");
+
+    await page.addInitScript(() => {
+      Object.defineProperty(HTMLElement.prototype, "showPopover", { value: undefined });
+    });
+    await page.reload();
+    const nativePicker = page.getByRole("combobox", { name: "Terrain brush" });
+    await nativePicker.selectOption({ label: "Road" });
+    await expect(page.locator(".artwork-brush-preview")).toHaveText("Road");
   },
 );
