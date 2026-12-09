@@ -29,6 +29,7 @@ Live mode connects to the first desktop host through a Unix-domain socket in the
 | Identify markers and guides from a Blockout tile or search the scene-wide list | `inspect_scene` for element IDs, labels, kinds and covering tile bounds, then `apply_blockout` by ID to save a change | [Shared editor/MCP inspection and search](../tests/e2e/mcp-connections.spec.mjs) |
 | Read effective collision in Blockout Cell info | `inspect_scene` with `includeCollision: true` for the saved room | [Collision and Play parity](../tests/e2e/scene-migration.spec.mjs) |
 | Inspect and import loose artwork, PNG tile sheets, sprites, GBC atlases and Tiled tilesets | `list_artwork`, `import_artwork` | [Atlas round-trip and library parity](../tests/e2e/mcp-connections.spec.mjs), [Tiled import and stamp parity](../tests/e2e/mcp-connections.spec.mjs), [import and recovery](../tests/e2e/artwork-import-export.spec.mjs), [asset validation](../internal/project/artwork_import_test.go) |
+| Filter both Scene artwork pickers by import pack and search | `list_artwork` with optional `packId` and `kind` | [Browser and headless parity](../tests/e2e/mcp-connections.spec.mjs), [live parity and selected-pack deletion](../tests/desktop-live.mjs) |
 | Browse source tile positions and choose a tile or stamp to paint | `list_artwork`, then `edit_scene` with `paint` or `paint-stamp` | [Source sheet browser and MCP placement parity](../tests/e2e/mcp-connections.spec.mjs) |
 | Paint a stroke of repeated Tiled stamps | `edit_scene` with `paint-stamp` and `positions` | [Browser preview, cancellation, undo and MCP placement parity](../tests/e2e/mcp-connections.spec.mjs) |
 | Preview, paint and erase Tiled terrain on the active artwork layer | `list_artwork`, `preview_terrain`, `edit_scene` with `paint-terrain` | [Browser and stdio parity](../tests/e2e/mcp-connections.spec.mjs), [matching and placement validation](../internal/project/terrain_paint_test.go) |
@@ -59,7 +60,7 @@ Selection, free pan, zoom, keyboard focus, inspector disclosure, reference overl
 - `import_artwork` takes `path`, `baseRevision`, `kind` (`tiles`, `sprite`, `gbc-atlas` or `tiled`), `pngName`, base64 `png` and an `importId` of `import-` plus 32 lowercase hex digits. For an atlas include its base64 JSON in `manifest`. For Tiled use the single PNG referenced by an 8×8 or 16×16 `.tsj` or `.tsx` tileset and pass its definition in base64 `manifest` and filename in `manifestName`. Both entry points apply Tiled’s optional transparent color to the painted tiles. Inspect `list_artwork` for placement IDs. A Tiled entry has `tiled.id` (the original tile ID within the pack), cell dimensions and ordered cell references. Use `edit_scene` with `action: "artwork"` and `artwork: {op: "paint-stamp", layerId, tile, position}` to paint the complete stamp. Pass the catalog entry ID as `tile` and the top-left grid cell as `position`. For a stroke, pass `positions` instead of `position`. This array contains the top-left cells of the complete stamps. The operation rejects out-of-bounds or overlapping placements and saves the entire stroke in one revision. After a lost import response, check for its `packId` before retrying.
 - `list_artwork` reports `terrainSets` on each source import. Use the set’s `id` and a one-based index into `colors`. Preview with `preview_terrain`, passing `path`, `sceneId`, `layerId`, `baseRevision` and `terrain: {setId, color, cells: [{x, y}]}`. Use color zero to erase. Coordinates are in scene cells, including for 16×16 terrain. The preview returns the proposed layer and `changed`. Apply with `edit_scene` and `action: "artwork"`, `artwork: {op: "paint-terrain", layerId, terrain}` using the preview’s base revision. A missing match identifies its location and rejects the entire stroke. A stale revision requires a new preview. See the [Terrain brush workflow and matching rules](design/UX.md#paint-connected-artwork).
 
-- `list_artwork` returns the saved `revision`, individual `assets` and `imports`. Each import includes `packId`, `name`, `assetCount` and `usedBy`. Each usage entry has `sceneId`, `name`, `paintedCells` and `actors`. An empty `usedBy` means the import is unused in that saved revision.
+- `list_artwork` returns the saved `revision`, individual `assets` and `imports`. Omit filters to list all artwork, including starter and loose assets. Use a stable `packId` from `imports`, `kind` (`tile` or `sprite`), or both to narrow only `assets`; the saved revision and import summaries remain unchanged. A known pack with no assets of the requested kind returns `assets: []`; an unknown pack ID returns an error. These filters work in headless and live MCP and do not change the editor’s browsing selection. Each import includes `packId`, `name`, `assetCount` and `usedBy`. Each usage entry has `sceneId`, `name`, `paintedCells` and `actors`. An empty `usedBy` means the import is unused in that saved revision.
 - An import with a known source sheet also includes `tileSheet` with `width`, `height`, `tileSize`, `columns`, `margin` and `spacing`. Dimensions and gaps are in pixels. For a Tiled asset, column is `tiled.id % columns` and row is `floor(tiled.id / columns)`. For PNG grids and GBC atlas tiles use the zero-based `sourceCell`. Convert a grid coordinate to pixels by multiplying it by `tileSize + spacing` and adding `margin`.
 - `delete_artwork_import` takes `path`, `packId` and `baseRevision` from inspection. Success returns `packId` and the new `revision`. An in-use tool error includes structured `packId`, `code: "import_in_use"` and `usedBy`. Inspect again after a stale revision or a lost response. The live tool waits for the desktop draft check and refreshes the open picker after deletion.
 - `playtest` takes `path`, `baseRevision` and optional `sceneId` and `entranceId`. Omit the scene for the World start. For a recorded walk, pass `"inputs":[{"direction":"right","ticks":30}],"replay":true`. Platformer spans accept `jump`. Use `up` or `down` to climb an authored Climb region. The result includes the recording, traversal events, final room, player and camera. Arrival events include `sourceName`, `exitName` and `entranceName` alongside the traversal tick and message.
@@ -125,23 +126,23 @@ Exercise the tool through stdio. For writes, verify saved state, stable referenc
 
 ## Install from GitHub
 
-The v0.9.0 marketplace has a separate ref for each supported platform. Run the matching command:
+The v0.9.1 marketplace has a separate ref for each supported platform. Run the matching command:
 
 ```sh
 # Apple silicon Mac
-codex plugin marketplace add cliffom/cartquilt --ref plugin-v0.9.0-macos-arm64
+codex plugin marketplace add cliffom/cartquilt --ref plugin-v0.9.1-macos-arm64
 ```
 
 ```powershell
 # Windows x64
-codex plugin marketplace add cliffom/cartquilt --ref plugin-v0.9.0-windows-x64
+codex plugin marketplace add cliffom/cartquilt --ref plugin-v0.9.1-windows-x64
 ```
 
 Then run `codex plugin add cartquilt@cartquilt` and start a fresh local chat. Both servers launch the executable inside the installed plugin. For headless work, the plugin is the only Cartquilt download. Create a project in a writable folder and reopen it by its saved path.
 
 If you registered an earlier Cartquilt marketplace, remove that registration with `codex plugin marketplace remove cartquilt`, then run the installation commands above.
 
-For live work, extract and launch the matching desktop app before starting your local chat. Ask **“Use @cartquilt live to open my project at its saved path and report the current desktop session.”** The live server discovers the running app automatically. [Desktop release](https://github.com/cliffom/cartquilt/releases/tag/v0.9.0) · [Live tools](#control-and-inspect-the-live-desktop)
+For live work, extract and launch the matching desktop app before starting your local chat. Ask **“Use @cartquilt live to open my project at its saved path and report the current desktop session.”** The live server discovers the running app automatically. [Desktop release](https://github.com/cliffom/cartquilt/releases/tag/v0.9.1) · [Live tools](#control-and-inspect-the-live-desktop)
 
 ## Install from a source checkout
 

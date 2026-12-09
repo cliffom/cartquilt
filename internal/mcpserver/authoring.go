@@ -67,6 +67,11 @@ type terrainPreviewInput struct {
 	Terrain      project.TerrainStroke `json:"terrain"`
 }
 
+type artworkListInput struct {
+	project.OpenInput
+	project.ArtworkAssetFilter
+}
+
 type assets struct {
 	Imports  []project.ArtworkImportSummary `json:"imports"`
 	Assets   []project.ArtworkAsset         `json:"assets"`
@@ -191,12 +196,12 @@ Example (substitute the saved path, scene ID and revision, and choose an empty t
 		preview, err := project.PreviewTerrain(saved, in.SceneID, in.BaseRevision, in.LayerID, in.Terrain, nil)
 		return nil, preview, err
 	})
-	addTool(server, &mcp.Tool{Name: "list_artwork", Description: "List artwork, Tiled terrain sets and saved scene usage by import. When available, imports include tileSheet with original PNG dimensions, tile size, column count, margin and spacing. Locate Tiled tiles by tiled.id or grid and atlas tiles by sourceCell.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, func(_ context.Context, _ *mcp.CallToolRequest, in project.OpenInput) (*mcp.CallToolResult, assets, error) {
-		saved, err := project.Open(in)
+	addTool(server, &mcp.Tool{Name: "list_artwork", Description: "List artwork, Tiled terrain sets and saved scene usage by import. When available, imports include tileSheet with original PNG dimensions, tile size, column count, margin and spacing. Locate Tiled tiles by tiled.id or grid and atlas tiles by sourceCell. Optional packId and kind (tile or sprite) narrow assets only; imports and revision still describe the full saved catalog.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, func(_ context.Context, _ *mcp.CallToolRequest, in artworkListInput) (*mcp.CallToolResult, assets, error) {
+		saved, err := project.Open(in.OpenInput)
 		if err != nil {
 			return nil, assets{}, err
 		}
-		items, err := project.ListSavedArtworkAssets(saved)
+		items, err := in.ArtworkAssetFilter.List(saved)
 		return nil, assets{Imports: project.ArtworkImportSummaries(saved.Project), Assets: items, Revision: saved.Revision}, err
 	})
 	addTool(server, &mcp.Tool{Name: "delete_artwork_import", Description: "Delete one unused artwork import by packId and saved baseRevision from list_artwork. If used, returns import_in_use with the referencing scenes."}, func(ctx context.Context, _ *mcp.CallToolRequest, in deleteImportInput) (*mcp.CallToolResult, deleteImportResult, error) {

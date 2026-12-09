@@ -1,10 +1,12 @@
 package project
 
 import (
+	"fmt"
 	"image/png"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -140,18 +142,51 @@ func ListArtworkAssets(manifest string) ([]ArtworkAsset, error) {
 	if err != nil {
 		return nil, err
 	}
-	return ListSavedArtworkAssets(current)
+	return (ArtworkAssetFilter{}).List(current)
 }
 
-func ListSavedArtworkAssets(current Saved) ([]ArtworkAsset, error) {
-	assets := append([]ArtworkAsset(nil), starterArtwork...)
-	for _, pack := range current.Project.ArtworkImports {
+// ArtworkAssetFilter narrows only the asset rows of a saved catalog.
+type ArtworkAssetFilter struct {
+	PackID *string `json:"packId,omitempty" jsonschema:"Stable import pack ID from the unfiltered catalog."`
+	Kind   *string `json:"kind,omitempty" jsonschema:"Asset kind: tile or sprite."`
+}
+
+func (filter ArtworkAssetFilter) List(current Saved) ([]ArtworkAsset, error) {
+	if filter.Kind != nil && *filter.Kind != "tile" && *filter.Kind != "sprite" {
+		return nil, fmt.Errorf("unknown artwork kind %q: use tile or sprite", *filter.Kind)
+	}
+	packs := current.Project.ArtworkImports
+	assets := []ArtworkAsset{}
+	matchesKind := func(kind string) bool {
+		return filter.Kind == nil || kind == *filter.Kind
+	}
+	if filter.PackID != nil {
+		i := slices.IndexFunc(packs, func(pack ArtworkImport) bool {
+			return pack.ID == *filter.PackID
+		})
+		if i < 0 {
+			return nil, fmt.Errorf("unknown artwork pack ID %q", *filter.PackID)
+		}
+		packs = packs[i : i+1]
+	} else {
+		for _, asset := range starterArtwork {
+			if matchesKind(asset.Kind) {
+				assets = append(assets, asset)
+			}
+		}
+	}
+	for _, pack := range packs {
 		updatable := pack.isTilesheet()
 		for _, asset := range pack.Assets {
-			entry := asset.ArtworkAsset
-			entry.PackID, entry.PackName, entry.Updatable = pack.ID, pack.Name, updatable
-			assets = append(assets, entry)
+			if matchesKind(asset.Kind) {
+				entry := asset.ArtworkAsset
+				entry.PackID, entry.PackName, entry.Updatable = pack.ID, pack.Name, updatable
+				assets = append(assets, entry)
+			}
 		}
+	}
+	if filter.PackID != nil {
+		return assets, nil
 	}
 	root, err := os.OpenRoot(filepath.Dir(current.Path))
 	if err != nil {
@@ -159,6 +194,9 @@ func ListSavedArtworkAssets(current Saved) ([]ArtworkAsset, error) {
 	}
 	defer root.Close()
 	for _, kind := range []string{"tile", "sprite"} {
+		if !matchesKind(kind) {
+			continue
+		}
 		entries, err := fs.ReadDir(root.FS(), "assets/"+kind+"s")
 		if os.IsNotExist(err) {
 			continue

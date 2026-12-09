@@ -453,12 +453,30 @@ export function SceneViewport({
     terrainDrag && (brushResult?.drag === terrainDrag || startedFromHover)
       ? brushResult?.layer
       : undefined;
+  const displayedDrag = useRef<{
+    brush: TerrainBrushPreview;
+    drag: Stroke;
+    layer: TileLayer;
+  }>(undefined);
+  const retainedLayer =
+    displayedDrag.current?.drag === terrainDrag && displayedDrag.current?.brush === terrainBrush
+      ? displayedDrag.current?.layer
+      : undefined;
+  const dragLayer = terrainCandidate
+    ? terrainCandidate.layer
+    : (previousDragLayer ?? retainedLayer);
+  // A retraced stroke can show an exact cached match produced for a different
+  // gesture. Keep that visible layer with this gesture while its next match loads.
+  useLayoutEffect(() => {
+    displayedDrag.current =
+      terrainBrush && terrainDrag && dragLayer
+        ? { brush: terrainBrush, drag: terrainDrag, layer: dragLayer }
+        : undefined;
+  }, [terrainBrush, terrainDrag, dragLayer]);
   const candidateLayer =
     terrainCommitPending && terrainCommitPreview?.brush === terrainBrush
       ? terrainCommitPreview?.layer
-      : terrainCandidate
-        ? terrainCandidate.layer
-        : previousDragLayer;
+      : dragLayer;
   const previewError = terrainFeedback || terrainCandidate?.error || stampError;
   if (candidateLayer)
     preview = {

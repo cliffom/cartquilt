@@ -2190,6 +2190,11 @@ export function SceneDesk({
                 }}
                 patternBrush={pattern}
                 tiles={tileAssets}
+                pack={workspace.artworkPack(sceneId, "tile")}
+                choosePack={(id) => {
+                  workspace.selectArtworkPack(sceneId, "tile", id);
+                  changed();
+                }}
                 terrainSets={terrainSets}
                 terrainValue={terrainSet ? terrainSelection : ""}
                 chooseTerrain={chooseArtworkTerrain}
@@ -2213,6 +2218,11 @@ export function SceneDesk({
           {target === "sprites" && (
             <ProjectSprites
               sprites={spriteAssets}
+              pack={workspace.artworkPack(sceneId, "sprite")}
+              choosePack={(id) => {
+                workspace.selectArtworkPack(sceneId, "sprite", id);
+                changed();
+              }}
               selected={spriteId}
               disabled={saving}
               loading={!assets && !assetError}

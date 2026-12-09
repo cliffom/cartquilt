@@ -1,6 +1,6 @@
 import { useDialogTrigger } from "./ui/use-dialog-trigger.js";
 import { useNativeDialog } from "./ui/use-native-dialog.js";
-import { FieldLabel, Input, Fieldset } from "./ui/fields.js";
+import { Field, FieldLabel, Input, Fieldset, Select } from "./ui/fields.js";
 import { filterBySearch } from "./ui/list-search.js";
 import {
   AddActionButton,
@@ -404,6 +404,8 @@ export function ArtworkTiles({
   choosePattern,
   patternBrush,
   tiles,
+  pack,
+  choosePack,
   terrainSets,
   terrainValue,
   chooseTerrain,
@@ -421,6 +423,8 @@ export function ArtworkTiles({
   choosePattern: (pattern: ScenePattern) => void;
   patternBrush?: ScenePattern;
   tiles: ArtworkAsset[];
+  pack: string;
+  choosePack: (id: string) => void;
   terrainSets: ArtworkTerrainSet[];
   terrainValue: string;
   chooseTerrain: (value: string) => void;
@@ -449,7 +453,7 @@ export function ArtworkTiles({
     const stampParts = new Set(tiles.flatMap(({ tiled }) => tiled?.cells.slice(1) ?? []));
     return tiles.filter(({ id }) => !stampParts.has(id));
   }, [tiles]);
-  const filtered = filterAssets(choices, query);
+  const filtered = filterAssets(choices, pack, query);
   const selectedTile = tiles.find(({ id }) => id === selected);
   const [terrainId, terrainColor] = terrainValue.split("/");
   const terrainSet = terrainSets.find(({ id }) => id === terrainId);
@@ -536,6 +540,7 @@ export function ArtworkTiles({
           choose={chooseTerrain}
         />
       )}
+      <ArtworkPackField assets={tiles} value={pack} choose={choosePack} disabled={disabled} />
       {tiles.length > 0 ? (
         <>
           <Input
@@ -617,12 +622,67 @@ export function ArtworkTiles({
   );
 }
 
-function filterAssets(assets: ArtworkAsset[], query: string) {
-  return filterBySearch(assets, query, ({ name, packName, id }) => [name, packName, id]);
+function ArtworkPackField({
+  assets,
+  value,
+  choose,
+  disabled,
+}: {
+  assets: ArtworkAsset[];
+  value: string;
+  choose: (id: string) => void;
+  disabled: boolean;
+}) {
+  const allArtwork = "All artwork";
+  const packs = new Map<string, string>();
+  for (const { packId, packName } of assets) {
+    if (packId) packs.set(packId, packName?.replace(/\s+/g, " ").trim() || packId);
+  }
+  const counts = new Map([[allArtwork, 1]]);
+  for (const name of packs.values()) counts.set(name, (counts.get(name) ?? 0) + 1);
+  // Reserve literal names before assigning numbered labels.
+  const used = new Set(counts.keys());
+  const ordinals = new Map<string, number>();
+  const options = [...packs].map(([id, name]) => {
+    if (counts.get(name) === 1) return { id, label: name };
+    let ordinal = ordinals.get(name) ?? 0;
+    let label: string;
+    do {
+      label = `${name} · Import ${++ordinal}`;
+    } while (used.has(label));
+    used.add(label);
+    ordinals.set(name, ordinal);
+    return { id, label };
+  });
+  return (
+    <div className="artwork-pack-field">
+      <Field label="Pack">
+        <Select
+          value={packs.has(value) ? value : ""}
+          disabled={disabled}
+          onChange={(event) => choose(event.target.value)}
+        >
+          <option value="">{allArtwork}</option>
+          {options.map(({ id, label }) => (
+            <option value={id} key={id}>
+              {label}
+            </option>
+          ))}
+        </Select>
+      </Field>
+    </div>
+  );
+}
+
+function filterAssets(assets: ArtworkAsset[], pack: string, query: string) {
+  const fromPack = pack ? assets.filter(({ packId }) => packId === pack) : assets;
+  return filterBySearch(fromPack, query, ({ name, packName, id }) => [name, packName, id]);
 }
 
 export function ProjectSprites({
   sprites,
+  pack,
+  choosePack,
   selected,
   disabled,
   loading,
@@ -631,6 +691,8 @@ export function ProjectSprites({
   openManager,
 }: {
   sprites: ArtworkAsset[];
+  pack: string;
+  choosePack: (id: string) => void;
   selected: string;
   disabled: boolean;
   loading: boolean;
@@ -639,7 +701,7 @@ export function ProjectSprites({
   openManager: (trigger: HTMLButtonElement) => void;
 }) {
   const [query, setQuery] = useState("");
-  const filtered = filterAssets(sprites, query);
+  const filtered = filterAssets(sprites, pack, query);
   return (
     <section className="scene-inspector-section project-sprites" aria-label="Project sprites">
       <div className="artwork-section-heading">
@@ -665,6 +727,7 @@ export function ProjectSprites({
           Manage imports
         </ActionButton>
       </div>
+      <ArtworkPackField assets={sprites} value={pack} choose={choosePack} disabled={disabled} />
       {!!sprites.length && (
         <Input
           type="search"

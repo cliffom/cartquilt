@@ -5,9 +5,10 @@ import {
   sceneDraftState,
   sceneSaveState,
   setSceneReference,
+  switchScene,
 } from "./helpers/scene-controls.mjs";
 import { withMCP } from "./helpers/mcp.mjs";
-import { cp, mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { fileURLToPath } from "node:url";
@@ -1791,6 +1792,58 @@ mcpTest(
     }
     await expect.poll(() => pixelAt(4, 4)).toEqual([235, 180, 80, 255]);
     await expect.poll(() => pixelAt(6, 4)).toEqual([155, 115, 58, 255]);
+    const canceled = await snapshot(page);
+    const thirdBefore = await pixelAt(8, 4);
+    const extendedStarted = Promise.withResolvers();
+    const releaseRetriedPreview = Promise.withResolvers();
+    const previewRoute = "**/terrain-preview";
+    const holdRetriedPreviews = async (route) => {
+      if (route.request().postDataJSON().stroke.cells.length === 3) extendedStarted.resolve();
+      await releaseRetriedPreview.promise;
+      await route.continue().catch((error) => {
+        // Extending the stroke aborts earlier requests that were also held here.
+        if (!error.message.includes("Route is already handled")) throw error;
+      });
+    };
+    await page.route(previewRoute, holdRetriedPreviews);
+    try {
+      await page.keyboard.press("Escape");
+      await page.mouse.up();
+      await expect(save).toBeDisabled();
+      await expect(button("Undo")).toBeDisabled();
+      expect(await snapshot(page)).toEqual(canceled);
+      await move(5, 5);
+      await page.mouse.down();
+      await move(7, 5);
+      await expect.poll(() => pixelAt(4, 4)).toEqual([235, 180, 80, 255]);
+      await expect.poll(() => pixelAt(6, 4)).toEqual([155, 115, 58, 255]);
+      await move(9, 5);
+      await extendedStarted.promise;
+      expect(await pixelAt(4, 4)).toEqual([235, 180, 80, 255]);
+      expect(await pixelAt(6, 4)).toEqual([155, 115, 58, 255]);
+      expect(await pixelAt(8, 4)).toEqual(thirdBefore);
+    } finally {
+      releaseRetriedPreview.resolve();
+      await page.unroute(previewRoute, holdRetriedPreviews);
+    }
+    await expect.poll(() => pixelAt(8, 4)).not.toEqual(thirdBefore);
+    const thirdPainted = await pixelAt(8, 4);
+    await page.mouse.up();
+    // Move off the canvas so a hover preview cannot mask the committed pixel.
+    await button("Undo").hover();
+    await expect(save).toBeEnabled();
+    await expect.poll(() => pixelAt(8, 4)).toEqual(thirdPainted);
+    await button("Undo").click();
+    await expect(save).toBeDisabled();
+    await expect(button("Undo")).toBeDisabled();
+    await expect.poll(() => pixelAt(8, 4)).toEqual(thirdBefore);
+    expect(await snapshot(page)).toEqual(canceled);
+
+    await move(5, 5);
+    await page.mouse.down();
+    await move(7, 5);
+    await expect.poll(() => pixelAt(4, 4)).toEqual([235, 180, 80, 255]);
+    await expect.poll(() => pixelAt(6, 4)).toEqual([155, 115, 58, 255]);
     const commitStarted = Promise.withResolvers();
     const releaseCommit = Promise.withResolvers();
     await page.route(
@@ -1968,5 +2021,207 @@ mcpTest(
     const nativePicker = page.getByRole("combobox", { name: "Terrain brush" });
     await nativePicker.selectOption({ label: "Road" });
     await expect(page.locator(".artwork-brush-preview")).toHaveText("Road");
+  },
+);
+
+mcpTest(
+  "filters artwork by the same pack and kind in the Scene pickers and MCP",
+  { tag: "@platform-parity" },
+  async ({ page, workspace, callTool, browserName }) => {
+    await openWorld(page, workspace);
+    const path = join(workspace.folder, "threadvale");
+    const atlas = (file) => new URL(`../fixtures/atlas/${file}`, import.meta.url);
+    const png = await readFile(atlas("room.png"));
+    for (const kind of ["tile", "sprite"]) {
+      const folder = join(path, "assets", `${kind}s`);
+      await mkdir(folder, { recursive: true });
+      await cp(
+        new URL(
+          `../../web/static/starter/${kind === "tile" ? "floor" : "courier"}.png`,
+          import.meta.url,
+        ),
+        join(folder, "loose.png"),
+      );
+    }
+    const call = (name, args = {}) => callTool(name, { path, ...args });
+    const list = (filters) => call("list_artwork", filters);
+    let { revision: baseRevision } = await list();
+    const packIds = [];
+    const packFiles = [
+      "Background Trees.png",
+      "Background Trees.png",
+      "Background Trees · Import 1.png",
+      "All artwork.png",
+      "room.png",
+    ];
+    for (const [i, pngName] of packFiles.entries()) {
+      const importId = `import-${String(i + 1).repeat(32)}`;
+      const kind = pngName === "room.png" ? "gbc-atlas" : "tiles";
+      const imported = await call("import_artwork", {
+        kind,
+        baseRevision,
+        importId,
+        pngName,
+        png: png.toString("base64"),
+        ...(kind === "gbc-atlas" && {
+          manifest: (await readFile(atlas("room.atlas.json"))).toString("base64"),
+        }),
+      });
+      baseRevision = imported.revision;
+      packIds.push(importId);
+    }
+    const all = await list();
+    const [trees, duplicate, numbered, allArtworkPack, mixed] = packIds;
+    const ids = (assets) => assets.map(({ id }) => id).sort();
+    const checkCatalog = async (filters) => {
+      const filtered = await list(filters);
+      expect(filtered).toEqual({
+        ...all,
+        assets: all.assets.filter(
+          ({ kind, packId }) =>
+            (!filters.kind || kind === filters.kind) &&
+            (!filters.packId || packId === filters.packId),
+        ),
+      });
+      return ids(filtered.assets);
+    };
+    await expect(list({ packId: "missing-pack" })).rejects.toThrow(/unknown artwork pack ID/);
+    await expect(list({ kind: "tiles" })).rejects.toThrow(/use tile or sprite/);
+    expect(await checkCatalog({ packId: trees, kind: "sprite" })).toEqual([]);
+    await checkCatalog({ packId: mixed });
+    const looseSprites = join(path, "assets", "sprites");
+    const parkedSprites = join(path, "assets", "parked-sprites");
+    await rename(looseSprites, parkedSprites);
+    try {
+      await writeFile(looseSprites, "A regular file cannot be scanned as a directory.");
+      await checkCatalog({ kind: "tile" });
+      await checkCatalog({ packId: mixed });
+      expect(await checkCatalog({ packId: trees, kind: "sprite" })).toEqual([]);
+    } finally {
+      await unlink(looseSprites);
+      await rename(parkedSprites, looseSprites);
+    }
+    await page.reload();
+    await page.getByRole("button", { name: "Open scene", exact: true }).click();
+    await chooseEditingMode(page, "Artwork");
+    const tiles = page.getByRole("region", { name: "Tiles", exact: true });
+    const tilePack = tiles.getByRole("combobox", { name: "Pack", exact: true });
+    const tileSearch = tiles.getByRole("searchbox");
+    const tileIDs = () =>
+      tiles
+        .locator("[data-tile-id]")
+        .evaluateAll((rows) => rows.map((row) => row.dataset.tileId).sort());
+    const spritePicker = page.getByRole("region", { name: "Project sprites", exact: true });
+    const spritePack = spritePicker.getByRole("combobox", { name: "Pack", exact: true });
+    const spriteIDs = () =>
+      spritePicker
+        .locator("[data-sprite-id]")
+        .evaluateAll((rows) => rows.map((row) => row.dataset.spriteId).sort());
+    const allTiles = await checkCatalog({ kind: "tile" });
+    expect(allTiles).toEqual(expect.arrayContaining(["floor", "tile:loose.png"]));
+    await expect.poll(tileIDs).toEqual(allTiles);
+    const brush = tiles.locator(".artwork-current-brush > summary");
+    await artworkTile(page, "floor").click();
+    await expect(brush).toHaveAccessibleName("Current brush, Floor");
+    const canvas = page.getByLabel("Artwork canvas", { exact: true });
+    const cameraBounds = () => canvas.boundingBox();
+    await page.getByRole("button", { name: "Zoom in", exact: true }).click();
+    const camera = await cameraBounds();
+    const before = await snapshot(page);
+    await expect(tilePack.getByRole("option")).toHaveText([
+      "All artwork",
+      "Background Trees · Import 2",
+      "Background Trees · Import 3",
+      "Background Trees · Import 1",
+      "All artwork · Import 1",
+      all.imports.at(-1).name,
+    ]);
+    await tilePack.selectOption(trees);
+    await expect.poll(tileIDs).toEqual(await checkCatalog({ packId: trees, kind: "tile" }));
+    await tilePack.selectOption(duplicate);
+    await expect.poll(tileIDs).toEqual(await checkCatalog({ packId: duplicate, kind: "tile" }));
+    for (const packId of [numbered, allArtworkPack, mixed]) {
+      await tilePack.selectOption(packId);
+      await expect.poll(tileIDs).toEqual(await checkCatalog({ packId, kind: "tile" }));
+    }
+    const [match] = all.assets.filter(({ packId, kind }) => packId === mixed && kind === "tile");
+    await tileSearch.fill(match.id);
+    await expect.poll(tileIDs).toEqual([match.id]);
+    await tileSearch.fill("no such artwork");
+    await expect(tiles.getByText("No matching tiles.", { exact: true })).toBeVisible();
+    await expect.poll(tileIDs).toEqual([]);
+    await expect(brush).toHaveAccessibleName("Current brush, Floor");
+    expect(await cameraBounds()).toEqual(camera);
+    await tileSearch.clear();
+    const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+    for (const width of [1440, 1024]) {
+      await page.setViewportSize({ width, height: 840 });
+      const imports = tileImportsTrigger(page);
+      await imports.focus();
+      await page.keyboard.press(tab);
+      await expect(tilePack).toBeFocused();
+      await page.keyboard.press("a");
+      await expect(tilePack).toHaveValue("");
+      await tilePack.selectOption(mixed);
+      await page.keyboard.press(tab);
+      await expect(tileSearch).toBeFocused();
+      expect(
+        await tilePack.evaluate((node) => {
+          const field = node.getBoundingClientRect();
+          const section = node.closest("section").getBoundingClientRect();
+          return field.left >= section.left && field.right <= section.right;
+        }),
+      ).toBe(true);
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(tilePack).toBeHidden();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(tilePack).toHaveValue(mixed);
+    await tilePack.selectOption("");
+    await expect.poll(tileIDs).toEqual(allTiles);
+    expect(await snapshot(page)).toEqual(before);
+    await tilePack.selectOption(trees);
+
+    await chooseEditingMode(page, "Sprites");
+    const allSprites = await checkCatalog({ kind: "sprite" });
+    expect(allSprites).toEqual(expect.arrayContaining(["starter:courier", "sprite:loose.png"]));
+    await expect.poll(spriteIDs).toEqual(allSprites);
+    await expect(spritePack.getByRole("option")).toHaveText([
+      "All artwork",
+      all.imports.at(-1).name,
+    ]);
+    await spritePicker.locator('[data-sprite-id="starter:courier"]').click();
+    const spriteCell = await tilePoint(page, 5, 4);
+    await page.mouse.click(spriteCell.x, spriteCell.y);
+    const preview = page.locator(".scene-sprite-preview");
+    await expect(preview).toBeVisible();
+    const position = await preview.boundingBox();
+    await spritePack.selectOption(mixed);
+    await expect(preview).toBeVisible();
+    expect(await preview.boundingBox()).toEqual(position);
+    await page.getByRole("button", { name: "Cancel preview", exact: true }).click();
+    await expect.poll(spriteIDs).toEqual(await checkCatalog({ packId: mixed, kind: "sprite" }));
+    const spriteSearch = spritePicker.getByRole("searchbox");
+    await spriteSearch.fill("no such sprite");
+    await expect(spritePicker.getByText("No matching sprites.", { exact: true })).toBeVisible();
+    await spriteSearch.clear();
+    const manageSprites = spritePicker.getByRole("button", { name: "Manage imports", exact: true });
+    await manageSprites.focus();
+    await page.keyboard.press(tab);
+    await expect(spritePack).toBeFocused();
+    await page.keyboard.press(tab);
+    await expect(spriteSearch).toBeFocused();
+
+    await switchScene(page, "Loom Yard");
+    await expect(spritePack).toHaveValue("");
+    await chooseEditingMode(page, "Artwork");
+    await expect(tilePack).toHaveValue("");
+    await tilePack.selectOption(duplicate);
+    await switchScene(page, "Willow Bank");
+    await expect(tilePack).toHaveValue(trees);
+    await chooseEditingMode(page, "Sprites");
+    await expect(spritePack).toHaveValue(mixed);
+    expect(await list()).toEqual(all);
+    expect(await snapshot(page)).toEqual(before);
   },
 );
