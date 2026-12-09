@@ -135,15 +135,20 @@ func projectRoutes(path string, files http.Handler, web fs.FS) http.Handler {
 			http.Error(w, "Could not read the PNG.", http.StatusBadRequest)
 			return
 		}
-		if input.Kind == "gbc-atlas" {
-			manifest, _, err := r.FormFile("manifest")
+		if input.Kind == "gbc-atlas" || input.Kind == "tiled" {
+			manifest, header, err := r.FormFile("manifest")
 			if err != nil {
-				http.Error(w, "Choose the matching .atlas.json file.", http.StatusBadRequest)
+				message := "Choose the matching .atlas.json file."
+				if input.Kind == "tiled" {
+					message = "Choose a Tiled .tsj or .tsx file."
+				}
+				http.Error(w, message, http.StatusBadRequest)
 				return
 			}
 			defer manifest.Close()
+			input.ManifestName = header.Filename
 			if input.Manifest, err = io.ReadAll(manifest); err != nil {
-				http.Error(w, "Could not read the atlas manifest.", http.StatusBadRequest)
+				http.Error(w, "Could not read the artwork definition.", http.StatusBadRequest)
 				return
 			}
 		}

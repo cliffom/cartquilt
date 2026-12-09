@@ -405,7 +405,11 @@ export function ArtworkTiles({
   openManager: (trigger: HTMLButtonElement) => void;
 }) {
   const [query, setQuery] = useState("");
-  const filtered = filterAssets(tiles, query);
+  const stampParts = new Set(tiles.flatMap(({ tiled }) => tiled?.cells.slice(1) ?? []));
+  const filtered = filterAssets(
+    tiles.filter(({ id }) => !stampParts.has(id)),
+    query,
+  );
   const [hover, setHover] = useState<string>();
   const [focus, setFocus] = useState<string>();
   const inspected = tiles.find(({ id }) => id === (hover ?? focus ?? selected));
@@ -417,7 +421,7 @@ export function ArtworkTiles({
           icon={<Upload size={14} aria-hidden="true" />}
           type="button"
           aria-haspopup="dialog"
-          aria-label="Import PNG artwork"
+          aria-label="Import artwork"
           aria-disabled={disabled}
           variant={tiles.length === 0 && !loading ? "primary" : "plain"}
           onClick={(event) => openImport(event.currentTarget)}
@@ -460,11 +464,27 @@ export function ArtworkTiles({
                 onFocus={() => setFocus(asset.id)}
                 onBlur={() => setFocus(undefined)}
               >
-                <img
-                  src={artworkImage("tile", asset.id, versions?.get(asset.id))}
-                  alt=""
-                  loading="lazy"
-                />
+                {asset.tiled && asset.tiled.cells.length > 1 ? (
+                  <span
+                    className="tile-stamp-thumbnail"
+                    style={{ gridTemplateColumns: `repeat(${asset.tiled.width}, 1fr)` }}
+                  >
+                    {asset.tiled.cells.map((id) => (
+                      <img
+                        key={id}
+                        src={artworkImage("tile", id, versions?.get(id))}
+                        alt=""
+                        loading="lazy"
+                      />
+                    ))}
+                  </span>
+                ) : (
+                  <img
+                    src={artworkImage("tile", asset.id, versions?.get(asset.id))}
+                    alt=""
+                    loading="lazy"
+                  />
+                )}
               </Button>
             ))}
           </Fieldset>

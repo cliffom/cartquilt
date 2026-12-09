@@ -77,7 +77,7 @@ import {
   type SelectionCommand,
   type SelectionTarget,
 } from "../selection-command.js";
-import { terrainTarget, type ScenePattern } from "../scene-area.js";
+import { tiledStampPattern, terrainTarget, type ScenePattern } from "../scene-area.js";
 import {
   paintedSelection,
   selectionParts,
@@ -445,6 +445,14 @@ export function SceneDesk({
       library.set(asset.id, asset);
   }
   const tile = !pickedTile.startsWith("tile:asset-") || library.has(pickedTile) ? pickedTile : "";
+  const selectedStamp = library.get(tile)?.tiled;
+  const tileStamp = useMemo(
+    () =>
+      selectedStamp && selectedStamp.cells.length > 1
+        ? tiledStampPattern(selectedStamp)
+        : undefined,
+    [selectedStamp],
+  );
   const sprite = library.get(spriteId);
   const spritePreview = sprite && placement ? { asset: sprite, ...placement } : undefined;
   const cancelPreviewReason = !spritePreview
@@ -462,6 +470,10 @@ export function SceneDesk({
   const editableLayer = layer?.hidden || layer?.locked ? undefined : layer;
   const activeTool = target === "blockout" ? terrainTool : artworkTool;
   const erase = activeTool === "erase";
+  const stampAreaReason =
+    target === "tileLayers" && !erase && tileStamp
+      ? "Choose a single tile to use area painting tools."
+      : undefined;
   const canvasTools = target === "blockout" ? blockoutTools : artworkTools;
   const selecting = activeTool === "select" || activeTool === "marquee" || activeTool === "move";
   const targetId = target === "blockout" ? terrainTarget : layer?.id;
@@ -472,7 +484,7 @@ export function SceneDesk({
     (pasting
       ? workspace.clipboard
       : target === "tileLayers" && artworkTool === "paint"
-        ? pattern
+        ? (pattern ?? tileStamp)
         : undefined);
   function unavailablePattern(candidate: ScenePattern) {
     if (
@@ -1172,7 +1184,8 @@ export function SceneDesk({
   }
   function chooseShape(value: typeof shape) {
     if (activeStroke.current || saving) return;
-    setToolFeedback("");
+    setToolFeedback(stampAreaReason ?? "");
+    if (stampAreaReason) return;
     if (target === "blockout") {
       setTerrainTool(erase ? "erase" : "paint");
       setOverrideBrush(undefined);
@@ -1185,7 +1198,6 @@ export function SceneDesk({
   function chooseTile(id: string) {
     if (activeStroke.current || saving) return;
     setTile(id);
-    setPattern(undefined);
     chooseEditingTool("paint", shape);
   }
   function editBlockoutElement(operation: BlockoutElementEdit) {
@@ -1515,6 +1527,7 @@ export function SceneDesk({
                 {areaTools.map((tool) => {
                   const reason =
                     editingReason ??
+                    stampAreaReason ??
                     (tool.id === "selection" && !selectedArea
                       ? target === "blockout"
                         ? "Use Marquee to select an area first."

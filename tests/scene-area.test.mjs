@@ -6,6 +6,7 @@ import {
   contiguousCells,
   copyArea,
   terrainTarget,
+  tiledStampPattern,
 } from "../.local/test-js/scene-area.js";
 import { decodeArtworkAssets } from "../.local/test-js/artwork-model.js";
 import { paintedSelection } from "../.local/test-js/grid-geometry.js";
@@ -171,7 +172,34 @@ test("asset and layer contracts accept legacy data and validate optional geometr
     decodeArtworkAssets([asset, withSource, { ...withSource, sourceCell: { x: -1, y: 0 } }]),
     [asset, withSource],
   );
+  const tiled = { ...asset, tiled: { id: 0, width: 2, height: 1, cells: ["floor", "wall"] } };
+  assert.deepEqual(
+    decodeArtworkAssets([
+      tiled,
+      { ...tiled, tiled: { ...tiled.tiled, id: -1 } },
+      { ...tiled, tiled: { ...tiled.tiled, cells: ["floor"] } },
+    ]),
+    [tiled],
+  );
   const data = project();
   data.project.scenes[0].tileLayers[0].locked = "yes";
   assert.throws(() => decode(data), /Invalid tile layer/);
+});
+
+test("a rectangular Tiled stamp keeps all six cells in order and undoes together", () => {
+  const doc = new SceneDocument(project().project.scenes[0]);
+  const before = doc.scene.tileLayers;
+  const cells = ["floor", "wall", "doorway", "rug", "wall", "floor"];
+  const stamp = tiledStampPattern({ id: 42, width: 2, height: 3, cells });
+  doc.placePattern("door", stamp, { x: 1, y: 1 }, true);
+  assert.deepEqual(doc.scene.tileLayers[1].tiles.slice(-6), [
+    { tile: "floor", ...r(1, 1) },
+    { tile: "wall", ...r(2, 1) },
+    { tile: "doorway", ...r(1, 2) },
+    { tile: "rug", ...r(2, 2) },
+    { tile: "wall", ...r(1, 3) },
+    { tile: "floor", ...r(2, 3) },
+  ]);
+  doc.restoreDraft("undo");
+  assert.deepEqual(doc.scene.tileLayers, before);
 });

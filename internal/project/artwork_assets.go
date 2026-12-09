@@ -8,16 +8,25 @@ import (
 	"strings"
 )
 
+// TiledStamp associates a source tile with its Cartquilt cells in row-major order.
+type TiledStamp struct {
+	ID     int      `json:"id"`
+	Width  int      `json:"width"`
+	Height int      `json:"height"`
+	Cells  []string `json:"cells"`
+}
+
 type ArtworkAsset struct {
-	Updatable  bool   `json:"updatable,omitempty"`
-	PackID     string `json:"packId,omitempty"`
-	PackName   string `json:"packName,omitempty"`
-	SourceCell *Point `json:"sourceCell,omitempty"`
-	ID         string `json:"id"`
-	Name       string `json:"name"`
-	Kind       string `json:"kind"`
-	Width      int    `json:"width"`
-	Height     int    `json:"height"`
+	Tiled      *TiledStamp `json:"tiled,omitempty"`
+	Updatable  bool        `json:"updatable,omitempty"`
+	PackID     string      `json:"packId,omitempty"`
+	PackName   string      `json:"packName,omitempty"`
+	SourceCell *Point      `json:"sourceCell,omitempty"`
+	ID         string      `json:"id"`
+	Name       string      `json:"name"`
+	Kind       string      `json:"kind"`
+	Width      int         `json:"width"`
+	Height     int         `json:"height"`
 }
 
 var starterArtwork = []ArtworkAsset{

@@ -580,8 +580,8 @@ test("authors, copies and reopens a six-tile doorway with independent terrain, s
     }
     return canvas.toDataURL().split(",")[1];
   });
-  await button("Import PNG artwork").click();
-  const dialog = page.getByRole("dialog", { name: "Import PNG artwork" });
+  await button("Import artwork").click();
+  const dialog = page.getByRole("dialog", { name: "Import artwork" });
   await dialog.getByLabel("PNG image").setInputFiles({
     name: "Quay doorway.png",
     mimeType: "image/png",
@@ -589,7 +589,7 @@ test("authors, copies and reopens a six-tile doorway with independent terrain, s
   });
   await dialog.getByRole("button", { name: "Import", exact: true }).click();
   await expect(dialog).toBeHidden();
-  await button("Import PNG artwork").click();
+  await button("Import artwork").click();
   await dialog.getByLabel("PNG image").setInputFiles({
     name: "Quay lintel.png",
     mimeType: "image/png",

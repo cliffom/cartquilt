@@ -1,12 +1,13 @@
 import { chooseEditingMode, sceneDraftState, sceneSaveState } from "./helpers/scene-controls.mjs";
 import { withMCP } from "./helpers/mcp.mjs";
-import { cp, readFile, writeFile } from "node:fs/promises";
+import { cp, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { fileURLToPath } from "node:url";
 import { expect, openWorld, test } from "./fixtures.mjs";
 import { stroke, tilePoint } from "./helpers/canvas.mjs";
 import { mockStandardGamepad } from "./helpers/playtest.mjs";
+import { artworkLayerPixel, artworkTile } from "./helpers/artwork-layers.mjs";
 import { snapshot } from "./helpers/project.mjs";
 
 // Exercise the same newline-delimited stdio transport as the installed plugin.
@@ -794,5 +795,186 @@ mcpTest(
     await expect(manager.getByText("No artwork imports.")).toBeVisible();
     await expect(manager.getByRole("heading", { name: "Manage imports" })).toBeFocused();
     expect((await snapshot(page)).revision).not.toBe(removed.revision);
+  },
+);
+
+mcpTest(
+  "imports a Tiled sheet and paints matching editor and MCP stamps",
+  { tag: "@platform-parity" },
+  async ({ page, workspace, callTool }) => {
+    const verdant = process.env.CARTQUILT_VERDANT_TILED;
+    const pngName = verdant ? "autotile_v05_mason_on_flag.png" : "room.png";
+    const source = verdant
+      ? join(verdant, pngName)
+      : new URL("../fixtures/atlas/room.png", import.meta.url);
+    const png = await readFile(source);
+    const count = verdant ? 48 : 1;
+    const tsx = verdant
+      ? await readFile(join(verdant, "verdant-00-sampler.autotile_v05_mason_on_flag.tsx"))
+      : Buffer.from(
+          '<tileset name="Test tiles" tilewidth="16" tileheight="16" tilecount="1" columns="1"><image source="room.png"/></tileset>',
+        );
+    const tsj = {
+      type: "tileset",
+      name: "JSON tiles",
+      tilewidth: 16,
+      tileheight: 16,
+      tilecount: count,
+      columns: verdant ? 12 : 1,
+      image: pngName,
+    };
+    const path = join(workspace.folder, "threadvale");
+    const call = (tool, args) => callTool(tool, { path, ...args });
+    let sceneId;
+    let sceneName;
+    await openWorld(page, workspace, ({ scenes: [scene] }) => {
+      sceneId = scene.id;
+      sceneName = scene.name;
+      scene.tileLayers = [{ id: "ground", name: "Ground", tiles: [] }];
+    });
+    const editorRoot = page.url();
+    await page.getByRole("button", { name: sceneName, exact: true }).first().click();
+    await page.getByRole("button", { name: "Open scene", exact: true }).click();
+    await chooseEditingMode(page, "Artwork");
+    const launcher = page.getByRole("button", { name: "Import artwork", exact: true });
+    await launcher.click();
+    await page.getByLabel("Import format").selectOption("tiled");
+    const dialog = page.getByRole("dialog", { name: "Import Tiled tileset" });
+    await dialog.getByLabel("Tiled tileset", { exact: true }).setInputFiles({
+      name: "tiles.tsx",
+      mimeType: "application/xml",
+      buffer: tsx,
+    });
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await expect(dialog.getByRole("button", { name: "Import", exact: true })).toBeInViewport();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(
+      page.getByText("Scene editing needs a wider window.", { exact: false }),
+    ).toBeVisible();
+    await expect(dialog).toBeHidden();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByLabel("Tiled tileset", { exact: true })).toHaveValue(/tiles\.tsx$/);
+    const pngField = dialog.getByLabel("Referenced PNG");
+    await pngField.setInputFiles({ name: "wrong.png", mimeType: "image/png", buffer: png });
+    const before = await snapshot(page);
+    await dialog.getByRole("button", { name: "Import", exact: true }).click();
+    await expect(dialog.getByRole("alert")).toContainText(pngName);
+    expect(await snapshot(page)).toEqual(before);
+    await pngField.setInputFiles({ name: pngName, mimeType: "image/png", buffer: png });
+    await dialog.getByRole("button", { name: "Import", exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(launcher).toBeFocused();
+    const imported = await snapshot(page);
+    const tsxAssets = imported.project.artworkImports[0].assets;
+    const stampAssets = tsxAssets.filter(({ tiled }) => tiled);
+    expect(stampAssets.map(({ tiled }) => tiled.id)).toEqual(
+      Array.from({ length: count }, (_, i) => i),
+    );
+    const { id, tiled } = stampAssets[0];
+    expect(tiled).toMatchObject({ id: 0, width: 2, height: 2 });
+    expect(tiled.cells).toHaveLength(4);
+    const button = artworkTile(page, id);
+    await expect(artworkTile(page, tiled.cells[1])).toHaveCount(0);
+    await button.focus();
+    await button.press("Enter");
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    const tool = (name) =>
+      page.getByRole("group", { name: "Canvas tools" }).getByRole("button", { name, exact: true });
+    const rectangle = page
+      .getByRole("group", { name: "Area tool" })
+      .getByRole("button", { name: "Rectangle", exact: true });
+    await expect(rectangle).toBeDisabled();
+    await tool("Eraser").click();
+    await expect(rectangle).toBeEnabled();
+    await tool("Brush").click();
+    await expect(rectangle).toBeDisabled();
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    const point = await tilePoint(page, 2, 2);
+    const blank = await artworkLayerPixel(page);
+    await page.mouse.click(point.x, point.y);
+    await expect.poll(() => artworkLayerPixel(page)).not.toEqual(blank);
+    const save = page.getByRole("button", { name: "Save artwork", exact: true });
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
+    await expect(save).toBeDisabled();
+    await expect.poll(() => artworkLayerPixel(page)).toEqual(blank);
+    await page.mouse.click(point.x, point.y);
+    await save.click();
+    await expect(sceneSaveState(page)).toHaveText("Saved");
+    const painted = await snapshot(page);
+    const expected = (ids, x, y) =>
+      ids.map((tile, i) => ({
+        tile,
+        x: x + (i % 2),
+        y: y + Math.floor(i / 2),
+        width: 1,
+        height: 1,
+      }));
+    expect(painted.project.scenes[0].tileLayers[0].tiles).toEqual(expected(tiled.cells, 2, 2));
+
+    const jsonImport = await call("import_artwork", {
+      baseRevision: painted.revision,
+      importId: `import-${"2".repeat(32)}`,
+      kind: "tiled",
+      pngName,
+      png: png.toString("base64"),
+      manifestName: "tiles.tsj",
+      manifest: Buffer.from(JSON.stringify(tsj)).toString("base64"),
+    });
+    const jsonAssets = jsonImport.project.artworkImports[1].assets;
+    expect(jsonAssets.map(({ image }) => image)).toEqual(tsxAssets.map(({ image }) => image));
+    const { assets } = await call("list_artwork", {});
+    const jsonStamp = assets.find(({ id }) => id === jsonAssets[0].id);
+    expect(jsonStamp.tiled).toEqual(jsonAssets[0].tiled);
+    const stampEdit = {
+      baseRevision: jsonImport.revision,
+      sceneId,
+      action: "artwork",
+      artwork: {
+        op: "paint-stamp",
+        layerId: "ground",
+        tile: jsonStamp.id,
+        position: { x: 5, y: 2 },
+      },
+    };
+    const missing = jsonAssets[1].image;
+    const blob = join(path, "assets", "imports", `${missing}.png`);
+    await rename(blob, `${blob}.backup`);
+    try {
+      await expect(call("edit_scene", stampEdit)).rejects.toThrow(
+        /imported artwork is unavailable/,
+      );
+      const [layer] = jsonImport.project.scenes[0].tileLayers;
+      const rejected = await page.request.put(
+        new URL(`api/project/scenes/${sceneId}/artwork`, editorRoot).href,
+        {
+          data: {
+            baseRevision: jsonImport.revision,
+            layers: [
+              { ...layer, tiles: [...layer.tiles, ...expected(jsonStamp.tiled.cells, 5, 2)] },
+            ],
+          },
+        },
+      );
+      expect(rejected.status()).toBe(400);
+      expect(await rejected.text()).toContain("imported artwork is unavailable");
+      expect(await snapshot(page)).toEqual({
+        revision: jsonImport.revision,
+        project: jsonImport.project,
+      });
+    } finally {
+      await rename(`${blob}.backup`, blob);
+    }
+    const placed = await call("edit_scene", stampEdit);
+    expect(placed.project.scenes[0].tileLayers[0].tiles).toEqual([
+      ...expected(tiled.cells, 2, 2),
+      ...expected(jsonStamp.tiled.cells, 5, 2),
+    ]);
+    await page.goto(editorRoot);
+    await page.getByRole("button", { name: sceneName, exact: true }).first().click();
+    await page.getByRole("button", { name: "Open scene", exact: true }).click();
+    await chooseEditingMode(page, "Artwork");
+    await expect(artworkTile(page, id)).toBeVisible();
+    expect(await snapshot(page)).toEqual({ revision: placed.revision, project: placed.project });
   },
 );

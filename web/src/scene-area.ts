@@ -7,7 +7,7 @@ import {
   type TileArea,
 } from "./grid-geometry.js";
 import type { Scene, Point } from "./model.js";
-import type { PaintedTile } from "./artwork-model.js";
+import type { PaintedTile, TiledStamp } from "./artwork-model.js";
 
 // A terrain target cannot collide with a valid layer ID.
 export const terrainTarget = ":terrain";
@@ -16,6 +16,21 @@ export type ScenePattern = Pick<TileArea, "width" | "height"> & {
   paintedCellsOnly?: boolean;
   tiles: PaintedTile[];
 };
+
+export function tiledStampPattern(stamp: TiledStamp): ScenePattern {
+  return {
+    target: "artwork",
+    width: stamp.width,
+    height: stamp.height,
+    tiles: stamp.cells.map((tile, index) => ({
+      tile,
+      x: index % stamp.width,
+      y: Math.floor(index / stamp.width),
+      width: 1,
+      height: 1,
+    })),
+  };
+}
 
 export function areaCells(area: TileSelection, stride: number) {
   const cells = new Set<number>();

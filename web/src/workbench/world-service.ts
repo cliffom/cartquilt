@@ -83,7 +83,7 @@ function actorRequestRejected(error: unknown) {
 
 export type ArtworkImportSource =
   | { kind: "tiles" | "sprite" }
-  | { kind: "gbc-atlas"; manifest: File };
+  | { kind: "gbc-atlas" | "tiled"; manifest: File };
 
 export type ArtworkImportRequest = ArtworkImportSource & {
   id: string;
@@ -101,7 +101,7 @@ export async function importSceneArtwork(w: Workspace, request: ArtworkImportReq
     const assets = decodeArtworkAssets(pack.assets);
     const wrongKind =
       (kind === "sprite" && (assets.length !== 1 || assets[0]?.kind !== "sprite")) ||
-      (kind === "tiles" && assets.some((asset) => asset.kind !== "tile"));
+      ((kind === "tiles" || kind === "tiled") && assets.some((asset) => asset.kind !== "tile"));
     if (!assets.length || assets.length !== pack.assets.length || wrongKind) {
       throw Error("Could not confirm the imported assets.");
     }
@@ -141,7 +141,8 @@ export async function importSceneArtwork(w: Workspace, request: ArtworkImportReq
   data.set("importId", id);
   data.set("kind", kind);
   data.set("png", png);
-  if (request.kind === "gbc-atlas") data.set("manifest", request.manifest);
+  if (request.kind === "gbc-atlas" || request.kind === "tiled")
+    data.set("manifest", request.manifest);
   try {
     const response = await editorWrite(projectPath("api/artwork-assets/import"), {
       method: "POST",

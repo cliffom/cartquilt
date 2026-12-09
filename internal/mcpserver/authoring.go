@@ -36,7 +36,8 @@ type importInput struct {
 	Kind         string `json:"kind"`
 	PNGName      string `json:"pngName"`
 	PNG          string `json:"png" jsonschema:"Base64 encoded PNG file"`
-	Manifest     string `json:"manifest,omitempty" jsonschema:"Base64 encoded atlas JSON"`
+	Manifest     string `json:"manifest,omitempty" jsonschema:"Base64 encoded GBC atlas JSON or Tiled TSJ or TSX"`
+	ManifestName string `json:"manifestName,omitempty" jsonschema:"Tiled definition filename ending in .tsj or .tsx"`
 }
 type exportInput struct {
 	inspectSceneInput
@@ -66,7 +67,7 @@ type assets struct {
 }
 
 func addAuthoringTools(server *mcp.Server, live *Live) {
-	addTool(server, &mcp.Tool{Name: "edit_scene", Description: `Apply an editor scene action: rename, color, position, duplicate, delete, resize, entrance, exit, remove-entrance, remove-exit, or artwork. Artwork supports layer, tile, sprite, actor and footprint edits.
+	addTool(server, &mcp.Tool{Name: "edit_scene", Description: `Apply an editor scene action: rename, color, position, duplicate, delete, resize, entrance, exit, remove-entrance, remove-exit, or artwork. Artwork supports layer, tile, sprite, actor and footprint edits. Use artwork.op paint-stamp with layerId, tile (the Tiled stamp artwork ID from list_artwork), and position to apply the complete stamp.
 To create an entrance, omit entrance.id or pass an empty string. The response includes entranceId. Supply an existing entrance.id to update it.
 Example (substitute the saved path, scene ID and revision, and choose an empty tile):
 {"path":"/path/to/project.json","sceneId":"hub","baseRevision":"CURRENT_REVISION","action":"entrance","entrance":{"name":"Hut return","x":5,"y":6,"facing":"down"}}`}, func(ctx context.Context, _ *mcp.CallToolRequest, in sceneEdit) (*mcp.CallToolResult, sceneEditResult, error) {
@@ -157,7 +158,7 @@ Example (substitute the saved path, scene ID and revision, and choose an empty t
 			return nil, exitReview{preview, live.preview(saved.Path, "Connection", preview.Revision, preview, apply)}, nil
 		})
 	}
-	addTool(server, &mcp.Tool{Name: "import_artwork", Description: "Import a tile sheet, sprite, or GBC atlas using the editor's PNG importer and stable import ID."}, func(ctx context.Context, _ *mcp.CallToolRequest, in importInput) (*mcp.CallToolResult, project.Snapshot, error) {
+	addTool(server, &mcp.Tool{Name: "import_artwork", Description: "Import a PNG tile sheet, sprite, GBC atlas, or single-sheet Tiled tileset with a stable import ID."}, func(ctx context.Context, _ *mcp.CallToolRequest, in importInput) (*mcp.CallToolResult, project.Snapshot, error) {
 		saved, err := project.Open(in.OpenInput)
 		if err != nil {
 			return nil, project.Snapshot{}, err
@@ -168,10 +169,10 @@ Example (substitute the saved path, scene ID and revision, and choose an empty t
 		}
 		manifest, err := base64.StdEncoding.DecodeString(in.Manifest)
 		if err != nil {
-			return nil, project.Snapshot{}, fmt.Errorf("invalid base64 atlas: %w", err)
+			return nil, project.Snapshot{}, fmt.Errorf("invalid base64 artwork definition: %w", err)
 		}
 		result, err := liveWrite(ctx, live, saved.Path, func() (project.Snapshot, error) {
-			return project.ImportArtwork(saved.Path, project.ImportArtworkInput{BaseRevision: in.BaseRevision, ImportID: in.ImportID, Kind: in.Kind, PNGName: in.PNGName, PNG: png, Manifest: manifest})
+			return project.ImportArtwork(saved.Path, project.ImportArtworkInput{BaseRevision: in.BaseRevision, ImportID: in.ImportID, Kind: in.Kind, PNGName: in.PNGName, PNG: png, Manifest: manifest, ManifestName: in.ManifestName})
 		})
 		return nil, result, err
 	})

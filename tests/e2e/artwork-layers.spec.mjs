@@ -86,7 +86,7 @@ test("builds and reopens an Artwork stack from the empty Layers state", async ({
   const floor = tiles.getByRole("button", { name: "Use tile Floor (floor)", exact: true });
   const rug = tiles.getByRole("button", { name: "Use tile Rug (rug)", exact: true });
   await expect(floor).toBeVisible();
-  await expect(tiles.getByRole("button", { name: "Import PNG artwork" })).toBeVisible();
+  await expect(tiles.getByRole("button", { name: "Import artwork" })).toBeVisible();
   const canvas = page.getByLabel("Artwork canvas", { exact: true });
   const beforePaint = await sceneCellPixel(page, 10, 4);
   await page.screenshot({ path: testInfo.outputPath("artwork-empty-layers-1440x900.png") });

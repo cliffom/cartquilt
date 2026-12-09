@@ -218,7 +218,7 @@ func editTileLayers(path string, current Project, scene Scene, edit ArtworkEdit)
 		return nil, artworkError("the tile layer no longer exists")
 	}
 	layer := &layers[index]
-	if layer.Locked && (edit.Op == "paint" || edit.Op == "erase" || edit.Op == "move-tiles" || edit.Op == "move-tile" || edit.Op == "remove-layer") {
+	if layer.Locked && (edit.Op == "paint-stamp" || edit.Op == "paint" || edit.Op == "erase" || edit.Op == "move-tiles" || edit.Op == "move-tile" || edit.Op == "remove-layer") {
 		return nil, artworkError("unlock the layer before editing")
 	}
 	switch edit.Op {
@@ -277,6 +277,34 @@ func editTileLayers(path string, current Project, scene Scene, edit ArtworkEdit)
 			}
 		}
 		layer.Tiles[index] = moved
+	case "paint-stamp":
+		asset, ok := findImportedArtwork(current, edit.Tile)
+		if !ok || asset.Tiled == nil || edit.Position == nil {
+			return nil, artworkError("choose an imported Tiled stamp and its position")
+		}
+		if layer.Hidden {
+			return nil, artworkError("show the tile layer before editing it")
+		}
+		stamp := asset.Tiled
+		area := TileArea{Point: *edit.Position, Width: stamp.Width, Height: stamp.Height}
+		if !area.inBounds(scene) {
+			return nil, artworkError("keep the full pattern inside the scene")
+		}
+		tiles := make([]PaintedTile, 0, len(layer.Tiles)+len(stamp.Cells))
+		for _, region := range layer.Tiles {
+			for _, piece := range region.subtract(area) {
+				tiles = append(tiles, PaintedTile{Tile: region.Tile, TileArea: piece})
+			}
+		}
+		for i, tile := range stamp.Cells {
+			if _, err := resolveArtworkAsset(path, current, "tile", tile); err != nil {
+				return nil, err
+			}
+			tiles = append(tiles, PaintedTile{Tile: tile, TileArea: TileArea{
+				Point: Point{X: area.X + i%stamp.Width, Y: area.Y + i/stamp.Width}, Width: 1, Height: 1,
+			}})
+		}
+		layer.Tiles = tiles
 	case "paint", "erase":
 		if edit.Area == nil || !edit.Area.inBounds(scene) {
 			return nil, artworkError("keep the artwork rectangle inside the scene")

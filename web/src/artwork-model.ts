@@ -12,7 +12,15 @@ export const courierSprite = "starter:courier";
 const projectPNG = /^[a-zA-Z0-9_-]+\.png$/;
 const importedID = /^asset-[a-f0-9]{32}$/;
 export type ArtworkKind = "tile" | "sprite";
+export type TiledStamp = {
+  id: number;
+  width: number;
+  height: number;
+  cells: string[];
+};
+
 export type ArtworkAsset = {
+  tiled?: TiledStamp;
   id: string;
   name: string;
   kind: ArtworkKind;
@@ -109,11 +117,28 @@ export function decodeArtworkAssets(data: unknown): ArtworkAsset[] {
           [entry.sourceCell.x, entry.sourceCell.y].every(
             (v: number) => Number.isInteger(v) && v >= 0 && v < 1024,
           ))) &&
+      (entry.tiled === undefined || validTiledStamp(entry.tiled, entry.id)) &&
       typeof entry.name === "string" &&
       Number.isInteger(entry.width) &&
       entry.width > 0 &&
       Number.isInteger(entry.height) &&
       entry.height > 0,
+  );
+}
+
+function validTiledStamp(stamp: TiledStamp | null, assetId: string) {
+  return (
+    stamp !== null &&
+    Number.isSafeInteger(stamp.id) &&
+    stamp.id >= 0 &&
+    [stamp.width, stamp.height].every(
+      (size) => Number.isInteger(size) && size > 0 && size <= 1024,
+    ) &&
+    Array.isArray(stamp.cells) &&
+    stamp.cells.length === stamp.width * stamp.height &&
+    stamp.cells[0] === assetId &&
+    stamp.cells.every((cell) => isArtworkReference("tile", cell)) &&
+    new Set(stamp.cells).size === stamp.cells.length
   );
 }
 
