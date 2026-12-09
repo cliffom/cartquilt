@@ -477,7 +477,7 @@ export function ArtworkTiles({
           terrainTrigger.current?.focus({ preventScroll: true });
         }}
       >
-        {name}
+        <span>{name}</span>
         {selected && <Check size={13} aria-hidden="true" />}
       </Button>
     );
@@ -584,7 +584,7 @@ export function ArtworkTiles({
           >
             {terrainChoice("", "Manual tiles")}
             {terrainSets.map((set) => (
-              <Fieldset key={set.id}>
+              <Fieldset key={set.id} className="artwork-terrain-group">
                 <legend>
                   {set.name === set.packName ? set.name : `${set.name} · ${set.packName}`}
                 </legend>
