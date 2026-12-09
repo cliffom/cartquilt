@@ -1507,6 +1507,20 @@ mcpTest(
     await expect.poll(planeWidth).toBe(wideWidth);
     await move(1, 1);
     await page.mouse.down();
+    await move(6, 1);
+    const rightHalf = [178, 156, 86, 255];
+    await expect.poll(() => pixelAt(6, 1)).toEqual(rightHalf);
+    await page.mouse.up();
+    await expect(save).toBeEnabled();
+    await expect.poll(() => pixelAt(6, 1)).toEqual(rightHalf);
+    await expect.poll(() => pixelAt(7, 1)).toEqual(blank);
+    await move(8, 1);
+    await expect.poll(() => pixelAt(8, 1)).toEqual(clay);
+    await button("Undo").click();
+    await expect(save).toBeDisabled();
+
+    await move(1, 1);
+    await page.mouse.down();
     await move(7, 1);
     await move(7, 5);
     await move(19, 5);

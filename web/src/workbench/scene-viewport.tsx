@@ -1142,8 +1142,9 @@ export function SceneViewport({
             }}
             onPointerUp={(e) => {
               const target = index(e);
-              setPointerCell(e.pointerType === "mouse" ? target : undefined);
               const active = gesture.current;
+              const releasingStamp = active?.kind === "stamp" && active.pointer === e.pointerId;
+              setPointerCell(e.pointerType === "mouse" && !releasingStamp ? target : undefined);
               if (active?.pointer !== e.pointerId || active.kind === "marquee") return;
               if (target !== undefined) extend(active, target);
               rememberCell(active.last);
