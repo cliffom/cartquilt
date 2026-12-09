@@ -1404,7 +1404,9 @@ export function SceneDesk({
           modeMenu.current?.matches(":popover-open") ||
           exportMenu.current?.matches(":popover-open") ||
           (e.key === "Escape" &&
-            e.currentTarget.querySelector(".artwork-import-menu:popover-open")) ||
+            e.currentTarget.querySelector(
+              ":is(.artwork-import-menu, .artwork-brush-popover):popover-open",
+            )) ||
           (e.key === "Escape" && terrainHelp.current?.matches(":popover-open")) ||
           e.target instanceof HTMLSelectElement ||
           (e.target instanceof HTMLElement &&

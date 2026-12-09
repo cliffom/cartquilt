@@ -18,6 +18,7 @@ import {
   Eye,
   EyeOff,
   GripVertical,
+  Info,
   Pencil,
   Plus,
   Trash2,
@@ -436,6 +437,7 @@ export function ArtworkTiles({
   const [browseOpen, setBrowseOpen] = useState(false);
   const browseTrigger = useDialogTrigger(browseOpen);
   const importsId = useId();
+  const brushDetailsId = useId();
   const importsTrigger = useRef<HTMLButtonElement>(null);
   const importsMenu = useRef<HTMLFieldSetElement>(null);
   const [browsePreferences, setBrowsePreferences] = useState<TileBrowserPreferences>({
@@ -451,15 +453,15 @@ export function ArtworkTiles({
   const [terrainId, terrainColor] = terrainValue.split("/");
   const terrainSet = terrainSets.find(({ id }) => id === terrainId);
   const terrainName = terrainSet?.colors[Number(terrainColor) - 1];
-  const brushName =
-    terrainName ??
-    (patternBrush ? "Sheet pattern" : selectedTile && tileDisplayName(selectedTile)) ??
-    "No tile selected";
+  const selectedBrushName =
+    terrainName ?? (patternBrush ? "Sheet pattern" : selectedTile && tileDisplayName(selectedTile));
+  const brushName = selectedBrushName ?? "No tile selected";
   const brushDetail = terrainName
     ? terrainSet?.packName
     : patternBrush
       ? `${patternBrush.width} × ${patternBrush.height} tiles`
       : selectedTile?.packName;
+  const brushSource = brushDetail !== brushName ? brushDetail : undefined;
 
   function openFromImports(open: (trigger: HTMLButtonElement) => void) {
     const trigger = importsTrigger.current;
@@ -549,11 +551,31 @@ export function ArtworkTiles({
       )}
       {tiles.length > 0 ? (
         <>
-          <div className="artwork-current-brush" role="status" aria-label="Current brush">
-            <small>Current brush</small>
-            <strong>{brushName}</strong>
-            {brushDetail && brushDetail !== brushName && (
-              <small className="artwork-brush-source">{brushDetail}</small>
+          <div className="artwork-current-brush">
+            <div className="artwork-brush-summary" role="status" aria-label="Current brush">
+              <small>Current brush</small>
+              <strong>{brushName}</strong>
+              {brushSource && <small className="artwork-brush-source">{brushSource}</small>}
+            </div>
+            {selectedBrushName && (
+              <>
+                <TooltipButton
+                  className="artwork-brush-trigger"
+                  label="Brush details"
+                  popoverTarget={brushDetailsId}
+                >
+                  <Info size={14} aria-hidden="true" />
+                </TooltipButton>
+                <Fieldset
+                  id={brushDetailsId}
+                  className="artwork-brush-popover"
+                  aria-label="Current brush details"
+                  popover="auto"
+                >
+                  <strong>{brushName}</strong>
+                  {brushSource && <small>{brushSource}</small>}
+                </Fieldset>
+              </>
             )}
           </div>
           <Input
