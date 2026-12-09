@@ -1,6 +1,6 @@
 import { chooseEditingMode, sceneDraftState, sceneSaveState } from "./helpers/scene-controls.mjs";
 import { withMCP } from "./helpers/mcp.mjs";
-import { cp, readFile, writeFile } from "node:fs/promises";
+import { cp, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { fileURLToPath } from "node:url";
@@ -879,6 +879,17 @@ mcpTest(
     await button.focus();
     await button.press("Enter");
     await expect(button).toHaveAttribute("aria-pressed", "true");
+    const tool = (name) =>
+      page.getByRole("group", { name: "Canvas tools" }).getByRole("button", { name, exact: true });
+    const rectangle = page
+      .getByRole("group", { name: "Area tool" })
+      .getByRole("button", { name: "Rectangle", exact: true });
+    await expect(rectangle).toBeDisabled();
+    await tool("Eraser").click();
+    await expect(rectangle).toBeEnabled();
+    await tool("Brush").click();
+    await expect(rectangle).toBeDisabled();
+    await expect(button).toHaveAttribute("aria-pressed", "true");
     const point = await tilePoint(page, 2, 2);
     const blank = await artworkLayerPixel(page);
     await page.mouse.click(point.x, point.y);
@@ -915,7 +926,7 @@ mcpTest(
     const { assets } = await call("list_artwork", {});
     const jsonStamp = assets.find(({ id }) => id === jsonAssets[0].id);
     expect(jsonStamp.tiled).toEqual(jsonAssets[0].tiled);
-    const placed = await call("edit_scene", {
+    const stampEdit = {
       baseRevision: jsonImport.revision,
       sceneId,
       action: "artwork",
@@ -925,7 +936,22 @@ mcpTest(
         tile: jsonStamp.id,
         position: { x: 5, y: 2 },
       },
-    });
+    };
+    const missing = jsonAssets[1].image;
+    const blob = join(path, "assets", "imports", `${missing}.png`);
+    await rename(blob, `${blob}.backup`);
+    try {
+      await expect(call("edit_scene", stampEdit)).rejects.toThrow(
+        /imported artwork is unavailable/,
+      );
+      expect(await snapshot(page)).toEqual({
+        revision: jsonImport.revision,
+        project: jsonImport.project,
+      });
+    } finally {
+      await rename(`${blob}.backup`, blob);
+    }
+    const placed = await call("edit_scene", stampEdit);
     expect(placed.project.scenes[0].tileLayers[0].tiles).toEqual([
       ...expected(tiled.cells, 2, 2),
       ...expected(jsonStamp.tiled.cells, 5, 2),

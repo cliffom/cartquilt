@@ -179,7 +179,7 @@ func ImportArtwork(path string, input ImportArtworkInput) (Snapshot, error) {
 		name = "Artwork"
 	}
 	var cuts []artworkCut
-	var stamps []TiledStamp
+	var tiled tiledArtwork
 	pack := ArtworkImport{ID: importID, Name: name, Source: artworkDigest(input.PNG)}
 	switch input.Kind {
 	case "tiles":
@@ -191,10 +191,11 @@ func ImportArtwork(path string, input ImportArtworkInput) (Snapshot, error) {
 	case "sprite":
 		cuts = []artworkCut{{name: name, kind: "sprite", bounds: img.Bounds()}}
 	case "tiled":
-		cuts, stamps, pack.Name, err = readTiledSheet(img, input)
+		tiled, err = readTiledSheet(img, input)
 		if err != nil {
 			return Snapshot{}, err
 		}
+		cuts, pack.Name = tiled.cuts, tiled.name
 	case "gbc-atlas":
 		cuts, name, err = readGBCAtlas(img, input.PNGName, input.Manifest)
 		if err != nil {
@@ -208,8 +209,12 @@ func ImportArtwork(path string, input ImportArtworkInput) (Snapshot, error) {
 	blobs := map[string][]byte{pack.Source: input.PNG}
 	for _, cut := range cuts {
 		digest := pack.Source
-		if cut.bounds != img.Bounds() {
-			data, err := encodeArtworkCell(artworkCell(img, cut.bounds))
+		if cut.bounds != img.Bounds() || tiled.transparent != nil {
+			cell := artworkCell(img, cut.bounds)
+			if tiled.transparent != nil {
+				applyTiledTransparency(cell, *tiled.transparent)
+			}
+			data, err := encodeArtworkCell(cell)
 			if err != nil {
 				return Snapshot{}, err
 			}
@@ -223,7 +228,7 @@ func ImportArtwork(path string, input ImportArtworkInput) (Snapshot, error) {
 		pack.Assets = append(pack.Assets, ImportedArtwork{ArtworkAsset: asset, Image: digest, Region: cut.region})
 	}
 	offset := 0
-	for _, stamp := range stamps {
+	for _, stamp := range tiled.stamps {
 		for i := range stamp.Cells {
 			stamp.Cells[i] = pack.Assets[offset+i].ID
 		}

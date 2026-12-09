@@ -1,10 +1,12 @@
 package project
 
 import (
+	"encoding/hex"
 	"encoding/json"
 	"encoding/xml"
 	"fmt"
 	"image"
+	"image/color"
 	"path"
 	"path/filepath"
 	"strings"
@@ -20,49 +22,58 @@ type tiledSheet struct {
 	Spacing int    `json:"spacing" xml:"spacing,attr"`
 }
 
-func readTiledSheet(img image.Image, input ImportArtworkInput) ([]artworkCut, []TiledStamp, string, error) {
+type tiledArtwork struct {
+	name        string
+	cuts        []artworkCut
+	stamps      []TiledStamp
+	transparent *color.NRGBA
+}
+
+func readTiledSheet(img image.Image, input ImportArtworkInput) (tiledArtwork, error) {
 	var sheet tiledSheet
-	var source string
+	var source, transparent string
 	var err error
 	switch strings.ToLower(filepath.Ext(input.ManifestName)) {
 	case ".tsj":
 		var data struct {
 			tiledSheet
-			Type  string `json:"type"`
-			Image string `json:"image"`
+			Type        string `json:"type"`
+			Image       string `json:"image"`
+			Transparent string `json:"transparentcolor"`
 		}
 		err = json.Unmarshal(input.Manifest, &data)
 		if err == nil && data.Type != "tileset" {
 			err = fmt.Errorf("expected a tileset")
 		}
-		sheet, source = data.tiledSheet, data.Image
+		sheet, source, transparent = data.tiledSheet, data.Image, data.Transparent
 	case ".tsx":
 		var data struct {
 			XMLName xml.Name `xml:"tileset"`
 			tiledSheet
 			Images []struct {
-				Source string `xml:"source,attr"`
+				Source      string `xml:"source,attr"`
+				Transparent string `xml:"trans,attr"`
 			} `xml:"image"`
 		}
 		err = xml.Unmarshal(input.Manifest, &data)
 		sheet = data.tiledSheet
 		if len(data.Images) == 1 {
-			source = data.Images[0].Source
+			source, transparent = data.Images[0].Source, data.Images[0].Transparent
 		}
 	default:
-		return nil, nil, "", artworkError("choose a Tiled .tsj or .tsx tileset")
+		return tiledArtwork{}, artworkError("choose a Tiled .tsj or .tsx tileset")
 	}
 	if err != nil {
-		return nil, nil, "", artworkError("could not read the Tiled tileset")
+		return tiledArtwork{}, artworkError("could not read the Tiled tileset")
 	}
 	if source == "" || strings.ContainsAny(source, ":\\") || path.IsAbs(source) || !strings.EqualFold(path.Ext(source), ".png") {
-		return nil, nil, "", artworkError("the Tiled tileset must reference one relative PNG sheet")
+		return tiledArtwork{}, artworkError("the Tiled tileset must reference one relative PNG sheet")
 	}
 	if path.Base(source) != filepath.Base(input.PNGName) {
-		return nil, nil, "", artworkError("choose the referenced PNG: " + path.Base(source))
+		return tiledArtwork{}, artworkError("choose the referenced PNG: " + path.Base(source))
 	}
 	if sheet.Width != sheet.Height || (sheet.Width != pixelsPerTile && sheet.Width != 2*pixelsPerTile) {
-		return nil, nil, "", artworkError("Tiled import supports 8×8 and 16×16 source tiles")
+		return tiledArtwork{}, artworkError("Tiled import supports 8×8 and 16×16 source tiles")
 	}
 	columns, rows := sheet.Width/pixelsPerTile, sheet.Height/pixelsPerTile
 	bounds := img.Bounds()
@@ -70,13 +81,21 @@ func readTiledSheet(img image.Image, input ImportArtworkInput) ([]artworkCut, []
 		sheet.Columns < 1 || sheet.Columns > sheet.Count ||
 		sheet.Margin < 0 || sheet.Margin > min(bounds.Dx(), bounds.Dy())/2 ||
 		sheet.Spacing < 0 || sheet.Spacing > max(bounds.Dx(), bounds.Dy()) {
-		return nil, nil, "", artworkError("invalid Tiled sheet layout")
+		return tiledArtwork{}, artworkError("invalid Tiled sheet layout")
 	}
 	stepX, stepY := sheet.Width+sheet.Spacing, sheet.Height+sheet.Spacing
 	right := 2*sheet.Margin + (sheet.Columns-1)*stepX + sheet.Width
 	bottom := 2*sheet.Margin + ((sheet.Count-1)/sheet.Columns)*stepY + sheet.Height
 	if right > bounds.Dx() || bottom > bounds.Dy() {
-		return nil, nil, "", artworkError("the Tiled sheet layout exceeds the PNG dimensions")
+		return tiledArtwork{}, artworkError("the Tiled sheet layout exceeds the PNG dimensions")
+	}
+	var colorKey *color.NRGBA
+	if transparent != "" {
+		rgb, err := hex.DecodeString(strings.TrimPrefix(transparent, "#"))
+		if err != nil || len(rgb) != 3 {
+			return tiledArtwork{}, artworkError("invalid Tiled transparent color")
+		}
+		colorKey = &color.NRGBA{R: rgb[0], G: rgb[1], B: rgb[2]}
 	}
 	name := strings.TrimSpace(sheet.Name)
 	if name == "" {
@@ -98,7 +117,16 @@ func readTiledSheet(img image.Image, input ImportArtworkInput) ([]artworkCut, []
 			}
 		}
 	}
-	return cuts, stamps, name, nil
+	return tiledArtwork{name: name, cuts: cuts, stamps: stamps, transparent: colorKey}, nil
+}
+
+// Imported cells are tightly packed NRGBA images.
+func applyTiledTransparency(cell *image.NRGBA, key color.NRGBA) {
+	for offset := 0; offset < len(cell.Pix); offset += 4 {
+		if cell.Pix[offset] == key.R && cell.Pix[offset+1] == key.G && cell.Pix[offset+2] == key.B {
+			clear(cell.Pix[offset : offset+4])
+		}
+	}
 }
 
 func validateTiledStamps(assets []ImportedArtwork) error {

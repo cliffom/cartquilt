@@ -297,6 +297,9 @@ func editTileLayers(path string, current Project, scene Scene, edit ArtworkEdit)
 			}
 		}
 		for i, tile := range stamp.Cells {
+			if _, err := resolveArtworkAsset(path, current, "tile", tile); err != nil {
+				return nil, err
+			}
 			tiles = append(tiles, PaintedTile{Tile: tile, TileArea: TileArea{
 				Point: Point{X: area.X + i%stamp.Width, Y: area.Y + i/stamp.Width}, Width: 1, Height: 1,
 			}})

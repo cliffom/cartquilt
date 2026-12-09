@@ -91,3 +91,66 @@ func TestImportTiledSheetSpacingAndSourceIDs(t *testing.T) {
 		}
 	}
 }
+
+func TestImportTiledColorKey(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		definition string
+		size       int
+	}{
+		{"sheet.tsj", `{"type":"tileset","image":"sheet.png","tilewidth":8,"tileheight":8,"tilecount":1,"columns":1,"transparentcolor":"#ff00ff"}`, 8},
+		{"sheet.tsx", `<tileset tilewidth="16" tileheight="16" tilecount="1" columns="1"><image source="sheet.png" trans="FF00FF"/></tileset>`, 16},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "project.json")
+			if err := os.WriteFile(path, []byte(`{"version":1,"id":"room","name":"Room","scenes":[]}`), 0600); err != nil {
+				t.Fatal(err)
+			}
+			before, err := Load(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			magenta := color.NRGBA{R: 255, B: 255, A: 255}
+			green := color.NRGBA{G: 224, A: 255}
+			img := image.NewNRGBA(image.Rect(0, 0, tc.size, tc.size))
+			for y := 0; y < tc.size; y += 8 {
+				for x := 0; x < tc.size; x += 8 {
+					img.SetNRGBA(x, y, magenta)
+					img.SetNRGBA(x+1, y, green)
+				}
+			}
+			var source bytes.Buffer
+			if err := png.Encode(&source, img); err != nil {
+				t.Fatal(err)
+			}
+			saved, err := ImportArtwork(path, ImportArtworkInput{
+				BaseRevision: before.Revision, Kind: "tiled", PNGName: "sheet.png", PNG: source.Bytes(),
+				ManifestName: tc.name, Manifest: []byte(tc.definition),
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			pack := saved.Project.ArtworkImports[0]
+			original, err := readArtworkBlob(path, pack.Source)
+			if err != nil || !bytes.Equal(original, source.Bytes()) {
+				t.Fatalf("original sheet was changed: %v", err)
+			}
+			for _, asset := range pack.Assets {
+				painted, err := readArtworkBlob(path, asset.Image)
+				if err != nil {
+					t.Fatal(err)
+				}
+				cell, err := png.Decode(bytes.NewReader(painted))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got := color.NRGBAModel.Convert(cell.At(0, 0)); got != (color.NRGBA{}) {
+					t.Errorf("keyed pixel = %v, want transparent", got)
+				}
+				if got := color.NRGBAModel.Convert(cell.At(1, 0)); got != green {
+					t.Errorf("other pixel = %v, want %v", got, green)
+				}
+			}
+		})
+	}
+}
