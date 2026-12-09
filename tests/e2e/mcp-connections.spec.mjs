@@ -944,6 +944,20 @@ mcpTest(
       await expect(call("edit_scene", stampEdit)).rejects.toThrow(
         /imported artwork is unavailable/,
       );
+      const [layer] = jsonImport.project.scenes[0].tileLayers;
+      const rejected = await page.request.put(
+        new URL(`api/project/scenes/${sceneId}/artwork`, editorRoot).href,
+        {
+          data: {
+            baseRevision: jsonImport.revision,
+            layers: [
+              { ...layer, tiles: [...layer.tiles, ...expected(jsonStamp.tiled.cells, 5, 2)] },
+            ],
+          },
+        },
+      );
+      expect(rejected.status()).toBe(400);
+      expect(await rejected.text()).toContain("imported artwork is unavailable");
       expect(await snapshot(page)).toEqual({
         revision: jsonImport.revision,
         project: jsonImport.project,
