@@ -893,7 +893,8 @@ mcpTest(
         );
       });
     const unselectedLayout = await paletteLayout();
-    await expect(brush.locator("strong")).toHaveText("No tile selected");
+    await expect(brush).toBeEmpty();
+    expect((await brush.boundingBox()).height).toBe(0);
     await button.focus();
     await button.press("Enter");
     await expect(button).toHaveAttribute("aria-pressed", "true");
@@ -903,8 +904,6 @@ mcpTest(
     const importCommand = tiles.getByRole("button", { name: "Import artwork", exact: true });
     const manager = page.getByRole("dialog", { name: "Manage imports" });
     const search = tiles.getByRole("searchbox");
-    const detailsTrigger = tiles.getByRole("button", { name: "Brush details", exact: true });
-    const details = tiles.getByRole("group", { name: "Current brush details" });
     const floor = artworkTile(page, "floor");
     const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
     for (const width of [1440, 1024]) {
@@ -912,6 +911,17 @@ mcpTest(
       await expect(brush.locator("strong")).toHaveText("Tile 0");
       await expect(brush.getByText(packName, { exact: true })).toBeVisible();
       expect(await brush.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+      expect(
+        await brush.getByText(packName, { exact: true }).evaluate((node) => {
+          const palette = node.closest("section").querySelector(".scene-palette");
+          const text = document.createRange();
+          text.selectNodeContents(node);
+          return (
+            node.getBoundingClientRect().top >= palette.getBoundingClientRect().bottom &&
+            Array.from(text.getClientRects()).every((line) => line.width <= node.clientWidth + 1)
+          );
+        }),
+      ).toBe(true);
       const importedLayout = await paletteLayout();
       await floor.press("Enter");
       await expect(brush.locator("strong")).toHaveText("Floor");
@@ -919,17 +929,6 @@ mcpTest(
       await button.press("Enter");
       await expect(brush.locator("strong")).toHaveText("Tile 0");
       expect(await paletteLayout()).toEqual(importedLayout);
-      await detailsTrigger.press("Enter");
-      await expect(details.getByText(packName, { exact: true })).toBeVisible();
-      expect(await details.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
-      expect(await paletteLayout()).toEqual(importedLayout);
-      await page.keyboard.press("Escape");
-      await expect(details).toBeHidden();
-      await expect(detailsTrigger).toBeFocused();
-      await detailsTrigger.click();
-      await expect(details.getByText(packName, { exact: true })).toBeVisible();
-      await detailsTrigger.click();
-      await expect(details).toBeHidden();
       await expect(tiles.getByRole("button", { name: "Browse tiles" })).toBeVisible();
       await expect(manage).toBeHidden();
       expect(
@@ -946,6 +945,9 @@ mcpTest(
           );
         }),
       ).toBe(true);
+      if (width === 1024) {
+        await page.screenshot({ path: testInfo.outputPath("tile-brush-readout-narrow.png") });
+      }
       await launcher.press("Enter");
       if (width === 1024) {
         await expect(importCommand).toBeVisible();

@@ -18,7 +18,6 @@ import {
   Eye,
   EyeOff,
   GripVertical,
-  Info,
   Pencil,
   Plus,
   Trash2,
@@ -437,7 +436,6 @@ export function ArtworkTiles({
   const [browseOpen, setBrowseOpen] = useState(false);
   const browseTrigger = useDialogTrigger(browseOpen);
   const importsId = useId();
-  const brushDetailsId = useId();
   const importsTrigger = useRef<HTMLButtonElement>(null);
   const importsMenu = useRef<HTMLFieldSetElement>(null);
   const [browsePreferences, setBrowsePreferences] = useState<TileBrowserPreferences>({
@@ -551,33 +549,6 @@ export function ArtworkTiles({
       )}
       {tiles.length > 0 ? (
         <>
-          <div className="artwork-current-brush">
-            <div className="artwork-brush-summary" role="status" aria-label="Current brush">
-              <small>Current brush</small>
-              <strong>{brushName}</strong>
-              {brushSource && <small className="artwork-brush-source">{brushSource}</small>}
-            </div>
-            {selectedBrushName && (
-              <>
-                <TooltipButton
-                  className="artwork-brush-trigger"
-                  label="Brush details"
-                  popoverTarget={brushDetailsId}
-                >
-                  <Info size={14} aria-hidden="true" />
-                </TooltipButton>
-                <Fieldset
-                  id={brushDetailsId}
-                  className="artwork-brush-popover"
-                  aria-label="Current brush details"
-                  popover="auto"
-                >
-                  <strong>{brushName}</strong>
-                  {brushSource && <small>{brushSource}</small>}
-                </Fieldset>
-              </>
-            )}
-          </div>
           <Input
             type="search"
             aria-label="Search tiles by name or pack"
@@ -625,6 +596,15 @@ export function ArtworkTiles({
             update={update}
             disabled={disabled}
           />
+          <div className="artwork-current-brush" role="status" aria-label="Current brush">
+            {selectedBrushName && (
+              <>
+                <small>Current brush</small>
+                <strong>{selectedBrushName}</strong>
+                {brushSource && <small className="artwork-brush-source">{brushSource}</small>}
+              </>
+            )}
+          </div>
         </>
       ) : (
         <p>{loading ? "Loading tiles…" : "Import tiles to start painting."}</p>
