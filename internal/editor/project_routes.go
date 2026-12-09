@@ -77,6 +77,21 @@ func projectRoutes(path string, files http.Handler, web fs.FS) http.Handler {
 		w.Header().Set("Cache-Control", "no-store")
 		json.NewEncoder(w).Encode(map[string]any{"revision": snapshot.Revision, "imports": project.ArtworkImportSummaries(snapshot.Project)})
 	})
+	mux.HandleFunc("GET /api/artwork-imports/{pack}/sheet.png", func(w http.ResponseWriter, r *http.Request) {
+		snapshot, err := readSnapshot()
+		if err != nil || snapshot.Revision != r.URL.Query().Get("revision") {
+			http.NotFound(w, r)
+			return
+		}
+		data, err := project.ReadArtworkSheet(path, snapshot.Project, r.PathValue("pack"))
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "image/png")
+		w.Header().Set("Cache-Control", "no-cache")
+		http.ServeContent(w, r, "sheet.png", time.Time{}, bytes.NewReader(data))
+	})
 	mux.HandleFunc("DELETE /api/artwork-imports/{pack}", func(w http.ResponseWriter, r *http.Request) {
 		if !requireLocalEditor(w, r) {
 			return

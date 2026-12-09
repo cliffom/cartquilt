@@ -468,8 +468,23 @@
 .artwork-layer-menu .world-danger { color: #ffb9ad; }
 .artwork-tiles .scene-palette button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--editor-leaf); }
 .artwork-tiles .scene-palette img { width: 32px; height: 32px; }
-.artwork-tiles p, .artwork-tile-name { color: var(--editor-muted); font-size: 12px; margin: 6px 0 0; }
-.artwork-tile-name { min-height: 1lh; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.artwork-tiles p { color: var(--editor-muted); font-size: 12px; margin: 6px 0 0; }
+.artwork-tile-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-block-end: 8px; }
+.artwork-tile-actions button { flex: none; white-space: nowrap; }
+.artwork-tile-finder { display: flex; flex-wrap: wrap; gap: 6px; }
+.artwork-tile-finder input { flex: 1 1 106px; min-width: 0; }
+.artwork-tile-finder button { flex: none; white-space: nowrap; }
+.artwork-current-brush {
+  display: grid;
+  gap: 2px;
+  margin-block: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--editor-edge);
+  border-radius: 4px;
+  background: var(--editor-ink);
+  overflow-wrap: anywhere;
+}
+.artwork-current-brush small { color: var(--editor-muted); font-size: 12px; }
 
 .project-sprites p { color: var(--editor-muted); font-size: 12px; margin: 6px 0 0; }
 .project-sprite-list { display: grid; gap: 4px; min-inline-size: 0; margin: 0; padding: 0; border: 0; }

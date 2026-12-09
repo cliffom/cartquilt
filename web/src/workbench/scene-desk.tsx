@@ -2167,16 +2167,18 @@ export function SceneDesk({
                 remove={(id) => editLayer(id, "remove-layer")}
               />
               <ArtworkTiles
-                pattern={(value) => {
+                choosePattern={(value) => {
                   setTerrainSelection("");
                   chooseEditingTool("paint");
                   setPattern(value);
                 }}
+                patternBrush={pattern}
                 tiles={tileAssets}
                 terrainSets={terrainSets}
                 terrainValue={terrainSet ? terrainSelection : ""}
                 chooseTerrain={chooseArtworkTerrain}
-                selected={terrainSet ? "" : tile}
+                selected={terrainSet || pattern ? "" : tile}
+                revision={workspace.snapshot.revision}
                 disabled={saving}
                 loading={!assets && !assetError}
                 choose={chooseTile}

@@ -66,6 +66,20 @@ func TestImportTiledSheetSpacingAndSourceIDs(t *testing.T) {
 		t.Fatal(err)
 	}
 	assets := saved.Project.ArtworkImports[0].Assets
+	layout := ArtworkSheet{Width: 21, Height: 10, TileSize: 8, Columns: 2, Margin: 1, Spacing: 3}
+	pack := saved.Project.ArtworkImports[0]
+	if pack.TileSheet == nil || *pack.TileSheet != layout {
+		t.Fatalf("saved sheet = %+v, want %+v", pack.TileSheet, layout)
+	}
+	if got := ArtworkImportSummaries(saved.Project)[0].TileSheet; got == nil || *got != layout {
+		t.Fatalf("catalog sheet = %+v, want %+v", got, layout)
+	}
+	badLayout := layout
+	badLayout.Columns = 1
+	pack.TileSheet = &badLayout
+	if err := validateArtworkImports([]ArtworkImport{pack}); !errors.Is(err, ErrInvalidInput) {
+		t.Fatalf("expected the second tile outside the sheet to be rejected, got %v", err)
+	}
 	if len(assets) != len(colors) {
 		t.Fatalf("got %d cells, want %d", len(assets), len(colors))
 	}
@@ -134,6 +148,17 @@ func TestImportTiledColorKey(t *testing.T) {
 			original, err := readArtworkBlob(path, pack.Source)
 			if err != nil || !bytes.Equal(original, source.Bytes()) {
 				t.Fatalf("original sheet was changed: %v", err)
+			}
+			preview, err := ReadArtworkSheet(path, saved.Project, pack.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			image, err := png.Decode(bytes.NewReader(preview))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := color.NRGBAModel.Convert(image.At(0, 0)); got != (color.NRGBA{}) {
+				t.Fatalf("sheet preview pixel = %v, want transparent", got)
 			}
 			for _, asset := range pack.Assets {
 				painted, err := readArtworkBlob(path, asset.Image)

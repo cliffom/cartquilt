@@ -121,6 +121,10 @@ The [Fast Refresh regression](../tests/e2e/fast-refresh.spec.mjs) edits the work
 
 [Issue #193](https://github.com/cliffom/cartquilt/issues/193) adds connected artwork strokes from imported Tiled terrain rules. The [browser and MCP scenario](../tests/e2e/mcp-connections.spec.mjs) exercises equivalent TSX and TSJ imports, pixel previews, keyboard erasing, save and reopen, whole-stroke undo, and preservation of other layers. [Project tests](../internal/project/terrain_paint_test.go) cover edge, corner and mixed matching, variant probabilities, and invalidated stamp identity.
 
+[Issue #198](https://github.com/cliffom/cartquilt/issues/198) gives tile import actions a wrapping row and keeps the brush name and source visible while browsing. The [Tiled import scenario](../tests/e2e/mcp-connections.spec.mjs) covers long pack names, narrow layouts, import dialog focus and a brush hidden by search. The [Artwork editing scenario](../tests/e2e/artwork-layers.spec.mjs) covers brush selection during hover and keyboard focus.
+
+**Browse tiles** opens the source sheet at integer zoom and preserves the brush during search and navigation. The [browser and MCP scenario](../tests/e2e/mcp-connections.spec.mjs) checks the same source geometry in both catalogs, preserves gaps during search, exercises focus and narrow-window suspension, and paints equivalent 16×16 stamps.
+
 ## Pre-R8 Scene editing tools and correctness
 
 Shipped in v0.3.0. The design audit traces the original findings to the released tools and records the remaining follow-ups. [Scene editing audit](design/reviews/scene-workspace/pre-r8-audit.md#outcome-in-v030) · [PR #106](https://github.com/cliffom/cartquilt/pull/106)

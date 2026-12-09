@@ -29,6 +29,7 @@ type tiledArtwork struct {
 	transparent   *color.NRGBA
 	sets          []tiledWangSet
 	probabilities []tiledTileProbability
+	layout        *ArtworkSheet
 }
 
 func readTiledSheet(img image.Image, input ImportArtworkInput) (tiledArtwork, error) {
@@ -127,7 +128,11 @@ func readTiledSheet(img image.Image, input ImportArtworkInput) (tiledArtwork, er
 			}
 		}
 	}
-	return tiledArtwork{name: name, cuts: cuts, stamps: stamps, transparent: colorKey, sets: sets, probabilities: probabilities}, nil
+	layout := &ArtworkSheet{
+		Width: bounds.Dx(), Height: bounds.Dy(), TileSize: sheet.Width,
+		Columns: sheet.Columns, Margin: sheet.Margin, Spacing: sheet.Spacing,
+	}
+	return tiledArtwork{name: name, cuts: cuts, stamps: stamps, transparent: colorKey, sets: sets, probabilities: probabilities, layout: layout}, nil
 }
 
 // Imported cells are tightly packed NRGBA images.

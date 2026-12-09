@@ -18,6 +18,7 @@ type ArtworkImportSummary struct {
 	AssetCount  int               `json:"assetCount"`
 	UsedBy      []ArtworkUsage    `json:"usedBy"`
 	TerrainSets []TiledTerrainSet `json:"terrainSets,omitempty"`
+	TileSheet   *ArtworkSheet     `json:"tileSheet,omitempty"`
 }
 
 type ArtworkImportInUse struct {
@@ -32,7 +33,10 @@ func ArtworkImportSummaries(p Project) []ArtworkImportSummary {
 	imports := make([]ArtworkImportSummary, len(p.ArtworkImports))
 	packByAsset := make(map[string]int)
 	for i, pack := range p.ArtworkImports {
-		imports[i] = ArtworkImportSummary{PackID: pack.ID, Name: pack.Name, AssetCount: len(pack.Assets), UsedBy: []ArtworkUsage{}, TerrainSets: pack.TerrainSets}
+		imports[i] = ArtworkImportSummary{
+			PackID: pack.ID, Name: pack.Name, AssetCount: len(pack.Assets), UsedBy: []ArtworkUsage{},
+			TerrainSets: pack.TerrainSets, TileSheet: pack.TileSheet,
+		}
 		for _, asset := range pack.Assets {
 			packByAsset[asset.ID] = i
 		}

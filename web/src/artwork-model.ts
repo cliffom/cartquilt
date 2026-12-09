@@ -159,11 +159,21 @@ export type ArtworkUsage = {
   actors: number;
 };
 
+export type ArtworkSheet = {
+  width: number;
+  height: number;
+  tileSize: 8 | 16;
+  columns: number;
+  margin: number;
+  spacing: number;
+};
+
 export type ArtworkImportSummary = {
   packId: string;
   name: string;
   assetCount: number;
   usedBy: ArtworkUsage[];
+  tileSheet?: ArtworkSheet;
 };
 
 const importID = /^[a-z][a-z0-9-]*$/;
@@ -174,6 +184,23 @@ export function isArtworkImportID(value: unknown): value is string {
 
 function isCount(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
+function validArtworkSheet(value: ArtworkSheet | null) {
+  if (!value) return false;
+  const { width, height, tileSize, columns, margin, spacing } = value;
+  return (
+    [width, height, columns, margin, spacing].every(isCount) &&
+    (tileSize === 8 || tileSize === 16) &&
+    width <= 8192 &&
+    height <= 8192 &&
+    width * height <= 16 * 1024 * 1024 &&
+    columns >= 1 &&
+    columns <= 1024 &&
+    spacing <= Math.max(width, height) &&
+    2 * margin + tileSize + (columns - 1) * (tileSize + spacing) <= width &&
+    2 * margin + tileSize <= height
+  );
 }
 
 export function decodeArtworkImports(value: unknown): {
@@ -191,6 +218,7 @@ export function decodeArtworkImports(value: unknown): {
         typeof pack.name === "string" &&
         isCount(pack.assetCount) &&
         pack.assetCount > 0 &&
+        (pack.tileSheet === undefined || validArtworkSheet(pack.tileSheet)) &&
         Array.isArray(pack.usedBy) &&
         pack.usedBy.every(
           (usage: ArtworkUsage | null) =>

@@ -36,6 +36,10 @@ Separate editing target (tiles, geometry, actors, connections) from visualizatio
 
 In Blockout, V selects a painted cell and M starts a marquee. In Artwork, V activates Move. In both painting tabs, B selects Brush, E selects Eraser, R chooses Rectangle, G chooses Contiguous fill, and I selects Eyedropper. H toggles pan. Avoid intercepting text inputs and leave keyboard equivalents for every essential pointer action.
 
+### Browse source sheets
+
+Open **Artwork → Tiles → Browse tiles** to see a pack in its original sheet layout. Switch sources or zoom in to distinguish similar variants. Search by tile name or original Tiled ID. Matches stay in their original positions, and Enter in the search field moves focus to the first match. Click or activate a tile to use it as the brush. Close or Escape keeps the current brush.
+
 ### Paint connected artwork
 
 Import a single-sheet Tiled tileset and its PNG from **Artwork → Tiles → Import**. If the tileset defines a Terrain Set, choose a terrain in **Terrain brush**. Drag or click with **Brush** to connect it to matching artwork on the active layer. Switch to **Eraser** to remove terrain and reconnect its neighbors. With the canvas focused, use the arrow keys to preview and Enter to apply. One stroke is one undo step. Use **Save artwork** to keep the result. Choose **Manual tiles** or click a tile in the palette to return to manual painting. Imports without terrain rules, including the Verdant sample, are available in the manual palette.

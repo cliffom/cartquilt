@@ -22,7 +22,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import { useLayoutEffect, useRef, useState, type DragEvent, type MouseEvent } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent } from "react";
 import {
   artworkImage,
   type ArtworkAsset,
@@ -32,6 +32,8 @@ import {
 import { useBeforeUnload } from "./use-before-unload.js";
 import { ConfirmationDialog } from "./confirmation-dialog.js";
 import { TooltipButton } from "./tooltip-button.js";
+import { TileBrowser, type TileBrowserPreferences } from "./tile-browser.js";
+import { TileThumbnail, tileDisplayName } from "./tile-thumbnail.js";
 
 import { SheetPalette } from "./sheet-palette.js";
 import type { ScenePattern } from "../scene-area.js";
@@ -387,12 +389,14 @@ function RenameLayer({
 }
 
 export function ArtworkTiles({
-  pattern,
+  choosePattern,
+  patternBrush,
   tiles,
   terrainSets,
   terrainValue,
   chooseTerrain,
   selected,
+  revision,
   disabled,
   loading,
   choose,
@@ -401,7 +405,8 @@ export function ArtworkTiles({
   versions,
   update,
 }: {
-  pattern: (pattern: ScenePattern) => void;
+  choosePattern: (pattern: ScenePattern) => void;
+  patternBrush?: ScenePattern;
   tiles: ArtworkAsset[];
   terrainSets: ArtworkTerrainSet[];
   terrainValue: string;
@@ -409,6 +414,7 @@ export function ArtworkTiles({
   versions?: ReadonlyMap<string, string>;
   update: (pack: { id: string; name: string }, trigger: HTMLButtonElement) => void;
   selected: string;
+  revision: string;
   disabled: boolean;
   loading: boolean;
   choose: (id: string) => void;
@@ -416,32 +422,47 @@ export function ArtworkTiles({
   openManager: (trigger: HTMLButtonElement) => void;
 }) {
   const [query, setQuery] = useState("");
-  const stampParts = new Set(tiles.flatMap(({ tiled }) => tiled?.cells.slice(1) ?? []));
-  const filtered = filterAssets(
-    tiles.filter(({ id }) => !stampParts.has(id)),
-    query,
-  );
-  const [hover, setHover] = useState<string>();
-  const [focus, setFocus] = useState<string>();
-  const inspected = tiles.find(({ id }) => id === (hover ?? focus ?? selected));
+  const [browseOpen, setBrowseOpen] = useState(false);
+  const browseTrigger = useDialogTrigger(browseOpen);
+  const [browsePreferences, setBrowsePreferences] = useState<TileBrowserPreferences>({
+    query: "",
+    zoom: "fit",
+  });
+  const choices = useMemo(() => {
+    const stampParts = new Set(tiles.flatMap(({ tiled }) => tiled?.cells.slice(1) ?? []));
+    return tiles.filter(({ id }) => !stampParts.has(id));
+  }, [tiles]);
+  const filtered = filterAssets(choices, query);
+  const selectedTile = tiles.find(({ id }) => id === selected);
+  const [terrainId, terrainColor] = terrainValue.split("/");
+  const terrainSet = terrainSets.find(({ id }) => id === terrainId);
+  const terrainName = terrainSet?.colors[Number(terrainColor) - 1];
+  const brushName =
+    terrainName ??
+    (patternBrush ? "Sheet pattern" : selectedTile && tileDisplayName(selectedTile)) ??
+    "No tile selected";
+  const brushDetail = terrainName
+    ? terrainSet?.packName
+    : patternBrush
+      ? `${patternBrush.width} × ${patternBrush.height} tiles`
+      : selectedTile?.packName;
   return (
     <section className="scene-inspector-section artwork-tiles" aria-label="Tiles">
-      <div className="artwork-section-heading">
-        <h3>Tiles</h3>
+      <h3>Tiles</h3>
+      <div className="artwork-tile-actions">
         <ActionButton
           icon={<Upload size={14} aria-hidden="true" />}
           type="button"
           aria-haspopup="dialog"
           aria-label="Import artwork"
           aria-disabled={disabled}
-          variant={tiles.length === 0 && !loading ? "primary" : "plain"}
+          variant={tiles.length === 0 && !loading ? "primary" : "secondary"}
           onClick={(event) => openImport(event.currentTarget)}
         >
           Import
         </ActionButton>
         <ActionButton
           type="button"
-          variant="plain"
           aria-haspopup="dialog"
           disabled={disabled}
           onClick={(event) => openManager(event.currentTarget)}
@@ -475,13 +496,28 @@ export function ArtworkTiles({
       )}
       {tiles.length > 0 ? (
         <>
-          <Input
-            type="search"
-            aria-label="Search tiles by name or pack"
-            placeholder="Find tile or pack"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
+          <div className="artwork-current-brush" role="status" aria-label="Current brush">
+            <small>Current brush</small>
+            <strong>{brushName}</strong>
+            {brushDetail && brushDetail !== brushName && <small>{brushDetail}</small>}
+          </div>
+          <div className="artwork-tile-finder">
+            <Input
+              type="search"
+              aria-label="Search tiles by name or pack"
+              placeholder="Find tile or pack"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            <ActionButton
+              ref={browseTrigger}
+              aria-haspopup="dialog"
+              disabled={disabled}
+              onClick={() => setBrowseOpen(true)}
+            >
+              Browse tiles
+            </ActionButton>
+          </div>
           {!filtered.length && <small>No matching tiles.</small>}
           <Fieldset className="scene-palette" aria-label="Tile palette">
             {filtered.map((asset) => (
@@ -494,45 +530,33 @@ export function ArtworkTiles({
                 aria-label={`Use tile ${asset.name} (${asset.id})`}
                 disabled={disabled}
                 onClick={() => choose(asset.id)}
-                onPointerEnter={() => setHover(asset.id)}
-                onPointerLeave={() => setHover(undefined)}
-                onFocus={() => setFocus(asset.id)}
-                onBlur={() => setFocus(undefined)}
               >
-                {asset.tiled && asset.tiled.cells.length > 1 ? (
-                  <span
-                    className="tile-stamp-thumbnail"
-                    style={{ gridTemplateColumns: `repeat(${asset.tiled.width}, 1fr)` }}
-                  >
-                    {asset.tiled.cells.map((id) => (
-                      <img
-                        key={id}
-                        src={artworkImage("tile", id, versions?.get(id))}
-                        alt=""
-                        loading="lazy"
-                      />
-                    ))}
-                  </span>
-                ) : (
-                  <img
-                    src={artworkImage("tile", asset.id, versions?.get(asset.id))}
-                    alt=""
-                    loading="lazy"
-                  />
-                )}
+                <TileThumbnail tile={asset} versions={versions} />
               </Button>
             ))}
           </Fieldset>
+          {browseOpen && (
+            <TileBrowser
+              tiles={choices}
+              revision={revision}
+              versions={versions}
+              selected={selected}
+              brushName={brushName}
+              brushDetail={brushDetail}
+              preferences={browsePreferences}
+              setPreferences={setBrowsePreferences}
+              disabled={disabled}
+              choose={choose}
+              dismiss={() => setBrowseOpen(false)}
+            />
+          )}
           <SheetPalette
             tiles={tiles}
-            choose={pattern}
+            choose={choosePattern}
             versions={versions}
             update={update}
             disabled={disabled}
           />
-          <div className="artwork-tile-name" title={inspected?.id}>
-            {[inspected?.name, inspected?.packName].filter(Boolean).join(" · ")}
-          </div>
         </>
       ) : (
         <p>{loading ? "Loading tiles…" : "Import tiles to start painting."}</p>

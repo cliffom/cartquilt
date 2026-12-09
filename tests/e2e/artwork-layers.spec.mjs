@@ -130,9 +130,13 @@ test("builds and reopens an Artwork stack from the empty Layers state", async ({
   await canvas.press("r");
   await expect(canvas).toHaveAccessibleDescription(/Erase tiles\. Use arrows and Enter twice/);
   await expect(page.locator(".scene-artwork-action")).toHaveCount(0);
+  const brush = tiles.getByRole("status", { name: "Current brush" });
   await rug.hover();
-  await expect(tiles.locator(".artwork-tile-name")).toHaveText("Rug");
+  await expect(brush.locator("strong")).toHaveText("Floor");
+  await rug.focus();
+  await expect(brush.locator("strong")).toHaveText("Floor");
   await rug.press("Enter");
+  await expect(brush.locator("strong")).toHaveText("Rug");
   await expect(tool("Brush")).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".scene-artwork-action")).toHaveCount(0);
   await expect(rug).toHaveAttribute("aria-pressed", "true");
