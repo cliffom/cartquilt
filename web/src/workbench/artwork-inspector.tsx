@@ -1,6 +1,6 @@
 import { useDialogTrigger } from "./ui/use-dialog-trigger.js";
 import { useNativeDialog } from "./ui/use-native-dialog.js";
-import { Field, FieldLabel, Input, Fieldset, Select } from "./ui/fields.js";
+import { FieldLabel, Input, Fieldset } from "./ui/fields.js";
 import { filterBySearch } from "./ui/list-search.js";
 import {
   AddActionButton,
@@ -44,6 +44,7 @@ import { ConfirmationDialog } from "./confirmation-dialog.js";
 import { TooltipButton } from "./tooltip-button.js";
 import { TileBrowser, type TileBrowserPreferences } from "./tile-browser.js";
 import { TileThumbnail, tileDisplayName } from "./tile-thumbnail.js";
+import { TerrainPicker } from "./terrain-picker.js";
 
 import { SheetPalette } from "./sheet-palette.js";
 import type { ScenePattern } from "../scene-area.js";
@@ -525,28 +526,13 @@ export function ArtworkTiles({
         </ActionButton>
       </Fieldset>
       {terrainSets.length > 0 && (
-        <Field label="Terrain brush">
-          <Select
-            value={terrainValue}
-            disabled={disabled}
-            onChange={(event) => chooseTerrain(event.target.value)}
-          >
-            <option value="">Manual tiles</option>
-            {terrainSets.map((set) => (
-              <optgroup
-                key={set.id}
-                label={set.name === set.packName ? set.name : `${set.name} · ${set.packName}`}
-              >
-                {set.colors.map((name, index) => (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: Tiled color indexes are stable identifiers within a set.
-                  <option key={index + 1} value={`${set.id}/${index + 1}`}>
-                    {name}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </Select>
-        </Field>
+        <TerrainPicker
+          sets={terrainSets}
+          value={terrainValue}
+          name={terrainName}
+          disabled={disabled}
+          choose={chooseTerrain}
+        />
       )}
       {tiles.length > 0 ? (
         <>

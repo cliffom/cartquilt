@@ -40,6 +40,7 @@ type ArtworkEdit struct {
 	Sprite                     string          `json:"sprite,omitempty"`
 	ActorID                    string          `json:"actorId,omitempty"`
 	Position                   *Point          `json:"position,omitempty"`
+	Positions                  []Point         `json:"positions,omitempty" jsonschema:"Non-overlapping top-left scene cells for a paint-stamp stroke. Use instead of position."`
 	Footprint                  *ActorFootprint `json:"footprint,omitempty"`
 	Area                       *TileArea       `json:"area,omitempty"`
 	Name                       string          `json:"name,omitempty"`
@@ -293,38 +294,8 @@ func editTileLayers(path string, current Project, scene Scene, edit ArtworkEdit)
 		}
 		*layer = result.Layer
 	case "paint-stamp":
-		asset, ok := findImportedArtwork(current, edit.Tile)
-		if !ok || asset.Tiled == nil || edit.Position == nil {
-			return nil, artworkError("choose an imported Tiled stamp and its position")
-		}
-		if layer.Hidden {
-			return nil, artworkError("show the tile layer before editing it")
-		}
-		stamp := asset.Tiled
-		area := TileArea{Point: *edit.Position, Width: stamp.Width, Height: stamp.Height}
-		if !area.inBounds(scene) {
-			return nil, artworkError("keep the full pattern inside the scene")
-		}
-		tiles := make([]PaintedTile, 0, len(layer.Tiles)+len(stamp.Cells))
-		for _, region := range layer.Tiles {
-			for _, piece := range region.subtract(area) {
-				tiles = append(tiles, PaintedTile{Tile: region.Tile, TileArea: piece})
-			}
-		}
-		for i, tile := range stamp.Cells {
-			if _, err := resolveArtworkAsset(path, current, "tile", tile); err != nil {
-				return nil, err
-			}
-			tiles = append(tiles, PaintedTile{Tile: tile, TileArea: TileArea{
-				Point: Point{X: area.X + i%stamp.Width, Y: area.Y + i/stamp.Width}, Width: 1, Height: 1,
-			}})
-		}
-		layer.Tiles = tiles
-		if stamp.Width == 2 && stamp.Height == 2 {
-			layer.TerrainPlacements = slices.DeleteFunc(slices.Clone(layer.TerrainPlacements), func(p TerrainPlacement) bool {
-				return p.area().overlaps(area)
-			})
-			layer.TerrainPlacements = append(layer.TerrainPlacements, TerrainPlacement{area.Point, "", stamp.Cells})
+		if err := paintArtworkStamps(path, current, scene, layer, edit); err != nil {
+			return nil, err
 		}
 	case "paint", "erase":
 		if edit.Area == nil || !edit.Area.inBounds(scene) {
@@ -368,6 +339,81 @@ func editTileLayers(path string, current Project, scene Scene, edit ArtworkEdit)
 		pruneTerrainPlacements(scene, layer)
 	}
 	return layers, nil
+}
+
+func paintArtworkStamps(path string, current Project, scene Scene, layer *TileLayer, edit ArtworkEdit) error {
+	asset, ok := findImportedArtwork(current, edit.Tile)
+	positions := edit.Positions
+	if edit.Position != nil && positions == nil {
+		positions = []Point{*edit.Position}
+	}
+	if !ok || asset.Tiled == nil || len(positions) == 0 || (edit.Position != nil && edit.Positions != nil) {
+		return artworkError("choose an imported Tiled stamp and provide either position or positions")
+	}
+	if layer.Hidden {
+		return artworkError("show the tile layer before editing it")
+	}
+	stamp := asset.Tiled
+	if len(positions) > (scene.Width*scene.Height)/(stamp.Width*stamp.Height) {
+		return artworkError("the stamp stroke contains too many positions for the scene")
+	}
+	covered := make(map[Point]bool, len(positions)*len(stamp.Cells))
+	for _, p := range positions {
+		area := TileArea{p, stamp.Width, stamp.Height}
+		if !area.inBounds(scene) {
+			return artworkError("keep the full pattern inside the scene")
+		}
+		for y := p.Y; y < p.Y+stamp.Height; y++ {
+			for x := p.X; x < p.X+stamp.Width; x++ {
+				cell := Point{x, y}
+				if covered[cell] {
+					return artworkError("stamp positions must not overlap")
+				}
+				covered[cell] = true
+			}
+		}
+	}
+	for _, tile := range stamp.Cells {
+		if _, err := resolveArtworkAsset(path, current, "tile", tile); err != nil {
+			return err
+		}
+	}
+
+	var tiles []PaintedTile
+	if len(positions) == 1 {
+		area := TileArea{positions[0], stamp.Width, stamp.Height}
+		tiles = make([]PaintedTile, 0, len(layer.Tiles)+len(stamp.Cells))
+		for _, region := range layer.Tiles {
+			for _, piece := range region.subtract(area) {
+				tiles = append(tiles, PaintedTile{Tile: region.Tile, TileArea: piece})
+			}
+		}
+	} else {
+		tiles = withoutArtworkCells(layer.Tiles, func(x, y int) bool { return covered[Point{x, y}] })
+	}
+	if stamp.Width == 2 && stamp.Height == 2 {
+		layer.TerrainPlacements = slices.DeleteFunc(slices.Clone(layer.TerrainPlacements), func(placement TerrainPlacement) bool {
+			size := placement.area().Width
+			for i := range placement.Cells {
+				if covered[Point{placement.X + i%size, placement.Y + i/size}] {
+					return true
+				}
+			}
+			return false
+		})
+	}
+	for _, p := range positions {
+		for i, tile := range stamp.Cells {
+			tiles = append(tiles, PaintedTile{Tile: tile, TileArea: TileArea{
+				Point: Point{X: p.X + i%stamp.Width, Y: p.Y + i/stamp.Width}, Width: 1, Height: 1,
+			}})
+		}
+		if stamp.Width == 2 && stamp.Height == 2 {
+			layer.TerrainPlacements = append(layer.TerrainPlacements, TerrainPlacement{p, "", stamp.Cells})
+		}
+	}
+	layer.Tiles = tiles
+	return nil
 }
 
 func editSceneActors(path string, current Project, scene Scene, saved json.RawMessage, edit ArtworkEdit, receipt *actorHistoryReceipt) ([]byte, error) {

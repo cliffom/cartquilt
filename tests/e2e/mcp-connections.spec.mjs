@@ -1398,6 +1398,181 @@ mcpTest(
 );
 
 mcpTest(
+  "paints one continuous Tiled stamp stroke in the editor and MCP",
+  { tag: "@platform-parity" },
+  async ({ page, workspace, callTool }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    let sceneId;
+    await openWorld(page, workspace, ({ scenes: [scene] }) => {
+      sceneId = scene.id;
+      scene.tileLayers = [
+        { id: "comparison", name: "Comparison", tiles: [] },
+        { id: "ground", name: "Ground", tiles: [] },
+      ];
+    });
+    const path = join(workspace.folder, "threadvale");
+    const call = (name, args) => callTool(name, { path, ...args });
+    const png = await page.evaluate(() => {
+      const sheet = document.createElement("canvas");
+      sheet.width = sheet.height = 16;
+      const context = sheet.getContext("2d");
+      ["#ac652f", "#b29c56", "#50834a", "#4e7795"].forEach((color, index) => {
+        context.fillStyle = color;
+        context.fillRect((index % 2) * 8, Math.floor(index / 2) * 8, 8, 8);
+      });
+      return sheet.toDataURL().split(",")[1];
+    });
+    const tiled = await call("import_artwork", {
+      baseRevision: (await snapshot(page)).revision,
+      importId: `import-${"a".repeat(32)}`,
+      kind: "tiled",
+      pngName: "clay.png",
+      png,
+      manifestName: "clay.tsx",
+      manifest: Buffer.from(
+        '<tileset name="Clay" tilewidth="16" tileheight="16" tilecount="1" columns="1"><image source="clay.png"/></tileset>',
+      ).toString("base64"),
+    });
+    const imported = await call("import_artwork", {
+      baseRevision: tiled.revision,
+      importId: `import-${"b".repeat(32)}`,
+      kind: "tiles",
+      pngName: "clay.png",
+      png,
+    });
+    const [stamp] = imported.project.artworkImports[0].assets;
+    const [tile] = imported.project.artworkImports[1].assets;
+    await page.reload();
+    await page.getByRole("button", { name: "Open scene", exact: true }).click();
+    await chooseEditingMode(page, "Artwork");
+    await page.getByRole("button", { name: "Select layer Ground" }).click();
+    const canvas = page.getByLabel("Artwork canvas", { exact: true });
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    const save = button("Save artwork");
+    const move = async (x, y) => {
+      const p = await tilePoint(page, x, y);
+      await page.mouse.move(p.x, p.y);
+    };
+    const pixelAt = (x, y) =>
+      canvas.evaluate(
+        (node, { x, y }) => {
+          const rect = node.getBoundingClientRect();
+          const plane = node.parentElement.getBoundingClientRect();
+          const size = plane.width / 20;
+          return [
+            ...node
+              .getContext("2d")
+              .getImageData(
+                (x + 0.5) * size + plane.x - rect.x,
+                (y + 0.5) * size + plane.y - rect.y,
+                1,
+                1,
+              ).data,
+          ];
+        },
+        { x, y },
+      );
+    const blank = await pixelAt(3, 1);
+    const clay = [172, 101, 47, 255];
+    await artworkTile(page, tile.id).click();
+    await move(2, 8);
+    await page.mouse.down();
+    await move(5, 8);
+    await expect.poll(() => pixelAt(3, 8)).toEqual(clay);
+    await page.mouse.up();
+    await expect(save).toBeEnabled();
+    await button("Undo").click();
+    await expect(save).toBeDisabled();
+
+    const planeWidth = () => page.locator(".blockout-plane").evaluate((plane) => plane.offsetWidth);
+    const wideWidth = await planeWidth();
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await expect.poll(planeWidth).toBeLessThan(wideWidth);
+    await artworkTile(page, stamp.id).click();
+    await canvas.press("ArrowRight");
+    await canvas.press("Enter");
+    await expect(save).toBeEnabled();
+    await button("Undo").click();
+    await expect(save).toBeDisabled();
+    await move(1, 1);
+    await page.mouse.down();
+    await move(7, 1);
+    await expect.poll(() => pixelAt(3, 1)).toEqual(clay);
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+    await expect(save).toBeDisabled();
+    await expect.poll(() => pixelAt(3, 1)).toEqual(blank);
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect.poll(planeWidth).toBe(wideWidth);
+    await move(1, 1);
+    await page.mouse.down();
+    await move(6, 1);
+    const rightHalf = [178, 156, 86, 255];
+    await expect.poll(() => pixelAt(6, 1)).toEqual(rightHalf);
+    await page.mouse.up();
+    await expect(save).toBeEnabled();
+    await expect.poll(() => pixelAt(6, 1)).toEqual(rightHalf);
+    await expect.poll(() => pixelAt(7, 1)).toEqual(blank);
+    await move(8, 1);
+    await expect.poll(() => pixelAt(8, 1)).toEqual(clay);
+    await button("Undo").click();
+    await expect(save).toBeDisabled();
+
+    await move(1, 1);
+    await page.mouse.down();
+    await move(7, 1);
+    await move(7, 5);
+    await move(19, 5);
+    await expect.poll(() => pixelAt(1, 1)).toEqual(clay);
+    await expect.poll(() => pixelAt(7, 3)).toEqual(clay);
+    await expect.poll(() => pixelAt(17, 5)).toEqual(clay);
+    expect((await snapshot(page)).revision).toBe(imported.revision);
+    await page.mouse.up();
+    await expect(save).toBeEnabled();
+    await move(19, 10);
+    await button("Undo").click();
+    await expect(save).toBeDisabled();
+    await expect.poll(() => pixelAt(3, 1)).toEqual(blank);
+    await button("Redo").click();
+    await save.click();
+    await expect(sceneSaveState(page)).toHaveText("Saved");
+
+    const saved = await snapshot(page);
+    const editor = saved.project.scenes[0].tileLayers[1];
+    const positions = [
+      [1, 1],
+      [3, 1],
+      [5, 1],
+      [7, 1],
+      [7, 3],
+      [7, 5],
+      [9, 5],
+      [11, 5],
+      [13, 5],
+      [15, 5],
+      [17, 5],
+    ].map(([x, y]) => ({ x, y }));
+    expect(editor.terrainPlacements).toEqual(
+      positions.map((point) => ({ ...point, cells: stamp.tiled.cells })),
+    );
+    const paint = (positions) =>
+      call("edit_scene", {
+        baseRevision: saved.revision,
+        sceneId,
+        action: "artwork",
+        artwork: { op: "paint-stamp", layerId: "comparison", tile: stamp.id, positions },
+      });
+    await expect(paint([...positions, { x: 19, y: 5 }])).rejects.toThrow(/full pattern inside/);
+    await expect(paint([...positions, { x: 2, y: 1 }])).rejects.toThrow(/must not overlap/);
+    expect(await snapshot(page)).toEqual(saved);
+    const comparison = (await paint(positions)).project.scenes[0].tileLayers[0];
+    expect(comparison.tiles).toEqual(editor.tiles);
+    expect(comparison.terrainPlacements).toEqual(editor.terrainPlacements);
+  },
+);
+
+mcpTest(
   "previews, paints, and erases matching Tiled terrain in the editor and MCP",
   { tag: "@platform-parity" },
   async ({ page, workspace, callTool }) => {
@@ -1435,7 +1610,14 @@ mcpTest(
     };
     const editorRoot = page.url();
     await openArtwork();
-    const select = page.getByRole("combobox", { name: "Terrain brush" });
+    const select = page.getByRole("button", { name: /^Terrain brush / });
+    const terrainOptions = page.getByRole("group", { name: "Terrain brush", exact: true });
+    const terrainOption = (name) => terrainOptions.getByRole("button", { name, exact: true });
+    const chooseTerrain = async (name) => {
+      await select.click();
+      await terrainOption(name).click();
+      await expect(terrainOptions).toBeHidden();
+    };
     await expect(select).toHaveCount(0);
     await openTileImportAction(page);
     await page.getByLabel("Import format").selectOption("tiled");
@@ -1510,11 +1692,51 @@ mcpTest(
         .sort(([x], [other]) => x - other);
     const ground = (scene) => scene.tileLayers.find(({ id }) => id === "ground");
 
+    await artworkTile(page, "floor").click();
+    await click(2, 2);
+    await expect(save).toBeEnabled();
+    await chooseTerrain("Road");
+    await expect(page.locator(".artwork-brush-preview")).toHaveText("Road");
+    await click(5, 5);
+    await move(15, 9);
+    await expect.poll(() => pixelAt(4, 4)).toEqual([125, 160, 80, 255]);
+    await button("Undo").click();
+    await expect(save).toBeEnabled();
+    await button("Undo").click();
+    await expect(save).toBeDisabled();
+
+    const manualRoad = editorImport.assets.find((asset) => asset.tiled?.id === 0);
+    await artworkTile(page, manualRoad.id).click();
+    await click(4, 4);
+    await expect(save).toBeEnabled();
+    await chooseTerrain("Road");
+    await click(5, 5);
+    await move(15, 9);
+    await expect.poll(() => pixelAt(4, 4)).toEqual([125, 160, 80, 255]);
+    await button("Undo").click();
+    await expect(save).toBeEnabled();
+    await button("Undo").click();
+    await expect(save).toBeDisabled();
+
     await page.setViewportSize({ width: 1024, height: 768 });
     await expect(select).toBeVisible();
-    await select.focus();
+    await chooseTerrain("Manual tiles");
+    await select.press("Enter");
+    await expect(terrainOption("Manual tiles")).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(terrainOption("Road")).toBeFocused();
+    await page.keyboard.press("Home");
+    await expect(terrainOption("Manual tiles")).toBeFocused();
+    await page.keyboard.type("ro");
+    await expect(terrainOption("Road")).toBeFocused();
+    const pickerBounds = await terrainOptions.boundingBox();
+    const triggerBounds = await select.boundingBox();
+    expect(pickerBounds.x).toBeCloseTo(triggerBounds.x, 0);
+    expect(pickerBounds.width).toBeCloseTo(triggerBounds.width, 0);
+    expect(pickerBounds.y).toBeCloseTo(triggerBounds.y + triggerBounds.height + 3, 0);
+    await page.keyboard.press("Enter");
+    await expect(terrainOptions).toBeHidden();
     await expect(select).toBeFocused();
-    await select.selectOption({ label: "Road" });
     await expect(page.locator(".artwork-brush-preview")).toHaveText("Road");
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(select).toBeHidden();
@@ -1522,17 +1744,52 @@ mcpTest(
       page.getByText("Scene editing needs a wider window.", { exact: false }),
     ).toBeVisible();
     await page.setViewportSize({ width: 1440, height: 900 });
-    await expect(select).toHaveValue(`${editorImport.terrainSets[0].id}/1`);
+    await expect(select).toHaveAccessibleName("Terrain brush Road");
 
     // Hover and drag preview the actual variants before any draft is applied.
     await move(5, 5);
     await expect.poll(() => pixelAt(4, 4)).toEqual([125, 160, 80, 255]);
     await expect(save).toBeDisabled();
     await page.mouse.down();
-    await move(7, 5);
+    const dragPreviewStarted = Promise.withResolvers();
+    const releaseDragPreview = Promise.withResolvers();
+    await page.route(
+      "**/terrain-preview",
+      async (route) => {
+        dragPreviewStarted.resolve();
+        await releaseDragPreview.promise;
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    try {
+      await move(7, 5);
+      await dragPreviewStarted.promise;
+      await expect.poll(() => pixelAt(4, 4)).toEqual([125, 160, 80, 255]);
+    } finally {
+      releaseDragPreview.resolve();
+    }
     await expect.poll(() => pixelAt(4, 4)).toEqual([235, 180, 80, 255]);
     await expect.poll(() => pixelAt(6, 4)).toEqual([155, 115, 58, 255]);
-    await page.mouse.up();
+    const commitStarted = Promise.withResolvers();
+    const releaseCommit = Promise.withResolvers();
+    await page.route(
+      "**/terrain-preview",
+      async (route) => {
+        commitStarted.resolve();
+        await releaseCommit.promise;
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    try {
+      await page.mouse.up();
+      await commitStarted.promise;
+      await expect.poll(() => pixelAt(4, 4)).toEqual([235, 180, 80, 255]);
+      await expect.poll(() => pixelAt(6, 4)).toEqual([155, 115, 58, 255]);
+    } finally {
+      releaseCommit.resolve();
+    }
     await expect(save).toBeEnabled();
     await button("Undo").click();
     await expect(save).toBeDisabled();
@@ -1572,7 +1829,7 @@ mcpTest(
     // Reopen the saved stamp and erase by keyboard, including its neighbor update.
     await page.goto(editorRoot);
     await openArtwork();
-    await select.selectOption({ label: "Road" });
+    await chooseTerrain("Road");
     await button("Eraser").click();
     const cell = await tilePoint(page, 7, 5, 21);
     await page.mouse.move(cell.x, cell.y);
@@ -1626,8 +1883,8 @@ mcpTest(
     }
 
     // The odd last column and unrelated artwork are protected boundaries.
-    await select.selectOption({ label: "Manual tiles" });
-    await select.selectOption({ label: "Road" });
+    await chooseTerrain("Manual tiles");
+    await chooseTerrain("Road");
     await click(4, 6);
     await expect(page.getByText(/No matching tile in Connections at/).first()).toBeVisible();
     await expect(save).toBeDisabled();
@@ -1653,5 +1910,43 @@ mcpTest(
       ).rejects.toThrow(message);
     }
     expect((await call("list_artwork", {})).revision).toBe(erased.revision);
+
+    await artworkTile(page, "floor").click();
+    await click(2, 2);
+    await expect(save).toBeEnabled();
+    await select.click();
+    await select.focus();
+    const saveStarted = Promise.withResolvers();
+    const finishSave = Promise.withResolvers();
+    await page.route(
+      "**/api/project/scenes/*/artwork",
+      async (route) => {
+        saveStarted.resolve();
+        await finishSave.promise;
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    try {
+      await page.keyboard.press("ControlOrMeta+s");
+      await saveStarted.promise;
+      await expect(terrainOptions).toBeVisible();
+      await expect(terrainOption("Manual tiles")).toBeDisabled();
+      await expect(terrainOption("Road")).toBeDisabled();
+    } finally {
+      finishSave.resolve();
+    }
+    await expect(sceneSaveState(page)).toHaveText("Saved");
+    await expect(terrainOption("Road")).toBeEnabled();
+    await terrainOption("Road").click();
+    await expect(select).toHaveAccessibleName("Terrain brush Road");
+
+    await page.addInitScript(() => {
+      Object.defineProperty(HTMLElement.prototype, "showPopover", { value: undefined });
+    });
+    await page.reload();
+    const nativePicker = page.getByRole("combobox", { name: "Terrain brush" });
+    await nativePicker.selectOption({ label: "Road" });
+    await expect(page.locator(".artwork-brush-preview")).toHaveText("Road");
   },
 );

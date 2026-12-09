@@ -48,6 +48,8 @@ Bring supported reimport changes through the proposal and revision checks in D02
 
 **Accepted · 2026-12-09 · Source sheet browsing.** Store original sheet geometry with the import and expose it in both artwork catalogs. Draw the original sheet as one image with tile controls at the saved positions. When a Tiled import has a color key, store a color-keyed preview alongside the original PNG so transparent pixels match painting and export retains the source. Keep inspection and search local to the picker, and use the existing brush command when the author chooses a tile. [Browse source sheets](../design/UX.md#browse-source-sheets)
 
+**Accepted · 2026-12-09 · Manual stamp strokes.** Anchor repeat placements at the pressed scene cell and step by the stamp footprint. Preview the stroke in the editor and commit the complete stamps in one artwork edit with their source cell identities. MCP takes the same top-left placement cells in one operation. [Issue #200](https://github.com/cliffom/cartquilt/issues/200)
+
 ### D07 · Create an empty local project
 
 **Accepted · Architecture · 2026-11-26 · M0.** Create a blank project at an explicit absolute folder path and persist a versioned `project.json` with a stable project ID and an empty scene list. The browser and MCP tool use one creation function. Requiring a new folder gives the creator a clear destination and prevents existing files from being replaced. Use the normal project loader for empty projects and examples alike. Exercise both creation paths, reopening the saved file and checking that an existing folder survives a second request.

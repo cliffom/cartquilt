@@ -3,6 +3,7 @@ import {
   selectionContains,
   selectionParts,
   intersection,
+  traceTiles,
   type TileSelection,
   type TileArea,
 } from "./grid-geometry.js";
@@ -32,6 +33,30 @@ export function tiledStampPattern(stamp: TiledStamp): ScenePattern {
       height: 1,
     })),
   };
+}
+
+export function traceStampOrigins(
+  scene: Pick<Scene, "width" | "height">,
+  stamp: Pick<ScenePattern, "width" | "height">,
+  anchor: Point,
+  from: Point,
+  to: Point,
+  visit: (position: Point) => void,
+) {
+  const offsetX = anchor.x % stamp.width;
+  const offsetY = anchor.y % stamp.height;
+  // Reserve a leading row and column for the partial footprints at the scene edge.
+  const stride = Math.ceil(scene.width / stamp.width) + 1;
+  const slot = ({ x, y }: Point) =>
+    (Math.floor((y - offsetY) / stamp.height) + 1) * stride +
+    Math.floor((x - offsetX) / stamp.width) +
+    1;
+  traceTiles(stride, slot(from), slot(to), (index) => {
+    const x = ((index % stride) - 1) * stamp.width + offsetX;
+    const y = (Math.floor(index / stride) - 1) * stamp.height + offsetY;
+    if (x >= 0 && y >= 0 && x + stamp.width <= scene.width && y + stamp.height <= scene.height)
+      visit({ x, y });
+  });
 }
 
 export function areaCells(area: TileSelection, stride: number) {

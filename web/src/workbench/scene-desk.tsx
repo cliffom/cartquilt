@@ -651,17 +651,24 @@ export function SceneDesk({
       setError((err as Error).message);
     }
   }
-  function placePattern(layerId: string, pattern: ScenePattern, point: Point, overwrite: boolean) {
-    if (inFlight.current) return;
+  function placePattern(
+    layerId: string,
+    pattern: ScenePattern,
+    position: Point | readonly Point[],
+    overwrite: boolean,
+  ) {
+    if (inFlight.current) return false;
     try {
       const unavailable = unavailablePattern(pattern);
       if (unavailable) throw Error(unavailable);
-      doc.placePattern(layerId, pattern, point, overwrite);
+      doc.placePattern(layerId, pattern, position, overwrite);
       setPasting(false);
       setError("");
       changed();
+      return true;
     } catch (err) {
       setError((err as Error).message);
+      return false;
     }
   }
   function tileMenu(
@@ -1359,8 +1366,11 @@ export function SceneDesk({
       return `Click or use arrow keys and Enter to sample ${source}.`;
     }
     if (patternProblem) return;
-    if (patternAction)
-      return `${patternAction}. Use arrows to preview, Enter to place or Escape to cancel.`;
+    if (patternAction) {
+      const dragHelp =
+        !pasting && activePattern && activePattern.tiled ? " Drag to paint a stamp stroke." : "";
+      return `${patternAction}. Use arrows to preview, Enter to place or Escape to cancel.${dragHelp}`;
+    }
     if (terrainPreview && !pasting)
       return "Drag to paint or erase connected terrain. Use arrows to preview and Enter to apply.";
     if (!brush) return;
@@ -1398,12 +1408,14 @@ export function SceneDesk({
           modeMenu.current?.matches(":popover-open") ||
           exportMenu.current?.matches(":popover-open") ||
           (e.key === "Escape" &&
-            e.currentTarget.querySelector(".artwork-import-menu:popover-open")) ||
+            e.currentTarget.querySelector(
+              ":is(.artwork-import-menu, .artwork-terrain-picker):popover-open",
+            )) ||
           (e.key === "Escape" && terrainHelp.current?.matches(":popover-open")) ||
           e.target instanceof HTMLSelectElement ||
           (e.target instanceof HTMLElement &&
             e.target.closest(
-              "dialog, input, textarea, [contenteditable=true], .scene-override-picker, .artwork-import-menu",
+              "dialog, input, textarea, [contenteditable=true], .scene-override-picker, .artwork-import-menu, .artwork-terrain-picker",
             ))
         )
           return;
@@ -1937,10 +1949,10 @@ export function SceneDesk({
             !proposal && activePattern && !patternProblem && targetId
               ? {
                   pattern: activePattern,
-                  preview: (point) => doc.previewPattern(targetId, activePattern, point, !pasting),
-                  commit: (point) => {
-                    placePattern(targetId, activePattern, point, !pasting);
-                  },
+                  drag: !pasting && !!activePattern.tiled,
+                  preview: (position) =>
+                    doc.previewPattern(targetId, activePattern, position, !pasting),
+                  commit: (position) => placePattern(targetId, activePattern, position, !pasting),
                 }
               : undefined
           }
@@ -1948,6 +1960,7 @@ export function SceneDesk({
           editingAvailable={editingAvailable}
           brush={proposal ? undefined : brush}
           terrainBrush={showTerrainBrush || undefined}
+          terrainCommitPending={saving && !!terrainStrokeRequest.current}
           terrainFeedback={showTerrainBrush ? toolFeedback : undefined}
           target={target}
           disabled={saving || !!proposal}
