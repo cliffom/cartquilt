@@ -46,6 +46,9 @@ for (const width of [1024, 390]) {
     });
     const before = await snapshot(page);
     const play = page.getByRole("button", { name: "Play World", exact: true });
+    // Keep the arrival test independent of runner frame gaps that pause live playtest.
+    await page.clock.install();
+    await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)));
     await play.click();
 
     const dialog = page.getByRole("dialog", { name: /^Playtest (Willow Bank|Loom Yard)$/ });
@@ -114,6 +117,7 @@ for (const width of [1024, 390]) {
     expect(await close.boundingBox()).toEqual(closeBounds);
 
     await page.keyboard.down("ArrowRight");
+    await page.clock.runFor(600);
     await expect(dialog.getByRole("heading", { name: "Loom Yard" })).toBeVisible();
     await page.keyboard.up("ArrowRight");
     await expect(dialog.getByRole("status")).toHaveText("East gate → Loom Yard · West gate");
