@@ -94,6 +94,7 @@ import { ArtworkLayers, ArtworkTiles, ProjectSprites } from "./artwork-inspector
 import { CellActions, cellMarkers } from "./cell-info.js";
 import { ResizeRoom } from "./resize-room.js";
 import { TilesetUpdateDialog } from "./tileset-update.js";
+import { ManageImports } from "./manage-imports.js";
 import { ArtworkImport } from "./artwork-import.js";
 import { CollisionOverridePicker, overrideLabels } from "./collision-override-picker.js";
 import {
@@ -115,6 +116,7 @@ import { SceneImage } from "./world-map.js";
 import {
   ActorHistoryConflict,
   importSceneArtwork,
+  deleteSceneArtwork,
   reviewLatestScene,
   RevisionConflict,
   SceneLayerConflict,
@@ -422,12 +424,14 @@ export function SceneDesk({
   const [assets, setAssets] = useState<ArtworkAsset[]>();
   const [importedAssets, setImportedAssets] = useState<ArtworkAsset[]>([]);
   const [importOpen, setImportOpen] = useState(false);
+  const [manageOpen, setManageOpen] = useState(false);
+  const manageTrigger = useDialogTrigger(manageOpen);
   const [updatePack, setUpdatePack] = useState<{ id: string; name: string }>();
   const updateTrigger = useDialogTrigger(!!updatePack);
   const importTrigger = useDialogTrigger(importOpen);
   const [importStatus, setImportStatus] = useState("");
   const [assetError, setAssetError] = useState("");
-  const [tile, setTile] = useState("");
+  const [pickedTile, setTile] = useState("");
   const placement = doc.stagedSprite;
   const [spriteId, setSpriteId] = useState(placement?.spriteId ?? "");
   const [reviewActorSave, setReviewActorSave] = useState(false);
@@ -435,8 +439,12 @@ export function SceneDesk({
     direction: HistoryDirection;
     edit: ActorHistoryEdit | ActorGeometryEdit;
   }>();
-  const library = new Map(assets?.map((asset) => [asset.id, asset]));
-  for (const asset of importedAssets) library.set(asset.id, asset);
+  const library = new Map<string, ArtworkAsset>();
+  for (const asset of [...(assets ?? []), ...importedAssets]) {
+    if (!asset.packId || workspace.snapshot.artworkImportIDs?.has(asset.packId))
+      library.set(asset.id, asset);
+  }
+  const tile = !pickedTile.startsWith("tile:asset-") || library.has(pickedTile) ? pickedTile : "";
   const sprite = library.get(spriteId);
   const spritePreview = sprite && placement ? { asset: sprite, ...placement } : undefined;
   const cancelPreviewReason = !spritePreview
@@ -466,6 +474,17 @@ export function SceneDesk({
       : target === "tileLayers" && artworkTool === "paint"
         ? pattern
         : undefined);
+  function unavailablePattern(candidate: ScenePattern) {
+    if (
+      candidate.target === "artwork" &&
+      candidate.tiles.some(
+        ({ tile }) =>
+          tile.startsWith("tile:asset-") && !workspace.snapshot.tileImageVersions?.has(tile),
+      )
+    )
+      return "This pattern uses deleted artwork. Choose a new pattern or tile.";
+  }
+  const patternProblem = activePattern ? unavailablePattern(activePattern) : undefined;
   const saveAfterStroke = useRef(false);
   const inFlight = useRef(false);
   const historyToolbar = useRef<HTMLDivElement>(null);
@@ -559,6 +578,8 @@ export function SceneDesk({
       if (!workspace.clipboard) return `Copy or cut ${kind} cells first.`;
       if (workspace.clipboard.target !== kind)
         return `The clipboard contains ${workspace.clipboard.target}. Copy or cut ${kind} cells.`;
+      if (unavailablePattern(workspace.clipboard))
+        return "The clipboard uses deleted artwork. Copy or cut a new selection.";
     } else if (!subject.painted) {
       if (subject.destination) return "This tile has no paint on the active layer.";
       return subject.area
@@ -593,6 +614,8 @@ export function SceneDesk({
   function placePattern(layerId: string, pattern: ScenePattern, point: Point, overwrite: boolean) {
     if (inFlight.current) return;
     try {
+      const unavailable = unavailablePattern(pattern);
+      if (unavailable) throw Error(unavailable);
       doc.placePattern(layerId, pattern, point, overwrite);
       setPasting(false);
       setError("");
@@ -832,6 +855,12 @@ export function SceneDesk({
     setToolFeedback("");
     changed();
     return true;
+  }
+
+  function openImportManager(trigger: HTMLButtonElement) {
+    if (saving || activeStroke.current || inFlight.current) return;
+    manageTrigger.current = trigger;
+    setManageOpen(true);
   }
 
   function openArtworkImport(trigger: HTMLButtonElement) {
@@ -1204,6 +1233,7 @@ export function SceneDesk({
   const unconfirmedSave = !saving && target !== "sprites" && doc.pendingLayers[target];
   function describeAction() {
     if (hand) return "";
+    if (patternProblem) return patternProblem;
     if (activePattern)
       return `${pasting ? "Paste" : "Pattern"} · ${activePattern.width} × ${activePattern.height}`;
     if (
@@ -1235,6 +1265,7 @@ export function SceneDesk({
       const source = topVisible ? "the top visible tile" : "the active layer";
       return `Click or use arrow keys and Enter to sample ${source}.`;
     }
+    if (patternProblem) return;
     if (activePattern)
       return `${canvasAction}. Use arrows to preview, Enter to place or Escape to cancel.`;
     if (!brush) return;
@@ -1801,7 +1832,7 @@ export function SceneDesk({
             />
           )}
           stamp={
-            !proposal && activePattern && targetId
+            !proposal && activePattern && !patternProblem && targetId
               ? {
                   pattern: activePattern,
                   preview: (point) => doc.previewPattern(targetId, activePattern, point, !pasting),
@@ -2047,6 +2078,7 @@ export function SceneDesk({
                 loading={!assets && !assetError}
                 choose={chooseTile}
                 openImport={openArtworkImport}
+                openManager={openImportManager}
                 versions={workspace.snapshot.tileImageVersions}
                 update={(pack, trigger) => {
                   if (inFlight.current || activeStroke.current) return;
@@ -2068,6 +2100,7 @@ export function SceneDesk({
                 cancelPlacement();
               }}
               openImport={openArtworkImport}
+              openManager={openImportManager}
             />
           )}
           {(unconfirmedSave || importStatus) && (
@@ -2199,6 +2232,30 @@ export function SceneDesk({
           pack={updatePack}
           dismiss={() => setUpdatePack(undefined)}
           changed={changed}
+        />
+      )}
+      {manageOpen && (
+        <ManageImports
+          assets={[...library.values()]}
+          revision={workspace.snapshot.revision}
+          hasDrafts={workspace.dirtySceneIds.size > 0}
+          dismiss={() => setManageOpen(false)}
+          openScene={openScene}
+          remove={async (packId, revision) => {
+            if (inFlight.current || activeStroke.current)
+              throw Error("Wait for the edit to finish.");
+            inFlight.current = true;
+            setSaving(true);
+            try {
+              await deleteSceneArtwork(workspace, packId, revision);
+              setImportedAssets((current) => current.filter((asset) => asset.packId !== packId));
+              setImportStatus("Artwork import deleted.");
+            } finally {
+              inFlight.current = false;
+              setSaving(false);
+              changed();
+            }
+          }}
         />
       )}
       {importOpen && (

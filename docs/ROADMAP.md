@@ -65,6 +65,10 @@ For [#155](https://github.com/cliffom/cartquilt/issues/155), the [native install
 | [#159](https://github.com/cliffom/cartquilt/issues/159) | [Stdio and recorded replay](../tests/e2e/scene-migration.spec.mjs) cover the hub-to-hut round trip at the Settlement doorway coordinates, one-way routes, byte-for-byte preservation on rejection and exact retries. The [packaged desktop scenario](../tests/desktop-live.mjs) checks that the room and route appear on the open map. |
 | [#160](https://github.com/cliffom/cartquilt/issues/160) | [Cell info and collision grid parity](../tests/e2e/scene-migration.spec.mjs) covers the 18 × 13 hut, both override directions and platformer landing surfaces. |
 
+## v0.7.0 release candidate
+
+Artwork imports can be inspected and deleted when unused through the editor and MCP. The parity scenario exercises saved usage across scenes, revision conflicts, and matching catalogs after reopening. The packaged desktop scenario exercises draft protection and live picker refresh. [Issue #190](https://github.com/cliffom/cartquilt/issues/190)
+
 ## v0.6.3 release
 
 Published December 8, 2026, from commit `9a032b4` with the milestone 11 MCP improvements. [Published release](https://github.com/cliffom/cartquilt/releases/tag/v0.6.3) · [MCP improvements PR](https://github.com/cliffom/cartquilt/pull/184)

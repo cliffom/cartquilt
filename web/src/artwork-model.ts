@@ -116,3 +116,65 @@ export function decodeArtworkAssets(data: unknown): ArtworkAsset[] {
       entry.height > 0,
   );
 }
+
+export type ArtworkUsage = {
+  sceneId: string;
+  name: string;
+  paintedCells: number;
+  actors: number;
+};
+
+export type ArtworkImportSummary = {
+  packId: string;
+  name: string;
+  assetCount: number;
+  usedBy: ArtworkUsage[];
+};
+
+const importID = /^[a-z][a-z0-9-]*$/;
+
+export function isArtworkImportID(value: unknown): value is string {
+  return typeof value === "string" && importID.test(value);
+}
+
+function isCount(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
+export function decodeArtworkImports(value: unknown): {
+  revision: string;
+  imports: ArtworkImportSummary[];
+} {
+  const data = value as { revision?: unknown; imports?: unknown } | null;
+  if (
+    typeof data?.revision !== "string" ||
+    !/^[a-f0-9]{64}$/.test(data.revision) ||
+    !Array.isArray(data.imports) ||
+    !data.imports.every(
+      (pack) =>
+        isArtworkImportID(pack?.packId) &&
+        typeof pack.name === "string" &&
+        isCount(pack.assetCount) &&
+        pack.assetCount > 0 &&
+        Array.isArray(pack.usedBy) &&
+        pack.usedBy.every(
+          (usage: ArtworkUsage | null) =>
+            typeof usage?.sceneId === "string" &&
+            /^[a-z][a-z0-9-]*$/.test(usage.sceneId) &&
+            typeof usage.name === "string" &&
+            isCount(usage.paintedCells) &&
+            isCount(usage.actors) &&
+            usage.paintedCells + usage.actors > 0,
+        ),
+    )
+  ) {
+    throw Error("Invalid artwork import list.");
+  }
+  return { revision: data.revision, imports: data.imports };
+}
+
+export async function loadArtworkImports(signal: AbortSignal) {
+  const response = await fetch(projectPath("api/artwork-imports"), { signal });
+  if (!response.ok) throw Error("Could not load artwork imports.");
+  return decodeArtworkImports(await response.json());
+}

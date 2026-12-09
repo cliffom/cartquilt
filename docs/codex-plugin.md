@@ -29,6 +29,7 @@ Live mode connects to the first desktop host through a Unix-domain socket in the
 | Identify markers and guides from a Blockout tile or search the scene-wide list | `inspect_scene` for element IDs, labels, kinds and covering tile bounds, then `apply_blockout` by ID to save a change | [Shared editor/MCP inspection and search](../tests/e2e/mcp-connections.spec.mjs) |
 | Read effective collision in Blockout Cell info | `inspect_scene` with `includeCollision: true` for the saved room | [Collision and Play parity](../tests/e2e/scene-migration.spec.mjs) |
 | Inspect and import loose artwork, PNG tile sheets, sprites and GBC atlases | `list_artwork`, `import_artwork` | [Atlas round-trip and library parity](../tests/e2e/mcp-connections.spec.mjs), [import and recovery](../tests/e2e/artwork-import-export.spec.mjs), [asset validation](../internal/project/artwork_import_test.go) |
+| Inspect saved usage and delete one unused artwork import | `list_artwork`, `delete_artwork_import` | [Editor and MCP deletion parity](../tests/e2e/mcp-connections.spec.mjs), [live draft protection and catalog refresh](../tests/desktop-live.mjs) |
 | Add, rename, reorder, show, lock or remove layers, paint, erase, copy, paste and move tiles | `edit_scene` artwork operations, `restore_scene_layer` for complete layer stacks | [Artwork transactions](../internal/project/artwork_test.go), [editor layers](../tests/e2e/artwork-layers.spec.mjs) |
 | Place, move, remove or restore actors, edit geometry and footprints, recover an uncertain save | `edit_scene` artwork operations and `restore_scene_layer` | [Editor/MCP actor and footprint comparison](../tests/e2e/mcp-connections.spec.mjs), [actor receipts](../internal/project/artwork_test.go), [editor actor history](../tests/e2e/sprite-history.spec.mjs) |
 | Preview and update an imported tilesheet at its existing grid coordinates | Live `preview_tileset_update` and `review_proposal`, using the same preview and manifest transaction as **Update from PNG** | [Browser and headless fixture](../tests/e2e/milestone-11.spec.mjs), [packaged Live](../tests/desktop-live.mjs) |
@@ -53,6 +54,8 @@ Selection, free pan, zoom, keyboard focus, inspector disclosure, reference overl
 - Use `edit_scene` to save an exit directly. For an explicit live preview, use `preview_exit` for a new or edited exit to an existing entrance. Supply the same `path`, `sceneId`, `baseRevision`, `exit` and optional `returnRoute` as the editor action. The desktop shows both directions when a return route is included. For an existing exit, its preview shows the saved and proposed values of any changed arrival facing or velocity override. Accept or dismiss with `review_proposal`.
 - `restore_scene_layer` takes the same revision and scene selection plus a complete `blockout`, `layers` array, or removed `actor` record and history parameters. For an explicit preview of a live blockout restore, pass the complete blockout to `preview_blockout_restore` and accept its displayed proposal with `review_proposal`. Read the current stack before replacing it. Preserve write IDs across retries.
 - `import_artwork` takes `path`, `baseRevision`, `kind` (`tiles`, `sprite` or `gbc-atlas`), `pngName`, base64 `png` and an `importId` of `import-` plus 32 lowercase hex digits. For an atlas include its base64 JSON in `manifest`. Inspect `list_artwork` for placement IDs. After a lost import response, check for its `packId` before retrying.
+- `list_artwork` returns the saved `revision`, individual `assets` and `imports`. Each import includes `packId`, `name`, `assetCount` and `usedBy`. Each usage entry has `sceneId`, `name`, `paintedCells` and `actors`. An empty `usedBy` means the import is unused in that saved revision.
+- `delete_artwork_import` takes `path`, `packId` and `baseRevision` from inspection. Success returns `packId` and the new `revision`. An in-use tool error includes structured `packId`, `code: "import_in_use"` and `usedBy`. Inspect again after a stale revision or a lost response. The live tool waits for the desktop draft check and refreshes the open picker after deletion.
 - `playtest` takes `path`, `baseRevision` and optional `sceneId` and `entranceId`. Omit the scene for the World start. For a recorded walk, pass `"inputs":[{"direction":"right","ticks":30}],"replay":true`. Platformer spans accept `jump`. Use `up` or `down` to climb an authored Climb region. The result includes the recording, traversal events, final room, player and camera. Arrival events include `sourceName`, `exitName` and `entranceName` alongside the traversal tick and message.
 - `diagnostics` takes the same saved revision and optional scene and pixel `camera`, such as `{"x":0,"y":0}`. It returns World findings with object references and GBC sprite counts with contributing actors.
 - `export_scene` takes `path`, `sceneId`, `baseRevision` and `format` (`tiled` or `gbdk`). Decode the returned base64 `zip` as a ZIP file. Target constraints and archive contents come from the editor exporters.
@@ -116,23 +119,23 @@ Exercise the tool through stdio. For writes, verify saved state, stable referenc
 
 ## Install from GitHub
 
-The v0.6.3 marketplace has a separate ref for each supported platform. Run the matching command:
+The v0.7.0 marketplace has a separate ref for each supported platform. Run the matching command:
 
 ```sh
 # Apple silicon Mac
-codex plugin marketplace add cliffom/cartquilt --ref plugin-v0.6.3-macos-arm64
+codex plugin marketplace add cliffom/cartquilt --ref plugin-v0.7.0-macos-arm64
 ```
 
 ```powershell
 # Windows x64
-codex plugin marketplace add cliffom/cartquilt --ref plugin-v0.6.3-windows-x64
+codex plugin marketplace add cliffom/cartquilt --ref plugin-v0.7.0-windows-x64
 ```
 
 Then run `codex plugin add cartquilt@cartquilt` and start a fresh local chat. Both servers launch the executable inside the installed plugin. For headless work, the plugin is the only Cartquilt download. Create a project in a writable folder and reopen it by its saved path.
 
 If you registered an earlier Cartquilt marketplace, remove that registration with `codex plugin marketplace remove cartquilt`, then run the installation commands above.
 
-For live work, extract and launch the matching desktop app before starting your local chat. Ask **“Use @cartquilt live to open my project at its saved path and report the current desktop session.”** The live server discovers the running app automatically. [Desktop release](https://github.com/cliffom/cartquilt/releases/tag/v0.6.3) · [Live tools](#control-and-inspect-the-live-desktop)
+For live work, extract and launch the matching desktop app before starting your local chat. Ask **“Use @cartquilt live to open my project at its saved path and report the current desktop session.”** The live server discovers the running app automatically. [Desktop release](https://github.com/cliffom/cartquilt/releases/tag/v0.7.0) · [Live tools](#control-and-inspect-the-live-desktop)
 
 ## Install from a source checkout
 

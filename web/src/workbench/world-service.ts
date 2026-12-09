@@ -173,6 +173,36 @@ export async function importSceneArtwork(w: Workspace, request: ArtworkImportReq
   }
 }
 
+export async function deleteSceneArtwork(w: Workspace, packId: string, revision: string) {
+  if (w.dirtySceneIds.size) throw Error("Save or discard scene drafts before deleting imports.");
+  const endpoint = projectPath(
+    `api/artwork-imports/${encodeURIComponent(packId)}?revision=${revision}`,
+  );
+  let response: Response;
+  try {
+    response = await editorWrite(endpoint, { method: "DELETE" });
+  } catch {
+    const latest = await readProjectSnapshot();
+    if (!latest || latest.project.id !== w.snapshot.project.id)
+      throw Error("Could not check whether the import was deleted.");
+    w.refreshSceneSnapshot(latest);
+    if (!latest.artworkImportIDs?.has(packId)) return;
+    throw Error("Could not delete the import. Review its current usage and try again.");
+  }
+  if (response.ok && revision === w.snapshot.revision) {
+    w.refreshSceneSnapshot(decode(await response.json()));
+    return;
+  }
+  const latest = await readProjectSnapshot();
+  if (latest) w.refreshSceneSnapshot(latest);
+  if (response.ok) return;
+  if (response.headers.get("Cartquilt-Conflict") === "stale-revision")
+    throw Error("The project changed. Review the current usage before trying again.");
+  if (response.status === 409 && response.headers.get("Content-Type") === "application/json")
+    throw Error("Remove the placements that use this import before deleting it.");
+  throw Error((await response.text()).trim());
+}
+
 export type TilesetReview = {
   revision: string;
   packId: string;

@@ -389,6 +389,7 @@ export function ArtworkTiles({
   loading,
   choose,
   openImport,
+  openManager,
   versions,
   update,
 }: {
@@ -401,6 +402,7 @@ export function ArtworkTiles({
   loading: boolean;
   choose: (id: string) => void;
   openImport: (trigger: HTMLButtonElement) => void;
+  openManager: (trigger: HTMLButtonElement) => void;
 }) {
   const [query, setQuery] = useState("");
   const filtered = filterAssets(tiles, query);
@@ -421,6 +423,15 @@ export function ArtworkTiles({
           onClick={(event) => openImport(event.currentTarget)}
         >
           Import
+        </ActionButton>
+        <ActionButton
+          type="button"
+          variant="plain"
+          aria-haspopup="dialog"
+          disabled={disabled}
+          onClick={(event) => openManager(event.currentTarget)}
+        >
+          Manage imports
         </ActionButton>
       </div>
       {tiles.length > 0 ? (
@@ -486,6 +497,7 @@ export function ProjectSprites({
   loading,
   choose,
   openImport,
+  openManager,
 }: {
   sprites: ArtworkAsset[];
   selected: string;
@@ -493,6 +505,7 @@ export function ProjectSprites({
   loading: boolean;
   choose: (id: string) => void;
   openImport: (trigger: HTMLButtonElement) => void;
+  openManager: (trigger: HTMLButtonElement) => void;
 }) {
   const [query, setQuery] = useState("");
   const filtered = filterAssets(sprites, query);
@@ -510,6 +523,15 @@ export function ProjectSprites({
           onClick={(event) => openImport(event.currentTarget)}
         >
           Import
+        </ActionButton>
+        <ActionButton
+          type="button"
+          variant="plain"
+          aria-haspopup="dialog"
+          disabled={disabled}
+          onClick={(event) => openManager(event.currentTarget)}
+        >
+          Manage imports
         </ActionButton>
       </div>
       {!!sprites.length && (

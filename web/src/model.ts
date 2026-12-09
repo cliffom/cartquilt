@@ -34,6 +34,7 @@ import {
   type ActorRestoreHistory,
   type SpritePlacement,
   isArtworkReference,
+  isArtworkImportID,
   type TileLayer,
 } from "./artwork-model.js";
 import {
@@ -114,6 +115,7 @@ export type Snapshot = {
   project: Project;
   revision: string;
   artworkCatalogKey?: string;
+  artworkImportIDs?: ReadonlySet<string>;
   tileImageVersions?: ReadonlyMap<string, string>;
 };
 
@@ -341,9 +343,11 @@ export function decode(value: unknown): Snapshot {
         throw Error(`Invalid destination for exit ${exit.name}`);
     }
   }
+  const artworkImportIDs = new Set<string>();
   const tileImageVersions = new Map<string, string>();
   if (Array.isArray(p.artworkImports)) {
     for (const pack of p.artworkImports) {
+      if (isArtworkImportID(pack?.id)) artworkImportIDs.add(pack.id);
       if (!Array.isArray(pack?.assets)) continue;
       for (const entry of pack.assets) {
         if (
@@ -358,6 +362,7 @@ export function decode(value: unknown): Snapshot {
   }
   return {
     ...(p.artworkImports !== undefined && { artworkCatalogKey: JSON.stringify(p.artworkImports) }),
+    ...(artworkImportIDs.size > 0 && { artworkImportIDs }),
     ...(tileImageVersions.size > 0 && { tileImageVersions }),
     revision: str(snapshot.revision, /^[0-9a-f]{64}$/),
     project: {

@@ -5,6 +5,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { decode, SceneDocument, Workspace } from "../.local/test-js/model.js";
+import { decodeArtworkImports } from "../.local/test-js/artwork-model.js";
 import { sceneMetrics } from "../.local/test-js/scene-metrics.js";
 import { moveTileRegions } from "../.local/test-js/tile-move.js";
 
@@ -682,4 +683,24 @@ test("layer undo and redo retain an independently added live layer in stack orde
   assert.deepEqual(doc.scene.tileLayers, [remote]);
   doc.restoreDraft("redo");
   assert.deepEqual(doc.scene.tileLayers, [remote, local]);
+});
+
+test("decodes artwork import usage and rejects invalid scene references and counts", () => {
+  const data = {
+    revision: "a".repeat(64),
+    imports: [
+      {
+        packId: `import-${"b".repeat(32)}`,
+        name: "Forest",
+        assetCount: 32,
+        usedBy: [{ sceneId: "forest-gate", name: "Forest Gate", paintedCells: 6, actors: 0 }],
+      },
+    ],
+  };
+  assert.deepEqual(decodeArtworkImports(data), data);
+  for (const fields of [{ sceneId: "../invalid" }, { paintedCells: -1 }, { actors: 1.5 }]) {
+    const invalid = structuredClone(data);
+    Object.assign(invalid.imports[0].usedBy[0], fields);
+    assert.throws(() => decodeArtworkImports(invalid), /Invalid artwork import list/);
+  }
 });

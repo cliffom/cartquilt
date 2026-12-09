@@ -1,6 +1,6 @@
-import { sceneDraftState, sceneSaveState } from "./helpers/scene-controls.mjs";
+import { chooseEditingMode, sceneDraftState, sceneSaveState } from "./helpers/scene-controls.mjs";
 import { withMCP } from "./helpers/mcp.mjs";
-import { cp, readFile } from "node:fs/promises";
+import { cp, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { fileURLToPath } from "node:url";
@@ -571,5 +571,228 @@ mcpTest(
     });
     expect(diagnostics.sprites.onscreen).toBe(24);
     expect(diagnostics.sprites.contributors.length).toBeGreaterThan(0);
+  },
+);
+
+mcpTest(
+  "deletes only the selected unused import in the editor and MCP",
+  { tag: "@platform-parity" },
+  async ({ callTool, page, workspace }, testInfo) => {
+    const path = join(workspace.folder, "Mossy Trail");
+    const call = (name, args = {}, options) => callTool(name, { path, ...args }, options);
+    const created = await call("create_project", { name: "Mossy Trail" });
+    let saved = created;
+    const scenes = [];
+    for (const name of ["1-1 - Mossy Trail", "Forest Gate", "Lookout"]) {
+      saved = await call("create_scene", {
+        name,
+        width: 20,
+        height: 18,
+        baseRevision: saved.revision,
+      });
+      scenes.push(saved.sceneId);
+    }
+    const files = new URL("../fixtures/atlas/", import.meta.url);
+    const png = (await readFile(new URL("room.png", files))).toString("base64");
+    const manifest = (await readFile(new URL("room.atlas.json", files))).toString("base64");
+    const [mossy, gate, lookout] = scenes;
+    const importIDs = ["1", "2", "3"].map((digit) => `import-${digit.repeat(32)}`);
+    for (const [index, pngName] of [
+      "Old Forest.png",
+      "Background Trees.png",
+      "room.png",
+    ].entries()) {
+      saved = await call("import_artwork", {
+        baseRevision: saved.revision,
+        kind: index === 2 ? "gbc-atlas" : "tiles",
+        importId: importIDs[index],
+        pngName,
+        png,
+        ...(index === 2 && { manifest }),
+      });
+    }
+    // Saved imports use the normal project ID rules even though new imports use generated IDs.
+    saved.project.artworkImports[0].id = "old-forest";
+    await writeFile(created.path, JSON.stringify(saved.project));
+    saved = await call("open_project");
+    const [old, approved, atlas] = saved.project.artworkImports;
+    const request = (packId, baseRevision = saved.revision) => ({ packId, baseRevision });
+    saved = await call("restore_scene_layer", {
+      sceneId: mossy,
+      baseRevision: saved.revision,
+      layers: [{ id: "ground", name: "Ground", tiles: [] }],
+    });
+    const unusedRevision = saved.revision;
+    const tile = atlas.assets.find((asset) => asset.kind === "tile").id;
+    const sprite = atlas.assets.find((asset) => asset.kind === "sprite");
+    saved = await call("restore_scene_layer", {
+      sceneId: gate,
+      baseRevision: saved.revision,
+      layers: [
+        { id: "ground", name: "Ground", tiles: [{ tile, x: 1, y: 1, width: 3, height: 2 }] },
+      ],
+    });
+    saved = await call("edit_scene", {
+      sceneId: lookout,
+      baseRevision: saved.revision,
+      action: "artwork",
+      artwork: {
+        op: "place-sprite",
+        sprite: sprite.id,
+        area: { x: 2, y: 2, width: 1, height: 1 },
+      },
+    });
+    await expect(call("delete_artwork_import", request(atlas.id, unusedRevision))).rejects.toThrow(
+      /stale|changed/i,
+    );
+    for (const id of ["floor", "sprite:loose.png", `import-${"f".repeat(32)}`]) {
+      await expect(call("delete_artwork_import", request(id))).rejects.toThrow(
+        /saved artwork import/,
+      );
+    }
+    const library = await call("list_artwork");
+    const usage = [
+      { sceneId: gate, name: "Forest Gate", paintedCells: 6, actors: 0 },
+      { sceneId: lookout, name: "Lookout", paintedCells: 0, actors: 1 },
+    ];
+    const blocked = await call("delete_artwork_import", request(atlas.id), {
+      raw: true,
+      allowError: true,
+    });
+    expect(blocked.isError).toBe(true);
+    expect(blocked.structuredContent).toEqual({
+      packId: atlas.id,
+      code: "import_in_use",
+      usedBy: usage,
+    });
+    expect((await call("open_project")).revision).toBe(saved.revision);
+
+    const clone = join(workspace.folder, "MCP copy");
+    await cp(path, clone, { recursive: true });
+    const removeMCP = await callTool("delete_artwork_import", { path: clone, ...request(old.id) });
+    expect(removeMCP.packId).toBe(old.id);
+
+    const opened = await page.request.post(`${workspace.origin}/api/project-open`, {
+      data: { path },
+    });
+    const root = new URL(opened.headers().location, workspace.origin);
+    const imports = new URL("api/artwork-imports", root);
+    expect(await (await page.request.get(imports.href)).json()).toEqual({
+      revision: saved.revision,
+      imports: library.imports,
+    });
+    const rejectURL = new URL(`api/artwork-imports/${atlas.id}?revision=${saved.revision}`, root);
+    const rejected = await page.request.delete(rejectURL.href);
+    expect(rejected.status()).toBe(409);
+    expect(await rejected.json()).toEqual({ code: "import_in_use", usedBy: usage });
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(root.href);
+    await page.getByRole("button", { name: "1-1 - Mossy Trail", exact: true }).first().click();
+    await page.getByRole("button", { name: "Open scene", exact: true }).click();
+    await chooseEditingMode(page, "Artwork");
+    await page.getByText("Sheet pattern", { exact: true }).click();
+    await page.getByLabel("Source sheet").selectOption(old.id);
+    await page.locator("[data-sheet-x][data-sheet-y]").first().press("Enter");
+    await page.locator("[data-sheet-x][data-sheet-y]").last().press("Enter");
+    await expect(page.getByText(/^Pattern · 2 × 2$/).first()).toBeVisible();
+    const destination = await tilePoint(page, 2, 2);
+    await page.mouse.click(destination.x, destination.y);
+    await page.mouse.click(destination.x, destination.y, { button: "right" });
+    await page.getByRole("menuitem", { name: "Copy", exact: true }).click();
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
+    await expect(sceneSaveState(page)).toHaveText("Saved");
+    const manage = page.getByRole("button", { name: "Manage imports" });
+    await manage.press("Enter");
+    const manager = page.getByRole("dialog", { name: "Manage imports" });
+    await manager.getByRole("button", { name: /atlas_room.*Used in 2 scenes/i }).click();
+    await expect(manager.getByText("6 painted cells")).toBeVisible();
+    const usedCapture = testInfo.outputPath("used-import.png");
+    await page.screenshot({ path: usedCapture });
+    await testInfo.attach("used import", {
+      path: usedCapture,
+      contentType: "image/png",
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(
+      page.getByText("Widen the window to finish the open dialog before returning to World."),
+    ).toBeVisible();
+    await expect(manager).toBeHidden();
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await expect(manager.getByRole("button", { name: "Close" })).toBeInViewport();
+    await expect(manager.getByRole("button", { name: "Open scene Lookout" })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      1024,
+    );
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(manager.getByText("1 actor")).toBeVisible();
+    await expect(manager.getByRole("button", { name: "Delete import" })).toBeDisabled();
+    await manager.getByRole("button", { name: /Old Forest/ }).click();
+    const deleteImport = manager.getByRole("button", { name: "Delete import" });
+    const confirm = page.getByRole("alertdialog");
+    await deleteImport.press("Enter");
+    await expect(confirm.getByRole("button", { name: "Cancel" })).toBeFocused();
+    await testInfo.attach("delete confirmation", {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
+    await page.keyboard.press("Escape");
+    await expect(deleteImport).toBeFocused();
+    await deleteImport.click();
+    await confirm.getByRole("button", { name: "Delete import" }).click();
+    await expect(manager.getByRole("button", { name: /Background Trees/ })).toBeFocused();
+    await manager.getByRole("button", { name: "Close" }).click();
+    await expect(manage).toBeFocused();
+    await expect(
+      page.getByText("This pattern uses deleted artwork. Choose a new pattern or tile.").first(),
+    ).toBeVisible();
+    const afterDelete = await tilePoint(page, 2, 2);
+    await page.mouse.click(afterDelete.x, afterDelete.y);
+    await expect(sceneSaveState(page)).toHaveText("Saved");
+    const paste = page.getByRole("button", { name: "Paste", exact: true });
+    await expect(paste).toBeDisabled();
+    await expect(paste).toHaveAccessibleDescription(
+      "The clipboard uses deleted artwork. Copy or cut a new selection.",
+    );
+    const reopen = page.url();
+    await page.goto(reopen);
+    const editorSaved = await snapshot(page);
+    const mcpSaved = await callTool("open_project", { path: clone });
+    expect(editorSaved.revision).toBe(removeMCP.revision);
+    expect(editorSaved.project).toEqual(mcpSaved.project);
+    expect(editorSaved.project.artworkImports).toEqual([approved, atlas]);
+    expect(editorSaved.project.scenes).toEqual(saved.project.scenes);
+    expect(editorSaved.project.scenes[0].id).toBe(mossy);
+    await chooseEditingMode(page, "Artwork");
+    await expect(page.locator(`[data-tile-id="${approved.assets[0].id}"]`)).toBeVisible();
+    await expect(page.locator(`[data-tile-id="${old.assets[0].id}"]`)).toHaveCount(0);
+
+    saved = await call("restore_scene_layer", {
+      sceneId: gate,
+      baseRevision: editorSaved.revision,
+      layers: [],
+    });
+    const last = await call("delete_artwork_import", request(atlas.id), {
+      raw: true,
+      allowError: true,
+    });
+    expect(last.structuredContent.usedBy).toEqual(usage.slice(1));
+    const actor = saved.project.scenes.find(({ id }) => id === lookout).actors.at(-1);
+    saved = await call("edit_scene", {
+      sceneId: lookout,
+      baseRevision: saved.revision,
+      action: "artwork",
+      artwork: { op: "remove-actor", actorId: actor.id },
+    });
+    const removed = await call("delete_artwork_import", request(atlas.id));
+    expect((await call("list_artwork")).imports.map(({ packId }) => packId)).toEqual([approved.id]);
+    await page.reload();
+    await chooseEditingMode(page, "Artwork");
+    await manage.click();
+    await manager.getByRole("button", { name: "Delete import" }).click();
+    await confirm.getByRole("button", { name: "Delete import" }).click();
+    await expect(manager.getByText("No artwork imports.")).toBeVisible();
+    await expect(manager.getByRole("heading", { name: "Manage imports" })).toBeFocused();
+    expect((await snapshot(page)).revision).not.toBe(removed.revision);
   },
 );

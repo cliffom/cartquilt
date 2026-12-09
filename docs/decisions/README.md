@@ -102,6 +102,8 @@ The asset library lists bundled artwork and standalone PNGs in project-local `as
 
 **Accepted · Interaction design · M6.** Make the library reachable from the project menu before a scene exists, and from Artwork when placing assets. Browse by type or name, preview a selection at pixel scale, then choose to use it. The import view shows format-specific file fields and validates uploads in place. Successful imports return to the library with the new assets visible.
 
+**Accepted · Architecture · v0.7.0.** Remove an unused import as one revision-checked catalog edit shared by the editor and MCP. Count references across every saved scene, including hidden layers and sprite actors. Keep content-addressed images on disk because other imports or manifests in the same directory can share them. [Issue #190](https://github.com/cliffom/cartquilt/issues/190)
+
 Move selects cells on the active tile layer. A rectangular selection can cut through a paint stroke or span several assets. Moving the selection preserves their spacing and takes one undo step.
 
 Paint remembers the last tile brush during an editor session. Sampling reads the clicked cell on the active visible tile layer, even when another layer or a sprite covers it. Placement previews use the asset’s pixel dimensions and outline every grid cell it occupies.
