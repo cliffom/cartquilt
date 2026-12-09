@@ -87,6 +87,7 @@ export function SceneViewport({
   editingAvailable,
   brush,
   terrainBrush,
+  terrainCommitPending,
   terrainFeedback,
   target,
   disabled,
@@ -129,6 +130,7 @@ export function SceneViewport({
   editingAvailable: boolean;
   brush?: SceneBrush;
   terrainBrush?: TerrainBrushPreview;
+  terrainCommitPending: boolean;
   terrainFeedback?: string;
   target: SceneMode;
   disabled: boolean;
@@ -403,24 +405,32 @@ export function SceneViewport({
     terrainCells && terrainBrush
       ? terrainStrokeCells(terrainCells, columns, terrainBrush.size).join(",")
       : undefined;
+  const terrainDrag = terrainKey && active?.kind === "stroke" ? active : undefined;
+  const readTerrainDrag = useEffectEvent(() => terrainDrag);
   const [terrainResult, setTerrainResult] = useState<{
     brush: TerrainBrushPreview;
     key: string;
+    drag?: Stroke;
     layer?: TileLayer;
     error?: string;
   }>();
+  const [terrainCommitPreview, setTerrainCommitPreview] = useState<{
+    brush: TerrainBrushPreview;
+    layer: TileLayer;
+  }>();
   useEffect(() => {
     if (!terrainBrush || !terrainKey) return;
+    const drag = readTerrainDrag();
     const controller = new AbortController();
     const timer = setTimeout(() => {
       void terrainBrush.request(terrainKey.split(",").map(Number), controller.signal).then(
         (layer) => {
           if (!controller.signal.aborted)
-            setTerrainResult({ brush: terrainBrush, key: terrainKey, layer });
+            setTerrainResult({ brush: terrainBrush, key: terrainKey, drag, layer });
         },
         (err: Error) => {
           if (!controller.signal.aborted)
-            setTerrainResult({ brush: terrainBrush, key: terrainKey, error: err.message });
+            setTerrainResult({ brush: terrainBrush, key: terrainKey, drag, error: err.message });
         },
       );
     }, 40);
@@ -430,11 +440,25 @@ export function SceneViewport({
     };
   }, [terrainBrush, terrainKey]);
 
-  const terrainCandidate =
-    terrainResult?.brush === terrainBrush && terrainResult?.key === terrainKey
-      ? terrainResult
+  const brushResult = terrainResult?.brush === terrainBrush ? terrainResult : undefined;
+  const terrainCandidate = brushResult?.key === terrainKey ? brushResult : undefined;
+  const startedFromHover =
+    terrainDrag &&
+    terrainBrush &&
+    brushResult &&
+    !brushResult.drag &&
+    brushResult.key ===
+      terrainStrokeCells([terrainDrag.start], columns, terrainBrush.size).join(",");
+  const previousDragLayer =
+    terrainDrag && (brushResult?.drag === terrainDrag || startedFromHover)
+      ? brushResult?.layer
       : undefined;
-  const candidateLayer = terrainCandidate?.layer;
+  const candidateLayer =
+    terrainCommitPending && terrainCommitPreview?.brush === terrainBrush
+      ? terrainCommitPreview?.layer
+      : terrainCandidate
+        ? terrainCandidate.layer
+        : previousDragLayer;
   const previewError = terrainFeedback || terrainCandidate?.error || stampError;
   if (candidateLayer)
     preview = {
@@ -605,6 +629,14 @@ export function SceneViewport({
     return shift && lineBrush ? (brushAnchor ?? cell) : cell;
   }
   function commitBrush(stroke: Stroke, end: number) {
+    if (terrainBrush) {
+      const layer =
+        stroke === terrainDrag ||
+        terrainKey === terrainStrokeCells(stroke.cells, columns, terrainBrush.size).join(",")
+          ? candidateLayer
+          : undefined;
+      setTerrainCommitPreview(layer ? { brush: terrainBrush, layer } : undefined);
+    }
     const applied = commit(stroke);
     if (applied && lineBrush) setBrushAnchor(end);
     return applied;

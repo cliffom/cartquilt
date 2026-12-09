@@ -1704,10 +1704,45 @@ mcpTest(
     await expect.poll(() => pixelAt(4, 4)).toEqual([125, 160, 80, 255]);
     await expect(save).toBeDisabled();
     await page.mouse.down();
-    await move(7, 5);
+    const dragPreviewStarted = Promise.withResolvers();
+    const releaseDragPreview = Promise.withResolvers();
+    await page.route(
+      "**/terrain-preview",
+      async (route) => {
+        dragPreviewStarted.resolve();
+        await releaseDragPreview.promise;
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    try {
+      await move(7, 5);
+      await dragPreviewStarted.promise;
+      await expect.poll(() => pixelAt(4, 4)).toEqual([125, 160, 80, 255]);
+    } finally {
+      releaseDragPreview.resolve();
+    }
     await expect.poll(() => pixelAt(4, 4)).toEqual([235, 180, 80, 255]);
     await expect.poll(() => pixelAt(6, 4)).toEqual([155, 115, 58, 255]);
-    await page.mouse.up();
+    const commitStarted = Promise.withResolvers();
+    const releaseCommit = Promise.withResolvers();
+    await page.route(
+      "**/terrain-preview",
+      async (route) => {
+        commitStarted.resolve();
+        await releaseCommit.promise;
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    try {
+      await page.mouse.up();
+      await commitStarted.promise;
+      await expect.poll(() => pixelAt(4, 4)).toEqual([235, 180, 80, 255]);
+      await expect.poll(() => pixelAt(6, 4)).toEqual([155, 115, 58, 255]);
+    } finally {
+      releaseCommit.resolve();
+    }
     await expect(save).toBeEnabled();
     await button("Undo").click();
     await expect(save).toBeDisabled();

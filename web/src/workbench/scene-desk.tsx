@@ -1958,6 +1958,7 @@ export function SceneDesk({
           editingAvailable={editingAvailable}
           brush={proposal ? undefined : brush}
           terrainBrush={showTerrainBrush || undefined}
+          terrainCommitPending={saving && !!terrainStrokeRequest.current}
           terrainFeedback={showTerrainBrush ? toolFeedback : undefined}
           target={target}
           disabled={saving || !!proposal}
