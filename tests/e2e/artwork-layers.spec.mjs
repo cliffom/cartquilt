@@ -86,7 +86,7 @@ test("builds and reopens an Artwork stack from the empty Layers state", async ({
   const floor = tiles.getByRole("button", { name: "Use tile Floor (floor)", exact: true });
   const rug = tiles.getByRole("button", { name: "Use tile Rug (rug)", exact: true });
   await expect(floor).toBeVisible();
-  await expect(tiles.getByRole("button", { name: "Import artwork" })).toBeVisible();
+  await expect(tiles.getByRole("button", { name: "Imports", exact: true })).toBeVisible();
   const canvas = page.getByLabel("Artwork canvas", { exact: true });
   const beforePaint = await sceneCellPixel(page, 10, 4);
   await page.screenshot({ path: testInfo.outputPath("artwork-empty-layers-1440x900.png") });
@@ -130,9 +130,13 @@ test("builds and reopens an Artwork stack from the empty Layers state", async ({
   await canvas.press("r");
   await expect(canvas).toHaveAccessibleDescription(/Erase tiles\. Use arrows and Enter twice/);
   await expect(page.locator(".scene-artwork-action")).toHaveCount(0);
+  const brush = tiles.locator(".artwork-brush-preview");
   await rug.hover();
-  await expect(tiles.locator(".artwork-tile-name")).toHaveText("Rug");
+  await expect(brush).toHaveText("Floor");
+  await rug.focus();
+  await expect(brush).toHaveText("Floor");
   await rug.press("Enter");
+  await expect(brush).toHaveText("Rug");
   await expect(tool("Brush")).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".scene-artwork-action")).toHaveCount(0);
   await expect(rug).toHaveAttribute("aria-pressed", "true");

@@ -191,7 +191,7 @@ Example (substitute the saved path, scene ID and revision, and choose an empty t
 		preview, err := project.PreviewTerrain(saved, in.SceneID, in.BaseRevision, in.LayerID, in.Terrain, nil)
 		return nil, preview, err
 	})
-	addTool(server, &mcp.Tool{Name: "list_artwork", Description: "List available artwork including starter, loose files, imported assets, Tiled terrain sets and saved scene usage by import.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, func(_ context.Context, _ *mcp.CallToolRequest, in project.OpenInput) (*mcp.CallToolResult, assets, error) {
+	addTool(server, &mcp.Tool{Name: "list_artwork", Description: "List artwork, Tiled terrain sets and saved scene usage by import. When available, imports include tileSheet with original PNG dimensions, tile size, column count, margin and spacing. Locate Tiled tiles by tiled.id or grid and atlas tiles by sourceCell.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, func(_ context.Context, _ *mcp.CallToolRequest, in project.OpenInput) (*mcp.CallToolResult, assets, error) {
 		saved, err := project.Open(in)
 		if err != nil {
 			return nil, assets{}, err

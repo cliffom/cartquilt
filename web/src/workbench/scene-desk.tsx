@@ -118,6 +118,7 @@ import {
   ActorHistoryConflict,
   importSceneArtwork,
   deleteSceneArtwork,
+  readProjectSnapshot,
   reviewLatestScene,
   RevisionConflict,
   SceneLayerConflict,
@@ -902,6 +903,14 @@ export function SceneDesk({
     setManageOpen(true);
   }
 
+  async function refreshTileCatalog(revision: string, signal: AbortSignal) {
+    const latest = await readProjectSnapshot(revision, signal);
+    if (signal.aborted || workspace.snapshot.revision !== revision) return;
+    if (!latest) throw Error("Could not refresh the tile library. Try again.");
+    workspace.refreshSceneSnapshot(latest);
+    changed();
+  }
+
   function openArtworkImport(trigger: HTMLButtonElement) {
     if (saving || activeStroke.current || inFlight.current) return;
     importTrigger.current = trigger;
@@ -1319,21 +1328,15 @@ export function SceneDesk({
   if (!sceneTypePending && sceneTypeError) setSceneTypeError("");
   const modeLabel = sceneModes.find(({ id }) => id === target)?.label;
   const unconfirmedSave = !saving && target !== "sprites" && doc.pendingLayers[target];
+  const patternAction = activePattern
+    ? `${pasting ? "Paste" : pattern ? "Pattern" : "Stamp"} · ${activePattern.width} × ${activePattern.height}`
+    : undefined;
   function describeAction() {
     if (hand) return "";
     if (terrainPreview && !pasting)
       return `${erase ? "Erase terrain" : terrainSet?.colors[terrainColor - 1]}${terrainPreview.size === 2 ? " · 16×16" : ""}`;
     if (patternProblem) return patternProblem;
-    if (activePattern)
-      return `${pasting ? "Paste" : "Pattern"} · ${activePattern.width} × ${activePattern.height}`;
-    if (
-      target === "tileLayers" &&
-      editableLayer &&
-      artworkTool === "paint" &&
-      !tile &&
-      tileAssets.length
-    )
-      return "Choose a tile";
+    if (pasting && patternAction) return patternAction;
     return "";
   }
   const canvasAction = describeAction();
@@ -1356,8 +1359,8 @@ export function SceneDesk({
       return `Click or use arrow keys and Enter to sample ${source}.`;
     }
     if (patternProblem) return;
-    if (activePattern)
-      return `${canvasAction}. Use arrows to preview, Enter to place or Escape to cancel.`;
+    if (patternAction)
+      return `${patternAction}. Use arrows to preview, Enter to place or Escape to cancel.`;
     if (terrainPreview && !pasting)
       return "Drag to paint or erase connected terrain. Use arrows to preview and Enter to apply.";
     if (!brush) return;
@@ -1394,11 +1397,13 @@ export function SceneDesk({
           entrancePicker.current?.matches(":popover-open") ||
           modeMenu.current?.matches(":popover-open") ||
           exportMenu.current?.matches(":popover-open") ||
+          (e.key === "Escape" &&
+            e.currentTarget.querySelector(".artwork-import-menu:popover-open")) ||
           (e.key === "Escape" && terrainHelp.current?.matches(":popover-open")) ||
           e.target instanceof HTMLSelectElement ||
           (e.target instanceof HTMLElement &&
             e.target.closest(
-              "dialog, input, textarea, [contenteditable=true], .scene-override-picker",
+              "dialog, input, textarea, [contenteditable=true], .scene-override-picker, .artwork-import-menu",
             ))
         )
           return;
@@ -2167,16 +2172,19 @@ export function SceneDesk({
                 remove={(id) => editLayer(id, "remove-layer")}
               />
               <ArtworkTiles
-                pattern={(value) => {
+                choosePattern={(value) => {
                   setTerrainSelection("");
                   chooseEditingTool("paint");
                   setPattern(value);
                 }}
+                patternBrush={pattern}
                 tiles={tileAssets}
                 terrainSets={terrainSets}
                 terrainValue={terrainSet ? terrainSelection : ""}
                 chooseTerrain={chooseArtworkTerrain}
-                selected={terrainSet ? "" : tile}
+                selected={terrainSet || pattern ? "" : tile}
+                revision={workspace.snapshot.revision}
+                refreshCatalog={refreshTileCatalog}
                 disabled={saving}
                 loading={!assets && !assetError}
                 choose={chooseTile}

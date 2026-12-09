@@ -85,6 +85,28 @@ export function sceneInspector(page) {
   return page.getByRole("complementary", { name: "Scene inspector" });
 }
 
+export function tileImportsTrigger(page) {
+  return page.getByRole("region", { name: "Tiles", exact: true }).getByRole("button", {
+    name: "Imports",
+    exact: true,
+  });
+}
+
+export async function openTileImportAction(page, action = "Import artwork", input = "click") {
+  const trigger = tileImportsTrigger(page);
+  const command = page.getByRole("group", { name: "Tile imports" }).getByRole("button", {
+    name: action,
+    exact: true,
+  });
+  if (input === "keyboard") {
+    await trigger.press("Enter");
+    await command.press("Enter");
+  } else {
+    await trigger.click();
+    await command.click();
+  }
+}
+
 export async function showSceneInspector(page, scope) {
   const option = sceneInspector(page).getByRole("radio", { name: scope, exact: true });
   if (!(await option.isChecked())) await option.check();

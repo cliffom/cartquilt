@@ -1,6 +1,8 @@
 import {
   chooseEditingMode,
   editingMode,
+  openTileImportAction,
+  tileImportsTrigger,
   sceneCommands,
   sceneSaveState,
   setSceneReference,
@@ -189,7 +191,7 @@ test("imports a tilesheet and sprite over an unsaved artwork stroke", async ({
   const unsaved = page.getByTitle(/unsaved .*Artwork/);
   await expect(unsaved).toBeVisible();
 
-  const importButton = page.getByRole("button", { name: "Import artwork", exact: true });
+  const importButton = tileImportsTrigger(page);
   const dialog = page.getByRole("dialog", { name: "Import artwork" });
   const format = dialog.getByLabel("Import format");
   const png = dialog.getByLabel("PNG image");
@@ -201,7 +203,7 @@ test("imports a tilesheet and sprite over an unsaved artwork stroke", async ({
     buffer: await readFile(new URL("../../web/static/starter/courier.png", import.meta.url)),
   };
   await page.setViewportSize({ width: 1024, height: 768 });
-  await importButton.press("Enter");
+  await openTileImportAction(page, "Import artwork", "keyboard");
   await expect(format).toBeFocused();
   expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
   await format.press("Tab");
@@ -210,11 +212,11 @@ test("imports a tilesheet and sprite over an unsaved artwork stroke", async ({
   await expect(format).toBeFocused();
   await dialog.getByRole("button", { name: "Cancel" }).press("Enter");
   await expect(importButton).toBeFocused();
-  await importButton.press("Enter");
+  await openTileImportAction(page, "Import artwork", "keyboard");
   await format.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(importButton).toBeFocused();
-  await importButton.press("Enter");
+  await openTileImportAction(page, "Import artwork", "keyboard");
   await expect(format).toHaveValue("tiles");
   await png.setInputFiles(sprite);
   await submit.click();
@@ -238,7 +240,7 @@ test("imports a tilesheet and sprite over an unsaved artwork stroke", async ({
     `Use tile ${importedTile.name} (${importedTile.id})`,
   );
 
-  await importButton.press("Enter");
+  await openTileImportAction(page, "Import artwork", "keyboard");
   await format.selectOption("sprite");
   await png.setInputFiles(sprite);
   await submit.click();
@@ -355,8 +357,8 @@ test("imports a GBC Atlas over an unsaved stroke and reopens its placed tile and
   const atlasManifest = new URL("../fixtures/atlas/room.atlas.json", import.meta.url);
   const expectedManifest = JSON.parse(await readFile(atlasManifest, "utf8"));
   await page.setViewportSize({ width: 1024, height: 768 });
-  const openImport = page.getByRole("button", { name: "Import artwork", exact: true });
-  await openImport.press("Enter");
+  const openImport = tileImportsTrigger(page);
+  await openTileImportAction(page, "Import artwork", "keyboard");
   const dialog = page.getByRole("dialog", { name: "Import artwork" });
   const format = dialog.getByLabel("Import format");
   await expect(format).toBeFocused();
@@ -525,7 +527,7 @@ for (const failedStatusCheck of [false, true]) {
       { times: 1 },
     );
 
-    await page.getByRole("button", { name: "Import artwork", exact: true }).click();
+    await openTileImportAction(page);
     const dialog = page.getByRole("dialog", { name: "Import artwork" });
     const submit = dialog.getByRole("button", { name: "Import", exact: true });
     await dialog.getByLabel("PNG image").setInputFiles(sheet);
@@ -610,7 +612,7 @@ test("retries a stale PNG import after another tab saves and preserves the artwo
   expect(external.revision).not.toBe(before.revision);
   expect(external.project.scenes[0].blockout).not.toEqual(before.project.scenes[0].blockout);
 
-  await page.getByRole("button", { name: "Import artwork", exact: true }).click();
+  await openTileImportAction(page);
   const dialog = page.getByRole("dialog", { name: "Import artwork" });
   const submit = dialog.getByRole("button", { name: "Import", exact: true });
   await dialog

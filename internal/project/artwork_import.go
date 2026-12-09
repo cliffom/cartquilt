@@ -26,12 +26,14 @@ var importedArtworkID = regexp.MustCompile(fmt.Sprintf("^asset-[a-f0-9]{%d}$", 2
 var artworkImportID = regexp.MustCompile(fmt.Sprintf("^import-[a-f0-9]{%d}$", 2*objectIDBytes))
 
 type ArtworkImport struct {
-	TerrainSets []TiledTerrainSet `json:"terrainSets,omitempty"`
-	ID          string            `json:"id"`
-	Name        string            `json:"name"`
-	Source      string            `json:"source"`
-	Atlas       json.RawMessage   `json:"gbcAtlas,omitempty"`
-	Assets      []ImportedArtwork `json:"assets"`
+	TerrainSets  []TiledTerrainSet `json:"terrainSets,omitempty"`
+	TileSheet    *ArtworkSheet     `json:"tileSheet,omitempty"`
+	SheetPreview string            `json:"tileSheetPreview,omitempty"`
+	ID           string            `json:"id"`
+	Name         string            `json:"name"`
+	Source       string            `json:"source"`
+	Atlas        json.RawMessage   `json:"gbcAtlas,omitempty"`
+	Assets       []ImportedArtwork `json:"assets"`
 }
 
 type ImportedArtwork struct {
@@ -74,6 +76,12 @@ func validateArtworkImports(imports []ArtworkImport) error {
 		}
 		if err := validateTiledStamps(pack.Assets); err != nil {
 			return err
+		}
+		if err := validateArtworkSheet(pack); err != nil {
+			return err
+		}
+		if pack.SheetPreview != "" && (pack.TileSheet == nil || !pngDigest.MatchString(pack.SheetPreview)) {
+			return artworkError("invalid artwork sheet preview")
 		}
 		for _, asset := range pack.Assets {
 			if (asset.Kind != "tile" && asset.Kind != "sprite") || !managedArtworkID(asset.Kind, asset.ID) ||
@@ -192,6 +200,7 @@ func ImportArtwork(path string, input ImportArtworkInput) (Snapshot, error) {
 			return Snapshot{}, artworkError("the tile sheet must contain up to 4096 complete 8×8 tiles")
 		}
 		cuts = gridCuts(name, img.Bounds())
+		pack.TileSheet = gridArtworkSheet(width, height)
 	case "sprite":
 		cuts = []artworkCut{{name: name, kind: "sprite", bounds: img.Bounds()}}
 	case "tiled":
@@ -200,6 +209,7 @@ func ImportArtwork(path string, input ImportArtworkInput) (Snapshot, error) {
 			return Snapshot{}, err
 		}
 		cuts, pack.Name = tiled.cuts, tiled.name
+		pack.TileSheet = tiled.layout
 	case "gbc-atlas":
 		cuts, name, err = readGBCAtlas(img, input.PNGName, input.Manifest)
 		if err != nil {
@@ -207,10 +217,26 @@ func ImportArtwork(path string, input ImportArtworkInput) (Snapshot, error) {
 		}
 		pack.Name = name
 		pack.Atlas = input.Manifest
+		for _, cut := range cuts {
+			if cut.kind == "tile" {
+				pack.TileSheet = gridArtworkSheet(width, height)
+				break
+			}
+		}
 	default:
 		return Snapshot{}, artworkError("choose a tilesheet, sprite, GBC atlas, or Tiled tileset")
 	}
 	blobs := map[string][]byte{pack.Source: input.PNG}
+	if tiled.transparent != nil {
+		sheet := artworkCell(img, img.Bounds())
+		applyTiledTransparency(sheet, *tiled.transparent)
+		preview, err := encodeArtworkCell(sheet)
+		if err != nil {
+			return Snapshot{}, err
+		}
+		pack.SheetPreview = artworkDigest(preview)
+		blobs[pack.SheetPreview] = preview
+	}
 	for _, cut := range cuts {
 		digest := pack.Source
 		if cut.bounds != img.Bounds() || tiled.transparent != nil {

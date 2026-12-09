@@ -1,11 +1,13 @@
 import {
   chooseEditingMode,
+  openTileImportAction,
+  tileImportsTrigger,
   sceneDraftState,
   sceneSaveState,
   setSceneReference,
 } from "./helpers/scene-controls.mjs";
 import { withMCP } from "./helpers/mcp.mjs";
-import { cp, readFile, rename, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { fileURLToPath } from "node:url";
@@ -701,15 +703,17 @@ mcpTest(
     await page.getByLabel("Source sheet").selectOption(old.id);
     await page.locator("[data-sheet-x][data-sheet-y]").first().press("Enter");
     await page.locator("[data-sheet-x][data-sheet-y]").last().press("Enter");
-    await expect(page.getByText(/^Pattern · 2 × 2$/).first()).toBeVisible();
+    await expect(page.locator(".scene-artwork-action")).toHaveCount(0);
+    await expect(page.getByLabel("Artwork canvas", { exact: true })).toHaveAccessibleDescription(
+      /2 × 2.*Enter to place/,
+    );
     const destination = await tilePoint(page, 2, 2);
     await page.mouse.click(destination.x, destination.y);
     await page.mouse.click(destination.x, destination.y, { button: "right" });
     await page.getByRole("menuitem", { name: "Copy", exact: true }).click();
     await page.getByRole("button", { name: "Undo", exact: true }).click();
     await expect(sceneSaveState(page)).toHaveText("Saved");
-    const manage = page.getByRole("button", { name: "Manage imports" });
-    await manage.press("Enter");
+    await openTileImportAction(page, "Manage imports", "keyboard");
     const manager = page.getByRole("dialog", { name: "Manage imports" });
     await manager.getByRole("button", { name: /atlas_room.*Used in 2 scenes/i }).click();
     await expect(manager.getByText("6 painted cells")).toBeVisible();
@@ -748,7 +752,7 @@ mcpTest(
     await confirm.getByRole("button", { name: "Delete import" }).click();
     await expect(manager.getByRole("button", { name: /Background Trees/ })).toBeFocused();
     await manager.getByRole("button", { name: "Close" }).click();
-    await expect(manage).toBeFocused();
+    await expect(tileImportsTrigger(page)).toBeFocused();
     await expect(
       page.getByText("This pattern uses deleted artwork. Choose a new pattern or tile.").first(),
     ).toBeVisible();
@@ -794,7 +798,7 @@ mcpTest(
     expect((await call("list_artwork")).imports.map(({ packId }) => packId)).toEqual([approved.id]);
     await page.reload();
     await chooseEditingMode(page, "Artwork");
-    await manage.click();
+    await openTileImportAction(page, "Manage imports");
     await manager.getByRole("button", { name: "Delete import" }).click();
     await confirm.getByRole("button", { name: "Delete import" }).click();
     await expect(manager.getByText("No artwork imports.")).toBeVisible();
@@ -806,7 +810,7 @@ mcpTest(
 mcpTest(
   "imports a Tiled sheet and paints matching editor and MCP stamps",
   { tag: "@platform-parity" },
-  async ({ page, workspace, callTool }) => {
+  async ({ page, workspace, callTool, browserName }, testInfo) => {
     const verdant = process.env.CARTQUILT_VERDANT_TILED;
     const pngName = verdant ? "autotile_v05_mason_on_flag.png" : "room.png";
     const source = verdant
@@ -817,7 +821,7 @@ mcpTest(
     const tsx = verdant
       ? await readFile(join(verdant, "verdant-00-sampler.autotile_v05_mason_on_flag.tsx"))
       : Buffer.from(
-          '<tileset name="Test tiles" tilewidth="16" tileheight="16" tilecount="1" columns="1"><image source="room.png"/></tileset>',
+          '<tileset name="Meadow and Marsh — Woodland Terrain Collection — Sloped Riverside Variants" tilewidth="16" tileheight="16" tilecount="1" columns="1"><image source="room.png"/></tileset>',
         );
     const tsj = {
       type: "tileset",
@@ -841,8 +845,8 @@ mcpTest(
     await page.getByRole("button", { name: sceneName, exact: true }).first().click();
     await page.getByRole("button", { name: "Open scene", exact: true }).click();
     await chooseEditingMode(page, "Artwork");
-    const launcher = page.getByRole("button", { name: "Import artwork", exact: true });
-    await launcher.click();
+    const launcher = tileImportsTrigger(page);
+    await openTileImportAction(page);
     await page.getByLabel("Import format").selectOption("tiled");
     const dialog = page.getByRole("dialog", { name: "Import Tiled tileset" });
     await dialog.getByLabel("Tiled tileset", { exact: true }).setInputFiles({
@@ -881,9 +885,143 @@ mcpTest(
     expect(tiled.cells).toHaveLength(4);
     const button = artworkTile(page, id);
     await expect(artworkTile(page, tiled.cells[1])).toHaveCount(0);
+    const tiles = page.getByRole("region", { name: "Tiles", exact: true });
+    const brushDetails = tiles.locator(".artwork-current-brush");
+    const brushSummary = brushDetails.locator("summary");
+    const brush = tiles.getByRole("status", { name: "Current brush" });
+    const paletteLayout = () =>
+      tiles.evaluate((section) => {
+        const top = section.getBoundingClientRect().top;
+        return {
+          height: section.getBoundingClientRect().height,
+          cellInfoTop:
+            section
+              .closest(".scene-inspector")
+              .querySelector(".scene-cell-info")
+              .getBoundingClientRect().top - top,
+          offsets: Array.from(
+            section.querySelectorAll('input[type="search"], .scene-palette'),
+            (node) => node.getBoundingClientRect().top - top,
+          ),
+        };
+      });
+    const unselectedLayout = await paletteLayout();
+    await expect(brushSummary).toHaveText("No tile selected");
+    await expect(page.locator(".scene-artwork-action")).toHaveCount(0);
+    await expect(brushDetails).not.toHaveAttribute("open");
     await button.focus();
     await button.press("Enter");
     await expect(button).toHaveAttribute("aria-pressed", "true");
+    expect(await paletteLayout()).toEqual(unselectedLayout);
+    await expect(page.locator(".scene-artwork-action")).toHaveCount(0);
+    await expect(page.getByLabel("Artwork canvas", { exact: true })).toHaveAccessibleDescription(
+      /Stamp · 2 × 2.*Enter to place/,
+    );
+    const packName = imported.project.artworkImports[0].name;
+    const manage = tiles.getByRole("button", { name: "Manage imports" });
+    const importCommand = tiles.getByRole("button", { name: "Import artwork", exact: true });
+    const manager = page.getByRole("dialog", { name: "Manage imports" });
+    const search = tiles.getByRole("searchbox");
+    const floor = artworkTile(page, "floor");
+    const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+    for (const width of [1440, 1024]) {
+      await page.setViewportSize({ width, height: width === 1440 ? 900 : 768 });
+      const importedLayout = await paletteLayout();
+      await floor.press("Enter");
+      await expect(brushSummary).toHaveAccessibleName("Current brush, Floor");
+      expect(await paletteLayout()).toEqual(importedLayout);
+      await button.press("Enter");
+      await expect(brushSummary).toHaveAccessibleName("Current brush, Tile 0");
+      expect(await paletteLayout()).toEqual(importedLayout);
+      if (width === 1440) await brushSummary.press("Enter");
+      else await brushSummary.click();
+      await expect(brushDetails).toHaveAttribute("open", "");
+      await expect(brush.locator("strong")).toHaveText("Tile 0");
+      await expect(brush.getByText("2 × 2 cells", { exact: true })).toBeVisible();
+      await expect(brush.getByText(packName, { exact: true })).toBeVisible();
+      expect(await brush.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+      expect(
+        await brush.getByText(packName, { exact: true }).evaluate((node) => {
+          const palette = node.closest("section").querySelector(".scene-palette");
+          const text = document.createRange();
+          text.selectNodeContents(node);
+          return (
+            node.getBoundingClientRect().top >= palette.getBoundingClientRect().bottom &&
+            Array.from(text.getClientRects()).every((line) => line.width <= node.clientWidth + 1)
+          );
+        }),
+      ).toBe(true);
+      const expanded = await paletteLayout();
+      expect(expanded.offsets).toEqual(importedLayout.offsets);
+      expect(expanded.height).toBeGreaterThan(importedLayout.height);
+      await floor.press("Enter");
+      await expect(brush.locator("strong")).toHaveText("Floor");
+      await expect(brushDetails).toHaveAttribute("open", "");
+      expect((await paletteLayout()).height).toBeLessThan(expanded.height);
+      await button.press("Enter");
+      await expect(brush.locator("strong")).toHaveText("Tile 0");
+      expect(await paletteLayout()).toEqual(expanded);
+      if (width === 1024) {
+        await page.screenshot({ path: testInfo.outputPath("tile-brush-expanded-narrow.png") });
+      }
+      await brushSummary.press("Enter");
+      await expect(brushDetails).not.toHaveAttribute("open");
+      expect(await paletteLayout()).toEqual(importedLayout);
+      await expect(tiles.getByRole("button", { name: "Browse tiles" })).toBeVisible();
+      await expect(manage).toBeHidden();
+      expect(
+        await search.evaluate((node) => {
+          const section = node.closest("section");
+          const layout = getComputedStyle(section);
+          return (
+            Math.abs(
+              node.getBoundingClientRect().width +
+                parseFloat(layout.paddingLeft) +
+                parseFloat(layout.paddingRight) -
+                section.clientWidth,
+            ) <= 1
+          );
+        }),
+      ).toBe(true);
+      if (width === 1024) {
+        await page.screenshot({ path: testInfo.outputPath("tile-brush-readout-narrow.png") });
+      }
+      await launcher.press("Enter");
+      if (width === 1024) {
+        await expect(importCommand).toBeVisible();
+        await page.screenshot({ path: testInfo.outputPath("tile-import-menu-narrow.png") });
+      }
+      await page.keyboard.press(tab);
+      await expect(importCommand).toBeFocused();
+      await page.keyboard.press(tab);
+      await expect(manage).toBeFocused();
+      await manage.press("Enter");
+      await expect(manager).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(launcher).toBeFocused();
+      await openTileImportAction(page, "Import artwork", "keyboard");
+      const importDialog = page.getByRole("dialog", { name: /^Import/ });
+      await expect(importDialog).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(launcher).toBeFocused();
+      await openTileImportAction(page, "Manage imports");
+      await expect(manager).toBeVisible();
+      await page.keyboard.press("Escape");
+      await openTileImportAction(page);
+      await expect(importDialog).toBeVisible();
+      await page.keyboard.press("Escape");
+    }
+    const narrowInspector = await page.addStyleTag({
+      content: ".scene-desk { --inspector-width: 180px; }",
+    });
+    await expect(launcher).toBeVisible();
+    expect(await search.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+    await narrowInspector.evaluate((node) => node.remove());
+    await search.fill("no tile matches this query");
+    await expect(button).toHaveCount(0);
+    await expect(brushSummary).toHaveAccessibleName("Current brush, Tile 0");
+    await search.clear();
+    await page.setViewportSize({ width: 1440, height: 900 });
     const tool = (name) =>
       page.getByRole("group", { name: "Canvas tools" }).getByRole("button", { name, exact: true });
     const rectangle = page
@@ -985,6 +1123,281 @@ mcpTest(
 );
 
 mcpTest(
+  "browses original sheet positions without changing the brush until selection",
+  { tag: "@platform-parity" },
+  async ({ page, workspace, callTool }, testInfo) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const path = join(workspace.folder, "threadvale");
+    const call = (name, args = {}) => callTool(name, { path, ...args });
+    let sceneId;
+    let sceneName;
+    await openWorld(page, workspace, ({ scenes: [scene] }) => {
+      sceneId = scene.id;
+      sceneName = scene.name;
+      scene.tileLayers = [{ id: "ground", name: "Ground", tiles: [] }];
+    });
+    const editorRoot = page.url();
+    const png = await page.evaluate(() => {
+      const sheet = document.createElement("canvas");
+      sheet.width = 60;
+      sheet.height = 43;
+      const context = sheet.getContext("2d");
+      const colors = ["#567551", "#6f9163", "#d19d68", "#4a779c", "#985f69"];
+      for (const [id, color] of colors.entries()) {
+        const x = 2 + (id % 3) * 19;
+        const y = 2 + Math.floor(id / 3) * 19;
+        context.fillStyle = color;
+        context.fillRect(x, y, 16, 16);
+        context.fillStyle = "#dcdeba";
+        context.fillRect(x + 2, y + 2, 4 + id, 6);
+      }
+      return sheet.toDataURL().split(",")[1];
+    });
+    const sheetLayout = { width: 60, height: 43, tileSize: 16, columns: 3, margin: 2, spacing: 3 };
+    const tiled = await call("import_artwork", {
+      baseRevision: (await call("list_artwork")).revision,
+      importId: `import-${"a".repeat(32)}`,
+      kind: "tiled",
+      pngName: "bank.png",
+      png,
+      manifestName: "bank.tsj",
+      manifest: Buffer.from(
+        JSON.stringify({
+          type: "tileset",
+          name: "River banks",
+          image: "bank.png",
+          tilecount: 5,
+          columns: 3,
+          margin: 2,
+          spacing: 3,
+          tilewidth: 16,
+          tileheight: 16,
+        }),
+      ).toString("base64"),
+    });
+    const largePNG = await page.evaluate(() => {
+      const sheet = document.createElement("canvas");
+      sheet.width = 256;
+      sheet.height = 192;
+      const context = sheet.getContext("2d");
+      for (let row = 0; row < 24; row++) {
+        for (let column = 0; column < 32; column++) {
+          context.fillStyle = ["#a98151", "#6f9163", "#54788f"][(row + column) % 3];
+          context.fillRect(column * 8, row * 8, 8, 8);
+        }
+      }
+      return sheet.toDataURL().split(",")[1];
+    });
+    const large = await call("import_artwork", {
+      baseRevision: tiled.revision,
+      importId: `import-${"c".repeat(32)}`,
+      kind: "tiles",
+      pngName: "River banks.png",
+      png: largePNG,
+    });
+    const [pack, widePack] = large.project.artworkImports;
+    await mkdir(join(path, "assets", "tiles"), { recursive: true });
+    await cp(
+      new URL("../../web/static/starter/floor.png", import.meta.url),
+      join(path, "assets", "tiles", "42.png"),
+    );
+    await page.reload();
+    const catalog = await call("list_artwork");
+    const response = await page.request.get(new URL("api/artwork-imports", editorRoot).href);
+    expect(response.ok()).toBeTruthy();
+    expect(await response.json()).toEqual({ revision: catalog.revision, imports: catalog.imports });
+    expect(catalog.imports[0].tileSheet).toEqual(sheetLayout);
+    expect(catalog.imports[1].tileSheet).toEqual({
+      width: 256,
+      height: 192,
+      tileSize: 8,
+      columns: 32,
+      margin: 0,
+      spacing: 0,
+    });
+    const sourceTile = catalog.assets.find(
+      (tile) => tile.packId === pack.id && tile.tiled?.id === 4,
+    );
+    expect(sourceTile.tiled.cells).toHaveLength(4);
+
+    await page.getByRole("button", { name: sceneName, exact: true }).first().click();
+    await page.getByRole("button", { name: "Open scene", exact: true }).click();
+    await chooseEditingMode(page, "Artwork");
+    await artworkTile(page, "floor").click();
+    const draftPoint = await tilePoint(page, 2, 2);
+    await page.mouse.click(draftPoint.x, draftPoint.y);
+    await expect(page.getByRole("button", { name: "Save artwork", exact: true })).toBeEnabled();
+    const external = await call("edit_scene", {
+      sceneId,
+      action: "rename",
+      name: "River Court",
+      baseRevision: catalog.revision,
+    });
+    const launcher = page.getByRole("button", { name: "Browse tiles", exact: true });
+    await launcher.press("Enter");
+    const browser = page.getByRole("dialog", { name: "Browse tiles" });
+    const search = browser.getByRole("searchbox", { name: "Find tile" });
+    const source = browser.getByRole("combobox", { name: "Source" });
+    const grid = browser.getByRole("grid", { name: "Original sheet tile positions" });
+    const tile = (id) => grid.getByRole("button", { name: `Tile ${id}`, exact: true });
+    const current = page
+      .getByRole("region", { name: "Tiles", exact: true })
+      .locator(".artwork-brush-preview");
+    await expect(search).toBeFocused();
+    await expect(
+      source.getByRole("option", { name: "River banks · Import 1", exact: true }),
+    ).toHaveAttribute("value", pack.id);
+    await expect(
+      source.getByRole("option", { name: "River banks · Import 2", exact: true }),
+    ).toHaveAttribute("value", widePack.id);
+    await source.selectOption({ label: "Starter and loose tiles" });
+    await search.fill("42");
+    await expect(browser.getByRole("status")).toHaveText("1 of 5 tiles match");
+    await search.press("Enter");
+    await expect(browser.getByRole("button", { name: "42", exact: true })).toBeFocused();
+    await search.clear();
+    await source.selectOption(widePack.id);
+    await expect(grid.getByRole("button")).toHaveCount(768);
+    await expect(grid.locator("img")).toHaveCount(0);
+    const paper = browser.locator(".tile-browser-paper");
+    const centeredColumn = () =>
+      paper.evaluate((node) => {
+        const viewport = node.parentElement;
+        const sheet = node.getBoundingClientRect();
+        return (
+          ((viewport.getBoundingClientRect().left +
+            viewport.clientLeft +
+            viewport.clientWidth / 2 -
+            sheet.left) /
+            sheet.width) *
+          256
+        );
+      });
+    await expect.poll(centeredColumn).toBeCloseTo(128, 0);
+    await browser.getByRole("combobox", { name: "Zoom" }).selectOption("6");
+    await expect.poll(centeredColumn).toBeCloseTo(128, 0);
+    await search.fill("(31, 24)");
+    await expect(browser.getByRole("status")).toHaveText("1 of 768 tiles match");
+    await expect
+      .poll(() =>
+        browser
+          .locator(".tile-browser-viewport")
+          .evaluate((node) => node.scrollTop > 0 && node.scrollLeft > 0),
+      )
+      .toBeTruthy();
+    await search.press("Enter");
+    await expect(
+      grid.getByRole("button", { name: "River banks (31, 24)", exact: true }),
+    ).toBeFocused();
+    await expect(browser.locator(".tile-browser-details > :last-child")).toContainText("Floor");
+    await search.clear();
+    await source.selectOption(pack.id);
+    await expect(grid).toHaveAttribute("aria-colcount", "3");
+    await expect(grid).toHaveAttribute("aria-rowcount", "2");
+    await expect(grid.getByRole("button")).toHaveCount(5);
+    await expect(grid.locator("img")).toHaveCount(0);
+    const art = browser.locator(".tile-browser-sheet-art");
+    await expect.poll(() => art.evaluate((image) => image.naturalWidth)).toBe(60);
+    expect(
+      await art.evaluate((image) => {
+        const canvas = document.createElement("canvas");
+        const context = canvas.getContext("2d");
+        context.drawImage(image, 0, 0);
+        return Array.from(context.getImageData(21, 21, 1, 1).data);
+      }),
+    ).toEqual([152, 95, 105, 255]);
+    await expect(grid.locator('tr[aria-rowindex="2"] td[aria-colindex="3"]')).toHaveCount(0);
+    await tile(2).focus();
+    await tile(2).press("ArrowDown");
+    await expect(tile(4)).toBeFocused();
+    await browser.getByRole("combobox", { name: "Zoom" }).selectOption("3");
+    const position = () =>
+      tile(4).evaluate((node) => {
+        const origin = node.closest("table").getBoundingClientRect();
+        const box = node.getBoundingClientRect();
+        return [box.x - origin.x, box.y - origin.y, box.width, box.height];
+      });
+    await expect.poll(position).toEqual([63, 63, 48, 48]);
+    await tile(4).hover();
+    await expect(tile(4)).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(browser.locator(".tile-browser-inspected")).toContainText("Column 2, row 2");
+    await expect(browser.locator(".tile-browser-details > :last-child")).toContainText("Floor");
+    await search.fill("999");
+    await expect(browser.getByRole("status")).toHaveText("No matching tiles");
+    await search.fill("Tile 4");
+    await expect(browser.getByRole("status")).toHaveText("1 of 5 tiles match");
+    await expect(tile(0)).toHaveAttribute("data-dimmed", "true");
+    expect(await position()).toEqual([63, 63, 48, 48]);
+    await search.press("Enter");
+    await expect(tile(4)).toBeFocused();
+    await expect(grid.locator('button[tabindex="0"]')).toHaveCount(1);
+    await expect(tile(4)).toHaveAttribute("aria-pressed", "false");
+    await tile(4).press("ArrowUp");
+    await expect(tile(1)).toBeFocused();
+    await expect(browser.locator(".tile-browser-details > :last-child")).toContainText("Floor");
+    await browser.screenshot({ path: testInfo.outputPath("tile-browser-desktop.png") });
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await expect(browser.getByRole("button", { name: "Close", exact: true })).toBeInViewport();
+    await browser.screenshot({ path: testInfo.outputPath("tile-browser-narrow.png") });
+    await page.setViewportSize({ width: 900, height: 640 });
+    await expect(browser).toBeHidden();
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await expect(browser).toBeVisible();
+    await expect(search).toHaveValue("Tile 4");
+    await page.keyboard.press("Escape");
+    await expect(browser).toBeHidden();
+    await expect(launcher).toBeFocused();
+    await expect(current).toHaveText("Floor");
+    expect((await snapshot(page)).revision).toBe(external.revision);
+    await expect(page.getByRole("button", { name: "Save artwork", exact: true })).toBeEnabled();
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Save artwork", exact: true })).toBeDisabled();
+
+    await launcher.click();
+    await tile(0).click();
+    await expect(browser).toBeHidden();
+    await expect(current).toHaveText("Tile 0");
+
+    await launcher.click();
+    await expect(search).toHaveValue("Tile 4");
+    await expect(browser.getByRole("status")).toHaveText("1 of 5 tiles match");
+    await search.press("Enter");
+    await expect(tile(4)).toBeFocused();
+    await tile(4).press("Enter");
+    await expect(browser).toBeHidden();
+    await expect(launcher).toBeFocused();
+    await expect(current).toHaveText("Tile 4");
+    expect((await snapshot(page)).revision).toBe(external.revision);
+    await launcher.click();
+    await expect(tile(4)).toHaveAttribute("aria-pressed", "true");
+    await expect(tile(4)).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await browser.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(current).toHaveText("Tile 4");
+
+    const point = await tilePoint(page, 2, 2);
+    await page.mouse.click(point.x, point.y);
+    await page.getByRole("button", { name: "Save artwork", exact: true }).click();
+    await expect(sceneSaveState(page)).toHaveText("Saved");
+    const painted = await snapshot(page);
+    const mcp = await call("edit_scene", {
+      sceneId,
+      baseRevision: painted.revision,
+      action: "artwork",
+      artwork: {
+        op: "paint-stamp",
+        layerId: "ground",
+        tile: sourceTile.id,
+        position: { x: 5, y: 2 },
+      },
+    });
+    const editorCells = painted.project.scenes[0].tileLayers[0].tiles;
+    const mcpCells = mcp.project.scenes[0].tileLayers[0].tiles.filter(({ x }) => x >= 5);
+    expect(editorCells.map(({ tile }) => tile)).toEqual(sourceTile.tiled.cells);
+    expect(mcpCells).toEqual(editorCells.map((cell) => ({ ...cell, x: cell.x + 3 })));
+  },
+);
+
+mcpTest(
   "previews, paints, and erases matching Tiled terrain in the editor and MCP",
   { tag: "@platform-parity" },
   async ({ page, workspace, callTool }) => {
@@ -1024,7 +1437,7 @@ mcpTest(
     await openArtwork();
     const select = page.getByRole("combobox", { name: "Terrain brush" });
     await expect(select).toHaveCount(0);
-    await page.getByRole("button", { name: "Import artwork", exact: true }).click();
+    await openTileImportAction(page);
     await page.getByLabel("Import format").selectOption("tiled");
     const dialog = page.getByRole("dialog", { name: "Import Tiled tileset" });
     await dialog.getByLabel("Tiled tileset", { exact: true }).setInputFiles({
@@ -1102,6 +1515,7 @@ mcpTest(
     await select.focus();
     await expect(select).toBeFocused();
     await select.selectOption({ label: "Road" });
+    await expect(page.locator(".artwork-brush-preview")).toHaveText("Road");
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(select).toBeHidden();
     await expect(

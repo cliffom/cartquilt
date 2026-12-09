@@ -693,14 +693,21 @@ test("decodes artwork import usage and rejects invalid scene references and coun
         packId: `import-${"b".repeat(32)}`,
         name: "Forest",
         assetCount: 32,
+        tileSheet: { width: 128, height: 16, tileSize: 8, columns: 16, margin: 0, spacing: 0 },
         usedBy: [{ sceneId: "forest-gate", name: "Forest Gate", paintedCells: 6, actors: 0 }],
       },
+      { packId: `import-${"c".repeat(32)}`, name: "Courier sprite", assetCount: 1, usedBy: [] },
     ],
   };
   assert.deepEqual(decodeArtworkImports(data), data);
   for (const fields of [{ sceneId: "../invalid" }, { paintedCells: -1 }, { actors: 1.5 }]) {
     const invalid = structuredClone(data);
     Object.assign(invalid.imports[0].usedBy[0], fields);
+    assert.throws(() => decodeArtworkImports(invalid), /Invalid artwork import list/);
+  }
+  for (const fields of [{ columns: 0 }, { spacing: 1 }, { tileSize: 3 }, { margin: -1 }]) {
+    const invalid = structuredClone(data);
+    Object.assign(invalid.imports[0].tileSheet, fields);
     assert.throws(() => decodeArtworkImports(invalid), /Invalid artwork import list/);
   }
 });
