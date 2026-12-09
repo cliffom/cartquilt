@@ -485,15 +485,22 @@
 }
 .artwork-import-menu:not(:popover-open) { display: none; }
 .artwork-import-menu button { justify-content: flex-start; text-align: start; min-height: 32px; }
-.artwork-current-brush:not(:empty) {
+.artwork-current-brush { margin-block-start: 8px; }
+.artwork-current-brush > summary .ui-control-label { flex: 1; min-inline-size: 0; }
+.artwork-brush-heading {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 6px;
-  margin-block-start: 8px;
+  gap: 8px;
+  white-space: nowrap;
 }
-.artwork-current-brush small { color: var(--editor-muted); font-size: 12px; }
-.artwork-brush-source { flex-basis: 100%; }
+.artwork-brush-preview {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.artwork-current-brush[open] .artwork-brush-preview { display: none; }
+.artwork-brush-details { display: grid; gap: 2px; }
+.artwork-brush-details small { color: var(--editor-muted); font-size: 12px; }
+.artwork-brush-details p { margin: 0; }
 
 .project-sprites p { color: var(--editor-muted); font-size: 12px; margin: 6px 0 0; }
 .project-sprite-list { display: grid; gap: 4px; min-inline-size: 0; margin: 0; padding: 0; border: 0; }

@@ -607,6 +607,7 @@ test("authors, copies and reopens a six-tile doorway with independent terrain, s
   await page.getByLabel("Source sheet").selectOption(pack.id);
   await page.locator('[data-sheet-x="0"][data-sheet-y="0"]').press("Enter");
   await page.locator('[data-sheet-x="1"][data-sheet-y="2"]').press("Enter");
+  await page.locator(".artwork-current-brush > summary").press("Enter");
   const brush = page.getByRole("status", { name: "Current brush" });
   await expect(brush.locator("strong")).toHaveText("Sheet pattern");
   await expect(brush.getByText("2 × 3 tiles", { exact: true })).toBeVisible();

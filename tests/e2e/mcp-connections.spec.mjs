@@ -883,18 +883,23 @@ mcpTest(
     const button = artworkTile(page, id);
     await expect(artworkTile(page, tiled.cells[1])).toHaveCount(0);
     const tiles = page.getByRole("region", { name: "Tiles", exact: true });
+    const brushDetails = tiles.locator(".artwork-current-brush");
+    const brushSummary = brushDetails.locator("summary");
     const brush = tiles.getByRole("status", { name: "Current brush" });
     const paletteLayout = () =>
       tiles.evaluate((section) => {
         const top = section.getBoundingClientRect().top;
-        return Array.from(
-          section.querySelectorAll('input[type="search"], .scene-palette'),
-          (node) => node.getBoundingClientRect().top - top,
-        );
+        return {
+          height: section.getBoundingClientRect().height,
+          offsets: Array.from(
+            section.querySelectorAll('input[type="search"], .scene-palette'),
+            (node) => node.getBoundingClientRect().top - top,
+          ),
+        };
       });
     const unselectedLayout = await paletteLayout();
-    await expect(brush).toBeEmpty();
-    expect((await brush.boundingBox()).height).toBe(0);
+    await expect(brushSummary).toHaveText("No tile selected");
+    await expect(brushDetails).not.toHaveAttribute("open");
     await button.focus();
     await button.press("Enter");
     await expect(button).toHaveAttribute("aria-pressed", "true");
@@ -908,6 +913,16 @@ mcpTest(
     const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
     for (const width of [1440, 1024]) {
       await page.setViewportSize({ width, height: width === 1440 ? 900 : 768 });
+      const importedLayout = await paletteLayout();
+      await floor.press("Enter");
+      await expect(brushSummary).toHaveAccessibleName("Current brush, Floor");
+      expect(await paletteLayout()).toEqual(importedLayout);
+      await button.press("Enter");
+      await expect(brushSummary).toHaveAccessibleName("Current brush, Tile 0");
+      expect(await paletteLayout()).toEqual(importedLayout);
+      if (width === 1440) await brushSummary.press("Enter");
+      else await brushSummary.click();
+      await expect(brushDetails).toHaveAttribute("open", "");
       await expect(brush.locator("strong")).toHaveText("Tile 0");
       await expect(brush.getByText(packName, { exact: true })).toBeVisible();
       expect(await brush.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
@@ -922,12 +937,21 @@ mcpTest(
           );
         }),
       ).toBe(true);
-      const importedLayout = await paletteLayout();
+      const expanded = await paletteLayout();
+      expect(expanded.offsets).toEqual(importedLayout.offsets);
+      expect(expanded.height).toBeGreaterThan(importedLayout.height);
       await floor.press("Enter");
       await expect(brush.locator("strong")).toHaveText("Floor");
-      expect(await paletteLayout()).toEqual(importedLayout);
+      await expect(brushDetails).toHaveAttribute("open", "");
+      expect((await paletteLayout()).height).toBeLessThan(expanded.height);
       await button.press("Enter");
       await expect(brush.locator("strong")).toHaveText("Tile 0");
+      expect(await paletteLayout()).toEqual(expanded);
+      if (width === 1024) {
+        await page.screenshot({ path: testInfo.outputPath("tile-brush-expanded-narrow.png") });
+      }
+      await brushSummary.press("Enter");
+      await expect(brushDetails).not.toHaveAttribute("open");
       expect(await paletteLayout()).toEqual(importedLayout);
       await expect(tiles.getByRole("button", { name: "Browse tiles" })).toBeVisible();
       await expect(manage).toBeHidden();
@@ -981,7 +1005,7 @@ mcpTest(
     await narrowInspector.evaluate((node) => node.remove());
     await search.fill("no tile matches this query");
     await expect(button).toHaveCount(0);
-    await expect(brush.locator("strong")).toHaveText("Tile 0");
+    await expect(brushSummary).toHaveAccessibleName("Current brush, Tile 0");
     await search.clear();
     await page.setViewportSize({ width: 1440, height: 900 });
     const tool = (name) =>
@@ -1204,8 +1228,7 @@ mcpTest(
     const tile = (id) => grid.getByRole("button", { name: `Tile ${id}`, exact: true });
     const current = page
       .getByRole("region", { name: "Tiles", exact: true })
-      .getByRole("status", { name: "Current brush" })
-      .locator("strong");
+      .locator(".artwork-brush-preview");
     await expect(search).toBeFocused();
     await expect(
       source.getByRole("option", { name: "River banks · Import 1", exact: true }),
@@ -1478,9 +1501,7 @@ mcpTest(
     await select.focus();
     await expect(select).toBeFocused();
     await select.selectOption({ label: "Road" });
-    await expect(page.getByRole("status", { name: "Current brush" }).locator("strong")).toHaveText(
-      "Road",
-    );
+    await expect(page.locator(".artwork-brush-preview")).toHaveText("Road");
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(select).toBeHidden();
     await expect(

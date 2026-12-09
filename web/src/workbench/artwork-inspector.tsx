@@ -6,6 +6,7 @@ import {
   AddActionButton,
   ActionButton,
   Button,
+  Disclosure,
   DisclosureSurface,
   DialogSurface,
 } from "./ui/controls.js";
@@ -596,15 +597,29 @@ export function ArtworkTiles({
             update={update}
             disabled={disabled}
           />
-          <div className="artwork-current-brush" role="status" aria-label="Current brush">
-            {selectedBrushName && (
-              <>
-                <small>Current brush</small>
-                <strong>{selectedBrushName}</strong>
-                {brushSource && <small className="artwork-brush-source">{brushSource}</small>}
-              </>
-            )}
-          </div>
+          <Disclosure
+            className="artwork-current-brush"
+            summaryProps={{ "aria-label": `Current brush, ${brushName}` }}
+            label={
+              <span className="artwork-brush-heading">
+                <span>{selectedBrushName ? "Current brush" : "No tile selected"}</span>
+                {selectedBrushName && (
+                  <span className="artwork-brush-preview">{selectedBrushName}</span>
+                )}
+              </span>
+            }
+          >
+            <div className="artwork-brush-details" role="status" aria-label="Current brush">
+              {selectedBrushName ? (
+                <>
+                  <strong>{selectedBrushName}</strong>
+                  {brushSource && <small>{brushSource}</small>}
+                </>
+              ) : (
+                <p>Choose a tile from the palette or Browse.</p>
+              )}
+            </div>
+          </Disclosure>
         </>
       ) : (
         <p>{loading ? "Loading tiles…" : "Import tiles to start painting."}</p>
