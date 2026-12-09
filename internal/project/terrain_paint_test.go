@@ -189,6 +189,38 @@ func TestTerrainStampRecognitionAndAtomicFailure(t *testing.T) {
 	}
 }
 
+func TestLegacyTiledWangSetsKeepManualTiles(t *testing.T) {
+	sheet, err := os.ReadFile(filepath.Join("..", "..", "tests", "fixtures", "tiled-terrain", "roads.png"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixtures := map[string]string{
+		"roads.tsj": `{"type":"tileset","name":"Roads","tilewidth":16,"tileheight":16,"tilecount":7,"columns":7,"image":"roads.png",
+			"wangsets":[{"name":"Legacy road","cornercolors":[],"edgecolors":[{"name":"Road","color":"#e3aa68","tile":0}],
+				"wangtiles":[{"tileid":0,"wangid":[0,0,1,0,0,0,0,0]}]}]}`,
+		"roads.tsx": `<tileset name="Roads" tilewidth="16" tileheight="16" tilecount="7" columns="7">
+			<image source="roads.png"/>
+			<wangsets><wangset name="Legacy road" tile="0">
+				<wangedgecolor name="Road" color="#e3aa68" tile="0" probability="1"/>
+				<wangtile tileid="0" wangid="0x00000100"/>
+			</wangset></wangsets></tileset>`,
+	}
+	for name, manifest := range fixtures {
+		t.Run(name, func(t *testing.T) {
+			saved := terrainTestProject(t, name, []byte(manifest), sheet)
+			pack := saved.Project.ArtworkImports[0]
+			if len(pack.TerrainSets) != 0 || len(pack.Assets) != 28 || pack.Assets[0].Tiled == nil {
+				t.Fatal("legacy metadata should leave the full manual tile palette available")
+			}
+			edit := ArtworkEdit{Op: "paint-stamp", Tile: pack.Assets[0].ID, LayerID: "ground", Position: &Point{1, 1}}
+			result, err := ApplySceneAction(saved.Path, "room", SceneActionInput{BaseRevision: saved.Revision, Action: "artwork", Artwork: &edit})
+			if err != nil || len(result.Project.Scenes[0].TileLayers[0].Tiles) != 4 {
+				t.Fatalf("legacy sheet stamp was not painted: %v", err)
+			}
+		})
+	}
+}
+
 func terrainTestProject(t *testing.T, name string, manifest, sheet []byte) Saved {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "project.json")

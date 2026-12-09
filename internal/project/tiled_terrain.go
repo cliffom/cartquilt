@@ -49,9 +49,29 @@ type tiledWangSet struct {
 	Tiles []tiledWangTile `json:"wangtiles" xml:"wangtile"`
 }
 
+func (set *tiledWangSet) UnmarshalJSON(data []byte) error {
+	type wangSet tiledWangSet
+	var raw struct {
+		*wangSet
+		Corners json.RawMessage `json:"cornercolors"`
+		Edges   json.RawMessage `json:"edgecolors"`
+		Tiles   json.RawMessage `json:"wangtiles"`
+	}
+	raw.wangSet = (*wangSet)(set)
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	// Before the Terrain Set format, corner and edge colors had separate indexes.
+	if len(raw.Tiles) == 0 || (set.Colors == nil && (raw.Corners != nil || raw.Edges != nil)) {
+		return nil
+	}
+	return json.Unmarshal(raw.Tiles, &set.Tiles)
+}
+
 type tiledWangTile struct {
-	ID  *int  `json:"tileid" xml:"tileid,attr"`
-	IDs []int `json:"wangid" xml:"-"`
+	ID     *int  `json:"tileid" xml:"tileid,attr"`
+	IDs    []int `json:"wangid" xml:"-"`
+	legacy bool
 }
 
 func (tile *tiledWangTile) UnmarshalXML(decoder *xml.Decoder, start xml.StartElement) error {
@@ -63,6 +83,13 @@ func (tile *tiledWangTile) UnmarshalXML(decoder *xml.Decoder, start xml.StartEle
 		return err
 	}
 	tile.ID = data.ID
+	if digits, ok := strings.CutPrefix(strings.TrimSpace(data.IDs), "0x"); ok {
+		if _, err := strconv.ParseUint(digits, 16, 32); err != nil {
+			return err
+		}
+		tile.legacy = true
+		return nil
+	}
 	for _, field := range strings.Split(data.IDs, ",") {
 		id, err := strconv.Atoi(strings.TrimSpace(field))
 		if err != nil {
@@ -93,7 +120,7 @@ func importTiledTerrainSets(pack ArtworkImport, sets []tiledWangSet, probabiliti
 	}
 	result := make([]TiledTerrainSet, 0, len(sets))
 	for i, source := range sets {
-		if len(source.Tiles) == 0 {
+		if len(source.Tiles) == 0 || (source.Colors == nil && source.Tiles[0].legacy) {
 			continue
 		}
 		set := TiledTerrainSet{

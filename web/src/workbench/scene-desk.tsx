@@ -926,9 +926,8 @@ export function SceneDesk({
   async function commitTerrain(cells: ReadonlySet<number>) {
     if (!terrainPreview || !editableLayer || inFlight.current) return;
     const request = new AbortController();
-    const saveWhenReady = saveAfterStroke.current;
-    saveAfterStroke.current = false;
-    let applied = false;
+    let matched = false;
+    let saveWhenReady = false;
     terrainStrokeRequest.current = request;
     inFlight.current = true;
     setSaving(true);
@@ -943,18 +942,20 @@ export function SceneDesk({
         throw Error("The scene changed. Try the terrain stroke again.");
       if (next) {
         doc.applyTerrainLayer(editableLayer, next);
-        applied = true;
         changed();
       }
+      matched = true;
       setError("");
     } catch (err) {
       if (!request.signal.aborted) setToolFeedback((err as Error).message);
     } finally {
+      saveWhenReady = saveAfterStroke.current;
+      saveAfterStroke.current = false;
       terrainStrokeRequest.current = undefined;
       inFlight.current = false;
       setSaving(false);
     }
-    if (applied && saveWhenReady) void save();
+    if (matched && saveWhenReady) void save();
   }
 
   function commit({ cells, brush }: Stroke, contiguousFill = false) {
@@ -1144,6 +1145,10 @@ export function SceneDesk({
   }
 
   async function save() {
+    if (terrainStrokeRequest.current) {
+      saveAfterStroke.current = true;
+      return;
+    }
     if (inFlight.current) return;
     if (activeStroke.current) {
       saveAfterStroke.current = true;
@@ -1223,7 +1228,7 @@ export function SceneDesk({
       setToolFeedback("");
       return;
     }
-    if (!saveAfterStroke.current) return;
+    if (terrainStrokeRequest.current || !saveAfterStroke.current) return;
     saveAfterStroke.current = false;
     if (state === "committed") void save();
   }

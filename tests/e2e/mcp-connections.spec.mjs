@@ -1168,9 +1168,32 @@ mcpTest(
     // A reopened scene starts keyboard navigation at the origin.
     for (let x = 0; x < 6; x++) await canvas.press("ArrowRight");
     for (let y = 0; y < 4; y++) await canvas.press("ArrowDown");
-    await canvas.press("Enter");
-    await expect(save).toBeEnabled();
-    await save.click();
+    await expect.poll(() => pixelAt(4, 4)).toEqual([125, 160, 80, 255]);
+    // Save while the released stroke is still waiting for its terrain match.
+    let releaseMatch;
+    const matching = new Promise((resolve) => {
+      releaseMatch = resolve;
+    });
+    await page.route(
+      "**/terrain-preview",
+      async (route) => {
+        await matching;
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    try {
+      await Promise.all([page.waitForRequest("**/terrain-preview"), canvas.press("Enter")]);
+      await canvas.press("ControlOrMeta+s");
+    } finally {
+      releaseMatch();
+    }
+    await expect
+      .poll(async () => {
+        const saved = (await snapshot(page)).project.scenes[0];
+        return layout(ground(saved), editorImport);
+      })
+      .toEqual([[4, 4, 4]]);
     await expect(sceneSaveState(page)).toHaveText("Saved");
     editor = (await snapshot(page)).project.scenes[0];
     expect(layout(ground(editor), editorImport)).toEqual([[4, 4, 4]]);
