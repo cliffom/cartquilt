@@ -77,7 +77,7 @@ import {
   type SelectionCommand,
   type SelectionTarget,
 } from "../selection-command.js";
-import { terrainTarget, type ScenePattern } from "../scene-area.js";
+import { tiledStampPattern, terrainTarget, type ScenePattern } from "../scene-area.js";
 import {
   paintedSelection,
   selectionParts,
@@ -1185,8 +1185,9 @@ export function SceneDesk({
   function chooseTile(id: string) {
     if (activeStroke.current || saving) return;
     setTile(id);
-    setPattern(undefined);
     chooseEditingTool("paint", shape);
+    const stamp = tileAssets.find((asset) => asset.id === id)?.tiled;
+    setPattern(stamp && stamp.cells.length > 1 ? tiledStampPattern(stamp) : undefined);
   }
   function editBlockoutElement(operation: BlockoutElementEdit) {
     if (inFlight.current || activeStroke.current) return false;

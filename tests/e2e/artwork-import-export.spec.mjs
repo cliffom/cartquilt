@@ -189,8 +189,8 @@ test("imports a tilesheet and sprite over an unsaved artwork stroke", async ({
   const unsaved = page.getByTitle(/unsaved .*Artwork/);
   await expect(unsaved).toBeVisible();
 
-  const importButton = page.getByRole("button", { name: "Import PNG artwork", exact: true });
-  const dialog = page.getByRole("dialog", { name: "Import PNG artwork" });
+  const importButton = page.getByRole("button", { name: "Import artwork", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Import artwork" });
   const format = dialog.getByLabel("Import format");
   const png = dialog.getByLabel("PNG image");
   const submit = dialog.getByRole("button", { name: "Import", exact: true });
@@ -355,9 +355,9 @@ test("imports a GBC Atlas over an unsaved stroke and reopens its placed tile and
   const atlasManifest = new URL("../fixtures/atlas/room.atlas.json", import.meta.url);
   const expectedManifest = JSON.parse(await readFile(atlasManifest, "utf8"));
   await page.setViewportSize({ width: 1024, height: 768 });
-  const openImport = page.getByRole("button", { name: "Import PNG artwork", exact: true });
+  const openImport = page.getByRole("button", { name: "Import artwork", exact: true });
   await openImport.press("Enter");
-  const dialog = page.getByRole("dialog", { name: "Import PNG artwork" });
+  const dialog = page.getByRole("dialog", { name: "Import artwork" });
   const format = dialog.getByLabel("Import format");
   await expect(format).toBeFocused();
   await format.selectOption("gbc-atlas");
@@ -525,8 +525,8 @@ for (const failedStatusCheck of [false, true]) {
       { times: 1 },
     );
 
-    await page.getByRole("button", { name: "Import PNG artwork", exact: true }).click();
-    const dialog = page.getByRole("dialog", { name: "Import PNG artwork" });
+    await page.getByRole("button", { name: "Import artwork", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Import artwork" });
     const submit = dialog.getByRole("button", { name: "Import", exact: true });
     await dialog.getByLabel("PNG image").setInputFiles(sheet);
     await submit.click();
@@ -610,8 +610,8 @@ test("retries a stale PNG import after another tab saves and preserves the artwo
   expect(external.revision).not.toBe(before.revision);
   expect(external.project.scenes[0].blockout).not.toEqual(before.project.scenes[0].blockout);
 
-  await page.getByRole("button", { name: "Import PNG artwork", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Import PNG artwork" });
+  await page.getByRole("button", { name: "Import artwork", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Import artwork" });
   const submit = dialog.getByRole("button", { name: "Import", exact: true });
   await dialog
     .getByLabel("PNG image")

@@ -5,6 +5,7 @@ import { useRef, useState, type FormEvent } from "react";
 import type { ArtworkImportRequest, ArtworkImportSource } from "./world-service.js";
 
 const guidance = {
+  tiled: "Choose a Tiled tileset and its referenced PNG. Import 8×8 tiles or 16×16 stamps.",
   tiles: "The sheet is split into 8×8 tiles.",
   sprite: "The whole PNG becomes one sprite.",
   "gbc-atlas": "Choose the atlas PNG and its matching v1 .atlas.json file.",
@@ -38,7 +39,7 @@ export function ArtworkImport({
     const png = files.get("png");
     if (!(png instanceof File) || !png.name) return;
     let format: ArtworkImportSource;
-    if (kind === "gbc-atlas") {
+    if (kind === "gbc-atlas" || kind === "tiled") {
       const manifest = files.get("manifest");
       if (!(manifest instanceof File) || !manifest.name) return;
       format = { kind, manifest };
@@ -67,7 +68,11 @@ export function ArtworkImport({
     >
       <form onSubmit={submit} autoComplete="off">
         <h2 id="scene-import-title">
-          {initialKind === "sprite" && kind === "sprite" ? "Import sprite" : "Import PNG artwork"}
+          {kind === "tiled"
+            ? "Import Tiled tileset"
+            : initialKind === "sprite" && kind === "sprite"
+              ? "Import sprite"
+              : "Import artwork"}
         </h2>
         <Fieldset disabled={importing}>
           <FieldLabel>
@@ -78,7 +83,12 @@ export function ArtworkImport({
               aria-describedby="scene-import-guidance"
               onChange={(event) => {
                 const value = event.currentTarget.value;
-                if (value === "tiles" || value === "sprite" || value === "gbc-atlas") {
+                if (
+                  value === "tiles" ||
+                  value === "sprite" ||
+                  value === "gbc-atlas" ||
+                  value === "tiled"
+                ) {
                   changeFiles();
                   setKind(value);
                 }
@@ -87,11 +97,24 @@ export function ArtworkImport({
               <option value="tiles">PNG tilesheet</option>
               <option value="sprite">Single sprite PNG</option>
               <option value="gbc-atlas">GBC Atlas pack</option>
+              <option value="tiled">Tiled tileset (.tsj or .tsx)</option>
             </Select>
           </FieldLabel>
           <span id="scene-import-guidance">{guidance[kind]}</span>
+          {kind === "tiled" && (
+            <FieldLabel>
+              Tiled tileset
+              <Input
+                type="file"
+                name="manifest"
+                accept=".tsj,.tsx"
+                required
+                onChange={changeFiles}
+              />
+            </FieldLabel>
+          )}
           <FieldLabel>
-            PNG image
+            {kind === "tiled" ? "Referenced PNG" : "PNG image"}
             <Input
               type="file"
               data-1p-ignore=""

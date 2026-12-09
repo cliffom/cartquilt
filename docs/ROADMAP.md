@@ -117,6 +117,8 @@ The [Fast Refresh regression](../tests/e2e/fast-refresh.spec.mjs) edits the work
 | R7 Hardware and integration | GBC viewport and resource diagnostics, engine adapters and optional ROM build/playtest | Complete. [R7 test evidence](#r7-hardware-and-integration) · [PR #33](https://github.com/cliffom/cartquilt/pull/33) |
 | [R8 World Map options](#r8-world-map-options) | World start, reusable movement and camera profiles, scene creation defaults, transitions and World checks | Implemented. [Verification scenarios](#r8-verification) · [GitHub milestone](https://github.com/cliffom/cartquilt/milestone/2). |
 
+[Issue #192](https://github.com/cliffom/cartquilt/issues/192) adds single-sheet Tiled import on the artwork desk and in MCP. [Parity coverage](../tests/e2e/mcp-connections.spec.mjs) exercises file validation, stamp painting, undo, save and reopen. [The rectangular stamp regression](../tests/scene-area.test.mjs) covers a 2×3 placement through SceneDocument.
+
 ## Pre-R8 Scene editing tools and correctness
 
 Shipped in v0.3.0. The design audit traces the original findings to the released tools and records the remaining follow-ups. [Scene editing audit](design/reviews/scene-workspace/pre-r8-audit.md#outcome-in-v030) · [PR #106](https://github.com/cliffom/cartquilt/pull/106)

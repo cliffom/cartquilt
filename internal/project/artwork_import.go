@@ -46,6 +46,7 @@ type ImportArtworkInput struct {
 	PNGName      string
 	PNG          []byte
 	Manifest     []byte
+	ManifestName string
 }
 
 type artworkCut struct {
@@ -67,6 +68,9 @@ func validateArtworkImports(imports []ArtworkImport) error {
 			return artworkError("invalid artwork import")
 		}
 		ids[pack.ID] = true
+		if err := validateTiledStamps(pack.Assets); err != nil {
+			return err
+		}
 		for _, asset := range pack.Assets {
 			if (asset.Kind != "tile" && asset.Kind != "sprite") || !managedArtworkID(asset.Kind, asset.ID) ||
 				ids[asset.ID] || !pngDigest.MatchString(asset.Image) || asset.Name == "" ||
@@ -175,6 +179,7 @@ func ImportArtwork(path string, input ImportArtworkInput) (Snapshot, error) {
 		name = "Artwork"
 	}
 	var cuts []artworkCut
+	var stamps []TiledStamp
 	pack := ArtworkImport{ID: importID, Name: name, Source: artworkDigest(input.PNG)}
 	switch input.Kind {
 	case "tiles":
@@ -185,6 +190,11 @@ func ImportArtwork(path string, input ImportArtworkInput) (Snapshot, error) {
 		cuts = gridCuts(name, img.Bounds())
 	case "sprite":
 		cuts = []artworkCut{{name: name, kind: "sprite", bounds: img.Bounds()}}
+	case "tiled":
+		cuts, stamps, pack.Name, err = readTiledSheet(img, input)
+		if err != nil {
+			return Snapshot{}, err
+		}
 	case "gbc-atlas":
 		cuts, name, err = readGBCAtlas(img, input.PNGName, input.Manifest)
 		if err != nil {
@@ -193,7 +203,7 @@ func ImportArtwork(path string, input ImportArtworkInput) (Snapshot, error) {
 		pack.Name = name
 		pack.Atlas = input.Manifest
 	default:
-		return Snapshot{}, artworkError("choose a tilesheet, sprite, or gbc-atlas pack")
+		return Snapshot{}, artworkError("choose a tilesheet, sprite, GBC atlas, or Tiled tileset")
 	}
 	blobs := map[string][]byte{pack.Source: input.PNG}
 	for _, cut := range cuts {
@@ -207,10 +217,18 @@ func ImportArtwork(path string, input ImportArtworkInput) (Snapshot, error) {
 			blobs[digest] = data
 		}
 		asset := ArtworkAsset{ID: cut.kind + ":" + newObjectID("asset"), Name: cut.name, Kind: cut.kind, Width: cut.bounds.Dx(), Height: cut.bounds.Dy()}
-		if asset.Kind == "tile" && cut.bounds.Min.X%pixelsPerTile == 0 && cut.bounds.Min.Y%pixelsPerTile == 0 {
+		if input.Kind != "tiled" && asset.Kind == "tile" && cut.bounds.Min.X%pixelsPerTile == 0 && cut.bounds.Min.Y%pixelsPerTile == 0 {
 			asset.SourceCell = &Point{X: cut.bounds.Min.X / pixelsPerTile, Y: cut.bounds.Min.Y / pixelsPerTile}
 		}
 		pack.Assets = append(pack.Assets, ImportedArtwork{ArtworkAsset: asset, Image: digest, Region: cut.region})
+	}
+	offset := 0
+	for _, stamp := range stamps {
+		for i := range stamp.Cells {
+			stamp.Cells[i] = pack.Assets[offset+i].ID
+		}
+		pack.Assets[offset].Tiled = &stamp
+		offset += len(stamp.Cells)
 	}
 	result, err := writeManifestArray(path, input.BaseRevision, "artworkImports", func(path string, current Project, entries []json.RawMessage) ([]json.RawMessage, string, error) {
 		if err := validateArtworkImports(append(current.ArtworkImports, pack)); err != nil {

@@ -1180,3 +1180,6 @@
   max-height: 16rem;
   overflow: auto;
 }
+
+.artwork-tiles .tile-stamp-thumbnail { display: grid; width: 32px; }
+.artwork-tiles .tile-stamp-thumbnail img { width: 100%; height: auto; aspect-ratio: 1; }
