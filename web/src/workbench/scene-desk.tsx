@@ -474,6 +474,17 @@ export function SceneDesk({
       : target === "tileLayers" && artworkTool === "paint"
         ? pattern
         : undefined);
+  function unavailablePattern(candidate: ScenePattern) {
+    if (
+      candidate.target === "artwork" &&
+      candidate.tiles.some(
+        ({ tile }) =>
+          tile.startsWith("tile:asset-") && !workspace.snapshot.tileImageVersions?.has(tile),
+      )
+    )
+      return "This pattern uses deleted artwork. Choose a new pattern or tile.";
+  }
+  const patternProblem = activePattern ? unavailablePattern(activePattern) : undefined;
   const saveAfterStroke = useRef(false);
   const inFlight = useRef(false);
   const historyToolbar = useRef<HTMLDivElement>(null);
@@ -567,6 +578,8 @@ export function SceneDesk({
       if (!workspace.clipboard) return `Copy or cut ${kind} cells first.`;
       if (workspace.clipboard.target !== kind)
         return `The clipboard contains ${workspace.clipboard.target}. Copy or cut ${kind} cells.`;
+      if (unavailablePattern(workspace.clipboard))
+        return "The clipboard uses deleted artwork. Copy or cut a new selection.";
     } else if (!subject.painted) {
       if (subject.destination) return "This tile has no paint on the active layer.";
       return subject.area
@@ -601,6 +614,8 @@ export function SceneDesk({
   function placePattern(layerId: string, pattern: ScenePattern, point: Point, overwrite: boolean) {
     if (inFlight.current) return;
     try {
+      const unavailable = unavailablePattern(pattern);
+      if (unavailable) throw Error(unavailable);
       doc.placePattern(layerId, pattern, point, overwrite);
       setPasting(false);
       setError("");
@@ -1218,6 +1233,7 @@ export function SceneDesk({
   const unconfirmedSave = !saving && target !== "sprites" && doc.pendingLayers[target];
   function describeAction() {
     if (hand) return "";
+    if (patternProblem) return patternProblem;
     if (activePattern)
       return `${pasting ? "Paste" : "Pattern"} · ${activePattern.width} × ${activePattern.height}`;
     if (
@@ -1249,6 +1265,7 @@ export function SceneDesk({
       const source = topVisible ? "the top visible tile" : "the active layer";
       return `Click or use arrow keys and Enter to sample ${source}.`;
     }
+    if (patternProblem) return;
     if (activePattern)
       return `${canvasAction}. Use arrows to preview, Enter to place or Escape to cancel.`;
     if (!brush) return;
@@ -1815,7 +1832,7 @@ export function SceneDesk({
             />
           )}
           stamp={
-            !proposal && activePattern && targetId
+            !proposal && activePattern && !patternProblem && targetId
               ? {
                   pattern: activePattern,
                   preview: (point) => doc.previewPattern(targetId, activePattern, point, !pasting),

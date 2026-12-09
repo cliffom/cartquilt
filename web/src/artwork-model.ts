@@ -131,7 +131,7 @@ export type ArtworkImportSummary = {
   usedBy: ArtworkUsage[];
 };
 
-const importID = /^import-[a-f0-9]{32}$/;
+const importID = /^[a-z][a-z0-9-]*$/;
 
 export function isArtworkImportID(value: unknown): value is string {
   return typeof value === "string" && importID.test(value);

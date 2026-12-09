@@ -1,6 +1,6 @@
 import { chooseEditingMode, sceneDraftState, sceneSaveState } from "./helpers/scene-controls.mjs";
 import { withMCP } from "./helpers/mcp.mjs";
-import { cp, readFile } from "node:fs/promises";
+import { cp, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { fileURLToPath } from "node:url";
@@ -580,7 +580,8 @@ mcpTest(
   async ({ callTool, page, workspace }, testInfo) => {
     const path = join(workspace.folder, "Mossy Trail");
     const call = (name, args = {}, options) => callTool(name, { path, ...args }, options);
-    let saved = await call("create_project", { name: "Mossy Trail" });
+    const created = await call("create_project", { name: "Mossy Trail" });
+    let saved = created;
     const scenes = [];
     for (const name of ["1-1 - Mossy Trail", "Forest Gate", "Lookout"]) {
       saved = await call("create_scene", {
@@ -610,8 +611,17 @@ mcpTest(
         ...(index === 2 && { manifest }),
       });
     }
+    // Saved imports use the normal project ID rules even though new imports use generated IDs.
+    saved.project.artworkImports[0].id = "old-forest";
+    await writeFile(created.path, JSON.stringify(saved.project));
+    saved = await call("open_project");
     const [old, approved, atlas] = saved.project.artworkImports;
     const request = (packId, baseRevision = saved.revision) => ({ packId, baseRevision });
+    saved = await call("restore_scene_layer", {
+      sceneId: mossy,
+      baseRevision: saved.revision,
+      layers: [{ id: "ground", name: "Ground", tiles: [] }],
+    });
     const unusedRevision = saved.revision;
     const tile = atlas.assets.find((asset) => asset.kind === "tile").id;
     const sprite = atlas.assets.find((asset) => asset.kind === "sprite");
@@ -681,6 +691,17 @@ mcpTest(
     await page.getByRole("button", { name: "1-1 - Mossy Trail", exact: true }).first().click();
     await page.getByRole("button", { name: "Open scene", exact: true }).click();
     await chooseEditingMode(page, "Artwork");
+    await page.getByText("Sheet pattern", { exact: true }).click();
+    await page.getByLabel("Source sheet").selectOption(old.id);
+    await page.locator("[data-sheet-x][data-sheet-y]").first().press("Enter");
+    await page.locator("[data-sheet-x][data-sheet-y]").last().press("Enter");
+    await expect(page.getByText(/^Pattern · 2 × 2$/).first()).toBeVisible();
+    const destination = await tilePoint(page, 2, 2);
+    await page.mouse.click(destination.x, destination.y);
+    await page.mouse.click(destination.x, destination.y, { button: "right" });
+    await page.getByRole("menuitem", { name: "Copy", exact: true }).click();
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
+    await expect(sceneSaveState(page)).toHaveText("Saved");
     const manage = page.getByRole("button", { name: "Manage imports" });
     await manage.press("Enter");
     const manager = page.getByRole("dialog", { name: "Manage imports" });
@@ -722,6 +743,17 @@ mcpTest(
     await expect(manager.getByRole("button", { name: /Background Trees/ })).toBeFocused();
     await manager.getByRole("button", { name: "Close" }).click();
     await expect(manage).toBeFocused();
+    await expect(
+      page.getByText("This pattern uses deleted artwork. Choose a new pattern or tile.").first(),
+    ).toBeVisible();
+    const afterDelete = await tilePoint(page, 2, 2);
+    await page.mouse.click(afterDelete.x, afterDelete.y);
+    await expect(sceneSaveState(page)).toHaveText("Saved");
+    const paste = page.getByRole("button", { name: "Paste", exact: true });
+    await expect(paste).toBeDisabled();
+    await expect(paste).toHaveAccessibleDescription(
+      "The clipboard uses deleted artwork. Copy or cut a new selection.",
+    );
     const reopen = page.url();
     await page.goto(reopen);
     const editorSaved = await snapshot(page);

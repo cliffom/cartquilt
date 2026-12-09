@@ -243,7 +243,7 @@ var CartquiltRuntime = (function(exports) {
 	function isArtworkReference(kind, value) {
 		return typeof value === "string" && ((kind === "tile" ? Object.hasOwn(roomTiles, value) : value === "starter:courier") || value.startsWith(`${kind}:`) && (projectPNG.test(value.slice(kind.length + 1)) || importedID.test(value.slice(kind.length + 1))));
 	}
-	var importID = /^import-[a-f0-9]{32}$/;
+	var importID = /^[a-z][a-z0-9-]*$/;
 	function isArtworkImportID(value) {
 		return typeof value === "string" && importID.test(value);
 	}

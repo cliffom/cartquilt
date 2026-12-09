@@ -414,15 +414,6 @@ export function ArtworkTiles({
       <div className="artwork-section-heading">
         <h3>Tiles</h3>
         <ActionButton
-          type="button"
-          variant="plain"
-          aria-haspopup="dialog"
-          disabled={disabled}
-          onClick={(event) => openManager(event.currentTarget)}
-        >
-          Manage imports
-        </ActionButton>
-        <ActionButton
           icon={<Upload size={14} aria-hidden="true" />}
           type="button"
           aria-haspopup="dialog"
@@ -432,6 +423,15 @@ export function ArtworkTiles({
           onClick={(event) => openImport(event.currentTarget)}
         >
           Import
+        </ActionButton>
+        <ActionButton
+          type="button"
+          variant="plain"
+          aria-haspopup="dialog"
+          disabled={disabled}
+          onClick={(event) => openManager(event.currentTarget)}
+        >
+          Manage imports
         </ActionButton>
       </div>
       {tiles.length > 0 ? (
@@ -514,15 +514,6 @@ export function ProjectSprites({
       <div className="artwork-section-heading">
         <h3>Project sprites</h3>
         <ActionButton
-          type="button"
-          variant="plain"
-          aria-haspopup="dialog"
-          disabled={disabled}
-          onClick={(event) => openManager(event.currentTarget)}
-        >
-          Manage imports
-        </ActionButton>
-        <ActionButton
           icon={<Upload size={14} aria-hidden="true" />}
           type="button"
           aria-haspopup="dialog"
@@ -532,6 +523,15 @@ export function ProjectSprites({
           onClick={(event) => openImport(event.currentTarget)}
         >
           Import
+        </ActionButton>
+        <ActionButton
+          type="button"
+          variant="plain"
+          aria-haspopup="dialog"
+          disabled={disabled}
+          onClick={(event) => openManager(event.currentTarget)}
+        >
+          Manage imports
         </ActionButton>
       </div>
       {!!sprites.length && (
