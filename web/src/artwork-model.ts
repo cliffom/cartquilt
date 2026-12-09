@@ -31,6 +31,15 @@ export type ArtworkAsset = {
   width: number;
   height: number;
 };
+export type ArtworkTerrainSet = {
+  id: string;
+  name: string;
+  packName: string;
+  size: 1 | 2;
+  colors: string[];
+};
+
+export type TerrainPlacement = Point & { setId?: string; cells: string[] };
 export type PaintedTile = TileArea & { tile: string };
 export type TileLayer = {
   id: string;
@@ -38,6 +47,7 @@ export type TileLayer = {
   hidden: boolean;
   locked?: boolean;
   tiles: PaintedTile[];
+  terrainPlacements?: TerrainPlacement[];
 };
 export type ArtworkEdit =
   | { op: "add-layer"; name: string }
@@ -202,4 +212,39 @@ export async function loadArtworkImports(signal: AbortSignal) {
   const response = await fetch(projectPath("api/artwork-imports"), { signal });
   if (!response.ok) throw Error("Could not load artwork imports.");
   return decodeArtworkImports(await response.json());
+}
+
+export function terrainPlacementArea(placement: TerrainPlacement): TileArea {
+  const size = placement.cells.length === 4 ? 2 : 1;
+  return { x: placement.x, y: placement.y, width: size, height: size };
+}
+
+export function matchingTerrainPlacements(layer: TileLayer, width: number, height: number) {
+  if (!layer.terrainPlacements?.length) return [];
+  const cells: string[] = new Array(width * height);
+  for (const tile of layer.tiles) {
+    for (let y = tile.y; y < tile.y + tile.height; y++) {
+      const start = y * width + tile.x;
+      cells.fill(tile.tile, start, start + tile.width);
+    }
+  }
+  const occupied = new Set<number>();
+  return layer.terrainPlacements.filter((placement) => {
+    const size = terrainPlacementArea(placement).width;
+    const indices = placement.cells.map(
+      (_, i) => (placement.y + Math.floor(i / size)) * width + placement.x + (i % size),
+    );
+    if (indices.some((index, i) => occupied.has(index) || cells[index] !== placement.cells[i]))
+      return false;
+    for (const index of indices) occupied.add(index);
+    return true;
+  });
+}
+
+export function withMatchingTerrainPlacements(layer: TileLayer, width: number, height: number) {
+  if (!layer.terrainPlacements) return layer;
+  const placements = matchingTerrainPlacements(layer, width, height);
+  if (placements.length === layer.terrainPlacements.length) return layer;
+  const { terrainPlacements: _, ...rest } = layer;
+  return placements.length ? { ...rest, terrainPlacements: placements } : rest;
 }

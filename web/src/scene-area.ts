@@ -14,12 +14,14 @@ export const terrainTarget = ":terrain";
 export type ScenePattern = Pick<TileArea, "width" | "height"> & {
   target: "terrain" | "artwork";
   paintedCellsOnly?: boolean;
+  tiled?: TiledStamp;
   tiles: PaintedTile[];
 };
 
 export function tiledStampPattern(stamp: TiledStamp): ScenePattern {
   return {
     target: "artwork",
+    tiled: stamp,
     width: stamp.width,
     height: stamp.height,
     tiles: stamp.cells.map((tile, index) => ({

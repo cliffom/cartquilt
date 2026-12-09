@@ -1,4 +1,9 @@
-import { chooseEditingMode, sceneDraftState, sceneSaveState } from "./helpers/scene-controls.mjs";
+import {
+  chooseEditingMode,
+  sceneDraftState,
+  sceneSaveState,
+  setSceneReference,
+} from "./helpers/scene-controls.mjs";
 import { withMCP } from "./helpers/mcp.mjs";
 import { cp, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -976,5 +981,240 @@ mcpTest(
     await chooseEditingMode(page, "Artwork");
     await expect(artworkTile(page, id)).toBeVisible();
     expect(await snapshot(page)).toEqual({ revision: placed.revision, project: placed.project });
+  },
+);
+
+mcpTest(
+  "previews, paints, and erases matching Tiled terrain in the editor and MCP",
+  { tag: "@platform-parity" },
+  async ({ page, workspace, callTool }) => {
+    const fixture = (extension) =>
+      new URL(`../fixtures/tiled-terrain/roads.${extension}`, import.meta.url);
+    const png = await readFile(fixture("png"));
+    let sceneId;
+    let sceneName;
+    await openWorld(page, workspace, ({ scenes: [scene] }) => {
+      sceneId = scene.id;
+      sceneName = scene.name;
+      scene.width = 21;
+      const cell = { x: 6, y: 4, width: 1, height: 1 };
+      scene.tileLayers = [
+        { id: "details", name: "Details", tiles: [{ ...cell, tile: "rug" }] },
+        { id: "ground", name: "Ground", tiles: [{ ...cell, x: 10, tile: "wall" }] },
+      ];
+      scene.blockout = {
+        profile: "top-down",
+        terrain: [{ ...cell, kind: "blocked" }],
+        elements: [],
+        collisionOverrides: [{ ...cell, kind: "open" }],
+      };
+    });
+    const editorPath = join(workspace.folder, "threadvale");
+    const mcpPath = join(workspace.folder, "mcp-terrain");
+    await cp(editorPath, mcpPath, { recursive: true });
+    const call = (name, args) => callTool(name, { path: mcpPath, ...args });
+    const original = (await snapshot(page)).project.scenes[0];
+    const openArtwork = async () => {
+      await page.getByRole("button", { name: sceneName, exact: true }).first().click();
+      await page.getByRole("button", { name: "Open scene", exact: true }).click();
+      await chooseEditingMode(page, "Artwork");
+      await setSceneReference(page, "Blockout", false);
+    };
+    const editorRoot = page.url();
+    await openArtwork();
+    const select = page.getByRole("combobox", { name: "Terrain brush" });
+    await expect(select).toHaveCount(0);
+    await page.getByRole("button", { name: "Import artwork", exact: true }).click();
+    await page.getByLabel("Import format").selectOption("tiled");
+    const dialog = page.getByRole("dialog", { name: "Import Tiled tileset" });
+    await dialog.getByLabel("Tiled tileset", { exact: true }).setInputFiles({
+      name: "roads.tsx",
+      mimeType: "application/xml",
+      buffer: await readFile(fixture("tsx")),
+    });
+    await dialog.getByLabel("Referenced PNG").setInputFiles({
+      name: "roads.png",
+      mimeType: "image/png",
+      buffer: png,
+    });
+    await dialog.getByRole("button", { name: "Import", exact: true }).click();
+    await expect(dialog).toBeHidden();
+    const editorImport = (await snapshot(page)).project.artworkImports[0];
+    const prior = await call("list_artwork", {});
+    const imported = await call("import_artwork", {
+      baseRevision: prior.revision,
+      importId: `import-${"8".repeat(32)}`,
+      kind: "tiled",
+      pngName: "roads.png",
+      png: png.toString("base64"),
+      manifestName: "roads.tsj",
+      manifest: (await readFile(fixture("tsj"))).toString("base64"),
+    });
+    const mcpImport = imported.project.artworkImports[0];
+    const catalog = await call("list_artwork", {});
+    const [set] = catalog.imports[0].terrainSets;
+    expect(set).toEqual(mcpImport.terrainSets[0]);
+    const variants = (pack) =>
+      pack.terrainSets[0].variants.map((variant) => ({
+        ...variant,
+        tile: pack.assets.find(({ id }) => id === variant.tile).tiled.id,
+      }));
+    expect(variants(editorImport)).toEqual(variants(mcpImport));
+    expect(variants(mcpImport)[0].excluded).toBe(true);
+
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    const save = button("Save artwork");
+    const canvas = page.getByLabel("Artwork canvas", { exact: true });
+    const pixelAt = (x, y) =>
+      canvas.evaluate(
+        (node, { x, y }) => {
+          const rect = node.getBoundingClientRect();
+          const plane = node.parentElement.getBoundingClientRect();
+          const size = plane.width / 21;
+          const pixel = node
+            .getContext("2d")
+            .getImageData(
+              (x + 0.5) * size + plane.x - rect.x,
+              (y + 0.5) * size + plane.y - rect.y,
+              1,
+              1,
+            );
+          return [...pixel.data];
+        },
+        { x, y },
+      );
+    const move = async (x, y) => {
+      const point = await tilePoint(page, x, y, 21);
+      await page.mouse.move(point.x, point.y);
+    };
+    const click = async (x, y) => {
+      const point = await tilePoint(page, x, y, 21);
+      await page.mouse.click(point.x, point.y);
+    };
+    const layout = (layer, pack) =>
+      layer.terrainPlacements
+        ?.map(({ x, y, cells }) => [x, y, pack.assets.find(({ id }) => id === cells[0]).tiled.id])
+        .sort(([x], [other]) => x - other);
+    const ground = (scene) => scene.tileLayers.find(({ id }) => id === "ground");
+
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await expect(select).toBeVisible();
+    await select.focus();
+    await expect(select).toBeFocused();
+    await select.selectOption({ label: "Road" });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(select).toBeHidden();
+    await expect(
+      page.getByText("Scene editing needs a wider window.", { exact: false }),
+    ).toBeVisible();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(select).toHaveValue(`${editorImport.terrainSets[0].id}/1`);
+
+    // Hover and drag preview the actual variants before any draft is applied.
+    await move(5, 5);
+    await expect.poll(() => pixelAt(4, 4)).toEqual([125, 160, 80, 255]);
+    await expect(save).toBeDisabled();
+    await page.mouse.down();
+    await move(7, 5);
+    await expect.poll(() => pixelAt(4, 4)).toEqual([235, 180, 80, 255]);
+    await expect.poll(() => pixelAt(6, 4)).toEqual([155, 115, 58, 255]);
+    await page.mouse.up();
+    await expect(save).toBeEnabled();
+    await button("Undo").click();
+    await expect(save).toBeDisabled();
+    await button("Redo").click();
+    await save.click();
+    await expect(sceneSaveState(page)).toHaveText("Saved");
+    let editor = (await snapshot(page)).project.scenes[0];
+    expect(layout(ground(editor), editorImport)).toEqual([
+      [4, 4, 2],
+      [6, 4, 1],
+    ]);
+
+    const terrain = {
+      setId: set.id,
+      color: 1,
+      cells: [
+        { x: 7, y: 5 },
+        { x: 5, y: 5 },
+      ],
+    };
+    const stroke = { sceneId, layerId: "ground", terrain, baseRevision: imported.revision };
+    const apply = ({ sceneId, layerId, terrain, baseRevision }) =>
+      call("edit_scene", {
+        sceneId,
+        baseRevision,
+        action: "artwork",
+        artwork: { op: "paint-terrain", layerId, terrain },
+      });
+    const preview = await call("preview_terrain", stroke);
+    expect(preview.changed).toBe(true);
+    expect(layout(preview.layer, mcpImport)).toEqual(layout(ground(editor), editorImport));
+    const painted = await apply(stroke);
+    expect(ground(painted.project.scenes[0])).toEqual(preview.layer);
+    await expect(apply(stroke)).rejects.toThrow(/project changed on disk/i);
+    expect((await call("list_artwork", {})).revision).toBe(painted.revision);
+
+    // Reopen the saved stamp and erase by keyboard, including its neighbor update.
+    await page.goto(editorRoot);
+    await openArtwork();
+    await select.selectOption({ label: "Road" });
+    await button("Eraser").click();
+    const cell = await tilePoint(page, 7, 5, 21);
+    await page.mouse.move(cell.x, cell.y);
+    await expect.poll(() => pixelAt(4, 4)).toEqual([125, 160, 80, 255]);
+    await canvas.focus();
+    await expect(canvas).toBeFocused();
+    // A reopened scene starts keyboard navigation at the origin.
+    for (let x = 0; x < 6; x++) await canvas.press("ArrowRight");
+    for (let y = 0; y < 4; y++) await canvas.press("ArrowDown");
+    await canvas.press("Enter");
+    await expect(save).toBeEnabled();
+    await save.click();
+    await expect(sceneSaveState(page)).toHaveText("Saved");
+    editor = (await snapshot(page)).project.scenes[0];
+    expect(layout(ground(editor), editorImport)).toEqual([[4, 4, 4]]);
+    const eraseStroke = {
+      ...stroke,
+      terrain: { ...terrain, color: 0, cells: [{ x: 7, y: 5 }] },
+      baseRevision: painted.revision,
+    };
+    const erased = await apply(eraseStroke);
+    const saved = erased.project.scenes[0];
+    expect(layout(ground(saved), mcpImport)).toEqual(layout(ground(editor), editorImport));
+    for (const room of [editor, saved]) {
+      expect(room.blockout).toEqual(original.blockout);
+      expect(room.tileLayers[0]).toEqual(original.tileLayers[0]);
+      expect(ground(room).tiles).toContainEqual(ground(original).tiles[0]);
+    }
+
+    // The odd last column and unrelated artwork are protected boundaries.
+    await select.selectOption({ label: "Manual tiles" });
+    await select.selectOption({ label: "Road" });
+    await click(4, 6);
+    await expect(page.getByText(/No matching tile in Connections at/).first()).toBeVisible();
+    await expect(save).toBeDisabled();
+    await click(10, 4);
+    await expect(page.getByText(/Other artwork occupies this terrain tile/).first()).toBeVisible();
+    await expect(save).toBeDisabled();
+    for (const [x, message] of [
+      [10, /Other artwork/],
+      [20, /needs room/],
+    ]) {
+      await expect(
+        apply({
+          ...stroke,
+          baseRevision: erased.revision,
+          terrain: {
+            ...terrain,
+            cells: [
+              { x: 2, y: 2 },
+              { x, y: 4 },
+            ],
+          },
+        }),
+      ).rejects.toThrow(message);
+    }
+    expect((await call("list_artwork", {})).revision).toBe(erased.revision);
   },
 );

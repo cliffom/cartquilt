@@ -44,6 +44,8 @@ Prototype one river crossing with a collidable crate. Test moving the crate, cha
 
 Bring supported reimport changes through the proposal and revision checks in D02. Verify reimport without edits, an art-only edit, and a geometry edit across the top-down and platformer fixtures before releasing import. Use the [roadmap checks](../archive/ROADMAP-poc.md#tiled-compatibility) to verify replay timing, collision, and reference integrity. Expand the format subset when representative external maps establish what creators need.
 
+**Accepted · 2026-12-09 · Tiled terrain painting.** Keep the terrain matcher in the Go project service. The editor asks it to resolve a stroke against the current working artwork layer and applies the result as one draft edit. MCP previews and applies against a saved revision. Store source rules in the import and record stamp identity beside painted regions. Inferring 16×16 placements from four tile IDs would make manually reconstructed cells eligible for implicit edits. Revisit the matching semantics when introducing terrain fills or weighted variant selection. [Terrain brush workflow](../design/UX.md#paint-connected-artwork)
+
 ### D07 · Create an empty local project
 
 **Accepted · Architecture · 2026-11-26 · M0.** Create a blank project at an explicit absolute folder path and persist a versioned `project.json` with a stable project ID and an empty scene list. The browser and MCP tool use one creation function. Requiring a new folder gives the creator a clear destination and prevents existing files from being replaced. Use the normal project loader for empty projects and examples alike. Exercise both creation paths, reopening the saved file and checking that an existing folder survives a second request.

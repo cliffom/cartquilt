@@ -55,6 +55,7 @@ import {
   type ActorGeometryEdit,
   type ArtworkAsset,
 } from "../artwork-model.js";
+import { previewArtworkTerrain, terrainStrokeCells } from "../terrain-brush.js";
 import { fitsScene } from "../artwork-preview.js";
 import type { CollisionOverrideBrush } from "../blockout-paint.js";
 import {
@@ -432,6 +433,13 @@ export function SceneDesk({
   const [importStatus, setImportStatus] = useState("");
   const [assetError, setAssetError] = useState("");
   const [pickedTile, setTile] = useState("");
+  const [terrainSelection, setTerrainSelection] = useState("");
+  const terrainSets = workspace.snapshot.terrainSets ?? [];
+  const [setId, colorIndex] = terrainSelection.split("/");
+  const terrainSet = terrainSets.find(({ id }) => id === setId);
+  const terrainColor = Number(colorIndex);
+  const terrainStrokeRequest = useRef<AbortController>(undefined);
+  useEffect(() => () => terrainStrokeRequest.current?.abort(), []);
   const placement = doc.stagedSprite;
   const [spriteId, setSpriteId] = useState(placement?.spriteId ?? "");
   const [reviewActorSave, setReviewActorSave] = useState(false);
@@ -470,8 +478,27 @@ export function SceneDesk({
   const editableLayer = layer?.hidden || layer?.locked ? undefined : layer;
   const activeTool = target === "blockout" ? terrainTool : artworkTool;
   const erase = activeTool === "erase";
+  const terrainMode = target === "tileLayers" && terrainSet;
+  const terrainRevision = workspace.snapshot.revision;
+  const terrainPreview = useMemo(() => {
+    if (!terrainMode || !editableLayer || (artworkTool !== "paint" && artworkTool !== "erase"))
+      return;
+    return {
+      size: terrainMode.size,
+      request: (cells: readonly number[], signal: AbortSignal) =>
+        previewArtworkTerrain(
+          { id: sceneId, width: doc.scene.width, height: doc.scene.height },
+          terrainRevision,
+          editableLayer,
+          terrainMode.id,
+          erase ? 0 : terrainColor,
+          cells,
+          signal,
+        ),
+    };
+  }, [terrainMode, editableLayer, artworkTool, sceneId, doc, terrainRevision, erase, terrainColor]);
   const stampAreaReason =
-    target === "tileLayers" && !erase && tileStamp
+    target === "tileLayers" && !erase && tileStamp && !terrainMode
       ? "Choose a single tile to use area painting tools."
       : undefined;
   const canvasTools = target === "blockout" ? blockoutTools : artworkTools;
@@ -483,7 +510,7 @@ export function SceneDesk({
     writable &&
     (pasting
       ? workspace.clipboard
-      : target === "tileLayers" && artworkTool === "paint"
+      : target === "tileLayers" && artworkTool === "paint" && !terrainMode
         ? (pattern ?? tileStamp)
         : undefined);
   function unavailablePattern(candidate: ScenePattern) {
@@ -544,7 +571,7 @@ export function SceneDesk({
           : { target, terrain: erase ? ("erase" as const) : terrain }
         : target === "tileLayers" &&
             editableLayer &&
-            (artworkTool === "erase" || (artworkTool === "paint" && tile))
+            (terrainPreview || artworkTool === "erase" || (artworkTool === "paint" && tile))
           ? { target, layerId: editableLayer.id, tile: artworkTool === "erase" ? undefined : tile }
           : undefined;
   const paintRegions = target === "blockout" ? doc.scene.blockout.terrain : editableLayer?.tiles;
@@ -896,8 +923,46 @@ export function SceneDesk({
     setReference("collision", !view.collision);
   }
 
+  async function commitTerrain(cells: ReadonlySet<number>) {
+    if (!terrainPreview || !editableLayer || inFlight.current) return;
+    const request = new AbortController();
+    const saveWhenReady = saveAfterStroke.current;
+    saveAfterStroke.current = false;
+    let applied = false;
+    terrainStrokeRequest.current = request;
+    inFlight.current = true;
+    setSaving(true);
+    setToolFeedback("");
+    try {
+      const next = await terrainPreview.request(
+        terrainStrokeCells(cells, doc.scene.width, terrainPreview.size),
+        request.signal,
+      );
+      if (request.signal.aborted) return;
+      if (workspace.snapshot.revision !== terrainRevision || workspace.documentFor(sceneId) !== doc)
+        throw Error("The scene changed. Try the terrain stroke again.");
+      if (next) {
+        doc.applyTerrainLayer(editableLayer, next);
+        applied = true;
+        changed();
+      }
+      setError("");
+    } catch (err) {
+      if (!request.signal.aborted) setToolFeedback((err as Error).message);
+    } finally {
+      terrainStrokeRequest.current = undefined;
+      inFlight.current = false;
+      setSaving(false);
+    }
+    if (applied && saveWhenReady) void save();
+  }
+
   function commit({ cells, brush }: Stroke, contiguousFill = false) {
     if (inFlight.current) return false;
+    if (brush.target === "tileLayers" && terrainPreview) {
+      void commitTerrain(cells);
+      return false;
+    }
     try {
       if (contiguousFill && !cells.size) {
         setToolFeedback("Fill inside the selection, or press Escape to clear it.");
@@ -1183,7 +1248,7 @@ export function SceneDesk({
     chooseTerrainBrush(false, shape);
   }
   function chooseShape(value: typeof shape) {
-    if (activeStroke.current || saving) return;
+    if (activeStroke.current || saving || terrainMode) return;
     setToolFeedback(stampAreaReason ?? "");
     if (stampAreaReason) return;
     if (target === "blockout") {
@@ -1197,8 +1262,14 @@ export function SceneDesk({
   }
   function chooseTile(id: string) {
     if (activeStroke.current || saving) return;
+    setTerrainSelection("");
     setTile(id);
     chooseEditingTool("paint", shape);
+  }
+  function chooseArtworkTerrain(value: string) {
+    if (activeStroke.current || inFlight.current) return;
+    setTerrainSelection(value);
+    chooseEditingTool("paint");
   }
   function editBlockoutElement(operation: BlockoutElementEdit) {
     if (inFlight.current || activeStroke.current) return false;
@@ -1245,6 +1316,8 @@ export function SceneDesk({
   const unconfirmedSave = !saving && target !== "sprites" && doc.pendingLayers[target];
   function describeAction() {
     if (hand) return "";
+    if (terrainPreview && !pasting)
+      return `${erase ? "Erase terrain" : terrainSet?.colors[terrainColor - 1]}${terrainPreview.size === 2 ? " · 16×16" : ""}`;
     if (patternProblem) return patternProblem;
     if (activePattern)
       return `${pasting ? "Paste" : "Pattern"} · ${activePattern.width} × ${activePattern.height}`;
@@ -1280,6 +1353,8 @@ export function SceneDesk({
     if (patternProblem) return;
     if (activePattern)
       return `${canvasAction}. Use arrows to preview, Enter to place or Escape to cancel.`;
+    if (terrainPreview && !pasting)
+      return "Drag to paint or erase connected terrain. Use arrows to preview and Enter to apply.";
     if (!brush) return;
     if (shape !== "freehand") {
       const action =
@@ -1299,6 +1374,7 @@ export function SceneDesk({
     return `${keys} Shift-click or Shift+Enter paints a line from the last tile.`;
   }
   const keyboardHelp = describeKeys();
+  const showTerrainBrush = !proposal && !activePattern && terrainPreview;
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: Desk shortcuts are delegated from its focusable controls.
     <div
@@ -1342,6 +1418,7 @@ export function SceneDesk({
             setHand(false);
             return;
           }
+          terrainStrokeRequest.current?.abort();
           cancelCanvasInteraction.current?.();
           setPasting(false);
           setPattern(undefined);
@@ -1523,37 +1600,39 @@ export function SceneDesk({
                   </TooltipButton>
                 ))}
               </Fieldset>
-              <Fieldset className="scene-paint-tools" aria-label="Area tool">
-                {areaTools.map((tool) => {
-                  const reason =
-                    editingReason ??
-                    stampAreaReason ??
-                    (tool.id === "selection" && !selectedArea
-                      ? target === "blockout"
-                        ? "Use Marquee to select an area first."
-                        : "Use Move to select an area first."
-                      : undefined);
-                  const tooltip =
-                    "shortcut" in tool ? `${tool.name} (${tool.shortcut})` : tool.name;
-                  return (
-                    <TooltipButton
-                      key={tool.id}
-                      label={tool.name}
-                      tooltip={tooltip}
-                      disabledReason={reason}
-                      aria-pressed={
-                        !!brush &&
-                        (target !== "blockout" || !override) &&
-                        !hand &&
-                        shape === tool.id
-                      }
-                      {...buttonAction(() => chooseShape(tool.id))}
-                    >
-                      <tool.Icon size={16} aria-hidden="true" />
-                    </TooltipButton>
-                  );
-                })}
-              </Fieldset>
+              {!terrainMode && (
+                <Fieldset className="scene-paint-tools" aria-label="Area tool">
+                  {areaTools.map((tool) => {
+                    const reason =
+                      editingReason ??
+                      stampAreaReason ??
+                      (tool.id === "selection" && !selectedArea
+                        ? target === "blockout"
+                          ? "Use Marquee to select an area first."
+                          : "Use Move to select an area first."
+                        : undefined);
+                    const tooltip =
+                      "shortcut" in tool ? `${tool.name} (${tool.shortcut})` : tool.name;
+                    return (
+                      <TooltipButton
+                        key={tool.id}
+                        label={tool.name}
+                        tooltip={tooltip}
+                        disabledReason={reason}
+                        aria-pressed={
+                          !!brush &&
+                          (target !== "blockout" || !override) &&
+                          !hand &&
+                          shape === tool.id
+                        }
+                        {...buttonAction(() => chooseShape(tool.id))}
+                      >
+                        <tool.Icon size={16} aria-hidden="true" />
+                      </TooltipButton>
+                    );
+                  })}
+                </Fieldset>
+              )}
               {target === "tileLayers" && artworkTool === "move" && (
                 <Button
                   type="button"
@@ -1858,6 +1937,8 @@ export function SceneDesk({
           camera={proposal ? previewCamera.current : workspace.viewportCamera}
           editingAvailable={editingAvailable}
           brush={proposal ? undefined : brush}
+          terrainBrush={showTerrainBrush || undefined}
+          terrainFeedback={showTerrainBrush ? toolFeedback : undefined}
           target={target}
           disabled={saving || !!proposal}
           hasKeyboardHelp={!!keyboardHelp}
@@ -2082,11 +2163,15 @@ export function SceneDesk({
               />
               <ArtworkTiles
                 pattern={(value) => {
+                  setTerrainSelection("");
                   chooseEditingTool("paint");
                   setPattern(value);
                 }}
                 tiles={tileAssets}
-                selected={tile}
+                terrainSets={terrainSets}
+                terrainValue={terrainSet ? terrainSelection : ""}
+                chooseTerrain={chooseArtworkTerrain}
+                selected={terrainSet ? "" : tile}
                 disabled={saving}
                 loading={!assets && !assetError}
                 choose={chooseTile}
@@ -2128,7 +2213,9 @@ export function SceneDesk({
           )}
           {target !== "sprites" && (
             <div aria-live="polite">
-              {toolFeedback && <span className="scene-feedback">{toolFeedback}</span>}
+              {!showTerrainBrush && toolFeedback && (
+                <span className="scene-feedback">{toolFeedback}</span>
+              )}
             </div>
           )}
         </div>

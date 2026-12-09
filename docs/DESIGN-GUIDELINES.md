@@ -14,6 +14,8 @@ Put **Update from PNG** beside the sheet selector for an imported grid. Keep the
 
 Use the Tiles picker’s **Import** dialog for a Tiled tileset and its referenced PNG. Ask for both files and keep input errors in the dialog. Show an imported source tile as one palette choice. Keep the whole stamp selected when switching away from and back to Brush. Preview its full stamp on the canvas and undo its placement in one step.
 
+Show **Terrain brush** above the tile palette only when an import contains terrain rules. Group terrain names by their source set in a native select. Selecting a terrain activates Brush. Eraser uses the selected set, and choosing a palette tile returns to manual painting. Keep area tools out of terrain mode. Outline the snapped footprint immediately, preview the affected artwork on the canvas, and show a rejected match with its location. Reuse the ordinary Undo and Save actions.
+
 Open **Manage imports** from the Tiles and Project sprites pickers. Show project-wide usage in the selected pack's details. Keep **Delete import** beside that usage and explain which placements block deletion. Confirm with the pack name and asset count and focus Cancel. After deletion focus the next pack, or the imports heading if the library is empty. Follow the Scene desk suspension behavior below 1024 px and restore the open manager when the window widens.
 
 ## Put the action beside its subject

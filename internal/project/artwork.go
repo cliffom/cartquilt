@@ -22,14 +22,16 @@ type PaintedTile struct {
 }
 
 type TileLayer struct {
-	ID     string        `json:"id"`
-	Name   string        `json:"name"`
-	Locked bool          `json:"locked,omitempty"`
-	Hidden bool          `json:"hidden,omitempty"`
-	Tiles  []PaintedTile `json:"tiles"`
+	TerrainPlacements []TerrainPlacement `json:"terrainPlacements,omitempty"`
+	ID                string             `json:"id"`
+	Name              string             `json:"name"`
+	Locked            bool               `json:"locked,omitempty"`
+	Hidden            bool               `json:"hidden,omitempty"`
+	Tiles             []PaintedTile      `json:"tiles"`
 }
 
 type ArtworkEdit struct {
+	Terrain                    *TerrainStroke  `json:"terrain,omitempty"`
 	Op                         string          `json:"op"`
 	LayerID                    string          `json:"layerId,omitempty"`
 	AdjacentLayerID            string          `json:"adjacentLayerId,omitempty"`
@@ -70,7 +72,7 @@ func validateTileLayers(scene Scene) error {
 			return artworkError("invalid tile layer")
 		}
 		layerIDs[layer.ID] = true
-		if len(layer.Tiles) == 0 {
+		if len(layer.Tiles) == 0 && len(layer.TerrainPlacements) == 0 {
 			continue
 		}
 		occupied := make([]bool, scene.Width*scene.Height)
@@ -87,6 +89,9 @@ func validateTileLayers(scene Scene) error {
 					occupied[i] = true
 				}
 			}
+		}
+		if err := validateTerrainPlacements(scene, layer); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -276,7 +281,17 @@ func editTileLayers(path string, current Project, scene Scene, edit ArtworkEdit)
 				return nil, artworkError("the destination overlaps another tile region on this layer")
 			}
 		}
+		layer.Tiles = slices.Clone(layer.Tiles)
 		layer.Tiles[index] = moved
+	case "paint-terrain":
+		if edit.Terrain == nil {
+			return nil, artworkError("provide a terrain stroke")
+		}
+		result, err := paintTerrain(path, current, scene, *layer, *edit.Terrain)
+		if err != nil {
+			return nil, err
+		}
+		*layer = result.Layer
 	case "paint-stamp":
 		asset, ok := findImportedArtwork(current, edit.Tile)
 		if !ok || asset.Tiled == nil || edit.Position == nil {
@@ -305,6 +320,12 @@ func editTileLayers(path string, current Project, scene Scene, edit ArtworkEdit)
 			}})
 		}
 		layer.Tiles = tiles
+		if stamp.Width == 2 && stamp.Height == 2 {
+			layer.TerrainPlacements = slices.DeleteFunc(slices.Clone(layer.TerrainPlacements), func(p TerrainPlacement) bool {
+				return p.area().overlaps(area)
+			})
+			layer.TerrainPlacements = append(layer.TerrainPlacements, TerrainPlacement{area.Point, "", stamp.Cells})
+		}
 	case "paint", "erase":
 		if edit.Area == nil || !edit.Area.inBounds(scene) {
 			return nil, artworkError("keep the artwork rectangle inside the scene")
@@ -341,6 +362,10 @@ func editTileLayers(path string, current Project, scene Scene, edit ArtworkEdit)
 		layer.Tiles = tiles
 	default:
 		return nil, artworkError("unknown artwork operation")
+	}
+	switch edit.Op {
+	case "move-tile", "move-tiles", "paint", "erase", "paint-stamp":
+		pruneTerrainPlacements(scene, layer)
 	}
 	return layers, nil
 }
@@ -684,6 +709,13 @@ func applyArtwork(path, id, revision string, edit ArtworkEdit) (SceneResult, err
 			layers, err := editTileLayers(path, current, scene, edit)
 			if err != nil {
 				return nil, "", err
+			}
+			if edit.Op == "paint-terrain" && slices.EqualFunc(layers, scene.TileLayers, func(a, b TileLayer) bool {
+				return slices.Equal(a.Tiles, b.Tiles) && slices.EqualFunc(a.TerrainPlacements, b.TerrainPlacements, func(a, b TerrainPlacement) bool {
+					return a.Point == b.Point && a.SetID == b.SetID && slices.Equal(a.Cells, b.Cells)
+				})
+			}) {
+				return entries, id, nil
 			}
 			var deletedTiles map[string][]PaintedTile
 			if raw := fields[deletedTileLayerTilesKey]; len(raw) > 0 {

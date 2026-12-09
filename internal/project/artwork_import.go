@@ -26,11 +26,12 @@ var importedArtworkID = regexp.MustCompile(fmt.Sprintf("^asset-[a-f0-9]{%d}$", 2
 var artworkImportID = regexp.MustCompile(fmt.Sprintf("^import-[a-f0-9]{%d}$", 2*objectIDBytes))
 
 type ArtworkImport struct {
-	ID     string            `json:"id"`
-	Name   string            `json:"name"`
-	Source string            `json:"source"`
-	Atlas  json.RawMessage   `json:"gbcAtlas,omitempty"`
-	Assets []ImportedArtwork `json:"assets"`
+	TerrainSets []TiledTerrainSet `json:"terrainSets,omitempty"`
+	ID          string            `json:"id"`
+	Name        string            `json:"name"`
+	Source      string            `json:"source"`
+	Atlas       json.RawMessage   `json:"gbcAtlas,omitempty"`
+	Assets      []ImportedArtwork `json:"assets"`
 }
 
 type ImportedArtwork struct {
@@ -68,6 +69,9 @@ func validateArtworkImports(imports []ArtworkImport) error {
 			return artworkError("invalid artwork import")
 		}
 		ids[pack.ID] = true
+		if err := validateTiledTerrainSets(pack, ids); err != nil {
+			return err
+		}
 		if err := validateTiledStamps(pack.Assets); err != nil {
 			return err
 		}
@@ -234,6 +238,10 @@ func ImportArtwork(path string, input ImportArtworkInput) (Snapshot, error) {
 		}
 		pack.Assets[offset].Tiled = &stamp
 		offset += len(stamp.Cells)
+	}
+	pack.TerrainSets, err = importTiledTerrainSets(pack, tiled.sets, tiled.probabilities, tiled.stamps)
+	if err != nil {
+		return Snapshot{}, err
 	}
 	result, err := writeManifestArray(path, input.BaseRevision, "artworkImports", func(path string, current Project, entries []json.RawMessage) ([]json.RawMessage, string, error) {
 		if err := validateArtworkImports(append(current.ArtworkImports, pack)); err != nil {
