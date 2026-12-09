@@ -1,10 +1,12 @@
 package project
 
 import (
+	"fmt"
 	"image/png"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -175,6 +177,31 @@ func ListSavedArtworkAssets(current Saved) ([]ArtworkAsset, error) {
 		}
 	}
 	return assets, nil
+}
+
+// ArtworkAssetFilter narrows only the asset rows of a saved catalog.
+type ArtworkAssetFilter struct {
+	PackID *string `json:"packId,omitempty" jsonschema:"Stable import pack ID from the unfiltered catalog."`
+	Kind   *string `json:"kind,omitempty" jsonschema:"Asset kind: tile or sprite."`
+}
+
+func (filter ArtworkAssetFilter) List(current Saved) ([]ArtworkAsset, error) {
+	if filter.Kind != nil && *filter.Kind != "tile" && *filter.Kind != "sprite" {
+		return nil, fmt.Errorf("unknown artwork kind %q: use tile or sprite", *filter.Kind)
+	}
+	if filter.PackID != nil && !slices.ContainsFunc(current.Project.ArtworkImports, func(pack ArtworkImport) bool {
+		return pack.ID == *filter.PackID
+	}) {
+		return nil, fmt.Errorf("unknown artwork pack ID %q", *filter.PackID)
+	}
+	assets, err := ListSavedArtworkAssets(current)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(assets, func(asset ArtworkAsset) bool {
+		return (filter.PackID != nil && asset.PackID != *filter.PackID) ||
+			(filter.Kind != nil && asset.Kind != *filter.Kind)
+	}), nil
 }
 
 func ReadImportedArtwork(path, kind, name string) ([]byte, bool, error) {

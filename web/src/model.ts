@@ -26,6 +26,7 @@ import {
 import { containsTile, areasOverlap, type TileSelection, type TileArea } from "./grid-geometry.js";
 import { moveTileRegions } from "./tile-move.js";
 import {
+  type ArtworkAsset,
   type ArtworkEdit,
   type ArtworkHistoryEdit,
   type ArtworkMove,
@@ -1434,6 +1435,7 @@ export class Workspace {
   documents = new Map<string, SceneDocument>();
   gbcCameras = new Map<string, Point>();
   tileLayerSelections = new Map<string, string>();
+  private artworkPacks = new Map<string, Partial<Record<ArtworkAsset["kind"], string>>>();
   clipboard?: ScenePattern;
   tileAreaSelections = new Map<string, { layerId: string; area: TileSelection }>();
   detachedBlockouts = new Map<number, SceneDocument>();
@@ -1448,6 +1450,27 @@ export class Workspace {
     for (const scene of snapshot.project.scenes) {
       this.documents.set(scene.id, new SceneDocument(scene));
       this.positions.set(scene.id, { ...scene.world });
+    }
+  }
+  artworkPack(sceneId: string, kind: ArtworkAsset["kind"]) {
+    return this.artworkPacks.get(sceneId)?.[kind] ?? "";
+  }
+  selectArtworkPack(sceneId: string, kind: ArtworkAsset["kind"], packId: string) {
+    const selection = this.artworkPacks.get(sceneId) ?? {};
+    if (packId && this.saved.artworkImportIDs?.has(packId)) selection[kind] = packId;
+    else delete selection[kind];
+    if (selection.tile || selection.sprite) this.artworkPacks.set(sceneId, selection);
+    else this.artworkPacks.delete(sceneId);
+  }
+  private setSnapshot(next: Snapshot) {
+    const catalogChanged = next.artworkCatalogKey !== this.saved.artworkCatalogKey;
+    this.saved = next;
+    if (!catalogChanged) return;
+    for (const [sceneId, selection] of this.artworkPacks) {
+      for (const kind of ["tile", "sprite"] as const) {
+        const id = selection[kind];
+        if (id && !next.artworkImportIDs?.has(id)) this.selectArtworkPack(sceneId, kind, "");
+      }
     }
   }
   get snapshot() {
@@ -1498,13 +1521,13 @@ export class Workspace {
       if (!scene) throw Error("The selected scene was removed.");
       this.documentFor(sceneId).acceptSceneMetadata(scene, false, false);
     }
-    this.saved = next;
+    this.setSnapshot(next);
   }
   acceptArtworkImport(next: Snapshot) {
     if (JSON.stringify(next.project) !== JSON.stringify(this.saved.project)) {
       throw Error("Saved scene data changed. Review those changes before importing again.");
     }
-    this.saved = next;
+    this.setSnapshot(next);
   }
   acceptSceneAdditions(next: Snapshot) {
     const current = this.saved.project;
@@ -1523,7 +1546,7 @@ export class Workspace {
       this.documents.set(scene.id, new SceneDocument(scene));
       this.positions.set(scene.id, { ...scene.world });
     }
-    this.saved = next;
+    this.setSnapshot(next);
   }
   acceptSceneAction(
     next: Snapshot,
@@ -1612,6 +1635,7 @@ export class Workspace {
       this.gbcCameras.delete(target);
       this.positions.delete(target);
       this.objects.delete(target);
+      this.artworkPacks.delete(target);
       this.tileLayerSelections.delete(target);
       this.tileAreaSelections.delete(target);
       if (this.selected === target) {
@@ -1634,7 +1658,7 @@ export class Workspace {
         if (this.objects.get(target) === edit.actorId) this.objects.delete(target);
       }
     }
-    this.saved = next;
+    this.setSnapshot(next);
   }
   compatibleSceneIn(next: Snapshot, id: string) {
     if (next.project.id !== this.saved.project.id) throw Error("The open project changed.");
@@ -1674,7 +1698,10 @@ export class Workspace {
       if (document.hasUnresolvedEdits) {
         this.detachedBlockouts.set(this.nextDetachedBlockout++, document);
       }
-      if (!replacement) this.markDeletedSceneDrafts(id);
+      if (!replacement) {
+        this.markDeletedSceneDrafts(id);
+        this.artworkPacks.delete(id);
+      }
       this.objects.delete(id);
       this.gbcCameras.delete(id);
       this.tileLayerSelections.delete(id);
@@ -1688,7 +1715,7 @@ export class Workspace {
     }
     this.documents = documents;
     this.positions = positions;
-    this.saved = next;
+    this.setSnapshot(next);
     if (!this.selected) return;
     if (!documents.has(this.selected)) {
       this.selected = next.project.scenes[0]?.id;

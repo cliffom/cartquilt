@@ -473,8 +473,22 @@ try {
       manifest: (await readFile(new URL("room.atlas.json", source))).toString("base64"),
     });
     await until("refreshed artwork catalog", (s) => s.assetRequests === 2);
-    const unused = (await call("list_artwork")).imports[0];
+    const allArtwork = await call("list_artwork");
+    const [unused] = allArtwork.imports;
     assert.deepEqual(unused.usedBy, []);
+    const filtered = await call("list_artwork", { packId: unused.packId, kind: "tile" });
+    assert.deepEqual(filtered, {
+      ...allArtwork,
+      assets: allArtwork.assets.filter(
+        ({ packId, kind }) => packId === unused.packId && kind === "tile",
+      ),
+    });
+    gesture("filter-import-pack");
+    await until("selected import pack", (s) => s.tilePack === unused.packId);
+    assert.deepEqual(
+      last.tilePickerIDs,
+      filtered.assets.map(({ id }) => id),
+    );
     const deleteImport = { packId: unused.packId, baseRevision: imported.revision };
     gesture("imported-tile-draft");
     await until("unsaved imported tile placement", (s) => s.draft && s.undo);
@@ -487,7 +501,11 @@ try {
     assert.equal(removedImport.packId, unused.packId);
     await until(
       "refreshed artwork catalog after deletion",
-      (s) => s.assetRequests >= 3 && !s.importedTile,
+      (s) =>
+        s.assetRequests >= 3 &&
+        !s.importedTile &&
+        s.tilePack === "" &&
+        s.tilePickerIDs.includes("floor"),
     );
     assert.deepEqual((await call("list_artwork")).imports, []);
     const directExit = await call("edit_scene", {

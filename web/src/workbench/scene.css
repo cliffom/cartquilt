@@ -469,6 +469,7 @@
 .artwork-tiles .scene-palette button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--editor-leaf); }
 .artwork-tiles .scene-palette img { width: 32px; height: 32px; }
 .artwork-tiles p { color: var(--editor-muted); font-size: 12px; margin: 6px 0 0; }
+.artwork-pack-field { margin-block-end: 8px; }
 .artwork-tiles-heading { flex-wrap: wrap; }
 .artwork-tile-actions { display: flex; gap: 6px; margin-inline-start: auto; }
 .artwork-tile-actions button { flex: none; white-space: nowrap; min-height: 32px; }

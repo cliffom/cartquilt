@@ -57,6 +57,11 @@ async function observe(command) {
     }
     document.querySelector('.scene-mode-menu:popover-open button[aria-label="Artwork"]')?.click();
   }
+  const tilePack = document.querySelector(".artwork-tiles .artwork-pack-field select");
+  if (command === "filter-import-pack" && tilePack?.options.length > 1) {
+    tilePack.selectedIndex = 1;
+    tilePack.dispatchEvent(new Event("change", { bubbles: true }));
+  }
   if (command === "imported-tile-draft") {
     const tile = document.querySelector('[data-tile-id^="tile:asset-"]');
     if (!tile) throw Error("Expected an imported tile in the picker");
@@ -227,6 +232,8 @@ async function observe(command) {
     externalReview: !!named("Review external changes"),
     worldCamera: document.querySelector(".world-plane")?.getAttribute("style"),
 
+    tilePack: tilePack?.value,
+    tilePickerIDs: [...document.querySelectorAll(".artwork-tiles [data-tile-id]")].map(tile => tile.dataset.tileId),
     importedTile: !!document.querySelector('[data-tile-id^="tile:asset-"]'),
     draft: sceneStatus ? Boolean(document.querySelector('.scene-mode-trigger .map-status-dot[data-status="unsaved"]')) : undefined,
     undo: named("Undo")?.disabled === false,
