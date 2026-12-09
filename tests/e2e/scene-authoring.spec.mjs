@@ -611,13 +611,13 @@ test("authors, copies and reopens a six-tile doorway with independent terrain, s
   const brush = page.getByRole("status", { name: "Current brush" });
   await expect(brush.locator("strong")).toHaveText("Sheet pattern");
   await expect(brush.getByText("2 × 3 tiles", { exact: true })).toBeVisible();
-  await expect(page.locator(".scene-artwork-action")).toContainText("2 × 3");
+  await expect(page.locator(".scene-artwork-action")).toHaveCount(0);
   const search = page.getByRole("searchbox", { name: "Search tiles by name or pack" });
   await search.fill("Quay lintel");
   await expect(page.locator("[data-tile-id]")).toHaveCount(6);
   await search.fill("missing pack");
   await expect(page.getByText("No matching tiles.")).toBeVisible();
-  await expect(page.locator(".scene-artwork-action")).toContainText("2 × 3");
+  await expect(brush.getByText("2 × 3 tiles", { exact: true })).toBeVisible();
   await search.fill("");
   await tap(19, 13);
   await expect(page.getByRole("alert")).toContainText("inside the scene");
@@ -661,6 +661,7 @@ test("authors, copies and reopens a six-tile doorway with independent terrain, s
   await drag(2, 2, 3, 4);
   await canvas.press("Control+c");
   await canvas.press("Control+v");
+  await expect(action).toHaveText("Paste · 2 × 3");
   await canvas.press("Escape");
   expect((await snapshot(page)).revision).toBe(saved.revision);
   await switchScene(page, "Loom Yard");

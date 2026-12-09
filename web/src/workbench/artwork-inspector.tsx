@@ -455,12 +455,12 @@ export function ArtworkTiles({
   const selectedBrushName =
     terrainName ?? (patternBrush ? "Sheet pattern" : selectedTile && tileDisplayName(selectedTile));
   const brushName = selectedBrushName ?? "No tile selected";
-  const brushDetail = terrainName
-    ? terrainSet?.packName
-    : patternBrush
-      ? `${patternBrush.width} × ${patternBrush.height} tiles`
-      : selectedTile?.packName;
+  const brushDetail = terrainName ? terrainSet?.packName : selectedTile?.packName;
   const brushSource = brushDetail !== brushName ? brushDetail : undefined;
+  const brushSize = patternBrush ?? selectedTile?.tiled;
+  const brushDimensions = brushSize
+    ? `${brushSize.width} × ${brushSize.height} ${patternBrush ? "tiles" : "cells"}`
+    : undefined;
 
   function openFromImports(open: (trigger: HTMLButtonElement) => void) {
     const trigger = importsTrigger.current;
@@ -582,7 +582,7 @@ export function ArtworkTiles({
               versions={versions}
               selected={selected}
               brushName={brushName}
-              brushDetail={brushDetail}
+              brushDetail={brushDetail ?? brushDimensions}
               preferences={browsePreferences}
               setPreferences={setBrowsePreferences}
               disabled={disabled}
@@ -613,6 +613,7 @@ export function ArtworkTiles({
               {selectedBrushName ? (
                 <>
                   <strong>{selectedBrushName}</strong>
+                  {brushDimensions && <small>{brushDimensions}</small>}
                   {brushSource && <small>{brushSource}</small>}
                 </>
               ) : (

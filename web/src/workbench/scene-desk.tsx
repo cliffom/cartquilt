@@ -1328,21 +1328,15 @@ export function SceneDesk({
   if (!sceneTypePending && sceneTypeError) setSceneTypeError("");
   const modeLabel = sceneModes.find(({ id }) => id === target)?.label;
   const unconfirmedSave = !saving && target !== "sprites" && doc.pendingLayers[target];
+  const patternAction = activePattern
+    ? `${pasting ? "Paste" : pattern ? "Pattern" : "Stamp"} · ${activePattern.width} × ${activePattern.height}`
+    : undefined;
   function describeAction() {
     if (hand) return "";
     if (terrainPreview && !pasting)
       return `${erase ? "Erase terrain" : terrainSet?.colors[terrainColor - 1]}${terrainPreview.size === 2 ? " · 16×16" : ""}`;
     if (patternProblem) return patternProblem;
-    if (activePattern)
-      return `${pasting ? "Paste" : "Pattern"} · ${activePattern.width} × ${activePattern.height}`;
-    if (
-      target === "tileLayers" &&
-      editableLayer &&
-      artworkTool === "paint" &&
-      !tile &&
-      tileAssets.length
-    )
-      return "Choose a tile";
+    if (pasting && patternAction) return patternAction;
     return "";
   }
   const canvasAction = describeAction();
@@ -1365,8 +1359,8 @@ export function SceneDesk({
       return `Click or use arrow keys and Enter to sample ${source}.`;
     }
     if (patternProblem) return;
-    if (activePattern)
-      return `${canvasAction}. Use arrows to preview, Enter to place or Escape to cancel.`;
+    if (patternAction)
+      return `${patternAction}. Use arrows to preview, Enter to place or Escape to cancel.`;
     if (terrainPreview && !pasting)
       return "Drag to paint or erase connected terrain. Use arrows to preview and Enter to apply.";
     if (!brush) return;

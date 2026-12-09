@@ -703,7 +703,10 @@ mcpTest(
     await page.getByLabel("Source sheet").selectOption(old.id);
     await page.locator("[data-sheet-x][data-sheet-y]").first().press("Enter");
     await page.locator("[data-sheet-x][data-sheet-y]").last().press("Enter");
-    await expect(page.getByText(/^Pattern · 2 × 2$/).first()).toBeVisible();
+    await expect(page.locator(".scene-artwork-action")).toHaveCount(0);
+    await expect(page.getByLabel("Artwork canvas", { exact: true })).toHaveAccessibleDescription(
+      /2 × 2.*Enter to place/,
+    );
     const destination = await tilePoint(page, 2, 2);
     await page.mouse.click(destination.x, destination.y);
     await page.mouse.click(destination.x, destination.y, { button: "right" });
@@ -891,6 +894,11 @@ mcpTest(
         const top = section.getBoundingClientRect().top;
         return {
           height: section.getBoundingClientRect().height,
+          cellInfoTop:
+            section
+              .closest(".scene-inspector")
+              .querySelector(".scene-cell-info")
+              .getBoundingClientRect().top - top,
           offsets: Array.from(
             section.querySelectorAll('input[type="search"], .scene-palette'),
             (node) => node.getBoundingClientRect().top - top,
@@ -899,11 +907,16 @@ mcpTest(
       });
     const unselectedLayout = await paletteLayout();
     await expect(brushSummary).toHaveText("No tile selected");
+    await expect(page.locator(".scene-artwork-action")).toHaveCount(0);
     await expect(brushDetails).not.toHaveAttribute("open");
     await button.focus();
     await button.press("Enter");
     await expect(button).toHaveAttribute("aria-pressed", "true");
     expect(await paletteLayout()).toEqual(unselectedLayout);
+    await expect(page.locator(".scene-artwork-action")).toHaveCount(0);
+    await expect(page.getByLabel("Artwork canvas", { exact: true })).toHaveAccessibleDescription(
+      /Stamp · 2 × 2.*Enter to place/,
+    );
     const packName = imported.project.artworkImports[0].name;
     const manage = tiles.getByRole("button", { name: "Manage imports" });
     const importCommand = tiles.getByRole("button", { name: "Import artwork", exact: true });
@@ -924,6 +937,7 @@ mcpTest(
       else await brushSummary.click();
       await expect(brushDetails).toHaveAttribute("open", "");
       await expect(brush.locator("strong")).toHaveText("Tile 0");
+      await expect(brush.getByText("2 × 2 cells", { exact: true })).toBeVisible();
       await expect(brush.getByText(packName, { exact: true })).toBeVisible();
       expect(await brush.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
       expect(
