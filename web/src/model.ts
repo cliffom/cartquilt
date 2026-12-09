@@ -1114,25 +1114,40 @@ export class SceneDocument {
       tileLayers: decodeTileLayers(layers, this.scene.width, this.scene.height),
     };
   }
-  previewPattern(layerId: string, pattern: ScenePattern, position: Point, overwrite: boolean) {
+  previewPattern(
+    layerId: string,
+    pattern: ScenePattern,
+    position: Point | readonly Point[],
+    overwrite: boolean,
+  ) {
     if ((layerId === terrainTarget) !== (pattern.target === "terrain"))
       throw Error("Choose the matching editing target.");
-    const bounds = { ...position, width: pattern.width, height: pattern.height };
+    const positions = "x" in position ? [position] : position;
+    const footprints = positions.map((point) => ({
+      ...point,
+      width: pattern.width,
+      height: pattern.height,
+    }));
     if (
-      bounds.x < 0 ||
-      bounds.y < 0 ||
-      bounds.x + bounds.width > this.scene.width ||
-      bounds.y + bounds.height > this.scene.height
+      footprints.some(
+        (bounds) =>
+          bounds.x < 0 ||
+          bounds.y < 0 ||
+          bounds.x + bounds.width > this.scene.width ||
+          bounds.y + bounds.height > this.scene.height,
+      )
     )
       throw Error("Keep the full pattern inside the scene.");
     let tiles = targetTiles(this.scene, layerId);
-    const placed = pattern.tiles.map((region) => ({
-      ...region,
-      x: region.x + position.x,
-      y: region.y + position.y,
-    }));
+    const placed = positions.flatMap((point) =>
+      pattern.tiles.map((region) => ({
+        ...region,
+        x: region.x + point.x,
+        y: region.y + point.y,
+      })),
+    );
     if (!overwrite) {
-      const footprint = pattern.paintedCellsOnly ? placed : [bounds];
+      const footprint = pattern.paintedCellsOnly ? placed : footprints;
       if (footprint.some((piece) => tiles.some((region) => areasOverlap(region, piece))))
         throw Error("The destination contains painted cells.");
     }
@@ -1144,12 +1159,21 @@ export class SceneDocument {
     }
     return this.withAreaTiles(layerId, [...tiles, ...placed]);
   }
-  placePattern(layerId: string, pattern: ScenePattern, position: Point, overwrite: boolean) {
+  placePattern(
+    layerId: string,
+    pattern: ScenePattern,
+    position: Point | readonly Point[],
+    overwrite: boolean,
+  ) {
     const next = this.previewPattern(layerId, pattern, position, overwrite);
     if (layerId === terrainTarget) this.changeBlockout(next.blockout);
     else if (pattern.tiled?.width === 2 && pattern.tiled.height === 2) {
       const cells = pattern.tiled.cells;
-      const bounds = { ...position, width: 2, height: 2 };
+      const positions = "x" in position ? [position] : position;
+      const covered = new Set<number>();
+      for (const point of positions)
+        for (const cell of areaCells({ ...point, width: 2, height: 2 }, this.scene.width))
+          covered.add(cell);
       this.changeTileLayers(
         next.tileLayers.map((layer) =>
           layer.id === layerId
@@ -1157,9 +1181,12 @@ export class SceneDocument {
                 ...layer,
                 terrainPlacements: [
                   ...(layer.terrainPlacements ?? []).filter(
-                    (placement) => !areasOverlap(terrainPlacementArea(placement), bounds),
+                    (placement) =>
+                      ![...areaCells(terrainPlacementArea(placement), this.scene.width)].some(
+                        (cell) => covered.has(cell),
+                      ),
                   ),
-                  { ...position, cells },
+                  ...positions.map((point) => ({ ...point, cells })),
                 ],
               }
             : layer,

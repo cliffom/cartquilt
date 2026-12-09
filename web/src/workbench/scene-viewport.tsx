@@ -1,5 +1,11 @@
 import { Disclosure } from "./ui/controls.js";
-import { areaCells, contiguousCells, terrainTarget, type ScenePattern } from "../scene-area.js";
+import {
+  areaCells,
+  contiguousCells,
+  terrainTarget,
+  traceStampOrigins,
+  type ScenePattern,
+} from "../scene-area.js";
 import { Grid2X2, Maximize, Stamp } from "lucide-react";
 import {
   ContextMenu,
@@ -63,6 +69,7 @@ const offsets: Record<string, Point> = {
 };
 type TileGesture = { pointer: number; pointerType: string; last: number } & (
   | ({ kind: "stroke"; start: number } & Stroke)
+  | { kind: "stamp"; start: number; positions: Map<number, Point> }
   | { kind: "select"; start: number }
   | { kind: "move"; start: number; area: TileSelection }
 );
@@ -145,8 +152,9 @@ export function SceneViewport({
   onSelectArea: (area?: TileSelection) => void;
   stamp?: {
     pattern: ScenePattern;
-    preview: (point: Point) => Scene;
-    commit: (point: Point) => void;
+    drag: boolean;
+    preview: (position: Point | readonly Point[]) => Scene;
+    commit: (position: Point | readonly Point[]) => boolean;
   };
   cancelInteraction: Ref<() => void>;
   cellActions: (cell: Point) => ReactNode;
@@ -339,16 +347,35 @@ export function SceneViewport({
     0,
   );
   const hoverCell = canvasMenu?.cell ?? (keyboardTarget ? rememberedCell : pointerCell);
+  const stampStroke = active?.kind === "stamp" ? active : undefined;
   let stampError = "";
-  if (stamp && hoverCell !== undefined) {
-    area = {
-      ...point(hoverCell),
-      width: stamp.pattern.width,
-      height: stamp.pattern.height,
-      parts: stamp.pattern.paintedCellsOnly ? stamp.pattern.tiles : undefined,
+  if (stamp && (stampStroke || hoverCell !== undefined)) {
+    const cursor = hoverCell === undefined ? undefined : point(hoverCell);
+    const outline = (origin: Point) => {
+      area = {
+        ...origin,
+        width: stamp.pattern.width,
+        height: stamp.pattern.height,
+        parts: stamp.pattern.paintedCellsOnly ? stamp.pattern.tiles : undefined,
+      };
     };
     try {
-      preview = stamp.preview(point(hoverCell));
+      if (stampStroke) {
+        if (cursor)
+          traceStampOrigins(
+            scene,
+            stamp.pattern,
+            point(stampStroke.start),
+            cursor,
+            cursor,
+            outline,
+          );
+        if (stampStroke.positions.size)
+          preview = stamp.preview([...stampStroke.positions.values()]);
+      } else if (cursor) {
+        outline(cursor);
+        preview = stamp.preview(cursor);
+      }
     } catch (err) {
       blocked = true;
       stampError = (err as Error).message;
@@ -587,6 +614,17 @@ export function SceneViewport({
       if (active.last !== target) active.cells = strokeCells(active.start, target, active.brush);
     } else if (active.kind === "stroke")
       traceTiles(scene.width, active.last, target, (cell) => active.cells.add(cell));
+    else if (active.kind === "stamp" && stamp)
+      traceStampOrigins(
+        scene,
+        stamp.pattern,
+        point(active.start),
+        point(active.last),
+        point(target),
+        (origin) => {
+          active.positions.set(origin.y * columns + origin.x, origin);
+        },
+      );
     active.last = target;
   }
   const activateTile = stamp?.commit ?? placeSprite ?? sampleTile;
@@ -1067,6 +1105,15 @@ export function SceneViewport({
                   brush,
                   cells: strokeCells(start, target, brush),
                 };
+              } else if (stamp?.drag) {
+                const stroke = {
+                  ...pointer,
+                  kind: "stamp" as const,
+                  start: target,
+                  positions: new Map<number, Point>(),
+                };
+                extend(stroke, target);
+                gesture.current = stroke;
               } else return;
               e.currentTarget.setPointerCapture(e.pointerId);
               onStrokeStateChange("active");
@@ -1110,9 +1157,17 @@ export function SceneViewport({
                   target !== active.start &&
                   moveArea(active.area, moveDestination(active, target));
                 finishStroke(moved ? "committed" : "canceled");
+              } else if (active.kind === "stamp") {
+                const applied =
+                  stamp?.drag &&
+                  (active.positions.size
+                    ? stamp.commit([...active.positions.values()])
+                    : active.last === active.start && stamp.commit(point(active.start)));
+                finishStroke(applied ? "committed" : "canceled");
               } else finishStroke(commitBrush(active, active.last) ? "committed" : "canceled");
             }}
-            onPointerCancel={() => {
+            onPointerCancel={(e) => {
+              if (gesture.current?.pointer !== e.pointerId) return;
               setPointerCell(undefined);
               finishStroke("canceled");
             }}
@@ -1122,7 +1177,15 @@ export function SceneViewport({
               finishStroke("canceled");
             }}
             onClick={(e) => {
-              if (isMacControlClick(e) || hand || disabled || !activateTile || pan.current) return;
+              if (
+                isMacControlClick(e) ||
+                hand ||
+                disabled ||
+                !activateTile ||
+                pan.current ||
+                stamp?.drag
+              )
+                return;
               const cell = index(e);
               if (cell === undefined) return;
               if (placeSprite) rememberCell(cell);

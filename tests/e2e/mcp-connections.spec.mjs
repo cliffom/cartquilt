@@ -1398,6 +1398,167 @@ mcpTest(
 );
 
 mcpTest(
+  "paints one continuous Tiled stamp stroke in the editor and MCP",
+  { tag: "@platform-parity" },
+  async ({ page, workspace, callTool }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    let sceneId;
+    await openWorld(page, workspace, ({ scenes: [scene] }) => {
+      sceneId = scene.id;
+      scene.tileLayers = [
+        { id: "comparison", name: "Comparison", tiles: [] },
+        { id: "ground", name: "Ground", tiles: [] },
+      ];
+    });
+    const path = join(workspace.folder, "threadvale");
+    const call = (name, args) => callTool(name, { path, ...args });
+    const png = await page.evaluate(() => {
+      const sheet = document.createElement("canvas");
+      sheet.width = sheet.height = 16;
+      const context = sheet.getContext("2d");
+      ["#ac652f", "#b29c56", "#50834a", "#4e7795"].forEach((color, index) => {
+        context.fillStyle = color;
+        context.fillRect((index % 2) * 8, Math.floor(index / 2) * 8, 8, 8);
+      });
+      return sheet.toDataURL().split(",")[1];
+    });
+    const tiled = await call("import_artwork", {
+      baseRevision: (await snapshot(page)).revision,
+      importId: `import-${"a".repeat(32)}`,
+      kind: "tiled",
+      pngName: "clay.png",
+      png,
+      manifestName: "clay.tsx",
+      manifest: Buffer.from(
+        '<tileset name="Clay" tilewidth="16" tileheight="16" tilecount="1" columns="1"><image source="clay.png"/></tileset>',
+      ).toString("base64"),
+    });
+    const imported = await call("import_artwork", {
+      baseRevision: tiled.revision,
+      importId: `import-${"b".repeat(32)}`,
+      kind: "tiles",
+      pngName: "clay.png",
+      png,
+    });
+    const [stamp] = imported.project.artworkImports[0].assets;
+    const [tile] = imported.project.artworkImports[1].assets;
+    await page.reload();
+    await page.getByRole("button", { name: "Open scene", exact: true }).click();
+    await chooseEditingMode(page, "Artwork");
+    await page.getByRole("button", { name: "Select layer Ground" }).click();
+    const canvas = page.getByLabel("Artwork canvas", { exact: true });
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    const save = button("Save artwork");
+    const move = async (x, y) => {
+      const p = await tilePoint(page, x, y);
+      await page.mouse.move(p.x, p.y);
+    };
+    const pixelAt = (x, y) =>
+      canvas.evaluate(
+        (node, { x, y }) => {
+          const rect = node.getBoundingClientRect();
+          const plane = node.parentElement.getBoundingClientRect();
+          const size = plane.width / 20;
+          return [
+            ...node
+              .getContext("2d")
+              .getImageData(
+                (x + 0.5) * size + plane.x - rect.x,
+                (y + 0.5) * size + plane.y - rect.y,
+                1,
+                1,
+              ).data,
+          ];
+        },
+        { x, y },
+      );
+    const blank = await pixelAt(3, 1);
+    const clay = [172, 101, 47, 255];
+    await artworkTile(page, tile.id).click();
+    await move(2, 8);
+    await page.mouse.down();
+    await move(5, 8);
+    await expect.poll(() => pixelAt(3, 8)).toEqual(clay);
+    await page.mouse.up();
+    await expect(save).toBeEnabled();
+    await button("Undo").click();
+    await expect(save).toBeDisabled();
+
+    const planeWidth = () => page.locator(".blockout-plane").evaluate((plane) => plane.offsetWidth);
+    const wideWidth = await planeWidth();
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await expect.poll(planeWidth).toBeLessThan(wideWidth);
+    await artworkTile(page, stamp.id).click();
+    await canvas.press("ArrowRight");
+    await canvas.press("Enter");
+    await expect(save).toBeEnabled();
+    await button("Undo").click();
+    await expect(save).toBeDisabled();
+    await move(1, 1);
+    await page.mouse.down();
+    await move(7, 1);
+    await expect.poll(() => pixelAt(3, 1)).toEqual(clay);
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+    await expect(save).toBeDisabled();
+    await expect.poll(() => pixelAt(3, 1)).toEqual(blank);
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect.poll(planeWidth).toBe(wideWidth);
+    await move(1, 1);
+    await page.mouse.down();
+    await move(7, 1);
+    await move(7, 5);
+    await move(19, 5);
+    await expect.poll(() => pixelAt(1, 1)).toEqual(clay);
+    await expect.poll(() => pixelAt(7, 3)).toEqual(clay);
+    await expect.poll(() => pixelAt(17, 5)).toEqual(clay);
+    expect((await snapshot(page)).revision).toBe(imported.revision);
+    await page.mouse.up();
+    await expect(save).toBeEnabled();
+    await move(19, 10);
+    await button("Undo").click();
+    await expect(save).toBeDisabled();
+    await expect.poll(() => pixelAt(3, 1)).toEqual(blank);
+    await button("Redo").click();
+    await save.click();
+    await expect(sceneSaveState(page)).toHaveText("Saved");
+
+    const saved = await snapshot(page);
+    const editor = saved.project.scenes[0].tileLayers[1];
+    const positions = [
+      [1, 1],
+      [3, 1],
+      [5, 1],
+      [7, 1],
+      [7, 3],
+      [7, 5],
+      [9, 5],
+      [11, 5],
+      [13, 5],
+      [15, 5],
+      [17, 5],
+    ].map(([x, y]) => ({ x, y }));
+    expect(editor.terrainPlacements).toEqual(
+      positions.map((point) => ({ ...point, cells: stamp.tiled.cells })),
+    );
+    const paint = (positions) =>
+      call("edit_scene", {
+        baseRevision: saved.revision,
+        sceneId,
+        action: "artwork",
+        artwork: { op: "paint-stamp", layerId: "comparison", tile: stamp.id, positions },
+      });
+    await expect(paint([...positions, { x: 19, y: 5 }])).rejects.toThrow(/full pattern inside/);
+    await expect(paint([...positions, { x: 2, y: 1 }])).rejects.toThrow(/must not overlap/);
+    expect(await snapshot(page)).toEqual(saved);
+    const comparison = (await paint(positions)).project.scenes[0].tileLayers[0];
+    expect(comparison.tiles).toEqual(editor.tiles);
+    expect(comparison.terrainPlacements).toEqual(editor.terrainPlacements);
+  },
+);
+
+mcpTest(
   "previews, paints, and erases matching Tiled terrain in the editor and MCP",
   { tag: "@platform-parity" },
   async ({ page, workspace, callTool }) => {

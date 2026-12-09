@@ -125,6 +125,8 @@ The [Fast Refresh regression](../tests/e2e/fast-refresh.spec.mjs) edits the work
 
 **Browse tiles** opens the source sheet at integer zoom and preserves the brush during search and navigation. The [browser and MCP scenario](../tests/e2e/mcp-connections.spec.mjs) checks the same source geometry in both catalogs, preserves gaps during search, exercises focus and narrow-window suspension, and paints equivalent 16×16 stamps.
 
+[Issue #200](https://github.com/cliffom/cartquilt/issues/200) adds continuous manual stamp painting with footprint spacing, an immediate local preview, and one undo for the drag. The [browser and MCP scenario](../tests/e2e/mcp-connections.spec.mjs) verifies turns, scene edges, cancellation, undo and equivalent stamp placement in one saved edit.
+
 ## Pre-R8 Scene editing tools and correctness
 
 Shipped in v0.3.0. The design audit traces the original findings to the released tools and records the remaining follow-ups. [Scene editing audit](design/reviews/scene-workspace/pre-r8-audit.md#outcome-in-v030) · [PR #106](https://github.com/cliffom/cartquilt/pull/106)

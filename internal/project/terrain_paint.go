@@ -310,8 +310,23 @@ func replaceTerrainTiles(scene Scene, layer TileLayer, set TiledTerrainSet, posi
 		_, changed := changes[Point{x / size * size, y / size * size}]
 		return changed
 	}
-	tiles := make([]PaintedTile, 0, len(layer.Tiles)+len(changes))
-	for _, tile := range layer.Tiles {
+	layer.Tiles = withoutArtworkCells(layer.Tiles, cut)
+	pruneTerrainPlacements(scene, &layer)
+	for _, p := range positions {
+		variant := changes[p]
+		for i, tile := range variant.stamp.Cells {
+			layer.Tiles = append(layer.Tiles, PaintedTile{tile, TileArea{Point{p.X + i%size, p.Y + i/size}, 1, 1}})
+		}
+		if variant.Tile != "" {
+			layer.TerrainPlacements = append(layer.TerrainPlacements, TerrainPlacement{p, set.ID, variant.stamp.Cells})
+		}
+	}
+	return layer
+}
+
+func withoutArtworkCells(regions []PaintedTile, cut func(x, y int) bool) []PaintedTile {
+	tiles := make([]PaintedTile, 0, len(regions))
+	for _, tile := range regions {
 		// Keep untouched regions as they were, including their ordering.
 		firstChangedRow := tile.Y
 		for ; firstChangedRow < tile.Y+tile.Height; firstChangedRow++ {
@@ -345,16 +360,5 @@ func replaceTerrainTiles(scene Scene, layer TileLayer, set TiledTerrainSet, posi
 			}
 		}
 	}
-	layer.Tiles = tiles
-	pruneTerrainPlacements(scene, &layer)
-	for _, p := range positions {
-		variant := changes[p]
-		for i, tile := range variant.stamp.Cells {
-			layer.Tiles = append(layer.Tiles, PaintedTile{tile, TileArea{Point{p.X + i%size, p.Y + i/size}, 1, 1}})
-		}
-		if variant.Tile != "" {
-			layer.TerrainPlacements = append(layer.TerrainPlacements, TerrainPlacement{p, set.ID, variant.stamp.Cells})
-		}
-	}
-	return layer
+	return tiles
 }
