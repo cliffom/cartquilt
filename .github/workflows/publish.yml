@@ -20,6 +20,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/desktop/windows
+        env:
+          CARTQUILT_UPDATE_PUBLIC_KEY: ${{ vars.CARTQUILT_UPDATE_PUBLIC_KEY }}
         with:
           tag: ${{ github.ref_name }}
 
@@ -33,6 +35,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/desktop/macos
+        env:
+          CARTQUILT_UPDATE_PUBLIC_KEY: ${{ vars.CARTQUILT_UPDATE_PUBLIC_KEY }}
       - name: Sign, notarize and verify the download
         env:
           MACOS_CERTIFICATE_P12_BASE64: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
@@ -41,6 +45,10 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
         run: bash scripts/notarize-macos-release.sh
+      - name: Verify notarization through the updater’s extraction path
+        run: |
+          export CARTQUILT_NOTARIZED_UPDATE_ARCHIVE="$GITHUB_WORKSPACE/.local/Cartquilt-$GITHUB_REF_NAME-macos-arm64.zip"
+          go -C cmd/cartquilt/desktop test -tags production,release -run '^TestNotarizedUpdateArchive$' ./...
       - uses: actions/upload-artifact@v7
         with:
           name: macos-arm64
@@ -48,8 +56,37 @@ jobs:
           if-no-files-found: error
           include-hidden-files: true
 
-  plugin-refs:
+  sign-update:
     needs: [macos, windows]
+    runs-on: macos-latest
+    environment: desktop-update-signing
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: '*64'
+          path: .local
+          merge-multiple: true
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: cmd/cartquilt/desktop/go.mod
+          cache: false
+      - name: Sign finalized desktop archives
+        env:
+          CARTQUILT_UPDATE_PUBLIC_KEY: ${{ vars.CARTQUILT_UPDATE_PUBLIC_KEY }}
+          CARTQUILT_UPDATE_SIGNING_SEED: ${{ secrets.CARTQUILT_UPDATE_SIGNING_SEED }}
+        run: go -C cmd/cartquilt/desktop run ./cmd/update-metadata "$GITHUB_REF_NAME" "$GITHUB_WORKSPACE/.local"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-update-metadata
+          path: .local/Cartquilt-update.json
+          if-no-files-found: error
+          include-hidden-files: true
+
+  plugin-refs:
+    needs: sign-update
     runs-on: macos-latest
     permissions:
       contents: write
@@ -105,6 +142,10 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: windows-x64
+          path: .local
+      - uses: actions/download-artifact@v8
+        with:
+          name: desktop-update-metadata
           path: .local
       - name: Verify both downloads and publish
         env:

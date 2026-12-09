@@ -47,6 +47,8 @@ runs:
     - run: npm run test:ts
       shell: pwsh
     - run: go -C cmd/cartquilt/desktop test -tags production,release ./...
+      env:
+        CARTQUILT_RUN_UPDATE_SMOKE: "1"
       shell: pwsh
     - name: Exercise CLI, MCP and packaged desktop
       shell: pwsh

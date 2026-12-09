@@ -32,13 +32,28 @@ remote=$RUNNER_TEMP/mock
 case "$2" in
   view) cat "$remote/state";;
   create) mkdir "$remote"; printf true > "$remote/state"; printf '%s\n' "$@" > "$remote/create";;
-  upload) test "$(cat "$remote/state")" = true; cp "$4" "$5" "$6" "$remote/";;
-  download) cp "$remote"/*.zip* "$5/"; if [[ -f $RUNNER_TEMP/corrupt ]]; then echo 'corrupt' >> "$5/$(basename "$remote"/*arm64.zip)"; fi;;
+  upload)
+    test "$(cat "$remote/state")" = true
+    shift 3
+    for file in "$@"; do
+      if [[ $file != --clobber ]]; then cp "$file" "$remote/"; fi
+    done
+    ;;
+  download)
+    cp "$remote"/*.zip* "$remote/Cartquilt-update.json" "$5/"
+    if [[ -f $RUNNER_TEMP/corrupt ]]; then
+      echo 'corrupt' >> "$5/$UPDATE_CORRUPT_ASSET"
+    fi
+    ;;
   edit) test "$4" = --draft=false; printf false > "$remote/state";;
   *) exit 1;;
 esac
 MOCK
 chmod +x "$work/gh"
+export CARTQUILT_UPDATE_SIGNING_SEED
+CARTQUILT_UPDATE_SIGNING_SEED=$(openssl rand -base64 32)
+export CARTQUILT_UPDATE_PUBLIC_KEY
+CARTQUILT_UPDATE_PUBLIC_KEY=$(go -C cmd/cartquilt/desktop run ./cmd/update-metadata public-key)
 app=.local/Cartquilt.app
 plist=$app/Contents/Info.plist
 for tag in "$preview" "$final"; do
@@ -64,12 +79,15 @@ for tag in "$preview" "$final"; do
   echo windows > "$assets/$win"
   (cd "$assets" && shasum -a 256 "$win" > "$win.sha256")
   echo macos > "$assets/Cartquilt-$tag-macos-arm64.zip"
+  go -C cmd/cartquilt/desktop run ./cmd/update-metadata "$tag" "$assets"
   publish() {
     RELEASE_ASSETS_DIR="$assets" RUNNER_TEMP="$work" GITHUB_REF_NAME="$tag" GITHUB_REPOSITORY=cliffom/cartquilt \
       PATH="$work:$PATH" bash scripts/publish-desktop-release.sh
   }
   touch "$work/corrupt"
-  expect_failure publish
+  UPDATE_CORRUPT_ASSET="Cartquilt-$tag-macos-arm64.zip" expect_failure publish
+  test "$(cat "$work/mock/state")" = true
+  UPDATE_CORRUPT_ASSET=Cartquilt-update.json expect_failure publish
   test "$(cat "$work/mock/state")" = true
   rm "$work/corrupt"
   touch "$work/mock/stale.zip"
