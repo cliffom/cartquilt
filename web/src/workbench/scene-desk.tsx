@@ -1340,8 +1340,6 @@ export function SceneDesk({
     : undefined;
   function describeAction() {
     if (hand) return "";
-    if (terrainPreview && !pasting)
-      return `${erase ? "Erase terrain" : terrainSet?.colors[terrainColor - 1]}${terrainPreview.size === 2 ? " · 16×16" : ""}`;
     if (patternProblem) return patternProblem;
     if (pasting && patternAction) return patternAction;
     return "";
@@ -1372,7 +1370,7 @@ export function SceneDesk({
       return `${patternAction}. Use arrows to preview, Enter to place or Escape to cancel.${dragHelp}`;
     }
     if (terrainPreview && !pasting)
-      return "Drag to paint or erase connected terrain. Use arrows to preview and Enter to apply.";
+      return `Drag to ${erase ? "erase" : "paint"} connected terrain. Use arrows to preview and Enter to apply.`;
     if (!brush) return;
     if (shape !== "freehand") {
       const action =
