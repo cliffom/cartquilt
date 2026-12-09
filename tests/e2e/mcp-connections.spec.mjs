@@ -1721,6 +1721,15 @@ mcpTest(
     await page.setViewportSize({ width: 1024, height: 768 });
     await expect(select).toBeVisible();
     await chooseTerrain("Manual tiles");
+    const cellInfoTop = () =>
+      page
+        .locator(".scene-cell-info")
+        .evaluate(
+          (section) =>
+            section.getBoundingClientRect().top -
+            section.closest(".scene-inspector").getBoundingClientRect().top,
+        );
+    const manualCellInfoTop = await cellInfoTop();
     await select.press("Enter");
     await expect(terrainOption("Manual tiles")).toBeFocused();
     await page.keyboard.press("ArrowDown");
@@ -1738,6 +1747,17 @@ mcpTest(
     await expect(terrainOptions).toBeHidden();
     await expect(select).toBeFocused();
     await expect(page.locator(".artwork-brush-preview")).toHaveText("Road");
+    await expect(page.locator(".scene-artwork-action")).toHaveCount(0);
+    expect(await cellInfoTop()).toBe(manualCellInfoTop);
+    const brushSummary = page.locator(".artwork-current-brush > summary");
+    const brushSize = page.getByRole("status", { name: "Current brush" }).getByText("16 × 16 px");
+    await expect(brushSummary).toHaveAccessibleName("Current brush, Road");
+    await expect(brushSize).toBeHidden();
+    await brushSummary.click();
+    await expect(brushSize).toBeVisible();
+    await brushSummary.click();
+    await expect(brushSize).toBeHidden();
+    expect(await cellInfoTop()).toBe(manualCellInfoTop);
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(select).toBeHidden();
     await expect(

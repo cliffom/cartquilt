@@ -39,6 +39,7 @@ import {
   type ArtworkTerrainSet,
   type TileLayer,
 } from "../artwork-model.js";
+import { pixelsPerTile } from "../project-constants.js";
 import { useBeforeUnload } from "./use-before-unload.js";
 import { ConfirmationDialog } from "./confirmation-dialog.js";
 import { TooltipButton } from "./tooltip-button.js";
@@ -459,9 +460,10 @@ export function ArtworkTiles({
   const brushDetail = terrainName ? terrainSet?.packName : selectedTile?.packName;
   const brushSource = brushDetail !== brushName ? brushDetail : undefined;
   const brushSize = patternBrush ?? selectedTile?.tiled;
-  const brushDimensions = brushSize
-    ? `${brushSize.width} × ${brushSize.height} ${patternBrush ? "tiles" : "cells"}`
-    : undefined;
+  const terrainPixels = terrainName && terrainSet ? terrainSet.size * pixelsPerTile : undefined;
+  const brushDimensions = terrainPixels
+    ? `${terrainPixels} × ${terrainPixels} px`
+    : brushSize && `${brushSize.width} × ${brushSize.height} ${patternBrush ? "tiles" : "cells"}`;
 
   function openFromImports(open: (trigger: HTMLButtonElement) => void) {
     const trigger = importsTrigger.current;
