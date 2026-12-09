@@ -8,7 +8,7 @@ import {
   switchScene,
 } from "./helpers/scene-controls.mjs";
 import { withMCP } from "./helpers/mcp.mjs";
-import { cp, mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { fileURLToPath } from "node:url";
@@ -1827,11 +1827,16 @@ mcpTest(
       await page.unroute(previewRoute, holdRetriedPreviews);
     }
     await expect.poll(() => pixelAt(8, 4)).not.toEqual(thirdBefore);
+    const thirdPainted = await pixelAt(8, 4);
     await page.mouse.up();
+    // Move off the canvas so a hover preview cannot mask the committed pixel.
+    await button("Undo").hover();
     await expect(save).toBeEnabled();
+    await expect.poll(() => pixelAt(8, 4)).toEqual(thirdPainted);
     await button("Undo").click();
     await expect(save).toBeDisabled();
     await expect(button("Undo")).toBeDisabled();
+    await expect.poll(() => pixelAt(8, 4)).toEqual(thirdBefore);
     expect(await snapshot(page)).toEqual(canceled);
 
     await move(5, 5);
@@ -2042,9 +2047,16 @@ mcpTest(
     const list = (filters) => call("list_artwork", filters);
     let { revision: baseRevision } = await list();
     const packIds = [];
-    for (const [i, kind] of ["tiles", "tiles", "gbc-atlas"].entries()) {
+    const packFiles = [
+      "Background Trees.png",
+      "Background Trees.png",
+      "Background Trees · Import 1.png",
+      "All artwork.png",
+      "room.png",
+    ];
+    for (const [i, pngName] of packFiles.entries()) {
       const importId = `import-${String(i + 1).repeat(32)}`;
-      const pngName = kind === "tiles" ? "Background Trees.png" : "room.png";
+      const kind = pngName === "room.png" ? "gbc-atlas" : "tiles";
       const imported = await call("import_artwork", {
         kind,
         baseRevision,
@@ -2059,7 +2071,7 @@ mcpTest(
       packIds.push(importId);
     }
     const all = await list();
-    const [trees, duplicate, mixed] = packIds;
+    const [trees, duplicate, numbered, allArtworkPack, mixed] = packIds;
     const ids = (assets) => assets.map(({ id }) => id).sort();
     const checkCatalog = async (filters) => {
       const filtered = await list(filters);
@@ -2077,6 +2089,18 @@ mcpTest(
     await expect(list({ kind: "tiles" })).rejects.toThrow(/use tile or sprite/);
     expect(await checkCatalog({ packId: trees, kind: "sprite" })).toEqual([]);
     await checkCatalog({ packId: mixed });
+    const looseSprites = join(path, "assets", "sprites");
+    const parkedSprites = join(path, "assets", "parked-sprites");
+    await rename(looseSprites, parkedSprites);
+    try {
+      await writeFile(looseSprites, "A regular file cannot be scanned as a directory.");
+      await checkCatalog({ kind: "tile" });
+      await checkCatalog({ packId: mixed });
+      expect(await checkCatalog({ packId: trees, kind: "sprite" })).toEqual([]);
+    } finally {
+      await unlink(looseSprites);
+      await rename(parkedSprites, looseSprites);
+    }
     await page.reload();
     await page.getByRole("button", { name: "Open scene", exact: true }).click();
     await chooseEditingMode(page, "Artwork");
@@ -2106,16 +2130,20 @@ mcpTest(
     const before = await snapshot(page);
     await expect(tilePack.getByRole("option")).toHaveText([
       "All artwork",
-      "Background Trees · Import 1",
       "Background Trees · Import 2",
-      all.imports[2].name,
+      "Background Trees · Import 3",
+      "Background Trees · Import 1",
+      "All artwork · Import 1",
+      all.imports.at(-1).name,
     ]);
     await tilePack.selectOption(trees);
     await expect.poll(tileIDs).toEqual(await checkCatalog({ packId: trees, kind: "tile" }));
     await tilePack.selectOption(duplicate);
     await expect.poll(tileIDs).toEqual(await checkCatalog({ packId: duplicate, kind: "tile" }));
-    await tilePack.selectOption(mixed);
-    await expect.poll(tileIDs).toEqual(await checkCatalog({ packId: mixed, kind: "tile" }));
+    for (const packId of [numbered, allArtworkPack, mixed]) {
+      await tilePack.selectOption(packId);
+      await expect.poll(tileIDs).toEqual(await checkCatalog({ packId, kind: "tile" }));
+    }
     const [match] = all.assets.filter(({ packId, kind }) => packId === mixed && kind === "tile");
     await tileSearch.fill(match.id);
     await expect.poll(tileIDs).toEqual([match.id]);
@@ -2158,7 +2186,10 @@ mcpTest(
     const allSprites = await checkCatalog({ kind: "sprite" });
     expect(allSprites).toEqual(expect.arrayContaining(["starter:courier", "sprite:loose.png"]));
     await expect.poll(spriteIDs).toEqual(allSprites);
-    await expect(spritePack.getByRole("option")).toHaveText(["All artwork", all.imports[2].name]);
+    await expect(spritePack.getByRole("option")).toHaveText([
+      "All artwork",
+      all.imports.at(-1).name,
+    ]);
     await spritePicker.locator('[data-sprite-id="starter:courier"]').click();
     const spriteCell = await tilePoint(page, 5, 4);
     await page.mouse.click(spriteCell.x, spriteCell.y);

@@ -633,11 +633,27 @@ function ArtworkPackField({
   choose: (id: string) => void;
   disabled: boolean;
 }) {
+  const allArtwork = "All artwork";
   const packs = new Map<string, string>();
-  for (const { packId, packName } of assets) if (packId) packs.set(packId, packName ?? packId);
-  const counts = new Map<string, number>();
+  for (const { packId, packName } of assets) {
+    if (packId) packs.set(packId, packName?.replace(/\s+/g, " ").trim() || packId);
+  }
+  const counts = new Map([[allArtwork, 1]]);
   for (const name of packs.values()) counts.set(name, (counts.get(name) ?? 0) + 1);
+  // Reserve literal names before assigning numbered labels.
+  const used = new Set(counts.keys());
   const ordinals = new Map<string, number>();
+  const options = [...packs].map(([id, name]) => {
+    if (counts.get(name) === 1) return { id, label: name };
+    let ordinal = ordinals.get(name) ?? 0;
+    let label: string;
+    do {
+      label = `${name} · Import ${++ordinal}`;
+    } while (used.has(label));
+    used.add(label);
+    ordinals.set(name, ordinal);
+    return { id, label };
+  });
   return (
     <div className="artwork-pack-field">
       <Field label="Pack">
@@ -646,16 +662,12 @@ function ArtworkPackField({
           disabled={disabled}
           onChange={(event) => choose(event.target.value)}
         >
-          <option value="">All artwork</option>
-          {[...packs].map(([id, name]) => {
-            const ordinal = (ordinals.get(name) ?? 0) + 1;
-            ordinals.set(name, ordinal);
-            return (
-              <option value={id} key={id}>
-                {counts.get(name) === 1 ? name : `${name} · Import ${ordinal}`}
-              </option>
-            );
-          })}
+          <option value="">{allArtwork}</option>
+          {options.map(({ id, label }) => (
+            <option value={id} key={id}>
+              {label}
+            </option>
+          ))}
         </Select>
       </Field>
     </div>
