@@ -4,10 +4,13 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"image"
 	"image/png"
 	"os"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -53,9 +56,12 @@ func TestTerrainCornerAndMixedRules(t *testing.T) {
 				rules = append(rules, tiledRecord{"tileid": i, "wangid": mask})
 			}
 			rules = append(rules, tiledRecord{"tileid": len(tc.masks), "wangid": [8]int{0, 2}})
+			weightedID := len(rules)
+			rules = append(rules, tiledRecord{"tileid": weightedID, "wangid": tc.masks[0]})
 			manifest, err := json.Marshal(tiledRecord{
 				"type": "tileset", "tilewidth": 8, "tileheight": 8, "image": "sheet.png",
 				"columns": len(rules), "tilecount": len(rules),
+				"tiles": []tiledRecord{{"id": weightedID, "probability": 3}},
 				"wangsets": []tiledRecord{{
 					"name": "Surfaces", "type": tc.kind, "wangtiles": rules,
 					"colors": []tiledRecord{{"name": "Grass"}, {"name": "Forbidden", "probability": 0}},
@@ -71,7 +77,7 @@ func TestTerrainCornerAndMixedRules(t *testing.T) {
 			saved := terrainTestProject(t, "sheet.tsj", manifest, pngData.Bytes())
 			pack := saved.Project.ArtworkImports[0]
 			set := pack.TerrainSets[0]
-			if !set.Variants[len(rules)-1].Excluded {
+			if !set.Variants[len(tc.masks)].Excluded {
 				t.Fatal("explicit zero terrain probability should exclude the variant")
 			}
 			preview, err := PreviewTerrain(saved, "room", saved.Revision, "ground", TerrainStroke{set.ID, 1, tc.stroke}, nil)
@@ -85,6 +91,9 @@ func TestTerrainCornerAndMixedRules(t *testing.T) {
 				id := i
 				if tc.kind == "corner" {
 					id = 0
+				}
+				if i == 0 {
+					id = weightedID // The draw at (2, 2) falls in the heavier exact match.
 				}
 				if tile.Point != tc.stroke[i] || tile.Tile != pack.Assets[id].ID {
 					t.Fatalf("painted tile %d = %+v", i, tile)
@@ -223,8 +232,13 @@ func TestLegacyTiledWangSetsKeepManualTiles(t *testing.T) {
 
 func terrainTestProject(t *testing.T, name string, manifest, sheet []byte) Saved {
 	t.Helper()
+	return terrainTestProjectSize(t, name, manifest, sheet, 9, 8)
+}
+
+func terrainTestProjectSize(t testing.TB, name string, manifest, sheet []byte, width, height int) Saved {
+	t.Helper()
 	path := filepath.Join(t.TempDir(), "project.json")
-	room := `{"version":1,"id":"demo","name":"Demo","scenes":[{"id":"room","name":"Room","world":{"x":0,"y":0},"width":9,"height":8,"art":"","actors":[],"tileLayers":[{"id":"ground","name":"Ground","tiles":[]}]}]}`
+	room := fmt.Sprintf(`{"version":1,"id":"demo","name":"Demo","scenes":[{"id":"room","name":"Room","world":{"x":0,"y":0},"width":%d,"height":%d,"art":"","actors":[],"tileLayers":[{"id":"ground","name":"Ground","tiles":[]}]}]}`, width, height)
 	if err := os.WriteFile(path, []byte(room), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -240,4 +254,171 @@ func terrainTestProject(t *testing.T, name string, manifest, sheet []byte) Saved
 		t.Fatal(err)
 	}
 	return Saved{Path: path, Snapshot: imported}
+}
+
+func terrainFixture(t testing.TB, name string) []byte {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("..", "..", "tests", "fixtures", "tiled-terrain", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+func meadowStroke(saved Saved) TerrainStroke {
+	scene := saved.Project.Scenes[0]
+	stroke := TerrainStroke{SetID: saved.Project.ArtworkImports[0].TerrainSets[0].ID, Color: 1}
+	stroke.Cells = make([]Point, 0, scene.Width*scene.Height)
+	for y := range scene.Height {
+		for x := range scene.Width {
+			stroke.Cells = append(stroke.Cells, Point{x, y})
+		}
+	}
+	return stroke
+}
+
+func TestWeightedMeadow(t *testing.T) {
+	const side = 96
+	var tsjLayout []int
+	for _, ext := range []string{"tsj", "tsx"} {
+		t.Run(ext, func(t *testing.T) {
+			name := "meadow." + ext
+			saved := terrainTestProjectSize(t, name, terrainFixture(t, name), terrainFixture(t, "meadow.png"), side, side)
+			saved, err := OpenPath(saved.Path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			pack := saved.Project.ArtworkImports[0]
+			set := pack.TerrainSets[0]
+			if len(set.ColorProbabilities) != 3 || tiledProbability(set.ColorProbabilities[0]) != 2 ||
+				tiledProbability(set.ColorProbabilities[1]) != 0 || set.ColorProbabilities[2] != nil {
+				t.Fatalf("wrong saved terrain probabilities: %+v", set.ColorProbabilities)
+			}
+			weights := []float64{10, 6, 3, 1, 0, 0.25, 1}
+			sourceIDs := make(map[string]int)
+			for i, asset := range pack.Assets {
+				sourceIDs[asset.ID] = asset.Tiled.ID
+				if got := tiledProbability(asset.Tiled.Probability); got != weights[i] {
+					t.Fatalf("tile %d probability = %g, want %g", i, got, weights[i])
+				}
+			}
+			stroke := meadowStroke(saved)
+			forbidden := TerrainStroke{set.ID, 2, []Point{{0, 0}}}
+			if _, err := PreviewTerrain(saved, "room", saved.Revision, "ground", forbidden, nil); !errors.Is(err, ErrInvalidInput) {
+				t.Fatalf("expected zero-probability terrain to reject automatic placement, got %v", err)
+			}
+			preview := func(stroke TerrainStroke, draft *TileLayer) TerrainPreview {
+				t.Helper()
+				result, err := PreviewTerrain(saved, "room", saved.Revision, "ground", stroke, draft)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return result
+			}
+			first := preview(stroke, nil)
+			slices.Reverse(stroke.Cells)
+			if repeated := preview(stroke, nil); !reflect.DeepEqual(first, repeated) {
+				t.Fatal("changing stroke order changed the preview")
+			}
+			layer := first.Layer
+			if !first.Changed || len(layer.Tiles) != side*side {
+				t.Fatalf("expected a full meadow, got %d cells", len(layer.Tiles))
+			}
+			layout := make([]int, len(layer.Tiles))
+			counts := make([]int, 4)
+			for i, tile := range layer.Tiles {
+				id, ok := sourceIDs[tile.Tile]
+				if !ok || id >= len(counts) {
+					t.Fatalf("incompatible or excluded tile %q at %v", tile.Tile, tile.Point)
+				}
+				layout[i] = id
+				counts[id]++
+			}
+			for id, count := range counts {
+				got := float64(count) / float64(side*side)
+				want := weights[id] / 20
+				if got < want-0.015 || got > want+0.015 {
+					t.Errorf("tile %d frequency = %.3f, want %.3f", id, got, want)
+				}
+			}
+			if ext == "tsj" {
+				tsjLayout = layout
+			} else if !slices.Equal(tsjLayout, layout) {
+				t.Fatal("equivalent TSJ and TSX imports produced different layouts")
+			}
+
+			// The positive and zero-weight manual variants are recognized and
+			// retained on neighbors whose mask remains unchanged.
+			for _, id := range []int{0, 4} {
+				draft := TileLayer{ID: "ground", Name: "Ground", Tiles: []PaintedTile{
+					{Tile: pack.Assets[id].ID, TileArea: TileArea{Point{0, 0}, 1, 1}},
+				}}
+				local := preview(TerrainStroke{set.ID, 1, []Point{{1, 0}}}, &draft)
+				if local.Layer.Tiles[0] != draft.Tiles[0] || len(local.Layer.Tiles) != 2 {
+					t.Fatalf("neighbor tile %d changed: %+v", id, local.Layer.Tiles)
+				}
+			}
+			if reapplied := preview(stroke, &layer); reapplied.Changed {
+				t.Fatal("repainting the same mask changed the existing variants")
+			}
+			edit := ArtworkEdit{Op: "paint-terrain", LayerID: layer.ID, Terrain: &stroke}
+			result, err := ApplySceneAction(saved.Path, "room", SceneActionInput{BaseRevision: saved.Revision, Action: "artwork", Artwork: &edit})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(result.Project.Scenes[0].TileLayers[0], layer) {
+				t.Fatal("apply differed from preview")
+			}
+			reopened, err := OpenPath(saved.Path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(reopened.Project.Scenes[0].TileLayers[0], layer) {
+				t.Fatal("reopened artwork differed from preview")
+			}
+			if _, err := PreviewTerrain(reopened, "room", saved.Revision, "ground", stroke, nil); !errors.Is(err, ErrStaleRevision) {
+				t.Fatalf("expected stale revision, got %v", err)
+			}
+		})
+	}
+}
+
+func TestTiledRejectsInvalidProbabilities(t *testing.T) {
+	sheet := terrainFixture(t, "meadow.png")
+	for _, tc := range []struct {
+		file, from, to string
+	}{
+		{"meadow.tsj", `"probability": 10`, `"probability": -10`},
+		{"meadow.tsj", `"probability": 2`, `"probability": -2`},
+		{"meadow.tsx", `probability="10"`, `probability="NaN"`},
+		{"meadow.tsx", `probability="2"`, `probability="Inf"`},
+	} {
+		t.Run(tc.file+tc.to, func(t *testing.T) {
+			saved := terrainTestProject(t, tc.file, terrainFixture(t, tc.file), sheet)
+			definition := strings.Replace(string(terrainFixture(t, tc.file)), tc.from, tc.to, 1)
+			_, err := ImportArtwork(saved.Path, ImportArtworkInput{
+				BaseRevision: saved.Revision, Kind: "tiled", PNGName: "meadow.png", PNG: sheet,
+				ManifestName: tc.file, Manifest: []byte(definition),
+			})
+			if !errors.Is(err, ErrInvalidInput) || !strings.Contains(err.Error(), "probability") {
+				t.Fatalf("expected invalid probability, got %v", err)
+			}
+			reopened, err := OpenPath(saved.Path)
+			if err != nil || reopened.Revision != saved.Revision {
+				t.Fatalf("failed import changed the project: %v", err)
+			}
+		})
+	}
+}
+
+func BenchmarkDenseWeightedTerrainStroke(b *testing.B) {
+	name := "meadow.tsj"
+	saved := terrainTestProjectSize(b, name, terrainFixture(b, name), terrainFixture(b, "meadow.png"), 128, 128)
+	stroke := meadowStroke(saved)
+	b.ResetTimer()
+	for range b.N {
+		if _, err := PreviewTerrain(saved, "room", saved.Revision, "ground", stroke, nil); err != nil {
+			b.Fatal(err)
+		}
+	}
 }

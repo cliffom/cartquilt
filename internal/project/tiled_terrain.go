@@ -4,17 +4,19 @@ import (
 	"encoding/json"
 	"encoding/xml"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 )
 
 type TiledTerrainSet struct {
-	ID       string                `json:"id"`
-	Name     string                `json:"name"`
-	Type     string                `json:"type"`
-	Size     int                   `json:"size"`
-	Colors   []string              `json:"colors"`
-	Variants []TiledTerrainVariant `json:"variants"`
+	ID                 string                `json:"id"`
+	Name               string                `json:"name"`
+	Type               string                `json:"type"`
+	Size               int                   `json:"size"`
+	Colors             []string              `json:"colors"`
+	ColorProbabilities []*float64            `json:"colorProbabilities,omitempty"`
+	Variants           []TiledTerrainVariant `json:"variants"`
 }
 
 type TiledTerrainVariant struct {
@@ -104,19 +106,36 @@ func tiledTerrainSlot(setType string, slot int) bool {
 	return setType == "mixed" || (setType == "edge" && slot%2 == 0) || (setType == "corner" && slot%2 == 1)
 }
 
-func probabilityIsZero(p *float64) bool { return p != nil && *p == 0 }
+func validTiledProbability(p *float64) bool {
+	return p == nil || (*p >= 0 && !math.IsInf(*p, 0))
+}
 
-func importTiledTerrainSets(pack ArtworkImport, sets []tiledWangSet, probabilities []tiledTileProbability, stamps []TiledStamp) ([]TiledTerrainSet, error) {
+func tiledProbability(p *float64) float64 {
+	if p == nil {
+		return 1
+	}
+	return *p
+}
+
+func (set TiledTerrainSet) excludesWang(wang terrainWangID) bool {
+	if len(set.ColorProbabilities) == 0 {
+		return false
+	}
+	for _, color := range wang {
+		if color > 0 && tiledProbability(set.ColorProbabilities[color-1]) == 0 {
+			return true
+		}
+	}
+	return false
+}
+
+func importTiledTerrainSets(pack ArtworkImport, sets []tiledWangSet, stamps []TiledStamp) ([]TiledTerrainSet, error) {
 	if len(sets) == 0 {
 		return nil, nil
 	}
 	stampsBySourceID := make(map[int]TiledStamp, len(stamps))
 	for _, stamp := range stamps {
 		stampsBySourceID[stamp.ID] = stamp
-	}
-	excludedTiles := make(map[int]bool)
-	for _, tile := range probabilities {
-		excludedTiles[tile.ID] = probabilityIsZero(tile.Probability)
 	}
 	result := make([]TiledTerrainSet, 0, len(sets))
 	for i, source := range sets {
@@ -141,6 +160,15 @@ func importTiledTerrainSets(pack ArtworkImport, sets []tiledWangSet, probabiliti
 				name = fmt.Sprintf("Terrain %d", j+1)
 			}
 			set.Colors = append(set.Colors, name)
+			if !validTiledProbability(color.Probability) {
+				return nil, artworkError("invalid Tiled probability for terrain " + name)
+			}
+			if color.Probability != nil {
+				if set.ColorProbabilities == nil {
+					set.ColorProbabilities = make([]*float64, len(source.Colors))
+				}
+				set.ColorProbabilities[j] = color.Probability
+			}
 		}
 		for _, rule := range source.Tiles {
 			if rule.ID == nil || len(rule.IDs) != 8 {
@@ -150,16 +178,14 @@ func importTiledTerrainSets(pack ArtworkImport, sets []tiledWangSet, probabiliti
 			if !ok {
 				return nil, artworkError("invalid Tiled terrain rule in " + set.Name)
 			}
-			variant := TiledTerrainVariant{Tile: stamp.Cells[0], Excluded: excludedTiles[*rule.ID]}
+			variant := TiledTerrainVariant{Tile: stamp.Cells[0]}
 			for slot, color := range rule.IDs {
 				if color < 0 || color > len(set.Colors) || (color > 0 && !tiledTerrainSlot(set.Type, slot)) {
 					return nil, artworkError("invalid Tiled terrain slot in " + set.Name)
 				}
 				variant.Wang[slot] = color
-				if color > 0 && probabilityIsZero(source.Colors[color-1].Probability) {
-					variant.Excluded = true
-				}
 			}
+			variant.Excluded = tiledProbability(stamp.Probability) == 0 || set.excludesWang(variant.Wang)
 			set.Variants = append(set.Variants, variant)
 		}
 		result = append(result, set)
@@ -184,6 +210,14 @@ func validateTiledTerrainSets(pack ArtworkImport, ids map[string]bool) error {
 		for _, name := range set.Colors {
 			if strings.TrimSpace(name) == "" {
 				return artworkError("invalid Tiled terrain name")
+			}
+		}
+		if len(set.ColorProbabilities) != 0 && len(set.ColorProbabilities) != len(set.Colors) {
+			return artworkError("invalid Tiled terrain probabilities")
+		}
+		for _, probability := range set.ColorProbabilities {
+			if !validTiledProbability(probability) {
+				return artworkError("invalid Tiled terrain probability")
 			}
 		}
 		seen := make(map[string]bool, len(set.Variants))

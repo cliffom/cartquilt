@@ -1,6 +1,7 @@
 <tileset name="Roads" tilewidth="16" tileheight="16" tilecount="7" columns="7">
   <image source="roads.png" />
   <tile id="0" probability="0" />
+  <tile id="5" probability="100" />
   <wangsets>
     <wangset name="Connections" type="edge" tile="-1">
       <wangcolor name="Road" color="#e3aa68" tile="-1" probability="1" />

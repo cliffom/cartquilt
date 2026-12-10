@@ -148,6 +148,9 @@ var CartquiltRuntime = (function(exports) {
 	function isArtworkReference(kind, value) {
 		return typeof value === "string" && ((kind === "tile" ? Object.hasOwn(roomTiles, value) : value === "starter:courier") || value.startsWith(`${kind}:`) && (projectPNG.test(value.slice(kind.length + 1)) || importedID.test(value.slice(kind.length + 1))));
 	}
+	function validTiledProbability(value) {
+		return value === void 0 || value === null || typeof value === "number" && Number.isFinite(value) && value >= 0;
+	}
 	var importID = /^[a-z][a-z0-9-]*$/;
 	function isArtworkImportID(value) {
 		return typeof value === "string" && importID.test(value);
@@ -573,6 +576,8 @@ var CartquiltRuntime = (function(exports) {
 					const size = integer(set.size, 1, 2);
 					if (!isArtworkImportID(pack.id) || !setId.startsWith(pack.id + "-") || !Array.isArray(set.colors) || set.colors.length < 1 || set.colors.length > 255 || set.type !== "edge" && set.type !== "corner" && set.type !== "mixed" || !Array.isArray(set.variants) || !set.variants.length) throw Error("Invalid Tiled terrain set");
 					const colors = set.colors.map((name) => str(name));
+					const probabilities = set.colorProbabilities;
+					if (probabilities !== void 0 && probabilities !== null && (!Array.isArray(probabilities) || probabilities.length !== 0 && probabilities.length !== colors.length || !probabilities.every((value) => value !== void 0 && validTiledProbability(value)))) throw Error("Invalid Tiled terrain probabilities");
 					const seen = /* @__PURE__ */ new Set();
 					for (const value of set.variants) {
 						const variant = record(value);
@@ -587,12 +592,17 @@ var CartquiltRuntime = (function(exports) {
 						name: str(set.name),
 						packName: str(pack.name),
 						size,
-						colors
+						colors,
+						...(probabilities === null || probabilities === void 0 ? void 0 : probabilities.length) && { colorProbabilities: probabilities }
 					};
 				});
 				terrainSets.push(...decoded);
 			}
-			for (const entry of pack.assets) if (typeof (entry === null || entry === void 0 ? void 0 : entry.id) === "string" && typeof entry.image === "string" && entry.id.startsWith("tile:") && /^[0-9a-f]{64}$/.test(entry.image)) tileImageVersions.set(entry.id, entry.image);
+			for (const entry of pack.assets) {
+				var _entry$tiled;
+				if (!validTiledProbability(entry === null || entry === void 0 || (_entry$tiled = entry.tiled) === null || _entry$tiled === void 0 ? void 0 : _entry$tiled.probability)) throw Error("Invalid Tiled tile probability");
+				if (typeof (entry === null || entry === void 0 ? void 0 : entry.id) === "string" && typeof entry.image === "string" && entry.id.startsWith("tile:") && /^[0-9a-f]{64}$/.test(entry.image)) tileImageVersions.set(entry.id, entry.image);
+			}
 		}
 		if (new Set(terrainSets.map(({ id }) => id)).size !== terrainSets.length) throw Error("Duplicate Tiled terrain set");
 		return {

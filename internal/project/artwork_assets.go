@@ -12,10 +12,11 @@ import (
 
 // TiledStamp associates a source tile with its Cartquilt cells in row-major order.
 type TiledStamp struct {
-	ID     int      `json:"id"`
-	Width  int      `json:"width"`
-	Height int      `json:"height"`
-	Cells  []string `json:"cells"`
+	ID          int      `json:"id"`
+	Width       int      `json:"width"`
+	Height      int      `json:"height"`
+	Cells       []string `json:"cells"`
+	Probability *float64 `json:"probability,omitempty"`
 }
 
 type ArtworkAsset struct {
