@@ -145,16 +145,23 @@ export function WorldControls({
   children: ReactNode;
 }) {
   const [checks, check] = useState(false);
+  const traversalId = useId();
   const p = workspace.snapshot.project;
-  const findings = useMemo(
-    () =>
-      checks
-        ? worldChecks({ ...p, scenes: p.scenes.map((s) => workspace.documentFor(s.id).scene) })
-        : [],
-    [p, workspace, checks],
-  );
+  const { unreachableScenes, blockedEntrances } = useMemo(() => {
+    if (!checks) return { unreachableScenes: [], blockedEntrances: [] };
+    const findings = worldChecks({
+      ...p,
+      scenes: p.scenes.map((s) => workspace.documentFor(s.id).scene),
+    });
+    const unreachableIds = new Set(
+      findings.filter((finding) => !finding.entranceId).map((finding) => finding.sceneId),
+    );
+    return {
+      unreachableScenes: p.scenes.filter(({ id }) => unreachableIds.has(id)),
+      blockedEntrances: findings.filter(({ entranceId }) => entranceId),
+    };
+  }, [p, workspace, checks]);
   const start = startingScene(p);
-  const names = useMemo(() => new Map(p.scenes.map((scene) => [scene.id, scene.name])), [p.scenes]);
   return (
     <section className="world-settings-controls" aria-label="World controls">
       <Disclosure label="World view">
@@ -190,38 +197,53 @@ export function WorldControls({
           (start ? (
             <>
               <p className="world-traversal-start">Starting scene · {start.name}</p>
-              {findings.length ? (
-                <ul className="world-traversal-findings" aria-label="Traversal findings">
-                  {findings.map(({ sceneId, entranceId, message }) => {
-                    const name = names.get(sceneId);
-                    const description = entranceId ? message : `${name} is unreachable.`;
-                    return (
-                      <li key={sceneId + "/" + (entranceId ?? "")}>
-                        <span className="world-traversal-message">{description}</span>
-                        {entranceId ? (
-                          <ActionButton
-                            variant="plain"
-                            aria-label={`Edit entrance · ${description}`}
-                            aria-haspopup="dialog"
-                            onClick={() => inspect(sceneId, entranceId)}
-                          >
-                            Edit entrance
-                          </ActionButton>
-                        ) : (
-                          <TooltipButton
-                            className="world-show-scene"
-                            label={`Show scene · ${description}`}
-                            tooltip="Show scene"
-                            onClick={() => inspect(sceneId)}
-                          >
-                            <ArrowRight size={16} aria-hidden="true" />
-                          </TooltipButton>
-                        )}
+              {unreachableScenes.length > 0 && (
+                <section
+                  className="world-traversal-group"
+                  aria-labelledby={`${traversalId}-unreachable`}
+                >
+                  <h3 id={`${traversalId}-unreachable`}>Unreachable scenes</h3>
+                  <ul className="world-traversal-findings">
+                    {unreachableScenes.map(({ id, name }) => (
+                      <li key={id}>
+                        <span className="world-traversal-message">{name}</span>
+                        <TooltipButton
+                          className="world-show-scene"
+                          label={`Show scene · ${name}`}
+                          tooltip="Show scene"
+                          onClick={() => inspect(id)}
+                        >
+                          <ArrowRight size={16} aria-hidden="true" />
+                        </TooltipButton>
                       </li>
-                    );
-                  })}
-                </ul>
-              ) : (
+                    ))}
+                  </ul>
+                </section>
+              )}
+              {blockedEntrances.length > 0 && (
+                <section
+                  className="world-traversal-group"
+                  aria-labelledby={`${traversalId}-blocked`}
+                >
+                  <h3 id={`${traversalId}-blocked`}>Blocked entrances</h3>
+                  <ul className="world-traversal-findings">
+                    {blockedEntrances.map(({ sceneId, entranceId, message }) => (
+                      <li key={`${sceneId}/${entranceId}`}>
+                        <span className="world-traversal-message">{message}</span>
+                        <ActionButton
+                          variant="plain"
+                          aria-label={`Edit entrance · ${message}`}
+                          aria-haspopup="dialog"
+                          onClick={() => inspect(sceneId, entranceId)}
+                        >
+                          Edit entrance
+                        </ActionButton>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+              {!unreachableScenes.length && !blockedEntrances.length && (
                 <p>No traversal issues found.</p>
               )}
             </>

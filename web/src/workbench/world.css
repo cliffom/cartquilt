@@ -649,6 +649,7 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 .world-settings-controls > details > summary { min-height: 38px; color: var(--editor-text); }
 .world-settings-controls .world-list-item { border: 1px solid var(--editor-edge); }
 .world-traversal-start { color: var(--editor-muted); font-size: 12px; overflow-wrap: anywhere; }
+.world-traversal-group h3 { margin: 0 0 4px; color: var(--editor-muted); }
 .world-traversal-findings { list-style: none; margin: 0; padding: 0; }
 .world-traversal-findings > li {
   display: flex;

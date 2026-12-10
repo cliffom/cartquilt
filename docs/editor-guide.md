@@ -54,7 +54,7 @@ To remove a connection, open its entrance or exit in the Inspector and choose **
 
 **World settings** lets you choose the starting room and entrance for **Play World**, tune shared movement and cameras, and define presets for new rooms. Use **Scene gameplay settings** to assign a room its own profile, camera bounds, region or floor. Walk speed is shown in pixels and tiles per second. For a platformer jump, edit the height and time to apex or switch to **Advanced jump physics** for gravity and launch speed.
 
-Open **Traversal checks** in **World overview** to find unreachable rooms and blocked entrances. Use the **Show scene** arrow to reveal an unreachable room and **Edit entrance** to open a blocked entrance. **World view** filters the map and controls thumbnail size and connection labels for the current workspace.
+Open **Traversal checks** in **World overview** for lists of **Unreachable scenes** and **Blocked entrances**. Use the **Show scene** arrow to reveal an unreachable room and **Edit entrance** to open a blocked entrance. **World view** filters the map and controls thumbnail size and connection labels for the current workspace.
 
 ## Block out and dress a room
 

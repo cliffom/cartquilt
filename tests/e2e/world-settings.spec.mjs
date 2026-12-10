@@ -95,7 +95,10 @@ for (const size of [
         });
       }
       await expect(page.getByText("Starting scene · Pump House")).toBeVisible();
-      const showTower = button(page, "Show scene · Gauge Tower is unreachable.");
+      const unreachable = page.getByRole("region", { name: "Unreachable scenes" });
+      const blocked = page.getByRole("region", { name: "Blocked entrances" });
+      await expect(unreachable.getByText("Gauge Tower", { exact: true })).toBeVisible();
+      const showTower = button(unreachable, "Show scene · Gauge Tower");
       await expect(showTower).toHaveText("");
       await expect(showTower.locator("svg")).toBeVisible();
       await showTower.focus();
@@ -110,7 +113,9 @@ for (const size of [
       await expect(button(page, "Scene gameplay settings")).toBeFocused();
       await overview(page).check();
       await expect(showTower).toHaveCount(0);
-      await button(page, "Edit entrance · Gauge Tower · Sill is on a blocked tile.").press("Enter");
+      await button(blocked, "Edit entrance · Gauge Tower · Sill is on a blocked tile.").press(
+        "Enter",
+      );
       await expect(page.getByRole("dialog").getByLabel("Name", { exact: true })).toHaveValue(
         "Sill",
       );
@@ -457,6 +462,8 @@ test("a new platformer exit takes the player from Water Way to Forest with defau
   await overview(page).check();
   await page.getByText("Traversal checks", { exact: true }).click();
   await expect(page.getByText("No traversal issues found.")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Unreachable scenes" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Blocked entrances" })).toHaveCount(0);
   await button(page, "Play World").click();
   const play = page.getByRole("dialog", { name: "Playtest Water Way" });
   await expect(play.locator(".scene-marker-exit")).toBeVisible();
@@ -483,8 +490,9 @@ test("World checks and Play World see the same unsaved entrance blocker", async 
   await button(page, "World map").click();
   await overview(page).check();
   await page.getByText("Traversal checks", { exact: true }).click();
+  const blocked = page.getByRole("region", { name: "Blocked entrances" });
   await expect(
-    button(page, "Edit entrance · Pump House · Dock is on a blocked tile."),
+    button(blocked, "Edit entrance · Pump House · Dock is on a blocked tile."),
   ).toBeVisible();
   await button(page, "Play World").click();
   await page.keyboard.down("ArrowRight");
