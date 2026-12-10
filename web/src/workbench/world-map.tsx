@@ -202,9 +202,11 @@ export function WorldMap({
   createScene,
   play,
   setPlay,
+  openHandoff,
 }: {
   play?: PlaytestSession;
   setPlay: (snapshot?: PlaytestSnapshot) => void;
+  openHandoff: (mode: "export" | "routes", trigger: HTMLButtonElement) => void;
   proposal?: Extract<Proposal, { kind: "Connection" }>;
   w: Workspace;
   dirtySceneIds: ReadonlySet<string>;
@@ -361,7 +363,14 @@ export function WorldMap({
   }
   return (
     <div className="world-map-pane">
-      <WorldMapToolbar workspace={w} changed={changed} busy={busy} play={play} setPlay={setPlay}>
+      <WorldMapToolbar
+        workspace={w}
+        changed={changed}
+        busy={busy}
+        play={play}
+        setPlay={setPlay}
+        openHandoff={openHandoff}
+      >
         {scenes.length > 0 && (
           <ViewportZoom
             label="Map view controls"

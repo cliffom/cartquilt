@@ -10,6 +10,8 @@
 - **Authoring workflow follow-ups** adds in-place Tiled replacement, review of live Terrain proposals, connected-world Tiled export and saved playtest routes. [Milestone 14](https://github.com/cliffom/cartquilt/milestone/14) · [Workflows and formats](authoring-workflows.md) · [Browser and stdio parity](../tests/e2e/milestone-14.spec.mjs) · [Packaged Live review](../tests/desktop-live.mjs)
 - **Rendering performance** prioritizes consistent Play frame times in large scenes and across room transitions, then World previews and map responsiveness. Scene canvas redraws and large source-sheet browsing follow. The [rendering performance report](rendering-performance.md) records the implementation, benchmark commands and editor/MCP replay evidence. [GitHub milestone 15](https://github.com/cliffom/cartquilt/milestone/15) · [Terrain preview #208](https://github.com/cliffom/cartquilt/issues/208) · [Cold launch and first Play #211](https://github.com/cliffom/cartquilt/issues/211) · [Dense-project allocation and footprint #227](dense-project-memory.md)
 
+World export now starts from the map toolbar, saved routes sit beside Play, and routes can be saved directly from a recording. Traversal findings offer actions to reveal a room or edit an entrance. [Issue #232](https://github.com/cliffom/cartquilt/issues/232) · [Browser and MCP checks](../tests/e2e/milestone-14.spec.mjs) · [Inspector navigation checks](../tests/e2e/world-settings.spec.mjs)
+
 ## GitHub milestone 11 · MCP improvements
 
 - [#181](https://github.com/cliffom/cartquilt/issues/181) preserves imported tilesheet IDs and placements through reviewed PNG replacement.

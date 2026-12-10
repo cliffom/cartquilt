@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useLayoutEffect, useState, type FormEvent } from "react";
 import { editorWrite } from "../desktop.js";
 import { projectPath } from "../editor-route.js";
 import { decode, type Snapshot, type Workspace } from "../model.js";
@@ -12,14 +12,19 @@ import { readProjectSnapshot } from "./world-service.js";
 
 type Recording = { recording: PlaytestRecording; destinationSceneId: string };
 type Props = {
-  mode: "export" | "routes";
+  mode: "export" | "routes" | "save-route";
   workspace: Workspace;
   recording?: Recording;
   refresh: (snapshot: Snapshot) => void;
+  onMount?: (mounted: true) => void;
   dismiss: () => void;
 };
 
 export default function WorldHandoffDialog(props: Props) {
+  const { onMount } = props;
+  useLayoutEffect(() => {
+    onMount?.(true);
+  }, [onMount]);
   return props.mode === "export" ? (
     <WorldExportDialog {...props} />
   ) : (
@@ -56,7 +61,7 @@ function WorldExportDialog({ workspace, dismiss }: Props) {
   return (
     <DialogSurface
       {...dialog.dialogProps}
-      className="modal world-dialog"
+      className="modal world-dialog world-export-dialog"
       aria-labelledby="world-export-title"
     >
       <form onSubmit={submit}>
@@ -79,7 +84,7 @@ function WorldExportDialog({ workspace, dismiss }: Props) {
         </Fieldset>
         {error && <p role="alert">{error}</p>}
         <div className="world-actions">
-          <ActionButton type="button" variant="plain" onClick={dialog.cancel} disabled={pending}>
+          <ActionButton type="button" onClick={dialog.cancel} disabled={pending}>
             Cancel
           </ActionButton>
           <ActionButton type="submit" variant="primary" disabled={pending || !selected.size}>
@@ -91,7 +96,7 @@ function WorldExportDialog({ workspace, dismiss }: Props) {
   );
 }
 
-function PlaytestRoutesDialog({ workspace, recording, refresh, dismiss }: Props) {
+function PlaytestRoutesDialog({ mode, workspace, recording, refresh, dismiss }: Props) {
   const { project, revision } = workspace.snapshot;
   const { scenes, playtestRoutes: routes = [] } = project;
   const [routeId, setRouteId] = useState(routes[0]?.id ?? "");
@@ -181,23 +186,26 @@ function PlaytestRoutesDialog({ workspace, recording, refresh, dismiss }: Props)
       className="modal world-dialog"
       aria-labelledby="playtest-routes-title"
     >
-      <h2 id="playtest-routes-title">Playtest routes</h2>
-      {routes.length ? (
-        <Fieldset disabled={pending}>
-          <Choice
-            label="Saved route"
-            empty="Choose a route"
-            items={routes}
-            value={routeId}
-            change={setRouteId}
-          />
-          <ActionButton type="button" onClick={() => void runRoute()} disabled={!routeId}>
-            Run saved route
-          </ActionButton>
-        </Fieldset>
-      ) : (
-        <p>No saved routes yet.</p>
-      )}
+      <h2 id="playtest-routes-title">
+        {mode === "save-route" ? "Save as route" : "Playtest routes"}
+      </h2>
+      {mode === "routes" &&
+        (routes.length ? (
+          <Fieldset disabled={pending}>
+            <Choice
+              label="Saved route"
+              empty="Choose a route"
+              items={routes}
+              value={routeId}
+              change={setRouteId}
+            />
+            <ActionButton type="button" onClick={() => void runRoute()} disabled={!routeId}>
+              Run saved route
+            </ActionButton>
+          </Fieldset>
+        ) : (
+          <p>No saved routes yet.</p>
+        ))}
       {recording ? (
         <form onSubmit={saveRoute}>
           <Fieldset disabled={pending}>
