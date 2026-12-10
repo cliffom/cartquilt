@@ -66,8 +66,48 @@
 .world-image :is(.artwork-tile,.world-sprite,.scene-marker) { position: absolute; }
 .world-image .scene-marker { border: 1px solid #add6d3; background: #82b9ae66; }
 .world-image .scene-marker-exit { border-color: #e1b27a; background: #e1b27a66; }
-.world-picker { flex: 1; min-height: 0; display: flex; overflow: auto; padding: 24px; }
+.world-picker { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.world-picker > * { grid-area: 1 / 1; min-width: 0; }
+.world-picker-content { display: flex; overflow: auto; padding: 24px; }
 .world-picker form { width: min(100%, 416px); margin: auto; min-width: 0; overflow-wrap: anywhere; }
+.world-picker[data-starting]:not(:has(.project-opening-card)) .world-picker-content { visibility: hidden; }
+.world-picker:has(.project-opening-card) .world-picker-content { opacity: .25; }
+.project-opening-status { z-index: 1; display: grid; place-items: center; padding: 16px; pointer-events: none; }
+.project-opening-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(100%, 340px);
+  padding: 16px;
+  border: 1px solid var(--editor-control-edge);
+  border-radius: 8px;
+  background: var(--editor-raised);
+  color: var(--editor-text);
+  box-shadow: 0 8px 24px #0006;
+}
+.project-opening-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 4px;
+  background: var(--editor-active);
+  color: var(--editor-leaf);
+}
+.project-opening-detail { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.project-opening-track { height: 3px; margin-top: 8px; overflow: hidden; background: var(--editor-control-edge); }
+.project-opening-track span {
+  display: block;
+  width: 35%;
+  height: 100%;
+  background: var(--editor-leaf);
+  animation: project-opening-sweep 900ms ease-in-out infinite alternate;
+}
+@keyframes project-opening-sweep { to { transform: translateX(185%); } }
+@media (prefers-reduced-motion: reduce) {
+  .project-opening-track span { animation: none; transform: translateX(93%); }
+}
 .launcher-brand { display: flex; align-items: center; gap: 12px; font-size: 28px; letter-spacing: -.04em; }
 .launcher-brand img { image-rendering: pixelated; }
 .launcher-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 144px), 1fr)); gap: 12px; margin-top: 24px; }

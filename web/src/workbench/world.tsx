@@ -21,7 +21,9 @@ import {
 } from "./ui/controls.js";
 import { WorldControls } from "./world-controls.js";
 import {
+  clearProjectOpening,
   listenForProjectCommands,
+  readProjectOpening,
   syncRecentProjectMenu,
   type ProjectFileCommand,
 } from "../project-access.js";
@@ -177,6 +179,10 @@ export function WorldWorkbench() {
   const [w, setWorld] = useState<Workspace>(),
     [loading, setLoading] = useState(true),
     [error, setError] = useState("");
+  const [opening] = useState(() => ({
+    handoff: readProjectOpening(),
+    startedAt: Date.now(),
+  }));
   const [target, setTarget] = useState<EditTarget>(),
     [, draw] = useState(0);
   const [revealScene, setRevealScene] = useState<{ id: string; focusEntrance?: boolean }>();
@@ -213,7 +219,11 @@ export function WorldWorkbench() {
     setBlockoutOnly(initialBlockoutOnly);
   }
   const [mode, setMode] = useState<SceneMode>("blockout");
-  const routeFocus = useRef<{ desk: EditorRoute["desk"]; keyboard?: boolean }>(undefined);
+  const routeFocus = useRef<{
+    desk: EditorRoute["desk"];
+    keyboard?: boolean;
+    projectOpened?: boolean;
+  }>(undefined);
   const keyboardHistoryIndex = useRef<number>(undefined);
   const entry = useRef<{ route: EditorRoute; url: string; index: number }>(undefined);
   const [switchingProject, setSwitchingProject] = useState<ProjectFileCommand | "choose">();
@@ -392,6 +402,7 @@ export function WorldWorkbench() {
   useEffect(() => {
     // Fast Refresh can replay this effect after a workspace already owns live drafts.
     if (!loading) return;
+    clearProjectOpening();
     let active = true;
     async function start() {
       try {
@@ -399,7 +410,12 @@ export function WorldWorkbench() {
           const snapshot = await readProjectSnapshot();
           if (active) {
             const world = snapshot && new Workspace(snapshot);
-            if (world) applyInitialRoute(world);
+            if (world) {
+              applyInitialRoute(world);
+              if (opening.handoff) routeFocus.current = { desk: world.desk, projectOpened: true };
+            } else if (projectRoot(location.pathname) !== "/") {
+              setError("Could not open the workspace. Choose a project to try again.");
+            }
             setHandoff(undefined);
             setRouteRecording(undefined);
             setWorld(world);
@@ -416,7 +432,7 @@ export function WorldWorkbench() {
     return () => {
       active = false;
     };
-  }, [loading]);
+  }, [loading, opening]);
   useBeforeUnload(!!hasDraft || !!w?.layoutDirty || busy);
   function recordRoute(route: EditorRoute, action: "push" | "replace", index?: number) {
     const url = editorURL(projectRoot(location.pathname), route);
@@ -774,9 +790,13 @@ export function WorldWorkbench() {
     if (!requested) return;
     routeFocus.current = undefined;
     const inWorld = requested.desk === "world";
-    const destination = inWorld
+    let destination: HTMLElement | null | undefined = inWorld
       ? mapArea.current?.querySelector<HTMLButtonElement>('.map-card[aria-pressed="true"]')
       : sceneHeading.current;
+    if (requested.projectOpened && !destination)
+      destination =
+        mapArea.current?.querySelector<HTMLButtonElement>(".world-first-scene") ??
+        workbench.current?.querySelector<HTMLElement>(".project-name");
     // Browser toolbar clicks produce no pointer event in the document.
     if (requested.keyboard !== undefined) setKeyboardFocus(requested.keyboard);
     const options = { preventScroll: inWorld, focusVisible: requested.keyboard };
@@ -1075,12 +1095,11 @@ export function WorldWorkbench() {
           refresh={receiveExternal}
         />
       )}
-      {loading ? (
-        <p role="status">Opening workspace…</p>
-      ) : !w ? (
-        <main className="world-picker">
-          <ProjectPicker error={error} />
-        </main>
+      {!w ? (
+        <ProjectPicker
+          error={error}
+          initialOpening={loading ? (opening.handoff ?? opening) : undefined}
+        />
       ) : (
         <>
           <ToastRegion windowCorner>

@@ -3,10 +3,18 @@ package main
 import (
 	"context"
 	"errors"
+	"path/filepath"
 
 	"cartquilt/internal/editor"
 	"cartquilt/internal/project"
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
+
+const projectCreationEvent = "cartquilt:project-creation"
+
+func init() {
+	application.RegisterEvent[string](projectCreationEvent)
+}
 
 type ProjectDialogService struct {
 	createProject    func(string) (project.Saved, error)
@@ -14,6 +22,7 @@ type ProjectDialogService struct {
 	dialogs          *desktopDialogs
 	guard            *leaveGuard
 	updateRecentMenu func([]RecentProject)
+	notifyCreation   func(string)
 }
 
 func (s *ProjectDialogService) SetRecentProjects(projects []RecentProject) {
@@ -63,8 +72,15 @@ func (s *ProjectDialogService) NewProject(ctx context.Context) (*ProjectDestinat
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
+		if s.notifyCreation != nil {
+			s.notifyCreation(filepath.Base(path))
+		}
 		saved, err := s.createProject(path)
 		if errors.Is(err, project.ErrExists) {
+			if s.notifyCreation != nil {
+				// The chooser is about to reopen so the user can pick a different destination.
+				s.notifyCreation("")
+			}
 			previousPath, message = path, err.Error()
 			continue
 		}

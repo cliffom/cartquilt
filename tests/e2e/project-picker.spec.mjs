@@ -48,6 +48,99 @@ test("the main window launches projects and restores keyboard focus on cancel", 
   await expect(page.getByLabel("World map canvas")).toBeVisible();
 });
 
+test("a slow create keeps the picker in place through workspace startup @platform-parity", async ({
+  page,
+  workspace,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await page.goto(workspace.origin);
+  const create = workspace.origin + "/api/projects";
+  const target = workspace.origin + "/projects/willow-landing/";
+  let finishCreate;
+  let finishLoad;
+  const createGate = new Promise((resolve) => {
+    finishCreate = resolve;
+  });
+  const loadGate = new Promise((resolve) => {
+    finishLoad = resolve;
+  });
+  await page.route(create, async (route) => {
+    await createGate;
+    await route.continue();
+  });
+  await page.route(target + "api/project", async (route) => {
+    await loadGate;
+    await route.continue();
+  });
+
+  const status = page.getByRole("status").filter({ hasText: /Willow Landing/ });
+  const brand = page.locator(".launcher-brand");
+  try {
+    await page.getByRole("button", { name: "New Project…" }).press("Enter");
+    await page.getByLabel("Project name").fill("Willow Landing");
+    await page.getByLabel("New project folder").fill(join(workspace.folder, "willow"));
+    const before = await brand.boundingBox();
+    await page.getByRole("button", { name: "Create project", exact: true }).press("Enter");
+    await expect(status).toHaveText("Creating Willow Landing…");
+    expect(await brand.boundingBox()).toEqual(before);
+    await expect(page.getByRole("button", { name: "Create project", exact: true })).toBeDisabled();
+    await page.screenshot({ path: testInfo.outputPath("creating-project.png") });
+
+    finishCreate();
+    await expect(page).toHaveURL(target);
+    await expect(status).toHaveText("Opening Willow Landing…");
+    await expect(brand).toBeVisible();
+    await expect(brand.locator("img")).toHaveCSS("image-rendering", "pixelated");
+    await page.setViewportSize({ width: 390, height: 480 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const card = status.locator(".project-opening-card");
+    await expect(card).toBeInViewport({ ratio: 1 });
+    await expect(card.locator(".project-opening-track span")).toHaveCSS("animation-name", "none");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    await page.screenshot({ path: testInfo.outputPath("opening-workspace-narrow.png") });
+  } finally {
+    finishCreate();
+    finishLoad();
+  }
+  await expect(page.getByRole("button", { name: "Create first scene" })).toBeFocused();
+  await expect(status).toHaveCount(0);
+});
+
+test("a failed workspace load returns to the picker and lets a recent project reopen", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace);
+  await page.goto(workspace.origin);
+  const recent = page.getByRole("button", { name: "Threadvale", exact: true });
+  const snapshotURL = workspace.origin + "/projects/threadvale/api/project";
+  let failLoad;
+  const failedSnapshot = new Promise((resolve) => {
+    failLoad = resolve;
+  });
+  await page.route(
+    snapshotURL,
+    async (route) => {
+      await failedSnapshot;
+      await route.fulfill({ status: 500, body: "Could not read this project." });
+    },
+    { times: 1 },
+  );
+  try {
+    await recent.press("Enter");
+    await expect(page.getByRole("status").filter({ hasText: /Opening Threadvale/ })).toBeVisible();
+  } finally {
+    failLoad();
+  }
+  await expect(page.getByRole("alert")).toHaveText("Could not read this project.");
+  await expect(page.getByRole("button", { name: "Open Project…" })).toBeFocused();
+  await recent.press("Enter");
+  await expect(
+    page.getByLabel("World map canvas").getByRole("button", { name: "Willow Bank", exact: true }),
+  ).toBeFocused();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
 test("browser Browse preserves the field on cancel and selects a parent for Create", async ({
   page,
   workspace,

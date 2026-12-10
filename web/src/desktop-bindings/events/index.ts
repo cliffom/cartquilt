@@ -9,6 +9,11 @@ import type {} from "../github.com/wailsapp/wails/v3/internal/eventdata.js";
 import "../github.com/wailsapp/wails/v3/internal/eventcreate.js";
 
 /**
+ * Name of the custom event "cartquilt:project-creation".
+ */
+export const CartquiltProjectCreation = "cartquilt:project-creation";
+
+/**
  * Name of the custom event "cartquilt:scene-list-choice".
  */
 export const CartquiltSceneListChoice = "cartquilt:scene-list-choice";

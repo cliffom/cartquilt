@@ -65,10 +65,7 @@ export async function pickDesktopProject(signal: AbortSignal) {
   return PickProject().cancelOn(signal);
 }
 
-export async function createDesktopProject(signal: AbortSignal) {
-  const { NewProject } = await import(
-    "./desktop-bindings/cartquilt/cmd/cartquilt/desktop/projectdialogservice.js"
-  );
-  signal.throwIfAborted();
-  return NewProject().cancelOn(signal);
+export async function createDesktopProject(signal: AbortSignal, progress: (name: string) => void) {
+  const { createProject } = await import("./desktop-project-creation.js");
+  return createProject(signal, progress);
 }
