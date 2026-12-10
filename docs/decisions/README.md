@@ -130,7 +130,7 @@ All layers share the scene origin, 8×8-pixel cells, camera, and tile selection.
 
 ### D17 · React workbench and independent editor core
 
-**Accepted direction · 2026-11-28 · R0/R1.** Adopt React with TypeScript and Vite for the workbench, Zustand for UI subscriptions, and adopt Canvas 2D as the initial dedicated renderer, subject to benchmark validation. Preserve Go authority and framework-independent document, commands and simulation. Migrate vertical slices rather than mechanically porting DOM code. D15 describes the legacy layout; the [UX specification](../design/UX.md) supersedes its inspector-first presentation while retaining shared-grid and visibility semantics. D02 remains proposed; unified operations will be delivered incrementally. Verify with existing behavioral tests, visual review and renderer benchmarks.
+**Accepted direction · 2026-11-28 · R0/R1.** Adopt React with TypeScript and Vite for the workbench, and Canvas 2D as the initial dedicated renderer, subject to benchmark validation. Preserve Go authority and framework-independent document, commands and simulation. Migrate vertical slices rather than mechanically porting DOM code. D15 describes the legacy layout; the [UX specification](../design/UX.md) supersedes its inspector-first presentation while retaining shared-grid and visibility semantics. D02 remains proposed; unified operations will be delivered incrementally. Verify with existing behavioral tests, visual review and renderer benchmarks.
 
 ### D18 · Geometry and effective collision
 
@@ -197,7 +197,7 @@ The workbench assigns the catalog entry ID before upload. If the result is uncer
 
 **Implemented for review · R4 exit.** The real-project workbench serves the launcher and project editor at the existing project routes. Recent projects retain the browser storage used by the previous launcher. The Go service still owns project opening, scoped asset and API routes, and Tiled export. Earlier workbench bookmarks redirect to the corresponding editor routes.
 
-The fixture app has a Vite-only entry. The production build contains the real-project editor. The old DOM UI and its browser-specific orchestration retire after the R4 exit audit. Shared thumbnail drawing, editing operations, and the top-down simulator remain available in the codebase. R6 restores interactive playtest in the workbench.
+The Vite-only fixture app was retired after its regression scenarios moved to the production editor. The old DOM UI and its browser-specific orchestration retire after the R4 exit audit. Shared thumbnail drawing, editing operations, and the top-down simulator remain available in the codebase. R6 restores interactive playtest in the workbench.
 
 Scene and connection removal use the existing revision-checked Go actions and its incoming-link validation. Blockout profiles, point markers, and rectangular guides use SceneDocument history and the existing blockout draft save.
 
@@ -432,7 +432,7 @@ The retained picker handles arrow and endpoint navigation, timed prefix matching
 
 ### Workbench dialog lifecycles
 
-**Accepted · Interaction · 2026-12-05.** Use `useNativeDialog` for the Blockout marker and guide form, the World edit form, and the fixture playtest preview. All three mount when opened. Blockout can temporarily hide its surface while the Scene desk is narrow. World owns the result of a successful save, including the entrance ID needed to open the next exit form. The fixture has one dismissal outcome and a persistent Play scene launcher.
+**Accepted · Interaction · 2026-12-05.** Use `useNativeDialog` for the Blockout marker and guide form and the World edit form. Both mount when opened. Blockout can temporarily hide its surface while the Scene desk is narrow. World owns the result of a successful save, including the entrance ID needed to open the next exit form.
 
 Keep Scene playtest’s lifecycle with the run controls. Escape first dismisses shortcut help and returns focus to its trigger. Exiting the run retains its recording and can return directly to Blockout. Launch, shortcut help, and replay completion each have their own focus target. [Playtest scenarios](../../tests/e2e/playtest-replay.spec.mjs)
 
@@ -473,3 +473,8 @@ Keep GBC diagnostics mounted with its footer trigger. Opening is a user action, 
 **Accepted · Architecture and interaction · 2026-12-08.** World observes revision changes through a conditional local project read. Apply a clean update in place. Keep a dirty World on its current revision until the creator can compare changes and choose how to handle overlapping positions. This also detects a separate headless write without the Live host's notification token.
 
 An artwork selection can carry the terrain in the same area as an explicit operation. Keep both layers in one SceneDocument history entry and one revision-checked save, without a new persistent link between their cells. Reimport plain PNG tilesheets by matching sheet coordinates, preserve the pack and tile records, and publish new content-addressed images under the existing references after review. [Milestone evidence](../ROADMAP.md#github-milestone-11--mcp-improvements)
+
+
+### Retire the fixture workbench and isolate the Terrain edit lifecycle
+
+**Accepted · Architecture · 2026-12-09.** Run authoring regressions against projects opened by the production editor. Keep Terrain matching, gesture cancellation, and deferred Save behind a framework-independent lifecycle. SceneDocument applies matched changes as one history entry. React owns pointer and keyboard input, preview rendering, and feedback. [Fixture migration #209](https://github.com/cliffom/cartquilt/issues/209) · [Terrain edit lifecycle #210](https://github.com/cliffom/cartquilt/issues/210)

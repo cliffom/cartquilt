@@ -4,7 +4,7 @@ This is the target for the incremental migration, not a claim about current impl
 
 ## Technology decisions
 
-Retain Go, TypeScript, Vite, filesystem-native JSON/PNG projects, MCP and Tiled interchange. Adopt React for presentation, Zustand for narrowly scoped UI subscriptions, shared CSS tokens and an initial Canvas 2D scene renderer. Evaluate PixiJS and full docking only when measured needs justify them.
+Retain Go, TypeScript, Vite, filesystem-native JSON/PNG projects, MCP and Tiled interchange. Adopt React for presentation, shared CSS tokens and an initial Canvas 2D scene renderer. Evaluate PixiJS and full docking only when measured needs justify them.
 
 ## Wails desktop integration
 
@@ -18,7 +18,7 @@ Two existing integrations warrant a bridge review when they change. File-menu co
 
 - Go project domain: authoritative schema validation, operations, asset references, revisions and persistence. HTTP and MCP are adapters over the same operations. Keep existing package boundaries.
 - React workbench: application shell, workspace navigation, panels, toolbars, forms, accessible lists and dialogs. No document mutation or gameplay rules embedded in components.
-- SceneDocument: working document, saved baseline, pending operation batches and history. Workspace: navigation, selection and camera. Zustand exposes UI state and subscriptions without copying authored scene data into competing stores.
+- SceneDocument: working document, saved baseline, pending operation batches and history. Workspace: navigation, selection and camera. SceneEditLifecycle owns Terrain request cancellation and Save deferral while a canvas gesture or Terrain match is pending. React presents focus and status feedback.
 - Editor core: tools, commands, selection, viewport transforms and transactions. A tool begins, updates a provisional preview, commits or cancels. A completed gesture is one undoable transaction.
 - Renderer: independent from React reconciliation; receives scene snapshots, viewport and overlay state. Use nearest-neighbor sampling, pixel-aligned transforms, culling and invalidation. Preserve accessible DOM alternatives for object editing.
 - Simulation: independent fixed-step state and input; consumes resolved collision, spawn and movement profile. Read-only during a run. Preserve current top-down behavior as a regression fixture.

@@ -13,7 +13,7 @@ A compact, restrained creative application with original Cartquilt branding. Pri
 | Assets | Import, search and manage tilesets, sprites, palettes and reusable brushes |
 | Playtest | Start, pause, restart and return to the same editing context |
 
-The production editor opens World and Scene. Tile and sprite import and search live in the Scene inspector. The standalone Assets workspace is part of the fixture prototype. Play opens from the Scene header.
+The production editor opens World and Scene. Tile and sprite import and search live in the Scene inspector. Play opens from the Scene header.
 
 On the World map, click empty canvas to clear the scene selection, or press Escape while a scene card has focus. Middle-drag pans the map and keeps the selection. Right-click a scene card or its entry in the Scenes list for Open scene, Rename scene, Move on map, and Delete scene. On empty map space, right-click to create a scene at that position or fit all visible scenes. In Blockout and Artwork, right-click a tile for Copy, Cut, Paste here, Move, Erase and sampling. The coordinates in the menu identify the single tile these commands affect. Move selects it for dragging or Shift+arrow movement. Blockout also groups collision overrides and marker or guide placement at that tile. In Sprites, right-click a tile to stage the selected sprite. Right-click a viewport margin for grid visibility and Fit scene. Shift+F10 or the Menu key opens the relevant menu from keyboard focus. Right-clicking toolbars, panel backgrounds and other surfaces without actions leaves the interface as it is. Editable text fields retain the system editing menu.
 
@@ -63,6 +63,6 @@ New scene offers **Logo**, **Platformer**, and **Top Down 2D** below the scene n
 - Benchmark large scrolling scenes and verify interaction, not just static screenshots.
 - GBC diagnostics are contextual, actionable and honest about estimation assumptions.
 
-## First interactive prototype
+## Workbench verification
 
-Build the actual React shell with local fixture data and reusable components. Demonstrate World/Scene/Assets navigation, layer visibility, brush selection, tile and actor selection, inspector changes, panel resizing, collision overlay and play entry. Use original or existing authorized fixture art. Clearly label simulated actions and illustrative metrics. Review screenshots and real interactions at a representative desktop viewport (1440 × 900) and a narrower viewport (1024 × 768); verify keyboard focus and panel overflow. Use an opt-in preview entry point with fixture-only changes, leaving the existing editor as default. Hardware values are explicitly labeled estimates or illustrative; unavailable tools are disabled or omitted. Migrate each approved workflow to the Go service as a vertical slice; do not build a throwaway second application.
+Exercise World and Scene navigation, layer visibility, brush and tile selection, scene camera controls, collision overlays, and Play in the Go-served editor. Review keyboard focus and panel overflow at 1440 × 900 and 1024 × 768 using a disposable copy of a real project. Hardware values are explicitly labeled estimates. [Editor foundation scenarios](../../tests/e2e/editor-foundation.spec.mjs)

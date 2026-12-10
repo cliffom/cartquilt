@@ -55,7 +55,12 @@ import {
   type ActorGeometryEdit,
   type ArtworkAsset,
 } from "../artwork-model.js";
-import { createTerrainPreview, terrainStrokeCells } from "../terrain-brush.js";
+import { createTerrainPreview } from "../terrain-brush.js";
+import {
+  createTerrainEdit,
+  SceneEditLifecycle,
+  type StrokeState,
+} from "../scene-edit-lifecycle.js";
 import { fitsScene } from "../artwork-preview.js";
 import type { CollisionOverrideBrush } from "../blockout-paint.js";
 import {
@@ -110,7 +115,7 @@ import { SceneHeaderNavigation } from "./scene-header-navigation.js";
 import { ScenePlaytest, type PlaytestSession } from "./scene-playtest.js";
 import { SceneTileMenu } from "./scene-tile-menu.js";
 import type { CanvasProposal } from "./live-project.js";
-import { SceneViewport, type StrokeState } from "./scene-viewport.js";
+import { SceneViewport } from "./scene-viewport.js";
 import { TooltipButton } from "./tooltip-button.js";
 import { useTouchButtonAction } from "./touch-button-action.js";
 import { SceneImage } from "./world-map.js";
@@ -439,8 +444,14 @@ export function SceneDesk({
   const [setId, colorIndex] = terrainSelection.split("/");
   const terrainSet = terrainSets.find(({ id }) => id === setId);
   const terrainColor = Number(colorIndex);
-  const terrainStrokeRequest = useRef<AbortController>(undefined);
-  useEffect(() => () => terrainStrokeRequest.current?.abort(), []);
+  const [sceneEdits] = useState(() => new SceneEditLifecycle());
+  useLayoutEffect(
+    () => () => {
+      sceneEdits.cancel();
+      activeStroke.current = false;
+    },
+    [sceneEdits, activeStroke],
+  );
   const placement = doc.stagedSprite;
   const [spriteId, setSpriteId] = useState(placement?.spriteId ?? "");
   const [reviewActorSave, setReviewActorSave] = useState(false);
@@ -487,10 +498,10 @@ export function SceneDesk({
     .find((scene) => scene.id === sceneId)
     ?.tileLayers.find((item) => item.id === editableLayer?.id);
   const { width, height } = doc.scene;
-  const terrainPreview = useMemo(() => {
+  const terrainEdit = useMemo(() => {
     if (!terrainMode || !editableLayer || (artworkTool !== "paint" && artworkTool !== "erase"))
       return;
-    return createTerrainPreview(
+    const preview = createTerrainPreview(
       { id: sceneId, width, height },
       terrainRevision,
       editableLayer,
@@ -499,7 +510,10 @@ export function SceneDesk({
       erase ? 0 : terrainColor,
       terrainMode.size,
     );
+    return createTerrainEdit(workspace, doc, editableLayer, terrainRevision, preview);
   }, [
+    workspace,
+    doc,
     terrainMode,
     editableLayer,
     savedTerrainLayer,
@@ -511,6 +525,7 @@ export function SceneDesk({
     erase,
     terrainColor,
   ]);
+  const terrainPreview = terrainEdit?.preview;
   const stampAreaReason =
     target === "tileLayers" && !erase && tileStamp && !terrainMode
       ? "Choose a single tile to use area painting tools."
@@ -538,7 +553,6 @@ export function SceneDesk({
       return "This pattern uses deleted artwork. Choose a new pattern or tile.";
   }
   const patternProblem = activePattern ? unavailablePattern(activePattern) : undefined;
-  const saveAfterStroke = useRef(false);
   const inFlight = useRef(false);
   const historyToolbar = useRef<HTMLDivElement>(null);
 
@@ -952,45 +966,26 @@ export function SceneDesk({
     setReference("collision", !view.collision);
   }
 
-  async function commitTerrain(cells: ReadonlySet<number>) {
-    if (!terrainPreview || !editableLayer || inFlight.current) return;
-    const request = new AbortController();
-    let matched = false;
-    let saveWhenReady = false;
-    terrainStrokeRequest.current = request;
-    inFlight.current = true;
-    setSaving(true);
-    setToolFeedback("");
-    try {
-      const next = await terrainPreview.request(
-        terrainStrokeCells(cells, doc.scene.width, terrainPreview.size),
-        request.signal,
-      );
-      if (request.signal.aborted) return;
-      if (workspace.snapshot.revision !== terrainRevision || workspace.documentFor(sceneId) !== doc)
-        throw Error("The scene changed. Try the terrain stroke again.");
-      if (next) {
-        doc.applyTerrainLayer(editableLayer, next);
-        changed();
-      }
-      matched = true;
-      setError("");
-    } catch (err) {
-      if (!request.signal.aborted) setToolFeedback((err as Error).message);
-    } finally {
-      saveWhenReady = saveAfterStroke.current;
-      saveAfterStroke.current = false;
-      terrainStrokeRequest.current = undefined;
-      inFlight.current = false;
-      setSaving(false);
-    }
-    if (matched && saveWhenReady) void save();
-  }
-
   function commit({ cells, brush }: Stroke, contiguousFill = false) {
     if (inFlight.current) return false;
-    if (brush.target === "tileLayers" && terrainPreview) {
-      void commitTerrain(cells);
+    if (sceneEdits.terrainGesture || (brush.target === "tileLayers" && terrainEdit)) {
+      void sceneEdits.commitTerrain(terrainEdit, cells, {
+        start: () => {
+          inFlight.current = true;
+          setSaving(true);
+          setToolFeedback("");
+        },
+        finish: () => {
+          inFlight.current = false;
+          setSaving(false);
+        },
+        matched: (applied) => {
+          if (applied) changed();
+          setError("");
+        },
+        rejected: setToolFeedback,
+        save: () => void save(),
+      });
       return false;
     }
     try {
@@ -1174,15 +1169,7 @@ export function SceneDesk({
   }
 
   async function save() {
-    if (terrainStrokeRequest.current) {
-      saveAfterStroke.current = true;
-      return;
-    }
-    if (inFlight.current) return;
-    if (activeStroke.current) {
-      saveAfterStroke.current = true;
-      return;
-    }
+    if (sceneEdits.deferSave() || inFlight.current) return;
     if (target === "sprites") {
       if (spritePreview)
         await changeActor({
@@ -1253,13 +1240,12 @@ export function SceneDesk({
   }
   function strokeStateChanged(state: StrokeState) {
     activeStroke.current = state === "active";
-    if (activeStroke.current) {
+    if (state === "active") {
+      sceneEdits.startGesture(terrainEdit);
       setToolFeedback("");
       return;
     }
-    if (terrainStrokeRequest.current || !saveAfterStroke.current) return;
-    saveAfterStroke.current = false;
-    if (state === "committed") void save();
+    if (sceneEdits.finishGesture(state)) void save();
   }
   async function exportScene(format: SceneExportFormat) {
     if (exporting || inFlight.current || saving) return false;
@@ -1451,7 +1437,7 @@ export function SceneDesk({
             setHand(false);
             return;
           }
-          terrainStrokeRequest.current?.abort();
+          sceneEdits.cancel();
           cancelCanvasInteraction.current?.();
           setPasting(false);
           setPattern(undefined);
@@ -1971,7 +1957,7 @@ export function SceneDesk({
           editingAvailable={editingAvailable}
           brush={proposal ? undefined : brush}
           terrainBrush={showTerrainBrush || undefined}
-          terrainCommitPending={saving && !!terrainStrokeRequest.current}
+          terrainCommitPending={saving && sceneEdits.matchingTerrain}
           terrainFeedback={showTerrainBrush ? toolFeedback : undefined}
           target={target}
           disabled={saving || !!proposal}

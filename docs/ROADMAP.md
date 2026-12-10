@@ -3,7 +3,7 @@
 ## Upcoming baseline milestones
 
 1. **Artwork reliability** preserves terrain identity when moving intact stamps and keeps Terrain previews responsive on dense layers. Acceptance includes browser editor and MCP parity tests and a repeatable dense-layer benchmark. [Stamp move parity](../tests/e2e/mcp-connections.spec.mjs) covers intact and partial moves, save and reopen, Terrain erase, and editor undo and redo. [Dense Terrain preview benchmark](terrain-preview-benchmark.md) records request and response sizes, elapsed time, and Go allocations. [GitHub milestone 12](https://github.com/cliffom/cartquilt/milestone/12)
-2. **Editor foundation cleanup** follows Artwork reliability. It extracts the scene edit lifecycle, moves fixture-only coverage onto real projects before retiring the prototype, and measures cold launch, project open, and first Play. [GitHub milestone 13](https://github.com/cliffom/cartquilt/milestone/13)
+2. **Editor foundation cleanup** covers Terrain cancellation, revision checks and deferred Save in the [lifecycle tests](../tests/scene-edit-lifecycle.test.mjs). The [production editor scenarios](../tests/e2e/editor-foundation.spec.mjs) replace the retired fixture workbench, and the [editor/MCP parity scenarios](../tests/e2e/mcp-connections.spec.mjs) continue to exercise Terrain previews and saves on real projects. The [production timing report](editor-bundles.md#cold-launch-project-open-and-first-play) records launch, project open and first Play. [GitHub milestone 13](https://github.com/cliffom/cartquilt/milestone/13)
 
 ### Follow-up milestones
 
@@ -403,6 +403,6 @@ The [menu pilot](decisions/README.md#collision-override-menu-primitive) compares
 | World edits | Adopted the shared hook for scenes, actors, entrances and exits. Editing focuses the initial field and deletion focuses Cancel. Checks cover dirty tracking, Escape during a pending save, rejected drafts, lost responses and multi-step connections. [World forms](../tests/e2e/world-map.spec.mjs) · [Connections](../tests/e2e/world-connections.spec.mjs) · [Actor recovery](../tests/e2e/actor-geometry.spec.mjs) |
 | Scene playtest | Retained its run-specific lifecycle. Checks cover focus on launch, Escape in shortcut help, return to the editor, focus on Play live at replay completion and keyboard movement after resuming. [Playtest and replay](../tests/e2e/playtest-replay.spec.mjs) |
 | GBC diagnostics | Retained the persistent dialog. The footer trigger, Escape, Close and backdrop clicks are exercised in WebKit, including opening View with its summary focused. [Diagnostics](../tests/e2e/scene-view-webkit.spec.mjs) |
-| Fixture playtest preview | Adopted the shared hook. Escape, Close preview and Back to workbench return keyboard focus to Play scene at 1024 and 1440 px. [Fixture workbench](../tests/e2e/workbench.spec.mjs) |
+| Scene Play focus | Escape and Close playtest return keyboard focus to Play scene at 1024 and 1440 px in the production editor. [Editor foundation scenarios](../tests/e2e/editor-foundation.spec.mjs) |
 
 [Lifecycle decisions](decisions/README.md#workbench-dialog-lifecycles) · [Milestone issues](https://github.com/cliffom/cartquilt/milestone/7)

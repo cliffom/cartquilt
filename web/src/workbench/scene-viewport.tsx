@@ -48,6 +48,7 @@ import { isLandingOnly } from "../terrain-collision.js";
 import { resolvePlatformerCollision } from "../platformer-collision.js";
 import { pixelsPerTile } from "../project-constants.js";
 import { terrainStrokeCells, type TerrainBrushPreview } from "../terrain-brush.js";
+import { previewTerrainStroke, type StrokeState } from "../scene-edit-lifecycle.js";
 import { terrainColors } from "../terrain-rendering.js";
 import { resolveTopDownCollision } from "../top-down-collision.js";
 import {
@@ -68,7 +69,7 @@ const offsets: Record<string, Point> = {
   ArrowDown: { x: 0, y: 1 },
 };
 type TileGesture = { pointer: number; pointerType: string; last: number } & (
-  | ({ kind: "stroke"; start: number } & Stroke)
+  | ({ kind: "stroke"; start: number; terrain?: TerrainBrushPreview } & Stroke)
   | { kind: "stamp"; start: number; positions: Map<number, Point> }
   | { kind: "select"; start: number }
   | { kind: "move"; start: number; area: TileSelection }
@@ -76,7 +77,6 @@ type TileGesture = { pointer: number; pointerType: string; last: number } & (
 type Gesture =
   | TileGesture
   | { kind: "marquee"; pointer: number; pointerType: string; start: Point; end: Point };
-export type StrokeState = "active" | "committed" | "canceled";
 
 export function SceneViewport({
   proposalId,
@@ -398,7 +398,12 @@ export function SceneViewport({
       : undefined;
   const displayStroke = active?.kind === "stroke" ? active : pendingStroke;
   const terrainCells =
-    terrainBrush && !disabled && !hand && !panning && !markerGrid
+    terrainBrush &&
+    !disabled &&
+    !hand &&
+    !panning &&
+    !markerGrid &&
+    (active?.kind !== "stroke" || active.terrain === terrainBrush)
       ? (displayStroke?.cells ?? (hoverCell !== undefined ? [hoverCell] : undefined))
       : undefined;
   const terrainKey =
@@ -421,23 +426,9 @@ export function SceneViewport({
   useEffect(() => {
     if (!terrainBrush || !terrainKey) return;
     const drag = readTerrainDrag();
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      void terrainBrush.request(terrainKey.split(",").map(Number), controller.signal).then(
-        (layer) => {
-          if (!controller.signal.aborted)
-            setTerrainResult({ brush: terrainBrush, key: terrainKey, drag, layer });
-        },
-        (err: Error) => {
-          if (!controller.signal.aborted)
-            setTerrainResult({ brush: terrainBrush, key: terrainKey, drag, error: err.message });
-        },
-      );
-    }, 40);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
+    return previewTerrainStroke(terrainBrush, terrainKey, (result) =>
+      setTerrainResult({ brush: terrainBrush, key: terrainKey, drag, ...result }),
+    );
   }, [terrainBrush, terrainKey]);
 
   const brushResult = terrainResult?.brush === terrainBrush ? terrainResult : undefined;
@@ -1156,6 +1147,7 @@ export function SceneViewport({
                   kind: "stroke",
                   start,
                   brush,
+                  terrain: terrainBrush,
                   cells: strokeCells(start, target, brush),
                 };
               } else if (stamp?.drag) {
