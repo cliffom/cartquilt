@@ -623,8 +623,7 @@ export function SceneViewport({
             (bounds.y + bounds.height) * tile > offset.y;
           const ready =
             onCanvas &&
-            terrainReviewImages &&
-            terrainReviewImages.every((id) => {
+            terrainReviewImages?.every((id) => {
               const image = images.current.get(id);
               return (
                 image?.complete &&
