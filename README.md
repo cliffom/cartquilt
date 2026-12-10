@@ -6,18 +6,18 @@ Cartquilt is a local-first Game Boy Color world and scene editor. Use its Codex 
 
 ## Install the Codex plugin
 
-Choose the marketplace command for your platform, then install Cartquilt. The v0.9.1 plugin includes its own MCP executable. If you already use Cartquilt, follow the [upgrade instructions](docs/codex-plugin.md#install-from-github).
+Choose the marketplace command for your platform, then install Cartquilt. The v0.10.0 plugin includes its own MCP executable. If you already use Cartquilt, follow the [upgrade instructions](docs/codex-plugin.md#install-from-github).
 
 **macOS · Apple silicon**
 
 ```sh
-codex plugin marketplace add cliffom/cartquilt --ref plugin-v0.9.1-macos-arm64
+codex plugin marketplace add cliffom/cartquilt --ref plugin-v0.10.0-macos-arm64
 ```
 
 **Windows · x64**
 
 ```powershell
-codex plugin marketplace add cliffom/cartquilt --ref plugin-v0.9.1-windows-x64
+codex plugin marketplace add cliffom/cartquilt --ref plugin-v0.10.0-windows-x64
 ```
 
 **Both platforms**
@@ -36,7 +36,7 @@ Ask to save the preview, then reopen the project by its folder or `cartquilt.jso
 
 ### Work live in the editor
 
-Download the matching v0.9.1 desktop archive for your platform, extract it, and open **Cartquilt**. Start a fresh local chat with the same plugin installed. [Desktop downloads](https://github.com/cliffom/cartquilt/releases/tag/v0.9.1) · [macOS setup](docs/macos-preview.md#test-the-download-on-a-second-mac) · [Windows setup](docs/windows-preview.md#install-and-test)
+Download the matching v0.10.0 desktop archive for your platform, extract it, and open **Cartquilt**. Start a fresh local chat with the same plugin installed. [Desktop downloads](https://github.com/cliffom/cartquilt/releases/tag/v0.10.0) · [macOS setup](docs/macos-preview.md#test-the-download-on-a-second-mac) · [Windows setup](docs/windows-preview.md#install-and-test)
 
 > Use @cartquilt live to open River Market from its saved folder. Tell me which project is visible, then preview a bridge across the river in Ferry Landing.
 
