@@ -182,16 +182,33 @@ func pointOrder(a, b Point) int {
 	return a.X - b.X
 }
 
+type terrainMatch struct {
+	set       TiledTerrainSet
+	positions []Point
+	changes   map[Point]terrainVariant
+}
+
 func paintTerrain(path string, project Project, scene Scene, layer TileLayer, stroke TerrainStroke) (TerrainPreview, error) {
+	match, err := matchTerrain(path, project, scene, indexTerrainLayer(scene, layer), stroke)
+	if err != nil {
+		return TerrainPreview{}, err
+	}
+	if len(match.changes) == 0 {
+		return TerrainPreview{Layer: layer}, nil
+	}
+	return TerrainPreview{Layer: replaceTerrainTiles(scene, layer, match), Changed: true}, nil
+}
+
+func matchTerrain(path string, project Project, scene Scene, index terrainLayerIndex, stroke TerrainStroke) (terrainMatch, error) {
+	layer := index.layer
 	if layer.Hidden || layer.Locked {
-		return TerrainPreview{}, artworkError("choose a visible, unlocked artwork layer")
+		return terrainMatch{}, artworkError("choose a visible, unlocked artwork layer")
 	}
 	set, variants, found := terrainRules(project, stroke.SetID)
 	if !found || stroke.Color < 0 || stroke.Color > len(set.Colors) || len(stroke.Cells) == 0 || len(stroke.Cells) > scene.Width*scene.Height {
-		return TerrainPreview{}, artworkError("choose an imported terrain and cells to paint or erase")
+		return terrainMatch{}, artworkError("choose an imported terrain and cells to paint or erase")
 	}
 	size := set.Size
-	cells := tileLayerCells(scene, layer)
 	byTile := make(map[string]terrainVariant, len(variants))
 	byWang := make(map[terrainWangID]terrainVariant, len(variants))
 	for _, variant := range variants {
@@ -200,17 +217,11 @@ func paintTerrain(path string, project Project, scene Scene, layer TileLayer, st
 			byWang[variant.Wang] = variant
 		}
 	}
-	placements := make(map[Point]TerrainPlacement, len(layer.TerrainPlacements))
-	for _, p := range layer.TerrainPlacements {
-		if p.X%size == 0 && p.Y%size == 0 && p.area().Width == size {
-			placements[p.Point] = p
-		}
-	}
 	recognized := func(p Point) terrainVariant {
 		if !(TileArea{p, size, size}).inBounds(scene) {
 			return terrainVariant{}
 		}
-		if placement, ok := placements[p]; ok {
+		if placement, ok := index.placementAt(p, size); ok {
 			if placement.SetID == "" || placement.SetID == set.ID {
 				variant := byTile[placement.Cells[0]]
 				if slices.Equal(placement.Cells, variant.stamp.Cells) {
@@ -218,7 +229,7 @@ func paintTerrain(path string, project Project, scene Scene, layer TileLayer, st
 				}
 			}
 		} else if size == 1 {
-			return byTile[cells[p.Y*scene.Width+p.X]]
+			return byTile[index.tileAt(p)]
 		}
 		return terrainVariant{}
 	}
@@ -228,20 +239,20 @@ func paintTerrain(path string, project Project, scene Scene, layer TileLayer, st
 	slices.SortFunc(positions, pointOrder)
 	for _, p := range positions {
 		if !(TileArea{p, 1, 1}).inBounds(scene) {
-			return TerrainPreview{}, terrainAt(p, "Terrain is outside the scene")
+			return terrainMatch{}, terrainAt(p, "Terrain is outside the scene")
 		}
 		p.X, p.Y = p.X/size*size, p.Y/size*size
 		if targets[p] {
 			continue
 		}
 		if !(TileArea{p, size, size}).inBounds(scene) {
-			return TerrainPreview{}, terrainAt(p, "The full terrain tile needs room inside the scene")
+			return terrainMatch{}, terrainAt(p, "The full terrain tile needs room inside the scene")
 		}
 		if recognized(p).Tile == "" {
 			for y := p.Y; y < p.Y+size; y++ {
 				for x := p.X; x < p.X+size; x++ {
-					if cells[y*scene.Width+x] != "" {
-						return TerrainPreview{}, terrainAt(p, "Other artwork occupies this terrain tile")
+					if index.tileAt(Point{x, y}) != "" {
+						return terrainMatch{}, terrainAt(p, "Other artwork occupies this terrain tile")
 					}
 				}
 			}
@@ -298,50 +309,57 @@ func paintTerrain(path string, project Project, scene Scene, layer TileLayer, st
 		}
 		variant, ok := byWang[wang]
 		if !ok {
-			return TerrainPreview{}, terrainAt(p, "No matching tile in "+set.Name)
+			return terrainMatch{}, terrainAt(p, "No matching tile in "+set.Name)
 		}
-		if previous.Tile != variant.Tile || (targets[p] && placements[p].SetID != set.ID) {
+		placement, _ := index.placementAt(p, size)
+		if previous.Tile != variant.Tile || (targets[p] && placement.SetID != set.ID) {
 			changes[p] = variant
 		}
 	}
 	if len(changes) == 0 {
-		return TerrainPreview{Layer: layer}, nil
+		return terrainMatch{}, nil
 	}
 	resolved := make(map[string]bool)
 	for _, p := range positions {
 		for _, tile := range changes[p].stamp.Cells {
 			if !resolved[tile] {
 				if _, err := resolveArtworkAsset(path, project, "tile", tile); err != nil {
-					return TerrainPreview{}, err
+					return terrainMatch{}, err
 				}
 				resolved[tile] = true
 			}
 		}
 	}
-	return TerrainPreview{Layer: replaceTerrainTiles(scene, layer, set, positions, changes), Changed: true}, nil
+	return terrainMatch{set: set, positions: positions, changes: changes}, nil
 }
 
 func terrainAt(p Point, message string) error {
 	return artworkError(fmt.Sprintf("%s at (%d, %d).", message, p.X, p.Y))
 }
 
-func replaceTerrainTiles(scene Scene, layer TileLayer, set TiledTerrainSet, positions []Point, changes map[Point]terrainVariant) TileLayer {
-	size := set.Size
-	cut := func(x, y int) bool {
-		_, changed := changes[Point{x / size * size, y / size * size}]
-		return changed
-	}
-	layer.Tiles = withoutArtworkCells(layer.Tiles, cut)
-	pruneTerrainPlacements(scene, &layer)
-	for _, p := range positions {
-		variant := changes[p]
+func (match terrainMatch) cuts(x, y int) bool {
+	size := match.set.Size
+	_, changed := match.changes[Point{x / size * size, y / size * size}]
+	return changed
+}
+
+func (match terrainMatch) appendTiles(layer *TileLayer) {
+	size := match.set.Size
+	for _, p := range match.positions {
+		variant := match.changes[p]
 		for i, tile := range variant.stamp.Cells {
 			layer.Tiles = append(layer.Tiles, PaintedTile{tile, TileArea{Point{p.X + i%size, p.Y + i/size}, 1, 1}})
 		}
 		if variant.Tile != "" {
-			layer.TerrainPlacements = append(layer.TerrainPlacements, TerrainPlacement{p, set.ID, variant.stamp.Cells})
+			layer.TerrainPlacements = append(layer.TerrainPlacements, TerrainPlacement{p, match.set.ID, variant.stamp.Cells})
 		}
 	}
+}
+
+func replaceTerrainTiles(scene Scene, layer TileLayer, match terrainMatch) TileLayer {
+	layer.Tiles = withoutArtworkCells(layer.Tiles, match.cuts)
+	pruneTerrainPlacements(scene, &layer)
+	match.appendTiles(&layer)
 	return layer
 }
 

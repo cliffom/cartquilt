@@ -7,30 +7,123 @@ import { join } from "node:path";
 import { decode, SceneDocument, Workspace } from "../.local/test-js/model.js";
 import { decodeArtworkImports } from "../.local/test-js/artwork-model.js";
 import { sceneMetrics } from "../.local/test-js/scene-metrics.js";
+import { createTerrainPreview, decodeTerrainPreview } from "../.local/test-js/terrain-brush.js";
 import { moveTileRegions } from "../.local/test-js/tile-move.js";
 
 const temp = mkdtempSync(join(tmpdir(), "cartquilt-contract-"));
 let response;
 let worldResponse;
+let terrainResponse;
 try {
   const output = join(temp, "response.json");
   const worldOutput = join(temp, "world.json");
+  const terrainOutput = join(temp, "terrain.json");
   execFileSync(
     "go",
-    ["test", "-count=1", "-run", "^Test(WorldPosition)?SnapshotResponse$", "./internal/editor"],
+    [
+      "test",
+      "-count=1",
+      "-run",
+      "^Test(WorldPosition|TerrainPreview)?SnapshotResponse$",
+      "./internal/editor",
+    ],
     {
       env: {
         ...process.env,
         CARTQUILT_CONTRACT_OUTPUT: output,
         CARTQUILT_WORLD_CONTRACT_OUTPUT: worldOutput,
+        CARTQUILT_TERRAIN_CONTRACT_OUTPUT: terrainOutput,
       },
     },
   );
   response = JSON.parse(readFileSync(output, "utf8"));
   worldResponse = JSON.parse(readFileSync(worldOutput, "utf8"));
+  terrainResponse = JSON.parse(readFileSync(terrainOutput, "utf8"));
 } finally {
   rmSync(temp, { recursive: true, force: true });
 }
+
+test("decodes compact Terrain preview responses from the HTTP handler", () => {
+  const [scene] = decode(terrainResponse.snapshot).project.scenes;
+  const [layer] = scene.tileLayers;
+  for (const { name, response, expected } of terrainResponse.cases) {
+    const next = decodeTerrainPreview(response, scene, layer);
+    assert.deepEqual(next, expected && { hidden: false, ...expected }, name);
+    if (next) {
+      const untouched = layer.tiles.find(({ x, y }) => x === 8 && y === 0);
+      assert.ok(next.tiles.includes(untouched), "reuse objects outside the patch");
+    }
+  }
+  for (const malformed of [
+    { changed: false, patch: {} },
+    { changed: true },
+    {
+      changed: true,
+      patch: {
+        tiles: [
+          { at: 0, delete: 2 },
+          { at: 1, delete: 1 },
+        ],
+      },
+    },
+    { changed: true, patch: { tiles: [{ at: layer.tiles.length + 1, delete: 1 }] } },
+    { changed: true, patch: { tiles: [{ at: 0, delete: 1, insert: [{ tile: "wall" }] }] } },
+  ]) {
+    assert.throws(() => decodeTerrainPreview(malformed, scene, layer), /Invalid/);
+  }
+});
+
+test("encodes only the unsaved layer edits in a Terrain preview request", async (t) => {
+  const [scene] = decode(terrainResponse.snapshot).project.scenes;
+  const [layer] = scene.tileLayers;
+  const [{ setId }] = layer.terrainPlacements;
+  const { revision } = terrainResponse.snapshot;
+  const wall = { tile: "wall", x: 6, y: 0, width: 1, height: 1 };
+  const working = {
+    ...structuredClone(layer),
+    tiles: [...layer.tiles.slice(4), wall, ...layer.tiles.slice(0, 4)],
+    terrainPlacements: layer.terrainPlacements.slice(1),
+  };
+  const requests = [];
+  const originalLocation = globalThis.location;
+  globalThis.location = new URL("http://localhost/projects/fixture/");
+  t.after(() => {
+    globalThis.location = originalLocation;
+  });
+  t.mock.method(globalThis, "fetch", async (_path, init) => {
+    requests.push(JSON.parse(init.body));
+    return { ok: true, json: async () => ({ changed: false }) };
+  });
+  const request = (layer, saved) =>
+    createTerrainPreview(scene, revision, layer, saved, setId, 1, 2).request(
+      [4],
+      new AbortController().signal,
+    );
+  await request(structuredClone(layer), layer);
+  await request(working, layer);
+  await request({ id: "draft", name: "Draft", tiles: [] });
+  const clean = {
+    baseRevision: revision,
+    layerId: layer.id,
+    stroke: { setId, color: 1, cells: [{ x: 4, y: 0 }] },
+  };
+  assert.deepEqual(requests, [
+    clean,
+    {
+      ...clean,
+      draft: {
+        name: layer.name,
+        hidden: false,
+        tiles: [
+          { at: 0, delete: 4, insert: [] },
+          { at: layer.tiles.length, delete: 0, insert: [wall, ...layer.tiles.slice(0, 4)] },
+        ],
+        placements: [{ at: 0, delete: 1, insert: [] }],
+      },
+    },
+    { ...clean, layerId: "draft", draft: { name: "Draft" } },
+  ]);
+});
 
 test("moving part of a tile region retains every cell outside the selection", () => {
   const tile = (x, y, width, height) => ({ tile: "wall", x, y, width, height });

@@ -2,7 +2,7 @@
 
 ## Upcoming baseline milestones
 
-1. **Artwork reliability** preserves terrain identity when moving intact stamps and keeps Terrain previews responsive on dense layers. Acceptance includes browser editor and MCP parity tests and a repeatable dense-layer benchmark. [Stamp move parity](../tests/e2e/mcp-connections.spec.mjs) covers intact and partial moves, save and reopen, Terrain erase, and editor undo and redo. [GitHub milestone 12](https://github.com/cliffom/cartquilt/milestone/12)
+1. **Artwork reliability** preserves terrain identity when moving intact stamps and keeps Terrain previews responsive on dense layers. Acceptance includes browser editor and MCP parity tests and a repeatable dense-layer benchmark. [Stamp move parity](../tests/e2e/mcp-connections.spec.mjs) covers intact and partial moves, save and reopen, Terrain erase, and editor undo and redo. [Dense Terrain preview benchmark](terrain-preview-benchmark.md) records request and response sizes, elapsed time, and Go allocations. [GitHub milestone 12](https://github.com/cliffom/cartquilt/milestone/12)
 2. **Editor foundation cleanup** follows Artwork reliability. It extracts the scene edit lifecycle, moves fixture-only coverage onto real projects before retiring the prototype, and measures cold launch, project open, and first Play. [GitHub milestone 13](https://github.com/cliffom/cartquilt/milestone/13)
 
 ### Follow-up milestones

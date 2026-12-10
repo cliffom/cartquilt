@@ -1860,6 +1860,18 @@ mcpTest(
         ?.map(({ x, y, cells }) => [x, y, pack.assets.find(({ id }) => id === cells[0]).tiled.id])
         .sort(([x], [other]) => x - other);
     const ground = (scene) => scene.tileLayers.find(({ id }) => id === "ground");
+    const comparableLayer = (layer, pack) => ({
+      ...layer,
+      tiles: layer.tiles.map(({ tile, ...region }) => ({
+        ...region,
+        tile: pack.assets.find(({ id }) => id === tile)?.image ?? tile,
+      })),
+      terrainPlacements: layer.terrainPlacements?.map(({ setId, cells, ...point }) => ({
+        ...point,
+        setId: pack.terrainSets.find(({ id }) => id === setId)?.name,
+        cells: cells.map((tile) => pack.assets.find(({ id }) => id === tile)?.image ?? tile),
+      })),
+    });
 
     await artworkTile(page, "floor").click();
     await click(2, 2);
@@ -1879,7 +1891,28 @@ mcpTest(
     await click(4, 4);
     await expect(save).toBeEnabled();
     await chooseTerrain("Road");
-    await click(5, 5);
+    const responseFor = (color, length) =>
+      page.waitForResponse((response) => {
+        if (!response.url().endsWith("/terrain-preview")) return false;
+        const { stroke } = response.request().postDataJSON();
+        return stroke.color === color && stroke.cells.length === length;
+      });
+    const [draftPreview] = await Promise.all([responseFor(1, 1), click(5, 5)]);
+    const draftRequest = draftPreview.request().postDataJSON();
+    expect(draftRequest).toMatchObject({
+      layerId: "ground",
+      draft: {
+        tiles: [
+          { at: 1, insert: expect.arrayContaining([expect.objectContaining({ x: 4, y: 4 })]) },
+        ],
+        placements: [{ at: 0, insert: [{ x: 4, y: 4, cells: manualRoad.tiled.cells }] }],
+      },
+    });
+    expect(draftRequest.layer).toBeUndefined();
+    expect(await draftPreview.json()).toMatchObject({
+      changed: true,
+      patch: { tiles: expect.any(Array) },
+    });
     await move(15, 9);
     await expect.poll(() => pixelAt(4, 4)).toEqual([125, 160, 80, 255]);
     await button("Undo").click();
@@ -2064,6 +2097,9 @@ mcpTest(
     expect(layout(preview.layer, mcpImport)).toEqual(layout(ground(editor), editorImport));
     const painted = await apply(stroke);
     expect(ground(painted.project.scenes[0])).toEqual(preview.layer);
+    expect(comparableLayer(preview.layer, mcpImport)).toEqual(
+      comparableLayer(ground(editor), editorImport),
+    );
     await expect(apply(stroke)).rejects.toThrow(/project changed on disk/i);
     expect((await call("list_artwork", {})).revision).toBe(painted.revision);
 
@@ -2114,8 +2150,14 @@ mcpTest(
       terrain: { ...terrain, color: 0, cells: [{ x: 7, y: 5 }] },
       baseRevision: painted.revision,
     };
+    const erasePreview = await call("preview_terrain", eraseStroke);
+    expect(erasePreview.changed).toBe(true);
     const erased = await apply(eraseStroke);
     const saved = erased.project.scenes[0];
+    expect(ground(saved)).toEqual(erasePreview.layer);
+    expect(comparableLayer(erasePreview.layer, mcpImport)).toEqual(
+      comparableLayer(ground(editor), editorImport),
+    );
     expect(layout(ground(saved), mcpImport)).toEqual(layout(ground(editor), editorImport));
     for (const room of [editor, saved]) {
       expect(room.blockout).toEqual(original.blockout);
@@ -2181,6 +2223,36 @@ mcpTest(
     await expect(terrainOption("Road")).toBeEnabled();
     await terrainOption("Road").click();
     await expect(select).toHaveAccessibleName("Terrain brush Road");
+
+    // Change the saved revision after the browser starts its stroke request.
+    const beforeExternal = await snapshot(page);
+    await canvas.focus();
+    await page.route(
+      "**/terrain-preview",
+      async (route) => {
+        await callTool("edit_scene", {
+          path: editorPath,
+          baseRevision: beforeExternal.revision,
+          sceneId,
+          action: "rename",
+          name: "External terrain revision",
+        });
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    const [stale] = await Promise.all([
+      page.waitForResponse(
+        (response) => response.url().endsWith("/terrain-preview") && response.status() === 409,
+      ),
+      canvas.press("Enter"),
+    ]);
+    expect(stale.headers()["cartquilt-conflict"]).toBe("stale-revision");
+    await expect(page.getByText(/The project changed on disk/).first()).toBeVisible();
+    await expect(save).toBeDisabled();
+    expect(ground((await snapshot(page)).project.scenes[0])).toEqual(
+      ground(beforeExternal.project.scenes[0]),
+    );
 
     await page.addInitScript(() => {
       Object.defineProperty(HTMLElement.prototype, "showPopover", { value: undefined });

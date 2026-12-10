@@ -55,7 +55,7 @@ import {
   type ActorGeometryEdit,
   type ArtworkAsset,
 } from "../artwork-model.js";
-import { previewArtworkTerrain, terrainStrokeCells } from "../terrain-brush.js";
+import { createTerrainPreview, terrainStrokeCells } from "../terrain-brush.js";
 import { fitsScene } from "../artwork-preview.js";
 import type { CollisionOverrideBrush } from "../blockout-paint.js";
 import {
@@ -481,23 +481,32 @@ export function SceneDesk({
   const erase = activeTool === "erase";
   const terrainMode = target === "tileLayers" && terrainSet;
   const terrainRevision = workspace.snapshot.revision;
+  const savedTerrainLayer = doc.baseline.tileLayers.find((item) => item.id === editableLayer?.id);
+  const { width, height } = doc.scene;
   const terrainPreview = useMemo(() => {
     if (!terrainMode || !editableLayer || (artworkTool !== "paint" && artworkTool !== "erase"))
       return;
-    return {
-      size: terrainMode.size,
-      request: (cells: readonly number[], signal: AbortSignal) =>
-        previewArtworkTerrain(
-          { id: sceneId, width: doc.scene.width, height: doc.scene.height },
-          terrainRevision,
-          editableLayer,
-          terrainMode.id,
-          erase ? 0 : terrainColor,
-          cells,
-          signal,
-        ),
-    };
-  }, [terrainMode, editableLayer, artworkTool, sceneId, doc, terrainRevision, erase, terrainColor]);
+    return createTerrainPreview(
+      { id: sceneId, width, height },
+      terrainRevision,
+      editableLayer,
+      savedTerrainLayer,
+      terrainMode.id,
+      erase ? 0 : terrainColor,
+      terrainMode.size,
+    );
+  }, [
+    terrainMode,
+    editableLayer,
+    savedTerrainLayer,
+    artworkTool,
+    sceneId,
+    width,
+    height,
+    terrainRevision,
+    erase,
+    terrainColor,
+  ]);
   const stampAreaReason =
     target === "tileLayers" && !erase && tileStamp && !terrainMode
       ? "Choose a single tile to use area painting tools."
