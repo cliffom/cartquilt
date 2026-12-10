@@ -51,11 +51,11 @@ async function observe(command) {
   if (command === "reload") {location.reload();return;}
   if(command==="settings") named("World settings")?.click();
   if(command==="cancel") named("Cancel")?.click();
-  if(command==="artwork") {
+  if(command==="artwork" || command==="blockout") {
     if (!document.querySelector(".scene-mode-menu:popover-open")) {
       document.querySelector(".scene-mode-trigger")?.click();
     }
-    document.querySelector('.scene-mode-menu:popover-open button[aria-label="Artwork"]')?.click();
+    document.querySelector(`.scene-mode-menu:popover-open button[aria-label="${command === "artwork" ? "Artwork" : "Blockout"}"]`)?.click();
   }
   const tilePack = document.querySelector(".artwork-tiles .artwork-pack-field select");
   if (command === "filter-import-pack" && tilePack?.options.length > 1) {
@@ -152,6 +152,18 @@ async function observe(command) {
       new KeyboardEvent("keydown", {key:"ArrowRight",bubbles:true}),
     );
   }
+  if (command === "compare-terrain") named("Show saved artwork")?.click();
+  let roadPixels;
+  if (canvas && canvas.getClientRects().length && location.pathname.includes("lower")) {
+    const plane = canvas.parentElement.getBoundingClientRect();
+    const bounds = canvas.getBoundingClientRect();
+    const tile = plane.width / 20;
+    roadPixels = [4, 6].map((column) => {
+      const x = Math.floor(plane.left + (column + 0.5) * tile - bounds.left);
+      const y = Math.floor(plane.top + 4.5 * tile - bounds.top);
+      return [...canvas.getContext("2d").getImageData(x,y,1,1).data].slice(0,3).join();
+    });
+  }
   let terrain;
   if (canvas && canvas.getClientRects().length) {
     const plane = canvas.parentElement.getBoundingClientRect();
@@ -226,6 +238,8 @@ async function observe(command) {
     scenes: [...document.querySelectorAll(".world-list-item")].map(e=>e.textContent),
     proposal: links.map(el=>el.innerText).join(" "),
     terrain,
+    roadPixels,
+    compareTerrain: named("Show saved artwork")?.getAttribute("aria-pressed") === "true",
     ladderDestination,
     sceneCamera: viewport && [viewport.scrollLeft, viewport.scrollTop, canvas.parentElement.clientWidth],
     tilesetReview: document.querySelector("[data-live-tileset]")?.textContent,

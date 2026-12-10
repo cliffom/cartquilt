@@ -1180,7 +1180,7 @@ export function SceneDesk({
         });
       return;
     }
-    if (!proposal && !canSaveLayers(target)) return;
+    if (proposal?.kind === "Terrain" || (!proposal && !canSaveLayers(target))) return;
     inFlight.current = true;
     updateSaveFailure(label, false);
     setSaveTarget(label);
@@ -1298,12 +1298,23 @@ export function SceneDesk({
     changed();
     return true;
   }
-  const displayedScene = proposal
-    ? { ...doc.scene, blockout: proposal.candidate.blockout }
-    : doc.scene;
+  const [compareTerrain, setCompareTerrain] = useState<string>();
+  const terrainProposal = proposal?.kind === "Terrain" ? proposal : undefined;
+  const showingSavedTerrain = !!terrainProposal && compareTerrain === terrainProposal.id;
+  const displayedScene = useMemo(() => {
+    if (proposal?.kind === "Blockout")
+      return { ...doc.scene, blockout: proposal.candidate.blockout };
+    if (!terrainProposal) return doc.scene;
+    if (showingSavedTerrain) return doc.baseline;
+    const { layer } = terrainProposal.candidate;
+    return {
+      ...doc.baseline,
+      tileLayers: doc.baseline.tileLayers.map((saved) => (saved.id === layer.id ? layer : saved)),
+    };
+  }, [proposal, terrainProposal, showingSavedTerrain, doc.scene, doc.baseline]);
   const previewChanged = useMemo(
     () =>
-      proposal &&
+      proposal?.kind === "Blockout" &&
       JSON.stringify(proposal.candidate.blockout) !== JSON.stringify(doc.baseline.blockout),
     [proposal, doc.baseline.blockout],
   );
@@ -1728,6 +1739,7 @@ export function SceneDesk({
               {...buttonAction(save)}
               disabled={
                 saving ||
+                !!terrainProposal ||
                 (!proposal && (target === "sprites" ? !spritePreview : !canSaveLayers(target)))
               }
             >
@@ -1817,25 +1829,47 @@ export function SceneDesk({
           </SettingsPlayActions>
         </div>
       </div>
+      {terrainProposal && (
+        <ToastRegion windowCorner>
+          <section
+            className="world-draft-notice terrain-proposal-notice"
+            aria-label="Terrain stroke preview"
+          >
+            <strong>Terrain preview · {terrainProposal.candidate.layer.name}</strong>
+            <ActionButton
+              type="button"
+              aria-pressed={showingSavedTerrain}
+              onClick={() =>
+                setCompareTerrain(showingSavedTerrain ? undefined : terrainProposal.id)
+              }
+            >
+              Show saved artwork
+            </ActionButton>
+            <span>Accept or dismiss the preview in chat.</span>
+          </section>
+        </ToastRegion>
+      )}
       <div className="scene-editor">
         <SceneViewport
           tileImageVersions={workspace.snapshot.tileImageVersions}
           cellInfoHost={cellInfoHost}
-          proposalId={proposal?.id}
+          proposalId={showingSavedTerrain ? undefined : proposal?.id}
           scene={displayedScene}
           artwork={doc.baseline}
           exits={sceneExits}
           visibility={
-            proposal
+            proposal?.kind === "Blockout"
               ? {
                   ...view,
                   blockout: true,
                   collision:
                     view.collision || !!proposal.candidate.blockout.collisionOverrides?.length,
                 }
-              : target === "tileLayers" && moving && includeTerrain
-                ? { ...view, artwork: true, blockout: true }
-                : view
+              : terrainProposal
+                ? { ...view, artwork: true }
+                : target === "tileLayers" && moving && includeTerrain
+                  ? { ...view, artwork: true, blockout: true }
+                  : view
           }
           gbcFrame={showGbcViewport ? gbcCamera : undefined}
           gbcPeak={highlightPeak ? gbcEstimate : undefined}

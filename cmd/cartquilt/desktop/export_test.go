@@ -112,6 +112,27 @@ func TestSceneExportService(t *testing.T) {
 			previous = current
 		}
 	}
+	slug := slugs[0]
+	var snapshot project.Snapshot
+	err := json.Unmarshal(request("GET", "/projects/"+slug+"/api/project", "").Body.Bytes(), &snapshot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := []string{"willow-bank", "loom-yard"}
+	input, _ := json.Marshal(project.TiledWorldInput{BaseRevision: snapshot.Revision, SceneIDs: ids})
+	browser := request("POST", "/projects/"+slug+"/api/project/export/tiled", string(input))
+	outcome, err := service.ExportWorld(slug, snapshot.Revision, ids)
+	if err != nil || outcome != ExportSaved || filename != "world-tiled.zip" {
+		t.Fatalf("World export: %q, %v, %q", outcome, err, filename)
+	}
+	archive, err := os.ReadFile(destination)
+	if err != nil || !reflect.DeepEqual(zipContents(t, archive), zipContents(t, browser.Body.Bytes())) {
+		t.Fatalf("native World export differs from browser: %v", err)
+	}
+	if _, err := service.ExportWorld(slug, "stale", ids); !errors.Is(err, project.ErrStaleRevision) {
+		t.Fatalf("native World export accepted obsolete revision: %v", err)
+	}
+
 	before, err := os.ReadFile(destination)
 	if err != nil {
 		t.Fatal(err)

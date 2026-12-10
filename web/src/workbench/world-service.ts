@@ -109,7 +109,7 @@ export async function importSceneArtwork(w: Workspace, request: ArtworkImportReq
       ...asset,
       packId: pack.id,
       packName: pack.name,
-      updatable: kind === "tiles",
+      updatable: kind === "tiles" || kind === "tiled",
     }));
   }
 

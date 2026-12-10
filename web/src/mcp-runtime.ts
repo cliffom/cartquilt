@@ -1,4 +1,6 @@
 import { decode, type Point } from "./model.js";
+import { runSavedPlaytestRoute } from "./playtest-route.js";
+
 import { startingScene } from "./world-settings.js";
 import { platformerReachability } from "./platformer-reachability.js";
 import { worldChecks } from "./world-checks.js";
@@ -9,8 +11,9 @@ import { isLandingOnly } from "./terrain-collision.js";
 import { resolveTopDownCollision } from "./top-down-collision.js";
 
 type Options = {
-  operation: "diagnostics" | "playtest" | "collision";
+  operation: "diagnostics" | "playtest" | "collision" | "playtest-route";
   sceneId?: string;
+  routeId?: string;
   entranceId?: string;
   camera?: Point;
   inputs?: (PlaytestInput & { ticks: number })[];
@@ -18,6 +21,8 @@ type Options = {
 };
 export function run(raw: unknown, options: Options) {
   const { project, revision } = decode(raw);
+  if (options.operation === "playtest-route")
+    return runSavedPlaytestRoute({ project, revision }, options.routeId ?? "");
   const scene = options.sceneId
     ? project.scenes.find((s) => s.id === options.sceneId)
     : startingScene(project);
@@ -83,7 +88,10 @@ export function run(raw: unknown, options: Options) {
       throw Error("Use positive spans totaling at most 36000 ticks.");
     for (let i = 0; i < span.ticks; i++) {
       const event = game.step(span);
-      if (event) events.push({ tick: game.ticks, ...event });
+      if (event?.kind === "arrival") {
+        const { kind, message, sourceName, exitName, entranceName } = event;
+        events.push({ tick: game.ticks, kind, message, sourceName, exitName, entranceName });
+      } else if (event) events.push({ tick: game.ticks, ...event });
     }
   }
   const recording = game.stopRecording();

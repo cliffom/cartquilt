@@ -621,3 +621,11 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 .toast-region > [data-live-tileset] {
   pointer-events: auto;
 }
+
+
+.toast-region > .terrain-proposal-notice {
+  display: grid;
+  justify-items: start;
+  gap: 5px;
+  pointer-events: auto;
+}

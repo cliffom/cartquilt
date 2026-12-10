@@ -48,7 +48,31 @@ func (s *SceneExportService) ExportScene(projectSlug, sceneID, format string) (E
 	if err != nil {
 		return "", err
 	}
-	destination, err := s.dialogs.save(sceneID + "-" + format + ".zip")
+	return s.saveArchive(sceneID+"-"+format+".zip", data)
+}
+
+func (s *SceneExportService) ExportWorld(projectSlug, baseRevision string, sceneIDs []string) (ExportOutcome, error) {
+	path, ok := s.workspace.OpenProjectPath(projectSlug)
+	if !ok {
+		return "", fmt.Errorf("project %q is not open", projectSlug)
+	}
+	if !s.dialogs.panel.TryLock() {
+		return "", errPanelBusy
+	}
+	defer s.dialogs.panel.Unlock()
+	saved, err := project.OpenPath(path)
+	if err != nil {
+		return "", err
+	}
+	data, err := project.ExportTiledWorld(saved, project.TiledWorldInput{BaseRevision: baseRevision, SceneIDs: sceneIDs}, s.files)
+	if err != nil {
+		return "", err
+	}
+	return s.saveArchive("world-tiled.zip", data)
+}
+
+func (s *SceneExportService) saveArchive(name string, data []byte) (ExportOutcome, error) {
+	destination, err := s.dialogs.save(name)
 	if err != nil {
 		return "", fmt.Errorf("file dialog: %w", err)
 	}

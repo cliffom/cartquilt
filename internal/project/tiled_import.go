@@ -102,11 +102,10 @@ func readTiledSheet(img image.Image, input ImportArtworkInput) (tiledArtwork, er
 	}
 	var colorKey *color.NRGBA
 	if transparent != "" {
-		rgb, err := hex.DecodeString(strings.TrimPrefix(transparent, "#"))
-		if err != nil || len(rgb) != 3 {
-			return tiledArtwork{}, artworkError("invalid Tiled transparent color")
+		colorKey, err = parseTiledTransparency(transparent)
+		if err != nil {
+			return tiledArtwork{}, err
 		}
-		colorKey = &color.NRGBA{R: rgb[0], G: rgb[1], B: rgb[2]}
 	}
 	name := strings.TrimSpace(sheet.Name)
 	if name == "" {
@@ -133,6 +132,14 @@ func readTiledSheet(img image.Image, input ImportArtworkInput) (tiledArtwork, er
 		Columns: sheet.Columns, Margin: sheet.Margin, Spacing: sheet.Spacing,
 	}
 	return tiledArtwork{name: name, cuts: cuts, stamps: stamps, transparent: colorKey, sets: sets, probabilities: probabilities, layout: layout}, nil
+}
+
+func parseTiledTransparency(value string) (*color.NRGBA, error) {
+	rgb, err := hex.DecodeString(strings.TrimPrefix(value, "#"))
+	if err != nil || len(rgb) != 3 {
+		return nil, artworkError("invalid Tiled transparent color")
+	}
+	return &color.NRGBA{R: rgb[0], G: rgb[1], B: rgb[2]}, nil
 }
 
 // Imported cells are tightly packed NRGBA images.

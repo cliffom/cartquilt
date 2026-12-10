@@ -12,3 +12,7 @@ import * as $models from "./models.js";
 export function ExportScene(projectSlug: string, sceneID: string, format: string): $CancellablePromise<$models.ExportOutcome> {
     return $Call.ByID(3503101827, projectSlug, sceneID, format);
 }
+
+export function ExportWorld(projectSlug: string, baseRevision: string, sceneIDs: string[] | null): $CancellablePromise<$models.ExportOutcome> {
+    return $Call.ByID(2245735843, projectSlug, baseRevision, sceneIDs);
+}

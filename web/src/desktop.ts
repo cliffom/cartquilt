@@ -24,6 +24,19 @@ export async function exportDesktopScene(sceneID: string, format: SceneExportFor
   const slug = projectRoot(location.pathname).split("/")[2];
   if (!slug) throw Error("Open a project to export its scene.");
   const outcome = await ExportScene(slug, sceneID, format);
+  return archiveWasSaved(outcome);
+}
+
+export async function exportDesktopWorld(revision: string, sceneIds: string[]) {
+  const { ExportWorld } = await import(
+    "./desktop-bindings/cartquilt/cmd/cartquilt/desktop/sceneexportservice.js"
+  );
+  const slug = projectRoot(location.pathname).split("/")[2];
+  if (!slug) throw Error("Open a project to export its World.");
+  return archiveWasSaved(await ExportWorld(slug, revision, sceneIds));
+}
+
+function archiveWasSaved(outcome: ExportOutcome) {
   switch (outcome) {
     case ExportOutcome.ExportSaved:
       return true;

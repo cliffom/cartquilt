@@ -1,0 +1,278 @@
+import { useState, type FormEvent } from "react";
+import { editorWrite } from "../desktop.js";
+import { projectPath } from "../editor-route.js";
+import { decode, type Snapshot, type Workspace } from "../model.js";
+import type { PlaytestRecording } from "../playtest.js";
+import { runSavedPlaytestRoute } from "../playtest-route.js";
+import { downloadWorld } from "../scene-export.js";
+import { ActionButton, DialogSurface } from "./ui/controls.js";
+import { CheckField, Choice, Field, Fieldset, Input } from "./ui/fields.js";
+import { useNativeDialog } from "./ui/use-native-dialog.js";
+import { readProjectSnapshot } from "./world-service.js";
+
+type Recording = { recording: PlaytestRecording; destinationSceneId: string };
+type Props = {
+  mode: "export" | "routes";
+  workspace: Workspace;
+  recording?: Recording;
+  refresh: (snapshot: Snapshot) => void;
+  dismiss: () => void;
+};
+
+export default function WorldHandoffDialog(props: Props) {
+  return props.mode === "export" ? (
+    <WorldExportDialog {...props} />
+  ) : (
+    <PlaytestRoutesDialog {...props} />
+  );
+}
+
+function WorldExportDialog({ workspace, dismiss }: Props) {
+  const saved = workspace.snapshot;
+  const scenes = saved.project.scenes;
+  const [selected, setSelected] = useState(() => new Set(scenes.map(({ id }) => id)));
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const dialog = useNativeDialog(dismiss, { pending });
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending || !selected.size) return;
+    setPending(true);
+    setError("");
+    try {
+      if (
+        await downloadWorld(
+          saved.revision,
+          scenes.filter(({ id }) => selected.has(id)).map(({ id }) => id),
+        )
+      )
+        dialog.close();
+    } catch (error) {
+      setError((error as Error).message);
+    } finally {
+      setPending(false);
+    }
+  }
+  return (
+    <DialogSurface
+      {...dialog.dialogProps}
+      className="modal world-dialog"
+      aria-labelledby="world-export-title"
+    >
+      <form onSubmit={submit}>
+        <h2 id="world-export-title">Export World to Tiled</h2>
+        <Fieldset disabled={pending}>
+          <legend>Scenes from the saved project</legend>
+          {scenes.map(({ id, name }) => (
+            <CheckField
+              key={id}
+              label={name}
+              checked={selected.has(id)}
+              onChange={({ target }) => {
+                const next = new Set(selected);
+                if (target.checked) next.add(id);
+                else next.delete(id);
+                setSelected(next);
+              }}
+            />
+          ))}
+        </Fieldset>
+        {error && <p role="alert">{error}</p>}
+        <div className="world-actions">
+          <ActionButton type="button" variant="plain" onClick={dialog.cancel} disabled={pending}>
+            Cancel
+          </ActionButton>
+          <ActionButton type="submit" variant="primary" disabled={pending || !selected.size}>
+            {pending ? "Exporting…" : "Export Tiled archive"}
+          </ActionButton>
+        </div>
+      </form>
+    </DialogSurface>
+  );
+}
+
+function PlaytestRoutesDialog({ workspace, recording, refresh, dismiss }: Props) {
+  const { project, revision } = workspace.snapshot;
+  const { scenes, playtestRoutes: routes = [] } = project;
+  const [routeId, setRouteId] = useState(routes[0]?.id ?? "");
+  const [draftId] = useState(() => `route-${crypto.randomUUID()}`);
+  const [name, setName] = useState("");
+  const [destination, setDestination] = useState(recording?.destinationSceneId ?? "");
+  const [expectation, setExpectation] = useState("destination");
+  const [sequence, setSequence] = useState([{ key: 0, exit: "" }]);
+  const [nextKey, setNextKey] = useState(1);
+  const [pending, setPending] = useState(false);
+  const [feedback, setFeedback] = useState<{ message: string; error: boolean }>();
+  const dialog = useNativeDialog(dismiss, { pending });
+  const exits =
+    recording && expectation === "transitions"
+      ? scenes.flatMap((scene) =>
+          scene.exits.map((exit) => ({
+            id: `${scene.id}/${exit.id}`,
+            name: `${scene.name} · ${exit.name}`,
+            transition: { sceneId: scene.id, exitId: exit.id, destination: exit.destination },
+          })),
+        )
+      : [];
+
+  async function runRoute() {
+    setPending(true);
+    setFeedback(undefined);
+    try {
+      const saved = await readProjectSnapshot();
+      if (!saved || saved.revision !== revision)
+        throw Error("The project changed on disk. Reopen this dialog after refreshing.");
+      const result = runSavedPlaytestRoute(saved, routeId);
+      setFeedback({ message: result.message, error: !result.passed });
+    } catch (error) {
+      setFeedback({ message: (error as Error).message, error: true });
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function saveRoute(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending || !recording || !name.trim()) return;
+    const transitions = sequence.flatMap(({ exit }) => {
+      const match = exits.find(({ id }) => id === exit);
+      return match ? [match.transition] : [];
+    });
+    if (expectation === "transitions" && transitions.length !== sequence.length) return;
+    setPending(true);
+    setFeedback(undefined);
+    try {
+      const { sceneId, entranceId, inputs } = recording.recording;
+      const response = await editorWrite(projectPath("api/project/playtest-routes"), {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          baseRevision: revision,
+          route: {
+            id: draftId,
+            name: name.trim(),
+            sceneId,
+            entranceId,
+            inputs,
+            expect:
+              expectation === "destination" ? { destinationSceneId: destination } : { transitions },
+          },
+        }),
+      });
+      if (!response.ok) throw Error((await response.text()).trim());
+      refresh(decode(await response.json()));
+      setRouteId(draftId);
+      setFeedback({ message: "Playtest route saved.", error: false });
+    } catch (error) {
+      setFeedback({ message: (error as Error).message, error: true });
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <DialogSurface
+      {...dialog.dialogProps}
+      className="modal world-dialog"
+      aria-labelledby="playtest-routes-title"
+    >
+      <h2 id="playtest-routes-title">Playtest routes</h2>
+      {routes.length ? (
+        <Fieldset disabled={pending}>
+          <Choice
+            label="Saved route"
+            empty="Choose a route"
+            items={routes}
+            value={routeId}
+            change={setRouteId}
+          />
+          <ActionButton type="button" onClick={() => void runRoute()} disabled={!routeId}>
+            Run saved route
+          </ActionButton>
+        </Fieldset>
+      ) : (
+        <p>No saved routes yet.</p>
+      )}
+      {recording ? (
+        <form onSubmit={saveRoute}>
+          <Fieldset disabled={pending}>
+            <legend>Save last recording</legend>
+            <Field label="Route name">
+              <Input required value={name} onChange={(event) => setName(event.target.value)} />
+            </Field>
+            <Choice
+              label="Expected result"
+              empty="Choose a result"
+              items={[
+                { id: "destination", name: "Final scene" },
+                { id: "transitions", name: "Transition sequence" },
+              ]}
+              value={expectation}
+              change={setExpectation}
+              required
+            />
+            {expectation === "destination" ? (
+              <Choice
+                label="Expected scene"
+                empty="Choose a scene"
+                items={scenes}
+                value={destination}
+                change={setDestination}
+                required
+              />
+            ) : (
+              <>
+                {sequence.map(({ key, exit }, index) => (
+                  <div key={key} className="world-actions">
+                    <Choice
+                      label={`Transition ${index + 1}`}
+                      items={exits}
+                      value={exit}
+                      empty="Choose an exit"
+                      required
+                      change={(value) =>
+                        setSequence(
+                          sequence.map((step) => (step.key === key ? { key, exit: value } : step)),
+                        )
+                      }
+                    />
+                    {sequence.length > 1 && (
+                      <ActionButton
+                        type="button"
+                        aria-label={`Remove transition ${index + 1}`}
+                        onClick={() => setSequence(sequence.filter((step) => step.key !== key))}
+                      >
+                        Remove
+                      </ActionButton>
+                    )}
+                  </div>
+                ))}
+                <ActionButton
+                  type="button"
+                  disabled={!exits.length}
+                  onClick={() => {
+                    setSequence([...sequence, { key: nextKey, exit: "" }]);
+                    setNextKey(nextKey + 1);
+                  }}
+                >
+                  Add transition
+                </ActionButton>
+              </>
+            )}
+            <ActionButton type="submit" variant="primary" disabled={!name.trim()}>
+              Save route
+            </ActionButton>
+          </Fieldset>
+        </form>
+      ) : (
+        <p>Record inputs in Play to save a new route.</p>
+      )}
+      {feedback && <p role={feedback.error ? "alert" : "status"}>{feedback.message}</p>}
+      <div className="world-actions">
+        <ActionButton type="button" variant="plain" onClick={dialog.cancel} disabled={pending}>
+          Close
+        </ActionButton>
+      </div>
+    </DialogSurface>
+  );
+}

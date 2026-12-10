@@ -755,9 +755,13 @@ try {
       const imported = await ladder("import_artwork", {
         baseRevision: rooms.revision,
         importId: "import-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-        kind: "tiles",
+        kind: "tiled",
         pngName: "Rungs.png",
         png: originalSheet,
+        manifestName: "rungs.tsx",
+        manifest: Buffer.from(
+          '<tileset name="Rungs" tilewidth="8" tileheight="8" tilecount="2" columns="2"><image source="Rungs.png"/></tileset>',
+        ).toString("base64"),
       });
       const pack = imported.project.artworkImports[0];
       const area = { x: 2, y: 2, width: 1, height: 3 };
@@ -912,6 +916,106 @@ try {
           s.ladderDestination?.join() === "0,0,0",
       );
       assert.equal((await ladder("inspect_scene", { sceneId: lower })).revision, revision);
+
+      const artwork = await ladder("import_artwork", {
+        baseRevision: revision,
+        importId: "import-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        kind: "tiled",
+        pngName: "roads.png",
+        manifestName: "roads.tsx",
+        png: (await readFile("tests/fixtures/tiled-terrain/roads.png")).toString("base64"),
+        manifest: (await readFile("tests/fixtures/tiled-terrain/roads.tsx")).toString("base64"),
+      });
+      revision = artwork.revision;
+      const args = {
+        sceneId: lower,
+        layerId: layerIds[0],
+        terrain: {
+          setId: artwork.project.artworkImports[1].terrainSets[0].id,
+          color: 1,
+          cells: [
+            { x: 4, y: 4 },
+            { x: 6, y: 4 },
+          ],
+        },
+      };
+      const previewStroke = () => ladder("preview_terrain", { ...args, baseRevision: revision });
+      const paintPixels = ["235,180,80", "155,115,58"];
+      await ladder("navigate_desktop", { action: "scene", sceneId: lower, mode: "blockout" });
+      await until("Blockout mode before review", (s) => s.profile === "Platformer");
+      gesture("paint-water");
+      await until("local draft before terrain review", (s) => s.draft && s.undo);
+      const dismissed = await previewStroke();
+      await until(
+        "terrain variants in the live canvas",
+        (s) =>
+          s.previewId === dismissed.proposalId &&
+          s.lastSeen?.includes(dismissed.proposalId) &&
+          s.roadPixels?.join("/") === paintPixels.join("/"),
+      );
+      gesture("compare-terrain");
+      await until(
+        "saved artwork comparison",
+        (s) => s.compareTerrain && s.roadPixels?.join("/") !== paintPixels.join("/"),
+      );
+      gesture("compare-terrain");
+      await until(
+        "back to the Terrain candidate",
+        (s) =>
+          !s.compareTerrain &&
+          s.previewId === dismissed.proposalId &&
+          s.roadPixels?.join("/") === paintPixels.join("/"),
+      );
+      await assert.rejects(
+        ladder("review_proposal", { proposalId: dismissed.proposalId, decision: "accept" }),
+        /unsaved changes/,
+      );
+      await ladder("review_proposal", { proposalId: dismissed.proposalId, decision: "dismiss" });
+      await until("draft retained after dismissing Terrain", (s) => !s.previewId && s.draft);
+      assert.equal((await ladder("inspect_scene", { sceneId: lower })).revision, revision);
+      gesture("blockout");
+      await until(
+        "original undo after Terrain review",
+        (s) => s.profile === "Platformer" && s.undo,
+      );
+      gesture("undo");
+      await until("draft undone after Terrain review", (s) => !s.draft);
+
+      await withMCP(cli, folder, ["-mcp"], async (call) => {
+        const headless = (name, args) => call(name, { path: ladderPath, ...args });
+        const stale = await previewStroke();
+        const other = await headless("edit_scene", {
+          sceneId: upper,
+          baseRevision: revision,
+          action: "rename",
+          name: "Upper landing",
+        });
+        revision = other.revision;
+        await assert.rejects(
+          ladder("review_proposal", { proposalId: stale.proposalId, decision: "accept" }),
+          /project changed on disk/i,
+        );
+        const baseline = await headless("preview_terrain", { ...args, baseRevision: revision });
+        const visible = await previewStroke();
+        assert.deepEqual(visible.layer, baseline.layer);
+        await until(
+          "fresh terrain candidate acknowledged",
+          (s) => s.previewId === visible.proposalId && s.lastSeen?.includes(visible.proposalId),
+        );
+        revision = (
+          await ladder("review_proposal", { proposalId: visible.proposalId, decision: "accept" })
+        ).revision;
+        await until(
+          "accepted terrain stroke persists on the canvas",
+          (s) => !s.previewId && s.roadPixels?.join("/") === paintPixels.join("/"),
+        );
+        const result = await headless("open_project", {});
+        assert.equal(result.revision, revision);
+        assert.deepEqual(
+          result.project.scenes.find(({ id }) => id === lower).tileLayers[0],
+          baseline.layer,
+        );
+      });
     }
   });
   const crossing = join(folder, "Dense Crossing");

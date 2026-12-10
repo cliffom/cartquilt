@@ -5,7 +5,7 @@ import { projectRoot } from "../editor-route.js";
 import { editorWrite } from "../desktop.js";
 import type { Blockout } from "../blockout-model.js";
 import type { Scene, Snapshot, Workspace } from "../model.js";
-import { decodeBlockout } from "../model.js";
+import { decodeBlockout, decodeTileLayers } from "../model.js";
 import { readProjectSnapshot, type TilesetReview } from "./world-service.js";
 
 type Route = {
@@ -16,13 +16,14 @@ type Route = {
 };
 export type Proposal = { id: string; revision: string; stale?: boolean } & (
   | { kind: "Tileset"; candidate: TilesetReview }
+  | { kind: "Terrain"; candidate: { sceneId: string; layer: Scene["tileLayers"][number] } }
   | { kind: "Blockout"; candidate: { sceneId: string; blockout: Blockout } }
   | {
       kind: "Connection";
       candidate: Route & { returnRoute?: Route };
     }
 );
-export type CanvasProposal = Extract<Proposal, { kind: "Blockout" }>;
+export type CanvasProposal = Extract<Proposal, { kind: "Blockout" | "Terrain" }>;
 export type DesktopState = {
   projectId: string;
   revision: string;
@@ -269,18 +270,27 @@ export function LiveProject({
           ready.canRefresh() &&
           ready.workspace?.snapshot.revision === pending.revision
         ) {
-          if (pending.kind !== "Blockout") {
+          if (pending.kind !== "Blockout" && pending.kind !== "Terrain") {
             ready.showProposal(pending);
             presented = pending.id;
           } else {
             const scene = ready.workspace.documents.get(pending.candidate.sceneId)?.scene;
             if (scene) {
-              const blockout = decodeBlockout(
-                pending.candidate.blockout,
-                scene.width,
-                scene.height,
-              );
-              ready.showProposal({ ...pending, candidate: { sceneId: scene.id, blockout } });
+              if (pending.kind === "Terrain") {
+                const [layer] = decodeTileLayers(
+                  [pending.candidate.layer],
+                  scene.width,
+                  scene.height,
+                );
+                ready.showProposal({ ...pending, candidate: { sceneId: scene.id, layer } });
+              } else {
+                const blockout = decodeBlockout(
+                  pending.candidate.blockout,
+                  scene.width,
+                  scene.height,
+                );
+                ready.showProposal({ ...pending, candidate: { sceneId: scene.id, blockout } });
+              }
               presented = pending.id;
             }
           }
@@ -354,7 +364,7 @@ export function LiveProject({
 
   const canAcknowledge = useEffectEvent(() => {
     const canvas =
-      proposal?.kind === "Blockout"
+      proposal?.kind === "Blockout" || proposal?.kind === "Terrain"
         ? document.querySelector<HTMLCanvasElement>(`canvas[data-live-proposal="${proposal.id}"]`)
         : undefined;
     return (
@@ -364,7 +374,7 @@ export function LiveProject({
       proposal.revision === workspace.snapshot.revision &&
       !document.hidden &&
       canRefresh() &&
-      (proposal.kind === "Blockout"
+      (proposal.kind === "Blockout" || proposal.kind === "Terrain"
         ? canvas && canvas.width > 0 && canvas.height > 0 && canvas.getClientRects().length
         : proposal.kind === "Tileset"
           ? [...document.querySelectorAll("[data-live-tileset]")].some(

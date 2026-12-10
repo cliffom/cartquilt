@@ -139,7 +139,7 @@ func NewWithLive(live *Live) *mcp.Server {
 	addAuthoringTools(server, live)
 	addMigrationTools(server, live)
 	addRestoreTool(server, live)
-	addRuntimeTools(server)
+	addRuntimeTools(server, live)
 	return server
 }
 
@@ -176,7 +176,7 @@ func addConnectionTools(server *mcp.Server, live *Live) {
 			var grid struct {
 				Rows []string `json:"rows"`
 			}
-			err = runRuntime(ctx, saved.Snapshot, runtimeOptions{runtimeInput{SceneID: input.SceneID}, "collision"}, &grid)
+			err = runRuntime(ctx, saved.Snapshot, runtimeOptions{runtimeInput: runtimeInput{SceneID: input.SceneID}, Operation: "collision"}, &grid)
 			out.CollisionGrid = grid.Rows
 		}
 		return nil, out, err

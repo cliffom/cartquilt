@@ -167,6 +167,9 @@ test("connected top-down play enters an exit after collision and uses the linked
   assert.deepEqual(run.step("right"), {
     kind: "arrival",
     message: "Exit B → Pump House · Entrance A",
+    sceneId: source.id,
+    exitId: source.exits[0].id,
+    destination: source.exits[0].destination,
     sourceName: source.name,
     exitName: "Exit B",
     entranceName: "Entrance A",

@@ -2,9 +2,11 @@ package project
 
 import (
 	"bytes"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"image"
+	"image/color"
 	"slices"
 )
 
@@ -27,7 +29,14 @@ type TilesetUpdate struct {
 	Changes  []TilesetChange `json:"changes"`
 }
 
+func (pack ArtworkImport) isTiledSheet() bool {
+	return pack.TileSheet != nil && len(pack.Assets) > 0 && pack.Assets[0].Tiled != nil
+}
+
 func (pack ArtworkImport) isTilesheet() bool {
+	if pack.isTiledSheet() {
+		return true
+	}
 	return len(pack.Atlas) == 0 && len(pack.Assets) > 0 && !slices.ContainsFunc(pack.Assets, func(asset ImportedArtwork) bool {
 		return asset.Kind != "tile" || asset.SourceCell == nil || asset.Region != ""
 	})
@@ -63,29 +72,33 @@ func PrepareTilesetUpdate(path, baseRevision, packID string, data []byte) (Tiles
 	grid := original.Bounds().Size()
 	if replacement.Bounds().Size() != grid {
 		actual := replacement.Bounds().Size()
-		return TilesetUpdate{}, nil, artworkError(fmt.Sprintf("replacement is %d×%d pixels. Choose a %d×%d PNG to match the existing 8×8 tile grid", actual.X, actual.Y, grid.X, grid.Y))
+		return TilesetUpdate{}, nil, artworkError(fmt.Sprintf("replacement is %d×%d pixels. Choose a %d×%d PNG to match the existing source sheet", actual.X, actual.Y, grid.X, grid.Y))
 	}
-	if grid.X%pixelsPerTile != 0 || grid.Y%pixelsPerTile != 0 ||
-		len(pack.Assets) != (grid.X/pixelsPerTile)*(grid.Y/pixelsPerTile) {
-		return TilesetUpdate{}, nil, artworkError("the imported pack does not match its source grid")
+	cells, err := pack.updateCells(grid)
+	if err != nil {
+		return TilesetUpdate{}, nil, err
 	}
+	key, err := pack.updateTransparency(saved.Path, original)
+	if err != nil {
+		return TilesetUpdate{}, nil, err
+	}
+
 	pack.Assets = slices.Clone(pack.Assets)
 	data = bytes.Clone(data)
 	pack.Source = artworkDigest(data)
 	blobs := map[string][]byte{pack.Source: data}
 	review := TilesetUpdate{saved.Revision, pack.ID, pack.Name, pack.Source, []TilesetChange{}}
-	seen := make(map[Point]bool, len(pack.Assets))
 	changes := make(map[string]int)
+	reports := make(map[string]int)
 	for i, asset := range pack.Assets {
-		cell := *asset.SourceCell
-		origin := image.Pt(cell.X*pixelsPerTile, cell.Y*pixelsPerTile)
-		bounds := image.Rectangle{Min: origin, Max: origin.Add(image.Pt(pixelsPerTile, pixelsPerTile))}
-		if seen[cell] || !bounds.In(original.Bounds()) {
-			return TilesetUpdate{}, nil, artworkError("the imported pack does not match its source grid")
+		cell := cells[asset.ID]
+		next := artworkCell(replacement, cell.bounds)
+		previous := artworkCell(original, cell.bounds)
+		if key != nil {
+			applyTiledTransparency(next, *key)
+			applyTiledTransparency(previous, *key)
 		}
-		seen[cell] = true
-		next := artworkCell(replacement, bounds)
-		if bytes.Equal(artworkCell(original, bounds).Pix, next.Pix) {
+		if bytes.Equal(previous.Pix, next.Pix) {
 			continue
 		}
 		encoded, err := encodeArtworkCell(next)
@@ -95,16 +108,32 @@ func PrepareTilesetUpdate(path, baseRevision, packID string, data []byte) (Tiles
 		digest := artworkDigest(encoded)
 		pack.Assets[i].Image = digest
 		blobs[digest] = encoded
-		changes[asset.ID] = len(review.Changes)
-		review.Changes = append(review.Changes, TilesetChange{asset.ID, cell, []TilesetScene{}})
+		report, exists := reports[cell.sourceID]
+		if !exists {
+			report = len(review.Changes)
+			reports[cell.sourceID] = report
+			review.Changes = append(review.Changes, TilesetChange{cell.sourceID, cell.position, []TilesetScene{}})
+		}
+		changes[asset.ID] = report
+	}
+	if len(changes) != 0 && key != nil {
+		pack.TransparentColor = hex.EncodeToString([]byte{key.R, key.G, key.B})
+		preview := artworkCell(replacement, replacement.Bounds())
+		applyTiledTransparency(preview, *key)
+		encoded, err := encodeArtworkCell(preview)
+		if err != nil {
+			return TilesetUpdate{}, nil, err
+		}
+		pack.SheetPreview = artworkDigest(encoded)
+		blobs[pack.SheetPreview] = encoded
 	}
 	for _, scene := range saved.Project.Scenes {
-		used := make(map[string]bool)
+		used := make(map[int]bool)
 		for _, layer := range scene.TileLayers {
 			for _, tile := range layer.Tiles {
-				if i, ok := changes[tile.Tile]; ok && !used[tile.Tile] {
+				if i, ok := changes[tile.Tile]; ok && !used[i] {
 					review.Changes[i].Scenes = append(review.Changes[i].Scenes, TilesetScene{scene.ID, scene.Name})
-					used[tile.Tile] = true
+					used[i] = true
 				}
 			}
 		}
@@ -132,6 +161,90 @@ func PrepareTilesetUpdate(path, baseRevision, packID string, data []byte) (Tiles
 	}, nil
 }
 
+type tilesetUpdateCell struct {
+	sourceID string
+	position Point
+	bounds   image.Rectangle
+}
+
+func (pack ArtworkImport) updateCells(size image.Point) (map[string]tilesetUpdateCell, error) {
+	cells := make(map[string]tilesetUpdateCell, len(pack.Assets))
+	bounds := image.Rectangle{Max: size}
+	cellBounds := func(origin image.Point) image.Rectangle {
+		return image.Rectangle{Min: origin, Max: origin.Add(image.Pt(pixelsPerTile, pixelsPerTile))}
+	}
+	invalid := artworkError("the imported pack does not match its source grid")
+	if pack.isTiledSheet() {
+		sheet := pack.TileSheet
+		if size != image.Pt(sheet.Width, sheet.Height) {
+			return nil, invalid
+		}
+		step := sheet.TileSize + sheet.Spacing
+		for _, asset := range pack.Assets {
+			stamp := asset.Tiled
+			if stamp == nil {
+				continue
+			}
+			position := Point{X: stamp.ID % sheet.Columns, Y: stamp.ID / sheet.Columns}
+			origin := image.Pt(sheet.Margin+position.X*step, sheet.Margin+position.Y*step)
+			for i, id := range stamp.Cells {
+				rect := cellBounds(origin.Add(image.Pt(i%stamp.Width*pixelsPerTile, i/stamp.Width*pixelsPerTile)))
+				if !rect.In(bounds) {
+					return nil, invalid
+				}
+				cells[id] = tilesetUpdateCell{asset.ID, position, rect}
+			}
+		}
+		if len(cells) != len(pack.Assets) {
+			return nil, invalid
+		}
+		return cells, nil
+	}
+	if size.X%pixelsPerTile != 0 || size.Y%pixelsPerTile != 0 ||
+		len(pack.Assets) != (size.X/pixelsPerTile)*(size.Y/pixelsPerTile) {
+		return nil, invalid
+	}
+	seen := make(map[Point]bool, len(pack.Assets))
+	for _, asset := range pack.Assets {
+		position := *asset.SourceCell
+		rect := cellBounds(image.Pt(position.X*pixelsPerTile, position.Y*pixelsPerTile))
+		if seen[position] || !rect.In(bounds) {
+			return nil, invalid
+		}
+		seen[position] = true
+		cells[asset.ID] = tilesetUpdateCell{asset.ID, position, rect}
+	}
+	return cells, nil
+}
+
+func (pack ArtworkImport) updateTransparency(path string, original image.Image) (*color.NRGBA, error) {
+	if pack.TransparentColor != "" {
+		return parseTiledTransparency(pack.TransparentColor)
+	}
+	if pack.SheetPreview == "" {
+		return nil, nil
+	}
+	// Older imports stored the keyed preview but did not store the key.
+	data, err := readArtworkBlob(path, pack.SheetPreview)
+	if err != nil {
+		return nil, err
+	}
+	preview, err := decodeArtworkPNG(data)
+	if err != nil {
+		return nil, err
+	}
+	if preview.Bounds() != original.Bounds() {
+		return nil, artworkError("the saved Tiled preview has different dimensions from its source")
+	}
+	before, after := artworkCell(original, original.Bounds()), artworkCell(preview, preview.Bounds())
+	for i := 0; i < len(before.Pix); i += 4 {
+		if !bytes.Equal(before.Pix[i:i+4], after.Pix[i:i+4]) {
+			return &color.NRGBA{R: before.Pix[i], G: before.Pix[i+1], B: before.Pix[i+2]}, nil
+		}
+	}
+	return nil, artworkError("the original Tiled color key cannot be recovered because it did not change any source pixels")
+}
+
 // Keep unrecognized project metadata and unchanged tile records in place.
 func updateTilesetRecord(data json.RawMessage, pack ArtworkImport, changes map[string]int) ([]byte, error) {
 	updated, _, err := editManifestArray(Project{}, data, "assets", func(_ Project, entries []json.RawMessage) ([]json.RawMessage, string, error) {
@@ -149,6 +262,18 @@ func updateTilesetRecord(data json.RawMessage, pack ArtworkImport, changes map[s
 	})
 	if err != nil {
 		return nil, err
+	}
+	if pack.SheetPreview != "" {
+		updated, err = updateTilesetDigest(updated, "tileSheetPreview", pack.SheetPreview)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if pack.TransparentColor != "" {
+		updated, err = updateTilesetDigest(updated, "tiledTransparentColor", pack.TransparentColor)
+		if err != nil {
+			return nil, err
+		}
 	}
 	return updateTilesetDigest(updated, "source", pack.Source)
 }

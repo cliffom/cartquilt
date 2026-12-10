@@ -198,6 +198,30 @@ func projectRoutes(path string, files http.Handler, web fs.FS) http.Handler {
 		w.Header().Set("Cache-Control", "no-store")
 		json.NewEncoder(w).Encode(review)
 	})
+	mux.HandleFunc("PUT /api/project/playtest-routes", func(w http.ResponseWriter, r *http.Request) {
+		var input project.SavePlaytestRouteInput
+		if !decodeLocalRequestWithLimit(w, r, &input, maxSceneRestoreSize) {
+			return
+		}
+		result, err := project.SavePlaytestRoute(path, input)
+		writeSceneResult(w, result, err, http.StatusOK)
+	})
+	mux.HandleFunc("POST /api/project/export/tiled", func(w http.ResponseWriter, r *http.Request) {
+		var input project.TiledWorldInput
+		if !decodeLocalRequest(w, r, &input) {
+			return
+		}
+		saved, err := project.OpenPath(path)
+		if err == nil {
+			var data []byte
+			data, err = project.ExportTiledWorld(saved, input, web)
+			if err == nil {
+				writeDownload(w, "world-tiled.zip", data)
+				return
+			}
+		}
+		writeSceneResult(w, project.SceneResult{}, err, http.StatusOK)
+	})
 	mux.HandleFunc("GET /api/project/scenes/{scene}/tiled", sceneDownload("tiled", func(id string) ([]byte, error) {
 		return project.ExportTiledScene(path, id, web)
 	}))
@@ -309,11 +333,15 @@ func sceneDownload(format string, export func(string) ([]byte, error)) http.Hand
 			writeSceneResult(w, project.SceneResult{}, err, http.StatusOK)
 			return
 		}
-		w.Header().Set("Content-Type", "application/zip")
-		w.Header().Set("Content-Disposition", "attachment; filename="+id+"-"+format+".zip")
-		w.Header().Set("Cache-Control", "no-store")
-		w.Write(data)
+		writeDownload(w, id+"-"+format+".zip", data)
 	}
+}
+
+func writeDownload(w http.ResponseWriter, filename string, data []byte) {
+	w.Header().Set("Content-Type", "application/zip")
+	w.Header().Set("Content-Disposition", "attachment; filename="+filename)
+	w.Header().Set("Cache-Control", "no-store")
+	w.Write(data)
 }
 
 func writeSceneResult(w http.ResponseWriter, updated project.SceneResult, err error, success int) {
