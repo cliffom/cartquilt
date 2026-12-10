@@ -86,11 +86,42 @@ test("exports selected saved rooms with shared Tiled images and excluded connect
     page.getByRole("group", { name: "World actions" }),
     "Export World to Tiled",
   );
-  await trigger.press("Enter");
+  const dialogChunk = Promise.withResolvers();
+  await page.route(
+    "**/bundles/world-handoff-dialog-*.js",
+    async (route) => {
+      await dialogChunk.promise;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  try {
+    await trigger.press("Enter");
+    const opening = page.getByRole("status").filter({ hasText: "Opening dialog…" });
+    await expect(opening).toHaveCSS("clip-path", "inset(50%)");
+  } finally {
+    dialogChunk.resolve();
+  }
   const dialog = page.getByRole("dialog", { name: "Export World to Tiled" });
+  await expect(dialog).toBeVisible();
+  const cancel = button(dialog, "Cancel");
+  const exportArchive = button(dialog, "Export Tiled archive");
+  const [cancelBox, exportBox, formBox] = await Promise.all([
+    cancel.boundingBox(),
+    exportArchive.boundingBox(),
+    dialog.locator("form").boundingBox(),
+  ]);
+  expect(cancelBox.height).toBe(exportBox.height);
+  expect(cancelBox.y).toBe(exportBox.y);
+  expect(cancelBox.x + cancelBox.width).toBeLessThan(exportBox.x);
+  expect(exportBox.x + exportBox.width).toBeCloseTo(formBox.x + formBox.width);
+  await cancel.press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await trigger.press("Enter");
   await dialog.getByLabel("Yard", { exact: true }).uncheck();
   const pending = page.waitForEvent("download");
-  await button(dialog, "Export Tiled archive").press("Enter");
+  await exportArchive.press("Enter");
   const downloaded = await pending;
   const editorZip = await readFile(await downloaded.path());
   await expect(trigger).toBeFocused();

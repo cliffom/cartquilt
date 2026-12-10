@@ -84,7 +84,7 @@ function WorldExportDialog({ workspace, dismiss }: Props) {
         </Fieldset>
         {error && <p role="alert">{error}</p>}
         <div className="world-actions">
-          <ActionButton type="button" variant="plain" onClick={dialog.cancel} disabled={pending}>
+          <ActionButton type="button" onClick={dialog.cancel} disabled={pending}>
             Cancel
           </ActionButton>
           <ActionButton type="submit" variant="primary" disabled={pending || !selected.size}>

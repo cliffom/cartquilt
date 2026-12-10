@@ -1674,7 +1674,13 @@ export function WorldWorkbench() {
             (handoff === "save-route"
               ? playSession && (!inScene || handoffMounted || (editingAvailable && !suspended))
               : !inScene) && (
-              <Suspense fallback={<div role="status">Opening dialog…</div>}>
+              <Suspense
+                fallback={
+                  <div className="world-handoff-status" role="status">
+                    Opening dialog…
+                  </div>
+                }
+              >
                 <WorldHandoffDialog
                   mode={handoff}
                   workspace={w}

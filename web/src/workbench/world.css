@@ -123,6 +123,14 @@
 @media (hover: hover) {
   .world-picker li:not(:hover):not(:focus-within) [data-remove-recent] { opacity: 0; }
 }
+.world-handoff-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .world-dialog fieldset { margin: 14px 0; border: 0; padding: 0; min-width: 0; display: grid; gap: 12px; }
 .world-dialog :where(label:not(.ui-field, .ui-check)) { display: grid; gap: 5px; }
 .world-dialog :is(input, select):where(:not(.ui-field > *, .ui-check > *)) { width: 100%; border: 1px solid #63717b; background-color: #1b2128; border-radius: 3px; }
