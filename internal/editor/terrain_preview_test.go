@@ -73,11 +73,12 @@ func TestTerrainPreviewDenseRequest(t *testing.T) {
 func TestTerrainPreviewSnapshotResponse(t *testing.T) {
 	fixture := makeTerrainPreviewFixture(t, 16)
 	handler := New(&fixture.saved, fstest.MapFS{})
-	request := func(color int, cells []project.Point, layerID, draft string) *json.RawMessage {
+	request := func(stroke project.TerrainStroke, layerID, draft string) *json.RawMessage {
 		t.Helper()
+		stroke.SetID = fixture.setID
 		body, err := json.Marshal(terrainPreviewInput{
 			BaseRevision: fixture.saved.Revision, LayerID: layerID, Draft: json.RawMessage(draft),
-			Stroke: project.TerrainStroke{SetID: fixture.setID, Color: color, Cells: cells},
+			Stroke: stroke,
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -95,26 +96,30 @@ func TestTerrainPreviewSnapshotResponse(t *testing.T) {
 		Expected *project.TileLayer `json:"expected,omitempty"`
 	}
 	testCases := []contractCase{
-		{Name: "noop", Response: request(1, []project.Point{{}}, "ground", "")},
+		{Name: "noop", Response: request(project.TerrainStroke{Color: 1, Cells: []project.Point{{}}}, "ground", "")},
 	}
 	for _, test := range []struct {
-		name  string
-		color int
-		point project.Point
-	}{{"paint", 1, project.Point{X: 4}}, {"erase", 0, project.Point{}}} {
-		stroke := project.TerrainStroke{SetID: fixture.setID, Color: test.color, Cells: []project.Point{test.point}}
+		name   string
+		stroke project.TerrainStroke
+	}{
+		{"paint", project.TerrainStroke{Color: 1, Cells: []project.Point{{X: 4}}}},
+		{"erase", project.TerrainStroke{Cells: []project.Point{{}}}},
+		{"rectangle", project.TerrainStroke{Color: 1, Area: &project.TileArea{Point: project.Point{X: 3, Y: 1}, Width: 2, Height: 1}}},
+	} {
+		stroke := test.stroke
+		stroke.SetID = fixture.setID
 		expected, err := project.PreviewTerrain(fixture.saved, fixture.scene.ID, fixture.saved.Revision, "ground", stroke, nil)
 		if err != nil || !expected.Changed {
 			t.Fatalf("saved preview %s: changed %v, error %v", test.name, expected.Changed, err)
 		}
-		response := request(test.color, stroke.Cells, "ground", "")
+		response := request(stroke, "ground", "")
 		var patch project.TerrainPatchPreview
 		if err := json.Unmarshal(*response, &patch); err != nil || !patch.Changed || patch.Patch == nil {
 			t.Fatalf("missing patch for %s: %s", test.name, *response)
 		}
 		testCases = append(testCases, contractCase{test.name, response, &expected.Layer})
 	}
-	newLayer := request(1, []project.Point{{}}, "new-layer", `{"name":"Working draft"}`)
+	newLayer := request(project.TerrainStroke{Color: 1, Cells: []project.Point{{}}}, "new-layer", `{"name":"Working draft"}`)
 	var patch project.TerrainPatchPreview
 	if json.Unmarshal(*newLayer, &patch) != nil || patch.Patch == nil ||
 		len(patch.Patch.Placements) != 1 || len(patch.Patch.Placements[0].Insert) != 1 ||

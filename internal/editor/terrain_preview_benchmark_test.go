@@ -70,7 +70,7 @@ func makeTerrainPreviewFixture(t testing.TB, side int) terrainPreviewFixture {
 	if len(cells) != 4 {
 		t.Fatal("missing isolated road stamp")
 	}
-	gaps := map[project.Point]bool{{X: 2}: true, {X: 4}: true, {X: 6}: true, {Y: 2}: true, {X: 4, Y: 2}: true}
+	gaps := map[project.Point]bool{{X: 2}: true, {X: 4}: true, {X: 6}: true, {Y: 2}: true, {X: 2, Y: 2}: true, {X: 4, Y: 2}: true}
 	for y := 0; y < side; y += 2 {
 		for x := 0; x < side; x += 2 {
 			p := project.Point{X: x, Y: y}

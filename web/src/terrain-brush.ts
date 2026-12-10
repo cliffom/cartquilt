@@ -1,11 +1,14 @@
 import type { PaintedTile, TerrainPlacement, TileLayer } from "./artwork-model.js";
 import { editorWrite } from "./desktop.js";
 import { projectPath } from "./editor-route.js";
+import type { TileArea } from "./grid-geometry.js";
 import { decodeTileLayers, type Scene } from "./model.js";
+
+export type TerrainBrushTarget = readonly number[] | TileArea;
 
 export type TerrainBrushPreview = {
   size: number;
-  request: (cells: readonly number[], signal: AbortSignal) => Promise<TileLayer | undefined>;
+  request: (target: TerrainBrushTarget, signal: AbortSignal) => Promise<TileLayer | undefined>;
 };
 
 type Splice<T> = { at: number; delete?: number; insert?: T[] };
@@ -264,7 +267,16 @@ export function createTerrainPreview(
   const draft = layerDraft(savedLayer, layer, scene.width);
   return {
     size,
-    async request(cells, signal) {
+    async request(target, signal) {
+      const footprint =
+        "width" in target
+          ? { area: target }
+          : {
+              cells: target.map((cell) => ({
+                x: cell % scene.width,
+                y: Math.floor(cell / scene.width),
+              })),
+            };
       const response = await editorWrite(
         projectPath(`api/project/scenes/${scene.id}/terrain-preview`),
         {
@@ -274,14 +286,7 @@ export function createTerrainPreview(
             baseRevision,
             layerId: layer.id,
             draft,
-            stroke: {
-              setId,
-              color,
-              cells: cells.map((cell) => ({
-                x: cell % scene.width,
-                y: Math.floor(cell / scene.width),
-              })),
-            },
+            stroke: { setId, color, ...footprint },
           }),
           signal,
         },

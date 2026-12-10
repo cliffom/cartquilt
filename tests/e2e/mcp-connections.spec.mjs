@@ -13,7 +13,7 @@ import { join } from "node:path";
 
 import { fileURLToPath } from "node:url";
 import { expect, openWorld, test } from "./fixtures.mjs";
-import { stroke, tilePoint } from "./helpers/canvas.mjs";
+import { scenePixel, stroke, tilePoint } from "./helpers/canvas.mjs";
 import { mockStandardGamepad } from "./helpers/playtest.mjs";
 import { artworkLayerPixel, artworkTile } from "./helpers/artwork-layers.mjs";
 import { snapshot } from "./helpers/project.mjs";
@@ -1739,6 +1739,150 @@ mcpTest(
     expect(erased.tiles).toEqual([]);
     expect(erased.terrainPlacements).toBeUndefined();
     expectLayer(layer(await edit(mcpReopened.revision, terrain(0, 7, 5))), erased);
+  },
+);
+
+mcpTest(
+  "previews and saves a Terrain rectangle with its neighbors in the editor and MCP",
+  { tag: "@platform-parity" },
+  async ({ page, workspace, callTool }) => {
+    const fixture = (extension) =>
+      readFile(new URL(`../fixtures/tiled-terrain/roads.${extension}`, import.meta.url));
+    const wall = { x: 12, y: 6, width: 1, height: 1, tile: "wall" };
+    await openWorld(page, workspace, ({ scenes: [scene] }) => {
+      scene.tileLayers = [
+        { id: "details", name: "Details", tiles: [{ ...wall, x: 5, y: 5 }] },
+        { id: "ground", name: "Ground", tiles: [wall] },
+      ];
+    });
+    const path = join(workspace.folder, "threadvale");
+    const { revision, project } = await snapshot(page);
+    const [{ id: sceneId, name: sceneName }] = project.scenes;
+    const imported = await callTool("import_artwork", {
+      path,
+      baseRevision: revision,
+      importId: `import-${"8".repeat(32)}`,
+      kind: "tiled",
+      pngName: "roads.png",
+      png: (await fixture("png")).toString("base64"),
+      manifestName: "roads.tsj",
+      manifest: (await fixture("tsj")).toString("base64"),
+    });
+    const [pack] = imported.project.artworkImports;
+    const setId = pack.terrainSets[0].id;
+    const layerId = "ground";
+    const editArgs = (baseRevision, terrain) => ({
+      sceneId,
+      baseRevision,
+      action: "artwork",
+      artwork: { op: "paint-terrain", layerId, terrain },
+    });
+    const initial = await callTool("edit_scene", {
+      path,
+      ...editArgs(imported.revision, {
+        setId,
+        color: 1,
+        cells: [
+          { x: 0, y: 4 },
+          { x: 2, y: 4 },
+        ],
+      }),
+    });
+    const mcpPath = join(workspace.folder, "mcp-rectangle");
+    await cp(path, mcpPath, { recursive: true });
+    const area = { x: 5, y: 5, width: 3, height: 1 };
+    const terrain = { setId, color: 1, area };
+    const expected = await callTool("preview_terrain", {
+      path: mcpPath,
+      baseRevision: initial.revision,
+      sceneId,
+      layerId,
+      terrain,
+    });
+    const assetAt = (layer, x) => {
+      const placement = layer.terrainPlacements.find((p) => p.x === x && p.y === 4);
+      return pack.assets.find(({ id }) => id === placement.cells[0]).tiled.id;
+    };
+    expect(expected.changed).toBe(true);
+    expect(assetAt(initial.project.scenes[0].tileLayers[1], 2)).toBe(1);
+    expect([2, 4, 6].map((x) => assetAt(expected.layer, x))).toEqual([3, 3, 1]);
+
+    await page.reload();
+    await page.getByRole("button", { name: sceneName, exact: true }).first().click();
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    await button("Open scene").click();
+    await chooseEditingMode(page, "Artwork");
+    await setSceneReference(page, "Blockout", false);
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.getByRole("button", { name: /^Terrain brush / }).click();
+    await button("Road").click();
+    const canvas = page.getByLabel("Artwork canvas", { exact: true });
+    const save = button("Save artwork");
+    const pixel = async (x, y) => scenePixel(page, await tilePoint(page, x, y));
+    await expect(button("Freehand")).toHaveAttribute("aria-pressed", "true");
+    await expect(button("Contiguous fill")).toHaveCount(0);
+    await canvas.press("r");
+    await expect(canvas).toBeFocused();
+    await expect(button("Rectangle")).toHaveAttribute("aria-pressed", "true");
+    await page.locator(".scene-desk h2").hover();
+    const nextCell = await pixel(6, 4);
+    const neighbor = await pixel(2, 4);
+    const rectangleResponse = () =>
+      page.waitForResponse((response) => {
+        if (!response.url().endsWith("/terrain-preview")) return false;
+        const requested = response.request().postDataJSON().stroke.area;
+        return (
+          requested?.x === area.x &&
+          requested?.y === area.y &&
+          requested?.width === area.width &&
+          requested?.height === area.height
+        );
+      });
+    const [preview] = await Promise.all([rectangleResponse(), stroke(page, 7, 5, 5, 5)]);
+    expect(preview.ok()).toBe(true);
+    await expect.poll(() => pixel(6, 4)).not.toEqual(nextCell);
+    await expect.poll(() => pixel(2, 4)).not.toEqual(neighbor);
+    expect((await snapshot(page)).revision).toBe(initial.revision);
+    await page.mouse.up();
+    await expect(save).toBeEnabled();
+    await button("Undo").click();
+    await expect(save).toBeDisabled();
+    await expect(button("Undo")).toBeDisabled();
+    await button("Redo").click();
+    await expect(save).toBeEnabled();
+    await save.click();
+    await expect(sceneSaveState(page)).toHaveText("Saved");
+    const saved = await snapshot(page);
+    expect(saved.revision).not.toBe(initial.revision);
+    expect(saved.project.scenes[0].tileLayers).toEqual([
+      initial.project.scenes[0].tileLayers[0],
+      expected.layer,
+    ]);
+    expect(expected.layer.tiles).toContainEqual(wall);
+
+    // Keyboard corners use the same rectangle transaction for erasing.
+    await button("Eraser").click();
+    await expect(button("Rectangle")).toHaveAttribute("aria-pressed", "true");
+    await canvas.press("Enter");
+    await canvas.press("ArrowRight");
+    await canvas.press("ArrowRight");
+    const [erase] = await Promise.all([rectangleResponse(), canvas.press("Enter")]);
+    expect(erase.request().postDataJSON().stroke.color).toBe(0);
+    await expect(save).toBeEnabled();
+    await button("Undo").click();
+    await expect(save).toBeDisabled();
+
+    const applied = await callTool("edit_scene", {
+      path: mcpPath,
+      ...editArgs(initial.revision, terrain),
+    });
+    expect(applied.project.scenes[0].tileLayers).toEqual(saved.project.scenes[0].tileLayers);
+    await expect(
+      callTool("edit_scene", {
+        path: mcpPath,
+        ...editArgs(initial.revision, { ...terrain, color: 0 }),
+      }),
+    ).rejects.toThrow(/project changed on disk/i);
   },
 );
 

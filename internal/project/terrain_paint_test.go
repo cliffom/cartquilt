@@ -80,7 +80,9 @@ func TestTerrainCornerAndMixedRules(t *testing.T) {
 			if !set.Variants[len(tc.masks)].Excluded {
 				t.Fatal("explicit zero terrain probability should exclude the variant")
 			}
-			preview, err := PreviewTerrain(saved, "room", saved.Revision, "ground", TerrainStroke{set.ID, 1, tc.stroke}, nil)
+			last := tc.stroke[len(tc.stroke)-1]
+			area := TileArea{tc.stroke[0], last.X - tc.stroke[0].X + 1, last.Y - tc.stroke[0].Y + 1}
+			preview, err := PreviewTerrain(saved, "room", saved.Revision, "ground", TerrainStroke{SetID: set.ID, Color: 1, Area: &area}, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -99,7 +101,7 @@ func TestTerrainCornerAndMixedRules(t *testing.T) {
 					t.Fatalf("painted tile %d = %+v", i, tile)
 				}
 			}
-			erase, err := PreviewTerrain(saved, "room", saved.Revision, "ground", TerrainStroke{set.ID, 0, []Point{tc.erase}}, &preview.Layer)
+			erase, err := PreviewTerrain(saved, "room", saved.Revision, "ground", TerrainStroke{SetID: set.ID, Cells: []Point{tc.erase}}, &preview.Layer)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -110,6 +112,39 @@ func TestTerrainCornerAndMixedRules(t *testing.T) {
 				if tile.Tile != pack.Assets[tc.want[i]].ID {
 					t.Fatalf("wrong variant after erasing: %+v", tile)
 				}
+			}
+		})
+	}
+}
+
+func TestTerrainRectangleAtomicFailure(t *testing.T) {
+	saved := terrainTestProject(t, "roads.tsj", terrainFixture(t, "roads.tsj"), terrainFixture(t, "roads.png"))
+	set := saved.Project.ArtworkImports[0].TerrainSets[0]
+	for _, tc := range []struct {
+		name, message string
+		area          TileArea
+		cells         []Point
+	}{
+		{"conflicting inputs", "either terrain cells or a rectangle", TileArea{Point{}, 2, 1}, []Point{{}}},
+		{"outside scene", "rectangle is outside", TileArea{Point{5, 1}, 5, 1}, nil},
+		{"incomplete stamp", "full terrain tile needs room", TileArea{Point{5, 1}, 4, 1}, nil},
+		{"missing match", "No matching tile", TileArea{Point{1, 1}, 4, 2}, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			stroke := TerrainStroke{SetID: set.ID, Color: 1, Area: &tc.area, Cells: tc.cells}
+			_, previewErr := PreviewTerrain(saved, "room", saved.Revision, "ground", stroke, nil)
+			edit := ArtworkEdit{Op: "paint-terrain", LayerID: "ground", Terrain: &stroke}
+			_, saveErr := ApplySceneAction(saved.Path, "room", SceneActionInput{
+				BaseRevision: saved.Revision, Action: "artwork", Artwork: &edit,
+			})
+			for _, err := range []error{previewErr, saveErr} {
+				if !errors.Is(err, ErrInvalidInput) || !strings.Contains(err.Error(), tc.message) {
+					t.Fatalf("expected %q, got %v", tc.message, err)
+				}
+			}
+			current, err := OpenPath(saved.Path)
+			if err != nil || current.Revision != saved.Revision {
+				t.Fatalf("failed rectangle changed the scene: %v", err)
 			}
 		})
 	}
@@ -136,7 +171,7 @@ func TestTerrainStampRecognitionAndAtomicFailure(t *testing.T) {
 				return err
 			}
 			paint := func(color int, cells ...Point) error {
-				return edit(ArtworkEdit{Op: "paint-terrain", LayerID: "ground", Terrain: &TerrainStroke{set.ID, color, cells}})
+				return edit(ArtworkEdit{Op: "paint-terrain", LayerID: "ground", Terrain: &TerrainStroke{SetID: set.ID, Color: color, Cells: cells}})
 			}
 			// A manually selected zero-probability variant is still recognized.
 			manual := Point{2, 2}
@@ -303,7 +338,7 @@ func TestWeightedMeadow(t *testing.T) {
 				}
 			}
 			stroke := meadowStroke(saved)
-			forbidden := TerrainStroke{set.ID, 2, []Point{{0, 0}}}
+			forbidden := TerrainStroke{SetID: set.ID, Color: 2, Cells: []Point{{0, 0}}}
 			if _, err := PreviewTerrain(saved, "room", saved.Revision, "ground", forbidden, nil); !errors.Is(err, ErrInvalidInput) {
 				t.Fatalf("expected zero-probability terrain to reject automatic placement, got %v", err)
 			}
@@ -353,7 +388,7 @@ func TestWeightedMeadow(t *testing.T) {
 				draft := TileLayer{ID: "ground", Name: "Ground", Tiles: []PaintedTile{
 					{Tile: pack.Assets[id].ID, TileArea: TileArea{Point{0, 0}, 1, 1}},
 				}}
-				local := preview(TerrainStroke{set.ID, 1, []Point{{1, 0}}}, &draft)
+				local := preview(TerrainStroke{SetID: set.ID, Color: 1, Cells: []Point{{1, 0}}}, &draft)
 				if local.Layer.Tiles[0] != draft.Tiles[0] || len(local.Layer.Tiles) != 2 {
 					t.Fatalf("neighbor tile %d changed: %+v", id, local.Layer.Tiles)
 				}

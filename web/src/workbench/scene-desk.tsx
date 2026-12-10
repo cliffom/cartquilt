@@ -109,13 +109,12 @@ import {
   MarkerPlacementGrid,
   type MarkerDraft,
 } from "./blockout-elements.js";
-import type { Stroke } from "./blockout-renderer.js";
 import { GbcViewportControl } from "./gbc-viewport-control.js";
 import { SceneHeaderNavigation } from "./scene-header-navigation.js";
 import { ScenePlaytest, type PlaytestSession } from "./scene-playtest.js";
 import { SceneTileMenu } from "./scene-tile-menu.js";
 import type { CanvasProposal } from "./live-project.js";
-import { SceneViewport } from "./scene-viewport.js";
+import { type CanvasStroke, SceneViewport } from "./scene-viewport.js";
 import { TooltipButton } from "./tooltip-button.js";
 import { useTouchButtonAction } from "./touch-button-action.js";
 import { SceneImage } from "./world-map.js";
@@ -632,7 +631,13 @@ export function SceneDesk({
     if (target === "sprites" || canvasToolDisabledReason(tool)) return;
     if (target === "blockout" && (tool === "paint" || tool === "erase"))
       chooseTerrainBrush(tool === "erase");
-    else chooseEditingTool(tool);
+    else
+      chooseEditingTool(
+        tool,
+        terrainMode && shape === "rectangle" && (tool === "paint" || tool === "erase")
+          ? shape
+          : "freehand",
+      );
   }
   const selection: SelectionTarget = { area: selectedArea, painted: hasSelectedPaint };
   function selectionDisabledReason(
@@ -966,10 +971,11 @@ export function SceneDesk({
     setReference("collision", !view.collision);
   }
 
-  function commit({ cells, brush }: Stroke, contiguousFill = false) {
+  function commit(stroke: CanvasStroke, contiguousFill = false) {
     if (inFlight.current) return false;
+    const { brush } = stroke;
     if (sceneEdits.terrainGesture || (brush.target === "tileLayers" && terrainEdit)) {
-      void sceneEdits.commitTerrain(terrainEdit, cells, {
+      void sceneEdits.commitTerrain(terrainEdit, "area" in stroke ? stroke.area : stroke.cells, {
         start: () => {
           inFlight.current = true;
           setSaving(true);
@@ -988,6 +994,8 @@ export function SceneDesk({
       });
       return false;
     }
+    if ("area" in stroke) return false;
+    const { cells } = stroke;
     try {
       if (contiguousFill && !cells.size) {
         setToolFeedback("Fill inside the selection, or press Escape to clear it.");
@@ -1268,7 +1276,12 @@ export function SceneDesk({
     chooseTerrainBrush(false, shape);
   }
   function chooseShape(value: typeof shape) {
-    if (activeStroke.current || saving || terrainMode) return;
+    if (
+      activeStroke.current ||
+      saving ||
+      (terrainMode && value !== "freehand" && value !== "rectangle")
+    )
+      return;
     setToolFeedback(stampAreaReason ?? "");
     if (stampAreaReason) return;
     if (target === "blockout") {
@@ -1289,7 +1302,7 @@ export function SceneDesk({
   function chooseArtworkTerrain(value: string) {
     if (activeStroke.current || inFlight.current) return;
     setTerrainSelection(value);
-    chooseEditingTool("paint");
+    chooseEditingTool("paint", shape === "rectangle" ? shape : "freehand");
   }
   function editBlockoutElement(operation: BlockoutElementEdit) {
     if (inFlight.current || activeStroke.current) return false;
@@ -1394,7 +1407,9 @@ export function SceneDesk({
       return `${patternAction}. Use arrows to preview, Enter to place or Escape to cancel.${dragHelp}`;
     }
     if (terrainPreview && !pasting)
-      return `Drag to ${erase ? "erase" : "paint"} connected terrain. Use arrows to preview and Enter to apply.`;
+      return shape === "rectangle"
+        ? `Drag a rectangle to ${erase ? "erase" : "paint"} connected terrain. Use arrows and Enter twice to preview and apply. Escape cancels.`
+        : `Drag to ${erase ? "erase" : "paint"} connected terrain. Use arrows to preview and Enter to apply.`;
     if (!brush) return;
     if (shape !== "freehand") {
       const action =
@@ -1644,9 +1659,10 @@ export function SceneDesk({
                   </TooltipButton>
                 ))}
               </Fieldset>
-              {!terrainMode && (
-                <Fieldset className="scene-paint-tools" aria-label="Area tool">
-                  {areaTools.map((tool) => {
+              <Fieldset className="scene-paint-tools" aria-label="Area tool">
+                {areaTools
+                  .filter(({ id }) => !terrainMode || id === "freehand" || id === "rectangle")
+                  .map((tool) => {
                     const reason =
                       editingReason ??
                       stampAreaReason ??
@@ -1675,8 +1691,7 @@ export function SceneDesk({
                       </TooltipButton>
                     );
                   })}
-                </Fieldset>
-              )}
+              </Fieldset>
               {target === "tileLayers" && artworkTool === "move" && (
                 <Button
                   type="button"
