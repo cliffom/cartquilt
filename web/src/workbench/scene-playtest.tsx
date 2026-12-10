@@ -289,7 +289,13 @@ export function ScenePlaytest({
     if (!run || blockoutOnly) return;
     const possibleRooms = snapshot.scenes;
     if (!possibleRooms.some(needsArtworkSurface)) return;
-    return preloadPlayArtwork(scene, possibleRooms, artwork.current.images, tileImageVersions);
+    return preloadPlayArtwork(
+      scene,
+      run.camera,
+      possibleRooms,
+      artwork.current.images,
+      tileImageVersions,
+    );
   }, [scene, snapshot.scenes, run, blockoutOnly, tileImageVersions]);
 
   const draw = useCallback(() => {

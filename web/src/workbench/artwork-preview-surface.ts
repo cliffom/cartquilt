@@ -9,6 +9,7 @@ const minimumRegions = 512;
 const maxThumbnailPixels = 1024;
 const cameraMargin = 4;
 const maxCachedImages = 256;
+const preloadRequestBudget = 32;
 const tileImages = new Map<string, HTMLImageElement>();
 
 export function needsArtworkSurface(scene: Scene) {
@@ -18,14 +19,20 @@ export function needsArtworkSurface(scene: Scene) {
   );
 }
 
-function loadTile(url: string, cache?: Map<string, HTMLImageElement>) {
+function loadTile(
+  url: string,
+  cache?: Map<string, HTMLImageElement>,
+  priority: "auto" | "low" = "auto",
+) {
   const cached = cache?.get(url);
   if (cached && cache) {
     cache.delete(url);
     cache.set(url, cached);
+    if (priority === "auto") cached.fetchPriority = priority;
     return cached;
   }
   const image = new Image();
+  image.fetchPriority = priority;
   if (cache) {
     image.addEventListener(
       "error",
@@ -44,7 +51,7 @@ function loadTile(url: string, cache?: Map<string, HTMLImageElement>) {
   return image;
 }
 
-function tileImage(
+function tileSource(
   tile: string,
   versions?: ReadonlyMap<string, string>,
   sessionImages?: Map<string, HTMLImageElement>,
@@ -52,10 +59,8 @@ function tileImage(
   const version = versions?.get(tile);
   const url = artworkImage("tile", tile, version);
   // The shared cache covers stable URLs. Loose files can change without a version.
-  return loadTile(
-    url,
-    url.startsWith("/starter/") || version !== undefined ? tileImages : sessionImages,
-  );
+  const cache = url.startsWith("/starter/") || version !== undefined ? tileImages : sessionImages;
+  return { url, cache };
 }
 
 export type PlayArtwork = {
@@ -65,34 +70,66 @@ export type PlayArtwork = {
 
 export function preloadPlayArtwork(
   scene: Scene,
+  camera: Point,
   scenes: readonly Scene[],
   images: Map<string, HTMLImageElement>,
   versions?: ReadonlyMap<string, string>,
 ) {
-  function* tiles() {
-    const next = new Set(scene.exits.map(({ destination }) => destination.sceneId));
-    for (const room of [scene, ...scenes.filter(({ id }) => id !== scene.id && next.has(id))]) {
-      for (const layer of room.tileLayers) {
-        if (!layer.hidden) yield* layer.tiles;
+  function* nearby(room: Scene, center: Point, margin: number) {
+    const halfWidth = Math.ceil(gbcViewportTiles.width / 2) + margin;
+    const halfHeight = Math.ceil(gbcViewportTiles.height / 2) + margin;
+    for (const layer of room.tileLayers) {
+      if (layer.hidden) continue;
+      for (const { x, y, width, height, tile } of layer.tiles) {
+        if (
+          x < center.x + halfWidth &&
+          y < center.y + halfHeight &&
+          x + width > center.x - halfWidth &&
+          y + height > center.y - halfHeight
+        )
+          yield tile;
+        // Yield for offscreen regions too, so a dense layer cannot hold the whole slice.
+        else yield undefined;
       }
     }
   }
+
+  function* tiles() {
+    const rooms = new Map(scenes.map((room) => [room.id, room]));
+    for (const { destination } of scene.exits) {
+      const target = rooms.get(destination.sceneId);
+      const entrance = target?.entrances.find(({ id }) => id === destination.entranceId);
+      if (target && entrance) yield* nearby(target, entrance, cameraMargin);
+    }
+    yield* nearby(
+      scene,
+      {
+        x: camera.x / pixelsPerTile + gbcViewportTiles.width / 2,
+        y: camera.y / pixelsPerTile + gbcViewportTiles.height / 2,
+      },
+      gbcViewportTiles.width,
+    );
+  }
+
   const queue = tiles();
   const seen = new Set<string>();
-  // Request art off the critical rendering path. Yield between batches even on very large rooms.
+  let remaining = preloadRequestBudget;
   let timer = window.setTimeout(loadBatch, 0);
   function loadBatch() {
     const end = performance.now() + 3;
     let item = queue.next();
     while (!item.done) {
-      const { tile } = item.value;
-      if (!seen.has(tile)) {
+      const tile = item.value;
+      if (tile !== undefined && !seen.has(tile)) {
         seen.add(tile);
-        tileImage(tile, versions, images);
+        const { url, cache } = tileSource(tile, versions, images);
+        if (!cache?.has(url)) {
+          loadTile(url, cache, "low");
+          if (--remaining === 0) return;
+        }
       }
       if (performance.now() >= end) {
         timer = window.setTimeout(loadBatch, 0);
-        // The current entry has already been consumed.
         return;
       }
       item = queue.next();
@@ -146,7 +183,8 @@ export function makeArtworkSurface(
         if (left >= right || top >= bottom) continue;
         let image = images.get(tile);
         if (!image) {
-          image = tileImage(tile, versions, play?.images);
+          const { url, cache } = tileSource(tile, versions, play?.images);
+          image = loadTile(url, cache);
           images.set(tile, image);
           if (!image.complete)
             image.addEventListener(

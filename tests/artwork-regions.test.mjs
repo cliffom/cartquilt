@@ -28,3 +28,75 @@ test("indexes dense layer regions conservatively without duplicates and preserve
   assert.ok(!artworkInArea(edited, area).includes(crossing));
   assert.ok(artworkInArea(tiles, area).includes(crossing));
 });
+
+test("speculative Play requests stay near an entrance and within the preload limit", async (t) => {
+  const { preloadPlayArtwork } = await import(
+    "../.local/test-js/workbench/artwork-preview-surface.js"
+  );
+  const requested = [];
+  const timers = new Set();
+  const mocks = {
+    location: { pathname: "/projects/canal/" },
+    window: {
+      setTimeout(callback) {
+        timers.add(callback);
+        return callback;
+      },
+      clearTimeout(callback) {
+        timers.delete(callback);
+      },
+    },
+    Image: class {
+      addEventListener() {}
+      set src(url) {
+        requested.push({ url, priority: this.fetchPriority });
+      }
+    },
+  };
+  for (const [name, value] of Object.entries(mocks)) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { value, configurable: true });
+    t.after(() => {
+      if (previous) Object.defineProperty(globalThis, name, previous);
+      else delete globalThis[name];
+    });
+  }
+  const source = {
+    id: "source",
+    tileLayers: [],
+    exits: [{ destination: { sceneId: "target", entranceId: "near" } }],
+  };
+  const destination = {
+    id: "target",
+    entrances: [{ id: "near", x: 12, y: 8 }],
+    tileLayers: [
+      {
+        tiles: [
+          { x: 120, y: 120, width: 1, height: 1, tile: "tile:far.png" },
+          ...Array.from({ length: 64 }, (_, i) => ({
+            x: (i % 8) + 8,
+            y: Math.floor(i / 8) + 6,
+            width: 1,
+            height: 1,
+            tile: `tile:near-${i}.png`,
+          })),
+        ],
+      },
+    ],
+  };
+  const cache = new Map();
+  const stop = preloadPlayArtwork(source, { x: 0, y: 0 }, [source, destination], cache);
+  try {
+    for (const callback of timers) {
+      timers.delete(callback);
+      callback();
+    }
+    assert.equal(requested.length, 32);
+    assert.equal(cache.size, 32);
+    assert.ok(
+      requested.every(({ url, priority }) => url.includes("/tile/near-") && priority === "low"),
+    );
+  } finally {
+    stop();
+  }
+});

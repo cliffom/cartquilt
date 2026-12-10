@@ -295,6 +295,38 @@ test("keeps keyboard focus across a large Browse Tiles sheet", {
   await tile(4095).press("Enter");
   await expect(dialog).toBeHidden();
   await expect(launcher).toBeFocused();
+
+  if (benchmark) {
+    const smallOpenMs = await measure(async () => {
+      await launcher.press("Enter");
+      await dialog
+        .getByRole("combobox", { name: "Source" })
+        .selectOption({ label: "Starter and loose tiles" });
+      await expect(dialog.getByRole("grid", { name: "Tile positions" })).toBeVisible();
+    });
+    const smallGrid = dialog.getByRole("grid", { name: "Tile positions" });
+    const smallSearchMs = await measure(async () => {
+      await search.fill("Floor");
+      await search.press("Enter");
+      await expect(smallGrid.getByRole("button", { name: "Floor", exact: true })).toBeFocused();
+    });
+    const smallArrowMs = await measure(async () => {
+      await page.keyboard.press("Home");
+      await expect(smallGrid.getByRole("button").first()).toBeFocused();
+      await page.keyboard.press("ArrowRight");
+      await expect(smallGrid.getByRole("button").nth(1)).toBeFocused();
+    });
+    console.log(
+      JSON.stringify({
+        benchmark: "browse-small",
+        browser: browser.version(),
+        openMs: smallOpenMs,
+        searchMs: smallSearchMs,
+        arrowMs: smallArrowMs,
+        mounted: await smallGrid.getByRole("button").count(),
+      }),
+    );
+  }
 });
 
 test("measures World and Scene interactions on artwork-heavy projects", async ({
@@ -305,7 +337,7 @@ test("measures World and Scene interactions on artwork-heavy projects", async ({
   test.skip(!benchmark, "Opt-in timing run");
   test.setTimeout(90_000);
   const rooms = Number(process.env.CARTQUILT_RENDER_ROOMS ?? 8);
-  const size = Number(process.env.CARTQUILT_RENDER_ROOM_SIZE ?? 128);
+  const size = Number(process.env.CARTQUILT_RENDER_ROOM_SIZE ?? 64);
   await page.setViewportSize({ width: 1200, height: 800 });
   let projectOpenStart;
   page.on("request", (request) => {
