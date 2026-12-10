@@ -1,0 +1,204 @@
+package project
+
+import (
+	"slices"
+	"sort"
+)
+
+// TerrainSplice addresses the original list. Splices are sorted and never
+// overlap, so indices do not change as earlier splices are applied.
+type TerrainSplice[T any] struct {
+	At     int `json:"at"`
+	Delete int `json:"delete,omitempty"`
+	Insert []T `json:"insert,omitempty"`
+}
+
+type TerrainLayerPatch struct {
+	Tiles      []TerrainSplice[PaintedTile]      `json:"tiles,omitempty"`
+	Placements []TerrainSplice[TerrainPlacement] `json:"placements,omitempty"`
+}
+
+type TerrainLayerDraft struct {
+	Name   string `json:"name"`
+	Hidden bool   `json:"hidden,omitempty"`
+	Locked bool   `json:"locked,omitempty"`
+	TerrainLayerPatch
+}
+
+type TerrainPatchPreview struct {
+	Changed bool               `json:"changed"`
+	Patch   *TerrainLayerPatch `json:"patch,omitempty"`
+}
+
+func applyTerrainSplices[T any](base []T, splices []TerrainSplice[T], limit int) ([]T, error) {
+	if len(splices) == 0 {
+		return base, nil
+	}
+	end, count := 0, len(base)
+	for i, splice := range splices {
+		if splice.At < end || splice.At > len(base) || splice.Delete < 0 ||
+			splice.Delete > len(base)-splice.At ||
+			(i > 0 && splice.At == splices[i-1].At) ||
+			(splice.Delete == 0 && len(splice.Insert) == 0) {
+			return nil, artworkError("invalid terrain draft patch")
+		}
+		end = splice.At + splice.Delete
+		count += len(splice.Insert) - splice.Delete
+	}
+	if count > limit {
+		return nil, artworkError("terrain draft has too many entries")
+	}
+	result := make([]T, 0, count)
+	end = 0
+	for _, splice := range splices {
+		result = append(result, base[end:splice.At]...)
+		result = append(result, splice.Insert...)
+		end = splice.At + splice.Delete
+	}
+	return append(result, base[end:]...), nil
+}
+
+type terrainLayerIndex struct {
+	layer      TileLayer
+	width      int
+	tiles      []int32
+	placements []int32
+}
+
+func indexTerrainLayer(scene Scene, layer TileLayer) terrainLayerIndex {
+	index := terrainLayerIndex{layer: layer, width: scene.Width}
+	if len(layer.Tiles) != 0 {
+		index.tiles = make([]int32, scene.Width*scene.Height)
+		for i, tile := range layer.Tiles {
+			index.fill(index.tiles, tile.TileArea, int32(i+1))
+		}
+	}
+	if len(layer.TerrainPlacements) != 0 {
+		index.placements = make([]int32, scene.Width*scene.Height)
+		for i, placement := range layer.TerrainPlacements {
+			index.fill(index.placements, placement.area(), int32(i+1))
+		}
+	}
+	return index
+}
+
+func (index terrainLayerIndex) fill(grid []int32, area TileArea, value int32) {
+	for y := area.Y; y < area.Y+area.Height; y++ {
+		for x := area.X; x < area.X+area.Width; x++ {
+			grid[y*index.width+x] = value
+		}
+	}
+}
+
+func (index terrainLayerIndex) tileAt(p Point) string {
+	if len(index.tiles) != 0 {
+		if i := index.tiles[p.Y*index.width+p.X]; i != 0 {
+			return index.layer.Tiles[i-1].Tile
+		}
+	}
+	return ""
+}
+
+func (index terrainLayerIndex) placementAt(p Point, size int) (TerrainPlacement, bool) {
+	if len(index.placements) != 0 {
+		if i := index.placements[p.Y*index.width+p.X]; i != 0 {
+			placement := index.layer.TerrainPlacements[i-1]
+			if placement.Point == p && placement.area().Width == size {
+				return placement, true
+			}
+		}
+	}
+	return TerrainPlacement{}, false
+}
+
+// PreparedTerrainPreview is immutable and reusable for all strokes against one
+// saved revision and one working draft.
+type PreparedTerrainPreview struct {
+	saved Saved
+	scene Scene
+	index terrainLayerIndex
+}
+
+func PrepareTerrainPreview(saved Saved, sceneID, layerID string, draft *TerrainLayerDraft) (*PreparedTerrainPreview, error) {
+	sceneIndex := slices.IndexFunc(saved.Project.Scenes, func(scene Scene) bool { return scene.ID == sceneID })
+	if sceneIndex < 0 {
+		return nil, ErrSceneNotFound
+	}
+	scene := saved.Project.Scenes[sceneIndex]
+	layer := TileLayer{ID: layerID, Tiles: []PaintedTile{}}
+	layerIndex := slices.IndexFunc(scene.TileLayers, func(layer TileLayer) bool { return layer.ID == layerID })
+	if layerIndex >= 0 {
+		layer = scene.TileLayers[layerIndex]
+	} else if draft == nil {
+		return nil, artworkError("choose an artwork layer")
+	}
+	if draft != nil {
+		layer.Name, layer.Hidden, layer.Locked = draft.Name, draft.Hidden, draft.Locked
+		limit := scene.Width * scene.Height
+		var err error
+		layer.Tiles, err = applyTerrainSplices(layer.Tiles, draft.Tiles, limit)
+		if err != nil {
+			return nil, err
+		}
+		layer.TerrainPlacements, err = applyTerrainSplices(layer.TerrainPlacements, draft.Placements, limit)
+		if err != nil {
+			return nil, err
+		}
+		candidate := scene
+		candidate.TileLayers = []TileLayer{layer}
+		if err := validateTileLayers(candidate); err != nil {
+			return nil, err
+		}
+	}
+	return &PreparedTerrainPreview{saved: saved, scene: scene, index: indexTerrainLayer(scene, layer)}, nil
+}
+
+func (preview *PreparedTerrainPreview) Stroke(stroke TerrainStroke) (TerrainPatchPreview, error) {
+	match, err := matchTerrain(preview.saved.Path, preview.saved.Project, preview.scene, preview.index, stroke)
+	if err != nil || len(match.changes) == 0 {
+		return TerrainPatchPreview{}, err
+	}
+	patch := preview.index.patch(match)
+	return TerrainPatchPreview{Changed: true, Patch: &patch}, nil
+}
+
+func (index terrainLayerIndex) patch(match terrainMatch) TerrainLayerPatch {
+	size := match.set.Size
+	tiles, placements := make(map[int]bool), make(map[int]bool)
+	for _, p := range match.positions {
+		_, changed := match.changes[p]
+		if !changed {
+			continue
+		}
+		for y := p.Y; y < p.Y+size; y++ {
+			for x := p.X; x < p.X+size; x++ {
+				cell := y*index.width + x
+				if len(index.tiles) > 0 && index.tiles[cell] != 0 {
+					tiles[int(index.tiles[cell])-1] = true
+				}
+				if len(index.placements) > 0 && index.placements[cell] != 0 {
+					placements[int(index.placements[cell])-1] = true
+				}
+			}
+		}
+	}
+	var added TileLayer
+	match.appendTiles(&added)
+	patch := TerrainLayerPatch{}
+	for i := range tiles {
+		insert := withoutArtworkCells(index.layer.Tiles[i:i+1], match.cuts)
+		patch.Tiles = append(patch.Tiles, TerrainSplice[PaintedTile]{At: i, Delete: 1, Insert: insert})
+	}
+	for i := range placements {
+		patch.Placements = append(patch.Placements, TerrainSplice[TerrainPlacement]{At: i, Delete: 1})
+	}
+	if len(added.Tiles) != 0 {
+		patch.Tiles = append(patch.Tiles, TerrainSplice[PaintedTile]{At: len(index.layer.Tiles), Insert: added.Tiles})
+	}
+	if len(added.TerrainPlacements) != 0 {
+		patch.Placements = append(patch.Placements, TerrainSplice[TerrainPlacement]{At: len(index.layer.TerrainPlacements), Insert: added.TerrainPlacements})
+	}
+	sort.Slice(patch.Tiles, func(i, j int) bool { return patch.Tiles[i].At < patch.Tiles[j].At })
+	sort.Slice(patch.Placements, func(i, j int) bool { return patch.Placements[i].At < patch.Placements[j].At })
+	return patch
+}

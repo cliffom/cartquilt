@@ -188,7 +188,7 @@ Example (substitute the saved path, scene ID and revision, and choose an empty t
 		})
 		return nil, result, err
 	})
-	addTool(server, &mcp.Tool{Name: "preview_terrain", Description: "Preview a terrain paint or erase stroke on a visible, unlocked saved artwork layer. Find setId and color indexes in list_artwork. Returns the proposed layer, including neighboring variants. Apply with edit_scene artwork.op paint-terrain using the same baseRevision, layerId and terrain.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, func(_ context.Context, _ *mcp.CallToolRequest, in terrainPreviewInput) (*mcp.CallToolResult, project.TerrainPreview, error) {
+	addTool(server, &mcp.Tool{Name: "preview_terrain", Description: "Preview a terrain paint or erase stroke on a visible, unlocked saved artwork layer. Find setId and color indexes in list_artwork. Returns the proposed layer, including neighboring variants, and a changed flag. An unchanged preview returns the saved layer with changed false. Apply with edit_scene artwork.op paint-terrain using the same baseRevision, layerId and terrain.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, func(_ context.Context, _ *mcp.CallToolRequest, in terrainPreviewInput) (*mcp.CallToolResult, project.TerrainPreview, error) {
 		saved, err := project.Open(in.OpenInput)
 		if err != nil {
 			return nil, project.TerrainPreview{}, err

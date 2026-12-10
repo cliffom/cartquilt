@@ -1,0 +1,147 @@
+package editor
+
+import (
+	"encoding/json"
+	"net/http"
+	"os"
+	"testing"
+	"testing/fstest"
+
+	"cartquilt/internal/project"
+)
+
+func BenchmarkTerrainPreviewCompact(b *testing.B) {
+	benchmarkTerrainPreviews(b, func(fixture terrainPreviewFixture) (http.Handler, func(project.TerrainStroke) ([]byte, error)) {
+		handler := New(&fixture.saved, fstest.MapFS{})
+		return handler, func(stroke project.TerrainStroke) ([]byte, error) {
+			return json.Marshal(terrainPreviewInput{BaseRevision: fixture.saved.Revision, LayerID: fixture.layer.ID, Stroke: stroke})
+		}
+	})
+}
+
+func TestTerrainPreviewDenseRequest(t *testing.T) {
+	fixture := makeTerrainPreviewFixture(t, 512)
+	stroke := project.TerrainStroke{SetID: fixture.setID, Color: 1, Cells: []project.Point{{X: 4}}}
+	old, err := json.Marshal(legacyTerrainRequest{fixture.saved.Revision, fixture.layer, stroke})
+	if err != nil || len(old) <= maxSceneRestoreSize {
+		t.Fatalf("expected legacy request over 32 MiB, got %d bytes: %v", len(old), err)
+	}
+	handler := New(&fixture.saved, fstest.MapFS{})
+	draft, _ := json.Marshal(project.TerrainLayerDraft{
+		Name: fixture.layer.Name,
+		TerrainLayerPatch: project.TerrainLayerPatch{Tiles: []project.TerrainSplice[project.PaintedTile]{
+			{At: len(fixture.layer.Tiles), Insert: []project.PaintedTile{{
+				Tile: "wall", TileArea: project.TileArea{Point: project.Point{X: 6}, Width: 1, Height: 1},
+			}}},
+		}},
+	})
+	input := terrainPreviewInput{BaseRevision: fixture.saved.Revision, LayerID: fixture.layer.ID, Draft: draft, Stroke: stroke}
+	encode := func() []byte {
+		t.Helper()
+		body, err := json.Marshal(input)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(body) > 1024 {
+			t.Fatalf("one-cell request has %d bytes", len(body))
+		}
+		return body
+	}
+	rec := terrainPreviewRequest(handler, encode())
+	var preview project.TerrainPatchPreview
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &preview) != nil ||
+		!preview.Changed || preview.Patch == nil || len(preview.Patch.Tiles) != 1 ||
+		preview.Patch.Tiles[0].At != len(fixture.layer.Tiles)+1 || rec.Body.Len() > 1024 {
+		t.Fatalf("unexpected dense preview: %d %s", rec.Code, rec.Body)
+	}
+	input.Stroke.Cells = []project.Point{{}}
+	rec = terrainPreviewRequest(handler, encode())
+	if rec.Code != http.StatusOK || rec.Body.String() != "{\"changed\":false}\n" {
+		t.Fatalf("unexpected no-op preview: %d %s", rec.Code, rec.Body)
+	}
+	input.Stroke.Cells = []project.Point{{X: 6}}
+	if rec := terrainPreviewRequest(handler, encode()); rec.Code != http.StatusBadRequest {
+		t.Fatalf("draft obstacle was ignored: %d %s", rec.Code, rec.Body)
+	}
+	input.BaseRevision = "stale"
+	if rec := terrainPreviewRequest(handler, encode()); rec.Code != http.StatusConflict ||
+		rec.Header().Get("Cartquilt-Conflict") != "stale-revision" {
+		t.Fatalf("cached layer accepted stale revision: %d %s", rec.Code, rec.Body)
+	}
+}
+
+func TestTerrainPreviewSnapshotResponse(t *testing.T) {
+	fixture := makeTerrainPreviewFixture(t, 16)
+	handler := New(&fixture.saved, fstest.MapFS{})
+	request := func(color int, cells []project.Point, layerID, draft string) *json.RawMessage {
+		t.Helper()
+		body, err := json.Marshal(terrainPreviewInput{
+			BaseRevision: fixture.saved.Revision, LayerID: layerID, Draft: json.RawMessage(draft),
+			Stroke: project.TerrainStroke{SetID: fixture.setID, Color: color, Cells: cells},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		rec := terrainPreviewRequest(handler, body)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status %d: %s", rec.Code, rec.Body)
+		}
+		result := json.RawMessage(rec.Body.Bytes())
+		return &result
+	}
+	type contractCase struct {
+		Name     string             `json:"name"`
+		Response *json.RawMessage   `json:"response"`
+		Expected *project.TileLayer `json:"expected,omitempty"`
+	}
+	testCases := []contractCase{
+		{Name: "noop", Response: request(1, []project.Point{{}}, "ground", "")},
+	}
+	for _, test := range []struct {
+		name  string
+		color int
+		point project.Point
+	}{{"paint", 1, project.Point{X: 4}}, {"erase", 0, project.Point{}}} {
+		stroke := project.TerrainStroke{SetID: fixture.setID, Color: test.color, Cells: []project.Point{test.point}}
+		expected, err := project.PreviewTerrain(fixture.saved, fixture.scene.ID, fixture.saved.Revision, "ground", stroke, nil)
+		if err != nil || !expected.Changed {
+			t.Fatalf("saved preview %s: changed %v, error %v", test.name, expected.Changed, err)
+		}
+		response := request(test.color, stroke.Cells, "ground", "")
+		var patch project.TerrainPatchPreview
+		if err := json.Unmarshal(*response, &patch); err != nil || !patch.Changed || patch.Patch == nil {
+			t.Fatalf("missing patch for %s: %s", test.name, *response)
+		}
+		testCases = append(testCases, contractCase{test.name, response, &expected.Layer})
+	}
+	newLayer := request(1, []project.Point{{}}, "new-layer", `{"name":"Working draft"}`)
+	var patch project.TerrainPatchPreview
+	if json.Unmarshal(*newLayer, &patch) != nil || patch.Patch == nil ||
+		len(patch.Patch.Placements) != 1 || len(patch.Patch.Placements[0].Insert) != 1 ||
+		patch.Patch.Placements[0].Insert[0].Point != (project.Point{}) {
+		t.Fatalf("unexpected preview for new draft layer: %s", *newLayer)
+	}
+	for _, draft := range []string{
+		`null`, `{"name":"Ground","extra":true}`,
+		`{"name":"Ground","tiles":[{"at":0,"delete":2},{"at":1,"delete":1}]}`,
+		`{"name":"Ground","tiles":[{"at":0,"delete":1}]}`, // Breaks a retained placement.
+		`{"name":"Ground","tiles":[{"at":0,"insert":[{"tile":"wall","x":0,"y":0,"width":1,"height":1}]}]}`,
+	} {
+		body, _ := json.Marshal(terrainPreviewInput{
+			BaseRevision: fixture.saved.Revision, LayerID: "ground", Draft: json.RawMessage(draft),
+			Stroke: project.TerrainStroke{SetID: fixture.setID, Color: 1, Cells: []project.Point{{}}},
+		})
+		if rec := terrainPreviewRequest(handler, body); rec.Code != http.StatusBadRequest {
+			t.Fatalf("invalid draft %s: %d %s", draft, rec.Code, rec.Body)
+		}
+	}
+	if output := os.Getenv("CARTQUILT_TERRAIN_CONTRACT_OUTPUT"); output != "" {
+		body, err := json.Marshal(map[string]any{"snapshot": fixture.saved.Snapshot, "cases": testCases})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(output, body, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
