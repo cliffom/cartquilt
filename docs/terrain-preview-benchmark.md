@@ -10,7 +10,7 @@ MCP `preview_terrain` continues to return its proposed saved layer and `changed`
 
 The benchmark fills 16×16 and 512×512 scene-cell layers with 16×16-pixel road stamps using the checked-in [Tiled fixture](../tests/fixtures/tiled-terrain/roads.tsj). It leaves five stamp origins vacant. The no-op repaints the matching isolated road at (0, 0), and the changing stroke adds an isolated road at (4, 0). Both submit one scene cell against the same saved inputs on every iteration. The largest layer has 262,124 painted cells and 65,531 placement records.
 
-Measurements use a warm saved snapshot and, for the compact endpoint, a warm prepared layer. Go timings and allocations include request decoding, validation and matching on a warm input, response encoding, and `httptest` overhead. They exclude request construction, network transfer, browser decoding and rendering, and cold draft preparation. The old benchmark raises its request cap to 64 MiB solely to measure the old dense path. At the production 32 MiB limit, the old 41,799,400-byte request would be rejected. The dense HTTP regression also exercises a one-cell preview with an unsaved change at the production limit.
+Measurements use a warm saved snapshot and, for the compact endpoint, a warm prepared layer. Go timings and allocations include request decoding, validation and matching on a warm input, response encoding, and `httptest` overhead. They exclude request construction, network transfer, browser decoding and rendering, and cold draft preparation. The old benchmark raises its request cap to 64 MiB solely to measure the old dense path. At the production 32 MiB limit, the old 41,799,400-byte request would be rejected. The dense HTTP regression also exercises a one-cell preview with an unsaved change under the production request cap.
 
 ## Results
 
@@ -44,4 +44,3 @@ cp "$terrain_after_dir/internal/editor/terrain_preview_benchmark_test.go" "$terr
 (cd "$terrain_before_dir" && go test -run '^$' -bench '^BenchmarkTerrainPreviewLegacy$' -benchmem -benchtime=300ms -count=3 ./internal/editor)
 (cd "$terrain_after_dir" && go test -run '^$' -bench '^BenchmarkTerrainPreviewCompact$' -benchmem -benchtime=300ms -count=3 ./internal/editor)
 ```
-
