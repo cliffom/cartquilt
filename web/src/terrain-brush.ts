@@ -2,9 +2,13 @@ import type { PaintedTile, TerrainPlacement, TileLayer } from "./artwork-model.j
 import { editorWrite } from "./desktop.js";
 import { projectPath } from "./editor-route.js";
 import type { TileArea } from "./grid-geometry.js";
-import { decodeTileLayers, type Scene } from "./model.js";
+import { decodeTileLayers, type Point, type Scene } from "./model.js";
 
-export type TerrainBrushTarget = readonly number[] | TileArea;
+export type TerrainAreaTarget =
+  | { area: TileArea }
+  | { fill: { seed: Point; bounds?: TileArea } }
+  | { selection: TileArea };
+export type TerrainBrushTarget = number[] | TerrainAreaTarget;
 
 export type TerrainBrushPreview = {
   size: number;
@@ -268,15 +272,14 @@ export function createTerrainPreview(
   return {
     size,
     async request(target, signal) {
-      const footprint =
-        "width" in target
-          ? { area: target }
-          : {
-              cells: target.map((cell) => ({
-                x: cell % scene.width,
-                y: Math.floor(cell / scene.width),
-              })),
-            };
+      const footprint = Array.isArray(target)
+        ? {
+            cells: target.map((cell) => ({
+              x: cell % scene.width,
+              y: Math.floor(cell / scene.width),
+            })),
+          }
+        : target;
       const response = await editorWrite(
         projectPath(`api/project/scenes/${scene.id}/terrain-preview`),
         {

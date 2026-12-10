@@ -496,3 +496,7 @@ An artwork selection can carry the terrain in the same area as an explicit opera
 ### Terrain rectangle input
 
 **Implemented for review · Interaction and architecture · [#240](https://github.com/cliffom/cartquilt/issues/240).** Use the existing Rectangle tool with imported Terrain brushes. Send one scene-cell rectangle to the shared matcher, which includes complete stamps on the terrain grid and resolves the targets and their neighbors together. The editor applies the result as one Artwork draft edit. Headless MCP can save the same match against its preview revision, and Live MCP uses its existing proposal review.
+
+### Terrain fill boundaries
+
+**Implemented for review · Interaction and architecture · [#241](https://github.com/cliffom/cartquilt/issues/241).** A contiguous fill walks through sides shared by cells of the seed's class. Empty cells and aligned placements recognized by the current Terrain Set form separate classes. Selection fill paints either class inside its rectangle. Erase targets recognized terrain. Fill bounds include complete stamps, and unrelated artwork blocks traversal. The shared matcher resolves the targets and compatible perimeter neighbors before publishing any change. The editor stages one draft edit, and both MCP modes retain revision-checked apply.

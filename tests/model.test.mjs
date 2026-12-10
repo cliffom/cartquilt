@@ -103,7 +103,10 @@ test("encodes only the unsaved layer edits in a Terrain preview request", async 
   await request(working, layer);
   await request({ id: "draft", name: "Draft", tiles: [] });
   const area = { x: 3, y: 1, width: 2, height: 1 };
-  await request(layer, layer, area);
+  await request(layer, layer, { area });
+  const fill = { seed: { x: 4, y: 0 }, bounds: area };
+  await request(layer, layer, { fill });
+  await request(layer, layer, { selection: area });
   const clean = {
     baseRevision: revision,
     layerId: layer.id,
@@ -125,6 +128,8 @@ test("encodes only the unsaved layer edits in a Terrain preview request", async 
     },
     { ...clean, layerId: "draft", draft: { name: "Draft" } },
     { ...clean, stroke: { setId, color: 1, area } },
+    { ...clean, stroke: { setId, color: 1, fill } },
+    { ...clean, stroke: { setId, color: 1, selection: area } },
   ]);
 });
 

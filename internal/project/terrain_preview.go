@@ -1,9 +1,9 @@
 package project
 
 import (
+	"context"
 	"maps"
 	"slices"
-	"sort"
 )
 
 // TerrainSplice addresses the original list. Splices are sorted and never
@@ -154,9 +154,12 @@ func PrepareTerrainPreview(saved Saved, sceneID, layerID string, draft *TerrainL
 	return &PreparedTerrainPreview{saved: saved, scene: scene, index: indexTerrainLayer(scene, layer)}, nil
 }
 
-func (preview *PreparedTerrainPreview) Stroke(stroke TerrainStroke) (TerrainPatchPreview, error) {
-	match, err := matchTerrain(preview.saved.Path, preview.saved.Project, preview.scene, preview.index, stroke)
+func (preview *PreparedTerrainPreview) Stroke(ctx context.Context, stroke TerrainStroke) (TerrainPatchPreview, error) {
+	match, err := matchTerrain(ctx, preview.saved.Path, preview.saved.Project, preview.scene, preview.index, stroke)
 	if err != nil || len(match.changes) == 0 {
+		return TerrainPatchPreview{}, err
+	}
+	if err := ctx.Err(); err != nil {
 		return TerrainPatchPreview{}, err
 	}
 	patch := preview.index.patch(match)
@@ -186,12 +189,16 @@ func (index terrainLayerIndex) patch(match terrainMatch) TerrainLayerPatch {
 	var added TileLayer
 	match.appendTiles(&added)
 	patch := TerrainLayerPatch{}
-	for i := range tiles {
-		insert := withoutArtworkCells(index.layer.Tiles[i:i+1], match.cuts)
-		patch.Tiles = append(patch.Tiles, TerrainSplice[PaintedTile]{At: i, Delete: 1, Insert: insert})
+	for _, i := range slices.Sorted(maps.Keys(tiles)) {
+		region := index.layer.Tiles[i]
+		var insert []PaintedTile
+		if region.Width != 1 || region.Height != 1 {
+			insert = withoutArtworkCells(index.layer.Tiles[i:i+1], match.cuts)
+		}
+		patch.Tiles = appendTerrainRemoval(patch.Tiles, i, insert)
 	}
-	for i := range placements {
-		patch.Placements = append(patch.Placements, TerrainSplice[TerrainPlacement]{At: i, Delete: 1})
+	for _, i := range slices.Sorted(maps.Keys(placements)) {
+		patch.Placements = appendTerrainRemoval(patch.Placements, i, nil)
 	}
 	if len(added.Tiles) != 0 {
 		patch.Tiles = append(patch.Tiles, TerrainSplice[PaintedTile]{At: len(index.layer.Tiles), Insert: added.Tiles})
@@ -199,9 +206,19 @@ func (index terrainLayerIndex) patch(match terrainMatch) TerrainLayerPatch {
 	if len(added.TerrainPlacements) != 0 {
 		patch.Placements = append(patch.Placements, TerrainSplice[TerrainPlacement]{At: len(index.layer.TerrainPlacements), Insert: added.TerrainPlacements})
 	}
-	sort.Slice(patch.Tiles, func(i, j int) bool { return patch.Tiles[i].At < patch.Tiles[j].At })
-	sort.Slice(patch.Placements, func(i, j int) bool { return patch.Placements[i].At < patch.Placements[j].At })
 	return patch
+}
+
+// Adjacent removals share one splice. This also keeps dense erases compact.
+func appendTerrainRemoval[T any](splices []TerrainSplice[T], i int, insert []T) []TerrainSplice[T] {
+	if len(insert) == 0 && len(splices) > 0 {
+		last := &splices[len(splices)-1]
+		if last.At+last.Delete == i {
+			last.Delete++
+			return splices
+		}
+	}
+	return append(splices, TerrainSplice[T]{At: i, Delete: 1, Insert: insert})
 }
 
 // TerrainReview carries a compact desktop patch and the region affected by the
@@ -222,7 +239,7 @@ func PrepareTerrainReview(saved Saved, sceneID, revision, layerID string, stroke
 	if err != nil {
 		return TerrainPreview{}, TerrainReview{}, nil, err
 	}
-	match, err := matchTerrain(saved.Path, saved.Project, prepared.scene, prepared.index, stroke)
+	match, err := matchTerrain(context.Background(), saved.Path, saved.Project, prepared.scene, prepared.index, stroke)
 	if err != nil {
 		return TerrainPreview{}, TerrainReview{}, nil, err
 	}
@@ -244,8 +261,10 @@ func PrepareTerrainReview(saved Saved, sceneID, revision, layerID string, stroke
 		if !focused {
 			focus, focused = p, true
 		}
-		for _, id := range variant.stamp.Cells {
-			required[id] = true
+		if variant != nil {
+			for _, id := range variant.stamp.Cells {
+				required[id] = true
+			}
 		}
 		left, top = min(left, p.X), min(top, p.Y)
 		right, bottom = max(right, p.X+size), max(bottom, p.Y+size)

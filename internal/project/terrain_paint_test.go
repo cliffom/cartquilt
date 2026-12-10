@@ -101,7 +101,20 @@ func TestTerrainCornerAndMixedRules(t *testing.T) {
 					t.Fatalf("painted tile %d = %+v", i, tile)
 				}
 			}
-			erase, err := PreviewTerrain(saved, "room", saved.Revision, "ground", TerrainStroke{SetID: set.ID, Cells: []Point{tc.erase}}, &preview.Layer)
+			fills := []TerrainStroke{
+				{SetID: set.ID, Color: 1, Fill: &TerrainFill{Seed: &tc.stroke[0], Bounds: &area}},
+				{SetID: set.ID, Color: 1, Selection: &area},
+			}
+			for _, fill := range fills {
+				got, err := PreviewTerrain(saved, "room", saved.Revision, "ground", fill, nil)
+				if err != nil || !reflect.DeepEqual(got, preview) {
+					t.Fatalf("fill differs from rectangle: %+v, %v", got, err)
+				}
+			}
+			eraseBounds := TileArea{tc.erase, 1, 1}
+			erase, err := PreviewTerrain(saved, "room", saved.Revision, "ground", TerrainStroke{
+				SetID: set.ID, Fill: &TerrainFill{Seed: &tc.erase, Bounds: &eraseBounds},
+			}, &preview.Layer)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -125,7 +138,7 @@ func TestTerrainRectangleAtomicFailure(t *testing.T) {
 		area          TileArea
 		cells         []Point
 	}{
-		{"conflicting inputs", "either terrain cells or a rectangle", TileArea{Point{}, 2, 1}, []Point{{}}},
+		{"conflicting inputs", "supply exactly one terrain target", TileArea{Point{}, 2, 1}, []Point{{}}},
 		{"outside scene", "rectangle is outside", TileArea{Point{5, 1}, 5, 1}, nil},
 		{"incomplete stamp", "full terrain tile needs room", TileArea{Point{5, 1}, 4, 1}, nil},
 		{"missing match", "No matching tile", TileArea{Point{1, 1}, 4, 2}, nil},

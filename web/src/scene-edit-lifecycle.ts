@@ -1,8 +1,8 @@
 import type { TileLayer } from "./artwork-model.js";
-import type { TileArea } from "./grid-geometry.js";
 import type { SceneDocument, Workspace } from "./model.js";
 import {
   terrainStrokeCells,
+  type TerrainAreaTarget,
   type TerrainBrushPreview,
   type TerrainBrushTarget,
 } from "./terrain-brush.js";
@@ -80,7 +80,7 @@ export class SceneEditLifecycle {
 
   async commitTerrain(
     terrain: TerrainEdit | undefined,
-    target: ReadonlySet<number> | TileArea,
+    target: Set<number> | TerrainAreaTarget,
     events: {
       start: () => void;
       finish: () => void;
@@ -102,7 +102,7 @@ export class SceneEditLifecycle {
     let matched = false;
     try {
       const layer = await edit.preview.request(
-        "width" in target ? target : terrainStrokeCells(target, edit.width, edit.preview.size),
+        target instanceof Set ? terrainStrokeCells(target, edit.width, edit.preview.size) : target,
         match.controller.signal,
       );
       if (this.match !== match) return;

@@ -15,6 +15,10 @@ import (
 )
 
 const maxSceneRestoreSize = 32 * 1024 * 1024
+
+// A terrain fill can write every cell in a 1024×1024 artwork layer. Give
+// artwork drafts a separate limit that allows their tile and placement records.
+const maxArtworkRestoreSize = 320 * 1024 * 1024
 const maxArtworkUploadSize = 24 * 1024 * 1024
 
 func projectRoutes(path string, files http.Handler, web fs.FS) http.Handler {
@@ -281,7 +285,7 @@ func projectRoutes(path string, files http.Handler, web fs.FS) http.Handler {
 	mux.HandleFunc("POST /api/project/scenes/{scene}/terrain-preview", terrainPreviewRoute(path, readSnapshot))
 	mux.HandleFunc("PUT /api/project/scenes/{scene}/artwork", func(w http.ResponseWriter, r *http.Request) {
 		var input project.RestoreArtworkInput
-		if !decodeLocalRequestWithLimit(w, r, &input, maxSceneRestoreSize) {
+		if !decodeLocalRequestWithLimit(w, r, &input, maxArtworkRestoreSize) {
 			return
 		}
 		updated, err := project.RestoreArtwork(path, r.PathValue("scene"), input)
