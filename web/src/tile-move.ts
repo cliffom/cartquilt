@@ -1,5 +1,11 @@
-import type { PaintedTile } from "./artwork-model.js";
-import { intersection, overlappingTiles, type TileArea } from "./grid-geometry.js";
+import { type PaintedTile, type TileLayer, terrainPlacementArea } from "./artwork-model.js";
+import {
+  intersection,
+  overlappingTiles,
+  selectionContains,
+  type TileArea,
+  type TileSelection,
+} from "./grid-geometry.js";
 import type { Point, Scene } from "./model.js";
 
 export function tileMoveBlocked(
@@ -68,4 +74,27 @@ export function moveTileRegions(
   }
   if (!found) throw Error("Select at least one painted cell.");
   return result;
+}
+
+export function moveTerrainPlacements(
+  layer: TileLayer,
+  source: TileSelection,
+  destination: Point,
+): TileLayer {
+  if (!layer.terrainPlacements || (source.x === destination.x && source.y === destination.y))
+    return layer;
+  const { terrainPlacements, ...rest } = layer;
+  const placements = terrainPlacements.flatMap((placement) => {
+    const { width: size } = terrainPlacementArea(placement);
+    const selected = placement.cells.filter((_, i) =>
+      selectionContains(source, placement.x + (i % size), placement.y + Math.floor(i / size)),
+    ).length;
+    if (!selected) return [placement];
+    const x = placement.x + destination.x - source.x;
+    const y = placement.y + destination.y - source.y;
+    return selected === placement.cells.length && x % size === 0 && y % size === 0
+      ? [{ ...placement, x, y }]
+      : [];
+  });
+  return placements.length ? { ...rest, terrainPlacements: placements } : rest;
 }

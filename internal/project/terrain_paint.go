@@ -81,6 +81,27 @@ func pruneTerrainPlacements(scene Scene, layer *TileLayer) {
 	})
 }
 
+func moveTerrainPlacements(layer *TileLayer, source TileArea, destination Point) {
+	if len(layer.TerrainPlacements) == 0 || source.Point == destination {
+		return
+	}
+	placements := make([]TerrainPlacement, 0, len(layer.TerrainPlacements))
+	for _, placement := range layer.TerrainPlacements {
+		area := placement.area()
+		switch area.overlapTiles(source) {
+		case 0:
+			placements = append(placements, placement)
+		case len(placement.Cells):
+			placement.X += destination.X - source.X
+			placement.Y += destination.Y - source.Y
+			if placement.X%area.Width == 0 && placement.Y%area.Height == 0 {
+				placements = append(placements, placement)
+			}
+		}
+	}
+	layer.TerrainPlacements = placements
+}
+
 type TerrainPreview struct {
 	Layer   TileLayer `json:"layer"`
 	Changed bool      `json:"changed"`
