@@ -8,6 +8,7 @@ import (
 	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
+	"iter"
 	"maps"
 	"os"
 	"slices"
@@ -146,6 +147,32 @@ func moveSelectedTiles(scene Scene, layer TileLayer, edit ArtworkEdit) ([]Painte
 	return result, nil
 }
 
+// Small edits often leave a matching prefix or suffix. Match the remaining
+// records by value because painting can move a replacement to the end of the list.
+func newTileRegions(saved, next []PaintedTile) iter.Seq[PaintedTile] {
+	for len(saved) > 0 && len(next) > 0 && saved[0] == next[0] {
+		saved, next = saved[1:], next[1:]
+	}
+	for len(saved) > 0 && len(next) > 0 && saved[len(saved)-1] == next[len(next)-1] {
+		saved, next = saved[:len(saved)-1], next[:len(next)-1]
+	}
+	return func(yield func(PaintedTile) bool) {
+		if len(saved) == 0 || len(next) == 0 {
+			slices.Values(next)(yield)
+			return
+		}
+		unchanged := make(map[PaintedTile]struct{}, len(saved))
+		for _, region := range saved {
+			unchanged[region] = struct{}{}
+		}
+		for _, region := range next {
+			if _, exists := unchanged[region]; !exists && !yield(region) {
+				return
+			}
+		}
+	}
+}
+
 // A missing asset can remain in its saved cells on the same layer. New coverage requires a live asset.
 func validateNewTileCoverage(path string, current Project, scene Scene, layers []TileLayer, deletedTiles map[string][]PaintedTile) error {
 	previous := make(map[string][]PaintedTile, len(scene.TileLayers))
@@ -158,18 +185,8 @@ func validateNewTileCoverage(path string, current Project, scene Scene, layers [
 		if !live {
 			savedRegions = deletedTiles[layer.ID]
 		}
-		regions := savedRegions
-		// The editor keeps untouched regions in order. Avoid building a map
-		// of the entire saved layer for the common small-edit case.
-		next := layer.Tiles
-		for len(regions) > 0 && len(next) > 0 && regions[0] == next[0] {
-			regions, next = regions[1:], next[1:]
-		}
-		for len(regions) > 0 && len(next) > 0 && regions[len(regions)-1] == next[len(next)-1] {
-			regions, next = regions[:len(regions)-1], next[:len(next)-1]
-		}
 		var previousCells []string
-		for _, region := range next {
+		for region := range newTileRegions(savedRegions, layer.Tiles) {
 			err, checked := resolved[region.Tile]
 			if !checked {
 				_, err = resolveArtworkAsset(path, current, "tile", region.Tile)

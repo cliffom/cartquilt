@@ -2,7 +2,6 @@ package project
 
 import (
 	"bytes"
-
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -318,6 +317,28 @@ func TestWorkbenchArtworkRestoreResolvesNewTilesAndAdvancesRevision(t *testing.T
 	}
 	if _, err := RestoreArtwork(created.Path, room.SceneID, input); !errors.Is(err, ErrStaleRevision) {
 		t.Fatalf("old artwork revision can still write: %v", err)
+	}
+}
+
+func TestNewTileRegionsSkipShiftedImportedTiles(t *testing.T) {
+	imported := func(id, x int) PaintedTile {
+		return PaintedTile{
+			Tile:     fmt.Sprintf("tile:asset-%032x", id),
+			TileArea: TileArea{Point: Point{X: x}, Width: 1, Height: 1},
+		}
+	}
+	saved := []PaintedTile{imported(1, 0), imported(2, 1), imported(3, 2), imported(4, 3)}
+	repainted := imported(5, 0)
+	next := []PaintedTile{saved[1], saved[2], saved[3], repainted}
+	if got := slices.Collect(newTileRegions(saved, next)); !slices.Equal(got, []PaintedTile{repainted}) {
+		t.Fatalf("regions requiring asset validation after repaint: %+v", got)
+	}
+
+	moved := saved[2]
+	moved.X = 4
+	next = []PaintedTile{saved[3], saved[1], moved, saved[0]}
+	if got := slices.Collect(newTileRegions(saved, next)); !slices.Equal(got, []PaintedTile{moved}) {
+		t.Fatalf("regions requiring asset validation after a move: %+v", got)
 	}
 }
 

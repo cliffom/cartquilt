@@ -1,3 +1,4 @@
+import { cp } from "node:fs/promises";
 import { join } from "node:path";
 import { denseArtworkSave } from "../fixtures/dense-artwork-save.mjs";
 import { expect, openWorld, test } from "./fixtures.mjs";
@@ -65,6 +66,8 @@ test("validates the same dense bulk restore in the browser and MCP", async ({
   await openWorld(page, workspace, (project) => Object.assign(project, fixture));
   const before = await snapshot(page);
   const url = new URL("./api/project/scenes/room-0/artwork", projectURL(page)).href;
+  const mcpProject = join(workspace.folder, "mcp-bulk");
+  await cp(join(workspace.folder, "threadvale"), mcpProject, { recursive: true });
   const args = { baseRevision: before.revision, layers };
   const httpStart = performance.now();
   const response = await page.request.put(url, { data: args });
@@ -75,27 +78,19 @@ test("validates the same dense bulk restore in the browser and MCP", async ({
   expect(http.project.scenes.slice(1)).toEqual(before.project.scenes.slice(1));
 
   await withMCP(workspace.executable, workspace.folder, ["-mcp"], async (call) => {
-    const target = { path: join(workspace.folder, "threadvale"), sceneId: "room-0" };
+    const target = { path: mcpProject, sceneId: "room-0" };
+    const mcpStart = performance.now();
+    const restored = await call("restore_scene_layer", { ...target, ...args });
+    const mcpMilliseconds = performance.now() - mcpStart;
+    if (process.env.CARTQUILT_ARTWORK_BULK_TIMINGS) {
+      console.log(JSON.stringify({ httpMilliseconds, mcpMilliseconds }));
+    }
+    expect(restored).toEqual(http);
     await expect(call("restore_scene_layer", { ...target, ...args })).rejects.toThrow(
       "project changed on disk",
     );
-    const cleared = await call("restore_scene_layer", {
-      ...target,
-      baseRevision: http.revision,
-      layers: [],
-    });
-    const mcpStart = performance.now();
-    const restored = await call("restore_scene_layer", {
-      ...target,
-      ...args,
-      baseRevision: cleared.revision,
-    });
-    if (process.env.CARTQUILT_ARTWORK_BULK_TIMINGS) {
-      console.log(
-        JSON.stringify({ httpMilliseconds, mcpMilliseconds: performance.now() - mcpStart }),
-      );
-    }
-    expect(restored.project).toEqual(http.project);
+    const stale = await page.request.put(url, { data: args });
+    expect(stale.status()).toBe(409);
     expect(await snapshot(page)).toEqual({ revision: restored.revision, project: http.project });
   });
 });

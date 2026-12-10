@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -66,6 +67,62 @@ func BenchmarkDenseArtworkSave(b *testing.B) {
 			}
 		}
 	})
+	b.Run("ShiftedImported", func(b *testing.B) {
+		path, _, layers := denseArtworkSaveFixture(b, false)
+		saved, err := Load(path)
+		if err != nil {
+			b.Fatal(err)
+		}
+		png, err := os.ReadFile("../../web/static/starter/floor.png")
+		if err != nil {
+			b.Fatal(err)
+		}
+		digest := artworkDigest(png)
+		if err := writeArtworkBlobs(path, map[string][]byte{digest: png}); err != nil {
+			b.Fatal(err)
+		}
+		const assetCount = 4096
+		pack := ArtworkImport{ID: "import-fixture", Name: "Imported tiles", Source: digest}
+		for i := range assetCount {
+			id := fmt.Sprintf("tile:asset-%032x", i)
+			pack.Assets = append(pack.Assets, ImportedArtwork{
+				ArtworkAsset: ArtworkAsset{ID: id, Kind: "tile", Name: id, Width: 8, Height: 8},
+				Image:        digest,
+			})
+		}
+		ground := layers[0].Tiles
+		for i := range ground {
+			ground[i].Tile = pack.Assets[i%assetCount].ID
+		}
+		saved.Project.ArtworkImports = []ArtworkImport{pack}
+		saved.Project.Scenes[0].TileLayers = layers
+		manifest, err := json.MarshalIndent(saved.Project, "", "  ")
+		if err != nil {
+			b.Fatal(err)
+		}
+		if err := os.WriteFile(path, manifest, 0600); err != nil {
+			b.Fatal(err)
+		}
+		// The brush leaves the surviving records in order and appends the repaint.
+		repainted := ground[0]
+		repainted.Tile = "rug"
+		layers[0].Tiles = append(slices.Clone(ground[1:]), repainted)
+		input := RestoreArtworkInput{
+			BaseRevision: fmt.Sprintf("%x", sha256.Sum256(manifest)), Layers: layers, AdvanceRevision: true,
+		}
+		b.ReportAllocs()
+		for b.Loop() {
+			if _, err := RestoreArtwork(path, "room-0", input); err != nil {
+				b.Fatal(err)
+			}
+			b.StopTimer()
+			if err := os.WriteFile(path, manifest, 0600); err != nil {
+				b.Fatal(err)
+			}
+			b.StartTimer()
+		}
+	})
+
 	b.Run("Bulk", func(b *testing.B) {
 		path, revision, layers := denseArtworkSaveFixture(b, true)
 		emptyManifest, err := os.ReadFile(path)
