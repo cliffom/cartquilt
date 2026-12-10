@@ -10,6 +10,8 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"runtime"
+	"runtime/pprof"
 	"strings"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -37,6 +39,27 @@ func main() {
 			scanner := bufio.NewScanner(os.Stdin)
 			for scanner.Scan() {
 				switch scanner.Text() {
+				case "dense-memory":
+					var memory runtime.MemStats
+					runtime.ReadMemStats(&memory)
+					fmt.Printf(`CARTQUILT_MEMORY {"heapAlloc":%d,"heapInuse":%d,"heapIdle":%d,"heapReleased":%d,"totalAlloc":%d,"numGC":%d}`+"\n",
+						memory.HeapAlloc, memory.HeapInuse, memory.HeapIdle, memory.HeapReleased, memory.TotalAlloc, memory.NumGC)
+					continue
+				case "dense-profile":
+					if path := os.Getenv("CARTQUILT_TEST_HEAP_PROFILE"); path != "" {
+						file, err := os.Create(path)
+						if err != nil {
+							fmt.Fprintln(os.Stderr, err)
+						} else {
+							err := pprof.WriteHeapProfile(file)
+							file.Close()
+							if err != nil {
+								fmt.Fprintln(os.Stderr, err)
+							}
+						}
+					}
+					continue
+
 				case "foreground":
 					window.Show()
 					window.SetAlwaysOnTop(true)

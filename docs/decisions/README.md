@@ -486,3 +486,7 @@ An artwork selection can carry the terrain in the same area as an explicit opera
 ### Dense artwork rendering
 
 **Accepted · Architecture · 2026-12-09.** Keep camera, collision and replay in the shared simulation. Draw dense Play artwork in a viewport-sized canvas with a tile margin. World defers dense card artwork near its viewport and caps thumbnail allocations. Scene indexes regions by the tile array identity and paints cursor and selection separately from scene content. Browse Tiles keeps one roving Tab stop while mounting only the relevant portion of a large source sheet. [Performance evidence](../rendering-performance.md)
+
+### Preserve raw manifest values during artwork saves
+
+**Implemented for review · Architecture · 2026-12-09.** Reuse the manifest’s unchanged JSON values and format new artwork values during encoding. Keep the revision-checked lock, complete candidate validation and atomic rename. The final revision check hashes the saved bytes with bounded read buffering. Both editor and MCP retain the existing whole-stack request and snapshot response. [Profiles and reproduction](../artwork-save-benchmark.md)
