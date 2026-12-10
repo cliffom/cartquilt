@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import {
   useCallback,
+  useEffect,
   useId,
   useLayoutEffect,
   useRef,
@@ -49,6 +50,11 @@ import { TooltipButton } from "./tooltip-button.js";
 import { useTouchButtonAction } from "./touch-button-action.js";
 import { PlaytestViewMenu } from "./playtest-view-menu.js";
 import { SceneImage } from "./world-map.js";
+import {
+  needsArtworkSurface,
+  preloadPlayArtwork,
+  type PlayArtwork,
+} from "./artwork-preview-surface.js";
 import { useNativeDialog } from "./ui/use-native-dialog.js";
 
 type TimedArrival = Extract<Traversal, { kind: "arrival" }> & { tick: number };
@@ -259,6 +265,7 @@ export function ScenePlaytest({
   const infoTrigger = useRef<HTMLButtonElement>(null);
   const room = useRef<HTMLDivElement>(null);
   const player = useRef<HTMLSpanElement>(null);
+  const artwork = useRef<PlayArtwork>({ images: new Map() });
   const timer = useRef<HTMLSpanElement>(null);
   const fpsOutput = useRef<HTMLSpanElement>(null);
   const fpsSample = useRef<{ start: number; frames: number }>(undefined);
@@ -278,6 +285,19 @@ export function ScenePlaytest({
   const width = scene.width * pixelsPerTile;
   const height = scene.height * pixelsPerTile;
 
+  useEffect(() => {
+    if (!run || blockoutOnly) return;
+    const possibleRooms = snapshot.scenes;
+    if (!possibleRooms.some(needsArtworkSurface)) return;
+    return preloadPlayArtwork(
+      scene,
+      run.camera,
+      possibleRooms,
+      artwork.current.images,
+      tileImageVersions,
+    );
+  }, [scene, snapshot.scenes, run, blockoutOnly, tileImageVersions]);
+
   const draw = useCallback(() => {
     if (!run || !room.current || !player.current) return;
     const ticks = String(run.elapsedTicks);
@@ -291,6 +311,7 @@ export function ScenePlaytest({
     const { x, y } = run.player;
     player.current.style.setProperty("--player-x", String(Math.round(x)));
     player.current.style.setProperty("--player-y", String(Math.round(y)));
+    artwork.current.draw?.(run.camera);
     room.current.style.setProperty("--camera-x", String(-run.camera.x));
     room.current.style.setProperty("--camera-y", String(-run.camera.y));
     player.current.dataset.facing = run.facing;
@@ -760,6 +781,7 @@ export function ScenePlaytest({
                       <SceneImage
                         scene={scene}
                         content={blockoutOnly ? "blockout" : "all"}
+                        playArtwork={artwork}
                         showBlockoutMarkers={false}
                         tileImageVersions={tileImageVersions}
                       />

@@ -29,6 +29,9 @@ export type TileBrowserPreferences = {
 
 type SheetTile = { tile: ArtworkAsset; column: number; row: number };
 
+const windowThreshold = 1024;
+const overscan = 2;
+
 function tileSources(tiles: ArtworkAsset[], packs: ArtworkImportSummary[]) {
   const catalog = new Map(packs.map((pack) => [pack.packId, pack]));
   const nameCounts = new Map<string, number>();
@@ -167,6 +170,7 @@ export function TileBrowser({
   const search = useRef<HTMLInputElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const paper = useRef<HTMLDivElement>(null);
+  const pendingFocus = useRef<string>(undefined);
   const centerAfterZoom = useRef<{ x: number; y: number }>(undefined);
   const { dialogProps, close, cancel } = useNativeDialog(dismiss, { initialFocus: search });
   const [catalog, setCatalog] = useState<Awaited<ReturnType<typeof loadArtworkImports>>>();
@@ -175,6 +179,7 @@ export function TileBrowser({
   const [focusId, setFocusId] = useState<string>();
   const [hoverId, setHoverId] = useState<string>();
   const [fit, setFit] = useState(1);
+  const [visible, setVisible] = useState({ left: 0, top: 0, right: 0, bottom: 0 });
   const [failedImage, setFailedImage] = useState<string>();
   const { source: sourceId, query, zoom } = preferences;
   const refresh = useEffectEvent(refreshCatalog);
@@ -261,6 +266,69 @@ export function TileBrowser({
     (searching && focusId === undefined ? matching[0] : focused);
   const activeInSheet = source?.positions.some(({ tile }) => tile.id === selected) ? selected : "";
   const firstMatch = searching ? matching[0]?.tile.id : undefined;
+  const windowTiles = (source?.positions.length ?? 0) > windowThreshold;
+
+  const visibleRows = windowTiles
+    ? rows.flatMap(([row, entries]): [number, SheetTile[]][] => {
+        const inWindow = row >= visible.top && row <= visible.bottom;
+        if (!inWindow && row !== focused?.row) return [];
+        return [
+          [
+            row,
+            entries.filter(
+              (entry) =>
+                entry === focused ||
+                (inWindow && entry.column >= visible.left && entry.column <= visible.right),
+            ),
+          ],
+        ];
+      })
+    : rows;
+
+  function measureWindow() {
+    const element = viewport.current;
+    const sheet = paper.current;
+    if (!windowTiles || !element || !sheet) return;
+    const { x, y } = paperOffset(element, sheet);
+    const step = (source?.step ?? 1) * scale;
+    const margin = (source?.margin ?? 0) * scale;
+    const next = {
+      left: Math.floor((-x - margin) / step) - overscan,
+      top: Math.floor((-y - margin) / step) - overscan,
+      right: Math.ceil((element.clientWidth - x - margin) / step) + overscan,
+      bottom: Math.ceil((element.clientHeight - y - margin) / step) + overscan,
+    };
+    setVisible((old) =>
+      old.left === next.left &&
+      old.top === next.top &&
+      old.right === next.right &&
+      old.bottom === next.bottom
+        ? old
+        : next,
+    );
+  }
+
+  const measureResize = useEffectEvent(measureWindow);
+  useLayoutEffect(() => {
+    const element = viewport.current;
+    if (error || !windowTiles || !element) return;
+    const observer = new ResizeObserver(() => measureResize());
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [windowTiles, error]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Sheet geometry changes with the source or zoom.
+  useLayoutEffect(() => measureResize(), [source, scale]);
+
+  useLayoutEffect(() => {
+    if (!pendingFocus.current || pendingFocus.current !== focused?.tile.id) return;
+    const candidate = viewport.current?.querySelector<HTMLButtonElement>(
+      `[data-browse-tile="${CSS.escape(pendingFocus.current)}"]`,
+    );
+    if (!candidate) return;
+    pendingFocus.current = undefined;
+    candidate.focus();
+  }, [focused]);
 
   useLayoutEffect(() => {
     const element = viewport.current;
@@ -277,16 +345,23 @@ export function TileBrowser({
       return;
     }
     const id = firstMatch ?? activeInSheet;
-    if (id)
-      element
-        .querySelector(`[data-browse-tile="${CSS.escape(id)}"]`)
-        ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    if (id) {
+      const button = element.querySelector(`[data-browse-tile="${CSS.escape(id)}"]`);
+      if (button) button.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
   }, [activeInSheet, firstMatch, scale]);
 
   function focusTile(entry: SheetTile) {
-    viewport.current
-      ?.querySelector<HTMLButtonElement>(`[data-browse-tile="${CSS.escape(entry.tile.id)}"]`)
-      ?.focus();
+    const id = entry.tile.id;
+    const button = viewport.current?.querySelector<HTMLButtonElement>(
+      `[data-browse-tile="${CSS.escape(id)}"]`,
+    );
+    if (button) button.focus();
+    else if (windowTiles) {
+      pendingFocus.current = id;
+      setFocusId(id);
+      setHoverId(undefined);
+    }
   }
 
   function changeZoom(value: string) {
@@ -402,6 +477,7 @@ export function TileBrowser({
           <div
             className="tile-browser-viewport"
             ref={viewport}
+            onScroll={measureWindow}
             style={{ "--tile-browser-viewport-height": `${height * 4}px` } as CSSProperties}
           >
             <div
@@ -429,7 +505,7 @@ export function TileBrowser({
                 data-sheet-image={showSheetImage || undefined}
               >
                 <tbody>
-                  {rows.map(([row, entries]) => (
+                  {visibleRows.map(([row, entries]) => (
                     <tr
                       className="tile-browser-row"
                       key={row}

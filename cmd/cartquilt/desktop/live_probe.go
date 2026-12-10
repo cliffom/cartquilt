@@ -10,12 +10,16 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"strings"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 //go:embed testdata/live-review.js
 var liveProbe string
+
+//go:embed testdata/rendering.js
+var renderingProbe string
 
 // Only the native test host accepts these fixed UI gestures over its stdin.
 func main() {
@@ -43,7 +47,11 @@ func main() {
 					window.SetSize(1200, 800)
 				}
 				command, _ := json.Marshal(scanner.Text())
-				window.ExecJS("(" + liveProbe + ")(" + string(command) + ")")
+				if strings.HasPrefix(scanner.Text(), "rendering-") {
+					window.ExecJS("fetch('/desktop/test-observation',{method:'POST',headers:{'X-Cartquilt-Desktop':'1'},body:JSON.stringify((" + renderingProbe + ")(" + string(command) + "))})")
+				} else {
+					window.ExecJS("(" + liveProbe + ")(" + string(command) + ")")
+				}
 			}
 		}()
 	})

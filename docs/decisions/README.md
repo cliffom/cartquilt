@@ -478,3 +478,8 @@ An artwork selection can carry the terrain in the same area as an explicit opera
 ### Retire the fixture workbench and isolate the Terrain edit lifecycle
 
 **Accepted · Architecture · 2026-12-09.** Run authoring regressions against projects opened by the production editor. Keep Terrain matching, gesture cancellation, and deferred Save behind a framework-independent lifecycle. SceneDocument applies matched changes as one history entry. React owns pointer and keyboard input, preview rendering, and feedback. [Fixture migration #209](https://github.com/cliffom/cartquilt/issues/209) · [Terrain edit lifecycle #210](https://github.com/cliffom/cartquilt/issues/210)
+
+
+### Dense artwork rendering
+
+**Accepted · Architecture · 2026-12-09.** Keep camera, collision and replay in the shared simulation. Draw dense Play artwork in a viewport-sized canvas with a tile margin. World defers dense card artwork near its viewport and caps thumbnail allocations. Scene indexes regions by the tile array identity and paints cursor and selection separately from scene content. Browse Tiles keeps one roving Tab stop while mounting only the relevant portion of a large source sheet. [Performance evidence](../rendering-performance.md)

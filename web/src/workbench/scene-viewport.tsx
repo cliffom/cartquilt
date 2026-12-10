@@ -54,6 +54,7 @@ import { resolveTopDownCollision } from "../top-down-collision.js";
 import {
   drawCollisionOverlay,
   drawSceneViewport,
+  drawSceneSelection,
   isEraser,
   type SceneBrush,
   type Stroke,
@@ -203,6 +204,8 @@ export function SceneViewport({
     setCanvasMenu(undefined);
     action();
   }
+  const selectionCanvas = useRef<HTMLCanvasElement>(null);
+  const lastPaint = useRef<readonly unknown[]>(undefined);
   const collisionCanvas = useRef<HTMLCanvasElement>(null);
   const gesture = useRef<Gesture | null>(null);
   const pan = useRef<{ pointer: number; start: Point; origin: Point }>(undefined);
@@ -260,6 +263,7 @@ export function SceneViewport({
   const selectedArea = tileMove?.selection;
   const anchor = selectionAnchor?.layerId === tileMove?.layerId ? selectionAnchor?.cell : undefined;
   const [, redraw] = useState(0);
+  const [imageRevision, refreshImages] = useState(0);
   const images = useRef(new Map<string, HTMLImageElement>());
   const elements = scene.blockout.elements;
   const { terrain, profile, collisionOverrides } = scene.blockout;
@@ -499,7 +503,7 @@ export function SceneViewport({
       const url = artworkImage("tile", id, tileImageVersions?.get(id));
       if (images.current.get(id)?.getAttribute("src") === url) continue;
       const image = new Image();
-      image.onload = () => redraw((n) => n + 1);
+      image.onload = () => refreshImages((n) => n + 1);
       image.src = url;
       images.current.set(id, image);
     }
@@ -534,27 +538,54 @@ export function SceneViewport({
       const origin = surface.getBoundingClientRect();
       const drawn = node.getBoundingClientRect();
       const offset = { x: drawn.left - origin.left, y: drawn.top - origin.top };
-      drawSceneViewport(
+      const stroke = terrainBrush ? undefined : displayStroke;
+      const paint = [
         node,
-        preview,
-        offset,
+        node.width,
+        node.height,
+        offset.x,
+        offset.y,
         zoom,
-        cursorCell !== undefined &&
-          cursorCell !== outlinedCell &&
-          (tileMove?.mode !== "marquee" || keyboardTarget) &&
-          !selectionCursor &&
-          !spriteAnchor
-          ? { cell: cursorCell, blocked: spriteBlocked }
-          : undefined,
+        preview,
         target,
-        { ...visibility, grid },
-        images.current,
-        terrainBrush ? undefined : displayStroke,
-        marquee
-          ? inspectedSelection && { area: inspectedSelection, blocked: false }
-          : area && { area, blocked },
-        previewLine,
-      );
+        visibility.artwork,
+        visibility.blockout,
+        grid,
+        imageRevision,
+      ];
+      // Strokes can mutate their cell set in place. Always draw their local feedback.
+      if (stroke || paint.some((part, index) => part !== lastPaint.current?.[index])) {
+        drawSceneViewport(
+          node,
+          preview,
+          offset,
+          zoom,
+          target,
+          { ...visibility, grid },
+          images.current,
+          stroke,
+          previewLine,
+        );
+        lastPaint.current = stroke ? undefined : paint;
+      }
+      if (selectionCanvas.current) {
+        drawSceneSelection(
+          selectionCanvas.current,
+          columns,
+          offset,
+          zoom,
+          cursorCell !== undefined &&
+            cursorCell !== outlinedCell &&
+            (tileMove?.mode !== "marquee" || keyboardTarget) &&
+            !selectionCursor &&
+            !spriteAnchor
+            ? { cell: cursorCell, blocked: spriteBlocked }
+            : undefined,
+          marquee
+            ? inspectedSelection && { area: inspectedSelection, blocked: false }
+            : area && { area, blocked },
+        );
+      }
       if (collisionAt && collisionCanvas.current) {
         drawCollisionOverlay(
           collisionCanvas.current,
@@ -1237,6 +1268,13 @@ export function SceneViewport({
               activate(cell);
             }}
           />
+          <div className="scene-selection-layer" aria-hidden="true">
+            <canvas
+              ref={selectionCanvas}
+              width={Math.min(width, size.width)}
+              height={Math.min(height, size.height)}
+            />
+          </div>
           {(overlay.actors.length > 0 ||
             overlay.blockout.elements.length > 0 ||
             overlay.entrances.length > 0 ||

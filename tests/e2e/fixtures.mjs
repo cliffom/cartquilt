@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test as base } from "@playwright/test";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const binary = join(root, ".local", "cartquilt-e2e.exe");
+const binary = process.env.CARTQUILT_TEST_BINARY ?? join(root, ".local", "cartquilt-e2e.exe");
 
 export const test = base.extend({
   standalone: [false, { option: true }],
@@ -41,7 +41,7 @@ export const test = base.extend({
           if (address) resolve(address[1]);
         });
       });
-      await use({ origin, folder, request });
+      await use({ origin, folder, request, executable });
     } finally {
       if (child.exitCode === null && child.signalCode === null) child.kill();
       await closed;
@@ -50,7 +50,13 @@ export const test = base.extend({
   },
 });
 
-export async function openWorld(page, workspace, prepareProject, fixture = "threadvale") {
+export async function openWorld(
+  page,
+  workspace,
+  prepareProject,
+  fixture = "threadvale",
+  openTimeout = 5000,
+) {
   const source = fixture === "threadvale" ? "internal/project" : "tests/fixtures";
   const path = join(workspace.folder, fixture);
   await cp(join(root, source, fixture), path, { recursive: true });
@@ -64,7 +70,9 @@ export async function openWorld(page, workspace, prepareProject, fixture = "thre
   await page.getByRole("button", { name: "Open Project…", exact: true }).click();
   await page.getByLabel("Project folder or JSON file").fill(path);
   await page.getByRole("button", { name: "Open project", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "World map", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "World map", exact: true })).toBeVisible({
+    timeout: openTimeout,
+  });
 }
 
 export { expect };
