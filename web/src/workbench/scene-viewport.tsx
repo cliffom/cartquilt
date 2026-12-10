@@ -37,8 +37,10 @@ import type { GbcSpriteEstimate } from "../gbc-diagnostics.js";
 import {
   containsTile,
   enclosedTiles,
+  overlappingTiles,
   paintedSelection,
   selectionContains,
+  type TileArea,
   type TileSelection,
   tileArea,
   traceTiles,
@@ -81,6 +83,7 @@ type Gesture =
 
 export function SceneViewport({
   proposalId,
+  terrainReview,
   scene,
   artwork,
   exits,
@@ -123,6 +126,11 @@ export function SceneViewport({
   cellInfoHost,
 }: {
   proposalId?: string;
+  terrainReview?: {
+    bounds: TileArea;
+    focus: Point;
+    requiredImages: ReadonlySet<string>;
+  };
   tileImageVersions?: ReadonlyMap<string, string>;
   scene: Scene;
   artwork: Scene;
@@ -322,6 +330,34 @@ export function SceneViewport({
     if (editingAvailable && view?.clientWidth) view.scrollTo(camera.x, camera.y);
   }, [camera, editingAvailable, freePan, zoom, size.width, size.height]);
 
+  const fittedTerrainProposal = useRef<typeof terrainReview>(undefined);
+  useLayoutEffect(() => {
+    const view = scroll.current;
+    if (
+      !terrainReview ||
+      terrainReview === fittedTerrainProposal.current ||
+      !view?.clientWidth ||
+      !editingAvailable
+    )
+      return;
+    const { x, y, width, height } = terrainReview.bounds;
+    const focusX = width * tile <= view.clientWidth ? x + width / 2 : terrainReview.focus.x + 0.5;
+    const focusY =
+      height * tile <= view.clientHeight ? y + height / 2 : terrainReview.focus.y + 0.5;
+    view.scrollTo(focusX * tile - view.clientWidth / 2, focusY * tile - view.clientHeight / 2);
+    camera.x = view.scrollLeft;
+    camera.y = view.scrollTop;
+    fittedTerrainProposal.current = terrainReview;
+  }, [camera, editingAvailable, terrainReview, tile]);
+
+  useLayoutEffect(() => {
+    const node = canvas.current;
+    if (!terrainReview || !node) return;
+    return () => {
+      delete node.dataset.terrainPainted;
+    };
+  }, [terrainReview]);
+
   const active = gesture.current;
   let preview = scene;
   let area = selectedArea;
@@ -487,6 +523,17 @@ export function SceneViewport({
     blocked = !!terrainCandidate?.error;
   }
 
+  const terrainReviewImages = useMemo(() => {
+    if (!terrainReview) return;
+    const ids = new Set<string>();
+    for (const layer of scene.tileLayers) {
+      if (layer.hidden) continue;
+      for (const region of layer.tiles)
+        if (overlappingTiles(region, terrainReview.bounds)) ids.add(region.tile);
+    }
+    return [...ids];
+  }, [scene.tileLayers, terrainReview]);
+
   const previewTiles = stamp?.pattern.tiles;
   const selectedTile = brush?.target === "tileLayers" ? brush.tile : undefined;
   useEffect(() => {
@@ -503,7 +550,7 @@ export function SceneViewport({
       const url = artworkImage("tile", id, tileImageVersions?.get(id));
       if (images.current.get(id)?.getAttribute("src") === url) continue;
       const image = new Image();
-      image.onload = () => refreshImages((n) => n + 1);
+      image.onload = image.onerror = () => refreshImages((n) => n + 1);
       image.src = url;
       images.current.set(id, image);
     }
@@ -567,6 +614,26 @@ export function SceneViewport({
           previewLine,
         );
         lastPaint.current = stroke ? undefined : paint;
+        if (terrainReview) {
+          const { bounds } = terrainReview;
+          const onCanvas =
+            bounds.x * tile < offset.x + drawn.width &&
+            (bounds.x + bounds.width) * tile > offset.x &&
+            bounds.y * tile < offset.y + drawn.height &&
+            (bounds.y + bounds.height) * tile > offset.y;
+          const ready =
+            onCanvas &&
+            terrainReviewImages?.every((id) => {
+              const image = images.current.get(id);
+              return (
+                image?.complete &&
+                (image.naturalWidth > 0 || !terrainReview.requiredImages.has(id)) &&
+                image.getAttribute("src") === artworkImage("tile", id, tileImageVersions?.get(id))
+              );
+            });
+          if (ready && proposalId) node.dataset.terrainPainted = proposalId;
+          else delete node.dataset.terrainPainted;
+        }
       }
       if (selectionCanvas.current) {
         drawSceneSelection(
@@ -581,9 +648,11 @@ export function SceneViewport({
             !spriteAnchor
             ? { cell: cursorCell, blocked: spriteBlocked }
             : undefined,
-          marquee
-            ? inspectedSelection && { area: inspectedSelection, blocked: false }
-            : area && { area, blocked },
+          terrainReview
+            ? { area: terrainReview.bounds, blocked: false }
+            : marquee
+              ? inspectedSelection && { area: inspectedSelection, blocked: false }
+              : area && { area, blocked },
         );
       }
       if (collisionAt && collisionCanvas.current) {

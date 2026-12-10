@@ -99,7 +99,7 @@ import { downloadScene, sceneExportFormats, type SceneExportFormat } from "../sc
 import { ArtworkLayers, ArtworkTiles, ProjectSprites } from "./artwork-inspector.js";
 import { CellActions, cellMarkers } from "./cell-info.js";
 import { ResizeRoom } from "./resize-room.js";
-import { TilesetUpdateDialog } from "./tileset-update.js";
+import { TilesetUpdateDialog, type TilesetUpdatePack } from "./tileset-update.js";
 import { ManageImports } from "./manage-imports.js";
 import { ArtworkImport } from "./artwork-import.js";
 import { CollisionOverridePicker, overrideLabels } from "./collision-override-picker.js";
@@ -261,7 +261,7 @@ export function SceneDesk({
   }
 
   const doc = workspace.documentFor(sceneId);
-  const previewCamera = useRef({ x: 0, y: 0, zoom: 0 });
+  const previewCamera = useMemo(() => (proposal ? { x: 0, y: 0, zoom: 0 } : undefined), [proposal]);
   const project = workspace.snapshot.project;
   const sceneExits = useMemo(
     () => sceneConnections(project).filter((link) => link.source.id === sceneId),
@@ -433,7 +433,7 @@ export function SceneDesk({
   const [importOpen, setImportOpen] = useState(false);
   const [manageOpen, setManageOpen] = useState(false);
   const manageTrigger = useDialogTrigger(manageOpen);
-  const [updatePack, setUpdatePack] = useState<{ id: string; name: string }>();
+  const [updatePack, setUpdatePack] = useState<TilesetUpdatePack>();
   const updateTrigger = useDialogTrigger(!!updatePack);
   const importTrigger = useDialogTrigger(importOpen);
   const [importStatus, setImportStatus] = useState("");
@@ -1180,7 +1180,7 @@ export function SceneDesk({
         });
       return;
     }
-    if (!proposal && !canSaveLayers(target)) return;
+    if (proposal?.kind === "Terrain" || (!proposal && !canSaveLayers(target))) return;
     inFlight.current = true;
     updateSaveFailure(label, false);
     setSaveTarget(label);
@@ -1298,12 +1298,37 @@ export function SceneDesk({
     changed();
     return true;
   }
-  const displayedScene = proposal
-    ? { ...doc.scene, blockout: proposal.candidate.blockout }
-    : doc.scene;
+  const [compareTerrain, setCompareTerrain] = useState<string>();
+  const [contextTerrain, setContextTerrain] = useState<string>();
+  const terrainProposal = proposal?.kind === "Terrain" ? proposal : undefined;
+  const showingSavedTerrain = !!terrainProposal && compareTerrain === terrainProposal.id;
+  const showingUpperArtwork = !!terrainProposal && contextTerrain === terrainProposal.id;
+  const layersAboveReview = terrainProposal?.candidate.saved.tileLayers
+    .slice(
+      terrainProposal.candidate.saved.tileLayers.findIndex(
+        ({ id }) => id === terrainProposal.candidate.layer.id,
+      ) + 1,
+    )
+    .some(({ hidden }) => !hidden);
+  const displayedScene = useMemo(() => {
+    if (proposal?.kind === "Blockout")
+      return { ...doc.scene, blockout: proposal.candidate.blockout };
+    if (!terrainProposal) return doc.scene;
+    const { layer, saved } = terrainProposal.candidate;
+    const targetIndex = saved.tileLayers.findIndex(({ id }) => id === layer.id);
+    const visible = showingUpperArtwork
+      ? saved.tileLayers
+      : saved.tileLayers.slice(0, targetIndex + 1);
+    return {
+      ...saved,
+      tileLayers: showingSavedTerrain
+        ? visible
+        : visible.map((entry) => (entry.id === layer.id ? layer : entry)),
+    };
+  }, [proposal, terrainProposal, showingSavedTerrain, showingUpperArtwork, doc.scene]);
   const previewChanged = useMemo(
     () =>
-      proposal &&
+      proposal?.kind === "Blockout" &&
       JSON.stringify(proposal.candidate.blockout) !== JSON.stringify(doc.baseline.blockout),
     [proposal, doc.baseline.blockout],
   );
@@ -1728,6 +1753,7 @@ export function SceneDesk({
               {...buttonAction(save)}
               disabled={
                 saving ||
+                !!terrainProposal ||
                 (!proposal && (target === "sprites" ? !spritePreview : !canSaveLayers(target)))
               }
             >
@@ -1817,25 +1843,59 @@ export function SceneDesk({
           </SettingsPlayActions>
         </div>
       </div>
+      {terrainProposal && (
+        <ToastRegion windowCorner>
+          <section
+            className="world-draft-notice terrain-proposal-notice"
+            aria-label="Terrain stroke preview"
+          >
+            <strong>Terrain preview · {terrainProposal.candidate.layer.name}</strong>
+            <ActionButton
+              type="button"
+              aria-pressed={showingSavedTerrain}
+              onClick={() =>
+                setCompareTerrain(showingSavedTerrain ? undefined : terrainProposal.id)
+              }
+            >
+              Show saved artwork
+            </ActionButton>
+            {layersAboveReview && (
+              <ActionButton
+                type="button"
+                aria-pressed={showingUpperArtwork}
+                onClick={() =>
+                  setContextTerrain(showingUpperArtwork ? undefined : terrainProposal.id)
+                }
+              >
+                Show artwork layers above
+              </ActionButton>
+            )}
+            <span>Accept or dismiss the preview in chat.</span>
+          </section>
+        </ToastRegion>
+      )}
       <div className="scene-editor">
         <SceneViewport
           tileImageVersions={workspace.snapshot.tileImageVersions}
           cellInfoHost={cellInfoHost}
-          proposalId={proposal?.id}
+          proposalId={showingSavedTerrain || showingUpperArtwork ? undefined : proposal?.id}
+          terrainReview={terrainProposal?.candidate}
           scene={displayedScene}
-          artwork={doc.baseline}
+          artwork={terrainProposal?.candidate.saved ?? doc.baseline}
           exits={sceneExits}
           visibility={
-            proposal
+            proposal?.kind === "Blockout"
               ? {
                   ...view,
                   blockout: true,
                   collision:
                     view.collision || !!proposal.candidate.blockout.collisionOverrides?.length,
                 }
-              : target === "tileLayers" && moving && includeTerrain
-                ? { ...view, artwork: true, blockout: true }
-                : view
+              : terrainProposal
+                ? { ...view, artwork: true }
+                : target === "tileLayers" && moving && includeTerrain
+                  ? { ...view, artwork: true, blockout: true }
+                  : view
           }
           gbcFrame={showGbcViewport ? gbcCamera : undefined}
           gbcPeak={highlightPeak ? gbcEstimate : undefined}
@@ -1953,7 +2013,7 @@ export function SceneDesk({
                 }
               : undefined
           }
-          camera={proposal ? previewCamera.current : workspace.viewportCamera}
+          camera={previewCamera ?? workspace.viewportCamera}
           editingAvailable={editingAvailable}
           brush={proposal ? undefined : brush}
           terrainBrush={showTerrainBrush || undefined}

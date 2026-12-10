@@ -109,8 +109,22 @@ export type Scene = {
   blockout: Blockout;
   tileLayers: TileLayer[];
 };
+export type PlaytestTransition = {
+  sceneId: string;
+  exitId: string;
+  destination: { sceneId: string; entranceId: string };
+};
+export type PlaytestRoute = {
+  id: string;
+  name: string;
+  sceneId: string;
+  entranceId?: string;
+  inputs: readonly (import("./playtest.js").PlaytestInput & { ticks: number })[];
+  expect: { destinationSceneId: string } | { transitions: PlaytestTransition[] };
+};
 export type Project = {
   settings?: WorldSettings;
+  playtestRoutes?: PlaytestRoute[];
   version: typeof projectVersion;
   id: string;
   name: string;
@@ -291,6 +305,60 @@ export function decodeBlockout(value: unknown, width: number, height: number): B
   if (elements.length > maxBlockoutEntries) throw Error("Too many blockout elements");
   return { profile, terrain, elements, ...(collisionOverrides.length && { collisionOverrides }) };
 }
+function decodePlaytestRoutes(value: unknown): PlaytestRoute[] | undefined {
+  if (value === undefined) return;
+  return items(value, (route) => {
+    const routeId = str(route.id, id);
+    let total = 0;
+    function direction(value: unknown): import("./playtest.js").PlaytestInput["direction"] {
+      if (value === undefined) return;
+      if (value === "left" || value === "right" || value === "up" || value === "down") return value;
+      throw Error("Invalid playtest direction");
+    }
+    if (!Array.isArray(route.inputs)) throw Error("Invalid playtest route inputs");
+    const inputs = route.inputs.map((value: unknown) => {
+      const span = record(value);
+      const ticks = integer(span.ticks, 1, 36000 - total);
+      total += ticks;
+      if (span.jump !== undefined && typeof span.jump !== "boolean")
+        throw Error("Invalid playtest jump input");
+      return {
+        ticks,
+        direction: direction(span.direction),
+        secondary: direction(span.secondary),
+        jump: span.jump,
+      };
+    });
+    if (!inputs.length) throw Error("Empty playtest route inputs");
+    const expect = record(route.expect);
+    const records = expect.transitions ?? [];
+    if (!Array.isArray(records)) throw Error("Invalid playtest route transitions");
+    const transitions = records.map((value: unknown) => {
+      const transition = record(value);
+      const destination = record(transition.destination);
+      return {
+        sceneId: str(transition.sceneId, id),
+        exitId: str(transition.exitId, id),
+        destination: {
+          sceneId: str(destination.sceneId, id),
+          entranceId: str(destination.entranceId, id),
+        },
+      };
+    });
+    const destination =
+      expect.destinationSceneId === undefined ? undefined : str(expect.destinationSceneId, id);
+    if (Boolean(destination) === Boolean(transitions.length) || transitions.length > total)
+      throw Error("Invalid playtest expectation");
+    return {
+      id: routeId,
+      name: str(route.name),
+      sceneId: str(route.sceneId, id),
+      entranceId: route.entranceId === undefined ? undefined : str(route.entranceId, id),
+      inputs,
+      expect: destination ? { destinationSceneId: destination } : { transitions },
+    };
+  });
+}
 export function decode(value: unknown): Snapshot {
   const snapshot = record(value),
     p = record(snapshot.project);
@@ -458,6 +526,7 @@ export function decode(value: unknown): Snapshot {
     ...(tileImageVersions.size > 0 && { tileImageVersions }),
     revision: str(snapshot.revision, /^[0-9a-f]{64}$/),
     project: {
+      playtestRoutes: decodePlaytestRoutes(p.playtestRoutes),
       ...(settings && { settings }),
       version: projectVersion,
       id: str(p.id, id),

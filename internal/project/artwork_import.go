@@ -3,6 +3,7 @@ package project
 import (
 	"bytes"
 	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"image"
@@ -26,14 +27,15 @@ var importedArtworkID = regexp.MustCompile(fmt.Sprintf("^asset-[a-f0-9]{%d}$", 2
 var artworkImportID = regexp.MustCompile(fmt.Sprintf("^import-[a-f0-9]{%d}$", 2*objectIDBytes))
 
 type ArtworkImport struct {
-	TerrainSets  []TiledTerrainSet `json:"terrainSets,omitempty"`
-	TileSheet    *ArtworkSheet     `json:"tileSheet,omitempty"`
-	SheetPreview string            `json:"tileSheetPreview,omitempty"`
-	ID           string            `json:"id"`
-	Name         string            `json:"name"`
-	Source       string            `json:"source"`
-	Atlas        json.RawMessage   `json:"gbcAtlas,omitempty"`
-	Assets       []ImportedArtwork `json:"assets"`
+	TerrainSets      []TiledTerrainSet `json:"terrainSets,omitempty"`
+	TileSheet        *ArtworkSheet     `json:"tileSheet,omitempty"`
+	TransparentColor string            `json:"tiledTransparentColor,omitempty"`
+	SheetPreview     string            `json:"tileSheetPreview,omitempty"`
+	ID               string            `json:"id"`
+	Name             string            `json:"name"`
+	Source           string            `json:"source"`
+	Atlas            json.RawMessage   `json:"gbcAtlas,omitempty"`
+	Assets           []ImportedArtwork `json:"assets"`
 }
 
 type ImportedArtwork struct {
@@ -79,6 +81,11 @@ func validateArtworkImports(imports []ArtworkImport) error {
 		}
 		if err := validateArtworkSheet(pack); err != nil {
 			return err
+		}
+		if pack.TransparentColor != "" {
+			if _, err := parseTiledTransparency(pack.TransparentColor); err != nil || pack.SheetPreview == "" {
+				return artworkError("invalid Tiled transparent color")
+			}
 		}
 		if pack.SheetPreview != "" && (pack.TileSheet == nil || !pngDigest.MatchString(pack.SheetPreview)) {
 			return artworkError("invalid artwork sheet preview")
@@ -204,7 +211,7 @@ func ImportArtwork(path string, input ImportArtworkInput) (Snapshot, error) {
 	case "sprite":
 		cuts = []artworkCut{{name: name, kind: "sprite", bounds: img.Bounds()}}
 	case "tiled":
-		tiled, err = readTiledSheet(img, input)
+		tiled, err = readTiledSheet(img, input, true)
 		if err != nil {
 			return Snapshot{}, err
 		}
@@ -228,6 +235,7 @@ func ImportArtwork(path string, input ImportArtworkInput) (Snapshot, error) {
 	}
 	blobs := map[string][]byte{pack.Source: input.PNG}
 	if tiled.transparent != nil {
+		pack.TransparentColor = hex.EncodeToString([]byte{tiled.transparent.R, tiled.transparent.G, tiled.transparent.B})
 		sheet := artworkCell(img, img.Bounds())
 		applyTiledTransparency(sheet, *tiled.transparent)
 		preview, err := encodeArtworkCell(sheet)

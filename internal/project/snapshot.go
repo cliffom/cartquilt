@@ -58,6 +58,7 @@ type Project struct {
 	Name           string          `json:"name"`
 	Scenes         []Scene         `json:"scenes"`
 	ArtworkImports []ArtworkImport `json:"artworkImports,omitempty"`
+	PlaytestRoutes []PlaytestRoute `json:"playtestRoutes,omitempty"`
 }
 type Snapshot struct {
 	Revision string  `json:"revision"`
@@ -180,6 +181,18 @@ func decodeSnapshot(data []byte) (Snapshot, error) {
 				return Snapshot{}, fmt.Errorf("invalid actor %q in %s", a.ID, s.ID)
 			}
 			actors[a.ID] = true
+		}
+	}
+	if len(p.PlaytestRoutes) > 0 {
+		ids := make(map[string]bool, len(p.PlaytestRoutes))
+		for _, route := range p.PlaytestRoutes {
+			if err := validatePlaytestRoute(route); err != nil {
+				return Snapshot{}, err
+			}
+			if ids[route.ID] {
+				return Snapshot{}, fmt.Errorf("duplicate playtest route ID %q", route.ID)
+			}
+			ids[route.ID] = true
 		}
 	}
 	if err := validateWorld(p); err != nil {

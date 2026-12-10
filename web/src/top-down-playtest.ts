@@ -1,13 +1,19 @@
 import { sceneConnections } from "./connections.js";
 import { firstCrossedExit, playerCenterTile } from "./exit-trigger.js";
 import { startPlatformer } from "./platformer.js";
-import type { Entrance, Scene } from "./model.js";
+import type { Entrance, PlaytestTransition, Scene } from "./model.js";
 import type { PlaytestSnapshot } from "./playtest.js";
 import { startTopDown, type Direction } from "./top-down.js";
 import { supportsTraversal } from "./world-settings.js";
 
 export type Traversal =
-  | { kind: "arrival"; message: string; sourceName: string; exitName: string; entranceName: string }
+  | ({
+      kind: "arrival";
+      message: string;
+      sourceName: string;
+      exitName: string;
+      entranceName: string;
+    } & PlaytestTransition)
   | { kind: "blocked"; message: string };
 export function startConnectedPlaytest(snapshot: PlaytestSnapshot, entrance?: Entrance) {
   const initialScene = snapshot.scene;
@@ -74,6 +80,9 @@ export function startConnectedPlaytest(snapshot: PlaytestSnapshot, entrance?: En
         return {
           kind: "arrival",
           message: `${exit.name} → ${target.name} · ${entrance.name}`,
+          sceneId: source.id,
+          exitId: exit.id,
+          destination: exit.destination,
           sourceName: source.name,
           exitName: exit.name,
           entranceName: entrance.name,

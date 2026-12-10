@@ -1,7 +1,12 @@
 import { ExternalWorldReview } from "./external-world-review.js";
 import { describeExternalWorld, samePosition, worldPositionDrafts } from "../world-refresh.js";
 import { TilesetChanges } from "./tileset-update.js";
-import { capturePlaytest, startPlaytest, type PlaytestSnapshot } from "../playtest.js";
+import {
+  capturePlaytest,
+  startPlaytest,
+  type PlaytestRecording,
+  type PlaytestSnapshot,
+} from "../playtest.js";
 import { ToastRegion } from "./ui/toast-region.js";
 import { FieldLabel, Select } from "./ui/fields.js";
 import { defaultView, matchesView, startingScene, type WorldView } from "../world-settings.js";
@@ -23,6 +28,8 @@ import {
 import type { SceneListChoice } from "../desktop-bindings/cartquilt/cmd/cartquilt/desktop/models.js";
 import { editorWrite, inDesktop } from "../desktop.js";
 import {
+  lazy,
+  Suspense,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -73,6 +80,8 @@ import { SceneDesk } from "./scene-desk.js";
 import { readProjectSnapshot, RevisionConflict, saveWorldEdit } from "./world-service.js";
 import "./world.css";
 import "./scene.css";
+
+const WorldHandoffDialog = lazy(() => import("./world-handoff-dialog.js"));
 
 function historyIndex(state: unknown) {
   if (
@@ -179,11 +188,22 @@ export function WorldWorkbench() {
     return () => window.clearTimeout(timer);
   }, [notice]);
   const [proposal, setProposal] = useState<Proposal>();
-  const canvasProposal = proposal?.kind === "Blockout" ? proposal : undefined;
+  const canvasProposal =
+    !proposal?.stale && (proposal?.kind === "Blockout" || proposal?.kind === "Terrain")
+      ? proposal
+      : undefined;
+  const [handoff, setHandoff] = useState<"export" | "routes">();
+  const handoffTrigger = useRef<HTMLButtonElement>(null);
+  const [routeRecording, setRouteRecording] = useState<{
+    recording: PlaytestRecording;
+    destinationSceneId: string;
+  }>();
   const [play, setPlaySnapshot] = useState<PlaytestSnapshot>();
   const [blockoutOnly, setBlockoutOnly] = useState(false);
   const playSession = play && {
     snapshot: play,
+    retainRouteRecording: (recording: PlaytestRecording, destinationSceneId: string) =>
+      setRouteRecording({ recording, destinationSceneId }),
     blockoutOnly,
     setBlockoutOnly,
     tileImageVersions: w?.snapshot.tileImageVersions,
@@ -380,6 +400,8 @@ export function WorldWorkbench() {
           if (active) {
             const world = snapshot && new Workspace(snapshot);
             if (world) applyInitialRoute(world);
+            setHandoff(undefined);
+            setRouteRecording(undefined);
             setWorld(world);
             if (world) document.title = `${world.snapshot.project.name} · Cartquilt`;
           }
@@ -1034,17 +1056,20 @@ export function WorldWorkbench() {
               changed();
               return;
             }
-            if (
-              p?.kind === "Blockout" &&
-              w &&
-              (w.desk !== "scene" || w.selected !== p.candidate.sceneId || mode !== "blockout")
-            ) {
-              navigate(
-                w,
-                { desk: "scene", sceneId: p.candidate.sceneId, mode: "blockout" },
-                "push",
-              );
-              changed();
+            if ((p?.kind === "Blockout" || p?.kind === "Terrain") && w) {
+              const previewMode = p.kind === "Terrain" ? "tileLayers" : "blockout";
+              if (
+                w.desk !== "scene" ||
+                w.selected !== p.candidate.sceneId ||
+                mode !== previewMode
+              ) {
+                navigate(
+                  w,
+                  { desk: "scene", sceneId: p.candidate.sceneId, mode: previewMode },
+                  "push",
+                );
+                changed();
+              }
             }
           }}
           refresh={receiveExternal}
@@ -1080,6 +1105,20 @@ export function WorldWorkbench() {
               resolve={resolveExternal}
             />
           )}
+          {handoff && !inScene && (
+            <Suspense fallback={<div role="status">Opening dialog…</div>}>
+              <WorldHandoffDialog
+                mode={handoff}
+                workspace={w}
+                recording={routeRecording}
+                refresh={refresh}
+                dismiss={() => {
+                  setHandoff(undefined);
+                  handoffTrigger.current?.focus({ preventScroll: true });
+                }}
+              />
+            </Suspense>
+          )}
           <main className={inScene ? "world-layout scene-layout" : "world-layout world-desk"}>
             {!inScene && (
               <aside className="world-sidebar" inert={busy}>
@@ -1110,6 +1149,29 @@ export function WorldWorkbench() {
                       {s.name}
                     </ActionButton>
                   ))}
+                <div className="world-actions">
+                  <ActionButton
+                    type="button"
+                    aria-haspopup="dialog"
+                    disabled={!scenes.length}
+                    onClick={(event) => {
+                      handoffTrigger.current = event.currentTarget;
+                      setHandoff("export");
+                    }}
+                  >
+                    Export World
+                  </ActionButton>
+                  <ActionButton
+                    type="button"
+                    aria-haspopup="dialog"
+                    onClick={(event) => {
+                      handoffTrigger.current = event.currentTarget;
+                      setHandoff("routes");
+                    }}
+                  >
+                    Playtest routes
+                  </ActionButton>
+                </div>
                 {w.detachedBlockouts.size > 0 && (
                   <DetachedBlockouts workspace={w} discard={discardDraft} heading={draftHeading} />
                 )}
@@ -1200,7 +1262,7 @@ export function WorldWorkbench() {
                   proposal={
                     canvasProposal?.candidate.sceneId === scene.id &&
                     canvasProposal.revision === w.snapshot.revision &&
-                    mode === "blockout"
+                    mode === (canvasProposal.kind === "Terrain" ? "tileLayers" : "blockout")
                       ? canvasProposal
                       : undefined
                   }

@@ -109,7 +109,7 @@ export async function importSceneArtwork(w: Workspace, request: ArtworkImportReq
       ...asset,
       packId: pack.id,
       packName: pack.name,
-      updatable: kind === "tiles",
+      updatable: kind === "tiles" || kind === "tiled",
     }));
   }
 
@@ -204,42 +204,78 @@ export async function deleteSceneArtwork(w: Workspace, packId: string, revision:
   throw Error((await response.text()).trim());
 }
 
-export type TilesetReview = {
+type TilesetPixels = {
+  source: string;
+  tileSheet?: import("../artwork-model.js").ArtworkSheet;
+  tileSheetPreview?: string;
+  tiledTransparentColor?: string;
+};
+
+export type TilesetReview = TilesetPixels & {
   revision: string;
   packId: string;
   packName: string;
-  source: string;
+  sourceOnly?: boolean;
   changes: { tileId: string; cell: Point; scenes: { id: string; name: string }[] }[];
 };
 
-async function requestTilesetUpdate(packId: string, revision: string, png: File, apply: boolean) {
+async function requestTilesetUpdate(
+  packId: string,
+  revision: string,
+  png: File,
+  apply: boolean,
+  manifest?: File,
+) {
   const query = new URLSearchParams({ revision, apply: String(apply) });
+  let body: File | FormData = png;
+  if (manifest) {
+    body = new FormData();
+    body.set("png", png);
+    body.set("manifest", manifest);
+  }
   const response = await editorWrite(
     projectPath(`api/artwork-assets/${encodeURIComponent(packId)}/update?${query}`),
-    { method: "POST", body: png },
+    { method: "POST", body },
   );
-  if (!response.ok) throw Error((await response.text()).trim());
+  if (!response.ok) throw new RejectedWorldWrite((await response.text()).trim(), response.status);
   return response.json();
 }
 
-export async function reviewTilesetUpdate(packId: string, revision: string, png: File) {
-  const review: TilesetReview = await requestTilesetUpdate(packId, revision, png, false);
+export async function reviewTilesetUpdate(
+  packId: string,
+  revision: string,
+  png: File,
+  manifest?: File,
+) {
+  const review: TilesetReview = await requestTilesetUpdate(packId, revision, png, false, manifest);
   return review;
 }
 
-export async function applyTilesetUpdate(w: Workspace, review: TilesetReview, png: File) {
+export async function applyTilesetUpdate(
+  w: Workspace,
+  review: TilesetReview,
+  png: File,
+  manifest?: File,
+) {
   try {
-    const next = decode(await requestTilesetUpdate(review.packId, review.revision, png, true));
+    const next = decode(
+      await requestTilesetUpdate(review.packId, review.revision, png, true, manifest),
+    );
     w.acceptArtworkImport(next);
   } catch (error) {
+    if (error instanceof RejectedWorldWrite && error.status < 500) throw error;
     // A dropped response can leave a successfully committed replacement on disk.
     const response = await fetch(projectPath("api/project"), { cache: "no-store" });
     if (!response.ok) throw error;
     const saved = await response.json();
     if (
       !saved.project?.artworkImports?.some(
-        (pack: { id: string; source: string }) =>
-          pack.id === review.packId && pack.source === review.source,
+        (pack: TilesetPixels & { id: string }) =>
+          pack.id === review.packId &&
+          pack.source === review.source &&
+          pack.tileSheetPreview === review.tileSheetPreview &&
+          pack.tiledTransparentColor === review.tiledTransparentColor &&
+          JSON.stringify(pack.tileSheet) === JSON.stringify(review.tileSheet),
       )
     )
       throw error;

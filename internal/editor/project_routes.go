@@ -179,12 +179,12 @@ func projectRoutes(path string, files http.Handler, web fs.FS) http.Handler {
 			return
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, maxArtworkUploadSize)
-		data, err := io.ReadAll(r.Body)
+		data, definition, err := readTilesetReplacement(r)
 		if err != nil {
-			http.Error(w, "Could not read the replacement PNG or it exceeds 24 MiB.", http.StatusBadRequest)
+			http.Error(w, "Could not read the replacement PNG and optional Tiled definition within 24 MiB.", http.StatusBadRequest)
 			return
 		}
-		review, apply, err := project.PrepareTilesetUpdate(path, r.URL.Query().Get("revision"), r.PathValue("pack"), data)
+		review, apply, err := project.PrepareTilesetUpdate(path, r.URL.Query().Get("revision"), r.PathValue("pack"), data, definition)
 		if err != nil {
 			writeSceneResult(w, project.SceneResult{}, err, http.StatusOK)
 			return
@@ -197,6 +197,30 @@ func projectRoutes(path string, files http.Handler, web fs.FS) http.Handler {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
 		json.NewEncoder(w).Encode(review)
+	})
+	mux.HandleFunc("PUT /api/project/playtest-routes", func(w http.ResponseWriter, r *http.Request) {
+		var input project.SavePlaytestRouteInput
+		if !decodeLocalRequestWithLimit(w, r, &input, maxSceneRestoreSize) {
+			return
+		}
+		result, err := project.SavePlaytestRoute(path, input)
+		writeSceneResult(w, result, err, http.StatusOK)
+	})
+	mux.HandleFunc("POST /api/project/export/tiled", func(w http.ResponseWriter, r *http.Request) {
+		var input project.TiledWorldInput
+		if !decodeLocalRequest(w, r, &input) {
+			return
+		}
+		saved, err := project.OpenPath(path)
+		if err == nil {
+			var data []byte
+			data, err = project.ExportTiledWorld(saved, input, web)
+			if err == nil {
+				writeDownload(w, "world-tiled.zip", data)
+				return
+			}
+		}
+		writeSceneResult(w, project.SceneResult{}, err, http.StatusOK)
 	})
 	mux.HandleFunc("GET /api/project/scenes/{scene}/tiled", sceneDownload("tiled", func(id string) ([]byte, error) {
 		return project.ExportTiledScene(path, id, web)
@@ -301,6 +325,33 @@ func serveProjectPNG(w http.ResponseWriter, r *http.Request, file *os.File, err 
 	http.ServeContent(w, r, info.Name(), info.ModTime(), file)
 }
 
+func readTilesetReplacement(r *http.Request) ([]byte, *project.TilesetDefinition, error) {
+	if !strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data;") {
+		data, err := io.ReadAll(r.Body)
+		return data, nil, err
+	}
+	if err := r.ParseMultipartForm(maxArtworkUploadSize); err != nil {
+		return nil, nil, err
+	}
+	defer r.MultipartForm.RemoveAll()
+	png, _, err := r.FormFile("png")
+	if err != nil {
+		return nil, nil, err
+	}
+	defer png.Close()
+	manifest, header, err := r.FormFile("manifest")
+	if err != nil {
+		return nil, nil, err
+	}
+	defer manifest.Close()
+	definition, err := io.ReadAll(manifest)
+	if err != nil {
+		return nil, nil, err
+	}
+	data, err := io.ReadAll(png)
+	return data, &project.TilesetDefinition{Name: header.Filename, Data: definition}, err
+}
+
 func sceneDownload(format string, export func(string) ([]byte, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("scene")
@@ -309,11 +360,15 @@ func sceneDownload(format string, export func(string) ([]byte, error)) http.Hand
 			writeSceneResult(w, project.SceneResult{}, err, http.StatusOK)
 			return
 		}
-		w.Header().Set("Content-Type", "application/zip")
-		w.Header().Set("Content-Disposition", "attachment; filename="+id+"-"+format+".zip")
-		w.Header().Set("Cache-Control", "no-store")
-		w.Write(data)
+		writeDownload(w, id+"-"+format+".zip", data)
 	}
+}
+
+func writeDownload(w http.ResponseWriter, filename string, data []byte) {
+	w.Header().Set("Content-Type", "application/zip")
+	w.Header().Set("Content-Disposition", "attachment; filename="+filename)
+	w.Header().Set("Cache-Control", "no-store")
+	w.Write(data)
 }
 
 func writeSceneResult(w http.ResponseWriter, updated project.SceneResult, err error, success int) {

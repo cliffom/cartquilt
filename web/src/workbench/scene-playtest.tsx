@@ -211,13 +211,14 @@ function KeyboardShortcuts({ platformer, climb }: { platformer: boolean; climb: 
 
 export type PlaytestSession = {
   snapshot: PlaytestSnapshot;
+  retainRouteRecording?: (recording: PlaytestRecording, destinationSceneId: string) => void;
   tileImageVersions?: ReadonlyMap<string, string>;
   blockoutOnly: boolean;
   setBlockoutOnly: (blockoutOnly: boolean) => void;
 };
 
 export function ScenePlaytest({
-  session: { snapshot, blockoutOnly, setBlockoutOnly, tileImageVersions },
+  session: { snapshot, blockoutOnly, setBlockoutOnly, tileImageVersions, retainRouteRecording },
   editingAvailable,
   canOpenBlockout,
   recording,
@@ -604,7 +605,10 @@ export function ScenePlaytest({
 
   function retainRecording() {
     const captured = run?.stopRecording();
-    if (captured) saveRecording(captured);
+    if (captured && run) {
+      saveRecording(captured);
+      retainRouteRecording?.(captured, run.scene.id);
+    }
   }
 
   function beginRun(nextMode: PlaytestMode) {

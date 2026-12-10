@@ -48,6 +48,9 @@ Bring supported reimport changes through the proposal and revision checks in D02
 
 **Accepted · 2026-12-09 · Source sheet browsing.** Store original sheet geometry with the import and expose it in both artwork catalogs. Draw the original sheet as one image with tile controls at the saved positions. When a Tiled import has a color key, store a color-keyed preview alongside the original PNG so transparent pixels match painting and export retains the source. Keep inspection and search local to the picker, and use the existing brush command when the author chooses a tile. [Browse source sheets](../design/UX.md#browse-source-sheets)
 
+**Accepted · 2026-12-09 · Connected authoring handoff.** Export selected saved scenes as ordinary Tiled maps with relative tileset references, shared PNGs and a versioned Cartquilt manifest for cross-map IDs. Keep saved routes in the project manifest and evaluate them with the same deterministic simulator in the browser and MCP. Retain references in route records when rooms or entrances are removed so subsequent runs can report the missing start or target. [Archive and route formats](../authoring-workflows.md)
+
+
 **Accepted · 2026-12-09 · Manual stamp strokes.** Anchor repeat placements at the pressed scene cell and step by the stamp footprint. Preview the stroke in the editor and commit the complete stamps in one artwork edit with their source cell identities. MCP takes the same top-left placement cells in one operation. [Issue #200](https://github.com/cliffom/cartquilt/issues/200)
 
 ### D07 · Create an empty local project

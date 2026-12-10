@@ -73,23 +73,139 @@ func ExportSavedScene(saved Saved, id, format string, web fs.FS) ([]byte, error)
 }
 
 func exportTiledScene(path string, saved Snapshot, scene Scene, web fs.FS) ([]byte, error) {
-	var output bytes.Buffer
-	archive := zip.NewWriter(&output)
-	defer archive.Close()
-	writeFile := func(name string, data []byte) error {
-		entry, err := archive.Create(name)
-		if err != nil {
-			return err
+	archive := newTiledArchive()
+	if err := archive.writeScene(path, saved, scene, web, nil); err != nil {
+		return nil, err
+	}
+	return archive.finish()
+}
+
+type TiledWorldInput struct {
+	BaseRevision string   `json:"baseRevision"`
+	SceneIDs     []string `json:"sceneIds"`
+}
+
+type tiledWorldScene struct {
+	ID        string     `json:"id"`
+	Name      string     `json:"name"`
+	Map       string     `json:"map"`
+	World     Point      `json:"world"`
+	Entrances []Entrance `json:"entrances"`
+	Exits     []Exit     `json:"exits"`
+}
+
+type tiledWorldConnection struct {
+	SceneID             string      `json:"sceneId"`
+	ExitID              string      `json:"exitId"`
+	Destination         Destination `json:"destination"`
+	SourceIncluded      bool        `json:"sourceIncluded"`
+	DestinationIncluded bool        `json:"destinationIncluded"`
+}
+
+type tiledWorldManifest struct {
+	Version     int                    `json:"version"`
+	ProjectID   string                 `json:"projectId"`
+	Revision    string                 `json:"revision"`
+	Scenes      []tiledWorldScene      `json:"scenes"`
+	Connections []tiledWorldConnection `json:"connections"`
+}
+
+func ExportTiledWorld(saved Saved, input TiledWorldInput, web fs.FS) ([]byte, error) {
+	if saved.Revision != input.BaseRevision {
+		return nil, ErrStaleRevision
+	}
+	if len(input.SceneIDs) == 0 {
+		return nil, fmt.Errorf("%w: select at least one scene", ErrInvalidInput)
+	}
+	known := make(map[string]bool, len(saved.Project.Scenes))
+	for _, scene := range saved.Project.Scenes {
+		known[scene.ID] = true
+	}
+	selected := make(map[string]bool, len(input.SceneIDs))
+	for _, id := range input.SceneIDs {
+		if !known[id] || selected[id] {
+			return nil, fmt.Errorf("%w: unknown or repeated scene ID %q", ErrInvalidInput, id)
 		}
-		_, err = entry.Write(data)
+		selected[id] = true
+	}
+	archive := newTiledArchive()
+	images := make(map[string]string)
+	manifest := tiledWorldManifest{
+		Version: 1, ProjectID: saved.Project.ID, Revision: saved.Revision,
+		Scenes: []tiledWorldScene{}, Connections: []tiledWorldConnection{},
+	}
+	for _, scene := range saved.Project.Scenes {
+		included := selected[scene.ID]
+		if included {
+			if err := archive.writeScene(saved.Path, saved.Snapshot, scene, web, images); err != nil {
+				return nil, err
+			}
+			manifest.Scenes = append(manifest.Scenes, tiledWorldScene{
+				scene.ID, scene.Name, scene.ID + ".tmj", scene.World,
+				append([]Entrance{}, scene.Entrances...), append([]Exit{}, scene.Exits...),
+			})
+		}
+		for _, exit := range scene.Exits {
+			destinationIncluded := selected[exit.Destination.SceneID]
+			if included || destinationIncluded {
+				manifest.Connections = append(manifest.Connections, tiledWorldConnection{
+					scene.ID, exit.ID, exit.Destination, included, destinationIncluded,
+				})
+			}
+		}
+	}
+	if err := archive.writeJSON("manifest.json", manifest); err != nil {
+		return nil, err
+	}
+	return archive.finish()
+}
+
+type tiledArchive struct {
+	output bytes.Buffer
+	zip    *zip.Writer
+}
+
+func newTiledArchive() *tiledArchive {
+	archive := &tiledArchive{}
+	archive.zip = zip.NewWriter(&archive.output)
+	return archive
+}
+
+func (archive *tiledArchive) finish() ([]byte, error) {
+	if err := archive.zip.Close(); err != nil {
+		return nil, err
+	}
+	return archive.output.Bytes(), nil
+}
+
+func (archive *tiledArchive) writeFile(name string, data []byte) error {
+	entry, err := archive.zip.Create(name)
+	if err != nil {
 		return err
 	}
-	writeJSON := func(name string, data any) error {
-		encoded, err := json.MarshalIndent(data, "", "  ")
-		if err != nil {
-			return err
+	_, err = entry.Write(data)
+	return err
+}
+
+func (archive *tiledArchive) writeJSON(name string, data any) error {
+	encoded, err := json.MarshalIndent(data, "", "  ")
+	if err != nil {
+		return err
+	}
+	return archive.writeFile(name, encoded)
+}
+
+func (archive *tiledArchive) writeScene(path string, saved Snapshot, scene Scene, web fs.FS, sharedImages map[string]string) error {
+	writeImage := func(name string, data []byte) (string, error) {
+		if sharedImages != nil {
+			digest := artworkDigest(data)
+			if shared, ok := sharedImages[digest]; ok {
+				return shared, nil
+			}
+			name = "images/" + digest + ".png"
+			sharedImages[digest] = name
 		}
-		return writeFile(name, encoded)
+		return name, archive.writeFile(name, data)
 	}
 	layers := []tiledRecord{}
 	addLayer := func(layer tiledRecord) {
@@ -100,12 +216,13 @@ func exportTiledScene(path string, saved Snapshot, scene Scene, web fs.FS) ([]by
 	if scene.Art != "" {
 		data, err := exportAssetPNG(path, saved.Project, web, "background", scene.Art)
 		if err != nil {
-			return nil, fmt.Errorf("export background %s: %w", scene.Art, err)
+			return fmt.Errorf("export background %s: %w", scene.Art, err)
 		}
-		if err := writeFile("images/background.png", data); err != nil {
-			return nil, err
+		imagePath, err := writeImage("images/background.png", data)
+		if err != nil {
+			return err
 		}
-		addLayer(tiledRecord{"name": "Background", "type": "imagelayer", "visible": true, "image": "images/background.png"})
+		addLayer(tiledRecord{"name": "Background", "type": "imagelayer", "visible": true, "image": imagePath})
 	}
 	tileImages := []tiledRecord{}
 	gids := map[string]int{}
@@ -123,8 +240,8 @@ func exportTiledScene(path string, saved Snapshot, scene Scene, web fs.FS) ([]by
 			return 0, fmt.Errorf("export asset %s: invalid PNG", id)
 		}
 		index := len(tileImages)
-		imagePath := fmt.Sprintf("images/asset-%d.png", index)
-		if err := writeFile(imagePath, data); err != nil {
+		imagePath, err := writeImage(fmt.Sprintf("images/asset-%d.png", index), data)
+		if err != nil {
 			return 0, err
 		}
 		tileImages = append(tileImages, tiledRecord{
@@ -140,7 +257,7 @@ func exportTiledScene(path string, saved Snapshot, scene Scene, web fs.FS) ([]by
 		for _, region := range layer.Tiles {
 			gid, err := addAsset("tile", region.Tile)
 			if err != nil {
-				return nil, err
+				return err
 			}
 			for y := region.Y; y < region.Y+region.Height; y++ {
 				for x := region.X; x < region.X+region.Width; x++ {
@@ -167,7 +284,7 @@ func exportTiledScene(path string, saved Snapshot, scene Scene, web fs.FS) ([]by
 	for _, actor := range scene.Actors {
 		gid, err := addAsset("sprite", actor.Sprite)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		item := object(actor.Name, "actor", actor.X, actor.Y, actor.Width, actor.Height, "cartquiltId", actor.ID, "cartquiltSprite", actor.Sprite)
 		item["gid"] = gid
@@ -203,23 +320,20 @@ func exportTiledScene(path string, saved Snapshot, scene Scene, web fs.FS) ([]by
 	addObjectLayer("Connections", false, connections)
 	tilesets := []tiledRecord{}
 	if len(tileImages) > 0 {
-		const tilesetPath = "artwork.tsj"
-		if err := writeJSON(tilesetPath, tiledRecord{"type": "tileset", "version": "1.10", "name": "Cartquilt artwork", "tilewidth": maxWidth, "tileheight": maxHeight,
+		tilesetPath := "artwork.tsj"
+		if sharedImages != nil {
+			tilesetPath = scene.ID + "-artwork.tsj"
+		}
+		if err := archive.writeJSON(tilesetPath, tiledRecord{"type": "tileset", "version": "1.10", "name": "Cartquilt artwork", "tilewidth": maxWidth, "tileheight": maxHeight,
 			"tilecount": len(tileImages), "columns": 0, "objectalignment": "topleft", "tiles": tileImages}); err != nil {
-			return nil, err
+			return err
 		}
 		tilesets = append(tilesets, tiledRecord{"firstgid": 1, "source": tilesetPath})
 	}
-	if err := writeJSON(scene.ID+".tmj", tiledRecord{
+	return archive.writeJSON(scene.ID+".tmj", tiledRecord{
 		"type": "map", "version": "1.10", "orientation": "orthogonal", "renderorder": "right-down", "infinite": false,
 		"width": scene.Width, "height": scene.Height, "tilewidth": pixelsPerTile, "tileheight": pixelsPerTile, "nextlayerid": len(layers) + 1,
 		"nextobjectid": nextObject, "layers": layers, "tilesets": tilesets,
 		"properties": tiledProperties("cartquiltProjectId", saved.Project.ID, "cartquiltSceneId", scene.ID, "cartquiltSceneName", scene.Name, "cartquiltRevision", saved.Revision, "movementProfile", profile),
-	}); err != nil {
-		return nil, err
-	}
-	if err := archive.Close(); err != nil {
-		return nil, err
-	}
-	return output.Bytes(), nil
+	})
 }
