@@ -456,6 +456,7 @@ export function SceneViewport({
     !hand &&
     !panning &&
     !markerGrid &&
+    (shape !== "rectangle" || hoverCell !== undefined) &&
     (active?.kind !== "stroke" || active.terrain === terrainBrush)
       ? terrainStrokeTarget(canvasStroke, hoverCell, terrainBrush.size)
       : undefined;

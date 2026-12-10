@@ -1843,6 +1843,16 @@ mcpTest(
     await expect.poll(() => pixel(6, 4)).not.toEqual(nextCell);
     await expect.poll(() => pixel(2, 4)).not.toEqual(neighbor);
     expect((await snapshot(page)).revision).toBe(initial.revision);
+
+    const outside = await page.locator(".scene-desk h2").boundingBox();
+    await page.mouse.move(outside.x + outside.width / 2, outside.y + outside.height / 2);
+    await expect.poll(() => pixel(6, 4)).toEqual(nextCell);
+    await expect.poll(() => pixel(2, 4)).toEqual(neighbor);
+    await page.mouse.up();
+    await expect(button("Undo")).toBeDisabled();
+    await expect(save).toBeDisabled();
+
+    await stroke(page, 7, 5, 5, 5);
     await page.mouse.up();
     await expect(save).toBeEnabled();
     await button("Undo").click();
