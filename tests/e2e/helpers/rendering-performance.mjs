@@ -71,17 +71,22 @@ export async function sampleFrames(page, duration) {
         const room = document.querySelector(".scene-playtest-title h2")?.textContent;
         const mode = document.querySelector(".scene-playtest-run")?.dataset.mode;
         const timer = document.querySelector(".scene-playtest-clock [data-ticks]");
+        const paused = document
+          .querySelector(".scene-playtest-run-status")
+          ?.textContent.includes("Paused");
         if (previous !== undefined)
           frames.push({
             ms: timestamp - previous,
             room,
             mode,
             ticks: Number(timer?.dataset.ticks),
+            paused,
           });
         previous = timestamp;
         if (
           timestamp - start >= milliseconds ||
           mode === "complete" ||
+          (mode === "replaying" && paused) ||
           window.stopRenderingSample
         ) {
           window.stopRenderingSample = false;

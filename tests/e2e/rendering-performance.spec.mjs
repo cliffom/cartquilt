@@ -1,3 +1,4 @@
+import { copyFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, openWorld, test } from "./fixtures.mjs";
 import { withMCP } from "./helpers/mcp.mjs";
@@ -28,6 +29,18 @@ test("renders dense connected artwork and replays the same route as MCP", {
     (project) => {
       denseCrossing(project);
       project.scenes[2].world.x = 6000;
+      if (!benchmark) {
+        project.scenes[1].width = 129;
+        // A second exit makes this offscreen room eligible for preloading from the start.
+        project.scenes[0].exits.push({
+          ...project.scenes[0].exits[0],
+          id: "other",
+          name: "Other gate",
+          x: 90,
+          destination: { sceneId: project.scenes[2].id, entranceId: "west" },
+        });
+        project.scenes[2].tileLayers[0].tiles[0].tile = "tile:remote.png";
+      }
     },
     fixture,
   );
@@ -44,12 +57,34 @@ test("renders dense connected artwork and replays the same route as MCP", {
         thumbnail.evaluate((canvas) => canvas.getContext("2d").getImageData(4, 4, 1, 1).data[3]),
       )
       .toBe(255);
-    await expect(cards.last().locator("canvas.artwork-preview-surface")).toHaveCount(0);
+    if (!benchmark) {
+      await map.focus();
+      for (let i = 0; i < 8; i++) await page.keyboard.press("ArrowLeft");
+      await expect(cards.last().locator("canvas.artwork-preview-surface")).toHaveCount(0);
+    }
+    const otherThumbnail = cards.nth(1).locator("canvas.artwork-preview-surface");
+    await expect(otherThumbnail).toBeVisible();
+    expect(await otherThumbnail.evaluate(({ width, height }) => [width, height])).toEqual(
+      benchmark ? [1024, 1024] : [1024, 1016],
+    );
     await cards.first().focus();
     await expect(cards.first()).toBeFocused();
   }
 
   const path = join(workspace.folder, fixture);
+  if (!benchmark) {
+    const tileFolder = join(path, "assets", "tiles");
+    await mkdir(tileFolder, { recursive: true });
+    await copyFile(
+      new URL("../../web/static/starter/wall.png", import.meta.url),
+      join(tileFolder, "remote.png"),
+    );
+    const requested = page.waitForRequest(/artwork-assets\/tile\/remote\.png$/);
+    await page.getByRole("button", { name: "Play World", exact: true }).click();
+    await requested;
+    await expect(playDialog(page).getByRole("heading", { name: "Sluice Walk" })).toBeVisible();
+    await playDialog(page).getByRole("button", { name: "Close playtest", exact: true }).click();
+  }
   const inputs = crossingInputs;
   let replay;
   await withMCP(workspace.executable, workspace.folder, ["-mcp"], async (call) => {
@@ -92,19 +127,6 @@ test("renders dense connected artwork and replays the same route as MCP", {
     .evaluate((room) => room.querySelectorAll("*").length);
   if (benchmark) await sampleFrames(page, 20_000);
   await play.getByRole("button", { name: "Replay", exact: true }).click();
-  await expect(play.locator(".scene-playtest-run")).toHaveAttribute("data-mode", "complete", {
-    timeout: 25_000,
-  });
-  await expect(play.getByRole("heading", { name: "Lock chamber 2" })).toBeVisible();
-  await expect(play.getByRole("status")).toHaveText(replay.events.at(-1).message);
-  const player = view.getByRole("img", { name: "Player" });
-  expect(await playtestPosition(player, "x")).toBe(Math.round(replay.player.x));
-  expect(await playtestPosition(player, "y")).toBe(Math.round(replay.player.y));
-  await expect(play.getByRole("timer", { name: "Elapsed playtest time" })).toHaveAttribute(
-    "data-ticks",
-    String(replay.ticks),
-  );
-
   if (benchmark) {
     const all = (await page.evaluate(() => window.renderingSample)).filter(
       ({ mode }) => mode === "replaying" || mode === "complete",
@@ -124,14 +146,34 @@ test("renders dense connected artwork and replays the same route as MCP", {
         roomNodes,
         inputs,
         arrivals: replay.events.map(({ tick }) => tick),
-        ticks: replay.ticks,
+        ticks: all.at(-1)?.ticks,
+        paused: all.at(-1)?.paused ?? false,
+        complete: all.at(-1)?.mode === "complete",
         steady: frameStats(all.flatMap(({ ms }, index) => (transitional.has(index) ? [] : [ms]))),
         transitions: frameStats([...transitional].map((index) => all[index].ms)),
       }),
     );
   }
 
+  if (baselining && (await play.getByRole("button", { name: "Resume", exact: true }).isVisible()))
+    return;
+
+  await expect(play.locator(".scene-playtest-run")).toHaveAttribute("data-mode", "complete", {
+    timeout: 25_000,
+  });
+  await expect(play.getByRole("heading", { name: "Lock chamber 2" })).toBeVisible();
+  await expect(play.getByRole("status")).toHaveText(replay.events.at(-1).message);
+  const player = view.getByRole("img", { name: "Player" });
+  expect(await playtestPosition(player, "x")).toBe(Math.round(replay.player.x));
+  expect(await playtestPosition(player, "y")).toBe(Math.round(replay.player.y));
+  await expect(play.getByRole("timer", { name: "Elapsed playtest time" })).toHaveAttribute(
+    "data-ticks",
+    String(replay.ticks),
+  );
+
   if (!baselining) {
+    await page.setViewportSize({ width: 390, height: 840 });
+    await expect(artwork).toBeVisible();
     const menu = play.getByRole("button", { name: /^Playtest view:/ });
     await menu.click();
     await play.getByRole("menuitemradio", { name: "Blockout only" }).click();
@@ -278,19 +320,35 @@ test("measures World and Scene interactions on artwork-heavy projects", async ({
     25000,
   );
   const worldOpenMs = performance.now() - projectOpenStart;
-  const map = page.getByRole("group", { name: "World map canvas" });
+  const map = page.locator(".real-world-map");
   const cards = map.locator("[data-scene]");
   await expect(cards).toHaveCount(rooms);
   const paintSelector = baselining ? ".artwork-tile" : ".artwork-preview-surface";
-  await expect(cards.first().locator(paintSelector).first()).toBeAttached();
+  const firstArtwork = cards.first().locator(paintSelector).first();
+  await expect(firstArtwork).toBeAttached();
+  if (baselining) {
+    await firstArtwork.evaluate(async (element) => {
+      const img = new Image();
+      img.src = getComputedStyle(element).backgroundImage.slice(5, -2);
+      await img.decode();
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    });
+  } else {
+    await expect
+      .poll(() =>
+        firstArtwork.evaluate((canvas) => canvas.getContext("2d").getImageData(4, 4, 1, 1).data[3]),
+      )
+      .toBe(255);
+  }
+  const firstArtworkMs = performance.now() - projectOpenStart;
   const countNodes = () => map.evaluate((node) => node.querySelectorAll("*").length);
   const nodesAtOpen = await countNodes();
   const playfield = await map.boundingBox();
   const first = cards.first();
   await sampleFrames(page, 5000);
   await map.focus();
-  for (let i = 0; i < 7; i++) await map.press("ArrowRight");
-  for (let i = 0; i < 7; i++) await map.press("ArrowLeft");
+  for (let i = 0; i < 7; i++) await page.keyboard.press("ArrowRight");
+  for (let i = 0; i < 7; i++) await page.keyboard.press("ArrowLeft");
   await page.getByRole("button", { name: "Zoom out", exact: true }).click();
   await page.getByRole("button", { name: "Zoom in", exact: true }).click();
   const card = await first.boundingBox();
@@ -311,6 +369,7 @@ test("measures World and Scene interactions on artwork-heavy projects", async ({
       rooms,
       size,
       worldOpenMs,
+      firstArtworkMs,
       nodesAtOpen,
       nodesAfterGestures: await countNodes(),
       frames: frameStats(worldFrames.map(({ ms }) => ms)),

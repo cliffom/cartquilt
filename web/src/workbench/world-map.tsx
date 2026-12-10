@@ -38,6 +38,7 @@ import { cardHeight, cardWidth } from "./world-placement.js";
 import {
   deferWorldArtwork,
   makeArtworkSurface,
+  type PlayArtwork,
   needsArtworkSurface,
 } from "./artwork-preview-surface.js";
 
@@ -49,7 +50,7 @@ export function SceneImage({
   content = "all",
   showEmptyGrid = false,
   tileImageVersions,
-  artworkCamera,
+  playArtwork,
   deferArtwork = false,
 }: {
   scene: Scene;
@@ -58,7 +59,7 @@ export function SceneImage({
   showBlockoutMarkers?: boolean;
   showEmptyGrid?: boolean;
   tileImageVersions?: ReadonlyMap<string, string>;
-  artworkCamera?: RefObject<((camera: Point) => void) | undefined>;
+  playArtwork?: RefObject<PlayArtwork>;
   deferArtwork?: boolean;
   content?: "all" | "backdrop" | "overlay" | "artwork" | "blockout";
 }) {
@@ -105,11 +106,12 @@ export function SceneImage({
       if (deferArtwork && needsArtworkSurface(scene)) {
         releaseArtwork = deferWorldArtwork(art, scene, tileImageVersions);
       } else {
-        const surface = artworkCamera && makeArtworkSurface(art, scene, tileImageVersions, true);
+        const surface =
+          playArtwork && makeArtworkSurface(art, scene, tileImageVersions, playArtwork.current);
         if (surface) {
-          artworkCamera.current = surface.draw;
+          playArtwork.current.draw = surface.draw;
           releaseArtwork = () => {
-            artworkCamera.current = undefined;
+            playArtwork.current.draw = undefined;
             surface.dispose();
           };
         } else {
@@ -145,7 +147,7 @@ export function SceneImage({
     showBlockoutMarkers,
     content,
     tileImageVersions,
-    artworkCamera,
+    playArtwork,
     deferArtwork,
   ]);
   return (

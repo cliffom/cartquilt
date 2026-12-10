@@ -6,7 +6,7 @@ import type { Point, Scene } from "../model.js";
 import { gbcViewportTiles, pixelsPerTile } from "../project-constants.js";
 
 const minimumRegions = 512;
-const maxThumbnailAxis = 128;
+const maxThumbnailPixels = 1024;
 const cameraMargin = 4;
 const maxCachedImages = 256;
 const tileImages = new Map<string, HTMLImageElement>();
@@ -18,42 +18,97 @@ export function needsArtworkSurface(scene: Scene) {
   );
 }
 
-function loadTile(url: string, cacheable: boolean) {
-  const cached = cacheable ? tileImages.get(url) : undefined;
-  if (cached) {
-    tileImages.delete(url);
-    tileImages.set(url, cached);
+function loadTile(url: string, cache?: Map<string, HTMLImageElement>) {
+  const cached = cache?.get(url);
+  if (cached && cache) {
+    cache.delete(url);
+    cache.set(url, cached);
     return cached;
   }
   const image = new Image();
-  if (!cacheable) {
-    image.src = url;
-    return image;
+  if (cache) {
+    image.addEventListener(
+      "error",
+      () => {
+        if (cache.get(url) === image) cache.delete(url);
+      },
+      { once: true },
+    );
+    cache.set(url, image);
+    if (cache.size > maxCachedImages) {
+      const oldest = cache.keys().next();
+      if (!oldest.done) cache.delete(oldest.value);
+    }
   }
-  image.addEventListener(
-    "error",
-    () => {
-      if (tileImages.get(url) === image) tileImages.delete(url);
-    },
-    { once: true },
-  );
   image.src = url;
-  tileImages.set(url, image);
-  if (tileImages.size > maxCachedImages) {
-    const oldest = tileImages.keys().next();
-    if (!oldest.done) tileImages.delete(oldest.value);
-  }
   return image;
+}
+
+function tileImage(
+  tile: string,
+  versions?: ReadonlyMap<string, string>,
+  sessionImages?: Map<string, HTMLImageElement>,
+) {
+  const version = versions?.get(tile);
+  const url = artworkImage("tile", tile, version);
+  // The shared cache covers stable URLs. Loose files can change without a version.
+  return loadTile(
+    url,
+    url.startsWith("/starter/") || version !== undefined ? tileImages : sessionImages,
+  );
+}
+
+export type PlayArtwork = {
+  images: Map<string, HTMLImageElement>;
+  draw?: (camera: Point) => void;
+};
+
+export function preloadPlayArtwork(
+  scene: Scene,
+  scenes: readonly Scene[],
+  images: Map<string, HTMLImageElement>,
+  versions?: ReadonlyMap<string, string>,
+) {
+  function* tiles() {
+    const next = new Set(scene.exits.map(({ destination }) => destination.sceneId));
+    for (const room of [scene, ...scenes.filter(({ id }) => id !== scene.id && next.has(id))]) {
+      for (const layer of room.tileLayers) {
+        if (!layer.hidden) yield* layer.tiles;
+      }
+    }
+  }
+  const queue = tiles();
+  const seen = new Set<string>();
+  // Request art off the critical rendering path. Yield between batches even on very large rooms.
+  let timer = window.setTimeout(loadBatch, 0);
+  function loadBatch() {
+    const end = performance.now() + 3;
+    let item = queue.next();
+    while (!item.done) {
+      const { tile } = item.value;
+      if (!seen.has(tile)) {
+        seen.add(tile);
+        tileImage(tile, versions, images);
+      }
+      if (performance.now() >= end) {
+        timer = window.setTimeout(loadBatch, 0);
+        // The current entry has already been consumed.
+        return;
+      }
+      item = queue.next();
+    }
+  }
+  return () => window.clearTimeout(timer);
 }
 
 export function makeArtworkSurface(
   art: HTMLElement,
   scene: Scene,
   versions: ReadonlyMap<string, string> | undefined,
-  viewport: boolean,
+  play?: PlayArtwork,
 ) {
   if (!needsArtworkSurface(scene)) return;
-  if (!viewport && (scene.width > maxThumbnailAxis || scene.height > maxThumbnailAxis)) return;
+  const viewport = play !== undefined;
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
@@ -74,7 +129,12 @@ export function makeArtworkSurface(
   function repaint() {
     pending = 0;
     if (!area || !ctx) return;
+    ctx.resetTransform();
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.scale(
+      canvas.width / (area.width * pixelsPerTile),
+      canvas.height / (area.height * pixelsPerTile),
+    );
     ctx.imageSmoothingEnabled = false;
     for (const layer of layers) {
       const regions = viewport ? artworkInArea(layer.tiles, area) : layer.tiles;
@@ -86,10 +146,7 @@ export function makeArtworkSurface(
         if (left >= right || top >= bottom) continue;
         let image = images.get(tile);
         if (!image) {
-          const version = versions?.get(tile);
-          const url = artworkImage("tile", tile, version);
-          // Loose project files can change without acquiring an asset version.
-          image = loadTile(url, url.startsWith("/starter/") || version !== undefined);
+          image = tileImage(tile, versions, play?.images);
           images.set(tile, image);
           if (!image.complete)
             image.addEventListener(
@@ -157,8 +214,13 @@ export function makeArtworkSurface(
     const width = (viewport ? Math.min(scene.width, right + cameraMargin) : scene.width) - x;
     const height = (viewport ? Math.min(scene.height, bottom + cameraMargin) : scene.height) - y;
     area = { x, y, width, height };
-    if (canvas.width !== width * pixelsPerTile) canvas.width = width * pixelsPerTile;
-    if (canvas.height !== height * pixelsPerTile) canvas.height = height * pixelsPerTile;
+    const pixelScale = viewport
+      ? pixelsPerTile
+      : Math.min(pixelsPerTile, maxThumbnailPixels / Math.max(width, height));
+    const pixelWidth = Math.max(1, Math.round(width * pixelScale));
+    const pixelHeight = Math.max(1, Math.round(height * pixelScale));
+    if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
+    if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
     canvas.style.left = `${(100 * x) / scene.width}%`;
     canvas.style.top = `${(100 * y) / scene.height}%`;
     canvas.style.width = `${(100 * width) / scene.width}%`;
@@ -189,7 +251,7 @@ export function deferWorldArtwork(
     ([entry]) => {
       if (!active) return;
       if (entry?.isIntersecting && !release) {
-        const surface = makeArtworkSurface(art, scene, versions, false);
+        const surface = makeArtworkSurface(art, scene, versions);
         if (surface) {
           surface.draw({ x: 0, y: 0 });
           release = surface.dispose;
