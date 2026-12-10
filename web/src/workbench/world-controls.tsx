@@ -1,4 +1,4 @@
-import { ChevronDown, Download } from "lucide-react";
+import { ArrowRight, ChevronDown, Download } from "lucide-react";
 import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { capturePlaytest, type PlaytestRecording, type PlaytestSnapshot } from "../playtest.js";
 import type { Workspace } from "../model.js";
@@ -195,18 +195,28 @@ export function WorldControls({
                   {findings.map(({ sceneId, entranceId, message }) => {
                     const name = names.get(sceneId);
                     const description = entranceId ? message : `${name} is unreachable.`;
-                    const action = entranceId ? "Edit entrance" : "Show scene";
                     return (
                       <li key={sceneId + "/" + (entranceId ?? "")}>
-                        <span>{description}</span>
-                        <ActionButton
-                          variant="plain"
-                          aria-label={`${action} · ${description}`}
-                          aria-haspopup={entranceId ? "dialog" : undefined}
-                          onClick={() => inspect(sceneId, entranceId)}
-                        >
-                          {action}
-                        </ActionButton>
+                        <span className="world-traversal-message">{description}</span>
+                        {entranceId ? (
+                          <ActionButton
+                            variant="plain"
+                            aria-label={`Edit entrance · ${description}`}
+                            aria-haspopup="dialog"
+                            onClick={() => inspect(sceneId, entranceId)}
+                          >
+                            Edit entrance
+                          </ActionButton>
+                        ) : (
+                          <TooltipButton
+                            className="world-show-scene"
+                            label={`Show scene · ${description}`}
+                            tooltip="Show scene"
+                            onClick={() => inspect(sceneId)}
+                          >
+                            <ArrowRight size={16} aria-hidden="true" />
+                          </TooltipButton>
+                        )}
                       </li>
                     );
                   })}

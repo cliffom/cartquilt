@@ -659,8 +659,17 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   padding-block: 4px;
   border-block-start: 1px solid var(--editor-edge);
 }
-.world-traversal-findings li > span { flex: 1 1 8em; overflow-wrap: anywhere; }
-.world-traversal-findings .ui-action { margin-inline-start: auto; color: var(--editor-leaf); }
+.world-traversal-message { flex: 1 1 8em; overflow-wrap: anywhere; }
+.world-traversal-findings li > :is(.ui-action, .tooltip-control) { margin-inline-start: auto; }
+.world-traversal-findings :is(.ui-action, .world-show-scene) { color: var(--editor-leaf); }
+.world-traversal-findings .world-show-scene {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+}
+.world-traversal-findings .control-tooltip { inset-inline: auto 0; }
 .world-settings-dialog.modal { inset: 0; margin: auto; width: min(32rem,calc(100vw - 24px)); max-height: 90dvh; overflow: auto; }
 .world-settings-dialog > form, .settings-edit-form { display: flex; flex-direction: column; gap: 10px; max-height: calc(90dvh - 44px); }
 .world-settings-dialog fieldset, .settings-edit-form .world-edit-fields > fieldset { display: grid; gap: 10px; min-width: 0; margin: 0; border: 0; padding: 4px; }

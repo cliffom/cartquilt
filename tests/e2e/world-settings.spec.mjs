@@ -96,6 +96,11 @@ for (const size of [
       }
       await expect(page.getByText("Starting scene · Pump House")).toBeVisible();
       const showTower = button(page, "Show scene · Gauge Tower is unreachable.");
+      await expect(showTower).toHaveText("");
+      await expect(showTower.locator("svg")).toBeVisible();
+      await showTower.focus();
+      await expect(showTower).toHaveCSS("outline-style", "solid");
+      await expect(page.getByRole("tooltip", { name: "Show scene", exact: true })).toBeVisible();
       await showTower.press("Enter");
       await expect(button(map, "Gauge Tower")).toBeFocused();
       await button(page, "Scene gameplay settings").press("Enter");
