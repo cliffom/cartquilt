@@ -1,6 +1,7 @@
 package project
 
 import (
+	"maps"
 	"slices"
 	"sort"
 )
@@ -206,9 +207,10 @@ func (index terrainLayerIndex) patch(match terrainMatch) TerrainLayerPatch {
 // TerrainReview carries a compact desktop patch and the region affected by the
 // matched stroke. The full MCP layer is also the exact layer committed on accept.
 type TerrainReview struct {
-	LayerID string   `json:"layerId"`
-	Bounds  TileArea `json:"bounds"`
-	Focus   Point    `json:"focus"`
+	LayerID        string   `json:"layerId"`
+	Bounds         TileArea `json:"bounds"`
+	Focus          Point    `json:"focus"`
+	RequiredImages []string `json:"requiredImages,omitempty"`
 	TerrainPatchPreview
 }
 
@@ -233,12 +235,17 @@ func PrepareTerrainReview(saved Saved, sceneID, revision, layerID string, stroke
 	right, bottom := 0, 0
 	var focus Point
 	focused := false
+	required := make(map[string]bool)
 	for _, p := range match.positions {
-		if _, changed := match.changes[p]; !changed {
+		variant, changed := match.changes[p]
+		if !changed {
 			continue
 		}
 		if !focused {
 			focus, focused = p, true
+		}
+		for _, id := range variant.stamp.Cells {
+			required[id] = true
 		}
 		left, top = min(left, p.X), min(top, p.Y)
 		right, bottom = max(right, p.X+size), max(bottom, p.Y+size)
@@ -247,6 +254,7 @@ func PrepareTerrainReview(saved Saved, sceneID, revision, layerID string, stroke
 	review := TerrainReview{
 		LayerID: layerID, Bounds: TileArea{Point{left, top}, right - left, bottom - top}, Focus: focus,
 		TerrainPatchPreview: TerrainPatchPreview{Changed: true, Patch: &patch},
+		RequiredImages:      slices.Sorted(maps.Keys(required)),
 	}
 	layer = replaceTerrainTiles(prepared.scene, layer, match)
 	layers := slices.Clone(prepared.scene.TileLayers)

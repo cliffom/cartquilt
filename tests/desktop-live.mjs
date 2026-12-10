@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn, execFileSync } from "node:child_process";
-import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -1060,6 +1060,7 @@ try {
           action: "resize",
           size: { width: 192, height: 120, anchor: "top-left" },
         });
+        revision = larger.revision;
         const distant = await ladder("preview_terrain", {
           sceneId: upper,
           baseRevision: larger.revision,
@@ -1081,6 +1082,30 @@ try {
             s.sceneCamera?.[1] > 200,
         );
         await ladder("review_proposal", { proposalId: distant.proposalId, decision: "dismiss" });
+
+        const tiles = join(ladderPath, "assets", "tiles");
+        await mkdir(tiles, { recursive: true });
+        const contextFile = join(tiles, "terrain-context.png");
+        await cp("web/static/starter/wall.png", contextFile);
+        const context = (await editLayer({ op: "add-layer", name: "Lower artwork" })).at(-1).id;
+        await editLayer({ op: "lower-layer", layerId: context });
+        await editLayer({
+          op: "paint",
+          layerId: context,
+          tile: "tile:terrain-context.png",
+          area: { x: 4, y: 4, width: 4, height: 2 },
+        });
+        await rm(contextFile);
+        const erase = await ladder("preview_terrain", {
+          ...args,
+          baseRevision: revision,
+          terrain: { ...args.terrain, color: 0 },
+        });
+        await until(
+          "missing existing artwork does not block an erase review",
+          (s) => s.terrainPainted === erase.proposalId && s.lastSeen?.includes(erase.proposalId),
+        );
+        await ladder("review_proposal", { proposalId: erase.proposalId, decision: "accept" });
       });
     }
   });

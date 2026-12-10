@@ -19,6 +19,7 @@ type TerrainWireProposal = ProposalIdentity & {
     layerId: string;
     bounds: TileArea;
     focus: Point;
+    requiredImages?: string[];
     changed: true;
     patch: TerrainLayerPatch;
   };
@@ -40,6 +41,7 @@ export type Proposal = ProposalIdentity &
           saved: Scene;
           bounds: TileArea;
           focus: Point;
+          requiredImages: ReadonlySet<string>;
         };
       }
     | { kind: "Blockout"; candidate: { sceneId: string; blockout: Blockout } }
@@ -306,7 +308,7 @@ export function LiveProject({
             const scene = ready.workspace.documents.get(pending.candidate.sceneId)?.scene;
             if (scene) {
               if (pending.kind === "Terrain") {
-                const { bounds, focus, layerId } = pending.candidate;
+                const { bounds, focus, layerId, requiredImages } = pending.candidate;
                 const saved = ready.workspace.snapshot.project.scenes.find(
                   ({ id }) => id === scene.id,
                 );
@@ -316,7 +318,14 @@ export function LiveProject({
                 if (!layer) throw Error("Terrain preview has no changes.");
                 ready.showProposal({
                   ...pending,
-                  candidate: { sceneId: scene.id, layer, saved, bounds, focus },
+                  candidate: {
+                    sceneId: scene.id,
+                    layer,
+                    saved,
+                    bounds,
+                    focus,
+                    requiredImages: new Set(requiredImages),
+                  },
                 });
               } else {
                 const blockout = decodeBlockout(

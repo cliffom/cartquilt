@@ -45,3 +45,21 @@ Version 1 projects can include an optional top-level `playtestRoutes` array. Eac
 ```
 
 A transition expectation checks the full sequence and reports the first missing, different or extra traversal. A destination expectation checks the final scene. Missing referenced rooms or entrances produce an explicit failed run, which leaves the saved route available for inspection.
+
+## Performance verification
+
+The [rendering benchmark](rendering-performance.md#reproduce) ran three times per release build against `2efa178` on macOS arm64 with Chromium 156.0.8078.4. Every dense Play run completed 592 ticks, crossed at ticks 236 and 472, and recorded zero missed frames. Median values are shown across runs.
+
+| Scenario | Main | Milestone 14 |
+| --- | ---: | ---: |
+| Dense Play steady p95 frame interval | 16.7 ms | 16.8 ms |
+| Longest room-transition interval | 16.7 ms | 16.7 ms |
+| Dense World gesture p95 frame interval | 16.7 ms | 16.7 ms |
+| Dense Scene gesture p95 frame interval | 16.8 ms | 16.7 ms |
+| Dense Scene input-to-frame p99 | 10.8 ms | 13.2 ms |
+| World heading ready on the eight-room fixture | 429.8 ms | 439.3 ms |
+| Browse Tiles open on 4,096 source tiles | 350.5 ms | 337.1 ms |
+| Browse Tiles arrow and End navigation | 128.3 ms | 124.5 ms |
+| Dense 512×512 Terrain HTTP paint preview | 184.8 µs | 184.2 µs |
+
+Dense Terrain preview request and response stayed at 207 and 721 bytes and 148 allocations per paint. Live proposal transport carries the changed layer splices. Export and saved route dialogs load on demand. The startup entry grew from 183,092 to 185,015 bytes gzip, and the optional World dialog added about 2,802 bytes gzip.

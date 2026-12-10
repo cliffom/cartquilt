@@ -129,6 +129,7 @@ export function SceneViewport({
   terrainReview?: {
     bounds: TileArea;
     focus: Point;
+    requiredImages: ReadonlySet<string>;
   };
   tileImageVersions?: ReadonlyMap<string, string>;
   scene: Scene;
@@ -530,7 +531,7 @@ export function SceneViewport({
       for (const region of layer.tiles)
         if (overlappingTiles(region, terrainReview.bounds)) ids.add(region.tile);
     }
-    return ids;
+    return [...ids];
   }, [scene.tileLayers, terrainReview]);
 
   const previewTiles = stamp?.pattern.tiles;
@@ -549,7 +550,7 @@ export function SceneViewport({
       const url = artworkImage("tile", id, tileImageVersions?.get(id));
       if (images.current.get(id)?.getAttribute("src") === url) continue;
       const image = new Image();
-      image.onload = () => refreshImages((n) => n + 1);
+      image.onload = image.onerror = () => refreshImages((n) => n + 1);
       image.src = url;
       images.current.set(id, image);
     }
@@ -623,11 +624,11 @@ export function SceneViewport({
           const ready =
             onCanvas &&
             terrainReviewImages &&
-            [...terrainReviewImages].every((id) => {
+            terrainReviewImages.every((id) => {
               const image = images.current.get(id);
               return (
                 image?.complete &&
-                image.naturalWidth > 0 &&
+                (image.naturalWidth > 0 || !terrainReview.requiredImages.has(id)) &&
                 image.getAttribute("src") === artworkImage("tile", id, tileImageVersions?.get(id))
               );
             });
