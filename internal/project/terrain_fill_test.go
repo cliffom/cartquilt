@@ -1,6 +1,7 @@
 package project
 
 import (
+	"context"
 	"errors"
 	"reflect"
 	"slices"
@@ -105,5 +106,23 @@ func TestTerrainFillAtomicFailure(t *testing.T) {
 		if err != nil || current.Revision != saved.Revision {
 			t.Fatalf("fill changed the saved layer: %v", err)
 		}
+	}
+}
+
+func TestTerrainFillStopsSearchingAfterCancellation(t *testing.T) {
+	scene := Scene{Width: 512, Height: 512}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	scanned := 0
+	positions, err := (TerrainStroke{Color: 1, Fill: &TerrainFill{Seed: &Point{}}}).fillPositions(
+		ctx, scene, 1, terrainLayerIndex{}, func(Point) *terrainVariant {
+			scanned++
+			if scanned == 20 {
+				cancel()
+			}
+			return nil
+		})
+	if !errors.Is(err, context.Canceled) || len(positions) != 0 || scanned > 512 {
+		t.Fatalf("canceled fill returned %d targets after scanning %d cells: %v", len(positions), scanned, err)
 	}
 }

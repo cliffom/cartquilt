@@ -1,6 +1,7 @@
 package project
 
 import (
+	"context"
 	"maps"
 	"slices"
 )
@@ -153,9 +154,12 @@ func PrepareTerrainPreview(saved Saved, sceneID, layerID string, draft *TerrainL
 	return &PreparedTerrainPreview{saved: saved, scene: scene, index: indexTerrainLayer(scene, layer)}, nil
 }
 
-func (preview *PreparedTerrainPreview) Stroke(stroke TerrainStroke) (TerrainPatchPreview, error) {
-	match, err := matchTerrain(preview.saved.Path, preview.saved.Project, preview.scene, preview.index, stroke)
+func (preview *PreparedTerrainPreview) Stroke(ctx context.Context, stroke TerrainStroke) (TerrainPatchPreview, error) {
+	match, err := matchTerrain(ctx, preview.saved.Path, preview.saved.Project, preview.scene, preview.index, stroke)
 	if err != nil || len(match.changes) == 0 {
+		return TerrainPatchPreview{}, err
+	}
+	if err := ctx.Err(); err != nil {
 		return TerrainPatchPreview{}, err
 	}
 	patch := preview.index.patch(match)
@@ -235,7 +239,7 @@ func PrepareTerrainReview(saved Saved, sceneID, revision, layerID string, stroke
 	if err != nil {
 		return TerrainPreview{}, TerrainReview{}, nil, err
 	}
-	match, err := matchTerrain(saved.Path, saved.Project, prepared.scene, prepared.index, stroke)
+	match, err := matchTerrain(context.Background(), saved.Path, saved.Project, prepared.scene, prepared.index, stroke)
 	if err != nil {
 		return TerrainPreview{}, TerrainReview{}, nil, err
 	}

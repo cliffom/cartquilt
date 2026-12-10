@@ -62,7 +62,7 @@ func terrainPreviewRoute(path string, readSnapshot func() (project.Snapshot, err
 	var cache terrainPreviewCache
 	return func(w http.ResponseWriter, r *http.Request) {
 		var input terrainPreviewInput
-		if !decodeLocalRequestWithLimit(w, r, &input, maxArtworkRestoreSize) {
+		if !decodeLocalRequestWithLimit(w, r, &input, maxArtworkRestoreSize) || r.Context().Err() != nil {
 			return
 		}
 		snapshot, err := readSnapshot()
@@ -70,10 +70,13 @@ func terrainPreviewRoute(path string, readSnapshot func() (project.Snapshot, err
 		if err == nil {
 			saved := project.Saved{Path: path, Snapshot: snapshot}
 			if prepared, prepareErr := cache.prepare(saved, r.PathValue("scene"), input); prepareErr == nil {
-				preview, err = prepared.Stroke(input.Stroke)
+				preview, err = prepared.Stroke(r.Context(), input.Stroke)
 			} else {
 				err = prepareErr
 			}
+		}
+		if r.Context().Err() != nil {
+			return
 		}
 		if err != nil {
 			writeSceneResult(w, project.SceneResult{}, err, http.StatusOK)

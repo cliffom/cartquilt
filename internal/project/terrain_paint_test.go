@@ -118,9 +118,6 @@ func TestTerrainCornerAndMixedRules(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err != nil {
-				t.Fatal(err)
-			}
 			if len(erase.Layer.Tiles) != len(tc.want) {
 				t.Fatalf("unexpected erased layer: %+v", erase)
 			}

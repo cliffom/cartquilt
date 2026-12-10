@@ -1,5 +1,7 @@
 package project
 
+import "context"
+
 func (stroke TerrainStroke) validateTargets() error {
 	count := 0
 	for _, supplied := range []bool{stroke.Cells != nil, stroke.Area != nil, stroke.Fill != nil, stroke.Selection != nil} {
@@ -32,7 +34,7 @@ const (
 	terrainFillRecognized
 )
 
-func (stroke TerrainStroke) fillPositions(scene Scene, size int, index terrainLayerIndex, recognized func(Point) *terrainVariant) ([]Point, error) {
+func (stroke TerrainStroke) fillPositions(ctx context.Context, scene Scene, size int, index terrainLayerIndex, recognized func(Point) *terrainVariant) ([]Point, error) {
 	bounds := TileArea{Point{}, scene.Width, scene.Height}
 	switch {
 	case stroke.Selection != nil:
@@ -61,6 +63,9 @@ func (stroke TerrainStroke) fillPositions(scene Scene, size int, index terrainLa
 	var positions []Point
 	if stroke.Selection != nil {
 		for y := top; y < bottom; y += size {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
 			for x := left; x < right; x += size {
 				p := Point{x, y}
 				if at(p) != terrainFillBlocked {
@@ -103,6 +108,11 @@ func (stroke TerrainStroke) fillPositions(scene Scene, size int, index terrainLa
 	}
 	visit(origin)
 	for i := 0; i < len(positions); i++ {
+		if i%256 == 0 {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+		}
 		p := positions[i]
 		for slot := 0; slot < len(wangNeighbors); slot += 2 {
 			delta := wangNeighbors[slot]

@@ -1,6 +1,7 @@
 package project
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"sort"
@@ -274,7 +275,7 @@ type terrainMatch struct {
 }
 
 func paintTerrain(path string, project Project, scene Scene, layer TileLayer, stroke TerrainStroke) (TerrainPreview, error) {
-	match, err := matchTerrain(path, project, scene, indexTerrainLayer(scene, layer), stroke)
+	match, err := matchTerrain(context.Background(), path, project, scene, indexTerrainLayer(scene, layer), stroke)
 	if err != nil {
 		return TerrainPreview{}, err
 	}
@@ -284,7 +285,10 @@ func paintTerrain(path string, project Project, scene Scene, layer TileLayer, st
 	return TerrainPreview{Layer: replaceTerrainTiles(scene, layer, match), Changed: true}, nil
 }
 
-func matchTerrain(path string, project Project, scene Scene, index terrainLayerIndex, stroke TerrainStroke) (terrainMatch, error) {
+func matchTerrain(ctx context.Context, path string, project Project, scene Scene, index terrainLayerIndex, stroke TerrainStroke) (terrainMatch, error) {
+	if err := ctx.Err(); err != nil {
+		return terrainMatch{}, err
+	}
 	layer := index.layer
 	if layer.Hidden || layer.Locked {
 		return terrainMatch{}, artworkError("choose a visible, unlocked artwork layer")
@@ -321,7 +325,7 @@ func matchTerrain(path string, project Project, scene Scene, index terrainLayerI
 	var positions []Point
 	var err error
 	if stroke.Fill != nil || stroke.Selection != nil {
-		positions, err = stroke.fillPositions(scene, size, index, recognized)
+		positions, err = stroke.fillPositions(ctx, scene, size, index, recognized)
 	} else {
 		positions, err = stroke.positions(scene, size)
 	}
@@ -330,7 +334,12 @@ func matchTerrain(path string, project Project, scene Scene, index terrainLayerI
 	}
 	targets := make(map[Point]bool, len(positions))
 	affected := make(map[Point]bool)
-	for _, p := range positions {
+	for i, p := range positions {
+		if i%256 == 0 {
+			if err := ctx.Err(); err != nil {
+				return terrainMatch{}, err
+			}
+		}
 		if !(TileArea{p, 1, 1}).inBounds(scene) {
 			return terrainMatch{}, terrainAt(p, "Terrain is outside the scene")
 		}
@@ -368,7 +377,12 @@ func matchTerrain(path string, project Project, scene Scene, index terrainLayerI
 	}
 	slices.SortFunc(positions, pointOrder)
 	changes := make(map[Point]*terrainVariant, len(positions))
-	for _, p := range positions {
+	for i, p := range positions {
+		if i%256 == 0 {
+			if err := ctx.Err(); err != nil {
+				return terrainMatch{}, err
+			}
+		}
 		if targets[p] && stroke.Color == 0 {
 			changes[p] = nil
 			continue
@@ -416,7 +430,12 @@ func matchTerrain(path string, project Project, scene Scene, index terrainLayerI
 		return terrainMatch{}, nil
 	}
 	resolved := make(map[string]bool)
-	for _, p := range positions {
+	for i, p := range positions {
+		if i%256 == 0 {
+			if err := ctx.Err(); err != nil {
+				return terrainMatch{}, err
+			}
+		}
 		variant := changes[p]
 		if variant == nil {
 			continue

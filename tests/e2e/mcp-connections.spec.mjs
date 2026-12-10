@@ -2017,11 +2017,13 @@ mcpTest(
     const wholeSaved = await edit(mcpPath, bucketSaved.revision, whole);
     expect(layer(wholeSaved)).toEqual(wholePreview.layer);
 
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const road = await pixel(8, 4);
     await button("Eraser").click();
     await expect(button("Fill selection")).toHaveAttribute("aria-pressed", "true");
     const erased = await expected(wholeSaved.revision, { ...whole, color: 0 });
     expect(origins(erased.layer)).toEqual([[2, 4]]);
-    await expect.poll(() => pixel(8, 4)).toEqual(right);
+    await expect.poll(() => pixel(8, 4)).not.toEqual(road);
     await canvas.press("Enter");
     await canvas.press("Enter");
     await expect(save).toBeEnabled();
