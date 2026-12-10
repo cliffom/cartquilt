@@ -40,6 +40,7 @@ import {
   terrainPlacementArea,
   type ArtworkTerrainSet,
   isArtworkImportID,
+  validTiledProbability,
   type TileLayer,
 } from "./artwork-model.js";
 import {
@@ -474,6 +475,15 @@ export function decode(value: unknown): Snapshot {
           )
             throw Error("Invalid Tiled terrain set");
           const colors = set.colors.map((name) => str(name));
+          const probabilities = set.colorProbabilities;
+          if (
+            probabilities !== undefined &&
+            probabilities !== null &&
+            (!Array.isArray(probabilities) ||
+              (probabilities.length !== 0 && probabilities.length !== colors.length) ||
+              !probabilities.every((value) => value !== undefined && validTiledProbability(value)))
+          )
+            throw Error("Invalid Tiled terrain probabilities");
           const seen = new Set<string>();
           for (const value of set.variants) {
             const variant = record(value);
@@ -502,11 +512,20 @@ export function decode(value: unknown): Snapshot {
             }
             seen.add(tile);
           }
-          return { id: setId, name: str(set.name), packName: str(pack.name), size, colors };
+          return {
+            id: setId,
+            name: str(set.name),
+            packName: str(pack.name),
+            size,
+            colors,
+            ...(probabilities?.length && { colorProbabilities: probabilities }),
+          };
         });
         terrainSets.push(...decoded);
       }
       for (const entry of pack.assets) {
+        if (!validTiledProbability(entry?.tiled?.probability))
+          throw Error("Invalid Tiled tile probability");
         if (
           typeof entry?.id === "string" &&
           typeof entry.image === "string" &&

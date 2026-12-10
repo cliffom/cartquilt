@@ -957,7 +957,7 @@ try {
         },
       };
       const previewStroke = () => ladder("preview_terrain", { ...args, baseRevision: revision });
-      const paintPixels = ["235,180,80", "155,115,58"];
+      const paintPixels = ["120,80,170", "155,115,58"];
       await ladder("navigate_desktop", { action: "scene", sceneId: lower, mode: "blockout" });
       await until("Blockout mode before review", (s) => s.profile === "Platformer");
       gesture("paint-water");
@@ -1037,6 +1037,10 @@ try {
         const baseline = await headless("preview_terrain", { ...args, baseRevision: revision });
         const visible = await previewStroke();
         assert.deepEqual(visible.layer, baseline.layer);
+        const weighted = artwork.project.artworkImports[1].assets.find(
+          ({ tiled }) => tiled?.id === 5,
+        );
+        assert.deepEqual(visible.layer.terrainPlacements[0].cells, weighted.tiled.cells);
         await until(
           "fresh terrain candidate acknowledged",
           (s) => s.previewId === visible.proposalId && s.lastSeen?.includes(visible.proposalId),

@@ -3,6 +3,7 @@ package project
 import (
 	"fmt"
 	"slices"
+	"sort"
 )
 
 type TerrainStroke struct {
@@ -138,6 +139,59 @@ type terrainVariant struct {
 	stamp TiledStamp
 }
 
+func (variant terrainVariant) weight(set TiledTerrainSet) float64 {
+	if variant.Excluded || set.excludesWang(variant.Wang) {
+		return 0
+	}
+	// Exact Wang matches share the same positive terrain factors, so only
+	// the tile probabilities affect their relative weights.
+	return tiledProbability(variant.stamp.Probability)
+}
+
+type weightedTerrainVariant struct {
+	variant *terrainVariant
+	upper   float64
+}
+
+func terrainChoices(set TiledTerrainSet, variants []terrainVariant) map[terrainWangID][]weightedTerrainVariant {
+	choices := make(map[terrainWangID][]weightedTerrainVariant, len(variants))
+	for i := range variants {
+		variant := &variants[i]
+		if weight := variant.weight(set); weight > 0 {
+			choices[variant.Wang] = append(choices[variant.Wang], weightedTerrainVariant{variant, weight})
+		}
+	}
+	for _, group := range choices {
+		var largest, total float64
+		for _, entry := range group {
+			largest = max(largest, entry.upper)
+		}
+		for i := range group {
+			// Scaling by the largest weight keeps the cumulative sum finite.
+			total += group[i].upper / largest
+			group[i].upper = total
+		}
+	}
+	return choices
+}
+
+func chooseTerrainVariant(group []weightedTerrainVariant, p Point) terrainVariant {
+	if len(group) == 1 {
+		return *group[0].variant
+	}
+	// A SplitMix64 draw from the packed scene coordinates is independent of
+	// stroke order, revision, and the generated IDs assigned on import.
+	bits := uint64(p.X)<<32 | uint64(p.Y)
+	bits += 0x9e3779b97f4a7c15
+	bits = (bits ^ (bits >> 30)) * 0xbf58476d1ce4e5b9
+	bits = (bits ^ (bits >> 27)) * 0x94d049bb133111eb
+	bits ^= bits >> 31
+	total := group[len(group)-1].upper
+	draw := float64(bits>>11) * (total / (1 << 53))
+	i := sort.Search(len(group), func(i int) bool { return group[i].upper > draw })
+	return *group[i].variant
+}
+
 func terrainRules(project Project, setID string) (TiledTerrainSet, []terrainVariant, bool) {
 	for _, pack := range project.ArtworkImports {
 		for _, set := range pack.TerrainSets {
@@ -210,13 +264,10 @@ func matchTerrain(path string, project Project, scene Scene, index terrainLayerI
 	}
 	size := set.Size
 	byTile := make(map[string]terrainVariant, len(variants))
-	byWang := make(map[terrainWangID]terrainVariant, len(variants))
 	for _, variant := range variants {
 		byTile[variant.Tile] = variant
-		if _, exists := byWang[variant.Wang]; !variant.Excluded && !exists {
-			byWang[variant.Wang] = variant
-		}
 	}
+	byWang := terrainChoices(set, variants)
 	recognized := func(p Point) terrainVariant {
 		if !(TileArea{p, size, size}).inBounds(scene) {
 			return terrainVariant{}
@@ -304,12 +355,16 @@ func matchTerrain(path string, project Project, scene Scene, index terrainLayerI
 				wang[slot] = 0
 			}
 		}
+		variant := previous
 		if previous.Tile != "" && previous.Wang == wang && !targets[p] {
-			continue
+			continue // Unchanged neighbors retain even manually placed variants.
 		}
-		variant, ok := byWang[wang]
-		if !ok {
-			return terrainMatch{}, terrainAt(p, "No matching tile in "+set.Name)
+		if previous.Tile == "" || previous.Wang != wang || previous.weight(set) == 0 {
+			group := byWang[wang]
+			if len(group) == 0 {
+				return terrainMatch{}, terrainAt(p, "No matching tile in "+set.Name)
+			}
+			variant = chooseTerrainVariant(group, p)
 		}
 		placement, _ := index.placementAt(p, size)
 		if previous.Tile != variant.Tile || (targets[p] && placement.SetID != set.ID) {

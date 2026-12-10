@@ -23,13 +23,12 @@ type tiledSheet struct {
 }
 
 type tiledArtwork struct {
-	name          string
-	cuts          []artworkCut
-	stamps        []TiledStamp
-	transparent   *color.NRGBA
-	sets          []tiledWangSet
-	probabilities []tiledTileProbability
-	layout        *ArtworkSheet
+	name        string
+	cuts        []artworkCut
+	stamps      []TiledStamp
+	transparent *color.NRGBA
+	sets        []tiledWangSet
+	layout      *ArtworkSheet
 }
 
 func readTiledSheet(img image.Image, input ImportArtworkInput, checkPNGName bool) (tiledArtwork, error) {
@@ -94,6 +93,13 @@ func readTiledSheet(img image.Image, input ImportArtworkInput, checkPNGName bool
 		sheet.Spacing < 0 || sheet.Spacing > max(bounds.Dx(), bounds.Dy()) {
 		return tiledArtwork{}, artworkError("invalid Tiled sheet layout")
 	}
+	tileProbabilities := make(map[int]*float64, len(probabilities))
+	for _, tile := range probabilities {
+		if !validTiledProbability(tile.Probability) {
+			return tiledArtwork{}, artworkError(fmt.Sprintf("invalid Tiled probability for tile %d", tile.ID))
+		}
+		tileProbabilities[tile.ID] = tile.Probability
+	}
 	stepX, stepY := sheet.Width+sheet.Spacing, sheet.Height+sheet.Spacing
 	right := 2*sheet.Margin + (sheet.Columns-1)*stepX + sheet.Width
 	bottom := 2*sheet.Margin + ((sheet.Count-1)/sheet.Columns)*stepY + sheet.Height
@@ -115,7 +121,10 @@ func readTiledSheet(img image.Image, input ImportArtworkInput, checkPNGName bool
 	stamps := make([]TiledStamp, 0, sheet.Count)
 	for id := range sheet.Count {
 		origin := bounds.Min.Add(image.Pt(sheet.Margin+(id%sheet.Columns)*stepX, sheet.Margin+(id/sheet.Columns)*stepY))
-		stamps = append(stamps, TiledStamp{ID: id, Width: columns, Height: rows, Cells: make([]string, columns*rows)})
+		stamps = append(stamps, TiledStamp{
+			ID: id, Width: columns, Height: rows, Cells: make([]string, columns*rows),
+			Probability: tileProbabilities[id],
+		})
 		for y := range rows {
 			for x := range columns {
 				start := origin.Add(image.Pt(x*pixelsPerTile, y*pixelsPerTile))
@@ -131,7 +140,7 @@ func readTiledSheet(img image.Image, input ImportArtworkInput, checkPNGName bool
 		Width: bounds.Dx(), Height: bounds.Dy(), TileSize: sheet.Width,
 		Columns: sheet.Columns, Margin: sheet.Margin, Spacing: sheet.Spacing,
 	}
-	return tiledArtwork{name: name, cuts: cuts, stamps: stamps, transparent: colorKey, sets: sets, probabilities: probabilities, layout: layout}, nil
+	return tiledArtwork{name: name, cuts: cuts, stamps: stamps, transparent: colorKey, sets: sets, layout: layout}, nil
 }
 
 func parseTiledTransparency(value string) (*color.NRGBA, error) {
@@ -167,6 +176,9 @@ func validateTiledStamps(assets []ImportedArtwork) error {
 			stamp.Height < 1 || stamp.Height > maxSceneTiles || len(stamp.Cells) != stamp.Width*stamp.Height ||
 			stamp.Cells[0] != asset.ID {
 			return artworkError("invalid Tiled stamp")
+		}
+		if !validTiledProbability(stamp.Probability) {
+			return artworkError("invalid Tiled tile probability")
 		}
 		sourceIDs[stamp.ID] = true
 		for _, cell := range stamp.Cells {

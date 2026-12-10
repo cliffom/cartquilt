@@ -1826,6 +1826,11 @@ mcpTest(
       }));
     expect(variants(editorImport)).toEqual(variants(mcpImport));
     expect(variants(mcpImport)[0].excluded).toBe(true);
+    expect(set.colorProbabilities).toEqual([1]);
+    for (const assets of [catalog.assets, editorImport.assets]) {
+      expect(assets.find(({ tiled }) => tiled?.id === 5).tiled.probability).toBe(100);
+    }
+    const weightedRoadPixel = [120, 80, 170, 255];
 
     const button = (name) => page.getByRole("button", { name, exact: true });
     const save = button("Save artwork");
@@ -2001,7 +2006,7 @@ mcpTest(
     } finally {
       releaseDragPreview.resolve();
     }
-    await expect.poll(() => pixelAt(4, 4)).toEqual([235, 180, 80, 255]);
+    await expect.poll(() => pixelAt(4, 4)).toEqual(weightedRoadPixel);
     await expect.poll(() => pixelAt(6, 4)).toEqual([155, 115, 58, 255]);
     const canceled = await snapshot(page);
     const thirdBefore = await pixelAt(8, 4);
@@ -2026,11 +2031,11 @@ mcpTest(
       await move(5, 5);
       await page.mouse.down();
       await move(7, 5);
-      await expect.poll(() => pixelAt(4, 4)).toEqual([235, 180, 80, 255]);
+      await expect.poll(() => pixelAt(4, 4)).toEqual(weightedRoadPixel);
       await expect.poll(() => pixelAt(6, 4)).toEqual([155, 115, 58, 255]);
       await move(9, 5);
       await extendedStarted.promise;
-      expect(await pixelAt(4, 4)).toEqual([235, 180, 80, 255]);
+      expect(await pixelAt(4, 4)).toEqual(weightedRoadPixel);
       expect(await pixelAt(6, 4)).toEqual([155, 115, 58, 255]);
       expect(await pixelAt(8, 4)).toEqual(thirdBefore);
     } finally {
@@ -2053,7 +2058,7 @@ mcpTest(
     await move(5, 5);
     await page.mouse.down();
     await move(7, 5);
-    await expect.poll(() => pixelAt(4, 4)).toEqual([235, 180, 80, 255]);
+    await expect.poll(() => pixelAt(4, 4)).toEqual(weightedRoadPixel);
     await expect.poll(() => pixelAt(6, 4)).toEqual([155, 115, 58, 255]);
     const commitStarted = Promise.withResolvers();
     const releaseCommit = Promise.withResolvers();
@@ -2069,7 +2074,7 @@ mcpTest(
     try {
       await page.mouse.up();
       await commitStarted.promise;
-      await expect.poll(() => pixelAt(4, 4)).toEqual([235, 180, 80, 255]);
+      await expect.poll(() => pixelAt(4, 4)).toEqual(weightedRoadPixel);
       await expect.poll(() => pixelAt(6, 4)).toEqual([155, 115, 58, 255]);
     } finally {
       releaseCommit.resolve();
@@ -2082,7 +2087,7 @@ mcpTest(
     await expect(sceneSaveState(page)).toHaveText("Saved");
     let editor = (await snapshot(page)).project.scenes[0];
     expect(layout(ground(editor), editorImport)).toEqual([
-      [4, 4, 2],
+      [4, 4, 5],
       [6, 4, 1],
     ]);
 

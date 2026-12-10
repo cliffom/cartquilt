@@ -273,7 +273,7 @@ func ImportArtwork(path string, input ImportArtworkInput) (Snapshot, error) {
 		pack.Assets[offset].Tiled = &stamp
 		offset += len(stamp.Cells)
 	}
-	pack.TerrainSets, err = importTiledTerrainSets(pack, tiled.sets, tiled.probabilities, tiled.stamps)
+	pack.TerrainSets, err = importTiledTerrainSets(pack, tiled.sets, tiled.stamps)
 	if err != nil {
 		return Snapshot{}, err
 	}

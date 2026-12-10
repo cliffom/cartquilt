@@ -176,10 +176,13 @@ test("asset and layer contracts accept legacy data and validate optional geometr
   assert.deepEqual(
     decodeArtworkAssets([
       tiled,
+      { ...tiled, tiled: { ...tiled.tiled, probability: 0 } },
       { ...tiled, tiled: { ...tiled.tiled, id: -1 } },
       { ...tiled, tiled: { ...tiled.tiled, cells: ["floor"] } },
+      { ...tiled, tiled: { ...tiled.tiled, probability: Infinity } },
+      { ...tiled, tiled: { ...tiled.tiled, probability: -0.5 } },
     ]),
-    [tiled],
+    [tiled, { ...tiled, tiled: { ...tiled.tiled, probability: 0 } }],
   );
   const data = project();
   data.project.scenes[0].tileLayers[0].locked = "yes";
@@ -248,6 +251,18 @@ test("the terrain contract preserves complete stamps and rejects stale or malfor
     () => decode({ ...data, project: { ...decoded, scenes: [badScene] } }),
     /must match the painted tiles/,
   );
+  pack.terrainSets[0].colorProbabilities = [0.5];
+  assert.deepEqual(decode(data).terrainSets[0].colorProbabilities, [0.5]);
+  pack.terrainSets[0].colorProbabilities = [null];
+  assert.deepEqual(decode(data).terrainSets[0].colorProbabilities, [null]);
+  for (const probabilities of [[-1], [Infinity], ["0.5"], [1, 2], "1"]) {
+    pack.terrainSets[0].colorProbabilities = probabilities;
+    assert.throws(() => decode(data), /Invalid Tiled terrain probabilities/);
+  }
+  delete pack.terrainSets[0].colorProbabilities;
+  stamp.probability = -1;
+  assert.throws(() => decode(data), /Invalid Tiled tile probability/);
+  delete stamp.probability;
   pack.terrainSets[0].variants[0].wang[1] = 1;
   assert.throws(() => decode(data), /Invalid Tiled terrain slot/);
 });

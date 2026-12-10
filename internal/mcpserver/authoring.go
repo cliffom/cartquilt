@@ -231,7 +231,7 @@ Example (substitute the saved path, scene ID and revision, and choose an empty t
 		})
 		return nil, result, err
 	})
-	terrainTool := &mcp.Tool{Name: "preview_terrain", Description: "Preview a terrain paint or erase stroke on a visible, unlocked saved artwork layer. Find setId and color indexes in list_artwork. Returns the proposed layer, including neighboring variants, and a changed flag. In Live MCP, review on the scene canvas and accept or dismiss using review_proposal. In headless MCP, apply with edit_scene artwork.op paint-terrain using the same baseRevision, layerId and terrain."}
+	terrainTool := &mcp.Tool{Name: "preview_terrain", Description: "Preview a terrain paint or erase stroke on a visible, unlocked saved artwork layer. Find setId and color indexes in list_artwork. Returns the proposed layer, including neighboring variants, and a changed flag. Weighted exact matches are deterministic at each scene coordinate. In Live MCP, review on the scene canvas and accept or dismiss using review_proposal. In headless MCP, apply with edit_scene artwork.op paint-terrain using the same baseRevision, layerId and terrain."}
 	if live == nil {
 		terrainTool.Annotations = &mcp.ToolAnnotations{ReadOnlyHint: true}
 	}
@@ -251,7 +251,7 @@ Example (substitute the saved path, scene ID and revision, and choose an empty t
 		}
 		return nil, result, err
 	})
-	addTool(server, &mcp.Tool{Name: "list_artwork", Description: "List artwork, Tiled terrain sets and saved scene usage by import. When available, imports include tileSheet with original PNG dimensions, tile size, column count, margin and spacing. Locate Tiled tiles by tiled.id or grid and atlas tiles by sourceCell. Optional packId and kind (tile or sprite) narrow assets only; imports and revision still describe the full saved catalog.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, func(_ context.Context, _ *mcp.CallToolRequest, in artworkListInput) (*mcp.CallToolResult, assets, error) {
+	addTool(server, &mcp.Tool{Name: "list_artwork", Description: "List artwork, Tiled terrain sets and saved scene usage by import. When available, imports include tileSheet with original PNG dimensions, tile size, column count, margin and spacing. Locate Tiled tiles by tiled.id or grid and atlas tiles by sourceCell. Tiled weights are available in tiled.probability and terrainSets colorProbabilities; omitted weights default to 1. Optional packId and kind (tile or sprite) narrow assets only; imports and revision still describe the full saved catalog.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, func(_ context.Context, _ *mcp.CallToolRequest, in artworkListInput) (*mcp.CallToolResult, assets, error) {
 		saved, err := project.Open(in.OpenInput)
 		if err != nil {
 			return nil, assets{}, err

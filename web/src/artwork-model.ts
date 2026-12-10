@@ -17,6 +17,7 @@ export type TiledStamp = {
   width: number;
   height: number;
   cells: string[];
+  probability?: number | null;
 };
 
 export type ArtworkAsset = {
@@ -37,6 +38,7 @@ export type ArtworkTerrainSet = {
   packName: string;
   size: 1 | 2;
   colors: string[];
+  colorProbabilities?: (number | null)[];
 };
 
 export type TerrainPlacement = Point & { setId?: string; cells: string[] };
@@ -139,6 +141,7 @@ export function decodeArtworkAssets(data: unknown): ArtworkAsset[] {
 function validTiledStamp(stamp: TiledStamp | null, assetId: string) {
   return (
     stamp !== null &&
+    validTiledProbability(stamp.probability) &&
     Number.isSafeInteger(stamp.id) &&
     stamp.id >= 0 &&
     [stamp.width, stamp.height].every(
@@ -149,6 +152,14 @@ function validTiledStamp(stamp: TiledStamp | null, assetId: string) {
     stamp.cells[0] === assetId &&
     stamp.cells.every((cell) => isArtworkReference("tile", cell)) &&
     new Set(stamp.cells).size === stamp.cells.length
+  );
+}
+
+export function validTiledProbability(value: unknown): value is number | null | undefined {
+  return (
+    value === undefined ||
+    value === null ||
+    (typeof value === "number" && Number.isFinite(value) && value >= 0)
   );
 }
 
