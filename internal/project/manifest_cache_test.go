@@ -1,7 +1,6 @@
 package project
 
 import (
-	"os"
 	"path/filepath"
 	"testing"
 )
@@ -11,18 +10,11 @@ func TestManifestCacheSharesOneSnapshotAcrossConcurrentReads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	file, err := os.Open(saved.Path)
+	state, err := statManifest(saved.Path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	info, err := file.Stat()
-	if err != nil {
-		file.Close()
-		t.Fatal(err)
-	}
-	_, cacheable := manifestChangeTime(file, info)
-	file.Close()
-	if !cacheable {
+	if state.change == [2]int64{} {
 		t.Skip("filesystem does not report a metadata change time")
 	}
 

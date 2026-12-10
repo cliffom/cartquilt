@@ -4,6 +4,7 @@ package project
 
 import "os"
 
-func manifestChangeTime(*os.File, os.FileInfo) ([2]int64, bool) {
-	return [2]int64{}, false
+func statManifest(path string) (manifestState, error) {
+	info, err := os.Stat(path)
+	return manifestState{info: info}, err
 }

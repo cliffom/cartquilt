@@ -1,24 +1,30 @@
 package project
 
 import (
-	"bytes"
 	"fmt"
-	"math"
 	"os"
 	"sync"
 )
 
+type manifestState struct {
+	info   os.FileInfo
+	change [2]int64
+}
+
+func (state manifestState) matches(other manifestState) bool {
+	return state.info != nil && other.info != nil && state.change != [2]int64{} &&
+		state.change == other.change && state.info.Size() == other.info.Size() &&
+		state.info.ModTime().Equal(other.info.ModTime()) && os.SameFile(state.info, other.info)
+}
+
 // ManifestCache coalesces read-only requests for the same saved manifest.
 // The returned project is shared and must not be mutated.
 type ManifestCache struct {
-	mu     sync.Mutex
-	file   os.FileInfo
-	change [2]int64
-	saved  Saved
+	mu    sync.Mutex
+	state manifestState
+	saved Saved
 }
 
-// Read resolves the current path and reads metadata and content from the same
-// open file. Only cache on filesystems that report a metadata change time.
 func (cache *ManifestCache) Read(path string) (Saved, error) {
 	cache.mu.Lock()
 	defer cache.mu.Unlock()
@@ -26,43 +32,32 @@ func (cache *ManifestCache) Read(path string) (Saved, error) {
 	if err != nil {
 		return Saved{}, err
 	}
-	file, err := os.Open(resolved)
+	state, err := statManifest(resolved)
 	if err != nil {
 		return Saved{}, err
 	}
-	defer file.Close()
-	info, err := file.Stat()
-	if err != nil {
-		return Saved{}, err
-	}
-	if !info.Mode().IsRegular() {
+	if !state.info.Mode().IsRegular() {
 		return Saved{}, fmt.Errorf("load Cartquilt project: expected a regular manifest file")
 	}
-	change, cacheable := manifestChangeTime(file, info)
-	if cacheable && cache.file != nil && cache.saved.Path == resolved &&
-		info.Size() == cache.file.Size() && info.ModTime().Equal(cache.file.ModTime()) &&
-		change == cache.change && os.SameFile(info, cache.file) {
+	if cache.saved.Path == resolved && state.matches(cache.state) {
 		return cache.saved, nil
 	}
 
-	// Preallocate on cache misses so reading through the open descriptor doesn't
-	// require successively larger buffers for dense manifests.
-	var data bytes.Buffer
-	if size := info.Size(); size >= 0 && size <= int64(math.MaxInt)-bytes.MinRead {
-		data.Grow(int(size) + bytes.MinRead)
-	}
-	if _, err := data.ReadFrom(file); err != nil {
-		return Saved{}, err
-	}
-	snapshot, err := decodeSnapshot(data.Bytes())
+	// Load closes the file before decoding. On Windows, an open data handle
+	// can prevent a concurrent save from atomically replacing the manifest.
+	snapshot, err := Load(resolved)
 	if err != nil {
 		return Saved{}, err
 	}
 	saved := Saved{Path: resolved, Snapshot: snapshot}
-	if cacheable {
-		cache.file, cache.change, cache.saved = info, change, saved
-	} else {
-		cache.file, cache.saved = nil, Saved{}
+	// A writer may have replaced or edited the file during Load. Only retain
+	// the result if the file state was stable across the load.
+	if state.change != [2]int64{} {
+		if after, err := statManifest(resolved); err == nil && state.matches(after) {
+			cache.state, cache.saved = after, saved
+			return saved, nil
+		}
 	}
+	cache.state, cache.saved = manifestState{}, Saved{}
 	return saved, nil
 }

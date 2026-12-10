@@ -5,9 +5,14 @@ import (
 	"syscall"
 )
 
-func manifestChangeTime(_ *os.File, info os.FileInfo) ([2]int64, bool) {
-	if stat, ok := info.Sys().(*syscall.Stat_t); ok {
-		return [2]int64{stat.Ctimespec.Sec, stat.Ctimespec.Nsec}, true
+func statManifest(path string) (manifestState, error) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return manifestState{}, err
 	}
-	return [2]int64{}, false
+	state := manifestState{info: info}
+	if stat, ok := info.Sys().(*syscall.Stat_t); ok {
+		state.change = [2]int64{stat.Ctimespec.Sec, stat.Ctimespec.Nsec}
+	}
+	return state, nil
 }
