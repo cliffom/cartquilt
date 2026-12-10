@@ -88,20 +88,34 @@ for (const size of [
         await map.locator(".map-line").evaluate((el) => getComputedStyle(el, "::after").content),
       ).toBe('""');
       expect((await snapshot(page)).revision).toBe(revision);
-      await page.locator("summary").filter({ hasText: "Traversal checks" }).press("Enter");
+      await button(map, "Sluice Walk").click();
+      await overview(page).check();
+      const checks = page.locator("summary").filter({ hasText: "Traversal checks" });
+      await checks.press("Enter");
       if (size.width === 1440) {
         await page.getByRole("complementary", { name: "World inspector" }).screenshot({
           path: testInfo.outputPath("world-filters-checks.png"),
         });
       }
-      await expect(page.getByText("Starting scene · Pump House")).toBeVisible();
+      const showStart = button(page, "Show starting scene · Pump House");
+      await expect(showStart.getByText("Starting scene", { exact: true })).toBeVisible();
+      await checks.press("Tab");
+      await expect(showStart).toBeFocused();
+      await expect(showStart).toHaveCSS("outline-style", "solid");
+      await showStart.press("Enter");
+      await expect(button(map, "Pump House")).toBeFocused();
+      await expect(button(map, "Pump House")).toHaveAttribute("aria-pressed", "true");
+      await overview(page).check();
       const unreachable = page.getByRole("region", { name: "Unreachable scenes" });
       const blocked = page.getByRole("region", { name: "Blocked entrances" });
       await expect(unreachable.getByText("Gauge Tower", { exact: true })).toBeVisible();
       const showTower = button(unreachable, "Show scene · Gauge Tower");
       await expect(showTower).toHaveText("");
       await expect(showTower.locator("svg")).toBeVisible();
-      await showTower.focus();
+      await showStart.press("Tab");
+      await expect(button(unreachable, "Show scene · Sluice Walk")).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(showTower).toBeFocused();
       await expect(showTower).toHaveCSS("outline-style", "solid");
       await expect(page.getByRole("tooltip", { name: "Show scene", exact: true })).toBeVisible();
       await showTower.press("Enter");
