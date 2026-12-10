@@ -59,9 +59,11 @@ while True:
   { stdio: ["ignore", "pipe", "inherit"] },
 );
 let last, memory, current, peak;
+let profileWritten = false;
 createInterface({ input: app.stdout }).on("line", (line) => {
   if (line.startsWith("CARTQUILT_TEST ")) last = JSON.parse(line.slice(15));
   if (line.startsWith("CARTQUILT_MEMORY ")) memory = JSON.parse(line.slice(17));
+  if (line === "CARTQUILT_PROFILE_WRITTEN") profileWritten = true;
 });
 createInterface({ input: sample.stdout }).on("line", (line) => {
   current = JSON.parse(line);
@@ -139,10 +141,8 @@ try {
   }
   if (profile) {
     gesture("dense-profile");
-    for (let i = 0; i < 100; i++) {
-      if ((await readFile(profile).catch(() => Buffer.alloc(0))).length) break;
-      await delay(50);
-    }
+    for (let i = 0; i < 100 && !profileWritten; i++) await delay(50);
+    assert(profileWritten, "Timed out writing the desktop heap profile");
   }
 } finally {
   sample.kill();

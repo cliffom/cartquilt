@@ -6,6 +6,7 @@ import (
 	"bufio"
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -51,10 +52,11 @@ func main() {
 						if err != nil {
 							fmt.Fprintln(os.Stderr, err)
 						} else {
-							err := pprof.WriteHeapProfile(file)
-							file.Close()
-							if err != nil {
+							profileErr := pprof.WriteHeapProfile(file)
+							if err := errors.Join(profileErr, file.Close()); err != nil {
 								fmt.Fprintln(os.Stderr, err)
+							} else {
+								fmt.Println("CARTQUILT_PROFILE_WRITTEN")
 							}
 						}
 					}
