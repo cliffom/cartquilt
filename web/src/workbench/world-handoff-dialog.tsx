@@ -61,7 +61,7 @@ function WorldExportDialog({ workspace, dismiss }: Props) {
   return (
     <DialogSurface
       {...dialog.dialogProps}
-      className="modal world-dialog"
+      className="modal world-dialog world-export-dialog"
       aria-labelledby="world-export-title"
     >
       <form onSubmit={submit}>

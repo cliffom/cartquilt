@@ -73,7 +73,17 @@ function connected(project) {
 test("exports selected saved rooms with shared Tiled images and excluded connections", {
   tag: "@platform-parity",
 }, async ({ page, workspace }) => {
-  await openWorld(page, workspace, connected, fixture);
+  const yardName = "Yard with a long scene name " + "ReclaimedStorageAndCanalEquipment".repeat(3);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openWorld(
+    page,
+    workspace,
+    (project) => {
+      connected(project);
+      project.scenes.find(({ id }) => id === "yard").name = yardName;
+    },
+    fixture,
+  );
   const start = (await snapshot(page)).project.scenes[0];
   await button(page, "Open scene").click();
   await stroke(page, 2, 2, 3, 2);
@@ -81,7 +91,6 @@ test("exports selected saved rooms with shared Tiled images and excluded connect
   await expect(button(page, "Save blockout")).toBeEnabled();
   await button(page, "World map").click();
 
-  await page.setViewportSize({ width: 390, height: 844 });
   const trigger = button(
     page.getByRole("group", { name: "World actions" }),
     "Export World to Tiled",
@@ -104,6 +113,12 @@ test("exports selected saved rooms with shared Tiled images and excluded connect
   }
   const dialog = page.getByRole("dialog", { name: "Export World to Tiled" });
   await expect(dialog).toBeVisible();
+  expect((await dialog.boundingBox()).width).toBeLessThanOrEqual(344);
+  await page.setViewportSize({ width: 320, height: 760 });
+  await expect(dialog).toBeInViewport({ ratio: 1 });
+  expect(await dialog.evaluate((node) => node.scrollWidth)).toBeLessThanOrEqual(
+    await dialog.evaluate((node) => node.clientWidth),
+  );
   const cancel = button(dialog, "Cancel");
   const exportArchive = button(dialog, "Export Tiled archive");
   const [cancelBox, exportBox, formBox] = await Promise.all([
@@ -119,7 +134,7 @@ test("exports selected saved rooms with shared Tiled images and excluded connect
   await expect(dialog).toBeHidden();
   await expect(trigger).toBeFocused();
   await trigger.press("Enter");
-  await dialog.getByLabel("Yard", { exact: true }).uncheck();
+  await dialog.getByLabel(yardName, { exact: true }).uncheck();
   const pending = page.waitForEvent("download");
   await exportArchive.press("Enter");
   const downloaded = await pending;
