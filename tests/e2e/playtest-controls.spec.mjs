@@ -552,7 +552,7 @@ test("crossing into a platformer clears the held gamepad direction until the nex
     },
     "world-options",
   );
-  await page.getByRole("button", { name: "Play World" }).click();
+  await page.getByRole("button", { name: "Play World", exact: true }).click();
   await setGamepad({ held: [15] });
   const room = page.getByRole("dialog", { name: "Playtest Pump House" });
   await expect(room).toBeVisible();

@@ -406,7 +406,7 @@ test("focuses Play live and scrolls it into view when replay completes", async (
   workspace,
 }) => {
   await mockStandardGamepad(page);
-  await page.setViewportSize({ width: 1024, height: 390 });
+  await page.setViewportSize({ width: 1024, height: 300 });
   await openWorld(page, workspace, undefined, "forest-path");
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
   await sceneCommands(page).getByRole("button", { name: "Play scene", exact: true }).click();
@@ -417,6 +417,14 @@ test("focuses Play live and scrolls it into view when replay completes", async (
     .poll(async () => Number(await dialog.getByRole("timer").getAttribute("data-ticks")))
     .toBeGreaterThan(60);
   await button("Stop recording").press("Enter");
+  const saveRoute = button("Save as route");
+  await expect(saveRoute).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 1024, height: 260 });
+  await button("Replay").press("Tab");
+  await expect(saveRoute).toBeFocused();
+  await expect(saveRoute).toBeInViewport({ ratio: 1 });
+  await expect(dialog.getByRole("tooltip", { name: "Save as route" })).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 1024, height: 300 });
 
   for (const [replay, pause, resume] of [
     ["Replay", "Pause", "Resume"],
@@ -501,6 +509,8 @@ for (const [width, height] of [
     await stop.click();
     const duration = await time.getAttribute("data-ticks");
     await expect(readout.getByText("Live · Paused", { exact: true })).toBeVisible();
+    await expect(button("Save as route")).toBeInViewport({ ratio: 1 });
+    expect(await layout()).toEqual(initialLayout);
     await view.hover();
     await button("Record").focus();
     await page.keyboard.press("Tab");

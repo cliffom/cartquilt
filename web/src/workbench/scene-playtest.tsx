@@ -909,112 +909,126 @@ export function ScenePlaytest({
               </div>
             </div>
           </div>
-          <section className="scene-playtest-run" data-mode={mode} aria-label="Run">
-            <div className="scene-playtest-toolbar">
-              <Fieldset className="scene-playtest-playback" aria-label="Playback">
-                <TooltipButton
-                  tabIndex={0}
-                  label={paused ? "Resume" : "Pause"}
-                  ref={pauseButton}
-                  disabled={mode === "complete"}
-                  onClick={togglePauseFromControl}
-                >
-                  {paused ? (
-                    <Play size={18} aria-hidden="true" />
-                  ) : (
-                    <Pause size={18} aria-hidden="true" />
-                  )}
-                </TooltipButton>
-                <TooltipButton
-                  tabIndex={0}
-                  label="Restart"
-                  disabled={!liveRun}
-                  onClick={() => {
-                    run.restart();
-                    beginRun("live");
-                  }}
-                >
-                  <RotateCcw size={18} aria-hidden="true" />
-                </TooltipButton>
-              </Fieldset>
-              <div className="scene-playtest-run-actions">
-                {mode === "complete" ? (
-                  <>
-                    <TooltipButton
-                      label="Play live"
-                      tabIndex={0}
-                      disabled={!liveRun}
-                      ref={liveRun ? completionButton : undefined}
-                      onClick={() => {
-                        run.restart();
-                        beginRun("live");
-                      }}
-                    >
+          <div className="scene-playtest-tools">
+            <section className="scene-playtest-run" data-mode={mode} aria-label="Run">
+              <div className="scene-playtest-toolbar">
+                <Fieldset className="scene-playtest-playback" aria-label="Playback">
+                  <TooltipButton
+                    tabIndex={0}
+                    label={paused ? "Resume" : "Pause"}
+                    ref={pauseButton}
+                    disabled={mode === "complete"}
+                    onClick={togglePauseFromControl}
+                  >
+                    {paused ? (
                       <Play size={18} aria-hidden="true" />
-                    </TooltipButton>
-                    <TooltipButton
-                      label="Replay again"
-                      tabIndex={0}
-                      ref={liveRun ? undefined : completionButton}
-                      className="scene-playtest-replay-again"
-                      onClick={replayRecording}
-                    >
-                      <RotateCw size={18} aria-hidden="true" />
-                    </TooltipButton>
-                  </>
-                ) : (
-                  <>
-                    <TooltipButton
-                      tabIndex={0}
-                      label={mode === "recording" ? "Stop recording" : "Record"}
-                      disabled={mode === "replaying"}
-                      {...recordingAction(toggleRecording)}
-                    >
-                      {mode === "recording" ? (
-                        <Square size={16} fill="currentColor" strokeWidth={0} aria-hidden="true" />
-                      ) : (
-                        <Circle size={16} fill="currentColor" strokeWidth={0} aria-hidden="true" />
-                      )}
-                    </TooltipButton>
-                    <TooltipButton
-                      tabIndex={0}
-                      label="Replay"
-                      disabled={
-                        mode === "recording" ||
-                        mode === "replaying" ||
-                        !canReplay(snapshot.scene, recording)
-                      }
-                      onClick={replayRecording}
-                    >
-                      <RotateCw size={18} aria-hidden="true">
-                        <polygon points="10,8 16,12 10,16" fill="currentColor" stroke="none" />
-                      </RotateCw>
-                    </TooltipButton>
-                  </>
-                )}
-                {openSaveRoute &&
-                  canReplay(snapshot.scene, recording) &&
-                  recording === routeRecording &&
-                  mode !== "recording" && (
-                    <TooltipButton
-                      label="Save as route"
-                      aria-haspopup="dialog"
-                      onClick={(event) => openSaveRoute(event.currentTarget)}
-                    >
-                      <BookmarkPlus size={18} aria-hidden="true" />
-                    </TooltipButton>
+                    ) : (
+                      <Pause size={18} aria-hidden="true" />
+                    )}
+                  </TooltipButton>
+                  <TooltipButton
+                    tabIndex={0}
+                    label="Restart"
+                    disabled={!liveRun}
+                    onClick={() => {
+                      run.restart();
+                      beginRun("live");
+                    }}
+                  >
+                    <RotateCcw size={18} aria-hidden="true" />
+                  </TooltipButton>
+                </Fieldset>
+                <div className="scene-playtest-run-actions">
+                  {mode === "complete" ? (
+                    <>
+                      <TooltipButton
+                        label="Play live"
+                        tabIndex={0}
+                        disabled={!liveRun}
+                        ref={liveRun ? completionButton : undefined}
+                        onClick={() => {
+                          run.restart();
+                          beginRun("live");
+                        }}
+                      >
+                        <Play size={18} aria-hidden="true" />
+                      </TooltipButton>
+                      <TooltipButton
+                        label="Replay again"
+                        tabIndex={0}
+                        ref={liveRun ? undefined : completionButton}
+                        className="scene-playtest-replay-again"
+                        onClick={replayRecording}
+                      >
+                        <RotateCw size={18} aria-hidden="true" />
+                      </TooltipButton>
+                    </>
+                  ) : (
+                    <>
+                      <TooltipButton
+                        tabIndex={0}
+                        label={mode === "recording" ? "Stop recording" : "Record"}
+                        disabled={mode === "replaying"}
+                        {...recordingAction(toggleRecording)}
+                      >
+                        {mode === "recording" ? (
+                          <Square
+                            size={16}
+                            fill="currentColor"
+                            strokeWidth={0}
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <Circle
+                            size={16}
+                            fill="currentColor"
+                            strokeWidth={0}
+                            aria-hidden="true"
+                          />
+                        )}
+                      </TooltipButton>
+                      <TooltipButton
+                        tabIndex={0}
+                        label="Replay"
+                        disabled={
+                          mode === "recording" ||
+                          mode === "replaying" ||
+                          !canReplay(snapshot.scene, recording)
+                        }
+                        onClick={replayRecording}
+                      >
+                        <RotateCw size={18} aria-hidden="true">
+                          <polygon points="10,8 16,12 10,16" fill="currentColor" stroke="none" />
+                        </RotateCw>
+                      </TooltipButton>
+                    </>
                   )}
+                </div>
               </div>
-            </div>
-            {replayTicks !== undefined && (
-              <progress
-                ref={progress}
-                aria-label="Replay progress"
-                max={replayTicks}
-                value={run.ticks}
-              />
-            )}
-          </section>
+              {replayTicks !== undefined && (
+                <progress
+                  ref={progress}
+                  aria-label="Replay progress"
+                  max={replayTicks}
+                  value={run.ticks}
+                />
+              )}
+            </section>
+            {openSaveRoute &&
+              canReplay(snapshot.scene, recording) &&
+              recording === routeRecording &&
+              mode !== "recording" && (
+                <div className="scene-playtest-toolbar scene-playtest-save-route">
+                  <TooltipButton
+                    label="Save as route"
+                    aria-haspopup="dialog"
+                    onClick={(event) => openSaveRoute(event.currentTarget)}
+                  >
+                    <BookmarkPlus size={18} aria-hidden="true" />
+                  </TooltipButton>
+                </div>
+              )}
+          </div>
         </>
       ) : (
         <>

@@ -717,7 +717,24 @@
 .scene-playtest-shell .scene-playtest-close:active::before {
   background: var(--editor-active);
 }
+.scene-playtest-tools {
+  display: grid;
+  min-block-size: 0;
+  grid-template-rows: minmax(0, 1fr) auto minmax(56px, 1fr);
+}
+@media (max-height: 288px) {
+  .scene-playtest.modal[data-device][open] {
+    grid-template-rows: auto;
+    overflow: auto;
+    scrollbar-width: none;
+  }
+  .scene-playtest-tools {
+    align-self: start;
+    grid-template-rows: 0 auto 56px;
+  }
+}
 .scene-playtest-run {
+  grid-row: 2;
   position: relative;
   z-index: 1;
   display: flex;
@@ -731,7 +748,7 @@
   background: var(--editor-panel);
   box-shadow: 0 2px 6px #0006;
 }
-.scene-playtest-run .control-tooltip {
+:is(.scene-playtest-run, .scene-playtest-save-route) .control-tooltip {
   inset-block-start: 50%;
   inset-inline-end: calc(100% + 4px);
   translate: 0 -50%;
@@ -782,6 +799,15 @@
 .scene-playtest-toolbar .scene-playtest-run-actions > button { padding-inline: 6px; font-size: 12px; font-weight: 600; }
 .scene-playtest-run-actions .tooltip-control button { width: 44px; padding: 0; }
 .scene-playtest-run-actions svg { flex: none; }
+.scene-playtest-save-route {
+  grid-row: 3;
+  align-self: start;
+  margin-block-start: 4px;
+  padding: 3px;
+  border: 1px solid var(--editor-edge);
+  border-radius: 8px;
+  background: var(--editor-panel);
+}
 .scene-playtest-shell {
   --play-shell-inset: 11px;
   --play-shell-corner: 16px;
