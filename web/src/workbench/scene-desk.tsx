@@ -634,9 +634,7 @@ export function SceneDesk({
     else
       chooseEditingTool(
         tool,
-        terrainMode && shape === "rectangle" && (tool === "paint" || tool === "erase")
-          ? shape
-          : "freehand",
+        terrainMode && (tool === "paint" || tool === "erase") ? shape : "freehand",
       );
   }
   const selection: SelectionTarget = { area: selectedArea, painted: hasSelectedPaint };
@@ -975,26 +973,30 @@ export function SceneDesk({
     if (inFlight.current) return false;
     const { brush } = stroke;
     if (sceneEdits.terrainGesture || (brush.target === "tileLayers" && terrainEdit)) {
-      void sceneEdits.commitTerrain(terrainEdit, "area" in stroke ? stroke.area : stroke.cells, {
-        start: () => {
-          inFlight.current = true;
-          setSaving(true);
-          setToolFeedback("");
+      void sceneEdits.commitTerrain(
+        terrainEdit,
+        "terrain" in stroke ? stroke.terrain : stroke.cells,
+        {
+          start: () => {
+            inFlight.current = true;
+            setSaving(true);
+            setToolFeedback("");
+          },
+          finish: () => {
+            inFlight.current = false;
+            setSaving(false);
+          },
+          matched: (applied) => {
+            if (applied) changed();
+            setError("");
+          },
+          rejected: setToolFeedback,
+          save: () => void save(),
         },
-        finish: () => {
-          inFlight.current = false;
-          setSaving(false);
-        },
-        matched: (applied) => {
-          if (applied) changed();
-          setError("");
-        },
-        rejected: setToolFeedback,
-        save: () => void save(),
-      });
+      );
       return false;
     }
-    if ("area" in stroke) return false;
+    if ("terrain" in stroke) return false;
     const { cells } = stroke;
     try {
       if (contiguousFill && !cells.size) {
@@ -1276,12 +1278,7 @@ export function SceneDesk({
     chooseTerrainBrush(false, shape);
   }
   function chooseShape(value: typeof shape) {
-    if (
-      activeStroke.current ||
-      saving ||
-      (terrainMode && value !== "freehand" && value !== "rectangle")
-    )
-      return;
+    if (activeStroke.current || saving || (value === "selection" && !selectedArea)) return;
     setToolFeedback(stampAreaReason ?? "");
     if (stampAreaReason) return;
     if (target === "blockout") {
@@ -1302,7 +1299,7 @@ export function SceneDesk({
   function chooseArtworkTerrain(value: string) {
     if (activeStroke.current || inFlight.current) return;
     setTerrainSelection(value);
-    chooseEditingTool("paint", shape === "rectangle" ? shape : "freehand");
+    chooseEditingTool("paint", shape);
   }
   function editBlockoutElement(operation: BlockoutElementEdit) {
     if (inFlight.current || activeStroke.current) return false;
@@ -1406,10 +1403,18 @@ export function SceneDesk({
         !pasting && activePattern && activePattern.tiled ? " Drag to paint a stamp stroke." : "";
       return `${patternAction}. Use arrows to preview, Enter to place or Escape to cancel.${dragHelp}`;
     }
-    if (terrainPreview && !pasting)
-      return shape === "rectangle"
-        ? `Drag a rectangle to ${erase ? "erase" : "paint"} connected terrain. Use arrows and Enter twice to preview and apply. Escape cancels.`
-        : `Drag to ${erase ? "erase" : "paint"} connected terrain. Use arrows to preview and Enter to apply.`;
+    if (terrainPreview && brush && !pasting) {
+      const action = erase ? "erase" : "paint";
+      if (shape === "freehand")
+        return `Drag to ${action} connected terrain. Use arrows to preview and Enter to apply.`;
+      const gesture =
+        shape === "rectangle"
+          ? `Drag a rectangle to ${action} connected terrain.`
+          : shape === "fill"
+            ? `Hover to preview the connected region. Click to ${action} it.`
+            : `Click to ${action} eligible terrain in the selection.`;
+      return `${gesture} Use arrows and Enter twice to preview and apply. Escape cancels.`;
+    }
     if (!brush) return;
     if (shape !== "freehand") {
       const action =
@@ -1660,37 +1665,35 @@ export function SceneDesk({
                 ))}
               </Fieldset>
               <Fieldset className="scene-paint-tools" aria-label="Area tool">
-                {areaTools
-                  .filter(({ id }) => !terrainMode || id === "freehand" || id === "rectangle")
-                  .map((tool) => {
-                    const reason =
-                      editingReason ??
-                      stampAreaReason ??
-                      (tool.id === "selection" && !selectedArea
-                        ? target === "blockout"
-                          ? "Use Marquee to select an area first."
-                          : "Use Move to select an area first."
-                        : undefined);
-                    const tooltip =
-                      "shortcut" in tool ? `${tool.name} (${tool.shortcut})` : tool.name;
-                    return (
-                      <TooltipButton
-                        key={tool.id}
-                        label={tool.name}
-                        tooltip={tooltip}
-                        disabledReason={reason}
-                        aria-pressed={
-                          !!brush &&
-                          (target !== "blockout" || !override) &&
-                          !hand &&
-                          shape === tool.id
-                        }
-                        {...buttonAction(() => chooseShape(tool.id))}
-                      >
-                        <tool.Icon size={16} aria-hidden="true" />
-                      </TooltipButton>
-                    );
-                  })}
+                {areaTools.map((tool) => {
+                  const reason =
+                    editingReason ??
+                    stampAreaReason ??
+                    (tool.id === "selection" && !selectedArea
+                      ? target === "blockout"
+                        ? "Use Marquee to select an area first."
+                        : "Use Move to select an area first."
+                      : undefined);
+                  const tooltip =
+                    "shortcut" in tool ? `${tool.name} (${tool.shortcut})` : tool.name;
+                  return (
+                    <TooltipButton
+                      key={tool.id}
+                      label={tool.name}
+                      tooltip={tooltip}
+                      disabledReason={reason}
+                      aria-pressed={
+                        !!brush &&
+                        (target !== "blockout" || !override) &&
+                        !hand &&
+                        shape === tool.id
+                      }
+                      {...buttonAction(() => chooseShape(tool.id))}
+                    >
+                      <tool.Icon size={16} aria-hidden="true" />
+                    </TooltipButton>
+                  );
+                })}
               </Fieldset>
               {target === "tileLayers" && artworkTool === "move" && (
                 <Button

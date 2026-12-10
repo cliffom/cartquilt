@@ -7,17 +7,21 @@ import (
 )
 
 type TerrainStroke struct {
-	SetID string    `json:"setId"`
-	Color int       `json:"color" jsonschema:"One-based terrain color index. Use 0 to erase terrain."`
-	Cells []Point   `json:"cells,omitempty" jsonschema:"Freehand coordinates on the 8×8 scene grid. Supply cells or area."`
-	Area  *TileArea `json:"area,omitempty" jsonschema:"Rectangle on the 8×8 scene grid. Includes every terrain stamp touched by the rectangle. Supply area or cells."`
+	SetID     string       `json:"setId"`
+	Color     int          `json:"color" jsonschema:"One-based terrain color index. Use 0 to erase terrain."`
+	Cells     []Point      `json:"cells,omitempty" jsonschema:"Freehand coordinates on the 8×8 scene grid."`
+	Area      *TileArea    `json:"area,omitempty" jsonschema:"Rectangle on the 8×8 scene grid. Includes every terrain stamp touched by the rectangle."`
+	Fill      *TerrainFill `json:"fill,omitempty" jsonschema:"Four-way contiguous fill of empty cells or recognized terrain in the selected set."`
+	Selection *TileArea    `json:"selection,omitempty" jsonschema:"Fill eligible terrain stamps entirely inside this 8×8 scene-cell rectangle."`
+}
+
+type TerrainFill struct {
+	Seed   *Point    `json:"seed" jsonschema:"Starting cell on the 8×8 scene grid."`
+	Bounds *TileArea `json:"bounds,omitempty" jsonschema:"Optional 8×8 scene-cell rectangle containing the fill."`
 }
 
 func (stroke TerrainStroke) positions(scene Scene, size int) ([]Point, error) {
 	if area := stroke.Area; area != nil {
-		if stroke.Cells != nil {
-			return nil, artworkError("choose either terrain cells or a rectangle")
-		}
 		if !area.inBounds(scene) {
 			return nil, terrainAt(area.Point, "Terrain rectangle is outside the scene")
 		}
@@ -202,9 +206,9 @@ func terrainChoices(set TiledTerrainSet, variants []terrainVariant) map[terrainW
 	return choices
 }
 
-func chooseTerrainVariant(group []weightedTerrainVariant, p Point) terrainVariant {
+func chooseTerrainVariant(group []weightedTerrainVariant, p Point) *terrainVariant {
 	if len(group) == 1 {
-		return *group[0].variant
+		return group[0].variant
 	}
 	// A SplitMix64 draw from the packed scene coordinates is independent of
 	// stroke order, revision, and the generated IDs assigned on import.
@@ -216,7 +220,7 @@ func chooseTerrainVariant(group []weightedTerrainVariant, p Point) terrainVarian
 	total := group[len(group)-1].upper
 	draw := float64(bits>>11) * (total / (1 << 53))
 	i := sort.Search(len(group), func(i int) bool { return group[i].upper > draw })
-	return *group[i].variant
+	return group[i].variant
 }
 
 func terrainRules(project Project, setID string) (TiledTerrainSet, []terrainVariant, bool) {
@@ -266,7 +270,7 @@ func pointOrder(a, b Point) int {
 type terrainMatch struct {
 	set       TiledTerrainSet
 	positions []Point
-	changes   map[Point]terrainVariant
+	changes   map[Point]*terrainVariant
 }
 
 func paintTerrain(path string, project Project, scene Scene, layer TileLayer, stroke TerrainStroke) (TerrainPreview, error) {
@@ -290,30 +294,39 @@ func matchTerrain(path string, project Project, scene Scene, index terrainLayerI
 		return terrainMatch{}, artworkError("choose an imported terrain to paint or erase")
 	}
 	size := set.Size
-	positions, err := stroke.positions(scene, size)
-	if err != nil {
+	if err := stroke.validateTargets(); err != nil {
 		return terrainMatch{}, err
 	}
-	byTile := make(map[string]terrainVariant, len(variants))
-	for _, variant := range variants {
-		byTile[variant.Tile] = variant
+	byTile := make(map[string]*terrainVariant, len(variants))
+	for i := range variants {
+		byTile[variants[i].Tile] = &variants[i]
 	}
 	byWang := terrainChoices(set, variants)
-	recognized := func(p Point) terrainVariant {
+	recognized := func(p Point) *terrainVariant {
 		if !(TileArea{p, size, size}).inBounds(scene) {
-			return terrainVariant{}
+			return nil
 		}
 		if placement, ok := index.placementAt(p, size); ok {
 			if placement.SetID == "" || placement.SetID == set.ID {
 				variant := byTile[placement.Cells[0]]
-				if slices.Equal(placement.Cells, variant.stamp.Cells) {
+				if variant != nil && slices.Equal(placement.Cells, variant.stamp.Cells) {
 					return variant
 				}
 			}
 		} else if size == 1 {
 			return byTile[index.tileAt(p)]
 		}
-		return terrainVariant{}
+		return nil
+	}
+	var positions []Point
+	var err error
+	if stroke.Fill != nil || stroke.Selection != nil {
+		positions, err = stroke.fillPositions(scene, size, index, recognized)
+	} else {
+		positions, err = stroke.positions(scene, size)
+	}
+	if err != nil {
+		return terrainMatch{}, err
 	}
 	targets := make(map[Point]bool, len(positions))
 	affected := make(map[Point]bool)
@@ -328,13 +341,9 @@ func matchTerrain(path string, project Project, scene Scene, index terrainLayerI
 		if !(TileArea{p, size, size}).inBounds(scene) {
 			return terrainMatch{}, terrainAt(p, "The full terrain tile needs room inside the scene")
 		}
-		if recognized(p).Tile == "" {
-			for y := p.Y; y < p.Y+size; y++ {
-				for x := p.X; x < p.X+size; x++ {
-					if index.tileAt(Point{x, y}) != "" {
-						return terrainMatch{}, terrainAt(p, "Other artwork occupies this terrain tile")
-					}
-				}
+		if recognized(p) == nil {
+			if !index.emptyStamp(p, size) {
+				return terrainMatch{}, terrainAt(p, "Other artwork occupies this terrain tile")
 			}
 			if stroke.Color == 0 {
 				continue
@@ -347,7 +356,7 @@ func matchTerrain(path string, project Project, scene Scene, index terrainLayerI
 				continue
 			}
 			for _, peer := range wangPeers(p, slot, size) {
-				if recognized(peer).Tile != "" {
+				if recognized(peer) != nil {
 					affected[peer] = true
 				}
 			}
@@ -358,14 +367,17 @@ func matchTerrain(path string, project Project, scene Scene, index terrainLayerI
 		positions = append(positions, p)
 	}
 	slices.SortFunc(positions, pointOrder)
-	changes := make(map[Point]terrainVariant, len(positions))
+	changes := make(map[Point]*terrainVariant, len(positions))
 	for _, p := range positions {
 		if targets[p] && stroke.Color == 0 {
-			changes[p] = terrainVariant{}
+			changes[p] = nil
 			continue
 		}
 		previous := recognized(p)
-		wang := previous.Wang
+		var wang terrainWangID
+		if previous != nil {
+			wang = previous.Wang
+		}
 		for slot := range wang {
 			if !tiledTerrainSlot(set.Type, slot) {
 				continue
@@ -373,7 +385,7 @@ func matchTerrain(path string, project Project, scene Scene, index terrainLayerI
 			touched, connected := targets[p], true
 			for _, peer := range wangPeers(p, slot, size) {
 				touched = touched || targets[peer]
-				connected = connected && (targets[peer] || recognized(peer).Tile != "")
+				connected = connected && (targets[peer] || recognized(peer) != nil)
 			}
 			if !touched {
 				continue
@@ -385,10 +397,10 @@ func matchTerrain(path string, project Project, scene Scene, index terrainLayerI
 			}
 		}
 		variant := previous
-		if previous.Tile != "" && previous.Wang == wang && !targets[p] {
+		if previous != nil && previous.Wang == wang && !targets[p] {
 			continue // Unchanged neighbors retain even manually placed variants.
 		}
-		if previous.Tile == "" || previous.Wang != wang || previous.weight(set) == 0 {
+		if previous == nil || previous.Wang != wang || previous.weight(set) == 0 {
 			group := byWang[wang]
 			if len(group) == 0 {
 				return terrainMatch{}, terrainAt(p, "No matching tile in "+set.Name)
@@ -396,7 +408,7 @@ func matchTerrain(path string, project Project, scene Scene, index terrainLayerI
 			variant = chooseTerrainVariant(group, p)
 		}
 		placement, _ := index.placementAt(p, size)
-		if previous.Tile != variant.Tile || (targets[p] && placement.SetID != set.ID) {
+		if previous != variant || (targets[p] && placement.SetID != set.ID) {
 			changes[p] = variant
 		}
 	}
@@ -405,7 +417,11 @@ func matchTerrain(path string, project Project, scene Scene, index terrainLayerI
 	}
 	resolved := make(map[string]bool)
 	for _, p := range positions {
-		for _, tile := range changes[p].stamp.Cells {
+		variant := changes[p]
+		if variant == nil {
+			continue
+		}
+		for _, tile := range variant.stamp.Cells {
 			if !resolved[tile] {
 				if _, err := resolveArtworkAsset(path, project, "tile", tile); err != nil {
 					return terrainMatch{}, err
@@ -431,12 +447,13 @@ func (match terrainMatch) appendTiles(layer *TileLayer) {
 	size := match.set.Size
 	for _, p := range match.positions {
 		variant := match.changes[p]
+		if variant == nil {
+			continue
+		}
 		for i, tile := range variant.stamp.Cells {
 			layer.Tiles = append(layer.Tiles, PaintedTile{tile, TileArea{Point{p.X + i%size, p.Y + i/size}, 1, 1}})
 		}
-		if variant.Tile != "" {
-			layer.TerrainPlacements = append(layer.TerrainPlacements, TerrainPlacement{p, match.set.ID, variant.stamp.Cells})
-		}
+		layer.TerrainPlacements = append(layer.TerrainPlacements, TerrainPlacement{p, match.set.ID, variant.stamp.Cells})
 	}
 }
 

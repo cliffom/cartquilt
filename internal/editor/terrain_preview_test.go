@@ -1,8 +1,10 @@
 package editor
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"testing"
 	"testing/fstest"
@@ -68,6 +70,34 @@ func TestTerrainPreviewDenseRequest(t *testing.T) {
 		rec.Header().Get("Cartquilt-Conflict") != "stale-revision" {
 		t.Fatalf("cached layer accepted stale revision: %d %s", rec.Code, rec.Body)
 	}
+
+	// A solid 512×512 terrain fill can produce a stack larger than the
+	// ordinary scene request limit. The Artwork save accepts the full draft.
+	fill := project.TerrainStroke{SetID: fixture.setID, Color: 1, Selection: &project.TileArea{
+		Point: project.Point{X: 4}, Width: 2, Height: 2,
+	}}
+	full, err := project.PreviewTerrain(fixture.saved, "room", fixture.saved.Revision, fixture.layer.ID, fill, nil)
+	if err != nil || !full.Changed {
+		t.Fatalf("expected a changed dense layer: %v", err)
+	}
+	artwork, err := json.Marshal(project.RestoreArtworkInput{
+		BaseRevision: fixture.saved.Revision, Layers: []project.TileLayer{full.Layer}, AdvanceRevision: true,
+	})
+	if err != nil || len(artwork) <= maxSceneRestoreSize {
+		t.Fatalf("expected a large Artwork save, got %d bytes: %v", len(artwork), err)
+	}
+	req := httptest.NewRequest("PUT", "http://localhost/api/project/scenes/room/artwork", bytes.NewReader(artwork))
+	req.Header.Set("Content-Type", "application/json")
+	saved := httptest.NewRecorder()
+	handler.ServeHTTP(saved, req)
+	if saved.Code != http.StatusOK {
+		t.Fatalf("large Artwork save failed: status %d", saved.Code)
+	}
+	reopened, err := project.OpenPath(fixture.saved.Path)
+	if err != nil || reopened.Revision == fixture.saved.Revision ||
+		len(reopened.Project.Scenes[0].TileLayers[0].TerrainPlacements) != len(full.Layer.TerrainPlacements) {
+		t.Fatalf("large Artwork save did not persist the fill: %v", err)
+	}
 }
 
 func TestTerrainPreviewSnapshotResponse(t *testing.T) {
@@ -105,6 +135,10 @@ func TestTerrainPreviewSnapshotResponse(t *testing.T) {
 		{"paint", project.TerrainStroke{Color: 1, Cells: []project.Point{{X: 4}}}},
 		{"erase", project.TerrainStroke{Cells: []project.Point{{}}}},
 		{"rectangle", project.TerrainStroke{Color: 1, Area: &project.TileArea{Point: project.Point{X: 3, Y: 1}, Width: 2, Height: 1}}},
+		{"fill", project.TerrainStroke{Color: 1, Fill: &project.TerrainFill{
+			Seed: &project.Point{X: 4}, Bounds: &project.TileArea{Point: project.Point{X: 4}, Width: 2, Height: 2},
+		}}},
+		{"selection", project.TerrainStroke{Selection: &project.TileArea{Point: project.Point{}, Width: 4, Height: 2}}},
 	} {
 		stroke := test.stroke
 		stroke.SetID = fixture.setID
@@ -149,4 +183,46 @@ func TestTerrainPreviewSnapshotResponse(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+}
+
+func BenchmarkLargeTerrainFill(b *testing.B) {
+	fixture := makeTerrainPreviewFixture(b, 512)
+	stroke := project.TerrainStroke{SetID: fixture.setID, Fill: &project.TerrainFill{Seed: &project.Point{X: 20, Y: 20}}}
+	b.Run("editor-HTTP", func(b *testing.B) {
+		handler := New(&fixture.saved, fstest.MapFS{})
+		body, err := json.Marshal(terrainPreviewInput{BaseRevision: fixture.saved.Revision, LayerID: fixture.layer.ID, Stroke: stroke})
+		if err != nil {
+			b.Fatal(err)
+		}
+		first := terrainPreviewRequest(handler, body)
+		if first.Code != http.StatusOK {
+			b.Fatalf("status %d: %s", first.Code, first.Body)
+		}
+		b.ReportAllocs()
+		for b.Loop() {
+			if rec := terrainPreviewRequest(handler, body); rec.Code != http.StatusOK {
+				b.Fatalf("status %d", rec.Code)
+			}
+		}
+		b.ReportMetric(float64(len(body)), "request-B")
+		b.ReportMetric(float64(first.Body.Len()), "response-B")
+	})
+	b.Run("headless-project-preview", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			preview, err := project.PreviewTerrain(fixture.saved, "room", fixture.saved.Revision, fixture.layer.ID, stroke, nil)
+			if err != nil || !preview.Changed || len(preview.Layer.TerrainPlacements) != 1 {
+				b.Fatalf("large fill did not leave exactly one isolated stamp: %v", err)
+			}
+		}
+	})
+	b.Run("live-MCP-proposal", func(b *testing.B) {
+		b.ReportAllocs()
+		for b.Loop() {
+			preview, review, _, err := project.PrepareTerrainReview(fixture.saved, "room", fixture.saved.Revision, fixture.layer.ID, stroke)
+			if err != nil || !preview.Changed || len(preview.Layer.TerrainPlacements) != 1 || review.Patch == nil {
+				b.Fatalf("large fill did not prepare a desktop proposal: %v", err)
+			}
+		}
+	})
 }

@@ -1062,19 +1062,21 @@ try {
           size: { width: 192, height: 120, anchor: "top-left" },
         });
         revision = larger.revision;
-        const distant = await ladder("preview_terrain", {
+        const fillArgs = {
           sceneId: upper,
           baseRevision: larger.revision,
           layerId: layerIds[1],
           terrain: {
             setId: args.terrain.setId,
             color: 1,
-            cells: [
-              { x: 160, y: 96 },
-              { x: 162, y: 96 },
-            ],
+            fill: {
+              seed: { x: 161, y: 97 },
+              bounds: { x: 160, y: 96, width: 4, height: 2 },
+            },
           },
-        });
+        };
+        const distant = await ladder("preview_terrain", fillArgs);
+        assert.deepEqual(distant.layer, (await headless("preview_terrain", fillArgs)).layer);
         await until(
           "distant terrain fits the independent preview camera",
           (s) =>
@@ -1098,11 +1100,17 @@ try {
           area: { x: 4, y: 4, width: 4, height: 2 },
         });
         await rm(contextFile);
-        const erase = await ladder("preview_terrain", {
+        const eraseArgs = {
           ...args,
           baseRevision: revision,
-          terrain: { ...args.terrain, color: 0 },
-        });
+          terrain: {
+            setId: args.terrain.setId,
+            color: 0,
+            selection: { x: 4, y: 4, width: 4, height: 2 },
+          },
+        };
+        const erase = await ladder("preview_terrain", eraseArgs);
+        assert.deepEqual(erase.layer, (await headless("preview_terrain", eraseArgs)).layer);
         await until(
           "missing existing artwork does not block an erase review",
           (s) => s.terrainPainted === erase.proposalId && s.lastSeen?.includes(erase.proposalId),

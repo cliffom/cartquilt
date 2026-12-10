@@ -49,7 +49,11 @@ import type { Point, Scene, SceneCamera } from "../model.js";
 import { isLandingOnly } from "../terrain-collision.js";
 import { resolvePlatformerCollision } from "../platformer-collision.js";
 import { pixelsPerTile } from "../project-constants.js";
-import { terrainStrokeCells, type TerrainBrushPreview } from "../terrain-brush.js";
+import {
+  terrainStrokeCells,
+  type TerrainAreaTarget,
+  type TerrainBrushPreview,
+} from "../terrain-brush.js";
 import { previewTerrainStroke, type StrokeState } from "../scene-edit-lifecycle.js";
 import { terrainColors } from "../terrain-rendering.js";
 import { resolveTopDownCollision } from "../top-down-collision.js";
@@ -71,7 +75,7 @@ const offsets: Record<string, Point> = {
   ArrowUp: { x: 0, y: -1 },
   ArrowDown: { x: 0, y: 1 },
 };
-export type CanvasStroke = Stroke | { brush: SceneBrush; area: TileArea };
+export type CanvasStroke = Stroke | { brush: SceneBrush; terrain: TerrainAreaTarget };
 type BrushGesture = {
   kind: "stroke";
   start: number;
@@ -456,7 +460,6 @@ export function SceneViewport({
     !hand &&
     !panning &&
     !markerGrid &&
-    (shape !== "rectangle" || hoverCell !== undefined) &&
     (active?.kind !== "stroke" || active.terrain === terrainBrush)
       ? terrainStrokeTarget(canvasStroke, hoverCell, terrainBrush.size)
       : undefined;
@@ -529,8 +532,8 @@ export function SceneViewport({
     };
   if (terrainBrush && terrainFootprint) {
     const size = terrainBrush.size;
-    if ("width" in terrainFootprint) {
-      const { x, y, width, height } = terrainFootprint;
+    if ("area" in terrainFootprint) {
+      const { x, y, width, height } = terrainFootprint.area;
       const left = x - (x % size);
       const top = y - (y % size);
       area = {
@@ -539,6 +542,8 @@ export function SceneViewport({
         width: Math.ceil((x + width - left) / size) * size,
         height: Math.ceil((y + height - top) / size) * size,
       };
+    } else if ("selection" in terrainFootprint) {
+      area = terrainFootprint.selection;
     } else if (hoverCell !== undefined) {
       const { x, y } = point(hoverCell);
       area = { x: x - (x % size), y: y - (y % size), width: size, height: size };
@@ -760,17 +765,29 @@ export function SceneViewport({
     return cells;
   }
   function brushStroke(start: number, end: number, brush: SceneBrush): CanvasStroke {
-    return terrainBrush && shape === "rectangle"
-      ? { brush, area: tileArea(point(start), point(end)) }
-      : { brush, cells: strokeCells(start, end, brush) };
+    const terrain = terrainBrush && terrainAreaTarget(end, start);
+    return terrain ? { brush, terrain } : { brush, cells: strokeCells(start, end, brush) };
+  }
+  function terrainAreaTarget(
+    cell: number | undefined,
+    start = cell,
+  ): TerrainAreaTarget | undefined {
+    const bounds = bound && { x: bound.x, y: bound.y, width: bound.width, height: bound.height };
+    if (shape === "selection") return bounds && { selection: bounds };
+    if (cell === undefined || start === undefined) return;
+    if (shape === "rectangle") return { area: tileArea(point(start), point(cell)) };
+    if (shape === "fill") return { fill: { seed: point(cell), bounds } };
   }
   function terrainStrokeTarget(
     stroke: CanvasStroke | undefined,
     cell: number | undefined,
     size: number,
   ) {
-    if (stroke && "area" in stroke) return stroke.area;
-    if (shape === "rectangle" && cell !== undefined) return tileArea(point(cell));
+    // Leaving the canvas dismisses pointer area previews even during a drag.
+    if (shape !== "freehand" && shape !== "selection" && cell === undefined) return;
+    if (stroke && "terrain" in stroke) return stroke.terrain;
+    const areaTarget = terrainAreaTarget(cell);
+    if (areaTarget) return areaTarget;
     const cells = stroke?.cells ?? (cell !== undefined ? [cell] : undefined);
     return cells && terrainStrokeCells(cells, columns, size);
   }
@@ -782,7 +799,7 @@ export function SceneViewport({
       const exact =
         terrainKey === JSON.stringify(terrainStrokeTarget(stroke, end, terrainBrush.size));
       const layer =
-        "area" in stroke
+        "terrain" in stroke
           ? exact
             ? terrainCandidate?.layer
             : undefined
@@ -829,6 +846,7 @@ export function SceneViewport({
   useImperativeHandle(cancelInteraction, () => () => {
     setInspection(undefined);
     setKeyboardTarget(false);
+    if (terrainBrush && shape === "fill") setPointerCell(undefined);
     setCorner(undefined);
     setSelectionAnchor(undefined);
     if (gesture.current) {
@@ -1356,7 +1374,8 @@ export function SceneViewport({
                     ? stamp.commit([...active.positions.values()])
                     : active.last === active.start && stamp.commit(point(active.start)));
                 finishStroke(applied ? "committed" : "canceled");
-              } else if ("area" in active.stroke && target === undefined) finishStroke("canceled");
+              } else if ("terrain" in active.stroke && target === undefined)
+                finishStroke("canceled");
               else finishStroke(commitBrush(active.stroke, active.last) ? "committed" : "canceled");
             }}
             onPointerCancel={(e) => {
