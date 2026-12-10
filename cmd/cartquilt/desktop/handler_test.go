@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -236,8 +237,12 @@ func TestNewProjectRetriesWithSameNameAndLocation(t *testing.T) {
 	}
 	path := filepath.Join(parent, "Moon Orchard")
 	calls := 0
+	var progress []string
 	dialogs := &desktopDialogs{newProject: func(previous, message string) (string, error) {
 		calls++
+		if len(progress) != (calls-1)*2 || (calls > 1 && progress[len(progress)-1] != "") {
+			t.Fatalf("unexpected creation progress before chooser %d: %q", calls, progress)
+		}
 		switch calls {
 		case 1:
 			if previous != "" {
@@ -259,10 +264,24 @@ func TestNewProjectRetriesWithSameNameAndLocation(t *testing.T) {
 			return "", nil
 		}
 	}}
-	service := ProjectDialogService{createProject: project.CreateNewFolder, workspace: editor.New(nil, fstest.MapFS{}), dialogs: dialogs, guard: &leaveGuard{}}
+	service := ProjectDialogService{
+		createProject: func(path string) (project.Saved, error) {
+			if len(progress) == 0 || progress[len(progress)-1] != filepath.Base(path) {
+				t.Fatalf("missing creation progress before saving %q: %q", path, progress)
+			}
+			return project.CreateNewFolder(path)
+		},
+		workspace:      editor.New(nil, fstest.MapFS{}),
+		dialogs:        dialogs,
+		guard:          &leaveGuard{},
+		notifyCreation: func(name string) { progress = append(progress, name) },
+	}
 	got, err := service.NewProject(t.Context())
 	if err != nil {
 		t.Fatal(err)
+	}
+	if !slices.Equal(progress, []string{"Taken", "", "Notes", "", "Moon Orchard"}) {
+		t.Fatalf("creation progress: %q", progress)
 	}
 	saved, err := project.OpenPath(path)
 	if err != nil {

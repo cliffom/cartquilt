@@ -55,7 +55,15 @@ func runDesktop(windows application.WindowsOptions, setup ...func(*application.W
 	routes.Handle("/desktop/live", review)
 	routes.Handle("/desktop/live/", review)
 	routes.Handle("/", workspace)
-	projects := &ProjectDialogService{createProject: createSelectedProject, workspace: workspace, dialogs: dialogs, guard: guard}
+	projects := &ProjectDialogService{
+		createProject: createSelectedProject,
+		workspace:     workspace,
+		dialogs:       dialogs,
+		guard:         guard,
+		notifyCreation: func(name string) {
+			window.EmitEvent(projectCreationEvent, name)
+		},
+	}
 	app = application.New(application.Options{
 		Windows: windows, Name: "Cartquilt", ShouldQuit: func() bool { return guard.request(quitApp) },
 		Assets: application.AssetOptions{Handler: desktopHandler(routes, dialogs, guard)},

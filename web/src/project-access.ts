@@ -21,7 +21,7 @@ export function rememberProjectOpening(
 ) {
   try {
     const url = new URL(destination.url, location.href);
-    if (url.origin === location.origin)
+    if (url.protocol === location.protocol && url.host === location.host)
       sessionStorage.setItem(
         projectOpeningKey,
         JSON.stringify({ url: url.href, name: destination.name, startedAt }),
@@ -124,17 +124,17 @@ export async function pickProjectFolder(signal: AbortSignal): Promise<string> {
 export async function launchDesktopProject(
   action: "open" | "new",
   signal: AbortSignal,
-  opening?: () => void,
+  opening: (name?: string) => void,
 ) {
   if (action === "open") {
     const path = await pickDesktopProject(signal);
     if (path && !signal.aborted) {
-      opening?.();
+      opening();
       return accessProject(path, undefined, signal);
     }
     return;
   }
-  const opened = await createDesktopProject(signal);
+  const opened = await createDesktopProject(signal, opening);
   if (!opened || signal.aborted) return;
   return projectDestination(opened.url, opened.name, opened.path);
 }

@@ -12,6 +12,7 @@ import type * as main$0 from "../../../../../cartquilt/cmd/cartquilt/desktop/mod
 declare module "/wails/runtime.js" {
     namespace Events {
         interface CustomEvents {
+            "cartquilt:project-creation": string;
             "cartquilt:scene-list-choice": main$0.SceneListChoice;
         }
     }

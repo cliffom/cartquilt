@@ -65,10 +65,19 @@ export async function pickDesktopProject(signal: AbortSignal) {
   return PickProject().cancelOn(signal);
 }
 
-export async function createDesktopProject(signal: AbortSignal) {
-  const { NewProject } = await import(
-    "./desktop-bindings/cartquilt/cmd/cartquilt/desktop/projectdialogservice.js"
-  );
+export async function createDesktopProject(signal: AbortSignal, progress: (name: string) => void) {
+  const [{ NewProject }, { CartquiltProjectCreation }, { Events }] = await Promise.all([
+    import("./desktop-bindings/cartquilt/cmd/cartquilt/desktop/projectdialogservice.js"),
+    import("./desktop-bindings/events/index.js"),
+    import("/wails/runtime.js"),
+  ]);
   signal.throwIfAborted();
-  return NewProject().cancelOn(signal);
+  const unsubscribe = Events.On(CartquiltProjectCreation, ({ data }) => {
+    if (!signal.aborted) progress(data);
+  });
+  try {
+    return await NewProject().cancelOn(signal);
+  } finally {
+    unsubscribe();
+  }
 }

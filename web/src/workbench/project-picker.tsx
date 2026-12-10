@@ -179,7 +179,10 @@ export function ProjectPicker({
 
   async function openProject(
     operation: "open" | "new",
-    load: (signal: AbortSignal, showOpening: () => void) => ReturnType<typeof launchDesktopProject>,
+    load: (
+      signal: AbortSignal,
+      showOpening: (name?: string) => void,
+    ) => ReturnType<typeof launchDesktopProject>,
     trigger?: HTMLButtonElement,
     options?: { name?: string; nativeDialog?: boolean; dismissOnCancel?: boolean },
   ) {
@@ -188,9 +191,14 @@ export function ProjectPicker({
     setPending(operation);
     setError("");
     let startedAt: number | undefined;
-    function showOpening() {
+    function showOpening(name = options?.name) {
+      if (name === "") {
+        startedAt = undefined;
+        setOpening(undefined);
+        return;
+      }
       startedAt = Date.now();
-      setOpening({ name: options?.name, startedAt });
+      setOpening({ name, startedAt });
     }
     if (!options?.nativeDialog) showOpening();
     const controller = new AbortController();
@@ -270,7 +278,7 @@ export function ProjectPicker({
         action,
         (signal) => accessProject(path.trim(), create ? name.trim() : undefined, signal),
         submitter instanceof HTMLButtonElement ? submitter : undefined,
-        { name: create ? name.trim() : undefined },
+        { name: create ? name.trim() || undefined : undefined },
       );
     }
   }

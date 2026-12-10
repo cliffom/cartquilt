@@ -6,7 +6,7 @@ Use the workbench UI library for every authoring control. Ordinary labeled comma
 
 ## Open a project
 
-Keep the picker in place during a slow create or open. Dim it behind a centered status card and include the project name when known. Use an indeterminate activity indicator that stays still with reduced motion. Announce the status outside the busy form. Give the operation a short chance to finish before showing the card and reveal the workspace as soon as it is ready. On arrival, focus the selected scene or **Create first scene**. On failure, show the error in the picker so the author can try again. When switching from an open workspace, keep the switch dialog and its cancellation controls available until navigation.
+Keep the picker in place during a slow create or open. Dim it behind a centered status card and include the project name when known. Start tracking native operations after the author confirms their choice in the native dialog. Use an indeterminate activity indicator that stays still with reduced motion. Announce the status outside the busy form. Give the operation a short chance to finish before showing the card and reveal the workspace as soon as it is ready. On arrival, focus the selected scene or **Create first scene**. On failure, show the error in the picker so the author can try again. When switching from an open workspace, keep the switch dialog and its cancellation controls available until navigation.
 
 ## Review changes in the current desk
 
