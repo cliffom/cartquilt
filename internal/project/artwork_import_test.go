@@ -98,8 +98,8 @@ func checkAppendArtworkImport(t *testing.T, catalogKey, earlierKey string) {
 	}
 	for i, want := range [][]byte{floor, wall} {
 		asset := packs[i].Assets[0]
-		image, managed, err := ReadImportedArtwork(path, "tile", strings.TrimPrefix(asset.ID, "tile:"))
-		if err != nil || !managed || !bytes.Equal(image, want) {
+		image, err := (Saved{Path: path, Snapshot: reopened}).ReadImportedArtwork("tile", strings.TrimPrefix(asset.ID, "tile:"))
+		if err != nil || !bytes.Equal(image, want) {
 			t.Fatalf("could not resolve image for %s: %v", asset.ID, err)
 		}
 	}

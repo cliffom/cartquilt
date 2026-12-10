@@ -8,7 +8,7 @@
 ### Follow-up milestones
 
 - **Authoring workflow follow-ups** adds in-place Tiled replacement, review of live Terrain proposals, connected-world Tiled export and saved playtest routes. [Milestone 14](https://github.com/cliffom/cartquilt/milestone/14) · [Workflows and formats](authoring-workflows.md) · [Browser and stdio parity](../tests/e2e/milestone-14.spec.mjs) · [Packaged Live review](../tests/desktop-live.mjs)
-- **Rendering performance** prioritizes consistent Play frame times in large scenes and across room transitions, then World previews and map responsiveness. Scene canvas redraws and large source-sheet browsing follow. The [rendering performance report](rendering-performance.md) records the implementation, benchmark commands and editor/MCP replay evidence. [GitHub milestone 15](https://github.com/cliffom/cartquilt/milestone/15) · [Terrain preview #208](https://github.com/cliffom/cartquilt/issues/208) · [Cold launch and first Play #211](https://github.com/cliffom/cartquilt/issues/211)
+- **Rendering performance** prioritizes consistent Play frame times in large scenes and across room transitions, then World previews and map responsiveness. Scene canvas redraws and large source-sheet browsing follow. The [rendering performance report](rendering-performance.md) records the implementation, benchmark commands and editor/MCP replay evidence. [GitHub milestone 15](https://github.com/cliffom/cartquilt/milestone/15) · [Terrain preview #208](https://github.com/cliffom/cartquilt/issues/208) · [Cold launch and first Play #211](https://github.com/cliffom/cartquilt/issues/211) · [Dense-project allocation and footprint #227](dense-project-memory.md)
 
 ## GitHub milestone 11 · MCP improvements
 

@@ -1,6 +1,6 @@
 # Rendering performance
 
-[Milestone 15](https://github.com/cliffom/cartquilt/milestone/15) covers Play, World, the Scene canvas and Browse Tiles. [Terrain matching and preview transport](terrain-preview-benchmark.md) and [startup and first Play](editor-bundles.md#cold-launch-project-open-and-first-play) have separate benchmarks.
+[Milestone 15](https://github.com/cliffom/cartquilt/milestone/15) covers Play, World, the Scene canvas and Browse Tiles. [Terrain matching and preview transport](terrain-preview-benchmark.md) and [startup and first Play](editor-bundles.md#cold-launch-project-open-and-first-play) have separate benchmarks. [Dense-project memory](dense-project-memory.md) measures what the desktop app allocates when World loads imported tile images, separately from frame pacing.
 
 ## Play and World
 

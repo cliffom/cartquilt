@@ -137,14 +137,6 @@ func resolveArtworkAsset(manifest string, current Project, kind, id string) (Art
 	return ArtworkAsset{ID: id, Name: label, Kind: kind, Width: config.Width, Height: config.Height}, nil
 }
 
-func ListArtworkAssets(manifest string) ([]ArtworkAsset, error) {
-	current, err := loadManifest(manifest)
-	if err != nil {
-		return nil, err
-	}
-	return (ArtworkAssetFilter{}).List(current)
-}
-
 // ArtworkAssetFilter narrows only the asset rows of a saved catalog.
 type ArtworkAssetFilter struct {
 	PackID *string `json:"packId,omitempty" jsonschema:"Stable import pack ID from the unfiltered catalog."`
@@ -215,29 +207,27 @@ func (filter ArtworkAssetFilter) List(current Saved) ([]ArtworkAsset, error) {
 	return assets, nil
 }
 
-func ReadImportedArtwork(path, kind, name string) ([]byte, bool, error) {
-	id := kind + ":" + name
-	if (kind != "tile" && kind != "sprite") || !managedArtworkID(kind, id) {
-		return nil, false, nil
-	}
-	saved, err := loadManifest(path)
-	if err != nil {
-		return nil, true, err
-	}
-	asset, ok := findImportedArtwork(saved.Project, id)
-	if !ok {
-		return nil, true, fs.ErrNotExist
-	}
-	data, err := readArtworkBlob(saved.Path, asset.Image)
-	return data, true, err
+// IsImportedArtwork distinguishes managed URLs from loose files, which can be
+// served without loading any manifest metadata.
+func IsImportedArtwork(kind, name string) bool {
+	return (kind == "tile" || kind == "sprite") && managedArtworkID(kind, kind+":"+name)
 }
 
-// OpenSceneImage serves only legacy images referenced by the saved scenes.
-func OpenSceneImage(manifest, name string) (*os.File, error) {
-	saved, err := loadManifest(manifest)
-	if err != nil {
-		return nil, err
+// ReadImportedArtwork resolves the asset in this validated saved snapshot. Blob
+// bytes are read and checked against their digest on each request, not cached.
+func (saved Saved) ReadImportedArtwork(kind, name string) ([]byte, error) {
+	if !IsImportedArtwork(kind, name) {
+		return nil, fs.ErrNotExist
 	}
+	asset, ok := findImportedArtwork(saved.Project, kind+":"+name)
+	if !ok {
+		return nil, fs.ErrNotExist
+	}
+	return readArtworkBlob(saved.Path, asset.Image)
+}
+
+// OpenSceneImage serves only legacy images referenced by these saved scenes.
+func (saved Saved) OpenSceneImage(name string) (*os.File, error) {
 	for _, scene := range saved.Project.Scenes {
 		if scene.Art == name {
 			return openProjectPNG(saved.Path, "", name)

@@ -420,7 +420,7 @@ func TestSceneImagesStayWithinTheProjectDirectory(t *testing.T) {
 				target = targetPath
 			}
 			testutil.Symlink(t, target, image)
-			file, err := OpenSceneImage(saved.Path, "willow.png")
+			file, err := saved.OpenSceneImage("willow.png")
 			if file != nil {
 				file.Close()
 			}

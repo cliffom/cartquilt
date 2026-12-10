@@ -58,8 +58,8 @@ func TestImportsAndExportsTiledScene(t *testing.T) {
 		t.Fatalf("unexpected sprite import: %+v, %v", sprite, err)
 	}
 	standalone := sprite.Project.ArtworkImports[2].Assets[0]
-	blob, managed, err := ReadImportedArtwork(created.Path, "sprite", strings.TrimPrefix(standalone.ID, "sprite:"))
-	if err != nil || !managed || !bytes.Equal(blob, data) {
+	blob, err := (Saved{Path: created.Path, Snapshot: sprite}).ReadImportedArtwork("sprite", strings.TrimPrefix(standalone.ID, "sprite:"))
+	if err != nil || !bytes.Equal(blob, data) {
 		t.Fatalf("the standalone sprite did not retain its source PNG: %v", err)
 	}
 	room, err := AddScene(created.Path, AddSceneInput{BaseRevision: sprite.Revision, Name: "Room", Width: 4, Height: 4})

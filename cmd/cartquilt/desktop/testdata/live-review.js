@@ -57,11 +57,16 @@ async function observe(command) {
     }
     document.querySelector(`.scene-mode-menu:popover-open button[aria-label="${command === "artwork" ? "Artwork" : "Blockout"}"]`)?.click();
   }
-  if (command.startsWith("dense-room-")) {
-    named(command.replace("dense-room-", "Room "))?.click();
+  if (command.startsWith("benchmark-recent ")) {
+    window.dispatchEvent(new CustomEvent("cartquilt:file-project", {
+      detail: { action: "recent", path: command.slice("benchmark-recent ".length) },
+    }));
   }
-  if (command === "dense-paint-floor" || command === "dense-paint-rug") {
-    document.querySelector('[data-layer-id="ground"] .artwork-layer-select')?.click();
+  if (command.startsWith("benchmark-room ")) named(command.slice("benchmark-room ".length))?.click();
+  if (command === "benchmark-zoom-in") document.querySelector('.scene-viewbar [aria-label="Zoom in"]')?.click();
+  if (command === "benchmark-zoom-out") document.querySelector('.scene-viewbar [aria-label="Zoom out"]')?.click();
+  if (/^dense-paint-(floor|rug|wall)$/.test(command)) {
+    document.querySelector('[data-layer-id="ground"] .artwork-layer-select, [data-layer-id="layer-1"] .artwork-layer-select')?.click();
     document.querySelector(`.artwork-tiles [data-tile-id="${command.slice(12)}"]`)?.click();
     await new Promise(resolve=>setTimeout(resolve,50));
     const grid = document.querySelector(".blockout-plane canvas");
@@ -222,6 +227,8 @@ async function observe(command) {
   const playtest = document.querySelector(".scene-playtest[open]");
   const sceneStatus = document.querySelector('[role="status"][aria-label="Scene save state"]');
   const status = {
+    benchmarkLauncher: !!document.querySelector(".launcher-actions"),
+    benchmarkZoom: document.querySelector(".scene-viewbar .zoom-level")?.textContent,
     canvasFocused: !!canvas && document.activeElement === canvas,
     canvasTop: (canvas ?? document.querySelector(".real-world-map"))?.getBoundingClientRect().top,
     toastAlert: !!document.querySelector(".toast-region [role=alert]"),
