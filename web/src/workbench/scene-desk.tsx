@@ -480,8 +480,12 @@ export function SceneDesk({
   const activeTool = target === "blockout" ? terrainTool : artworkTool;
   const erase = activeTool === "erase";
   const terrainMode = target === "tileLayers" && terrainSet;
-  const terrainRevision = workspace.snapshot.revision;
-  const savedTerrainLayer = doc.baseline.tileLayers.find((item) => item.id === editableLayer?.id);
+  const terrainSnapshot = workspace.snapshot;
+  const terrainRevision = terrainSnapshot.revision;
+  // A retained draft's conflict baseline can predate the request revision.
+  const savedTerrainLayer = terrainSnapshot.project.scenes
+    .find((scene) => scene.id === sceneId)
+    ?.tileLayers.find((item) => item.id === editableLayer?.id);
   const { width, height } = doc.scene;
   const terrainPreview = useMemo(() => {
     if (!terrainMode || !editableLayer || (artworkTool !== "paint" && artworkTool !== "erase"))

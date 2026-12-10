@@ -1891,13 +1891,18 @@ mcpTest(
     await click(4, 4);
     await expect(save).toBeEnabled();
     await chooseTerrain("Road");
-    const responseFor = (color, length) =>
+    const paintPreviewAt = (x, y) =>
       page.waitForResponse((response) => {
         if (!response.url().endsWith("/terrain-preview")) return false;
         const { stroke } = response.request().postDataJSON();
-        return stroke.color === color && stroke.cells.length === length;
+        return (
+          stroke.color === 1 &&
+          stroke.cells.length === 1 &&
+          stroke.cells[0].x === x &&
+          stroke.cells[0].y === y
+        );
       });
-    const [draftPreview] = await Promise.all([responseFor(1, 1), click(5, 5)]);
+    const [draftPreview] = await Promise.all([paintPreviewAt(4, 4), click(5, 5)]);
     const draftRequest = draftPreview.request().postDataJSON();
     expect(draftRequest).toMatchObject({
       layerId: "ground",
@@ -2261,6 +2266,53 @@ mcpTest(
     const nativePicker = page.getByRole("combobox", { name: "Terrain brush" });
     await nativePicker.selectOption({ label: "Road" });
     await expect(page.locator(".artwork-brush-preview")).toHaveText("Road");
+
+    // Review an external save without replacing the dirty working artwork layer.
+    await artworkTile(page, "floor").click();
+    const blankDraftCell = await pixelAt(2, 6);
+    await click(2, 6);
+    await expect(save).toBeEnabled();
+    await expect.poll(() => pixelAt(2, 6)).not.toEqual(blankDraftCell);
+    const draftCell = await pixelAt(2, 6);
+    const beforeReview = await snapshot(page);
+    const external = await callTool("edit_scene", {
+      path: editorPath,
+      baseRevision: beforeReview.revision,
+      sceneId,
+      action: "artwork",
+      artwork: {
+        op: "paint",
+        layerId: "ground",
+        tile: "wall",
+        area: { x: 12, y: 2, width: 1, height: 1 },
+      },
+    });
+    await chooseEditingMode(page, "Sprites");
+    await page.getByRole("button", { name: /^Courier \(/ }).click();
+    const actor = page.getByRole("dialog", { name: "Move actor" });
+    await actor.getByLabel("X (pixels)").fill("24");
+    await actor.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(actor.getByRole("alert")).toContainText("Another writer saved");
+    await actor.getByRole("button", { name: "Review latest", exact: true }).click();
+    await expect(actor.getByRole("alert")).toHaveCount(0);
+    await actor.press("Escape");
+    await chooseEditingMode(page, "Artwork");
+    await expect(save).toBeEnabled();
+    await nativePicker.selectOption({ label: "Road" });
+
+    const [reviewedPreview] = await Promise.all([paintPreviewAt(12, 2), click(12, 2)]);
+    expect(reviewedPreview.request().postDataJSON().baseRevision).toBe(external.revision);
+    expect(reviewedPreview.status()).toBe(200);
+    expect(await reviewedPreview.json()).toMatchObject({ changed: true });
+    await move(15, 9);
+    await expect.poll(() => pixelAt(12, 2)).toEqual([125, 160, 80, 255]);
+    await button("Undo").click();
+    await expect(save).toBeEnabled();
+    await expect.poll(() => pixelAt(2, 6)).toEqual(draftCell);
+    expect(await snapshot(page)).toEqual({
+      project: external.project,
+      revision: external.revision,
+    });
   },
 );
 

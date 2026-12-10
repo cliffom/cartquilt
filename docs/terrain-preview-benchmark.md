@@ -1,6 +1,6 @@
 # Terrain preview benchmark
 
-The editor sends a revision, a layer ID, the stroke and any changes to the working layer relative to its saved version. The saved revision owns scene bounds and the Terrain catalog. Go validates the draft before matching and reuses one immutable prepared layer per open project while the revision, scene, layer and draft stay the same. An older revision receives HTTP 409 even if its draft was previously prepared.
+The editor sends a revision, a layer ID, the stroke and any changes to the working layer relative to that revision's saved layer. This keeps previews based on the visible draft when reviewing another writer's save. The saved revision owns scene bounds and the Terrain catalog. Go validates the draft before matching and reuses one immutable prepared layer per open project while the revision, scene, layer and draft stay the same. An older revision receives HTTP 409 even if its draft was previously prepared.
 
 A no-op returns only `{"changed":false}`. A changing preview returns list splices against the working layer for affected regions and placement records. The browser keeps the untouched records and discards canceled or superseded results. Draft preparation still reads the working layer when those inputs change. A large unsaved edit can produce a large request, and the existing 32 MiB preview request limit still applies.
 
