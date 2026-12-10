@@ -185,10 +185,10 @@ export function SceneViewport({
   const [viewbar, setViewbar] = useState<HTMLDivElement | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const cellInfo = useRef<HTMLDetailsElement>(null);
-  const [inspection, setInspection] = useState<{ cell: number; view: "selection" | "inspector" }>();
+  const [inspection, setInspection] = useState<{ markerCell?: number; pinnedCell?: number }>();
   useLayoutEffect(() => {
     const details = cellInfo.current;
-    if (inspection?.view !== "inspector" || !details) return;
+    if (inspection?.pinnedCell === undefined || !details) return;
     details.open = true;
     details.scrollIntoView({ block: "nearest" });
     details.querySelector("summary")?.focus({ preventScroll: true });
@@ -619,7 +619,7 @@ export function SceneViewport({
     const painted = paintedCell(cell);
     const hasMarkers = target === "blockout" && cellMarkers(scene, point(cell)).length > 0;
     selectArea(painted);
-    setInspection(hasMarkers ? { cell, view: "selection" } : undefined);
+    setInspection(hasMarkers ? { markerCell: cell } : undefined);
     if (hasMarkers) rememberCell(cell);
     else if (clearEmptyCursor) rememberCell(undefined);
   }
@@ -771,16 +771,17 @@ export function SceneViewport({
   }
   const keyboardOrigin = rememberedCell ?? (placeSprite ? pointerCell : undefined) ?? 0;
   const cursorCell = hoverCell;
-  const outlinedCell = keyboardTarget ? rememberedCell : inspection?.cell;
+  const inspectionCell = inspection?.pinnedCell ?? inspection?.markerCell;
+  const outlinedCell = keyboardTarget ? rememberedCell : inspectionCell;
   const outlinedPoint = outlinedCell === undefined ? undefined : point(outlinedCell);
   const menuCell = canvasMenu?.cell;
   const menuPoint = menuCell === undefined ? undefined : point(menuCell);
   const infoCell =
     canvasMenu?.cell ??
-    inspection?.cell ??
+    inspectionCell ??
     (tileMove?.mode === "marquee" ? rememberedCell : (cursorCell ?? rememberedCell));
   const inspected = infoCell === undefined ? undefined : point(infoCell);
-  const editCell = inspection?.cell ?? rememberedCell;
+  const editCell = inspectionCell ?? rememberedCell;
   const editPoint = editCell === undefined ? undefined : point(editCell);
   const cursorPoint = cursorCell === undefined ? undefined : point(cursorCell);
   const overSelection =
@@ -1351,7 +1352,7 @@ export function SceneViewport({
             menuCell !== undefined &&
             target !== "sprites" &&
             tileMenu(menuPoint, chooseMenuAction, canvasMenu.trigger, () =>
-              setInspection({ cell: menuCell, view: "inspector" }),
+              setInspection((previous) => ({ ...previous, pinnedCell: menuCell })),
             )}
           {menuPoint && target === "sprites" && (
             <ContextMenuItem
@@ -1394,7 +1395,15 @@ export function SceneViewport({
       </div>
       {cellInfoHost &&
         createPortal(
-          <Disclosure ref={cellInfo} label="Cell info">
+          <Disclosure
+            ref={cellInfo}
+            label="Cell info"
+            onToggle={(event) => {
+              if (event.currentTarget.open || inspection?.pinnedCell === undefined) return;
+              const markerCell = inspection.markerCell;
+              setInspection(markerCell === undefined ? undefined : { markerCell });
+            }}
+          >
             {editPoint && cellActions(editPoint)}
             {readout}
             <CellContents
