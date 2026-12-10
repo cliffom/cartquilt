@@ -6,5 +6,8 @@ import "os"
 
 func statManifest(path string) (manifestState, error) {
 	info, err := os.Stat(path)
-	return manifestState{info: info}, err
+	if err != nil {
+		return manifestState{}, err
+	}
+	return manifestState{regular: info.Mode().IsRegular()}, nil
 }

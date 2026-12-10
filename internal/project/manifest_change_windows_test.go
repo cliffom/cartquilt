@@ -5,34 +5,44 @@ import (
 	"testing"
 )
 
-func TestManifestMetadataHandleAllowsAtomicReplacement(t *testing.T) {
+func TestManifestMetadataTracksAtomicReplacement(t *testing.T) {
+	if ntQueryInformationByName.Find() != nil {
+		t.Skip("Windows has no by-name file information query")
+	}
 	saved, err := CreateStarter(filepath.Join(t.TempDir(), "project"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	state, err := statManifest(saved.Path)
+	before, err := statManifest(saved.Path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if state.change == [2]int64{} {
-		t.Fatal("metadata probe did not return a Windows change timestamp")
+	if !before.matches(before) {
+		t.Fatal("metadata probe did not return a Windows cache key")
 	}
-	metadata, err := openManifestMetadata(saved.Path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer metadata.Close()
 
-	if _, err := ApplySceneAction(saved.Path, saved.Project.Scenes[0].ID, SceneActionInput{
-		BaseRevision: saved.Revision, Action: "rename", Name: "Renamed",
-	}); err != nil {
-		t.Fatalf("save with an open metadata handle: %v", err)
+	var cache ManifestCache
+	if _, err := cache.Read(saved.Path); err != nil {
+		t.Fatal(err)
 	}
-	current, err := Load(saved.Path)
+	updated, err := ApplySceneAction(saved.Path, saved.Project.Scenes[0].ID, SceneActionInput{
+		BaseRevision: saved.Revision, Action: "rename", Name: "Renamed",
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if current.Revision == saved.Revision || current.Project.Scenes[0].Name != "Renamed" {
-		t.Fatal("replacement did not persist the renamed scene")
+	after, err := statManifest(saved.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !after.matches(after) || after.identity == before.identity {
+		t.Fatal("metadata probe did not identify the replacement")
+	}
+	current, err := cache.Read(saved.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if current.Revision != updated.Revision || current.Project.Scenes[0].Name != "Renamed" {
+		t.Fatal("cache did not return the replacement manifest")
 	}
 }

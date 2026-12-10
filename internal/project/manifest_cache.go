@@ -2,19 +2,23 @@ package project
 
 import (
 	"fmt"
-	"os"
 	"sync"
+	"time"
 )
 
 type manifestState struct {
-	info   os.FileInfo
-	change [2]int64
+	regular  bool
+	size     int64
+	modified time.Time
+	change   [2]int64
+	identity [2]uint64
 }
 
 func (state manifestState) matches(other manifestState) bool {
-	return state.info != nil && other.info != nil && state.change != [2]int64{} &&
-		state.change == other.change && state.info.Size() == other.info.Size() &&
-		state.info.ModTime().Equal(other.info.ModTime()) && os.SameFile(state.info, other.info)
+	return state.change != [2]int64{} && state.identity != [2]uint64{} &&
+		state.regular && other.regular && state.size == other.size &&
+		state.modified.Equal(other.modified) && state.change == other.change &&
+		state.identity == other.identity
 }
 
 // ManifestCache coalesces read-only requests for the same saved manifest.
@@ -36,7 +40,7 @@ func (cache *ManifestCache) Read(path string) (Saved, error) {
 	if err != nil {
 		return Saved{}, err
 	}
-	if !state.info.Mode().IsRegular() {
+	if !state.regular {
 		return Saved{}, fmt.Errorf("load Cartquilt project: expected a regular manifest file")
 	}
 	if cache.saved.Path == resolved && state.matches(cache.state) {
