@@ -11,12 +11,18 @@ import { fileURLToPath } from "node:url";
 import { expect, openWorld, test } from "./fixtures.mjs";
 import {
   artworkTile,
+  checkArtworkCanvasSelection,
   openWillowArtwork,
   selectArtworkLayer,
   starterLayerPixel,
 } from "./helpers/artwork-layers.mjs";
 import { stroke, tilePoint } from "./helpers/canvas.mjs";
 import { projectURL, reopenWorld, snapshot } from "./helpers/project.mjs";
+
+test(
+  "keeps paint and erase separate from explicit selection and keyboard focus",
+  checkArtworkCanvasSelection,
+);
 
 test("paints and undoes a project tile stroke without changing saved blockout or actors", async ({
   page,

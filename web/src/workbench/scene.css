@@ -406,7 +406,8 @@
 .blockout-viewport[data-marquee] { touch-action: none; }
 .scene-marquee { position: absolute; pointer-events: none; box-sizing: border-box; border: 1px dashed #f6e6a0; background: #f6e6a014; }
 .scene-desk button.marker-placement-grid { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 0; background: transparent; cursor: crosshair; touch-action: none; }
-.scene-selected-tile { position: absolute; pointer-events: none; box-sizing: border-box; border: 1px solid #f6e6a0; }
+.scene-cell-outline { position: absolute; pointer-events: none; box-sizing: border-box; border: 1px solid #f6e6a0; }
+.scene-cell-outline.keyboard { border-style: dashed; }
 .blockout-overlays, .scene-collision-layer { position: absolute; inset: 0; pointer-events: none; }
 .blockout-overlays .world-image-frame { position: absolute; inset: 0; }
 .blockout-overlays :is(.world-image, .world-image-frame) { background: transparent; }

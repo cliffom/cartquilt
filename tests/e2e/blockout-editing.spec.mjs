@@ -742,6 +742,57 @@ test("keeps Cell info in place when inspecting or leaving a tile across scene ta
   }
 });
 
+test("collapsing Cell info clears its outline and preserves explicit selection", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace, ({ scenes: [scene] }) => {
+    scene.blockout = {
+      profile: "top-down",
+      terrain: [{ kind: "water", x: 3, y: 3, width: 1, height: 1 }],
+      elements: [
+        { id: "note", kind: "note", label: "Selected note", x: 3, y: 3, width: 1, height: 1 },
+      ],
+    };
+  });
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await button("Open scene").click();
+  const info = page.getByRole("region", { name: "Cell info", exact: true });
+  const summary = info.locator("summary");
+  const outline = page.locator(".scene-cell-outline");
+  const inspected = await tilePoint(page, 5, 3);
+  const inspect = async () => {
+    await page.mouse.click(inspected.x, inspected.y, { button: "right" });
+    await page.getByRole("menuitem", { name: "Cell info", exact: true }).click();
+    await expect(info.locator(".scene-coordinates")).toHaveText("Tile 5, 3");
+    await expect(outline).toHaveCSS("border-top-style", "solid");
+  };
+
+  await inspect();
+  await summary.click();
+  await expect(info.locator("details")).toHaveJSProperty("open", false);
+  await expect(outline).toHaveCount(0);
+  await expect(button("Copy")).toBeDisabled();
+
+  await button("Select").click();
+  const selected = await tilePoint(page, 3, 3);
+  await page.mouse.click(selected.x, selected.y);
+  await expect(button("Copy")).toBeEnabled();
+  const selectionBounds = await outline.boundingBox();
+  expect(selectionBounds).not.toBeNull();
+  await inspect();
+  expect(await outline.boundingBox()).not.toEqual(selectionBounds);
+  await summary.press("Enter");
+  await expect(info.locator("details")).toHaveJSProperty("open", false);
+  await expect.poll(() => outline.boundingBox()).toEqual(selectionBounds);
+  await expect(button("Copy")).toBeEnabled();
+  await summary.click();
+  await expect(info.getByRole("status", { name: "Selection" })).toHaveText(
+    "Selection 3, 3 · 1 × 1",
+  );
+  await expect(info.getByRole("button", { name: "Edit Selected note" })).toBeVisible();
+});
+
 test("inspects overlapping cell contents independently of visibility and without editing", async ({
   page,
   workspace,

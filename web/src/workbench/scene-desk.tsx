@@ -1397,9 +1397,9 @@ export function SceneDesk({
       return `${action}. Use arrows and Enter twice to preview and apply. Escape cancels.`;
     }
     const action = target === "blockout" && override ? overrideLabels[override] : "the brush";
-    const keys = `Arrow keys select a tile. Enter applies ${action}.`;
+    const keys = `Arrow keys move the canvas cursor. Enter applies ${action}.`;
     if (erase)
-      return "Arrow keys select a tile. Enter erases it. Hold Shift to preview a line, then click or press Enter to erase it.";
+      return "Arrow keys move the canvas cursor. Enter erases the tile. Hold Shift to preview a line, then click or press Enter to erase it.";
     return `${keys} Shift-click or Shift+Enter paints a line from the last tile.`;
   }
   const keyboardHelp = describeKeys();

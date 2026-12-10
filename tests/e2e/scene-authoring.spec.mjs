@@ -402,7 +402,7 @@ test("selects one Blockout cell or moves a marquee together in one undo step", a
   await page.mouse.click(gap.x, gap.y);
   await expect(selection).toHaveText("Selection -");
   await expect(button("Copy")).toBeDisabled();
-  await expect(page.locator(".scene-selected-tile")).toHaveCount(0);
+  await expect(page.locator(".scene-cell-outline")).toHaveCount(0);
   await drag(4, 2, 4, 3);
   await expect(selection).toHaveText("Selection -");
   await drag(4, 3, 4, 3);
