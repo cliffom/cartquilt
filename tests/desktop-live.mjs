@@ -950,10 +950,7 @@ try {
         terrain: {
           setId: artwork.project.artworkImports[1].terrainSets[0].id,
           color: 1,
-          cells: [
-            { x: 4, y: 4 },
-            { x: 6, y: 4 },
-          ],
+          area: { x: 5, y: 5, width: 3, height: 1 },
         },
       };
       const previewStroke = () => ladder("preview_terrain", { ...args, baseRevision: revision });
@@ -1070,7 +1067,8 @@ try {
           baseRevision: larger.revision,
           layerId: layerIds[1],
           terrain: {
-            ...args.terrain,
+            setId: args.terrain.setId,
+            color: 1,
             cells: [
               { x: 160, y: 96 },
               { x: 162, y: 96 },

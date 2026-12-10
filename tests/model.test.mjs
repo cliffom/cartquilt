@@ -94,14 +94,16 @@ test("encodes only the unsaved layer edits in a Terrain preview request", async 
     requests.push(JSON.parse(init.body));
     return { ok: true, json: async () => ({ changed: false }) };
   });
-  const request = (layer, saved) =>
+  const request = (layer, saved, target = [4]) =>
     createTerrainPreview(scene, revision, layer, saved, setId, 1, 2).request(
-      [4],
+      target,
       new AbortController().signal,
     );
   await request(structuredClone(layer), layer);
   await request(working, layer);
   await request({ id: "draft", name: "Draft", tiles: [] });
+  const area = { x: 3, y: 1, width: 2, height: 1 };
+  await request(layer, layer, area);
   const clean = {
     baseRevision: revision,
     layerId: layer.id,
@@ -122,6 +124,7 @@ test("encodes only the unsaved layer edits in a Terrain preview request", async 
       },
     },
     { ...clean, layerId: "draft", draft: { name: "Draft" } },
+    { ...clean, stroke: { setId, color: 1, area } },
   ]);
 });
 

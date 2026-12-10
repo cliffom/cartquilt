@@ -123,7 +123,7 @@ test("a canceled preview ignores a response that completes after the pointer has
         return response.promise;
       },
     },
-    "18,20",
+    "[18,20]",
     () => assert.fail("Canceled preview should not be displayed"),
   );
   const { cells, signal } = await started.promise;

@@ -492,3 +492,7 @@ An artwork selection can carry the terrain in the same area as an explicit opera
 ### Preserve raw manifest values during artwork saves
 
 **Implemented for review · Architecture · 2026-12-09.** Reuse the manifest’s unchanged JSON values and format new artwork values during encoding. Keep the revision-checked lock, complete candidate validation and atomic rename. The final revision check hashes the saved bytes with bounded read buffering. Both editor and MCP retain the existing whole-stack request and snapshot response. [Profiles and reproduction](../artwork-save-benchmark.md)
+
+### Terrain rectangle input
+
+**Implemented for review · Interaction and architecture · [#240](https://github.com/cliffom/cartquilt/issues/240).** Use the existing Rectangle tool with imported Terrain brushes. Send one scene-cell rectangle to the shared matcher, which includes complete stamps on the terrain grid and resolves the targets and their neighbors together. The editor applies the result as one Artwork draft edit. Headless MCP can save the same match against its preview revision, and Live MCP uses its existing proposal review.

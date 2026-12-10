@@ -1,6 +1,11 @@
 import type { TileLayer } from "./artwork-model.js";
+import type { TileArea } from "./grid-geometry.js";
 import type { SceneDocument, Workspace } from "./model.js";
-import { terrainStrokeCells, type TerrainBrushPreview } from "./terrain-brush.js";
+import {
+  terrainStrokeCells,
+  type TerrainBrushPreview,
+  type TerrainBrushTarget,
+} from "./terrain-brush.js";
 
 export type StrokeState = "active" | "committed" | "canceled";
 
@@ -75,7 +80,7 @@ export class SceneEditLifecycle {
 
   async commitTerrain(
     terrain: TerrainEdit | undefined,
-    cells: ReadonlySet<number>,
+    target: ReadonlySet<number> | TileArea,
     events: {
       start: () => void;
       finish: () => void;
@@ -97,7 +102,7 @@ export class SceneEditLifecycle {
     let matched = false;
     try {
       const layer = await edit.preview.request(
-        terrainStrokeCells(cells, edit.width, edit.preview.size),
+        "width" in target ? target : terrainStrokeCells(target, edit.width, edit.preview.size),
         match.controller.signal,
       );
       if (this.match !== match) return;
@@ -135,7 +140,8 @@ export function previewTerrainStroke(
 ) {
   const controller = new AbortController();
   const timer = setTimeout(() => {
-    void brush.request(key.split(",").map(Number), controller.signal).then(
+    const target: TerrainBrushTarget = JSON.parse(key);
+    void brush.request(target, controller.signal).then(
       (layer) => {
         if (!controller.signal.aborted) receive({ layer });
       },

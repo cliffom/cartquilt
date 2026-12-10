@@ -7,9 +7,36 @@ import (
 )
 
 type TerrainStroke struct {
-	SetID string  `json:"setId"`
-	Color int     `json:"color" jsonschema:"One-based terrain color index. Use 0 to erase terrain."`
-	Cells []Point `json:"cells" jsonschema:"Scene coordinates on the 8×8 grid. The matcher snaps 16×16 artwork to even coordinates."`
+	SetID string    `json:"setId"`
+	Color int       `json:"color" jsonschema:"One-based terrain color index. Use 0 to erase terrain."`
+	Cells []Point   `json:"cells,omitempty" jsonschema:"Freehand coordinates on the 8×8 scene grid. Supply cells or area."`
+	Area  *TileArea `json:"area,omitempty" jsonschema:"Rectangle on the 8×8 scene grid. Includes every terrain stamp touched by the rectangle. Supply area or cells."`
+}
+
+func (stroke TerrainStroke) positions(scene Scene, size int) ([]Point, error) {
+	if area := stroke.Area; area != nil {
+		if stroke.Cells != nil {
+			return nil, artworkError("choose either terrain cells or a rectangle")
+		}
+		if !area.inBounds(scene) {
+			return nil, terrainAt(area.Point, "Terrain rectangle is outside the scene")
+		}
+		left, top := area.X/size*size, area.Y/size*size
+		right, bottom := area.X+area.Width, area.Y+area.Height
+		positions := make([]Point, 0, ((right-1-left)/size+1)*((bottom-1-top)/size+1))
+		for y := top; y < bottom; y += size {
+			for x := left; x < right; x += size {
+				positions = append(positions, Point{x, y})
+			}
+		}
+		return positions, nil
+	}
+	if len(stroke.Cells) == 0 || len(stroke.Cells) > scene.Width*scene.Height {
+		return nil, artworkError("choose terrain cells to paint or erase")
+	}
+	positions := slices.Clone(stroke.Cells)
+	slices.SortFunc(positions, pointOrder)
+	return positions, nil
 }
 
 type TerrainPlacement struct {
@@ -259,10 +286,14 @@ func matchTerrain(path string, project Project, scene Scene, index terrainLayerI
 		return terrainMatch{}, artworkError("choose a visible, unlocked artwork layer")
 	}
 	set, variants, found := terrainRules(project, stroke.SetID)
-	if !found || stroke.Color < 0 || stroke.Color > len(set.Colors) || len(stroke.Cells) == 0 || len(stroke.Cells) > scene.Width*scene.Height {
-		return terrainMatch{}, artworkError("choose an imported terrain and cells to paint or erase")
+	if !found || stroke.Color < 0 || stroke.Color > len(set.Colors) {
+		return terrainMatch{}, artworkError("choose an imported terrain to paint or erase")
 	}
 	size := set.Size
+	positions, err := stroke.positions(scene, size)
+	if err != nil {
+		return terrainMatch{}, err
+	}
 	byTile := make(map[string]terrainVariant, len(variants))
 	for _, variant := range variants {
 		byTile[variant.Tile] = variant
@@ -284,10 +315,8 @@ func matchTerrain(path string, project Project, scene Scene, index terrainLayerI
 		}
 		return terrainVariant{}
 	}
-	targets := make(map[Point]bool, len(stroke.Cells))
+	targets := make(map[Point]bool, len(positions))
 	affected := make(map[Point]bool)
-	positions := slices.Clone(stroke.Cells)
-	slices.SortFunc(positions, pointOrder)
 	for _, p := range positions {
 		if !(TileArea{p, 1, 1}).inBounds(scene) {
 			return terrainMatch{}, terrainAt(p, "Terrain is outside the scene")
