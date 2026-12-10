@@ -62,7 +62,7 @@ func (ws *Workspace) OpenProjectPath(slug string) (string, bool) {
 // RegisterProject returns the session URL for a project opened by the ordinary loader.
 func (ws *Workspace) RegisterProject(saved project.Saved) string {
 	path := saved.Path
-	entry := sessionProject{path: path, handler: projectRoutes(path, ws.files, ws.web)}
+	entry := sessionProject{path: path, handler: projectRoutes(path, ws.files, ws.web, project.Load)}
 	base := projectSlug(saved.Project.Name)
 	slug := base
 	for suffix := 2; ; suffix++ {
@@ -189,7 +189,7 @@ func NewWithFrontend(initial *project.Saved, web fs.FS, frontend http.Handler) *
 		})
 		mux.Handle("GET /", frontend)
 	} else {
-		mux.Handle("/", projectRoutes(initial.Path, frontend, web))
+		mux.Handle("/", projectRoutes(initial.Path, frontend, web, project.Load))
 	}
 	return ws
 }

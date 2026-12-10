@@ -1,5 +1,7 @@
 # Dense artwork saves
 
+For the original multi-scene Sandbox workload and the cold-open memory fix, see [dense multi-scene project memory](dense-project-memory.md).
+
 ## Workload
 
 The fixture has a 128 × 128 scene with 16,384 ground, 8,192 detail and 4,096 overlay tile placements. It has 1,155 blockout regions in each heavy scene, including the 192 × 96 and 96 × 192 navigation rooms. The control scene is 20 × 18. The desktop probe zooms in the navigation rooms, paints the same ground cell with alternating tiles, undoes, redoes, saves, verifies the saved cell on disk and switches to the control room. It repeats eight times in the same process with a 1.5-second idle checkpoint each time.

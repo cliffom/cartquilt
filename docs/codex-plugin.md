@@ -159,7 +159,7 @@ For plugin development, the source marketplace launches `cartquilt` from Codex's
 
 In a local Codex chat, ask **“Use @cartquilt to create a project named Threadvale Draft at /absolute/path/to/threadvale-draft.”** The `create_project` tool takes `name` and `path`. Choose a new or existing project folder inside an existing parent directory. The tool returns the saved `cartquilt.json` path, project ID, and revision. Use the returned path in the editor's [Open dialog](editor-guide.md#run-the-standalone-executable).
 
-In a new chat, ask **“Use @cartquilt to open /absolute/path/to/threadvale-draft.”** The read-only `open_project` tool accepts the same project folder or saved JSON path as the editor's **Open** dialog and reports its current saved revision.
+In a new chat, ask **“Use @cartquilt to open /absolute/path/to/threadvale-draft.”** The read-only `open_project` tool accepts the same project folder or saved JSON path as the editor's **Open** dialog and reports its current saved revision. It still returns a complete saved snapshot; see the [dense project benchmark](dense-project-memory.md) for the distinction between a connected client and the cost of a full MCP open response.
 
 ## Author a headless blockout
 

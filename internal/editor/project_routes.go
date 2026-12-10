@@ -18,7 +18,7 @@ import (
 const maxSceneRestoreSize = 32 * 1024 * 1024
 const maxArtworkUploadSize = 24 * 1024 * 1024
 
-func projectRoutes(path string, files http.Handler, web fs.FS) http.Handler {
+func projectRoutes(path string, files http.Handler, web fs.FS, load func(string) (project.Snapshot, error)) http.Handler {
 	mux := http.NewServeMux()
 	var snapshotCache struct {
 		sync.Mutex
@@ -37,11 +37,18 @@ func projectRoutes(path string, files http.Handler, web fs.FS) http.Handler {
 			info.ModTime().Equal(previous.ModTime()) && os.SameFile(info, previous) {
 			return snapshotCache.value, nil
 		}
-		snapshot, err := project.Load(path)
+		snapshot, err := load(path)
 		if err == nil {
 			snapshotCache.file, snapshotCache.value = info, snapshot
 		}
 		return snapshot, err
+	}
+	// World thumbnails and the Scene desk request many images concurrently.
+	// Resolve manifest metadata against the same immutable saved snapshot as
+	// polling; individual asset reads still check the filesystem.
+	readSaved := func() (project.Saved, error) {
+		snapshot, err := readSnapshot()
+		return project.Saved{Path: path, Snapshot: snapshot}, err
 	}
 	mux.HandleFunc("GET /api/project", func(w http.ResponseWriter, r *http.Request) {
 		snapshot, err := readSnapshot()
@@ -58,7 +65,12 @@ func projectRoutes(path string, files http.Handler, web fs.FS) http.Handler {
 		json.NewEncoder(w).Encode(snapshot)
 	})
 	mux.HandleFunc("GET /api/artwork-assets", func(w http.ResponseWriter, r *http.Request) {
-		assets, err := project.ListArtworkAssets(path)
+		saved, err := readSaved()
+		if err != nil {
+			http.Error(w, "Could not read the project asset library.", http.StatusUnprocessableEntity)
+			return
+		}
+		assets, err := (project.ArtworkAssetFilter{}).List(saved)
 		if err != nil {
 			http.Error(w, "Could not read the project asset library.", http.StatusUnprocessableEntity)
 			return
@@ -110,8 +122,14 @@ func projectRoutes(path string, files http.Handler, web fs.FS) http.Handler {
 		writeSceneResult(w, project.SceneResult{Snapshot: snapshot}, err, http.StatusOK)
 	})
 	mux.HandleFunc("GET /api/artwork-assets/{kind}/{name}", func(w http.ResponseWriter, r *http.Request) {
-		data, managed, err := project.ReadImportedArtwork(path, r.PathValue("kind"), r.PathValue("name"))
-		if managed {
+		kind, name := r.PathValue("kind"), r.PathValue("name")
+		if project.IsImportedArtwork(kind, name) {
+			saved, err := readSaved()
+			if err != nil {
+				http.NotFound(w, r)
+				return
+			}
+			data, err := saved.ReadImportedArtwork(kind, name)
 			if err != nil {
 				http.NotFound(w, r)
 				return
@@ -121,7 +139,7 @@ func projectRoutes(path string, files http.Handler, web fs.FS) http.Handler {
 			http.ServeContent(w, r, "artwork.png", time.Time{}, bytes.NewReader(data))
 			return
 		}
-		file, err := project.OpenArtworkFile(path, r.PathValue("kind"), r.PathValue("name"))
+		file, err := project.OpenArtworkFile(path, kind, name)
 		serveProjectPNG(w, r, file, err)
 	})
 	mux.HandleFunc("POST /api/artwork-assets/import", func(w http.ResponseWriter, r *http.Request) {
@@ -302,7 +320,12 @@ func projectRoutes(path string, files http.Handler, web fs.FS) http.Handler {
 		writeSceneResult(w, updated, err, http.StatusOK)
 	})
 	mux.HandleFunc("GET /assets/{name}", func(w http.ResponseWriter, r *http.Request) {
-		file, err := project.OpenSceneImage(path, r.PathValue("name"))
+		saved, err := readSaved()
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		file, err := saved.OpenSceneImage(r.PathValue("name"))
 		serveProjectPNG(w, r, file, err)
 	})
 	mux.Handle("GET /", files)
