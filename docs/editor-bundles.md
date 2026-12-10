@@ -57,3 +57,53 @@ The baseline entry had no static chunk imports and three dynamic imports for des
 | 3 | Split Scene Playtest | Its 33 kB rendered module and gamepad code make it a candidate for moving startup work to first Play. Shared simulation and rendering imports limit the savings. First use would need a chunk request. | Deferred pending a measured first-Play prototype |
 | 4 | Reduce the font inventory | Inter ships 218,512 raw bytes across seven subsets. The cold English launcher uses only the 48,256-byte Latin font. Removing the other subsets would reduce the release at the cost of consistent rendering for supported project names and text. | Retained |
 | 5 | Split launcher and project desks or replace the renderer | Desk entry separation could move substantial first-party code past project open. It would put a load on a common path, and React DOM would still be needed for both. The graph provides no evidence of duplicate renderer code to eliminate. | Deferred |
+
+## Cold launch, project open, and first Play
+
+[#211](https://github.com/cliffom/cartquilt/issues/211) measured release build `1abdcd286bf4b4ffa3a761928f525807d6490aa0` with Go 1.27.4, Node 24.22.1, Vite 8.4.0, and Playwright 1.64.1 headless Chromium 156.0.8078.4 on macOS 27.2.1 arm64 (Darwin 27.2.0). Each of nine runs started a new loopback service and used a fresh 1200 × 800 browser context and an unmodified disposable copy of [Lockkeeper’s Crossing](../tests/fixtures/lockkeepers-crossing/project.json). Caching was enabled for subsequent navigation within each run.
+
+From the repository root at the measured revision, run the following commands.
+
+```sh
+git rev-parse HEAD
+go version
+node --version
+npm ci
+npm run build:release
+node scripts/measure-editor-bundle.mjs --modules
+node scripts/benchmark-editor-startup.mjs 9
+```
+
+The script measures elapsed time from Playwright navigation or button activation through the visible ready state. Values include browser automation overhead and exclude service and browser process launch. It prints each run’s timings and request offsets, durations, and status codes as JSON.
+
+| Stage | Start and ready state | Median (ms) | Min–max (ms) |
+| --- | --- | ---: | ---: |
+| Cold launcher | Navigate to `/` → Open Project button visible | 38.4 | 37.5–56.1 |
+| Project open | Submit the populated Open Project form → World map and Open scene visible | 79.4 | 76.5–80.8 |
+| First Play Scene | Activate Play Scene from Artwork → visible player and keyboard focus on the playfield | 53.5 | 37.4–60.3 |
+
+| Release assets | Raw bytes | Gzip bytes |
+| --- | ---: | ---: |
+| Entry JavaScript | 584,666 | 180,548 |
+| Entry CSS | 81,997 | 16,190 |
+| Three desktop-only JavaScript chunks | 591 | 485 |
+| All embedded assets | 897,468 | 425,125 |
+
+The following waterfall is from the median project-open run. Offsets restart at each action. Durations and offsets are rounded to milliseconds. All responses were 200 except the launcher’s `/api/project`, which returned 204.
+
+| Stage | Offset (ms) | Duration (ms) | Requests |
+| --- | ---: | ---: | --- |
+| Launcher | 1 | 1 | `GET /` |
+| Launcher | 9 | 2–3 | `/bundles/index-Bw_z_xw0.js`, `/bundles/index-9P2JUuQV.css` |
+| Launcher | 31–33 | 1–4 | `/bundles/inter-latin-wght-normal-Dx4kXJAl.woff2`, `/api/project` |
+| Launcher | 38 | <1 | `/cartquilt-64.png` |
+| Project | 38 | 1 | `POST /api/project-open` |
+| Project | 46–48 | 1 each | `/projects/lockkeeper-s-crossing/`, the same entry JavaScript and CSS |
+| Project | 56 | 1 | `/projects/lockkeeper-s-crossing/api/project` |
+| Project | 69 | 1–8 | The same Latin font, `/cartquilt-32.png` |
+| Open scene and switch to Artwork | 94 | 2 | `/projects/lockkeeper-s-crossing/api/artwork-assets` |
+| Play | 2 | 1–2 | Parallel requests for `/starter/floor.png`, `wall.png`, `doorway.png`, and `rug.png` |
+
+Eight runs began the four starter tile requests during Play. One began them before clicking Play while Artwork was opening. Every run requested the same assets along the measured path. After project navigation, opening Scene and starting Play requested no JavaScript or CSS.
+
+Defer a chunking experiment. On this loopback path the launcher is ready in a median 38.4 ms, and first Play has no code-loading waterfall. The Playtest module is the most relevant candidate at 34,510 bytes of rendered module source before minification. A split could reduce the startup payload but would add a request before first Play. Revisit that tradeoff if a slower-device trace shows meaningful startup cost from evaluating the entry.
