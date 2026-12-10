@@ -1574,6 +1574,174 @@ mcpTest(
 );
 
 mcpTest(
+  "preserves terrain identity only for intact aligned artwork moves in the editor and MCP",
+  { tag: "@platform-parity" },
+  async ({ page, workspace, callTool }) => {
+    let sceneId;
+    await openWorld(page, workspace, ({ scenes: [scene] }) => {
+      sceneId = scene.id;
+      scene.tileLayers = [{ id: "ground", name: "Ground", tiles: [] }];
+    });
+    const root = page.url();
+    const editorPath = join(workspace.folder, "threadvale");
+    const mcpPath = join(workspace.folder, "mcp-terrain-move");
+    const layerId = "ground";
+    const fixture = (extension) =>
+      new URL(`../fixtures/tiled-terrain/roads.${extension}`, import.meta.url);
+    const imported = await callTool("import_artwork", {
+      path: editorPath,
+      baseRevision: (await snapshot(page)).revision,
+      importId: `import-${"9".repeat(32)}`,
+      kind: "tiled",
+      pngName: "roads.png",
+      png: (await readFile(fixture("png"))).toString("base64"),
+      manifestName: "roads.tsj",
+      manifest: (await readFile(fixture("tsj"))).toString("base64"),
+    });
+    await cp(editorPath, mcpPath, { recursive: true });
+    const [{ id: setId }] = imported.project.artworkImports[0].terrainSets;
+    const call = (name, args = {}) => callTool(name, { path: mcpPath, ...args });
+    const edit = (baseRevision, artwork) =>
+      call("edit_scene", {
+        baseRevision,
+        sceneId,
+        action: "artwork",
+        artwork: { layerId, ...artwork },
+      });
+    const terrain = (color, x, y) => ({
+      op: "paint-terrain",
+      terrain: { setId, color, cells: [{ x, y }] },
+    });
+    const move = (area, x, y) => ({ op: "move-tiles", area, position: { x, y } });
+    const layer = ({ project }) => project.scenes.find(({ id }) => id === sceneId).tileLayers[0];
+    const sortTiles = (tiles) => tiles.toSorted((a, b) => a.y - b.y || a.x - b.x);
+    const expectLayer = (actual, expected) =>
+      expect({ ...actual, tiles: sortTiles(actual.tiles) }).toEqual({
+        ...expected,
+        tiles: sortTiles(expected.tiles),
+      });
+
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    const canvas = page.getByLabel("Artwork canvas", { exact: true });
+    const save = async () => {
+      await button("Save artwork").click();
+      await expect(sceneSaveState(page)).toHaveText("Saved");
+      return layer(await snapshot(page));
+    };
+    const reopen = async () => {
+      await page.goto(root);
+      await button("Open scene").click();
+      await chooseEditingMode(page, "Artwork");
+      await setSceneReference(page, "Blockout", false);
+    };
+    const chooseRoad = async () => {
+      await page.getByRole("button", { name: /^Terrain brush / }).click();
+      await page
+        .getByRole("group", { name: "Terrain brush", exact: true })
+        .getByRole("button", { name: "Road", exact: true })
+        .click();
+    };
+    const click = async (x, y) => {
+      const point = await tilePoint(page, x, y);
+      await page.mouse.click(point.x, point.y);
+    };
+    const drag = async (x, y, endX, endY) => {
+      await stroke(page, x, y, endX, endY);
+      await page.mouse.up();
+    };
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await reopen();
+    await chooseRoad();
+    await click(2, 2);
+    const placed = await save();
+    const mcpPlaced = await edit(imported.revision, terrain(1, 2, 2));
+    expectLayer(layer(mcpPlaced), placed);
+    const [placement] = placed.terrainPlacements;
+    expect(placement).toEqual({
+      x: 2,
+      y: 2,
+      setId,
+      cells: sortTiles(placed.tiles).map(({ tile }) => tile),
+    });
+    expect(placement.cells).toHaveLength(4);
+
+    const single = { x: 2, y: 2, width: 1, height: 1 };
+    await button("Move").click();
+    await drag(2, 2, 2, 2);
+    await drag(2, 2, 6, 2);
+    const partial = await save();
+    expect(partial.terrainPlacements).toBeUndefined();
+    expect(partial.tiles).toHaveLength(4);
+    expect(partial.tiles).toContainEqual({ ...single, x: 6, tile: placement.cells[0] });
+    const mcpPartial = await edit(mcpPlaced.revision, move(single, 6, 2));
+    expectLayer(layer(mcpPartial), partial);
+    await expect(edit(mcpPartial.revision, terrain(0, 2, 2))).rejects.toThrow(
+      /other artwork occupies/i,
+    );
+
+    await button("Undo").click();
+    expectLayer(await save(), placed);
+    await button("Redo").click();
+    expectLayer(await save(), partial);
+    await button("Undo").click();
+    expectLayer(await save(), placed);
+    const restored = await call("restore_scene_layer", {
+      baseRevision: mcpPartial.revision,
+      sceneId,
+      layers: [layer(mcpPlaced)],
+    });
+    const full = { ...single, width: 2, height: 2 };
+
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await canvas.press("Escape");
+    await drag(2, 2, 3, 3);
+    await expect(canvas).toBeFocused();
+    await drag(2, 2, 6, 4);
+    const moved = await save();
+    expectLayer(moved, {
+      ...placed,
+      terrainPlacements: [{ ...placement, x: 6, y: 4 }],
+      tiles: placed.tiles.map((tile) => ({ ...tile, x: tile.x + 4, y: tile.y + 2 })),
+    });
+    await button("Undo").click();
+    expectLayer(await save(), placed);
+    await button("Redo").click();
+    expectLayer(await save(), moved);
+    const mcpMoved = await edit(restored.revision, move(full, 6, 4));
+    expectLayer(layer(mcpMoved), moved);
+
+    await canvas.press("Shift+ArrowRight");
+    const unaligned = await save();
+    expect(unaligned.terrainPlacements).toBeUndefined();
+    expect(sortTiles(unaligned.tiles)).toEqual(
+      sortTiles(moved.tiles.map((tile) => ({ ...tile, x: tile.x + 1 }))),
+    );
+    const mcpUnaligned = await edit(mcpMoved.revision, move({ ...full, x: 6, y: 4 }, 7, 4));
+    expectLayer(layer(mcpUnaligned), unaligned);
+    await button("Undo").click();
+    expectLayer(await save(), moved);
+    await call("restore_scene_layer", {
+      baseRevision: mcpUnaligned.revision,
+      sceneId,
+      layers: [layer(mcpMoved)],
+    });
+
+    await reopen();
+    expectLayer(layer(await snapshot(page)), moved);
+    const mcpReopened = await call("open_project");
+    expectLayer(layer(mcpReopened), moved);
+    await chooseRoad();
+    await button("Eraser").click();
+    await click(7, 5);
+    const erased = await save();
+    expect(erased.tiles).toEqual([]);
+    expect(erased.terrainPlacements).toBeUndefined();
+    expectLayer(layer(await edit(mcpReopened.revision, terrain(0, 7, 5))), erased);
+  },
+);
+
+mcpTest(
   "previews, paints, and erases matching Tiled terrain in the editor and MCP",
   { tag: "@platform-parity" },
   async ({ page, workspace, callTool }) => {

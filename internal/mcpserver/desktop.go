@@ -194,7 +194,7 @@ func (l *Live) addDesktopTools(server *mcp.Server) {
 		SceneID string `json:"sceneId"`
 		desktopAreaMove
 	}
-	addTool(server, &mcp.Tool{Name: "move_artwork_and_terrain", Description: "Stage one undoable move of the painted cells on a visible artwork layer and authored terrain inside the same scene rectangle. Offset is in tiles. A blocked move leaves both layers intact. Save or Undo in the desktop."}, func(ctx context.Context, _ *mcp.CallToolRequest, in moveInput) (*mcp.CallToolResult, desktopOutput, error) {
+	addTool(server, &mcp.Tool{Name: "move_artwork_and_terrain", Description: "Stage one undoable move of the painted cells on a visible artwork layer and authored terrain inside the same scene rectangle. Offset is in tiles. Complete artwork stamps keep their Terrain placement at aligned destinations. Moving part of a stamp or dropping it off the Terrain grid removes that placement. A blocked move leaves both layers intact. Save or Undo in the desktop."}, func(ctx context.Context, _ *mcp.CallToolRequest, in moveInput) (*mcp.CallToolResult, desktopOutput, error) {
 		saved, err := project.Open(in.OpenInput)
 		if err != nil {
 			return nil, desktopOutput{}, err

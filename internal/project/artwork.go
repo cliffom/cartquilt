@@ -262,6 +262,7 @@ func editTileLayers(path string, current Project, scene Scene, edit ArtworkEdit)
 			return nil, err
 		}
 		layer.Tiles = tiles
+		moveTerrainPlacements(layer, *edit.Area, *edit.Position)
 	case "move-tile":
 		if edit.Area == nil || edit.Position == nil {
 			return nil, artworkError("select a painted tile region and its destination")
@@ -284,6 +285,7 @@ func editTileLayers(path string, current Project, scene Scene, edit ArtworkEdit)
 		}
 		layer.Tiles = slices.Clone(layer.Tiles)
 		layer.Tiles[index] = moved
+		moveTerrainPlacements(layer, *edit.Area, *edit.Position)
 	case "paint-terrain":
 		if edit.Terrain == nil {
 			return nil, artworkError("provide a terrain stroke")
@@ -335,7 +337,7 @@ func editTileLayers(path string, current Project, scene Scene, edit ArtworkEdit)
 		return nil, artworkError("unknown artwork operation")
 	}
 	switch edit.Op {
-	case "move-tile", "move-tiles", "paint", "erase", "paint-stamp":
+	case "paint", "erase", "paint-stamp":
 		pruneTerrainPlacements(scene, layer)
 	}
 	return layers, nil

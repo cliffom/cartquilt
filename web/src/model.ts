@@ -24,7 +24,7 @@ import {
   type TerrainBrush,
 } from "./blockout-paint.js";
 import { containsTile, areasOverlap, type TileSelection, type TileArea } from "./grid-geometry.js";
-import { moveTileRegions } from "./tile-move.js";
+import { moveTerrainPlacements, moveTileRegions } from "./tile-move.js";
 import {
   type ArtworkAsset,
   type ArtworkEdit,
@@ -1006,17 +1006,13 @@ export class SceneDocument {
     return tiles === layer.tiles
       ? this.scene.tileLayers
       : this.scene.tileLayers.map((entry) =>
-          entry === layer
-            ? withMatchingTerrainPlacements(
-                { ...layer, tiles },
-                this.scene.width,
-                this.scene.height,
-              )
-            : entry,
+          entry === layer ? moveTerrainPlacements({ ...layer, tiles }, area, destination) : entry,
         );
   }
-  moveTiles(layerId: string, area: TileArea, destination: Point) {
-    const layers = this.previewTileMove(layerId, area, destination);
+  moveTiles(layerId: string, area: TileSelection, destination: Point) {
+    const layers = area.parts
+      ? this.previewAreaMove(layerId, area, destination).tileLayers
+      : this.previewTileMove(layerId, area, destination);
     if (layers === this.scene.tileLayers) return false;
     this.changeTileLayers(layers, {
       layerId,
@@ -1063,7 +1059,7 @@ export class SceneDocument {
       }));
       if (moved.some((piece) => remaining.some((region) => areasOverlap(piece, region))))
         throw Error("The destination overlaps another tile region on this layer.");
-      return this.withAreaTiles(layerId, [...remaining, ...moved]);
+      return this.withAreaTiles(layerId, [...remaining, ...moved], { area, destination });
     }
     if (layerId !== terrainTarget)
       return { ...this.scene, tileLayers: this.previewTileMove(layerId, area, destination) };
@@ -1093,7 +1089,11 @@ export class SceneDocument {
     this.changeBlockout(next.blockout, { layerId, from: { ...area, ...destination }, to: area });
     return true;
   }
-  private withAreaTiles(layerId: string, tiles: TileLayer["tiles"]): Scene {
+  private withAreaTiles(
+    layerId: string,
+    tiles: TileLayer["tiles"],
+    move?: { area: TileSelection; destination: Point },
+  ): Scene {
     if (layerId === terrainTarget) {
       const terrain = tiles.map(({ tile, ...area }) => ({ ...area, kind: tile }));
       const blockout = decodeBlockout(
@@ -1105,11 +1105,11 @@ export class SceneDocument {
     }
     const layer = this.scene.tileLayers.find((entry) => entry.id === layerId);
     if (!layer || layer.hidden || layer.locked) throw Error("Choose a visible, unlocked layer.");
-    const layers = this.scene.tileLayers.map((entry) =>
-      entry === layer
-        ? withMatchingTerrainPlacements({ ...entry, tiles }, this.scene.width, this.scene.height)
-        : entry,
-    );
+    const updated = { ...layer, tiles };
+    const edited = move
+      ? moveTerrainPlacements(updated, move.area, move.destination)
+      : withMatchingTerrainPlacements(updated, this.scene.width, this.scene.height);
+    const layers = this.scene.tileLayers.map((entry) => (entry === layer ? edited : entry));
     return {
       ...this.scene,
       tileLayers: decodeTileLayers(layers, this.scene.width, this.scene.height),
