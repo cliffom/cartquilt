@@ -1,3 +1,4 @@
+import { artworkInArea } from "../artwork-regions.js";
 import type { TerrainBrush, CollisionOverrideBrush } from "../blockout-paint.js";
 import { selectionParts, type TileSelection } from "../grid-geometry.js";
 import type { SceneMode } from "../editor-route.js";
@@ -23,12 +24,10 @@ export function drawSceneViewport(
   scene: Scene,
   offset: Point,
   zoom: number,
-  cursor: { cell: number; blocked: boolean } | undefined,
   target: SceneMode,
   visibility: { artwork: boolean; blockout: boolean; grid?: boolean },
   images: ReadonlyMap<string, HTMLImageElement>,
   stroke?: Stroke,
-  selection?: { area: TileSelection; blocked: boolean },
   previewLine = false,
 ) {
   const ctx = canvas.getContext("2d");
@@ -62,7 +61,16 @@ export function drawSceneViewport(
     for (const layer of scene.tileLayers) {
       if (layer.hidden) continue;
       const preview = artworkBrush?.layerId === layer.id ? stroke?.cells : undefined;
-      for (const region of layer.tiles) {
+      const regions =
+        firstX <= 0 && firstY <= 0 && endX >= scene.width && endY >= scene.height
+          ? layer.tiles
+          : artworkInArea(layer.tiles, {
+              x: firstX,
+              y: firstY,
+              width: endX - firstX,
+              height: endY - firstY,
+            });
+      for (const region of regions) {
         const image = images.get(region.tile);
         if (!image?.naturalWidth) continue;
         for (
@@ -151,9 +159,25 @@ export function drawSceneViewport(
     for (const cell of erasedPreviewCells ?? stroke.cells)
       ctx.strokeRect(xAt(cell) + 0.5, yAt(cell) + 0.5, tile - 1, tile - 1);
   }
+}
+
+export function drawSceneSelection(
+  canvas: HTMLCanvasElement,
+  sceneWidth: number,
+  offset: Point,
+  zoom: number,
+  cursor?: { cell: number; blocked: boolean },
+  selection?: { area: TileSelection; blocked: boolean },
+) {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const tile = zoom * pixelsPerTile;
   if (cursor) {
     ctx.strokeStyle = cursor.blocked ? terrainColors.blocked : "#e7fbff";
-    ctx.strokeRect(xAt(cursor.cell) + 0.5, yAt(cursor.cell) + 0.5, tile - 1, tile - 1);
+    const x = (cursor.cell % sceneWidth) * tile - offset.x;
+    const y = Math.floor(cursor.cell / sceneWidth) * tile - offset.y;
+    ctx.strokeRect(x + 0.5, y + 0.5, tile - 1, tile - 1);
   }
   if (selection) {
     ctx.strokeStyle = selection.blocked ? terrainColors.blocked : "#f6e6a0";

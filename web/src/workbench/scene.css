@@ -408,7 +408,7 @@
 .scene-desk button.marker-placement-grid { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 0; background: transparent; cursor: crosshair; touch-action: none; }
 .scene-cell-outline { position: absolute; pointer-events: none; box-sizing: border-box; border: 1px solid #f6e6a0; }
 .scene-cell-outline.keyboard { border-style: dashed; }
-.blockout-overlays, .scene-collision-layer { position: absolute; inset: 0; pointer-events: none; }
+.blockout-overlays, .scene-collision-layer, .scene-selection-layer { position: absolute; inset: 0; pointer-events: none; }
 .blockout-overlays .world-image-frame { position: absolute; inset: 0; }
 .blockout-overlays :is(.world-image, .world-image-frame) { background: transparent; }
 .scene-comparison-layers { max-height: 64px; overflow: auto; margin: 6px 0 0; padding-inline-start: 18px; overflow-wrap: anywhere; }
@@ -816,7 +816,7 @@
 }
 /* The viewport receives gameplay input programmatically. Tab navigates the surrounding controls. */
 .scene-playtest .scene-playtest-viewport:focus { outline: none; }
-/* Scrolling the camera moves the room as a whole. Its artwork never consumes these offsets. */
+/* Move the room as a whole. Dense artwork redraws only when the camera leaves its padded surface. */
 @property --camera-x { syntax: "<number>"; inherits: false; initial-value: 0; }
 @property --camera-y { syntax: "<number>"; inherits: false; initial-value: 0; }
 .scene-playtest-room {

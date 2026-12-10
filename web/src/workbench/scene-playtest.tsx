@@ -35,6 +35,7 @@ import {
   type PlaytestSnapshot,
 } from "../playtest.js";
 import { gbcViewportTiles, pixelsPerTile } from "../project-constants.js";
+import type { Point } from "../model.js";
 import type { Traversal } from "../top-down-playtest.js";
 import { ticksPerSecond, type Direction } from "../top-down.js";
 import {
@@ -259,6 +260,7 @@ export function ScenePlaytest({
   const infoTrigger = useRef<HTMLButtonElement>(null);
   const room = useRef<HTMLDivElement>(null);
   const player = useRef<HTMLSpanElement>(null);
+  const artworkCamera = useRef<(camera: Point) => void>(undefined);
   const timer = useRef<HTMLSpanElement>(null);
   const fpsOutput = useRef<HTMLSpanElement>(null);
   const fpsSample = useRef<{ start: number; frames: number }>(undefined);
@@ -291,6 +293,7 @@ export function ScenePlaytest({
     const { x, y } = run.player;
     player.current.style.setProperty("--player-x", String(Math.round(x)));
     player.current.style.setProperty("--player-y", String(Math.round(y)));
+    artworkCamera.current?.(run.camera);
     room.current.style.setProperty("--camera-x", String(-run.camera.x));
     room.current.style.setProperty("--camera-y", String(-run.camera.y));
     player.current.dataset.facing = run.facing;
@@ -760,6 +763,7 @@ export function ScenePlaytest({
                       <SceneImage
                         scene={scene}
                         content={blockoutOnly ? "blockout" : "all"}
+                        artworkCamera={artworkCamera}
                         showBlockoutMarkers={false}
                         tileImageVersions={tileImageVersions}
                       />

@@ -1,0 +1,46 @@
+# Rendering performance
+
+[Milestone 15](https://github.com/cliffom/cartquilt/milestone/15) covers Play, World, the Scene canvas and Browse Tiles. [Terrain matching and preview transport](terrain-preview-benchmark.md) and [startup and first Play](editor-bundles.md#cold-launch-project-open-and-first-play) have separate benchmarks.
+
+## Play and World
+
+[Lockkeeper’s Crossing](../tests/fixtures/lockkeepers-crossing/project.json) supplies the starting scene, ID and spawn from the first-Play benchmark. The [performance fixture](../tests/fixtures/rendering-performance.mjs) expands it into three connected 128 × 128 rooms with 32,768 painted regions each. Three eastbound input spans total 592 ticks and cross entrances at ticks 236 and 472. Play and MCP replay the same spans on the same revision. Browser tests compare the final room, tick count, arrival and player position and check layer order, hidden layers, nearest-neighbor artwork, Blockout only and keyboard focus.
+
+Play draws dense tile layers into a native-resolution canvas padded by four tiles around the camera. The room and camera can move without replacing the artwork canvas. The canvas repaints when the camera crosses its padding, the room changes or a tile image finishes loading. Backdrops, blockout, sprites and markers retain their drawing order. Small previews keep their existing DOM renderer. [Play frame pacing #216](https://github.com/cliffom/cartquilt/issues/216)
+
+World uses the same compositor for dense thumbnails up to 128 tiles on both axes. It mounts artwork near the viewport and releases it on departure. The room-sized thumbnail is capped at 1,024 × 1,024 native pixels. Larger room previews use the deferred DOM renderer. Cards, connection overlays, selection and focus stay interactive at every position. [World map #217](https://github.com/cliffom/cartquilt/issues/217)
+
+## Scene and Browse Tiles
+
+The Scene canvas uses a spatial index for dense tile layers. Large regions live in a separate list so a scene-sized fill occupies one index entry. The index follows the tile array’s lifetime, which lets unchanged layers retain their index across edits and allows redo to reuse it. The viewport bypasses the index when the entire scene is visible. Cursor and selection paint on their own pass, so moving the pointer can leave the artwork and terrain intact. Local stroke, erase and collision previews continue to draw during input. [Scene redraw #218](https://github.com/cliffom/cartquilt/issues/218)
+
+Browse Tiles mounts a window of rows and columns for sheets above 1,024 entries. The original sheet and grid retain their dimensions, even when most buttons are outside the scroll viewport. The current roving Tab stop stays mounted. Arrow keys, Home, End and search Enter can move focus into an unmounted row or column. [Large sheets #219](https://github.com/cliffom/cartquilt/issues/219)
+
+## Reproduce
+
+Build a release binary from the comparison revision and retain it at an absolute path. Run the commands below from the milestone checkout. Both builds use an ordinary project open and the production frontend.
+
+```sh
+npm run build
+go build -tags release -o .local/cartquilt-e2e.exe ./cmd/cartquilt
+CARTQUILT_TEST_BINARY=/absolute/path/to/baseline CARTQUILT_RENDER_BENCHMARK=baseline \
+  npx playwright test --config tests/playwright.config.mjs --browser chromium --workers=1 --repeat-each=3 tests/e2e/rendering-performance.spec.mjs
+CARTQUILT_RENDER_BENCHMARK=after \
+  npx playwright test --config tests/playwright.config.mjs --browser chromium --workers=1 --repeat-each=3 tests/e2e/rendering-performance.spec.mjs
+```
+
+Repeat with `--browser webkit`. The Play test captures inputs using a controlled clock, then restores the native browser scheduler for timing. It records callback intervals in a 1200 × 800 CSS-pixel viewport at device scale 1 and includes the first two intervals around each room change in the transition sample. Missed intervals are estimated on a 60 Hz reference. The renderer’s frame intervals are measured separately from the simulator’s fixed ticks. The packaged desktop scenario runs the same replay in WKWebView and WebView2 and emits a JSON timing summary in the platform job logs. Browser and desktop frame measurements include scheduling and compositing and do not measure display scan-out.
+
+World generates eight dense rooms and measures from project-open request through the displayed World, then samples keyboard pan, zoom buttons and a card drag. Scene opens the first room, zooms, pans, moves the pointer and paints a stroke, and measures pointer-event-to-next-frame time. Browse Tiles imports a 64 × 64 sheet of 8 px tiles and measures opening, search and focus, scrolling and arrow-key navigation. These interaction timings include Playwright overhead where they measure end-to-end completion. There are no latency assertions on hosted CI runners.
+
+## Initial Chromium measurements
+
+Headless Chromium 156.0.8078.4 on an Apple M4 Max, macOS 27.2.1. The baseline is release build `3063548`.
+
+| Play metric | Baseline | Updated |
+| --- | ---: | ---: |
+| Steady p95 frame interval | 66.7 ms | 16.8 ms |
+| Steady p99 frame interval | 83.4 ms | 16.8 ms |
+| Longest transition interval | 200.0 ms | 16.7 ms |
+| Estimated missed transition intervals | 22 | 0 |
+| DOM descendants in a room preview | 32,780 | 10 |

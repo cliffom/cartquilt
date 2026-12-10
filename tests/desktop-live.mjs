@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { spawn, execFileSync } from "node:child_process";
-import { cp, mkdtemp, readFile, rm } from "node:fs/promises";
+import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { setTimeout as delay } from "node:timers/promises";
 import { originalSheet, replacementSheet } from "./e2e/helpers/tileset.mjs";
 import { withMCP } from "./e2e/helpers/mcp.mjs";
+import { crossingInputs, denseCrossing } from "./fixtures/rendering-performance.mjs";
 
 // Use the production frontend, Wails runtime and desktop handler. The test entry
 // supplies fixed keyboard/button gestures and reads their rendered outcomes.
@@ -912,6 +913,56 @@ try {
       );
       assert.equal((await ladder("inspect_scene", { sceneId: lower })).revision, revision);
     }
+  });
+  const crossing = join(folder, "Dense Crossing");
+  await cp("tests/fixtures/lockkeepers-crossing", crossing, { recursive: true });
+  const manifest = join(crossing, "project.json");
+  const project = JSON.parse(await readFile(manifest, "utf8"));
+  denseCrossing(project);
+  await writeFile(manifest, JSON.stringify(project));
+  await withMCP(cli, folder, ["-mcp", "-live"], async (call) => {
+    const loaded = await call("open_project", { path: crossing });
+    await until("connected performance fixture", (s) => s.scenes.includes("Lock chamber 2"));
+    const expected = await call("playtest", {
+      path: crossing,
+      sceneId: project.scenes[0].id,
+      baseRevision: loaded.revision,
+      inputs: crossingInputs,
+      replay: true,
+    });
+    assert.deepEqual(
+      expected.events.map(({ tick }) => tick),
+      [236, 472],
+    );
+    gesture("wide");
+    gesture("rendering-record");
+    const check = (description, match) => until(description, match, "rendering-status");
+    await check("connected Play view", (s) => s.surface?.join() === "192,176");
+    gesture("rendering-start-recording");
+    await check("recording", (s) => s.mode === "recording");
+    gesture("rendering-first-span");
+    gesture("rendering-cross");
+    await check("first arrival at tick 236", (s) => s.ticks === 236 && s.room === "Lock chamber 1");
+    gesture("rendering-cross");
+    await check(
+      "second arrival at tick 472",
+      (s) => s.ticks === 472 && s.room === "Lock chamber 2",
+    );
+    gesture("rendering-finish-route");
+    await check("recorded 592 ticks", (s) => s.ticks === 592);
+    gesture("rendering-close-recording");
+    await check("recording closed", (s) => !s.mode);
+    gesture("rendering-open");
+    await check("open replay", (s) => s.room === "Sluice Walk" && s.mode === "live");
+    gesture("rendering-replay");
+    await check("timed replay result", (s) => s.result);
+    assert.equal(last.mode, "complete", JSON.stringify(last));
+    assert.equal(last.ticks, expected.ticks);
+    assert.equal(last.arrival, expected.events.at(-1).message);
+    assert.deepEqual(last.position, [expected.player.x, expected.player.y].map(Math.round));
+    console.log(
+      JSON.stringify({ benchmark: "packaged-play", platform: process.platform, ...last }),
+    );
   });
   console.log("Packaged live review passed", process.platform);
 } finally {

@@ -14,6 +14,7 @@ import {
   useState,
   type CSSProperties,
   type PointerEvent,
+  type RefObject,
 } from "react";
 import { Maximize, Plus } from "lucide-react";
 import { artworkImage } from "../artwork-model.js";
@@ -34,6 +35,11 @@ import {
 import { WorldMapToolbar } from "./world-controls.js";
 import { ViewportZoom } from "./viewport-zoom.js";
 import { cardHeight, cardWidth } from "./world-placement.js";
+import {
+  deferWorldArtwork,
+  makeArtworkSurface,
+  needsArtworkSurface,
+} from "./artwork-preview-surface.js";
 
 export function SceneImage({
   scene,
@@ -43,6 +49,8 @@ export function SceneImage({
   content = "all",
   showEmptyGrid = false,
   tileImageVersions,
+  artworkCamera,
+  deferArtwork = false,
 }: {
   scene: Scene;
   showTerrain?: boolean;
@@ -50,6 +58,8 @@ export function SceneImage({
   showBlockoutMarkers?: boolean;
   showEmptyGrid?: boolean;
   tileImageVersions?: ReadonlyMap<string, string>;
+  artworkCamera?: RefObject<((camera: Point) => void) | undefined>;
+  deferArtwork?: boolean;
   content?: "all" | "backdrop" | "overlay" | "artwork" | "blockout";
 }) {
   const image = useRef<HTMLSpanElement>(null);
@@ -90,7 +100,23 @@ export function SceneImage({
       },
       showOverrides,
     );
-    if (content === "all") drawTileLayers(art, scene, true, tileImageVersions);
+    let releaseArtwork: (() => void) | undefined;
+    if (content === "all") {
+      if (deferArtwork && needsArtworkSurface(scene)) {
+        releaseArtwork = deferWorldArtwork(art, scene, tileImageVersions);
+      } else {
+        const surface = artworkCamera && makeArtworkSurface(art, scene, tileImageVersions, true);
+        if (surface) {
+          artworkCamera.current = surface.draw;
+          releaseArtwork = () => {
+            artworkCamera.current = undefined;
+            surface.dispose();
+          };
+        } else {
+          drawTileLayers(art, scene, true, tileImageVersions);
+        }
+      }
+    }
     for (const actor of content === "blockout" ? [] : scene.actors) {
       const img = new Image();
       img.alt = "";
@@ -108,8 +134,20 @@ export function SceneImage({
       art.append(img);
     }
     drawConnectionMarkers(art, scene);
-    return stopObservingTerrain;
-  }, [scene, showTerrain, showOverrides, showBlockoutMarkers, content, tileImageVersions]);
+    return () => {
+      stopObservingTerrain?.();
+      releaseArtwork?.();
+    };
+  }, [
+    scene,
+    showTerrain,
+    showOverrides,
+    showBlockoutMarkers,
+    content,
+    tileImageVersions,
+    artworkCamera,
+    deferArtwork,
+  ]);
   return (
     <span className="world-image-frame">
       <span
@@ -573,6 +611,7 @@ export function WorldMap({
                   scene={scene}
                   showEmptyGrid
                   tileImageVersions={w.snapshot.tileImageVersions}
+                  deferArtwork
                 />
                 <strong>{scene.name}</strong>
                 <span className="map-card-meta">

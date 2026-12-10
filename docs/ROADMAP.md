@@ -8,7 +8,7 @@
 ### Follow-up milestones
 
 - **Authoring workflow follow-ups** covers in-place Tiled artwork replacement, live review of agent Terrain strokes, connected-scene Tiled export, and named playtest routes that can be saved and rerun. [GitHub milestone 14](https://github.com/cliffom/cartquilt/milestone/14)
-- **Rendering performance** prioritizes consistent Play frame times in large scenes and across room transitions, then World previews and map responsiveness. Scene canvas redraws and large source-sheet browsing follow. It builds on the existing Terrain preview and cold-start work. [GitHub milestone 15](https://github.com/cliffom/cartquilt/milestone/15) · [Terrain preview #208](https://github.com/cliffom/cartquilt/issues/208) · [Cold launch and first Play #211](https://github.com/cliffom/cartquilt/issues/211)
+- **Rendering performance** prioritizes consistent Play frame times in large scenes and across room transitions, then World previews and map responsiveness. Scene canvas redraws and large source-sheet browsing follow. The [rendering performance report](rendering-performance.md) records the implementation, benchmark commands and editor/MCP replay evidence. [GitHub milestone 15](https://github.com/cliffom/cartquilt/milestone/15) · [Terrain preview #208](https://github.com/cliffom/cartquilt/issues/208) · [Cold launch and first Play #211](https://github.com/cliffom/cartquilt/issues/211)
 
 ## GitHub milestone 11 · MCP improvements
 
