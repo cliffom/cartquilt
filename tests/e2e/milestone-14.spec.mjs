@@ -366,7 +366,17 @@ test("reviews and replaces an imported Tiled sheet in place through the editor a
     await page.route(
       (url) => url.pathname.endsWith("/update") && url.searchParams.get("apply") === "true",
       async (route) => {
-        const committed = await route.fetch();
+        const committed = await page.request.post(route.request().url(), {
+          headers: { Origin: workspace.origin },
+          multipart: {
+            png: {
+              name: "floors.png",
+              mimeType: "image/png",
+              buffer: Buffer.from(replacementSheet, "base64"),
+            },
+            manifest: { name: manifestName, mimeType: "application/xml", buffer: manifest },
+          },
+        });
         if (!committed.ok()) {
           await route.fulfill({ response: committed });
           return;
