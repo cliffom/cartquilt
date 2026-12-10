@@ -77,6 +77,8 @@ For [#155](https://github.com/cliffom/cartquilt/issues/155), the [native install
 
 ## v0.7.0 release candidate
 
+The project picker now gives slow opens and creates a centered status with the project name. The [browser handoff regressions](../tests/e2e/project-picker.spec.mjs) cover the transition into World, reduced motion, and retry after a failed workspace load. [Issue #230](https://github.com/cliffom/cartquilt/issues/230)
+
 Artwork imports can be inspected and deleted when unused through the editor and MCP. The parity scenario exercises saved usage across scenes, revision conflicts, and matching catalogs after reopening. The packaged desktop scenario exercises draft protection and live picker refresh. [Issue #190](https://github.com/cliffom/cartquilt/issues/190)
 
 ## v0.6.3 release

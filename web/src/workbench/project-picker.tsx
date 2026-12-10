@@ -15,10 +15,13 @@ import {
 import type { Workspace } from "../model.js";
 import {
   accessProject,
+  clearProjectOpening,
   launchDesktopProject,
   pickProjectFolder,
   recentProjects,
   listenForProjectCommands,
+  rememberProjectOpening,
+  type ProjectOpening,
   type ProjectFileCommand,
   saveRecentProjects,
 } from "../project-access.js";
@@ -101,10 +104,12 @@ export function ProjectPicker({
   error: loadError,
   command,
   switchDialog,
+  initialOpening,
 }: {
   error: string;
   command?: ProjectFileCommand;
   switchDialog?: { dismiss: () => void; cancelButton: Ref<HTMLButtonElement> };
+  initialOpening?: ProjectOpening;
 }) {
   const [action, setAction] = useState<"open" | "new">();
   const create = action === "new";
@@ -112,12 +117,15 @@ export function ProjectPicker({
   const newButton = useRef<HTMLButtonElement>(null);
   const firstField = useRef<HTMLInputElement>(null);
   const returnTo = useRef<"open" | "new">("open");
+  const starting = initialOpening !== undefined;
   useLayoutEffect(() => {
+    if (starting) return;
     if (action) firstField.current?.focus();
     else (returnTo.current === "open" ? openButton : newButton).current?.focus();
-  }, [action]);
-  const [error, setError] = useState(loadError);
+  }, [action, starting]);
+  const [error, setError] = useState<string>();
   const [pending, setPending] = useState<"open" | "new">();
+  const [opening, setOpening] = useState<ProjectOpening>();
   const busy = pending !== undefined;
   const [browsing, setBrowsing] = useState(false);
   const [recent, setRecent] = useState(recentProjects);
@@ -137,14 +145,27 @@ export function ProjectPicker({
   const createdProject = pending === "new" && destination?.name;
   useLayoutEffect(() => {
     if (!destination) return;
+    rememberProjectOpening(destination, opening?.startedAt ?? Date.now());
     try {
       location.assign(destination.url);
     } catch (err) {
+      clearProjectOpening();
       setDestination(undefined);
       setError((err as Error).message);
       setPending(undefined);
+      setOpening(undefined);
     }
-  }, [destination]);
+  }, [destination, opening?.startedAt]);
+  useEffect(() => {
+    function restorePicker(event: PageTransitionEvent) {
+      if (!event.persisted) return;
+      setDestination(undefined);
+      setPending(undefined);
+      setOpening(undefined);
+    }
+    window.addEventListener("pageshow", restorePicker);
+    return () => window.removeEventListener("pageshow", restorePicker);
+  }, []);
   const request = useRef<AbortController>(null);
   useLayoutEffect(() => () => request.current?.abort(), []);
 
@@ -158,27 +179,37 @@ export function ProjectPicker({
 
   async function openProject(
     operation: "open" | "new",
-    load: (signal: AbortSignal) => ReturnType<typeof launchDesktopProject>,
+    load: (signal: AbortSignal, showOpening: () => void) => ReturnType<typeof launchDesktopProject>,
     trigger?: HTMLButtonElement,
-    dismissOnCancel = false,
+    options?: { name?: string; nativeDialog?: boolean; dismissOnCancel?: boolean },
   ) {
-    if (busy || browsing || request.current) return;
+    if (starting || busy || browsing || request.current) return;
     panelTrigger.current = trigger ?? null;
     setPending(operation);
     setError("");
+    let startedAt: number | undefined;
+    function showOpening() {
+      startedAt = Date.now();
+      setOpening({ name: options?.name, startedAt });
+    }
+    if (!options?.nativeDialog) showOpening();
     const controller = new AbortController();
     request.current = controller;
     try {
-      const project = await load(controller.signal);
+      const project = await load(controller.signal, showOpening);
       if (controller.signal.aborted) return;
-      if (project) setDestination(project);
-      else {
+      if (project) {
+        setOpening({ name: project.name, startedAt: startedAt ?? Date.now() });
+        setDestination(project);
+      } else {
+        setOpening(undefined);
         setPending(undefined);
-        if (dismissOnCancel) switchDialog?.dismiss();
+        if (options?.dismissOnCancel) switchDialog?.dismiss();
       }
     } catch (err) {
       if (controller.signal.aborted) return;
       setError(err instanceof Error ? err.message : String(err));
+      setOpening(undefined);
       setPending(undefined);
     } finally {
       request.current = null;
@@ -186,7 +217,14 @@ export function ProjectPicker({
   }
   function chooseAction(next: "open" | "new", trigger: HTMLButtonElement) {
     if (inDesktop()) {
-      void openProject(next, (signal) => launchDesktopProject(next, signal), trigger);
+      void openProject(
+        next,
+        (signal, opening) => launchDesktopProject(next, signal, opening),
+        trigger,
+        {
+          nativeDialog: true,
+        },
+      );
       return;
     }
     returnTo.current = next;
@@ -196,15 +234,17 @@ export function ProjectPicker({
     setError("");
   }
   const runFileCommand = useEffectEvent((file: ProjectFileCommand) => {
-    if (busy || browsing || action) return;
+    if (starting || busy || browsing || action) return;
     if (file.action === "recent") {
-      void openProject("open", (signal) => accessProject(file.path, undefined, signal));
+      void openProject("open", (signal) => accessProject(file.path, undefined, signal), undefined, {
+        name: recent.find((project) => project.path === file.path)?.name,
+      });
     } else if (inDesktop()) {
       void openProject(
         file.action,
-        (signal) => launchDesktopProject(file.action, signal),
+        (signal, opening) => launchDesktopProject(file.action, signal, opening),
         undefined,
-        true,
+        { nativeDialog: true, dismissOnCancel: true },
       );
     } else {
       (file.action === "new" ? newButton : openButton).current?.click();
@@ -224,10 +264,15 @@ export function ProjectPicker({
   }
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (action)
-      void openProject(action, (signal) =>
-        accessProject(path.trim(), create ? name.trim() : undefined, signal),
+    if (action) {
+      const submitter = (e.nativeEvent as SubmitEvent).submitter;
+      void openProject(
+        action,
+        (signal) => accessProject(path.trim(), create ? name.trim() : undefined, signal),
+        submitter instanceof HTMLButtonElement ? submitter : undefined,
+        { name: create ? name.trim() : undefined },
       );
+    }
   }
   async function browse(trigger: HTMLButtonElement) {
     panelTrigger.current = trigger;
@@ -259,10 +304,11 @@ export function ProjectPicker({
     setError("");
   }
 
-  return (
+  const picker = (
     <form
       ref={form}
-      aria-busy={busy || browsing}
+      aria-busy={starting || busy || browsing}
+      inert={starting}
       onSubmit={submit}
       className="world-dialog"
       autoComplete="off"
@@ -362,17 +408,8 @@ export function ProjectPicker({
           </div>
         </Fieldset>
       )}
-      {!switchDialog && busy && !inDesktop() && (
-        <p role="status">
-          {createdProject
-            ? `Created ${createdProject}. Opening project…`
-            : pending === "new"
-              ? "Creating project…"
-              : "Opening project…"}
-        </p>
-      )}
       {!switchDialog && browsing && <p role="status">Choose a folder in the macOS dialog.</p>}
-      {error && <p role="alert">{error}</p>}
+      {(error ?? loadError) && <p role="alert">{error ?? loadError}</p>}
       {!action && recent.length > 0 && (
         <section aria-labelledby="recent-projects-title" aria-busy={busy}>
           <h2 id="recent-projects-title">Recent projects</h2>
@@ -388,6 +425,7 @@ export function ProjectPicker({
                       "open",
                       (signal) => accessProject(project.path, undefined, signal),
                       event.currentTarget,
+                      { name: project.name },
                     )
                   }
                 >
@@ -423,7 +461,10 @@ export function ProjectPicker({
             disabled={pending === "new" && !createdProject}
             onClick={() => {
               // Aborting the API request alone cannot stop the subsequent document load.
-              if (destination) window.stop();
+              if (destination) {
+                window.stop();
+                clearProjectOpening();
+              }
               switchDialog.dismiss();
             }}
           >
@@ -437,5 +478,51 @@ export function ProjectPicker({
         </div>
       )}
     </form>
+  );
+  if (switchDialog) return picker;
+  const phase = pending === "new" && !destination ? "Creating" : "Opening";
+  return (
+    <main className="world-picker" data-starting={starting || undefined}>
+      <div className="world-picker-content">{picker}</div>
+      <ProjectOpeningStatus opening={initialOpening ?? opening} phase={phase} />
+    </main>
+  );
+}
+
+function ProjectOpeningStatus({
+  opening,
+  phase,
+}: {
+  opening?: ProjectOpening;
+  phase: "Creating" | "Opening";
+}) {
+  const startedAt = opening?.startedAt;
+  const [visibleSince, setVisibleSince] = useState<number>();
+  useEffect(() => {
+    if (startedAt === undefined) return;
+    const timer = window.setTimeout(
+      () => setVisibleSince(startedAt),
+      Math.max(0, 200 - (Date.now() - startedAt)),
+    );
+    return () => window.clearTimeout(timer);
+  }, [startedAt]);
+  return (
+    <div className="project-opening-status" role="status" aria-atomic="true">
+      {opening && visibleSince === startedAt && (
+        <div className="project-opening-card">
+          <span className="project-opening-icon">
+            <FolderOpen size={18} aria-hidden="true" />
+          </span>
+          <div className="project-opening-detail">
+            <strong>
+              {phase} {opening.name || "project"}…
+            </strong>
+            <div className="project-opening-track" aria-hidden="true">
+              <span />
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

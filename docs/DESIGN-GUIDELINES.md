@@ -4,6 +4,10 @@ Use these guidelines when adding or changing a workbench control. The [UX specif
 
 Use the workbench UI library for every authoring control. Ordinary labeled commands use `ActionButton`, which centers the icon and text as a group. Use `Button` for compound content such as scene thumbnails or controller pads. The shared primitives use native HTML buttons, form controls, dialogs, and disclosures, with CSS for focus, hover, and active states. Put any new primitive in `web/src/workbench/ui/` so all desks can share its behavior and tests. If a platform difference appears, reproduce it on the same control in both rendering engines before changing its styles. Mark representative Playwright tests with `@platform-parity` to run the same assertions in Chromium and WebKit on every PR. Use the packaged desktop tests for behavior that depends on the Wails host. Measure the production cost of a proposed interaction dependency against the specific behavior it supplies. [Editor bundle review guidelines](editor-bundles.md#review-guidelines)
 
+## Open a project
+
+Keep the picker in place during a slow create or open. Dim it behind a centered status card and include the project name when known. Use an indeterminate activity indicator that stays still with reduced motion. Announce the status outside the busy form. Give the operation a short chance to finish before showing the card and reveal the workspace as soon as it is ready. On arrival, focus the selected scene or **Create first scene**. On failure, show the error in the picker so the author can try again. When switching from an open workspace, keep the switch dialog and its cancellation controls available until navigation.
+
 ## Review changes in the current desk
 
 World refreshes saved scenes and routes in place, preserving the camera and the selected scene while it exists. When the workbench has a draft, **Review external changes** lists changed fields and overlaps in a native dialog. **Defer** returns to editing. Resolve an overlapping card position explicitly. A retained local position gets its own Save action.

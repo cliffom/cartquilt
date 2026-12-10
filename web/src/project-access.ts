@@ -8,9 +8,50 @@ import {
 import { decode } from "./model.js";
 const recentProjectsKey = "cartquilt.recentProjects";
 const recentProjectLimit = 8;
+const projectOpeningKey = "cartquilt.projectOpening";
 type RecentProject = { name: string; path: string };
 
 export type ProjectFileCommand = { action: "new" | "open" } | { action: "recent"; path: string };
+
+export type ProjectOpening = { name?: string; startedAt: number };
+
+export function rememberProjectOpening(
+  destination: { url: string; name: string },
+  startedAt: number,
+) {
+  try {
+    const url = new URL(destination.url, location.href);
+    if (url.origin === location.origin)
+      sessionStorage.setItem(
+        projectOpeningKey,
+        JSON.stringify({ url: url.href, name: destination.name, startedAt }),
+      );
+  } catch {
+    // A restricted webview can still open the project and show a generic status.
+  }
+}
+
+export function readProjectOpening(): ProjectOpening | undefined {
+  try {
+    const value = JSON.parse(sessionStorage.getItem(projectOpeningKey) ?? "null");
+    if (
+      value?.url === location.href &&
+      typeof value.name === "string" &&
+      typeof value.startedAt === "number"
+    )
+      return { name: value.name, startedAt: value.startedAt };
+  } catch {
+    // Storage is optional for presentation.
+  }
+}
+
+export function clearProjectOpening() {
+  try {
+    sessionStorage.removeItem(projectOpeningKey);
+  } catch {
+    // Storage is optional for presentation.
+  }
+}
 
 export function listenForProjectCommands(run: (command: ProjectFileCommand) => void) {
   const listener = (event: Event) => {
@@ -80,10 +121,17 @@ export async function pickProjectFolder(signal: AbortSignal): Promise<string> {
   return path;
 }
 
-export async function launchDesktopProject(action: "open" | "new", signal: AbortSignal) {
+export async function launchDesktopProject(
+  action: "open" | "new",
+  signal: AbortSignal,
+  opening?: () => void,
+) {
   if (action === "open") {
     const path = await pickDesktopProject(signal);
-    if (path && !signal.aborted) return accessProject(path, undefined, signal);
+    if (path && !signal.aborted) {
+      opening?.();
+      return accessProject(path, undefined, signal);
+    }
     return;
   }
   const opened = await createDesktopProject(signal);
