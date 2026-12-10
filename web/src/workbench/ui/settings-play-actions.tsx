@@ -11,6 +11,7 @@ export function SettingsPlayActions({
   play,
   busy,
   playDisabledReason,
+  beforeSettings,
   children,
 }: {
   scope: "World" | "Scene";
@@ -20,10 +21,12 @@ export function SettingsPlayActions({
   play: () => void;
   busy: boolean;
   playDisabledReason?: string;
+  beforeSettings?: ReactNode;
   children?: ReactNode;
 }) {
   return (
     <Fieldset className="settings-play-actions" aria-label={`${scope} actions`} inert={busy}>
+      {beforeSettings}
       <TooltipButton
         label={`${scope} settings`}
         aria-haspopup="dialog"

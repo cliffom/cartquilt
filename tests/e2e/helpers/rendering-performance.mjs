@@ -3,7 +3,7 @@ import { expect } from "../fixtures.mjs";
 export const playDialog = (page) => page.getByRole("dialog", { name: /^Playtest / });
 
 // Only the capture uses a manual frame clock. The timed replay uses the native frame scheduler.
-export async function recordCrossing(page, inputs, arrivals) {
+export async function recordCrossing(page, inputs, arrivals, launcher = "Play World") {
   const play = playDialog(page);
   await page.evaluate(() => {
     const request = window.requestAnimationFrame;
@@ -34,7 +34,7 @@ export async function recordCrossing(page, inputs, arrivals) {
     };
   });
   try {
-    await page.getByRole("button", { name: "Play World", exact: true }).click();
+    await page.getByRole("button", { name: launcher, exact: true }).click();
     await play.getByRole("button", { name: "Record", exact: true }).click();
     await page.evaluate(() => window.advanceRecording(1)); // Reset the simulation clock.
     let elapsed = 0;
@@ -53,7 +53,6 @@ export async function recordCrossing(page, inputs, arrivals) {
       );
     }
     await play.getByRole("button", { name: "Stop recording", exact: true }).click();
-    await play.getByRole("button", { name: "Close playtest", exact: true }).click();
   } finally {
     await page.evaluate(() => window.restoreRecordingClock());
   }

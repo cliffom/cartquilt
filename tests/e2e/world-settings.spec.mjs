@@ -94,15 +94,18 @@ for (const size of [
           path: testInfo.outputPath("world-filters-checks.png"),
         });
       }
-      await button(page, "Gauge Tower is unreachable from Pump House.").press("Enter");
+      await expect(page.getByText("Starting scene · Pump House")).toBeVisible();
+      const showTower = button(page, "Show scene · Gauge Tower is unreachable.");
+      await showTower.press("Enter");
+      await expect(button(map, "Gauge Tower")).toBeFocused();
       await button(page, "Scene gameplay settings").press("Enter");
       const sd = page.getByRole("dialog");
       await sd.getByLabel("Deliberately isolated scene").check();
       await save(sd);
       await expect(button(page, "Scene gameplay settings")).toBeFocused();
       await overview(page).check();
-      await expect(button(page, "Gauge Tower is unreachable from Pump House.")).toHaveCount(0);
-      await button(page, "Gauge Tower · Sill is on a blocked tile.").press("Enter");
+      await expect(showTower).toHaveCount(0);
+      await button(page, "Edit entrance · Gauge Tower · Sill is on a blocked tile.").press("Enter");
       await expect(page.getByRole("dialog").getByLabel("Name", { exact: true })).toHaveValue(
         "Sill",
       );
@@ -184,26 +187,37 @@ for (const [width, height] of [
     const action = button(scene, "Scene gameplay settings");
     const header = page.locator(".world-map-toolbar");
     const commands = header.getByRole("group", { name: "World actions" });
+    const exportWorld = button(commands, "Export World to Tiled");
     const world = button(commands, "World settings");
     const play = button(commands, "Play World");
-    for (const control of [world, play]) {
+    const playOptions = button(commands, "Play World options");
+    for (const control of [exportWorld, world, play]) {
       await expect(control).toHaveAttribute("aria-haspopup", "dialog");
       await expect(control).toHaveText("");
       await expect(control).toBeInViewport();
     }
     const fit = button(header, "Fit all scenes in view");
     const fitBox = await fit.boundingBox();
+    const exportBox = await exportWorld.boundingBox();
     const settingsBox = await world.boundingBox();
     const playBox = await play.boundingBox();
-    expect(settingsBox.x).toBeGreaterThan(fitBox.x + fitBox.width);
+    const optionsBox = await playOptions.boundingBox();
+    expect(exportBox.x).toBeGreaterThan(fitBox.x + fitBox.width);
+    expect(settingsBox.x).toBeGreaterThan(exportBox.x + exportBox.width);
     expect(playBox.x).toBeGreaterThan(settingsBox.x + settingsBox.width);
+    expect(optionsBox.x).toBeGreaterThan(playBox.x + playBox.width);
+    expect(optionsBox.y).toBe(playBox.y);
     expect(playBox.y).toBe(settingsBox.y);
     expect(settingsBox.y).toBe(fitBox.y);
     await fit.press("Tab");
+    await expect(exportWorld).toBeFocused();
+    await page.keyboard.press("Tab");
     await expect(world).toBeFocused();
     await expect(commands.getByRole("tooltip", { name: "World settings" })).toBeVisible();
     await page.keyboard.press("Tab");
     await expect(play).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(playOptions).toBeFocused();
     await expect(action).toHaveAttribute("aria-haspopup", "dialog");
     await expect(action).toHaveCSS("border-top-style", "solid");
     await expect(action).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
@@ -437,9 +451,7 @@ test("a new platformer exit takes the player from Water Way to Forest with defau
   expect(exit.velocity).toBeUndefined();
   await overview(page).check();
   await page.getByText("Traversal checks", { exact: true }).click();
-  await expect(
-    page.getByText("All scenes are reachable and all entrances are clear."),
-  ).toBeVisible();
+  await expect(page.getByText("No traversal issues found.")).toBeVisible();
   await button(page, "Play World").click();
   const play = page.getByRole("dialog", { name: "Playtest Water Way" });
   await expect(play.locator(".scene-marker-exit")).toBeVisible();
@@ -466,7 +478,9 @@ test("World checks and Play World see the same unsaved entrance blocker", async 
   await button(page, "World map").click();
   await overview(page).check();
   await page.getByText("Traversal checks", { exact: true }).click();
-  await expect(button(page, "Pump House · Dock is on a blocked tile.")).toBeVisible();
+  await expect(
+    button(page, "Edit entrance · Pump House · Dock is on a blocked tile."),
+  ).toBeVisible();
   await button(page, "Play World").click();
   await page.keyboard.down("ArrowRight");
   const play = page.getByRole("dialog", { name: "Playtest Sluice Walk" });

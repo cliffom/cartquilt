@@ -198,8 +198,14 @@ export function WorldWorkbench() {
     !proposal?.stale && (proposal?.kind === "Blockout" || proposal?.kind === "Terrain")
       ? proposal
       : undefined;
-  const [handoff, setHandoff] = useState<"export" | "routes">();
+  const [handoff, setHandoff] = useState<"export" | "routes" | "save-route">();
+  const [handoffMounted, setHandoffMounted] = useState(false);
   const handoffTrigger = useRef<HTMLButtonElement>(null);
+  function openHandoff(mode: NonNullable<typeof handoff>, trigger: HTMLButtonElement) {
+    handoffTrigger.current = trigger;
+    setHandoffMounted(false);
+    setHandoff(mode);
+  }
   const [routeRecording, setRouteRecording] = useState<{
     recording: PlaytestRecording;
     destinationSceneId: string;
@@ -210,11 +216,15 @@ export function WorldWorkbench() {
     snapshot: play,
     retainRouteRecording: (recording: PlaytestRecording, destinationSceneId: string) =>
       setRouteRecording({ recording, destinationSceneId }),
+    routeRecording: routeRecording?.recording,
+    saveRouteOpen: handoff === "save-route",
+    openSaveRoute: (trigger: HTMLButtonElement) => openHandoff("save-route", trigger),
     blockoutOnly,
     setBlockoutOnly,
     tileImageVersions: w?.snapshot.tileImageVersions,
   };
   function setPlay(snapshot?: PlaytestSnapshot, initialBlockoutOnly = false) {
+    if (!snapshot && handoff === "save-route") setHandoff(undefined);
     setPlaySnapshot(snapshot);
     setBlockoutOnly(initialBlockoutOnly);
   }
@@ -1124,20 +1134,6 @@ export function WorldWorkbench() {
               resolve={resolveExternal}
             />
           )}
-          {handoff && !inScene && (
-            <Suspense fallback={<div role="status">Opening dialog…</div>}>
-              <WorldHandoffDialog
-                mode={handoff}
-                workspace={w}
-                recording={routeRecording}
-                refresh={refresh}
-                dismiss={() => {
-                  setHandoff(undefined);
-                  handoffTrigger.current?.focus({ preventScroll: true });
-                }}
-              />
-            </Suspense>
-          )}
           <main className={inScene ? "world-layout scene-layout" : "world-layout world-desk"}>
             {!inScene && (
               <aside className="world-sidebar" inert={busy}>
@@ -1168,29 +1164,6 @@ export function WorldWorkbench() {
                       {s.name}
                     </ActionButton>
                   ))}
-                <div className="world-actions">
-                  <ActionButton
-                    type="button"
-                    aria-haspopup="dialog"
-                    disabled={!scenes.length}
-                    onClick={(event) => {
-                      handoffTrigger.current = event.currentTarget;
-                      setHandoff("export");
-                    }}
-                  >
-                    Export World
-                  </ActionButton>
-                  <ActionButton
-                    type="button"
-                    aria-haspopup="dialog"
-                    onClick={(event) => {
-                      handoffTrigger.current = event.currentTarget;
-                      setHandoff("routes");
-                    }}
-                  >
-                    Playtest routes
-                  </ActionButton>
-                </div>
                 {w.detachedBlockouts.size > 0 && (
                   <DetachedBlockouts workspace={w} discard={discardDraft} heading={draftHeading} />
                 )}
@@ -1209,6 +1182,7 @@ export function WorldWorkbench() {
                   busy={busy}
                   play={!inScene ? playSession : undefined}
                   setPlay={setPlay}
+                  openHandoff={openHandoff}
                   changed={changed}
                   view={view}
                   w={w}
@@ -1695,6 +1669,25 @@ export function WorldWorkbench() {
               </aside>
             )}
           </main>
+          {/* Wait to mount a new Scene dialog until the desk can show it. Keep mounted forms for resize recovery. */}
+          {handoff &&
+            (handoff === "save-route"
+              ? playSession && (!inScene || handoffMounted || (editingAvailable && !suspended))
+              : !inScene) && (
+              <Suspense fallback={<div role="status">Opening dialog…</div>}>
+                <WorldHandoffDialog
+                  mode={handoff}
+                  workspace={w}
+                  recording={routeRecording}
+                  refresh={refresh}
+                  onMount={handoff === "save-route" ? setHandoffMounted : undefined}
+                  dismiss={() => {
+                    setHandoff(undefined);
+                    handoffTrigger.current?.focus({ preventScroll: true });
+                  }}
+                />
+              </Suspense>
+            )}
           {!inScene &&
             sceneMenu &&
             !sceneMenu.nativeInvocation &&

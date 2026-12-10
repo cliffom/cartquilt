@@ -5,7 +5,7 @@ import { stroke } from "./helpers/canvas.mjs";
 import { expect, openWorld, test } from "./fixtures.mjs";
 import { withMCP } from "./helpers/mcp.mjs";
 import { projectURL, reopenWorld, snapshot } from "./helpers/project.mjs";
-import { recordCrossing } from "./helpers/rendering-performance.mjs";
+import { playDialog, recordCrossing } from "./helpers/rendering-performance.mjs";
 import { chooseEditingMode } from "./helpers/scene-controls.mjs";
 import { originalSheet, replacementSheet, wrongGrid } from "./helpers/tileset.mjs";
 
@@ -13,6 +13,14 @@ const button = (scope, name) => scope.getByRole("button", { name, exact: true })
 const fixture = "lockkeepers-crossing";
 const destination = { sceneId: "pump-house", entranceId: "inside" };
 const approach = [{ direction: "right", ticks: 20 }];
+
+async function openSavedRoutes(page) {
+  const options = button(page, "Play World options");
+  await options.press("Enter");
+  const command = button(page, "Playtest routes");
+  await expect(command).toBeFocused();
+  await command.press("Enter");
+}
 
 function connected(project) {
   const [start] = project.scenes;
@@ -74,15 +82,19 @@ test("exports selected saved rooms with shared Tiled images and excluded connect
   await button(page, "World map").click();
 
   await page.setViewportSize({ width: 390, height: 844 });
-  const trigger = button(page, "Export World");
+  const trigger = button(
+    page.getByRole("group", { name: "World actions" }),
+    "Export World to Tiled",
+  );
   await trigger.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Export World to Tiled" });
   await dialog.getByLabel("Yard", { exact: true }).uncheck();
   const pending = page.waitForEvent("download");
-  await button(dialog, "Export Tiled archive").click();
+  await button(dialog, "Export Tiled archive").press("Enter");
   const downloaded = await pending;
   const editorZip = await readFile(await downloaded.path());
   await expect(trigger).toBeFocused();
+  await expect(trigger).toHaveCSS("outline-style", "solid");
   await expect(page.getByRole("status", { name: "World save state" })).toContainText(
     "Unsaved changes",
   );
@@ -165,14 +177,17 @@ test("saves recorded transitions and reruns at the same revision as MCP", {
     const simulation = await call("playtest", { baseRevision: first.revision, inputs: approach });
     expect(simulation.sceneId).toBe("pump-house");
     await recordCrossing(page, approach, simulation.events);
-    await button(page, "Playtest routes").press("Enter");
-    const dialog = page.getByRole("dialog", { name: "Playtest routes" });
-    await dialog.getByLabel("Route name").fill("Eastbound");
-    await dialog.getByLabel("Expected result").selectOption("transitions");
-    await dialog.getByLabel("Transition 1").selectOption(start.id + "/gate");
-    await button(dialog, "Save route").click();
-    await expect(dialog.getByRole("status")).toHaveText("Playtest route saved.");
-    await button(dialog, "Close").click();
+    const save = button(playDialog(page), "Save as route");
+    await save.press("Enter");
+    const saveDialog = page.getByRole("dialog", { name: "Save as route" });
+    await saveDialog.getByLabel("Route name").fill("Eastbound");
+    await saveDialog.getByLabel("Expected result").selectOption("transitions");
+    await saveDialog.getByLabel("Transition 1").selectOption(start.id + "/gate");
+    await button(saveDialog, "Save route").click();
+    await expect(saveDialog.getByRole("status")).toHaveText("Playtest route saved.");
+    await page.keyboard.press("Escape");
+    await expect(save).toBeFocused();
+    await button(playDialog(page), "Close playtest").click();
     const saved = await snapshot(page);
     const [route] = saved.project.playtestRoutes;
     expect(route).toMatchObject({
@@ -185,7 +200,8 @@ test("saves recorded transitions and reruns at the same revision as MCP", {
       call("run_playtest_route", { baseRevision: first.revision, routeId: route.id }),
     ).rejects.toThrow(/project changed on disk/i);
     await reopenWorld(page);
-    await button(page, "Playtest routes").click();
+    await openSavedRoutes(page);
+    const dialog = page.getByRole("dialog", { name: "Playtest routes" });
     const passed = await call("run_playtest_route", {
       baseRevision: saved.revision,
       routeId: route.id,
@@ -194,6 +210,7 @@ test("saves recorded transitions and reruns at the same revision as MCP", {
     await button(dialog, "Run saved route").click();
     await expect(dialog.getByRole("status")).toHaveText(passed.message);
     await button(dialog, "Close").click();
+    await expect(button(page, "Play World options")).toBeFocused();
     const failedRevision = await call("apply_blockout", {
       baseRevision: saved.revision,
       sceneId: start.id,
@@ -208,7 +225,7 @@ test("saves recorded transitions and reruns at the same revision as MCP", {
       transition: { index: 0, expected: route.expect.transitions[0] },
     });
     await reopenWorld(page);
-    await button(page, "Playtest routes").click();
+    await openSavedRoutes(page);
     await button(dialog, "Run saved route").click();
     await expect(dialog.getByRole("alert")).toHaveText(failed.message);
     const newRoute = {
@@ -230,7 +247,7 @@ test("saves recorded transitions and reruns at the same revision as MCP", {
       expectedSceneId: "pump-house",
     });
     await reopenWorld(page);
-    await button(page, "Playtest routes").click();
+    await openSavedRoutes(page);
     await dialog.getByLabel("Saved route").selectOption(newRoute.id);
     await button(dialog, "Run saved route").click();
     await expect(dialog.getByRole("alert")).toHaveText(destinationFailure.message);
@@ -254,6 +271,95 @@ test("saves recorded transitions and reruns at the same revision as MCP", {
       message: 'Missing expected destination "pump-house".',
     });
   });
+});
+
+test("saves a Scene Play recording after resizing the workbench", {
+  tag: "@platform-parity",
+}, async ({ page, workspace }) => {
+  const desktop = { width: 1440, height: 900 };
+  await page.setViewportSize(desktop);
+  await openWorld(page, workspace, connected, fixture);
+  const { project } = await snapshot(page);
+  await button(page, "Open scene").click();
+  await recordCrossing(page, approach, [], "Play scene");
+  const save = button(playDialog(page), "Save as route");
+  const routeChunk = "**/bundles/world-handoff-dialog-*.js";
+  let releaseChunk;
+  const requested = new Promise((resolve) => {
+    releaseChunk = resolve;
+  });
+  let allowChunk;
+  const waitForWidthChange = new Promise((resolve) => {
+    allowChunk = resolve;
+  });
+  await page.route(
+    routeChunk,
+    async (route) => {
+      releaseChunk();
+      await waitForWidthChange;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  const chunk = page.waitForResponse((response) =>
+    response.url().includes("/world-handoff-dialog-"),
+  );
+  await save.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Save as route" });
+  try {
+    await requested;
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(playDialog(page)).toBeHidden();
+  } finally {
+    allowChunk();
+  }
+  await (await chunk).finished();
+  await expect(dialog).toBeHidden();
+  await page.setViewportSize(desktop);
+  const name = dialog.getByLabel("Route name");
+  await name.fill("Scene route");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(dialog).toBeHidden();
+  await page.setViewportSize(desktop);
+  await expect(name).toBeFocused();
+  await expect(name).toHaveValue("Scene route");
+  await button(dialog, "Save route").press("Enter");
+  await expect(dialog.getByRole("status")).toHaveText("Playtest route saved.");
+  await expect
+    .poll(async () => (await snapshot(page)).project.playtestRoutes)
+    .toMatchObject([
+      {
+        name: "Scene route",
+        sceneId: project.scenes[0].id,
+        inputs: approach,
+        expect: { destinationSceneId: "pump-house" },
+      },
+    ]);
+  await page.keyboard.press("Escape");
+  await expect(save).toBeFocused();
+});
+
+test("offers the last World recording through routes after changing the starting scene", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace, connected, fixture);
+  await recordCrossing(page, approach, []);
+  await button(playDialog(page), "Close playtest").click();
+  await button(page, "World settings").click();
+  const settings = page.getByRole("dialog", { name: "World settings" });
+  await settings.getByLabel("Starting scene").selectOption("pump-house");
+  await button(settings, "Save settings").click();
+  await expect(settings).toBeHidden();
+  await button(page, "Play World").click();
+  const play = page.getByRole("dialog", { name: "Playtest Pump House" });
+  await expect(play).toBeVisible();
+  await expect(button(play, "Save as route")).toHaveCount(0);
+  await button(play, "Close playtest").click();
+  await openSavedRoutes(page);
+  await expect(
+    page.getByRole("dialog", { name: "Playtest routes" }).getByLabel("Route name"),
+  ).toBeVisible();
 });
 
 test("reviews and replaces an imported Tiled sheet in place through the editor and headless MCP", {

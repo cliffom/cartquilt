@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  BookmarkPlus,
   Circle,
   CircleQuestionMark,
   Info,
@@ -212,13 +213,25 @@ function KeyboardShortcuts({ platformer, climb }: { platformer: boolean; climb: 
 export type PlaytestSession = {
   snapshot: PlaytestSnapshot;
   retainRouteRecording?: (recording: PlaytestRecording, destinationSceneId: string) => void;
+  routeRecording?: PlaytestRecording;
+  saveRouteOpen?: boolean;
+  openSaveRoute?: (trigger: HTMLButtonElement) => void;
   tileImageVersions?: ReadonlyMap<string, string>;
   blockoutOnly: boolean;
   setBlockoutOnly: (blockoutOnly: boolean) => void;
 };
 
 export function ScenePlaytest({
-  session: { snapshot, blockoutOnly, setBlockoutOnly, tileImageVersions, retainRouteRecording },
+  session: {
+    snapshot,
+    blockoutOnly,
+    setBlockoutOnly,
+    tileImageVersions,
+    retainRouteRecording,
+    routeRecording,
+    saveRouteOpen,
+    openSaveRoute,
+  },
   editingAvailable,
   canOpenBlockout,
   recording,
@@ -346,7 +359,7 @@ export function ScenePlaytest({
     }
   }, [helpOpen, mode]);
 
-  const suspended = paused || helpOpen || infoOpen;
+  const suspended = paused || helpOpen || infoOpen || saveRouteOpen;
   const measuringFrames = !!run && editingAvailable && !suspended && mode !== "complete";
   useLayoutEffect(() => {
     if (!measuringFrames) {
@@ -427,6 +440,7 @@ export function ScenePlaytest({
         if (
           !helpPanel.current &&
           !infoOpen &&
+          !saveRouteOpen &&
           (changedController || !lastButtons.includes(button))
         ) {
           toggledPause = pressButton(button, true) || toggledPause;
@@ -535,6 +549,7 @@ export function ScenePlaytest({
     platformer,
     pressButton,
     run,
+    saveRouteOpen,
     suspended,
   ]);
 
@@ -977,6 +992,18 @@ export function ScenePlaytest({
                     </TooltipButton>
                   </>
                 )}
+                {openSaveRoute &&
+                  canReplay(snapshot.scene, recording) &&
+                  recording === routeRecording &&
+                  mode !== "recording" && (
+                    <TooltipButton
+                      label="Save as route"
+                      aria-haspopup="dialog"
+                      onClick={(event) => openSaveRoute(event.currentTarget)}
+                    >
+                      <BookmarkPlus size={18} aria-hidden="true" />
+                    </TooltipButton>
+                  )}
               </div>
             </div>
             {replayTicks !== undefined && (

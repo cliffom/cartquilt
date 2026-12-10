@@ -1,4 +1,5 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { ChevronDown, Download } from "lucide-react";
+import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { capturePlaytest, type PlaytestRecording, type PlaytestSnapshot } from "../playtest.js";
 import type { Workspace } from "../model.js";
 import { startingScene, type WorldView } from "../world-settings.js";
@@ -7,15 +8,16 @@ import { SettingsDialog } from "./world-settings-dialog.js";
 import { SettingsPlayActions } from "./ui/settings-play-actions.js";
 import { ActionButton, Disclosure } from "./ui/controls.js";
 import { ScenePlaytest, type PlaytestSession } from "./scene-playtest.js";
-import { Choice, CheckField } from "./ui/fields.js";
+import { Choice, CheckField, Fieldset } from "./ui/fields.js";
 import { useDialogTrigger } from "./ui/use-dialog-trigger.js";
+import { TooltipButton } from "./tooltip-button.js";
 
 export function WorldMapToolbar({
   workspace,
   changed,
   busy,
   children,
-
+  openHandoff,
   play,
   setPlay,
 }: {
@@ -23,6 +25,7 @@ export function WorldMapToolbar({
   changed: () => void;
   busy: boolean;
   children: ReactNode;
+  openHandoff: (mode: "export" | "routes", trigger: HTMLButtonElement) => void;
   play?: PlaytestSession;
   setPlay: (snapshot?: PlaytestSnapshot) => void;
 }) {
@@ -30,6 +33,10 @@ export function WorldMapToolbar({
   const settingsTrigger = useDialogTrigger(settingsOpen);
   const [recording, setRecording] = useState<PlaytestRecording>();
   const playTrigger = useDialogTrigger(!!play);
+  const playOptionsId = useId();
+  const playOptions = useRef<HTMLFieldSetElement>(null);
+  const playOptionsTrigger = useRef<HTMLButtonElement>(null);
+  const routesCommand = useRef<HTMLButtonElement>(null);
   const p = workspace.snapshot.project;
   const start = startingScene(p);
   return (
@@ -44,6 +51,17 @@ export function WorldMapToolbar({
           playRef={playTrigger}
           openSettings={() => setSettingsOpen(true)}
           playDisabledReason={start ? undefined : "Create a scene to play the World"}
+          beforeSettings={
+            <TooltipButton
+              label="Export World to Tiled"
+              aria-haspopup="dialog"
+              disabled={busy}
+              disabledReason={start ? undefined : "Create a scene to export the World"}
+              onClick={(event) => openHandoff("export", event.currentTarget)}
+            >
+              <Download size={16} aria-hidden="true" />
+            </TooltipButton>
+          }
           play={() => {
             if (start) {
               setPlay(
@@ -56,7 +74,41 @@ export function WorldMapToolbar({
               );
             }
           }}
-        />
+        >
+          <TooltipButton
+            ref={playOptionsTrigger}
+            className="world-play-options-trigger"
+            label="Play World options"
+            popoverTarget={playOptionsId}
+            disabled={busy}
+          >
+            <ChevronDown size={14} aria-hidden="true" />
+          </TooltipButton>
+          <Fieldset
+            id={playOptionsId}
+            ref={playOptions}
+            className="world-title-menu-items world-play-options"
+            popover="auto"
+            aria-label="Play World options"
+            onToggle={(event) => {
+              if (event.currentTarget.matches(":popover-open"))
+                routesCommand.current?.focus({ preventScroll: true });
+            }}
+          >
+            <ActionButton
+              ref={routesCommand}
+              variant="plain"
+              aria-haspopup="dialog"
+              onClick={() => {
+                playOptions.current?.hidePopover();
+                const trigger = playOptionsTrigger.current;
+                if (trigger) openHandoff("routes", trigger);
+              }}
+            >
+              Playtest routes
+            </ActionButton>
+          </Fieldset>
+        </SettingsPlayActions>
       </div>
       {settingsOpen && (
         <SettingsDialog
@@ -102,6 +154,7 @@ export function WorldControls({
     [p, workspace, checks],
   );
   const start = startingScene(p);
+  const names = useMemo(() => new Map(p.scenes.map((scene) => [scene.id, scene.name])), [p.scenes]);
   return (
     <section className="world-settings-controls" aria-label="World controls">
       <Disclosure label="World view">
@@ -134,21 +187,36 @@ export function WorldControls({
       </Disclosure>
       <Disclosure label="Traversal checks" onToggle={(e) => check(e.currentTarget.open)}>
         {checks &&
-          (!start ? (
-            <p>Create a scene to check traversal.</p>
-          ) : findings.length ? (
-            findings.map((f) => (
-              <ActionButton
-                type="button"
-                fullWidth
-                key={f.sceneId + "/" + (f.entranceId ?? "")}
-                onClick={() => inspect(f.sceneId, f.entranceId)}
-              >
-                {f.message}
-              </ActionButton>
-            ))
+          (start ? (
+            <>
+              <p className="world-traversal-start">Starting scene · {start.name}</p>
+              {findings.length ? (
+                <ul className="world-traversal-findings" aria-label="Traversal findings">
+                  {findings.map(({ sceneId, entranceId, message }) => {
+                    const name = names.get(sceneId);
+                    const description = entranceId ? message : `${name} is unreachable.`;
+                    const action = entranceId ? "Edit entrance" : "Show scene";
+                    return (
+                      <li key={sceneId + "/" + (entranceId ?? "")}>
+                        <span>{description}</span>
+                        <ActionButton
+                          variant="plain"
+                          aria-label={`${action} · ${description}`}
+                          aria-haspopup={entranceId ? "dialog" : undefined}
+                          onClick={() => inspect(sceneId, entranceId)}
+                        >
+                          {action}
+                        </ActionButton>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p>No traversal issues found.</p>
+              )}
+            </>
           ) : (
-            <p>All scenes are reachable and all entrances are clear.</p>
+            <p>Create a scene to check traversal.</p>
           ))}
       </Disclosure>
       {children}

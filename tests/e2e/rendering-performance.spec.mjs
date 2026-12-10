@@ -98,6 +98,7 @@ test("renders dense connected artwork and replays the same route as MCP", {
   });
 
   await recordCrossing(page, inputs, replay.events);
+  await playDialog(page).getByRole("button", { name: "Close playtest", exact: true }).click();
   await page.getByRole("button", { name: "Play World", exact: true }).click();
   const play = playDialog(page);
   const view = play.getByRole("region", { name: "Playtest view" });

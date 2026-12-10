@@ -274,6 +274,18 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 }
 .viewport-zoom + .settings-play-actions { padding-inline-start: 8px; border-inline-start: 1px solid var(--editor-edge); }
 .settings-play-actions > .tooltip-control > button, .viewport-zoom button { display: grid; place-items: center; width: 30px; height: 30px; justify-content: center; padding: 0; border-color: var(--editor-edge); }
+.world-map-toolbar .world-play-options-trigger { anchor-name: --world-play-options; }
+.world-map-toolbar .world-play-options {
+  position: fixed;
+  position-anchor: --world-play-options;
+  inset: auto;
+  top: calc(anchor(bottom) + 5px);
+  right: anchor(right);
+  position-try-fallbacks: flip-block, flip-inline;
+  margin: 0;
+  max-inline-size: calc(100dvw - 16px);
+}
+.world-map-toolbar .world-play-options button { border: 0; }
 .viewport-zoom .zoom-level { min-width: 5ch; text-align: center; font: 11px var(--mono); color: var(--editor-muted); }
 .world-desk .real-world-map {
   background-color: var(--editor-ink);
@@ -636,6 +648,19 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 .world-settings-controls > details + details { border-top: 1px solid var(--editor-edge); }
 .world-settings-controls > details > summary { min-height: 38px; color: var(--editor-text); }
 .world-settings-controls .world-list-item { border: 1px solid var(--editor-edge); }
+.world-traversal-start { color: var(--editor-muted); font-size: 12px; overflow-wrap: anywhere; }
+.world-traversal-findings { list-style: none; margin: 0; padding: 0; }
+.world-traversal-findings > li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0 8px;
+  padding-block: 4px;
+  border-block-start: 1px solid var(--editor-edge);
+}
+.world-traversal-findings li > span { flex: 1 1 8em; overflow-wrap: anywhere; }
+.world-traversal-findings .ui-action { margin-inline-start: auto; color: var(--editor-leaf); }
 .world-settings-dialog.modal { inset: 0; margin: auto; width: min(32rem,calc(100vw - 24px)); max-height: 90dvh; overflow: auto; }
 .world-settings-dialog > form, .settings-edit-form { display: flex; flex-direction: column; gap: 10px; max-height: calc(90dvh - 44px); }
 .world-settings-dialog fieldset, .settings-edit-form .world-edit-fields > fieldset { display: grid; gap: 10px; min-width: 0; margin: 0; border: 0; padding: 4px; }

@@ -12,7 +12,7 @@ Live `preview_terrain` opens the target scene in Artwork. The canvas frames the 
 
 ## Tiled World archive
 
-In World, open **Export World**, choose rooms, and download the Tiled ZIP. Extract the entire archive and open a `.tmj` file in Tiled so its relative tileset and image references resolve. Export reads the saved project revision and preserves working drafts.
+From the World map toolbar, open **Export World to Tiled**, choose rooms, and download the Tiled ZIP. Extract the entire archive and open a `.tmj` file in Tiled so its relative tileset and image references resolve. Export reads the saved project revision and preserves working drafts.
 
 - Each selected room provides one finite orthogonal `<sceneId>.tmj` map. If the map uses tiles or actors, it references its own `<sceneId>-artwork.tsj` image-collection tileset. Background layers reference images directly.
 - PNGs are stored once per distinct byte sequence under `images/`. Keep this folder alongside the maps and tilesets. Tile GIDs are local to each map.
@@ -21,7 +21,7 @@ In World, open **Export World**, choose rooms, and download the Tiled ZIP. Extra
 
 ## Saved playtest routes
 
-Record in Play from World or a Scene, then open **Playtest routes** from World. Name the recording and set a final scene or an ordered sequence of expected exits. Use **Save as** to choose a new route or replace one by its existing ID. Rerun a saved route from the same dialog. The editor requests the current saved snapshot and requires it to match the selected revision. MCP callers supply the revision explicitly.
+Record in Play from World or a Scene. Stop recording and choose **Save as route** beside the playback controls. Name the recording and set a final scene or an ordered sequence of expected exits. Use **Save as** to choose a new route or replace one by its existing ID. To rerun a saved route or save the last recording after closing Play, open **Playtest routes** from **Play World options** on the World map toolbar. The editor requests the current saved snapshot and requires it to match the selected revision. MCP callers supply the revision explicitly.
 
 Version 1 projects can include an optional top-level `playtestRoutes` array. Each route has a stable `id`, display `name`, starting `sceneId`, optional `entranceId`, and `inputs` totaling at most 36,000 ticks. Omit the entrance to start at the room's normal spawn. Input spans use the existing Play directions and optional jump. `expect` contains either a `destinationSceneId` or a nonempty ordered `transitions` array.
 
