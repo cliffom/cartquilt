@@ -37,9 +37,9 @@ export type Proposal = ProposalIdentity &
         candidate: {
           sceneId: string;
           layer: Scene["tileLayers"][number];
+          saved: Scene;
           bounds: TileArea;
           focus: Point;
-          imageIds: string[];
         };
       }
     | { kind: "Blockout"; candidate: { sceneId: string; blockout: Blockout } }
@@ -306,20 +306,17 @@ export function LiveProject({
             const scene = ready.workspace.documents.get(pending.candidate.sceneId)?.scene;
             if (scene) {
               if (pending.kind === "Terrain") {
-                const { bounds, focus, layerId, patch } = pending.candidate;
-                const saved = ready.workspace.documentFor(scene.id).baseline;
-                const baseline = saved.tileLayers.find(({ id }) => id === layerId);
-                if (!baseline) throw Error("Terrain preview layer is unavailable.");
+                const { bounds, focus, layerId } = pending.candidate;
+                const saved = ready.workspace.snapshot.project.scenes.find(
+                  ({ id }) => id === scene.id,
+                );
+                const baseline = saved?.tileLayers.find(({ id }) => id === layerId);
+                if (!saved || !baseline) throw Error("Terrain preview layer is unavailable.");
                 const layer = decodeTerrainPreview(pending.candidate, saved, baseline);
                 if (!layer) throw Error("Terrain preview has no changes.");
-                const imageIds = [
-                  ...new Set(
-                    patch.tiles?.flatMap(({ insert }) => insert?.map(({ tile }) => tile) ?? []),
-                  ),
-                ];
                 ready.showProposal({
                   ...pending,
-                  candidate: { sceneId: scene.id, layer, bounds, focus, imageIds },
+                  candidate: { sceneId: scene.id, layer, saved, bounds, focus },
                 });
               } else {
                 const blockout = decodeBlockout(

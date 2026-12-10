@@ -927,6 +927,23 @@ try {
         manifest: (await readFile("tests/fixtures/tiled-terrain/roads.tsx")).toString("base64"),
       });
       revision = artwork.revision;
+      async function editLayer(artwork) {
+        const result = await ladder("edit_scene", {
+          sceneId: lower,
+          baseRevision: revision,
+          action: "artwork",
+          artwork,
+        });
+        revision = result.revision;
+        return result.project.scenes.find(({ id }) => id === lower).tileLayers;
+      }
+      const cap = (await editLayer({ op: "add-layer", name: "Canopy" })).at(-1).id;
+      await editLayer({
+        op: "paint",
+        layerId: cap,
+        tile: "wall",
+        area: { x: 4, y: 4, width: 4, height: 2 },
+      });
       const args = {
         sceneId: lower,
         layerId: layerIds[0],
@@ -964,6 +981,16 @@ try {
           s.lastSeen?.includes(dismissed.proposalId) &&
           s.roadPixels?.join("/") === paintPixels.join("/"),
       );
+      gesture("terrain-context");
+      await until(
+        "upper artwork can be restored without changing the candidate",
+        (s) => s.contextTerrain && s.roadPixels?.join("/") !== paintPixels.join("/"),
+      );
+      gesture("terrain-context");
+      await until(
+        "target layer is visible again",
+        (s) => !s.contextTerrain && s.roadPixels?.join("/") === paintPixels.join("/"),
+      );
       gesture("compare-terrain");
       await until(
         "saved artwork comparison",
@@ -991,6 +1018,7 @@ try {
       );
       gesture("undo");
       await until("draft undone after Terrain review", (s) => !s.draft);
+      await editLayer({ op: "remove-layer", layerId: cap });
 
       await withMCP(cli, folder, ["-mcp"], async (call) => {
         const headless = (name, args) => call(name, { path: ladderPath, ...args });

@@ -1299,19 +1299,33 @@ export function SceneDesk({
     return true;
   }
   const [compareTerrain, setCompareTerrain] = useState<string>();
+  const [contextTerrain, setContextTerrain] = useState<string>();
   const terrainProposal = proposal?.kind === "Terrain" ? proposal : undefined;
   const showingSavedTerrain = !!terrainProposal && compareTerrain === terrainProposal.id;
+  const showingUpperArtwork = !!terrainProposal && contextTerrain === terrainProposal.id;
+  const layersAboveReview = terrainProposal?.candidate.saved.tileLayers
+    .slice(
+      terrainProposal.candidate.saved.tileLayers.findIndex(
+        ({ id }) => id === terrainProposal.candidate.layer.id,
+      ) + 1,
+    )
+    .some(({ hidden }) => !hidden);
   const displayedScene = useMemo(() => {
     if (proposal?.kind === "Blockout")
       return { ...doc.scene, blockout: proposal.candidate.blockout };
     if (!terrainProposal) return doc.scene;
-    if (showingSavedTerrain) return doc.baseline;
-    const { layer } = terrainProposal.candidate;
+    const { layer, saved } = terrainProposal.candidate;
+    const targetIndex = saved.tileLayers.findIndex(({ id }) => id === layer.id);
+    const visible = showingUpperArtwork
+      ? saved.tileLayers
+      : saved.tileLayers.slice(0, targetIndex + 1);
     return {
-      ...doc.baseline,
-      tileLayers: doc.baseline.tileLayers.map((saved) => (saved.id === layer.id ? layer : saved)),
+      ...saved,
+      tileLayers: showingSavedTerrain
+        ? visible
+        : visible.map((entry) => (entry.id === layer.id ? layer : entry)),
     };
-  }, [proposal, terrainProposal, showingSavedTerrain, doc.scene, doc.baseline]);
+  }, [proposal, terrainProposal, showingSavedTerrain, showingUpperArtwork, doc.scene]);
   const previewChanged = useMemo(
     () =>
       proposal?.kind === "Blockout" &&
@@ -1845,6 +1859,17 @@ export function SceneDesk({
             >
               Show saved artwork
             </ActionButton>
+            {layersAboveReview && (
+              <ActionButton
+                type="button"
+                aria-pressed={showingUpperArtwork}
+                onClick={() =>
+                  setContextTerrain(showingUpperArtwork ? undefined : terrainProposal.id)
+                }
+              >
+                Show artwork layers above
+              </ActionButton>
+            )}
             <span>Accept or dismiss the preview in chat.</span>
           </section>
         </ToastRegion>
@@ -1853,10 +1878,10 @@ export function SceneDesk({
         <SceneViewport
           tileImageVersions={workspace.snapshot.tileImageVersions}
           cellInfoHost={cellInfoHost}
-          proposalId={showingSavedTerrain ? undefined : proposal?.id}
+          proposalId={showingSavedTerrain || showingUpperArtwork ? undefined : proposal?.id}
           terrainReview={terrainProposal?.candidate}
           scene={displayedScene}
-          artwork={doc.baseline}
+          artwork={terrainProposal?.candidate.saved ?? doc.baseline}
           exits={sceneExits}
           visibility={
             proposal?.kind === "Blockout"

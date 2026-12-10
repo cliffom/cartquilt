@@ -22,12 +22,15 @@ type TilesetScene struct {
 }
 
 type TilesetUpdate struct {
-	Revision   string          `json:"revision"`
-	PackID     string          `json:"packId"`
-	PackName   string          `json:"packName"`
-	Source     string          `json:"source"`
-	Changes    []TilesetChange `json:"changes"`
-	SourceOnly bool            `json:"sourceOnly,omitempty"`
+	Revision         string          `json:"revision"`
+	PackID           string          `json:"packId"`
+	PackName         string          `json:"packName"`
+	Source           string          `json:"source"`
+	Changes          []TilesetChange `json:"changes"`
+	SourceOnly       bool            `json:"sourceOnly,omitempty"`
+	TileSheet        *ArtworkSheet   `json:"tileSheet,omitempty"`
+	SheetPreview     string          `json:"tileSheetPreview,omitempty"`
+	TransparentColor string          `json:"tiledTransparentColor,omitempty"`
 }
 
 func (pack ArtworkImport) isTiledSheet() bool {
@@ -149,6 +152,7 @@ func PrepareTilesetUpdate(path, baseRevision, packID string, data []byte, defini
 		pack.SheetPreview = artworkDigest(encoded)
 		blobs[pack.SheetPreview] = encoded
 	}
+	review.TileSheet, review.SheetPreview, review.TransparentColor = pack.TileSheet, pack.SheetPreview, pack.TransparentColor
 	if len(changes) != 0 {
 		for _, scene := range saved.Project.Scenes {
 			used := make(map[int]bool)

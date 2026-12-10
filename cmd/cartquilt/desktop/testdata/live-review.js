@@ -169,6 +169,7 @@ async function observe(command) {
     };
   }
   if (command === "release-terrain-images") window.releaseTerrainImages?.();
+  if (command === "terrain-context") named("Show artwork layers above")?.click();
   if (command === "compare-terrain") named("Show saved artwork")?.click();
   let roadPixels;
   if (canvas && canvas.getClientRects().length && location.pathname.includes("lower")) {
@@ -258,6 +259,7 @@ async function observe(command) {
     roadPixels,
     terrainPainted: canvas?.dataset.terrainPainted,
     pendingTerrainImages: window.pendingTerrainImages?.length,
+    contextTerrain: named("Show artwork layers above")?.getAttribute("aria-pressed") === "true",
     compareTerrain: named("Show saved artwork")?.getAttribute("aria-pressed") === "true",
     ladderDestination,
     sceneCamera: viewport && [viewport.scrollLeft, viewport.scrollTop, canvas.parentElement.clientWidth],

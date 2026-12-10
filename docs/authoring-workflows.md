@@ -8,7 +8,7 @@ New color-keyed imports retain the original Tiled key in `tiledTransparentColor`
 
 ## Review a Terrain stroke
 
-Live `preview_terrain` opens the target scene in Artwork. The canvas frames the affected area and draws the selected layer with the proposed paint or erase stroke, including neighboring variants. The desktop acknowledges the proposal after its artwork has been painted. **Show saved artwork** compares the original saved scene. The preview itself changes neither the draft nor the saved project. Accept or dismiss with `review_proposal`. A local draft blocks acceptance and a newer saved revision invalidates the proposal.
+Live `preview_terrain` opens the target scene in Artwork. The canvas frames the affected area and draws the selected layer with the proposed paint or erase stroke, including neighboring variants. The desktop acknowledges the proposal after its artwork has been painted. **Show saved artwork** compares the saved layer, and **Show artwork layers above** restores any upper layers that would cover the stroke. The preview itself changes neither the draft nor the saved project. Accept or dismiss with `review_proposal`. A local draft blocks acceptance and a newer saved revision invalidates the proposal.
 
 ## Tiled World archive
 

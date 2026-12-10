@@ -363,6 +363,18 @@ test("reviews and replaces an imported Tiled sheet in place through the editor a
     await button(dialog, "Review changes").click();
     await expect(dialog.getByText("Cell 1, 1 · Sluice Walk")).toBeVisible();
     expect((await snapshot(page)).revision).toBe(revision);
+    await page.route(
+      (url) => url.pathname.endsWith("/update") && url.searchParams.get("apply") === "true",
+      async (route) => {
+        const committed = await route.fetch();
+        if (!committed.ok()) {
+          await route.fulfill({ response: committed });
+          return;
+        }
+        await route.fulfill({ status: 502, body: "The apply response was lost." });
+      },
+      { times: 1 },
+    );
     await button(dialog, "Apply update").click();
     await expect(button(page, "Update from PNG")).toBeFocused();
     const updated = await snapshot(page);
