@@ -7,6 +7,7 @@ import {
   chooseEditingMode,
   openCellInfo,
   openSceneView,
+  sceneSaveState,
   setSceneReference,
 } from "./helpers/scene-controls.mjs";
 
@@ -104,7 +105,7 @@ test("canceled geometry and collision overrides preserve independently sampled a
   await keyboardCell(artwork);
   await artwork.press("Enter");
   await button("Save artwork").click();
-  await expect(button("Save artwork")).toBeDisabled();
+  await expect(sceneSaveState(page)).toHaveText("Saved");
   const withArtwork = await snapshot(page);
   expect(withArtwork.project.scenes[0].tileLayers[0].tiles).toEqual([
     { tile: "floor", x: 2, y: 2, width: 1, height: 1 },
@@ -129,7 +130,7 @@ test("canceled geometry and collision overrides preserve independently sampled a
   await page.mouse.up();
   await expect(info.getByText("Force open", { exact: true })).toBeVisible();
   await button("Save blockout").click();
-  await expect(button("Save blockout")).toBeDisabled();
+  await expect(sceneSaveState(page)).toHaveText("Saved");
   const beforeCancel = await snapshot(page);
   expect(beforeCancel.project.scenes[0].tileLayers).toEqual(
     withArtwork.project.scenes[0].tileLayers,
