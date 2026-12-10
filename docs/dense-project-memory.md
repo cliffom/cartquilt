@@ -21,7 +21,7 @@ The World thumbnails expose the underlying problem by requesting visible tile im
 
 The macOS process sample and VM summaries provide independent native checkpoints. An Instruments Allocations attach to the installed release did not finish initializing and did not produce a usable trace. The allocation attribution above comes from the Go profiles and route benchmark, not from interpreting untagged VM regions as Go call stacks.
 
-The editor read-only asset routes now share the existing per-project validated snapshot with polling. The cache lock coalesces concurrent reads of a new revision. The file identity, size, and modification time still invalidate the entry on external edits and atomic saves. Blob contents are not cached by this change: the existing path restrictions and content digest checks still apply to every imported image. Loose image URLs still do not require a manifest lookup. Edits and MCP tools continue to load and validate through the normal project code; the snapshot used by asset serving never authorizes a write. No manifest, editor JSON, or MCP schema changed, and the #226 write path and draft/undo/revision checks are unchanged.
+The editor read-only asset routes now share the existing per-project validated snapshot with polling. The cache lock coalesces concurrent reads of a new revision. The cache checks the resolved manifest path, file identity, size, modification time, and filesystem metadata change time. The resolved path keeps artwork rooted at the manifest when a link redirects it. Metadata change time catches in-place edits that preserve modification time. If that signal is unavailable, the reader reloads the manifest. Blob contents are not cached by this change: the existing path restrictions and content digest checks still apply to every imported image. Loose image URLs still do not require a manifest lookup. Edits and MCP tools continue to load and validate through the normal project code; the snapshot used by asset serving never authorizes a write. No manifest, editor JSON, or MCP schema changed, and the #226 write path and draft/undo/revision checks are unchanged.
 
 ## Isolated allocation measurements
 
@@ -36,6 +36,8 @@ Apple M4 Max, macOS 27.2.1, Go 1.27.5. The release-tagged Go harness uses the ex
 | Unchanged revision poll | 8.8 → 8.7 µs | 6,849 → 6,849 |
 | Asset catalog | 171 → 0.082 ms | 52,868,191 → 51,093 |
 | One imported tile image | 170 → 0.056 ms | 52,759,829 → 8,959 |
+
+The follow-up for timestamp-preserving edits and relocated manifests measured 12,347 allocated bytes per warm imported tile request on the same fixture. The additional filesystem checks still avoid decoding the manifest for each image.
 
 ## Desktop results
 
@@ -110,6 +112,6 @@ The native sampler polls macOS physical footprint (main PID plus new WebKit auxi
 
 ## Regression coverage
 
-The editor route test sends concurrent imported tile, catalog, legacy backdrop and revision poll requests and asserts one manifest load. It verifies that a damaged blob is rejected without reloading the manifest, and that an on-disk manifest replacement immediately invalidates the image and catalog responses. Existing editor/MCP parity tests cover dense shared save semantics, stale revisions, imported-tile rendering, navigation and undo/redo. The exact Sandbox data is local and is not included in the repository.
+A project test verifies that concurrent reads share one decoded snapshot. The editor route tests exercise concurrent tile, catalog, legacy backdrop, and revision poll requests, reject damaged blobs, and verify atomic replacement, timestamp-preserving rewrites, and relocation through a manifest symlink. Existing editor/MCP parity tests cover dense shared save semantics, stale revisions, imported-tile rendering, navigation and undo/redo. The exact Sandbox data is local and is not included in the repository.
 
 On this host, all nine focused Chromium tests and eight of nine focused WebKit tests passed, including dense artwork history and browser/MCP parity. The WebKit import dialog file-input Tab-focus assertion also failed on unchanged main in an isolated rerun. It was not changed as part of this work.
