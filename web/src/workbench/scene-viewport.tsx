@@ -81,6 +81,7 @@ type Gesture =
 
 export function SceneViewport({
   proposalId,
+  terrainReview,
   scene,
   artwork,
   exits,
@@ -123,6 +124,11 @@ export function SceneViewport({
   cellInfoHost,
 }: {
   proposalId?: string;
+  terrainReview?: {
+    bounds: import("../grid-geometry.js").TileArea;
+    focus: Point;
+    imageIds: string[];
+  };
   tileImageVersions?: ReadonlyMap<string, string>;
   scene: Scene;
   artwork: Scene;
@@ -321,6 +327,34 @@ export function SceneViewport({
     const view = scroll.current;
     if (editingAvailable && view?.clientWidth) view.scrollTo(camera.x, camera.y);
   }, [camera, editingAvailable, freePan, zoom, size.width, size.height]);
+
+  const fittedTerrainProposal = useRef<typeof terrainReview>(undefined);
+  useLayoutEffect(() => {
+    const view = scroll.current;
+    if (
+      !terrainReview ||
+      terrainReview === fittedTerrainProposal.current ||
+      !view?.clientWidth ||
+      !editingAvailable
+    )
+      return;
+    const { x, y, width, height } = terrainReview.bounds;
+    const focusX = width * tile <= view.clientWidth ? x + width / 2 : terrainReview.focus.x + 0.5;
+    const focusY =
+      height * tile <= view.clientHeight ? y + height / 2 : terrainReview.focus.y + 0.5;
+    view.scrollTo(focusX * tile - view.clientWidth / 2, focusY * tile - view.clientHeight / 2);
+    camera.x = view.scrollLeft;
+    camera.y = view.scrollTop;
+    fittedTerrainProposal.current = terrainReview;
+  }, [camera, editingAvailable, terrainReview, tile]);
+
+  useLayoutEffect(() => {
+    const node = canvas.current;
+    if (!terrainReview || !node) return;
+    return () => {
+      delete node.dataset.terrainPainted;
+    };
+  }, [terrainReview]);
 
   const active = gesture.current;
   let preview = scene;
@@ -567,6 +601,26 @@ export function SceneViewport({
           previewLine,
         );
         lastPaint.current = stroke ? undefined : paint;
+      }
+      if (terrainReview) {
+        const { bounds } = terrainReview;
+        const onCanvas =
+          bounds.x * tile < offset.x + drawn.width &&
+          (bounds.x + bounds.width) * tile > offset.x &&
+          bounds.y * tile < offset.y + drawn.height &&
+          (bounds.y + bounds.height) * tile > offset.y;
+        const ready =
+          onCanvas &&
+          terrainReview.imageIds.every((id) => {
+            const image = images.current.get(id);
+            return (
+              image?.complete &&
+              image.naturalWidth > 0 &&
+              image.getAttribute("src") === artworkImage("tile", id, tileImageVersions?.get(id))
+            );
+          });
+        if (ready && proposalId) node.dataset.terrainPainted = proposalId;
+        else delete node.dataset.terrainPainted;
       }
       if (selectionCanvas.current) {
         drawSceneSelection(

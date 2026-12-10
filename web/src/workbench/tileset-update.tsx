@@ -16,9 +16,15 @@ export function TilesetChanges({ review }: { review: TilesetReview }) {
       ))}
     </ul>
   ) : (
-    <p>The replacement has the same pixels.</p>
+    <p>
+      {review.sourceOnly
+        ? "Pixels outside the source tiles changed."
+        : "The replacement has the same pixels."}
+    </p>
   );
 }
+
+export type TilesetUpdatePack = { id: string; name: string; tiled?: boolean };
 
 export function TilesetUpdateDialog({
   workspace,
@@ -27,11 +33,11 @@ export function TilesetUpdateDialog({
   changed,
 }: {
   workspace: Workspace;
-  pack: { id: string; name: string };
+  pack: TilesetUpdatePack;
   dismiss: () => void;
   changed: () => void;
 }) {
-  const [review, setReview] = useState<{ report: TilesetReview; png: File }>();
+  const [review, setReview] = useState<{ report: TilesetReview; png: File; manifest?: File }>();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const { dialogProps, close, cancel } = useNativeDialog(dismiss, { pending });
@@ -39,18 +45,27 @@ export function TilesetUpdateDialog({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
-    const png = review?.png ?? new FormData(event.currentTarget).get("png");
+    const form = new FormData(event.currentTarget);
+    const png = review?.png ?? form.get("png");
+    const original = form.get("manifest");
+    const manifest =
+      review?.manifest ?? (original instanceof File && original.name ? original : undefined);
     if (!(png instanceof File) || !png.name) return;
     setPending(true);
     setError("");
     try {
       if (review) {
-        await applyTilesetUpdate(workspace, review.report, png);
+        await applyTilesetUpdate(workspace, review.report, png, manifest);
         changed();
         close();
       } else {
-        const report = await reviewTilesetUpdate(pack.id, workspace.snapshot.revision, png);
-        setReview({ report, png });
+        const report = await reviewTilesetUpdate(
+          pack.id,
+          workspace.snapshot.revision,
+          png,
+          manifest,
+        );
+        setReview({ report, png, manifest });
       }
     } catch (err) {
       setError((err as Error).message);
@@ -81,6 +96,21 @@ export function TilesetUpdateDialog({
             }}
           />
         </FieldLabel>
+        {pack.tiled && (
+          <FieldLabel>
+            Original Tiled definition for legacy imports (optional)
+            <Input
+              type="file"
+              name="manifest"
+              accept=".tsx,.tsj"
+              disabled={pending}
+              onChange={() => {
+                setReview(undefined);
+                setError("");
+              }}
+            />
+          </FieldLabel>
+        )}
         {review && <TilesetChanges review={review.report} />}
         {error && <p role="alert">{error}</p>}
         <div className="world-actions">
@@ -90,7 +120,7 @@ export function TilesetUpdateDialog({
           <ActionButton
             variant="primary"
             type="submit"
-            disabled={pending || review?.report.changes.length === 0}
+            disabled={pending || (review?.report.changes.length === 0 && !review.report.sourceOnly)}
           >
             {review ? "Apply update" : "Review changes"}
           </ActionButton>

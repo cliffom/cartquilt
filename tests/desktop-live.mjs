@@ -945,7 +945,18 @@ try {
       await until("Blockout mode before review", (s) => s.profile === "Platformer");
       gesture("paint-water");
       await until("local draft before terrain review", (s) => s.draft && s.undo);
+      gesture("hold-terrain-images");
       const dismissed = await previewStroke();
+      await until(
+        "terrain proposal waits for its tile images",
+        (s) => s.previewId === dismissed.proposalId && s.pendingTerrainImages > 0,
+      );
+      assert.ok(!last.lastSeen?.includes(dismissed.proposalId));
+      await assert.rejects(
+        ladder("review_proposal", { proposalId: dismissed.proposalId, decision: "accept" }),
+        /desktop preview/,
+      );
+      gesture("release-terrain-images");
       await until(
         "terrain variants in the live canvas",
         (s) =>
@@ -1015,6 +1026,33 @@ try {
           result.project.scenes.find(({ id }) => id === lower).tileLayers[0],
           baseline.layer,
         );
+        const larger = await ladder("edit_scene", {
+          sceneId: upper,
+          baseRevision: revision,
+          action: "resize",
+          size: { width: 192, height: 120, anchor: "top-left" },
+        });
+        const distant = await ladder("preview_terrain", {
+          sceneId: upper,
+          baseRevision: larger.revision,
+          layerId: layerIds[1],
+          terrain: {
+            ...args.terrain,
+            cells: [
+              { x: 160, y: 96 },
+              { x: 162, y: 96 },
+            ],
+          },
+        });
+        await until(
+          "distant terrain fits the independent preview camera",
+          (s) =>
+            s.terrainPainted === distant.proposalId &&
+            s.lastSeen?.includes(distant.proposalId) &&
+            s.sceneCamera?.[0] > 400 &&
+            s.sceneCamera?.[1] > 200,
+        );
+        await ladder("review_proposal", { proposalId: distant.proposalId, decision: "dismiss" });
       });
     }
   });

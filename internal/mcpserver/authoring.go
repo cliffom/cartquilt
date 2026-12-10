@@ -2,10 +2,10 @@ package mcpserver
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"slices"
 
 	"cartquilt/internal/project"
 	"cartquilt/web"
@@ -74,8 +74,8 @@ type terrainReview struct {
 }
 
 type terrainCandidate struct {
-	SceneID string            `json:"sceneId"`
-	Layer   project.TileLayer `json:"layer"`
+	SceneID string `json:"sceneId"`
+	project.TerrainReview
 }
 
 type artworkListInput struct {
@@ -125,18 +125,21 @@ Example (substitute the saved path, scene ID and revision, and choose an empty t
 	})
 	type tilesetInput struct {
 		project.OpenInput
-		BaseRevision   string `json:"baseRevision"`
-		PackID         string `json:"packId"`
-		PNG            string `json:"png" jsonschema:"Base64 encoded replacement PNG with the original sheet dimensions"`
-		ReviewedSource string `json:"reviewedSource,omitempty" jsonschema:"Headless only. Apply when this digest matches the source returned by preview"`
+		BaseRevision string `json:"baseRevision"`
+		PackID       string `json:"packId"`
+		PNG          string `json:"png" jsonschema:"Base64 encoded replacement PNG with the original sheet dimensions"`
+		Manifest     string `json:"manifest,omitempty" jsonschema:"Base64 original Tiled TSJ or TSX definition for a legacy import"`
+		ManifestName string `json:"manifestName,omitempty" jsonschema:"Original definition filename ending in .tsj or .tsx"`
+		ReviewToken  string `json:"reviewToken,omitempty" jsonschema:"Headless only. Echo the token returned by preview with the same revision, PNG and optional definition to apply"`
 	}
 	type tilesetReview struct {
 		project.TilesetUpdate
 		ProposalID      string `json:"proposalId,omitempty"`
 		AppliedRevision string `json:"appliedRevision,omitempty"`
+		ReviewToken     string `json:"reviewToken,omitempty"`
 	}
-	addTool(server, &mcp.Tool{Name: "preview_tileset_update", Description: "Review changed source tiles and affected scenes for an imported PNG grid or Tiled sheet. In Live MCP, accept or dismiss with review_proposal. In headless MCP, repeat the request with reviewedSource set to the returned source digest to apply. Pack and tile IDs stay stable."}, func(_ context.Context, _ *mcp.CallToolRequest, in tilesetInput) (*mcp.CallToolResult, tilesetReview, error) {
-		if live != nil && in.ReviewedSource != "" {
+	addTool(server, &mcp.Tool{Name: "preview_tileset_update", Description: "Review changed source tiles and affected scenes for an imported PNG grid or Tiled sheet. In Live MCP, accept or dismiss with review_proposal. In headless MCP, repeat the request with the returned reviewToken to apply. Pack and tile IDs stay stable."}, func(_ context.Context, _ *mcp.CallToolRequest, in tilesetInput) (*mcp.CallToolResult, tilesetReview, error) {
+		if live != nil && in.ReviewToken != "" {
 			return nil, tilesetReview{}, errDesktopReview
 		}
 		saved, err := project.Open(in.OpenInput)
@@ -150,20 +153,36 @@ Example (substitute the saved path, scene ID and revision, and choose an empty t
 		if err != nil {
 			return nil, tilesetReview{}, fmt.Errorf("invalid base64 PNG: %w", err)
 		}
-		review, apply, err := project.PrepareTilesetUpdate(saved.Path, in.BaseRevision, in.PackID, png)
+		var definition *project.TilesetDefinition
+		if in.Manifest != "" || in.ManifestName != "" {
+			if base64.StdEncoding.DecodedLen(len(in.Manifest))+len(png) > 24*1024*1024+2 {
+				return nil, tilesetReview{}, fmt.Errorf("replacement and Tiled definition exceed 24 MiB")
+			}
+			data, err := base64.StdEncoding.DecodeString(in.Manifest)
+			if err != nil {
+				return nil, tilesetReview{}, fmt.Errorf("invalid base64 Tiled definition: %w", err)
+			}
+			definition = &project.TilesetDefinition{Name: in.ManifestName, Data: data}
+		}
+		review, apply, err := project.PrepareTilesetUpdate(saved.Path, in.BaseRevision, in.PackID, png, definition)
 		if err != nil {
 			return nil, tilesetReview{}, err
 		}
 		result := tilesetReview{TilesetUpdate: review}
-		if in.ReviewedSource != "" {
-			if in.ReviewedSource != review.Source {
-				return nil, tilesetReview{}, fmt.Errorf("replacement PNG differs from the reviewed source")
+		if live == nil {
+			definitionDigest := sha256.Sum256([]byte(in.ManifestName + "\x00" + in.Manifest))
+			token := sha256.Sum256(fmt.Appendf(nil, "%s/%s/%s/%x", review.Revision, review.PackID, review.Source, definitionDigest))
+			result.ReviewToken = fmt.Sprintf("%x", token)
+		}
+		if in.ReviewToken != "" {
+			if in.ReviewToken != result.ReviewToken {
+				return nil, tilesetReview{}, fmt.Errorf("replacement or definition differs from the reviewed update")
 			}
 			next, err := apply()
 			result.AppliedRevision = next.Revision
 			return nil, result, err
 		}
-		if live != nil && len(review.Changes) != 0 {
+		if live != nil && (len(review.Changes) != 0 || review.SourceOnly) {
 			result.ProposalID = live.preview(saved.Path, "Tileset", review.Revision, review, func() (string, error) {
 				next, err := apply()
 				return next.Revision, err
@@ -221,29 +240,16 @@ Example (substitute the saved path, scene ID and revision, and choose an empty t
 		if err != nil {
 			return nil, terrainReview{}, err
 		}
-		preview, err := project.PreviewTerrain(saved, in.SceneID, in.BaseRevision, in.LayerID, in.Terrain, nil)
+		if live == nil {
+			preview, err := project.PreviewTerrain(saved, in.SceneID, in.BaseRevision, in.LayerID, in.Terrain, nil)
+			return nil, terrainReview{TerrainPreview: preview}, err
+		}
+		preview, review, apply, err := project.PrepareTerrainReview(saved, in.SceneID, in.BaseRevision, in.LayerID, in.Terrain)
 		result := terrainReview{TerrainPreview: preview}
-		if err != nil || !preview.Changed || live == nil {
-			return nil, result, err
+		if err == nil && preview.Changed {
+			result.ProposalID = live.preview(saved.Path, "Terrain", saved.Revision, terrainCandidate{in.SceneID, review}, apply)
 		}
-		for _, scene := range saved.Project.Scenes {
-			if scene.ID != in.SceneID {
-				continue
-			}
-			layers := slices.Clone(scene.TileLayers)
-			for i, layer := range layers {
-				if layer.ID == in.LayerID {
-					layers[i] = preview.Layer
-					break
-				}
-			}
-			result.ProposalID = live.preview(saved.Path, "Terrain", saved.Revision, terrainCandidate{in.SceneID, preview.Layer}, func() (string, error) {
-				next, err := project.RestoreArtwork(saved.Path, in.SceneID, project.RestoreArtworkInput{BaseRevision: saved.Revision, Layers: layers})
-				return next.Revision, err
-			})
-			break
-		}
-		return nil, result, nil
+		return nil, result, err
 	})
 	addTool(server, &mcp.Tool{Name: "list_artwork", Description: "List artwork, Tiled terrain sets and saved scene usage by import. When available, imports include tileSheet with original PNG dimensions, tile size, column count, margin and spacing. Locate Tiled tiles by tiled.id or grid and atlas tiles by sourceCell. Optional packId and kind (tile or sprite) narrow assets only; imports and revision still describe the full saved catalog.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, func(_ context.Context, _ *mcp.CallToolRequest, in artworkListInput) (*mcp.CallToolResult, assets, error) {
 		saved, err := project.Open(in.OpenInput)

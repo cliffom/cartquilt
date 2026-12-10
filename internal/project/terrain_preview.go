@@ -202,3 +202,58 @@ func (index terrainLayerIndex) patch(match terrainMatch) TerrainLayerPatch {
 	sort.Slice(patch.Placements, func(i, j int) bool { return patch.Placements[i].At < patch.Placements[j].At })
 	return patch
 }
+
+// TerrainReview carries a compact desktop patch and the region affected by the
+// matched stroke. The full MCP layer is also the exact layer committed on accept.
+type TerrainReview struct {
+	LayerID string   `json:"layerId"`
+	Bounds  TileArea `json:"bounds"`
+	Focus   Point    `json:"focus"`
+	TerrainPatchPreview
+}
+
+func PrepareTerrainReview(saved Saved, sceneID, revision, layerID string, stroke TerrainStroke) (TerrainPreview, TerrainReview, func() (string, error), error) {
+	if saved.Revision != revision {
+		return TerrainPreview{}, TerrainReview{}, nil, ErrStaleRevision
+	}
+	prepared, err := PrepareTerrainPreview(saved, sceneID, layerID, nil)
+	if err != nil {
+		return TerrainPreview{}, TerrainReview{}, nil, err
+	}
+	match, err := matchTerrain(saved.Path, saved.Project, prepared.scene, prepared.index, stroke)
+	if err != nil {
+		return TerrainPreview{}, TerrainReview{}, nil, err
+	}
+	layer := prepared.index.layer
+	if len(match.changes) == 0 {
+		return TerrainPreview{Layer: layer}, TerrainReview{}, nil, nil
+	}
+	size := match.set.Size
+	left, top := prepared.scene.Width, prepared.scene.Height
+	right, bottom := 0, 0
+	var focus Point
+	focused := false
+	for _, p := range match.positions {
+		if _, changed := match.changes[p]; !changed {
+			continue
+		}
+		if !focused {
+			focus, focused = p, true
+		}
+		left, top = min(left, p.X), min(top, p.Y)
+		right, bottom = max(right, p.X+size), max(bottom, p.Y+size)
+	}
+	patch := prepared.index.patch(match)
+	review := TerrainReview{
+		LayerID: layerID, Bounds: TileArea{Point{left, top}, right - left, bottom - top}, Focus: focus,
+		TerrainPatchPreview: TerrainPatchPreview{Changed: true, Patch: &patch},
+	}
+	layer = replaceTerrainTiles(prepared.scene, layer, match)
+	layers := slices.Clone(prepared.scene.TileLayers)
+	i := slices.IndexFunc(layers, func(layer TileLayer) bool { return layer.ID == layerID })
+	layers[i] = layer
+	return TerrainPreview{Layer: layer, Changed: true}, review, func() (string, error) {
+		next, err := RestoreArtwork(saved.Path, sceneID, RestoreArtworkInput{BaseRevision: saved.Revision, Layers: layers})
+		return next.Revision, err
+	}, nil
+}

@@ -1,4 +1,4 @@
-import { cp, readFile } from "node:fs/promises";
+import { cp, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { strFromU8, unzipSync } from "fflate";
 import { stroke } from "./helpers/canvas.mjs";
@@ -234,9 +234,15 @@ test("saves recorded transitions and reruns at the same revision as MCP", {
     await dialog.getByLabel("Saved route").selectOption(newRoute.id);
     await button(dialog, "Run saved route").click();
     await expect(dialog.getByRole("alert")).toHaveText(destinationFailure.message);
+    const unlinked = await call("edit_scene", {
+      sceneId: start.id,
+      baseRevision: fromMCP.revision,
+      action: "remove-exit",
+      exit: start.exits[0],
+    });
     const deleted = await call("edit_scene", {
       sceneId: "pump-house",
-      baseRevision: fromMCP.revision,
+      baseRevision: unlinked.revision,
       action: "delete",
     });
     const missing = await call("run_playtest_route", {
@@ -261,16 +267,18 @@ test("reviews and replaces an imported Tiled sheet in place through the editor a
   const [start] = base.project.scenes;
   await withMCP(workspace.executable, workspace.folder, ["-mcp"], async (callTool) => {
     const call = (name, options, target = path) => callTool(name, { path: target, ...options });
+    const manifestName = "floors.tsx";
+    const manifest = Buffer.from(
+      '<tileset name="Floors" tilewidth="8" tileheight="8" tilecount="2" columns="2"><image source="floors.png"/></tileset>',
+    );
     const imported = await call("import_artwork", {
       baseRevision: base.revision,
       importId: "import-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
       kind: "tiled",
       pngName: "floors.png",
       png: originalSheet,
-      manifestName: "floors.tsx",
-      manifest: Buffer.from(
-        '<tileset name="Floors" tilewidth="8" tileheight="8" tilecount="2" columns="2"><image source="floors.png"/></tileset>',
-      ).toString("base64"),
+      manifestName,
+      manifest: manifest.toString("base64"),
     });
     const [pack] = imported.project.artworkImports;
     const placed = await call("edit_scene", {
@@ -284,8 +292,25 @@ test("reviews and replaces an imported Tiled sheet in place through the editor a
         position: { x: 2, y: 2 },
       },
     });
+    const legacy = placed.project;
+    delete legacy.artworkImports[0].tileSheet;
+    await writeFile(join(path, "project.json"), JSON.stringify(legacy));
+    const { revision } = await call("open_project", {});
     await cp(path, comparison, { recursive: true });
-    const args = { baseRevision: placed.revision, packId: pack.id, png: replacementSheet };
+    const args = {
+      baseRevision: revision,
+      packId: pack.id,
+      png: replacementSheet,
+      manifestName,
+      manifest: manifest.toString("base64"),
+    };
+    await expect(
+      call(
+        "preview_tileset_update",
+        { baseRevision: revision, packId: pack.id, png: replacementSheet },
+        comparison,
+      ),
+    ).rejects.toThrow(/original Tiled definition/);
     await expect(
       call("preview_tileset_update", { ...args, png: wrongGrid }, comparison),
     ).rejects.toThrow(/existing source sheet/);
@@ -297,13 +322,13 @@ test("reviews and replaces an imported Tiled sheet in place through the editor a
         scenes: [{ id: start.id, name: start.name }],
       },
     ]);
-    expect((await call("open_project", {}, comparison)).revision).toBe(placed.revision);
+    expect((await call("open_project", {}, comparison)).revision).toBe(revision);
     await expect(
-      call("preview_tileset_update", { ...args, reviewedSource: "different" }, comparison),
-    ).rejects.toThrow(/differs from the reviewed source/);
+      call("preview_tileset_update", { ...args, reviewToken: "different" }, comparison),
+    ).rejects.toThrow(/differs from the reviewed update/);
     const applied = await call(
       "preview_tileset_update",
-      { ...args, reviewedSource: report.source },
+      { ...args, reviewToken: report.reviewToken },
       comparison,
     );
     await expect(call("preview_tileset_update", args, comparison)).rejects.toThrow(
@@ -329,8 +354,15 @@ test("reviews and replaces an imported Tiled sheet in place through the editor a
     await expect(dialog.getByRole("alert")).toHaveText(/existing source sheet/);
     await select(replacementSheet);
     await button(dialog, "Review changes").click();
+    await expect(dialog.getByRole("alert")).toHaveText(/original Tiled definition/);
+    await dialog.getByLabel("Original Tiled definition", { exact: false }).setInputFiles({
+      name: manifestName,
+      mimeType: "application/xml",
+      buffer: manifest,
+    });
+    await button(dialog, "Review changes").click();
     await expect(dialog.getByText("Cell 1, 1 · Sluice Walk")).toBeVisible();
-    expect((await snapshot(page)).revision).toBe(placed.revision);
+    expect((await snapshot(page)).revision).toBe(revision);
     await button(dialog, "Apply update").click();
     await expect(button(page, "Update from PNG")).toBeFocused();
     const updated = await snapshot(page);

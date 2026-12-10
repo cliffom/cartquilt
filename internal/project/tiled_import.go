@@ -32,7 +32,7 @@ type tiledArtwork struct {
 	layout        *ArtworkSheet
 }
 
-func readTiledSheet(img image.Image, input ImportArtworkInput) (tiledArtwork, error) {
+func readTiledSheet(img image.Image, input ImportArtworkInput, checkPNGName bool) (tiledArtwork, error) {
 	var sheet tiledSheet
 	var source, transparent string
 	var err error
@@ -80,7 +80,7 @@ func readTiledSheet(img image.Image, input ImportArtworkInput) (tiledArtwork, er
 	if source == "" || strings.ContainsAny(source, ":\\") || path.IsAbs(source) || !strings.EqualFold(path.Ext(source), ".png") {
 		return tiledArtwork{}, artworkError("the Tiled tileset must reference one relative PNG sheet")
 	}
-	if path.Base(source) != filepath.Base(input.PNGName) {
+	if checkPNGName && path.Base(source) != filepath.Base(input.PNGName) {
 		return tiledArtwork{}, artworkError("choose the referenced PNG: " + path.Base(source))
 	}
 	if sheet.Width != sheet.Height || (sheet.Width != pixelsPerTile && sheet.Width != 2*pixelsPerTile) {

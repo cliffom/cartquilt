@@ -1,3 +1,4 @@
+import type { TilesetUpdatePack } from "./tileset-update.js";
 import { FieldLabel, Select } from "./ui/fields.js";
 import { Disclosure, Button } from "./ui/controls.js";
 import { useState, useRef } from "react";
@@ -15,18 +16,23 @@ export function SheetPalette({
 }: {
   tiles: ArtworkAsset[];
   versions?: ReadonlyMap<string, string>;
-  update: (pack: { id: string; name: string }, trigger: HTMLButtonElement) => void;
+  update: (pack: TilesetUpdatePack, trigger: HTMLButtonElement) => void;
   disabled: boolean;
   choose: (pattern: ScenePattern) => void;
 }) {
-  const packs = new Map<string, { name: string; updatable?: boolean }>();
+  const packs = new Map<string, TilesetUpdatePack & { updatable?: boolean }>();
   for (const tile of tiles) {
     if (
       tile.packId &&
       (tile.sourceCell || (tile.tiled && tile.updatable)) &&
       !packs.has(tile.packId)
     )
-      packs.set(tile.packId, { name: tile.packName ?? tile.packId, updatable: tile.updatable });
+      packs.set(tile.packId, {
+        id: tile.packId,
+        name: tile.packName ?? tile.packId,
+        updatable: tile.updatable,
+        tiled: !!tile.tiled,
+      });
   }
   const [sheet, setSheet] = useState("");
   const [anchor, setAnchor] = useState<Point>();
@@ -83,9 +89,7 @@ export function SheetPalette({
               type="button"
               aria-haspopup="dialog"
               disabled={disabled}
-              onClick={(event) =>
-                update({ id: sheet, name: selectedPack.name }, event.currentTarget)
-              }
+              onClick={(event) => update(selectedPack, event.currentTarget)}
             >
               Update from PNG
             </Button>

@@ -9,8 +9,11 @@ export type TerrainBrushPreview = {
 };
 
 type Splice<T> = { at: number; delete?: number; insert?: T[] };
-type LayerPatch = { tiles?: Splice<PaintedTile>[]; placements?: Splice<TerrainPlacement>[] };
-type LayerDraft = LayerPatch & { name: string; hidden?: boolean; locked?: boolean };
+export type TerrainLayerPatch = {
+  tiles?: Splice<PaintedTile>[];
+  placements?: Splice<TerrainPlacement>[];
+};
+type LayerDraft = TerrainLayerPatch & { name: string; hidden?: boolean; locked?: boolean };
 type PreviewScene = Pick<Scene, "id" | "width" | "height">;
 
 export function terrainStrokeCells(cells: Iterable<number>, width: number, size: number) {

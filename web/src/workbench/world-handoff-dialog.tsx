@@ -95,7 +95,8 @@ function PlaytestRoutesDialog({ workspace, recording, refresh, dismiss }: Props)
   const { project, revision } = workspace.snapshot;
   const { scenes, playtestRoutes: routes = [] } = project;
   const [routeId, setRouteId] = useState(routes[0]?.id ?? "");
-  const [draftId] = useState(() => `route-${crypto.randomUUID()}`);
+  const [draftId, setDraftId] = useState(() => `route-${crypto.randomUUID()}`);
+  const [replaceId, setReplaceId] = useState("");
   const [name, setName] = useState("");
   const [destination, setDestination] = useState(recording?.destinationSceneId ?? "");
   const [expectation, setExpectation] = useState("destination");
@@ -141,6 +142,7 @@ function PlaytestRoutesDialog({ workspace, recording, refresh, dismiss }: Props)
     if (expectation === "transitions" && transitions.length !== sequence.length) return;
     setPending(true);
     setFeedback(undefined);
+    const id = replaceId || draftId;
     try {
       const { sceneId, entranceId, inputs } = recording.recording;
       const response = await editorWrite(projectPath("api/project/playtest-routes"), {
@@ -149,7 +151,7 @@ function PlaytestRoutesDialog({ workspace, recording, refresh, dismiss }: Props)
         body: JSON.stringify({
           baseRevision: revision,
           route: {
-            id: draftId,
+            id,
             name: name.trim(),
             sceneId,
             entranceId,
@@ -161,7 +163,10 @@ function PlaytestRoutesDialog({ workspace, recording, refresh, dismiss }: Props)
       });
       if (!response.ok) throw Error((await response.text()).trim());
       refresh(decode(await response.json()));
-      setRouteId(draftId);
+      setRouteId(id);
+      setReplaceId("");
+      setDraftId(`route-${crypto.randomUUID()}`);
+      setName("");
       setFeedback({ message: "Playtest route saved.", error: false });
     } catch (error) {
       setFeedback({ message: (error as Error).message, error: true });
@@ -197,6 +202,19 @@ function PlaytestRoutesDialog({ workspace, recording, refresh, dismiss }: Props)
         <form onSubmit={saveRoute}>
           <Fieldset disabled={pending}>
             <legend>Save last recording</legend>
+            {routes.length > 0 && (
+              <Choice
+                label="Save as"
+                empty="New route"
+                items={routes}
+                value={replaceId}
+                change={(id) => {
+                  setReplaceId(id);
+                  const existing = routes.find((route) => route.id === id);
+                  if (existing) setName(existing.name);
+                }}
+              />
+            )}
             <Field label="Route name">
               <Input required value={name} onChange={(event) => setName(event.target.value)} />
             </Field>

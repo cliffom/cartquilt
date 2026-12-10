@@ -211,7 +211,7 @@ func ImportArtwork(path string, input ImportArtworkInput) (Snapshot, error) {
 	case "sprite":
 		cuts = []artworkCut{{name: name, kind: "sprite", bounds: img.Bounds()}}
 	case "tiled":
-		tiled, err = readTiledSheet(img, input)
+		tiled, err = readTiledSheet(img, input, true)
 		if err != nil {
 			return Snapshot{}, err
 		}

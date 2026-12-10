@@ -47,6 +47,7 @@ import { TileBrowser, type TileBrowserPreferences } from "./tile-browser.js";
 import { TileThumbnail, tileDisplayName } from "./tile-thumbnail.js";
 import { TerrainPicker } from "./terrain-picker.js";
 
+import type { TilesetUpdatePack } from "./tileset-update.js";
 import { SheetPalette } from "./sheet-palette.js";
 import type { ScenePattern } from "../scene-area.js";
 
@@ -429,7 +430,7 @@ export function ArtworkTiles({
   terrainValue: string;
   chooseTerrain: (value: string) => void;
   versions?: ReadonlyMap<string, string>;
-  update: (pack: { id: string; name: string }, trigger: HTMLButtonElement) => void;
+  update: (pack: TilesetUpdatePack, trigger: HTMLButtonElement) => void;
   selected: string;
   revision: string;
   refreshCatalog: (revision: string, signal: AbortSignal) => Promise<void>;

@@ -33,7 +33,7 @@ func TestTilesetUpdateOnlyPublishesReviewedPixels(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	review, apply, err := PrepareTilesetUpdate(saved.Path, imported.Revision, pack.ID, next)
+	review, apply, err := PrepareTilesetUpdate(saved.Path, imported.Revision, pack.ID, next, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func TestTiledUpdatePreservesSpacedStampAndLegacyTransparency(t *testing.T) {
 	green := color.NRGBA{G: 128, A: 255}
 	sheet.SetNRGBA(2, 2, color.NRGBA{})
 	sheet.SetNRGBA(29, 10, green)
-	review, apply, err := PrepareTilesetUpdate(path, previous.Revision, pack.ID, encode())
+	review, apply, err := PrepareTilesetUpdate(path, previous.Revision, pack.ID, encode(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +140,7 @@ func TestTiledUpdatePreservesSpacedStampAndLegacyTransparency(t *testing.T) {
 	// Keep the key even after replacing the last occurrence in the raw source.
 	sheet.SetNRGBA(29, 10, key)
 	sheet.SetNRGBA(2, 2, key)
-	_, replace, err := PrepareTilesetUpdate(path, updated.Revision, pack.ID, encode())
+	_, replace, err := PrepareTilesetUpdate(path, updated.Revision, pack.ID, encode(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,5 +158,71 @@ func TestTiledUpdatePreservesSpacedStampAndLegacyTransparency(t *testing.T) {
 	}
 	if got := color.NRGBAModel.Convert(preview.At(29, 10)); got != (color.NRGBA{}) {
 		t.Fatalf("new keyed pixel is visible: %v", got)
+	}
+}
+
+func TestTiledUpdateRecoversMissingLayoutAndCommitsMarginPixels(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "project.json")
+	if err := os.WriteFile(path, []byte(`{"version":1,"id":"room","name":"Room","scenes":[]}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	before, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	img := image.NewNRGBA(image.Rect(0, 0, 12, 12))
+	png, err := encodeArtworkCell(img)
+	if err != nil {
+		t.Fatal(err)
+	}
+	definition := &TilesetDefinition{
+		Name: "sheet.tsx",
+		Data: []byte(`<tileset tilewidth="8" tileheight="8" tilecount="1" columns="1" margin="2"><image source="original.png" trans="ff00ff"/></tileset>`),
+	}
+	imported, err := ImportArtwork(path, ImportArtworkInput{
+		BaseRevision: before.Revision, Kind: "tiled", PNGName: "original.png",
+		PNG: png, Manifest: definition.Data, ManifestName: definition.Name,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	project := imported.Project
+	pack := &project.ArtworkImports[0]
+	pack.TileSheet, pack.TransparentColor, pack.SheetPreview = nil, "", ""
+	raw, err := json.Marshal(project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	legacy, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	img.SetNRGBA(0, 0, color.NRGBA{R: 80, A: 255})
+	next, err := encodeArtworkCell(img)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := PrepareTilesetUpdate(path, legacy.Revision, pack.ID, next, nil); !errors.Is(err, ErrInvalidInput) {
+		t.Fatalf("expected a legacy definition error, got %v", err)
+	}
+	review, apply, err := PrepareTilesetUpdate(path, legacy.Revision, pack.ID, next, definition)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !review.SourceOnly || len(review.Changes) != 0 {
+		t.Fatalf("margin change should only affect the source: %+v", review)
+	}
+	updated, err := apply()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := updated.Project.ArtworkImports[0]
+	if updated.Revision == legacy.Revision || got.Source != review.Source || got.SheetPreview == "" ||
+		got.TileSheet == nil || got.TileSheet.Margin != 2 || got.TransparentColor != "ff00ff" ||
+		!reflect.DeepEqual(got.Assets, pack.Assets) {
+		t.Fatalf("legacy import was not updated in place: %+v", got)
 	}
 }

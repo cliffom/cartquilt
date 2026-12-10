@@ -4,25 +4,50 @@ import { projectDestination } from "../project-access.js";
 import { projectRoot } from "../editor-route.js";
 import { editorWrite } from "../desktop.js";
 import type { Blockout } from "../blockout-model.js";
-import type { Scene, Snapshot, Workspace } from "../model.js";
-import { decodeBlockout, decodeTileLayers } from "../model.js";
+import type { Point, Scene, Snapshot, Workspace } from "../model.js";
+import { decodeBlockout } from "../model.js";
 import { readProjectSnapshot, type TilesetReview } from "./world-service.js";
 
+import { decodeTerrainPreview, type TerrainLayerPatch } from "../terrain-brush.js";
+import type { TileArea } from "../grid-geometry.js";
+
+type ProposalIdentity = { id: string; revision: string; stale?: boolean };
+type TerrainWireProposal = ProposalIdentity & {
+  kind: "Terrain";
+  candidate: {
+    sceneId: string;
+    layerId: string;
+    bounds: TileArea;
+    focus: Point;
+    changed: true;
+    patch: TerrainLayerPatch;
+  };
+};
 type Route = {
   sourceSceneId: string;
   destinationSceneId: string;
   exit: Scene["exits"][number];
   entrance: Scene["entrances"][number];
 };
-export type Proposal = { id: string; revision: string; stale?: boolean } & (
-  | { kind: "Tileset"; candidate: TilesetReview }
-  | { kind: "Terrain"; candidate: { sceneId: string; layer: Scene["tileLayers"][number] } }
-  | { kind: "Blockout"; candidate: { sceneId: string; blockout: Blockout } }
-  | {
-      kind: "Connection";
-      candidate: Route & { returnRoute?: Route };
-    }
-);
+export type Proposal = ProposalIdentity &
+  (
+    | { kind: "Tileset"; candidate: TilesetReview }
+    | {
+        kind: "Terrain";
+        candidate: {
+          sceneId: string;
+          layer: Scene["tileLayers"][number];
+          bounds: TileArea;
+          focus: Point;
+          imageIds: string[];
+        };
+      }
+    | { kind: "Blockout"; candidate: { sceneId: string; blockout: Blockout } }
+    | {
+        kind: "Connection";
+        candidate: Route & { returnRoute?: Route };
+      }
+  );
 export type CanvasProposal = Extract<Proposal, { kind: "Blockout" | "Terrain" }>;
 export type DesktopState = {
   projectId: string;
@@ -103,7 +128,11 @@ type Session = {
   openId: string;
   path: string;
   name: string;
-  project?: { writeId?: string; change: string; proposal?: Proposal } | null;
+  project?: {
+    writeId?: string;
+    change: string;
+    proposal?: Exclude<Proposal, { kind: "Terrain" }> | TerrainWireProposal;
+  } | null;
   command?: DesktopCommand;
 };
 
@@ -277,12 +306,21 @@ export function LiveProject({
             const scene = ready.workspace.documents.get(pending.candidate.sceneId)?.scene;
             if (scene) {
               if (pending.kind === "Terrain") {
-                const [layer] = decodeTileLayers(
-                  [pending.candidate.layer],
-                  scene.width,
-                  scene.height,
-                );
-                ready.showProposal({ ...pending, candidate: { sceneId: scene.id, layer } });
+                const { bounds, focus, layerId, patch } = pending.candidate;
+                const saved = ready.workspace.documentFor(scene.id).baseline;
+                const baseline = saved.tileLayers.find(({ id }) => id === layerId);
+                if (!baseline) throw Error("Terrain preview layer is unavailable.");
+                const layer = decodeTerrainPreview(pending.candidate, saved, baseline);
+                if (!layer) throw Error("Terrain preview has no changes.");
+                const imageIds = [
+                  ...new Set(
+                    patch.tiles?.flatMap(({ insert }) => insert?.map(({ tile }) => tile) ?? []),
+                  ),
+                ];
+                ready.showProposal({
+                  ...pending,
+                  candidate: { sceneId: scene.id, layer, bounds, focus, imageIds },
+                });
               } else {
                 const blockout = decodeBlockout(
                   pending.candidate.blockout,
@@ -375,7 +413,11 @@ export function LiveProject({
       !document.hidden &&
       canRefresh() &&
       (proposal.kind === "Blockout" || proposal.kind === "Terrain"
-        ? canvas && canvas.width > 0 && canvas.height > 0 && canvas.getClientRects().length
+        ? canvas &&
+          canvas.width > 0 &&
+          canvas.height > 0 &&
+          canvas.getClientRects().length &&
+          (proposal.kind === "Blockout" || canvas.dataset.terrainPainted === proposal.id)
         : proposal.kind === "Tileset"
           ? [...document.querySelectorAll("[data-live-tileset]")].some(
               (el) =>

@@ -152,6 +152,23 @@ async function observe(command) {
       new KeyboardEvent("keydown", {key:"ArrowRight",bubbles:true}),
     );
   }
+  if (command === "hold-terrain-images") {
+    const prototype = HTMLImageElement.prototype;
+    const source = Object.getOwnPropertyDescriptor(prototype, "src");
+    const pending = [];
+    window.pendingTerrainImages = pending;
+    Object.defineProperty(prototype, "src", { ...source, set(value) {
+      if (value.includes("/tile/asset-")) pending.push(() => source.set.call(this, value));
+      else source.set.call(this, value);
+    } });
+    window.releaseTerrainImages = () => {
+      Object.defineProperty(prototype, "src", source);
+      for (const load of pending) load();
+      delete window.pendingTerrainImages;
+      delete window.releaseTerrainImages;
+    };
+  }
+  if (command === "release-terrain-images") window.releaseTerrainImages?.();
   if (command === "compare-terrain") named("Show saved artwork")?.click();
   let roadPixels;
   if (canvas && canvas.getClientRects().length && location.pathname.includes("lower")) {
@@ -239,6 +256,8 @@ async function observe(command) {
     proposal: links.map(el=>el.innerText).join(" "),
     terrain,
     roadPixels,
+    terrainPainted: canvas?.dataset.terrainPainted,
+    pendingTerrainImages: window.pendingTerrainImages?.length,
     compareTerrain: named("Show saved artwork")?.getAttribute("aria-pressed") === "true",
     ladderDestination,
     sceneCamera: viewport && [viewport.scrollLeft, viewport.scrollTop, canvas.parentElement.clientWidth],
