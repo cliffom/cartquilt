@@ -2128,6 +2128,12 @@ mcpTest(
     for (let y = 0; y < 4; y++) await canvas.press("ArrowDown");
     await expect.poll(() => pixelAt(4, 4)).toEqual([125, 160, 80, 255]);
     // Save while the released stroke is still waiting for its terrain match.
+    const beforeQueuedSave = await snapshot(page);
+    await page.route(
+      `**/scenes/${sceneId}/artwork`,
+      (route) => route.fulfill({ status: 503, body: "Try saving again." }),
+      { times: 1 },
+    );
     let releaseMatch;
     const matching = new Promise((resolve) => {
       releaseMatch = resolve;
@@ -2146,12 +2152,10 @@ mcpTest(
     } finally {
       releaseMatch();
     }
-    await expect
-      .poll(async () => {
-        const saved = (await snapshot(page)).project.scenes[0];
-        return layout(ground(saved), editorImport);
-      })
-      .toEqual([[4, 4, 4]]);
+    await expect(sceneSaveState(page)).toHaveAttribute("data-state", "Save failed");
+    expect(await snapshot(page)).toEqual(beforeQueuedSave);
+    await expect(button("Undo")).toBeEnabled();
+    await save.click();
     await expect(sceneSaveState(page)).toHaveText("Saved");
     editor = (await snapshot(page)).project.scenes[0];
     expect(layout(ground(editor), editorImport)).toEqual([[4, 4, 4]]);

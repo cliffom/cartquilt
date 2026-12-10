@@ -55,6 +55,6 @@ Resolve scene type versus movement profile and the save interaction before shipp
 
 ## Evidence
 
-- Production wiring and tool dispatch. [Editor entry](../../../../web/src/workbench/editor-entry.tsx) · [Scene desk](../../../../web/src/workbench/scene-desk.tsx) · [Scene viewport](../../../../web/src/workbench/scene-viewport.tsx) · [Fixture viewport](../../../../web/src/workbench/viewport.tsx)
+- Production wiring and tool dispatch. [Editor entry](../../../../web/src/workbench/editor-entry.tsx) · [Scene desk](../../../../web/src/workbench/scene-desk.tsx) · [Scene viewport](../../../../web/src/workbench/scene-viewport.tsx)
 - Painting, object editing and navigation. [Blockout](../../../../tests/e2e/blockout-editing.spec.mjs) · [Artwork](../../../../tests/e2e/artwork-painting.spec.mjs) · [Layers](../../../../tests/e2e/artwork-layers.spec.mjs) · [Touch placement](../../../../tests/e2e/scene-touch-editing.spec.mjs) · [Scene actions and breakpoint](../../../../tests/e2e/scene-navigation.spec.mjs)
 - Gameplay and interchange. [Collision](../../../../tests/e2e/scene-collision.spec.mjs) · [Traversal](../../../../tests/e2e/playtest-traversal.spec.mjs) · [Replay](../../../../tests/e2e/playtest-replay.spec.mjs) · [World connections](../../../../tests/e2e/world-connections.spec.mjs) · [Hardware diagnostics](../../../../tests/e2e/gbc-sprite-diagnostics.spec.mjs) · [Import and export](../../../../tests/e2e/artwork-import-export.spec.mjs)

@@ -31,6 +31,4 @@ Run `npm test` to build the TypeScript client and check the Go service, the proj
 
 See the [product vision](VISION.md), [architecture](ARCHITECTURE.md), [UX specification](design/UX.md), [design guidelines](DESIGN-GUIDELINES.md), [roadmap](ROADMAP.md), [plugin delivery plan](codex-plugin.md), and [decision log](decisions/README.md).
 
-## Fixture preview
-
-With `npm run dev` running, open the [Vite fixture preview](http://127.0.0.1:5173/fixture.html) to exercise the in-memory workbench prototype. The preview makes no project writes. The Go-served production build contains the real-project editor.
+Use a disposable copy of Threadvale or a checked-in regression project when testing authoring in the Go-served editor. The [editor foundation scenarios](../tests/e2e/editor-foundation.spec.mjs) exercise keyboard and pointer interaction at 1440 × 900 and 1024 × 768.
