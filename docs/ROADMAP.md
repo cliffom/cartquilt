@@ -406,3 +406,7 @@ The [menu pilot](decisions/README.md#collision-override-menu-primitive) compares
 | Scene Play focus | Escape and Close playtest return keyboard focus to Play scene at 1024 and 1440 px in the production editor. [Editor foundation scenarios](../tests/e2e/editor-foundation.spec.mjs) |
 
 [Lifecycle decisions](decisions/README.md#workbench-dialog-lifecycles) · [Milestone issues](https://github.com/cliffom/cartquilt/milestone/7)
+
+## Dense artwork persistence
+
+The release editor and MCP share a whole-stack artwork save. The [dense fixture and profiles](artwork-save-benchmark.md) track save latency, Go allocation and desktop footprint across repeated edits and scene switches. The [browser and MCP regressions](../tests/e2e/dense-artwork-saving.spec.mjs) cover paint, undo, redo, revision guards and bulk restore parity.

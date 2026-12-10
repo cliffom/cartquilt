@@ -1,10 +1,15 @@
 package project
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/json"
+	"encoding/json/jsontext"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
+	"iter"
+	"maps"
 	"os"
 	"slices"
 	"strings"
@@ -142,6 +147,32 @@ func moveSelectedTiles(scene Scene, layer TileLayer, edit ArtworkEdit) ([]Painte
 	return result, nil
 }
 
+// Small edits often leave a matching prefix or suffix. Match the remaining
+// records by value because painting can move a replacement to the end of the list.
+func newTileRegions(saved, next []PaintedTile) iter.Seq[PaintedTile] {
+	for len(saved) > 0 && len(next) > 0 && saved[0] == next[0] {
+		saved, next = saved[1:], next[1:]
+	}
+	for len(saved) > 0 && len(next) > 0 && saved[len(saved)-1] == next[len(next)-1] {
+		saved, next = saved[:len(saved)-1], next[:len(next)-1]
+	}
+	return func(yield func(PaintedTile) bool) {
+		if len(saved) == 0 || len(next) == 0 {
+			slices.Values(next)(yield)
+			return
+		}
+		unchanged := make(map[PaintedTile]struct{}, len(saved))
+		for _, region := range saved {
+			unchanged[region] = struct{}{}
+		}
+		for _, region := range next {
+			if _, exists := unchanged[region]; !exists && !yield(region) {
+				return
+			}
+		}
+	}
+}
+
 // A missing asset can remain in its saved cells on the same layer. New coverage requires a live asset.
 func validateNewTileCoverage(path string, current Project, scene Scene, layers []TileLayer, deletedTiles map[string][]PaintedTile) error {
 	previous := make(map[string][]PaintedTile, len(scene.TileLayers))
@@ -150,19 +181,12 @@ func validateNewTileCoverage(path string, current Project, scene Scene, layers [
 	}
 	resolved := make(map[string]error)
 	for _, layer := range layers {
-		regions, live := previous[layer.ID]
+		savedRegions, live := previous[layer.ID]
 		if !live {
-			regions = deletedTiles[layer.ID]
-		}
-		unchanged := make(map[PaintedTile]bool, len(regions))
-		for _, region := range regions {
-			unchanged[region] = true
+			savedRegions = deletedTiles[layer.ID]
 		}
 		var previousCells []string
-		for _, region := range layer.Tiles {
-			if unchanged[region] {
-				continue
-			}
+		for region := range newTileRegions(savedRegions, layer.Tiles) {
 			err, checked := resolved[region.Tile]
 			if !checked {
 				_, err = resolveArtworkAsset(path, current, "tile", region.Tile)
@@ -171,12 +195,12 @@ func validateNewTileCoverage(path string, current Project, scene Scene, layers [
 			if err == nil {
 				continue
 			}
-			if len(regions) == 0 {
+			if len(savedRegions) == 0 {
 				return err
 			}
 			if previousCells == nil {
 				previousCells = make([]string, scene.Width*scene.Height)
-				for _, saved := range regions {
+				for _, saved := range savedRegions {
 					if !saved.inBounds(scene) {
 						continue
 					}
@@ -657,6 +681,51 @@ func replayActorHistory(path, sceneID string, edit ArtworkEdit, operation string
 	return SceneResult{}, false, nil
 }
 
+// Decode the scene's field names while borrowing its existing opaque values.
+func artworkSceneFields(data []byte) (map[string]json.RawMessage, error) {
+	decoder := manifestDecoder(data)
+	start, err := decoder.ReadToken()
+	if err != nil || start.Kind() != '{' {
+		return nil, artworkError("expected a saved scene object")
+	}
+	fields := make(map[string]json.RawMessage)
+	for decoder.PeekKind() != '}' {
+		token, err := decoder.ReadToken()
+		if err != nil {
+			return nil, err
+		}
+		key := token.String()
+		value, err := decoder.ReadValue()
+		if err != nil {
+			return nil, err
+		}
+		end := int(decoder.InputOffset())
+		fields[key] = data[end-len(value) : end : end]
+	}
+	return fields, nil
+}
+
+func encodeArtworkScene(fields map[string]json.RawMessage) []byte {
+	keys := slices.Sorted(maps.Keys(fields))
+	size := 16
+	for _, key := range keys {
+		size += len(key) + len(fields[key]) + 12
+	}
+	data := make([]byte, 0, size)
+	data = append(data, '{')
+	for i, key := range keys {
+		if i > 0 {
+			data = append(data, ',')
+		}
+		data = append(data, "\n      "...)
+		name, _ := json.Marshal(key)
+		data = append(data, name...)
+		data = append(data, ": "...)
+		data = append(data, fields[key]...)
+	}
+	return append(data, "\n    }"...)
+}
+
 func applyArtwork(path, id, revision string, edit ArtworkEdit) (SceneResult, error) {
 	if edit.RemovalWriteID != "" && (edit.Op != "restore-actor" || len(edit.RemovalWriteID) > 64 || !idPattern.MatchString(edit.RemovalWriteID)) {
 		return SceneResult{}, artworkError("provide a valid removal write ID when restoring an actor")
@@ -680,14 +749,15 @@ func applyArtwork(path, id, revision string, edit ArtworkEdit) (SceneResult, err
 		}
 	}
 	var removedActor string
-	result, err := writeManifestArray(path, revision, "scenes", func(path string, current Project, entries []json.RawMessage) ([]json.RawMessage, string, error) {
+	var unchanged bool
+	editScenes := func(path string, current Project, entries []json.RawMessage) ([]json.RawMessage, string, error) {
 		index := slices.IndexFunc(current.Scenes, func(scene Scene) bool { return scene.ID == id })
 		if index < 0 {
 			return nil, "", ErrSceneNotFound
 		}
 		scene := current.Scenes[index]
-		var fields map[string]json.RawMessage
-		if err := json.Unmarshal(entries[index], &fields); err != nil {
+		fields, err := artworkSceneFields(entries[index])
+		if err != nil {
 			return nil, "", err
 		}
 		switch edit.Op {
@@ -763,6 +833,7 @@ func applyArtwork(path, id, revision string, edit ArtworkEdit) (SceneResult, err
 					return a.Point == b.Point && a.SetID == b.SetID && slices.Equal(a.Cells, b.Cells)
 				})
 			}) {
+				unchanged = true
 				return entries, id, nil
 			}
 			var deletedTiles map[string][]PaintedTile
@@ -782,7 +853,13 @@ func applyArtwork(path, id, revision string, edit ArtworkEdit) (SceneResult, err
 			if err := recordDeletedTileLayers(fields, scene.TileLayers, layers, deletedTiles); err != nil {
 				return nil, "", err
 			}
-			fields["tileLayers"], _ = json.Marshal(layers)
+			var encoded bytes.Buffer
+			encoded.Grow(len(fields["tileLayers"]))
+			if err := jsonv2.MarshalWrite(&encoded, layers, json.DefaultOptionsV1(),
+				jsontext.Multiline(true), jsontext.WithIndent("  "), jsontext.WithIndentPrefix("      ")); err != nil {
+				return nil, "", err
+			}
+			fields["tileLayers"] = bytes.TrimSuffix(encoded.Bytes(), []byte("\n"))
 			if edit.advanceRevision {
 				fields["artworkWriteID"], _ = json.Marshal(newObjectID("artwork-write"))
 			}
@@ -800,9 +877,17 @@ func applyArtwork(path, id, revision string, edit ArtworkEdit) (SceneResult, err
 			receipts = receipts[max(0, len(receipts)-actorHistoryReceiptLimit):]
 			fields["actorHistoryReceipts"], _ = json.Marshal(receipts)
 		}
-		entry, err := json.Marshal(fields)
-		entries[index] = entry
-		return entries, id, err
+		entries[index] = encodeArtworkScene(fields)
+		return entries, id, nil
+	}
+	result, err := commitManifest(path, revision, func(path string, current Project, data []byte) ([]byte, string, error) {
+		candidate, id, err := editManifestArray(current, data, "scenes", func(current Project, entries []json.RawMessage) ([]json.RawMessage, string, error) {
+			return editScenes(path, current, entries)
+		})
+		if err != nil || unchanged {
+			return nil, id, err
+		}
+		return append(candidate, '\n'), id, nil
 	})
 	if edit.HistoryWriteID != "" && errors.Is(err, ErrStaleRevision) {
 		// The first request may have committed between the receipt read and the write.

@@ -1,6 +1,7 @@
 package project
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -319,6 +320,28 @@ func TestWorkbenchArtworkRestoreResolvesNewTilesAndAdvancesRevision(t *testing.T
 	}
 }
 
+func TestNewTileRegionsSkipShiftedImportedTiles(t *testing.T) {
+	imported := func(id, x int) PaintedTile {
+		return PaintedTile{
+			Tile:     fmt.Sprintf("tile:asset-%032x", id),
+			TileArea: TileArea{Point: Point{X: x}, Width: 1, Height: 1},
+		}
+	}
+	saved := []PaintedTile{imported(1, 0), imported(2, 1), imported(3, 2), imported(4, 3)}
+	repainted := imported(5, 0)
+	next := []PaintedTile{saved[1], saved[2], saved[3], repainted}
+	if got := slices.Collect(newTileRegions(saved, next)); !slices.Equal(got, []PaintedTile{repainted}) {
+		t.Fatalf("regions requiring asset validation after repaint: %+v", got)
+	}
+
+	moved := saved[2]
+	moved.X = 4
+	next = []PaintedTile{saved[3], saved[1], moved, saved[0]}
+	if got := slices.Collect(newTileRegions(saved, next)); !slices.Equal(got, []PaintedTile{moved}) {
+		t.Fatalf("regions requiring asset validation after a move: %+v", got)
+	}
+}
+
 func TestMissingTileMayRetainOnlyItsPreviouslySavedCells(t *testing.T) {
 	created, err := Create(CreateInput{Name: "Room", Path: filepath.Join(t.TempDir(), "room")})
 	if err != nil {
@@ -409,5 +432,50 @@ func TestSceneImagesStayWithinTheProjectDirectory(t *testing.T) {
 				t.Errorf("export scene: %v", err)
 			}
 		})
+	}
+}
+
+func TestDenseArtworkRestorePreservesOpaqueManifestData(t *testing.T) {
+	path, _, layers := denseArtworkSaveFixture(t, false)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const otherScene = `"otherScene" : {"magnitude":900719925474099312345, "label":"<unescaped>"}`
+	const futureProject = `"futureProject" : {"magnitude":900719925474099312346}`
+	const editedScene = `"editedScene":{"label":"<unescaped>","magnitude":900719925474099312347}`
+	data = bytes.Replace(data, []byte(`"id": "room-0"`), []byte(editedScene+`, "id": "room-0"`), 1)
+	data = bytes.Replace(data, []byte(`"id": "room-1"`), []byte(otherScene+`, "id": "room-1"`), 1)
+	data = bytes.Replace(data, []byte(`"version": 1`), []byte(futureProject+`, "version": 1`), 1)
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	original, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	layers[0].Tiles[0].Tile = "rug"
+	input := RestoreArtworkInput{BaseRevision: original.Revision, Layers: layers, AdvanceRevision: true}
+	result, err := RestoreArtwork(path, "room-0", input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, metadata := range []string{otherScene, futureProject} {
+		if !bytes.Contains(saved, []byte(metadata)) {
+			t.Fatalf("artwork save changed opaque metadata %s", metadata)
+		}
+	}
+	if !bytes.Contains(saved, []byte(`"editedScene": {"label":"<unescaped>","magnitude":900719925474099312347}`)) {
+		t.Fatal("artwork save changed the edited scene's opaque field value")
+	}
+	if result.Project.Scenes[0].TileLayers[0].Tiles[0].Tile != "rug" {
+		t.Fatal("artwork save lost the edited cell")
+	}
+	if _, err := RestoreArtwork(path, "room-0", input); !errors.Is(err, ErrStaleRevision) {
+		t.Fatalf("stale artwork restore: %v", err)
 	}
 }

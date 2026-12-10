@@ -3,9 +3,12 @@ package project
 import (
 	"bytes"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/json"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -147,26 +150,58 @@ func manifestFieldSpan(data []byte, field string) (start, end, matches int, err 
 type fieldSpan struct{ start, end int }
 
 func manifestFieldSpans(data []byte, field string) ([]fieldSpan, error) {
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	if _, err := decoder.Token(); err != nil {
+	decoder := manifestDecoder(data)
+	if _, err := decoder.ReadToken(); err != nil {
 		return nil, err
 	}
 	var spans []fieldSpan
-	var value json.RawMessage
-	for decoder.More() {
-		key, err := decoder.Token()
+	for decoder.PeekKind() == '"' {
+		key, err := decoder.ReadToken()
 		if err != nil {
 			return nil, err
 		}
-		if err := decoder.Decode(&value); err != nil {
+		matches := strings.EqualFold(key.String(), field)
+		if !matches {
+			if err := decoder.SkipValue(); err != nil {
+				return nil, err
+			}
+			continue
+		}
+		value, err := decoder.ReadValue()
+		if err != nil {
 			return nil, err
 		}
-		if strings.EqualFold(key.(string), field) {
-			end := int(decoder.InputOffset())
-			spans = append(spans, fieldSpan{end - len(value), end})
-		}
+		end := int(decoder.InputOffset())
+		spans = append(spans, fieldSpan{end - len(value), end})
 	}
 	return spans, nil
+}
+
+// A bytes.Buffer lets jsontext scan the existing manifest without buffering
+// or copying each value. The compatibility options match encoding/json v1.
+func manifestDecoder(data []byte) *jsontext.Decoder {
+	return jsontext.NewDecoder(bytes.NewBuffer(data), jsontext.AllowDuplicateNames(true), jsontext.AllowInvalidUTF8(true))
+}
+
+func manifestArrayEntries(data []byte) ([]json.RawMessage, error) {
+	decoder := manifestDecoder(data)
+	token, err := decoder.ReadToken()
+	if err != nil || token.Kind() == 'n' {
+		return nil, err
+	}
+	if token.Kind() != '[' {
+		return nil, fmt.Errorf("expected a manifest array")
+	}
+	entries := []json.RawMessage{}
+	for decoder.PeekKind() != ']' {
+		value, err := decoder.ReadValue()
+		if err != nil {
+			return nil, err
+		}
+		end := int(decoder.InputOffset())
+		entries = append(entries, data[end-len(value):end:end])
+	}
+	return entries, nil
 }
 
 func writeManifestArray(path, baseRevision, field string, edit func(string, Project, []json.RawMessage) ([]json.RawMessage, string, error)) (SceneResult, error) {
@@ -183,7 +218,8 @@ func editManifestArray(current Project, data []byte, field string, edit func(Pro
 	}
 	var entries []json.RawMessage
 	if start < end {
-		if err := json.Unmarshal(data[start:end], &entries); err != nil {
+		entries, err = manifestArrayEntries(data[start:end])
+		if err != nil {
 			return nil, "", err
 		}
 	}
@@ -196,14 +232,52 @@ func editManifestArray(current Project, data []byte, field string, edit func(Pro
 	if err != nil {
 		return nil, "", err
 	}
-	array, err := json.Marshal(entries)
-	if err != nil {
-		return nil, "", err
+	// Entries are views of validated JSON or values encoded by the edit.
+	// Assemble the array directly instead of re-encoding each opaque object.
+	size := 4 + 6*len(entries)
+	for _, entry := range entries {
+		size += max(4, len(entry))
 	}
-	return replaceManifestField(data, field, start, end, array), id, nil
+	candidate := make([]byte, 0, len(data)-(end-start)+size+len(field)+5)
+	candidate = appendManifestFieldPrefix(candidate, data, field, start, end)
+	if entries == nil {
+		candidate = append(candidate, "null"...)
+	} else {
+		candidate = append(candidate, '[')
+		for i, entry := range entries {
+			if i > 0 {
+				candidate = append(candidate, ',')
+			}
+			candidate = append(candidate, "\n    "...)
+			if entry == nil {
+				entry = json.RawMessage("null")
+			}
+			candidate = append(candidate, entry...)
+		}
+		if len(entries) > 0 {
+			candidate = append(candidate, "\n  "...)
+		}
+		candidate = append(candidate, ']')
+	}
+	return append(candidate, data[end:]...), id, nil
 }
 
 func writeManifest(path, baseRevision string, edit func(string, Project, []byte) ([]byte, string, error)) (SceneResult, error) {
+	return commitManifest(path, baseRevision, func(path string, current Project, data []byte) ([]byte, string, error) {
+		candidate, id, err := edit(path, current, data)
+		if err != nil {
+			return nil, "", err
+		}
+		var formatted bytes.Buffer
+		if err := json.Indent(&formatted, candidate, "", "  "); err != nil {
+			return nil, "", err
+		}
+		formatted.WriteByte('\n')
+		return formatted.Bytes(), id, nil
+	})
+}
+
+func commitManifest(path, baseRevision string, edit func(string, Project, []byte) ([]byte, string, error)) (SceneResult, error) {
 	path, err := canonicalPath(path)
 	if err != nil {
 		return SceneResult{}, err
@@ -236,18 +310,14 @@ func writeManifest(path, baseRevision string, edit func(string, Project, []byte)
 		return SceneResult{}, ErrStaleRevision
 	}
 
-	data = bytes.TrimSpace(data)
-	candidate, id, err := edit(path, current.Project, data)
+	updated, id, err := edit(path, current.Project, bytes.TrimSpace(data))
 	if err != nil {
 		return SceneResult{}, err
 	}
-	var formatted bytes.Buffer
-	if err := json.Indent(&formatted, candidate, "", "  "); err != nil {
-		return SceneResult{}, err
-	}
-	formatted.WriteByte('\n')
-	updated := formatted.Bytes()
 
+	if updated == nil {
+		return SceneResult{Snapshot: current, SceneID: id}, nil
+	}
 	next, err := decodeSnapshot(updated)
 	if err != nil {
 		return SceneResult{}, err
@@ -257,11 +327,18 @@ func writeManifest(path, baseRevision string, edit func(string, Project, []byte)
 		return SceneResult{}, err
 	}
 	defer os.Remove(temp)
-	latest, err := Load(path)
+	// The candidate is already validated. Re-read only the saved byte hash
+	// to detect a writer that did not acquire the advisory lock.
+	file, err := os.Open(path)
 	if err != nil {
 		return SceneResult{}, err
 	}
-	if latest.Revision != current.Revision {
+	hash := sha256.New()
+	_, readErr := io.Copy(hash, file)
+	if err := errors.Join(readErr, file.Close()); err != nil {
+		return SceneResult{}, err
+	}
+	if fmt.Sprintf("%x", hash.Sum(nil)) != current.Revision {
 		return SceneResult{}, ErrStaleRevision
 	}
 	if err := os.Rename(temp, path); err != nil {
@@ -270,16 +347,20 @@ func writeManifest(path, baseRevision string, edit func(string, Project, []byte)
 	return SceneResult{Snapshot: next, SceneID: id}, nil
 }
 
-func replaceManifestField(data []byte, field string, start, end int, array []byte) []byte {
-	var candidate bytes.Buffer
-	candidate.Write(data[:start])
+func replaceManifestField(data []byte, field string, start, end int, value []byte) []byte {
+	candidate := make([]byte, 0, len(data)-(end-start)+len(value)+len(field)+4)
+	candidate = appendManifestFieldPrefix(candidate, data, field, start, end)
+	candidate = append(candidate, value...)
+	return append(candidate, data[end:]...)
+}
+
+func appendManifestFieldPrefix(dst, data []byte, field string, start, end int) []byte {
+	dst = append(dst, data[:start]...)
 	if start == end {
 		if len(bytes.TrimSpace(data[1:start])) > 0 {
-			candidate.WriteByte(',')
+			dst = append(dst, ',')
 		}
-		fmt.Fprintf(&candidate, "%q:", field)
+		dst = fmt.Appendf(dst, "%q:", field)
 	}
-	candidate.Write(array)
-	candidate.Write(data[end:])
-	return candidate.Bytes()
+	return dst
 }

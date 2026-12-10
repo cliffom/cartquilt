@@ -57,6 +57,22 @@ async function observe(command) {
     }
     document.querySelector(`.scene-mode-menu:popover-open button[aria-label="${command === "artwork" ? "Artwork" : "Blockout"}"]`)?.click();
   }
+  if (command.startsWith("dense-room-")) {
+    named(command.replace("dense-room-", "Room "))?.click();
+  }
+  if (command === "dense-paint-floor" || command === "dense-paint-rug") {
+    document.querySelector('[data-layer-id="ground"] .artwork-layer-select')?.click();
+    document.querySelector(`.artwork-tiles [data-tile-id="${command.slice(12)}"]`)?.click();
+    await new Promise(resolve=>setTimeout(resolve,50));
+    const grid = document.querySelector(".blockout-plane canvas");
+    grid?.focus();
+    for (const key of ["ArrowRight", "ArrowLeft", "Enter"]) {
+      grid?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+      await new Promise(resolve=>setTimeout(resolve,30));
+    }
+  }
+  if (command === "dense-redo") named("Redo")?.click();
+  if (command === "dense-save") named("Save artwork")?.click();
   const tilePack = document.querySelector(".artwork-tiles .artwork-pack-field select");
   if (command === "filter-import-pack" && tilePack?.options.length > 1) {
     tilePack.selectedIndex = 1;

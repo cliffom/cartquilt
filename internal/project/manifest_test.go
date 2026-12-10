@@ -314,3 +314,25 @@ func TestCreateInEmptyFolder(t *testing.T) {
 		t.Fatalf("duplicate: %v", err)
 	}
 }
+
+func TestManifestCommitRejectsAnExternalWriteAfterValidation(t *testing.T) {
+	saved, err := Create(CreateInput{Name: "Artwork", Path: filepath.Join(t.TempDir(), "artwork")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var external []byte
+	_, err = commitManifest(saved.Path, saved.Revision, func(path string, _ Project, data []byte) ([]byte, string, error) {
+		external = bytes.Replace(data, []byte(`"Artwork"`), []byte(`"External edit"`), 1)
+		return data, "", os.WriteFile(path, external, 0600)
+	})
+	if !errors.Is(err, ErrStaleRevision) {
+		t.Fatalf("commit after external write: %v", err)
+	}
+	actual, err := os.ReadFile(saved.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(actual, external) {
+		t.Fatal("commit replaced the external edit")
+	}
+}
