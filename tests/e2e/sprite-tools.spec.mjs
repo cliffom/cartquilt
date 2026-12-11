@@ -107,10 +107,23 @@ test("stages sprite edits like Blockout and matches MCP batch edits on Save @pla
   await canvas.press("ArrowRight");
   await expect(page.locator(".scene-cell-outline.keyboard")).toBeVisible();
 
-  await drag(1, 1, 7, 5);
+  const highlighted = () =>
+    selection.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-actor-id")));
+  await canvas.press("Escape");
+  await expect(selection).toHaveCount(0);
+  await drag(1, 1, 5, 4);
   await expect(page.locator(".scene-marquee")).toBeVisible();
+  await expect.poll(highlighted).toEqual(["lookout"]);
+  await mouseAt(7, 5);
+  await expect.poll(highlighted).toEqual(["lookout", "runner"]);
+  await mouseAt(5, 4);
+  await expect.poll(highlighted).toEqual(["lookout"]);
   await page.mouse.up();
-  await expect(selection).toHaveCount(2);
+  await expect.poll(highlighted).toEqual(["lookout"]);
+
+  await drag(1, 1, 7, 5);
+  await page.mouse.up();
+  await expect.poll(highlighted).toEqual(["lookout", "runner"]);
   await page.screenshot({ path: testInfo.outputPath("sprite-marquee-1024.png") });
 
   const sample = await tilePoint(page, 4, 2);

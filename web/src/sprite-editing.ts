@@ -29,6 +29,17 @@ export function spritesIn(actors: readonly Actor[], box: TileArea) {
     .map(({ id }) => id);
 }
 
+export function enclosedSprites(actors: readonly Actor[], box: TileArea) {
+  const right = box.x + box.width;
+  const bottom = box.y + box.height;
+  return actors
+    .filter(
+      ({ x, y, width, height }) =>
+        x >= box.x && y >= box.y && x + width <= right && y + height <= bottom,
+    )
+    .map(({ id }) => id);
+}
+
 export function offsetSprites(actors: readonly Actor[], delta: Point) {
   return actors.map((actor) => ({ ...actor, x: actor.x + delta.x, y: actor.y + delta.y }));
 }

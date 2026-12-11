@@ -31,6 +31,7 @@ import {
 import { artworkImage, type ArtworkAsset, type TileLayer } from "../artwork-model.js";
 import { fitsScene } from "../artwork-preview.js";
 import {
+  enclosedSprites,
   pasteSprites,
   spriteAt,
   spriteContains,
@@ -802,8 +803,8 @@ export function SceneViewport({
     return {
       x: Math.min(start.x, end.x),
       y: Math.min(start.y, end.y),
-      width: Math.max(1, Math.abs(start.x - end.x)),
-      height: Math.max(1, Math.abs(start.y - end.y)),
+      width: Math.abs(start.x - end.x),
+      height: Math.abs(start.y - end.y),
     };
   }
   function keyboardSpriteBox(start: Point, end: Point) {
@@ -819,10 +820,14 @@ export function SceneViewport({
       height: height * pixelsPerTile,
     };
   }
+  function spriteBoxSelection(box: TileArea, additive: boolean) {
+    const enclosed = showActors ? enclosedSprites(actors, box) : [];
+    return additive
+      ? new Set([...(spriteEditing?.selected ?? []), ...enclosed])
+      : new Set(enclosed);
+  }
   function selectSpriteBox(box: TileArea, additive: boolean) {
-    if (!spriteEditing) return;
-    const ids = showActors ? spritesIn(actors, box) : [];
-    spriteEditing.select(additive ? [...new Set([...spriteEditing.selected, ...ids])] : ids);
+    spriteEditing?.select([...spriteBoxSelection(box, additive)]);
   }
   function activateActor(actor: Actor | undefined, additive: boolean) {
     if (!spriteEditing) return;
@@ -1121,6 +1126,12 @@ export function SceneViewport({
       : spriteCorner && rememberedCell !== undefined
         ? keyboardSpriteBox(spriteCorner, keyboardSpritePoint(rememberedCell, true))
         : undefined;
+  const highlightedSprites = spriteBox
+    ? spriteBoxSelection(
+        spriteBox,
+        spriteDrag?.kind === "marquee" ? spriteDrag.additive : shiftHeld,
+      )
+    : new Set(spriteEditing?.selected);
   const pastedActors =
     !hand && cursorPoint && spriteEditing?.tool === "paste"
       ? pasteSprites(spriteEditing.clipboard, cursorPoint)
@@ -1802,8 +1813,9 @@ export function SceneViewport({
           )}
           {spriteEditing && showActors && (
             <div className="scene-selection-layer scene-sprite-selection-layer" aria-hidden="true">
+              {spriteBox && <span className="scene-marquee" style={actorStyle(spriteBox)} />}
               {visibleSprites
-                .filter(({ id }) => spriteEditing.selected.includes(id))
+                .filter(({ id }) => highlightedSprites.has(id))
                 .map((actor) => (
                   <span
                     className="scene-actor-selection"
@@ -1813,7 +1825,6 @@ export function SceneViewport({
                     style={actorStyle(actor)}
                   />
                 ))}
-              {spriteBox && <span className="scene-marquee" style={actorStyle(spriteBox)} />}
               {pastedActors.map((actor) => (
                 <img
                   key={actor.id}
