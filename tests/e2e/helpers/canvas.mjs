@@ -101,6 +101,7 @@ export async function checkToolbarEscape({ page, workspace }) {
     room.tileLayers = [{ id: "floor", name: "Floor", tiles: [{ tile: "rug", ...cell }] }];
   });
   const button = (name) => page.getByRole("button", { name, exact: true });
+  const selectionOptions = button("Selection options");
   await button("Open scene").click();
   await openCellInfo(page);
   for (const [tab, tool, save] of [
@@ -111,12 +112,16 @@ export async function checkToolbarEscape({ page, workspace }) {
     await button(tool).click();
     await stroke(page, 2, 2, 2, 2);
     await page.mouse.up();
+    const compact = await selectionOptions.isVisible();
+    if (compact) await selectionOptions.press("Enter");
     await button("Copy").click();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("status", { name: "Selection" })).toHaveText("Selection -");
-    await expect(button("Clear")).toBeDisabled();
     await page.keyboard.press("Delete");
     await expect(button(save)).toBeDisabled();
+    if (compact) await selectionOptions.press("Enter");
+    await expect(button("Clear")).toBeDisabled();
     await expect(button("Paste")).toBeEnabled();
+    if (compact) await page.keyboard.press("Escape");
   }
 }

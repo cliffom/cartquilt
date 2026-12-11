@@ -51,27 +51,34 @@ test("separates scene commands from canvas tools and reports independent drafts 
   const toolbar = page.locator(".scene-options");
   const commands = page.locator(".scene-command-bar");
   const inspector = sceneInspector(page);
-  const desk = page.locator(".scene-desk");
+  const history = toolbar.getByRole("group", { name: "History and save" });
+  const toolbarBounds = await toolbar.boundingBox();
   const inspectorBounds = await inspector.boundingBox();
-  expect(inspectorBounds.y).toBe((await desk.boundingBox()).y);
+  expect(inspectorBounds.y).toBe((await page.locator(".scene-desk").boundingBox()).y);
+  expect(toolbarBounds.x + toolbarBounds.width).toBe(inspectorBounds.x);
+  expect(toolbarBounds.height).toBe(48);
   expect(inspectorBounds.width).toBe(worldInspectorWidth);
   await expect(commands.getByRole("button", { name: "Export scene", exact: true })).toBeInViewport({
     ratio: 1,
   });
-  const positions = await toolbar.getByRole("button").evaluateAll((buttons) =>
+  const actionBounds = await toolbar.getByRole("button").evaluateAll((buttons) =>
     buttons.map((button) => {
-      const { left, right, top, height } = button.getBoundingClientRect();
-      return { left, right, center: top + height / 2 };
+      const { left, right, top, bottom } = button.getBoundingClientRect();
+      return { left, right, top, bottom };
     }),
   );
-  expect(new Set(positions.map(({ center }) => Math.round(center))).size).toBe(1);
-  expect(Math.max(...positions.map(({ right }) => right))).toBeLessThan(
-    (await inspector.boundingBox()).x,
-  );
+  for (const { left, right, top, bottom } of actionBounds) {
+    expect(left).toBeGreaterThanOrEqual(toolbarBounds.x);
+    expect(right).toBeLessThanOrEqual(inspectorBounds.x);
+    expect(top).toBeGreaterThanOrEqual(toolbarBounds.y);
+    expect(bottom).toBeLessThanOrEqual(toolbarBounds.y + toolbarBounds.height);
+  }
   await expect(commands.getByRole("button", { name: "Play scene", exact: true })).toHaveText("");
-  await expect(commands.getByRole("button", { name: "Save blockout", exact: true })).toHaveText(
-    "Save blockout",
-  );
+  for (const name of ["Undo", "Redo", "Save blockout"]) {
+    const action = history.getByRole("button", { name, exact: true });
+    await expect(action).toHaveText("");
+    await expect(action.locator("svg")).toBeVisible();
+  }
   expect((await commands.boundingBox()).y).toBeLessThan((await toolbar.boundingBox()).y);
   await commands.getByRole("button", { name: "Export scene", exact: true }).press("Enter");
   const tiled = commands.getByRole("button", { name: "Export to Tiled", exact: true });
@@ -129,7 +136,7 @@ test("separates scene commands from canvas tools and reports independent drafts 
   await expect(modeTab(page, "Artwork")).toHaveAccessibleDescription("Unsaved changes");
 
   await chooseEditingMode(page, "Blockout", "keyboard");
-  const saveBlockout = commands.getByRole("button", { name: "Save blockout", exact: true });
+  const saveBlockout = history.getByRole("button", { name: "Save blockout", exact: true });
   const gate = Promise.withResolvers();
   await page.route(
     "**/api/project/scenes/*/blockout",
@@ -153,7 +160,7 @@ test("separates scene commands from canvas tools and reports independent drafts 
   await expect(scene).toContainText("Unsaved changes");
   await expect(world).toContainText("Unsaved changes");
   await chooseEditingMode(page, "Artwork", "keyboard");
-  await commands.getByRole("button", { name: "Save artwork", exact: true }).click();
+  await history.getByRole("button", { name: "Save artwork", exact: true }).click();
   await expect(scene).toContainText("Saved");
   await expect(world).toContainText("Saved");
   await chooseEditingMode(page, "Blockout", "keyboard");
@@ -208,10 +215,6 @@ test("edits Sluice Walk with the inspector collapsed at 1024 × 768 @platform-pa
     await expect(action).toHaveText("");
     await expect(action.locator("svg")).toBeVisible();
   }
-  const saveLabel = btn("Save blockout").getByText("Save blockout");
-  const saveText = await saveLabel.boundingBox();
-  const saveButton = await btn("Save blockout").boundingBox();
-  expect(saveText.x + saveText.width).toBeLessThanOrEqual(saveButton.x + saveButton.width);
   await page.screenshot({ path: testInfo.outputPath("sluice-walk-blockout-1024.png") });
   await btn("Zoom out").click();
   await btn("Zoom in").click();
@@ -230,6 +233,9 @@ test("edits Sluice Walk with the inspector collapsed at 1024 × 768 @platform-pa
   const point = await tilePoint(page, 3, 3);
   await page.mouse.click(point.x, point.y);
   await expect(modeTab(page, "Blockout")).toHaveAccessibleDescription("Unsaved changes");
+  await btn("Save blockout").hover();
+  await expect(page.getByRole("tooltip", { name: "Save blockout (Ctrl/⌘+S)" })).toBeInViewport();
+  await page.mouse.move(point.x, point.y);
   const labelAfterEdit = await blockoutLabel.boundingBox();
   expect(labelAfterEdit).toEqual(labelBeforeEdit);
   const indicator = modeTab(page, "Blockout").locator('.scene-mode-draft[data-dirty="true"]');

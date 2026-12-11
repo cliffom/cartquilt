@@ -32,6 +32,7 @@ test("enables Copy, Cut, Duplicate, and Clear only for paint on the selected tar
   page,
   workspace,
 }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
   await openWorld(page, workspace, ({ scenes: [room] }) => {
     room.blockout = {
       profile: "top-down",
@@ -401,7 +402,9 @@ test("selects one Blockout cell or moves a marquee together in one undo step", a
   // Clicking the empty gap drops the whole group and releases the inspected tile.
   await page.mouse.click(gap.x, gap.y);
   await expect(selection).toHaveText("Selection -");
+  await button("Selection options").press("Enter");
   await expect(button("Copy")).toBeDisabled();
+  await page.keyboard.press("Escape");
   await expect(page.locator(".scene-cell-outline")).toHaveCount(0);
   await drag(4, 2, 4, 3);
   await expect(selection).toHaveText("Selection -");

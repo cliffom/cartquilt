@@ -516,6 +516,8 @@ for (const [width, height] of [
     await select.click();
     await expect(select).toHaveAttribute("aria-pressed", "true");
     await expect(toolbar.getByText("Select and move", { exact: true })).toHaveCount(0);
+    const selectionOptions = toolbar.getByRole("button", { name: "Selection options" });
+    if (width === 1024) await selectionOptions.press("Enter");
     const commands = toolbar.getByRole("group", { name: "Selection actions" });
     await expect(commands.getByRole("button")).toHaveCount(5);
     const commandBounds = await editor.locator(".scene-command-bar").boundingBox();
@@ -525,6 +527,11 @@ for (const [width, height] of [
     await expect(clear).toBeInViewport({ ratio: 1 });
     const clearBounds = await clear.boundingBox();
     expect(clearBounds.x + clearBounds.width).toBeLessThanOrEqual(inspectorBounds.x);
+    if (width === 1024) {
+      await page.keyboard.press("Escape");
+      await expect(commands).toBeHidden();
+      await expect(selectionOptions).toBeFocused();
+    }
     expect(await terrainHeading.boundingBox()).toEqual(terrainBounds);
     expect(await stage.boundingBox()).toEqual(stageBounds);
     await toolbar.getByRole("button", { name: "Brush", exact: true }).click();

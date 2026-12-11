@@ -86,20 +86,12 @@
 .scene-detail-name .control-tooltip { inset-inline: 0 auto; }
 .scene-detail-size { color: var(--editor-muted); }
 .scene-detail-dimensions { margin-inline-start: auto; font: 11px var(--mono); color: var(--editor-text); }
-.scene-icon-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.scene-command-bar, .scene-command-actions, .scene-canvas-actions { display: flex; align-items: center; }
+.scene-command-bar, .scene-canvas-actions { display: flex; align-items: center; }
 .scene-command-bar { flex: none; gap: 7px; }
-.scene-command-actions, .scene-command-bar .settings-play-actions { gap: 3px; }
+.scene-command-bar .settings-play-actions { gap: 3px; }
 .scene-desk .scene-command-bar button:where(:not(.scene-export-menu button, .scene-play-entrances button)) {
   display: grid; place-items: center; width: var(--tool-icon-size); height: var(--tool-icon-size);
   min-height: 0; padding: 0; border-color: var(--editor-edge);
-}
-.scene-desk .scene-command-bar button.scene-save-button {
-  display: inline-flex;
-  gap: 6px;
-  width: auto;
-  padding-inline: 8px;
-  white-space: nowrap;
 }
 .scene-command-bar .scene-play-button, .scene-command-bar .scene-play-button:hover {
   background: var(--editor-leaf);
@@ -107,7 +99,7 @@
 }
 .scene-command-bar .control-tooltip { inset-inline: auto 0; }
 .scene-command-bar .scene-inspector-toggle[aria-expanded="true"] { background: var(--editor-active); }
-.scene-canvas-actions { min-width: 0; flex: 1; flex-wrap: wrap; gap: 8px; }
+.scene-canvas-actions { min-width: 0; flex: 1; flex-wrap: wrap; align-content: center; gap: 8px; }
 .scene-mode-tabs {
   display: grid;
   grid-auto-flow: column;
@@ -369,7 +361,7 @@
 .override-tile[data-brush="clear"] { border-style: dashed; }
 .scene-canvas-tools { min-inline-size: calc(5 * var(--tool-icon-size) + 4 * var(--tool-gap)); }
 .scene-paint-tools { display: flex; flex: none; gap: var(--tool-gap); border: 0; padding: 0; margin: 0; }
-.scene-desk .scene-paint-tools button {
+.scene-desk :is(.scene-paint-tools, .scene-selection-trigger) button {
   display: grid;
   place-items: center;
   inline-size: var(--tool-icon-size);
@@ -379,6 +371,30 @@
   border-color: var(--editor-edge);
 }
 .scene-paint-tools .control-tooltip { inset-inline: 0 auto; }
+.scene-history-actions {
+  padding-inline-start: 8px;
+  border-inline-start: 1px solid var(--editor-edge);
+}
+.scene-history-actions .control-tooltip { inset-inline: auto 0; }
+.scene-selection-trigger { flex: none; anchor-name: --scene-selection-trigger; }
+.scene-selection-menu {
+  position: fixed;
+  position-anchor: --scene-selection-trigger;
+  inset: auto;
+  inset-block-start: calc(anchor(bottom) + 5px);
+  inset-inline-end: anchor(right);
+  width: 154px;
+  min-inline-size: 0;
+  margin: 0;
+  overflow: visible;
+}
+.scene-selection-menu .control-tooltip {
+  inset-block-start: 0;
+  inset-inline: auto calc(100% + 4px);
+  inline-size: max-content;
+  max-inline-size: 30ch;
+  white-space: normal;
+}
 .scene-selection-actions .control-tooltip {
   inset-inline: auto 0;
   inline-size: max-content;
@@ -394,7 +410,8 @@
   .scene-mode-tabs { align-self: center; }
   .scene-mode-tabs button { min-block-size: 44px; }
   .scene-desk .scene-options { --tool-icon-size: 44px; --tool-gap: 2px; }
-  .scene-canvas-actions { flex-wrap: wrap; gap: 5px; }
+  .scene-canvas-actions { gap: 5px; }
+  .scene-selection-menu button { min-block-size: 44px; }
 }
 .scene-terrain-heading .control-tooltip { inset-inline: auto 0; white-space: normal; inline-size: max-content; max-inline-size: 150px; }
 .scene-terrain-help-trigger { anchor-name: --terrain-help; }

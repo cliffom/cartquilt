@@ -555,7 +555,23 @@ export function SceneDesk({
   }
   const patternProblem = activePattern ? unavailablePattern(activePattern) : undefined;
   const inFlight = useRef(false);
-  const historyToolbar = useRef<HTMLDivElement>(null);
+  const historyToolbar = useRef<HTMLFieldSetElement>(null);
+  const editingToolbar = useRef<HTMLDivElement>(null);
+  const [compactSelection, setCompactSelection] = useState(true);
+  useLayoutEffect(() => {
+    const bar = editingToolbar.current;
+    if (!bar) return;
+    const touch = window.matchMedia("(pointer: coarse)");
+    const measure = () => setCompactSelection(bar.clientWidth < (touch.matches ? 1220 : 960));
+    const observer = new ResizeObserver(measure);
+    observer.observe(bar);
+    touch.addEventListener("change", measure);
+    measure();
+    return () => {
+      observer.disconnect();
+      touch.removeEventListener("change", measure);
+    };
+  }, []);
 
   useEffect(() => {
     if (target === "blockout" || loadedCatalog.current === catalogKey) return;
@@ -1110,7 +1126,12 @@ export function SceneDesk({
       const next = toolbar?.querySelector<HTMLButtonElement>(
         `button[data-history="${direction}"]:not(:disabled)`,
       );
-      (next ?? toolbar?.querySelector<HTMLButtonElement>("button:not(:disabled)"))?.focus();
+      const fallback = document.getElementById(`${canvasPanelId}-${target}`);
+      (
+        next ??
+        toolbar?.querySelector<HTMLButtonElement>("button:not(:disabled)") ??
+        fallback
+      )?.focus();
     });
   }
   async function reviewSavedActors() {
@@ -1477,7 +1498,7 @@ export function SceneDesk({
           exportMenu.current?.matches(":popover-open") ||
           (e.key === "Escape" &&
             e.currentTarget.querySelector(
-              ":is(.artwork-import-menu, .artwork-terrain-picker):popover-open",
+              ":is(.artwork-import-menu, .artwork-terrain-picker, .scene-selection-menu):popover-open",
             )) ||
           (e.key === "Escape" && terrainHelp.current?.matches(":popover-open")) ||
           e.target instanceof HTMLSelectElement ||
@@ -1574,57 +1595,7 @@ export function SceneDesk({
             openScene={openScene}
           />
         </div>
-        <div className="scene-command-bar" ref={historyToolbar}>
-          <div className="scene-command-actions">
-            <Button
-              type="button"
-              data-history="undo"
-              onClick={() => history("undo")}
-              disabled={
-                saving ||
-                !!proposal ||
-                (!(target === "sprites" && spritePreview) &&
-                  !doc.hasDraftHistory("undo") &&
-                  !doc.artworkHistory("undo") &&
-                  !doc.resizeHistory("undo"))
-              }
-              title="Undo (Ctrl/⌘+Z)"
-            >
-              <Undo2 size={14} />
-              <span className="scene-icon-label">Undo</span>
-            </Button>
-            <Button
-              type="button"
-              data-history="redo"
-              onClick={() => history("redo")}
-              disabled={
-                saving ||
-                !!proposal ||
-                (target === "sprites" && !!spritePreview) ||
-                (!doc.hasDraftHistory("redo") &&
-                  !doc.artworkHistory("redo") &&
-                  !doc.resizeHistory("redo"))
-              }
-              title="Redo (Ctrl/⌘+Shift+Z)"
-            >
-              <Redo2 size={14} />
-              <span className="scene-icon-label">Redo</span>
-            </Button>
-            <TooltipButton
-              className="scene-save-button"
-              label={`Save ${label}`}
-              tooltip={`Save ${label} (Ctrl/⌘+S)`}
-              {...buttonAction(save)}
-              disabled={
-                saving ||
-                !!terrainProposal ||
-                (!proposal && (target === "sprites" ? !spritePreview : !canSaveLayers(target)))
-              }
-            >
-              <Save size={16} aria-hidden="true" />
-              <ControlLabel>Save {label}</ControlLabel>
-            </TooltipButton>
-          </div>
+        <div className="scene-command-bar">
           <TooltipButton
             className="scene-export-trigger"
             ref={exportTrigger}
@@ -1774,6 +1745,7 @@ export function SceneDesk({
       )}
       <div
         className="scene-options"
+        ref={editingToolbar}
         onClickCapture={(event) => {
           // WebKit can leave focus on the page after a mouse click on a toolbar button.
           if (event.detail && event.target instanceof Element)
@@ -1877,21 +1849,25 @@ export function SceneDesk({
                   );
                 })}
               </Fieldset>
-              {target === "tileLayers" && artworkTool === "move" && (
-                <Button
-                  type="button"
-                  aria-pressed={includeTerrain}
-                  disabled={saving || !!proposal}
-                  onClick={() => {
-                    if (activeStroke.current) return;
-                    setToolFeedback("");
-                    setIncludeTerrain(!includeTerrain);
-                  }}
-                >
-                  Include terrain
-                </Button>
-              )}
               <SceneSelectionToolbar
+                compact={compactSelection}
+                options={
+                  target === "tileLayers" &&
+                  artworkTool === "move" && (
+                    <Button
+                      type="button"
+                      aria-pressed={includeTerrain}
+                      disabled={saving || !!proposal}
+                      onClick={() => {
+                        if (activeStroke.current) return;
+                        setToolFeedback("");
+                        setIncludeTerrain(!includeTerrain);
+                      }}
+                    >
+                      Include terrain
+                    </Button>
+                  )
+                }
                 disabledReason={(id) => selectionDisabledReason(id, selection)}
                 dispatch={(id) => selectionCommand(id, selection)}
               />
@@ -1910,6 +1886,56 @@ export function SceneDesk({
             </>
           )}
         </div>
+        <Fieldset
+          className="scene-paint-tools scene-history-actions"
+          aria-label="History and save"
+          ref={historyToolbar}
+        >
+          <TooltipButton
+            label="Undo"
+            tooltip="Undo (Ctrl/⌘+Z)"
+            data-history="undo"
+            onClick={() => history("undo")}
+            disabled={
+              saving ||
+              !!proposal ||
+              (!(target === "sprites" && spritePreview) &&
+                !doc.hasDraftHistory("undo") &&
+                !doc.artworkHistory("undo") &&
+                !doc.resizeHistory("undo"))
+            }
+          >
+            <Undo2 size={16} aria-hidden="true" />
+          </TooltipButton>
+          <TooltipButton
+            label="Redo"
+            tooltip="Redo (Ctrl/⌘+Shift+Z)"
+            data-history="redo"
+            onClick={() => history("redo")}
+            disabled={
+              saving ||
+              !!proposal ||
+              (target === "sprites" && !!spritePreview) ||
+              (!doc.hasDraftHistory("redo") &&
+                !doc.artworkHistory("redo") &&
+                !doc.resizeHistory("redo"))
+            }
+          >
+            <Redo2 size={16} aria-hidden="true" />
+          </TooltipButton>
+          <TooltipButton
+            label={`Save ${label}`}
+            tooltip={`Save ${label} (Ctrl/⌘+S)`}
+            {...buttonAction(save)}
+            disabled={
+              saving ||
+              !!terrainProposal ||
+              (!proposal && (target === "sprites" ? !spritePreview : !canSaveLayers(target)))
+            }
+          >
+            <Save size={16} aria-hidden="true" />
+          </TooltipButton>
+        </Fieldset>
       </div>
       {terrainProposal && (
         <ToastRegion windowCorner>
