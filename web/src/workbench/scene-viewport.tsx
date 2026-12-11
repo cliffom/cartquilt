@@ -135,6 +135,8 @@ export function SceneViewport({
   changeGbcOrigin,
   viewMenu,
   cellInfoHost,
+  revealCellInfo,
+  toolContext,
 }: {
   proposalId?: string;
   terrainReview?: {
@@ -199,6 +201,8 @@ export function SceneViewport({
   changeGbcOrigin: (origin: Point) => void;
   viewMenu: ReactNode;
   cellInfoHost: HTMLElement | null;
+  revealCellInfo: () => void;
+  toolContext?: string;
 }) {
   const scroll = useRef<HTMLDivElement>(null);
   const plane = useRef<HTMLDivElement>(null);
@@ -1517,9 +1521,10 @@ export function SceneViewport({
           {menuPoint &&
             menuCell !== undefined &&
             target !== "sprites" &&
-            tileMenu(menuPoint, chooseMenuAction, canvasMenu.trigger, () =>
-              setInspection((previous) => ({ ...previous, pinnedCell: menuCell })),
-            )}
+            tileMenu(menuPoint, chooseMenuAction, canvasMenu.trigger, () => {
+              revealCellInfo();
+              setInspection((previous) => ({ ...previous, pinnedCell: menuCell }));
+            })}
           {menuPoint && target === "sprites" && (
             <ContextMenuItem
               disabled={disabled || !selectedSprite || !fitsScene(selectedSprite, menuPoint, scene)}
@@ -1557,6 +1562,11 @@ export function SceneViewport({
         </div>
         {(spriteBlocked || previewError) && (
           <small role="status">{spriteBlocked ? "Sprite won’t fit" : previewError}</small>
+        )}
+        {!spriteBlocked && !previewError && toolContext && (
+          <span className="scene-tool-context" title={toolContext}>
+            {toolContext}
+          </span>
         )}
       </div>
       {cellInfoHost &&

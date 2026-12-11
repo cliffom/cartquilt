@@ -91,7 +91,7 @@ export async function saveWillowBlockoutStroke(page) {
   await page.mouse.up();
   const save = page.getByRole("button", { name: "Save blockout" });
   await save.click();
-  await expect(editingMode(page)).not.toHaveAccessibleName(/Unsaved:.*Blockout/);
+  await expect(editingMode(page)).not.toHaveAccessibleDescription("Unsaved changes");
 }
 
 export async function checkToolbarEscape({ page, workspace }) {

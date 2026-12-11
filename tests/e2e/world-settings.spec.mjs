@@ -631,8 +631,9 @@ test("Forest Path creates a low-gravity scene profile and retries the jump from 
   const launch = button(actions, "Play scene");
   for (const control of [gear, launch]) {
     await expect(control).toHaveAttribute("aria-haspopup", "dialog");
-    await expect(control).toHaveText("");
   }
+  await expect(gear).toHaveText("");
+  await expect(launch).toHaveText("Play scene");
   await gear.press("Tab");
   await expect(launch).toBeFocused();
   await gear.press("Enter");

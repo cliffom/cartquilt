@@ -272,7 +272,7 @@ try {
   // Hold one save before it reaches the host, then remove the scene through
   // the CLI's ordinary editor API. Both processes share the same saved project.
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
-  await expect(editingMode(page)).toHaveAccessibleName("Editing mode: Blockout");
+  await expect(editingMode(page)).toHaveAccessibleName("Blockout");
   await checkControlLabel(page.getByRole("button", { name: "Walkable", exact: true }));
   await checkCollisionPicker(page);
   await chooseEditingMode(page, "Artwork", "keyboard");

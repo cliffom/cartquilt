@@ -156,7 +156,7 @@ test.describe("GBC viewport movement at 1024 × 768", () => {
     await dialog.getByLabel("Y (pixels)", { exact: true }).fill("104");
     await dialog.getByRole("button", { name: "Save", exact: true }).click();
     await expect(actor).toContainText("(168, 104)");
-    await expect(editingMode(page)).toHaveAccessibleName(/^Editing mode: Sprites/);
+    await expect(editingMode(page)).toHaveAccessibleName("Sprites");
     await expect(diagnostics).toHaveAttribute("aria-expanded", "false");
     await expect(diagnostics).not.toHaveAccessibleDescription("Over sprite budget");
     await diagnostics.click();

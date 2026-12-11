@@ -1,6 +1,5 @@
 import {
   chooseEditingMode,
-  editingMode,
   sceneCommands,
   sceneSaveState,
   setSceneReference,
@@ -43,7 +42,6 @@ test.describe("landscape tablet scene editing", () => {
       await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
       await expect(coordinates).toHaveText(`Tile ${toX}, ${y}`);
     }
-    const modes = editingMode(page);
     const editor = page.locator(".scene-desk");
     const tools = editor.getByRole("group", { name: "Canvas tools" });
     const initialPixel = await sceneCellPixel(page, 3, 3);
@@ -75,14 +73,15 @@ test.describe("landscape tablet scene editing", () => {
     const layer = activeArtworkLayer(page).getByRole("button", { name: "Select layer Artwork" });
     await layer.tap();
     await artworkTile(page, "rug").tap();
-    const modeBounds = await modes.boundingBox();
+    const toolbarBounds = await editor.locator(".scene-options").boundingBox();
     for (const name of ["Brush", "Eraser", "Eyedropper", "Move"]) {
       const tool = tools.getByRole("button", { name, exact: true });
       await expect(tool).toBeInViewport();
       const bounds = await tool.boundingBox();
       expect(bounds.height).toBeGreaterThanOrEqual(44);
       expect(bounds.width).toBeGreaterThanOrEqual(44);
-      expect(bounds.y).toBeLessThan(modeBounds.y + modeBounds.height);
+      expect(bounds.y).toBeGreaterThanOrEqual(toolbarBounds.y);
+      expect(bounds.y + bounds.height).toBeLessThanOrEqual(toolbarBounds.y + toolbarBounds.height);
     }
     await setSceneReference(page, "Blockout", false);
     await touchStroke(8, 10, 6);

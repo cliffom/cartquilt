@@ -66,7 +66,7 @@ test("paints and undoes a project tile stroke without changing saved blockout or
   ).toBeFocused();
   await editingMode(page).focus();
   await chooseEditingMode(page, "Artwork", "keyboard");
-  await expect(editingMode(page)).toHaveAccessibleName(/^Editing mode: Artwork/);
+  await expect(editingMode(page)).toHaveAccessibleName("Artwork");
   await setSceneReference(page, "Blockout", false);
   await selectArtworkLayer(page, "ground");
   const mosaic = artworkTile(page, "tile:mosaic.png");

@@ -284,7 +284,7 @@ test("imports a tilesheet and sprite over an unsaved artwork stroke", async ({
   await expect(sceneSaveState(page)).toHaveText("Saved");
   const saved = sceneIn(await snapshot(page));
   await page.reload();
-  await expect(editingMode(page)).toHaveAccessibleName(/^Editing mode: Sprites(?:\.|$)/);
+  await expect(editingMode(page)).toHaveAccessibleName("Sprites");
   const placedImage = page.locator(
     `.scene-desk .world-sprite[data-actor="${saved.actors.at(-1).id}"]`,
   );

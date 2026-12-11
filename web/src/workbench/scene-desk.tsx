@@ -37,6 +37,8 @@ import {
   Move,
   MousePointer2,
   SquareDashedMousePointer,
+  PanelRight,
+  PanelRightClose,
   PaintBucket,
   Paintbrush,
   PencilLine,
@@ -233,6 +235,9 @@ export function SceneDesk({
 }) {
   const playSnapshot = playSession?.snapshot;
   const buttonAction = useTouchButtonAction();
+  const [inspectorOpen, setInspectorOpen] = useState(true);
+  const inspectorId = useId();
+  const canvasPanelId = useId();
   const [inspectorScope, setInspectorScope] = useState<"editing" | "details">("editing");
   const [saveFailures, setSaveFailures] = useState<SceneSaveTarget[]>([]);
   const [saveTarget, setSaveTarget] = useState<SceneSaveTarget>();
@@ -246,11 +251,8 @@ export function SceneDesk({
       sceneTypeField.current?.focus({ preventScroll: true });
     }
   }, [saving]);
-  const modePickerId = useId();
   const exportPickerId = useId();
-  const modeMenu = useRef<HTMLFieldSetElement>(null);
   const exportMenu = useRef<HTMLFieldSetElement>(null);
-  const modeTrigger = useRef<HTMLButtonElement>(null);
   const exportTrigger = useRef<HTMLButtonElement>(null);
   function updateSaveFailure(name: SceneSaveTarget, failed: boolean) {
     setSaveFailures((previous) => {
@@ -1367,7 +1369,6 @@ export function SceneDesk({
   // Forget resolved failures before a later draft can reactivate them.
   if (activeSaveFailures.length !== saveFailures.length) setSaveFailures(activeSaveFailures);
   if (!sceneTypePending && sceneTypeError) setSceneTypeError("");
-  const modeLabel = sceneModes.find(({ id }) => id === target)?.label;
   const unconfirmedSave = !saving && target !== "sprites" && doc.pendingLayers[target];
   const patternAction = activePattern
     ? `${pasting ? "Paste" : pattern ? "Pattern" : "Stamp"} · ${activePattern.width} × ${activePattern.height}`
@@ -1435,10 +1436,36 @@ export function SceneDesk({
   }
   const keyboardHelp = describeKeys();
   const showTerrainBrush = !proposal && !activePattern && terrainPreview;
+  const toolName = canvasTools.find(({ id }) => id === activeTool)?.name;
+  const shapeName = areaTools.find(({ id }) => id === shape)?.name;
+  const brushName =
+    target === "blockout"
+      ? terrainKinds[terrain]
+      : terrainMode
+        ? terrainMode.colors[terrainColor - 1]
+        : library.get(tile)?.name;
+  let toolContext: string | undefined;
+  if (target !== "sprites" && !proposal) {
+    const action = hand
+      ? "Pan"
+      : (patternAction ??
+        (target === "blockout" && override
+          ? overrideLabels[override]
+          : [toolName, brush && shapeName, brush && !erase && brushName]
+              .filter(Boolean)
+              .join(" · ")));
+    toolContext = [action, target === "tileLayers" && (layer?.name ?? "No artwork layer")]
+      .filter(Boolean)
+      .join(" — ");
+  }
+  useLayoutEffect(() => {
+    if (error || exportError || saveFailure) setInspectorOpen(true);
+  }, [error, exportError, saveFailure]);
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: Desk shortcuts are delegated from its focusable controls.
     <div
       className="world-detail scene-desk"
+      data-inspector-open={inspectorOpen}
       hidden={!editingAvailable}
       onPointerDownCapture={(e) => dismissPlacementOutside(e.target)}
       onFocusCapture={(e) => dismissPlacementOutside(e.target)}
@@ -1447,7 +1474,6 @@ export function SceneDesk({
           importOpen ||
           !!updatePack ||
           entrancePicker.current?.matches(":popover-open") ||
-          modeMenu.current?.matches(":popover-open") ||
           exportMenu.current?.matches(":popover-open") ||
           (e.key === "Escape" &&
             e.currentTarget.querySelector(
@@ -1521,7 +1547,14 @@ export function SceneDesk({
           <div role="alert">{previewSaveError.message}</div>
         </ToastRegion>
       )}
-      <div className="world-toolbar scene-heading-bar">
+      <div
+        className="world-toolbar scene-heading-bar"
+        onClickCapture={(event) => {
+          // WebKit can leave focus on the page after a mouse click on a toolbar button.
+          if (event.detail && event.target instanceof Element)
+            event.target.closest("button")?.focus({ preventScroll: true });
+        }}
+      >
         <div className="scene-header-leading">
           <Button
             type="button"
@@ -1541,194 +1574,7 @@ export function SceneDesk({
             openScene={openScene}
           />
         </div>
-      </div>
-      {saveStatusHost &&
-        createPortal(
-          <SaveStatus
-            scope="Scene"
-            name={displayedScene.name}
-            state={
-              saving
-                ? "Saving…"
-                : saveFailure
-                  ? "Save failed"
-                  : sceneDraft
-                    ? "Unsaved changes"
-                    : "Saved"
-            }
-            detail={
-              saving
-                ? saveTarget && `Saving ${saveTarget}…`
-                : saveFailure
-                  ? `Save failed · ${saveFailure}`
-                  : undefined
-            }
-            title={
-              draftModes.length
-                ? `${displayedScene.name}: unsaved ${draftModes.join(", ")}`
-                : displayedScene.name
-            }
-          />,
-          saveStatusHost,
-        )}
-      {gameplay && (
-        <SettingsDialog
-          workspace={workspace}
-          scene={doc.scene}
-          changed={changed}
-          close={() => setGameplay(false)}
-        />
-      )}
-      {playSession && (
-        <ScenePlaytest
-          session={playSession}
-          recording={playRecording}
-          saveRecording={setPlayRecording}
-          editingAvailable={editingAvailable}
-          close={finishPlaytest}
-          canOpenBlockout={target !== "blockout"}
-        />
-      )}
-      <div
-        className="scene-options"
-        ref={historyToolbar}
-        onClickCapture={(event) => {
-          // WebKit can leave focus on the page after a mouse click on a toolbar button.
-          if (event.detail && event.target instanceof Element)
-            event.target.closest("button")?.focus({ preventScroll: true });
-        }}
-      >
-        <Button
-          ref={modeTrigger}
-          className="scene-mode-trigger"
-          aria-label={`Editing mode: ${modeLabel}${draftModes.length ? `. Unsaved: ${draftModes.join(", ")}` : ""}`}
-          popoverTarget={modePickerId}
-          disabled={saving || !!proposal}
-        >
-          {modeLabel}
-          {sceneDraft && (
-            <span className="map-status-dot" data-status="unsaved" aria-hidden="true" />
-          )}
-          <ChevronDown size={14} aria-hidden="true" />
-        </Button>
-        <Fieldset
-          id={modePickerId}
-          ref={modeMenu}
-          className="world-title-menu-items scene-mode-menu"
-          popover="auto"
-          aria-label="Editing target"
-        >
-          {sceneModes.map(({ id, label }) => (
-            <Button
-              key={id}
-              aria-label={label}
-              aria-current={target === id ? "true" : undefined}
-              aria-description={dirtyModes[id] ? "Unsaved changes" : undefined}
-              disabled={saving || !!proposal}
-              onClick={() => {
-                if (activeStroke.current) return;
-                modeMenu.current?.hidePopover();
-                modeTrigger.current?.focus({ preventScroll: true });
-                setInspectorScope("editing");
-                setTarget(id);
-                setPasting(false);
-                setShape("freehand");
-                setToolFeedback("");
-              }}
-            >
-              <Check
-                size={14}
-                aria-hidden="true"
-                className={target === id ? "" : "scene-mode-unselected"}
-              />
-              {label}
-              {dirtyModes[id] && <small aria-hidden="true">Unsaved</small>}
-            </Button>
-          ))}
-        </Fieldset>
-        <div className="scene-canvas-actions" inert={!!proposal}>
-          {target !== "sprites" ? (
-            <>
-              <Fieldset className="scene-paint-tools scene-canvas-tools" aria-label="Canvas tools">
-                {canvasTools.map((tool) => (
-                  <TooltipButton
-                    key={tool.id}
-                    label={tool.name}
-                    aria-description={"hint" in tool ? tool.hint : undefined}
-                    tooltip={`${tool.name} (${tool.shortcut})${"hint" in tool ? " · " + tool.hint : ""}`}
-                    disabledReason={canvasToolDisabledReason(tool.id)}
-                    aria-pressed={activeTool === tool.id && (target !== "blockout" || !override)}
-                    {...buttonAction(() => chooseCanvasTool(tool.id))}
-                  >
-                    <tool.Icon size={16} aria-hidden="true" />
-                  </TooltipButton>
-                ))}
-              </Fieldset>
-              <Fieldset className="scene-paint-tools" aria-label="Area tool">
-                {areaTools.map((tool) => {
-                  const reason =
-                    editingReason ??
-                    stampAreaReason ??
-                    (tool.id === "selection" && !selectedArea
-                      ? target === "blockout"
-                        ? "Use Marquee to select an area first."
-                        : "Use Move to select an area first."
-                      : undefined);
-                  const tooltip =
-                    "shortcut" in tool ? `${tool.name} (${tool.shortcut})` : tool.name;
-                  return (
-                    <TooltipButton
-                      key={tool.id}
-                      label={tool.name}
-                      tooltip={tooltip}
-                      disabledReason={reason}
-                      aria-pressed={
-                        !!brush &&
-                        (target !== "blockout" || !override) &&
-                        !hand &&
-                        shape === tool.id
-                      }
-                      {...buttonAction(() => chooseShape(tool.id))}
-                    >
-                      <tool.Icon size={16} aria-hidden="true" />
-                    </TooltipButton>
-                  );
-                })}
-              </Fieldset>
-              {target === "tileLayers" && artworkTool === "move" && (
-                <Button
-                  type="button"
-                  aria-pressed={includeTerrain}
-                  disabled={saving || !!proposal}
-                  onClick={() => {
-                    if (activeStroke.current) return;
-                    setToolFeedback("");
-                    setIncludeTerrain(!includeTerrain);
-                  }}
-                >
-                  Include terrain
-                </Button>
-              )}
-              <SceneSelectionToolbar
-                disabledReason={(id) => selectionDisabledReason(id, selection)}
-                dispatch={(id) => selectionCommand(id, selection)}
-              />
-            </>
-          ) : (
-            <>
-              <Fieldset className="scene-paint-tools" aria-label="Sprite preview actions">
-                <TooltipButton
-                  label="Cancel preview"
-                  disabledReason={cancelPreviewReason}
-                  onClick={cancelPlacement}
-                >
-                  <X size={16} aria-hidden="true" />
-                </TooltipButton>
-              </Fieldset>
-            </>
-          )}
-        </div>
-        <div className="scene-command-bar">
+        <div className="scene-command-bar" ref={historyToolbar}>
           <div className="scene-command-actions">
             <Button
               type="button"
@@ -1776,6 +1622,7 @@ export function SceneDesk({
               }
             >
               <Save size={16} aria-hidden="true" />
+              <ControlLabel>Save {label}</ControlLabel>
             </TooltipButton>
           </div>
           <TooltipButton
@@ -1859,6 +1706,210 @@ export function SceneDesk({
                 </>
               )}
           </SettingsPlayActions>
+          <TooltipButton
+            className="scene-inspector-toggle"
+            label="Inspector"
+            tooltip={inspectorOpen ? "Hide inspector" : "Show inspector"}
+            aria-expanded={inspectorOpen}
+            aria-controls={inspectorId}
+            disabled={!!proposal}
+            {...buttonAction(() => {
+              if (!activeStroke.current) setInspectorOpen(!inspectorOpen);
+            })}
+          >
+            {inspectorOpen ? (
+              <PanelRightClose size={16} aria-hidden="true" />
+            ) : (
+              <PanelRight size={16} aria-hidden="true" />
+            )}
+            <ControlLabel>Inspector</ControlLabel>
+          </TooltipButton>
+        </div>
+      </div>
+      {saveStatusHost &&
+        createPortal(
+          <SaveStatus
+            scope="Scene"
+            name={displayedScene.name}
+            state={
+              saving
+                ? "Saving…"
+                : saveFailure
+                  ? "Save failed"
+                  : sceneDraft
+                    ? "Unsaved changes"
+                    : "Saved"
+            }
+            detail={
+              saving
+                ? saveTarget && `Saving ${saveTarget}…`
+                : saveFailure
+                  ? `Save failed · ${saveFailure}`
+                  : undefined
+            }
+            title={
+              draftModes.length
+                ? `${displayedScene.name}: unsaved ${draftModes.join(", ")}`
+                : displayedScene.name
+            }
+          />,
+          saveStatusHost,
+        )}
+      {gameplay && (
+        <SettingsDialog
+          workspace={workspace}
+          scene={doc.scene}
+          changed={changed}
+          close={() => setGameplay(false)}
+        />
+      )}
+      {playSession && (
+        <ScenePlaytest
+          session={playSession}
+          recording={playRecording}
+          saveRecording={setPlayRecording}
+          editingAvailable={editingAvailable}
+          close={finishPlaytest}
+          canOpenBlockout={target !== "blockout"}
+        />
+      )}
+      <div
+        className="scene-options"
+        onClickCapture={(event) => {
+          // WebKit can leave focus on the page after a mouse click on a toolbar button.
+          if (event.detail && event.target instanceof Element)
+            event.target.closest("button")?.focus({ preventScroll: true });
+        }}
+      >
+        <div className="scene-mode-tabs" role="tablist" aria-label="Editing mode">
+          {sceneModes.map(({ id, label }, index) => (
+            <Button
+              key={id}
+              id={`${canvasPanelId}-${id}`}
+              type="button"
+              role="tab"
+              aria-selected={target === id}
+              aria-controls={canvasPanelId}
+              aria-description={dirtyModes[id] ? "Unsaved changes" : undefined}
+              tabIndex={target === id ? 0 : -1}
+              disabled={saving || !!proposal}
+              onKeyDown={(event) => {
+                const count = sceneModes.length;
+                const next =
+                  event.key === "ArrowLeft"
+                    ? (index + count - 1) % count
+                    : event.key === "ArrowRight"
+                      ? (index + 1) % count
+                      : event.key === "Home"
+                        ? 0
+                        : event.key === "End"
+                          ? count - 1
+                          : undefined;
+                if (next === undefined) return;
+                event.preventDefault();
+                if (activeStroke.current || next === index) return;
+                const tab =
+                  event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>(
+                    '[role="tab"]',
+                  )[next];
+                tab?.focus({ preventScroll: true });
+                tab?.click();
+              }}
+              onClick={() => {
+                if (activeStroke.current || target === id) return;
+                setInspectorScope("editing");
+                setTarget(id);
+                setPasting(false);
+                setShape("freehand");
+                setToolFeedback("");
+              }}
+            >
+              {label}
+              <span className="scene-mode-draft" data-dirty={dirtyModes[id]} aria-hidden="true" />
+            </Button>
+          ))}
+        </div>
+        <div className="scene-canvas-actions" inert={!!proposal}>
+          {target !== "sprites" ? (
+            <>
+              <Fieldset className="scene-paint-tools scene-canvas-tools" aria-label="Canvas tools">
+                {canvasTools.map((tool) => (
+                  <TooltipButton
+                    key={tool.id}
+                    label={tool.name}
+                    aria-description={"hint" in tool ? tool.hint : undefined}
+                    tooltip={`${tool.name} (${tool.shortcut})${"hint" in tool ? " · " + tool.hint : ""}`}
+                    disabledReason={canvasToolDisabledReason(tool.id)}
+                    aria-pressed={activeTool === tool.id && (target !== "blockout" || !override)}
+                    {...buttonAction(() => chooseCanvasTool(tool.id))}
+                  >
+                    <tool.Icon size={16} aria-hidden="true" />
+                  </TooltipButton>
+                ))}
+              </Fieldset>
+              <Fieldset className="scene-paint-tools" aria-label="Area tool">
+                {areaTools.map((tool) => {
+                  const reason =
+                    editingReason ??
+                    stampAreaReason ??
+                    (tool.id === "selection" && !selectedArea
+                      ? target === "blockout"
+                        ? "Use Marquee to select an area first."
+                        : "Use Move to select an area first."
+                      : undefined);
+                  const tooltip =
+                    "shortcut" in tool ? `${tool.name} (${tool.shortcut})` : tool.name;
+                  return (
+                    <TooltipButton
+                      key={tool.id}
+                      label={tool.name}
+                      tooltip={tooltip}
+                      disabledReason={reason}
+                      aria-pressed={
+                        !!brush &&
+                        (target !== "blockout" || !override) &&
+                        !hand &&
+                        shape === tool.id
+                      }
+                      {...buttonAction(() => chooseShape(tool.id))}
+                    >
+                      <tool.Icon size={16} aria-hidden="true" />
+                    </TooltipButton>
+                  );
+                })}
+              </Fieldset>
+              {target === "tileLayers" && artworkTool === "move" && (
+                <Button
+                  type="button"
+                  aria-pressed={includeTerrain}
+                  disabled={saving || !!proposal}
+                  onClick={() => {
+                    if (activeStroke.current) return;
+                    setToolFeedback("");
+                    setIncludeTerrain(!includeTerrain);
+                  }}
+                >
+                  Include terrain
+                </Button>
+              )}
+              <SceneSelectionToolbar
+                disabledReason={(id) => selectionDisabledReason(id, selection)}
+                dispatch={(id) => selectionCommand(id, selection)}
+              />
+            </>
+          ) : (
+            <>
+              <Fieldset className="scene-paint-tools" aria-label="Sprite preview actions">
+                <TooltipButton
+                  label="Cancel preview"
+                  disabledReason={cancelPreviewReason}
+                  onClick={cancelPlacement}
+                >
+                  <X size={16} aria-hidden="true" />
+                </TooltipButton>
+              </Fieldset>
+            </>
+          )}
         </div>
       </div>
       {terrainProposal && (
@@ -1892,10 +1943,20 @@ export function SceneDesk({
           </section>
         </ToastRegion>
       )}
-      <div className="scene-editor">
+      <div
+        className="scene-editor"
+        id={canvasPanelId}
+        role="tabpanel"
+        aria-labelledby={`${canvasPanelId}-${target}`}
+      >
         <SceneViewport
           tileImageVersions={workspace.snapshot.tileImageVersions}
           cellInfoHost={cellInfoHost}
+          revealCellInfo={() => {
+            setInspectorScope("editing");
+            setInspectorOpen(true);
+          }}
+          toolContext={toolContext}
           proposalId={showingSavedTerrain || showingUpperArtwork ? undefined : proposal?.id}
           terrainReview={terrainProposal?.candidate}
           scene={displayedScene}
@@ -2079,7 +2140,12 @@ export function SceneDesk({
           spritePreview={target === "sprites" ? spritePreview : undefined}
         />
       </div>
-      <aside className="scene-inspector" aria-label="Scene inspector">
+      <aside
+        className="scene-inspector"
+        id={inspectorId}
+        aria-label="Scene inspector"
+        hidden={!inspectorOpen}
+      >
         <SegmentedChoice
           label="Inspector scope"
           value={inspectorScope}

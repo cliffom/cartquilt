@@ -34,6 +34,8 @@ The signed desktop updater remains under review. PR #186 reverted the initial im
 
 The Scene desk now shares the World inspector layout and project-header save status. The [browser regression](../tests/e2e/scene-toolbar.spec.mjs) checks the 1024 px toolbar, keyboard navigation, save failure and retry, and the World header at 390 px. [Issue #167](https://github.com/cliffom/cartquilt/issues/167)
 
+The [Scene desk layout prototype](decisions/README.md#scene-desk-layout-prototype) exercises persistent mode tabs, labeled scene commands and a collapsible inspector in Sluice Walk at 1024 × 768. The [browser scenario](../tests/e2e/scene-toolbar.spec.mjs) covers keyboard mode switching, painting while collapsed, Cell info reopening the inspector, and return from Play.
+
 1. Cataloged shipped workflows with their editor entry points, MCP operations and test evidence. [#135](https://github.com/cliffom/cartquilt/issues/135)
 2. Closed authoring gaps across World, Scene, artwork and actors. [#136](https://github.com/cliffom/cartquilt/issues/136)
 3. Delivered equivalent playtest, diagnostic and export results through MCP. [#137](https://github.com/cliffom/cartquilt/issues/137)

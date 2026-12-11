@@ -500,3 +500,8 @@ An artwork selection can carry the terrain in the same area as an explicit opera
 ### Terrain fill boundaries
 
 **Implemented for review · Interaction and architecture · [#241](https://github.com/cliffom/cartquilt/issues/241).** A contiguous fill walks through sides shared by cells of the seed's class. Empty cells and aligned placements recognized by the current Terrain Set form separate classes. Selection fill paints either class inside its rectangle. Erase targets recognized terrain. Fill bounds include complete stamps, and unrelated artwork blocks traversal. The shared matcher resolves the targets and compatible perimeter neighbors before publishing any change. The editor stages one draft edit, and both MCP modes retain revision-checked apply.
+
+
+### Scene desk layout prototype
+
+**Proposed · Interaction · 2026-12-10.** Use persistent mode tabs with per-mode draft markers, give scene commands their own place by the scene name, and let the canvas take the inspector’s width on demand. Show current painting context beside the view controls. Keep the existing mode-specific Save actions, 1024 px editing minimum, and shared editor and MCP project semantics. Validate the prototype with Sluice Walk on both browser engines. [Scene toolbar scenario](../../tests/e2e/scene-toolbar.spec.mjs)
