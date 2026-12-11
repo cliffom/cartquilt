@@ -133,23 +133,23 @@ Exercise the tool through stdio. For writes, verify saved state, stable referenc
 
 ## Install from GitHub
 
-The v0.11.0 marketplace has a separate ref for each supported platform. Run the matching command:
+The v0.12.0 marketplace has a separate ref for each supported platform. Run the matching command:
 
 ```sh
 # Apple silicon Mac
-codex plugin marketplace add cliffom/cartquilt --ref plugin-v0.11.0-macos-arm64
+codex plugin marketplace add cliffom/cartquilt --ref plugin-v0.12.0-macos-arm64
 ```
 
 ```powershell
 # Windows x64
-codex plugin marketplace add cliffom/cartquilt --ref plugin-v0.11.0-windows-x64
+codex plugin marketplace add cliffom/cartquilt --ref plugin-v0.12.0-windows-x64
 ```
 
 Then run `codex plugin add cartquilt@cartquilt` and start a fresh local chat. Both servers launch the executable inside the installed plugin. For headless work, the plugin is the only Cartquilt download. Create a project in a writable folder and reopen it by its saved path.
 
 If you registered an earlier Cartquilt marketplace, remove that registration with `codex plugin marketplace remove cartquilt`, then run the installation commands above.
 
-For live work, extract and launch the matching desktop app before starting your local chat. Ask **“Use @cartquilt live to open my project at its saved path and report the current desktop session.”** The live server discovers the running app automatically. [Desktop release](https://github.com/cliffom/cartquilt/releases/tag/v0.11.0) · [Live tools](#control-and-inspect-the-live-desktop)
+For live work, extract and launch the matching desktop app before starting your local chat. Ask **“Use @cartquilt live to open my project at its saved path and report the current desktop session.”** The live server discovers the running app automatically. [Desktop release](https://github.com/cliffom/cartquilt/releases/tag/v0.12.0) · [Live tools](#control-and-inspect-the-live-desktop)
 
 ## Install from a source checkout
 
