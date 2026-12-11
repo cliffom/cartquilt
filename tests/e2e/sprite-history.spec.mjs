@@ -483,6 +483,43 @@ test("undo and redo treat an inspector move and sprite placement as separate edi
   });
 });
 
+test("undo and redo cross a saved canvas move and an inspector edit @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  const { save: savePlacement } = await previewWillowSprite(page, workspace);
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const savedX = async () => (await snapshot(page)).project.scenes[0].actors[1]?.x;
+  await savePlacement.click();
+  await expect(sceneSaveState(page)).toHaveText("Saved");
+  await page.getByRole("button", { name: /Courier.*16, 24/ }).click();
+  const inspector = page.getByRole("dialog");
+  await inspector.getByLabel("X (pixels)").fill("32");
+  await save(inspector);
+
+  const from = await tilePoint(page, 4, 3);
+  const to = await tilePoint(page, 6, 3);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 4 });
+  await page.mouse.up();
+  await button("Save sprites").click();
+  await expect.poll(savedX).toBe(48);
+
+  await button("Undo").click();
+  await expect(page.getByRole("button", { name: /Courier.*32, 24/ })).toBeVisible();
+  expect(await savedX()).toBe(48);
+  await button("Undo").click();
+  await expect.poll(savedX).toBe(16);
+  await expect(page.getByRole("button", { name: /Courier.*16, 24/ })).toBeVisible();
+
+  await button("Redo").click();
+  await expect.poll(savedX).toBe(32);
+  await button("Redo").click();
+  await expect(page.getByRole("button", { name: /Courier.*48, 24/ })).toBeVisible();
+  expect(await savedX()).toBe(32);
+});
+
 test("sprite undo preserves an actor moved by another writer after a blockout refresh", async ({
   page,
   workspace,

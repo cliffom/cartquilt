@@ -15,7 +15,7 @@ import {
   terrainTarget,
   type ScenePattern,
 } from "./scene-area.js";
-import { refreshActorDraft, sameActors, spritesFit } from "./sprite-editing.js";
+import { refreshActorDraft, sameActor, sameActors, spritesFit } from "./sprite-editing.js";
 import { blockoutHistoryPatch, tileHistoryPatch } from "./history-refresh.js";
 import { paintRegions } from "./tile-paint.js";
 import {
@@ -698,6 +698,16 @@ export class SceneDocument {
   artworkHistory(direction: HistoryDirection) {
     const entry = this.stack(direction).at(-1);
     return entry && "artwork" in entry ? entry.artwork : undefined;
+  }
+  actorHistoryNeedsDraftSave(edit: ActorHistoryEdit | ActorGeometryEdit) {
+    if (!edit.expectedActor || edit.op === "place-sprite" || this.pendingActorHistory.has(edit))
+      return false;
+    const { id } = edit.expectedActor;
+    const expected = edit.op === "restore-actor" ? undefined : edit.expectedActor;
+    const current = this.scene.actors.find((actor) => actor.id === id);
+    const saved = this.saved.actors.find((actor) => actor.id === id);
+    // An earlier persisted edit can depend on a position restored by canvas Undo.
+    return sameActor(current, expected) && !sameActor(saved, expected);
   }
   skipActorHistory(direction: HistoryDirection, edit: ActorHistoryEdit | ActorGeometryEdit) {
     if (this.artworkHistory(direction) !== edit) return false;

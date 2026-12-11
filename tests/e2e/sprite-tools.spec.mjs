@@ -28,6 +28,52 @@ const starterActors = [
   },
 ];
 
+test("Cell info explains why actor properties are locked during sprite edits @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await openWorld(
+    page,
+    workspace,
+    ({ scenes: [scene] }) => {
+      scene.actors = [starterActors[0]];
+    },
+    "lockkeepers-crossing",
+  );
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await button("Open scene").click();
+  await chooseEditingMode(page, "Sprites");
+  const from = await tilePoint(page, 2, 2);
+  const to = await tilePoint(page, 4, 2);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 4 });
+  await page.mouse.up();
+
+  const info = page.getByRole("region", { name: "Cell info", exact: true });
+  const inspectActor = async () => {
+    await chooseEditingMode(page, "Blockout");
+    const point = await tilePoint(page, 4, 2);
+    await page.mouse.click(point.x, point.y, { button: "right" });
+    await page.getByRole("menuitem", { name: "Cell info", exact: true }).click();
+  };
+  await inspectActor();
+  const edit = info.getByRole("button", { name: "Edit Lookout", exact: true });
+  const reason = "Save sprite edits before editing actor properties.";
+  await expect(edit).toBeDisabled();
+  await expect(edit).toHaveAccessibleDescription(reason);
+  await expect(info.getByText(reason)).toBeVisible();
+
+  await chooseEditingMode(page, "Sprites");
+  await button("Save sprites").click();
+  await expect(modeTab(page, "Sprites")).not.toHaveAccessibleDescription("Unsaved changes");
+  await inspectActor();
+  await expect(info.getByText(reason)).toHaveCount(0);
+  await edit.click();
+  await expect(page.getByRole("dialog").getByLabel("X (pixels)")).toHaveValue("34");
+});
+
 test("stages sprite edits like Blockout and matches MCP batch edits on Save @platform-parity", async ({
   page,
   workspace,

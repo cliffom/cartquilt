@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"image/png"
 	"slices"
 )
 
@@ -21,7 +22,7 @@ type ActorChange struct {
 
 var ErrActorBatchChanged = errors.New("A sprite changed since this edit. The saved scene was kept.")
 
-func editActorBatch(scene Scene, saved json.RawMessage, changes []ActorChange) ([]byte, []ActorChange, error) {
+func editActorBatch(path string, project Project, scene Scene, saved json.RawMessage, changes []ActorChange) ([]byte, []ActorChange, error) {
 	var records []json.RawMessage
 	if err := json.Unmarshal(saved, &records); err != nil {
 		return nil, nil, err
@@ -90,6 +91,9 @@ func editActorBatch(scene Scene, saved json.RawMessage, changes []ActorChange) (
 					return nil, nil, artworkError("provide the copied actor")
 				}
 				actor = *change.Actor
+				if err := validateActorSprite(path, project, actor); err != nil {
+					return nil, nil, err
+				}
 				record, _ = json.Marshal(actor)
 			} else {
 				record = json.RawMessage(change.Record)
@@ -125,4 +129,31 @@ func editActorBatch(scene Scene, saved json.RawMessage, changes []ActorChange) (
 	slices.Reverse(inverse)
 	data, err := json.Marshal(records)
 	return data, inverse, err
+}
+
+func validateActorSprite(path string, project Project, actor Actor) error {
+	var width, height int
+	if assetPattern.MatchString(actor.Sprite) {
+		// Existing actors can reference a PNG next to the manifest.
+		file, err := openProjectPNG(path, "", actor.Sprite)
+		if err != nil {
+			return artworkError("the artwork file is unavailable")
+		}
+		defer file.Close()
+		config, err := png.DecodeConfig(file)
+		if err != nil {
+			return artworkError("use a valid PNG for a sprite")
+		}
+		width, height = config.Width, config.Height
+	} else {
+		asset, err := resolveArtworkAsset(path, project, "sprite", actor.Sprite)
+		if err != nil {
+			return err
+		}
+		width, height = asset.Width, asset.Height
+	}
+	if actor.Width != width || actor.Height != height {
+		return artworkError("the actor dimensions must match the sprite image")
+	}
+	return nil
 }

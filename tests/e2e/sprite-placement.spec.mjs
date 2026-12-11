@@ -732,6 +732,34 @@ test("erases a placement preview and a freshly saved sprite on Sluice Walk @plat
   await expect.poll(savedActors).toEqual([]);
 });
 
+test("Place ignores drags that start on empty canvas @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await openWorld(page, workspace, undefined, "lockkeepers-crossing");
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  await chooseEditingMode(page, "Sprites");
+  await projectSprite(page, "starter:courier").click();
+  const actorRows = page.getByRole("region", { name: "Actors" }).locator(".scene-actor");
+  const from = await tilePoint(page, 3, 3);
+  const to = await tilePoint(page, 7, 5);
+  const dragFromEmpty = async (returnToStart = false) => {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 4 });
+    if (returnToStart) await page.mouse.move(from.x, from.y, { steps: 4 });
+    await page.mouse.up();
+  };
+  await dragFromEmpty();
+  await dragFromEmpty(true);
+  await expect(actorRows).toHaveCount(0);
+  await page.mouse.click(to.x, to.y);
+  await expect(actorRows).toHaveCount(1);
+  await dragFromEmpty();
+  await expect(actorRows).toHaveCount(1);
+});
+
 test("keeps Place active and saves repeated copies together @platform-parity", async ({
   page,
   workspace,

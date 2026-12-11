@@ -1340,7 +1340,7 @@ export function SceneDesk({
       setSaving(false);
     }
   }
-  function history(direction: HistoryDirection) {
+  async function history(direction: HistoryDirection) {
     if (inFlight.current || activeStroke.current || doc.pendingActorBatch) return;
     if (
       target === "sprites" &&
@@ -1372,7 +1372,8 @@ export function SceneDesk({
       edit?.op === "place-sprite" ||
       edit?.op === "edit-actor"
     ) {
-      void changeActor(edit, direction);
+      if (doc.actorHistoryNeedsDraftSave(edit) && !(await saveSpriteDraft())) return;
+      await changeActor(edit, direction);
       return;
     }
     workspace.restoreSceneDraft(sceneId, direction);
@@ -2377,6 +2378,11 @@ export function SceneDesk({
               scene={doc.scene}
               point={point}
               disabled={saving}
+              actorEditDisabledReason={
+                doc.hasActorCanvasChanges
+                  ? "Save sprite edits before editing actor properties."
+                  : undefined
+              }
               editObject={editObject}
             />
           )}

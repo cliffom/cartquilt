@@ -344,6 +344,7 @@ export function SceneViewport({
   const [spriteDrag, setSpriteDrag] = useState<SpriteGesture>();
   const spriteGesture = useRef<SpriteGesture>(undefined);
   const suppressSpriteClick = useRef(false);
+  const spritePlacementPress = useRef<{ pointer: number; x: number; y: number }>(undefined);
   const [spriteHovered, setSpriteHovered] = useState(false);
   const [spriteCorner, setSpriteCorner] = useState<Point>();
   const spriteMode = showActors || spritePreview ? spriteEditing?.tool : undefined;
@@ -995,6 +996,23 @@ export function SceneViewport({
   function activate(cell: number) {
     activateTile?.(point(cell));
   }
+  function trackSpritePlacementPress(event: {
+    pointerId: number;
+    clientX: number;
+    clientY: number;
+  }) {
+    const press = spritePlacementPress.current;
+    if (
+      press?.pointer === event.pointerId &&
+      Math.hypot(event.clientX - press.x, event.clientY - press.y) >= 4
+    )
+      suppressSpriteClick.current = true;
+  }
+  function cancelSpritePlacementPress(pointerId: number) {
+    if (spritePlacementPress.current?.pointer !== pointerId) return;
+    spritePlacementPress.current = undefined;
+    suppressSpriteClick.current = true;
+  }
   function finishStroke(state: "committed" | "canceled") {
     if (!gesture.current) return;
     gesture.current = null;
@@ -1568,6 +1586,7 @@ export function SceneViewport({
             onPointerDown={(e) => {
               if (isMacControlClick(e) || e.button !== 0) return;
               suppressSpriteClick.current = false;
+              spritePlacementPress.current = undefined;
               setKeyboardTarget(false);
               if (hand || disabled || gesture.current || spriteGesture.current || pan.current)
                 return;
@@ -1622,6 +1641,10 @@ export function SceneViewport({
                 onStrokeStateChange("active");
                 return;
               }
+              if (activeSpritePlacement && placeSprite && e.isPrimary) {
+                spritePlacementPress.current = { pointer: e.pointerId, x: e.clientX, y: e.clientY };
+                e.currentTarget.setPointerCapture(e.pointerId);
+              }
               const cell = point(target);
               const inside = selectedArea && selectionContains(selectedArea, cell.x, cell.y);
               if (tileMove?.mode === "marquee" && !inside) return;
@@ -1673,6 +1696,7 @@ export function SceneViewport({
             }}
             onPointerMove={(e) => {
               if (pan.current || (e.pointerType === "touch" && !e.buttons)) return;
+              trackSpritePlacementPress(e);
               setShiftHeld(e.shiftKey);
               const target = index(e);
               setPointerCell(target);
@@ -1718,6 +1742,10 @@ export function SceneViewport({
             }}
             onPointerUp={(e) => {
               const target = index(e);
+              if (spritePlacementPress.current?.pointer === e.pointerId) {
+                trackSpritePlacementPress(e);
+                spritePlacementPress.current = undefined;
+              }
               const drag = spriteGesture.current;
               if (drag?.pointer === e.pointerId) {
                 const ended = extendSpriteGesture(drag, spritePoint(e));
@@ -1765,12 +1793,14 @@ export function SceneViewport({
               else finishStroke(commitBrush(active.stroke, active.last) ? "committed" : "canceled");
             }}
             onPointerCancel={(e) => {
+              cancelSpritePlacementPress(e.pointerId);
               if (spriteGesture.current?.pointer === e.pointerId) finishSpriteGesture();
               if (gesture.current?.pointer !== e.pointerId) return;
               setPointerCell(undefined);
               finishStroke("canceled");
             }}
             onLostPointerCapture={(e) => {
+              cancelSpritePlacementPress(e.pointerId);
               if (spriteGesture.current?.pointer === e.pointerId) finishSpriteGesture();
               if (gesture.current?.pointer !== e.pointerId) return;
               setPointerCell(undefined);

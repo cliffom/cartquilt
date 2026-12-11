@@ -765,7 +765,7 @@ func applyArtwork(path, id, revision string, edit ArtworkEdit) (SceneResult, err
 		}
 		switch edit.Op {
 		case "edit-actors":
-			fields["actors"], actorBatchUndo, err = editActorBatch(scene, fields["actors"], edit.ActorChanges)
+			fields["actors"], actorBatchUndo, err = editActorBatch(path, current, scene, fields["actors"], edit.ActorChanges)
 			if err != nil {
 				return nil, "", err
 			}

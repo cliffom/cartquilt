@@ -68,7 +68,7 @@ function sameFootprint(a: ActorFootprint | undefined, b: ActorFootprint | undefi
   );
 }
 
-function sameActor(a: Actor | undefined, b: Actor | undefined) {
+export function sameActor(a: Actor | undefined, b: Actor | undefined) {
   return (
     a === b ||
     (!!a &&
