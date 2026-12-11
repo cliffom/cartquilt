@@ -335,6 +335,59 @@ test("saves recorded transitions and reruns at the same revision as MCP", {
   });
 });
 
+for (const action of ["World map", "Scene settings"]) {
+  test(`cancels a pending Scene routes dialog when opening ${action}`, {
+    tag: "@platform-parity",
+  }, async ({ page, workspace }) => {
+    await openWorld(page, workspace, connected, fixture);
+    await button(page, "Open scene").click();
+    const routesChunk = "**/bundles/world-handoff-dialog-*.js";
+    let releaseChunk;
+    const pending = new Promise((resolve) => {
+      releaseChunk = resolve;
+    });
+    await page.route(
+      routesChunk,
+      async (route) => {
+        await pending;
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    const response = page.waitForResponse((result) =>
+      result.url().includes("/world-handoff-dialog-"),
+    );
+    const dialog = page.getByRole("dialog", { name: "Playtest routes" });
+    try {
+      await openSavedRoutes(page);
+      await expect(page.getByRole("status").filter({ hasText: "Opening dialog…" })).toBeVisible();
+      await button(page, action).click();
+      if (action === "World map") {
+        await expect(page.getByRole("heading", { name: "World map", exact: true })).toBeVisible();
+        await expect(page.getByRole("status").filter({ hasText: "Opening dialog…" })).toBeHidden();
+      } else {
+        await expect(page.getByRole("dialog", { name: "Scene gameplay settings" })).toBeVisible();
+      }
+    } finally {
+      releaseChunk();
+    }
+    await (await response).finished();
+    await expect(page.getByRole("status").filter({ hasText: "Opening dialog…" })).toBeHidden();
+    await expect(dialog).toBeHidden();
+    if (action === "Scene settings") {
+      const settings = page.getByRole("dialog", { name: "Scene gameplay settings" });
+      await expect(settings.getByLabel("Settings section")).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(settings).toBeHidden();
+    }
+    const launcher = button(page, "Playtest routes");
+    await launcher.press("Enter");
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(launcher).toBeFocused();
+  });
+}
+
 test("saves a Scene Play recording after resizing the workbench", {
   tag: "@platform-parity",
 }, async ({ page, workspace }) => {

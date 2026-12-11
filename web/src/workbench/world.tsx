@@ -377,7 +377,6 @@ export function WorldWorkbench() {
       busy ||
       activeStroke.current ||
       target ||
-      handoff ||
       workbench.current?.querySelector("dialog[open]") ||
       suspended?.dialogs.length
     ) {
@@ -471,6 +470,9 @@ export function WorldWorkbench() {
     const next: EditorRoute = unavailable ? { desk: "world" } : route;
     const deskChanged = world.desk !== next.desk;
     const sceneChanged = world.selected !== next.sceneId;
+    if (deskChanged || (next.desk === "scene" && sceneChanged)) {
+      setHandoff(undefined);
+    }
     if (next.desk === "scene") {
       if (deskChanged || sceneChanged) world.openScene(next.sceneId, true);
       setMode(next.mode);
@@ -1699,6 +1701,11 @@ export function WorldWorkbench() {
                   recording={routeRecording}
                   refresh={refresh}
                   onMount={handoff === "export" ? undefined : setHandoffMounted}
+                  canOpenRoutes={() =>
+                    !!handoffTrigger.current?.isConnected &&
+                    !workbench.current?.querySelector("dialog:modal")
+                  }
+                  onRoutesBlocked={() => setHandoff(undefined)}
                   dismiss={() => {
                     setHandoff(undefined);
                     handoffTrigger.current?.focus({ preventScroll: true });

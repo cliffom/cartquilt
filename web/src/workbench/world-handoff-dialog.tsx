@@ -17,19 +17,24 @@ type Props = {
   recording?: Recording;
   refresh: (snapshot: Snapshot) => void;
   onMount?: (mounted: true) => void;
+  canOpenRoutes: () => boolean;
+  onRoutesBlocked: () => void;
   dismiss: () => void;
 };
 
 export default function WorldHandoffDialog(props: Props) {
-  const { onMount } = props;
+  const { mode, onMount, canOpenRoutes, onRoutesBlocked } = props;
+  const [ready, setReady] = useState(mode !== "routes");
   useLayoutEffect(() => {
-    onMount?.(true);
-  }, [onMount]);
-  return props.mode === "export" ? (
-    <WorldExportDialog {...props} />
-  ) : (
-    <PlaytestRoutesDialog {...props} />
-  );
+    if (ready) {
+      onMount?.(true);
+      return;
+    }
+    if (canOpenRoutes()) setReady(true);
+    else onRoutesBlocked();
+  }, [ready, onMount, canOpenRoutes, onRoutesBlocked]);
+  if (!ready) return null;
+  return mode === "export" ? <WorldExportDialog {...props} /> : <PlaytestRoutesDialog {...props} />;
 }
 
 function WorldExportDialog({ workspace, dismiss }: Props) {
