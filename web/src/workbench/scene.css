@@ -115,7 +115,6 @@
   flex: none;
   gap: 2px;
   align-self: stretch;
-  padding-inline-end: 6px;
   border-inline-end: 1px solid var(--editor-edge);
 }
 .scene-desk .scene-mode-tabs button {
