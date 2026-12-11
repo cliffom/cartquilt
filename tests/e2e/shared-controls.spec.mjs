@@ -6,6 +6,30 @@ import {
   showSceneInspector,
 } from "./helpers/scene-controls.mjs";
 
+test("matches the World and Scene Play button styles", { tag: "@platform-parity" }, async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await openWorld(page, workspace);
+  const appearance = (button) =>
+    button.evaluate((element) => {
+      const { backgroundColor, borderColor, borderRadius, color } = getComputedStyle(element);
+      return { backgroundColor, borderColor, borderRadius, color };
+    });
+  const worldPlay = page.getByRole("button", { name: "Play World", exact: true });
+  const worldResting = await appearance(worldPlay);
+  await worldPlay.hover();
+  const worldHover = await appearance(worldPlay);
+
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  const scenePlay = page.getByRole("button", { name: "Play scene", exact: true });
+  await expect(scenePlay).toBeInViewport({ ratio: 1 });
+  expect(await appearance(scenePlay)).toEqual(worldResting);
+  await scenePlay.hover();
+  expect(await appearance(scenePlay)).toEqual(worldHover);
+});
+
 test("shares dialog styling and import launcher focus across desks and pickers", {
   tag: "@platform-parity",
 }, async ({ page, workspace, browserName }) => {

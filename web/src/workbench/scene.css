@@ -93,10 +93,6 @@
   display: grid; place-items: center; width: var(--tool-icon-size); height: var(--tool-icon-size);
   min-height: 0; padding: 0; border-color: var(--editor-edge);
 }
-.scene-command-bar .scene-play-button, .scene-command-bar .scene-play-button:hover {
-  background: var(--editor-leaf);
-  color: var(--editor-ink);
-}
 .scene-command-bar .control-tooltip { inset-inline: auto 0; }
 .scene-command-bar .scene-inspector-toggle[aria-expanded="true"] { background: var(--editor-active); }
 .scene-canvas-actions { min-width: 0; flex: 1; flex-wrap: wrap; align-content: center; gap: 8px; }

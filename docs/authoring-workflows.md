@@ -21,7 +21,7 @@ From the World map toolbar, open **Export World to Tiled**, choose rooms, and do
 
 ## Saved playtest routes
 
-Record in Play from World or a Scene. Stop recording and choose **Save as route** beside the playback controls. Name the recording and set a final scene or an ordered sequence of expected exits. Use **Save as** to choose a new route or replace one by its existing ID. To rerun a saved route or save the last recording after closing Play, open **Playtest routes** from **Play World options** on the World map toolbar. The editor requests the current saved snapshot and requires it to match the selected revision. MCP callers supply the revision explicitly.
+Record in Play from World or a Scene. Stop recording and choose **Save as route** beside the playback controls. Name the recording and set a final scene or an ordered sequence of expected exits. Use **Save as** to choose a new route or replace one by its existing ID. To rerun a saved route or save the last recording after closing Play, choose **Playtest routes** beside Play in either the World or Scene toolbar. Routes are available across the project from any scene. The editor requests the current saved snapshot and requires it to match the selected revision. MCP callers supply the revision explicitly.
 
 Version 1 projects can include an optional top-level `playtestRoutes` array. Each route has a stable `id`, display `name`, starting `sceneId`, optional `entranceId`, and `inputs` totaling at most 36,000 ticks. Omit the entrance to start at the room's normal spawn. Input spans use the existing Play directions and optional jump. `expect` contains either a `destinationSceneId` or a nonempty ordered `transitions` array.
 

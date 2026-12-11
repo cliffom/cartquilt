@@ -15,11 +15,7 @@ const destination = { sceneId: "pump-house", entranceId: "inside" };
 const approach = [{ direction: "right", ticks: 20 }];
 
 async function openSavedRoutes(page) {
-  const options = button(page, "Play World options");
-  await options.press("Enter");
-  const command = button(page, "Playtest routes");
-  await expect(command).toBeFocused();
-  await command.press("Enter");
+  await button(page, "Playtest routes").press("Enter");
 }
 
 function connected(project) {
@@ -256,7 +252,26 @@ test("saves recorded transitions and reruns at the same revision as MCP", {
     await button(dialog, "Run saved route").click();
     await expect(dialog.getByRole("status")).toHaveText(passed.message);
     await button(dialog, "Close").click();
-    await expect(button(page, "Play World options")).toBeFocused();
+    await expect(button(page, "Playtest routes")).toBeFocused();
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await button(page.getByLabel("World map canvas"), "Pump House").dblclick();
+    const sceneRoutes = button(
+      page.getByRole("group", { name: "Scene actions" }),
+      "Playtest routes",
+    );
+    await expect(sceneRoutes).toBeInViewport({ ratio: 1 });
+    await sceneRoutes.press("Enter");
+    await expect(dialog.getByLabel("Saved route")).toHaveValue(route.id);
+    await button(dialog, "Run saved route").click();
+    await expect(dialog.getByRole("status")).toHaveText(passed.message);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(dialog).toBeHidden();
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await expect(dialog.getByRole("status")).toHaveText(passed.message);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(sceneRoutes).toBeFocused();
+    await expect(page.getByRole("heading", { name: "Pump House", exact: true })).toBeVisible();
     const failedRevision = await call("apply_blockout", {
       baseRevision: saved.revision,
       sceneId: start.id,
@@ -271,6 +286,7 @@ test("saves recorded transitions and reruns at the same revision as MCP", {
       transition: { index: 0, expected: route.expect.transitions[0] },
     });
     await reopenWorld(page);
+    await button(page, "Open scene").click();
     await openSavedRoutes(page);
     await button(dialog, "Run saved route").click();
     await expect(dialog.getByRole("alert")).toHaveText(failed.message);

@@ -377,6 +377,7 @@ export function WorldWorkbench() {
       busy ||
       activeStroke.current ||
       target ||
+      handoff ||
       workbench.current?.querySelector("dialog[open]") ||
       suspended?.dialogs.length
     ) {
@@ -1254,6 +1255,7 @@ export function WorldWorkbench() {
                   workspace={w}
                   playSession={playSession}
                   setPlaySnapshot={setPlay}
+                  openPlaytestRoutes={(trigger) => openHandoff("routes", trigger)}
                   sceneId={scene.id}
                   target={mode}
                   proposal={
@@ -1680,9 +1682,10 @@ export function WorldWorkbench() {
           </main>
           {/* Wait to mount a new Scene dialog until the desk can show it. Keep mounted forms for resize recovery. */}
           {handoff &&
-            (handoff === "save-route"
-              ? playSession && (!inScene || handoffMounted || (editingAvailable && !suspended))
-              : !inScene) && (
+            (handoff === "export"
+              ? !inScene
+              : (handoff === "routes" || playSession) &&
+                (!inScene || handoffMounted || (editingAvailable && !suspended))) && (
               <Suspense
                 fallback={
                   <div className="world-handoff-status" role="status">
@@ -1695,7 +1698,7 @@ export function WorldWorkbench() {
                   workspace={w}
                   recording={routeRecording}
                   refresh={refresh}
-                  onMount={handoff === "save-route" ? setHandoffMounted : undefined}
+                  onMount={handoff === "export" ? undefined : setHandoffMounted}
                   dismiss={() => {
                     setHandoff(undefined);
                     handoffTrigger.current?.focus({ preventScroll: true });

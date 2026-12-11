@@ -214,8 +214,8 @@ for (const [width, height] of [
     const exportWorld = button(commands, "Export World to Tiled");
     const world = button(commands, "World settings");
     const play = button(commands, "Play World");
-    const playOptions = button(commands, "Play World options");
-    for (const control of [exportWorld, world, play]) {
+    const routes = button(commands, "Playtest routes");
+    for (const control of [exportWorld, world, play, routes]) {
       await expect(control).toHaveAttribute("aria-haspopup", "dialog");
       await expect(control).toHaveText("");
       await expect(control).toBeInViewport();
@@ -225,12 +225,12 @@ for (const [width, height] of [
     const exportBox = await exportWorld.boundingBox();
     const settingsBox = await world.boundingBox();
     const playBox = await play.boundingBox();
-    const optionsBox = await playOptions.boundingBox();
+    const routesBox = await routes.boundingBox();
     expect(exportBox.x).toBeGreaterThan(fitBox.x + fitBox.width);
     expect(settingsBox.x).toBeGreaterThan(exportBox.x + exportBox.width);
     expect(playBox.x).toBeGreaterThan(settingsBox.x + settingsBox.width);
-    expect(optionsBox.x).toBeGreaterThan(playBox.x + playBox.width);
-    expect(optionsBox.y).toBe(playBox.y);
+    expect(routesBox.x).toBeGreaterThan(playBox.x + playBox.width);
+    expect(routesBox.y).toBe(playBox.y);
     expect(playBox.y).toBe(settingsBox.y);
     expect(settingsBox.y).toBe(fitBox.y);
     await fit.press("Tab");
@@ -241,7 +241,7 @@ for (const [width, height] of [
     await page.keyboard.press("Tab");
     await expect(play).toBeFocused();
     await page.keyboard.press("Tab");
-    await expect(playOptions).toBeFocused();
+    await expect(routes).toBeFocused();
     await expect(action).toHaveAttribute("aria-haspopup", "dialog");
     await expect(action).toHaveCSS("border-top-style", "solid");
     await expect(action).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");

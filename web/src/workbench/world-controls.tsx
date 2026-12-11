@@ -1,5 +1,5 @@
-import { ArrowRight, ChevronDown, Download } from "lucide-react";
-import { useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { ArrowRight, Download } from "lucide-react";
+import { useId, useMemo, useState, type ReactNode } from "react";
 import { capturePlaytest, type PlaytestRecording, type PlaytestSnapshot } from "../playtest.js";
 import type { Workspace } from "../model.js";
 import { startingScene, type WorldView } from "../world-settings.js";
@@ -8,7 +8,7 @@ import { SettingsDialog } from "./world-settings-dialog.js";
 import { SettingsPlayActions } from "./ui/settings-play-actions.js";
 import { ActionButton, Button, Disclosure } from "./ui/controls.js";
 import { ScenePlaytest, type PlaytestSession } from "./scene-playtest.js";
-import { Choice, CheckField, Fieldset } from "./ui/fields.js";
+import { Choice, CheckField } from "./ui/fields.js";
 import { useDialogTrigger } from "./ui/use-dialog-trigger.js";
 import { TooltipButton } from "./tooltip-button.js";
 
@@ -33,10 +33,6 @@ export function WorldMapToolbar({
   const settingsTrigger = useDialogTrigger(settingsOpen);
   const [recording, setRecording] = useState<PlaytestRecording>();
   const playTrigger = useDialogTrigger(!!play);
-  const playOptionsId = useId();
-  const playOptions = useRef<HTMLFieldSetElement>(null);
-  const playOptionsTrigger = useRef<HTMLButtonElement>(null);
-  const routesCommand = useRef<HTMLButtonElement>(null);
   const p = workspace.snapshot.project;
   const start = startingScene(p);
   return (
@@ -50,6 +46,7 @@ export function WorldMapToolbar({
           settingsRef={settingsTrigger}
           playRef={playTrigger}
           openSettings={() => setSettingsOpen(true)}
+          openPlaytestRoutes={(trigger) => openHandoff("routes", trigger)}
           playDisabledReason={start ? undefined : "Create a scene to play the World"}
           beforeSettings={
             <TooltipButton
@@ -74,41 +71,7 @@ export function WorldMapToolbar({
               );
             }
           }}
-        >
-          <TooltipButton
-            ref={playOptionsTrigger}
-            className="world-play-options-trigger"
-            label="Play World options"
-            popoverTarget={playOptionsId}
-            disabled={busy}
-          >
-            <ChevronDown size={14} aria-hidden="true" />
-          </TooltipButton>
-          <Fieldset
-            id={playOptionsId}
-            ref={playOptions}
-            className="world-title-menu-items world-play-options"
-            popover="auto"
-            aria-label="Play World options"
-            onToggle={(event) => {
-              if (event.currentTarget.matches(":popover-open"))
-                routesCommand.current?.focus({ preventScroll: true });
-            }}
-          >
-            <ActionButton
-              ref={routesCommand}
-              variant="plain"
-              aria-haspopup="dialog"
-              onClick={() => {
-                playOptions.current?.hidePopover();
-                const trigger = playOptionsTrigger.current;
-                if (trigger) openHandoff("routes", trigger);
-              }}
-            >
-              Playtest routes
-            </ActionButton>
-          </Fieldset>
-        </SettingsPlayActions>
+        />
       </div>
       {settingsOpen && (
         <SettingsDialog
