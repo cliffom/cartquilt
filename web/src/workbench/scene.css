@@ -94,7 +94,7 @@
   display: grid; place-items: center; width: var(--tool-icon-size); height: var(--tool-icon-size);
   min-height: 0; padding: 0; border-color: var(--editor-edge);
 }
-.scene-desk .scene-command-bar button:is(.scene-save-button, .scene-play-button, .scene-inspector-toggle) {
+.scene-desk .scene-command-bar button.scene-save-button {
   display: inline-flex;
   gap: 6px;
   width: auto;
@@ -109,19 +109,21 @@
 .scene-command-bar .scene-inspector-toggle[aria-expanded="true"] { background: var(--editor-active); }
 .scene-canvas-actions { min-width: 0; flex: 1; flex-wrap: wrap; gap: 8px; }
 .scene-mode-tabs {
-  display: flex;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
   flex: none;
-  align-items: stretch;
   gap: 2px;
   align-self: stretch;
   padding-inline-end: 6px;
   border-inline-end: 1px solid var(--editor-edge);
 }
 .scene-desk .scene-mode-tabs button {
-  display: inline-flex;
+  position: relative;
+  display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px 7px;
+  justify-content: center;
+  padding: 4px 14px;
   border: 0;
   border-radius: 0;
   box-shadow: inset 0 -2px transparent;
@@ -135,7 +137,15 @@
   box-shadow: inset 0 -2px var(--editor-leaf);
 }
 :where(html:not([data-pointer-input])) .scene-desk .scene-mode-tabs button:focus-visible { outline-offset: -3px; }
-.scene-mode-draft { inline-size: 6px; block-size: 6px; border-radius: 50%; }
+.scene-mode-draft {
+  position: absolute;
+  inset-inline-end: 6px;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: 50%;
+}
 .scene-mode-draft[data-dirty="true"] { background: var(--draft); }
 .scene-export-trigger { anchor-name: --scene-export-trigger; }
 .scene-command-bar .scene-play-entrance-trigger { anchor-name: --play-entrance-trigger; }

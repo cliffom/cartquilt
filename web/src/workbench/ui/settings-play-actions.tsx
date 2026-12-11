@@ -1,4 +1,3 @@
-import { ControlLabel } from "./controls.js";
 import { Fieldset } from "./fields.js";
 import { Play, Settings } from "lucide-react";
 import type { ReactNode, Ref } from "react";
@@ -47,7 +46,6 @@ export function SettingsPlayActions({
         onClick={play}
       >
         <Play size={16} aria-hidden="true" />
-        {scope === "Scene" && <ControlLabel>Play scene</ControlLabel>}
       </TooltipButton>
       {children}
     </Fieldset>

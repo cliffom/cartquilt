@@ -1722,7 +1722,6 @@ export function SceneDesk({
             ) : (
               <PanelRight size={16} aria-hidden="true" />
             )}
-            <ControlLabel>Inspector</ControlLabel>
           </TooltipButton>
         </div>
       </div>
@@ -1824,7 +1823,7 @@ export function SceneDesk({
                 setToolFeedback("");
               }}
             >
-              {label}
+              <ControlLabel>{label}</ControlLabel>
               <span className="scene-mode-draft" data-dirty={dirtyModes[id]} aria-hidden="true" />
             </Button>
           ))}

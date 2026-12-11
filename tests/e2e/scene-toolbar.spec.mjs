@@ -68,9 +68,7 @@ test("separates scene commands from canvas tools and reports independent drafts 
   expect(Math.max(...positions.map(({ right }) => right))).toBeLessThan(
     (await inspector.boundingBox()).x,
   );
-  await expect(commands.getByRole("button", { name: "Play scene", exact: true })).toHaveText(
-    "Play scene",
-  );
+  await expect(commands.getByRole("button", { name: "Play scene", exact: true })).toHaveText("");
   await expect(commands.getByRole("button", { name: "Save blockout", exact: true })).toHaveText(
     "Save blockout",
   );
@@ -188,21 +186,28 @@ test("edits Sluice Walk with the inspector collapsed at 1024 × 768 @platform-pa
   for (const name of ["Blockout", "Artwork", "Sprites"]) {
     await expect(modeTab(page, name)).toBeInViewport({ ratio: 1 });
   }
+  const tabWidth = (await modeTab(page, "Blockout").boundingBox()).width;
+  for (const name of ["Blockout", "Artwork", "Sprites"]) {
+    const tab = modeTab(page, name);
+    const label = await tab.getByText(name, { exact: true }).boundingBox();
+    const bounds = await tab.boundingBox();
+    expect(bounds.width).toBe(tabWidth);
+    expect(label.x + label.width / 2).toBeCloseTo(bounds.x + bounds.width / 2, 0);
+  }
+  const blockoutLabel = modeTab(page, "Blockout").getByText("Blockout", { exact: true });
+  const labelBeforeEdit = await blockoutLabel.boundingBox();
   await expect(context).toHaveText("Brush · Freehand · Solid ground");
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  const labels = page.locator(
-    ".scene-command-bar :is(.scene-save-button, .scene-play-button, .scene-inspector-toggle) .ui-control-label",
-  );
-  await expect(labels).toHaveCount(3);
-  for (const label of await labels.all()) {
-    expect(
-      await label.evaluate((element) => {
-        const text = element.getBoundingClientRect();
-        const button = element.closest("button").getBoundingClientRect();
-        return text.right <= button.right && text.bottom <= button.bottom;
-      }),
-    ).toBe(true);
+  for (const name of ["Play scene", "Inspector"]) {
+    const action = btn(name);
+    await expect(action).toBeInViewport({ ratio: 1 });
+    await expect(action).toHaveText("");
+    await expect(action.locator("svg")).toBeVisible();
   }
+  const saveLabel = btn("Save blockout").getByText("Save blockout");
+  const saveText = await saveLabel.boundingBox();
+  const saveButton = await btn("Save blockout").boundingBox();
+  expect(saveText.x + saveText.width).toBeLessThanOrEqual(saveButton.x + saveButton.width);
   await page.screenshot({ path: testInfo.outputPath("sluice-walk-blockout-1024.png") });
   await btn("Zoom out").click();
   await btn("Zoom in").click();
@@ -212,6 +217,7 @@ test("edits Sluice Walk with the inspector collapsed at 1024 × 768 @platform-pa
   await toggle.press("Enter");
   await expect(toggle).toBeFocused();
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByRole("tooltip", { name: "Show inspector", exact: true })).toBeVisible();
   await expect(inspector).toBeHidden();
   await expect.poll(async () => (await stage.boundingBox()).width).toBeGreaterThan(openWidth);
   await expect(currentZoom).toHaveText(zoom);
@@ -220,6 +226,7 @@ test("edits Sluice Walk with the inspector collapsed at 1024 × 768 @platform-pa
   const point = await tilePoint(page, 3, 3);
   await page.mouse.click(point.x, point.y);
   await expect(modeTab(page, "Blockout")).toHaveAccessibleDescription("Unsaved changes");
+  expect(await blockoutLabel.boundingBox()).toEqual(labelBeforeEdit);
   await page.screenshot({ path: testInfo.outputPath("sluice-walk-inspector-collapsed-1024.png") });
 
   await modeTab(page, "Blockout").press("ArrowRight");
