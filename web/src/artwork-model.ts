@@ -51,6 +51,51 @@ export type TileLayer = {
   tiles: PaintedTile[];
   terrainPlacements?: TerrainPlacement[];
 };
+export type ActorChange =
+  | { op: "move"; actorId: string; position: Point; expected?: string }
+  | { op: "remove"; actorId: string; expected?: string }
+  | { op: "insert"; actorId: string; actor: Actor }
+  | { op: "restore"; actorId: string; record: string; index: number };
+export type ActorBatchEdit = {
+  op: "edit-actors";
+  actorChanges: ActorChange[];
+  expectedOrder?: string[];
+};
+
+export function decodeActorBatchUndo(value: unknown): ActorChange[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) throw Error("Invalid actor undo response.");
+  return value.map((change: Record<string, unknown>) => {
+    if (typeof change?.actorId === "string" && change.actorId) {
+      const { actorId, expected, index, record, position, op } = change;
+      if (
+        op === "restore" &&
+        typeof record === "string" &&
+        typeof index === "number" &&
+        Number.isSafeInteger(index) &&
+        index >= 0
+      )
+        return { op, actorId, record, index };
+      if (typeof expected === "string" && expected) {
+        if (op === "remove") return { op, actorId, expected };
+        if (
+          op === "move" &&
+          position &&
+          typeof position === "object" &&
+          "x" in position &&
+          typeof position.x === "number" &&
+          Number.isSafeInteger(position.x) &&
+          "y" in position &&
+          typeof position.y === "number" &&
+          Number.isSafeInteger(position.y)
+        )
+          return { op, actorId, expected, position: { x: position.x, y: position.y } };
+      }
+    }
+    throw Error("Invalid actor undo response.");
+  });
+}
+
 export type ArtworkEdit =
   | { op: "add-layer"; name: string }
   | { op: "remove-layer" | "toggle-layer"; layerId: string }
@@ -83,6 +128,7 @@ export type ActorHistoryEdit =
   | ActorRestoreHistory
   | (Extract<ArtworkEdit, { op: "remove-actor" }> & { expectedActor?: Actor });
 export type ArtworkHistoryEdit =
+  | ActorBatchEdit
   | ArtworkMove
   | ActorGeometryEdit
   | ActorHistoryEdit

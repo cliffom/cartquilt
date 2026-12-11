@@ -384,6 +384,9 @@ func writeSceneResult(w http.ResponseWriter, updated project.SceneResult, err er
 			status = http.StatusNotFound
 		case errors.Is(err, project.ErrProjectBusy):
 			status = http.StatusConflict
+		case errors.Is(err, project.ErrActorBatchChanged):
+			status = http.StatusConflict
+			w.Header().Set("Cartquilt-Conflict", "actor-batch-changed")
 		case errors.Is(err, project.ErrActorRemovalChanged):
 			status = http.StatusConflict
 			w.Header().Set("Cartquilt-Conflict", "actor-removal-changed")

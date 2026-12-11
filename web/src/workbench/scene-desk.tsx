@@ -30,6 +30,9 @@ import {
   Check,
   ChevronDown,
   Download,
+  Copy,
+  ClipboardPaste,
+  Plus,
   Eraser,
   Eye,
   EyeOff,
@@ -54,9 +57,11 @@ import {
 import {
   loadArtworkAssets,
   type ActorHistoryEdit,
+  type ActorBatchEdit,
   type ActorGeometryEdit,
   type ArtworkAsset,
 } from "../artwork-model.js";
+import { offsetSprites, pasteSprites, spritesFit, type SpriteTool } from "../sprite-editing.js";
 import { createTerrainPreview } from "../terrain-brush.js";
 import {
   createTerrainEdit,
@@ -130,6 +135,7 @@ import {
   SceneLayerConflict,
   resizeScene,
   saveActorGeometry,
+  saveActorBatch,
   saveSceneActorEdit,
   saveSceneLayer,
   saveCombinedMove,
@@ -288,7 +294,7 @@ export function SceneDesk({
   const [playRecording, setPlayRecording] = useState<PlaytestRecording>();
   const [terrain, setTerrain] = useState<TerrainKind>("blocked");
   const [cellInfoHost, setCellInfoHost] = useState<HTMLElement | null>(null);
-  const cancelCanvasInteraction = useRef<() => void>(null);
+  const cancelCanvasInteraction = useRef<() => boolean>(null);
   const resizeTrigger = useRef<HTMLElement>(null);
   const [resizeOpen, setResizeOpen] = useState(false);
   const [grid, setGrid] = useState(true);
@@ -458,7 +464,7 @@ export function SceneDesk({
   const [reviewActorSave, setReviewActorSave] = useState(false);
   const [blockedHistory, setBlockedHistory] = useState<{
     direction: HistoryDirection;
-    edit: ActorHistoryEdit | ActorGeometryEdit;
+    edit: ActorHistoryEdit | ActorGeometryEdit | ActorBatchEdit;
   }>();
   const library = new Map<string, ArtworkAsset>();
   for (const asset of [...(assets ?? []), ...importedAssets]) {
@@ -476,6 +482,17 @@ export function SceneDesk({
   );
   const sprite = library.get(spriteId);
   const spritePreview = sprite && placement ? { asset: sprite, ...placement } : undefined;
+  const [spriteTool, setSpriteTool] = useState<SpriteTool>(placement ? "place" : "select");
+  const actorSelection = workspace.actorSelections.get(sceneId) ?? [];
+  const selectedActors = doc.scene.actors.filter(({ id }) => actorSelection.includes(id));
+  const spriteTools = [
+    { id: "select", label: "Select sprite", key: "V", Icon: MousePointer2 },
+    { id: "marquee", label: "Marquee sprites", key: "M", Icon: SquareDashed },
+    { id: "move", label: "Move sprites", key: "G", Icon: Move },
+    { id: "erase", label: "Erase sprites", key: "E", Icon: Eraser },
+    { id: "place", label: "Place sprite", key: "P", Icon: Plus },
+  ] as const;
+  const spriteEditingBlocked = saving || !!doc.pendingActorBatch || !!proposal;
   const cancelPreviewReason = !spritePreview
     ? "Place a sprite preview first."
     : saving
@@ -1037,6 +1054,112 @@ export function SceneDesk({
       return false;
     }
   }
+  function selectActors(ids: string[]) {
+    workspace.actorSelections.set(sceneId, ids);
+    changed();
+  }
+
+  function chooseSpriteTool(tool: SpriteTool) {
+    if (inFlight.current || activeStroke.current || spriteEditingBlocked) return;
+    setHand(false);
+    setToolFeedback("");
+    setSpriteTool(tool);
+    if (!references.sprites.actors)
+      setReferences({
+        ...references,
+        sprites: { ...references.sprites, actors: true },
+      });
+  }
+
+  async function changeActorBatch(edit: ActorBatchEdit, direction?: HistoryDirection) {
+    if (inFlight.current) return false;
+    inFlight.current = true;
+    setSaving(true);
+    setSaveTarget(direction ? undefined : "placement");
+    updateSaveFailure("placement", false);
+    setError("");
+    setBlockedHistory(undefined);
+    try {
+      await saveActorBatch(workspace, sceneId, edit, direction);
+      if (!direction && edit.actorChanges.every(({ op }) => op === "insert")) {
+        selectActors(edit.actorChanges.map(({ actorId }) => actorId));
+        setSpriteTool("select");
+        setToolFeedback("");
+      }
+    } catch (error) {
+      setError(`Could not ${direction ?? "edit sprites"}. ${(error as Error).message}`);
+      if (doc.pendingActorBatch) updateSaveFailure("placement", true);
+      if (direction && error instanceof ActorHistoryConflict)
+        setBlockedHistory({ direction, edit });
+    } finally {
+      inFlight.current = false;
+      setSaving(false);
+      setSaveTarget(undefined);
+      changed();
+    }
+  }
+
+  function moveActors(ids: string[], delta: Point) {
+    if ((!delta.x && !delta.y) || spriteEditingBlocked) return;
+    const actors = offsetSprites(
+      doc.scene.actors.filter(({ id }) => ids.includes(id)),
+      delta,
+    );
+    if (!actors.length) return;
+    if (!spritesFit(actors, doc.scene)) {
+      setToolFeedback("Keep the full selection inside the scene.");
+      return;
+    }
+    setToolFeedback("");
+    void changeActorBatch({
+      op: "edit-actors",
+      actorChanges: actors.map(({ id, x, y }) => ({
+        op: "move",
+        actorId: id,
+        position: { x, y },
+      })),
+    });
+  }
+
+  function eraseActors(ids: string[]) {
+    if (!ids.length || spriteEditingBlocked) return;
+    setToolFeedback("");
+    void changeActorBatch({
+      op: "edit-actors",
+      actorChanges: ids.map((actorId) => ({
+        op: "remove",
+        actorId,
+      })),
+    });
+  }
+
+  function copyActors() {
+    if (!selectedActors.length || spriteEditingBlocked) return;
+    workspace.actorClipboard = selectedActors;
+    setToolFeedback(
+      `Copied ${selectedActors.length} ${selectedActors.length === 1 ? "sprite" : "sprites"}.`,
+    );
+    changed();
+  }
+
+  function pasteActors(point: Point) {
+    if (spriteEditingBlocked) return;
+    const actors = pasteSprites(workspace.actorClipboard, point);
+    if (!spritesFit(actors, doc.scene)) {
+      setToolFeedback("Keep the full selection inside the scene.");
+      return;
+    }
+    if (!actors.length) return;
+    const copies = actors.map((actor) => ({
+      ...actor,
+      id: `actor-${crypto.randomUUID().replaceAll("-", "")}`,
+    }));
+    void changeActorBatch({
+      op: "edit-actors",
+      actorChanges: copies.map((actor) => ({ op: "insert", actorId: actor.id, actor })),
+    });
+  }
+
   function selectSpritePosition(point: Point) {
     if (inFlight.current || !sprite) return;
     if (!fitsScene(sprite, point, doc.scene)) {
@@ -1114,7 +1237,10 @@ export function SceneDesk({
       setSaving(false);
     }
   }
-  function skipHistory(direction: HistoryDirection, edit: ActorHistoryEdit | ActorGeometryEdit) {
+  function skipHistory(
+    direction: HistoryDirection,
+    edit: ActorHistoryEdit | ActorGeometryEdit | ActorBatchEdit,
+  ) {
     if (inFlight.current || activeStroke.current || !doc.skipActorHistory(direction, edit)) return;
     setBlockedHistory(undefined);
     setError("");
@@ -1155,7 +1281,7 @@ export function SceneDesk({
     }
   }
   function history(direction: HistoryDirection) {
-    if (inFlight.current || activeStroke.current) return;
+    if (inFlight.current || activeStroke.current || doc.pendingActorBatch) return;
     if (
       target === "sprites" &&
       spritePreview &&
@@ -1179,6 +1305,10 @@ export function SceneDesk({
       return;
     }
     const edit = doc.artworkHistory(direction);
+    if (edit?.op === "edit-actors") {
+      void changeActorBatch(edit, direction);
+      return;
+    }
     if (
       edit?.op === "remove-actor" ||
       edit?.op === "restore-actor" ||
@@ -1204,6 +1334,11 @@ export function SceneDesk({
   async function save() {
     if (sceneEdits.deferSave() || inFlight.current) return;
     if (target === "sprites") {
+      if (doc.pendingActorBatch) {
+        const { edit, direction } = doc.pendingActorBatch;
+        await changeActorBatch(edit, direction);
+        return;
+      }
       if (spritePreview)
         await changeActor({
           op: "place-sprite",
@@ -1372,7 +1507,7 @@ export function SceneDesk({
   };
   const draftModes = sceneModes.filter(({ id }) => dirtyModes[id]).map(({ label }) => label);
   const sceneDraft = draftModes.length > 0;
-  const placementPending = !!placement || doc.hasPendingSpritePlacement;
+  const placementPending = !!placement || doc.hasPendingSpritePlacement || !!doc.pendingActorBatch;
   const pendingBlockout = doc.pendingLayers.blockout?.value;
   const sceneTypePending =
     doc.scene.blockout.profile !== doc.baseline.blockout.profile ||
@@ -1390,7 +1525,8 @@ export function SceneDesk({
   // Forget resolved failures before a later draft can reactivate them.
   if (activeSaveFailures.length !== saveFailures.length) setSaveFailures(activeSaveFailures);
   if (!sceneTypePending && sceneTypeError) setSceneTypeError("");
-  const unconfirmedSave = !saving && target !== "sprites" && doc.pendingLayers[target];
+  const unconfirmedSave =
+    !saving && (target === "sprites" ? doc.pendingActorBatch : doc.pendingLayers[target]);
   const patternAction = activePattern
     ? `${pasting ? "Paste" : pattern ? "Pattern" : "Stamp"} · ${activePattern.width} × ${activePattern.height}`
     : undefined;
@@ -1404,11 +1540,21 @@ export function SceneDesk({
   function describeKeys() {
     if (saving) return;
     if (hand) return "Drag or use the arrow keys to pan. H restores the previous tool.";
-    if (target === "sprites")
-      return (
-        sprite &&
-        "Click or tap a tile, or use the arrow keys and Enter. Save placement adds the sprite to this scene."
-      );
+    if (target === "sprites") {
+      if (spriteTool === "place")
+        return sprite
+          ? "Click or tap a tile, or use the arrow keys and Enter. Save placement adds the sprite to this scene."
+          : "Choose a sprite in the inspector.";
+      if (spriteTool === "paste")
+        return "Click a tile or use arrows and Enter to paste. Escape cancels.";
+      if (spriteTool === "marquee")
+        return "Drag a box or mark two corners with arrows and Enter. Shift adds to the selection.";
+      if (spriteTool === "move")
+        return "Drag a sprite or selection. Shift + arrows moves the selection one pixel.";
+      if (spriteTool === "erase")
+        return "Click a sprite or press Enter to erase it. Delete erases the selection.";
+      return "Click a sprite or use arrows and Enter to select it. Shift adds or removes sprites. Shift + arrows moves the selection.";
+    }
     if (moving && activeTool === "select")
       return "Click a tile or press Enter to select it. Right-click or press Shift + F10 for tile actions. Drag selected terrain or use Shift + arrows to move it.";
     if (moving)
@@ -1530,9 +1676,22 @@ export function SceneDesk({
             return;
           }
           sceneEdits.cancel();
-          cancelCanvasInteraction.current?.();
+          if (cancelCanvasInteraction.current?.()) return;
           setPasting(false);
           setPattern(undefined);
+        }
+        if (target === "sprites") {
+          if ((e.metaKey || e.ctrlKey) && (key === "c" || key === "v")) {
+            e.preventDefault();
+            if (key === "c") copyActors();
+            else if (workspace.actorClipboard.length) chooseSpriteTool("paste");
+            return;
+          }
+          if (key === "delete" || key === "backspace") {
+            e.preventDefault();
+            eraseActors(selectedActors.map(({ id }) => id));
+            return;
+          }
         }
         if (target !== "sprites" && (e.metaKey || e.ctrlKey) && isKeyOf(selectionShortcuts, key)) {
           e.preventDefault();
@@ -1553,11 +1712,17 @@ export function SceneDesk({
           if (key === "s") void save();
           else history(key === "y" || e.shiftKey ? "redo" : "undo");
         } else if (key === "escape" && target === "sprites") {
-          cancelPlacement();
+          if (spriteTool === "paste") setSpriteTool("select");
+          else if (spritePreview) cancelPlacement();
+          else selectActors([]);
         } else if (!e.metaKey && !e.ctrlKey && !e.altKey) {
           if (key === "h" && !activeStroke.current) setHand(!hand);
           if (target !== "sprites" && writable && (key === "g" || key === "r"))
             chooseShape(key === "g" ? "fill" : "rectangle");
+          if (target === "sprites") {
+            const tool = spriteTools.find((tool) => tool.key.toLowerCase() === key);
+            if (tool) chooseSpriteTool(tool.id);
+          }
           const tool = canvasTools.find(({ shortcut }) => shortcut.toLowerCase() === key);
           if (tool) chooseCanvasTool(tool.id);
         }
@@ -1874,7 +2039,48 @@ export function SceneDesk({
             </>
           ) : (
             <>
-              <Fieldset className="scene-paint-tools" aria-label="Sprite preview actions">
+              <Fieldset className="scene-paint-tools" aria-label="Sprite tools">
+                {spriteTools.map(({ id, label, key, Icon }) => (
+                  <TooltipButton
+                    key={id}
+                    label={label}
+                    tooltip={`${label} (${key})`}
+                    aria-pressed={!hand && spriteTool === id}
+                    disabled={spriteEditingBlocked}
+                    {...buttonAction(() => chooseSpriteTool(id))}
+                  >
+                    <Icon size={16} aria-hidden="true" />
+                  </TooltipButton>
+                ))}
+                <TooltipButton
+                  label="Copy sprites"
+                  tooltip="Copy sprites (Ctrl/⌘+C)"
+                  disabledReason={
+                    spriteEditingBlocked
+                      ? "Finish the current edit."
+                      : selectedActors.length
+                        ? undefined
+                        : "Select sprites to copy."
+                  }
+                  {...buttonAction(copyActors)}
+                >
+                  <Copy size={16} aria-hidden="true" />
+                </TooltipButton>
+                <TooltipButton
+                  label="Paste sprites"
+                  tooltip="Paste sprites (Ctrl/⌘+V)"
+                  aria-pressed={!hand && spriteTool === "paste"}
+                  disabledReason={
+                    spriteEditingBlocked
+                      ? "Finish the current edit."
+                      : workspace.actorClipboard.length
+                        ? undefined
+                        : "Copy sprites first."
+                  }
+                  {...buttonAction(() => chooseSpriteTool("paste"))}
+                >
+                  <ClipboardPaste size={16} aria-hidden="true" />
+                </TooltipButton>
                 <TooltipButton
                   label="Cancel preview"
                   disabledReason={cancelPreviewReason}
@@ -1898,6 +2104,7 @@ export function SceneDesk({
             onClick={() => history("undo")}
             disabled={
               saving ||
+              !!doc.pendingActorBatch ||
               !!proposal ||
               (!(target === "sprites" && spritePreview) &&
                 !doc.hasDraftHistory("undo") &&
@@ -1914,6 +2121,7 @@ export function SceneDesk({
             onClick={() => history("redo")}
             disabled={
               saving ||
+              !!doc.pendingActorBatch ||
               !!proposal ||
               (target === "sprites" && !!spritePreview) ||
               (!doc.hasDraftHistory("redo") &&
@@ -1930,7 +2138,10 @@ export function SceneDesk({
             disabled={
               saving ||
               !!terrainProposal ||
-              (!proposal && (target === "sprites" ? !spritePreview : !canSaveLayers(target)))
+              (!proposal &&
+                (target === "sprites"
+                  ? !spritePreview && !doc.pendingActorBatch
+                  : !canSaveLayers(target)))
             }
           >
             <Save size={16} aria-hidden="true" />
@@ -2124,11 +2335,31 @@ export function SceneDesk({
           terrainCommitPending={saving && sceneEdits.matchingTerrain}
           terrainFeedback={showTerrainBrush ? toolFeedback : undefined}
           target={target}
-          disabled={saving || !!proposal}
+          disabled={saving || !!proposal || (target === "sprites" && !!doc.pendingActorBatch)}
           hasKeyboardHelp={!!keyboardHelp}
           commit={(stroke) => commit(stroke, shape === "fill")}
           onStrokeStateChange={strokeStateChanged}
-          placeSprite={target === "sprites" ? selectSpritePosition : undefined}
+          placeSprite={
+            target === "sprites" && !doc.pendingActorBatch
+              ? spriteTool === "place"
+                ? selectSpritePosition
+                : spriteTool === "paste"
+                  ? pasteActors
+                  : undefined
+              : undefined
+          }
+          spriteEditing={
+            target === "sprites"
+              ? {
+                  tool: spriteTool,
+                  selected: selectedActors.map(({ id }) => id),
+                  clipboard: workspace.actorClipboard,
+                  select: selectActors,
+                  move: moveActors,
+                  erase: eraseActors,
+                }
+              : undefined
+          }
           sampleTile={!proposal && sampling ? sampleTile : undefined}
           tileMenu={proposal ? () => null : tileMenu}
           toggleGrid={() => setGrid(!grid)}
@@ -2161,7 +2392,7 @@ export function SceneDesk({
                 }
               : undefined
           }
-          selectedSprite={target === "sprites" ? sprite : undefined}
+          selectedSprite={target === "sprites" && spriteTool === "place" ? sprite : undefined}
           spritePreview={target === "sprites" ? spritePreview : undefined}
         />
       </div>
@@ -2395,9 +2626,10 @@ export function SceneDesk({
               disabled={saving}
               loading={!assets && !assetError}
               choose={(id) => {
-                if (inFlight.current || spriteId === id) return;
+                if (inFlight.current || activeStroke.current || doc.pendingActorBatch) return;
+                if (spriteId !== id) cancelPlacement();
                 setSpriteId(id);
-                cancelPlacement();
+                chooseSpriteTool("place");
               }}
               openImport={openArtworkImport}
               openManager={openImportManager}
@@ -2413,13 +2645,11 @@ export function SceneDesk({
               )}
             </div>
           )}
-          {target !== "sprites" && (
-            <div aria-live="polite">
-              {!showTerrainBrush && toolFeedback && (
-                <span className="scene-feedback">{toolFeedback}</span>
-              )}
-            </div>
-          )}
+          <div aria-live="polite">
+            {!showTerrainBrush && toolFeedback && (
+              <span className="scene-feedback">{toolFeedback}</span>
+            )}
+          </div>
         </div>
         <div className="scene-feedback">
           {target !== "blockout" && assetError && <p role="alert">{assetError}</p>}

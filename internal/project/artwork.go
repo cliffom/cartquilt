@@ -36,6 +36,7 @@ type TileLayer struct {
 }
 
 type ArtworkEdit struct {
+	ActorChanges               []ActorChange   `json:"actorChanges,omitempty"`
 	Terrain                    *TerrainStroke  `json:"terrain,omitempty"`
 	Op                         string          `json:"op"`
 	LayerID                    string          `json:"layerId,omitempty"`
@@ -527,10 +528,11 @@ func spriteFits(scene Scene, pos Point, width, height int) bool {
 const actorHistoryReceiptLimit = 32
 
 type actorHistoryReceipt struct {
-	ID           string `json:"id"`
-	Operation    string `json:"operation"`
-	RemovedActor string `json:"removedActor,omitempty"`
-	Canceled     bool   `json:"canceled,omitempty"`
+	ActorBatchUndo []ActorChange `json:"actorBatchUndo,omitempty"`
+	ID             string        `json:"id"`
+	Operation      string        `json:"operation"`
+	RemovedActor   string        `json:"removedActor,omitempty"`
+	Canceled       bool          `json:"canceled,omitempty"`
 }
 
 const actorInsertionReceiptKey = "actorInsertionReceipt"
@@ -676,7 +678,7 @@ func replayActorHistory(path, sceneID string, edit ArtworkEdit, operation string
 			return SceneResult{}, true, artworkError("this actor history write ID was used for another operation")
 		}
 		current, err := decodeSnapshot(data)
-		return SceneResult{Snapshot: current, SceneID: sceneID, RemovedActor: receipt.RemovedActor, ActorHistoryReplayed: true, ActorHistoryCanceled: receipt.Canceled}, true, err
+		return SceneResult{Snapshot: current, SceneID: sceneID, RemovedActor: receipt.RemovedActor, ActorBatchUndo: receipt.ActorBatchUndo, ActorHistoryReplayed: true, ActorHistoryCanceled: receipt.Canceled}, true, err
 	}
 	return SceneResult{}, false, nil
 }
@@ -735,7 +737,7 @@ func applyArtwork(path, id, revision string, edit ArtworkEdit) (SceneResult, err
 	}
 	var operation string
 	if edit.HistoryWriteID != "" {
-		if (edit.Op != "place-sprite" && edit.Op != "remove-actor" && edit.Op != "restore-actor" && edit.Op != "edit-actor") ||
+		if (edit.Op != "place-sprite" && edit.Op != "remove-actor" && edit.Op != "restore-actor" && edit.Op != "edit-actor" && edit.Op != "edit-actors") ||
 			len(edit.HistoryWriteID) > 64 || !idPattern.MatchString(edit.HistoryWriteID) {
 			return SceneResult{}, artworkError("provide a valid actor history write ID")
 		}
@@ -749,6 +751,7 @@ func applyArtwork(path, id, revision string, edit ArtworkEdit) (SceneResult, err
 		}
 	}
 	var removedActor string
+	var actorBatchUndo []ActorChange
 	var unchanged bool
 	editScenes := func(path string, current Project, entries []json.RawMessage) ([]json.RawMessage, string, error) {
 		index := slices.IndexFunc(current.Scenes, func(scene Scene) bool { return scene.ID == id })
@@ -761,6 +764,15 @@ func applyArtwork(path, id, revision string, edit ArtworkEdit) (SceneResult, err
 			return nil, "", err
 		}
 		switch edit.Op {
+		case "edit-actors":
+			fields["actors"], actorBatchUndo, err = editActorBatch(scene, fields["actors"], edit.ActorChanges)
+			if err != nil {
+				return nil, "", err
+			}
+			if len(actorBatchUndo) == 0 && edit.HistoryWriteID == "" {
+				unchanged = true
+				return entries, id, nil
+			}
 		case "place-sprite", "remove-actor", "move-actor", "edit-actor", "restore-actor":
 			if edit.cancelPendingWrite {
 				break
@@ -872,7 +884,7 @@ func applyArtwork(path, id, revision string, edit ArtworkEdit) (SceneResult, err
 				}
 			}
 			receipts = append(receipts, actorHistoryReceipt{
-				ID: edit.HistoryWriteID, Operation: operation, RemovedActor: removedActor, Canceled: edit.cancelPendingWrite,
+				ID: edit.HistoryWriteID, Operation: operation, RemovedActor: removedActor, ActorBatchUndo: actorBatchUndo, Canceled: edit.cancelPendingWrite,
 			})
 			receipts = receipts[max(0, len(receipts)-actorHistoryReceiptLimit):]
 			fields["actorHistoryReceipts"], _ = json.Marshal(receipts)
@@ -896,6 +908,7 @@ func applyArtwork(path, id, revision string, edit ArtworkEdit) (SceneResult, err
 		}
 	}
 	result.RemovedActor = removedActor
+	result.ActorBatchUndo = actorBatchUndo
 	result.ActorHistoryCanceled = edit.cancelPendingWrite && err == nil
 	return result, err
 }

@@ -461,6 +461,9 @@
 .scene-sprite-image { position: absolute; pointer-events: none; image-rendering: pixelated; }
 .scene-sprite-preview { outline: 2px dashed var(--editor-leaf); }
 .scene-sprite-candidate { outline: 1px dotted var(--editor-leaf); opacity: .65; }
+.blockout-plane[data-target="sprites"] .blockout-overlays, .scene-sprite-selection-layer { overflow: clip; }
+.scene-actor-selection { position: absolute; outline: 1px solid var(--editor-leaf); box-shadow: inset 0 0 0 1px var(--editor-ink); }
+:is(.scene-actor-selection, .scene-sprite-candidate)[data-invalid] { outline-color: var(--draft); }
 .scene-sprite-anchor { position: absolute; pointer-events: none; box-shadow: inset 0 0 0 1px var(--editor-leaf); }
 .blockout-viewport[data-marquee] { touch-action: none; }
 .scene-marquee { position: absolute; pointer-events: none; box-sizing: border-box; border: 1px dashed #f6e6a0; background: #f6e6a014; }

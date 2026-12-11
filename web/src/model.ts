@@ -31,6 +31,7 @@ import {
   type ArtworkHistoryEdit,
   type ArtworkMove,
   type ActorHistoryEdit,
+  type ActorBatchEdit,
   type ActorGeometryEdit,
   type ActorRestoreHistory,
   type SpritePlacement,
@@ -696,10 +697,13 @@ export class SceneDocument {
     const entry = this.stack(direction).at(-1);
     return entry && "artwork" in entry ? entry.artwork : undefined;
   }
-  skipActorHistory(direction: HistoryDirection, edit: ActorHistoryEdit | ActorGeometryEdit) {
+  skipActorHistory(
+    direction: HistoryDirection,
+    edit: ActorHistoryEdit | ActorGeometryEdit | ActorBatchEdit,
+  ) {
     if (this.artworkHistory(direction) !== edit) return false;
     this.stack(direction).pop();
-    this.clearPendingActorWrite(edit);
+    if (edit.op !== "edit-actors") this.clearPendingActorWrite(edit);
     this.group = undefined;
     return true;
   }
@@ -785,6 +789,39 @@ export class SceneDocument {
       if (JSON.stringify(edit.expectedActor) === JSON.stringify(before)) edit.expectedActor = after;
     }
   }
+  pendingActorBatch?: {
+    edit: ActorBatchEdit;
+    direction?: HistoryDirection;
+    baseRevision: string;
+    id: string;
+    nextOrder: string[];
+    order: number;
+  };
+  beginActorBatchWrite(write: Omit<NonNullable<SceneDocument["pendingActorBatch"]>, "order">) {
+    const pending = { ...write, order: this.nextHistoryOrder++ };
+    this.pendingActorBatch = pending;
+    return pending;
+  }
+  acceptActorBatchHistory(
+    pending: NonNullable<SceneDocument["pendingActorBatch"]>,
+    inverse: ActorBatchEdit,
+  ) {
+    const { direction, edit, order } = pending;
+    this.group = undefined;
+    if (!direction) {
+      this.branchHistory(order);
+      this.recordHistory({ artwork: inverse }, order);
+      return;
+    }
+    if (direction === "undo" && this.past.some((entry) => entry.order > order)) {
+      const index = this.past.findIndex((entry) => "artwork" in entry && entry.artwork === edit);
+      if (index >= 0) this.past.splice(index, 1);
+      return;
+    }
+    const accepted = this.acceptArtworkHistory(direction, inverse, order, edit);
+    // A newer draft may have branched away from a redo while its save was unconfirmed.
+    if (!accepted && direction === "redo") this.recordHistory({ artwork: inverse }, order);
+  }
   beginArtworkEdit() {
     const entry: Extract<SceneHistory, { artwork: unknown }> = this.recordHistory({
       artwork: undefined,
@@ -804,16 +841,16 @@ export class SceneDocument {
     direction: HistoryDirection,
     inverse?: ArtworkHistoryEdit,
     order?: number,
-    submitted?: ActorHistoryEdit | ActorGeometryEdit,
+    submitted?: ActorHistoryEdit | ActorGeometryEdit | ActorBatchEdit,
   ) {
     const stack = this.stack(direction);
     const index = submitted
       ? stack.findIndex((entry) => "artwork" in entry && entry.artwork === submitted)
       : stack.length - 1;
     const entry = stack[index];
-    if (!entry || !("artwork" in entry) || !entry.artwork) return;
+    if (!entry || !("artwork" in entry) || !entry.artwork) return false;
     const reverse = entry.reverseActorMove ?? inverse;
-    if (!reverse) return;
+    if (!reverse) return false;
     this.advanceHistory(
       direction,
       {
@@ -824,6 +861,7 @@ export class SceneDocument {
       order,
       index,
     );
+    return true;
   }
   actorRestoreIndex(edit: ActorRestoreHistory) {
     const actors = this.saved.actors;
@@ -935,7 +973,12 @@ export class SceneDocument {
     );
   }
   get hasActorChanges() {
-    return !!this.actorFormDraft || !!this.stagedSprite || this.pendingActorHistory.size > 0;
+    return (
+      !!this.actorFormDraft ||
+      !!this.stagedSprite ||
+      !!this.pendingActorBatch ||
+      this.pendingActorHistory.size > 0
+    );
   }
   get hasPendingSpritePlacement() {
     return [...this.pendingActorHistory.keys()].some((edit) => edit.op === "place-sprite");
@@ -1525,6 +1568,8 @@ export class Workspace {
   tileLayerSelections = new Map<string, string>();
   private artworkPacks = new Map<string, Partial<Record<ArtworkAsset["kind"], string>>>();
   clipboard?: ScenePattern;
+  actorClipboard: readonly Actor[] = [];
+  actorSelections = new Map<string, string[]>();
   tileAreaSelections = new Map<string, { layerId: string; area: TileSelection }>();
   detachedBlockouts = new Map<number, SceneDocument>();
   private readonly deletedSceneDrafts = new WeakSet<SceneDocument>();
@@ -1787,6 +1832,7 @@ export class Workspace {
         this.detachedBlockouts.set(this.nextDetachedBlockout++, document);
       }
       if (!replacement) {
+        this.actorSelections.delete(id);
         this.markDeletedSceneDrafts(id);
         this.artworkPacks.delete(id);
       }

@@ -38,6 +38,7 @@ type AddSceneInput struct {
 }
 
 type SceneResult struct {
+	ActorBatchUndo []ActorChange `json:"actorBatchUndo,omitempty"`
 	Snapshot
 	SceneID              string `json:"sceneId"`
 	RemovedActor         string `json:"removedActor,omitempty"`

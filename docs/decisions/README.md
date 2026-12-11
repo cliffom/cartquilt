@@ -409,6 +409,10 @@ Artwork saves include layer locks. A locked, visible layer remains available to 
 
 **Accepted · Interaction · 2026-12-05.** Consistent workbench appearance and interaction across the browser, macOS and Windows is a product requirement. Ship Inter with the editor so labels use the same font metrics offline. Share control components, alignment styles and painted-label assertions across hosts. Native window chrome and menus follow the host platform.
 
+### Sprite canvas editing and group history
+
+**Accepted · Interaction design · 2026-12-11.** Keep actor selections and the sprite clipboard in Workspace. Save each move, erase, or paste as a single revision-checked transaction through the shared scene action, with one inverse in SceneDocument. Applying each actor separately would allow a group to move or erase only in part. Keep choosing and saving a new library placement explicit so users can preview the asset and its destination. Returning inverse operations preserves draw order and opaque saved actor fields when undoing a removal. [Canvas and MCP parity](../../tests/e2e/sprite-tools.spec.mjs)
+
 ### Desktop scene-list menus
 
 **Accepted · Interaction · 2026-12-05.** A secondary click on a desktop scene-list row opens a Wails context menu. Its typed event identifies the menu invocation, so React runs the same command on the captured scene as the browser. Keyboard invocation uses the shared menu anchored to the focused row. Wails 3.1 positions Windows context menus at the mouse cursor, which may be far from keyboard focus.

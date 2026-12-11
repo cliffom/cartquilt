@@ -1,0 +1,113 @@
+package project
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"slices"
+)
+
+// ActorChange describes one actor mutation in an atomic scene edit. Record and
+// Index preserve the full saved actor and its draw order when undoing removal.
+type ActorChange struct {
+	Op       string `json:"op" jsonschema:"move, remove, insert, or restore"`
+	ActorID  string `json:"actorId"`
+	Position *Point `json:"position,omitempty"`
+	Actor    *Actor `json:"actor,omitempty"`
+	Record   string `json:"record,omitempty"`
+	Index    *int   `json:"index,omitempty"`
+	Expected string `json:"expected,omitempty"`
+}
+
+var ErrActorBatchChanged = errors.New("A sprite changed since this edit. The saved scene was kept.")
+
+func editActorBatch(scene Scene, saved json.RawMessage, changes []ActorChange) ([]byte, []ActorChange, error) {
+	var records []json.RawMessage
+	if err := json.Unmarshal(saved, &records); err != nil {
+		return nil, nil, err
+	}
+	if len(changes) == 0 {
+		return nil, nil, artworkError("provide at least one actor change")
+	}
+	actors := slices.Clone(scene.Actors)
+	seen := make(map[string]bool, len(changes))
+	inverse := make([]ActorChange, 0, len(changes))
+	for _, change := range changes {
+		id := change.ActorID
+		if !idPattern.MatchString(id) || seen[id] {
+			return nil, nil, artworkError("provide a unique ID for each changed actor")
+		}
+		seen[id] = true
+		index := slices.IndexFunc(actors, func(actor Actor) bool { return actor.ID == id })
+		if change.Expected != "" {
+			var expected, current bytes.Buffer
+			if index < 0 || json.Compact(&expected, []byte(change.Expected)) != nil ||
+				json.Compact(&current, records[index]) != nil || !bytes.Equal(expected.Bytes(), current.Bytes()) {
+				return nil, nil, ErrActorBatchChanged
+			}
+		}
+		switch change.Op {
+		case "move", "remove":
+			if index < 0 {
+				return nil, nil, artworkError("the actor no longer exists")
+			}
+			if change.Op == "remove" {
+				inverse = append(inverse, ActorChange{Op: "restore", ActorID: id, Record: string(records[index]), Index: &index})
+				records = slices.Delete(records, index, index+1)
+				actors = slices.Delete(actors, index, index+1)
+				continue
+			}
+			actor := actors[index]
+			if change.Position == nil || !spriteFits(scene, *change.Position, actor.Width, actor.Height) {
+				return nil, nil, artworkError("keep the full sprite inside the scene")
+			}
+			if actor.Point == *change.Position {
+				continue
+			}
+			var fields map[string]json.RawMessage
+			if err := json.Unmarshal(records[index], &fields); err != nil {
+				return nil, nil, err
+			}
+			fields["x"], _ = json.Marshal(change.Position.X)
+			fields["y"], _ = json.Marshal(change.Position.Y)
+			records[index], _ = json.Marshal(fields)
+			inverse = append(inverse, ActorChange{Op: "move", ActorID: id, Position: &actor.Point, Expected: string(records[index])})
+		case "insert", "restore":
+			if index >= 0 {
+				return nil, nil, artworkError("the actor ID already exists")
+			}
+			var actor Actor
+			var record json.RawMessage
+			at := len(actors)
+			if change.Op == "insert" {
+				if change.Actor == nil {
+					return nil, nil, artworkError("provide the copied actor")
+				}
+				actor = *change.Actor
+				record, _ = json.Marshal(actor)
+			} else {
+				record = json.RawMessage(change.Record)
+				if change.Index == nil || *change.Index < 0 || *change.Index > len(actors) || json.Unmarshal(record, &actor) != nil {
+					return nil, nil, artworkError("provide the saved actor and its original draw order")
+				}
+				at = *change.Index
+				var err error
+				record, err = setActorInsertionReceipt(record, nil)
+				if err != nil {
+					return nil, nil, err
+				}
+			}
+			if actor.ID != id || !spriteFits(scene, actor.Point, actor.Width, actor.Height) {
+				return nil, nil, artworkError("provide a matching actor ID and keep the full sprite inside the scene")
+			}
+			records = slices.Insert(records, at, record)
+			actors = slices.Insert(actors, at, actor)
+			inverse = append(inverse, ActorChange{Op: "remove", ActorID: id, Expected: string(record)})
+		default:
+			return nil, nil, artworkError("choose move, remove, insert, or restore")
+		}
+	}
+	slices.Reverse(inverse)
+	data, err := json.Marshal(records)
+	return data, inverse, err
+}

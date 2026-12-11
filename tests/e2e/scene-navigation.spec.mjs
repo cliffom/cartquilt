@@ -604,7 +604,8 @@ for (const [width, height] of [
     await expect(sceneInspector.getByRole("region", { name: "Project sprites" })).toBeVisible();
     expect(await modes.boundingBox()).toEqual(modeBounds);
     const cancelPreview = toolbar.getByRole("button", { name: "Cancel preview", exact: true });
-    const cancelIcon = cancelPreview.locator("svg");
+    const spriteSelect = toolbar.getByRole("button", { name: "Select sprite", exact: true });
+    expect(await spriteSelect.locator("svg").boundingBox()).toEqual(selectBorder);
     await expect(cancelPreview).toBeVisible();
     await expect(cancelPreview).toBeDisabled();
     const emptyHint = "Place a sprite preview first.";
@@ -617,16 +618,16 @@ for (const [width, height] of [
     await expect(disabledTooltip).toBeInViewport({ ratio: 1 });
     await page.mouse.move(cell.x, cell.y);
     await editingMode(page).press(tabKey);
+    await expect(spriteSelect).toBeFocused();
+    await cancelPreview.focus();
     await expect(cancelPreview).toBeFocused();
     await expect(disabledTooltip).toBeVisible();
     await cancelPreview.press("Enter");
     await expect(cancelPreview).toBeDisabled();
-    expect(await cancelIcon.boundingBox()).toEqual(selectBorder);
     await sceneInspector.getByRole("button", { name: "Courier", exact: true }).click();
     await expect(cancelPreview).toBeDisabled();
     await page.mouse.click(cell.x, cell.y);
     await expect(cancelPreview).toBeEnabled();
-    expect(await cancelIcon.boundingBox()).toEqual(selectBorder);
     await toolbar.screenshot({ path: testInfo.outputPath("sprite-preview-tools.png") });
     const cancelTooltip = toolbar.getByRole("tooltip", { name: "Cancel preview", exact: true });
     await cancelPreview.hover();
@@ -634,12 +635,13 @@ for (const [width, height] of [
     await page.mouse.move(cell.x, cell.y);
     await expect(cancelTooltip).toBeHidden();
     await editingMode(page).press(tabKey);
+    await expect(spriteSelect).toBeFocused();
+    await cancelPreview.focus();
     await expect(cancelPreview).toBeFocused();
     await expect(cancelTooltip).toBeVisible();
     await cancelPreview.press("Enter");
     await expect(cancelPreview).toBeDisabled();
     await expect(cancelPreview).toHaveAccessibleDescription(emptyHint);
-    expect(await cancelIcon.boundingBox()).toEqual(selectBorder);
     expect(await toolbar.boundingBox()).toEqual(toolbarBounds);
     expect(await stage.boundingBox()).toEqual(view);
     expect(
