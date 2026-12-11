@@ -614,11 +614,14 @@ for (const [width, height] of [
     await editingMode(page).press(tabKey);
     await expect(spriteSelect).toBeFocused();
     await place.hover();
-    const placeTooltip = toolbar.getByRole("tooltip", { name: "Place sprite (P)", exact: true });
+    const placeTooltip = toolbar.getByRole("tooltip", { name: "Place sprite (B)", exact: true });
     await expect(placeTooltip).toBeInViewport({ ratio: 1 });
     await page.mouse.move(cell.x, cell.y);
     await expect(placeTooltip).toBeHidden();
     await sceneInspector.getByRole("button", { name: "Courier", exact: true }).click();
+    await spriteSelect.click();
+    await expect(place).toHaveAttribute("aria-pressed", "false");
+    await page.getByLabel("Sprite canvas", { exact: true }).press("b");
     await expect(place).toHaveAttribute("aria-pressed", "true");
     await stageSpriteAt(page, cell);
     const preview = page.locator(".scene-sprite-preview");

@@ -152,9 +152,10 @@ const sceneReferences = [
   { mode: "sprites", key: "actors", label: "Actors" },
 ] as const;
 
+const brushTool = { id: "paint", name: "Brush", shortcut: "B", Icon: Paintbrush } as const;
 const paintTools = [
   { id: "sample", name: "Eyedropper", shortcut: "I", Icon: Pipette },
-  { id: "paint", name: "Brush", shortcut: "B", Icon: Paintbrush },
+  brushTool,
   { id: "erase", name: "Eraser", shortcut: "E", Icon: Eraser },
 ] as const;
 const artworkTools = [
@@ -489,7 +490,7 @@ export function SceneDesk({
     { id: "marquee", label: "Marquee", key: "M", Icon: SquareDashedMousePointer },
     { id: "move", label: "Move", key: "G", Icon: Move },
     { id: "erase", label: "Eraser", key: "E", Icon: Eraser },
-    { id: "place", label: "Place sprite", key: "P", Icon: Paintbrush },
+    { id: "place", label: "Place sprite", key: brushTool.shortcut, Icon: brushTool.Icon },
   ] as const;
   const spriteEditingBlocked = saving || !!doc.pendingActorBatch || !!proposal;
   const label =
