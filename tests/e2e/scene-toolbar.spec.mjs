@@ -186,12 +186,13 @@ test("edits Sluice Walk with the inspector collapsed at 1024 × 768 @platform-pa
   for (const name of ["Blockout", "Artwork", "Sprites"]) {
     await expect(modeTab(page, name)).toBeInViewport({ ratio: 1 });
   }
-  const tabWidth = (await modeTab(page, "Blockout").boundingBox()).width;
+  const blockoutBounds = await modeTab(page, "Blockout").boundingBox();
+  expect(blockoutBounds.x).toBe(0);
   for (const name of ["Blockout", "Artwork", "Sprites"]) {
     const tab = modeTab(page, name);
     const label = await tab.getByText(name, { exact: true }).boundingBox();
     const bounds = await tab.boundingBox();
-    expect(bounds.width).toBe(tabWidth);
+    expect(bounds.width).toBe(blockoutBounds.width);
     expect(label.x + label.width / 2).toBeCloseTo(bounds.x + bounds.width / 2, 0);
   }
   const blockoutLabel = modeTab(page, "Blockout").getByText("Blockout", { exact: true });

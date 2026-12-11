@@ -186,7 +186,7 @@
   --tool-gap: 3px;
   grid-column: 1;
   gap: 8px;
-  padding-inline: 8px;
+  padding-inline: 0 8px;
   border-bottom: 1px solid var(--editor-edge);
 }
 .scene-desk select {
@@ -391,7 +391,7 @@
 }
 @media (pointer: coarse) {
   .scene-desk .scene-heading-bar { --tool-icon-size: 44px; padding: 4px 6px; }
-  .scene-options { min-block-size: 103px; padding: 4px 6px; gap: 4px 6px; }
+  .scene-options { min-block-size: 103px; padding-block: 4px; padding-inline-end: 6px; gap: 4px 6px; }
   .scene-mode-tabs { align-self: center; }
   .scene-mode-tabs button { min-block-size: 44px; }
   .scene-desk .scene-options { --tool-icon-size: 44px; --tool-gap: 2px; }
