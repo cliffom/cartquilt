@@ -31,7 +31,6 @@ import {
 import { artworkImage, type ArtworkAsset, type TileLayer } from "../artwork-model.js";
 import { fitsScene } from "../artwork-preview.js";
 import {
-  offsetSprites,
   pasteSprites,
   spriteAt,
   spritesFit,
@@ -99,6 +98,12 @@ type TileGesture = { pointer: number; pointerType: string; last: number } & (
 type Gesture =
   | TileGesture
   | { kind: "marquee"; pointer: number; pointerType: string; start: Point; end: Point };
+
+type SpriteGesture = { pointer: number; start: Point; end: Point } & (
+  | { kind: "move"; ids: string[] }
+  | { kind: "marquee"; additive: boolean }
+  | { kind: "erase"; erased: Set<string> }
+);
 
 export function SceneViewport({
   proposalId,
@@ -174,8 +179,13 @@ export function SceneViewport({
     selected: string[];
     clipboard: readonly Actor[];
     select: (ids: string[]) => void;
-    move: (ids: string[], delta: Point) => void;
-    erase: (ids: string[]) => void;
+    move: (ids: string[], delta: Point) => boolean;
+    erase: (ids: string[]) => boolean;
+    menu: (
+      point: Point,
+      actor: Actor | undefined,
+      choose: (action: () => void) => void,
+    ) => ReactNode;
   };
   sampleTile?: (point: Point) => void;
   tileMenu: (
@@ -236,7 +246,8 @@ export function SceneViewport({
   }, [inspection]);
   const [canvasMenu, setCanvasMenu] = useState<ContextMenuTarget & { cell?: number }>();
   function openCanvasMenu(location: Point, cell?: number) {
-    if (!canvas.current || gesture.current || pan.current || markerGrid) return;
+    if (!canvas.current || gesture.current || spriteGesture.current || pan.current || markerGrid)
+      return;
     setCanvasMenu({ trigger: canvas.current, point: location, cell });
   }
   function chooseMenuAction(action: () => void) {
@@ -322,14 +333,8 @@ export function SceneViewport({
       ? resolvePlatformerCollision(columns, rows, terrain, collisionOverrides).cellAt
       : resolveTopDownCollision(columns, rows, terrain, actors, collisionOverrides);
   }, [inspectCollision, profile, columns, rows, terrain, actors, collisionOverrides]);
-  const [spriteDrag, setSpriteDrag] = useState<{
-    pointer: number;
-    start: Point;
-    end: Point;
-    ids?: string[];
-    additive: boolean;
-  }>();
-  const spriteGesture = useRef(spriteDrag);
+  const [spriteDrag, setSpriteDrag] = useState<SpriteGesture>();
+  const spriteGesture = useRef<SpriteGesture>(undefined);
   const [spriteCorner, setSpriteCorner] = useState<Point>();
   const spriteMode = showActors ? spriteEditing?.tool : undefined;
   const [lastSpriteMode, setLastSpriteMode] = useState(spriteMode);
@@ -338,28 +343,35 @@ export function SceneViewport({
     setSpriteCorner(undefined);
   }
   function spriteDelta(start: Point, end: Point) {
-    return { x: Math.round(end.x - start.x), y: Math.round(end.y - start.y) };
+    const snapped = (value: number) => Math.floor(value / pixelsPerTile) * pixelsPerTile;
+    return { x: snapped(end.x) - snapped(start.x), y: snapped(end.y) - snapped(start.y) };
   }
-  const dragDelta = spriteDrag?.ids && spriteDelta(spriteDrag.start, spriteDrag.end);
+  const dragDelta = spriteDrag?.kind === "move" && spriteDelta(spriteDrag.start, spriteDrag.end);
   const movedActors =
-    spriteDrag?.ids && dragDelta
+    spriteDrag?.kind === "move" && dragDelta
       ? actors.map((actor) =>
-          spriteDrag.ids?.includes(actor.id) ? offsetSprites([actor], dragDelta)[0] : actor,
+          spriteDrag.ids.includes(actor.id)
+            ? { ...actor, x: actor.x + dragDelta.x, y: actor.y + dragDelta.y }
+            : actor,
         )
       : actors;
+  const visibleSprites =
+    spriteDrag?.kind === "erase"
+      ? actors.filter(({ id }) => !spriteDrag.erased.has(id))
+      : movedActors;
   const movingSpritesFit =
-    movedActors === actors ||
+    spriteDrag?.kind !== "move" ||
     spritesFit(
-      movedActors.filter(({ id }) => spriteDrag?.ids?.includes(id)),
+      movedActors.filter(({ id }) => spriteDrag.ids.includes(id)),
       scene,
     );
   const overlay = useMemo(
     () => ({
       ...artwork,
-      actors: showActors ? movedActors : [],
+      actors: showActors ? visibleSprites : [],
       blockout: { ...artwork.blockout, elements: visibility.blockout ? elements : [] },
     }),
-    [artwork, movedActors, elements, showActors, visibility.blockout],
+    [artwork, visibleSprites, elements, showActors, visibility.blockout],
   );
   const fit = Math.max(
     1,
@@ -777,17 +789,29 @@ export function SceneViewport({
       height: Math.max(1, Math.abs(start.y - end.y)),
     };
   }
-  function selectSpriteBox(start: Point, end: Point, additive: boolean) {
+  function keyboardSpriteBox(start: Point, end: Point) {
+    const toCell = ({ x, y }: Point) => ({
+      x: Math.floor(x / pixelsPerTile),
+      y: Math.floor(y / pixelsPerTile),
+    });
+    const { x, y, width, height } = tileArea(toCell(start), toCell(end));
+    return {
+      x: x * pixelsPerTile,
+      y: y * pixelsPerTile,
+      width: width * pixelsPerTile,
+      height: height * pixelsPerTile,
+    };
+  }
+  function selectSpriteBox(box: TileArea, additive: boolean) {
     if (!spriteEditing) return;
-    const ids = spritesIn(actors, spriteMarquee(start, end));
+    const ids = spritesIn(actors, box);
     spriteEditing.select(additive ? [...new Set([...spriteEditing.selected, ...ids])] : ids);
   }
-  function activateActor(position: Point, additive: boolean) {
+  function activateActor(actor: Actor | undefined, additive: boolean) {
     if (!spriteEditing) return;
-    const actor = spriteAt(actors, position);
     const ids = spriteEditing.selected;
     if (spriteMode === "erase") {
-      if (actor) spriteEditing.erase(ids.includes(actor.id) ? ids : [actor.id]);
+      if (actor) spriteEditing.erase([actor.id]);
     } else if (actor && additive) {
       spriteEditing.select(
         ids.includes(actor.id) ? ids.filter((id) => id !== actor.id) : [...ids, actor.id],
@@ -796,11 +820,26 @@ export function SceneViewport({
       spriteEditing.select(actor ? [actor.id] : []);
     }
   }
-  function finishSpriteGesture() {
+  function extendSpriteGesture(drag: SpriteGesture, end: Point): SpriteGesture {
+    if (drag.kind !== "erase") return { ...drag, end };
+    const erased = new Set(drag.erased);
+    const dx = end.x - drag.end.x;
+    const dy = end.y - drag.end.y;
+    const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy))));
+    for (let step = 0; step <= steps; step++) {
+      const actor = spriteAt(actors, {
+        x: drag.end.x + (step * dx) / steps,
+        y: drag.end.y + (step * dy) / steps,
+      });
+      if (actor) erased.add(actor.id);
+    }
+    return { ...drag, end, erased };
+  }
+  function finishSpriteGesture(committed = false) {
     if (!spriteGesture.current) return;
     spriteGesture.current = undefined;
     setSpriteDrag(undefined);
-    onStrokeStateChange("canceled");
+    onStrokeStateChange(committed ? "committed" : "canceled");
   }
   function marqueePoint(event: MouseEvent<HTMLDivElement>): Point {
     const view = event.currentTarget;
@@ -923,6 +962,7 @@ export function SceneViewport({
       );
     active.last = target;
   }
+  const activeSpritePlacement = target === "sprites" && spriteEditing?.tool === "place";
   const activateTile = stamp?.commit ?? placeSprite ?? sampleTile;
   function activate(cell: number) {
     activateTile?.(point(cell));
@@ -1053,10 +1093,10 @@ export function SceneViewport({
     return { x: x * pixelsPerTile + offset, y: y * pixelsPerTile + offset };
   };
   const spriteBox =
-    spriteDrag && !spriteDrag.ids
+    spriteDrag?.kind === "marquee"
       ? spriteMarquee(spriteDrag.start, spriteDrag.end)
       : spriteCorner && rememberedCell !== undefined
-        ? spriteMarquee(spriteCorner, keyboardSpritePoint(rememberedCell, true))
+        ? keyboardSpriteBox(spriteCorner, keyboardSpritePoint(rememberedCell, true))
         : undefined;
   const pastedActors =
     !hand && cursorPoint && spriteEditing?.tool === "paste"
@@ -1357,7 +1397,7 @@ export function SceneViewport({
               }
               if (hand) return;
               if (delta) {
-                if (tileMove && (e.altKey || e.ctrlKey || e.metaKey)) return;
+                if ((tileMove || spriteEditing) && (e.altKey || e.ctrlKey || e.metaKey)) return;
                 e.preventDefault();
                 setInspection(undefined);
                 if (
@@ -1365,9 +1405,15 @@ export function SceneViewport({
                   spriteMode &&
                   e.shiftKey &&
                   !disabled &&
-                  (spriteMode === "select" || spriteMode === "move")
+                  (spriteMode === "select" || spriteMode === "marquee" || spriteMode === "move")
                 ) {
-                  spriteEditing.move(spriteEditing.selected, delta);
+                  if (
+                    spriteEditing.move(spriteEditing.selected, {
+                      x: delta.x * pixelsPerTile,
+                      y: delta.y * pixelsPerTile,
+                    })
+                  )
+                    moveSelection(delta);
                 } else if (selectedArea && e.shiftKey && !disabled) {
                   if (
                     moveArea(selectedArea, {
@@ -1383,10 +1429,16 @@ export function SceneViewport({
                 const position = keyboardSpritePoint(keyboardOrigin, true);
                 if (spriteMode === "marquee") {
                   if (spriteCorner) {
-                    selectSpriteBox(spriteCorner, position, e.shiftKey);
+                    selectSpriteBox(keyboardSpriteBox(spriteCorner, position), e.shiftKey);
                     setSpriteCorner(undefined);
                   } else setSpriteCorner(position);
-                } else activateActor(position, e.shiftKey);
+                } else {
+                  const actorId = spritesIn(actors, keyboardSpriteBox(position, position)).at(-1);
+                  activateActor(
+                    actors.find(({ id }) => id === actorId),
+                    e.shiftKey,
+                  );
+                }
               } else if (
                 e.key === "Enter" &&
                 tileMove &&
@@ -1428,24 +1480,23 @@ export function SceneViewport({
                 e.currentTarget.focus({ preventScroll: true });
                 rememberCell(target);
                 const start = spritePoint(e);
-                if (spriteMode === "erase") return;
-                if (spriteMode === "select" || (spriteMode === "move" && e.shiftKey)) {
-                  activateActor(start, e.shiftKey);
-                  return;
-                }
-                let ids: string[] | undefined;
-                if (spriteMode === "move") {
-                  const actor = spriteAt(actors, start);
-                  if (!actor) {
-                    spriteEditing.select([]);
+                const actor = spriteAt(actors, start);
+                const selected = actor && spriteEditing.selected.includes(actor.id);
+                const base = { pointer: e.pointerId, start, end: start };
+                let drag: SpriteGesture;
+                if (spriteMode === "erase") {
+                  drag = { ...base, kind: "erase", erased: new Set(actor ? [actor.id] : []) };
+                } else if (spriteMode === "marquee" && (!selected || e.shiftKey)) {
+                  drag = { ...base, kind: "marquee", additive: e.shiftKey };
+                } else {
+                  if (!actor || e.shiftKey) {
+                    activateActor(actor, e.shiftKey);
                     return;
                   }
-                  ids = spriteEditing.selected.includes(actor.id)
-                    ? spriteEditing.selected
-                    : [actor.id];
+                  const ids = selected ? spriteEditing.selected : [actor.id];
                   spriteEditing.select(ids);
+                  drag = { ...base, kind: "move", ids };
                 }
-                const drag = { pointer: e.pointerId, start, end: start, ids, additive: e.shiftKey };
                 spriteGesture.current = drag;
                 setSpriteDrag(drag);
                 setSpriteCorner(undefined);
@@ -1510,7 +1561,9 @@ export function SceneViewport({
               setKeyboardTarget(false);
               const drag = spriteGesture.current;
               if (drag?.pointer === e.pointerId) {
-                setSpriteDrag({ ...drag, end: spritePoint(e) });
+                const next = extendSpriteGesture(drag, spritePoint(e));
+                spriteGesture.current = next;
+                setSpriteDrag(next);
                 return;
               }
               const active = gesture.current;
@@ -1531,10 +1584,18 @@ export function SceneViewport({
               const target = index(e);
               const drag = spriteGesture.current;
               if (drag?.pointer === e.pointerId) {
-                const end = spritePoint(e);
-                if (drag.ids) spriteEditing?.move(drag.ids, spriteDelta(drag.start, end));
-                else selectSpriteBox(drag.start, end, drag.additive);
-                finishSpriteGesture();
+                const ended = extendSpriteGesture(drag, spritePoint(e));
+                let committed = false;
+                if (ended.kind === "move") {
+                  if (target !== undefined)
+                    committed =
+                      spriteEditing?.move(ended.ids, spriteDelta(ended.start, ended.end)) ?? false;
+                } else if (ended.kind === "marquee") {
+                  selectSpriteBox(spriteMarquee(ended.start, ended.end), ended.additive);
+                } else {
+                  committed = spriteEditing?.erase([...ended.erased]) ?? false;
+                }
+                finishSpriteGesture(committed);
                 return;
               }
               const active = gesture.current;
@@ -1577,10 +1638,6 @@ export function SceneViewport({
               finishStroke("canceled");
             }}
             onClick={(e) => {
-              if (!hand && !disabled && spriteMode === "erase" && !isMacControlClick(e)) {
-                if (index(e) !== undefined) activateActor(spritePoint(e), false);
-                return;
-              }
               if (
                 isMacControlClick(e) ||
                 hand ||
@@ -1613,7 +1670,7 @@ export function SceneViewport({
           )}
           {spriteEditing && showActors && (
             <div className="scene-selection-layer scene-sprite-selection-layer" aria-hidden="true">
-              {movedActors
+              {visibleSprites
                 .filter(({ id }) => spriteEditing.selected.includes(id))
                 .map((actor) => (
                   <span
@@ -1739,7 +1796,18 @@ export function SceneViewport({
               revealCellInfo();
               setInspection((previous) => ({ ...previous, pinnedCell: menuCell }));
             })}
-          {menuPoint && target === "sprites" && (
+          {menuPoint &&
+            spriteEditing?.menu(
+              menuPoint,
+              showActors
+                ? spriteAt(
+                    actors,
+                    spritePoint({ clientX: canvasMenu.point.x, clientY: canvasMenu.point.y }),
+                  )
+                : undefined,
+              chooseMenuAction,
+            )}
+          {menuPoint && activeSpritePlacement && (
             <ContextMenuItem
               disabled={disabled || !selectedSprite || !fitsScene(selectedSprite, menuPoint, scene)}
               choose={() => chooseMenuAction(() => placeSprite?.(menuPoint))}

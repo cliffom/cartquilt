@@ -504,6 +504,10 @@ export function WorldWorkbench() {
   }
   function edit(t: EditTarget, trigger?: HTMLElement) {
     if (busy) return;
+    if (t.kind === "artwork" && w?.documentFor(t.sceneId).hasActorCanvasChanges) {
+      setNotice({ text: "Save sprite edits before editing actor properties." });
+      return;
+    }
     returnFocus.current =
       trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     setTarget(t);
@@ -1287,15 +1291,20 @@ export function WorldWorkbench() {
                     edit({ kind, objectId, sceneId: scene.id }, trigger)
                   }
                   actors={
-                    scene.actors.length > 0 && (
+                    w.documentFor(scene.id).scene.actors.length > 0 && (
                       <section className="scene-inspector-section" aria-label="Actors">
                         <h3>Actors</h3>
-                        {scene.actors.map((actor) => (
+                        {w.documentFor(scene.id).scene.actors.map((actor) => (
                           <Button
                             type="button"
                             className="scene-actor world-list-item"
                             key={actor.id}
-                            disabled={savingScene}
+                            disabled={savingScene || w.documentFor(scene.id).hasActorCanvasChanges}
+                            title={
+                              w.documentFor(scene.id).hasActorCanvasChanges
+                                ? "Save sprite edits before editing actor properties."
+                                : undefined
+                            }
                             onClick={() => editCurrent("artwork", actor.id)}
                           >
                             <img src={artworkImage("sprite", actor.sprite)} alt="" loading="lazy" />
@@ -1770,6 +1779,8 @@ function DetachedBlockouts({
       blockout,
       tileLayers: scene.tileLayers,
       stagedSprite: doc.stagedSprite,
+      actors: doc.hasActorCanvasChanges ? scene.actors : undefined,
+      unconfirmedSpriteEdit: doc.pendingActorBatch,
       actorFormDraft: doc.actorFormDraft,
       unconfirmedActorWrites: doc.unconfirmedActorWrites,
       unconfirmedBlockout: pendingLayers.blockout?.value,
@@ -1798,12 +1809,7 @@ function DetachedBlockouts({
     setTimeout(() => URL.revokeObjectURL(url), 30_000);
   }
   const draftKind = (doc: SceneDocument) =>
-    doc.hasLayerChanges("tileLayers") ||
-    doc.stagedSprite ||
-    doc.actorFormDraft ||
-    doc.pendingActorHistory.size
-      ? "scene"
-      : "blockout";
+    doc.hasLayerChanges("tileLayers") || doc.hasActorChanges ? "scene" : "blockout";
   const anyArtwork = [...workspace.detachedBlockouts.values()].some(
     (doc) => draftKind(doc) === "scene",
   );

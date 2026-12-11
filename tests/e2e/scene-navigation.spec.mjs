@@ -604,7 +604,7 @@ for (const [width, height] of [
     await expect(sceneInspector.getByRole("region", { name: "Project sprites" })).toBeVisible();
     expect(await modes.boundingBox()).toEqual(modeBounds);
     const cancelPreview = toolbar.getByRole("button", { name: "Cancel preview", exact: true });
-    const spriteSelect = toolbar.getByRole("button", { name: "Select sprite", exact: true });
+    const spriteSelect = toolbar.getByRole("button", { name: "Select", exact: true });
     expect(await spriteSelect.locator("svg").boundingBox()).toEqual(selectBorder);
     await expect(cancelPreview).toBeVisible();
     await expect(cancelPreview).toBeDisabled();

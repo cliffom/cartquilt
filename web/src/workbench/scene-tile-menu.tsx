@@ -27,6 +27,7 @@ type TileMenuEdit = (typeof edits)[number]["id"] | "clear";
 export function SceneTileMenu({
   point,
   blockout,
+  sprites,
   showCellInfo,
   disabledReason,
   edit,
@@ -38,6 +39,7 @@ export function SceneTileMenu({
 }: {
   point: Point;
   blockout: boolean;
+  sprites?: boolean;
   showCellInfo: () => void;
   disabledReason: (command: TileMenuEdit) => string | undefined;
   edit: (command: TileMenuEdit) => void;
@@ -53,10 +55,12 @@ export function SceneTileMenu({
 }) {
   const paintActions = (
     <>
-      <ContextMenuItem choose={() => sample?.()} disabled={!sample}>
-        <Pipette size={14} aria-hidden="true" />{" "}
-        {blockout ? "Sample terrain" : "Sample artwork tile"}
-      </ContextMenuItem>
+      {!sprites && (
+        <ContextMenuItem choose={() => sample?.()} disabled={!sample}>
+          <Pipette size={14} aria-hidden="true" />{" "}
+          {blockout ? "Sample terrain" : "Sample artwork tile"}
+        </ContextMenuItem>
+      )}
       <ContextMenuItem choose={() => edit("clear")} disabledReason={disabledReason("clear")}>
         <Eraser size={14} aria-hidden="true" /> Erase
       </ContextMenuItem>

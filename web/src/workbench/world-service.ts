@@ -1,10 +1,10 @@
 import type { SceneType } from "../blockout-model.js";
 import { editorWrite } from "../desktop.js";
 import { projectPath } from "../editor-route.js";
+import { sameActors } from "../sprite-editing.js";
 import {
   decodeArtworkAssets,
   decodeActorBatchUndo,
-  type ActorBatchEdit,
   type ActorGeometryEdit,
   type ActorHistoryEdit,
 } from "../artwork-model.js";
@@ -318,42 +318,32 @@ async function writeWorldEdit(path: string, body: object, method = "POST") {
   return response.json();
 }
 
-export async function saveActorBatch(
-  w: Workspace,
-  sceneId: string,
-  edit: ActorBatchEdit,
-  direction?: HistoryDirection,
-) {
+export async function saveActorCanvas(w: Workspace, sceneId: string) {
   const doc = w.documentFor(sceneId);
-  if (doc.pendingActorBatch && doc.pendingActorBatch.edit !== edit)
-    throw Error("Finish the previous sprite edit first.");
-  let pending = doc.pendingActorBatch;
-  if (!pending) {
-    const order = doc.baseline.actors.map(({ id }) => id);
-    if (edit.expectedOrder && JSON.stringify(order) !== JSON.stringify(edit.expectedOrder))
-      throw new ActorHistoryConflict("The actor draw order changed on disk.");
-    for (const change of edit.actorChanges) {
-      if (change.op === "remove") {
-        const index = order.indexOf(change.actorId);
-        if (index >= 0) order.splice(index, 1);
-      } else if (change.op === "insert") order.push(change.actorId);
-      else if (change.op === "restore") order.splice(change.index, 0, change.actorId);
-    }
-    pending = doc.beginActorBatchWrite({
-      edit,
-      direction,
+  let write = doc.pendingActorBatch;
+  if (!write) {
+    const room = w.snapshot.project.scenes.find(({ id }) => id === sceneId);
+    if (!room || !sameActors(room.actors, doc.baseline.actors))
+      throw new RevisionConflict(
+        "Sprites changed on disk. Undo the conflicting edits before saving.",
+      );
+    const changes = doc.actorCanvasChanges();
+    if (!changes.length) return;
+    write = {
+      changes,
+      actors: doc.scene.actors,
       baseRevision: w.snapshot.revision,
       id: `history-${crypto.randomUUID()}`,
-      nextOrder: order,
-    });
+    };
+    doc.pendingActorBatch = write;
   }
-  const { baseRevision, id: historyWriteId } = pending;
+  const { baseRevision, id: historyWriteId, actors, changes } = write;
   const path = projectPath(`api/project/scenes/${encodeURIComponent(sceneId)}/actions`);
   const submit = () =>
     writeWorldEdit(path, {
       action: "artwork",
       baseRevision,
-      artwork: { op: edit.op, actorChanges: edit.actorChanges, historyWriteId },
+      artwork: { op: "edit-actors", actorChanges: changes, historyWriteId },
     });
   try {
     const response = await submit().catch((error: unknown) => {
@@ -361,31 +351,29 @@ export async function saveActorBatch(
       return submit();
     });
     const next = decode(response);
-    const actorChanges = decodeActorBatchUndo(response.actorBatchUndo);
+    const inverse = decodeActorBatchUndo(response.actorBatchUndo);
     const room = w.compatibleSceneIn(next, sceneId);
-    doc.pendingActorBatch = undefined;
+    if (!room) {
+      doc.pendingActorBatch = undefined;
+      w.refreshSceneSnapshot(next);
+      return "detached";
+    }
+    doc.acceptActorCanvasSave(actors, inverse);
     w.refreshSceneSnapshot(next);
-    if (
-      !room ||
-      JSON.stringify(room.actors.map(({ id }) => id)) !== JSON.stringify(pending.nextOrder)
-    )
-      throw new ActorHistoryConflict(
-        "The sprite edit saved and the scene changed on disk afterward.",
-      );
-    if (!actorChanges.length) return;
-    const inverse: ActorBatchEdit = {
-      op: "edit-actors",
-      actorChanges,
-      expectedOrder: actorChanges.some(({ op }) => op === "restore")
-        ? pending.nextOrder
-        : undefined,
-    };
-    doc.acceptActorBatchHistory(pending, inverse);
   } catch (error) {
     if (actorRequestRejected(error)) doc.pendingActorBatch = undefined;
     if (error instanceof RevisionConflict) {
       const latest = await readProjectSnapshot();
-      if (latest) w.refreshSceneSnapshot(latest);
+      if (latest) {
+        const room = w.compatibleSceneIn(latest, sceneId);
+        w.refreshSceneSnapshot(latest);
+        if (!room) return "detached";
+        throw new RevisionConflict(
+          sameActors(room.actors, doc.baseline.actors)
+            ? "The latest changes are loaded. Save sprites again."
+            : "Sprites changed on disk. Undo the conflicting edits before saving.",
+        );
+      }
     }
     throw error;
   }

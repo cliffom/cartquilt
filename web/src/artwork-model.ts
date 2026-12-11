@@ -54,14 +54,8 @@ export type TileLayer = {
 export type ActorChange =
   | { op: "move"; actorId: string; position: Point; expected?: string }
   | { op: "remove"; actorId: string; expected?: string }
-  | { op: "insert"; actorId: string; actor: Actor }
-  | { op: "restore"; actorId: string; record: string; index: number };
-export type ActorBatchEdit = {
-  op: "edit-actors";
-  actorChanges: ActorChange[];
-  expectedOrder?: string[];
-};
-
+  | { op: "insert"; actorId: string; actor: Actor; index?: number }
+  | { op: "restore"; actorId: string; record: string; index: number; position?: Point };
 export function decodeActorBatchUndo(value: unknown): ActorChange[] {
   if (value === undefined) return [];
   if (!Array.isArray(value)) throw Error("Invalid actor undo response.");
@@ -128,7 +122,6 @@ export type ActorHistoryEdit =
   | ActorRestoreHistory
   | (Extract<ArtworkEdit, { op: "remove-actor" }> & { expectedActor?: Actor });
 export type ArtworkHistoryEdit =
-  | ActorBatchEdit
   | ArtworkMove
   | ActorGeometryEdit
   | ActorHistoryEdit

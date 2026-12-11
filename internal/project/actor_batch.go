@@ -79,6 +79,12 @@ func editActorBatch(scene Scene, saved json.RawMessage, changes []ActorChange) (
 			var actor Actor
 			var record json.RawMessage
 			at := len(actors)
+			if change.Index != nil {
+				at = *change.Index
+				if at < 0 || at > len(actors) {
+					return nil, nil, artworkError("provide a valid position in the actor draw order")
+				}
+			}
 			if change.Op == "insert" {
 				if change.Actor == nil {
 					return nil, nil, artworkError("provide the copied actor")
@@ -87,14 +93,23 @@ func editActorBatch(scene Scene, saved json.RawMessage, changes []ActorChange) (
 				record, _ = json.Marshal(actor)
 			} else {
 				record = json.RawMessage(change.Record)
-				if change.Index == nil || *change.Index < 0 || *change.Index > len(actors) || json.Unmarshal(record, &actor) != nil {
+				if change.Index == nil || json.Unmarshal(record, &actor) != nil {
 					return nil, nil, artworkError("provide the saved actor and its original draw order")
 				}
-				at = *change.Index
 				var err error
 				record, err = setActorInsertionReceipt(record, nil)
 				if err != nil {
 					return nil, nil, err
+				}
+				if change.Position != nil && actor.Point != *change.Position {
+					actor.Point = *change.Position
+					var fields map[string]json.RawMessage
+					if err := json.Unmarshal(record, &fields); err != nil {
+						return nil, nil, err
+					}
+					fields["x"], _ = json.Marshal(actor.X)
+					fields["y"], _ = json.Marshal(actor.Y)
+					record, _ = json.Marshal(fields)
 				}
 			}
 			if actor.ID != id || !spriteFits(scene, actor.Point, actor.Width, actor.Height) {

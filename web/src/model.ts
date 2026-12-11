@@ -15,6 +15,7 @@ import {
   terrainTarget,
   type ScenePattern,
 } from "./scene-area.js";
+import { refreshActorDraft, sameActors, spritesFit } from "./sprite-editing.js";
 import { blockoutHistoryPatch, tileHistoryPatch } from "./history-refresh.js";
 import { paintRegions } from "./tile-paint.js";
 import {
@@ -31,7 +32,7 @@ import {
   type ArtworkHistoryEdit,
   type ArtworkMove,
   type ActorHistoryEdit,
-  type ActorBatchEdit,
+  type ActorChange,
   type ActorGeometryEdit,
   type ActorRestoreHistory,
   type SpritePlacement,
@@ -596,6 +597,7 @@ type ActorHistoryWrite = {
 type HistoryChange =
   | { resize: RoomSize }
   | { actors: Actor[] }
+  | { actorDraft: Actor[] }
   | { blockout: Blockout | undefined }
   | { blockoutDraft: Blockout; tileMove?: TileMoveHistory }
   | { tileLayerDraft: TileLayer[]; tileMove?: TileMoveHistory }
@@ -697,13 +699,10 @@ export class SceneDocument {
     const entry = this.stack(direction).at(-1);
     return entry && "artwork" in entry ? entry.artwork : undefined;
   }
-  skipActorHistory(
-    direction: HistoryDirection,
-    edit: ActorHistoryEdit | ActorGeometryEdit | ActorBatchEdit,
-  ) {
+  skipActorHistory(direction: HistoryDirection, edit: ActorHistoryEdit | ActorGeometryEdit) {
     if (this.artworkHistory(direction) !== edit) return false;
     this.stack(direction).pop();
-    if (edit.op !== "edit-actors") this.clearPendingActorWrite(edit);
+    this.clearPendingActorWrite(edit);
     this.group = undefined;
     return true;
   }
@@ -790,37 +789,72 @@ export class SceneDocument {
     }
   }
   pendingActorBatch?: {
-    edit: ActorBatchEdit;
-    direction?: HistoryDirection;
+    changes: ActorChange[];
+    actors: Actor[];
     baseRevision: string;
     id: string;
-    nextOrder: string[];
-    order: number;
   };
-  beginActorBatchWrite(write: Omit<NonNullable<SceneDocument["pendingActorBatch"]>, "order">) {
-    const pending = { ...write, order: this.nextHistoryOrder++ };
-    this.pendingActorBatch = pending;
-    return pending;
+  private removedActorRecords = new Map<string, string>();
+
+  get hasActorCanvasChanges() {
+    return !!this.pendingActorBatch || !sameActors(this.scene.actors, this.saved.actors);
   }
-  acceptActorBatchHistory(
-    pending: NonNullable<SceneDocument["pendingActorBatch"]>,
-    inverse: ActorBatchEdit,
-  ) {
-    const { direction, edit, order } = pending;
+  changeActorCanvas(actors: Actor[]) {
+    if (this.pendingActorBatch || sameActors(this.scene.actors, actors)) return false;
+    if (!spritesFit(actors, this.scene)) throw Error("Keep the full selection inside the scene.");
+    this.branchHistory();
+    this.recordHistory({ actorDraft: this.scene.actors });
     this.group = undefined;
-    if (!direction) {
-      this.branchHistory(order);
-      this.recordHistory({ artwork: inverse }, order);
-      return;
+    this.scene = { ...this.scene, actors };
+    return true;
+  }
+  actorCanvasChanges(): ActorChange[] {
+    const previous = new Map(this.saved.actors.map((actor) => [actor.id, actor]));
+    const next = new Set(this.scene.actors.map(({ id }) => id));
+    const changes: ActorChange[] = this.saved.actors
+      .filter(({ id }) => !next.has(id))
+      .map(({ id }) => ({ op: "remove", actorId: id }));
+    for (const [index, actor] of this.scene.actors.entries()) {
+      const { id: actorId, x, y } = actor;
+      const saved = previous.get(actorId);
+      if (saved) {
+        if (x !== saved.x || y !== saved.y)
+          changes.push({ op: "move", actorId, position: { x, y } });
+      } else {
+        const record = this.removedActorRecords.get(actorId);
+        changes.push(
+          record
+            ? { op: "restore", actorId, record, index, position: { x, y } }
+            : { op: "insert", actorId, actor, index },
+        );
+      }
     }
-    if (direction === "undo" && this.past.some((entry) => entry.order > order)) {
-      const index = this.past.findIndex((entry) => "artwork" in entry && entry.artwork === edit);
-      if (index >= 0) this.past.splice(index, 1);
-      return;
+    return changes;
+  }
+  acceptActorCanvasSave(actors: Actor[], inverse: ActorChange[]) {
+    for (const change of inverse) {
+      if (change.op === "restore") this.removedActorRecords.set(change.actorId, change.record);
     }
-    const accepted = this.acceptArtworkHistory(direction, inverse, order, edit);
-    // A newer draft may have branched away from a redo while its save was unconfirmed.
-    if (!accepted && direction === "redo") this.recordHistory({ artwork: inverse }, order);
+    this.saved = { ...this.saved, actors };
+    this.scene = { ...this.scene, actors };
+    this.pendingActorBatch = undefined;
+  }
+  refreshActors(actors: Actor[]) {
+    const before = this.saved.actors;
+    if (this.pendingActorBatch || sameActors(before, actors)) return;
+    const merged = refreshActorDraft(before, actors, this.scene.actors);
+    if (!merged) return;
+    const refresh = (entry: SceneHistory) => {
+      if (!("actorDraft" in entry)) return true;
+      const draft = refreshActorDraft(before, actors, entry.actorDraft);
+      if (!draft) return false;
+      entry.actorDraft = draft;
+      return true;
+    };
+    this.past = this.past.filter(refresh);
+    this.future = this.future.filter(refresh);
+    this.saved = { ...this.saved, actors };
+    this.scene = { ...this.scene, actors: merged };
   }
   beginArtworkEdit() {
     const entry: Extract<SceneHistory, { artwork: unknown }> = this.recordHistory({
@@ -841,7 +875,7 @@ export class SceneDocument {
     direction: HistoryDirection,
     inverse?: ArtworkHistoryEdit,
     order?: number,
-    submitted?: ActorHistoryEdit | ActorGeometryEdit | ActorBatchEdit,
+    submitted?: ActorHistoryEdit | ActorGeometryEdit,
   ) {
     const stack = this.stack(direction);
     const index = submitted
@@ -976,7 +1010,7 @@ export class SceneDocument {
     return (
       !!this.actorFormDraft ||
       !!this.stagedSprite ||
-      !!this.pendingActorBatch ||
+      this.hasActorCanvasChanges ||
       this.pendingActorHistory.size > 0
     );
   }
@@ -1037,14 +1071,17 @@ export class SceneDocument {
       this.past = this.past.filter(update);
       this.future = this.future.filter(update);
     }
+    this.refreshActors(saved.actors);
     const previous = this.scene;
     this.saved = {
       ...saved,
+      actors: this.saved.actors,
       blockout: keepBlockout ? this.saved.blockout : saved.blockout,
       tileLayers: keepTiles ? this.saved.tileLayers : saved.tileLayers,
     };
     this.scene = {
       ...saved,
+      actors: previous.actors,
       blockout: keepBlockout || accepts("blockout") ? previous.blockout : saved.blockout,
       tileLayers: keepTiles || accepts("tileLayers") ? previous.tileLayers : saved.tileLayers,
     };
@@ -1393,12 +1430,21 @@ export class SceneDocument {
   hasDraftHistory(direction: HistoryDirection) {
     const entry = this.stack(direction).at(-1);
     return (
-      !!entry && ("blockoutDraft" in entry || "tileLayerDraft" in entry || "selectionMove" in entry)
+      !!entry &&
+      ("blockoutDraft" in entry ||
+        "tileLayerDraft" in entry ||
+        "selectionMove" in entry ||
+        "actorDraft" in entry)
     );
   }
   restoreDraft(direction: HistoryDirection) {
     const entry = this.stack(direction).at(-1);
     if (!entry) return;
+    if ("actorDraft" in entry) {
+      this.advanceHistory(direction, { actorDraft: this.scene.actors });
+      this.scene = { ...this.scene, actors: entry.actorDraft };
+      return;
+    }
     if ("selectionMove" in entry) {
       const { tileMove, selectionMove } = entry;
       this.advanceHistory(direction, {

@@ -4,7 +4,7 @@ import { expect, openWorld, test } from "./fixtures.mjs";
 import { scenePixel, tilePoint } from "./helpers/canvas.mjs";
 import { withMCP } from "./helpers/mcp.mjs";
 import { snapshot } from "./helpers/project.mjs";
-import { chooseEditingMode } from "./helpers/scene-controls.mjs";
+import { chooseEditingMode, modeTab } from "./helpers/scene-controls.mjs";
 
 const starterActors = [
   {
@@ -28,7 +28,7 @@ const starterActors = [
   },
 ];
 
-test("edits sprite selections on Sluice Walk and matches MCP batch edits @platform-parity", async ({
+test("stages sprite edits like Blockout and matches MCP batch edits on Save @platform-parity", async ({
   page,
   workspace,
 }, testInfo) => {
@@ -53,14 +53,7 @@ test("edits sprite selections on Sluice Walk and matches MCP batch edits @platfo
   const toolbar = page.locator(".scene-options");
   await expect(canvas).toBeVisible();
   expect((await toolbar.boundingBox()).height).toBe(48);
-  for (const tool of [
-    "Select sprite",
-    "Marquee sprites",
-    "Move sprites",
-    "Erase sprites",
-    "Copy sprites",
-    "Paste sprites",
-  ])
+  for (const tool of ["Select", "Marquee", "Move", "Eraser", "Selection options"])
     await expect(toolbar.getByRole("button", { name: tool, exact: true })).toBeInViewport({
       ratio: 1,
     });
@@ -85,14 +78,28 @@ test("edits sprite selections on Sluice Walk and matches MCP batch edits @platfo
   await expect(selection).toHaveCount(1);
   await expect(selection.first()).toHaveAttribute("data-actor-id", "lookout");
   await expect(canvas).toBeFocused();
-  await button("Marquee sprites").click();
+  const mode = modeTab(page, "Sprites");
+  const dirty = () => expect(mode).toHaveAccessibleDescription("Unsaved changes");
+  const clean = () => expect(mode).not.toHaveAccessibleDescription("Unsaved changes");
+  const actorRows = page.getByRole("region", { name: "Actors" }).locator(".scene-actor");
+  const save = () => button("Save sprites").click();
+
+  await drag(2, 2, 3, 2);
+  await page.mouse.up();
+  await expect(actorRows.first()).toContainText("(26, 16) px");
+  await dirty();
+  expect(await savedActors()).toEqual(starterActors);
+  await button("Undo").click();
+  await expect(actorRows.first()).toContainText("(18, 16) px");
+  await clean();
+
+  await button("Marquee").click();
   await drag(1, 1, 7, 5);
   await expect(page.locator(".scene-marquee")).toBeVisible();
   await page.mouse.up();
   await expect(selection).toHaveCount(2);
   await page.screenshot({ path: testInfo.outputPath("sprite-marquee-1024.png") });
 
-  await button("Move sprites").click();
   const sample = await tilePoint(page, 4, 2);
   const originalPixel = await scenePixel(page, sample);
   await drag(2, 2, 4, 2);
@@ -103,9 +110,23 @@ test("edits sprite selections on Sluice Walk and matches MCP batch edits @platfo
   expect(await savedActors()).toEqual(starterActors);
   await page.mouse.up();
   const moved = starterActors.map((actor) => ({ ...actor, x: actor.x + 16 }));
+  await expect(actorRows.first()).toContainText("(34, 16) px");
+  expect(await savedActors()).toEqual(starterActors);
+  await dirty();
+  await chooseEditingMode(page, "Blockout", "keyboard");
+  await dirty();
+  await chooseEditingMode(page, "Sprites", "keyboard");
+  await expect(selection).toHaveCount(2);
+  await save();
   await expect.poll(savedActors).toEqual(moved);
+  await clean();
   await button("Undo").click();
+  await expect(actorRows.first()).toContainText("(18, 16) px");
+  expect(await savedActors()).toEqual(moved);
+  await dirty();
+  await save();
   await expect.poll(savedActors).toEqual(starterActors);
+  await clean();
 
   const binary = fileURLToPath(new URL("../../.local/cartquilt-e2e.exe", import.meta.url));
   await withMCP(binary, workspace.folder, ["-mcp"], async (callTool) => {
@@ -136,11 +157,21 @@ test("edits sprite selections on Sluice Walk and matches MCP batch edits @platfo
   });
 
   await button("Redo").click();
+  await expect(actorRows.first()).toContainText("(34, 16) px");
+  await save();
   await expect.poll(savedActors).toEqual(moved);
-  await button("Copy sprites").click();
-  await button("Paste sprites").click();
+
+  await button("Selection options").click();
+  await button("Copy").click();
+  await expect(button("Selection options")).toBeFocused();
+  await button("Selection options").click();
+  await button("Paste").click();
   await mouseAt(9, 6);
   await expect(page.locator(".scene-sprite-candidate")).toHaveCount(2);
+  await clickAt(9, 6);
+  await expect(actorRows).toHaveCount(4);
+  expect(await savedActors()).toEqual(moved);
+  await dirty();
   await page.route(
     "**/api/project/scenes/*/actions",
     async (route) => {
@@ -150,35 +181,108 @@ test("edits sprite selections on Sluice Walk and matches MCP batch edits @platfo
     },
     { times: 1 },
   );
-  await clickAt(9, 6);
+  await save();
   await expect.poll(async () => (await savedActors()).length).toBe(4);
-  await expect(selection).toHaveCount(2);
+  await clean();
   const copies = (await savedActors()).slice(2);
   expect(copies.map(({ id, ...actor }) => actor)).toEqual(
     moved.map(({ id, ...actor }) => ({ ...actor, x: actor.x + 38, y: actor.y + 32 })),
   );
   expect(new Set([...copies, ...moved].map(({ id }) => id)).size).toBe(4);
+
   await canvas.press("Delete");
-  await expect.poll(savedActors).toEqual(moved);
+  await expect(actorRows).toHaveCount(2);
+  expect(await savedActors()).toEqual([...moved, ...copies]);
   await button("Undo").click();
-  await expect.poll(savedActors).toEqual([...moved, ...copies]);
+  await expect(actorRows).toHaveCount(4);
+  await clean();
   await button("Redo").click();
-  await expect.poll(savedActors).toEqual(moved);
-  await button("Erase sprites").click();
-  await clickAt(4, 2);
-  await expect.poll(savedActors).toEqual(moved.slice(1));
-  await button("Undo").click();
+  await save();
   await expect.poll(savedActors).toEqual(moved);
 
-  await button("Select sprite").press("Enter");
-  await canvas.press("ArrowLeft");
-  await canvas.press("ArrowUp");
-  await canvas.press("ArrowRight");
-  await canvas.press("ArrowDown");
-  await canvas.press("Enter");
+  await button("Eraser").click();
+  await drag(4, 2, 7, 4);
+  await page.mouse.up();
+  await expect(actorRows).toHaveCount(0);
+  expect(await savedActors()).toEqual(moved);
+  await save();
+  await expect.poll(savedActors).toEqual([]);
+  await button("Undo").click();
+  await expect(actorRows).toHaveCount(2);
+
+  await button("Select").press("Enter");
+  await clickAt(4, 2);
   await expect(selection).toHaveCount(1);
   await canvas.press("Shift+ArrowRight");
-  await expect.poll(savedActors).toEqual([{ ...moved[0], x: moved[0].x + 1 }, moved[1]]);
+  await expect(actorRows.first()).toContainText("(42, 16) px");
+  await save();
+  await expect.poll(savedActors).toEqual([{ ...moved[0], x: moved[0].x + 8 }, moved[1]]);
   await page.setViewportSize({ width: 1280, height: 768 });
-  await expect(toolbar.getByRole("button", { name: "Move sprites" })).toBeVisible();
+  await expect(toolbar.getByRole("button", { name: "Move", exact: true })).toBeVisible();
 });
+
+for (const overlap of [false, true]) {
+  test(`keeps a Sprite draft when another writer moves ${overlap ? "the same sprite" : "a different sprite"}`, async ({
+    page,
+    workspace,
+  }) => {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await openWorld(
+      page,
+      workspace,
+      ({ scenes: [scene] }) => {
+        scene.actors = starterActors;
+      },
+      "lockkeepers-crossing",
+    );
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    await button("Open scene").click();
+    await chooseEditingMode(page, "Sprites");
+    const canvas = page.getByLabel("Sprite canvas", { exact: true });
+    const actorRows = page.getByRole("region", { name: "Actors" }).locator(".scene-actor");
+    const savedActors = async () => (await snapshot(page)).project.scenes[0].actors;
+    const point = await tilePoint(page, 2, 2);
+    await page.mouse.click(point.x, point.y);
+    await canvas.press("Shift+ArrowRight");
+    await expect(actorRows.first()).toContainText("(26, 16) px");
+
+    const before = await snapshot(page);
+    const actorId = starterActors[overlap ? 0 : 1].id;
+    await page.route(
+      "**/api/project/scenes/*/actions",
+      async (route) => {
+        const moved = await route.fetch({
+          postData: {
+            action: "artwork",
+            baseRevision: before.revision,
+            artwork: { op: "move-actor", actorId, position: { x: 56, y: 24 } },
+          },
+        });
+        expect(moved.ok()).toBe(true);
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    await button("Save sprites").click();
+    await expect(page.getByRole("alert")).toContainText("Could not save sprites");
+    await expect(actorRows.first()).toContainText("(26, 16) px");
+    await expect(modeTab(page, "Sprites")).toHaveAccessibleDescription("Unsaved changes");
+
+    if (overlap) {
+      await button("Undo").click();
+      await expect(actorRows.first()).toContainText("(56, 24) px");
+      await expect(modeTab(page, "Sprites")).not.toHaveAccessibleDescription("Unsaved changes");
+      expect(await savedActors()).toEqual([
+        { ...starterActors[0], x: 56, y: 24 },
+        starterActors[1],
+      ]);
+    } else {
+      await expect(actorRows.last()).toContainText("(56, 24) px");
+      await button("Save sprites").click();
+      await expect.poll(savedActors).toEqual([
+        { ...starterActors[0], x: 26 },
+        { ...starterActors[1], x: 56, y: 24 },
+      ]);
+    }
+  });
+}
