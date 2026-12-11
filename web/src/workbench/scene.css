@@ -534,7 +534,7 @@
 .artwork-tiles p { color: var(--editor-muted); font-size: 12px; margin: 6px 0 0; }
 .artwork-pack-field { margin-block-end: 8px; }
 .artwork-picker-heading { flex-wrap: wrap; }
-.artwork-picker-actions { display: flex; gap: 6px; margin-inline-start: auto; }
+.artwork-picker-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-inline-start: auto; }
 .artwork-picker-actions button { flex: none; white-space: nowrap; min-height: 32px; }
 .artwork-imports-trigger > svg { order: 1; }
 .artwork-imports-trigger { anchor-name: --artwork-imports-trigger; color: var(--editor-muted); }

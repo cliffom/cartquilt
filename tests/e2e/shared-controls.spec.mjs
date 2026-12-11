@@ -114,3 +114,64 @@ test("restores focus when the first sprite import removes the empty picker actio
   await expect(primary).toBeHidden();
   await expect(artworkImportsTrigger(page, "Project sprites")).toBeFocused();
 });
+
+test("keeps both pickers' import actions reachable without CSS anchors", {
+  tag: "@platform-parity",
+}, async ({ page, workspace }) => {
+  await page.addInitScript(() => {
+    const supports = CSS.supports.bind(CSS);
+    CSS.supports = (property, value) =>
+      property === "position-anchor" ? false : supports(property, value);
+  });
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await openWorld(page, workspace);
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  for (const [mode, picker, action] of [
+    ["Artwork", "Tiles", "Import artwork"],
+    ["Sprites", "Project sprites", "Import sprite"],
+  ]) {
+    await chooseEditingMode(page, mode);
+    const region = page.getByRole("region", { name: picker, exact: true });
+    await expect(artworkImportsTrigger(page, picker)).toBeHidden();
+    for (const label of [action, "Manage imports"]) {
+      const launcher = region.getByRole("button", { name: label, exact: true });
+      await expect(launcher).toBeInViewport({ ratio: 1 });
+      await launcher.press("Enter");
+      const dialog = page.getByRole("dialog", { name: label, exact: true });
+      await expect(dialog).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+      await expect(launcher).toBeFocused();
+    }
+  }
+});
+
+test("keeps the World Export footer reachable below a long scene list", {
+  tag: "@platform-parity",
+}, async ({ page, workspace }) => {
+  await page.setViewportSize({ width: 1024, height: 480 });
+  await openWorld(page, workspace, ({ scenes }) => {
+    for (let index = 1; index <= 24; index++) {
+      scenes.push({
+        id: `annex-${index}`,
+        name: `Annex ${index}`,
+        width: 20,
+        height: 14,
+        actors: [],
+        world: { x: index * 25, y: 30 },
+      });
+    }
+  });
+  await page.getByRole("button", { name: "Export World to Tiled", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Export World to Tiled", exact: true });
+  await dialog.getByRole("button", { name: "Export Tiled archive", exact: true }).focus();
+  await expect(dialog).toBeInViewport({ ratio: 1 });
+  await expect(
+    dialog.getByRole("button", { name: "Export Tiled archive", exact: true }),
+  ).toBeInViewport({
+    ratio: 1,
+  });
+  await expect(dialog.getByRole("button", { name: "Cancel", exact: true })).toBeInViewport({
+    ratio: 1,
+  });
+});

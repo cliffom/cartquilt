@@ -414,32 +414,56 @@ function ArtworkImportActions({
   const launcher = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLFieldSetElement>(null);
   const importLabel = kind === "tile" ? "Import artwork" : "Import sprite";
+  const anchoredPopover =
+    typeof HTMLElement.prototype.showPopover === "function" &&
+    CSS.supports("position-anchor", "--artwork-imports-trigger") &&
+    CSS.supports("top", "anchor(bottom)");
 
-  function openFromMenu(open: (trigger: HTMLButtonElement) => void) {
-    const trigger = launcher.current;
-    if (!trigger) return;
+  function openAction(open: (trigger: HTMLButtonElement) => void, button: HTMLButtonElement) {
+    const trigger = launcher.current ?? button;
     menu.current?.hidePopover();
     trigger.focus({ preventScroll: true });
     open(trigger);
   }
 
+  const importButton = (
+    <ActionButton
+      icon={primaryImport ? <Upload size={14} aria-hidden="true" /> : undefined}
+      aria-haspopup="dialog"
+      aria-label={importLabel}
+      disabled={disabled}
+      variant={primaryImport ? "primary" : anchoredPopover ? "plain" : "secondary"}
+      onClick={(event) => {
+        if (primaryImport) {
+          event.currentTarget.focus({ preventScroll: true });
+          openImport(event.currentTarget, launcher.current ?? undefined);
+        } else openAction(openImport, event.currentTarget);
+      }}
+    >
+      Import
+    </ActionButton>
+  );
+  const manageButton = (
+    <ActionButton
+      aria-haspopup="dialog"
+      disabled={disabled}
+      variant={anchoredPopover ? "plain" : "secondary"}
+      onClick={(event) => openAction(openManager, event.currentTarget)}
+    >
+      Manage imports
+    </ActionButton>
+  );
+  if (!anchoredPopover)
+    return (
+      <>
+        {importButton}
+        {manageButton}
+      </>
+    );
+
   return (
     <>
-      {primaryImport && (
-        <ActionButton
-          icon={<Upload size={14} aria-hidden="true" />}
-          aria-haspopup="dialog"
-          aria-label={importLabel}
-          disabled={disabled}
-          variant="primary"
-          onClick={(event) => {
-            event.currentTarget.focus({ preventScroll: true });
-            openImport(event.currentTarget, launcher.current ?? undefined);
-          }}
-        >
-          Import
-        </ActionButton>
-      )}
+      {primaryImport && importButton}
       <ActionButton
         ref={launcher}
         className="artwork-imports-trigger"
@@ -457,25 +481,8 @@ function ArtworkImportActions({
         aria-label={kind === "tile" ? "Tile imports" : "Sprite imports"}
         popover="auto"
       >
-        {!primaryImport && (
-          <ActionButton
-            aria-haspopup="dialog"
-            aria-label={importLabel}
-            disabled={disabled}
-            variant="plain"
-            onClick={() => openFromMenu(openImport)}
-          >
-            Import
-          </ActionButton>
-        )}
-        <ActionButton
-          aria-haspopup="dialog"
-          disabled={disabled}
-          variant="plain"
-          onClick={() => openFromMenu(openManager)}
-        >
-          Manage imports
-        </ActionButton>
+        {!primaryImport && importButton}
+        {manageButton}
       </Fieldset>
     </>
   );
