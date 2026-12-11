@@ -1,5 +1,7 @@
 import {
+  artworkImportsTrigger,
   chooseEditingMode,
+  openArtworkImportAction,
   sceneCommands,
   sceneSaveState,
   setSceneReference,
@@ -469,7 +471,7 @@ test.describe("landscape tablet scene editing", () => {
     const editing = page.getByRole("radio", { name: "Editing", exact: true });
     await expect(editing).toBeFocused();
     await editing.press("Tab");
-    await expect(picker.getByRole("button", { name: "Import sprite", exact: true })).toBeFocused();
+    await expect(artworkImportsTrigger(page, "Project sprites")).toBeFocused();
     await expect(artworkReference).toBeHidden();
     await expect(savePlacement).toBeEnabled();
     await expect(courier).toHaveAttribute("aria-pressed", "true");
@@ -513,7 +515,7 @@ test.describe("landscape tablet scene editing", () => {
     await expect(actor).toBeHidden();
     await chooseEditingMode(page, "Sprites", "tap");
     await expect(actor).toBeVisible();
-    await picker.getByRole("button", { name: "Import sprite", exact: true }).tap();
+    await openArtworkImportAction(page, "Project sprites", "Import sprite", "tap");
     const importSprite = page.getByRole("dialog", { name: "Import sprite", exact: true });
     await expect(importSprite.getByLabel("Import format")).toHaveValue("sprite");
     await importSprite

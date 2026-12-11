@@ -1,4 +1,9 @@
-import { chooseEditingMode, editingMode, sceneDraftState } from "./helpers/scene-controls.mjs";
+import {
+  artworkImportsTrigger,
+  chooseEditingMode,
+  editingMode,
+  sceneDraftState,
+} from "./helpers/scene-controls.mjs";
 import { expect, openWorld, test } from "./fixtures.mjs";
 
 for (const [width, height, hasTouch] of [
@@ -146,7 +151,7 @@ for (const [width, height, hasTouch] of [
       await expect(redo).toBeDisabled();
       for (const [name, control] of [
         ["Artwork", desk.getByRole("button", { name: "Add artwork layer" })],
-        ["Sprites", desk.getByRole("button", { name: "Import sprite", exact: true })],
+        ["Sprites", artworkImportsTrigger(page, "Project sprites")],
         ["Blockout", desk.getByRole("button", { name: "Solid ground", exact: true })],
       ]) {
         await chooseEditingMode(page, name, hasTouch ? "tap" : "click");

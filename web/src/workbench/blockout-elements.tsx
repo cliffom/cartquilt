@@ -1,6 +1,6 @@
 import { useNativeDialog } from "./ui/use-native-dialog.js";
 import { Fieldset, FieldLabel, Select, Input } from "./ui/fields.js";
-import { Button, ActionButton, DialogSurface, Disclosure } from "./ui/controls.js";
+import { Button, ActionButton, WorkbenchDialog, DialogActions, Disclosure } from "./ui/controls.js";
 import { filterBySearch } from "./ui/list-search.js";
 import { TooltipButton } from "./tooltip-button.js";
 import { Plus, Search, X } from "lucide-react";
@@ -333,7 +333,7 @@ export function ElementDialog({
     });
   }
   return (
-    <DialogSurface className="modal world-dialog" {...dialogProps} aria-label={title}>
+    <WorkbenchDialog className="world-dialog" {...dialogProps} aria-label={title}>
       <form onSubmit={submit} autoComplete="off">
         <h2>{title}</h2>
         <p>
@@ -374,7 +374,7 @@ export function ElementDialog({
           </FieldLabel>
         </Fieldset>
         {error && <p role="alert">{error}</p>}
-        <div className="world-actions">
+        <DialogActions>
           {id && (
             <ActionButton
               variant="plain"
@@ -384,14 +384,14 @@ export function ElementDialog({
               Remove
             </ActionButton>
           )}
-          <ActionButton variant="plain" type="button" onClick={cancel}>
+          <ActionButton type="button" onClick={cancel}>
             Cancel
           </ActionButton>
           <ActionButton variant="primary" type="submit">
             {id ? "Apply changes" : "Add to blockout"}
           </ActionButton>
-        </div>
+        </DialogActions>
       </form>
-    </DialogSurface>
+    </WorkbenchDialog>
   );
 }

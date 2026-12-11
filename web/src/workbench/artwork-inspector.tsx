@@ -8,7 +8,8 @@ import {
   Button,
   Disclosure,
   DisclosureSurface,
-  DialogSurface,
+  WorkbenchDialog,
+  DialogActions,
 } from "./ui/controls.js";
 import {
   ArrowDown,
@@ -348,11 +349,7 @@ function RenameLayer({
   }, []);
 
   return (
-    <DialogSurface
-      {...dialogProps}
-      className="modal world-dialog world-styled-dialog"
-      aria-label="Rename layer"
-    >
+    <WorkbenchDialog {...dialogProps} className="world-dialog" aria-label="Rename layer">
       <form
         autoComplete="off"
         onSubmit={(event) => {
@@ -388,16 +385,99 @@ function RenameLayer({
             {error}
           </p>
         )}
-        <div className="world-actions">
-          <ActionButton variant="plain" type="button" onClick={cancel}>
+        <DialogActions>
+          <ActionButton type="button" onClick={cancel}>
             Cancel
           </ActionButton>
           <ActionButton variant="primary" type="submit">
             Rename layer
           </ActionButton>
-        </div>
+        </DialogActions>
       </form>
-    </DialogSurface>
+    </WorkbenchDialog>
+  );
+}
+
+type ImportActions = {
+  openImport: (trigger: HTMLButtonElement, fallback?: HTMLButtonElement) => void;
+  openManager: (trigger: HTMLButtonElement) => void;
+};
+
+function ArtworkImportActions({
+  kind,
+  disabled,
+  primaryImport = false,
+  openImport,
+  openManager,
+}: ImportActions & { kind: "tile" | "sprite"; disabled: boolean; primaryImport?: boolean }) {
+  const id = useId();
+  const launcher = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLFieldSetElement>(null);
+  const importLabel = kind === "tile" ? "Import artwork" : "Import sprite";
+
+  function openFromMenu(open: (trigger: HTMLButtonElement) => void) {
+    const trigger = launcher.current;
+    if (!trigger) return;
+    menu.current?.hidePopover();
+    trigger.focus({ preventScroll: true });
+    open(trigger);
+  }
+
+  return (
+    <>
+      {primaryImport && (
+        <ActionButton
+          icon={<Upload size={14} aria-hidden="true" />}
+          aria-haspopup="dialog"
+          aria-label={importLabel}
+          disabled={disabled}
+          variant="primary"
+          onClick={(event) => {
+            event.currentTarget.focus({ preventScroll: true });
+            openImport(event.currentTarget, launcher.current ?? undefined);
+          }}
+        >
+          Import
+        </ActionButton>
+      )}
+      <ActionButton
+        ref={launcher}
+        className="artwork-imports-trigger"
+        variant="plain"
+        icon={<ChevronDown size={13} aria-hidden="true" />}
+        popoverTarget={id}
+        disabled={disabled}
+      >
+        Imports
+      </ActionButton>
+      <Fieldset
+        ref={menu}
+        id={id}
+        className="artwork-import-menu world-title-menu-items"
+        aria-label={kind === "tile" ? "Tile imports" : "Sprite imports"}
+        popover="auto"
+      >
+        {!primaryImport && (
+          <ActionButton
+            aria-haspopup="dialog"
+            aria-label={importLabel}
+            disabled={disabled}
+            variant="plain"
+            onClick={() => openFromMenu(openImport)}
+          >
+            Import
+          </ActionButton>
+        )}
+        <ActionButton
+          aria-haspopup="dialog"
+          disabled={disabled}
+          variant="plain"
+          onClick={() => openFromMenu(openManager)}
+        >
+          Manage imports
+        </ActionButton>
+      </Fieldset>
+    </>
   );
 }
 
@@ -437,15 +517,10 @@ export function ArtworkTiles({
   disabled: boolean;
   loading: boolean;
   choose: (id: string) => void;
-  openImport: (trigger: HTMLButtonElement) => void;
-  openManager: (trigger: HTMLButtonElement) => void;
-}) {
+} & ImportActions) {
   const [query, setQuery] = useState("");
   const [browseOpen, setBrowseOpen] = useState(false);
   const browseTrigger = useDialogTrigger(browseOpen);
-  const importsId = useId();
-  const importsTrigger = useRef<HTMLButtonElement>(null);
-  const importsMenu = useRef<HTMLFieldSetElement>(null);
   const [browsePreferences, setBrowsePreferences] = useState<TileBrowserPreferences>({
     query: "",
     zoom: "fit",
@@ -470,19 +545,11 @@ export function ArtworkTiles({
     ? `${terrainPixels} × ${terrainPixels} px`
     : brushSize && `${brushSize.width} × ${brushSize.height} ${patternBrush ? "tiles" : "cells"}`;
 
-  function openFromImports(open: (trigger: HTMLButtonElement) => void) {
-    const trigger = importsTrigger.current;
-    if (!trigger) return;
-    importsMenu.current?.hidePopover();
-    trigger.focus({ preventScroll: true });
-    open(trigger);
-  }
-
   return (
     <section className="scene-inspector-section artwork-tiles" aria-label="Tiles">
-      <div className="artwork-section-heading artwork-tiles-heading">
+      <div className="artwork-section-heading artwork-picker-heading">
         <h3>Tiles</h3>
-        <div className="artwork-tile-actions">
+        <div className="artwork-picker-actions">
           {!!choices.length && (
             <ActionButton
               ref={browseTrigger}
@@ -494,44 +561,14 @@ export function ArtworkTiles({
               Browse
             </ActionButton>
           )}
-          <Button
-            ref={importsTrigger}
-            className="artwork-imports-trigger"
-            popoverTarget={importsId}
+          <ArtworkImportActions
+            kind="tile"
             disabled={disabled}
-          >
-            <span>Imports</span>
-            <ChevronDown size={13} aria-hidden="true" />
-          </Button>
+            openImport={openImport}
+            openManager={openManager}
+          />
         </div>
       </div>
-      <Fieldset
-        ref={importsMenu}
-        id={importsId}
-        className="artwork-import-menu world-title-menu-items"
-        aria-label="Tile imports"
-        popover="auto"
-      >
-        <ActionButton
-          type="button"
-          aria-haspopup="dialog"
-          aria-label="Import artwork"
-          disabled={disabled}
-          variant="plain"
-          onClick={() => openFromImports(openImport)}
-        >
-          Import
-        </ActionButton>
-        <ActionButton
-          type="button"
-          aria-haspopup="dialog"
-          disabled={disabled}
-          variant="plain"
-          onClick={() => openFromImports(openManager)}
-        >
-          Manage imports
-        </ActionButton>
-      </Fieldset>
       {terrainSets.length > 0 && (
         <TerrainPicker
           sets={terrainSets}
@@ -698,35 +735,22 @@ export function ProjectSprites({
   disabled: boolean;
   loading: boolean;
   choose: (id: string) => void;
-  openImport: (trigger: HTMLButtonElement) => void;
-  openManager: (trigger: HTMLButtonElement) => void;
-}) {
+} & ImportActions) {
   const [query, setQuery] = useState("");
   const filtered = filterAssets(sprites, pack, query);
   return (
     <section className="scene-inspector-section project-sprites" aria-label="Project sprites">
-      <div className="artwork-section-heading">
+      <div className="artwork-section-heading artwork-picker-heading">
         <h3>Project sprites</h3>
-        <ActionButton
-          icon={<Upload size={14} aria-hidden="true" />}
-          type="button"
-          aria-haspopup="dialog"
-          aria-label="Import sprite"
-          disabled={disabled}
-          variant={!sprites.length && !loading ? "primary" : "plain"}
-          onClick={(event) => openImport(event.currentTarget)}
-        >
-          Import
-        </ActionButton>
-        <ActionButton
-          type="button"
-          variant="plain"
-          aria-haspopup="dialog"
-          disabled={disabled}
-          onClick={(event) => openManager(event.currentTarget)}
-        >
-          Manage imports
-        </ActionButton>
+        <div className="artwork-picker-actions">
+          <ArtworkImportActions
+            kind="sprite"
+            disabled={disabled}
+            primaryImport={!sprites.length && !loading}
+            openImport={openImport}
+            openManager={openManager}
+          />
+        </div>
       </div>
       <ArtworkPackField assets={sprites} value={pack} choose={choosePack} disabled={disabled} />
       {!!sprites.length && (

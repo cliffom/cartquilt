@@ -533,9 +533,10 @@
 .artwork-tiles .scene-palette img { width: 32px; height: 32px; }
 .artwork-tiles p { color: var(--editor-muted); font-size: 12px; margin: 6px 0 0; }
 .artwork-pack-field { margin-block-end: 8px; }
-.artwork-tiles-heading { flex-wrap: wrap; }
-.artwork-tile-actions { display: flex; gap: 6px; margin-inline-start: auto; }
-.artwork-tile-actions button { flex: none; white-space: nowrap; min-height: 32px; }
+.artwork-picker-heading { flex-wrap: wrap; }
+.artwork-picker-actions { display: flex; gap: 6px; margin-inline-start: auto; }
+.artwork-picker-actions button { flex: none; white-space: nowrap; min-height: 32px; }
+.artwork-imports-trigger > svg { order: 1; }
 .artwork-imports-trigger { anchor-name: --artwork-imports-trigger; color: var(--editor-muted); }
 .artwork-import-menu {
   position: fixed;
@@ -610,8 +611,6 @@
 .artwork-brush-details small { color: var(--editor-muted); font-size: 12px; }
 .artwork-brush-details p { margin: 0; }
 
-.project-sprites .artwork-section-heading { flex-wrap: wrap; }
-.project-sprites .artwork-section-heading button { white-space: nowrap; }
 .project-sprites p { color: var(--editor-muted); font-size: 12px; margin: 6px 0 0; }
 .project-sprite-list { display: grid; gap: 4px; min-inline-size: 0; margin: 0; padding: 0; border: 0; }
 .project-sprite-list button {
@@ -655,7 +654,7 @@
   box-shadow: none;
   overflow: hidden;
 }
-.scene-playtest.world-styled-dialog.modal::backdrop { background-color: #0c1213cc; }
+.scene-playtest.ui-dialog.modal::backdrop { background-color: #0c1213cc; }
 .scene-playtest-device-scroll { min-block-size: 0; overflow: auto; scrollbar-width: none; }
 .scene-playtest > header, .scene-playtest-shell > header { position: relative; gap: 8px; margin-block-end: 0; }
 .scene-playtest > header h2, .scene-playtest-shell > header h2 { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }

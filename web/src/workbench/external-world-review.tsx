@@ -1,5 +1,5 @@
 import type { ExternalWorldChange } from "../world-refresh.js";
-import { ActionButton, DialogSurface } from "./ui/controls.js";
+import { ActionButton, WorkbenchDialog, DialogActions } from "./ui/controls.js";
 import { useNativeDialog } from "./ui/use-native-dialog.js";
 
 export function ExternalWorldReview({
@@ -20,9 +20,9 @@ export function ExternalWorldReview({
   }
 
   return (
-    <DialogSurface
+    <WorkbenchDialog
       {...dialogProps}
-      className="modal world-dialog"
+      className="world-dialog"
       aria-labelledby="external-world-title"
     >
       <h2 id="external-world-title">External changes</h2>
@@ -42,8 +42,8 @@ export function ExternalWorldReview({
         ({ changes, overlaps }) =>
           changes.includes("scene removed") && overlaps.includes("map position"),
       ) && <p>A draft position for a removed scene will be cleared when you load the changes.</p>}
-      <div className="world-actions">
-        <ActionButton type="button" variant="plain" onClick={cancel}>
+      <DialogActions>
+        <ActionButton type="button" onClick={cancel}>
           Defer
         </ActionButton>
         {positionConflict && (
@@ -54,7 +54,7 @@ export function ExternalWorldReview({
         <ActionButton type="button" variant="primary" onClick={() => apply(true)}>
           {positionConflict ? "Keep local positions" : "Load external changes"}
         </ActionButton>
-      </div>
-    </DialogSurface>
+      </DialogActions>
+    </WorkbenchDialog>
   );
 }

@@ -134,10 +134,9 @@
 .world-export-dialog.modal { width: min(344px, calc(100% - 24px)); overflow-wrap: anywhere; }
 .world-dialog fieldset { margin: 14px 0; border: 0; padding: 0; min-width: 0; display: grid; gap: 12px; }
 .world-dialog :where(label:not(.ui-field, .ui-check)) { display: grid; gap: 5px; }
-.world-dialog :is(input, select):where(:not(.ui-field > *, .ui-check > *)) { width: 100%; border: 1px solid #63717b; background-color: #1b2128; border-radius: 3px; }
+.world-dialog :is(input, select):where(:not(.ui-field > *, .ui-check > *)) { width: 100%; border: 1px solid var(--editor-control-edge); border-radius: 4px; }
 :where(.world-dialog) :is(input, select):where(:not(.ui-field > *, .ui-check > *)) { padding: 7px 8px; }
 .world-dialog input[type="file"] { min-width: 0; }
-:where(html:not([data-pointer-input])) .world-dialog :is(select,button):focus-visible { outline: 2px solid var(--accent); }
 .world-dialog .world-actions { justify-content: flex-end; }
 .world-dialog .actor-footprint > label { display: flex; align-items: center; gap: 6px; }
 .world-dialog .actor-footprint input[type="checkbox"] { width: auto; }
@@ -145,7 +144,7 @@
 .world-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .world-comparison { margin-bottom: 12px; }
 .world-comparison p { margin: 4px 0; }
-.world-dialog [role="alert"] { color: #f3b39f; }
+.world-dialog [role="alert"] { color: var(--editor-error); }
 @media (max-width: 760px) {
   .world-layout { grid-template-columns: minmax(0, 1fr) minmax(152px, 32%); grid-template-rows: auto minmax(0,1fr); }
   .world-sidebar { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; padding: 6px; overflow-x: auto; }
@@ -557,38 +556,11 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 
 
 
-.world-styled-dialog.modal {
-  width: min(460px, calc(100% - 24px));
-  max-height: calc(100dvh - 24px);
-  padding: clamp(14px, 4vw, 20px);
-  background: var(--editor-panel);
-  border-color: var(--editor-edge);
-  color: var(--editor-text);
-}
 .project-switch-dialog { overflow-wrap: anywhere; }
 .project-switch-dialog .project-switch-actions { margin-top: 16px; }
 .project-switch-dialog #recent-projects-title { margin-top: 16px; font-size: 15px; }
-.world-styled-dialog.modal::backdrop { background: #0c121370; }
-@media (min-width: 761px) {
-  .world-styled-dialog.modal { inset-block-start: clamp(48px, 7vh, 80px); margin-block: 0 auto; }
-}
-.world-styled-dialog h2 { font-size: 19px; letter-spacing: -.02em; }
-.world-styled-dialog .world-confirmation-message { color: var(--editor-muted); overflow-wrap: anywhere; }
-.world-styled-dialog .world-destructive {
-  background: var(--editor-danger);
-  border-color: var(--editor-danger-edge);
-  color: var(--editor-on-danger);
-}
-.world-styled-dialog .world-destructive:not(:disabled):hover { background: var(--editor-danger-hover); }
 .world-dialog-source { margin: 5px 0 0; color: var(--editor-muted); overflow-wrap: anywhere; }
-.world-styled-dialog label { color: var(--editor-muted); }
-.world-styled-dialog :is(input, select) {
-  min-width: 0;
-  background-color: var(--editor-ink);
-  border-color: var(--editor-control-edge);
-  color: var(--editor-text);
-}
-:where(html:not([data-pointer-input])) .world-styled-dialog :is(input, select, button):focus-visible { outline: 2px solid var(--editor-leaf); }
+.world-confirmation-message { color: var(--editor-muted); overflow-wrap: anywhere; }
 .world-create-size {
   color: var(--editor-muted);
   font: 12px/1.5 var(--mono);
@@ -701,7 +673,7 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 .world-settings-dialog fieldset h3 { padding-top: 10px; margin: 4px 0 0; border-top: 1px solid var(--editor-edge); }
 .world-settings-scroll, .settings-edit-form .world-edit-fields { min-height: 0; overflow-y: auto; }
 .settings-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
-.world-settings-dialog > form > .world-actions, .settings-edit-form > .world-actions { flex: none; gap: 8px; justify-content: flex-end; }
+.world-settings-dialog > form > .ui-dialog-actions, .settings-edit-form > .ui-dialog-actions { flex: none; }
 .settings-draft { margin-inline-end: auto; color: var(--draft); font-size: 12px; }
 .world-settings-dialog [role="alert"] { color: var(--editor-error); margin: 0; }
 .map-line-label { position: absolute; transform: translate(-50%, calc(4px + var(--label-offset))); white-space: nowrap; pointer-events: none; color: var(--editor-text); background: var(--panel); padding: 2px 4px; }

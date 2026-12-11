@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import type { Workspace } from "../model.js";
 import { applyTilesetUpdate, reviewTilesetUpdate, type TilesetReview } from "./world-service.js";
-import { ActionButton, DialogSurface } from "./ui/controls.js";
+import { ActionButton, WorkbenchDialog, DialogActions } from "./ui/controls.js";
 import { FieldLabel, Input } from "./ui/fields.js";
 import { useNativeDialog } from "./ui/use-native-dialog.js";
 
@@ -75,9 +75,9 @@ export function TilesetUpdateDialog({
   }
 
   return (
-    <DialogSurface
+    <WorkbenchDialog
       {...dialogProps}
-      className="modal world-dialog"
+      className="world-dialog"
       aria-labelledby="tileset-update-title"
     >
       <form onSubmit={submit}>
@@ -113,8 +113,8 @@ export function TilesetUpdateDialog({
         )}
         {review && <TilesetChanges review={review.report} />}
         {error && <p role="alert">{error}</p>}
-        <div className="world-actions">
-          <ActionButton variant="plain" type="button" onClick={cancel} disabled={pending}>
+        <DialogActions>
+          <ActionButton type="button" onClick={cancel} disabled={pending}>
             Cancel
           </ActionButton>
           <ActionButton
@@ -124,8 +124,8 @@ export function TilesetUpdateDialog({
           >
             {review ? "Apply update" : "Review changes"}
           </ActionButton>
-        </div>
+        </DialogActions>
       </form>
-    </DialogSurface>
+    </WorkbenchDialog>
   );
 }

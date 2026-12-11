@@ -15,7 +15,7 @@ import {
 } from "../artwork-model.js";
 import { projectPath } from "../editor-route.js";
 import { TileThumbnail, tileDisplayName } from "./tile-thumbnail.js";
-import { ActionButton, Button, DialogSurface } from "./ui/controls.js";
+import { ActionButton, Button, WorkbenchDialog } from "./ui/controls.js";
 import { Field, Input, Select } from "./ui/fields.js";
 import { filterBySearch } from "./ui/list-search.js";
 import { useNativeDialog } from "./ui/use-native-dialog.js";
@@ -379,9 +379,9 @@ export function TileBrowser({
   }
 
   return (
-    <DialogSurface
+    <WorkbenchDialog
       {...dialogProps}
-      className="modal world-dialog world-styled-dialog tile-browser"
+      className="world-dialog tile-browser"
       aria-labelledby="tile-browser-title"
     >
       <header className="tile-browser-header">
@@ -616,6 +616,6 @@ export function TileBrowser({
           </p>
         </>
       )}
-    </DialogSurface>
+    </WorkbenchDialog>
   );
 }

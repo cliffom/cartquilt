@@ -1,5 +1,5 @@
 import { Fieldset, FieldLabel, Input, Select } from "./ui/fields.js";
-import { DialogSurface, ActionButton } from "./ui/controls.js";
+import { WorkbenchDialog, DialogActions, ActionButton } from "./ui/controls.js";
 import { useNativeDialog } from "./ui/use-native-dialog.js";
 import { useState } from "react";
 import type { RoomSize, Scene } from "../model.js";
@@ -58,11 +58,7 @@ export function ResizeRoom({
   if (scene.options?.bounds) check("Camera bounds", [scene.options.bounds]);
   const [error, setError] = useState("");
   return (
-    <DialogSurface
-      {...dialogProps}
-      className="modal world-dialog world-styled-dialog"
-      aria-label="Resize room"
-    >
+    <WorkbenchDialog {...dialogProps} className="world-dialog" aria-label="Resize room">
       <form
         onSubmit={async (e) => {
           e.preventDefault();
@@ -115,12 +111,12 @@ export function ResizeRoom({
           </output>
           {dirty && <p>Save or undo this room’s drafts before resizing.</p>}
           {error && <p role="alert">{error}</p>}
-          <div className="world-actions">
-            <ActionButton variant="plain" type="button" onClick={cancel}>
+          <DialogActions>
+            <ActionButton type="button" onClick={cancel}>
               Cancel
             </ActionButton>
             <ActionButton
-              variant="plain"
+              variant="primary"
               type="submit"
               disabled={
                 dirty ||
@@ -130,9 +126,9 @@ export function ResizeRoom({
             >
               Resize room
             </ActionButton>
-          </div>
+          </DialogActions>
         </Fieldset>
       </form>
-    </DialogSurface>
+    </WorkbenchDialog>
   );
 }

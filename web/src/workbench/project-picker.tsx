@@ -1,6 +1,6 @@
 import { useNativeDialog } from "./ui/use-native-dialog.js";
 import { Fieldset, FieldLabel, Input } from "./ui/fields.js";
-import { AddActionButton, DialogSurface, ActionButton, Button } from "./ui/controls.js";
+import { AddActionButton, WorkbenchDialog, ActionButton, Button } from "./ui/controls.js";
 import { Folder, FolderOpen } from "lucide-react";
 import { inDesktop } from "../desktop.js";
 import {
@@ -51,9 +51,9 @@ export function SwitchProjectDialog({
     requestCancel: () => cancelButton.current?.click(),
   });
   return (
-    <DialogSurface
+    <WorkbenchDialog
       {...dialogProps}
-      className="modal world-dialog world-styled-dialog project-switch-dialog"
+      className="world-dialog project-switch-dialog"
       aria-labelledby="switch-project-title"
       aria-describedby="switch-project-description"
     >
@@ -96,7 +96,7 @@ export function SwitchProjectDialog({
           <ProjectPicker error="" command={command} switchDialog={{ dismiss, cancelButton }} />
         </>
       )}
-    </DialogSurface>
+    </WorkbenchDialog>
   );
 }
 

@@ -1,5 +1,5 @@
 import { useNativeDialog } from "./ui/use-native-dialog.js";
-import { ActionButton, DialogSurface } from "./ui/controls.js";
+import { ActionButton, WorkbenchDialog, DialogActions } from "./ui/controls.js";
 import { useId, useRef } from "react";
 
 export function ConfirmationDialog({
@@ -22,9 +22,9 @@ export function ConfirmationDialog({
   const { dialogProps, cancel } = useNativeDialog(close, { initialFocus: cancelButton });
 
   return (
-    <DialogSurface
+    <WorkbenchDialog
       {...dialogProps}
-      className="modal world-dialog world-styled-dialog"
+      className="world-dialog"
       role="alertdialog"
       aria-labelledby={titleId}
       aria-describedby={descriptionId}
@@ -34,20 +34,21 @@ export function ConfirmationDialog({
         {message}
       </p>
       <form
-        className="world-actions"
         onSubmit={(event) => {
           event.preventDefault();
           cancel();
           confirm();
         }}
       >
-        <ActionButton type="button" ref={cancelButton} onClick={cancel}>
-          Cancel
-        </ActionButton>
-        <ActionButton variant="danger" type="submit">
-          {action}
-        </ActionButton>
+        <DialogActions>
+          <ActionButton type="button" ref={cancelButton} onClick={cancel}>
+            Cancel
+          </ActionButton>
+          <ActionButton variant="danger" type="submit">
+            {action}
+          </ActionButton>
+        </DialogActions>
       </form>
-    </DialogSurface>
+    </WorkbenchDialog>
   );
 }

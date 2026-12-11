@@ -1,7 +1,7 @@
 import { useNativeDialog } from "./ui/use-native-dialog.js";
 import { standardPreset, type Velocity } from "../world-settings.js";
 import { FacingField } from "./world-settings-dialog.js";
-import { ActionButton, DialogSurface } from "./ui/controls.js";
+import { ActionButton, WorkbenchDialog, DialogActions } from "./ui/controls.js";
 import { Choice, Field, CheckField, Input, Fieldset, Textarea, Select } from "./ui/fields.js";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
@@ -383,12 +383,8 @@ export function EditDialog({
         exit: "Create exit",
       }[target.kind];
   return (
-    <DialogSurface
-      className={
-        creating || connection || deleting || target.kind === "rename"
-          ? "modal world-dialog world-styled-dialog"
-          : "modal world-dialog"
-      }
+    <WorkbenchDialog
+      className="world-dialog"
       {...dialogProps}
       aria-label={title}
       aria-describedby={sourceName ? "world-dialog-source" : undefined}
@@ -718,7 +714,7 @@ export function EditDialog({
           </section>
         )}
         {error && <p role="alert">{error}</p>}
-        <div className="world-actions">
+        <DialogActions>
           {(creating || connection) && (dirty || coordinatesChanged) && (
             <span className="settings-draft" role="status">
               Unsaved changes
@@ -776,7 +772,7 @@ export function EditDialog({
           >
             {busy ? "Working…" : submitLabel}
           </ActionButton>
-        </div>
+        </DialogActions>
       </form>
       {confirmRemoval && (
         <ConfirmationDialog
@@ -791,6 +787,6 @@ export function EditDialog({
           confirm={target.kind === "artwork" ? removeActor : removeConnection}
         />
       )}
-    </DialogSurface>
+    </WorkbenchDialog>
   );
 }
