@@ -118,6 +118,42 @@ test("copies scaled sprites and rejects missing assets in batch restores @platfo
   });
 });
 
+test("keeps a legacy sprite through Erase, Save, Undo, Move, and Save @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await openWorld(page, workspace, ({ scenes: [scene] }) => {
+    const [actor] = scene.actors;
+    scene.actors = [{ ...actor, sprite: "sprite:missing.png", Sprite: actor.sprite }];
+  });
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const savedActors = async () => (await snapshot(page)).project.scenes[0].actors;
+  const [original] = await savedActors();
+  const tiled = new URL("./api/project/scenes/willow-bank/tiled", projectURL(page));
+  expect(original.sprite).toBe("courier.png");
+  await expect(await page.request.get(tiled.href)).toBeOK();
+
+  await button("Open scene").click();
+  await chooseEditingMode(page, "Sprites");
+  const from = await tilePoint(page, 9, 8);
+  const to = await tilePoint(page, 11, 8);
+  await button("Eraser").click();
+  await page.mouse.click(from.x, from.y);
+  await button("Save sprites").click();
+  await expect.poll(savedActors).toEqual([]);
+  await button("Undo").click();
+  await button("Move").click();
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 4 });
+  await page.mouse.up();
+  await button("Save sprites").click();
+
+  await expect.poll(savedActors).toEqual([{ ...original, x: original.x + 16 }]);
+  await expect(await page.request.get(tiled.href)).toBeOK();
+});
+
 test("Cell info explains why actor properties are locked during sprite edits @platform-parity", async ({
   page,
   workspace,

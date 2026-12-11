@@ -66,13 +66,11 @@ func editActorBatch(path string, project Project, scene Scene, saved json.RawMes
 			if actor.Point == *change.Position {
 				continue
 			}
-			var fields map[string]json.RawMessage
-			if err := json.Unmarshal(records[index], &fields); err != nil {
+			record, err := setActorRecordPosition(records[index], *change.Position)
+			if err != nil {
 				return nil, nil, err
 			}
-			fields["x"], _ = json.Marshal(change.Position.X)
-			fields["y"], _ = json.Marshal(change.Position.Y)
-			records[index], _ = json.Marshal(fields)
+			records[index] = record
 			inverse = append(inverse, ActorChange{Op: "move", ActorID: id, Position: &actor.Point, Expected: string(records[index])})
 		case "insert", "restore":
 			if index >= 0 {
@@ -104,14 +102,14 @@ func editActorBatch(path string, project Project, scene Scene, saved json.RawMes
 					return nil, nil, err
 				}
 				if change.Position != nil && actor.Point != *change.Position {
-					actor.Point = *change.Position
-					var fields map[string]json.RawMessage
-					if err := json.Unmarshal(record, &fields); err != nil {
+					record, err = setActorRecordPosition(record, *change.Position)
+					if err != nil {
 						return nil, nil, err
 					}
-					fields["x"], _ = json.Marshal(actor.X)
-					fields["y"], _ = json.Marshal(actor.Y)
-					record, _ = json.Marshal(fields)
+				}
+				actor = Actor{}
+				if err := json.Unmarshal(record, &actor); err != nil {
+					return nil, nil, err
 				}
 			}
 			if actor.ID != id || !spriteFits(scene, actor.Point, actor.Width, actor.Height) {
@@ -130,6 +128,15 @@ func editActorBatch(path string, project Project, scene Scene, saved json.RawMes
 	slices.Reverse(inverse)
 	data, err := json.Marshal(records)
 	return data, inverse, err
+}
+
+func setActorRecordPosition(record json.RawMessage, position Point) (json.RawMessage, error) {
+	// Replacing values in place keeps unrelated members in the order Go decoded them.
+	record, err := setManifestInteger(bytes.TrimSpace(record), "x", position.X)
+	if err != nil {
+		return nil, err
+	}
+	return setManifestInteger(record, "y", position.Y)
 }
 
 func validateActorSprite(path string, project Project, actor Actor, preserveSize bool) error {

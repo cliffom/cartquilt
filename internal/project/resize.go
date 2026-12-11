@@ -17,14 +17,6 @@ type RoomSize struct {
 	Anchor string `json:"anchor"`
 }
 
-func setRoomInteger(raw json.RawMessage, key string, value int) (json.RawMessage, error) {
-	start, end, _, err := manifestFieldSpan(raw, key)
-	if err != nil {
-		return nil, err
-	}
-	return replaceManifestField(raw, key, start, end, []byte(strconv.Itoa(value))), nil
-}
-
 // Walk the named fields through arrays of authored records. Preserve unknown
 // fields, legacy key casing and exact numeric values everywhere else.
 func translateRoomField(raw json.RawMessage, path []string, shift Point, bounds Scene) (json.RawMessage, error) {
@@ -77,11 +69,11 @@ func translateRoomField(raw json.RawMessage, path []string, shift Point, bounds 
 			return nil, fmt.Errorf("%w: resize would clip an actor footprint", ErrInvalidInput)
 		}
 	}
-	next, err := setRoomInteger(raw, "x", item.X)
+	next, err := setManifestInteger(raw, "x", item.X)
 	if err != nil {
 		return nil, err
 	}
-	return setRoomInteger(next, "y", item.Y)
+	return setManifestInteger(next, "y", item.Y)
 }
 
 func resizeRoom(raw json.RawMessage, before Scene, size *RoomSize) (json.RawMessage, error) {
@@ -112,11 +104,11 @@ func resizeRoom(raw json.RawMessage, before Scene, size *RoomSize) (json.RawMess
 	if err != nil {
 		return nil, err
 	}
-	raw, err = setRoomInteger(raw, "width", size.Width)
+	raw, err = setManifestInteger(raw, "width", size.Width)
 	if err != nil {
 		return nil, err
 	}
-	return setRoomInteger(raw, "height", size.Height)
+	return setManifestInteger(raw, "height", size.Height)
 }
 
 const resizeReceiptKey = "resizeReceipt"

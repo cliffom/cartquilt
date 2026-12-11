@@ -150,7 +150,7 @@ func TestActorBatchRejectsPartialEditsAndReplaysInverse(t *testing.T) {
 }
 
 func TestActorBatchRestoresOpaqueActorAtDraftPosition(t *testing.T) {
-	record := `{"id":"first","name":"First","sprite":"starter:courier","width":12,"height":16,"x":8,"y":8,"extra":{"precision":9007199254740993}}`
+	record := `{"id":"first","name":"First","sprite":"sprite:missing.png","Sprite":"starter:courier","width":12,"height":16,"x":7,"X":8,"y":8,"actorInsertionReceipt":{"id":"old"},"extra":{"precision":9007199254740993}}`
 	room := Scene{Width: 8, Height: 8}
 	index := 0
 	restored, inverse, err := editActorBatch("", Project{}, room, []byte("[]"), []ActorChange{{
@@ -159,8 +159,13 @@ func TestActorBatchRestoresOpaqueActorAtDraftPosition(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(restored), `"precision":9007199254740993`) ||
-		!strings.Contains(string(restored), `"x":16`) || len(inverse) != 1 || inverse[0].Op != "remove" {
+	var actors []Actor
+	if err := json.Unmarshal(restored, &actors); err != nil {
+		t.Fatal(err)
+	}
+	if len(actors) != 1 || actors[0].Sprite != starterCourier || actors[0].Point != (Point{16, 8}) ||
+		!strings.Contains(string(restored), `"precision":9007199254740993`) || strings.Contains(string(restored), actorInsertionReceiptKey) ||
+		len(inverse) != 1 || inverse[0].Op != "remove" {
 		t.Fatalf("restored record lost the draft position or opaque data: %s", restored)
 	}
 }

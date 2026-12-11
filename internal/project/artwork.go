@@ -565,18 +565,51 @@ func recordDeletedTileLayers(fields map[string]json.RawMessage, before, after []
 var ErrActorRemovalChanged = errors.New("A different removal is in effect for this actor. The saved scene was kept.")
 
 func setActorInsertionReceipt(record json.RawMessage, receipt *actorHistoryReceipt) (json.RawMessage, error) {
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(record, &fields); err != nil || fields == nil {
+	decoder := manifestDecoder(record)
+	start, err := decoder.ReadToken()
+	if err != nil || start.Kind() != '{' {
 		return nil, artworkError("provide a valid actor record")
 	}
+	// Keep member order because legacy names that differ only in case are
+	// decoded in order. A sorted map can silently change the actor's values.
+	updated := make(json.RawMessage, 1, len(record))
+	updated[0] = '{'
+	tracked := false
+	for decoder.PeekKind() != '}' {
+		key, err := decoder.ReadToken()
+		if err != nil {
+			return nil, err
+		}
+		name := key.String()
+		value, err := decoder.ReadValue()
+		if err != nil {
+			return nil, err
+		}
+		if name == actorInsertionReceiptKey {
+			tracked = true
+			continue
+		}
+		if len(updated) > 1 {
+			updated = append(updated, ',')
+		}
+		encoded, _ := json.Marshal(name)
+		updated = append(updated, encoded...)
+		updated = append(updated, ':')
+		updated = append(updated, value...)
+	}
+	updated = append(updated, '}')
 	if receipt != nil {
-		fields[actorInsertionReceiptKey], _ = json.Marshal(receipt)
-	} else if _, tracked := fields[actorInsertionReceiptKey]; tracked {
-		delete(fields, actorInsertionReceiptKey)
-	} else {
+		value, err := json.Marshal(receipt)
+		if err != nil {
+			return nil, err
+		}
+		end := len(updated) - 1
+		return replaceManifestField(updated, actorInsertionReceiptKey, end, end, value), nil
+	}
+	if !tracked {
 		return record, nil
 	}
-	return json.Marshal(fields)
+	return updated, nil
 }
 
 // Keep the last tracked removal for each absent actor, including its opaque undo record.
