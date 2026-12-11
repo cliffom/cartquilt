@@ -670,3 +670,66 @@ test("drags a newly saved sprite and its placement preview without leaving Place
       [40, 48],
     ]);
 });
+
+test("erases a placement preview and a freshly saved sprite on Sluice Walk @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await openWorld(page, workspace, undefined, "lockkeepers-crossing");
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const preview = page.locator(".scene-sprite-preview");
+  const actorRows = page.locator(".scene-inspector .scene-actor");
+  const savedActors = async () => (await snapshot(page)).project.scenes[0].actors;
+  await button("Open scene").click();
+  await chooseEditingMode(page, "Sprites");
+  const canvas = page.getByLabel("Sprite canvas");
+  const point = await tilePoint(page, 3, 3);
+  const place = async () => {
+    await projectSprite(page, "starter:courier").click();
+    await page.mouse.click(point.x, point.y);
+    await expect(preview).toBeVisible();
+  };
+
+  await place();
+  await button("Eraser").click();
+  await page.mouse.move(point.x, point.y);
+  await page.mouse.down();
+  await expect(preview).toHaveCount(0);
+  await canvas.press("Escape");
+  await page.mouse.up();
+  await expect(preview).toBeVisible();
+  await page.mouse.click(point.x, point.y);
+  await expect(preview).toHaveCount(0);
+  await expect(button("Save placement")).toBeDisabled();
+  expect(await savedActors()).toEqual([]);
+
+  await place();
+  await button("Eraser").click();
+  await canvas.press("Enter");
+  await expect(preview).toHaveCount(0);
+
+  await place();
+  await page.mouse.click(point.x, point.y, { button: "right" });
+  await page.getByRole("menuitem", { name: "Erase", exact: true }).click();
+  await expect(preview).toHaveCount(0);
+  await expect(canvas).toBeFocused();
+
+  await place();
+  await canvas.press("Delete");
+  await expect(preview).toHaveCount(0);
+
+  await place();
+  await button("Save placement").click();
+  await expect(actorRows).toHaveCount(1);
+  const [actor] = await savedActors();
+  await button("Eraser").click();
+  await page.mouse.click(point.x, point.y);
+  await expect(actorRows).toHaveCount(0);
+  expect(await savedActors()).toEqual([actor]);
+  await button("Undo").click();
+  await expect(actorRows).toHaveCount(1);
+  await button("Redo").click();
+  await button("Save sprites").click();
+  await expect.poll(savedActors).toEqual([]);
+});

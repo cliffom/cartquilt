@@ -43,6 +43,7 @@ import type { sceneConnections } from "../connections.js";
 import type { SceneMode } from "../editor-route.js";
 import type { GbcSpriteEstimate } from "../gbc-diagnostics.js";
 import {
+  areasOverlap,
   containsTile,
   enclosedTiles,
   overlappingTiles,
@@ -104,7 +105,7 @@ type SpriteGesture = { pointer: number; start: Point; end: Point } & (
   | { kind: "move"; ids: string[] }
   | { kind: "move-preview"; origin: Point }
   | { kind: "marquee"; additive: boolean }
-  | { kind: "erase"; erased: Set<string> }
+  | { kind: "erase"; erased: Set<string>; erasePreview: boolean }
 );
 
 export function SceneViewport({
@@ -183,11 +184,12 @@ export function SceneViewport({
     select: (ids: string[]) => void;
     move: (ids: string[], delta: Point) => boolean;
     movePreview: (point: Point) => boolean;
-    erase: (ids: string[]) => boolean;
+    erase: (ids: string[], erasePreview?: boolean) => boolean;
     menu: (
       point: Point,
       actor: Actor | undefined,
       choose: (action: () => void) => void,
+      onPreview: boolean,
     ) => ReactNode;
   };
   sampleTile?: (point: Point) => void;
@@ -341,7 +343,7 @@ export function SceneViewport({
   const suppressSpriteClick = useRef(false);
   const [spriteHovered, setSpriteHovered] = useState(false);
   const [spriteCorner, setSpriteCorner] = useState<Point>();
-  const spriteMode = showActors ? spriteEditing?.tool : undefined;
+  const spriteMode = showActors || spritePreview ? spriteEditing?.tool : undefined;
   const [lastSpriteMode, setLastSpriteMode] = useState(spriteMode);
   if (lastSpriteMode !== spriteMode) {
     setLastSpriteMode(spriteMode);
@@ -816,7 +818,7 @@ export function SceneViewport({
   }
   function selectSpriteBox(box: TileArea, additive: boolean) {
     if (!spriteEditing) return;
-    const ids = spritesIn(actors, box);
+    const ids = showActors ? spritesIn(actors, box) : [];
     spriteEditing.select(additive ? [...new Set([...spriteEditing.selected, ...ids])] : ids);
   }
   function activateActor(actor: Actor | undefined, additive: boolean) {
@@ -835,17 +837,23 @@ export function SceneViewport({
   function extendSpriteGesture(drag: SpriteGesture, end: Point): SpriteGesture {
     if (drag.kind !== "erase") return { ...drag, end };
     const erased = new Set(drag.erased);
+    let erasePreview = drag.erasePreview;
     const dx = end.x - drag.end.x;
     const dy = end.y - drag.end.y;
     const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy))));
     for (let step = 0; step <= steps; step++) {
-      const actor = spriteAt(actors, {
+      const position = {
         x: drag.end.x + (step * dx) / steps,
         y: drag.end.y + (step * dy) / steps,
-      });
-      if (actor) erased.add(actor.id);
+      };
+      if (previewBounds && spriteContains(previewBounds, position)) {
+        erasePreview = true;
+      } else if (showActors) {
+        const actor = spriteAt(actors, position);
+        if (actor) erased.add(actor.id);
+      }
     }
-    return { ...drag, end, erased };
+    return { ...drag, end, erased, erasePreview };
   }
   function finishSpriteGesture(committed = false) {
     if (!spriteGesture.current) return;
@@ -1138,14 +1146,22 @@ export function SceneViewport({
         : spriteMode === "select"
           ? "default"
           : undefined);
-  const draggedPreview =
-    spritePreview && spriteDrag?.kind === "move-preview"
-      ? { ...spritePreview, point: previewDestination(spriteDrag) }
-      : spritePreview;
+  const displayedSpritePreview =
+    spriteDrag?.kind === "erase" && spriteDrag.erasePreview
+      ? undefined
+      : spritePreview && spriteDrag?.kind === "move-preview"
+        ? { ...spritePreview, point: previewDestination(spriteDrag) }
+        : spritePreview;
+  const menuSpritePosition =
+    canvasMenu &&
+    spritePoint({
+      clientX: canvasMenu.point.x,
+      clientY: canvasMenu.point.y,
+    });
   const spriteFits = selectedSprite && cursorPoint && fitsScene(selectedSprite, cursorPoint, scene);
   const spriteBlocked =
-    spriteDrag?.kind === "move-preview" && draggedPreview
-      ? !fitsScene(draggedPreview.asset, draggedPreview.point, scene)
+    spriteDrag?.kind === "move-preview" && displayedSpritePreview
+      ? !fitsScene(displayedSpritePreview.asset, displayedSpritePreview.point, scene)
       : !!(selectedSprite && cursorPoint && !spriteFits);
   const spriteCandidate =
     !spriteDrag &&
@@ -1155,7 +1171,7 @@ export function SceneViewport({
       : undefined;
   const spriteAnchor =
     spriteDrag?.kind === "move-preview"
-      ? draggedPreview?.point
+      ? displayedSpritePreview?.point
       : keyboardTarget || spriteDrag
         ? undefined
         : cursorPoint
@@ -1436,6 +1452,7 @@ export function SceneViewport({
                 setInspection(undefined);
                 if (
                   spriteEditing?.selected.length &&
+                  showActors &&
                   spriteMode &&
                   e.shiftKey &&
                   !disabled &&
@@ -1484,11 +1501,16 @@ export function SceneViewport({
                     setSpriteCorner(undefined);
                   } else setSpriteCorner(position);
                 } else {
-                  const actorId = spritesIn(actors, keyboardSpriteBox(position, position)).at(-1);
-                  activateActor(
-                    actors.find(({ id }) => id === actorId),
-                    e.shiftKey,
-                  );
+                  const box = keyboardSpriteBox(position, position);
+                  if (spriteMode === "erase" && previewBounds && areasOverlap(box, previewBounds)) {
+                    spriteEditing?.erase([], true);
+                  } else {
+                    const actorId = showActors ? spritesIn(actors, box).at(-1) : undefined;
+                    activateActor(
+                      actors.find(({ id }) => id === actorId),
+                      e.shiftKey,
+                    );
+                  }
                 }
               } else if (
                 e.key === "Enter" &&
@@ -1552,7 +1574,12 @@ export function SceneViewport({
                   spriteEditing.select([]);
                   drag = { ...base, kind: "move-preview", origin: spritePreview.point };
                 } else if (spriteMode === "erase") {
-                  drag = { ...base, kind: "erase", erased: new Set(actor ? [actor.id] : []) };
+                  drag = {
+                    ...base,
+                    kind: "erase",
+                    erased: new Set(actor && !onPreview ? [actor.id] : []),
+                    erasePreview: !!onPreview,
+                  };
                 } else if (spriteMode === "marquee" && (!selected || e.shiftKey)) {
                   drag = { ...base, kind: "marquee", additive: e.shiftKey };
                 } else {
@@ -1636,7 +1663,7 @@ export function SceneViewport({
                 spriteMode !== "erase"
               ) {
                 const position = spritePoint(e);
-                const actor = spriteAt(actors, position);
+                const actor = showActors ? spriteAt(actors, position) : undefined;
                 setSpriteHovered(
                   spriteMode === "marquee"
                     ? !!actor && spriteEditing.selected.includes(actor.id)
@@ -1681,7 +1708,7 @@ export function SceneViewport({
                 } else if (ended.kind === "marquee") {
                   selectSpriteBox(spriteMarquee(ended.start, ended.end), ended.additive);
                 } else {
-                  committed = spriteEditing?.erase([...ended.erased]) ?? false;
+                  committed = spriteEditing?.erase([...ended.erased], ended.erasePreview) ?? false;
                 }
                 finishSpriteGesture(committed);
                 return;
@@ -1789,7 +1816,7 @@ export function SceneViewport({
           {target === "sprites" && (
             <div aria-live="polite">
               {[
-                { sprite: draggedPreview, kind: "preview" },
+                { sprite: displayedSpritePreview, kind: "preview" },
                 { sprite: spriteCandidate, kind: "candidate" },
               ].map(
                 ({ sprite, kind }) =>
@@ -1889,15 +1916,12 @@ export function SceneViewport({
               setInspection((previous) => ({ ...previous, pinnedCell: menuCell }));
             })}
           {menuPoint &&
+            menuSpritePosition &&
             spriteEditing?.menu(
               menuPoint,
-              showActors
-                ? spriteAt(
-                    actors,
-                    spritePoint({ clientX: canvasMenu.point.x, clientY: canvasMenu.point.y }),
-                  )
-                : undefined,
+              showActors ? spriteAt(actors, menuSpritePosition) : undefined,
               chooseMenuAction,
+              !!previewBounds && spriteContains(previewBounds, menuSpritePosition),
             )}
           {menuPoint && activeSpritePlacement && (
             <ContextMenuItem

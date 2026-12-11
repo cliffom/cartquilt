@@ -1123,30 +1123,43 @@ export function SceneDesk({
     return true;
   }
 
-  function eraseActors(ids: string[]) {
-    if (!ids.length || spriteEditingBlocked) return false;
-    if (!doc.changeActorCanvas(doc.scene.actors.filter(({ id }) => !ids.includes(id))))
-      return false;
-    setToolFeedback("");
-    changed();
-    return true;
+  function eraseActors(ids: string[], erasePreview = false) {
+    if (spriteEditingBlocked) return false;
+    const edited =
+      ids.length > 0 &&
+      doc.changeActorCanvas(doc.scene.actors.filter(({ id }) => !ids.includes(id)));
+    const cancel = erasePreview && !!doc.stagedSprite;
+    if (cancel) cancelPlacement();
+    else if (edited) changed();
+    if (edited || cancel) setToolFeedback("");
+    return edited || cancel;
   }
 
-  function spriteSelectionReason(command: SelectionCommand, subject = selectedActors) {
+  function spriteSelectionReason(
+    command: SelectionCommand,
+    subject = selectedActors,
+    includePreview = true,
+  ) {
     if (spriteEditingBlocked) return "Wait for the save to finish.";
     if (command === "paste") {
       if (!workspace.actorClipboard.length) return "Copy or cut sprites first.";
-    } else if (!subject.length) return "Use Select or Marquee to select sprites.";
+    } else if (!subject.length && !(command === "clear" && includePreview && spritePreview))
+      return "Use Select or Marquee to select sprites.";
   }
 
   function spriteSelectionCommand(command: SelectionCommand, subject = selectedActors, at?: Point) {
-    if (activeStroke.current || inFlight.current || spriteSelectionReason(command, subject)) return;
+    if (activeStroke.current || inFlight.current || spriteSelectionReason(command, subject, !at))
+      return;
     if (command === "copy" || command === "duplicate" || command === "cut") {
       workspace.clipboard = undefined;
       workspace.actorClipboard = subject;
       setToolFeedback(command === "copy" ? "Selection copied." : "");
     }
-    if (command === "cut" || command === "clear") eraseActors(subject.map(({ id }) => id));
+    if (command === "cut" || command === "clear")
+      eraseActors(
+        subject.map(({ id }) => id),
+        command === "clear" && !at && !subject.length,
+      );
     if (command === "paste" || command === "duplicate") {
       if (at) pasteActors(at);
       else {
@@ -2374,7 +2387,7 @@ export function SceneDesk({
                   move: moveActors,
                   movePreview: (point) => selectSpritePosition(point, true),
                   erase: eraseActors,
-                  menu: (point, actor, choose) => {
+                  menu: (point, actor, choose, onPreview) => {
                     const subject =
                       actor && selectedActors.includes(actor)
                         ? selectedActors
@@ -2389,6 +2402,10 @@ export function SceneDesk({
                         markers={[]}
                         showCellInfo={() => {}}
                         disabledReason={(command) => {
+                          if (command === "clear" && onPreview)
+                            return spriteEditingBlocked
+                              ? "Wait for the save to finish."
+                              : undefined;
                           if (
                             command === "paste" &&
                             workspace.actorClipboard.length &&
@@ -2398,11 +2415,13 @@ export function SceneDesk({
                           return spriteSelectionReason(
                             command === "move" ? "copy" : command,
                             subject,
+                            false,
                           );
                         }}
                         edit={(command) =>
                           choose(() => {
-                            if (command === "move") {
+                            if (command === "clear" && onPreview) eraseActors([], true);
+                            else if (command === "move") {
                               selectActors(subject.map(({ id }) => id));
                               chooseSpriteTool("move");
                             } else spriteSelectionCommand(command, subject, point);
