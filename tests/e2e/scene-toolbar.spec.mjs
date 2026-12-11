@@ -226,7 +226,11 @@ test("edits Sluice Walk with the inspector collapsed at 1024 × 768 @platform-pa
   const point = await tilePoint(page, 3, 3);
   await page.mouse.click(point.x, point.y);
   await expect(modeTab(page, "Blockout")).toHaveAccessibleDescription("Unsaved changes");
-  expect(await blockoutLabel.boundingBox()).toEqual(labelBeforeEdit);
+  const labelAfterEdit = await blockoutLabel.boundingBox();
+  expect(labelAfterEdit).toEqual(labelBeforeEdit);
+  const indicator = modeTab(page, "Blockout").locator('.scene-mode-draft[data-dirty="true"]');
+  const indicatorBounds = await indicator.boundingBox();
+  expect(indicatorBounds.x - (labelAfterEdit.x + labelAfterEdit.width)).toBeGreaterThanOrEqual(6);
   await page.screenshot({ path: testInfo.outputPath("sluice-walk-inspector-collapsed-1024.png") });
 
   await modeTab(page, "Blockout").press("ArrowRight");
