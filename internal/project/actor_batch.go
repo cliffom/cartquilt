@@ -11,13 +11,14 @@ import (
 // ActorChange describes one actor mutation in an atomic scene edit. Record and
 // Index preserve the full saved actor and its draw order when undoing removal.
 type ActorChange struct {
-	Op       string `json:"op" jsonschema:"move, remove, insert, or restore"`
-	ActorID  string `json:"actorId"`
-	Position *Point `json:"position,omitempty"`
-	Actor    *Actor `json:"actor,omitempty"`
-	Record   string `json:"record,omitempty"`
-	Index    *int   `json:"index,omitempty"`
-	Expected string `json:"expected,omitempty"`
+	Op           string `json:"op" jsonschema:"move, remove, insert, or restore"`
+	ActorID      string `json:"actorId"`
+	Position     *Point `json:"position,omitempty"`
+	Actor        *Actor `json:"actor,omitempty"`
+	PreserveSize bool   `json:"preserveSize,omitempty" jsonschema:"For copied actors, keep their display size while validating that the sprite image exists."`
+	Record       string `json:"record,omitempty"`
+	Index        *int   `json:"index,omitempty"`
+	Expected     string `json:"expected,omitempty"`
 }
 
 var ErrActorBatchChanged = errors.New("A sprite changed since this edit. The saved scene was kept.")
@@ -91,9 +92,6 @@ func editActorBatch(path string, project Project, scene Scene, saved json.RawMes
 					return nil, nil, artworkError("provide the copied actor")
 				}
 				actor = *change.Actor
-				if err := validateActorSprite(path, project, actor); err != nil {
-					return nil, nil, err
-				}
 				record, _ = json.Marshal(actor)
 			} else {
 				record = json.RawMessage(change.Record)
@@ -119,6 +117,9 @@ func editActorBatch(path string, project Project, scene Scene, saved json.RawMes
 			if actor.ID != id || !spriteFits(scene, actor.Point, actor.Width, actor.Height) {
 				return nil, nil, artworkError("provide a matching actor ID and keep the full sprite inside the scene")
 			}
+			if err := validateActorSprite(path, project, actor, change.Op == "restore" || change.PreserveSize); err != nil {
+				return nil, nil, err
+			}
 			records = slices.Insert(records, at, record)
 			actors = slices.Insert(actors, at, actor)
 			inverse = append(inverse, ActorChange{Op: "remove", ActorID: id, Expected: string(record)})
@@ -131,7 +132,7 @@ func editActorBatch(path string, project Project, scene Scene, saved json.RawMes
 	return data, inverse, err
 }
 
-func validateActorSprite(path string, project Project, actor Actor) error {
+func validateActorSprite(path string, project Project, actor Actor, preserveSize bool) error {
 	var width, height int
 	if assetPattern.MatchString(actor.Sprite) {
 		// Existing actors can reference a PNG next to the manifest.
@@ -152,7 +153,7 @@ func validateActorSprite(path string, project Project, actor Actor) error {
 		}
 		width, height = asset.Width, asset.Height
 	}
-	if actor.Width != width || actor.Height != height {
+	if !preserveSize && (actor.Width != width || actor.Height != height) {
 		return artworkError("the actor dimensions must match the sprite image")
 	}
 	return nil

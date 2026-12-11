@@ -643,6 +643,8 @@ export class SceneDocument {
   acceptResize(previous: SceneDocument, anchor: RoomSize["anchor"], direction?: HistoryDirection) {
     this.past = previous.past.slice();
     this.future = previous.future.slice();
+    this.copiedActorIds = new Set(previous.copiedActorIds);
+    this.removedActorRecords = new Map(previous.removedActorRecords);
     this.nextHistoryOrder = previous.nextHistoryOrder;
     const inverse = {
       resize: { width: previous.scene.width, height: previous.scene.height, anchor },
@@ -805,17 +807,19 @@ export class SceneDocument {
     id: string;
   };
   private removedActorRecords = new Map<string, string>();
+  private copiedActorIds = new Set<string>();
 
   get hasActorCanvasChanges() {
     return !!this.pendingActorBatch || !sameActors(this.scene.actors, this.saved.actors);
   }
-  changeActorCanvas(actors: Actor[]) {
+  changeActorCanvas(actors: Actor[], copies: readonly Actor[] = []) {
     if (this.pendingActorBatch || sameActors(this.scene.actors, actors)) return false;
     if (!spritesFit(actors, this.scene)) throw Error("Keep the full selection inside the scene.");
     this.branchHistory();
     this.recordHistory({ actorDraft: this.scene.actors });
     this.group = undefined;
     this.scene = { ...this.scene, actors };
+    for (const { id } of copies) this.copiedActorIds.add(id);
     return true;
   }
   actorCanvasChanges(): ActorChange[] {
@@ -835,7 +839,13 @@ export class SceneDocument {
         changes.push(
           record
             ? { op: "restore", actorId, record, index, position: { x, y } }
-            : { op: "insert", actorId, actor, index },
+            : {
+                op: "insert",
+                actorId,
+                actor,
+                index,
+                preserveSize: this.copiedActorIds.has(actorId) || undefined,
+              },
         );
       }
     }
@@ -844,6 +854,7 @@ export class SceneDocument {
   acceptActorCanvasSave(actors: Actor[], inverse: ActorChange[]) {
     for (const change of inverse) {
       if (change.op === "restore") this.removedActorRecords.set(change.actorId, change.record);
+      if (change.op === "remove") this.copiedActorIds.delete(change.actorId);
     }
     this.saved = { ...this.saved, actors };
     this.scene = { ...this.scene, actors };

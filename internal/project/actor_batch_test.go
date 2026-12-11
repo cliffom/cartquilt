@@ -2,6 +2,7 @@ package project
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"image"
 	"image/png"
@@ -36,13 +37,12 @@ func TestActorBatchValidatesInsertedSpriteImages(t *testing.T) {
 		}
 	}
 	legacy := Actor{ID: "legacy", Name: "Legacy", Sprite: "legacy.png", Width: 12, Height: 16}
-	apply := func(actor Actor) (SceneResult, error) {
+	apply := func(revision string, changes ...ActorChange) (SceneResult, error) {
 		return ApplySceneAction(created.Path, room.SceneID, SceneActionInput{
-			BaseRevision: room.Revision, Action: "artwork", Artwork: &ArtworkEdit{Op: "edit-actors", ActorChanges: []ActorChange{
-				{Op: "insert", ActorID: legacy.ID, Actor: &legacy}, {Op: "insert", ActorID: actor.ID, Actor: &actor},
-			}},
+			BaseRevision: revision, Action: "artwork", Artwork: &ArtworkEdit{Op: "edit-actors", ActorChanges: changes},
 		})
 	}
+	insertLegacy := ActorChange{Op: "insert", ActorID: legacy.ID, Actor: &legacy}
 	for _, tc := range []struct {
 		name, sprite, message string
 		width                 int
@@ -51,7 +51,8 @@ func TestActorBatchValidatesInsertedSpriteImages(t *testing.T) {
 		{"stale dimensions", "sprite:local.png", "dimensions must match", 8},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if _, err := apply(Actor{ID: "new", Name: "New", Sprite: tc.sprite, Width: tc.width, Height: 16}); !errors.Is(err, ErrInvalidInput) || !strings.Contains(err.Error(), tc.message) {
+			actor := Actor{ID: "new", Name: "New", Sprite: tc.sprite, Width: tc.width, Height: 16}
+			if _, err := apply(room.Revision, insertLegacy, ActorChange{Op: "insert", ActorID: actor.ID, Actor: &actor}); !errors.Is(err, ErrInvalidInput) || !strings.Contains(err.Error(), tc.message) {
 				t.Fatalf("expected rejected insertion, got %v", err)
 			}
 			saved, err := Load(created.Path)
@@ -60,10 +61,35 @@ func TestActorBatchValidatesInsertedSpriteImages(t *testing.T) {
 			}
 		})
 	}
+	t.Run("a restore cannot add a missing sprite", func(t *testing.T) {
+		missing := Actor{ID: "missing", Name: "Missing", Sprite: "sprite:missing.png", Width: 12, Height: 16}
+		record, err := json.Marshal(missing)
+		if err != nil {
+			t.Fatal(err)
+		}
+		index := 1
+		if _, err := apply(room.Revision, insertLegacy, ActorChange{Op: "restore", ActorID: missing.ID, Record: string(record), Index: &index}); !errors.Is(err, ErrInvalidInput) || !strings.Contains(err.Error(), "artwork file is unavailable") {
+			t.Fatalf("expected rejection of a restore with missing artwork, got %v", err)
+		}
+		saved, err := Load(created.Path)
+		if err != nil || saved.Revision != room.Revision || len(saved.Project.Scenes[0].Actors) != 0 {
+			t.Fatalf("rejected restore changed the scene: %v", err)
+		}
+	})
 	local := Actor{ID: "new", Name: "New", Sprite: "sprite:local.png", Width: 12, Height: 16}
-	result, err := apply(local)
-	if err != nil || !reflect.DeepEqual(result.Project.Scenes[0].Actors, []Actor{legacy, local}) {
+	scaled := Actor{ID: "scaled", Name: "Scaled", Sprite: "legacy.png", Width: 24, Height: 32, Footprint: &ActorFootprint{Point: Point{3, 4}, Width: 4, Height: 6}}
+	actors := []Actor{legacy, local, scaled}
+	result, err := apply(room.Revision, insertLegacy, ActorChange{Op: "insert", ActorID: local.ID, Actor: &local}, ActorChange{Op: "insert", ActorID: scaled.ID, Actor: &scaled, PreserveSize: true})
+	if err != nil || !reflect.DeepEqual(result.Project.Scenes[0].Actors, actors) {
 		t.Fatalf("valid images were rejected: %v", err)
+	}
+	removed, err := apply(result.Revision, ActorChange{Op: "remove", ActorID: scaled.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	restored, err := apply(removed.Revision, removed.ActorBatchUndo...)
+	if err != nil || !reflect.DeepEqual(restored.Project.Scenes[0].Actors, actors) {
+		t.Fatalf("undo did not preserve the scaled actor: %v", err)
 	}
 }
 

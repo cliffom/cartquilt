@@ -54,7 +54,7 @@ export type TileLayer = {
 export type ActorChange =
   | { op: "move"; actorId: string; position: Point; expected?: string }
   | { op: "remove"; actorId: string; expected?: string }
-  | { op: "insert"; actorId: string; actor: Actor; index?: number }
+  | { op: "insert"; actorId: string; actor: Actor; index?: number; preserveSize?: boolean }
   | { op: "restore"; actorId: string; record: string; index: number; position?: Point };
 export function decodeActorBatchUndo(value: unknown): ActorChange[] {
   if (value === undefined) return [];

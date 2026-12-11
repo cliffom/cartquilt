@@ -1179,7 +1179,7 @@ export function SceneDesk({
       ...actor,
       id: `actor-${crypto.randomUUID().replaceAll("-", "")}`,
     }));
-    if (doc.changeActorCanvas([...doc.scene.actors, ...copies])) {
+    if (doc.changeActorCanvas([...doc.scene.actors, ...copies], copies)) {
       selectActors(copies.map(({ id }) => id));
       setPasting(false);
     }

@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { expect, openWorld, test } from "./fixtures.mjs";
 import { scenePixel, tilePoint } from "./helpers/canvas.mjs";
 import { withMCP } from "./helpers/mcp.mjs";
-import { snapshot } from "./helpers/project.mjs";
+import { projectURL, snapshot } from "./helpers/project.mjs";
 import { chooseEditingMode, modeTab } from "./helpers/scene-controls.mjs";
 
 const starterActors = [
@@ -27,6 +27,96 @@ const starterActors = [
     footprint: { x: 2, y: 9, width: 6, height: 5 },
   },
 ];
+
+test("copies scaled sprites and rejects missing assets in batch restores @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await openWorld(
+    page,
+    workspace,
+    ({
+      scenes: [
+        {
+          actors: [actor],
+        },
+      ],
+    }) => {
+      actor.width = 24;
+      actor.height = 32;
+      actor.footprint = { x: 3, y: 4, width: 4, height: 6 };
+    },
+  );
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const savedActors = async () => (await snapshot(page)).project.scenes[0].actors;
+  const [original] = await savedActors();
+  await button("Open scene").click();
+  await chooseEditingMode(page, "Sprites");
+
+  const canvas = page.getByLabel("Sprite canvas", { exact: true });
+  const source = await tilePoint(page, 10, 9);
+  await page.mouse.click(source.x, source.y);
+  await canvas.press("Control+c");
+  await canvas.press("Control+v");
+  const destination = await tilePoint(page, 4, 3);
+  await page.mouse.click(destination.x, destination.y);
+  const rows = page.getByRole("region", { name: "Actors" }).locator(".scene-actor");
+  await expect(rows).toHaveCount(2);
+  await button("Undo").click();
+  await expect(rows).toHaveCount(1);
+  await button("Redo").click();
+  await expect(rows).toHaveCount(2);
+  await button("Save sprites").click();
+  await expect.poll(async () => (await savedActors()).length).toBe(2);
+  const [, copy] = await savedActors();
+  expect(copy).toEqual({ ...original, id: copy.id, x: 32, y: 24 });
+  expect(copy.id).not.toBe(original.id);
+
+  await button("Undo").click();
+  await button("Save sprites").click();
+  await expect.poll(savedActors).toEqual([original]);
+  await button("Redo").click();
+  await button("Save sprites").click();
+  await expect.poll(savedActors).toEqual([original, copy]);
+
+  const before = await snapshot(page);
+  const sceneId = before.project.scenes[0].id;
+  const path = join(workspace.folder, "threadvale");
+  await withMCP(workspace.executable, workspace.folder, ["-mcp"], async (callTool) => {
+    const missing = { ...copy, id: "missing", sprite: "sprite:missing.png" };
+    await expect(
+      callTool("edit_scene", {
+        path,
+        sceneId,
+        baseRevision: before.revision,
+        action: "artwork",
+        artwork: {
+          op: "edit-actors",
+          actorChanges: [
+            { op: "restore", actorId: missing.id, index: 2, record: JSON.stringify(missing) },
+          ],
+        },
+      }),
+    ).rejects.toThrow("artwork file is unavailable");
+    expect(await snapshot(page)).toEqual(before);
+    const tiled = new URL(`./api/project/scenes/${sceneId}/tiled`, projectURL(page));
+    await expect(await page.request.get(tiled.href)).toBeOK();
+
+    const actor = { ...copy, id: "mcp-copy" };
+    const applied = await callTool("edit_scene", {
+      path,
+      sceneId,
+      baseRevision: before.revision,
+      action: "artwork",
+      artwork: {
+        op: "edit-actors",
+        actorChanges: [{ op: "insert", actorId: actor.id, actor, preserveSize: true }],
+      },
+    });
+    expect(applied.project.scenes[0].actors).toEqual([original, copy, actor]);
+  });
+});
 
 test("Cell info explains why actor properties are locked during sprite edits @platform-parity", async ({
   page,
