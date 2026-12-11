@@ -94,6 +94,19 @@ test("stages sprite edits like Blockout and matches MCP batch edits on Save @pla
   await clean();
 
   await button("Marquee").click();
+  await mouseAt(8, 6);
+  await expect(canvas).toHaveCSS("cursor", "crosshair");
+  const guides = page.locator(".scene-selection-layer canvas");
+  const hasTileHighlight = await guides.evaluate((node) =>
+    node
+      .getContext("2d")
+      .getImageData(0, 0, node.width, node.height)
+      .data.some((channel, index) => index % 4 === 3 && channel > 0),
+  );
+  expect(hasTileHighlight).toBe(false);
+  await canvas.press("ArrowRight");
+  await expect(page.locator(".scene-cell-outline.keyboard")).toBeVisible();
+
   await drag(1, 1, 7, 5);
   await expect(page.locator(".scene-marquee")).toBeVisible();
   await page.mouse.up();

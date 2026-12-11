@@ -474,6 +474,7 @@ export function SceneViewport({
     }
   }
 
+  const marqueeMode = tileMove?.mode === "marquee" || spriteMode === "marquee";
   const marquee = active?.kind === "marquee" ? active : undefined;
   const marqueeSelection = (start: Point, end: Point) =>
     paintedSelection(enclosedTiles(start, end, columns, rows), terrain);
@@ -753,7 +754,7 @@ export function SceneViewport({
           zoom,
           cursorCell !== undefined &&
             cursorCell !== outlinedCell &&
-            (tileMove?.mode !== "marquee" || keyboardTarget) &&
+            (!marqueeMode || keyboardTarget) &&
             !selectionCursor &&
             !spriteAnchor
             ? { cell: cursorCell, blocked: spriteBlocked }
@@ -1094,7 +1095,7 @@ export function SceneViewport({
   const infoCell =
     canvasMenu?.cell ??
     inspectionCell ??
-    (tileMove?.mode === "marquee" ? rememberedCell : (cursorCell ?? rememberedCell));
+    (marqueeMode ? rememberedCell : (cursorCell ?? rememberedCell));
   const inspected = infoCell === undefined ? undefined : point(infoCell);
   const editCell = inspectionCell ?? rememberedCell;
   const editPoint = editCell === undefined ? undefined : point(editCell);
