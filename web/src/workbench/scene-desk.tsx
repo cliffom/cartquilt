@@ -31,7 +31,6 @@ import {
   Check,
   ChevronDown,
   Download,
-  Plus,
   Eraser,
   Eye,
   EyeOff,
@@ -51,7 +50,6 @@ import {
   Save,
   SquareDashed,
   Undo2,
-  X,
 } from "lucide-react";
 import {
   loadArtworkAssets,
@@ -491,14 +489,9 @@ export function SceneDesk({
     { id: "marquee", label: "Marquee", key: "M", Icon: SquareDashedMousePointer },
     { id: "move", label: "Move", key: "G", Icon: Move },
     { id: "erase", label: "Eraser", key: "E", Icon: Eraser },
-    { id: "place", label: "Place sprite", key: "P", Icon: Plus },
+    { id: "place", label: "Place sprite", key: "P", Icon: Paintbrush },
   ] as const;
   const spriteEditingBlocked = saving || !!doc.pendingActorBatch || !!proposal;
-  const cancelPreviewReason = !spritePreview
-    ? "Place a sprite preview first."
-    : saving
-      ? "Wait for the save to finish."
-      : undefined;
   const label =
     target === "blockout"
       ? "blockout"
@@ -2143,13 +2136,6 @@ export function SceneDesk({
                     <Icon size={16} aria-hidden="true" />
                   </TooltipButton>
                 ))}
-                <TooltipButton
-                  label="Cancel preview"
-                  disabledReason={cancelPreviewReason}
-                  onClick={cancelPlacement}
-                >
-                  <X size={16} aria-hidden="true" />
-                </TooltipButton>
               </Fieldset>
               <SceneSelectionToolbar
                 compact={compactSelection}

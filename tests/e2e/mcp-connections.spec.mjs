@@ -2803,7 +2803,8 @@ mcpTest(
     await spritePack.selectOption(mixed);
     await expect(preview).toBeVisible();
     expect(await preview.boundingBox()).toEqual(position);
-    await page.getByRole("button", { name: "Cancel preview", exact: true }).click();
+    await page.getByLabel("Sprite canvas", { exact: true }).press("Escape");
+    await expect(preview).toHaveCount(0);
     await expect.poll(spriteIDs).toEqual(await checkCatalog({ packId: mixed, kind: "sprite" }));
     const spriteSearch = spritePicker.getByRole("searchbox");
     await spriteSearch.fill("no such sprite");

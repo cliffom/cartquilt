@@ -147,7 +147,8 @@ test.describe("GBC viewport movement at 1024 × 768", () => {
     await handle.press("Shift+ArrowUp");
     await expect(readout).toHaveText("X 96, Y 0 px");
     await expect(staged).toBeVisible();
-    await desk.getByRole("button", { name: "Cancel preview", exact: true }).click();
+    await desk.getByLabel("Sprite canvas", { exact: true }).press("Escape");
+    await expect(staged).toHaveCount(0);
     await expect(undo).toBeDisabled();
     expect(await snapshot()).toEqual(before);
 

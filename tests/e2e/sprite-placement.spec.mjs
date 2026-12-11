@@ -445,7 +445,7 @@ test("discarding a rejected sprite preview clears the scene save failure", async
   });
   await save.click();
   await expect(sceneSaveState(page)).toHaveText("Save failed · placement");
-  await page.getByRole("button", { name: "Cancel preview" }).click();
+  await page.getByLabel("Sprite canvas", { exact: true }).press("Escape");
   await expect(preview).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Save sprites", exact: true })).toBeDisabled();
   await expect(sceneSaveState(page)).toHaveText("Saved");

@@ -604,45 +604,28 @@ for (const [width, height] of [
     await expect(editingMode(page)).toBeFocused();
     await expect(sceneInspector.getByRole("region", { name: "Project sprites" })).toBeVisible();
     expect(await modes.boundingBox()).toEqual(modeBounds);
-    const cancelPreview = toolbar.getByRole("button", { name: "Cancel preview", exact: true });
     const spriteSelect = toolbar.getByRole("button", { name: "Select", exact: true });
+    const place = toolbar.getByRole("button", { name: "Place sprite", exact: true });
+    await expect(place.locator("svg.lucide-paintbrush")).toBeVisible();
+    await expect(toolbar.getByRole("button", { name: "Cancel preview", exact: true })).toHaveCount(
+      0,
+    );
     expect(await spriteSelect.locator("svg").boundingBox()).toEqual(selectBorder);
-    await expect(cancelPreview).toBeVisible();
-    await expect(cancelPreview).toBeDisabled();
-    const emptyHint = "Place a sprite preview first.";
-    const disabledTooltip = toolbar.getByRole("tooltip", {
-      name: `Cancel preview · ${emptyHint}`,
-      exact: true,
-    });
-    await expect(cancelPreview).toHaveAccessibleDescription(emptyHint);
-    await cancelPreview.hover();
-    await expect(disabledTooltip).toBeInViewport({ ratio: 1 });
-    await page.mouse.move(cell.x, cell.y);
     await editingMode(page).press(tabKey);
     await expect(spriteSelect).toBeFocused();
-    await cancelPreview.focus();
-    await expect(cancelPreview).toBeFocused();
-    await expect(disabledTooltip).toBeVisible();
-    await cancelPreview.press("Enter");
-    await expect(cancelPreview).toBeDisabled();
+    await place.hover();
+    const placeTooltip = toolbar.getByRole("tooltip", { name: "Place sprite (P)", exact: true });
+    await expect(placeTooltip).toBeInViewport({ ratio: 1 });
+    await page.mouse.move(cell.x, cell.y);
+    await expect(placeTooltip).toBeHidden();
     await sceneInspector.getByRole("button", { name: "Courier", exact: true }).click();
-    await expect(cancelPreview).toBeDisabled();
+    await expect(place).toHaveAttribute("aria-pressed", "true");
     await stageSpriteAt(page, cell);
-    await expect(cancelPreview).toBeEnabled();
-    await toolbar.screenshot({ path: testInfo.outputPath("sprite-preview-tools.png") });
-    const cancelTooltip = toolbar.getByRole("tooltip", { name: "Cancel preview", exact: true });
-    await cancelPreview.hover();
-    await expect(cancelTooltip).toBeVisible();
-    await page.mouse.move(cell.x, cell.y);
-    await expect(cancelTooltip).toBeHidden();
-    await editingMode(page).press(tabKey);
-    await expect(spriteSelect).toBeFocused();
-    await cancelPreview.focus();
-    await expect(cancelPreview).toBeFocused();
-    await expect(cancelTooltip).toBeVisible();
-    await cancelPreview.press("Enter");
-    await expect(cancelPreview).toBeDisabled();
-    await expect(cancelPreview).toHaveAccessibleDescription(emptyHint);
+    const preview = page.locator(".scene-sprite-preview");
+    await expect(preview).toBeVisible();
+    await toolbar.screenshot({ path: testInfo.outputPath("sprite-placement-toolbar.png") });
+    await page.getByLabel("Sprite canvas", { exact: true }).press("Escape");
+    await expect(preview).toHaveCount(0);
     expect(await toolbar.boundingBox()).toEqual(toolbarBounds);
     expect(await stage.boundingBox()).toEqual(view);
     expect(

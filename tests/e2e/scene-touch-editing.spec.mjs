@@ -424,7 +424,7 @@ test.describe("landscape tablet scene editing", () => {
     ).toBeVisible();
     await expect(page.getByText(/^Sprite preview at /)).toHaveCount(0);
     await expect(toolbar).not.toContainText("Courier");
-    await expect(toolbar.getByRole("button", { name: "Cancel preview" })).toBeVisible();
+    await expect(toolbar.getByRole("button", { name: "Place sprite", exact: true })).toBeVisible();
     const initialPreview = await preview.boundingBox();
     await page.mouse.move(point.x, point.y);
     const stagedAnchor = await anchor.boundingBox();
