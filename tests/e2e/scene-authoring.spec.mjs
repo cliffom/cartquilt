@@ -1,3 +1,4 @@
+import { stageSpriteAt } from "./helpers/sprites.mjs";
 import {
   chooseEditingMode,
   openCellInfo,
@@ -945,7 +946,7 @@ test("pans a staged selection and sprite, then edits a guide and actor at a shar
   expect(room.blockout.elements[1]).toMatchObject({ kind: "player-spawn", x: 0, y: 0 });
   await chooseEditingMode(page, "Sprites");
   await page.locator('[data-sprite-id="starter:courier"]').click();
-  await page.touchscreen.tap(tile.x, tile.y);
+  await stageSpriteAt(page, tile);
   const preview = page.getByRole("img", { name: "Sprite preview at (72, 64) px", exact: true });
   await expect(preview).toBeVisible();
   const spriteCanvas = page.getByLabel("Sprite canvas");
@@ -995,7 +996,7 @@ test("a stale settings save keeps terrain, placement and artwork drafts availabl
   await expect(page.getByRole("alert")).toContainText("Another writer saved this blockout");
   await expect(button("Save artwork")).toBeEnabled();
   await chooseEditingMode(page, "Sprites");
-  await expect(button("Save placement")).toBeEnabled();
+  await expect(button("Save sprites")).toBeEnabled();
   await chooseEditingMode(page, "Blockout");
   await expect(button("Save blockout")).toBeEnabled();
   await showSceneInspector(page, "Details");

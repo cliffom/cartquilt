@@ -1,3 +1,4 @@
+import { pixelsPerTile } from "../project-constants.js";
 import { PlatformerChecks } from "./platformer-checks.js";
 import { ToastRegion } from "./ui/toast-region.js";
 import { SceneSelectionToolbar } from "./scene-selection-toolbar.js";
@@ -457,7 +458,9 @@ export function SceneDesk({
     [sceneEdits, activeStroke],
   );
   const placement = doc.stagedSprite;
-  const [spriteId, setSpriteId] = useState(placement?.spriteId ?? "");
+  const [spriteId, setSpriteId] = useState(
+    placement?.spriteId ?? workspace.spritePalette.get(sceneId) ?? "",
+  );
   const [reviewActorSave, setReviewActorSave] = useState(false);
   const [blockedHistory, setBlockedHistory] = useState<{
     direction: HistoryDirection;
@@ -479,7 +482,7 @@ export function SceneDesk({
   );
   const sprite = library.get(spriteId);
   const spritePreview = sprite && placement ? { asset: sprite, ...placement } : undefined;
-  const [spriteTool, setSpriteTool] = useState<SpriteTool>(placement ? "place" : "select");
+  const [spriteTool, setSpriteTool] = useState<SpriteTool>(spriteId ? "place" : "select");
   const activeSpriteTool = pasting ? "paste" : spriteTool;
   const actorSelection = workspace.actorSelections.get(sceneId) ?? [];
   const selectedActors = doc.scene.actors.filter(({ id }) => actorSelection.includes(id));
@@ -500,7 +503,7 @@ export function SceneDesk({
     target === "blockout"
       ? "blockout"
       : target === "sprites"
-        ? doc.hasActorCanvasChanges
+        ? doc.hasActorCanvasChanges || !spritePreview
           ? "sprites"
           : "placement"
         : "artwork";
@@ -1188,6 +1191,33 @@ export function SceneDesk({
     }
   }
 
+  function addSprite(point: Point) {
+    if (inFlight.current || spriteEditingBlocked || !sprite) return;
+    if (!fitsScene(sprite, point, doc.scene)) {
+      setToolFeedback("Keep the full sprite inside the scene.");
+      return;
+    }
+    const actor = placementActor(sprite, point);
+    if (doc.changeActorCanvas([...doc.scene.actors, actor])) {
+      selectActors([actor.id]);
+      setError("");
+    }
+  }
+  function placementActor(
+    asset: ArtworkAsset,
+    point: Point,
+    id = `actor-${crypto.randomUUID().replaceAll("-", "")}`,
+  ) {
+    return {
+      id,
+      name: asset.name,
+      sprite: asset.id,
+      width: asset.width,
+      height: asset.height,
+      x: point.x * pixelsPerTile,
+      y: point.y * pixelsPerTile,
+    };
+  }
   function selectSpritePosition(point: Point, movingPreview = false) {
     if (inFlight.current || !sprite) return false;
     if (!fitsScene(sprite, point, doc.scene)) {
@@ -1369,8 +1399,22 @@ export function SceneDesk({
   async function save() {
     if (sceneEdits.deferSave() || inFlight.current) return;
     if (target === "sprites") {
-      if (doc.hasActorCanvasChanges && !(await saveSpriteDraft())) return;
-      if (spritePreview)
+      if (doc.hasActorCanvasChanges) {
+        if (
+          spritePreview &&
+          !doc.pendingActorBatch &&
+          !doc.pendingSpritePlacement(({ actorId }) => actorId === spritePreview.actorId)
+        ) {
+          const actor = placementActor(
+            spritePreview.asset,
+            spritePreview.point,
+            spritePreview.actorId,
+          );
+          if (doc.changeActorCanvas([...doc.scene.actors, actor])) doc.stagedSprite = undefined;
+        }
+        if (!(await saveSpriteDraft())) return;
+      }
+      if (spritePreview && doc.stagedSprite)
         await changeActor({
           op: "place-sprite",
           actorId: spritePreview.actorId,
@@ -1581,7 +1625,7 @@ export function SceneDesk({
     if (target === "sprites") {
       if (activeSpriteTool === "place")
         return sprite
-          ? "Click or tap a tile, or use the arrow keys and Enter. Save placement adds the sprite to this scene."
+          ? "Click empty canvas or use arrows and Enter to add sprites. Drag a sprite to move it. Save sprites writes the draft."
           : "Choose a sprite in the inspector.";
       if (activeSpriteTool === "paste")
         return "Click a tile or use arrows and Enter to paste. Escape cancels.";
@@ -2371,10 +2415,15 @@ export function SceneDesk({
           placeSprite={
             target === "sprites" && !doc.pendingActorBatch
               ? activeSpriteTool === "place"
-                ? selectSpritePosition
+                ? addSprite
                 : activeSpriteTool === "paste"
                   ? pasteActors
                   : undefined
+              : undefined
+          }
+          stageSprite={
+            target === "sprites" && activeSpriteTool === "place" && !doc.pendingActorBatch
+              ? selectSpritePosition
               : undefined
           }
           spriteEditing={
@@ -2701,6 +2750,7 @@ export function SceneDesk({
               choose={(id) => {
                 if (inFlight.current || activeStroke.current || doc.pendingActorBatch) return;
                 if (spriteId !== id) cancelPlacement();
+                workspace.spritePalette.set(sceneId, id);
                 setSpriteId(id);
                 chooseSpriteTool("place");
               }}

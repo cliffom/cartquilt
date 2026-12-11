@@ -1,3 +1,4 @@
+import { tilePoint } from "./helpers/canvas.mjs";
 import {
   chooseEditingMode,
   editingMode,
@@ -8,7 +9,11 @@ import { expect, test } from "./fixtures.mjs";
 import { saveWillowBlockoutStroke, stroke } from "./helpers/canvas.mjs";
 import { save } from "./helpers/dialogs.mjs";
 import { snapshot } from "./helpers/project.mjs";
-import { previewWillowSprite, writeActorFromAnotherClient } from "./helpers/sprites.mjs";
+import {
+  previewWillowSprite,
+  stageSpriteAt,
+  writeActorFromAnotherClient,
+} from "./helpers/sprites.mjs";
 
 for (const direction of ["undo", "redo"]) {
   test(`recovers sprite ${direction} after Go commits and the response is lost`, async ({
@@ -178,9 +183,7 @@ for (const scenario of [
     const { actions, save } = await previewWillowSprite(page, workspace);
     await save.click();
     await expect(sceneSaveState(page)).toHaveText("Saved");
-    const canvas = page.getByLabel("Sprite canvas");
-    await canvas.press("ArrowRight");
-    await canvas.press("Enter");
+    await stageSpriteAt(page, await tilePoint(page, 3, 3));
     await expect(
       page.getByRole("img", { name: "Sprite preview at (24, 24) px", exact: true }),
     ).toBeVisible();

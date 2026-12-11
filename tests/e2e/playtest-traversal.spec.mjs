@@ -1,3 +1,4 @@
+import { stageSpriteAt } from "./helpers/sprites.mjs";
 import {
   chooseCollisionBrush,
   chooseEditingMode,
@@ -187,7 +188,7 @@ test("plays an unsaved Sluice Walk wall, returns to the same editing context, an
   await chooseEditingMode(page, "Sprites");
   await projectSprite(page, "starter:courier").click();
   const staged = await tilePoint(page, 3, 8);
-  await page.mouse.click(staged.x, staged.y);
+  await stageSpriteAt(page, staged);
   const savePlacement = sceneCommands(page).getByRole("button", { name: "Save placement" });
   await expect(savePlacement).toBeEnabled();
   await play.click();

@@ -1,3 +1,4 @@
+import { stageSpriteAt } from "./helpers/sprites.mjs";
 import {
   chooseEditingMode,
   openTileImportAction,
@@ -2795,7 +2796,7 @@ mcpTest(
     ]);
     await spritePicker.locator('[data-sprite-id="starter:courier"]').click();
     const spriteCell = await tilePoint(page, 5, 4);
-    await page.mouse.click(spriteCell.x, spriteCell.y);
+    await stageSpriteAt(page, spriteCell);
     const preview = page.locator(".scene-sprite-preview");
     await expect(preview).toBeVisible();
     const position = await preview.boundingBox();

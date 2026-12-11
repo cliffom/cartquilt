@@ -411,7 +411,7 @@ Artwork saves include layer locks. A locked, visible layer remains available to 
 
 ### Sprite canvas editing and group history
 
-**Accepted · Interaction design · 2026-12-11.** Keep actor selections and the sprite clipboard in Workspace. Stage canvas moves, erasures, and pastes in SceneDocument with one undo step per gesture, as in Blockout. Save the current sprite draft in one revision-checked transaction through the shared scene action. Applying each actor separately would allow a group to move or erase only in part. Go returns the records needed to recover draw order and opaque saved fields when undoing a removal. [Canvas and MCP parity](../../tests/e2e/sprite-tools.spec.mjs)
+**Accepted · Interaction design · 2026-12-11.** Keep actor selections and the sprite clipboard in Workspace. Stage canvas placements, moves, erasures, and pastes in SceneDocument with one undo step per gesture, as in Blockout. Keep Place active for successive copies so they can share one save. Save the current sprite draft in one revision-checked transaction through the shared scene action. Applying each actor separately would allow a group to move or erase only in part. Go returns the records needed to recover draw order and opaque saved fields when undoing a removal. [Canvas and MCP parity](../../tests/e2e/sprite-tools.spec.mjs)
 
 ### Desktop scene-list menus
 

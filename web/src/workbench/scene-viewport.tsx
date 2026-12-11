@@ -126,6 +126,7 @@ export function SceneViewport({
   commit,
   onStrokeStateChange,
   placeSprite,
+  stageSprite,
   spriteEditing,
   sampleTile,
   tileMenu,
@@ -177,6 +178,7 @@ export function SceneViewport({
   commit: (stroke: CanvasStroke) => boolean;
   onStrokeStateChange: (state: StrokeState) => void;
   placeSprite?: (point: Point) => void;
+  stageSprite?: (point: Point) => void;
   spriteEditing?: {
     tool: SpriteTool;
     selected: string[];
@@ -1158,6 +1160,15 @@ export function SceneViewport({
       clientX: canvasMenu.point.x,
       clientY: canvasMenu.point.y,
     });
+  const overPlacedSprite =
+    !keyboardTarget &&
+    !spritePreview &&
+    showActors &&
+    cursorPoint &&
+    (spriteHovered ||
+      actors.some(
+        ({ x, y }) => x === cursorPoint.x * pixelsPerTile && y === cursorPoint.y * pixelsPerTile,
+      ));
   const spriteFits = selectedSprite && cursorPoint && fitsScene(selectedSprite, cursorPoint, scene);
   const spriteBlocked =
     spriteDrag?.kind === "move-preview" && displayedSpritePreview
@@ -1165,6 +1176,7 @@ export function SceneViewport({
       : !!(selectedSprite && cursorPoint && !spriteFits);
   const spriteCandidate =
     !spriteDrag &&
+    !overPlacedSprite &&
     spriteFits &&
     (spritePreview?.point.x !== cursorPoint.x || spritePreview.point.y !== cursorPoint.y)
       ? { asset: selectedSprite, point: cursorPoint }
@@ -1172,7 +1184,7 @@ export function SceneViewport({
   const spriteAnchor =
     spriteDrag?.kind === "move-preview"
       ? displayedSpritePreview?.point
-      : keyboardTarget || spriteDrag
+      : keyboardTarget || spriteDrag || overPlacedSprite
         ? undefined
         : cursorPoint
           ? spriteFits
@@ -1926,7 +1938,12 @@ export function SceneViewport({
           {menuPoint && activeSpritePlacement && (
             <ContextMenuItem
               disabled={disabled || !selectedSprite || !fitsScene(selectedSprite, menuPoint, scene)}
-              choose={() => chooseMenuAction(() => placeSprite?.(menuPoint))}
+              choose={() =>
+                chooseMenuAction(() => {
+                  rememberCell(menuCell);
+                  stageSprite?.(menuPoint);
+                })
+              }
             >
               <Stamp size={14} aria-hidden="true" />
               Stage sprite here

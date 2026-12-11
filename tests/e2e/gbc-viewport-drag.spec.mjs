@@ -1,3 +1,4 @@
+import { stageSpriteAt } from "./helpers/sprites.mjs";
 import {
   chooseEditingMode,
   editingMode,
@@ -120,7 +121,7 @@ test.describe("GBC viewport movement at 1024 × 768", () => {
     await chooseEditingMode(page, "Sprites");
     expect(await framePosition(frame)).toEqual({ x: 96, y: 0 });
     await desk.getByRole("button", { name: "Courier", exact: true }).click();
-    await page.mouse.click(justInside.x, justInside.y);
+    await stageSpriteAt(page, justInside);
     const staged = desk.getByRole("img", { name: "Sprite preview at (96, 0) px", exact: true });
     await expect(staged).toBeVisible();
 

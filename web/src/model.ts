@@ -1616,6 +1616,7 @@ export class Workspace {
   clipboard?: ScenePattern;
   actorClipboard: readonly Actor[] = [];
   actorSelections = new Map<string, string[]>();
+  spritePalette = new Map<string, string>();
   tileAreaSelections = new Map<string, { layerId: string; area: TileSelection }>();
   detachedBlockouts = new Map<number, SceneDocument>();
   private readonly deletedSceneDrafts = new WeakSet<SceneDocument>();
@@ -1815,6 +1816,7 @@ export class Workspace {
       this.positions.delete(target);
       this.objects.delete(target);
       this.artworkPacks.delete(target);
+      this.spritePalette.delete(target);
       this.tileLayerSelections.delete(target);
       this.tileAreaSelections.delete(target);
       if (this.selected === target) {
@@ -1879,6 +1881,7 @@ export class Workspace {
       }
       if (!replacement) {
         this.actorSelections.delete(id);
+        this.spritePalette.delete(id);
         this.markDeletedSceneDrafts(id);
         this.artworkPacks.delete(id);
       }

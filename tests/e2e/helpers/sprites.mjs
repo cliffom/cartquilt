@@ -9,13 +9,18 @@ export function projectSprite(page, id) {
     .locator(`[data-sprite-id="${id}"]`);
 }
 
+export async function stageSpriteAt(page, { x, y }) {
+  await page.mouse.click(x, y, { button: "right" });
+  await page.getByRole("menuitem", { name: "Stage sprite here", exact: true }).click();
+}
+
 export async function previewWillowSprite(page, workspace) {
   await openWorld(page, workspace);
   await page.getByRole("button", { name: "Open scene" }).click();
   await chooseEditingMode(page, "Sprites");
   await projectSprite(page, "starter:courier").click();
   const point = await tilePoint(page, 2, 3);
-  await page.mouse.click(point.x, point.y);
+  await stageSpriteAt(page, point);
   const preview = page.getByRole("img", { name: "Sprite preview at (16, 24) px", exact: true });
   await expect(preview).toBeVisible();
   return {

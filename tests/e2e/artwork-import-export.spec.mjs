@@ -80,9 +80,11 @@ test("composes a layered room, reopens the bookmarked project, and exports throu
   const sprite = await tilePoint(page, 6, 5);
   await page.mouse.click(sprite.x, sprite.y);
   await expect(
-    page.getByRole("img", { name: "Sprite preview at (48, 40) px", exact: true }),
+    page
+      .getByRole("region", { name: "Actors", exact: true })
+      .getByText("(48, 40) px", { exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Save placement", exact: true }).click();
+  await page.getByRole("button", { name: "Save sprites", exact: true }).click();
   await expect(sceneSaveState(page)).toHaveText("Saved");
   const saved = await snapshot(page);
   const [room] = saved.project.scenes;
@@ -280,7 +282,7 @@ test("imports a tilesheet and sprite over an unsaved artwork stroke", async ({
   await spriteChoice.click();
   const placement = await tilePoint(page, 6, 5);
   await page.mouse.click(placement.x, placement.y);
-  await page.getByRole("button", { name: "Save placement", exact: true }).click();
+  await page.getByRole("button", { name: "Save sprites", exact: true }).click();
   await expect(sceneSaveState(page)).toHaveText("Saved");
   const saved = sceneIn(await snapshot(page));
   await page.reload();
@@ -428,9 +430,11 @@ test("imports a GBC Atlas over an unsaved stroke and reopens its placed tile and
   });
   await spriteCanvas.click({ position });
   await expect(
-    page.getByRole("img", { name: "Sprite preview at (48, 40) px", exact: true }),
+    page
+      .getByRole("region", { name: "Actors", exact: true })
+      .getByText("(48, 40) px", { exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Save placement", exact: true }).click();
+  await page.getByRole("button", { name: "Save sprites", exact: true }).click();
   await expect(sceneSaveState(page)).toHaveText("Saved");
   const saved = savedScene(await snapshot(page));
 
@@ -696,7 +700,7 @@ test("exports the last saved workbench scene to a Tiled ZIP and keeps the curren
   await chooseEditingMode(page, "Sprites");
   await projectSprite(page, "starter:courier").click();
   await clickTile(6, 5);
-  await page.getByRole("button", { name: "Save placement", exact: true }).click();
+  await page.getByRole("button", { name: "Save sprites", exact: true }).click();
   await expect(sceneSaveState(page)).toHaveText("Saved");
   const saved = await snapshot(page);
   const scene = saved.project.scenes.find(({ id }) => id === sceneId);

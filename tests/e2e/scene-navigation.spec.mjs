@@ -1,3 +1,4 @@
+import { stageSpriteAt } from "./helpers/sprites.mjs";
 import {
   chooseEditingMode,
   editingMode,
@@ -626,7 +627,7 @@ for (const [width, height] of [
     await expect(cancelPreview).toBeDisabled();
     await sceneInspector.getByRole("button", { name: "Courier", exact: true }).click();
     await expect(cancelPreview).toBeDisabled();
-    await page.mouse.click(cell.x, cell.y);
+    await stageSpriteAt(page, cell);
     await expect(cancelPreview).toBeEnabled();
     await toolbar.screenshot({ path: testInfo.outputPath("sprite-preview-tools.png") });
     const cancelTooltip = toolbar.getByRole("tooltip", { name: "Cancel preview", exact: true });
@@ -857,7 +858,7 @@ test("switches rooms and opens scene details from the Scene inspector", async ({
   for (const [mode, saveLabel] of [
     ["Blockout", "Save blockout"],
     ["Artwork", "Save artwork"],
-    ["Sprites", "Save placement"],
+    ["Sprites", "Save sprites"],
   ]) {
     await chooseEditingMode(page, mode);
     for (const name of [saveLabel, "Undo", "Redo"])
