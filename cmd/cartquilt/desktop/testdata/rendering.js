@@ -69,12 +69,28 @@ function renderingScenario(command) {
     let previous = performance.now();
     let room = read()?.room;
     let afterTransition = false;
+    let awaitingResume = false;
+    let pauses = 0;
     const sample = (time) => {
       const status = read();
-      if (!status || status.paused) {
-        window.renderingResult = { paused: true };
+      if (!status) {
+        window.renderingResult = { closed: true };
         return;
       }
+      if (status.paused) {
+        if (!awaitingResume) {
+          // The app pauses after a long frame gap. Use the normal control and
+          // keep the stall visible in the measurements.
+          (afterTransition ? transitions : steady).push(time - previous);
+          pauses++;
+          awaitingResume = true;
+          button(dialog, "Resume")?.click();
+        }
+        previous = time;
+        requestAnimationFrame(sample);
+        return;
+      }
+      awaitingResume = false;
       const interval = time - previous;
       if (status.room !== room || afterTransition) transitions.push(interval);
       else steady.push(interval);
@@ -92,7 +108,7 @@ function renderingScenario(command) {
           worst: frames.at(-1),
           missed: frames.reduce((count, ms) => count + Math.max(0, Math.round((ms * 60) / 1000) - 1), 0),
         });
-        window.renderingResult = { steady: stats(steady), transitions: stats(transitions) };
+        window.renderingResult = { steady: stats(steady), transitions: stats(transitions), pauses };
       } else requestAnimationFrame(sample);
     };
     button(dialog, "Replay")?.click();

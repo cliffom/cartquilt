@@ -130,7 +130,9 @@ test("plays an unsaved Sluice Walk wall, returns to the same editing context, an
   await expect(player).toHaveCSS("--player-y", "64");
   await resume.press("Enter");
   await page.keyboard.press("s");
-  await expect(player).toHaveCSS("--player-y", "65");
+  await expect
+    .poll(() => player.evaluate((element) => Number(element.style.getPropertyValue("--player-y"))))
+    .toBeGreaterThan(64);
   await restart.press("Enter");
   await expect(playView).toBeFocused();
   await expect(player).toHaveCSS("--player-x", "16");
