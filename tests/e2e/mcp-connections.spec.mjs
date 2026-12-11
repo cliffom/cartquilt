@@ -1,5 +1,6 @@
 import { stageSpriteAt } from "./helpers/sprites.mjs";
 import {
+  artworkImportsTrigger,
   chooseEditingMode,
   openTileImportAction,
   tileImportsTrigger,
@@ -2810,8 +2811,7 @@ mcpTest(
     await spriteSearch.fill("no such sprite");
     await expect(spritePicker.getByText("No matching sprites.", { exact: true })).toBeVisible();
     await spriteSearch.clear();
-    const manageSprites = spritePicker.getByRole("button", { name: "Manage imports", exact: true });
-    await manageSprites.focus();
+    await artworkImportsTrigger(page, "Project sprites").focus();
     await page.keyboard.press(tab);
     await expect(spritePack).toBeFocused();
     await page.keyboard.press(tab);

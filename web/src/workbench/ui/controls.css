@@ -45,6 +45,33 @@
 .ui-action[data-variant="primary"]:enabled:hover { background: var(--editor-leaf-hover); }
 .ui-action[data-variant="danger"] { background: var(--editor-danger); color: var(--editor-on-danger); border-color: var(--editor-danger-edge); }
 .ui-action[data-variant="danger"]:enabled:hover { background: var(--editor-danger-hover); }
+.ui-dialog {
+  --dialog-gutter: 12px;
+  --dialog-top: var(--dialog-gutter);
+  width: min(460px, calc(100% - 24px));
+  max-height: calc(100dvh - var(--dialog-top) - var(--dialog-gutter));
+  padding: clamp(14px, 4vw, 20px);
+  border: 1px solid var(--editor-edge);
+  border-radius: 8px;
+  background: var(--editor-panel);
+  color: var(--editor-text);
+  box-shadow: 0 12px 50px #0009;
+}
+.ui-dialog::backdrop { background: #0c121370; }
+@media (min-width: 761px) {
+  .ui-dialog { --dialog-top: clamp(48px, 7vh, 80px); inset-block-start: var(--dialog-top); margin-block: 0 auto; }
+}
+.ui-dialog h2 { font-size: 19px; letter-spacing: -.02em; }
+.ui-dialog p { line-height: 1.6; color: var(--editor-muted); }
+.ui-dialog label { color: var(--editor-muted); }
+.ui-dialog :is(input, select) {
+  min-width: 0;
+  background-color: var(--editor-ink);
+  border-color: var(--editor-control-edge);
+  color: var(--editor-text);
+}
+:where(html:not([data-pointer-input])) .ui-dialog :is(input, select, button):focus-visible { outline: 2px solid var(--editor-leaf); }
+.ui-dialog-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 .ui-disclosure > summary {
   display: flex;
   align-items: center;

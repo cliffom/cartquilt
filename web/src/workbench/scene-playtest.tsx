@@ -1,5 +1,11 @@
 import { Fieldset } from "./ui/fields.js";
-import { ControlLabel, Button, DialogSurface, ActionButton } from "./ui/controls.js";
+import {
+  ControlLabel,
+  Button,
+  DialogSurface,
+  WorkbenchDialog,
+  ActionButton,
+} from "./ui/controls.js";
 import {
   ArrowDown,
   ArrowLeft,
@@ -716,8 +722,8 @@ export function ScenePlaytest({
   );
 
   return (
-    <DialogSurface
-      className="modal world-styled-dialog scene-playtest"
+    <WorkbenchDialog
+      className="scene-playtest"
       aria-label={`Playtest ${scene.name}`}
       data-device={Boolean(run) || undefined}
       data-gameplay-keys=""
@@ -1059,6 +1065,6 @@ export function ScenePlaytest({
           }}
         />
       )}
-    </DialogSurface>
+    </WorkbenchDialog>
   );
 }

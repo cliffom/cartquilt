@@ -6,7 +6,7 @@ import {
   type ArtworkImportSummary,
 } from "../artwork-model.js";
 import { ConfirmationDialog } from "./confirmation-dialog.js";
-import { ActionButton, Button, DialogSurface } from "./ui/controls.js";
+import { ActionButton, Button, WorkbenchDialog } from "./ui/controls.js";
 import { Fieldset } from "./ui/fields.js";
 import { useDialogTrigger } from "./ui/use-dialog-trigger.js";
 import { useNativeDialog } from "./ui/use-native-dialog.js";
@@ -94,9 +94,9 @@ export function ManageImports({
     );
 
   return (
-    <DialogSurface
+    <WorkbenchDialog
       {...dialogProps}
-      className="modal world-dialog world-styled-dialog manage-imports"
+      className="world-dialog manage-imports"
       aria-labelledby="manage-imports-title"
     >
       <header className="manage-imports-header">
@@ -202,6 +202,6 @@ export function ManageImports({
           confirm={() => void deletePack(confirming.pack, confirming.revision)}
         />
       )}
-    </DialogSurface>
+    </WorkbenchDialog>
   );
 }

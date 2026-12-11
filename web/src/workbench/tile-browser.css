@@ -1,4 +1,4 @@
-.tile-browser.modal.world-styled-dialog {
+.tile-browser.modal.ui-dialog {
   width: min(840px, calc(100% - 32px));
   max-width: 840px;
   max-height: calc(100dvh - clamp(64px, 9vh, 96px));

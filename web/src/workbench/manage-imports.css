@@ -1,4 +1,4 @@
-.manage-imports.modal.world-styled-dialog { width: min(635px, calc(100% - 24px)); }
+.manage-imports.modal.ui-dialog { width: min(635px, calc(100% - 24px)); }
 .manage-imports-header, .import-pack-identity, .import-usage-list li {
   display: flex;
   align-items: center;

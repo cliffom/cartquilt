@@ -5,7 +5,7 @@ import { decode, type Snapshot, type Workspace } from "../model.js";
 import type { PlaytestRecording } from "../playtest.js";
 import { runSavedPlaytestRoute } from "../playtest-route.js";
 import { downloadWorld } from "../scene-export.js";
-import { ActionButton, DialogSurface } from "./ui/controls.js";
+import { ActionButton, WorkbenchDialog, DialogActions } from "./ui/controls.js";
 import { CheckField, Choice, Field, Fieldset, Input } from "./ui/fields.js";
 import { useNativeDialog } from "./ui/use-native-dialog.js";
 import { readProjectSnapshot } from "./world-service.js";
@@ -59,9 +59,9 @@ function WorldExportDialog({ workspace, dismiss }: Props) {
     }
   }
   return (
-    <DialogSurface
+    <WorkbenchDialog
       {...dialog.dialogProps}
-      className="modal world-dialog world-export-dialog"
+      className="world-dialog world-export-dialog"
       aria-labelledby="world-export-title"
     >
       <form onSubmit={submit}>
@@ -83,16 +83,16 @@ function WorldExportDialog({ workspace, dismiss }: Props) {
           ))}
         </Fieldset>
         {error && <p role="alert">{error}</p>}
-        <div className="world-actions">
+        <DialogActions>
           <ActionButton type="button" onClick={dialog.cancel} disabled={pending}>
             Cancel
           </ActionButton>
           <ActionButton type="submit" variant="primary" disabled={pending || !selected.size}>
             {pending ? "Exporting…" : "Export Tiled archive"}
           </ActionButton>
-        </div>
+        </DialogActions>
       </form>
-    </DialogSurface>
+    </WorkbenchDialog>
   );
 }
 
@@ -181,9 +181,9 @@ function PlaytestRoutesDialog({ mode, workspace, recording, refresh, dismiss }: 
   }
 
   return (
-    <DialogSurface
+    <WorkbenchDialog
       {...dialog.dialogProps}
-      className="modal world-dialog"
+      className="world-dialog"
       aria-labelledby="playtest-routes-title"
     >
       <h2 id="playtest-routes-title">
@@ -294,11 +294,11 @@ function PlaytestRoutesDialog({ mode, workspace, recording, refresh, dismiss }: 
         <p>Record inputs in Play to save a new route.</p>
       )}
       {feedback && <p role={feedback.error ? "alert" : "status"}>{feedback.message}</p>}
-      <div className="world-actions">
-        <ActionButton type="button" variant="plain" onClick={dialog.cancel} disabled={pending}>
+      <DialogActions>
+        <ActionButton type="button" onClick={dialog.cancel} disabled={pending}>
           Close
         </ActionButton>
-      </div>
-    </DialogSurface>
+      </DialogActions>
+    </WorkbenchDialog>
   );
 }

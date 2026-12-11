@@ -439,7 +439,8 @@ export function SceneDesk({
   const manageTrigger = useDialogTrigger(manageOpen);
   const [updatePack, setUpdatePack] = useState<TilesetUpdatePack>();
   const updateTrigger = useDialogTrigger(!!updatePack);
-  const importTrigger = useDialogTrigger(importOpen);
+  const importFallback = useRef<HTMLButtonElement>(null);
+  const importTrigger = useDialogTrigger(importOpen, importFallback);
   const [importStatus, setImportStatus] = useState("");
   const [assetError, setAssetError] = useState("");
   const [pickedTile, setTile] = useState("");
@@ -987,9 +988,10 @@ export function SceneDesk({
     changed();
   }
 
-  function openArtworkImport(trigger: HTMLButtonElement) {
+  function openArtworkImport(trigger: HTMLButtonElement, fallback?: HTMLButtonElement) {
     if (saving || activeStroke.current || inFlight.current) return;
     importTrigger.current = trigger;
+    importFallback.current = fallback ?? null;
     setImportStatus("");
     setImportOpen(true);
   }

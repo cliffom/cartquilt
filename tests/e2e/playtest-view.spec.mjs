@@ -88,6 +88,10 @@ for (const width of [1024, 390]) {
     expect(bounds.y).toBeGreaterThanOrEqual(triggerBounds.y + triggerBounds.height);
     expect(bounds.x).toBeCloseTo(triggerBounds.x, 0);
     expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
+    await page.keyboard.press("End");
+    await expect(blockout).toBeFocused();
+    await page.keyboard.press("Home");
+    await expect(artwork).toBeFocused();
     await artwork.press("Escape");
     await expect(menu).toBeHidden();
     await expect(trigger).toBeFocused();

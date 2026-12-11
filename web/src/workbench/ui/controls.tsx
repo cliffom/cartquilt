@@ -77,6 +77,14 @@ export function DialogSurface(props: ComponentPropsWithRef<"dialog">) {
   return <dialog aria-modal="true" {...props} />;
 }
 
+export function WorkbenchDialog({ className = "", ...props }: ComponentPropsWithRef<"dialog">) {
+  return <DialogSurface {...props} className={`modal ui-dialog ${className}`} />;
+}
+
+export function DialogActions({ children }: { children: ReactNode }) {
+  return <div className="ui-dialog-actions">{children}</div>;
+}
+
 export function Disclosure({
   label,
   children,

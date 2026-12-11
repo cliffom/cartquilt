@@ -91,15 +91,19 @@ export function sceneInspector(page) {
 }
 
 export function tileImportsTrigger(page) {
-  return page.getByRole("region", { name: "Tiles", exact: true }).getByRole("button", {
+  return artworkImportsTrigger(page, "Tiles");
+}
+
+export function artworkImportsTrigger(page, picker) {
+  return page.getByRole("region", { name: picker, exact: true }).getByRole("button", {
     name: "Imports",
     exact: true,
   });
 }
 
-export async function openTileImportAction(page, action = "Import artwork", input = "click") {
-  const trigger = tileImportsTrigger(page);
-  const command = page.getByRole("group", { name: "Tile imports" }).getByRole("button", {
+export async function openArtworkImportAction(page, picker, action, input = "click") {
+  const trigger = artworkImportsTrigger(page, picker);
+  const command = page.getByRole("region", { name: picker, exact: true }).getByRole("button", {
     name: action,
     exact: true,
   });
@@ -107,9 +111,13 @@ export async function openTileImportAction(page, action = "Import artwork", inpu
     await trigger.press("Enter");
     await command.press("Enter");
   } else {
-    await trigger.click();
-    await command.click();
+    await trigger[input]();
+    await command[input]();
   }
+}
+
+export async function openTileImportAction(page, action = "Import artwork", input = "click") {
+  await openArtworkImportAction(page, "Tiles", action, input);
 }
 
 export async function showSceneInspector(page, scope) {

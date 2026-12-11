@@ -27,7 +27,7 @@ import {
 } from "./ui/fields.js";
 import { ConfirmationDialog } from "./confirmation-dialog.js";
 import { useDialogTrigger } from "./ui/use-dialog-trigger.js";
-import { ActionButton, DialogSurface } from "./ui/controls.js";
+import { ActionButton, WorkbenchDialog, DialogActions } from "./ui/controls.js";
 import { MovementFields } from "./profile-fields.js";
 import { saveWorldSettings, RevisionConflict, readProjectSnapshot } from "./world-service.js";
 import { useBeforeUnload } from "./use-before-unload.js";
@@ -145,10 +145,10 @@ export function SettingsDialog({
     }
   }
   return (
-    <DialogSurface
+    <WorkbenchDialog
       {...dialogProps}
       aria-label={scene ? "Scene gameplay settings" : "World settings"}
-      className="modal world-styled-dialog world-settings-dialog"
+      className="world-settings-dialog"
     >
       <form
         onSubmit={(e) => {
@@ -510,7 +510,7 @@ export function SettingsDialog({
           </Fieldset>
         </div>
         {error && <p role="alert">{error}</p>}
-        <div className="world-actions">
+        <DialogActions>
           {dirty && (
             <span className="settings-draft" role="status">
               {busy ? "Working…" : "Unsaved changes"}
@@ -532,7 +532,7 @@ export function SettingsDialog({
           <ActionButton variant="primary" type="submit" disabled={!dirty || busy || conflict}>
             Save settings
           </ActionButton>
-        </div>
+        </DialogActions>
       </form>
       {confirmDiscard && (
         <ConfirmationDialog
@@ -557,7 +557,7 @@ export function SettingsDialog({
           }}
         />
       )}
-    </DialogSurface>
+    </WorkbenchDialog>
   );
 }
 export function FacingField({

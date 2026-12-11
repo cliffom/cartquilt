@@ -1,5 +1,5 @@
 import { Fieldset, FieldLabel, Select, Input } from "./ui/fields.js";
-import { DialogSurface, ActionButton } from "./ui/controls.js";
+import { WorkbenchDialog, DialogActions, ActionButton } from "./ui/controls.js";
 import { useNativeDialog } from "./ui/use-native-dialog.js";
 import { useRef, useState, type FormEvent } from "react";
 import type { ArtworkImportRequest, ArtworkImportSource } from "./world-service.js";
@@ -61,11 +61,7 @@ export function ArtworkImport({
   }
 
   return (
-    <DialogSurface
-      {...dialogProps}
-      className="modal world-dialog"
-      aria-labelledby="scene-import-title"
-    >
+    <WorkbenchDialog {...dialogProps} className="world-dialog" aria-labelledby="scene-import-title">
       <form onSubmit={submit} autoComplete="off">
         <h2 id="scene-import-title">
           {kind === "tiled"
@@ -140,15 +136,15 @@ export function ArtworkImport({
         </Fieldset>
         <p role="status">{importing ? "Importing artwork…" : ""}</p>
         {error && <p role="alert">{error}</p>}
-        <div className="world-actions">
-          <ActionButton variant="plain" type="button" onClick={cancel} disabled={importing}>
+        <DialogActions>
+          <ActionButton type="button" onClick={cancel} disabled={importing}>
             Cancel
           </ActionButton>
           <ActionButton variant="primary" type="submit" disabled={importing}>
             Import
           </ActionButton>
-        </div>
+        </DialogActions>
       </form>
-    </DialogSurface>
+    </WorkbenchDialog>
   );
 }
