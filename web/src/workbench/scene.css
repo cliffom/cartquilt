@@ -108,7 +108,6 @@
   border-inline-end: 1px solid var(--editor-edge);
 }
 .scene-desk .scene-mode-tabs button {
-  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -125,17 +124,8 @@
   color: var(--editor-leaf);
   box-shadow: inset 0 -2px var(--editor-leaf);
 }
+.scene-desk .scene-mode-tabs button[data-dirty] { color: var(--draft); }
 :where(html:not([data-pointer-input])) .scene-desk .scene-mode-tabs button:focus-visible { outline-offset: -3px; }
-.scene-mode-draft {
-  position: absolute;
-  inset-inline: 0;
-  inset-block-end: 9px;
-  margin-inline: auto;
-  inline-size: 6px;
-  block-size: 6px;
-  border-radius: 50%;
-}
-.scene-mode-draft[data-dirty="true"] { background: var(--draft); }
 .scene-export-trigger { anchor-name: --scene-export-trigger; }
 .scene-command-bar .scene-play-entrance-trigger { anchor-name: --play-entrance-trigger; }
 .scene-desk :is(.scene-export-menu, .scene-play-entrances) {

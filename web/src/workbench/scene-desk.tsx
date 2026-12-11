@@ -1762,6 +1762,7 @@ export function SceneDesk({
               aria-selected={target === id}
               aria-controls={canvasPanelId}
               aria-description={dirtyModes[id] ? "Unsaved changes" : undefined}
+              data-dirty={dirtyModes[id] || undefined}
               tabIndex={target === id ? 0 : -1}
               disabled={saving || !!proposal}
               onKeyDown={(event) => {
@@ -1796,7 +1797,6 @@ export function SceneDesk({
               }}
             >
               <ControlLabel>{label}</ControlLabel>
-              <span className="scene-mode-draft" data-dirty={dirtyModes[id]} aria-hidden="true" />
             </Button>
           ))}
         </div>

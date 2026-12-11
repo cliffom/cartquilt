@@ -208,6 +208,7 @@ test("edits Sluice Walk with the inspector collapsed at 1024 × 768 @platform-pa
   }
   const blockoutLabel = modeTab(page, "Blockout").getByText("Blockout", { exact: true });
   const labelBeforeEdit = await blockoutLabel.boundingBox();
+  const savedLabelColor = await blockoutLabel.evaluate((label) => getComputedStyle(label).color);
   await expect(context).toHaveText("Brush · Freehand · Solid ground");
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   for (const name of ["Play scene", "Inspector"]) {
@@ -237,21 +238,16 @@ test("edits Sluice Walk with the inspector collapsed at 1024 × 768 @platform-pa
   await btn("Save blockout").hover();
   await expect(page.getByRole("tooltip", { name: "Save blockout (Ctrl/⌘+S)" })).toBeInViewport();
   await page.mouse.move(point.x, point.y);
-  const labelAfterEdit = await blockoutLabel.boundingBox();
-  expect(labelAfterEdit).toEqual(labelBeforeEdit);
-  const indicator = modeTab(page, "Blockout").locator('.scene-mode-draft[data-dirty="true"]');
-  const indicatorBounds = await indicator.boundingBox();
-  expect(indicatorBounds.x + indicatorBounds.width / 2).toBeCloseTo(
-    labelAfterEdit.x + labelAfterEdit.width / 2,
-    0,
-  );
-  expect(indicatorBounds.y - (labelAfterEdit.y + labelAfterEdit.height)).toBeGreaterThanOrEqual(2);
+  const draftColor = "rgb(222, 192, 133)";
+  expect(await blockoutLabel.boundingBox()).toEqual(labelBeforeEdit);
+  await expect(blockoutLabel).toHaveCSS("color", draftColor);
   await page.screenshot({ path: testInfo.outputPath("sluice-walk-inspector-collapsed-1024.png") });
 
   await modeTab(page, "Blockout").press("ArrowRight");
   await expect(modeTab(page, "Artwork")).toBeFocused();
   await expect(page.getByRole("tabpanel", { name: "Artwork" })).toBeVisible();
   await expect(modeTab(page, "Blockout")).toHaveAccessibleDescription("Unsaved changes");
+  await expect(blockoutLabel).toHaveCSS("color", draftColor);
   await expect(inspector).toBeHidden();
 
   await modeTab(page, "Artwork").press("End");
@@ -278,5 +274,6 @@ test("edits Sluice Walk with the inspector collapsed at 1024 × 768 @platform-pa
   await expect(modeTab(page, "Blockout")).toHaveAccessibleDescription("Unsaved changes");
   await btn("Undo").click();
   await expect(modeTab(page, "Blockout")).not.toHaveAccessibleDescription("Unsaved changes");
+  await expect(blockoutLabel).toHaveCSS("color", savedLabelColor);
   expect(await snapshot(page)).toEqual(baseline);
 });
