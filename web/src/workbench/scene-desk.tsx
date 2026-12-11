@@ -1601,13 +1601,7 @@ export function SceneDesk({
     ? `${pasting ? "Paste" : pattern ? "Pattern" : "Stamp"} · ${activePattern.width} × ${activePattern.height}`
     : undefined;
   function describeAction() {
-    if (hand) return "";
-    if (target === "sprites") {
-      if (pasting) return "Paste sprites";
-      if (selectedActors.length) return `${selectedActors.length} selected`;
-      if (!doc.scene.actors.length && activeSpriteTool !== "place")
-        return "Choose a sprite to place";
-    }
+    if (hand || target === "sprites") return "";
     if (patternProblem) return patternProblem;
     if (pasting && patternAction) return patternAction;
     return "";
@@ -1689,11 +1683,20 @@ export function SceneDesk({
         : library.get(tile)?.name;
   let toolContext: string | undefined;
   if (target === "sprites") {
-    toolContext = hand
+    const action = hand
       ? "Pan"
       : activeSpriteTool === "paste"
-        ? "Paste"
+        ? "Paste sprites"
         : spriteTools.find(({ id }) => id === activeSpriteTool)?.label;
+    const selection =
+      hand || pasting
+        ? undefined
+        : selectedActors.length
+          ? `${selectedActors.length} selected`
+          : !doc.scene.actors.length && !sprite
+            ? "Choose a sprite to place"
+            : undefined;
+    toolContext = [action, selection].filter(Boolean).join(" · ");
   } else if (!proposal) {
     const action = hand
       ? "Pan"
