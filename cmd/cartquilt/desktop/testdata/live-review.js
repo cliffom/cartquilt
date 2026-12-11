@@ -1,6 +1,8 @@
 async function observe(command) {
   const buttons = [...document.querySelectorAll("button")];
   const named = name => buttons.find(b => b.textContent.trim() === name || b.getAttribute("aria-label") === name);
+  const modeTabs = () => [...document.querySelectorAll('.scene-mode-tabs [role="tab"]')];
+  const hasSceneDraft = () => modeTabs().some(tab => tab.dataset.dirty === "true");
   const links = [...document.querySelectorAll(".real-world-map [data-live-route]")].filter(el => el.getClientRects().length);
   if (!window.trackingReview) {
     window.trackingReview = true;
@@ -52,10 +54,8 @@ async function observe(command) {
   if(command==="settings") named("World settings")?.click();
   if(command==="cancel") named("Cancel")?.click();
   if(command==="artwork" || command==="blockout") {
-    if (!document.querySelector(".scene-mode-menu:popover-open")) {
-      document.querySelector(".scene-mode-trigger")?.click();
-    }
-    document.querySelector(`.scene-mode-menu:popover-open button[aria-label="${command === "artwork" ? "Artwork" : "Blockout"}"]`)?.click();
+    const mode = command === "artwork" ? "Artwork" : "Blockout";
+    modeTabs().find(tab => tab.textContent.trim() === mode)?.click();
   }
   if (command.startsWith("benchmark-recent ")) {
     window.dispatchEvent(new CustomEvent("cartquilt:file-project", {
@@ -98,8 +98,7 @@ async function observe(command) {
     named("Undo")?.click();
     if (window.addedDraftLayer) {
       await new Promise(resolve=>setTimeout(resolve,50));
-      if (document.querySelector('.scene-mode-trigger .map-status-dot[data-status="unsaved"]'))
-        named("Undo")?.click();
+      if (hasSceneDraft()) named("Undo")?.click();
     }
   }
   if(command==="count-assets" && window.assetRequests === undefined) {
@@ -240,7 +239,7 @@ async function observe(command) {
     canvasSize: canvas && [canvas.width,canvas.height],
     previewId: canvas?.dataset.liveProposal,
     saveState: sceneStatus?.querySelector(".project-save-value")?.dataset.state,
-    toolbarVisible: !!document.querySelector(".scene-mode-trigger")?.getClientRects().length,
+    toolbarVisible: modeTabs().some(tab => tab.getAttribute("aria-selected") === "true" && tab.getClientRects().length > 0),
     chatInstructions: document.body.innerText.includes("dismiss in chat"),
     canSaveBlockout: !!named("Save blockout") && !named("Save blockout").disabled && !named("Save blockout").closest("[inert]"),
     decisionButtons: !!named("Accept proposal") || !!named("Dismiss"),
@@ -293,7 +292,7 @@ async function observe(command) {
     tilePack: tilePack?.value,
     tilePickerIDs: [...document.querySelectorAll(".artwork-tiles [data-tile-id]")].map(tile => tile.dataset.tileId),
     importedTile: !!document.querySelector('[data-tile-id^="tile:asset-"]'),
-    draft: sceneStatus ? Boolean(document.querySelector('.scene-mode-trigger .map-status-dot[data-status="unsaved"]')) : undefined,
+    draft: sceneStatus ? hasSceneDraft() : undefined,
     undo: named("Undo")?.disabled === false,
     stale: document.body.innerText.includes("Project changed."),
     path: location.pathname, width:innerWidth, overflow: document.documentElement.scrollWidth>innerWidth,focused:document.activeElement?.className,loaded:performance.timeOrigin,

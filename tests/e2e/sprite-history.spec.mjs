@@ -1,3 +1,4 @@
+import { tilePoint } from "./helpers/canvas.mjs";
 import {
   chooseEditingMode,
   editingMode,
@@ -8,7 +9,11 @@ import { expect, test } from "./fixtures.mjs";
 import { saveWillowBlockoutStroke, stroke } from "./helpers/canvas.mjs";
 import { save } from "./helpers/dialogs.mjs";
 import { snapshot } from "./helpers/project.mjs";
-import { previewWillowSprite, writeActorFromAnotherClient } from "./helpers/sprites.mjs";
+import {
+  previewWillowSprite,
+  stageSpriteAt,
+  writeActorFromAnotherClient,
+} from "./helpers/sprites.mjs";
 
 for (const direction of ["undo", "redo"]) {
   test(`recovers sprite ${direction} after Go commits and the response is lost`, async ({
@@ -115,7 +120,7 @@ for (const committed of [true, false]) {
     await expect(sceneDraftState(page)).toBeVisible();
     if (committed) {
       await saveBlockout.click();
-      await expect(editingMode(page)).not.toHaveAccessibleName(/Unsaved:.*Blockout/);
+      await expect(editingMode(page)).not.toHaveAccessibleDescription("Unsaved changes");
       await expect(sceneSaveState(page)).toHaveText("Unsaved changes");
     }
     const afterStroke = await snapshot(page);
@@ -178,9 +183,7 @@ for (const scenario of [
     const { actions, save } = await previewWillowSprite(page, workspace);
     await save.click();
     await expect(sceneSaveState(page)).toHaveText("Saved");
-    const canvas = page.getByLabel("Sprite canvas");
-    await canvas.press("ArrowRight");
-    await canvas.press("Enter");
+    await stageSpriteAt(page, await tilePoint(page, 3, 3));
     await expect(
       page.getByRole("img", { name: "Sprite preview at (24, 24) px", exact: true }),
     ).toBeVisible();
@@ -478,6 +481,43 @@ test("undo and redo treat an inspector move and sprite placement as separate edi
     ...initial,
     actors: [...initial.actors, { ...placed, x: 32 }],
   });
+});
+
+test("undo and redo cross a saved canvas move and an inspector edit @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  const { save: savePlacement } = await previewWillowSprite(page, workspace);
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const savedX = async () => (await snapshot(page)).project.scenes[0].actors[1]?.x;
+  await savePlacement.click();
+  await expect(sceneSaveState(page)).toHaveText("Saved");
+  await page.getByRole("button", { name: /Courier.*16, 24/ }).click();
+  const inspector = page.getByRole("dialog");
+  await inspector.getByLabel("X (pixels)").fill("32");
+  await save(inspector);
+
+  const from = await tilePoint(page, 4, 3);
+  const to = await tilePoint(page, 6, 3);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 4 });
+  await page.mouse.up();
+  await button("Save sprites").click();
+  await expect.poll(savedX).toBe(48);
+
+  await button("Undo").click();
+  await expect(page.getByRole("button", { name: /Courier.*32, 24/ })).toBeVisible();
+  expect(await savedX()).toBe(48);
+  await button("Undo").click();
+  await expect.poll(savedX).toBe(16);
+  await expect(page.getByRole("button", { name: /Courier.*16, 24/ })).toBeVisible();
+
+  await button("Redo").click();
+  await expect.poll(savedX).toBe(32);
+  await button("Redo").click();
+  await expect(page.getByRole("button", { name: /Courier.*48, 24/ })).toBeVisible();
+  expect(await savedX()).toBe(32);
 });
 
 test("sprite undo preserves an actor moved by another writer after a blockout refresh", async ({

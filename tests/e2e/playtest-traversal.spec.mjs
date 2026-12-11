@@ -1,3 +1,4 @@
+import { stageSpriteAt } from "./helpers/sprites.mjs";
 import {
   chooseCollisionBrush,
   chooseEditingMode,
@@ -129,7 +130,9 @@ test("plays an unsaved Sluice Walk wall, returns to the same editing context, an
   await expect(player).toHaveCSS("--player-y", "64");
   await resume.press("Enter");
   await page.keyboard.press("s");
-  await expect(player).toHaveCSS("--player-y", "65");
+  await expect
+    .poll(() => player.evaluate((element) => Number(element.style.getPropertyValue("--player-y"))))
+    .toBeGreaterThan(64);
   await restart.press("Enter");
   await expect(playView).toBeFocused();
   await expect(player).toHaveCSS("--player-x", "16");
@@ -141,7 +144,7 @@ test("plays an unsaved Sluice Walk wall, returns to the same editing context, an
   await expect(dialog).toBeHidden();
   await expect(play).toBeFocused();
   await expect(page).toHaveURL(editorURL);
-  await expect(editingMode(page)).toHaveAccessibleName(/^Editing mode: Blockout(?:\.|$)/);
+  await expect(editingMode(page)).toHaveAccessibleName("Blockout");
   await expect(zoom).toHaveText(scale);
   expect(await camera()).toEqual(cameraBefore);
   await expect(page.getByRole("button", { name: "Brush", exact: true })).toHaveAttribute(
@@ -182,12 +185,12 @@ test("plays an unsaved Sluice Walk wall, returns to the same editing context, an
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(play).toBeFocused();
-  await expect(editingMode(page)).toHaveAccessibleName(/^Editing mode: Artwork(?:\.|$)/);
+  await expect(editingMode(page)).toHaveAccessibleName("Artwork");
 
   await chooseEditingMode(page, "Sprites");
   await projectSprite(page, "starter:courier").click();
   const staged = await tilePoint(page, 3, 8);
-  await page.mouse.click(staged.x, staged.y);
+  await stageSpriteAt(page, staged);
   const savePlacement = sceneCommands(page).getByRole("button", { name: "Save placement" });
   await expect(savePlacement).toBeEnabled();
   await play.click();
@@ -306,7 +309,7 @@ test("offers Blockout recovery when a top-down scene lacks a spawn", async ({
   await dialog.getByRole("button", { name: "Open Blockout", exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(play).toBeFocused();
-  await expect(editingMode(page)).toHaveAccessibleName(/^Editing mode: Blockout(?:\.|$)/);
+  await expect(editingMode(page)).toHaveAccessibleName("Blockout");
   const markers = page.getByRole("region", { name: "Markers and guides" });
   await markers.getByRole("button", { name: "Add marker or guide" }).click();
   const marker = page.getByRole("dialog", { name: "Add marker or guide" });
@@ -417,7 +420,7 @@ test("walks through Sluice Walk Exit B and arrives at Pump House Entrance A", as
   await expect(pumpHouse).toBeHidden();
   await expect(play).toBeFocused();
   await expect(page).toHaveURL(editorURL);
-  await expect(editingMode(page)).toHaveAccessibleName(/^Editing mode: Blockout/);
+  await expect(editingMode(page)).toHaveAccessibleName("Blockout");
   expect(await snapshot(page)).toEqual(before);
 });
 

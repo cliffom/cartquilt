@@ -1,3 +1,4 @@
+import { stageSpriteAt } from "./helpers/sprites.mjs";
 import {
   chooseEditingMode,
   editingMode,
@@ -120,7 +121,7 @@ test.describe("GBC viewport movement at 1024 × 768", () => {
     await chooseEditingMode(page, "Sprites");
     expect(await framePosition(frame)).toEqual({ x: 96, y: 0 });
     await desk.getByRole("button", { name: "Courier", exact: true }).click();
-    await page.mouse.click(justInside.x, justInside.y);
+    await stageSpriteAt(page, justInside);
     const staged = desk.getByRole("img", { name: "Sprite preview at (96, 0) px", exact: true });
     await expect(staged).toBeVisible();
 
@@ -146,7 +147,8 @@ test.describe("GBC viewport movement at 1024 × 768", () => {
     await handle.press("Shift+ArrowUp");
     await expect(readout).toHaveText("X 96, Y 0 px");
     await expect(staged).toBeVisible();
-    await desk.getByRole("button", { name: "Cancel preview", exact: true }).click();
+    await desk.getByLabel("Sprite canvas", { exact: true }).press("Escape");
+    await expect(staged).toHaveCount(0);
     await expect(undo).toBeDisabled();
     expect(await snapshot()).toEqual(before);
 
@@ -156,7 +158,7 @@ test.describe("GBC viewport movement at 1024 × 768", () => {
     await dialog.getByLabel("Y (pixels)", { exact: true }).fill("104");
     await dialog.getByRole("button", { name: "Save", exact: true }).click();
     await expect(actor).toContainText("(168, 104)");
-    await expect(editingMode(page)).toHaveAccessibleName(/^Editing mode: Sprites/);
+    await expect(editingMode(page)).toHaveAccessibleName("Sprites");
     await expect(diagnostics).toHaveAttribute("aria-expanded", "false");
     await expect(diagnostics).not.toHaveAccessibleDescription("Over sprite budget");
     await diagnostics.click();

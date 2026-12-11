@@ -10,9 +10,11 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, openWorld, test } from "./fixtures.mjs";
 import { saveWillowBlockoutStroke, stroke, tilePoint } from "./helpers/canvas.mjs";
+import { withMCP } from "./helpers/mcp.mjs";
 import { projectURL, reopenWorld, snapshot } from "./helpers/project.mjs";
 import {
   previewWillowSprite,
+  stageSpriteAt,
   projectSprite,
   writeActorFromAnotherClient,
 } from "./helpers/sprites.mjs";
@@ -30,13 +32,13 @@ test("downloads a staged sprite when another writer deletes its scene", async ({
   await chooseEditingMode(page, "Sprites");
   await projectSprite(page, "starter:courier").click();
   const shortcut =
-    "Click or tap a tile, or use the arrow keys and Enter. Save placement adds the sprite to this scene.";
+    "Click empty canvas or use arrows and Enter to add sprites. Drag a sprite to move it. Save sprites writes the draft.";
   await expect(page.getByText(shortcut, { exact: true })).toBeHidden();
   await expect(page.getByLabel("Sprite canvas", { exact: true })).toHaveAccessibleDescription(
     shortcut,
   );
   const tile = await tilePoint(page, 3, 4);
-  await page.mouse.click(tile.x, tile.y);
+  await stageSpriteAt(page, tile);
   await expect(
     page.getByRole("img", { name: "Sprite preview at (24, 32) px", exact: true }),
   ).toBeVisible();
@@ -112,7 +114,7 @@ test("places a project sprite on a zoomed and scrolled scene and undoes just tha
   await page.getByRole("button", { name: "Open scene" }).click();
   await expect(page.locator(".scene-desk h2")).toBeFocused();
   await chooseEditingMode(page, "Sprites", "keyboard");
-  await expect(editingMode(page)).toHaveAccessibleName(/^Editing mode: Sprites/);
+  await expect(editingMode(page)).toHaveAccessibleName("Sprites");
   await projectSprite(page, "sprite:scout.png").click();
   const viewport = page.locator(".blockout-viewport");
   const zoom = page.getByRole("button", { name: "Zoom in" });
@@ -130,7 +132,7 @@ test("places a project sprite on a zoomed and scrolled scene and undoes just tha
   const actorImage = (id) => viewport.locator(`[data-actor="${id}"]`);
   const place = async (x, y) => {
     const point = await tilePoint(page, x, y);
-    await page.mouse.click(point.x, point.y);
+    await stageSpriteAt(page, point);
   };
   await place(12, 7);
   await expect(canvas).toBeFocused();
@@ -160,8 +162,7 @@ test("places a project sprite on a zoomed and scrolled scene and undoes just tha
   await canvas.press("Control+z");
   await expect(actorImage(first.id)).toHaveCount(0);
 
-  await canvas.press("ArrowRight");
-  await canvas.press("Enter");
+  await stageSpriteAt(page, await tilePoint(page, 13, 7));
   await expect(
     page.getByRole("img", { name: "Sprite preview at (104, 56) px", exact: true }),
   ).toBeVisible();
@@ -295,8 +296,7 @@ test("settling a placement undo does not consume a later redo that also lost its
   const [original, first] = await actors();
   await undo.click();
   await expect(redo).toBeEnabled();
-  await canvas.press("ArrowRight");
-  await canvas.press("Enter");
+  await stageSpriteAt(page, await tilePoint(page, 3, 3));
   await expect(
     page.getByRole("img", { name: "Sprite preview at (24, 24) px", exact: true }),
   ).toBeVisible();
@@ -347,9 +347,7 @@ test("canceling a placement that never reached Go preserves an older redo", asyn
   await undo.click();
   await expect(redo).toBeEnabled();
 
-  const canvas = page.getByLabel("Sprite canvas");
-  await canvas.press("ArrowRight");
-  await canvas.press("Enter");
+  await stageSpriteAt(page, await tilePoint(page, 3, 3));
   await expect(
     page.getByRole("img", { name: "Sprite preview at (24, 24) px", exact: true }),
   ).toBeVisible();
@@ -447,9 +445,9 @@ test("discarding a rejected sprite preview clears the scene save failure", async
   });
   await save.click();
   await expect(sceneSaveState(page)).toHaveText("Save failed · placement");
-  await page.getByRole("button", { name: "Cancel preview" }).click();
+  await page.getByLabel("Sprite canvas", { exact: true }).press("Escape");
   await expect(preview).toHaveCount(0);
-  await expect(save).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Save sprites", exact: true })).toBeDisabled();
   await expect(sceneSaveState(page)).toHaveText("Saved");
 });
 
@@ -474,16 +472,12 @@ test("retains placement undo after dismissing and replacing an unconfirmed sprit
   await canvas.press("Escape");
   await expect(preview).toHaveCount(0);
   await expect(page.locator(".scene-coordinates")).toHaveText("Tile -");
-  await expect(editingMode(page)).toHaveAccessibleName(/Unsaved: Sprites/);
-  await editingMode(page).press("Enter");
-  const sprites = page
-    .getByRole("group", { name: "Editing target" })
-    .getByRole("button", { name: "Sprites", exact: true });
+  const sprites = editingMode(page);
+  await expect(sprites).toHaveAccessibleName("Sprites");
   await expect(sprites).toHaveAccessibleDescription("Unsaved changes");
-  await sprites.press("Escape");
   await expect(sceneSaveState(page)).toHaveText("Save failed · placement");
   const replacement = await tilePoint(page, 3, 3);
-  await page.mouse.click(replacement.x, replacement.y);
+  await stageSpriteAt(page, replacement);
   await expect(
     page.getByRole("img", { name: "Sprite preview at (24, 24) px", exact: true }),
   ).toBeVisible();
@@ -615,5 +609,242 @@ test("reviews latest after a stale sprite save and keeps the preview available t
   expect(scene).toEqual({
     ...renamed.project.scenes[0],
     actors: [...renamed.project.scenes[0].actors, actor],
+  });
+});
+
+test("drags a newly saved sprite and its placement preview without leaving Place @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await openWorld(page, workspace, undefined, "lockkeepers-crossing");
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await button("Open scene").click();
+  await chooseEditingMode(page, "Sprites");
+  await projectSprite(page, "starter:courier").click();
+  const savedActors = async () => (await snapshot(page)).project.scenes[0].actors;
+  const preview = page.locator(".scene-sprite-preview");
+  const dragBetween = async (x, y, toX, toY) => {
+    const from = await tilePoint(page, x, y);
+    const to = await tilePoint(page, toX, toY);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 4 });
+  };
+
+  const start = await tilePoint(page, 3, 3);
+  await page.mouse.click(start.x, start.y);
+  await button("Save sprites").click();
+  await expect(sceneSaveState(page)).toHaveText("Saved");
+  const [actor] = await savedActors();
+  expect(actor).toMatchObject({ x: 24, y: 24 });
+  await expect(button("Place sprite")).toHaveAttribute("aria-pressed", "true");
+
+  await page.mouse.move(start.x + 1, start.y + 1);
+  const canvas = page.getByLabel("Sprite canvas");
+  await expect(canvas).toHaveCSS("cursor", "grab");
+  await dragBetween(3, 3, 6, 4);
+  await expect(page.locator(".scene-actor-selection")).toHaveAttribute("data-actor-id", actor.id);
+  await page.mouse.up();
+  await expect(preview).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Actors" })).toContainText("(48, 32) px");
+  expect(await savedActors()).toEqual([actor]);
+  await button("Save sprites").click();
+  await expect.poll(savedActors).toEqual([{ ...actor, x: 48, y: 32 }]);
+
+  const next = await tilePoint(page, 3, 5);
+  await stageSpriteAt(page, next);
+  await expect(preview).toHaveAttribute("alt", "Sprite preview at (24, 40) px");
+  await button("Move").click();
+  await dragBetween(3, 5, 5, 6);
+  await expect(preview).toHaveAttribute("alt", "Sprite preview at (40, 48) px");
+  await page.mouse.up();
+  await expect(preview).toHaveAttribute("alt", "Sprite preview at (40, 48) px");
+  await button("Save placement").click();
+  await expect
+    .poll(async () => (await savedActors()).map(({ x, y }) => [x, y]))
+    .toEqual([
+      [48, 32],
+      [40, 48],
+    ]);
+});
+
+test("erases a placement preview and a freshly saved sprite on Sluice Walk @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await openWorld(page, workspace, undefined, "lockkeepers-crossing");
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const preview = page.locator(".scene-sprite-preview");
+  const actorRows = page.locator(".scene-inspector .scene-actor");
+  const savedActors = async () => (await snapshot(page)).project.scenes[0].actors;
+  await button("Open scene").click();
+  await chooseEditingMode(page, "Sprites");
+  const canvas = page.getByLabel("Sprite canvas");
+  const point = await tilePoint(page, 3, 3);
+  const place = async () => {
+    await projectSprite(page, "starter:courier").click();
+    await stageSpriteAt(page, point);
+    await expect(preview).toBeVisible();
+  };
+
+  await place();
+  await button("Eraser").click();
+  await page.mouse.move(point.x, point.y);
+  await page.mouse.down();
+  await expect(preview).toHaveCount(0);
+  await canvas.press("Escape");
+  await page.mouse.up();
+  await expect(preview).toBeVisible();
+  await page.mouse.click(point.x, point.y);
+  await expect(preview).toHaveCount(0);
+  await expect(button("Save sprites")).toBeDisabled();
+  expect(await savedActors()).toEqual([]);
+
+  await place();
+  await button("Eraser").click();
+  await canvas.press("Enter");
+  await expect(preview).toHaveCount(0);
+
+  await place();
+  await page.mouse.click(point.x, point.y, { button: "right" });
+  await page.getByRole("menuitem", { name: "Erase", exact: true }).click();
+  await expect(preview).toHaveCount(0);
+  await expect(canvas).toBeFocused();
+
+  await place();
+  await canvas.press("Delete");
+  await expect(preview).toHaveCount(0);
+
+  await place();
+  await button("Save placement").click();
+  await expect(actorRows).toHaveCount(1);
+  const [actor] = await savedActors();
+  await button("Eraser").click();
+  await page.mouse.click(point.x, point.y);
+  await expect(actorRows).toHaveCount(0);
+  expect(await savedActors()).toEqual([actor]);
+  await button("Undo").click();
+  await expect(actorRows).toHaveCount(1);
+  await button("Redo").click();
+  await button("Save sprites").click();
+  await expect.poll(savedActors).toEqual([]);
+});
+
+test("Place ignores drags that start on empty canvas @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await openWorld(page, workspace, undefined, "lockkeepers-crossing");
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  await chooseEditingMode(page, "Sprites");
+  await projectSprite(page, "starter:courier").click();
+  const actorRows = page.getByRole("region", { name: "Actors" }).locator(".scene-actor");
+  const from = await tilePoint(page, 3, 3);
+  const to = await tilePoint(page, 7, 5);
+  const dragFromEmpty = async (returnToStart = false) => {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 4 });
+    if (returnToStart) await page.mouse.move(from.x, from.y, { steps: 4 });
+    await page.mouse.up();
+  };
+  await dragFromEmpty();
+  await dragFromEmpty(true);
+  await expect(actorRows).toHaveCount(0);
+  await page.mouse.click(to.x, to.y);
+  await expect(actorRows).toHaveCount(1);
+  await dragFromEmpty();
+  await expect(actorRows).toHaveCount(1);
+});
+
+test("keeps Place active and saves repeated copies together @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await openWorld(page, workspace, undefined, "lockkeepers-crossing");
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await button("Open scene").click();
+  await chooseEditingMode(page, "Sprites");
+  const courier = projectSprite(page, "starter:courier");
+  await courier.click();
+  const actorRows = page.getByRole("region", { name: "Actors" }).locator(".scene-actor");
+  const initial = await snapshot(page);
+  const from = await tilePoint(page, 3, 3);
+  const second = await tilePoint(page, 7, 5);
+  const destination = await tilePoint(page, 4, 4);
+  await page.mouse.click(from.x, from.y);
+  await page.mouse.click(second.x, second.y);
+  await expect(actorRows).toHaveText([/\(24, 24\) px/, /\(56, 40\) px/]);
+  await expect(button("Place sprite")).toHaveAttribute("aria-pressed", "true");
+  await expect(courier).toHaveAttribute("aria-pressed", "true");
+  expect(await snapshot(page)).toEqual(initial);
+
+  await button("Undo").click();
+  await expect(actorRows).toHaveCount(1);
+  await button("Redo").click();
+  await expect(actorRows).toHaveCount(2);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(destination.x, destination.y, { steps: 4 });
+  await page.mouse.up();
+  await expect(actorRows).toHaveText([/\(32, 32\) px/, /\(56, 40\) px/]);
+  expect(await snapshot(page)).toEqual(initial);
+
+  const saves = [];
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.url().endsWith("/actions"))
+      saves.push(request.postDataJSON());
+  });
+  await button("Save sprites").click();
+  await expect(sceneSaveState(page)).toHaveText("Saved");
+  const [room] = (await snapshot(page)).project.scenes;
+  expect(room.actors.map(({ x, y, sprite }) => ({ x, y, sprite }))).toEqual([
+    { x: 32, y: 32, sprite: "starter:courier" },
+    { x: 56, y: 40, sprite: "starter:courier" },
+  ]);
+  expect(new Set(room.actors.map(({ id }) => id)).size).toBe(2);
+  expect(saves).toHaveLength(1);
+  expect(saves[0].artwork).toMatchObject({
+    op: "edit-actors",
+    actorChanges: room.actors.map((actor) => ({ op: "insert", actorId: actor.id, actor })),
+  });
+  await expect(button("Place sprite")).toHaveAttribute("aria-pressed", "true");
+  const third = await tilePoint(page, 11, 7);
+  await page.mouse.click(third.x, third.y);
+  await expect(actorRows).toHaveCount(3);
+  const canvas = page.getByLabel("Sprite canvas");
+  await canvas.press("ArrowRight");
+  await canvas.press("ArrowRight");
+  await canvas.press("Enter");
+  await expect(actorRows).toHaveCount(4);
+  expect((await snapshot(page)).project.scenes[0].actors).toEqual(room.actors);
+
+  const parityPath = join(workspace.folder, "placement-parity");
+  await cp(join(workspace.folder, "lockkeepers-crossing"), parityPath, { recursive: true });
+  const binary = fileURLToPath(new URL("../../.local/cartquilt-e2e.exe", import.meta.url));
+  await withMCP(binary, workspace.folder, ["-mcp"], async (callTool) => {
+    const scene = await callTool("inspect_scene", { path: parityPath, sceneId: room.id });
+    const cleared = await callTool("edit_scene", {
+      path: parityPath,
+      sceneId: room.id,
+      baseRevision: scene.revision,
+      action: "artwork",
+      artwork: {
+        op: "edit-actors",
+        actorChanges: room.actors.map(({ id }) => ({ op: "remove", actorId: id })),
+      },
+    });
+    const placed = await callTool("edit_scene", {
+      path: parityPath,
+      sceneId: room.id,
+      baseRevision: cleared.revision,
+      action: "artwork",
+      artwork: { op: "edit-actors", actorChanges: saves[0].artwork.actorChanges },
+    });
+    expect(placed.project.scenes[0].actors).toEqual(room.actors);
   });
 });

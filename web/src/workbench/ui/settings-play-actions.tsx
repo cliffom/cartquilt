@@ -37,6 +37,7 @@ export function SettingsPlayActions({
         <Settings size={16} aria-hidden="true" />
       </TooltipButton>
       <TooltipButton
+        className={scope === "Scene" ? "scene-play-button" : undefined}
         label={scope === "World" ? "Play World" : "Play scene"}
         aria-haspopup="dialog"
         ref={playRef}

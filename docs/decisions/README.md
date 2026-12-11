@@ -409,6 +409,10 @@ Artwork saves include layer locks. A locked, visible layer remains available to 
 
 **Accepted · Interaction · 2026-12-05.** Consistent workbench appearance and interaction across the browser, macOS and Windows is a product requirement. Ship Inter with the editor so labels use the same font metrics offline. Share control components, alignment styles and painted-label assertions across hosts. Native window chrome and menus follow the host platform.
 
+### Sprite canvas editing and group history
+
+**Accepted · Interaction design · 2026-12-11.** Keep actor selections and the sprite clipboard in Workspace. Stage canvas placements, moves, erasures, and pastes in SceneDocument with one undo step per gesture, as in Blockout. Keep Place active for successive copies so they can share one save. Save the current sprite draft in one revision-checked transaction through the shared scene action. Applying each actor separately would allow a group to move or erase only in part. Go returns the records needed to recover draw order and opaque saved fields when undoing a removal. [Canvas and MCP parity](../../tests/e2e/sprite-tools.spec.mjs)
+
 ### Desktop scene-list menus
 
 **Accepted · Interaction · 2026-12-05.** A secondary click on a desktop scene-list row opens a Wails context menu. Its typed event identifies the menu invocation, so React runs the same command on the captured scene as the browser. Keyboard invocation uses the shared menu anchored to the focused row. Wails 3.1 positions Windows context menus at the mouse cursor, which may be far from keyboard focus.
@@ -500,3 +504,8 @@ An artwork selection can carry the terrain in the same area as an explicit opera
 ### Terrain fill boundaries
 
 **Implemented for review · Interaction and architecture · [#241](https://github.com/cliffom/cartquilt/issues/241).** A contiguous fill walks through sides shared by cells of the seed's class. Empty cells and aligned placements recognized by the current Terrain Set form separate classes. Selection fill paints either class inside its rectangle. Erase targets recognized terrain. Fill bounds include complete stamps, and unrelated artwork blocks traversal. The shared matcher resolves the targets and compatible perimeter neighbors before publishing any change. The editor stages one draft edit, and both MCP modes retain revision-checked apply.
+
+
+### Scene desk layout prototype
+
+**Proposed · Interaction · 2026-12-10.** Use persistent mode tabs with per-mode draft markers, put export, settings, play and Inspector beside the scene name, and group history and scoped Save as icons in the editing toolbar. Keep the inspector full height. Group secondary selection commands in a popover when the editing toolbar is narrow. Let the canvas take the inspector’s width on demand. Show current painting context beside the view controls. Keep the existing mode-specific Save actions, 1024 px editing minimum, and shared editor and MCP project semantics. Validate the prototype with Sluice Walk on both browser engines. [Scene toolbar scenario](../../tests/e2e/scene-toolbar.spec.mjs)

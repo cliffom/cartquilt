@@ -1,3 +1,4 @@
+import { stageSpriteAt } from "./helpers/sprites.mjs";
 import {
   chooseEditingMode,
   openTileImportAction,
@@ -2795,14 +2796,15 @@ mcpTest(
     ]);
     await spritePicker.locator('[data-sprite-id="starter:courier"]').click();
     const spriteCell = await tilePoint(page, 5, 4);
-    await page.mouse.click(spriteCell.x, spriteCell.y);
+    await stageSpriteAt(page, spriteCell);
     const preview = page.locator(".scene-sprite-preview");
     await expect(preview).toBeVisible();
     const position = await preview.boundingBox();
     await spritePack.selectOption(mixed);
     await expect(preview).toBeVisible();
     expect(await preview.boundingBox()).toEqual(position);
-    await page.getByRole("button", { name: "Cancel preview", exact: true }).click();
+    await page.getByLabel("Sprite canvas", { exact: true }).press("Escape");
+    await expect(preview).toHaveCount(0);
     await expect.poll(spriteIDs).toEqual(await checkCatalog({ packId: mixed, kind: "sprite" }));
     const spriteSearch = spritePicker.getByRole("searchbox");
     await spriteSearch.fill("no such sprite");

@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/gofrs/flock"
@@ -38,6 +39,7 @@ type AddSceneInput struct {
 }
 
 type SceneResult struct {
+	ActorBatchUndo []ActorChange `json:"actorBatchUndo,omitempty"`
 	Snapshot
 	SceneID              string `json:"sceneId"`
 	RemovedActor         string `json:"removedActor,omitempty"`
@@ -352,6 +354,14 @@ func replaceManifestField(data []byte, field string, start, end int, value []byt
 	candidate = appendManifestFieldPrefix(candidate, data, field, start, end)
 	candidate = append(candidate, value...)
 	return append(candidate, data[end:]...)
+}
+
+func setManifestInteger(raw json.RawMessage, key string, value int) (json.RawMessage, error) {
+	start, end, _, err := manifestFieldSpan(raw, key)
+	if err != nil {
+		return nil, err
+	}
+	return replaceManifestField(raw, key, start, end, []byte(strconv.Itoa(value))), nil
 }
 
 func appendManifestFieldPrefix(dst, data []byte, field string, start, end int) []byte {

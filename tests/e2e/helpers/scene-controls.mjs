@@ -59,26 +59,31 @@ export async function chooseCollisionBrush(page, name) {
 }
 
 export function editingMode(page) {
-  return page.getByRole("button", { name: /^Editing mode:/ });
+  return page.getByRole("tab", { selected: true });
+}
+
+export function modeTab(page, name) {
+  return page
+    .getByRole("tablist", { name: "Editing mode" })
+    .getByRole("tab", { name, exact: true });
 }
 
 export async function chooseEditingMode(page, name, input = "click") {
-  const picker = editingMode(page);
-  const choice = page.getByRole("group", { name: "Editing target" }).getByRole("button", {
-    name,
-    exact: true,
-  });
-  if (input === "keyboard") {
-    await picker.press("Enter");
-    await choice.press("Enter");
-  } else if (input === "tap") {
-    await picker.tap();
-    await choice.tap();
-  } else {
-    await picker.click();
-    await choice.click();
+  const choice = modeTab(page, name);
+  if ((await choice.getAttribute("aria-selected")) !== "true") {
+    if (input === "keyboard") {
+      const modes = ["Blockout", "Artwork", "Sprites"];
+      const from = modes.indexOf(await editingMode(page).textContent());
+      const to = modes.indexOf(name);
+      await editingMode(page).press((from + 1) % modes.length === to ? "ArrowRight" : "ArrowLeft");
+      await expect(choice).toBeFocused();
+    } else if (input === "tap") {
+      await choice.tap();
+    } else {
+      await choice.click();
+    }
   }
-  await expect(picker).toHaveAccessibleName(new RegExp(`^Editing mode: ${name}(?:\\.|$)`));
+  await expect(choice).toHaveAttribute("aria-selected", "true");
 }
 
 export function sceneInspector(page) {

@@ -136,6 +136,12 @@ var CartquiltRuntime = (function(exports) {
 	function containsTile(area, x, y) {
 		return x >= area.x && x < area.x + area.width && y >= area.y && y < area.y + area.height;
 	}
+	// web/src/project-constants.ts
+	var maxSceneTilesPerAxis = 1024;
+	var gbcViewportTiles = {
+		width: 20,
+		height: 18
+	};
 	// web/src/artwork-model.ts
 	var roomTiles = {
 		floor: "Floor",
@@ -276,12 +282,6 @@ var CartquiltRuntime = (function(exports) {
 	function isKeyOf(values, key) {
 		return typeof key === "string" && Object.hasOwn(values, key);
 	}
-	// web/src/project-constants.ts
-	var maxSceneTilesPerAxis = 1024;
-	var gbcViewportTiles = {
-		width: 20,
-		height: 18
-	};
 	// web/src/model.ts
 	var maxFootprintPixels = maxSceneTilesPerAxis * 8;
 	function record(value) {

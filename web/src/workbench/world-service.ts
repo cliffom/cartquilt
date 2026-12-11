@@ -1,8 +1,10 @@
 import type { SceneType } from "../blockout-model.js";
 import { editorWrite } from "../desktop.js";
 import { projectPath } from "../editor-route.js";
+import { sameActors } from "../sprite-editing.js";
 import {
   decodeArtworkAssets,
+  decodeActorBatchUndo,
   type ActorGeometryEdit,
   type ActorHistoryEdit,
 } from "../artwork-model.js";
@@ -303,13 +305,78 @@ async function writeWorldEdit(path: string, body: object, method = "POST") {
     );
   if (!response.ok) {
     const message = (await response.text()).trim();
-    if (response.headers.get("Cartquilt-Conflict") === "actor-removal-changed") {
+    if (
+      ["actor-removal-changed", "actor-batch-changed"].includes(
+        response.headers.get("Cartquilt-Conflict") ?? "",
+      )
+    ) {
       throw new ActorHistoryConflict(message);
     }
     if (response.status < 500) throw new RejectedWorldWrite(message, response.status);
     throw Error(message);
   }
   return response.json();
+}
+
+export async function saveActorCanvas(w: Workspace, sceneId: string) {
+  const doc = w.documentFor(sceneId);
+  let write = doc.pendingActorBatch;
+  if (!write) {
+    const room = w.snapshot.project.scenes.find(({ id }) => id === sceneId);
+    if (!room || !sameActors(room.actors, doc.baseline.actors))
+      throw new RevisionConflict(
+        "Sprites changed on disk. Undo the conflicting edits before saving.",
+      );
+    const changes = doc.actorCanvasChanges();
+    if (!changes.length) return;
+    write = {
+      changes,
+      actors: doc.scene.actors,
+      baseRevision: w.snapshot.revision,
+      id: `history-${crypto.randomUUID()}`,
+    };
+    doc.pendingActorBatch = write;
+  }
+  const { baseRevision, id: historyWriteId, actors, changes } = write;
+  const path = projectPath(`api/project/scenes/${encodeURIComponent(sceneId)}/actions`);
+  const submit = () =>
+    writeWorldEdit(path, {
+      action: "artwork",
+      baseRevision,
+      artwork: { op: "edit-actors", actorChanges: changes, historyWriteId },
+    });
+  try {
+    const response = await submit().catch((error: unknown) => {
+      if (actorRequestRejected(error)) throw error;
+      return submit();
+    });
+    const next = decode(response);
+    const inverse = decodeActorBatchUndo(response.actorBatchUndo);
+    const room = w.compatibleSceneIn(next, sceneId);
+    if (!room) {
+      doc.pendingActorBatch = undefined;
+      w.refreshSceneSnapshot(next);
+      return "detached";
+    }
+    doc.acceptActorCanvasSave(actors, inverse);
+    w.refreshSceneSnapshot(next);
+  } catch (error) {
+    if (actorRequestRejected(error)) doc.pendingActorBatch = undefined;
+    if (error instanceof RevisionConflict) {
+      const latest = await readProjectSnapshot();
+      if (latest) {
+        const room = w.compatibleSceneIn(latest, sceneId);
+        w.refreshSceneSnapshot(latest);
+        if (!room) return "detached";
+        throw new RevisionConflict(
+          sameActors(room.actors, doc.baseline.actors)
+            ? "The latest changes are loaded. Save sprites again."
+            : "Sprites changed on disk. Undo the conflicting edits before saving.",
+        );
+      }
+    }
+    throw error;
+  }
 }
 
 export async function resizeScene(

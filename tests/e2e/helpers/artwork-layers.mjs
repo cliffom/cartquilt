@@ -95,6 +95,12 @@ export async function checkArtworkCanvasSelection({ page, workspace }) {
   });
   await openWillowArtwork(page, "floor");
   const button = (name) => page.getByRole("button", { name, exact: true });
+  const expectCopyEnabled = async (enabled) => {
+    await button("Selection options").press("Enter");
+    await expect(button("Copy")).toBeEnabled({ enabled });
+    await page.keyboard.press("Escape");
+    await expect(button("Selection options")).toBeFocused();
+  };
   const canvas = page.getByLabel("Artwork canvas");
   const outline = page.locator(".scene-cell-outline");
   const heading = page.locator(".scene-desk h2");
@@ -107,13 +113,13 @@ export async function checkArtworkCanvasSelection({ page, workspace }) {
   await page.mouse.click(cell.x, cell.y);
   await heading.hover();
   await expect(outline).toHaveCount(0);
-  await expect(button("Copy")).toBeDisabled();
+  await expectCopyEnabled(false);
   expect(await scenePixel(page, edge)).not.toEqual(selectionColor);
 
   await button("Move").click();
   await page.mouse.click(cell.x, cell.y);
   await heading.hover();
-  await expect(button("Copy")).toBeEnabled();
+  await expectCopyEnabled(true);
   await expect.poll(() => scenePixel(page, left)).toEqual(selectionColor);
 
   await canvas.press("ArrowRight");
@@ -121,19 +127,20 @@ export async function checkArtworkCanvasSelection({ page, workspace }) {
   await expect(outline).toHaveCSS("border-top-style", "dashed");
   const focus = await outline.boundingBox();
   expect(focus.x + focus.width / 2).toBeCloseTo(next.x, 0);
-  await expect(button("Copy")).toBeEnabled();
+  await expectCopyEnabled(true);
+  await canvas.focus();
   await page.keyboard.press("Tab");
   await expect(canvas).not.toBeFocused();
   await expect(outline).toHaveCount(0);
-  await expect(button("Copy")).toBeEnabled();
+  await expectCopyEnabled(true);
   await canvas.press("Escape");
-  await expect(button("Copy")).toBeDisabled();
+  await expectCopyEnabled(false);
 
   await button("Eraser").click();
   await page.mouse.click(cell.x, cell.y);
   await heading.hover();
   await expect(outline).toHaveCount(0);
-  await expect(button("Copy")).toBeDisabled();
+  await expectCopyEnabled(false);
   expect(await scenePixel(page, edge)).not.toEqual(selectionColor);
   await expect(button("Save artwork")).toBeDisabled();
 }

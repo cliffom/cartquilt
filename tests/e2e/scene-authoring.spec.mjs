@@ -1,3 +1,4 @@
+import { stageSpriteAt } from "./helpers/sprites.mjs";
 import {
   chooseEditingMode,
   openCellInfo,
@@ -32,6 +33,7 @@ test("enables Copy, Cut, Duplicate, and Clear only for paint on the selected tar
   page,
   workspace,
 }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
   await openWorld(page, workspace, ({ scenes: [room] }) => {
     room.blockout = {
       profile: "top-down",
@@ -401,7 +403,9 @@ test("selects one Blockout cell or moves a marquee together in one undo step", a
   // Clicking the empty gap drops the whole group and releases the inspected tile.
   await page.mouse.click(gap.x, gap.y);
   await expect(selection).toHaveText("Selection -");
+  await button("Selection options").press("Enter");
   await expect(button("Copy")).toBeDisabled();
+  await page.keyboard.press("Escape");
   await expect(page.locator(".scene-cell-outline")).toHaveCount(0);
   await drag(4, 2, 4, 3);
   await expect(selection).toHaveText("Selection -");
@@ -942,7 +946,7 @@ test("pans a staged selection and sprite, then edits a guide and actor at a shar
   expect(room.blockout.elements[1]).toMatchObject({ kind: "player-spawn", x: 0, y: 0 });
   await chooseEditingMode(page, "Sprites");
   await page.locator('[data-sprite-id="starter:courier"]').click();
-  await page.touchscreen.tap(tile.x, tile.y);
+  await stageSpriteAt(page, tile);
   const preview = page.getByRole("img", { name: "Sprite preview at (72, 64) px", exact: true });
   await expect(preview).toBeVisible();
   const spriteCanvas = page.getByLabel("Sprite canvas");
@@ -992,7 +996,7 @@ test("a stale settings save keeps terrain, placement and artwork drafts availabl
   await expect(page.getByRole("alert")).toContainText("Another writer saved this blockout");
   await expect(button("Save artwork")).toBeEnabled();
   await chooseEditingMode(page, "Sprites");
-  await expect(button("Save placement")).toBeEnabled();
+  await expect(button("Save sprites")).toBeEnabled();
   await chooseEditingMode(page, "Blockout");
   await expect(button("Save blockout")).toBeEnabled();
   await showSceneInspector(page, "Details");

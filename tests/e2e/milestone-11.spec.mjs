@@ -161,8 +161,12 @@ mcpTest(
     await button(page, "Open scene").click();
     await chooseEditingMode(page, "Artwork");
     await button(page, "Move").click();
+    const selectionOptions = button(page, "Selection options");
+    await selectionOptions.press("Enter");
     await button(page, "Include terrain").press("Enter");
     await expect(button(page, "Include terrain")).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("Escape");
+    await expect(selectionOptions).toBeFocused();
     await stroke(page, 2, 2, 2, 4);
     await page.mouse.up();
     await stroke(page, 2, 2, 3, 2);

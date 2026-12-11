@@ -151,15 +151,19 @@ export function CellActions({
   scene,
   point,
   disabled,
+  actorEditDisabledReason,
   editObject,
 }: {
   scene: Scene;
   point: Point;
   disabled: boolean;
+  actorEditDisabledReason?: string;
   editObject: (kind: "artwork" | "entrance" | "exit", id: string, trigger: HTMLElement) => void;
 }) {
   const items = cellEditTargets(scene, point);
   if (!items.length) return null;
+  const showActorEditReason =
+    actorEditDisabledReason && items.some(({ kind }) => kind === "artwork");
   return (
     <div className="cell-actions">
       {items.map(({ kind, id, name }) => (
@@ -168,13 +172,19 @@ export function CellActions({
           type="button"
           key={kind + id}
           aria-haspopup="dialog"
-          title={`Edit ${kind === "artwork" ? "actor" : kind} · ${id}`}
-          disabled={disabled}
+          title={
+            kind === "artwork"
+              ? (actorEditDisabledReason ?? `Edit actor · ${id}`)
+              : `Edit ${kind} · ${id}`
+          }
+          aria-description={kind === "artwork" ? actorEditDisabledReason : undefined}
+          disabled={disabled || (kind === "artwork" && !!actorEditDisabledReason)}
           onClick={(event) => editObject(kind, id, event.currentTarget)}
         >
           Edit {name}
         </ActionButton>
       ))}
+      {showActorEditReason && <small>{actorEditDisabledReason}</small>}
     </div>
   );
 }

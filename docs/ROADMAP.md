@@ -34,6 +34,8 @@ The signed desktop updater remains under review. PR #186 reverted the initial im
 
 The Scene desk now shares the World inspector layout and project-header save status. The [browser regression](../tests/e2e/scene-toolbar.spec.mjs) checks the 1024 px toolbar, keyboard navigation, save failure and retry, and the World header at 390 px. [Issue #167](https://github.com/cliffom/cartquilt/issues/167)
 
+The [Scene desk layout prototype](decisions/README.md#scene-desk-layout-prototype) exercises persistent mode tabs, labeled scene commands and a collapsible inspector in Sluice Walk at 1024 × 768. The [browser scenario](../tests/e2e/scene-toolbar.spec.mjs) covers keyboard mode switching, painting while collapsed, Cell info reopening the inspector, and return from Play.
+
 1. Cataloged shipped workflows with their editor entry points, MCP operations and test evidence. [#135](https://github.com/cliffom/cartquilt/issues/135)
 2. Closed authoring gaps across World, Scene, artwork and actors. [#136](https://github.com/cliffom/cartquilt/issues/136)
 3. Delivered equivalent playtest, diagnostic and export results through MCP. [#137](https://github.com/cliffom/cartquilt/issues/137)
@@ -153,7 +155,7 @@ For v0.9.1, [issue #195](https://github.com/cliffom/cartquilt/issues/195) adds s
 
 Shipped in v0.3.0. The design audit traces the original findings to the released tools and records the remaining follow-ups. [Scene editing audit](design/reviews/scene-workspace/pre-r8-audit.md#outcome-in-v030) · [PR #106](https://github.com/cliffom/cartquilt/pull/106)
 
-The canvas tools and brush shapes share a 6 px icon gap on desktop, with 9 px between a tool icon and an adjacent divider. Blockout, Artwork and Sprites share the same horizontal padding. The first divider has equal gaps between the Sprites tab and the visible border of Select in Blockout, Move in Artwork, or Cancel preview in Sprites. The X button stays in place and enables when a sprite preview is staged. Before placement, its tooltip prompts the user to place a sprite preview first. Touch devices use 44 px wide tool targets. [Toolbar layout checks](../tests/e2e/scene-navigation.spec.mjs)
+The canvas tools and brush shapes share a 6 px icon gap on desktop, with 9 px between a tool icon and an adjacent divider. Blockout, Artwork and Sprites share the same horizontal padding. The first divider has equal gaps between the Sprites tab and the visible border of Select in Blockout, Move in Artwork, or Select in Sprites. Place uses the Brush icon in Sprites. Escape dismisses a staged sprite preview. Touch devices use 44 px wide tool targets. [Toolbar layout checks](../tests/e2e/scene-navigation.spec.mjs)
 
 Blockout and Artwork keep their selection actions in place across tool changes. Copy, Cut, Duplicate and Clear require painted cells in the current selection. Paste requires a matching clipboard and an editable target. Hovering or focusing a disabled selection action explains how to enable it. In Artwork, Move, Brush, Eraser and the brush shapes explain when the active layer needs to be shown or unlocked. The eyedropper prompts the user to show a layer when all layers are hidden, and can sample a visible locked layer. Blockout offers Select for a single painted cell and Marquee for painted cells fully enclosed by a free-drag rectangle. Both move a selection in one undo step. Marquee selections leave empty gaps untouched. Contiguous fill keeps its shape when the palette changes. Escape clears a selection that limits the fill. [Selection action checks](../tests/e2e/scene-authoring.spec.mjs)
 
@@ -267,6 +269,8 @@ On December 4, 2026, `npm run check` passed the Go suites and 63 TypeScript test
 - Scene editing starts at 1024 CSS px of viewport width. Tests cover touch painting at 1024 × 768, retaining an unsaved stroke and camera at 1023 → 1024 px, Fit scene and dialog actions at 1280 × 720, and returning to World at 390 px.
 
 - The tablet Sprites workflow displays Courier over Willow Bank’s artwork, chooses a position by touch, and adjusts it with the keyboard. Tests verify that pointer preview highlights the sprite anchor, the tile cursor appears for keyboard input, and the staged anchor stays put as the pointer moves. They distinguish staging, saving a scene actor, and importing a project asset, and verify undo and redo, draft and camera continuity, and reopening.
+- The Sprites toolbar edits individual actors and marquee selections in Sluice Walk at 1024 × 768. Select and Marquee drag in tile steps and preserve each actor’s pixel offsets. Move, erase, paste, and placement each add an undoable draft edit. Place stays active for repeated copies, and Save writes the draft in one revision through the same scene action as MCP. [Browser and MCP parity](../tests/e2e/sprite-tools.spec.mjs)
+
 
 - The [World workflow design review](design/reviews/world-connections/README.md) covers recognizable square and wide previews, creating and following the first connection, and the responsive New scene dialog on a temporary copy of Lockkeeper’s Crossing.
 

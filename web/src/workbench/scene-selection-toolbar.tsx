@@ -1,4 +1,5 @@
-import { ClipboardPaste, Copy, CopyPlus, Scissors, Trash2 } from "lucide-react";
+import { ClipboardPaste, Copy, CopyPlus, Ellipsis, Scissors, Trash2 } from "lucide-react";
+import { useId, useRef, type ReactNode } from "react";
 import type { SelectionCommand } from "../selection-command.js";
 import { TooltipButton } from "./tooltip-button.js";
 import { Fieldset } from "./ui/fields.js";
@@ -12,25 +13,69 @@ const selectionActions = [
 ] as const;
 
 export function SceneSelectionToolbar({
+  compact,
+  options,
   disabledReason,
   dispatch,
 }: {
+  compact: boolean;
+  options?: ReactNode;
   disabledReason: (command: SelectionCommand) => string | undefined;
   dispatch: (command: SelectionCommand) => void;
 }) {
-  return (
-    <Fieldset className="scene-paint-tools scene-selection-actions" aria-label="Selection actions">
-      {selectionActions.map(({ id, name, shortcut, Icon }) => (
-        <TooltipButton
-          key={id}
-          label={name}
-          tooltip={`${name} (${shortcut})`}
-          disabledReason={disabledReason(id)}
-          onClick={() => dispatch(id)}
+  const menuId = useId();
+  const menu = useRef<HTMLFieldSetElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const actions = selectionActions.map(({ id, name, shortcut, Icon }) => (
+    <TooltipButton
+      key={id}
+      label={name}
+      tooltip={`${name} (${shortcut})`}
+      disabledReason={disabledReason(id)}
+      onClick={() => {
+        if (compact) {
+          menu.current?.hidePopover();
+          trigger.current?.focus({ preventScroll: true });
+        }
+        dispatch(id);
+      }}
+    >
+      <Icon size={16} aria-hidden="true" />
+      {compact && <span>{name}</span>}
+    </TooltipButton>
+  ));
+
+  if (!compact) {
+    return (
+      <>
+        {options}
+        <Fieldset
+          className="scene-paint-tools scene-selection-actions"
+          aria-label="Selection actions"
         >
-          <Icon size={16} aria-hidden="true" />
+          {actions}
+        </Fieldset>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <div className="scene-selection-trigger">
+        <TooltipButton ref={trigger} label="Selection options" popoverTarget={menuId}>
+          <Ellipsis size={16} aria-hidden="true" />
         </TooltipButton>
-      ))}
-    </Fieldset>
+      </div>
+      <Fieldset
+        ref={menu}
+        id={menuId}
+        className="world-title-menu-items scene-selection-menu"
+        popover="auto"
+        aria-label="Selection actions"
+      >
+        {options}
+        {actions}
+      </Fieldset>
+    </>
   );
 }

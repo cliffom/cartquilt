@@ -205,7 +205,7 @@ for (const [width, height, hasTouch] of [
       await activate(view);
       await expect(dockhand).toHaveCSS("opacity", "0.4");
       await expect.poll(dockhandY).toBe(104);
-      await expect(editingMode(page)).toHaveAccessibleName(/^Editing mode: Blockout(?:\.|$)/);
+      await expect(editingMode(page)).toHaveAccessibleName("Blockout");
       await expect(panel).toHaveCount(0);
       await expect(diagnostics).not.toHaveAccessibleDescription("Over sprite budget");
       await activate(diagnostics);

@@ -1,6 +1,5 @@
 import {
   chooseEditingMode,
-  editingMode,
   sceneCommands,
   sceneSaveState,
   setSceneReference,
@@ -17,7 +16,7 @@ import {
 import { blockoutPixel, sceneCellPixel, tileEdgePixel, tilePoint } from "./helpers/canvas.mjs";
 import { save } from "./helpers/dialogs.mjs";
 import { reopenWorld, snapshot } from "./helpers/project.mjs";
-import { projectSprite } from "./helpers/sprites.mjs";
+import { projectSprite, stageSpriteAt } from "./helpers/sprites.mjs";
 
 test.describe("landscape tablet scene editing", () => {
   test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true });
@@ -43,7 +42,6 @@ test.describe("landscape tablet scene editing", () => {
       await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
       await expect(coordinates).toHaveText(`Tile ${toX}, ${y}`);
     }
-    const modes = editingMode(page);
     const editor = page.locator(".scene-desk");
     const tools = editor.getByRole("group", { name: "Canvas tools" });
     const initialPixel = await sceneCellPixel(page, 3, 3);
@@ -75,14 +73,15 @@ test.describe("landscape tablet scene editing", () => {
     const layer = activeArtworkLayer(page).getByRole("button", { name: "Select layer Artwork" });
     await layer.tap();
     await artworkTile(page, "rug").tap();
-    const modeBounds = await modes.boundingBox();
+    const toolbarBounds = await editor.locator(".scene-options").boundingBox();
     for (const name of ["Brush", "Eraser", "Eyedropper", "Move"]) {
       const tool = tools.getByRole("button", { name, exact: true });
       await expect(tool).toBeInViewport();
       const bounds = await tool.boundingBox();
       expect(bounds.height).toBeGreaterThanOrEqual(44);
       expect(bounds.width).toBeGreaterThanOrEqual(44);
-      expect(bounds.y).toBeLessThan(modeBounds.y + modeBounds.height);
+      expect(bounds.y).toBeGreaterThanOrEqual(toolbarBounds.y);
+      expect(bounds.y + bounds.height).toBeLessThanOrEqual(toolbarBounds.y + toolbarBounds.height);
     }
     await setSceneReference(page, "Blockout", false);
     await touchStroke(8, 10, 6);
@@ -212,7 +211,7 @@ test.describe("landscape tablet scene editing", () => {
     expect(await snapshot(page)).toEqual(baseline);
   });
 
-  test("keeps Sluice Walk’s staged Courier through navigation and retargets the next click", async ({
+  test("keeps repeated Courier placements in Sluice Walk’s draft through navigation", async ({
     page,
     workspace,
   }) => {
@@ -229,24 +228,23 @@ test.describe("landscape tablet scene editing", () => {
     await courier.tap();
 
     const coords = page.locator(".scene-coordinates");
-    const preview = page.locator(".scene-sprite-preview");
+    const actors = page
+      .getByRole("region", { name: "Actors", exact: true })
+      .locator(".scene-actor");
+    const preview = actors.getByText("(40, 32) px", { exact: true });
     const candidate = page.locator(".scene-sprite-candidate");
     const savedBefore = await snapshot(page);
     const first = await tilePoint(page, 5, 4);
     await page.touchscreen.tap(first.x, first.y);
-    await expect(
-      page.getByRole("img", { name: "Sprite preview at (40, 32) px", exact: true }),
-    ).toBeVisible();
+    await expect(preview).toBeVisible();
     const stagedBounds = await preview.boundingBox();
     const next = await tilePoint(page, 8, 6);
     await page.mouse.move(next.x, next.y);
     await expect(coords).toHaveText("Tile 8, 6");
     await expect(candidate).toBeVisible();
     expect(await preview.boundingBox()).toEqual(stagedBounds);
-    await page.mouse.click(next.x, next.y);
-    await expect(
-      page.getByRole("img", { name: "Sprite preview at (64, 48) px", exact: true }),
-    ).toBeVisible();
+    await page.touchscreen.tap(next.x, next.y);
+    await expect(actors.getByText("(64, 48) px", { exact: true })).toBeVisible();
     await expect(candidate).toHaveCount(0);
 
     const edge = await tilePoint(page, 19, 17);
@@ -255,25 +253,19 @@ test.describe("landscape tablet scene editing", () => {
     await expect(page.getByText("Sprite won’t fit", { exact: true })).toBeVisible();
     await expect(candidate).toHaveCount(0);
     await page.mouse.click(edge.x, edge.y);
-    await expect(
-      page.getByText("The sprite needs room for its full image inside the scene."),
-    ).toBeVisible();
+    await expect(page.getByText("Keep the full sprite inside the scene.")).toBeVisible();
     await expect(preview).toBeVisible();
 
     await page.getByRole("button", { name: "World map", exact: true }).tap();
     await expect(open).toBeVisible();
     await page.evaluate(() => history.back());
-    await expect(
-      page.getByRole("img", { name: "Sprite preview at (64, 48) px", exact: true }),
-    ).toBeVisible();
+    await expect(actors.getByText("(64, 48) px", { exact: true })).toBeVisible();
     await expect(courier).toHaveAttribute("aria-pressed", "true");
     await switchScene(page, "Pump House");
     await expect(sceneCommands(page).getByRole("heading", { name: "Pump House" })).toBeVisible();
     await expect(preview).toHaveCount(0);
     await switchScene(page, "Sluice Walk");
-    await expect(
-      page.getByRole("img", { name: "Sprite preview at (64, 48) px", exact: true }),
-    ).toBeVisible();
+    await expect(actors.getByText("(64, 48) px", { exact: true })).toBeVisible();
     expect(await snapshot(page)).toEqual(savedBefore);
 
     const url = page.url();
@@ -283,11 +275,9 @@ test.describe("landscape tablet scene editing", () => {
     expect(warning.type()).toBe("beforeunload");
     await warning.dismiss();
     await expect(page).toHaveURL(url);
-    await expect(
-      page.getByRole("img", { name: "Sprite preview at (64, 48) px", exact: true }),
-    ).toBeVisible();
+    await expect(actors.getByText("(64, 48) px", { exact: true })).toBeVisible();
 
-    await page.getByRole("button", { name: "Save placement", exact: true }).tap();
+    await page.getByRole("button", { name: "Save sprites", exact: true }).tap();
     await expect(sceneSaveState(page)).toHaveText("Saved");
     const sluice = savedBefore.project.scenes.find(({ name }) => name === "Sluice Walk");
     const pump = savedBefore.project.scenes.find(({ name }) => name === "Pump House");
@@ -295,6 +285,7 @@ test.describe("landscape tablet scene editing", () => {
     const saved = scenes.find(({ id }) => id === sluice.id);
     expect(saved.actors).toEqual([
       ...sluice.actors,
+      expect.objectContaining({ sprite: "starter:courier", x: 40, y: 32 }),
       expect.objectContaining({ sprite: "starter:courier", x: 64, y: 48 }),
     ]);
     expect(scenes.find(({ id }) => id === pump.id)).toEqual(pump);
@@ -303,10 +294,10 @@ test.describe("landscape tablet scene editing", () => {
     await expect(
       page.locator(`.scene-desk [data-actor="${saved.actors.at(-1).id}"]`),
     ).toBeVisible();
-    await expect(preview).toHaveCount(0);
+    await expect(actors).toHaveCount(2);
   });
 
-  test("a canceled touch or drag out and back keeps placement staged", async ({
+  test("a canceled touch or drag out and back keeps the placement draft", async ({
     page,
     context,
     workspace,
@@ -317,10 +308,12 @@ test.describe("landscape tablet scene editing", () => {
     await projectSprite(page, "starter:courier").tap();
     const tile = await tilePoint(page, 5, 4);
     await page.touchscreen.tap(tile.x, tile.y);
-    const preview = page.getByRole("img", { name: "Sprite preview at (40, 32) px", exact: true });
+    const preview = page
+      .getByRole("region", { name: "Actors", exact: true })
+      .getByText("(40, 32) px", { exact: true });
     await expect(preview).toBeVisible();
     const before = await snapshot(page);
-    const button = page.getByRole("button", { name: "Save placement", exact: true });
+    const button = page.getByRole("button", { name: "Save sprites", exact: true });
     const bounds = await button.boundingBox();
     const start = { x: bounds.x + 4, y: bounds.y + bounds.height / 2 };
     const client = await context.newCDPSession(page);
@@ -416,11 +409,11 @@ test.describe("landscape tablet scene editing", () => {
     await expect(outline).toHaveCSS("border-top-style", "dashed");
     await expect(candidate).toHaveCount(1);
     await expect(preview).toHaveCount(0);
-    await expect(savePlacement).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Save sprites", exact: true })).toBeDisabled();
     expect(await snapshot(page)).toEqual(before);
 
     const point = await tilePoint(page, 7, 6);
-    await page.touchscreen.tap(point.x, point.y);
+    await stageSpriteAt(page, point);
     await expect(preview).toBeInViewport();
     await expect(preview).toHaveCSS("image-rendering", "pixelated");
     expect(await preview.evaluate((image) => image.decode().then(() => image.naturalWidth))).toBe(
@@ -431,8 +424,9 @@ test.describe("landscape tablet scene editing", () => {
     ).toBeVisible();
     await expect(page.getByText(/^Sprite preview at /)).toHaveCount(0);
     await expect(toolbar).not.toContainText("Courier");
-    await expect(toolbar.getByRole("button", { name: "Cancel preview" })).toBeVisible();
+    await expect(toolbar.getByRole("button", { name: "Place sprite", exact: true })).toBeVisible();
     const initialPreview = await preview.boundingBox();
+    await page.mouse.move(point.x, point.y);
     const stagedAnchor = await anchor.boundingBox();
     const otherTile = await tilePoint(page, 10, 6);
     await page.mouse.move(otherTile.x, otherTile.y);
@@ -447,7 +441,7 @@ test.describe("landscape tablet scene editing", () => {
     await expect(
       page.getByRole("img", { name: "Sprite preview at (56, 48) px", exact: true }),
     ).toBeVisible();
-    await canvas.press("Enter");
+    await canvas.press("Shift+ArrowRight");
     await expect(
       page.getByRole("img", { name: "Sprite preview at (64, 48) px", exact: true }),
     ).toBeVisible();
@@ -486,9 +480,9 @@ test.describe("landscape tablet scene editing", () => {
 
     await canvas.press("Control+z");
     await expect(preview).toHaveCount(0);
-    await expect(savePlacement).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Save sprites", exact: true })).toBeDisabled();
     expect(await snapshot(page)).toEqual(before);
-    await canvas.press("Enter");
+    await stageSpriteAt(page, await tilePoint(page, 8, 6));
     await page.mouse.move(otherTile.x, otherTile.y);
     await expect(coordinates).toHaveText("Tile 10, 6");
     expect(await preview.boundingBox()).toEqual(adjustedPreview);
@@ -533,6 +527,6 @@ test.describe("landscape tablet scene editing", () => {
     const imported = afterImport.artworkImports.at(-1).assets[0];
     await expect(projectSprite(page, imported.id)).toBeVisible();
     expect(afterImport.scenes).toEqual(scenesBeforeImport);
-    await expect(savePlacement).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Save sprites", exact: true })).toBeDisabled();
   });
 });
