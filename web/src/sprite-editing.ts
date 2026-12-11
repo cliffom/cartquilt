@@ -4,11 +4,16 @@ import type { TileArea } from "./grid-geometry.js";
 
 export type SpriteTool = "select" | "marquee" | "move" | "erase" | "place" | "paste";
 
-export function spriteAt(actors: readonly Actor[], { x, y }: Point) {
+export function spriteContains(sprite: TileArea, { x, y }: Point) {
+  return (
+    x >= sprite.x && x < sprite.x + sprite.width && y >= sprite.y && y < sprite.y + sprite.height
+  );
+}
+
+export function spriteAt(actors: readonly Actor[], position: Point) {
   for (let index = actors.length - 1; index >= 0; index--) {
     const actor = actors[index];
-    if (x >= actor.x && x < actor.x + actor.width && y >= actor.y && y < actor.y + actor.height)
-      return actor;
+    if (spriteContains(actor, position)) return actor;
   }
 }
 

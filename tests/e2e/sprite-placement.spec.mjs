@@ -613,3 +613,60 @@ test("reviews latest after a stale sprite save and keeps the preview available t
     actors: [...renamed.project.scenes[0].actors, actor],
   });
 });
+
+test("drags a newly saved sprite and its placement preview without leaving Place @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await openWorld(page, workspace, undefined, "lockkeepers-crossing");
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await button("Open scene").click();
+  await chooseEditingMode(page, "Sprites");
+  await projectSprite(page, "starter:courier").click();
+  const savedActors = async () => (await snapshot(page)).project.scenes[0].actors;
+  const preview = page.locator(".scene-sprite-preview");
+  const dragBetween = async (x, y, toX, toY) => {
+    const from = await tilePoint(page, x, y);
+    const to = await tilePoint(page, toX, toY);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 4 });
+  };
+
+  const start = await tilePoint(page, 3, 3);
+  await page.mouse.click(start.x, start.y);
+  await button("Save placement").click();
+  await expect(sceneSaveState(page)).toHaveText("Saved");
+  const [actor] = await savedActors();
+  expect(actor).toMatchObject({ x: 24, y: 24 });
+  await expect(button("Place sprite")).toHaveAttribute("aria-pressed", "true");
+
+  await page.mouse.move(start.x + 1, start.y + 1);
+  const canvas = page.getByLabel("Sprite canvas");
+  await expect(canvas).toHaveCSS("cursor", "grab");
+  await dragBetween(3, 3, 6, 4);
+  await expect(page.locator(".scene-actor-selection")).toHaveAttribute("data-actor-id", actor.id);
+  await page.mouse.up();
+  await expect(preview).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Actors" })).toContainText("(48, 32) px");
+  expect(await savedActors()).toEqual([actor]);
+  await button("Save sprites").click();
+  await expect.poll(savedActors).toEqual([{ ...actor, x: 48, y: 32 }]);
+
+  const next = await tilePoint(page, 3, 5);
+  await page.mouse.click(next.x, next.y);
+  await expect(preview).toHaveAttribute("alt", "Sprite preview at (24, 40) px");
+  await button("Move").click();
+  await dragBetween(3, 5, 5, 6);
+  await expect(preview).toHaveAttribute("alt", "Sprite preview at (40, 48) px");
+  await page.mouse.up();
+  await expect(preview).toHaveAttribute("alt", "Sprite preview at (40, 48) px");
+  await button("Save placement").click();
+  await expect
+    .poll(async () => (await savedActors()).map(({ x, y }) => [x, y]))
+    .toEqual([
+      [48, 32],
+      [40, 48],
+    ]);
+});

@@ -1175,23 +1175,32 @@ export function SceneDesk({
     }
   }
 
-  function selectSpritePosition(point: Point) {
-    if (inFlight.current || !sprite) return;
+  function selectSpritePosition(point: Point, movingPreview = false) {
+    if (inFlight.current || !sprite) return false;
     if (!fitsScene(sprite, point, doc.scene)) {
       setError("The sprite needs room for its full image inside the scene.");
-      return;
+      return false;
     }
     setError("");
     const pending = doc.pendingSpritePlacement(
       ({ sprite: id, area }) => id === sprite.id && area.x === point.x && area.y === point.y,
     );
-    if (placement?.point.x === point.x && placement.point.y === point.y) return;
+    if (placement?.point.x === point.x && placement.point.y === point.y) return false;
     doc.stagedSprite = {
       spriteId: sprite.id,
       point,
-      actorId: pending?.actorId ?? `actor-${crypto.randomUUID().replaceAll("-", "")}`,
+      actorId:
+        pending?.actorId ??
+        (movingPreview &&
+        placement &&
+        !doc.pendingSpritePlacement(({ actorId }) => actorId === placement.actorId)
+          ? placement.actorId
+          : undefined) ??
+        `actor-${crypto.randomUUID().replaceAll("-", "")}`,
     };
-    changed();
+    if (!movingPreview) selectActors([]);
+    else changed();
+    return true;
   }
   function cancelPlacement() {
     if (inFlight.current) return;
@@ -1215,8 +1224,10 @@ export function SceneDesk({
         edit.op === "edit-actor"
           ? await saveActorGeometry(workspace, sceneId, edit, direction)
           : await saveSceneActorEdit(workspace, sceneId, edit, direction);
-      if (edit.op === "place-sprite" && doc.stagedSprite?.actorId === edit.actorId)
+      if (edit.op === "place-sprite" && doc.stagedSprite?.actorId === edit.actorId) {
         doc.stagedSprite = undefined;
+        if (!direction) selectActors([edit.actorId]);
+      }
       if (outcome === "placement-changed")
         setError("This sprite was saved and then changed on disk. Its saved actor was kept.");
       setReviewActorSave(false);
@@ -1297,7 +1308,7 @@ export function SceneDesk({
     if (
       target === "sprites" &&
       spritePreview &&
-      spriteTool === "place" &&
+      (spriteTool === "place" || !doc.hasActorCanvasChanges) &&
       (direction === "redo" ||
         !doc.pendingSpritePlacement(({ actorId }) => actorId === spritePreview.actorId))
     ) {
@@ -1736,7 +1747,7 @@ export function SceneDesk({
           if (key === "s") void save();
           else history(key === "y" || e.shiftKey ? "redo" : "undo");
         } else if (key === "escape" && target === "sprites") {
-          if (spritePreview && spriteTool === "place") cancelPlacement();
+          if (spritePreview) cancelPlacement();
           else selectActors([]);
         } else if (!e.metaKey && !e.ctrlKey && !e.altKey) {
           if (key === "h" && !activeStroke.current) setHand(!hand);
@@ -2105,7 +2116,11 @@ export function SceneDesk({
               saving ||
               !!doc.pendingActorBatch ||
               !!proposal ||
-              (!(target === "sprites" && spriteTool === "place" && spritePreview) &&
+              (!(
+                target === "sprites" &&
+                (spriteTool === "place" || !doc.hasActorCanvasChanges) &&
+                spritePreview
+              ) &&
                 !doc.hasDraftHistory("undo") &&
                 !doc.artworkHistory("undo") &&
                 !doc.resizeHistory("undo"))
@@ -2122,7 +2137,9 @@ export function SceneDesk({
               saving ||
               !!doc.pendingActorBatch ||
               !!proposal ||
-              (target === "sprites" && spriteTool === "place" && !!spritePreview) ||
+              (target === "sprites" &&
+                (spriteTool === "place" || !doc.hasActorCanvasChanges) &&
+                !!spritePreview) ||
               (!doc.hasDraftHistory("redo") &&
                 !doc.artworkHistory("redo") &&
                 !doc.resizeHistory("redo"))
@@ -2355,6 +2372,7 @@ export function SceneDesk({
                   clipboard: workspace.actorClipboard,
                   select: selectActors,
                   move: moveActors,
+                  movePreview: (point) => selectSpritePosition(point, true),
                   erase: eraseActors,
                   menu: (point, actor, choose) => {
                     const subject =
