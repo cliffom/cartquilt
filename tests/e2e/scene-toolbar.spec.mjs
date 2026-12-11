@@ -230,7 +230,11 @@ test("edits Sluice Walk with the inspector collapsed at 1024 × 768 @platform-pa
   expect(labelAfterEdit).toEqual(labelBeforeEdit);
   const indicator = modeTab(page, "Blockout").locator('.scene-mode-draft[data-dirty="true"]');
   const indicatorBounds = await indicator.boundingBox();
+  const dirtyTabBounds = await modeTab(page, "Blockout").boundingBox();
   expect(indicatorBounds.x - (labelAfterEdit.x + labelAfterEdit.width)).toBeGreaterThanOrEqual(6);
+  expect(
+    dirtyTabBounds.x + dirtyTabBounds.width - (indicatorBounds.x + indicatorBounds.width),
+  ).toBe(12);
   await page.screenshot({ path: testInfo.outputPath("sluice-walk-inspector-collapsed-1024.png") });
 
   await modeTab(page, "Blockout").press("ArrowRight");
