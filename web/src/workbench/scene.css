@@ -101,9 +101,7 @@
 .scene-command-bar .scene-inspector-toggle[aria-expanded="true"] { background: var(--editor-active); }
 .scene-canvas-actions { min-width: 0; flex: 1; flex-wrap: wrap; align-content: center; gap: 8px; }
 .scene-mode-tabs {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
+  display: flex;
   flex: none;
   gap: 2px;
   align-self: stretch;
@@ -114,7 +112,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 4px 24px;
+  padding: 4px 12px;
   border: 0;
   border-radius: 0;
   box-shadow: inset 0 -2px transparent;
@@ -130,9 +128,9 @@
 :where(html:not([data-pointer-input])) .scene-desk .scene-mode-tabs button:focus-visible { outline-offset: -3px; }
 .scene-mode-draft {
   position: absolute;
-  inset-inline-end: 12px;
-  inset-block-start: 50%;
-  transform: translateY(-50%);
+  inset-inline: 0;
+  inset-block-end: 9px;
+  margin-inline: auto;
   inline-size: 6px;
   block-size: 6px;
   border-radius: 50%;

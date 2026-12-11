@@ -197,12 +197,13 @@ test("edits Sluice Walk with the inspector collapsed at 1024 × 768 @platform-pa
   expect(blockoutBounds.x).toBe(0);
   const spritesBounds = await modeTab(page, "Sprites").boundingBox();
   const tabStripBounds = await tabs.boundingBox();
+  expect(tabStripBounds.width).toBeLessThan(240);
   expect(tabStripBounds.x + tabStripBounds.width - (spritesBounds.x + spritesBounds.width)).toBe(1);
   for (const name of ["Blockout", "Artwork", "Sprites"]) {
     const tab = modeTab(page, name);
     const label = await tab.getByText(name, { exact: true }).boundingBox();
     const bounds = await tab.boundingBox();
-    expect(bounds.width).toBe(blockoutBounds.width);
+    expect(bounds.width - label.width).toBeCloseTo(24, 0);
     expect(label.x + label.width / 2).toBeCloseTo(bounds.x + bounds.width / 2, 0);
   }
   const blockoutLabel = modeTab(page, "Blockout").getByText("Blockout", { exact: true });
@@ -240,11 +241,11 @@ test("edits Sluice Walk with the inspector collapsed at 1024 × 768 @platform-pa
   expect(labelAfterEdit).toEqual(labelBeforeEdit);
   const indicator = modeTab(page, "Blockout").locator('.scene-mode-draft[data-dirty="true"]');
   const indicatorBounds = await indicator.boundingBox();
-  const dirtyTabBounds = await modeTab(page, "Blockout").boundingBox();
-  expect(indicatorBounds.x - (labelAfterEdit.x + labelAfterEdit.width)).toBeGreaterThanOrEqual(6);
-  expect(
-    dirtyTabBounds.x + dirtyTabBounds.width - (indicatorBounds.x + indicatorBounds.width),
-  ).toBe(12);
+  expect(indicatorBounds.x + indicatorBounds.width / 2).toBeCloseTo(
+    labelAfterEdit.x + labelAfterEdit.width / 2,
+    0,
+  );
+  expect(indicatorBounds.y - (labelAfterEdit.y + labelAfterEdit.height)).toBeGreaterThanOrEqual(2);
   await page.screenshot({ path: testInfo.outputPath("sluice-walk-inspector-collapsed-1024.png") });
 
   await modeTab(page, "Blockout").press("ArrowRight");
