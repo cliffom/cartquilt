@@ -470,6 +470,9 @@ export function WorldWorkbench() {
     const next: EditorRoute = unavailable ? { desk: "world" } : route;
     const deskChanged = world.desk !== next.desk;
     const sceneChanged = world.selected !== next.sceneId;
+    if (deskChanged || (next.desk === "scene" && sceneChanged)) {
+      setHandoff(undefined);
+    }
     if (next.desk === "scene") {
       if (deskChanged || sceneChanged) world.openScene(next.sceneId, true);
       setMode(next.mode);
@@ -1254,6 +1257,7 @@ export function WorldWorkbench() {
                   workspace={w}
                   playSession={playSession}
                   setPlaySnapshot={setPlay}
+                  openPlaytestRoutes={(trigger) => openHandoff("routes", trigger)}
                   sceneId={scene.id}
                   target={mode}
                   proposal={
@@ -1680,9 +1684,10 @@ export function WorldWorkbench() {
           </main>
           {/* Wait to mount a new Scene dialog until the desk can show it. Keep mounted forms for resize recovery. */}
           {handoff &&
-            (handoff === "save-route"
-              ? playSession && (!inScene || handoffMounted || (editingAvailable && !suspended))
-              : !inScene) && (
+            (handoff === "export"
+              ? !inScene
+              : (handoff === "routes" || playSession) &&
+                (!inScene || handoffMounted || (editingAvailable && !suspended))) && (
               <Suspense
                 fallback={
                   <div className="world-handoff-status" role="status">
@@ -1695,7 +1700,12 @@ export function WorldWorkbench() {
                   workspace={w}
                   recording={routeRecording}
                   refresh={refresh}
-                  onMount={handoff === "save-route" ? setHandoffMounted : undefined}
+                  onMount={handoff === "export" ? undefined : setHandoffMounted}
+                  canOpenRoutes={() =>
+                    !!handoffTrigger.current?.isConnected &&
+                    !workbench.current?.querySelector("dialog:modal")
+                  }
+                  onRoutesBlocked={() => setHandoff(undefined)}
                   dismiss={() => {
                     setHandoff(undefined);
                     handoffTrigger.current?.focus({ preventScroll: true });

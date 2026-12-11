@@ -1,5 +1,5 @@
 import { Fieldset } from "./fields.js";
-import { Play, Settings } from "lucide-react";
+import { Play, Route, Settings } from "lucide-react";
 import type { ReactNode, Ref } from "react";
 import { TooltipButton } from "../tooltip-button.js";
 
@@ -9,6 +9,7 @@ export function SettingsPlayActions({
   playRef,
   openSettings,
   play,
+  openPlaytestRoutes,
   busy,
   playDisabledReason,
   beforeSettings,
@@ -19,6 +20,7 @@ export function SettingsPlayActions({
   playRef: Ref<HTMLButtonElement>;
   openSettings: () => void;
   play: () => void;
+  openPlaytestRoutes: (trigger: HTMLButtonElement) => void;
   busy: boolean;
   playDisabledReason?: string;
   beforeSettings?: ReactNode;
@@ -37,7 +39,6 @@ export function SettingsPlayActions({
         <Settings size={16} aria-hidden="true" />
       </TooltipButton>
       <TooltipButton
-        className={scope === "Scene" ? "scene-play-button" : undefined}
         label={scope === "World" ? "Play World" : "Play scene"}
         aria-haspopup="dialog"
         ref={playRef}
@@ -48,6 +49,14 @@ export function SettingsPlayActions({
         <Play size={16} aria-hidden="true" />
       </TooltipButton>
       {children}
+      <TooltipButton
+        label="Playtest routes"
+        aria-haspopup="dialog"
+        disabled={busy}
+        onClick={(event) => openPlaytestRoutes(event.currentTarget)}
+      >
+        <Route size={16} aria-hidden="true" />
+      </TooltipButton>
     </Fieldset>
   );
 }

@@ -211,6 +211,7 @@ export function SceneDesk({
   actors,
   playSession,
   setPlaySnapshot,
+  openPlaytestRoutes,
   editObject,
 }: {
   workspace: Workspace;
@@ -234,6 +235,7 @@ export function SceneDesk({
   actors: ReactNode;
   playSession?: PlaytestSession;
   setPlaySnapshot: (snapshot?: PlaytestSnapshot) => void;
+  openPlaytestRoutes: (trigger: HTMLButtonElement) => void;
   editObject: (kind: "artwork" | "exit" | "entrance", id: string, trigger: HTMLElement) => void;
 }) {
   const playSnapshot = playSession?.snapshot;
@@ -1895,6 +1897,9 @@ export function SceneDesk({
             playRef={playButton}
             openSettings={() => setGameplay(true)}
             play={() => startPlaytest()}
+            openPlaytestRoutes={(trigger) => {
+              if (!activeStroke.current && !inFlight.current) openPlaytestRoutes(trigger);
+            }}
           >
             {editingAvailable &&
               doc.scene.blockout.profile !== "logo" &&

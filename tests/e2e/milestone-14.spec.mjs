@@ -15,11 +15,7 @@ const destination = { sceneId: "pump-house", entranceId: "inside" };
 const approach = [{ direction: "right", ticks: 20 }];
 
 async function openSavedRoutes(page) {
-  const options = button(page, "Play World options");
-  await options.press("Enter");
-  const command = button(page, "Playtest routes");
-  await expect(command).toBeFocused();
-  await command.press("Enter");
+  await button(page, "Playtest routes").press("Enter");
 }
 
 function connected(project) {
@@ -256,7 +252,26 @@ test("saves recorded transitions and reruns at the same revision as MCP", {
     await button(dialog, "Run saved route").click();
     await expect(dialog.getByRole("status")).toHaveText(passed.message);
     await button(dialog, "Close").click();
-    await expect(button(page, "Play World options")).toBeFocused();
+    await expect(button(page, "Playtest routes")).toBeFocused();
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await button(page.getByLabel("World map canvas"), "Pump House").dblclick();
+    const sceneRoutes = button(
+      page.getByRole("group", { name: "Scene actions" }),
+      "Playtest routes",
+    );
+    await expect(sceneRoutes).toBeInViewport({ ratio: 1 });
+    await sceneRoutes.press("Enter");
+    await expect(dialog.getByLabel("Saved route")).toHaveValue(route.id);
+    await button(dialog, "Run saved route").click();
+    await expect(dialog.getByRole("status")).toHaveText(passed.message);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(dialog).toBeHidden();
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await expect(dialog.getByRole("status")).toHaveText(passed.message);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(sceneRoutes).toBeFocused();
+    await expect(page.getByRole("heading", { name: "Pump House", exact: true })).toBeVisible();
     const failedRevision = await call("apply_blockout", {
       baseRevision: saved.revision,
       sceneId: start.id,
@@ -271,6 +286,7 @@ test("saves recorded transitions and reruns at the same revision as MCP", {
       transition: { index: 0, expected: route.expect.transitions[0] },
     });
     await reopenWorld(page);
+    await button(page, "Open scene").click();
     await openSavedRoutes(page);
     await button(dialog, "Run saved route").click();
     await expect(dialog.getByRole("alert")).toHaveText(failed.message);
@@ -318,6 +334,59 @@ test("saves recorded transitions and reruns at the same revision as MCP", {
     });
   });
 });
+
+for (const action of ["World map", "Scene settings"]) {
+  test(`cancels a pending Scene routes dialog when opening ${action}`, {
+    tag: "@platform-parity",
+  }, async ({ page, workspace }) => {
+    await openWorld(page, workspace, connected, fixture);
+    await button(page, "Open scene").click();
+    const routesChunk = "**/bundles/world-handoff-dialog-*.js";
+    let releaseChunk;
+    const pending = new Promise((resolve) => {
+      releaseChunk = resolve;
+    });
+    await page.route(
+      routesChunk,
+      async (route) => {
+        await pending;
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    const response = page.waitForResponse((result) =>
+      result.url().includes("/world-handoff-dialog-"),
+    );
+    const dialog = page.getByRole("dialog", { name: "Playtest routes" });
+    try {
+      await openSavedRoutes(page);
+      await expect(page.getByRole("status").filter({ hasText: "Opening dialog…" })).toBeVisible();
+      await button(page, action).click();
+      if (action === "World map") {
+        await expect(page.getByRole("heading", { name: "World map", exact: true })).toBeVisible();
+        await expect(page.getByRole("status").filter({ hasText: "Opening dialog…" })).toBeHidden();
+      } else {
+        await expect(page.getByRole("dialog", { name: "Scene gameplay settings" })).toBeVisible();
+      }
+    } finally {
+      releaseChunk();
+    }
+    await (await response).finished();
+    await expect(page.getByRole("status").filter({ hasText: "Opening dialog…" })).toBeHidden();
+    await expect(dialog).toBeHidden();
+    if (action === "Scene settings") {
+      const settings = page.getByRole("dialog", { name: "Scene gameplay settings" });
+      await expect(settings.getByLabel("Settings section")).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(settings).toBeHidden();
+    }
+    const launcher = button(page, "Playtest routes");
+    await launcher.press("Enter");
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(launcher).toBeFocused();
+  });
+}
 
 test("saves a Scene Play recording after resizing the workbench", {
   tag: "@platform-parity",
