@@ -1,4 +1,4 @@
-import type { ComponentPropsWithRef, ReactNode } from "react";
+import { useCallback, type ComponentPropsWithRef, type ReactNode } from "react";
 import "./controls.css";
 
 export function Fieldset(props: ComponentPropsWithRef<"fieldset">) {
@@ -39,11 +39,25 @@ export function Field({
 
 export function CheckField({
   label,
+  ref,
+  indeterminate = false,
   ...props
-}: Omit<ComponentPropsWithRef<"input">, "type" | "children"> & { label: string }) {
+}: Omit<ComponentPropsWithRef<"input">, "type" | "children"> & {
+  label: string;
+  indeterminate?: boolean;
+}) {
+  // Mixed is a native checkbox property, unavailable as an HTML attribute.
+  const attach = useCallback(
+    (input: HTMLInputElement | null) => {
+      if (input) input.indeterminate = indeterminate;
+      if (typeof ref === "function") return ref(input);
+      if (ref) ref.current = input;
+    },
+    [ref, indeterminate],
+  );
   return (
     <FieldLabel className="ui-check">
-      <Input type="checkbox" data-1p-ignore="" {...props} />
+      <Input type="checkbox" ref={attach} {...props} />
       {label}
     </FieldLabel>
   );

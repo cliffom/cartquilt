@@ -50,6 +50,8 @@ Bring supported reimport changes through the proposal and revision checks in D02
 
 **Accepted · 2026-12-09 · Source sheet browsing.** Store original sheet geometry with the import and expose it in both artwork catalogs. Draw the original sheet as one image with tile controls at the saved positions. When a Tiled import has a color key, store a color-keyed preview alongside the original PNG so transparent pixels match painting and export retains the source. Keep inspection and search local to the picker, and use the existing brush command when the author chooses a tile. [Browse source sheets](../design/UX.md#browse-source-sheets)
 
+**Proposed · 2026-12-12 · World export selection.** Keep checks local to the open dialog and keyed by saved scene ID. Share name and ID matching with room navigation, with native checkbox semantics for multiple selection. Restrict the group checkbox to matches so narrowing the list can never silently clear earlier picks. Reserve **Clear all** for the full project. The editor and MCP keep the same saved-revision archive request. [Review evidence](../design/reviews/m22-278/)
+
 **Accepted · 2026-12-09 · Connected authoring handoff.** Export selected saved scenes as ordinary Tiled maps with relative tileset references, shared PNGs and a versioned Cartquilt manifest for cross-map IDs. Keep saved routes in the project manifest and evaluate them with the same deterministic simulator in the browser and MCP. Retain references in route records when rooms or entrances are removed so subsequent runs can report the missing start or target. [Archive and route formats](../authoring-workflows.md)
 
 

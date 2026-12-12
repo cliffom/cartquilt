@@ -22,6 +22,8 @@ function Gallery() {
   const [saved, setSaved] = useState(2);
   const [view, setView] = useState("editing");
   const [offset, setOffset] = useState(8);
+  const [collision, setCollision] = useState(true);
+  const [grid, setGrid] = useState(false);
   const [pack, setPack] = useState("river");
   const lastLayer = layers === 1;
   const invalid = !Number.isInteger(offset) || offset < 0 || offset > 159;
@@ -79,8 +81,25 @@ function Gallery() {
           />
           {view === "editing" ? (
             <Disclosure label="References" open>
-              <CheckField label="Show collision" defaultChecked />
-              <CheckField label="Show grid" />
+              <CheckField
+                label="All references"
+                checked={collision && grid}
+                indeterminate={collision !== grid}
+                onChange={({ target }) => {
+                  setCollision(target.checked);
+                  setGrid(target.checked);
+                }}
+              />
+              <CheckField
+                label="Show collision"
+                checked={collision}
+                onChange={({ target }) => setCollision(target.checked)}
+              />
+              <CheckField
+                label="Show grid"
+                checked={grid}
+                onChange={({ target }) => setGrid(target.checked)}
+              />
             </Disclosure>
           ) : (
             <div>
