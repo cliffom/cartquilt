@@ -95,6 +95,9 @@ test("production controls keep their visual and keyboard states @platform-parity
     await search.fill("pump 32");
     await search.press("ArrowDown");
     await expectKeyboardFocus(button("Pump House 32"));
+    // Fractional row bounds must leave clearance for keyboard focus.
+    const result = await button("Pump House 32").boundingBox();
+    expect(result.y + result.height).toBeLessThan(page.viewportSize().height);
     await page.keyboard.press("Enter");
     await expect(button("Pump House 32")).toHaveAttribute("aria-current", "true");
     await page.keyboard.press("Escape");
