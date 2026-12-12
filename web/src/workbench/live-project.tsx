@@ -52,6 +52,8 @@ export type Proposal = ProposalIdentity &
   );
 export type CanvasProposal = Extract<Proposal, { kind: "Blockout" | "Terrain" }>;
 export type DesktopState = {
+  actorSelection?: import("../actor-handoff.js").ActorSelection;
+  actorReviewId?: string;
   projectId: string;
   revision: string;
   desk: string;
@@ -67,6 +69,7 @@ export type DesktopState = {
   blockers: string[];
 };
 export type DesktopCommand = {
+  actorMove?: import("../actor-handoff.js").ActorMove;
   id: string;
   externalRevision?: string;
   keepPositions?: boolean;
@@ -83,6 +86,7 @@ export type DesktopCommand = {
     | "start"
     | "stop"
     | "capture"
+    | "review-actor-move"
     | "move-artwork-and-terrain"
     | "review-world-changes";
   sceneId?: string;
@@ -346,6 +350,14 @@ export function LiveProject({
             let error: string | undefined;
             try {
               if (command.action === "capture") await waitForDesktopRender();
+              if (
+                command.action === "review-actor-move" &&
+                command.actorMove?.action !== "dismiss"
+              ) {
+                const latest = await readProjectSnapshot(undefined, controller.signal);
+                if (!latest || latest.revision !== command.actorMove?.baseRevision)
+                  throw Error("The saved revision changed. Refresh and share again.");
+              }
               if (controller.signal.aborted) return;
               current().runCommand(command);
               if (command.action === "capture")

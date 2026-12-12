@@ -177,6 +177,62 @@ test("service snapshot decodes with stable scene and actor IDs", () => {
   );
   assert.equal(snapshot.project.scenes[0].actors[0].id, "courier");
 });
+test("Live actor handoffs bind the saved scene, selection generation and exact candidate", () => {
+  const open = () => {
+    const snapshot = decode(response);
+    const scene = snapshot.project.scenes[0];
+    const w = new Workspace(snapshot);
+    w.openScene(scene.id);
+    w.sceneModes.set(scene.id, "sprites");
+    w.selectActors(scene.id, ["courier"]);
+    w.actorHandoff.share(w);
+    return w;
+  };
+  const workspace = open();
+  const handoff = workspace.actorHandoff;
+  const { sceneId, generation, revision: baseRevision } = handoff.current(workspace);
+  const preview = { sceneId, generation, baseRevision, action: "preview", offset: { x: 1, y: 0 } };
+  const doc = workspace.documentFor(sceneId);
+  const camera = { ...workspace.viewportCamera };
+  const before = doc.scene;
+  assert.throws(
+    () => handoff.run(workspace, { ...preview, offset: { x: 999, y: 0 } }),
+    /full selection/,
+  );
+  assert.throws(
+    () => handoff.run(workspace, { ...preview, offset: { x: 1.5, y: 0 } }),
+    /whole-pixel/,
+  );
+  handoff.run(workspace, preview);
+  const stage = { sceneId, generation, baseRevision, action: "stage", reviewId: handoff.review.id };
+  assert.throws(
+    () => handoff.run(workspace, { ...stage, reviewId: "different" }),
+    /actor move changed/,
+  );
+  assert.throws(
+    () => handoff.run(workspace, { ...stage, baseRevision: "old" }),
+    /selection changed/,
+  );
+  const twin = open();
+  assert.throws(() => twin.actorHandoff.run(twin, preview), /selection changed/);
+  workspace.selectActors(sceneId, []);
+  workspace.selectActors(sceneId, ["courier"]);
+  handoff.share(workspace);
+  assert.throws(() => handoff.run(workspace, stage), /selection changed/);
+  const next = { ...preview, generation: handoff.current(workspace).generation };
+  handoff.run(workspace, next);
+  const pending = { ...stage, generation: next.generation, reviewId: handoff.review.id };
+  assert.deepEqual(workspace.viewportCamera, camera);
+  const resized = structuredClone(workspace.snapshot);
+  resized.revision = "new";
+  resized.project.scenes[0].width++;
+  workspace.refreshSceneSnapshot(resized);
+  assert.equal(handoff.current(workspace), undefined);
+  assert.throws(() => handoff.run(workspace, pending), /selection changed/);
+  assert.equal(doc.scene, before);
+  assert.equal(doc.hasActorChanges, false);
+});
+
 test("the browser reads saved World positions at both limits after alternate-side placement", () => {
   const scenes = decode(worldResponse).project.scenes;
   const high = scenes[1].world.x;

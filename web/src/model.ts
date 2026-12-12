@@ -18,6 +18,7 @@ import {
   type ScenePattern,
 } from "./scene-area.js";
 import { refreshActorDraft, sameActor, sameActors, spritesFit } from "./sprite-editing.js";
+import { ActorHandoff } from "./actor-handoff.js";
 import { blockoutHistoryPatch, tileHistoryPatch } from "./history-refresh.js";
 import { paintRegions } from "./tile-paint.js";
 import {
@@ -1794,7 +1795,12 @@ export class Workspace {
   private artworkPacks = new Map<string, Partial<Record<ArtworkAsset["kind"], string>>>();
   clipboard?: ScenePattern;
   actorClipboard: readonly Actor[] = [];
+  readonly actorHandoff = new ActorHandoff();
   actorSelections = new Map<string, string[]>();
+  selectActors(sceneId: string, ids: string[]) {
+    this.actorHandoff.clear();
+    this.actorSelections.set(sceneId, ids);
+  }
   spritePalette = new Map<string, string>();
   tileAreaSelections = new Map<string, { layerId: string; area: TileSelection }>();
   detachedBlockouts = new Map<number, SceneDocument>();
@@ -1822,6 +1828,7 @@ export class Workspace {
     else this.artworkPacks.delete(sceneId);
   }
   private setSnapshot(next: Snapshot) {
+    if (next.revision !== this.saved.revision) this.actorHandoff.clear();
     const catalogChanged = next.artworkCatalogKey !== this.saved.artworkCatalogKey;
     this.saved = next;
     if (!catalogChanged) return;

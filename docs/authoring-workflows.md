@@ -10,6 +10,12 @@ In Artwork, open **Sheet pattern**, choose the imported source, and use **Update
 
 New color-keyed imports retain the original Tiled key in `tiledTransparentColor` alongside the existing keyed sheet preview. For older records with saved layout, Cartquilt can infer the key when it changed a pixel in that preview. If the layout is missing or the key cannot be inferred, select the original TSX or TSJ definition in the update dialog. Cartquilt verifies its geometry and color handling against the saved source and tile images before storing the recovered metadata. A change confined to a margin, gap or other unused part of the source is listed separately and can still be applied.
 
+## Share actors with Live
+
+In the desktop Sprites tab, select two saved Couriers and choose **Share selection**. The inspector lists their individual IDs and the bounds of their images in scene pixels. Ask Live to suggest moving both two pixels right and one pixel up. Review the **(2, -1) px** offset in Actors. **Stage in sprite draft** keeps both placements selected and adds a single Undo step. **Dismiss** leaves both positions unchanged. To stop sharing, choose **Stop sharing** or change the selection.
+
+Use [`desktop_session` and `review_actor_move`](codex-plugin.md#control-and-inspect-the-live-desktop) for the corresponding Live steps. The shared reference ends on a revision change. Reopen the saved version or review external changes in World and share again.
+
 ## Scatter artwork with the Random brush
 
 In Artwork, expand **Random brush** and add at least two tiles or Tiled stamps. All choices must have the same footprint. Set relative weights from 0 to 1000 and select **Use random brush**. Choices start at weight 1. Set a choice to zero to leave it in the picker and exclude it from painting.
