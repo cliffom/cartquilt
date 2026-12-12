@@ -1,5 +1,5 @@
-import { Button, DialogSurface } from "./ui/controls.js";
-import { ChevronDown, TriangleAlert, X } from "lucide-react";
+import { ActionButton, DialogSurface } from "./ui/controls.js";
+import { TriangleAlert, X } from "lucide-react";
 import {
   type ComponentProps,
   type MouseEvent,
@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { TooltipButton } from "./tooltip-button.js";
 import { gbcSpriteLimits } from "../gbc-diagnostics.js";
 import { GbcDiagnosticsPanel } from "./gbc-diagnostics-panel.js";
 
@@ -28,13 +29,11 @@ function backdropTarget(event: MouseEvent<HTMLDialogElement>, viewMenu: HTMLDeta
 }
 
 export function GbcViewportControl({
-  guide,
   viewMenu,
   diagnostics,
 }: {
-  guide: boolean;
   viewMenu: RefObject<HTMLDetailsElement | null>;
-  diagnostics: ComponentProps<typeof GbcDiagnosticsPanel>;
+  diagnostics: Omit<ComponentProps<typeof GbcDiagnosticsPanel>, "close">;
 }) {
   const [open, setOpen] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -43,33 +42,36 @@ export function GbcViewportControl({
   const headingId = useId();
   const warningId = useId();
   const { onscreen, peak } = diagnostics.estimate;
-  const overBudget =
-    (guide || open) && (onscreen > gbcSpriteLimits.onscreen || peak > gbcSpriteLimits.perScanline);
+  const overBudget = onscreen > gbcSpriteLimits.onscreen || peak > gbcSpriteLimits.perScanline;
+  const atLimit = peak === gbcSpriteLimits.perScanline;
+  const count = `≈${peak}/${gbcSpriteLimits.perScanline}`;
+  const budget = overBudget ? "Over sprite budget" : atLimit ? "At scanline limit" : "";
+  const estimate = `Estimated peak of ${peak} objects per scanline`;
 
   return (
     <>
-      <Button
-        type="button"
+      <ActionButton
+        variant="plain"
         className="scene-gbc-trigger"
         aria-label="GBC diagnostics"
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={panelId}
-        aria-describedby={overBudget ? warningId : undefined}
-        title={overBudget ? "GBC diagnostics · Over sprite budget" : "GBC diagnostics"}
+        aria-describedby={warningId}
+        title={["GBC diagnostics", estimate, budget].filter(Boolean).join(" · ")}
+        icon={
+          overBudget && <TriangleAlert className="scene-gbc-warning" size={15} aria-hidden="true" />
+        }
         onClick={(event) => {
           event.currentTarget.focus({ preventScroll: true });
           dialog.current?.showModal();
         }}
       >
-        {overBudget && <TriangleAlert className="scene-gbc-warning" size={15} aria-hidden="true" />}
-        <ChevronDown className="scene-gbc-chevron" size={15} aria-hidden="true" />
-      </Button>
-      {overBudget && (
-        <span id={warningId} className="scene-gbc-warning-description">
-          Over sprite budget
-        </span>
-      )}
+        GBC {count}
+      </ActionButton>
+      <span id={warningId} className="scene-gbc-warning-description">
+        {budget || estimate}
+      </span>
       <DialogSurface
         ref={dialog}
         id={panelId}
@@ -93,15 +95,11 @@ export function GbcViewportControl({
       >
         <header>
           <h3 id={headingId}>GBC diagnostics</h3>
-          <Button
-            type="button"
-            aria-label="Close GBC diagnostics"
-            onClick={() => dialog.current?.close()}
-          >
+          <TooltipButton label="Close GBC diagnostics" onClick={() => dialog.current?.close()}>
             <X size={16} aria-hidden="true" />
-          </Button>
+          </TooltipButton>
         </header>
-        <GbcDiagnosticsPanel {...diagnostics} />
+        <GbcDiagnosticsPanel {...diagnostics} close={() => dialog.current?.close()} />
       </DialogSurface>
     </>
   );

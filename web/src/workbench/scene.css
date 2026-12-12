@@ -1218,6 +1218,18 @@
 }
 .gbc-peak-coordinate { font: 11px var(--mono); }
 .gbc-estimate-note { color: var(--editor-muted); font-size: 12px; line-height: 1.4; }
+.gbc-contributors { min-width: 0; }
+.gbc-contributors h4 { margin: 0 0 4px; }
+.gbc-contributors > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  max-height: min(24dvh, 168px);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.gbc-contributors small { display: block; margin-top: 4px; font: 11px var(--mono); }
 .scene-view-buttons { display: flex; align-items: stretch; }
 .scene-view-buttons summary {
   border-start-end-radius: 0;
@@ -1225,11 +1237,13 @@
 }
 .scene-gbc-trigger {
   anchor-name: --gbc-diagnostics;
+  min-width: 112px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 4px;
-  width: 48px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
   min-height: 44px;
   padding: 4px 6px;
   color: var(--editor-muted);
@@ -1243,7 +1257,6 @@
   background: var(--editor-active);
   color: var(--editor-leaf);
 }
-.scene-gbc-trigger[aria-expanded="true"] .scene-gbc-chevron { transform: rotate(180deg); }
 .scene-gbc-warning { color: var(--draft); }
 .scene-gbc-warning-description {
   position: absolute;

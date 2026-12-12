@@ -1,5 +1,5 @@
 import { FieldLabel, Input } from "./ui/fields.js";
-import { Button } from "./ui/controls.js";
+import { Button, ActionButton } from "./ui/controls.js";
 import { Crosshair } from "lucide-react";
 import { useId } from "react";
 import { type GbcSpriteEstimate, gbcSpriteLimits } from "../gbc-diagnostics.js";
@@ -19,6 +19,9 @@ export function GbcDiagnosticsPanel({
   highlightPeak,
   changeOrigin,
   togglePeak,
+  close,
+  reveal,
+  restore,
 }: {
   bounds: Point;
   origin: Point;
@@ -26,6 +29,9 @@ export function GbcDiagnosticsPanel({
   highlightPeak: boolean;
   changeOrigin: (origin: Point) => void;
   togglePeak: () => void;
+  close: () => void;
+  reveal?: (id: string) => boolean;
+  restore?: () => boolean;
 }) {
   const usageHeading = useId();
   const { onscreen, peak, scanline } = estimate;
@@ -76,6 +82,7 @@ export function GbcDiagnosticsPanel({
               <strong>{peakLabel}</strong>
               <span className="gbc-peak-coordinate">Scene Y {origin.y + scanline} px</span>
             </span>
+            {!highlightPeak && <span>Show contributing actors</span>}
           </Button>
         ) : (
           <div className="gbc-usage-row">
@@ -84,9 +91,42 @@ export function GbcDiagnosticsPanel({
           </div>
         )}
         <p className="gbc-estimate-note">
-          Counts visible 8 × 8 objects from actor placements. Engine allocation can differ.
+          Estimates 8 × 8 objects from actor bounds, including hidden references. Engine allocation
+          can differ.
         </p>
       </section>
+      {highlightPeak && (
+        <section className="gbc-contributors" aria-label="Peak contributors">
+          <h4>
+            Select in Sprites · {estimate.contributors.length} contributing{" "}
+            {estimate.contributors.length === 1 ? "actor" : "actors"}
+          </h4>
+          <div>
+            {estimate.contributors.map(({ id, name }) => (
+              <ActionButton
+                key={id}
+                fullWidth
+                disabled={!reveal}
+                onClick={() => {
+                  if (reveal?.(id)) close();
+                }}
+              >
+                {name}
+                <small>{id}</small>
+              </ActionButton>
+            ))}
+          </div>
+        </section>
+      )}
+      {restore && (
+        <ActionButton
+          onClick={() => {
+            if (restore()) close();
+          }}
+        >
+          Restore previous actor selection
+        </ActionButton>
+      )}
     </div>
   );
 }

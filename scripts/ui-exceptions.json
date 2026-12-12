@@ -6,8 +6,6 @@
   "web/src/workbench/blockout-elements.tsx | MarkerPlacementGrid / Button / className=\"marker-placement-grid\" aria-label=\"Place marker or guide on scene grid\"",
   "web/src/workbench/connection-tile-picker.tsx | ConnectionTilePicker / Button / className=\"connection-grid\" aria-label={`${scene.name} tile grid`}",
   "web/src/workbench/gbc-diagnostics-panel.tsx | GbcDiagnosticsPanel / Button / className=\"gbc-usage-row gbc-peak-action\"",
-  "web/src/workbench/gbc-viewport-control.tsx | GbcViewportControl / Button / className=\"scene-gbc-trigger\" aria-label=\"GBC diagnostics\"",
-  "web/src/workbench/gbc-viewport-control.tsx | GbcViewportControl / Button / aria-label=\"Close GBC diagnostics\"",
   "web/src/workbench/gbc-viewport-control.tsx | GbcViewportControl / DialogSurface / id={panelId} className=\"scene-gbc-dialog\" aria-labelledby={headingId}",
   "web/src/workbench/gbc-viewport-guide.tsx | GbcViewportGuide / Button / className=\"scene-gbc-handle\" aria-label=\"Move GBC viewport\"",
   "web/src/workbench/manage-imports.css | .import-pack-list button[aria-pressed=\"true\"] / background: var(--editor-active)",
