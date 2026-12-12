@@ -42,6 +42,9 @@ async function observe(command) {
   }
   if (command === "finish-marker-pick") document.querySelector(".marker-placement-grid")?.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}));
   if (command === "save-shortcut") document.querySelector(".blockout-plane canvas")?.dispatchEvent(new KeyboardEvent("keydown",{key:"s",ctrlKey:true,bubbles:true}));
+  if (command === "accept-review") named("Accept proposal")?.click();
+  if (command === "dismiss-review") named("Dismiss")?.click();
+  if (command === "compare-review") named("Compare")?.click();
   if (command === "save") named("Save blockout")?.click();
   if (command === "undo") historyAction("undo")?.click();
   if (command === "world") named("World map")?.click();
@@ -218,7 +221,7 @@ async function observe(command) {
   }
   if (command === "release-terrain-images") window.releaseTerrainImages?.();
   if (command === "terrain-context") named("Show artwork layers above")?.click();
-  if (command === "compare-terrain") named("Show saved artwork")?.click();
+  if (command === "compare-terrain") named("Compare")?.click();
   let roadPixels;
   if (canvas && canvas.getClientRects().length && location.pathname.includes("lower")) {
     const plane = canvas.parentElement.getBoundingClientRect();
@@ -276,7 +279,9 @@ async function observe(command) {
     toolbarVisible: modeTabs().some(tab => tab.getAttribute("aria-selected") === "true" && tab.getClientRects().length > 0),
     chatInstructions: document.body.innerText.includes("dismiss in chat"),
     canSaveBlockout: !!named("Save blockout") && !named("Save blockout").matches(':disabled, [aria-disabled="true"]') && !named("Save blockout").closest("[inert]"),
-    decisionButtons: !!named("Accept proposal") || !!named("Dismiss"),
+    decisionButtons: !!named("Accept proposal") && !!named("Dismiss") && !!named("Compare"),
+    reviewId: document.querySelector("[data-review]")?.dataset.review,
+    reviewAlert: document.querySelector("[data-review] [role=alert]")?.textContent,
     lastSeen: window.lastSeen,
     separatePane: !!document.querySelector(".live-proposal"),
     proposalAlert: [...document.querySelectorAll('[role="alert"]')].find(el=>el.textContent.includes("acknowledge"))?.textContent,
@@ -316,7 +321,7 @@ async function observe(command) {
     terrainPainted: canvas?.dataset.terrainPainted,
     pendingTerrainImages: window.pendingTerrainImages?.length,
     contextTerrain: named("Show artwork layers above")?.getAttribute("aria-pressed") === "true",
-    compareTerrain: named("Show saved artwork")?.getAttribute("aria-pressed") === "true",
+    compareTerrain: named("Compare")?.getAttribute("aria-pressed") === "true",
     ladderDestination,
     sceneCamera: viewport && [viewport.scrollLeft, viewport.scrollTop, canvas.parentElement.clientWidth],
     tilesetReview: document.querySelector("[data-live-tileset]")?.textContent,

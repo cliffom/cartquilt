@@ -121,6 +121,12 @@ The Canvas uses 8×8-pixel tiles. Use the zoom buttons or **Fit scene** to adjus
 
 If another writer changes the same artwork or blockout, open **Review artwork conflict** or **Review blockout conflict** in the inspector. Use **Saved** and **Draft** to compare the version at the failed save with your current work. You can isolate an artwork layer, including one hidden by other layers. **Download draft** saves a JSON recovery copy for inspection. It does not replace the project or bundle its images. **Defer** or Escape returns to your open draft. A later Save checks the revision again. Changes are never merged automatically.
 
+### Review an agent proposal
+
+In Live, a proposed Blockout or Terrain edit appears on the Scene canvas. A proposed connection appears on the World map. The **Agent proposal** panel identifies the target. **Compare** shows the saved version at the same camera. Choose it again to return to the proposal. In Artwork you can also check the covering layers. Return to the proposed layer before accepting.
+
+**Accept** saves only the displayed proposal. A pending local edit blocks acceptance. Choose **Dismiss** to return to your work, save your edits and ask for a fresh proposal. Escape in the review controls also dismisses. **Save** and Ctrl/⌘+S never approve a proposal. The header and tab indicators continue to describe your own drafts.
+
 For agent-assisted authoring, use `cartquilt -mcp` headlessly or open the desktop app and use `cartquilt -mcp -live`. A project created in the live session opens in the workbench, where you can edit it and review proposals. [Plugin setup, examples and tool inventory](codex-plugin.md)
 
 ### Play a scene

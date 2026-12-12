@@ -1,3 +1,4 @@
+import { displayed } from "./proposal-review.js";
 import { ToastRegion } from "./ui/toast-region.js";
 import { useEffect, useRef, useState, useEffectEvent, useLayoutEffect } from "react";
 import { projectDestination } from "../project-access.js";
@@ -132,6 +133,8 @@ type Session = {
   name: string;
   project?: {
     writeId?: string;
+    reviewId?: string;
+    lastDecision?: { proposalId: string; decision: "accept" | "dismiss"; revision: string };
     change: string;
     proposal?: Exclude<Proposal, { kind: "Terrain" }> | TerrainWireProposal;
   } | null;
@@ -148,16 +151,18 @@ export function LiveProject({
   desktopState,
   runCommand,
   captureView,
+  acknowledged,
 }: {
   workspace?: Workspace;
   loading: boolean;
   canSwitch: () => boolean;
   canRefresh: () => boolean;
   refresh: (s: Snapshot) => void;
-  showProposal: (p?: Proposal) => void;
+  showProposal: (p?: Proposal, restore?: boolean, replacing?: boolean) => void;
   desktopState: () => DesktopState;
   runCommand: (command: DesktopCommand) => void;
   captureView: string;
+  acknowledged: (id: string) => void;
 }) {
   const root = projectRoot(location.pathname);
   const slug = root.split("/")[2] ?? "";
@@ -212,7 +217,14 @@ export function LiveProject({
             presented &&
             (presented !== updated.project?.proposal?.id || updated.project?.proposal?.stale)
           ) {
-            current().showProposal();
+            const decision = updated.project?.lastDecision;
+            current().showProposal(
+              undefined,
+              decision?.proposalId === presented && decision.decision === "dismiss",
+              decision?.proposalId !== presented &&
+                !!updated.project?.proposal &&
+                !updated.project.proposal.stale,
+            );
             presented = undefined;
           }
         }
@@ -234,14 +246,24 @@ export function LiveProject({
         }
         const writeId = state.project?.writeId;
         if (writeId && view.workspace) {
+          const review = state.project?.reviewId;
+          const candidate = state.project?.proposal;
           const blocker = view.desktopState().blockers[0];
+          const confirmed =
+            review &&
+            candidate?.id === review &&
+            !candidate.stale &&
+            candidate.revision === view.workspace.snapshot.revision &&
+            displayed(candidate)
+              ? review
+              : "";
           const clean = !blocker && !view.loading && view.canSwitch() && view.canRefresh();
           const rootElement = document.documentElement;
           const focused = document.activeElement;
           if (clean) rootElement.inert = true;
           try {
             const reply = await editorWrite(
-              `/desktop/live/${slug}/${writeId}/write?state=${encodeURIComponent(clean ? "clean" : (blocker ?? "busy"))}`,
+              `/desktop/live/${slug}/${writeId}/write?displayed=${encodeURIComponent(confirmed)}&state=${encodeURIComponent(clean ? "clean" : (blocker ?? "busy"))}`,
               {
                 method: "POST",
                 signal: controller.signal,
@@ -407,31 +429,13 @@ export function LiveProject({
   const error = acknowledgementError || pollError;
 
   const canAcknowledge = useEffectEvent(() => {
-    const canvas =
-      proposal?.kind === "Blockout" || proposal?.kind === "Terrain"
-        ? document.querySelector<HTMLCanvasElement>(`canvas[data-live-proposal="${proposal.id}"]`)
-        : undefined;
     return (
       proposal &&
       workspace &&
       !proposal.stale &&
       proposal.revision === workspace.snapshot.revision &&
-      !document.hidden &&
       canRefresh() &&
-      (proposal.kind === "Blockout" || proposal.kind === "Terrain"
-        ? canvas &&
-          canvas.width > 0 &&
-          canvas.height > 0 &&
-          canvas.getClientRects().length &&
-          (proposal.kind === "Blockout" || canvas.dataset.terrainPainted === proposal.id)
-        : proposal.kind === "Tileset"
-          ? [...document.querySelectorAll("[data-live-tileset]")].some(
-              (el) =>
-                el.getAttribute("data-live-tileset") === proposal.id && el.getClientRects().length,
-            )
-          : [...document.querySelectorAll(`[data-live-route="${proposal.id}"]`)].filter(
-              (el) => el.getClientRects().length,
-            ).length === (proposal.candidate.returnRoute ? 2 : 1))
+      displayed(proposal)
     );
   });
   useEffect(() => {
@@ -439,6 +443,7 @@ export function LiveProject({
     const controller = new AbortController();
     let timer: number;
     async function acknowledge() {
+      if (!acknowledgementId) return;
       try {
         if (canAcknowledge()) {
           const response = await editorWrite(`/desktop/live/${slug}/${acknowledgementId}/seen`, {
@@ -447,6 +452,7 @@ export function LiveProject({
           });
           if (controller.signal.aborted) return;
           if (response.ok) {
+            acknowledged(acknowledgementId);
             setUnacknowledgedId(undefined);
             return;
           }
@@ -462,7 +468,7 @@ export function LiveProject({
       controller.abort();
       clearTimeout(timer);
     };
-  }, [slug, acknowledgementId]);
+  }, [slug, acknowledgementId, acknowledged]);
   const pendingOpen =
     session?.openId &&
     session.openId !== sessionStorage.getItem("cartquilt.live.open") &&

@@ -28,8 +28,10 @@ type Live struct {
 type liveProject struct {
 	WriteID  string `json:"writeId,omitempty"`
 	pending  *desktopWrite
-	Change   string `json:"change"`
-	last     decisionResult
+	Change   string          `json:"change"`
+	Last     *decisionResult `json:"lastDecision,omitempty"`
+	ReviewID string          `json:"reviewId,omitempty"`
+	receipts []decisionResult
 	Proposal *proposal `json:"proposal,omitempty"`
 }
 type proposal struct {
@@ -68,11 +70,16 @@ func (l *Live) opened(saved project.Saved, err error) {
 
 // The active editor makes a fresh draft check and holds input until the write finishes.
 type desktopWrite struct {
-	ready chan string
+	ready chan error
 	done  chan struct{}
 }
 
 func liveWrite[T any](ctx context.Context, l *Live, path string, apply func() (T, error)) (result T, err error) {
+	return guardedWrite(ctx, l, path, "", apply)
+}
+
+// A decision needs a fresh display check in the same input hold as the draft check.
+func guardedWrite[T any](ctx context.Context, l *Live, path, reviewID string, apply func() (T, error)) (result T, err error) {
 	if l == nil {
 		return apply()
 	}
@@ -82,12 +89,12 @@ func liveWrite[T any](ctx context.Context, l *Live, path string, apply func() (T
 		l.mu.Unlock()
 		return result, errors.New("another live edit is in progress")
 	}
-	w := &desktopWrite{ready: make(chan string, 1), done: make(chan struct{})}
-	p.pending, p.WriteID = w, rand.Text()
+	w := &desktopWrite{ready: make(chan error, 1), done: make(chan struct{})}
+	p.pending, p.WriteID, p.ReviewID = w, rand.Text(), reviewID
 	l.mu.Unlock()
 	defer func() {
 		l.mu.Lock()
-		p.pending, p.WriteID = nil, ""
+		p.pending, p.WriteID, p.ReviewID = nil, "", ""
 		if err == nil {
 			p.Change = rand.Text()
 		}
@@ -98,11 +105,8 @@ func liveWrite[T any](ctx context.Context, l *Live, path string, apply func() (T
 	defer timer.Stop()
 	select {
 	case blocker := <-w.ready:
-		if blocker != "" {
-			if blocker != "busy" {
-				return result, errors.New(blocker)
-			}
-			return result, errors.New("desktop has unsaved changes or an edit in progress; finish or save the human edit and inspect the scene again")
+		if blocker != nil {
+			return result, blocker
 		}
 		return apply()
 	case <-ctx.Done():
@@ -137,7 +141,7 @@ func (l *Live) checkPreview(path string) {
 	l.mu.Unlock()
 
 	revision, info, err := project.ChangedManifestRevision(path, previous)
-	if err != nil || revision == "" {
+	if err == nil && revision == "" {
 		return
 	}
 
@@ -147,7 +151,7 @@ func (l *Live) checkPreview(path string) {
 		return
 	}
 	candidate.checkedFile = info
-	if revision != candidate.Revision {
+	if err != nil || revision != candidate.Revision {
 		p.invalidatePreview()
 	}
 }
@@ -159,62 +163,91 @@ func (p *liveProject) invalidatePreview() {
 	}
 }
 
-var errDesktopReview = errors.New("use review_proposal in chat with the displayed proposalId")
-
 type decisionResult struct {
 	ID       string `json:"proposalId"`
 	Decision string `json:"decision"`
 	Revision string `json:"revision"`
 }
 
-func (l *Live) decide(path, id, action string, fromDesktop bool) (decisionResult, error) {
+var errDesktopReview = errors.New("use review_proposal in chat with the displayed proposalId")
+var errProposalChanged = errors.New("proposal changed. Review the current preview")
+var errNotDisplayed = errors.New("open the matching project and wait for the desktop preview to be displayed")
+
+func (l *Live) acknowledge(path, id string) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return l.decideLocked(path, id, action, fromDesktop)
-}
-func (l *Live) decideLocked(path, id, action string, fromDesktop bool) (decisionResult, error) {
 	p := l.projects[path]
-	if p != nil && id != "" && p.last.ID == id && p.last.Decision == action {
-		return p.last, nil
+	if p == nil || p.Proposal == nil || p.Proposal.ID != id || p.Proposal.Stale {
+		return errProposalChanged
+	}
+	p.Proposal.seen = true
+	return nil
+}
+
+// Review requests from either adapter use the same serialized decision and retry receipts.
+// Never hold the mutex while waiting for the host to sample the displayed candidate.
+func (l *Live) review(ctx context.Context, path, id, action string) (decisionResult, error) {
+	l.mu.Lock()
+	p := l.projects[path]
+	if p != nil {
+		for _, r := range p.receipts {
+			if r.ID == id && r.Decision == action {
+				l.mu.Unlock()
+				return r, nil
+			}
+		}
 	}
 	if p == nil || p.Proposal == nil || p.Proposal.ID != id {
-		return decisionResult{}, errors.New("proposal changed. Review the current preview")
+		l.mu.Unlock()
+		return decisionResult{}, errProposalChanged
 	}
-	proposal := p.Proposal
-	revision := proposal.Revision
-	switch action {
-	case "seen":
-		if !fromDesktop {
-			return decisionResult{}, errDesktopReview
+	candidate := p.Proposal
+	finish := func(revision string) decisionResult {
+		result := decisionResult{id, action, revision}
+		p.Proposal = nil
+		p.Last = &result
+		p.receipts = append(p.receipts, result)
+		if len(p.receipts) > 32 {
+			p.receipts = p.receipts[1:]
 		}
-		proposal.seen = true
-		return decisionResult{}, nil
+		return result
+	}
+	switch action {
+	case "dismiss":
+		defer l.mu.Unlock()
+		return finish(candidate.Revision), nil
 	case "accept":
-		if proposal.Stale {
+		if candidate.Stale {
+			l.mu.Unlock()
 			return decisionResult{}, project.ErrStaleRevision
 		}
-		if fromDesktop && proposal.Kind != "Blockout" {
-			return decisionResult{}, errDesktopReview
+		if !candidate.seen {
+			l.mu.Unlock()
+			return decisionResult{}, errNotDisplayed
 		}
-		if !fromDesktop && !proposal.seen {
-			return decisionResult{}, errors.New("open the matching project and wait for the desktop preview")
+	default:
+		l.mu.Unlock()
+		return decisionResult{}, fmt.Errorf("unknown review decision %q", action)
+	}
+	l.mu.Unlock()
+	return guardedWrite(ctx, l, path, id, func() (decisionResult, error) {
+		l.mu.Lock()
+		defer l.mu.Unlock()
+		if p.Proposal != candidate {
+			return decisionResult{}, errProposalChanged
 		}
-		var err error
-		revision, err = proposal.apply()
+		if candidate.Stale {
+			return decisionResult{}, project.ErrStaleRevision
+		}
+		revision, err := candidate.apply()
 		if err != nil {
 			if errors.Is(err, project.ErrStaleRevision) {
 				p.invalidatePreview()
 			}
 			return decisionResult{}, err
 		}
-		p.Change = rand.Text()
-	case "dismiss":
-	default:
-		return decisionResult{}, fmt.Errorf("unknown review decision %q", action)
-	}
-	p.Proposal = nil
-	p.last = decisionResult{id, action, revision}
-	return p.last, nil
+		return finish(revision), nil
+	})
 }
 
 type decisionInput struct {
@@ -224,28 +257,13 @@ type decisionInput struct {
 }
 
 func (l *Live) addReviewTool(server *mcp.Server) {
-	addTool(server, &mcp.Tool{Name: "review_proposal", Description: "Accept or dismiss the exact desktop preview by proposalId. Acceptance rechecks its base revision."}, func(ctx context.Context, _ *mcp.CallToolRequest, in decisionInput) (*mcp.CallToolResult, decisionResult, error) {
+	addTool(server, &mcp.Tool{Name: "review_proposal", Description: "Accept or dismiss the exact desktop preview by proposalId. Acceptance requires the candidate still displayed on the matching desktop and rechecks its base revision. Retry the same decision and ID for the receipt."}, func(ctx context.Context, _ *mcp.CallToolRequest, in decisionInput) (*mcp.CallToolResult, decisionResult, error) {
 		saved, err := project.Open(in.OpenInput)
 		if err != nil {
 			return nil, decisionResult{}, err
 		}
-		decide := func() (decisionResult, error) { return l.decide(saved.Path, in.ProposalID, in.Decision, false) }
-		l.mu.Lock()
-		p := l.projects[saved.Path]
-		current := p != nil && p.Proposal != nil && p.Proposal.ID == in.ProposalID
-		if current && in.Decision == "accept" && saved.Revision != p.Proposal.Revision {
-			p.invalidatePreview()
-			l.mu.Unlock()
-			return nil, decisionResult{}, project.ErrStaleRevision
-		}
-		guard := in.Decision == "accept" && current && p.Proposal.seen
-		if !guard {
-			result, err := l.decideLocked(saved.Path, in.ProposalID, in.Decision, false)
-			l.mu.Unlock()
-			return nil, result, err
-		}
-		l.mu.Unlock()
-		result, err := liveWrite(ctx, l, saved.Path, decide)
+		l.checkPreview(saved.Path)
+		result, err := l.review(ctx, saved.Path, in.ProposalID, in.Decision)
 		return nil, result, err
 	})
 }
@@ -305,38 +323,48 @@ func (l *Live) Handler(resolve func(string) (string, bool)) http.Handler {
 		}
 		pending := p.pending
 		state := r.URL.Query().Get("state")
-		if state == "clean" {
-			state = ""
-		} else if state == "" {
-			state = "busy"
+		var blocker error
+		switch state {
+		case "clean":
+			if p.ReviewID != "" && r.URL.Query().Get("displayed") != p.ReviewID {
+				blocker = errNotDisplayed
+			}
+		case "", "busy":
+			blocker = errors.New("desktop has unsaved changes or an edit in progress; finish or save the human edit and inspect the scene again")
+		default:
+			blocker = errors.New(state)
 		}
 		select {
-		case pending.ready <- state:
+		case pending.ready <- blocker:
 		default:
 		}
 		l.mu.Unlock()
 		<-pending.done
 		w.WriteHeader(http.StatusNoContent)
 	})
-	mux.HandleFunc("POST /desktop/live/{slug}/{id}/save-blockout", func(w http.ResponseWriter, r *http.Request) {
-		path, ok := resolve(r.PathValue("slug"))
-		if !ok {
-			http.NotFound(w, r)
-			return
-		}
-		if _, err := l.decide(path, r.PathValue("id"), "accept", true); err != nil {
-			http.Error(w, err.Error(), http.StatusConflict)
-			return
-		}
-		w.WriteHeader(http.StatusNoContent)
-	})
+	for _, action := range []string{"accept", "dismiss"} {
+		mux.HandleFunc("POST /desktop/live/{slug}/{id}/"+action, func(w http.ResponseWriter, r *http.Request) {
+			path, ok := resolve(r.PathValue("slug"))
+			if !ok {
+				http.NotFound(w, r)
+				return
+			}
+			result, err := l.review(r.Context(), path, r.PathValue("id"), action)
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusConflict)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			json.NewEncoder(w).Encode(result)
+		})
+	}
 	mux.HandleFunc("POST /desktop/live/{slug}/{id}/seen", func(w http.ResponseWriter, r *http.Request) {
 		path, ok := resolve(r.PathValue("slug"))
 		if !ok {
 			http.NotFound(w, r)
 			return
 		}
-		if _, err := l.decide(path, r.PathValue("id"), "seen", true); err != nil {
+		if err := l.acknowledge(path, r.PathValue("id")); err != nil {
 			http.Error(w, err.Error(), 409)
 			return
 		}

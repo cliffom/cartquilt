@@ -1,0 +1,88 @@
+package mcpserver
+
+import (
+	"context"
+	"errors"
+	"net/http/httptest"
+	"runtime"
+	"sync/atomic"
+	"testing"
+	"time"
+)
+
+func TestLiveReviewGuardAndRetry(t *testing.T) {
+	const path = "/isolated/project.json"
+	l := NewLive(nil)
+	handler := l.Handler(func(slug string) (string, bool) { return path, slug == "room" })
+	var writes atomic.Int32
+	stage := func() string {
+		return l.preview(path, "Blockout", "initial", nil, func() (string, error) { writes.Add(1); return "committed", nil })
+	}
+	post := func(id, action string) int {
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, httptest.NewRequest("POST", "/desktop/live/room/"+id+"/"+action, nil))
+		return w.Code
+	}
+	first := stage()
+	if post(first, "accept") != 409 {
+		t.Fatal("accepted before display")
+	}
+	current := stage()
+	if post(first, "seen") != 409 || post(current, "accept") != 409 {
+		t.Fatal("delayed acknowledgement transferred")
+	}
+	if post(current, "seen") != 204 {
+		t.Fatal("acknowledgement failed")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	start := func(id string) (string, <-chan error) {
+		t.Helper()
+		done := make(chan error, 1)
+		go func() { _, err := l.review(ctx, path, id, "accept"); done <- err }()
+		for ctx.Err() == nil {
+			l.mu.Lock()
+			w := l.projects[path].WriteID
+			l.mu.Unlock()
+			if w != "" {
+				return w, done
+			}
+			runtime.Gosched()
+		}
+		t.Fatal("no desktop check requested")
+		return "", nil
+	}
+	w, done := start(current)
+	post(w, "write?state=clean&displayed="+first)
+	if !errors.Is(<-done, errNotDisplayed) || writes.Load() != 0 {
+		t.Fatal("accepted a hidden candidate")
+	}
+	w, done = start(current)
+	if post(current, "dismiss") != 200 {
+		t.Fatal("dismissal failed")
+	}
+	post(w, "write?state=clean&displayed="+current)
+	if !errors.Is(<-done, errProposalChanged) || writes.Load() != 0 {
+		t.Fatal("accepted a dismissed candidate")
+	}
+	next := stage()
+	if post(next, "seen") != 204 {
+		t.Fatal("new candidate not acknowledged")
+	}
+	w, done = start(next)
+	if post(next, "accept") != 409 {
+		t.Fatal("competing acceptance was not rejected")
+	}
+	post(w, "write?state=clean&displayed="+next)
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	// Lose the first reply, then deliver another decision before retrying.
+	if post(stage(), "dismiss") != 200 {
+		t.Fatal("failed to dismiss subsequent preview")
+	}
+	receipt, err := l.review(ctx, path, next, "accept")
+	if err != nil || receipt != (decisionResult{next, "accept", "committed"}) || writes.Load() != 1 || post(next, "dismiss") != 409 {
+		t.Fatalf("retry %v, %v; %d commits", receipt, err, writes.Load())
+	}
+}

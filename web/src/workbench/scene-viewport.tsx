@@ -818,6 +818,7 @@ export function SceneViewport({
         offset.y,
         zoom,
         preview,
+        proposalId,
         target,
         visibility.artwork,
         visibility.blockout,
@@ -838,6 +839,8 @@ export function SceneViewport({
           previewLine,
         );
         lastPaint.current = stroke ? undefined : paint;
+        if (target === "blockout" && proposalId) node.dataset.blockoutPainted = proposalId;
+        else delete node.dataset.blockoutPainted;
         if (terrainReview) {
           const { bounds } = terrainReview;
           const onCanvas =

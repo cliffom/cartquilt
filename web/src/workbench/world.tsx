@@ -1,3 +1,4 @@
+import { ProposalReview } from "./proposal-review.js";
 import { CommandSearch } from "./ui/command-search.js";
 import { searchRooms, shortRoomList } from "./room-search.js";
 import { suspendToolbarPopover } from "./ui/toolbar.js";
@@ -33,7 +34,7 @@ import {
   type ProjectFileCommand,
 } from "../project-access.js";
 import type { SceneListChoice } from "../desktop-bindings/cartquilt/cmd/cartquilt/desktop/models.js";
-import { editorWrite, inDesktop } from "../desktop.js";
+import { inDesktop } from "../desktop.js";
 import {
   lazy,
   Suspense,
@@ -215,6 +216,16 @@ export function WorldWorkbench() {
   }, [notice]);
   const [linkPreview, setLinkPreview] = useState<Extract<Proposal, { kind: "Connection" }>>();
   const [proposal, setProposal] = useState<Proposal>();
+  const [acknowledged, setAcknowledged] = useState<string>();
+  const [compareLink, setCompareLink] = useState<string>();
+  const reviewReturn = useRef<{
+    route: EditorRoute;
+    trigger: HTMLElement | null;
+    camera: Workspace["camera"];
+    scope: "world" | "scene";
+    previewScene?: string;
+    previousMode?: SceneMode;
+  }>(undefined);
   const canvasProposal =
     !proposal?.stale && (proposal?.kind === "Blockout" || proposal?.kind === "Terrain")
       ? proposal
@@ -261,7 +272,8 @@ export function WorldWorkbench() {
   const mode = w?.selected && !spawnPlacement ? w.sceneMode(w.selected) : "blockout";
   const routeFocus = useRef<{
     desk: EditorRoute["desk"];
-    trigger?: HTMLButtonElement | null;
+    trigger?: HTMLElement | null;
+    canvas?: boolean;
     keyboard?: boolean;
     projectOpened?: boolean;
     draft?: boolean;
@@ -885,6 +897,8 @@ export function WorldWorkbench() {
       : requested.draft && editingAvailable
         ? workbench.current?.querySelector<HTMLElement>('.scene-mode-tabs [aria-selected="true"]')
         : sceneHeading.current;
+    if (!inWorld && requested.canvas && editingAvailable)
+      destination = workbench.current?.querySelector(".blockout-plane canvas");
     if (inWorld && requested.draft && positionAction.current) destination = positionAction.current;
     if (requested.projectOpened && !destination)
       destination =
@@ -1117,9 +1131,7 @@ export function WorldWorkbench() {
                   ? "Saving…"
                   : externalRevision
                     ? "External changes"
-                    : hasDraft ||
-                        w.layoutDirty ||
-                        (proposal && !proposal.stale && proposal.revision === w.snapshot.revision)
+                    : hasDraft || w.layoutDirty
                       ? "Unsaved changes"
                       : moveError
                         ? "Save failed"
@@ -1184,28 +1196,65 @@ export function WorldWorkbench() {
             !activeStroke.current &&
             !desktopInteractionPending()
           }
-          showProposal={(p) => {
+          acknowledged={setAcknowledged}
+          showProposal={(p, restore, replacing) => {
             setProposal(p);
-            if (p?.kind === "Connection" && w) {
-              navigate(w, { desk: "world", sceneId: p.candidate.sourceSceneId }, "push");
+            if (!w) return;
+            const from = reviewReturn.current;
+            if (!p) {
+              if (!from) return;
+              if (
+                (restore || replacing) &&
+                from.previewScene &&
+                from.previousMode &&
+                w.documents.has(from.previewScene)
+              )
+                w.sceneModes.set(from.previewScene, from.previousMode);
+              if (replacing) return;
+              if (restore) {
+                navigate(w, from.route, "replace");
+                Object.assign(w.camera, from.camera);
+                setInspectorScope(from.scope);
+                routeFocus.current = {
+                  desk: w.desk,
+                  trigger: from.trigger,
+                  canvas: from.trigger instanceof HTMLCanvasElement,
+                };
+              }
+              reviewReturn.current = undefined;
               changed();
               return;
             }
-            if ((p?.kind === "Blockout" || p?.kind === "Terrain") && w) {
+            if (p.kind === "Tileset") return;
+            if (entry.current && !reviewReturn.current) {
+              reviewReturn.current = {
+                route: entry.current.route,
+                trigger:
+                  document.activeElement instanceof HTMLElement &&
+                  document.activeElement !== document.body
+                    ? document.activeElement
+                    : null,
+                camera: { ...w.camera },
+                scope: inspectorScope,
+              };
+            }
+            if (p.kind === "Connection") {
+              navigate(w, { desk: "world", sceneId: p.candidate.sourceSceneId }, "replace");
+            } else {
+              const sceneId = p.candidate.sceneId;
               const previewMode = p.kind === "Terrain" ? "tileLayers" : "blockout";
+              if (reviewReturn.current) {
+                reviewReturn.current.previewScene = sceneId;
+                reviewReturn.current.previousMode = w.sceneMode(sceneId);
+              }
               if (
                 w.desk !== "scene" ||
-                w.selected !== p.candidate.sceneId ||
-                mode !== previewMode
-              ) {
-                navigate(
-                  w,
-                  { desk: "scene", sceneId: p.candidate.sceneId, mode: previewMode },
-                  "push",
-                );
-                changed();
-              }
+                w.selected !== sceneId ||
+                w.sceneMode(sceneId) !== previewMode
+              )
+                navigate(w, { desk: "scene", sceneId, mode: previewMode }, "replace");
             }
+            changed();
           }}
           refresh={receiveExternal}
         />
@@ -1232,6 +1281,19 @@ export function WorldWorkbench() {
                 </section>
               )}
           </ToastRegion>
+          {!inScene &&
+            proposal?.kind === "Connection" &&
+            !proposal.stale &&
+            proposal.revision === w.snapshot.revision && (
+              <ProposalReview
+                key={proposal.id}
+                proposal={proposal}
+                scope={`${proposal.candidate.returnRoute ? "Paired connection" : "Connection"} · ${proposal.candidate.sourceSceneId} → ${proposal.candidate.destinationSceneId}`}
+                disabled={acknowledged !== proposal.id}
+                compare={compareLink === proposal.id}
+                toggle={() => setCompareLink(compareLink === proposal.id ? undefined : proposal.id)}
+              />
+            )}
           {!inScene && reviewExternal && externalRevision && (
             <ExternalWorldReview
               changes={externalChanges}
@@ -1292,6 +1354,7 @@ export function WorldWorkbench() {
                   proposal={
                     linkPreview ??
                     (proposal?.kind === "Connection" &&
+                    compareLink !== proposal.id &&
                     proposal.revision === w.snapshot.revision &&
                     !proposal.stale
                       ? proposal
@@ -1330,11 +1393,7 @@ export function WorldWorkbench() {
                   <div role="status" aria-atomic="true">
                     {pendingMove ? "Saving scene position…" : notice?.text}
                   </div>
-                  {proposal?.kind === "Connection" &&
-                    !proposal.stale &&
-                    proposal.revision === w.snapshot.revision && (
-                      <div className="world-draft-notice">Unsaved connection preview</div>
-                    )}
+
                   {externalRevision && (
                     <div className="world-external-action">
                       <ActionButton
@@ -1381,18 +1440,7 @@ export function WorldWorkbench() {
                       ? canvasProposal
                       : undefined
                   }
-                  saveProposal={async (id) => {
-                    if (hasDraft || w.layoutDirty)
-                      throw Error(
-                        "Local edits are pending. Dismiss the preview in chat and save those edits first.",
-                      );
-                    const slug = projectRoot(location.pathname).split("/")[2];
-                    const response = await editorWrite(
-                      `/desktop/live/${slug}/${id}/save-blockout`,
-                      { method: "POST" },
-                    );
-                    if (!response.ok) throw Error((await response.text()).trim());
-                  }}
+                  acknowledged={acknowledged}
                   activeStroke={activeStroke}
                   setTarget={(mode) => {
                     navigate(w, { desk: "scene", sceneId: scene.id, mode }, "push");

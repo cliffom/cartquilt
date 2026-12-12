@@ -764,9 +764,20 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 }
 
 
-.toast-region > .terrain-proposal-notice {
+.toast-region > .proposal-review {
+  max-width: min(330px, calc(100vw - 24px));
+  max-height: 50vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
   display: grid;
   justify-items: start;
   gap: 5px;
   pointer-events: auto;
 }
+
+.proposal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.proposal-review [role="alert"] { color: var(--editor-error); }
