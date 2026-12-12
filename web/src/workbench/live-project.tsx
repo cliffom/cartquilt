@@ -221,11 +221,14 @@ export function LiveProject({
             current().showProposal(
               undefined,
               current().canRefresh() &&
-                decision?.proposalId === presented &&
-                decision.decision === "dismiss",
+                ((decision?.proposalId === presented && decision.decision === "dismiss") ||
+                  (decision?.proposalId !== presented &&
+                    updated.project?.proposal?.kind === "Tileset" &&
+                    !updated.project.proposal.stale)),
               current().canRefresh() &&
                 decision?.proposalId !== presented &&
                 !!updated.project?.proposal &&
+                updated.project.proposal.kind !== "Tileset" &&
                 !updated.project.proposal.stale,
             );
             presented = undefined;

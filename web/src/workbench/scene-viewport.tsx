@@ -1,3 +1,4 @@
+import { paintedChange } from "./proposal-review.js";
 import { brushFootprint } from "../brush-footprint.js";
 import { Disclosure } from "./ui/controls.js";
 import {
@@ -112,7 +113,7 @@ type SpriteGesture = { pointer: number; start: Point; end: Point } & (
 
 export function SceneViewport({
   proposalId,
-  blockoutReview,
+  reviewFrame,
   terrainReview,
   scene,
   artwork,
@@ -162,7 +163,7 @@ export function SceneViewport({
   resolveBrush,
 }: {
   proposalId?: string;
-  blockoutReview?: ReturnType<typeof import("../blockout-review.js").blockoutFrame>;
+  reviewFrame?: ReturnType<typeof import("../proposal-frame.js").blockoutFrame>;
   terrainReview?: {
     bounds: TileArea;
     focus: Point;
@@ -480,7 +481,6 @@ export function SceneViewport({
     if (editingAvailable && view?.clientWidth) view.scrollTo(camera.x, camera.y);
   }, [camera, editingAvailable, freePan, zoom, size.width, size.height]);
 
-  const reviewFrame = terrainReview ?? blockoutReview;
   const fittedProposal = useRef<typeof reviewFrame>(undefined);
   useLayoutEffect(() => {
     const view = scroll.current;
@@ -841,27 +841,14 @@ export function SceneViewport({
           previewLine,
         );
         lastPaint.current = stroke ? undefined : paint;
-        if (
-          target === "blockout" &&
-          proposalId &&
-          (!blockoutReview ||
-            blockoutReview.visible({
-              x: offset.x / tile,
-              y: offset.y / tile,
-              width: drawn.width / tile,
-              height: drawn.height / tile,
-            }))
-        )
-          node.dataset.blockoutPainted = proposalId;
+      }
+      if (proposalId) {
+        const onCanvas = paintedChange(node, view, surface, proposalId, tile, reviewFrame);
+        if (target === "blockout" && onCanvas) node.dataset.blockoutPainted = proposalId;
         else delete node.dataset.blockoutPainted;
         if (terrainReview) {
-          const { bounds } = terrainReview;
-          const onCanvas =
-            bounds.x * tile < offset.x + drawn.width &&
-            (bounds.x + bounds.width) * tile > offset.x &&
-            bounds.y * tile < offset.y + drawn.height &&
-            (bounds.y + bounds.height) * tile > offset.y;
           const ready =
+            reviewFrame &&
             onCanvas &&
             terrainReviewImages?.every((id) => {
               const image = images.current.get(id);
@@ -871,9 +858,12 @@ export function SceneViewport({
                 image.getAttribute("src") === artworkImage("tile", id, tileImageVersions?.get(id))
               );
             });
-          if (ready && proposalId) node.dataset.terrainPainted = proposalId;
+          if (ready) node.dataset.terrainPainted = proposalId;
           else delete node.dataset.terrainPainted;
         }
+      } else if (node.dataset.terrainPainted || node.dataset.blockoutPainted) {
+        delete node.dataset.terrainPainted;
+        delete node.dataset.blockoutPainted;
       }
       if (selectionCanvas.current) {
         drawSceneSelection(

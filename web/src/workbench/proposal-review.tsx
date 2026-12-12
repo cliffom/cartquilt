@@ -1,4 +1,5 @@
 import { useState, useLayoutEffect, useRef, type ReactNode } from "react";
+import { intersection, subtractArea, type TileArea } from "../grid-geometry.js";
 import { editorWrite } from "../desktop.js";
 import { projectRoot } from "../editor-route.js";
 import type { Proposal } from "./live-project.js";
@@ -17,6 +18,54 @@ function visible(element: Element | null) {
     rect.left < Math.min(innerWidth, clip?.right ?? innerWidth) &&
     rect.top < Math.min(innerHeight, clip?.bottom ?? innerHeight)
   );
+}
+
+// Free panning can clip a stationary bitmap. Recheck its actual screen
+// position at decision time, even before the next React scroll update.
+const checks = new WeakMap<HTMLCanvasElement, () => boolean>();
+export function paintedChange(
+  canvas: HTMLCanvasElement,
+  view: HTMLElement,
+  plane: HTMLElement,
+  id: string,
+  tile: number,
+  frame: { visible: (area: TileArea) => boolean } | undefined,
+) {
+  const origin = plane.getBoundingClientRect();
+  const bitmap = canvas.getBoundingClientRect();
+  const check = () => {
+    const drawn = canvas.getBoundingClientRect();
+    const current = plane.getBoundingClientRect();
+    if (
+      drawn.left - current.left !== bitmap.left - origin.left ||
+      drawn.top - current.top !== bitmap.top - origin.top
+    )
+      return false;
+    const clip = view.getBoundingClientRect();
+    const area = intersection(drawn, {
+      x: clip.x,
+      y: clip.y,
+      width: view.clientWidth,
+      height: view.clientHeight,
+    });
+    if (!area) return false;
+    const panel = document
+      .querySelector(`[data-review="${CSS.escape(id)}"]`)
+      ?.getBoundingClientRect();
+    const parts = panel ? subtractArea(area, panel) : [area];
+    return parts.some(
+      (part) =>
+        !frame ||
+        frame.visible({
+          x: (part.x - current.x) / tile,
+          y: (part.y - current.y) / tile,
+          width: part.width / tile,
+          height: part.height / tile,
+        }),
+    );
+  };
+  checks.set(canvas, check);
+  return check();
 }
 
 type DisplayTarget = Pick<Proposal, "kind" | "id"> & { candidate: object };
@@ -40,6 +89,7 @@ export function displayed(target: DisplayTarget) {
     canvas.width > 0 &&
     canvas.height > 0 &&
     visible(canvas) &&
+    checks.get(canvas)?.() === true &&
     (target.kind === "Terrain" ? canvas.dataset.terrainPainted : canvas.dataset.blockoutPainted) ===
       target.id
   );
@@ -123,13 +173,14 @@ export function ProposalReview({
           >
             Compare
           </ActionButton>
-          <ActionButton disabled={pending} onClick={() => void decide("dismiss")}>
+          <ActionButton aria-disabled={pending} onClick={() => void decide("dismiss")}>
             Dismiss
           </ActionButton>
           <ActionButton
             variant="primary"
             aria-label="Accept proposal"
-            disabled={disabled || pending || compare}
+            disabled={disabled || compare}
+            aria-disabled={disabled || pending || compare}
             onClick={() => void decide("accept")}
           >
             Accept

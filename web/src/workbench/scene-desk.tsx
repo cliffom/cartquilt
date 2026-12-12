@@ -1,4 +1,4 @@
-import { blockoutFrame } from "../blockout-review.js";
+import { blockoutFrame, terrainFrame } from "../proposal-frame.js";
 import { ProposalReview } from "./proposal-review.js";
 import { Toolbar } from "./ui/toolbar.js";
 import { brushSizes, type BrushSize } from "../brush-footprint.js";
@@ -1832,11 +1832,13 @@ export function SceneDesk({
     proposal?.kind === "Blockout"
       ? workspace.snapshot.project.scenes.find(({ id }) => id === sceneId)
       : undefined;
-  const blockoutReview = useMemo(
+  const reviewFrame = useMemo(
     () =>
-      savedBlockout && proposal?.kind === "Blockout"
-        ? blockoutFrame(savedBlockout, proposal.candidate.blockout)
-        : undefined,
+      proposal?.kind === "Terrain"
+        ? terrainFrame(proposal.candidate.saved, proposal.candidate.layer)
+        : savedBlockout && proposal?.kind === "Blockout"
+          ? blockoutFrame(savedBlockout, proposal.candidate.blockout)
+          : undefined,
     [savedBlockout, proposal],
   );
   const displayedScene = useMemo(() => {
@@ -2551,7 +2553,7 @@ export function SceneDesk({
           toolContext={brushHelp || toolContext}
           resolveBrush={brushHelp ? revealBrushControls : undefined}
           proposalId={showingSaved || showingUpperArtwork ? undefined : proposal?.id}
-          blockoutReview={blockoutReview}
+          reviewFrame={reviewFrame}
           terrainReview={terrainProposal?.candidate}
           scene={displayedScene}
           artwork={terrainProposal?.candidate.saved ?? savedBlockout ?? doc.baseline}

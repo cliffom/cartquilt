@@ -141,6 +141,8 @@ async function liveFixture(page, workspace, prepare) {
     }
     if (url.pathname.startsWith("/desktop/live/")) {
       requests.push(url.pathname);
+      if (url.pathname.endsWith("/accept"))
+        return route.fulfill({ status: 409, body: "Unsaved local draft" });
       return route.fulfill({ status: 204 });
     }
     if (url.pathname === "/wails/runtime.js")
@@ -158,6 +160,10 @@ async function liveFixture(page, workspace, prepare) {
     async show(kind, candidate, base = revision) {
       const id = "review-" + ++version;
       proposal = { kind, candidate, id, revision: base };
+      if (kind === "Tileset") {
+        await expect(page.locator("[data-live-tileset]")).toBeVisible();
+        return;
+      }
       await expect(page.locator('[data-review="' + id + '"]')).toBeVisible();
       await expect
         .poll(() => requests.includes("/desktop/live/threadvale/" + id + "/seen"))
@@ -299,4 +305,72 @@ test("Compare uses the latest saved revision beside a conflicting local draft @p
     await live.dismiss();
     expect(await blockoutPixel(page, 2, 3)).toBeGreaterThan(0);
   });
+});
+
+test("free pan clips the only change in a fitted scene @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  const live = await liveFixture(page, workspace);
+  await live.show("Blockout", paintAt(1, 2));
+  const canvas = page.locator("canvas[data-live-proposal]");
+  const box = await canvas.boundingBox();
+  await page.mouse.move(box.x + 350, box.y + 120);
+  await page.mouse.down({ button: "middle" });
+  await page.mouse.move(box.x + 100, box.y + 120, { steps: 6 });
+  await page.mouse.up({ button: "middle" });
+  await expect.poll(async () => (await canvas.boundingBox()).x).toBeLessThan(-64);
+  await expect(canvas).toBeInViewport();
+  await button(page, "Accept proposal").click();
+  await expect(page.getByRole("alert")).toContainText("Show the proposed change");
+});
+test("sparse Terrain erasures cannot be approved between stamps @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  const live = await liveFixture(page, workspace, ({ scenes: [room] }) => {
+    delete room.art;
+    room.width = 240;
+    room.tileLayers = [
+      {
+        id: "base",
+        name: "Base",
+        tiles: [2, 210].map((x) => ({ x, y: 2, width: 1, height: 1, tile: "wall" })),
+      },
+    ];
+  });
+  await live.show("Terrain", {
+    sceneId,
+    layerId: "base",
+    changed: true,
+    patch: { tiles: [{ at: 0, delete: 2 }] },
+    bounds: { x: 2, y: 2, width: 209, height: 1 },
+    focus: { x: 2, y: 2 },
+  });
+  const view = page.locator(".blockout-viewport");
+  await view.evaluate((el) => el.scrollTo((el.scrollWidth - el.clientWidth) / 2, 0));
+  await expect.poll(() => view.evaluate((el) => el.scrollLeft)).toBeGreaterThan(400);
+  await button(page, "Accept proposal").click();
+  await expect(page.getByRole("alert")).toContainText("Show the proposed change");
+});
+test("a Tileset replacement restores the original scene URL @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  const live = await liveFixture(page, workspace);
+  await button(page, "Open scene").click();
+  await page.getByRole("tab", { name: "Artwork" }).click();
+  await live.show("Blockout", paintAt(2, 2));
+  await expect(page).toHaveURL(/#blockout$/);
+  await live.show("Tileset", { packName: "Water", changes: [] });
+  await expect(page.getByRole("tab", { name: "Artwork" })).toHaveAttribute("aria-selected", "true");
+  await expect(page).toHaveURL(/#artwork$/);
+});
+test("a rejected decision retains keyboard focus @platform-parity", async ({ page, workspace }) => {
+  const live = await liveFixture(page, workspace);
+  await live.show("Blockout", paintAt(2, 2));
+  const accept = button(page, "Accept proposal");
+  await accept.press("Enter");
+  await expect(page.getByRole("alert")).toContainText("Unsaved local draft");
+  await expectKeyboardFocus(accept);
 });
