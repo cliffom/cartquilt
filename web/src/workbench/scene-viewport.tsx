@@ -77,6 +77,7 @@ import {
   type Stroke,
 } from "./blockout-renderer.js";
 import { GbcViewportGuide } from "./gbc-viewport-guide.js";
+import { Toolbar } from "./ui/toolbar.js";
 import { ViewportZoom } from "./viewport-zoom.js";
 import { SceneImage } from "./world-map.js";
 
@@ -2143,14 +2144,16 @@ export function SceneViewport({
       )}
       <div className="scene-viewbar" ref={setViewbar}>
         <div className="scene-view-controls">
-          <ViewportZoom
-            label="Scene view controls"
-            fitLabel="Fit scene"
-            percent={zoom * 100}
-            zoomOut={zoom > 1 ? () => changeZoom(zoom - 1) : undefined}
-            zoomIn={zoom < 8 ? () => changeZoom(zoom + 1) : undefined}
-            fit={() => changeZoom(0)}
-          />
+          <Toolbar label="Scene zoom">
+            <ViewportZoom
+              label="Scene view controls"
+              fitLabel="Fit scene"
+              percent={zoom * 100}
+              zoomOut={zoom > 1 ? () => changeZoom(zoom - 1) : undefined}
+              zoomIn={zoom < 8 ? () => changeZoom(zoom + 1) : undefined}
+              fit={() => changeZoom(0)}
+            />
+          </Toolbar>
           {viewMenu}
         </div>
         {(spriteBlocked || previewError) && (

@@ -1,3 +1,4 @@
+import { Toolbar } from "./workbench/ui/toolbar.js";
 import "./workbench/focus-input.js";
 import "./workbench/workbench.css";
 import "./workbench/world.css";
@@ -153,6 +154,21 @@ function Gallery() {
           </CommandPopover>
           <p>Duplicate a layer or press Escape to return to the launcher.</p>
         </div>
+      </section>
+      <section>
+        <div>
+          <h2>Command navigation</h2>
+          <code>Toolbar</code>
+        </div>
+        <Toolbar className="gallery-row" label="Layer history">
+          <ActionButton onClick={() => setLayers(layers + 1)}>Add</ActionButton>
+          <TooltipButton label="Move down" disabledReason="Already the last layer.">
+            ↓
+          </TooltipButton>
+          <ActionButton disabled={layers === 0} onClick={() => setLayers(layers - 1)}>
+            Remove last
+          </ActionButton>
+        </Toolbar>
       </section>
     </main>
   );

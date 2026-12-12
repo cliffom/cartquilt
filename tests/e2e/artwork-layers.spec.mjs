@@ -419,10 +419,10 @@ test("shows a saved hidden layer and undoes visibility without changing its artw
   await sample.hover();
   await expect(tooltip).toBeInViewport({ ratio: 1 });
   await page.mouse.move(0, 0);
-  await page.getByRole("button", { name: "Select / move", exact: true }).press("Tab");
+  await page.getByRole("button", { name: "Select / move", exact: true }).press("ArrowRight");
   const marquee = page.getByRole("button", { name: "Marquee", exact: true });
   await expect(marquee).toBeFocused();
-  await marquee.press("Tab");
+  await marquee.press("ArrowRight");
   await expect(sample).toBeFocused();
   await expect(tooltip).toBeVisible();
   await sample.press("Enter");

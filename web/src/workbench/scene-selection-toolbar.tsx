@@ -1,3 +1,4 @@
+import { Toolbar } from "./ui/toolbar.js";
 import { ClipboardPaste, Copy, CopyPlus, Ellipsis, Scissors, Trash2 } from "lucide-react";
 import { useId, useRef, type ReactNode } from "react";
 import type { SelectionCommand } from "../selection-command.js";
@@ -71,10 +72,16 @@ export function SceneSelectionToolbar({
         id={menuId}
         className="world-title-menu-items scene-selection-menu"
         popover="auto"
+        onToggle={(event) => {
+          if (event.newState === "open" && document.activeElement === trigger.current)
+            menu.current?.querySelector<HTMLButtonElement>('button[tabindex="0"]')?.focus();
+        }}
         aria-label="Selection actions"
       >
-        {options}
-        {actions}
+        <Toolbar label="Selection commands" vertical>
+          {options}
+          {actions}
+        </Toolbar>
       </Fieldset>
     </>
   );

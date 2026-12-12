@@ -90,7 +90,7 @@ test("enables Copy, Cut, Duplicate, and Clear only for paint on the selected tar
   await fillSelection.hover();
   await expect(fillTooltip).toBeInViewport({ ratio: 1 });
   await page.mouse.move(0, 0);
-  await button("Contiguous fill").press("Tab");
+  await button("Contiguous fill").press("ArrowRight");
   await expect(fillSelection).toBeFocused();
   await expect(fillTooltip).toBeVisible();
   await fillSelection.press("Enter");
@@ -101,7 +101,7 @@ test("enables Copy, Cut, Duplicate, and Clear only for paint on the selected tar
   await expectDisabledHint("Copy", "Use Select / move or Marquee to select painted cells.");
   await expectDisabledHint("Paste", "Copy or cut terrain cells first.");
   await page.mouse.move(0, 0);
-  await button("Copy").press("Tab");
+  await button("Copy").press("ArrowRight");
   await expect(button("Cut")).toBeFocused();
   await expect(
     commands.getByRole("tooltip", {
@@ -194,7 +194,7 @@ test("locked artwork explains unavailable selection and area tools @platform-par
   for (const name of editingTools)
     await expectDisabledHint(name, "Unlock the active layer.", canvasTools);
   await page.mouse.move(0, 0);
-  await button("Eyedropper").press("Tab");
+  await button("Eyedropper").press("ArrowRight");
   await expect(button("Brush")).toBeFocused();
   await expect(
     canvasTools.getByRole("tooltip", { name: "Brush · Unlock the active layer." }),
@@ -203,7 +203,7 @@ test("locked artwork explains unavailable selection and area tools @platform-par
   await expect(button("Brush")).toHaveAttribute("aria-pressed", "false");
   for (const name of shapes) await expectDisabledHint(name, "Unlock the active layer.", areaTools);
   await page.mouse.move(0, 0);
-  await button("Freehand").press("Tab");
+  await button("Freehand").press("ArrowRight");
   await expect(button("Rectangle")).toBeFocused();
   await expect(
     areaTools.getByRole("tooltip", { name: "Rectangle · Unlock the active layer." }),
