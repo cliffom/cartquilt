@@ -1044,6 +1044,14 @@ var CartquiltRuntime = (function(exports) {
 	}
 	// web/src/playtest.ts
 	function capturePlaytest(scene, sceneFor, entranceId, settings) {
+		return structuredClone({
+			scene,
+			scenes: playtestScenes(scene, sceneFor),
+			entranceId,
+			settings
+		});
+	}
+	function playtestScenes(scene, sceneFor) {
 		const scenes = [scene];
 		const visited = /* @__PURE__ */ new Set([scene.id]);
 		for (let index = 0; index < scenes.length; index++) {
@@ -1057,12 +1065,7 @@ var CartquiltRuntime = (function(exports) {
 				scenes.push(sceneFor(destination.sceneId));
 			}
 		}
-		return structuredClone({
-			scene,
-			scenes,
-			entranceId,
-			settings
-		});
+		return scenes;
 	}
 	function canReplay(scene, recording) {
 		return Boolean((recording === null || recording === void 0 ? void 0 : recording.sceneId) === scene.id && recording.profile === scene.blockout.profile && recording.inputs.length);

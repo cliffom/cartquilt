@@ -105,6 +105,7 @@ import {
   type TileSelection,
 } from "../grid-geometry.js";
 import type { HistoryDirection, Point, Scene, SceneLayer, Workspace } from "../model.js";
+import { playsDraft } from "./play-inputs.js";
 import { capturePlaytest, type PlaytestRecording, type PlaytestSnapshot } from "../playtest.js";
 import { downloadScene, sceneExportFormats, type SceneExportFormat } from "../scene-export.js";
 import { ArtworkLayers, ArtworkTiles, ProjectSprites } from "./artwork-inspector.js";
@@ -1634,6 +1635,11 @@ export function SceneDesk({
       : "";
   const pairedSave = target !== "sprites" && doc.combinedMovePending && canSaveLayers(target);
   const sceneDraft = draftModes.length > 0;
+  const playDescription =
+    !proposal && playsDraft(workspace, sceneId) ? "Uses working changes" : undefined;
+  const exportNote =
+    "Exports the last saved scene" +
+    (sceneDraft ? ". Excludes unsaved " + draftModes.join(", ") + "." : "");
   const placementPending = !!placement || doc.hasPendingSpritePlacement;
   const pendingBlockout = doc.pendingLayers.blockout?.value;
   const sceneTypePending =
@@ -1911,9 +1917,12 @@ export function SceneDesk({
           />
         </div>
         <div className="scene-command-bar">
+          {playDescription && <small>Play uses draft</small>}
           <TooltipButton
             ref={exportTrigger}
             label="Export scene"
+            aria-description={sceneDraft ? exportNote : undefined}
+            tooltip={sceneDraft ? "Export scene · Saved version" : undefined}
             popoverTarget={exportPickerId}
             disabled={saving || !!proposal}
           >
@@ -1925,7 +1934,7 @@ export function SceneDesk({
             className="world-title-menu-items scene-export-menu"
             aria-label="Export scene"
           >
-            <small id={`${exportPickerId}-note`}>Exports the last saved scene</small>
+            <small id={`${exportPickerId}-note`}>{exportNote}</small>
             {(["tiled", "gbdk"] as const).map((format) => (
               <Button
                 key={format}
@@ -1947,6 +1956,7 @@ export function SceneDesk({
           </CommandPopover>
           <SettingsPlayActions
             scope="Scene"
+            playDescription={playDescription}
             busy={saving || !!proposal}
             settingsRef={gameplayTrigger}
             playRef={playButton}
@@ -1963,6 +1973,7 @@ export function SceneDesk({
                   <TooltipButton
                     ref={entranceButton}
                     label="Play from entrance"
+                    aria-description={playDescription}
                     popoverTarget={entrancePickerId}
                     onBlur={dismissEntrancePicker}
                     disabled={saving}

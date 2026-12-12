@@ -12,6 +12,7 @@ export function SettingsPlayActions({
   openPlaytestRoutes,
   busy,
   playDisabledReason,
+  playDescription,
   beforeSettings,
   children,
 }: {
@@ -23,9 +24,11 @@ export function SettingsPlayActions({
   openPlaytestRoutes: (trigger: HTMLButtonElement) => void;
   busy: boolean;
   playDisabledReason?: string;
+  playDescription?: string;
   beforeSettings?: ReactNode;
   children?: ReactNode;
 }) {
+  const playLabel = scope === "World" ? "Play World" : "Play scene";
   return (
     <Fieldset className="settings-play-actions" aria-label={`${scope} actions`} inert={busy}>
       {beforeSettings}
@@ -39,7 +42,9 @@ export function SettingsPlayActions({
         <Settings size={16} aria-hidden="true" />
       </TooltipButton>
       <TooltipButton
-        label={scope === "World" ? "Play World" : "Play scene"}
+        label={playLabel}
+        aria-description={playDescription}
+        tooltip={playDescription ? playLabel + " · " + playDescription : undefined}
         aria-haspopup="dialog"
         ref={playRef}
         disabled={busy}

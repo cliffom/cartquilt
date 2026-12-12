@@ -69,7 +69,9 @@ for (const viewport of [
     const actions = desk.getByRole("button", { name: "Export scene", exact: true });
     await actions.press("Enter");
     const exportButton = desk.getByRole("button", { name: "Export to GBDK blockout", exact: true });
-    await expect(exportButton).toHaveAccessibleDescription("Exports the last saved scene");
+    await expect(exportButton).toHaveAccessibleDescription(
+      "Exports the last saved scene. Excludes unsaved Blockout.",
+    );
     const downloading = page.waitForEvent("download");
     await exportButton.press("Enter");
     const download = await downloading;
