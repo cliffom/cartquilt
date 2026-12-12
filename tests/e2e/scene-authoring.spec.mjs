@@ -32,10 +32,7 @@ async function encloseCells(page, x, y, endX, endY) {
   await page.mouse.up();
 }
 
-test("enables Copy, Cut, Duplicate, and Clear only for paint on the selected target @platform-parity", async ({
-  page,
-  workspace,
-}) => {
+async function openSelectionRoom(page, workspace) {
   await page.setViewportSize({ width: 1600, height: 900 });
   await openWorld(page, workspace, ({ scenes: [room] }) => {
     room.blockout = {
@@ -48,25 +45,10 @@ test("enables Copy, Cut, Duplicate, and Clear only for paint on the selected tar
     ];
   });
   const button = (name) => page.getByRole("button", { name, exact: true });
-  const select = async (x, y, endX, endY) => {
-    await stroke(page, x, y, endX, endY);
-    await page.mouse.up();
-  };
-  const expectPaintActions = async (enabled) => {
-    for (const name of ["Copy", "Cut", "Duplicate", "Clear"]) {
-      await expect(button(name)).toBeEnabled({ enabled });
-    }
-  };
   await button("Open scene").click();
   await openCellInfo(page);
   const commands = page.getByRole("group", { name: "Selection actions" });
-  const fillSelection = button("Fill selection");
   const areaTools = page.getByRole("group", { name: "Area tool" });
-  const fillHint = "Use Marquee to select an area first.";
-  const fillTooltip = areaTools.getByRole("tooltip", {
-    name: `Fill selection · ${fillHint}`,
-    exact: true,
-  });
   const expectDisabledHint = async (name, reason, group = commands) => {
     const action = group.getByRole("button", { name, exact: true });
     await expect(action).toBeDisabled();
@@ -76,6 +58,32 @@ test("enables Copy, Cut, Duplicate, and Clear only for paint on the selected tar
       ratio: 1,
     });
   };
+  return { button, commands, areaTools, expectDisabledHint };
+}
+
+test("enables Copy, Cut, Duplicate, and Clear only for paint on the selected target @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  const { button, commands, areaTools, expectDisabledHint } = await openSelectionRoom(
+    page,
+    workspace,
+  );
+  const select = async (x, y, endX, endY) => {
+    await stroke(page, x, y, endX, endY);
+    await page.mouse.up();
+  };
+  const expectPaintActions = async (enabled) => {
+    for (const name of ["Copy", "Cut", "Duplicate", "Clear"]) {
+      await expect(button(name)).toBeEnabled({ enabled });
+    }
+  };
+  const fillSelection = button("Fill selection");
+  const fillHint = "Use Marquee to select an area first.";
+  const fillTooltip = areaTools.getByRole("tooltip", {
+    name: `Fill selection · ${fillHint}`,
+    exact: true,
+  });
   await expect(commands).toBeVisible();
   await expect(fillSelection).toBeDisabled();
   await expect(fillSelection).toHaveAccessibleDescription(fillHint);
@@ -161,9 +169,28 @@ test("enables Copy, Cut, Duplicate, and Clear only for paint on the selected tar
   await expectPaintActions(false);
   await expectDisabledHint("Duplicate", "Unlock the active layer.");
   await expectDisabledHint("Paste", "Unlock the active layer.");
+});
+
+async function openLockedArtwork(page, workspace) {
+  const controls = await openSelectionRoom(page, workspace);
+  const { button } = controls;
+  await chooseEditingMode(page, "Artwork");
+  await selectArtworkLayer(page, "ground");
+  await button("Eraser").click();
+  await artworkLayerMenu(page, "ground").click();
+  await button("Lock layer").click();
   const shapes = ["Freehand", "Rectangle", "Contiguous fill"];
   const canvasTools = page.getByRole("group", { name: "Canvas tools" });
   const editingTools = ["Select / move", "Marquee", "Brush", "Eraser"];
+  return { ...controls, shapes, canvasTools, editingTools };
+}
+
+test("locked artwork explains unavailable selection and area tools @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  const { button, areaTools, expectDisabledHint, shapes, canvasTools, editingTools } =
+    await openLockedArtwork(page, workspace);
   for (const name of editingTools)
     await expectDisabledHint(name, "Unlock the active layer.", canvasTools);
   await page.mouse.move(0, 0);
@@ -182,6 +209,15 @@ test("enables Copy, Cut, Duplicate, and Clear only for paint on the selected tar
     areaTools.getByRole("tooltip", { name: "Rectangle · Unlock the active layer." }),
   ).toBeVisible();
   await button("Rectangle").press("Enter");
+  await expect(button("Rectangle")).toHaveAttribute("aria-pressed", "false");
+});
+
+test("hidden artwork updates selection and area tools on unlock and show @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  const { button, areaTools, expectDisabledHint, shapes, canvasTools, editingTools } =
+    await openLockedArtwork(page, workspace);
   await button("Hide Ground").click();
   await expect(button("Eyedropper")).toBeEnabled();
   await expectDisabledHint("Select / move", "Show and unlock the active layer.", canvasTools);
