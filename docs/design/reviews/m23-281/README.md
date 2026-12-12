@@ -17,3 +17,11 @@ The earlier CQ-05 inspector work already allowed selecting and positioning indiv
 - The four desktop sizes exercise keyboard activation, focus and selection status in Chromium and WebKit. The regression switches away and back, rejects old generations and review IDs, dismisses with Escape, suspends at a narrow width and returns. No physical touch or screen reader result is inferred.
 - Selection, sharing, dismissal and staging send zero project writes. Staging makes one local move. Undo restores both Couriers and leaves a prior Blockout edit intact. The Go guard excludes provisional and missing identities. After an independent actor deletion, both staging paths reject the stale revision.
 - **Save sprites** commits the reviewed group. A matching stdio actor batch on a twin copy uses the same history write ID so the saved projects and revisions can be compared exactly. [Model checks](../../../../tests/model.test.mjs) cover another workspace, changed bounds, invalid offsets and stale generations.
+
+## Review corrections
+
+Three disposable-project regressions failed at 6e3d634 and passed after correction in Chromium and WebKit.
+
+- Two Couriers exchanged X positions on disk while their group had a local offset. Returning the draft to its old coordinates cleared the dirty flag. Their combined bounds still matched. Sharing now compares every saved actor with the retained baseline, as **Save sprites** does.
+- At 1024 × 520 the inspector could clip the second line of the offset while leaving its midpoint visible. Staging now requires the whole suggestion to fit inside the inspector and window. Scrolling the suggestion fully into view permits the same review ID.
+- A local staging request waited for the saved revision while a canvas marquee began. The inspector now checks the active gesture again after the read, keeping focus on the canvas and leaving history untouched.

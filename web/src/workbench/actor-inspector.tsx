@@ -11,6 +11,7 @@ import { NumberField } from "./ui/fields.js";
 
 type InspectorProps = {
   workspace: Workspace;
+  activeStroke: React.RefObject<boolean>;
   changed: () => void;
   scene: Scene;
   initialScrollTop?: number;
@@ -31,6 +32,7 @@ export function finishActorPosition() {
 
 export function ActorInspector({
   workspace,
+  activeStroke,
   changed,
   scene,
   initialScrollTop,
@@ -155,7 +157,12 @@ export function ActorInspector({
             </>
           )}
           {inDesktop() && (
-            <ActorShare workspace={workspace} changed={changed} disabled={disabled} />
+            <ActorShare
+              activeStroke={activeStroke}
+              workspace={workspace}
+              changed={changed}
+              disabled={disabled}
+            />
           )}
         </div>
       )}
@@ -169,19 +176,26 @@ export function actorMoveVisible(id: string) {
   const el = document.querySelector<HTMLElement>("[data-actor-review]");
   if (!el || el.dataset.actorReview !== id || document.hidden || el.closest("[inert]"))
     return false;
+  const inspector = el.closest(".scene-inspector")?.getBoundingClientRect();
+  if (!inspector) return false;
   const rect = el.getBoundingClientRect();
   return (
     rect.width > 0 &&
     rect.height > 0 &&
+    rect.left >= Math.max(0, inspector.left) &&
+    rect.top >= Math.max(0, inspector.top) &&
+    rect.right <= Math.min(window.innerWidth, inspector.right) &&
+    rect.bottom <= Math.min(window.innerHeight, inspector.bottom) &&
     el.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2))
   );
 }
 
 function ActorShare({
   workspace,
+  activeStroke,
   changed,
   disabled,
-}: Pick<InspectorProps, "workspace" | "changed" | "disabled">) {
+}: Pick<InspectorProps, "workspace" | "activeStroke" | "changed" | "disabled">) {
   const handoff = workspace.actorHandoff;
   const shared = handoff.current(workspace);
   const review = shared && handoff.review;
@@ -206,6 +220,7 @@ function ActorShare({
         setChecking(true);
         const saved = await readProjectSnapshot();
         if (handoff.review !== review || unavailable.current) return;
+        if (activeStroke.current) throw Error("Finish the canvas gesture before staging.");
         if (!saved || saved.revision !== shared.revision)
           throw Error("The saved revision changed. Dismiss and refresh before sharing again.");
         if (!actorMoveVisible(review.id)) throw Error("Show the actor suggestion before staging.");

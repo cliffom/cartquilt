@@ -1,5 +1,5 @@
 import type { Workspace, Point } from "./model.js";
-import { offsetSprites, spritesFit } from "./sprite-editing.js";
+import { offsetSprites, sameActors, spritesFit } from "./sprite-editing.js";
 
 export type ActorSelection = {
   projectId: string;
@@ -25,6 +25,11 @@ export function actorShareBlocker(workspace: Workspace) {
   if (!id || workspace.desk !== "scene" || workspace.sceneMode(id) !== "sprites")
     return "Open Sprites to share actors.";
   const doc = workspace.documentFor(id);
+  // A conflicting refresh can retain an older sprite baseline. Moving a draft
+  // back to that baseline clears its dirty flag without recovering the saved IDs.
+  const room = workspace.snapshot.project.scenes.find((scene) => scene.id === id);
+  if (!room || !sameActors(room.actors, doc.baseline.actors))
+    return "Sprites changed on disk. Review the saved version before sharing.";
   const ids = workspace.actorSelections.get(id);
   const saved = new Set(doc.baseline.actors.map((actor) => actor.id));
   if (

@@ -282,3 +282,108 @@ test("a retained Blockout draft survives staging, while provisional and edited a
   await expect(historyButton(page, "Undo")).toHaveAccessibleName(/Blockout/);
   expect(await disk()).toEqual(saved);
 });
+
+test("actor review rejects the retained baseline when the saved Couriers exchanged positions @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  const { saved, send, disk, project } = await livePair(page, workspace);
+  const x = page.getByLabel("Offset X (px)", { exact: true });
+  await x.fill("1");
+  await x.press("Enter");
+  const endpoint = new URL("./api/project/scenes/willow-bank/actions", project).href;
+  await expect(
+    await page.request.post(endpoint, {
+      data: {
+        baseRevision: saved.revision,
+        action: "artwork",
+        artwork: {
+          op: "edit-actors",
+          actorChanges: [
+            { op: "move", actorId: "courier", position: { x: 56, y: 48 } },
+            { op: "move", actorId: "courier-east", position: { x: 32, y: 48 } },
+          ],
+        },
+      },
+    }),
+  ).toBeOK();
+  const newest = await disk();
+  await button(page, "Save sprites").click();
+  await expect(page.getByRole("alert")).toContainText("Sprites changed on disk");
+  await x.fill("-1");
+  await x.press("Enter");
+  await expect(page.locator(".scene-actor")).toHaveText([/32, 48/, /56, 48/]);
+  await expect(button(page, "Save sprites")).toBeDisabled();
+  const share = button(page, "Share selection");
+  await expect(share).toBeDisabled();
+  await expect(share).toHaveAccessibleDescription(/changed on disk/);
+  const { state } = await send();
+  expect(state.revision).toBe(newest.revision);
+  expect(state.actorSelection).toBeUndefined();
+  expect(await disk()).toEqual(newest);
+});
+
+test("actor review requires the whole offset even with its midpoint visible @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 520 });
+  const { share } = await livePair(page, workspace);
+  const command = await share();
+  const {
+    state: { actorReviewId: reviewId },
+  } = await command("preview", { offset: { x: -1, y: 2 } });
+  const suggestion = page.locator("[data-actor-review]");
+  const clipped = await suggestion.evaluate((el) => {
+    const inspector = el.closest(".scene-inspector");
+    inspector.scrollTop +=
+      el.getBoundingClientRect().bottom - inspector.getBoundingClientRect().bottom - 8;
+    const box = el.getBoundingClientRect();
+    return (
+      box.bottom > inspector.getBoundingClientRect().bottom &&
+      el.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))
+    );
+  });
+  expect(clipped).toBe(true);
+  expect((await command("stage", { reviewId })).error).toMatch(/Show the actor suggestion/);
+  await expect(historyButton(page, "Undo")).toBeDisabled();
+  await suggestion.scrollIntoViewIfNeeded();
+  expect((await command("stage", { reviewId })).error).toBeUndefined();
+  await expect(page.locator(".scene-actor")).toHaveText([/31, 50/, /55, 50/]);
+});
+
+test("actor review waits for a canvas gesture started during the revision read @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  const { share } = await livePair(page, workspace);
+  const command = await share();
+  await command("preview", { offset: { x: -1, y: 2 } });
+  let release;
+  const pending = new Promise((done) => {
+    release = done;
+  });
+  await page.route(
+    "**/api/project",
+    async (route) => {
+      await pending;
+      await route.fallback();
+    },
+    { times: 1 },
+  );
+  const stage = button(page, "Stage in sprite draft");
+  await stage.press("Enter");
+  await expect(stage).toBeDisabled();
+  try {
+    await stroke(page, 1, 1, 3, 3);
+    await expect(page.locator(".scene-sprite-selection-layer .scene-marquee")).toBeVisible();
+    release();
+    await expect(stage).toBeEnabled();
+    await expect(page.getByLabel("Sprite canvas", { exact: true })).toBeFocused();
+    await expect(page.locator(".scene-actor")).toHaveText([/32, 48/, /56, 48/]);
+  } finally {
+    release();
+    await page.mouse.up();
+  }
+  await expect(historyButton(page, "Undo")).toBeDisabled();
+});
