@@ -1,4 +1,4 @@
-import { toolbarReturnTarget } from "./ui/toolbar.js";
+import { suspendToolbarPopover } from "./ui/toolbar.js";
 import { downloadDraft, draftKind } from "./draft-download.js";
 import { ExternalWorldReview } from "./external-world-review.js";
 import { describeExternalWorld, samePosition, worldPositionDrafts } from "../world-refresh.js";
@@ -898,11 +898,8 @@ export function WorldWorkbench() {
           "dialog[open]:not(.project-switch-dialog)",
         ) ?? [],
       );
-      const focus = document.activeElement;
-      setSuspended({
-        dialogs,
-        focus: focus instanceof HTMLElement ? toolbarReturnTarget(focus) : null,
-      });
+      const focus = suspendToolbarPopover(workbench.current) ?? document.activeElement;
+      setSuspended({ dialogs, focus: focus instanceof HTMLElement ? focus : null });
       for (const dialog of dialogs.slice().reverse()) dialog.close();
       sceneHeading.current?.focus({ preventScroll: true });
       return;

@@ -9,17 +9,17 @@ function commands(bar: HTMLElement) {
   );
 }
 
-// A native popover closes when the desk becomes inert. Remember its
-// launcher instead of restoring focus into the now-hidden surface.
-export function toolbarReturnTarget(focus: HTMLElement) {
-  const popover = focus.closest("[popover]");
-  const bar = popover?.parentElement?.closest('[role="toolbar"]');
-  if (!bar) return focus;
-  return (
-    Array.from(bar.querySelectorAll<HTMLButtonElement>("button[popovertarget]")).find(
-      (button) => button.popoverTargetElement === popover,
-    ) ?? focus
-  );
+// The popover can still be open after a click on its padding blurred the
+// button. Close it even when the document body owns focus during suspension.
+export function suspendToolbarPopover(root: HTMLElement | null) {
+  const popover = root?.querySelector<HTMLElement>('[role="toolbar"] [popover]:popover-open');
+  if (!popover) return;
+  const bar = popover.parentElement?.closest('[role="toolbar"]');
+  const trigger = Array.from(
+    bar?.querySelectorAll<HTMLButtonElement>("button[popovertarget]") ?? [],
+  ).find((button) => button.popoverTargetElement === popover);
+  popover.hidePopover();
+  return trigger;
 }
 
 function setEntry(bar: HTMLElement, button: HTMLButtonElement, active: boolean) {

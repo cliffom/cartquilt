@@ -380,6 +380,21 @@ test("suspended command popovers return to their visible launcher @platform-pari
     await page.keyboard.press("m");
     await expect(button(page, "Marquee")).toHaveAttribute("aria-pressed", "true");
     await page.keyboard.press("v");
+
+    // Clicking the padding can blur a button without light-dismissing the popover.
+    await trigger.press("Enter");
+    const popup = page.locator('[role="toolbar"] [popover]:popover-open');
+    await popup.click({ position: { x: 3, y: 6 } });
+    await expect(inside).toBeVisible();
+    await page.setViewportSize({ width: 1023, height: 768 });
+    await expect(page.locator(".scene-width-gate h2")).toBeFocused();
+    await expect(popup).toHaveCount(0);
+    await page.setViewportSize(desktopSizes[0]);
+    await expect(inside).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await page.keyboard.press("m");
+    await expect(button(page, "Marquee")).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("v");
   }
 });
 
