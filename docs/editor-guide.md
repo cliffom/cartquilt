@@ -77,6 +77,8 @@ In Blockout, **Select (V)** picks or drags one painted terrain cell. Clicking an
 
 The Canvas uses 8×8-pixel tiles. Use the zoom buttons or **Fit scene** to adjust the view. Arrow keys select a cell and Enter applies the current tool. A completed paint or erase stroke, artwork move, layer action, or sprite placement is one Undo step. Blockout and artwork drafts stay in the current tab when switching desks, and failed saves preserve them. When another writer changes the same layer, the workbench shows the saved and draft versions for comparison.
 
+If another writer changes the same artwork or blockout, open **Review artwork conflict** or **Review blockout conflict** in the inspector. Use **Saved** and **Draft** to compare the version at the failed save with your current work. You can isolate an artwork layer, including one hidden by other layers. **Download draft** saves a JSON recovery copy for inspection. It does not replace the project or bundle its images. **Defer** or Escape returns to your open draft. A later Save checks the revision again. Changes are never merged automatically.
+
 For agent-assisted authoring, use `cartquilt -mcp` headlessly or open the desktop app and use `cartquilt -mcp -live`. A project created in the live session opens in the workbench, where you can edit it and review proposals. [Plugin setup, examples and tool inventory](codex-plugin.md)
 
 ### Play a scene

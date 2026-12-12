@@ -1,5 +1,11 @@
-import { choiceMenu, chooseWorkbenchOption, sceneSaveState } from "./helpers/scene-controls.mjs";
-import { cp, mkdir, rm } from "node:fs/promises";
+import { desktopSizes, expectKeyboardFocus } from "./helpers/workbench-layout.mjs";
+import {
+  chooseEditingMode,
+  choiceMenu,
+  chooseWorkbenchOption,
+  sceneSaveState,
+} from "./helpers/scene-controls.mjs";
+import { cp, mkdir, rm, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, openWorld, test } from "./fixtures.mjs";
@@ -205,11 +211,11 @@ for (const originalArrivesFirst of [false, true]) {
   });
 }
 
-test("shows saved and draft artwork separately after a conflict without writing either", async ({
+test("compares artwork at one camera and downloads a draft without writing either @platform-parity", async ({
   page,
   context,
   workspace,
-}) => {
+}, info) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   await openWorld(page, workspace);
   const endpoint = new URL("./api/project/scenes/willow-bank/artwork", projectURL(page)).href;
@@ -236,22 +242,80 @@ test("shows saved and draft artwork separately after a conflict without writing 
   const saveArtwork = page.getByRole("button", { name: "Save artwork" });
   await saveArtwork.click();
   await expect(page.getByRole("alert")).toContainText("Another writer saved this artwork.");
-  const compare = page
-    .locator(".scene-comparison > summary")
-    .filter({ hasText: "Review latest artwork" });
-  await compare.focus();
-  await expect(compare).toBeFocused();
+  const manifest = join(workspace.folder, "threadvale", "project.json");
+  const bytes = await readFile(manifest);
+  const compare = page.getByRole("button", { name: "Review artwork conflict" });
   await compare.press("Enter");
-  const latest = page.locator("figure").filter({ hasText: "Latest saved artwork" });
-  const draft = page.locator("figure").filter({ hasText: "Your artwork draft" });
+  const dialog = page.getByRole("dialog", { name: "Compare artwork" });
+  const savedChoice = dialog.getByRole("radio", { name: "Saved" });
+  const draftChoice = dialog.getByRole("radio", { name: "Draft" });
+  const latest = dialog.locator("figure").filter({ hasText: "Saved artwork at conflict" });
+  const draft = dialog.locator("figure").filter({ hasText: "Your artwork draft" });
+  await expect(savedChoice).toBeFocused();
   await expect(latest.locator("[data-tile=wall]")).toHaveAttribute("style", /left: 30%/);
-  await expect(draft.locator("[data-tile=floor]")).toHaveAttribute("style", /left: 10%/);
   await expect(latest.locator("[data-tile=floor]")).toHaveCount(0);
-  await expect(draft.locator("[data-tile=wall]")).toHaveCount(0);
   await expect(latest.getByRole("listitem")).toHaveText("Ground");
-  await expect(draft.getByRole("listitem")).toHaveText("Ground");
+  const image = dialog.locator(".world-image");
+  const defer = dialog.getByRole("button", { name: "Defer" });
+  for (const size of desktopSizes) {
+    await page.setViewportSize(size);
+    await expect(defer).toBeInViewport({ ratio: 1 });
+    await expect(image).toBeInViewport({ ratio: 1 });
+    const bounds = await image.boundingBox();
+    expect(bounds.width).toBeGreaterThanOrEqual(600);
+    await savedChoice.press("ArrowRight");
+    await expect(draftChoice).toBeChecked();
+    await expect(draft.locator("[data-tile=floor]")).toHaveAttribute("style", /left: 10%/);
+    await expect(draft.locator("[data-tile=floor]")).toHaveCSS("image-rendering", "pixelated");
+    await expect(draft.locator("[data-tile=wall]")).toHaveCount(0);
+    await expect(draft.getByRole("listitem")).toHaveText("Ground");
+    expect(await image.boundingBox()).toEqual(bounds);
+    if (size.width === 1024) await page.screenshot({ path: info.outputPath("after.png") });
+    await savedChoice.click();
+    await expect(savedChoice).toBeChecked();
+  }
+  const downloading = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Download draft" }).click();
+  const recovery = JSON.parse(await readFile(await (await downloading).path(), "utf8"));
+  expect(recovery).toMatchObject({
+    projectId: "threadvale",
+    sceneId: "willow-bank",
+    width: 20,
+    height: 14,
+  });
+  expect(recovery.tileLayers).toEqual([
+    { ...layer, hidden: false, tiles: [{ tile: "floor", x: 2, y: 3, width: 3, height: 1 }] },
+  ]);
+  await defer.press("Enter");
+  await expectKeyboardFocus(compare);
+  expect(await readFile(manifest)).toEqual(bytes);
   await expect(page.getByTitle(/unsaved .*Artwork/)).toBeVisible();
   expect(await snapshot(page)).toEqual(external);
+  // Another write after defer must invalidate the retry and refresh the Saved view.
+  await stroke(other, 9, 5, 10, 5);
+  await other.mouse.up();
+  await other.getByRole("button", { name: "Save artwork" }).click();
+  await expect(sceneSaveState(other)).toHaveText("Saved");
+  const newer = await readFile(manifest);
+  expect(newer.equals(bytes)).toBe(false);
+  await compare.click();
+  await expect(latest.locator("[data-tile=wall]")).toHaveCount(1);
+  await defer.click();
+  await saveArtwork.click();
+  await expect(sceneSaveState(page)).toHaveText("Save failed · artwork");
+  await compare.click();
+  await expect(latest.locator("[data-tile=wall]")).toHaveCount(2);
+  await draftChoice.press("Space");
+  await expect(draft.locator("[data-tile=floor]")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(compare).toBeFocused();
+  expect(await readFile(manifest)).toEqual(newer);
+  const canvas = page.getByLabel("Artwork canvas", { exact: true });
+  await canvas.press("Control+z");
+  await expect(saveArtwork).toBeDisabled();
+  await canvas.press("Control+Shift+z");
+  await expect(saveArtwork).toBeEnabled();
+  expect(await readFile(manifest)).toEqual(newer);
 });
 
 test("isolates a conflicted lower artwork layer in both previews under an opaque upper layer", async ({
@@ -305,35 +369,38 @@ test("isolates a conflicted lower artwork layer in both previews under an opaque
 
   await page.getByRole("button", { name: "Save artwork" }).click();
   await expect(page.getByRole("alert")).toContainText("Another writer saved this artwork.");
-  await page
-    .locator(".scene-comparison > summary")
-    .filter({ hasText: "Review latest artwork" })
-    .press("Enter");
-  const latest = page.locator("figure").filter({ hasText: "Latest saved artwork" });
+  await page.getByRole("button", { name: "Review artwork conflict" }).press("Enter");
+  const view = async (name) => page.getByRole("radio", { name, exact: true }).click();
+  const latest = page.locator("figure").filter({ hasText: "Saved artwork at conflict" });
   const draft = page.locator("figure").filter({ hasText: "Your artwork draft" });
   const selector = page.getByRole("button", { name: "Compare artwork layer" });
   await expect(selector).toHaveAttribute("data-choice-value", "");
   await expect(latest.locator("[data-tile=floor]")).toBeVisible();
+  await view("Draft");
   await expect(draft.locator("[data-tile=floor]")).toBeVisible();
 
   await chooseWorkbenchOption(selector, "ground");
+  await view("Saved");
   await expect(latest.locator("[data-tile=floor]")).toHaveCount(0);
-  await expect(draft.locator("[data-tile=floor]")).toHaveCount(0);
   await expect(latest.locator("[data-tile=wall]")).toBeVisible();
-  await expect(draft.locator("[data-tile=rug]")).toBeVisible();
   await expect(latest.getByRole("listitem")).toHaveText("Ground");
+  await view("Draft");
+  await expect(draft.locator("[data-tile=floor]")).toHaveCount(0);
+  await expect(draft.locator("[data-tile=rug]")).toBeVisible();
   await expect(draft.getByRole("listitem")).toHaveText("Ground");
 
   await chooseWorkbenchOption(selector, "cover");
-  await expect(latest.locator("[data-tile=floor]")).toBeVisible();
-  await expect(draft.locator("[data-tile=floor]")).toBeVisible();
+  await view("Saved");
   await expect(latest.locator("[data-tile=wall]")).toHaveCount(0);
+  await expect(latest.locator("[data-tile=floor]")).toBeVisible();
+  await view("Draft");
+  await expect(draft.locator("[data-tile=floor]")).toBeVisible();
   await expect(draft.locator("[data-tile=rug]")).toHaveCount(0);
   await expect(page.getByTitle(/unsaved .*Artwork/)).toBeVisible();
   expect(await snapshot(page)).toEqual(external);
 });
 
-test("keeps artwork comparison inside the scene pane at 1024 px with duplicate layer names", async ({
+test("keeps artwork comparison inside the comparison dialog at 1024 px with duplicate layer names", async ({
   page,
   context,
   workspace,
@@ -344,6 +411,12 @@ test("keeps artwork comparison inside the scene pane at 1024 px with duplicate l
   const ground = "layer-2b159fc9-65a4-45f4-bbe7-9a59daa03d6b";
   const upper = "layer-2d80daca-5912-4df2-babf-d3c6778cd733";
   const layers = [ground, upper].map((id) => ({ id, name: "Artwork", tiles: [] }));
+  for (let i = 0; i < 18; i++)
+    layers.push({
+      id: `long-${i}`,
+      name: `Long artwork layer name for the north path ${i}`,
+      tiles: [],
+    });
   await expect(
     await page.request.put(endpoint, {
       data: { baseRevision: (await snapshot(page)).revision, layers },
@@ -369,11 +442,15 @@ test("keeps artwork comparison inside the scene pane at 1024 px with duplicate l
   await expect(page.getByRole("alert")).toContainText("Another writer saved this artwork.");
 
   await page.setViewportSize({ width: 1024, height: 768 });
-  await page
-    .locator(".scene-comparison > summary")
-    .filter({ hasText: "Review latest artwork" })
-    .press("Enter");
+  await page.getByRole("button", { name: "Review artwork conflict" }).press("Enter");
+  const view = async (name) => page.getByRole("radio", { name, exact: true }).click();
   const selector = page.getByRole("button", { name: "Compare artwork layer" });
+  const dialog = page.getByRole("dialog", { name: "Compare artwork" });
+  await expect(dialog.locator(".world-image")).toBeInViewport({ ratio: 1 });
+  await expect(dialog.locator("figcaption")).toBeInViewport({ ratio: 1 });
+  expect(await dialog.evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(
+    await dialog.evaluate((el) => el.clientWidth),
+  );
   await selector.click();
   const layerMenu = await choiceMenu(selector);
   await expect(
@@ -384,17 +461,23 @@ test("keeps artwork comparison inside the scene pane at 1024 px with duplicate l
   ).toHaveCount(1);
   await layerMenu.getByRole("menuitemradio", { name: `Artwork (${ground})`, exact: true }).click();
   await expect(
-    page.locator("figure").filter({ hasText: "Latest saved artwork" }).locator("[data-tile=wall]"),
+    page
+      .locator("figure")
+      .filter({ hasText: "Saved artwork at conflict" })
+      .locator("[data-tile=wall]"),
   ).toBeVisible();
+  await view("Draft");
   await expect(
     page.locator("figure").filter({ hasText: "Your artwork draft" }).locator("[data-tile=rug]"),
   ).toBeVisible();
 
   const bounds = await page.locator(".world-center").evaluate((pane) => {
-    const { left, right } = pane.getBoundingClientRect();
+    const dialog = pane.querySelector(".scene-comparison").getBoundingClientRect();
+    const left = Math.max(0, dialog.left),
+      right = Math.min(window.innerWidth, dialog.right);
     return [
       ...pane.querySelectorAll(
-        ".scene-comparison, .scene-comparison-controls, .scene-comparison-controls button[aria-haspopup=menu], .scene-comparison figure",
+        ".scene-comparison, .scene-comparison-controls, .scene-comparison-controls button[aria-haspopup=menu], .scene-comparison figure, .scene-comparison-scroll",
       ),
     ].map((node) => {
       const rect = node.getBoundingClientRect();
@@ -406,6 +489,61 @@ test("keeps artwork comparison inside the scene pane at 1024 px with duplicate l
   });
   expect(bounds).toHaveLength(5);
   for (const { node, fits } of bounds)
-    expect(fits, `${node} should fit inside the scene pane`).toBe(true);
+    expect(fits, `${node} should fit inside the comparison dialog`).toBe(true);
   expect(await snapshot(page)).toEqual(external);
+});
+
+test("recovers both halves of a paired move rejected by a terrain writer @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize(desktopSizes[0]);
+  const area = { x: 2, y: 2, width: 1, height: 3 };
+  await openWorld(page, workspace, ({ scenes: [room] }) => {
+    room.blockout = { profile: "platformer", terrain: [{ ...area, kind: "climb" }] };
+    room.tileLayers = [{ id: "rungs", name: "Rungs", tiles: [{ ...area, tile: "rug" }] }];
+  });
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const original = await snapshot(page);
+  await button("Open scene").click();
+  await chooseEditingMode(page, "Artwork");
+  await button("Move").click();
+  await button("Selection options").press("Enter");
+  await button("Include terrain").press("Enter");
+  await page.keyboard.press("Escape");
+  for (const [x, y] of [
+    [2, 4],
+    [3, 2],
+  ]) {
+    await stroke(page, 2, 2, x, y);
+    await page.mouse.up();
+  }
+  const endpoint = new URL("./api/project/scenes/willow-bank/blockout", projectURL(page));
+  await expect(
+    await page.request.put(endpoint.href, {
+      data: {
+        baseRevision: original.revision,
+        blockout: { profile: "platformer", terrain: [{ ...area, kind: "blocked" }] },
+      },
+    }),
+  ).toBeOK();
+  const manifest = join(workspace.folder, "threadvale", "project.json");
+  const bytes = await readFile(manifest);
+  await button("Save artwork").click();
+  await button("Review artwork conflict").click();
+  const pending = page.waitForEvent("download");
+  await button("Download draft").click();
+  const copy = JSON.parse(await readFile(await (await pending).path(), "utf8"));
+  expect(copy.blockout.terrain).toEqual([{ ...area, x: 3, kind: "climb" }]);
+  expect(copy.tileLayers[0].tiles).toEqual([{ ...area, x: 3, tile: "rug" }]);
+  await button("Defer").click();
+  await chooseEditingMode(page, "Blockout");
+  await button("Review blockout conflict").press("Enter");
+  await expect(page.getByRole("dialog")).toContainText("Saved blockout at conflict");
+  await page.keyboard.press("Escape");
+  await page.getByLabel("Blockout canvas", { exact: true }).press("Control+z");
+  await expect(button("Save blockout")).toBeDisabled();
+  await chooseEditingMode(page, "Artwork");
+  await expect(button("Save artwork")).toBeDisabled();
+  expect(await readFile(manifest)).toEqual(bytes);
 });
