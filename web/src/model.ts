@@ -606,6 +606,7 @@ export type LayerSubmission = {
   baseRevision: string;
   value: Scene[SceneLayer];
   earlierValues?: Scene[SceneLayer][];
+  resolution?: { previous: Blockout; choices: (Point & { side: "saved" | "draft" })[] };
 };
 
 export function sameSceneLayer(a: Scene[SceneLayer], b: Scene[SceneLayer]) {
@@ -641,7 +642,12 @@ type HistoryChange =
   | { actors: Actor[] }
   | { actorDraft: Actor[]; operation: string }
   | { blockout: Blockout | undefined }
-  | { blockoutDraft: Blockout; operation: string; tileMove?: TileMoveHistory }
+  | {
+      blockoutDraft: Blockout;
+      operation: string;
+      savedProfile?: boolean;
+      tileMove?: TileMoveHistory;
+    }
   | { tileLayerDraft: TileLayer[]; operation: string; layerId: string; tileMove?: TileMoveHistory }
   | { selectionMove: Pick<Scene, "blockout" | "tileLayers">; tileMove: TileMoveHistory }
   | {
@@ -660,6 +666,11 @@ export class SceneDocument {
   private future: SceneHistory[] = [];
   private nextHistoryOrder = 0;
   private savedBlockoutOrder = 0;
+  private blockoutAncestor?: Pick<Scene, "entrances" | "exits"> & { layerIds: string[] };
+  get blockoutStructure() {
+    const { entrances, exits, tileLayers } = this.saved;
+    return this.blockoutAncestor ?? { entrances, exits, layerIds: tileLayers.map((l) => l.id) };
+  }
   private group?: symbol;
   private restoringBlockout = false;
   private layerDirtyCache: Partial<
@@ -718,6 +729,7 @@ export class SceneDocument {
       blockout,
       tileLayers: keepTiles ? scene.tileLayers : saved.tileLayers,
     });
+    this.blockoutAncestor = keepDraft ? this.blockoutStructure : undefined;
     this.saved = update(this.saved, keepDraft ? this.saved.blockout : saved.blockout);
     this.scene = update(this.scene, keepDraft ? this.scene.blockout : saved.blockout);
   }
@@ -1111,9 +1123,14 @@ export class SceneDocument {
   acceptBlockoutResolution(previous: Scene, merged: Scene) {
     // Replace only the gestures that built this draft. Rebase older history
     // against the newest saved side before recording a single local step.
-    this.past = this.past.filter(
-      (entry) => entry.order < this.savedBlockoutOrder || !("blockoutDraft" in entry),
-    );
+    this.past = this.past.filter((entry) => {
+      if (entry.order < this.savedBlockoutOrder || !("blockoutDraft" in entry)) return true;
+      if (!entry.savedProfile) return false;
+      // Details saved just the scene type. Its inverse must not restore
+      // unsaved paint from the moment the type changed.
+      entry.blockoutDraft = { ...this.saved.blockout, profile: entry.blockoutDraft.profile };
+      return true;
+    });
     this.branchHistory();
     this.scene = { ...this.scene, blockout: this.saved.blockout };
     this.refreshSceneLayers(previous);
@@ -1128,8 +1145,20 @@ export class SceneDocument {
         (this.combinedMovePending &&
           (this.hasLayerChanges("blockout") || this.hasLayerChanges("tileLayers"))));
     const keepBlockout = retain("blockout");
-    if (accepts("blockout") && sameSceneLayer(this.scene.blockout, saved.blockout))
-      this.savedBlockoutOrder = this.nextHistoryOrder;
+    const partial = accepts("blockout") && !sameSceneLayer(this.scene.blockout, saved.blockout);
+    // Other rooms and layers can refresh while this draft still belongs
+    // to the original layer order and connection geometry.
+    this.blockoutAncestor = keepBlockout || partial ? this.blockoutStructure : undefined;
+    if (accepts("blockout") && !partial) this.savedBlockoutOrder = this.nextHistoryOrder;
+    if (
+      partial &&
+      this.saved.blockout.profile !== saved.blockout.profile &&
+      this.scene.blockout.profile === saved.blockout.profile
+    ) {
+      const entry = this.past.at(-1);
+      if (entry && "blockoutDraft" in entry && entry.operation === "change scene type")
+        entry.savedProfile = true;
+    }
     const keepTiles = retain("tileLayers");
     if (
       !keepBlockout &&
@@ -1598,6 +1627,7 @@ export class SceneDocument {
   }
   private changeBlockout(operation: string, next: Blockout, tileMove?: TileMoveHistory) {
     this.branchHistory();
+    if (!this.hasLayerChanges("blockout")) this.blockoutAncestor = undefined;
     this.recordHistory({ blockoutDraft: this.scene.blockout, operation, tileMove });
     this.group = undefined;
     this.scene = { ...this.scene, blockout: next };
@@ -1700,6 +1730,7 @@ export class SceneDocument {
       this.advanceHistory(direction, {
         blockoutDraft: this.scene.blockout,
         operation: entry.operation,
+        savedProfile: entry.savedProfile,
         tileMove: move && { layerId: move.layerId, from: move.to, to: move.from },
       });
       this.scene = { ...this.scene, blockout: entry.blockoutDraft };

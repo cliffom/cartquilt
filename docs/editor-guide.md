@@ -123,6 +123,8 @@ If another writer changes the same artwork or blockout, open **Review artwork co
 
 In Blockout, the comparison refreshes the saved room and checks both versions against the original terrain. The outlined cells differ on both sides. Tab to a row to locate that cell and use Space or the arrow keys to choose **Saved** or **Draft**. The row also shows the original terrain. **Save resolution** commits all choices and preserves matching and independent paints. If anyone saves again, inspect the refreshed values and repeat your choices. **Undo** returns to the most recent saved terrain before the resolution. Save again to persist Undo or Redo.
 
+If a connection drops during **Save resolution**, use **Download draft** to keep your choices, then **Defer** and **Save blockout** to check the saved revision. Even after Undo, the draft stays guarded until that check. A pending request that has yet to arrive can no longer commit after the check succeeds. Review any remaining conflict against the latest saved terrain.
+
 Only terrain paints with up to 128 disputed cells qualify. When the comparison explains a structural conflict, use **Download draft** before reopening the latest project and reapplying your intended edits. Artwork and combined moves remain available for comparison and recovery.
 
 For agent-assisted authoring, use `cartquilt -mcp` headlessly or open the desktop app and use `cartquilt -mcp -live`. A project created in the live session opens in the workbench, where you can edit it and review proposals. [Plugin setup, examples and tool inventory](codex-plugin.md)

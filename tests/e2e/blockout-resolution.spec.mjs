@@ -4,7 +4,7 @@ import { expect, openWorld, test } from "./fixtures.mjs";
 import { withMCP } from "./helpers/mcp.mjs";
 import { stroke } from "./helpers/canvas.mjs";
 import { snapshot, reopenWorld, projectURL } from "./helpers/project.mjs";
-import { sceneSaveState } from "./helpers/scene-controls.mjs";
+import { sceneSaveState, chooseSceneType, switchScene } from "./helpers/scene-controls.mjs";
 
 const button = (page, name) => page.getByRole("button", { name, exact: true });
 const paint = async (page, x, end, y = 1) => {
@@ -248,4 +248,217 @@ test("refreshes a structural third write for comparison but refuses to resolve i
   await expect(dialog.locator("figcaption")).toContainText("Top Down 2D");
   await button(dialog, "Defer").click();
   expect(await snapshot(page)).toEqual(updated);
+});
+
+test("pending resolution survives Undo and fences delayed writes @platform-parity", async ({
+  page,
+  context,
+  workspace,
+}) => {
+  await contest(page, context, workspace);
+  const before = await snapshot(page);
+  const route = new URL("./api/project/scenes/willow-bank/blockout-resolution", projectURL(page))
+    .href;
+  const inputs = page.getByRole("radio", { name: "Draft · Solid ground" });
+  await expect(inputs).toHaveCount(4);
+  for (const input of await inputs.all()) await input.click();
+  let delayed;
+  await page.route(
+    route,
+    async (request) => {
+      delayed = request.request().postDataJSON();
+      await request.abort("connectionreset");
+    },
+    { times: 1 },
+  );
+  await button(page, "Save resolution").click();
+  await expect(page.getByRole("dialog").getByRole("alert")).toBeVisible();
+  await button(page, "Defer").click();
+  await page.getByLabel("Blockout canvas", { exact: true }).press("Control+z");
+  await expect(page.getByText("Save outcome unconfirmed")).toBeVisible();
+  await expect(button(page, "Save blockout")).toBeEnabled();
+  expect(
+    await page.evaluate(
+      () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })),
+    ),
+  ).toBe(true);
+  await save(page);
+  const fenced = await snapshot(page);
+  expect(fenced.revision).not.toBe(before.revision);
+  expect(fenced.project).toEqual(before.project);
+  const late = await page.request.put(route, { data: delayed });
+  expect(late.status()).toBe(409);
+  expect(await snapshot(page)).toEqual(fenced);
+});
+
+test("refreshing another room cannot replace the original layer order @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace, ({ scenes: [room] }) => {
+    room.tileLayers = ["base", "overlay"].map((id) => ({ id, name: id, tiles: [] }));
+  });
+  await button(page, "Open scene").click();
+  await paint(page, 4, 7);
+  await switchScene(page, "Loom Yard");
+  await paint(page, 1, 3);
+  const before = await snapshot(page);
+  const room = before.project.scenes[0];
+  const endpoint = new URL("./api/project/scenes/willow-bank/layers", projectURL(page));
+  await expect(
+    await page.request.put(endpoint.href, {
+      data: {
+        baseRevision: before.revision,
+        blockout: {
+          profile: "top-down",
+          terrain: [{ kind: "water", x: 4, y: 1, width: 5, height: 1 }],
+        },
+        tileLayers: [...room.tileLayers].reverse(),
+      },
+    }),
+  ).toBeOK();
+  await save(page);
+  await switchScene(page, "Willow Bank");
+  await button(page, "Save blockout").click();
+  await button(page, "Review blockout conflict").click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("status")).toContainText("layer order");
+  await expect(button(dialog, "Save resolution")).toHaveCount(0);
+});
+
+test("keeps the saved scene-type step below a terrain resolution @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace);
+  await button(page, "Open scene").click();
+  await paint(page, 4, 7);
+  await chooseSceneType(page, "Platformer");
+  const before = await snapshot(page);
+  expect(before.project.scenes[0].blockout.profile).toBe("platformer");
+  const endpoint = new URL("./api/project/scenes/willow-bank/blockout", projectURL(page));
+  await expect(
+    await page.request.put(endpoint.href, {
+      data: {
+        baseRevision: before.revision,
+        blockout: {
+          profile: "platformer",
+          terrain: [{ kind: "water", x: 4, y: 1, width: 5, height: 1 }],
+        },
+      },
+    }),
+  ).toBeOK();
+  const saved = await snapshot(page);
+  await button(page, "Save blockout").click();
+  await button(page, "Review blockout conflict").click();
+  const inputs = page.getByRole("radio", { name: "Draft · Solid ground" });
+  await expect(inputs).toHaveCount(4);
+  for (const input of await inputs.all()) await input.click();
+  await button(page, "Save resolution").click();
+  await button(page, "Undo resolve cells · Blockout").click();
+  await expect(button(page, "Undo change scene type · Blockout")).toBeEnabled();
+  await button(page, "Undo change scene type · Blockout").click();
+  await save(page);
+  const expected = structuredClone(saved.project);
+  expected.scenes[0].blockout.profile = "top-down";
+  expect((await snapshot(page)).project).toEqual(expected);
+});
+
+test("refreshes an intervening write between comparison read and validation @platform-parity", async ({
+  page,
+  context,
+  workspace,
+}) => {
+  await page.route(
+    "**/scenes/willow-bank/blockout-resolution",
+    async (route) => {
+      const latest = await snapshot(page);
+      const endpoint = new URL("./api/project/scenes/willow-bank/blockout", projectURL(page));
+      const blockout = latest.project.scenes[0].blockout;
+      blockout.terrain[0].width++;
+      await expect(
+        await page.request.put(endpoint.href, {
+          data: { baseRevision: latest.revision, blockout },
+        }),
+      ).toBeOK();
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  await contest(page, context, workspace);
+  await expect(page.getByRole("dialog").getByRole("status")).toContainText("2 saved only");
+  await expect(button(page, "Save resolution")).toBeDisabled();
+});
+
+test("requires explicit zero coordinates in resolution choices", async ({ page, workspace }) => {
+  await openWorld(page, workspace, ({ scenes: [room] }) => {
+    room.blockout = {
+      profile: "top-down",
+      terrain: [{ kind: "water", x: 0, y: 0, width: 1, height: 1 }],
+    };
+  });
+  const snapshotBefore = await snapshot(page);
+  const input = {
+    projectId: "threadvale",
+    baseRevision: snapshotBefore.revision,
+    width: 20,
+    height: 14,
+    baseline: { profile: "top-down" },
+    draft: { profile: "top-down", terrain: [{ kind: "blocked", x: 0, y: 0, width: 1, height: 1 }] },
+  };
+  const url = new URL("./api/project/scenes/willow-bank/blockout-resolution", projectURL(page))
+    .href;
+  for (const point of [{ x: 0 }, { y: 0 }, { x: null, y: 0 }, { x: 0, y: null }]) {
+    const response = await page.request.put(url, {
+      data: { ...input, choices: [{ side: "draft", ...point }] },
+    });
+    expect(response.status()).toBe(400);
+  }
+  expect(await snapshot(page)).toEqual(snapshotBefore);
+  await expect(
+    await page.request.put(url, { data: { ...input, choices: [{ side: "draft", x: 0, y: 0 }] } }),
+  ).toBeOK();
+});
+
+test("a lost reply never replays the raw draft over a committed resolution @platform-parity", async ({
+  page,
+  context,
+  workspace,
+}) => {
+  await contest(page, context, workspace);
+  const inputs = page.getByRole("radio", { name: "Draft · Solid ground" });
+  await expect(inputs).toHaveCount(4);
+  for (const input of await inputs.all()) await input.click();
+  const before = await snapshot(page);
+  const route = new URL("./api/project/scenes/willow-bank/blockout-resolution", projectURL(page))
+    .href;
+  await page.route(
+    route,
+    async (request) => {
+      const reply = await request.fetch();
+      await expect(reply).toBeOK();
+      await request.abort("connectionreset");
+    },
+    { times: 1 },
+  );
+  await button(page, "Save resolution").click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("alert")).toContainText("check the saved revision");
+  const committed = await snapshot(page);
+  expect(committed.revision).not.toBe(before.revision);
+  const pending = page.waitForEvent("download");
+  await button(dialog, "Download draft").click();
+  const copy = JSON.parse(await readFile(await (await pending).path(), "utf8"));
+  expect(copy.unconfirmedResolution.choices).toEqual(
+    [4, 5, 6, 7].map((x) => ({ x, y: 1, side: "draft" })),
+  );
+  expect(copy.unconfirmedResolution.previous.terrain).toEqual(
+    before.project.scenes[0].blockout.terrain,
+  );
+  await button(page, "Defer").click();
+  await button(page, "Save blockout").click();
+  await expect(page.getByRole("alert")).toContainText("Another writer saved");
+  await button(page, "Review blockout conflict").click();
+  await expect(dialog.getByRole("status")).toContainText("1 saved only");
+  expect(await snapshot(page)).toEqual(committed);
 });

@@ -117,6 +117,11 @@ function Comparison({
         setChoices([]);
         setError("Another writer saved. Review the updated cells and choose again.");
         viewport.current?.focus();
+      } else if (doc.pendingLayers.blockout?.resolution) {
+        setComparison(undefined);
+        setProblem("Resolution outcome unconfirmed.");
+        setError("Defer and use Save blockout to check the saved revision.");
+        viewport.current?.focus();
       } else setError((err as Error).message);
     } finally {
       setPending(false);

@@ -23,9 +23,9 @@ func TestThreeWayBlockout(t *testing.T) {
 	if err != nil || !slices.Equal(review.Conflicts, want) || review.Identical != 2 || review.SavedOnly != 2 || review.DraftOnly != 2 {
 		t.Fatalf("comparison: %+v %v", review, err)
 	}
-	choice := BlockoutChoice{Point{3, 0}, "draft"}
-	other := BlockoutChoice{Point{3, 1}, "draft"}
-	for _, choices := range [][]BlockoutChoice{nil, {choice, choice}, {choice, other, {Point{0, 0}, "saved"}}, {choice, {Point{3, 1}, "mine"}}} {
+	choice := BlockoutChoice{new(3), new(0), "draft"}
+	other := BlockoutChoice{new(3), new(1), "draft"}
+	for _, choices := range [][]BlockoutChoice{nil, {choice, choice}, {choice, other, {new(0), new(0), "saved"}}, {choice, {new(3), new(1), "mine"}}} {
 		input.Choices = choices
 		if _, _, err := compareBlockout(saved, "room", input, true); !errors.Is(err, ErrInvalidInput) {
 			t.Fatalf("accepted invalid choices %+v: %v", choices, err)

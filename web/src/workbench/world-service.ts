@@ -910,9 +910,19 @@ export async function saveSceneActorEdit(
 export type ResolutionSide = "saved" | "draft";
 export type BlockoutReview = Extract<Awaited<ReturnType<typeof reviewBlockout>>, { input: object }>;
 export async function reviewBlockout(projectId: string, doc: SceneDocument) {
+  try {
+    return await requestBlockoutReview(projectId, doc);
+  } catch (err) {
+    // The project can change between the snapshot GET and the comparison.
+    if (!(err instanceof RevisionConflict)) throw err;
+    return requestBlockoutReview(projectId, doc);
+  }
+}
+async function requestBlockoutReview(projectId: string, doc: SceneDocument) {
   if (!doc.canResolveBlockout)
     throw Error("Confirm pending saves or undo moves before resolving terrain.");
-  const { id, width, height, entrances, exits, tileLayers, blockout: baseline } = doc.baseline;
+  const { id, width, height, blockout: baseline } = doc.baseline;
+  const structure = doc.blockoutStructure;
   const draft = doc.scene.blockout;
   const snapshot = await readProjectSnapshot();
   const saved = snapshot?.project.scenes.find((s) => s.id === id);
@@ -928,9 +938,7 @@ export async function reviewBlockout(projectId: string, doc: SceneDocument) {
     projectId,
     width,
     height,
-    entrances,
-    exits,
-    layerIds: tileLayers.map((l) => l.id),
+    ...structure,
     baseline,
     draft,
     baseRevision: snapshot.revision,
@@ -965,12 +973,24 @@ export async function resolveBlockout(
   )
     throw Error("The draft changed. Close this comparison and review it again.");
   const choices = conflicts.map(({ x, y }, i) => ({ x, y, side: sides[i] }));
-  const next = decode(await writeWorldEdit(path, { ...input, choices }, "PUT"));
-  const merged = w.compatibleSceneIn(next, saved.id);
-  if (!merged || next.revision === input.baseRevision || next.project.id !== input.projectId)
-    throw Error("Could not confirm this resolution. Review the latest save.");
-  doc.acceptBlockoutResolution(saved, merged);
-  w.refreshSceneSnapshot(next, saved.id, "blockout");
+  doc.pendingLayers.blockout = {
+    baseRevision: input.baseRevision,
+    value: input.draft,
+    resolution: { previous: saved.blockout, choices },
+  };
+  try {
+    const next = decode(await writeWorldEdit(path, { ...input, choices }, "PUT"));
+    const merged = w.compatibleSceneIn(next, saved.id);
+    if (!merged || next.revision === input.baseRevision)
+      throw Error("Could not confirm this resolution.");
+    doc.pendingLayers.blockout = undefined;
+    doc.acceptBlockoutResolution(saved, merged);
+    w.refreshSceneSnapshot(next, saved.id, "blockout");
+  } catch (error) {
+    if (error instanceof RevisionConflict || error instanceof RejectedWorldWrite)
+      doc.pendingLayers.blockout = undefined;
+    throw error;
+  }
 }
 
 export class SceneLayerConflict extends RevisionConflict {
@@ -986,8 +1006,49 @@ export class SceneLayerConflict extends RevisionConflict {
   }
 }
 
+// A lost resolution reply does not authorize a plain PUT of the original
+// draft. Fence a delayed request with exactly the reviewed saved terrain,
+// then compare any remaining edits against the newest saved side.
+async function settleResolution(w: Workspace, sceneId: string) {
+  const doc = w.documentFor(sceneId);
+  const pending = doc.pendingLayers.blockout;
+  if (!pending?.resolution) return;
+  let latest = await readProjectSnapshot();
+  if (latest?.revision === pending.baseRevision && w.compatibleSceneIn(latest, sceneId)) {
+    try {
+      latest = decode(
+        await writeWorldEdit(
+          projectPath(`api/project/scenes/${encodeURIComponent(sceneId)}/blockout`),
+          {
+            baseRevision: pending.baseRevision,
+            blockout: pending.resolution.previous,
+            advanceRevision: true,
+          },
+          "PUT",
+        ),
+      );
+    } catch (err) {
+      if (!(err instanceof RevisionConflict)) throw err;
+      latest = await readProjectSnapshot();
+    }
+  }
+  if (!latest || latest.revision === pending.baseRevision)
+    throw Error("Could not confirm this resolution. Save again to check.");
+  const saved = w.compatibleSceneIn(latest, sceneId);
+  if (!saved) {
+    w.refreshSceneSnapshot(latest);
+    return "detached";
+  }
+  doc.pendingLayers.blockout = undefined;
+  w.refreshSceneSnapshot(latest);
+  if (doc.layerDirty("blockout") && !sameSceneLayer(saved.blockout, doc.baseline.blockout))
+    throw new SceneLayerConflict(saved, doc.combinedMovePending ? "both" : "blockout");
+}
+
 export async function saveCombinedMove(w: Workspace, sceneId: string) {
   const doc = w.documentFor(sceneId);
+  if (doc.pendingLayers.blockout?.resolution && (await settleResolution(w, sceneId)))
+    return "detached";
   const desired = { blockout: doc.scene.blockout, tileLayers: doc.scene.tileLayers };
   const layers = ["blockout", "tileLayers"] as const;
   let next = w.snapshot;
@@ -1041,6 +1102,12 @@ export async function saveSceneLayer<K extends SceneLayer>(
   settingsOnly = false,
 ) {
   const doc = w.documentFor(sceneId);
+  if (
+    layer === "blockout" &&
+    doc.pendingLayers.blockout?.resolution &&
+    (await settleResolution(w, sceneId))
+  )
+    return "detached";
   function desired(): Scene[SceneLayer] {
     return settingsOnly
       ? { ...doc.baseline.blockout, profile: doc.scene.blockout.profile }

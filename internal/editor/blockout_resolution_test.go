@@ -56,7 +56,7 @@ func TestBlockoutComparisonSnapshotResponse(t *testing.T) {
 		t.Fatalf("missing choices: %d %s", rec.Code, rec.Body)
 	}
 	for x := 4; x <= 7; x++ {
-		input.Choices = append(input.Choices, project.BlockoutChoice{Point: project.Point{X: x, Y: 1}, Side: "draft"})
+		input.Choices = append(input.Choices, project.BlockoutChoice{X: new(x), Y: new(1), Side: "draft"})
 	}
 	if rec := request("PUT"); rec.Code != http.StatusOK {
 		t.Fatalf("save: %d %s", rec.Code, rec.Body)

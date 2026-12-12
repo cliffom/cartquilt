@@ -1758,6 +1758,9 @@ export function SceneDesk({
       confirmSave("Blockout");
       returnAfterResolution.current = true;
       changed();
+    } catch (error) {
+      if (doc.pendingLayers.blockout?.resolution) changed();
+      throw error;
     } finally {
       inFlight.current = false;
       setSaving(false);

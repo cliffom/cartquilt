@@ -18,7 +18,8 @@ type BlockoutResolutionInput struct {
 }
 
 type BlockoutChoice struct {
-	Point
+	X    *int   `json:"x"`
+	Y    *int   `json:"y"`
 	Side string `json:"side" jsonschema:"saved or draft"`
 }
 
@@ -94,10 +95,14 @@ func compareBlockout(snapshot Snapshot, sceneID string, in BlockoutResolutionInp
 	}
 	choices := make(map[Point]string, len(in.Choices))
 	for _, choice := range in.Choices {
-		if choices[choice.Point] != "" || (choice.Side != "saved" && choice.Side != "draft") {
+		if choice.X == nil || choice.Y == nil {
+			return review, merged, blockoutError("supply both coordinates for each disputed cell")
+		}
+		point := Point{*choice.X, *choice.Y}
+		if choices[point] != "" || (choice.Side != "saved" && choice.Side != "draft") {
 			return review, merged, blockoutError("choose saved or draft exactly once per disputed cell")
 		}
-		choices[choice.Point] = choice.Side
+		choices[point] = choice.Side
 	}
 	review = BlockoutComparison{Revision: snapshot.Revision, SceneID: sceneID, Conflicts: []DisputedCell{}}
 	// Intern validated kinds to keep the three maximum-size grids near 3 MiB.

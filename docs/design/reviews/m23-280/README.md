@@ -22,10 +22,20 @@ Both 1024 × 768 Chromium captures use disposable copies of Threadvale with two 
 - One Undo and Save restores the complete project state from the third write. Redo, Save and reopen restore the resolved project. The test compares actors, layer order and both rooms. A separate history test retains an Artwork draft and earlier saved paint.
 - Stdio uses a copy of the exact pre-commit project and supplies its own baseline and draft. Stale, incomplete and repeated requests preserve the saved state. The successful result matches the editor project. The [packaged test](../../../../tests/desktop-live.mjs) also exercises a direct Live resolution and checks rendered terrain and local Undo.
 
+## Review regressions
+
+At [221b85a](https://github.com/cliffom/cartquilt/commit/221b85a6f8945157cfda4b7047ee541c8170a141), five additional cases reproduced on disposable Threadvale copies. The same tests now check the following outcomes.
+
+- Dropping a resolution request before delivery, deferring and undoing the original stroke previously left no pending save. The editor now keeps the unload guard active and shows **Save outcome unconfirmed**. Save advances the reviewed revision without changing the project and a delayed PUT gets 409. Dropping a response after commit allows the user to download the choices and review the newest saved state. The original draft never overwrites the independent Water cell.
+- Another writer can reorder layers while painting. Saving Loom Yard before returning to Willow Bank used to hide the reorder. The original layer and connection identities stay with the draft, so comparison now explains the refusal.
+- A saved scene type change made after painting used to disappear from Undo. Undoing the resolution and then the type change now retains the saved Water stroke, including x=8. The history patch uses the decoder’s field order so Save recognizes the response.
+- Another write between reading the room and submitting the comparison used to leave review unavailable. The comparison retries with a fresh revision and includes the additional saved tile.
+- Missing and null choice coordinates previously selected zero. They now return 400 without changing the project. An explicit (0, 0) remains valid.
+
 ## Measurements and limits
 
-The focused release runs passed 27 Chromium and 27 WebKit scenarios, including the comparison at 1024 × 768, 1280 × 800, 1440 × 900 and 1920 × 1080 and suspension at 390 px. The suite checks pointer input, keyboard focus and native roles. Physical touch and assistive technology were not exercised. The feature uses the existing controls with 164 UI exceptions.
+The focused release runs passed 33 Chromium and 33 WebKit scenarios, including the comparison at 1024 × 768, 1280 × 800, 1440 × 900 and 1920 × 1080 and suspension at 390 px. The suite checks pointer input, keyboard focus and native roles. Physical touch and assistive technology were not exercised. The feature uses the existing controls with 164 UI exceptions.
 
-The release kept 24 files and grew from 1,006,901 to 1,012,894 raw bytes and from 459,911 to 461,645 summed gzip bytes. Three cold Chromium 156 launches at 1200 × 800 used 22 requests each on both builds. The temporary startup benchmark used the Threadvale fixture, current Artwork tab and first Play spawn prompt in both runs. It replaced the older Lockkeeper’s Crossing route and editing-mode menu in the benchmark harness. No new asset request precedes ordinary editing.
+The release kept 24 files and grew from 1,006,901 to 1,015,034 raw bytes and from 459,911 to 462,167 summed gzip bytes. Three cold Chromium 156 launches at 1200 × 800 used 22 requests each on both builds. The temporary startup benchmark used the Threadvale fixture, current Artwork tab and first Play spawn prompt in both runs. It replaced the older Lockkeeper’s Crossing route and editing-mode menu in the benchmark harness. No new asset request precedes ordinary editing.
 
 Resolution covers paints with up to 128 disputed tiles. Deletion, move, profile, marker, override, layer identity and linked geometry conflicts require separate review. No file format migration is needed.
