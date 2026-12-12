@@ -3300,6 +3300,10 @@ mcpTest(
     await page.mouse.move(edge.x, edge.y);
     await expect.poll(() => outlinePixel(2, 0)).toBe(255);
     expect(await outlinePixel(3, 0)).toBe(0);
+    await expect.poll(() => roomPixel(2, 2)).toEqual(rug);
+    expect(await roomPixel(3, 2)).not.toEqual(rug);
+    await expect(save).toBeDisabled();
+    await expect(historyButton(page, "Redo")).toBeEnabled();
     await stroke(page, 0, 0, 4, 0);
     await expect.poll(() => roomPixel(6, 2)).toEqual(rug);
     expect(await roomPixel(7, 2)).not.toEqual(rug);

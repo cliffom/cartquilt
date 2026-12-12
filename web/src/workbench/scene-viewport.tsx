@@ -280,6 +280,11 @@ export function SceneViewport({
   const pan = useRef<{ pointer: number; start: Point; origin: Point }>(undefined);
   const [corner, setCorner] = useState<number>();
   const lineBrush = shape === "freehand" && !hand && !markerGrid && brush;
+  const manualBrush =
+    lineBrush && lineBrush.target === "tileLayers" && lineBrush.tile && !terrainBrush
+      ? lineBrush
+      : undefined;
+  const [showTilePreview, setShowTilePreview] = useState(false);
   const lineStamp = brushSize > 1 && !!stamp?.drag && !hand && !markerGrid;
   const [brushAnchor, setBrushAnchor] = useState<number>();
   const [shiftHeld, setShiftHeld] = useState(false);
@@ -317,6 +322,7 @@ export function SceneViewport({
   const [selectionAnchor, setSelectionAnchor] = useState<{ layerId: string; cell: number }>();
   if (lastMode !== gestureMode) {
     setInspection(undefined);
+    setShowTilePreview(false);
     setBrushAnchor(undefined);
     setSelectionAnchor(undefined);
     setLastMode(gestureMode);
@@ -726,7 +732,21 @@ export function SceneViewport({
       const origin = surface.getBoundingClientRect();
       const drawn = node.getBoundingClientRect();
       const offset = { x: drawn.left - origin.left, y: drawn.top - origin.top };
-      const stroke = terrainBrush ? undefined : displayStroke;
+      // Keep hover out of the gesture and Cell info. Use the same clipped cells and
+      // layer order as a single click, with real strokes and Shift lines taking precedence.
+      let stroke = terrainBrush ? undefined : displayStroke;
+      if (
+        !stroke &&
+        manualBrush &&
+        showTilePreview &&
+        hoverCell !== undefined &&
+        !disabled &&
+        !active &&
+        !panning &&
+        !canvasMenu
+      ) {
+        stroke = { brush: manualBrush, cells: strokeCells(hoverCell, hoverCell, manualBrush) };
+      }
       const paint = [
         node,
         node.width,
@@ -1087,6 +1107,7 @@ export function SceneViewport({
     redraw((n) => n + 1);
   }
   useImperativeHandle(cancelInteraction, () => () => {
+    setShowTilePreview(false);
     if (spriteGesture.current || spriteCorner) {
       finishSpriteGesture();
       setSpriteCorner(undefined);
@@ -1528,7 +1549,10 @@ export function SceneViewport({
             }}
             onBlur={() => {
               enterStartedOnCanvas.current = false;
-              if (keyboardTarget) setPointerCell(undefined);
+              if (keyboardTarget) {
+                setPointerCell(undefined);
+                setShowTilePreview(false);
+              }
               setKeyboardTarget(false);
             }}
             onKeyDown={(e) => {
@@ -1556,6 +1580,7 @@ export function SceneViewport({
                 return;
               }
               const delta = offsets[e.key];
+              if (e.key !== "Shift") setShowTilePreview(!!manualBrush && !!delta);
               if (hand && delta) {
                 e.preventDefault();
                 if (!freePan) {
@@ -1672,6 +1697,7 @@ export function SceneViewport({
             }}
             onPointerDown={(e) => {
               if (isMacControlClick(e) || e.button !== 0) return;
+              setShowTilePreview(false);
               suppressSpriteClick.current = false;
               spritePlacementPress.current = undefined;
               setKeyboardTarget(false);
@@ -1783,6 +1809,7 @@ export function SceneViewport({
             }}
             onPointerMove={(e) => {
               if (pan.current || (e.pointerType === "touch" && !e.buttons)) return;
+              setShowTilePreview(!!manualBrush && !e.buttons);
               trackSpritePlacementPress(e);
               setShiftHeld(e.shiftKey);
               const target = index(e);
@@ -1825,6 +1852,7 @@ export function SceneViewport({
             }}
             onPointerLeave={() => {
               setSpriteHovered(false);
+              if (!keyboardTarget) setShowTilePreview(false);
               setPointerCell(undefined);
             }}
             onPointerUp={(e) => {
