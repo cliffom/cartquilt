@@ -264,6 +264,17 @@ test("the inspector edge carries the readout without exposing another tile’s a
   const edit = info.getByRole("button", { name: "Edit Courier" });
   await canvas.press("ArrowRight");
   await expect(edit).toBeVisible();
+  await edit.focus();
+  await expect(edit).toBeFocused();
+  await hover(page, 5, 2);
+  await expect(edit).toBeFocused();
+  await expect(coords).toHaveText("Tile 1, 0");
+  await edit.press("Shift+Tab");
+  await expect(info.locator("summary")).toBeFocused();
+  await expect(coords).toHaveText("Tile 5, 2");
+  await expect(edit).toHaveCount(0);
+  await page.mouse.move(1, 1);
+  await expect(edit).toBeVisible();
   await hover(page, 5, 2);
   await info.locator("summary").hover();
   await expect(coords).toHaveText("Tile 5, 2");

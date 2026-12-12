@@ -253,6 +253,7 @@ export function SceneViewport({
   const canvas = useRef<HTMLCanvasElement>(null);
   const enterStartedOnCanvas = useRef(false);
   const cellInfo = useRef<HTMLDetailsElement>(null);
+  const [cellActionFocused, setCellActionFocused] = useState(false);
   const [inspection, setInspection] = useState<{ markerCell?: number; pinnedCell?: number }>();
   useLayoutEffect(() => {
     const details = cellInfo.current;
@@ -1278,7 +1279,10 @@ export function SceneViewport({
   const infoCell =
     canvasMenu?.cell ??
     inspectionCell ??
-    (marqueeMode ? rememberedCell : (cursorCell ?? sidebarCell ?? rememberedCell));
+    // Moving the pointer must not unmount an action that owns keyboard focus.
+    (marqueeMode || cellActionFocused
+      ? rememberedCell
+      : (cursorCell ?? sidebarCell ?? rememberedCell));
   const inspected = infoCell === undefined ? undefined : point(infoCell);
   const editCell = inspectionCell ?? rememberedCell;
   const editPoint = editCell === infoCell ? inspected : undefined;
@@ -2228,6 +2232,10 @@ export function SceneViewport({
           <Disclosure
             ref={cellInfo}
             label="Cell info"
+            onFocus={(event) => setCellActionFocused(event.target instanceof HTMLButtonElement)}
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) setCellActionFocused(false);
+            }}
             onToggle={(event) => {
               if (event.currentTarget.open || inspection?.pinnedCell === undefined) return;
               const markerCell = inspection.markerCell;
