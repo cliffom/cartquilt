@@ -141,7 +141,7 @@ Use the same `useNativeDialog` lifecycle for World and Scene settings, artwork l
 
 The project switcher delegates Escape to its visible Cancel action through `requestCancel`. Opening another project can be cancelled during the request or subsequent navigation. Creating a project keeps Cancel disabled until the service acknowledges creation. Cancelling an OS picker restores the launching control or, for a File menu command, the control that had focus before the switcher opened.
 
-Blockout proposals open the target scene and use its ordinary canvas, grid, camera and scene references. Show the displayed movement profile and scene dimensions under Details for saved scenes and previews. Keep the ordinary scene toolbar visible. Use the same project-header save status for human and chat edits while preserving local drafts and undo history. Connection previews use the ordinary World map links and endpoint markers on scene cards. Accept, revise and dismiss proposals in chat. The scene desk’s standard Save button and keyboard shortcut can also save the displayed blockout.
+Blockout proposals open the target scene and use its ordinary canvas, grid, camera and scene references. Show the displayed movement profile and scene dimensions under Details for saved scenes and previews. Keep the ordinary scene toolbar visible. Reserve the project-header save status for human edits and preserve local drafts and undo history. Frame changed cells and require a painted change in view before approval. Connection previews use the ordinary World map links and endpoint markers on scene cards. Use Compare, Accept and Dismiss in the proposal panel or review in chat. The scene desk’s Save button and keyboard shortcut never approve a proposal.
 
 ### Platformer reachability
 

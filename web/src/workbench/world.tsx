@@ -223,6 +223,7 @@ export function WorldWorkbench() {
     trigger: HTMLElement | null;
     camera: Workspace["camera"];
     scope: "world" | "scene";
+    previewRoute?: EditorRoute;
     previewScene?: string;
     previousMode?: SceneMode;
   }>(undefined);
@@ -1203,6 +1204,12 @@ export function WorldWorkbench() {
             const from = reviewReturn.current;
             if (!p) {
               if (!from) return;
+              // A later navigation belongs to the creator. A remote decision
+              // must not unmount an active tool or take that route back.
+              if (from.previewRoute !== entry.current?.route) {
+                reviewReturn.current = undefined;
+                return;
+              }
               if (
                 (restore || replacing) &&
                 from.previewScene &&
@@ -1247,13 +1254,9 @@ export function WorldWorkbench() {
                 reviewReturn.current.previewScene = sceneId;
                 reviewReturn.current.previousMode = w.sceneMode(sceneId);
               }
-              if (
-                w.desk !== "scene" ||
-                w.selected !== sceneId ||
-                w.sceneMode(sceneId) !== previewMode
-              )
-                navigate(w, { desk: "scene", sceneId, mode: previewMode }, "replace");
+              navigate(w, { desk: "scene", sceneId, mode: previewMode }, "replace");
             }
+            if (reviewReturn.current) reviewReturn.current.previewRoute = entry.current?.route;
             changed();
           }}
           refresh={receiveExternal}

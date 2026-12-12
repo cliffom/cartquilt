@@ -220,8 +220,11 @@ export function LiveProject({
             const decision = updated.project?.lastDecision;
             current().showProposal(
               undefined,
-              decision?.proposalId === presented && decision.decision === "dismiss",
-              decision?.proposalId !== presented &&
+              current().canRefresh() &&
+                decision?.proposalId === presented &&
+                decision.decision === "dismiss",
+              current().canRefresh() &&
+                decision?.proposalId !== presented &&
                 !!updated.project?.proposal &&
                 !updated.project.proposal.stale,
             );
@@ -327,15 +330,15 @@ export function LiveProject({
             ready.showProposal(pending);
             presented = pending.id;
           } else {
-            const scene = ready.workspace.documents.get(pending.candidate.sceneId)?.scene;
+            const scene = ready.workspace.snapshot.project.scenes.find(
+              ({ id }) => id === pending.candidate.sceneId,
+            );
             if (scene) {
               if (pending.kind === "Terrain") {
                 const { bounds, focus, layerId, requiredImages } = pending.candidate;
-                const saved = ready.workspace.snapshot.project.scenes.find(
-                  ({ id }) => id === scene.id,
-                );
-                const baseline = saved?.tileLayers.find(({ id }) => id === layerId);
-                if (!saved || !baseline) throw Error("Terrain preview layer is unavailable.");
+                const saved = scene;
+                const baseline = saved.tileLayers.find(({ id }) => id === layerId);
+                if (!baseline) throw Error("Terrain preview layer is unavailable.");
                 const layer = decodeTerrainPreview(pending.candidate, saved, baseline);
                 if (!layer) throw Error("Terrain preview has no changes.");
                 ready.showProposal({

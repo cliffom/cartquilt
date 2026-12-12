@@ -8,13 +8,14 @@ import { ToastRegion } from "./ui/toast-region.js";
 function visible(element: Element | null) {
   if (!element?.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) return false;
   const rect = element.getBoundingClientRect();
+  const clip = element.closest(".real-world-map")?.getBoundingClientRect();
   return (
     rect.width > 0 &&
     rect.height > 0 &&
-    rect.right > 0 &&
-    rect.bottom > 0 &&
-    rect.left < innerWidth &&
-    rect.top < innerHeight
+    rect.right > Math.max(0, clip?.left ?? 0) &&
+    rect.bottom > Math.max(0, clip?.top ?? 0) &&
+    rect.left < Math.min(innerWidth, clip?.right ?? innerWidth) &&
+    rect.top < Math.min(innerHeight, clip?.bottom ?? innerHeight)
   );
 }
 

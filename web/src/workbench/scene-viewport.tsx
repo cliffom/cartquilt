@@ -112,6 +112,7 @@ type SpriteGesture = { pointer: number; start: Point; end: Point } & (
 
 export function SceneViewport({
   proposalId,
+  blockoutReview,
   terrainReview,
   scene,
   artwork,
@@ -161,6 +162,7 @@ export function SceneViewport({
   resolveBrush,
 }: {
   proposalId?: string;
+  blockoutReview?: ReturnType<typeof import("../blockout-review.js").blockoutFrame>;
   terrainReview?: {
     bounds: TileArea;
     focus: Point;
@@ -478,25 +480,25 @@ export function SceneViewport({
     if (editingAvailable && view?.clientWidth) view.scrollTo(camera.x, camera.y);
   }, [camera, editingAvailable, freePan, zoom, size.width, size.height]);
 
-  const fittedTerrainProposal = useRef<typeof terrainReview>(undefined);
+  const reviewFrame = terrainReview ?? blockoutReview;
+  const fittedProposal = useRef<typeof reviewFrame>(undefined);
   useLayoutEffect(() => {
     const view = scroll.current;
     if (
-      !terrainReview ||
-      terrainReview === fittedTerrainProposal.current ||
+      !reviewFrame ||
+      reviewFrame === fittedProposal.current ||
       !view?.clientWidth ||
       !editingAvailable
     )
       return;
-    const { x, y, width, height } = terrainReview.bounds;
-    const focusX = width * tile <= view.clientWidth ? x + width / 2 : terrainReview.focus.x + 0.5;
-    const focusY =
-      height * tile <= view.clientHeight ? y + height / 2 : terrainReview.focus.y + 0.5;
+    const { x, y, width, height } = reviewFrame.bounds;
+    const focusX = width * tile <= view.clientWidth ? x + width / 2 : reviewFrame.focus.x + 0.5;
+    const focusY = height * tile <= view.clientHeight ? y + height / 2 : reviewFrame.focus.y + 0.5;
     view.scrollTo(focusX * tile - view.clientWidth / 2, focusY * tile - view.clientHeight / 2);
     camera.x = view.scrollLeft;
     camera.y = view.scrollTop;
-    fittedTerrainProposal.current = terrainReview;
-  }, [camera, editingAvailable, terrainReview, tile]);
+    fittedProposal.current = reviewFrame;
+  }, [camera, editingAvailable, reviewFrame, tile]);
 
   useLayoutEffect(() => {
     const node = canvas.current;
@@ -839,7 +841,18 @@ export function SceneViewport({
           previewLine,
         );
         lastPaint.current = stroke ? undefined : paint;
-        if (target === "blockout" && proposalId) node.dataset.blockoutPainted = proposalId;
+        if (
+          target === "blockout" &&
+          proposalId &&
+          (!blockoutReview ||
+            blockoutReview.visible({
+              x: offset.x / tile,
+              y: offset.y / tile,
+              width: drawn.width / tile,
+              height: drawn.height / tile,
+            }))
+        )
+          node.dataset.blockoutPainted = proposalId;
         else delete node.dataset.blockoutPainted;
         if (terrainReview) {
           const { bounds } = terrainReview;
@@ -877,8 +890,8 @@ export function SceneViewport({
             !spriteAnchor
             ? { cell: cursorCell, blocked: spriteBlocked }
             : undefined,
-          terrainReview
-            ? { area: terrainReview.bounds, blocked: false }
+          reviewFrame
+            ? { area: reviewFrame.bounds, blocked: false }
             : marquee
               ? inspectedSelection && { area: inspectedSelection, blocked: false }
               : area && { area, blocked },

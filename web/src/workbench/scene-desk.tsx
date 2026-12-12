@@ -1,3 +1,4 @@
+import { blockoutFrame } from "../blockout-review.js";
 import { ProposalReview } from "./proposal-review.js";
 import { Toolbar } from "./ui/toolbar.js";
 import { brushSizes, type BrushSize } from "../brush-footprint.js";
@@ -1827,11 +1828,22 @@ export function SceneDesk({
       ) + 1,
     )
     .some(({ hidden }) => !hidden);
+  const savedBlockout =
+    proposal?.kind === "Blockout"
+      ? workspace.snapshot.project.scenes.find(({ id }) => id === sceneId)
+      : undefined;
+  const blockoutReview = useMemo(
+    () =>
+      savedBlockout && proposal?.kind === "Blockout"
+        ? blockoutFrame(savedBlockout, proposal.candidate.blockout)
+        : undefined,
+    [savedBlockout, proposal],
+  );
   const displayedScene = useMemo(() => {
-    if (proposal?.kind === "Blockout")
+    if (proposal?.kind === "Blockout" && savedBlockout)
       return showingSaved
-        ? doc.baseline
-        : { ...doc.baseline, blockout: proposal.candidate.blockout };
+        ? savedBlockout
+        : { ...savedBlockout, blockout: proposal.candidate.blockout };
     if (!terrainProposal) return doc.scene;
     const { layer, saved } = terrainProposal.candidate;
     const targetIndex = saved.tileLayers.findIndex(({ id }) => id === layer.id);
@@ -1844,7 +1856,7 @@ export function SceneDesk({
         ? visible
         : visible.map((entry) => (entry.id === layer.id ? layer : entry)),
     };
-  }, [proposal, terrainProposal, showingSaved, showingUpperArtwork, doc.scene, doc.baseline]);
+  }, [proposal, terrainProposal, showingSaved, showingUpperArtwork, doc.scene, savedBlockout]);
   const dirtyModes = new Set(doc.draftTargets);
   // Unfinished input guards close, but cannot replace a receipt or a list of authored edits.
   const draftModes = sceneModes
@@ -2500,7 +2512,7 @@ export function SceneDesk({
           scope={
             terrainProposal
               ? `Terrain · ${displayedScene.name} · ${terrainProposal.candidate.layer.name} (${terrainProposal.candidate.layer.id})`
-              : `Replace Blockout · ${displayedScene.name} (${sceneId})`
+              : `Replace Blockout · ${displayedScene.name} (${sceneId}) · ${sceneTypes[displayedScene.blockout.profile]}`
           }
           compare={showingSaved}
           disabled={showingUpperArtwork || acknowledged !== proposal.id}
@@ -2539,9 +2551,10 @@ export function SceneDesk({
           toolContext={brushHelp || toolContext}
           resolveBrush={brushHelp ? revealBrushControls : undefined}
           proposalId={showingSaved || showingUpperArtwork ? undefined : proposal?.id}
+          blockoutReview={blockoutReview}
           terrainReview={terrainProposal?.candidate}
           scene={displayedScene}
-          artwork={terrainProposal?.candidate.saved ?? doc.baseline}
+          artwork={terrainProposal?.candidate.saved ?? savedBlockout ?? doc.baseline}
           exits={sceneExits}
           visibility={
             proposal?.kind === "Blockout"
@@ -2549,7 +2562,9 @@ export function SceneDesk({
                   ...view,
                   blockout: true,
                   collision:
-                    view.collision || !!proposal.candidate.blockout.collisionOverrides?.length,
+                    view.collision ||
+                    !!savedBlockout?.blockout.collisionOverrides?.length ||
+                    !!proposal.candidate.blockout.collisionOverrides?.length,
                 }
               : terrainProposal
                 ? { ...view, artwork: true }
