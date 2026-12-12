@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { createServer } from "vite";
-import { desktopSizes, expectKeyboardFocus } from "./helpers/workbench-layout.mjs";
+import { controlTab, desktopSizes, expectKeyboardFocus } from "./helpers/workbench-layout.mjs";
 
 test("production controls keep their visual and keyboard states @platform-parity", async ({
   page,
   browserName,
 }, info) => {
-  const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+  const tab = controlTab(browserName);
   const server = await createServer({
     root: "web",
     configFile: "web/vite.config.mjs",

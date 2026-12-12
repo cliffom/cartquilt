@@ -122,22 +122,8 @@
 }
 .scene-desk .scene-mode-tabs button[data-dirty] { color: var(--draft); }
 :where(html:not([data-pointer-input])) .scene-desk .scene-mode-tabs button:focus-visible { outline-offset: -3px; }
-.scene-export-trigger { anchor-name: --scene-export-trigger; }
-.scene-command-bar .scene-play-entrance-trigger { anchor-name: --play-entrance-trigger; }
-.scene-desk :is(.scene-export-menu, .scene-play-entrances) {
-  position: fixed;
-  inset: auto;
-  top: calc(anchor(bottom) + 5px);
-  margin: 0;
-  min-inline-size: 0;
-  max-inline-size: min(18rem, 90vw);
-  max-block-size: 45dvh;
-  overflow: auto;
-}
-.scene-desk :is(.scene-export-menu, .scene-play-entrances):not(:popover-open) { display: none; }
-.scene-export-menu { position-anchor: --scene-export-trigger; right: anchor(right); width: 204px; }
-.scene-desk .scene-play-entrances { top: calc(anchor(bottom) + 4px); position-anchor: --play-entrance-trigger; right: anchor(right); width: 160px; }
-.scene-desk :is(.scene-export-menu, .scene-play-entrances) button { text-align: start; white-space: normal; overflow-wrap: anywhere; }
+.scene-export-menu { width: 204px; }
+.scene-play-entrances { width: 160px; }
 .scene-export-menu small { padding: 5px; color: var(--editor-muted); }
 .scene-export-menu button[aria-disabled="true"] { opacity: .6; }
 

@@ -13,3 +13,8 @@ export async function expectKeyboardFocus(control) {
   await expect(control).toHaveCSS("outline-style", "solid");
   await expect(control).toHaveCSS("outline-width", "2px");
 }
+
+// macOS WebKit includes buttons in sequential navigation with Option+Tab.
+export function controlTab(browserName) {
+  return browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+}

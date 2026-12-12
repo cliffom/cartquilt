@@ -145,3 +145,12 @@ export function SegmentedChoice<T extends string>({
     </Fieldset>
   );
 }
+
+// Keep this immediately after the TooltipButton whose popoverTarget points at id.
+// The native invoker is both the positioning anchor and Escape focus destination.
+export function CommandPopover({
+  className = "",
+  ...props
+}: Omit<ComponentPropsWithRef<"fieldset">, "popover"> & { id: string; "aria-label": string }) {
+  return <Fieldset {...props} popover="auto" className={`ui-command-popover ${className}`} />;
+}
