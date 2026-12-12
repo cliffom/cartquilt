@@ -1,10 +1,12 @@
+import { connectionRoomLabels } from "./connection-room-labels.js";
+import type { Proposal } from "./live-project.js";
 import { Trash2 } from "lucide-react";
 import { useNativeDialog } from "./ui/use-native-dialog.js";
 import { standardPreset, type Velocity } from "../world-settings.js";
 import { FacingField } from "./world-settings-dialog.js";
 import { ActionButton, WorkbenchDialog, DialogActions } from "./ui/controls.js";
 import { Choice, Field, CheckField, Input, Fieldset, Textarea, Select } from "./ui/fields.js";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useMemo, useLayoutEffect, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   maxFootprintPixels,
   type Exit,
@@ -21,6 +23,10 @@ import { ConnectionTilePicker, type TilePlacement } from "./connection-tile-pick
 import { useBeforeUnload } from "./use-before-unload.js";
 import { ConfirmationDialog } from "./confirmation-dialog.js";
 import {
+  requestConnection,
+  RejectedWorldWrite,
+  connectionCandidate,
+  type ConnectionRequest,
   readProjectSnapshot,
   removeSceneActor,
   saveActorGeometry,
@@ -33,7 +39,7 @@ export type EditTarget = {
   kind: Exclude<WorldEdit["action"], "position" | "remove-entrance" | "remove-exit">;
   sceneId: string;
   objectId?: string;
-  connectFrom?: string;
+  newEntranceIn?: string;
   sourceSceneId?: string;
   world?: Point;
   destination?: Exit["destination"];
@@ -77,11 +83,13 @@ export function EditDialog({
   target,
   close,
   refresh,
+  showLink,
   placementForScene,
 }: {
   w: Workspace;
   target: EditTarget;
-  close: (saved?: boolean, newEntranceId?: string) => void;
+  close: (saved?: boolean) => void;
+  showLink: (proposal?: Extract<Proposal, { kind: "Connection" }>) => void;
   refresh: (snapshot: Snapshot) => void;
   placementForScene: (size: { width: number; height: number }) => Point | undefined;
 }) {
@@ -110,6 +118,35 @@ export function EditDialog({
   const [dirty, setDirty] = useState(false);
   const [confirmRemoval, setConfirmRemoval] = useState(false);
   const scene = w.snapshot.project.scenes.find((s) => s.id === target.sceneId);
+  const paired = !!target.newEntranceIn;
+  const roomLabel = useMemo(
+    () => connectionRoomLabels(w.snapshot.project.scenes),
+    [w.snapshot.project.scenes],
+  );
+  const destinationRoom = w.snapshot.project.scenes.find((s) => s.id === target.newEntranceIn);
+  const [arrival, setArrival] = useState<TilePlacement>({
+    x: "0",
+    y: "0",
+    width: "1",
+    height: "1",
+  });
+  const [entranceFacing, setEntranceFacing] = useState<Exit["facing"]>();
+  const [preview, setPreview] = useState<{
+    input: ConnectionRequest;
+    candidate: ReturnType<typeof connectionCandidate>;
+  }>();
+  const [uncertain, setUncertain] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const primary = useRef<HTMLButtonElement>(null);
+  const latest = useRef<HTMLButtonElement>(null);
+  const reviewing = !!preview;
+  const lastReviewing = useRef(false);
+  useLayoutEffect(() => {
+    if (paired && !busy && error) (conflict ? latest : primary).current?.focus();
+    else if (reviewing !== lastReviewing.current || (paired && review && !busy))
+      heading.current?.focus();
+    lastReviewing.current = reviewing;
+  }, [reviewing, paired, busy, conflict, error, review]);
   const actor = scene?.actors.find((p) => p.id === target.objectId);
   const [blocksMovement, setBlocksMovement] = useState(!!actor?.footprint);
   const creating = target.kind === "create";
@@ -120,9 +157,7 @@ export function EditDialog({
   const sourceName =
     target.kind === "exit"
       ? scene?.name
-      : w.snapshot.project.scenes.find(
-          ({ id }) => id === (target.sourceSceneId ?? target.connectFrom),
-        )?.name;
+      : w.snapshot.project.scenes.find(({ id }) => id === target.sourceSceneId)?.name;
   const nameField = connection ? "connection-label" : "scene-name";
   const alreadyCreated = creating && !!scene;
   const stored = savedFields(w, target);
@@ -141,7 +176,10 @@ export function EditDialog({
   const coordinatesChanged =
     coordinates.x !== initialCoordinates.current.x ||
     coordinates.y !== initialCoordinates.current.y;
-  const missing = (target.kind !== "create" && !scene) || (!!target.objectId && !stored);
+  const missing =
+    (paired && !destinationRoom) ||
+    (target.kind !== "create" && !scene) ||
+    (!!target.objectId && !stored);
   const options = destinations(w.snapshot.project.scenes, target.sceneId);
   const initial = stored?.destination ?? target.destination;
   const [destination, setDestination] = useState(
@@ -152,12 +190,14 @@ export function EditDialog({
     rename: "Rename scene",
     delete: "Delete scene",
     artwork: "Move actor",
-    entrance: target.objectId
-      ? "Edit entrance"
-      : target.connectFrom
-        ? `Add entrance in ${scene?.name ?? "destination"}`
-        : "Add entrance",
-    exit: target.objectId ? "Edit exit" : "Add exit",
+    entrance: target.objectId ? "Edit entrance" : "Add entrance",
+    exit: paired
+      ? preview
+        ? "Review connection"
+        : "Connect rooms"
+      : target.objectId
+        ? "Edit exit"
+        : "Add exit",
   }[target.kind];
   const { dialogProps, cancel } = useNativeDialog(close, {
     pending: busy,
@@ -166,11 +206,47 @@ export function EditDialog({
   useEffect(() => {
     if (form.current) initialValues.current = formValues(form.current, connection);
   }, [connection]);
-  useBeforeUnload(dirty || coordinatesChanged || busy);
+  useBeforeUnload(
+    dirty || coordinatesChanged || busy || !!preview || arrival.x !== "0" || arrival.y !== "0",
+  );
+
+  function revise() {
+    setPreview(undefined);
+    showLink(undefined);
+    setError("");
+  }
+  async function apply() {
+    if (!preview || saving.current || conflict) return;
+    saving.current = true;
+    setBusy(true);
+    try {
+      const next = await requestConnection(w, preview.input, true);
+      refresh(next);
+      close(true);
+    } catch (err) {
+      if (err instanceof RevisionConflict) {
+        revise();
+        setConflict(true);
+        setUncertain(false);
+        setError(err.message);
+      } else if (!uncertain && err instanceof RejectedWorldWrite) {
+        setError(err.message);
+      } else {
+        setUncertain(true);
+        setError(
+          "Save unconfirmed. Retry the same connection or reopen to check before making changes. " +
+            (err as Error).message,
+        );
+      }
+    } finally {
+      saving.current = false;
+      setBusy(false);
+    }
+  }
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (saving.current || conflict || missing || alreadyCreated) return;
+    if (saving.current || conflict || missing || alreadyCreated || preview) return;
     const data = new FormData(e.currentTarget),
       n = (key: string) => Number(data.get(key));
     const name = String(data.get(nameField) ?? ""),
@@ -230,6 +306,7 @@ export function EditDialog({
         break;
       case "exit": {
         const [sceneId, entranceId] = destination.split("/");
+        const existing = scene?.entrances.find((e) => e.id === returnEntrance);
         edit = {
           action: "exit",
           ...(!target.objectId &&
@@ -237,7 +314,7 @@ export function EditDialog({
               returnRoute: {
                 trigger: { x: n("reverseX"), y: n("reverseY") },
                 entranceId: returnEntrance,
-                arrival: { x: n("arrivalX"), y: n("arrivalY") },
+                arrival: { x: existing?.x ?? n("arrivalX"), y: existing?.y ?? n("arrivalY") },
               },
             }),
           exit: {
@@ -254,19 +331,38 @@ export function EditDialog({
         break;
       }
     }
-    const existingEntrances = target.connectFrom && new Set(scene?.entrances.map(({ id }) => id));
-    await write(
-      () => saveWorldEdit(w, target.sceneId, edit),
-      false,
-      () => {
-        const created =
-          existingEntrances &&
-          w.snapshot.project.scenes
-            .find(({ id }) => id === target.sceneId)
-            ?.entrances.find(({ id }) => !existingEntrances.has(id));
-        close(true, created ? created.id : undefined);
-      },
-    );
+    if (edit.action === "exit" && destinationRoom) {
+      const input: ConnectionRequest = {
+        baseRevision: w.snapshot.revision,
+        sourceSceneId: target.sceneId,
+        destinationSceneId: destinationRoom.id,
+        exitName: name,
+        entranceName: String(data.get("entranceName")),
+        trigger: { ...position, width: edit.exit.width, height: edit.exit.height },
+        arrival: { x: n("entryx"), y: n("entryy") },
+        exitFacing: facing,
+        entranceFacing,
+        velocity,
+        returnRoute: edit.returnRoute,
+      };
+      await write(
+        async () => {
+          const next = await requestConnection(w, input, false);
+          const candidate = connectionCandidate(next, input);
+          setPreview({ input, candidate });
+          showLink({
+            id: "local-" + crypto.randomUUID(),
+            kind: "Connection",
+            revision: input.baseRevision,
+            candidate,
+          });
+        },
+        false,
+        () => {},
+      );
+      return;
+    }
+    await write(() => saveWorldEdit(w, target.sceneId, edit));
   }
   async function removeActor() {
     if (!actor || saving.current || conflict) return;
@@ -337,6 +433,13 @@ export function EditDialog({
       if (actorForm && actorDoc && !w.compatibleSceneIn(next, target.sceneId))
         actorDoc.actorFormDraft = actorForm;
       refresh(next);
+      if (
+        returnEntrance &&
+        !next.project.scenes
+          .find((s) => s.id === target.sceneId)
+          ?.entrances.some((e) => e.id === returnEntrance)
+      )
+        setReturnEntrance("");
       lastCreate.current = undefined;
       setReview(true);
       setConflict(false);
@@ -380,21 +483,31 @@ export function EditDialog({
         rename: "Save",
         delete: "Delete scene",
         artwork: "Save",
-        entrance: target.connectFrom ? "Save entrance & place exit" : "Add entrance",
-        exit: "Create exit",
+        entrance: "Add entrance",
+        exit: paired ? "Preview connection" : "Create exit",
       }[target.kind];
   return (
     <WorkbenchDialog
-      className="world-dialog"
+      className={
+        preview
+          ? "world-dialog connection-review"
+          : paired
+            ? "world-dialog connection-edit"
+            : "world-dialog"
+      }
       {...dialogProps}
       aria-label={title}
-      aria-describedby={sourceName ? "world-dialog-source" : undefined}
+      aria-describedby={paired ? "link-pending" : sourceName ? "world-dialog-source" : undefined}
     >
       <form
         className={creating || connection ? "settings-edit-form" : undefined}
         ref={form}
         autoComplete="off"
         onSubmit={submit}
+        onKeyDown={(event) => {
+          // An error can move focus to Retry while Enter is still held.
+          if (paired && event.key === "Enter" && event.repeat) event.preventDefault();
+        }}
         onChange={(e) => {
           setDirty(formValues(e.currentTarget, connection) !== initialValues.current);
           if (creating) {
@@ -403,21 +516,154 @@ export function EditDialog({
           }
         }}
       >
-        <h2>{title}</h2>
-        {sourceName && (
+        <h2 ref={heading} tabIndex={-1}>
+          {title}
+        </h2>
+        {creating && target.sourceSceneId && (
+          <p>Creating saves the room separately. Connect it next or keep it unlinked.</p>
+        )}
+        {paired && (
+          <p id="link-pending" role="status" className="settings-draft">
+            {uncertain ? "Save unconfirmed" : busy ? "Working…" : "Link pending"} ·{" "}
+            {roomLabel(scene)} → {roomLabel(destinationRoom)}
+            {returnRoute ? " · with return" : ""}
+          </p>
+        )}
+        {preview && (
+          <div className="world-edit-fields">
+            {[preview.candidate, preview.candidate.returnRoute].map(
+              (route, i) =>
+                route && (
+                  <section key={route.sourceSceneId} className="connection-summary">
+                    <strong>
+                      {i ? "Return" : "Outbound"} · {roomLabel(i ? destinationRoom : scene)} →{" "}
+                      {roomLabel(i ? scene : destinationRoom)}
+                    </strong>
+                    <p>
+                      {route.exit.name} · ({route.exit.x}, {route.exit.y}) · {route.exit.width} ×{" "}
+                      {route.exit.height}
+                    </p>
+                    <p>
+                      Arrive at {route.entrance.name} · ({route.entrance.x}, {route.entrance.y})
+                    </p>
+                    {(route.entrance.facing || route.exit.facing || world?.facing) && (
+                      <>
+                        <p>Entrance facing · {route.entrance.facing || "Scene facing"}</p>
+                        <p>
+                          Exit facing ·{" "}
+                          {route.exit.facing ||
+                            (world?.facing ? `World default (${world.facing})` : "Use entrance")}
+                        </p>
+                      </>
+                    )}
+                    {(route.exit.velocity || world?.velocity) && (
+                      <p>
+                        Velocity · {route.exit.velocity || `World default (${world?.velocity})`}
+                      </p>
+                    )}
+                    <small>
+                      {route.sourceSceneId} → {route.destinationSceneId}
+                    </small>
+                  </section>
+                ),
+            )}
+          </div>
+        )}
+
+        {sourceName && !paired && (
           <p className="world-dialog-source" id="world-dialog-source">
             From {sourceName}
           </p>
         )}
-        <div className="world-edit-fields">
-          <Fieldset disabled={busy}>
+        <div className="world-edit-fields" hidden={!!preview}>
+          <Fieldset disabled={busy || !!preview}>
             {target.kind === "delete" && (
               <p className="world-confirmation-message">
                 Delete “{scene?.name}”? Its saved contents and any draft for this scene will be
                 removed.
               </p>
             )}
-            {target.kind !== "artwork" && target.kind !== "delete" && (
+            {paired && (
+              <div className="connection-pair">
+                <section aria-label="Source exit">
+                  <strong>Exit · {roomLabel(scene)}</strong>
+                  <Field label="Exit name">
+                    <Input
+                      required
+                      ref={sceneName}
+                      name={nameField}
+                      autoComplete="off"
+                      data-1p-ignore=""
+                    />
+                  </Field>
+                  {scene && (
+                    <ConnectionTilePicker
+                      scene={scene}
+                      kind="exit"
+                      coordinates={coordinates}
+                      onChange={setCoordinates}
+                    />
+                  )}
+                </section>
+                <section aria-label="Destination entrance">
+                  <strong>Entrance · {roomLabel(destinationRoom)}</strong>
+                  <Field label="Entrance name">
+                    <Input required name="entranceName" autoComplete="off" data-1p-ignore="" />
+                  </Field>
+                  {destinationRoom && (
+                    <ConnectionTilePicker
+                      prefix="entry"
+                      scene={destinationRoom}
+                      kind="entrance"
+                      coordinates={arrival}
+                      onChange={setArrival}
+                    />
+                  )}
+                </section>
+              </div>
+            )}
+            {target.kind === "exit" && !target.objectId && scene && (
+              <>
+                <CheckField
+                  name="returnRoute"
+                  label="Create return route"
+                  checked={returnRoute}
+                  onChange={(e) => setReturnRoute(e.target.checked)}
+                />
+                {returnRoute && (
+                  <>
+                    <Choice
+                      name="returnEntrance"
+                      label="Return arrival"
+                      items={scene.entrances}
+                      value={returnEntrance}
+                      empty="Create entrance"
+                      change={setReturnEntrance}
+                    />
+                    {!returnEntrance && (
+                      <div className="world-fields">
+                        {numeric("Return arrival X (tiles)", "arrivalX", 0, 0, scene.width - 1)}
+                        {numeric("Return arrival Y (tiles)", "arrivalY", 0, 0, scene.height - 1)}
+                      </div>
+                    )}
+                    <div className="world-fields">
+                      {numeric("Return exit X (tiles)", "reverseX", 0, 0)}
+                      {numeric("Return exit Y (tiles)", "reverseY", 0, 0)}
+                    </div>
+                  </>
+                )}
+              </>
+            )}
+            {paired && (
+              <FacingField
+                label="Entrance facing"
+                name="entranceFacing"
+                value={entranceFacing}
+                empty="Scene facing"
+                change={setEntranceFacing}
+              />
+            )}
+            {!paired && target.kind !== "artwork" && target.kind !== "delete" && (
               <Field label={creating ? "Scene name" : "Name"}>
                 <Input
                   required
@@ -469,7 +715,7 @@ export function EditDialog({
               </>
             )}
             {creating && <SceneTypeField value={sceneType} onChange={setSceneType} />}
-            {connectionKind && scene && (
+            {!paired && connectionKind && scene && (
               <ConnectionTilePicker
                 scene={scene}
                 kind={connectionKind}
@@ -587,7 +833,7 @@ export function EditDialog({
                 )}
               </output>
             )}
-            {target.kind === "exit" && (
+            {!paired && target.kind === "exit" && (
               <Field label="Destination entrance">
                 <Select
                   required
@@ -633,69 +879,33 @@ export function EditDialog({
                     <option value="carry">Carry velocity</option>
                   </Select>
                 </Field>
-                {!target.objectId && scene && (
-                  <>
-                    <CheckField
-                      name="returnRoute"
-                      label="Create return route"
-                      checked={returnRoute}
-                      onChange={(e) => setReturnRoute(e.target.checked)}
-                    />
-                    {returnRoute && (
-                      <>
-                        <Choice
-                          name="returnEntrance"
-                          label="Return arrival"
-                          items={scene.entrances}
-                          value={returnEntrance}
-                          empty="Create entrance"
-                          change={setReturnEntrance}
-                        />
-                        {!returnEntrance && (
-                          <div className="world-fields">
-                            {numeric("Return arrival X (tiles)", "arrivalX", 0, 0, scene.width - 1)}
-                            {numeric(
-                              "Return arrival Y (tiles)",
-                              "arrivalY",
-                              0,
-                              0,
-                              scene.height - 1,
-                            )}
-                          </div>
-                        )}
-                        <div className="world-fields">
-                          {numeric("Return exit X (tiles)", "reverseX", 0, 0)}
-                          {numeric("Return exit Y (tiles)", "reverseY", 0, 0)}
-                        </div>
-                      </>
-                    )}
-                  </>
-                )}
               </>
             )}
           </Fieldset>
         </div>
-        {review && (
+        {review && !preview && (
           <section className="world-comparison">
             <strong>{alreadyCreated ? "Scene already saved" : "Latest saved values"}</strong>
             <p>
               {missing
                 ? "This scene or object was removed."
-                : stored
-                  ? Object.entries(stored)
-                      .filter(([k]) =>
-                        ["name", "x", "y", "width", "height", "destination"].includes(k),
-                      )
-                      .map(([k, v]) =>
-                        k === "destination"
-                          ? "Destination " +
-                            options.find(
-                              (o) => o.value === `${initial?.sceneId}/${initial?.entranceId}`,
-                            )?.label
-                          : `${k} ${v}`,
-                      )
-                      .join(" · ")
-                  : "New item"}
+                : paired
+                  ? "Review both rooms and preview the link again."
+                  : stored
+                    ? Object.entries(stored)
+                        .filter(([k]) =>
+                          ["name", "x", "y", "width", "height", "destination"].includes(k),
+                        )
+                        .map(([k, v]) =>
+                          k === "destination"
+                            ? "Destination " +
+                              options.find(
+                                (o) => o.value === `${initial?.sceneId}/${initial?.entranceId}`,
+                              )?.label
+                            : `${k} ${v}`,
+                        )
+                        .join(" · ")
+                    : "New item"}
             </p>
             {alreadyCreated && <p>Scene type · {sceneTypes[scene.blockout.profile]}</p>}
             {connection && stored && (
@@ -716,7 +926,7 @@ export function EditDialog({
         )}
         {error && <p role="alert">{error}</p>}
         <DialogActions>
-          {(creating || connection) && (dirty || coordinatesChanged) && (
+          {!paired && (creating || connection) && (dirty || coordinatesChanged) && (
             <span className="settings-draft" role="status">
               Unsaved changes
             </span>
@@ -753,7 +963,7 @@ export function EditDialog({
             Cancel
           </ActionButton>
           {conflict && (
-            <ActionButton type="button" onClick={() => void compare()} disabled={busy}>
+            <ActionButton ref={latest} type="button" onClick={() => void compare()} disabled={busy}>
               Review latest
             </ActionButton>
           )}
@@ -762,20 +972,38 @@ export function EditDialog({
               Show saved scene
             </ActionButton>
           )}
-          <ActionButton
-            variant={deleting ? "danger" : "primary"}
-            icon={deleting ? <Trash2 size={14} aria-hidden="true" /> : undefined}
-            type="submit"
-            disabled={
-              busy ||
-              conflict ||
-              missing ||
-              alreadyCreated ||
-              (target.kind === "exit" && !options.some((o) => o.value === destination))
-            }
-          >
-            {busy ? "Working…" : submitLabel}
-          </ActionButton>
+          {preview ? (
+            <>
+              <ActionButton type="button" disabled={busy || uncertain} onClick={revise}>
+                Edit endpoints
+              </ActionButton>
+              <ActionButton
+                ref={primary}
+                variant="primary"
+                type="button"
+                disabled={busy}
+                onClick={() => void apply()}
+              >
+                {busy ? "Saving…" : uncertain ? "Retry save" : "Apply connection"}
+              </ActionButton>
+            </>
+          ) : (
+            <ActionButton
+              ref={primary}
+              variant={deleting ? "danger" : "primary"}
+              icon={deleting ? <Trash2 size={14} aria-hidden="true" /> : undefined}
+              type="submit"
+              disabled={
+                busy ||
+                conflict ||
+                missing ||
+                alreadyCreated ||
+                (!paired && target.kind === "exit" && !options.some((o) => o.value === destination))
+              }
+            >
+              {busy ? "Working…" : submitLabel}
+            </ActionButton>
+          )}
         </DialogActions>
       </form>
       {confirmRemoval && (

@@ -226,6 +226,21 @@ func projectRoutes(path string, files http.Handler, web fs.FS) http.Handler {
 	mux.HandleFunc("GET /api/project/scenes/{scene}/gbdk", sceneDownload("gbdk", func(id string) ([]byte, error) {
 		return project.ExportGBDKScene(path, id)
 	}))
+	connection := func(w http.ResponseWriter, r *http.Request) {
+		var input project.ConnectionInput
+		if !decodeLocalRequest(w, r, &input) {
+			return
+		}
+		if r.Method == http.MethodPost {
+			review, err := project.ReviewConnection(path, input)
+			writeSceneResult(w, review, err, http.StatusOK)
+			return
+		}
+		_, saved, err := project.SaveConnection(path, input)
+		writeSceneResult(w, saved, err, http.StatusOK)
+	}
+	mux.HandleFunc("POST /api/project/connections/preview", connection)
+	mux.HandleFunc("PUT /api/project/connections", connection)
 	mux.HandleFunc("PUT /api/project/settings", func(w http.ResponseWriter, r *http.Request) {
 		var input project.SettingsInput
 		if !decodeLocalRequestWithLimit(w, r, &input, maxSceneRestoreSize) {

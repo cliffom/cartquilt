@@ -315,7 +315,16 @@ export function WorldMap({
       top = Math.min(...rooms.map((s) => s.world.y));
     const width = Math.max(...rooms.map((s) => s.world.x)) - left + cardWidth * scale;
     const height = Math.max(...rooms.map((s) => s.world.y + cardHeight(s) * scale)) - top;
-    const { clientWidth, clientHeight } = map.current;
+    const { clientHeight } = map.current;
+    const review =
+      proposal?.id.startsWith("local-") && document.querySelector(".connection-review");
+    const clientWidth =
+      review && window.innerWidth >= 1024
+        ? Math.min(
+            map.current.clientWidth,
+            review.getBoundingClientRect().left - map.current.getBoundingClientRect().left,
+          )
+        : map.current.clientWidth;
     camera.zoom = Math.max(
       0.000001,
       Math.min(1.25, (clientWidth - 32) / width, (clientHeight - 32) / height),
@@ -339,16 +348,32 @@ export function WorldMap({
     setInitialFitDone(true);
     fit();
   });
+  const previousCamera = useRef<typeof camera>(undefined);
+  useLayoutEffect(() => {
+    if (proposal?.id.startsWith("local-")) {
+      previousCamera.current ??= { ...camera };
+    } else if (previousCamera.current) {
+      Object.assign(camera, previousCamera.current);
+      previousCamera.current = undefined;
+      redraw((n) => n + 1);
+    }
+  }, [proposal, camera]);
   const fittedProposal = useRef<string | undefined>(undefined);
   useLayoutEffect(() => {
-    if (proposal && proposal.id !== fittedProposal.current && map.current?.clientWidth) {
+    if (!proposal || !map.current?.clientWidth) return;
+    const fitReview = () =>
       fit(
         scenes.filter((s) =>
           routes.some((r) => r.sourceSceneId === s.id || r.destinationSceneId === s.id),
         ),
       );
+    if (proposal.id !== fittedProposal.current) {
+      fitReview();
       fittedProposal.current = proposal.id;
     }
+    if (!proposal.id.startsWith("local-")) return;
+    window.addEventListener("resize", fitReview);
+    return () => window.removeEventListener("resize", fitReview);
   });
   useLayoutEffect(() => {
     if (!initialFitDone || !revealScene || !map.current) return;
@@ -586,6 +611,7 @@ export function WorldMap({
               <Fragment key={`${link.source.id}/${link.exit.id}`}>
                 <span
                   className="map-line"
+                  data-pending={preview ? true : undefined}
                   aria-hidden="true"
                   title={connectionLabel(link)}
                   style={{
@@ -595,7 +621,7 @@ export function WorldMap({
                     transform: `rotate(${Math.atan2(dy, dx)}rad)`,
                   }}
                 />
-                {(view.labels || preview) && (
+                {(view.labels || preview) && !(preview && proposal?.id.startsWith("local-")) && (
                   <span
                     className="map-line-label"
                     data-live-route={preview ? proposal?.id : undefined}

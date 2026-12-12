@@ -128,6 +128,8 @@ func NewWithFrontend(initial *project.Saved, web fs.FS, frontend http.Handler) *
 	mux.HandleFunc("GET /workbench.html", redirectWorkbench)
 	mux.HandleFunc("GET /projects/{slug}/workbench.html", redirectWorkbench)
 	mux.HandleFunc("GET /projects/{slug}/", serveOpenedProject)
+	mux.HandleFunc("POST /projects/{slug}/api/project/connections/preview", serveOpenedProject)
+	mux.HandleFunc("PUT /projects/{slug}/api/project/connections", serveOpenedProject)
 	mux.HandleFunc("PUT /projects/{slug}/api/project/settings", serveOpenedProject)
 	mux.HandleFunc("PUT /projects/{slug}/api/project/playtest-routes", serveOpenedProject)
 	mux.HandleFunc("POST /projects/{slug}/api/project/export/tiled", serveOpenedProject)

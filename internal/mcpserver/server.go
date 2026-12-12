@@ -39,7 +39,7 @@ type blockoutReview struct {
 	ProposalID string `json:"proposalId,omitempty"`
 }
 type connectionReview struct {
-	project.ConnectionResult
+	project.ExitPreview
 	ProposalID string `json:"proposalId,omitempty"`
 }
 
@@ -182,7 +182,7 @@ func addConnectionTools(server *mcp.Server, live *Live) {
 		return nil, out, err
 	})
 	addTool(server, &mcp.Tool{
-		Name: "preview_connection", Description: "Preview a new one-way exit and a new entrance in another saved room, in tile coordinates. Returns both stable endpoint IDs. Revise or discard without writing.",
+		Name: "preview_connection", Description: "Preview a new exit and entrance across saved rooms, optionally with a returnRoute. Coordinates are tiles. Returns all stable endpoint IDs. Revise or discard without writing.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input connectionInput) (*mcp.CallToolResult, connectionReview, error) {
 		saved, err := project.Open(input.OpenInput)
@@ -190,7 +190,7 @@ func addConnectionTools(server *mcp.Server, live *Live) {
 			return nil, connectionReview{}, err
 		}
 		result, err := project.PreviewConnection(saved.Snapshot, input.ConnectionInput)
-		review := connectionReview{ConnectionResult: result}
+		review := connectionReview{ExitPreview: result}
 		if err == nil {
 			review.ProposalID = live.preview(saved.Path, "Connection", input.BaseRevision, result, func() (string, error) {
 				saved, err := project.ApplyConnection(saved.Path, input.ConnectionInput)
@@ -200,14 +200,14 @@ func addConnectionTools(server *mcp.Server, live *Live) {
 		return nil, review, err
 	})
 	addTool(server, &mcp.Tool{
-		Name: "apply_connection", Description: "Save both connection endpoints together against the inspected revision. An exact retry returns the saved endpoints if both are still present.",
+		Name: "apply_connection", Description: "Save both endpoints and any returnRoute in one write against the inspected revision. An exact retry requires all endpoints to match.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: new(bool), IdempotentHint: true},
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, input connectionInput) (*mcp.CallToolResult, project.ConnectionResult, error) {
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, input connectionInput) (*mcp.CallToolResult, project.ExitPreview, error) {
 		saved, err := project.Open(input.OpenInput)
 		if err != nil {
-			return nil, project.ConnectionResult{}, err
+			return nil, project.ExitPreview{}, err
 		}
-		result, err := liveWrite(ctx, live, saved.Path, func() (project.ConnectionResult, error) {
+		result, err := liveWrite(ctx, live, saved.Path, func() (project.ExitPreview, error) {
 			return project.ApplyConnection(saved.Path, input.ConnectionInput)
 		})
 		return nil, result, err

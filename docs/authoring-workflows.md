@@ -1,5 +1,9 @@
 # Cartquilt authoring workflows
 
+## Connect rooms
+
+Start from the source room in World. **Connect rooms** places a new exit and destination entrance together, with an optional return. Review the dashed line, room names, trigger rectangle and arrival tiles. Cancel discards all proposed endpoints. Save or resolve drafts in either room before previewing. Other rooms keep their drafts. A room created separately remains saved even if you cancel. [Editor steps](editor-guide.md#arrange-and-connect-scenes) · [Tool contract](codex-plugin.md#workflow-inventory)
+
 ## Replace a Tiled source sheet
 
 In Artwork, open **Sheet pattern**, choose the imported source, and use **Update from PNG**. Review the changed source tiles and the scenes that use them. Apply uses the saved revision from the review. Source pixels are cut using the imported cell size, columns, margins and spacing. The import retains its pack, tile and stamp IDs, terrain rules, and placements. A source tile containing four 8×8 cells still has one entry in the review.

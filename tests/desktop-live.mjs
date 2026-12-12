@@ -337,7 +337,16 @@ try {
       call("review_proposal", { proposalId: stale.proposalId, decision: "accept" }),
       /project changed on disk/,
     );
-    const reviewed = await call("preview_connection", { ...door, baseRevision: local.revision });
+    const both = {
+      ...door,
+      baseRevision: local.revision,
+      returnRoute: { trigger: { x: 3, y: 2 }, arrival: { x: 4, y: 4 } },
+    };
+    const canceled = await call("preview_connection", both);
+    await until("paired preview", (s) => s.routeCount === 2 && s.mapMarkers >= 4);
+    await call("review_proposal", { proposalId: canceled.proposalId, decision: "dismiss" });
+    assert.equal((await call("inspect_scene", { sceneId: west.sceneId })).revision, local.revision);
+    const reviewed = await call("preview_connection", both);
     await until(
       "fresh review",
       (s) => s.proposal && !s.stale && s.lastSeen?.endsWith(`/${reviewed.proposalId}/seen`),
@@ -369,6 +378,8 @@ try {
     await until("reopened scene", (s) => s.loaded !== previousPage && s.canvas && !s.proposal);
     const reopened = await call("open_project");
     assert.deepEqual(reopened.project.scenes[1].entrances, [reviewed.entrance]);
+    assert.deepEqual(reopened.project.scenes[1].exits, [reviewed.returnRoute.exit]);
+    assert.deepEqual(reopened.project.scenes[0].entrances, [reviewed.returnRoute.entrance]);
     const paint = await call("preview_blockout", {
       sceneId: west.sceneId,
       baseRevision: reopened.revision,

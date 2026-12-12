@@ -20,9 +20,11 @@ function clampTile(value: number, size: number) {
 export function ConnectionTilePicker({
   scene,
   kind,
+  prefix = "",
   coordinates,
   onChange,
 }: {
+  prefix?: string;
   scene: Scene;
   kind: "entrance" | "exit";
   coordinates: TilePlacement;
@@ -122,7 +124,7 @@ export function ConnectionTilePicker({
           <Field key={key} label={`${label} (tiles)`}>
             <Input
               type="number"
-              name={key}
+              name={prefix + key}
               value={coordinates[key]}
               onChange={(event) => onChange({ ...coordinates, [key]: event.currentTarget.value })}
               min={min}

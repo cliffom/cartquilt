@@ -47,8 +47,9 @@ test("creates a destination and follows the first World connection", async ({
   expect(cardBounds.y + cardBounds.height).toBeLessThanOrEqual(viewport.y + viewport.height + 1);
   const entrances = inspector.getByRole("region", { name: "Entrances", exact: true });
   await expect(entrances.getByText("From Sluice Walk", { exact: true })).toBeVisible();
-  await expect(button("Add entrance")).toHaveCount(0);
-  const guided = entrances.getByRole("button", { name: "Add entrance in Pump House" });
+  await expect(button("Add entrance")).toBeEnabled();
+  await expect(entrances.getByRole("status")).toHaveText("Room saved · link pending");
+  const guided = entrances.getByRole("button", { name: "Resume · Connect rooms" });
   await expect(guided).toHaveCSS("color", "rgb(26, 37, 24)");
   await expect(guided).toHaveCSS("background-color", "rgb(196, 223, 160)");
   await expect(inspector.getByRole("region", { name: "Exits", exact: true })).toHaveCount(0);
@@ -61,12 +62,13 @@ test("creates a destination and follows the first World connection", async ({
   );
   await expect(card("Sluice Walk").locator(".world-image")).not.toHaveAttribute("data-empty-grid");
   await page.keyboard.press("Enter");
-  const entrance = page.getByRole("dialog", { name: "Add entrance in Pump House" });
+  const pair = page.getByRole("dialog", { name: "Connect rooms", exact: true });
+  const entrance = pair.getByRole("region", { name: "Destination entrance" });
   await expect(page.locator("body")).toHaveAttribute("data-1p-ignore", "");
-  await expectEditingFormAutofillDisabled(entrance);
-  await expect(entrance).toHaveAccessibleDescription("From Sluice Walk");
+  await expectEditingFormAutofillDisabled(pair);
+  await expect(pair).toHaveAccessibleDescription("Link pending · Sluice Walk → Pump House");
   const arrival = entrance.getByRole("button", { name: "Pump House tile grid" });
-  await entrance.getByLabel("Name", { exact: true }).fill("South door");
+  await entrance.getByLabel("Entrance name", { exact: true }).fill("South door");
   await page.keyboard.press(controlTab(browserName));
   await expect(arrival).toBeFocused();
   await expect(arrival).toHaveCSS("outline-style", "solid");
@@ -79,10 +81,7 @@ test("creates a destination and follows the first World connection", async ({
   await expect(entrance.getByLabel("Y (tiles)")).toHaveValue("5");
   await expect(entrance.getByLabel("Selected tile")).toHaveText("Tile 4, 5");
   await expectConnectionMarker(arrival, 4, 5);
-  await save(entrance, "Save entrance & place exit");
-  const exit = page.getByRole("dialog", { name: "Add exit" });
-  await expectEditingFormAutofillDisabled(exit);
-  await expect(exit).toHaveAccessibleDescription("From Sluice Walk");
+  const exit = pair.getByRole("region", { name: "Source exit" });
   const sceneRecords = async () => {
     const { project } = await snapshot(page);
     return {
@@ -91,19 +90,14 @@ test("creates a destination and follows the first World connection", async ({
     };
   };
   const afterEntrance = await sceneRecords();
-  const southDoor = afterEntrance.pump.entrances[0];
+  expect(afterEntrance.pump.entrances ?? []).toEqual([]);
   await expect(pumpPreview).toHaveAttribute("data-empty-grid", "true");
-  await expect(pumpPreview.locator(".scene-marker-entrance")).toBeVisible();
-  await expect(exit.getByLabel("Destination entrance")).toHaveValue(
-    `${afterEntrance.pump.id}/${southDoor.id}`,
-  );
-  await expect(exit.getByLabel("Destination entrance").locator("option:checked")).toHaveText(
-    "Pump House · South door",
-  );
-  await exit.getByLabel("Name", { exact: true }).fill("To Pump House");
+  await expect(pumpPreview.locator(".scene-marker-entrance")).toHaveCount(0);
+  await exit.getByLabel("Exit name", { exact: true }).fill("To Pump House");
   const departure = exit.getByRole("button", { name: "Sluice Walk tile grid" });
   await expect(departure.locator(".blockout-terrain").first()).toBeVisible();
   await clickConnectionTile(departure, 17, 16);
+  await page.screenshot({ path: testInfo.outputPath("pair.png") });
   const exitX = exit.getByLabel("X (tiles)");
   const exitY = exit.getByLabel("Y (tiles)");
   const exitWidth = exit.getByLabel("Width (tiles)");
@@ -133,13 +127,20 @@ test("creates a destination and follows the first World connection", async ({
     "data-invalid",
     "true",
   );
-  await exit.getByRole("button", { name: "Create exit", exact: true }).click();
+  await pair.getByRole("button", { name: "Preview connection" }).click();
   await expect(exit).toBeVisible();
   expect((await sceneRecords()).sluice.exits ?? []).toEqual([]);
   await exitX.fill("18");
   await expect(exitArea).toHaveText("(18, 17) · 2 × 1");
   await expectConnectionMarker(departure, 18, 17, 2, 1);
-  await save(exit, "Create exit");
+  await save(pair, "Preview connection");
+  const review = page.getByRole("dialog", { name: "Review connection" });
+  await expect(review).toContainText("South door · (4, 5)");
+  await expect(review).toContainText("To Pump House · (18, 17) · 2 × 1");
+  await expect(pumpPreview.locator(".scene-marker-entrance")).toBeVisible();
+  expect(await sceneRecords()).toEqual(afterEntrance);
+  await save(review, "Apply connection");
+  const southDoor = (await sceneRecords()).pump.entrances[0];
   await expect(card("Sluice Walk")).toHaveAttribute("aria-pressed", "true");
   await expect(button("Add exit")).toBeEnabled();
   await pumpHouse.click();
@@ -194,7 +195,7 @@ test("inspects the same saved one-way route from either room", async ({ page, wo
     await save(addEntrance, "Add entrance");
   }
   await expect(returnAction).toHaveCount(0);
-  await expect(exits.getByRole("button", { name: "Add entrance in Sluice Walk" })).toBeVisible();
+  await expect(exits.getByRole("button", { name: "Connect rooms · Sluice Walk" })).toBeVisible();
 
   async function createExit(name, x) {
     await exits.getByRole("button", { name: "Add exit", exact: true }).click();
@@ -243,8 +244,10 @@ test("inspects the same saved one-way route from either room", async ({ page, wo
   await follow.click();
 
   await returnAction.click();
-  const returnEntrance = page.getByRole("dialog", { name: "Add entrance in Sluice Walk" });
-  await expect(returnEntrance).toHaveAccessibleDescription("From Pump House");
+  const returnEntrance = page.getByRole("dialog", { name: "Connect rooms" });
+  await expect(returnEntrance).toHaveAccessibleDescription(
+    "Link pending · Pump House → Sluice Walk",
+  );
   await returnEntrance.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(returnAction).toBeFocused();
   expect(await snapshot(page)).toEqual(saved);
@@ -299,11 +302,12 @@ async function expectConnectionMarker(grid, x, y, width = 1, height = 1) {
   expect(marker.height).toBeCloseTo((height * bounds.height) / 18, 1);
 }
 
-for (const cancelAt of ["entrance", "exit"]) {
-  test(`leaves the World inspector in its normal state after canceling the guided ${cancelAt}`, async ({
+for (const cancelAt of ["entrance", "exit", "preview"]) {
+  test(`leaves the World inspector in its normal state after canceling the guided ${cancelAt} @platform-parity`, async ({
     page,
     workspace,
-  }) => {
+  }, testInfo) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
     if (cancelAt === "exit") await page.setViewportSize({ width: 390, height: 844 });
     await openWorld(page, workspace, undefined, "lockkeepers-crossing");
     const sidebar = page.locator(".world-sidebar");
@@ -315,47 +319,48 @@ for (const cancelAt of ["entrance", "exit"]) {
     const create = page.getByRole("dialog", { name: "New destination scene" });
     await create.getByLabel("Scene name").fill("Pump House");
     await save(create);
-    await entrances.getByRole("button", { name: "Add entrance in Pump House" }).click();
-    const entrance = page.getByRole("dialog", { name: "Add entrance in Pump House" });
-    await entrance.getByLabel("Name", { exact: true }).fill("South door");
-    if (cancelAt === "exit") {
+    await entrances.getByRole("button", { name: "Resume · Connect rooms" }).click();
+    const pair = page.getByRole("dialog", { name: "Connect rooms", exact: true });
+    const entrance = pair.getByRole("region", { name: "Destination entrance" });
+    await entrance.getByLabel("Entrance name", { exact: true }).fill("South door");
+    const before = await snapshot(page);
+    const camera = page.locator(".world-plane");
+    const prior = await camera.getAttribute("style");
+    if (cancelAt !== "entrance") {
       const grid = entrance.getByRole("button", { name: "Pump House tile grid" });
+      await grid.scrollIntoViewIfNeeded();
       await expect(grid).toBeInViewport();
-      expect(
-        await entrance.evaluate((dialog) => dialog.scrollWidth - dialog.clientWidth),
-      ).toBeLessThanOrEqual(1);
+      expect(await pair.evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(1);
       await clickConnectionTile(grid, 2, 9);
-      await save(entrance, "Save entrance & place exit");
-      const exit = page.getByRole("dialog", { name: "Add exit" });
-      await expect(exit).toHaveAccessibleDescription("From Sluice Walk");
-      await exit.getByLabel("Name", { exact: true }).fill("Canceled exit");
-      await clickConnectionTile(exit.getByRole("button", { name: "Sluice Walk tile grid" }), 8, 11);
-      await exit.getByRole("button", { name: "Cancel", exact: true }).click();
-      await expect(exit).toBeHidden();
-      await expect(inspector.getByRole("heading", { name: "Sluice Walk" })).toBeVisible();
-      await expect(inspector.getByRole("button", { name: "Add exit", exact: true })).toBeEnabled();
-      await select("Pump House");
-    } else {
-      await entrance.getByRole("button", { name: "Cancel", exact: true }).click();
-      await expect(entrance).toBeHidden();
-      await expect(inspector.getByRole("heading", { name: "Pump House" })).toBeVisible();
+      await expect(pair).toHaveAccessibleDescription("Link pending · Sluice Walk → Pump House");
+      await pair.getByLabel("Exit name").fill("Canceled exit");
+      await clickConnectionTile(pair.getByRole("button", { name: "Sluice Walk tile grid" }), 8, 11);
     }
+    if (cancelAt === "preview") {
+      await save(pair, "Preview connection");
+      const review = page.getByRole("dialog", { name: "Review connection" });
+      await expect(page.locator(".map-line[data-pending]")).toHaveCount(1);
+      await review.press("Escape");
+    } else await pair.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(pair).toBeHidden();
+    await expect(camera).toHaveAttribute("style", prior);
+    await expect(inspector.getByRole("heading", { name: "Pump House" })).toBeVisible();
+    await expect(entrances.getByRole("button", { name: "Resume · Connect rooms" })).toBeFocused();
     await expect(
       entrances.getByRole("button", { name: "Add entrance", exact: true }),
     ).toBeVisible();
-    await expect(entrances.getByText("From Sluice Walk")).toHaveCount(0);
+    expect(await snapshot(page)).toEqual(before);
+    await page.reload();
+    await select("Pump House");
     await expect(
-      inspector.getByRole("button", { name: "Add entrance in Sluice Walk" }),
+      inspector.getByRole("button", { name: "Connect rooms · Sluice Walk" }),
     ).toBeVisible();
-    const { project } = await snapshot(page);
-    const sluice = project.scenes.find(({ name }) => name === "Sluice Walk");
-    const pump = project.scenes.find(({ name }) => name === "Pump House");
+    await page.screenshot({ path: testInfo.outputPath("reopened.png") });
+    const reopened = await snapshot(page);
+    expect(reopened).toEqual(before);
+    const [sluice, pump] = reopened.project.scenes;
     expect(sluice.exits ?? []).toEqual([]);
-    if (cancelAt === "exit") {
-      expect(pump.entrances).toMatchObject([{ name: "South door", x: 2, y: 9 }]);
-    } else {
-      expect(pump.entrances ?? []).toEqual([]);
-    }
+    expect(pump.entrances ?? []).toEqual([]);
   });
 }
 
@@ -386,7 +391,7 @@ test("chooses a room when multiple World destinations need entrances", async ({
     .click();
   const exits = page.getByRole("region", { name: "Exits", exact: true });
   const picker = exits.getByRole("button", { name: "Destination scene", exact: true });
-  const add = exits.getByRole("button", { name: "Add destination entrance" });
+  const add = exits.getByRole("button", { name: "Connect rooms" });
   await expect(add).toBeDisabled();
   await expect(picker.locator("svg")).toBeVisible();
   await picker.click();
@@ -398,12 +403,15 @@ test("chooses a room when multiple World destinations need entrances", async ({
   ]);
   await menu.getByRole("menuitemradio", { name: "Spillway" }).click();
   await add.click();
-  await expect(page.getByRole("dialog", { name: "Add entrance in Spillway" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Connect rooms" })).toContainText(
+    "Entrance · Spillway",
+  );
 });
 
 async function expectEditingFormAutofillDisabled(dialog) {
   await expect(dialog.locator("form")).toHaveAttribute("autocomplete", "off");
-  await expect(dialog.getByLabel("Name", { exact: true })).toHaveAttribute("autocomplete", "off");
+  for (const name of ["Exit name", "Entrance name"])
+    await expect(dialog.getByLabel(name, { exact: true })).toHaveAttribute("autocomplete", "off");
   await expect(dialog.locator(":is(input, select):not([data-1p-ignore])")).toHaveCount(0);
 }
 
