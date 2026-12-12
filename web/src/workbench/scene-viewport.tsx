@@ -158,6 +158,7 @@ export function SceneViewport({
   cellInfoHost,
   revealCellInfo,
   toolContext,
+  resolveBrush,
 }: {
   proposalId?: string;
   terrainReview?: {
@@ -242,6 +243,7 @@ export function SceneViewport({
   cellInfoHost: HTMLElement | null;
   revealCellInfo: () => void;
   toolContext?: string;
+  resolveBrush?: (canvas: HTMLCanvasElement) => void;
 }) {
   const scroll = useRef<HTMLDivElement>(null);
   const plane = useRef<HTMLDivElement>(null);
@@ -778,6 +780,7 @@ export function SceneViewport({
           zoom,
           cursorCell !== undefined &&
             cursorCell !== outlinedCell &&
+            !resolveBrush &&
             (!marqueeMode || keyboardTarget) &&
             !selectionCursor &&
             !spriteAnchor
@@ -1629,6 +1632,9 @@ export function SceneViewport({
                   const box = tileArea(point(anchor), point(rememberedCell));
                   selectArea(tileMove.mode === "marquee" ? paintedSelection(box, terrain) : box);
                 }
+              } else if (e.key === "Enter" && !disabled && resolveBrush) {
+                e.preventDefault();
+                if (!e.repeat) resolveBrush(e.currentTarget);
               } else if (e.key === "Enter" && !disabled && (brush || activateTile)) {
                 e.preventDefault();
                 const cell = placeSprite ? (cursorCell ?? rememberedCell) : rememberedCell;
@@ -1872,13 +1878,17 @@ export function SceneViewport({
                 isMacControlClick(e) ||
                 hand ||
                 disabled ||
-                !activateTile ||
+                (!activateTile && !resolveBrush) ||
                 pan.current ||
                 stamp?.drag
               )
                 return;
               const cell = index(e);
               if (cell === undefined) return;
+              if (resolveBrush) {
+                resolveBrush(e.currentTarget);
+                return;
+              }
               if (placeSprite) rememberCell(cell);
               activate(cell);
             }}
