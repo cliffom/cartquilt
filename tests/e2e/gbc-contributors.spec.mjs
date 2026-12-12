@@ -6,7 +6,12 @@ import { tilePoint } from "./helpers/canvas.mjs";
 import { historyButton } from "./helpers/history.mjs";
 import { withMCP } from "./helpers/mcp.mjs";
 import { snapshot, reopenWorld } from "./helpers/project.mjs";
-import { chooseEditingMode, editingMode, sceneDraftState } from "./helpers/scene-controls.mjs";
+import {
+  chooseEditingMode,
+  editingMode,
+  sceneDraftState,
+  sceneSaveState,
+} from "./helpers/scene-controls.mjs";
 import { projectSprite } from "./helpers/sprites.mjs";
 
 const ids = Array.from({ length: 6 }, (_, i) => `dockhand-${i + 1}`);
@@ -171,6 +176,7 @@ test("follows duplicate draft contributors through one save and an equivalent MC
   expect(writes).toHaveLength(0);
   expect(await snapshot(page)).toEqual(before);
   await button("Save sprites").click();
+  await expect(sceneSaveState(page)).toHaveText("Saved");
   await expect(sceneDraftState(page)).toHaveCount(0);
   expect(writes).toHaveLength(1);
   expect(writes[0].artwork.op).toBe("edit-actors");
