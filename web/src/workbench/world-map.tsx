@@ -630,7 +630,13 @@ export function WorldMap({
                       {
                         left: x + dx / 2,
                         top: y + dy / 2,
-                        "--label-offset": `${row * 100}%`,
+                        // Keep both directions readable even if only one wraps.
+                        "--label-offset":
+                          preview && !proposal?.id.startsWith("local-")
+                            ? preview === routes[0]
+                              ? "0%"
+                              : "-100%"
+                            : `${row * 100}%`,
                       } as CSSProperties
                     }
                   >

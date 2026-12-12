@@ -57,7 +57,7 @@ import {
   traceTiles,
 } from "../grid-geometry.js";
 import type { Actor, Point, Scene, SceneCamera } from "../model.js";
-import type { SceneCollision } from "../terrain-collision.js";
+import { withCollisionOverrides, type SceneCollision } from "../terrain-collision.js";
 import { resolvePlatformerCollision } from "../platformer-collision.js";
 import { pixelsPerTile } from "../project-constants.js";
 import {
@@ -393,8 +393,11 @@ export function SceneViewport({
   const { terrain, profile, collisionOverrides } = scene.blockout;
   const { width: columns, height: rows, actors } = scene;
   const { actors: showActors, artwork: showArtwork } = visibility;
-  const collisionEnabled = profile !== "logo" && visibility.collision;
-  const inspectCollision = profile !== "logo";
+  // A restore can change overrides preserved in a Logo scene. Show the
+  // actual override marks during review without inventing movement rules.
+  const inspectCollision =
+    profile !== "logo" || (target === "blockout" && !!reviewFrame && !!collisionOverrides?.length);
+  const collisionEnabled = inspectCollision && visibility.collision;
   const [spriteDrag, setSpriteDrag] = useState<SpriteGesture>();
   const spriteGesture = useRef<SpriteGesture>(undefined);
   const suppressSpriteClick = useRef(false);
@@ -560,6 +563,8 @@ export function SceneViewport({
   );
   const draftCollision = useMemo(() => {
     if (!inspectCollision) return;
+    if (profile === "logo")
+      return withCollisionOverrides(columns, rows, collisionOverrides, () => undefined);
     return profile === "platformer"
       ? resolvePlatformerCollision(columns, rows, terrain, collisionOverrides).cellAt
       : resolveTopDownCollision(columns, rows, terrain, actors, collisionOverrides);

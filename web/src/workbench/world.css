@@ -750,7 +750,15 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 
 .settings-play-actions .control-tooltip { inset-inline: auto 0; }
 
-.map-line-label[data-live-route] { z-index: 1; }
+.map-line-label[data-live-route] {
+  z-index: 2;
+  font-size: var(--map-label-size);
+  width: max-content;
+  max-width: 25em;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: .17em .34em;
+}
 .map-line-label small { display: block; }
 
 .toast-region.window-toasts { position: fixed; inset-inline: auto 12px; z-index: 10; }

@@ -157,6 +157,11 @@ async function liveFixture(page, workspace, prepare) {
   await page.goto(page.url().replace(workspace.origin, origin));
   await expect(button(page, "Open scene")).toBeVisible();
   return {
+    async queue(kind, candidate) {
+      const target = ++version;
+      proposal = { kind, candidate, id: "review-" + version, revision };
+      await expect.poll(() => delivered).toBe(target);
+    },
     async show(kind, candidate, base = revision) {
       const id = "review-" + ++version;
       proposal = { kind, candidate, id, revision: base };
@@ -419,4 +424,95 @@ test("a fully visible cell beside the panel remains reviewable @platform-parity"
   const panel = await page.locator("[data-review]").boundingBox();
   const view = await page.locator(".blockout-viewport").boundingBox();
   expect(panel.x).toBeGreaterThanOrEqual(view.x + view.width);
+});
+
+test("one pixel of route padding cannot approve a transition @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  const live = await liveFixture(page, workspace);
+  await live.show("Connection", {
+    ...connection,
+    exit: { ...connection.exit, facing: "left", velocity: "carry" },
+  });
+  const label = page.locator("[data-live-route]");
+  const area = await page.locator(".real-world-map").boundingBox(),
+    box = await label.boundingBox();
+  await page.mouse.move(area.x + 20, area.y + 30);
+  await page.mouse.down({ button: "middle" });
+  await page.mouse.move(area.x + 20 - (box.x + box.width - area.x - 1), area.y + 30, { steps: 6 });
+  await page.mouse.up({ button: "middle" });
+  await expect(label).toBeInViewport();
+  await expect(label).not.toBeInViewport({ ratio: 0.05 });
+  await button(page, "Accept proposal").click();
+  await expect(page.getByRole("alert")).toContainText("Show the proposed change");
+});
+test("a connection waits for an active keyboard move @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  const live = await liveFixture(page, workspace);
+  const card = button(page.locator(".real-world-map"), "Willow Bank");
+  await page.getByLabel("Scene actions", { exact: true }).press("Enter");
+  await button(page, "Move on map").press("Enter");
+  await expect(card).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  const moved = await card.boundingBox();
+  await live.queue("Connection", connection);
+  await expect(card).toBeFocused();
+  expect(await card.boundingBox()).toEqual(moved);
+  await expect(page.locator("[data-review]")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(button(page, "Accept proposal")).toBeEnabled();
+});
+test("compare an override-only Logo restore @platform-parity", async ({ page, workspace }) => {
+  const logo = { profile: "logo", terrain: [], elements: [] };
+  const live = await liveFixture(page, workspace, ({ scenes: [room] }) => {
+    room.blockout = logo;
+  });
+  await live.show("Blockout", {
+    sceneId,
+    blockout: {
+      ...logo,
+      collisionOverrides: [{ kind: "blocked", x: 2, y: 3, width: 1, height: 1 }],
+    },
+  });
+  const mask = page.locator(".scene-collision-layer canvas");
+  await expect(mask).toBeVisible();
+  const alpha = () => mask.evaluate((c) => c.getContext("2d").getImageData(80, 112, 1, 1).data[3]);
+  expect(await alpha()).toBeGreaterThan(0);
+  await button(page, "Compare").click();
+  await expect(mask).toHaveCount(0);
+});
+
+test("wide transition names wrap without hiding arrival settings @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  const live = await liveFixture(page, workspace);
+  await live.show("Connection", {
+    ...connection,
+    exit: { ...connection.exit, name: "Waterworks".repeat(6), facing: "left", velocity: "carry" },
+    entrance: { ...connection.entrance, name: "Market entrance beside the eastern landing" },
+  });
+  const label = page.locator("[data-live-route]");
+  // IntersectionObserver ratios lose precision on transformed rectangles.
+  // Require every edge of the text inside the actual clipped map.
+  const map = await page.locator(".real-world-map").boundingBox();
+  for (const content of [
+    label,
+    label.getByText(/Arrival facing/),
+    label.getByText(/Arrival velocity/),
+  ]) {
+    await expect(content).toBeVisible();
+    const box = await content.boundingBox();
+    expect(box.x).toBeGreaterThanOrEqual(map.x);
+    expect(box.y).toBeGreaterThanOrEqual(map.y);
+    expect(box.x + box.width).toBeLessThanOrEqual(map.x + map.width);
+    expect(box.y + box.height).toBeLessThanOrEqual(map.y + map.height);
+  }
+  const selected = page.locator(".map-card[aria-pressed=true]");
+  const order = (el) => Number(getComputedStyle(el).zIndex);
+  expect(await label.evaluate(order)).toBeGreaterThan(await selected.evaluate(order));
+  expect(await label.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 });

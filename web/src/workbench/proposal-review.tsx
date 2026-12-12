@@ -10,14 +10,16 @@ function visible(element: Element | null) {
   if (!element?.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) return false;
   const rect = element.getBoundingClientRect();
   const clip = element.closest(".real-world-map")?.getBoundingClientRect();
-  return (
-    rect.width > 0 &&
-    rect.height > 0 &&
-    rect.right > Math.max(0, clip?.left ?? 0) &&
-    rect.bottom > Math.max(0, clip?.top ?? 0) &&
-    rect.left < Math.min(innerWidth, clip?.right ?? innerWidth) &&
-    rect.top < Math.min(innerHeight, clip?.bottom ?? innerHeight)
-  );
+  if (rect.width <= 0 || rect.height <= 0) return false;
+  // A transition can change just the final line of an otherwise familiar link.
+  if (clip)
+    return (
+      rect.left >= Math.max(0, clip.left) &&
+      rect.top >= Math.max(0, clip.top) &&
+      rect.right <= Math.min(innerWidth, clip.right) &&
+      rect.bottom <= Math.min(innerHeight, clip.bottom)
+    );
+  return rect.right > 0 && rect.bottom > 0 && rect.left < innerWidth && rect.top < innerHeight;
 }
 
 // Free panning can clip a stationary bitmap. Recheck its actual screen
