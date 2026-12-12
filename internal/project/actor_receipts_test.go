@@ -10,7 +10,7 @@ import (
 )
 
 func TestGuardedActorReceipt(t *testing.T) {
-	for _, scenario := range []string{"compatible", "same actor", "ambiguous order", "identity reused", "scene removed", "unsupported", "unidentified"} {
+	for _, scenario := range []string{"compatible", "escaped", "same actor", "ambiguous order", "identity reused", "scene removed", "unsupported", "unidentified"} {
 		t.Run(scenario, func(t *testing.T) {
 			root := t.TempDir()
 			for _, key := range []string{"HOME", "LocalAppData", "XDG_CACHE_HOME"} {
@@ -41,6 +41,23 @@ func TestGuardedActorReceipt(t *testing.T) {
 			}
 			move := func(id string, x int) ActorChange {
 				return ActorChange{Op: "move", ActorID: id, Position: &Point{x, 8}}
+			}
+			if scenario == "escaped" {
+				for i := range seed {
+					seed[i].Name = "Rock & Roll <tour>"
+				}
+				data, err := os.ReadFile(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(path, bytes.ReplaceAll(data, []byte("Courier"), []byte(seed[0].Name)), 0600); err != nil {
+					t.Fatal(err)
+				}
+				loaded, err := Load(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				placed.Revision = loaded.Revision
 			}
 			edit := batch(placed.Revision, move("one", 8), ActorChange{Op: "remove", ActorID: "two"}, move("three", 32))
 			if scenario == "unsupported" {
@@ -90,14 +107,8 @@ func TestGuardedActorReceipt(t *testing.T) {
 				if err := os.Rename(clone, path); err != nil {
 					t.Fatal(err)
 				}
-				state, err := statManifest(path)
-				if err != nil {
-					t.Fatal(err)
-				}
-				if state.identity != [2]uint64{} {
-					if _, err := RevertActorChange(path, input, "Editor"); err == nil {
-						t.Fatal("replacement project accepted")
-					}
+				if _, err := RevertActorChange(path, input, "Editor"); err == nil {
+					t.Fatal("replacement project accepted")
 				}
 				return
 			}
@@ -111,7 +122,7 @@ func TestGuardedActorReceipt(t *testing.T) {
 			}
 			input.BaseRevision = next.Revision
 			reversed, err := RevertActorChange(path, input, "Editor")
-			if scenario != "compatible" {
+			if scenario != "compatible" && scenario != "escaped" {
 				if !errors.Is(err, ErrActorBatchChanged) || !bytes.Equal(read(), kept) {
 					t.Fatalf("expected atomic rejection, got %v", err)
 				}
@@ -135,6 +146,18 @@ func TestGuardedActorReceipt(t *testing.T) {
 			if err != nil || !reflect.DeepEqual(reapplied.Project, next.Project) {
 				t.Fatalf("reversal lacked its own inverse: %v", err)
 			}
+			if reapplied.Revision == next.Revision {
+				t.Fatal("reversal of reversal reused a previous revision")
+			}
+			if _, err := ApplySceneAction(path, room.SceneID, batch(next.Revision, move("one", 10))); !errors.Is(err, ErrStaleRevision) {
+				t.Fatalf("expected stale write after reversal of reversal, got %v", err)
+			}
 		})
+	}
+}
+
+func TestActorLogRequiresManifestIdentity(t *testing.T) {
+	if (actorLog{Revision: "same"}).matches("same", [2]uint64{}) {
+		t.Fatal("unavailable file identity accepted as evidence of attribution")
 	}
 }

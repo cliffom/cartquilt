@@ -739,6 +739,9 @@ func replayActorHistory(path, sceneID string, edit ArtworkEdit, operation string
 			return SceneResult{}, true, artworkError("this actor history write ID was used for another operation")
 		}
 		current, err := decodeSnapshot(data)
+		if err == nil {
+			current = WithActorReceipts(path, current)
+		}
 		return SceneResult{Snapshot: current, SceneID: sceneID, RemovedActor: receipt.RemovedActor, ActorBatchUndo: receipt.ActorBatchUndo, ActorHistoryReplayed: true, ActorHistoryCanceled: receipt.Canceled}, true, err
 	}
 	return SceneResult{}, false, nil
@@ -936,9 +939,10 @@ func applyArtwork(path, id, revision string, edit ArtworkEdit) (SceneResult, err
 				return nil, "", err
 			}
 			fields["tileLayers"] = bytes.TrimSuffix(encoded.Bytes(), []byte("\n"))
-			if edit.advanceRevision {
-				fields["artworkWriteID"], _ = json.Marshal(newObjectID("artwork-write"))
-			}
+		}
+		if edit.advanceRevision {
+			// Restoring the same content must not revive a stale revision.
+			fields["artworkWriteID"], _ = json.Marshal(newObjectID("artwork-write"))
 		}
 		if edit.HistoryWriteID != "" {
 			var receipts []actorHistoryReceipt

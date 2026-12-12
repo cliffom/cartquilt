@@ -20,3 +20,9 @@ macOS arm64, Node 24.22.1, Chromium 156.0.8078.4. Both release builds used the s
 | Entry CSS | 93,828 | 93,866 |
 | All 24 files | 1,006,901 | 1,012,508 |
 | Sum of individual gzip sizes | 459,911 | 461,404 |
+
+## Review and CI corrections
+
+Reversing a reversal could reproduce the original revision and admit a stale writer. Every successful reversal now advances the existing opaque artwork write ID. A mixed batch using literal `Rock & Roll <tour>` also reproduced a failed immediate inverse. Its record guard now accounts for the same HTML escaping as the manifest writer, including on restore. A missing filesystem identity no longer matches a cached receipt or permits a new one. A dropped ordinary Sprites save now returns the original receipt on replay. The [browser test](../../../../tests/e2e/actor-receipt.spec.mjs) confirms the newly placed sprite survives reversal of the unrelated agent move.
+
+The [Linux trace](https://github.com/cliffom/cartquilt/actions/runs/49040380745/job/150845225519) exposed the additional MCP receipt on sprite placement. [Parity checks](../../../../tests/e2e/mcp-connections.spec.mjs) now compare exact authoring results and manifest bytes, then check every origin-specific receipt field independently. The [Windows log](https://github.com/cliffom/cartquilt/actions/runs/49040380745/job/150845225748) showed a stale image after a timestamp-preserving manifest rewrite. A [deterministic equal-metadata fixture](../../../../internal/project/manifest_cache_test.go) reproduced the stale cache hit. Windows now verifies the digest across the initial clock tick while retaining decoded snapshot sharing and the [steady-state metadata check](../../../dense-project-memory.md).

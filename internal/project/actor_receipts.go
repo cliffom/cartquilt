@@ -70,11 +70,15 @@ func readActorLog(path string, saved Snapshot) actorLog {
 		return actorLog{}
 	}
 	for _, log := range logs {
-		if log.Revision == saved.Revision && log.Identity == state.identity {
+		if log.matches(saved.Revision, state.identity) {
 			return log
 		}
 	}
 	return actorLog{}
+}
+
+func (log actorLog) matches(revision string, identity [2]uint64) bool {
+	return identity != [2]uint64{} && log.Revision == revision && log.Identity == identity
 }
 
 func (log actorLog) public() []ActorReceipt {
@@ -189,6 +193,9 @@ func stageActorLog(path, temp string, current, next Snapshot, entry *actorCommit
 	if err != nil {
 		return nil, err
 	}
+	if state.identity == [2]uint64{} {
+		return nil, errors.New("manifest identity unavailable")
+	}
 	updated.Identity = state.identity
 	dir := filepath.Dir(name)
 	if err := os.MkdirAll(dir, privateFolderMode); err != nil {
@@ -219,11 +226,7 @@ func ApplyAgentSceneAction(path, id string, input SceneActionInput, live bool) (
 			input.Artwork = &copy
 		}
 	}
-	result, err := ApplySceneAction(path, id, input)
-	if err == nil && result.ActorHistoryReplayed {
-		result.Snapshot = WithActorReceipts(path, result.Snapshot)
-	}
-	return result, err
+	return ApplySceneAction(path, id, input)
 }
 
 func AgentOrigin(live bool) string {
@@ -261,7 +264,7 @@ func RevertActorChange(path string, in RevertActorInput, origin string) (SceneRe
 			return SceneResult{}, ErrActorBatchChanged
 		}
 		commit := &actorCommit{ActorReceipt: ActorReceipt{Origin: origin, SceneID: in.SceneID, Operation: "revert", Reverts: entry.ID}}
-		return applyArtwork(saved.Path, in.SceneID, in.BaseRevision, ArtworkEdit{Op: "edit-actors", ActorChanges: entry.Inverse, commit: commit})
+		return applyArtwork(saved.Path, in.SceneID, in.BaseRevision, ArtworkEdit{Op: "edit-actors", ActorChanges: entry.Inverse, commit: commit, advanceRevision: true})
 	}
 	return SceneResult{}, artworkError("this sprite receipt is unavailable for the current project")
 }
