@@ -1,3 +1,4 @@
+import { controlTab } from "./helpers/workbench-layout.mjs";
 import { historyButton } from "./helpers/history.mjs";
 import { stageSpriteAt } from "./helpers/sprites.mjs";
 import {
@@ -59,6 +60,7 @@ test.describe("GBC viewport movement at 1024 × 768", () => {
   test("drags at two zoom levels and keeps camera movement separate from editing", async ({
     page,
     workspace,
+    browserName,
   }) => {
     const desk = await openTowpath(page, workspace);
     const diagnostics = desk.getByRole("button", { name: "GBC diagnostics", exact: true });
@@ -137,7 +139,7 @@ test.describe("GBC viewport movement at 1024 × 768", () => {
     await expect(staged).toBeVisible();
     expect(await snapshot()).toEqual(before);
 
-    await desk.getByLabel("Sprite canvas", { exact: true }).press("Tab");
+    await desk.getByLabel("Sprite canvas", { exact: true }).press(controlTab(browserName));
     await expect(handle).toBeFocused();
     expect(await handle.evaluate((element) => element.matches(":focus-visible"))).toBe(true);
     await handle.press("ArrowRight");

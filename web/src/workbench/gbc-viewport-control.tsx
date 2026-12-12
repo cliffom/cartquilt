@@ -99,7 +99,7 @@ export function GbcViewportControl({
             <X size={16} aria-hidden="true" />
           </TooltipButton>
         </header>
-        <GbcDiagnosticsPanel {...diagnostics} close={() => dialog.current?.close()} />
+        {open && <GbcDiagnosticsPanel {...diagnostics} close={() => dialog.current?.close()} />}
       </DialogSurface>
     </>
   );

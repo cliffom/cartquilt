@@ -1,3 +1,4 @@
+import { controlTab } from "./helpers/workbench-layout.mjs";
 import { historyButton } from "./helpers/history.mjs";
 import { sceneDraftState, toggleSceneViewOption } from "./helpers/scene-controls.mjs";
 import { readFile } from "node:fs/promises";
@@ -11,6 +12,7 @@ for (const viewport of [
   test(`inspects and exports the scrolling GBC fixture at ${viewport.width}px`, async ({
     page,
     workspace,
+    browserName,
   }, testInfo) => {
     await page.setViewportSize(viewport);
     await openWorld(page, workspace, undefined, "reedwater-quay");
@@ -24,13 +26,15 @@ for (const viewport of [
     await expect(frame).toBeVisible();
     await expect(desk.getByText("0 / 10", { exact: true })).toBeVisible();
     const x = desk.getByRole("slider", { name: "Camera X" });
-    await desk.getByRole("button", { name: "Close GBC diagnostics" }).press("Tab");
+    await desk
+      .getByRole("button", { name: "Close GBC diagnostics" })
+      .press(controlTab(browserName));
     await expect(x).toBeFocused();
     expect(await x.evaluate((element) => element.matches(":focus-visible"))).toBe(true);
     await x.press("End");
     await expect(x).toHaveValue("96");
     const y = desk.getByRole("slider", { name: "Camera Y" });
-    await x.press("Tab");
+    await x.press(controlTab(browserName));
     await expect(y).toBeFocused();
     await y.press("End");
     await expect(y).toHaveValue("48");
