@@ -64,6 +64,15 @@ test("applies the chosen collision brush on the first canvas click", async ({
   await expect(brushes).toBeFocused();
   await page.mouse.click(tile.x, tile.y);
   await expect(info.getByText("Force open", { exact: true })).toBeVisible();
+
+  await brushes.click();
+  const menu = page.getByRole("menu", { name: "Collision override brushes" });
+  await expect(menu).toBeVisible();
+  const next = await tilePoint(page, 5, 7);
+  await page.mouse.click(next.x, next.y);
+  await expect(menu).toBeHidden();
+  await expect(info.locator(".scene-coordinates")).toHaveText("Tile 5, 7");
+  await expect(info.getByText("Force open", { exact: true })).toBeVisible();
 });
 
 test("activates View labels and marker controls before dismissing outside", async ({

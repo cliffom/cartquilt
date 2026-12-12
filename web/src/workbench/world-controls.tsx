@@ -8,7 +8,8 @@ import { SettingsDialog } from "./world-settings-dialog.js";
 import { SettingsPlayActions } from "./ui/settings-play-actions.js";
 import { ActionButton, Button, Disclosure } from "./ui/controls.js";
 import { ScenePlaytest, type PlaytestSession } from "./scene-playtest.js";
-import { Choice, CheckField } from "./ui/fields.js";
+import { CheckField } from "./ui/fields.js";
+import { PopoverChoice } from "./ui/popover-choice.js";
 import { useDialogTrigger } from "./ui/use-dialog-trigger.js";
 import { TooltipButton } from "./tooltip-button.js";
 
@@ -129,12 +130,14 @@ export function WorldControls({
     <section className="world-settings-controls" aria-label="World controls">
       <Disclosure label="World view">
         {(["region", "floor"] as const).map((k) => (
-          <Choice
+          <PopoverChoice
             key={k}
             label={`Filter by ${k}`}
-            empty={`All ${k}s`}
+            menuLabel={`World ${k}s`}
             value={view[k]}
+            disabled={false}
             items={[
+              { id: "", name: `All ${k}s` },
               { id: "@none", name: "Unassigned" },
               ...(p.settings?.[k === "region" ? "regions" : "floors"] ?? []),
             ]}

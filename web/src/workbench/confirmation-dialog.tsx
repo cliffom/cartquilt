@@ -1,3 +1,4 @@
+import { Trash2 } from "lucide-react";
 import { useNativeDialog } from "./ui/use-native-dialog.js";
 import { ActionButton, WorkbenchDialog, DialogActions } from "./ui/controls.js";
 import { useId, useRef } from "react";
@@ -44,7 +45,11 @@ export function ConfirmationDialog({
           <ActionButton type="button" ref={cancelButton} onClick={cancel}>
             Cancel
           </ActionButton>
-          <ActionButton variant="danger" type="submit">
+          <ActionButton
+            variant="danger"
+            type="submit"
+            icon={<Trash2 size={14} aria-hidden="true" />}
+          >
             {action}
           </ActionButton>
         </DialogActions>

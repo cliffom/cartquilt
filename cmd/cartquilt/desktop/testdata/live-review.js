@@ -78,10 +78,19 @@ async function observe(command) {
   }
   if (command === "dense-redo") named("Redo")?.click();
   if (command === "dense-save") named("Save artwork")?.click();
-  const tilePack = document.querySelector(".artwork-tiles .artwork-pack-field select");
-  if (command === "filter-import-pack" && tilePack?.options.length > 1) {
-    tilePack.selectedIndex = 1;
-    tilePack.dispatchEvent(new Event("change", { bubbles: true }));
+  const tilePack = document.querySelector(
+    ".artwork-tiles .artwork-pack-field :is(button[aria-haspopup=menu], select)",
+  );
+  if (command === "filter-import-pack") {
+    if (tilePack instanceof HTMLSelectElement && tilePack.options.length > 1) {
+      tilePack.selectedIndex = 1;
+      tilePack.dispatchEvent(new Event("change", { bubbles: true }));
+    } else if (tilePack instanceof HTMLButtonElement) {
+      tilePack.click();
+      tilePack.parentElement
+        .querySelector('[role=menuitemradio][data-choice-value]:not([data-choice-value=""])')
+        ?.click();
+    }
   }
   if (command === "imported-tile-draft") {
     const tile = document.querySelector('[data-tile-id^="tile:asset-"]');
@@ -225,6 +234,12 @@ async function observe(command) {
   }
   const playtest = document.querySelector(".scene-playtest[open]");
   const sceneStatus = document.querySelector('[role="status"][aria-label="Scene save state"]');
+  const sceneType = document.querySelector(
+    ".scene-type-setting :is(button[data-choice-value], select)",
+  );
+  const profile = sceneType instanceof HTMLSelectElement
+    ? sceneType.selectedOptions[0]?.textContent
+    : sceneType?.textContent;
   const status = {
     benchmarkLauncher: !!document.querySelector(".launcher-actions"),
     benchmarkZoom: document.querySelector(".scene-viewbar .zoom-level")?.textContent,
@@ -234,7 +249,7 @@ async function observe(command) {
     picking: !!document.querySelector(".marker-placement-grid"),
     marker: document.querySelector(".scene-elements li button")?.textContent,
     markerLabel: document.querySelector('input[name="label"]')?.value,
-    profile: document.querySelector('.scene-details select[name="sceneType"]')?.selectedOptions[0]?.textContent,
+    profile,
     visible: !document.hidden,
     canvasSize: canvas && [canvas.width,canvas.height],
     previewId: canvas?.dataset.liveProposal,
@@ -289,7 +304,7 @@ async function observe(command) {
     externalReview: !!named("Review external changes"),
     worldCamera: document.querySelector(".world-plane")?.getAttribute("style"),
 
-    tilePack: tilePack?.value,
+    tilePack: tilePack?.dataset.choiceValue ?? tilePack?.value,
     tilePickerIDs: [...document.querySelectorAll(".artwork-tiles [data-tile-id]")].map(tile => tile.dataset.tileId),
     importedTile: !!document.querySelector('[data-tile-id^="tile:asset-"]'),
     draft: sceneStatus ? hasSceneDraft() : undefined,

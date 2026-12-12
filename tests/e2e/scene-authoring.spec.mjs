@@ -1,5 +1,7 @@
 import { stageSpriteAt } from "./helpers/sprites.mjs";
 import {
+  chooseWorkbenchOption,
+  chooseSourceSheet,
   chooseEditingMode,
   openCellInfo,
   openTileImportAction,
@@ -608,7 +610,7 @@ test("authors, copies and reopens a six-tile doorway with independent terrain, s
   await artworkLayerMenu(page, "ground").click();
   await button("Lock layer").click();
   await page.getByText("Sheet pattern", { exact: true }).click();
-  await page.getByLabel("Source sheet").selectOption(pack.id);
+  await chooseSourceSheet(page, pack.id);
   await page.locator('[data-sheet-x="0"][data-sheet-y="0"]').press("Enter");
   await page.locator('[data-sheet-x="1"][data-sheet-y="2"]').press("Enter");
   await page.locator(".artwork-current-brush > summary").press("Enter");
@@ -648,13 +650,13 @@ test("authors, copies and reopens a six-tile doorway with independent terrain, s
   await expect(button("Select layer Ground")).toHaveAccessibleDescription("Locked");
   await expect(page.locator(".scene-artwork-action")).toHaveCount(0);
   await button("Eyedropper").click();
-  const source = page.getByLabel("Sample source");
+  const source = page.getByRole("button", { name: "Sample source", exact: true });
   const canvas = page.getByLabel("Artwork canvas", { exact: true });
   const action = page.locator(".scene-artwork-action");
-  await expect(source).toHaveValue("active");
+  await expect(source).toHaveAttribute("data-choice-value", "active");
   await expect(action).toHaveCount(0);
   await expect(canvas).toHaveAccessibleDescription(/Enter to sample the active layer/);
-  await source.selectOption("visible");
+  await chooseWorkbenchOption(source, "visible");
   await expect(action).toHaveCount(0);
   await expect(canvas).toHaveAccessibleDescription(/Enter to sample the top visible tile/);
   await tap(2, 2);
@@ -703,7 +705,7 @@ test("authors, copies and reopens a six-tile doorway with independent terrain, s
     },
     { times: 1 },
   );
-  await sceneTypeField(page).selectOption("platformer");
+  await chooseWorkbenchOption(sceneTypeField(page), "platformer");
   try {
     await expect(sceneTypeField(page)).toBeDisabled();
   } finally {
@@ -992,7 +994,7 @@ test("a stale settings save keeps terrain, placement and artwork drafts availabl
     },
   );
   await expect(response).toBeOK();
-  await sceneTypeField(page).selectOption("logo");
+  await chooseWorkbenchOption(sceneTypeField(page), "logo");
   await expect(page.getByRole("alert")).toContainText("Another writer saved this blockout");
   await expect(button("Save artwork")).toBeEnabled();
   await chooseEditingMode(page, "Sprites");
@@ -1000,7 +1002,7 @@ test("a stale settings save keeps terrain, placement and artwork drafts availabl
   await chooseEditingMode(page, "Blockout");
   await expect(button("Save blockout")).toBeEnabled();
   await showSceneInspector(page, "Details");
-  await expect(page.getByRole("combobox", { name: "Scene type", exact: true })).toHaveValue("logo");
+  await expect(sceneTypeField(page)).toHaveAttribute("data-choice-value", "logo");
   expect((await snapshot(page)).project.scenes[0].blockout.terrain[0].kind).toBe("pit");
 });
 

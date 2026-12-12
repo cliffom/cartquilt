@@ -2,7 +2,11 @@ import { checkControlLabel, checkWorldControlLabels } from "./helpers/control-la
 import { expect, openWorld, test } from "./fixtures.mjs";
 import { snapshot, projectURL, reopenWorld } from "./helpers/project.mjs";
 import { tilePoint } from "./helpers/canvas.mjs";
-import { chooseCollisionBrush, switchScene } from "./helpers/scene-controls.mjs";
+import {
+  chooseWorkbenchOption,
+  chooseCollisionBrush,
+  switchScene,
+} from "./helpers/scene-controls.mjs";
 const button = (parent, name) => parent.getByRole("button", { name, exact: true });
 const overview = (page) => page.getByRole("radio", { name: "World overview", exact: true });
 const settings = (page) => page.getByRole("dialog", { name: "World settings", exact: true });
@@ -68,8 +72,8 @@ for (const size of [
       const revision = (await snapshot(page)).revision;
       await overview(page).check();
       await page.locator("summary").filter({ hasText: "World view" }).press("Enter");
-      await page.getByLabel("Filter by region").selectOption("canal");
-      await page.getByLabel("Filter by floor").selectOption("ground");
+      await chooseWorkbenchOption(button(page, "Filter by region"), "canal");
+      await chooseWorkbenchOption(button(page, "Filter by floor"), "ground");
       const map = page.getByLabel("World map canvas");
       await expect(map.locator("[data-scene]")).toHaveCount(1);
       await page.getByLabel("Compact thumbnails").check();
@@ -78,8 +82,8 @@ for (const size of [
       await button(page, "Go to Pump House · Dock").press("Enter");
       await expect(button(map, "Pump House")).toBeFocused();
       await overview(page).check();
-      await expect(page.getByLabel("Filter by region")).toHaveValue("");
-      await expect(page.getByLabel("Filter by floor")).toHaveValue("");
+      await expect(button(page, "Filter by region")).toHaveAttribute("data-choice-value", "");
+      await expect(button(page, "Filter by floor")).toHaveAttribute("data-choice-value", "");
       await expect(page.getByLabel("Compact thumbnails")).toBeChecked();
       await button(page, "Clear filters").press("Enter");
       await expect(map.locator("[data-scene]")).toHaveCount(3);
@@ -146,8 +150,8 @@ test("reveals a filtered scene when moving its card or returning from the scene 
   await pump.click();
   await overview(page).check();
   await page.getByText("World view", { exact: true }).click();
-  const filter = page.getByLabel("Filter by region");
-  await filter.selectOption("canal");
+  const filter = button(page, "Filter by region");
+  await chooseWorkbenchOption(filter, "canal");
   await expect(pump).toHaveCount(0);
   await page.getByRole("radio", { name: "Scene details" }).check();
   await page.getByLabel("Scene actions", { exact: true }).press("Enter");
@@ -157,7 +161,7 @@ test("reveals a filtered scene when moving its card or returning from the scene 
   await page.keyboard.press("Escape");
   await expect(pump).toBeFocused();
   await overview(page).check();
-  await filter.selectOption("canal");
+  await chooseWorkbenchOption(filter, "canal");
   await button(map, "Sluice Walk").click();
   await button(page, "Open scene").click();
   await switchScene(page, "Pump House");
@@ -412,7 +416,7 @@ test("presets copy dimensions and layers while saved scene profile references st
   await page.keyboard.press("Escape");
   await overview(page).check();
   await page.getByText("World view", { exact: true }).click();
-  await page.getByLabel("Filter by region").selectOption("canal");
+  await chooseWorkbenchOption(button(page, "Filter by region"), "canal");
   await create("First cabin");
   await expect(button(page.getByLabel("World map canvas"), "First cabin")).toBeFocused();
   await button(page, "World settings").click();

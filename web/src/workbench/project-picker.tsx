@@ -1,7 +1,7 @@
 import { useNativeDialog } from "./ui/use-native-dialog.js";
 import { Fieldset, FieldLabel, Input } from "./ui/fields.js";
 import { AddActionButton, WorkbenchDialog, ActionButton, Button } from "./ui/controls.js";
-import { Folder, FolderOpen } from "lucide-react";
+import { Folder, FolderOpen, X } from "lucide-react";
 import { inDesktop } from "../desktop.js";
 import {
   useEffect,
@@ -453,7 +453,7 @@ export function ProjectPicker({
                   disabled={busy || browsing}
                   onClick={() => removeRecent(index)}
                 >
-                  ×
+                  <X size={16} aria-hidden="true" />
                 </ActionButton>
               </li>
             ))}

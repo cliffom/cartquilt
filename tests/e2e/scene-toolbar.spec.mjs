@@ -1,5 +1,6 @@
 import { expect, openWorld, test } from "./fixtures.mjs";
 import {
+  chooseWorkbenchOption,
   chooseEditingMode,
   editingMode,
   modeTab,
@@ -104,7 +105,7 @@ test("separates scene commands from canvas tools and reports independent drafts 
     const delta = textBounds.y + textBounds.height / 2 - iconBounds.y - iconBounds.height / 2;
     expect(Math.abs(delta)).toBeLessThan(1);
   }
-  await expect(inspector.getByRole("combobox", { name: "Scene type" })).toBeVisible();
+  await expect(sceneTypeField(page)).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("scene-details-1024.png") });
   await showSceneInspector(page, "Editing");
   const point = await tilePoint(page, 2, 2);
@@ -121,10 +122,10 @@ test("separates scene commands from canvas tools and reports independent drafts 
   await showSceneInspector(page, "Details");
   const profile = sceneTypeField(page);
   await page.route("**/api/project/scenes/*/blockout", (route) => route.abort(), { times: 1 });
-  await profile.selectOption("platformer");
+  await chooseWorkbenchOption(profile, "platformer");
   await expect(scene).toContainText("Save failed · scene type");
   await expect(inspector.getByRole("alert")).toContainText("Could not save scene type");
-  await expect(profile).toHaveValue("platformer");
+  await expect(profile).toHaveAttribute("data-choice-value", "platformer");
   await inspector.getByRole("button", { name: "Retry scene type" }).click();
   await expect(profile).toBeEnabled();
   await expect(inspector.getByRole("alert")).toHaveCount(0);

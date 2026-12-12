@@ -1,3 +1,4 @@
+import { Trash2 } from "lucide-react";
 import { useLayoutEffect, useState, type FormEvent } from "react";
 import { editorWrite } from "../desktop.js";
 import { projectPath } from "../editor-route.js";
@@ -270,6 +271,7 @@ function PlaytestRoutesDialog({ mode, workspace, recording, refresh, dismiss }: 
                     {sequence.length > 1 && (
                       <ActionButton
                         type="button"
+                        icon={<Trash2 size={14} aria-hidden="true" />}
                         aria-label={`Remove transition ${index + 1}`}
                         onClick={() => setSequence(sequence.filter((step) => step.key !== key))}
                       >

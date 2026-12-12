@@ -1,3 +1,4 @@
+import { Trash2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   artworkImage,
@@ -183,6 +184,7 @@ export function ManageImports({
             <ActionButton
               type="button"
               aria-haspopup="dialog"
+              icon={<Trash2 size={14} aria-hidden="true" />}
               ref={deleteTrigger}
               disabled={pending || hasDrafts || !!pack.usedBy.length || !catalog}
               onClick={() => catalog && setConfirming({ pack, revision: catalog.revision })}

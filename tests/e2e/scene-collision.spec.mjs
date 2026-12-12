@@ -704,7 +704,7 @@ test("inspects one-way platforms from the draft through undo, redo, and reopenin
   await page.getByRole("button", { name: "Zoom in", exact: true }).click();
   await toggleCollisionOverlay(page);
   await showSceneInspector(page, "Details");
-  await expect(sceneTypeField(page)).toHaveValue("platformer");
+  await expect(sceneTypeField(page)).toHaveAttribute("data-choice-value", "platformer");
   await showSceneInspector(page, "Editing");
   await inspect(3, blockedBranch);
   await inspect(4, oneWay);

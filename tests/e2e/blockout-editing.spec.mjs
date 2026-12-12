@@ -127,7 +127,7 @@ test("authors, edits, and removes saved blockout markers and guides", async ({
   await reopenWorld(page);
   await open.click();
   await showSceneInspector(page, "Details");
-  await expect(sceneTypeField(page)).toHaveValue("platformer");
+  await expect(sceneTypeField(page)).toHaveAttribute("data-choice-value", "platformer");
   await showSceneInspector(page, "Editing");
   await expect(spawn).toBeVisible();
   await expect(guide).toBeVisible();

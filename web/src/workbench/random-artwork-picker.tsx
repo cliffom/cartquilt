@@ -1,3 +1,4 @@
+import { Check, Trash2 } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import {
   maxRandomArtworkChoices,
@@ -6,8 +7,10 @@ import {
   type RandomArtworkChoice,
 } from "../artwork-random.js";
 import type { ArtworkAsset } from "../artwork-model.js";
-import { ActionButton, Disclosure } from "./ui/controls.js";
-import { Choice, NumberField } from "./ui/fields.js";
+import { ActionButton, AddActionButton, Disclosure } from "./ui/controls.js";
+import { NumberField } from "./ui/fields.js";
+import { PopoverChoice } from "./ui/popover-choice.js";
+import { TooltipButton } from "./tooltip-button.js";
 import { TileThumbnail, tileDisplayName } from "./tile-thumbnail.js";
 
 export function RandomArtworkPicker({
@@ -28,7 +31,7 @@ export function RandomArtworkPicker({
   const [choices, setChoices] = useState(active ?? []);
   const [selected, setSelected] = useState("");
   const helpId = useId();
-  const tilePicker = useRef<HTMLSelectElement>(null);
+  const tilePicker = useRef<HTMLButtonElement | HTMLSelectElement>(null);
   const tileById = new Map(tiles.map((tile) => [tile.id, tile]));
   const firstTile = choices.map(({ tile }) => tileById.get(tile)).find(Boolean);
   const footprint = firstTile && randomArtworkFootprint(firstTile);
@@ -53,7 +56,8 @@ export function RandomArtworkPicker({
     return counts.get(label) === 1 ? label : `${label} (${id})`;
   };
   const items = entries.map(({ id }) => ({ id, name: nameOf(id) }));
-  const validSelection = entries.some(({ id }) => id === selected) ? selected : "";
+  const validSelection = items.some(({ id }) => id === selected) ? selected : "";
+  const emptyLabel = items.length ? "Choose a tile or stamp" : "No compatible tiles";
   const invalidWeight = ({ weight = 1 }: RandomArtworkChoice) =>
     !Number.isInteger(weight) || weight < 0 || weight > maxRandomArtworkWeight;
   const problem = choices.some(({ tile }) => !tileById.has(tile))
@@ -70,33 +74,52 @@ export function RandomArtworkPicker({
   return (
     <Disclosure className="artwork-random-picker" label="Random brush">
       <div className="artwork-random-fields">
-        <Choice
-          ref={tilePicker}
-          label="Random brush tile"
-          items={items}
-          value={validSelection}
-          empty={items.length ? "Choose a tile or stamp" : "No compatible tiles available"}
-          disabled={disabled}
-          change={setSelected}
-        />
-        <ActionButton
-          disabled={disabled || !validSelection || choices.length === maxRandomArtworkChoices}
-          onClick={() => {
-            setChoices([...choices, { tile: validSelection, weight: 1 }]);
-            setSelected("");
-            tilePicker.current?.focus();
-          }}
-        >
-          Add to random brush
-        </ActionButton>
+        <div className="artwork-random-add">
+          <PopoverChoice
+            controlRef={tilePicker}
+            label="Random brush tile"
+            menuLabel="Random brush tiles"
+            hideLabel
+            items={items}
+            value={validSelection}
+            placeholder={emptyLabel}
+            disabled={disabled}
+            change={setSelected}
+          />
+          <AddActionButton
+            aria-label="Add to random brush"
+            disabled={disabled || !validSelection || choices.length === maxRandomArtworkChoices}
+            onClick={() => {
+              setChoices([...choices, { tile: validSelection, weight: 1 }]);
+              setSelected("");
+              tilePicker.current?.focus({ preventScroll: true });
+            }}
+          >
+            Add
+          </AddActionButton>
+        </div>
+        {choices.length > 0 && (
+          <div className="artwork-random-columns" aria-hidden="true">
+            <span>Tile</span>
+            <span>Weight</span>
+          </div>
+        )}
         {choices.map((choice) => {
           const asset = tileById.get(choice.tile);
           const name = nameOf(choice.tile);
           return (
             <div className="artwork-random-row" key={choice.tile}>
-              {asset && <TileThumbnail tile={asset} versions={versions} />}
+              <div className="artwork-random-tile">
+                <span className="artwork-random-thumbnail">
+                  {asset && <TileThumbnail tile={asset} versions={versions} />}
+                </span>
+                <span className="artwork-random-name" title={name}>
+                  {name}
+                </span>
+              </div>
               <NumberField
                 label={`Weight for ${name}`}
+                hideLabel
                 value={choice.weight ?? 1}
                 max={maxRandomArtworkWeight}
                 disabled={disabled}
@@ -108,23 +131,29 @@ export function RandomArtworkPicker({
                   )
                 }
               />
-              <ActionButton
+              <TooltipButton
+                className="ui-action artwork-random-remove"
+                data-variant="secondary"
                 disabled={disabled}
-                aria-label={`Remove ${name} from random brush`}
+                label={`Remove ${name} from random brush`}
+                tooltip="Remove tile"
                 onClick={() => {
                   setChoices(choices.filter((entry) => entry !== choice));
-                  tilePicker.current?.focus();
+                  tilePicker.current?.focus({ preventScroll: true });
                 }}
               >
-                Remove
-              </ActionButton>
+                <Trash2 size={16} aria-hidden="true" />
+              </TooltipButton>
             </div>
           );
         })}
         <small id={helpId} role="status">
-          {problem ?? "Zero excludes a tile. Higher weights make a tile more common."}
+          {problem ?? "Higher weights are more common. Zero skips a tile."}
         </small>
         <ActionButton
+          className={applied ? "artwork-random-applied" : undefined}
+          variant={applied ? "plain" : "secondary"}
+          icon={applied ? <Check size={14} aria-hidden="true" /> : undefined}
           disabled={disabled || !!problem}
           aria-disabled={applied || undefined}
           aria-describedby={helpId}
