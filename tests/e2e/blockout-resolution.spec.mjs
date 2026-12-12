@@ -22,7 +22,7 @@ async function save(page) {
   await expect(sceneSaveState(page)).toHaveText("Saved");
 }
 
-async function contest(page, context, workspace) {
+async function contest(page, context, workspace, strokes = [[4, 7]]) {
   await openWorld(page, workspace, ({ scenes: [room] }) => {
     room.actors.push({ ...room.actors[0], id: "courier-b", x: 92 });
     room.tileLayers = ["base", "overlay"].map((id) => ({ id, name: id, tiles: [] }));
@@ -30,7 +30,7 @@ async function contest(page, context, workspace) {
   const writer = await context.newPage();
   await writer.goto(page.url());
   for (const tab of [page, writer]) await button(tab, "Open scene").click();
-  await paint(page, 4, 7);
+  for (const [start, end] of strokes) await paint(page, start, end);
   await button(writer, "Water").click();
   await paint(writer, 4, 8);
   await save(writer);
@@ -542,4 +542,104 @@ for (const undo of [false, true])
     }
     await expect(sceneSaveState(page)).toHaveText("Saved");
     expect((await snapshot(page)).project).toEqual(saved.project);
+  });
+
+for (const scenario of [
+  "independent erasure",
+  "partial Undo",
+  "disputed erasure",
+  "independent local paint",
+])
+  test(`recovers only reviewed cells after lost resolution and ${scenario} @platform-parity`, async ({
+    page,
+    context,
+    workspace,
+  }) => {
+    const partial = scenario === "partial Undo";
+    const local = scenario === "independent local paint";
+    await contest(
+      page,
+      context,
+      workspace,
+      partial
+        ? [
+            [4, 5],
+            [6, 7],
+          ]
+        : local
+          ? [[3, 7]]
+          : [[4, 7]],
+    );
+    const dialog = page.getByRole("dialog");
+    const inputs = dialog.getByRole("radio", { name: "Draft · Solid ground" });
+    await expect(inputs).toHaveCount(4);
+    for (const input of await inputs.all()) await input.click();
+    await page.route(
+      "**/scenes/willow-bank/blockout-resolution",
+      async (route) => {
+        await expect(await route.fetch()).toBeOK();
+        await route.abort("connectionreset");
+      },
+      { times: 1 },
+    );
+    await button(page, "Save resolution").click();
+    await expect(dialog.getByRole("alert")).toContainText("check the saved revision");
+    await button(page, "Defer").click();
+    await button(page, "Undo paint terrain · Blockout").click();
+    if (!partial && !local) {
+      const current = await snapshot(page);
+      const endpoint = new URL("./api/project/scenes/willow-bank/blockout", projectURL(page)).href;
+      const terrain = [
+        {
+          kind: "blocked",
+          x: 4,
+          y: 1,
+          width: scenario === "independent erasure" ? 4 : 3,
+          height: 1,
+        },
+      ];
+      await expect(
+        await page.request.put(endpoint, {
+          data: { baseRevision: current.revision, blockout: { profile: "top-down", terrain } },
+        }),
+      ).toBeOK();
+    }
+    const latest = await snapshot(page);
+    await button(page, "Save blockout").click();
+    await button(page, "Review blockout conflict").click();
+    const status = dialog.getByRole("status");
+    if (local || scenario === "disputed erasure") {
+      await expect(status).toContainText("Compare only");
+      await expect(status).toContainText(local ? "independent paint" : "unconfirmed cells");
+      await expect(button(page, "Save resolution")).toHaveCount(0);
+      const pending = page.waitForEvent("download");
+      await button(dialog, "Download draft").click();
+      const copy = JSON.parse(await readFile(await (await pending).path(), "utf8"));
+      expect(copy.interruptedResolution.resolution.choices).toHaveLength(4);
+      expect(copy.blockout.terrain).toEqual([]);
+      expect(await snapshot(page)).toEqual(latest);
+      return;
+    }
+    await expect(status).toContainText(
+      partial ? "2 of 2 disputed tiles left" : "4 of 4 disputed tiles left",
+    );
+    const options = dialog.getByRole("radio", {
+      name: partial ? "Draft · Water" : "Saved · Solid ground",
+    });
+    await expect(options).toHaveCount(partial ? 2 : 4);
+    for (const option of await options.all()) await option.click();
+    await button(page, "Save resolution").click();
+    await expect(dialog).toHaveCount(0);
+    const expected = structuredClone(latest.project);
+    if (partial)
+      expected.scenes[0].blockout.terrain = [
+        { kind: "blocked", x: 4, y: 1, width: 2, height: 1 },
+        { kind: "water", x: 6, y: 1, width: 3, height: 1 },
+      ];
+    expect((await snapshot(page)).project).toEqual(expected);
+    if (partial) {
+      await button(page, "Undo resolve cells · Blockout").click();
+      await save(page);
+      expect((await snapshot(page)).project).toEqual(latest.project);
+    }
   });

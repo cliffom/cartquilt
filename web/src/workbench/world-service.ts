@@ -923,7 +923,6 @@ async function requestBlockoutReview(projectId: string, doc: SceneDocument) {
     throw Error("Confirm pending saves or undo moves before resolving terrain.");
   const { id, width, height, blockout: baseline } = doc.baseline;
   const structure = doc.blockoutStructure;
-  const draft = doc.scene.blockout;
   const snapshot = await readProjectSnapshot();
   const saved = snapshot?.project.scenes.find((s) => s.id === id);
   if (
@@ -934,6 +933,13 @@ async function requestBlockoutReview(projectId: string, doc: SceneDocument) {
     saved.height !== height
   )
     throw Error("The project or room changed.");
+  const working = doc.scene.blockout;
+  let draft: Scene["blockout"];
+  try {
+    draft = doc.blockoutReviewDraft;
+  } catch (error) {
+    return { saved, problem: (error as Error).message };
+  }
   const input = {
     projectId,
     width,
@@ -950,7 +956,14 @@ async function requestBlockoutReview(projectId: string, doc: SceneDocument) {
       snapshot.revision,
       saved,
     );
-    return { saved, input, path, ...diff };
+    // A renewed comparison must never apply an ambiguous recovery as a
+    // draft-only paint, even if a writer erased the tile during review.
+    if (doc.interruptedResolution && diff.draftOnly)
+      return {
+        saved,
+        problem: "An interrupted resolution would paint unconfirmed cells automatically.",
+      };
+    return { saved, input, working, path, ...diff };
   } catch (err) {
     // Even an unsupported third write can be inspected in the matched view.
     if (err instanceof RejectedWorldWrite) return { saved, problem: err.message };
@@ -967,7 +980,7 @@ export async function resolveBlockout(
   const doc = w.documentFor(saved.id);
   if (
     !doc.canResolveBlockout ||
-    doc.scene.blockout !== input.draft ||
+    doc.scene.blockout !== review.working ||
     doc.baseline.blockout !== input.baseline ||
     input.projectId !== w.snapshot.project.id
   )
@@ -976,7 +989,7 @@ export async function resolveBlockout(
   doc.pendingLayers.blockout = {
     baseRevision: input.baseRevision,
     value: input.draft,
-    resolution: { previous: saved.blockout, choices },
+    resolution: { previous: saved.blockout, choices, draftOnly: review.draftOnly },
   };
   try {
     const next = decode(await writeWorldEdit(path, { ...input, choices }, "PUT"));

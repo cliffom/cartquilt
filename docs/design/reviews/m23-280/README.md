@@ -38,10 +38,16 @@ The [second review](https://github.com/cliffom/cartquilt/commit/5776fc44501abd3e
 - After an ordinary save lost its reply, a writer painted over those cells before Retry. The superseded request used to block comparison indefinitely. The editor now requires fresh review once the revision has advanced. Repeated Save leaves bytes unchanged, both with the original paint and after Undo.
 - Retrying a scene type save after another paint stroke used to lose the scene type history step. The history tracks the profile operation. Undo after resolution and Undo of the profile preserve the other writer’s Water even after this retry.
 
+The [third review](https://github.com/cliffom/cartquilt/commit/ee3aae221d3e2b5361356cfd02d463e4073caefc) and combined review found two cases involving Undo during an interrupted resolution.
+
+- A writer erased x=8 after the resolution committed but its reply was lost. Previously the old Water stroke restored x=8 even when all disputed cells kept Saved. Recovery now offers only the four decisions at x=4…7. Keeping Saved leaves x=8 empty.
+- With separate strokes at x=4…5 and x=6…7, a partial Undo previously dropped the second stroke from review. The comparison now offers Water at just x=6…7. Choosing it preserves Solid at x=4…5 and Water at x=8. Undo restores the exact project from before the second decision.
+- If a disputed cell was erased, or an independent local paint makes recovery ambiguous, comparison explains the limit. The project stays unchanged. Download preserves the working copy and the attempted choices separately.
+
 ## Measurements and limits
 
-The focused release runs passed 40 Chromium and 40 WebKit scenarios, including the comparison at 1024 × 768, 1280 × 800, 1440 × 900 and 1920 × 1080 and suspension at 390 px. The suite checks pointer input, keyboard focus and native roles. Physical touch and assistive technology were not exercised. The feature uses the existing controls with 164 UI exceptions.
+The focused release runs passed 44 Chromium and 44 WebKit scenarios, including the comparison at 1024 × 768, 1280 × 800, 1440 × 900 and 1920 × 1080 and suspension at 390 px. The suite checks pointer input, keyboard focus and native roles. Physical touch and assistive technology were not exercised. The feature uses the existing controls with 164 UI exceptions.
 
-The release kept 24 files and grew from 1,006,901 to 1,015,773 raw bytes and from 459,911 to 462,362 summed gzip bytes. Three cold Chromium 156 launches at 1200 × 800 used 22 requests each on both builds. The temporary startup benchmark used the Threadvale fixture, current Artwork tab and first Play spawn prompt in both runs. It replaced the older Lockkeeper’s Crossing route and editing-mode menu in the benchmark harness. No new asset request precedes ordinary editing.
+The release kept 24 files and grew from 1,006,901 to 1,016,759 raw bytes and from 459,911 to 462,732 summed gzip bytes. Three cold Chromium 156 launches at 1200 × 800 used 22 requests each on both builds. The temporary startup benchmark used the Threadvale fixture, current Artwork tab and first Play spawn prompt in both runs. It replaced the older Lockkeeper’s Crossing route and editing-mode menu in the benchmark harness. No new asset request precedes ordinary editing.
 
 Resolution covers paints with up to 128 disputed tiles. Deletion, move, profile, marker, override, layer identity and linked geometry conflicts require separate review. No file format migration is needed.

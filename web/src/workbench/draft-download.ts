@@ -19,6 +19,7 @@ export async function downloadDraft(projectId: string, doc: SceneDocument) {
     unconfirmedActorWrites: doc.unconfirmedActorWrites,
     unconfirmedBlockout: pendingLayers.blockout?.value,
     unconfirmedResolution: pendingLayers.blockout?.resolution,
+    interruptedResolution: doc.interruptedResolution,
     unconfirmedMove: doc.pendingCombinedMove,
     unconfirmedArtwork: pendingLayers.tileLayers?.value,
   };

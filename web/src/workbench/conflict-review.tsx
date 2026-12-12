@@ -138,7 +138,7 @@ function Comparison({
       setPending(false);
     }
   }
-  const draft = doc.scene;
+  const draft = review ? { ...doc.scene, blockout: review.input.draft } : doc.scene;
   const scene = version === "saved" ? saved : draft;
   const artwork = target === "tileLayers";
   const label = artwork ? "artwork" : "blockout";

@@ -606,7 +606,11 @@ export type LayerSubmission = {
   baseRevision: string;
   value: Scene[SceneLayer];
   earlierValues?: Scene[SceneLayer][];
-  resolution?: { previous: Blockout; choices: (Point & { side: "saved" | "draft" })[] };
+  resolution?: {
+    previous: Blockout;
+    draftOnly: number;
+    choices: (Point & { side: "saved" | "draft" })[];
+  };
 };
 
 export function sameSceneLayer(a: Scene[SceneLayer], b: Scene[SceneLayer]) {
@@ -667,6 +671,7 @@ export class SceneDocument {
   private nextHistoryOrder = 0;
   private savedBlockoutOrder = 0;
   blockoutReviewRequired = false;
+  interruptedResolution?: LayerSubmission;
   private blockoutAncestor?: Pick<Scene, "entrances" | "exits"> & { layerIds: string[] };
   get blockoutStructure() {
     const { entrances, exits, tileLayers } = this.saved;
@@ -1114,15 +1119,39 @@ export class SceneDocument {
     return [...this.pendingActorHistory.keys()].some((edit) => edit.op === "place-sprite");
   }
   supersedeBlockoutSave() {
-    // The old revision can no longer commit. Undo may have returned the
-    // draft to the original baseline, but accepting the newest terrain
-    // still requires review. For a resolution, Undo means the saved side
-    // of the reviewed comparison, including its independent cells.
-    const previous = this.pendingLayers.blockout?.resolution?.previous;
+    // A newer revision prevents delayed delivery. Keep the attempted
+    // choices for review without changing the working copy or its history.
+    const pending = this.pendingLayers.blockout;
+    if (pending?.resolution) this.interruptedResolution = pending;
     this.pendingLayers.blockout = undefined;
-    if (previous && !this.layerDirty("blockout"))
-      this.scene = { ...this.scene, blockout: previous };
     this.blockoutReviewRequired = true;
+  }
+  get blockoutReviewDraft() {
+    const { blockout, width, height } = this.scene;
+    const pending = this.interruptedResolution;
+    if (!pending?.resolution || sameSceneLayer(blockout, pending.value)) return blockout;
+    const { previous, choices, draftOnly } = pending.resolution;
+    if (draftOnly)
+      throw Error("Undo of independent paint after an interrupted resolution needs manual review.");
+
+    // A partial Undo can leave other strokes active. Restore the old value
+    // only where Draft won and the stroke has returned to the ancestor.
+    // Copying the entire saved side would resurrect unrelated erasures.
+    const strokes = new Map<TerrainBrush, Set<number>>();
+    for (const { x, y, side } of choices) {
+      if (side !== "draft") continue;
+      const at = (layer: Blockout) => layer.terrain.find((r) => containsTile(r, x, y))?.kind;
+      if (at(blockout) !== at(this.saved.blockout)) continue;
+      const brush = at(previous);
+      if (!brush) throw Error("The earlier cell value is unavailable.");
+      const stroke = strokes.get(brush) ?? new Set<number>();
+      stroke.add(y * width + x);
+      strokes.set(brush, stroke);
+    }
+    let draft = blockout;
+    for (const [brush, stroke] of strokes)
+      draft = paintBlockout(draft, width, height, stroke, brush);
+    return draft;
   }
   get canResolveBlockout() {
     return (
@@ -1138,6 +1167,7 @@ export class SceneDocument {
   }
   acceptBlockoutResolution(previous: Scene, merged: Scene) {
     this.blockoutReviewRequired = false;
+    this.interruptedResolution = undefined;
     // Replace only the gestures that built this draft. Rebase older history
     // against the newest saved side before recording a single local step.
     this.past = this.past.filter((entry) => {
@@ -1169,6 +1199,7 @@ export class SceneDocument {
     if (accepts("blockout") && !partial) {
       this.savedBlockoutOrder = this.nextHistoryOrder;
       this.blockoutReviewRequired = false;
+      this.interruptedResolution = undefined;
     }
     if (
       partial &&
