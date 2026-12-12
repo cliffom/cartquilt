@@ -4,11 +4,32 @@ export function setKeyboardFocus(keyboard: boolean) {
   root.toggleAttribute("data-pointer-input", !keyboard);
 }
 
-window.addEventListener("pointerdown", () => setKeyboardFocus(false), true);
+// Only sequential keyboard focus should pan an offscreen card into view.
+// Escape and dialog dismissal restore focus without moving the camera.
+export let tabNavigationActive = false;
+window.addEventListener(
+  "keyup",
+  (event) => {
+    if (event.key === "Tab") tabNavigationActive = false;
+  },
+  true,
+);
+window.addEventListener("blur", () => {
+  tabNavigationActive = false;
+});
+window.addEventListener(
+  "pointerdown",
+  () => {
+    tabNavigationActive = false;
+    setKeyboardFocus(false);
+  },
+  true,
+);
 window.addEventListener(
   "keydown",
   (event) => {
     if (["Alt", "Control", "Meta", "Shift"].includes(event.key)) return;
+    tabNavigationActive = event.key === "Tab";
     const target = event.target;
     const navigation = ["Tab", "Enter", "Escape"].includes(event.key);
     // Text entry and gameplay keep the existing focus presentation until the user navigates.

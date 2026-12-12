@@ -378,3 +378,23 @@ test("Escape preserves actual panned card bounds in World @platform-parity", asy
   await expect(last).toBeFocused();
   expect(await first.boundingBox()).toEqual(bounds);
 });
+
+test("Tab reveals cards beyond either edge of a panned map @platform-parity", async ({
+  page,
+  workspace,
+  browserName,
+}) => {
+  await page.setViewportSize(desktopSizes[0]);
+  await openWorld(page, workspace);
+  const first = map(page).locator("[data-scene=willow-bank]");
+  const second = map(page).locator("[data-scene=loom-yard]");
+  await first.focus();
+  for (let i = 0; i < 12; i++) await page.keyboard.press("ArrowLeft");
+  await expect(second).not.toBeInViewport();
+  await page.keyboard.press(controlTab(browserName));
+  await expectCardFocus(second);
+  for (let i = 0; i < 20; i++) await page.keyboard.press("ArrowRight");
+  await expect(first).not.toBeInViewport();
+  await page.keyboard.press("Shift+" + controlTab(browserName));
+  await expectCardFocus(first);
+});

@@ -2,6 +2,7 @@ import { searchRooms, shortRoomList } from "./room-search.js";
 import type { PlaytestSnapshot } from "../playtest.js";
 import type { PlaytestSession } from "./scene-playtest.js";
 import type { Proposal } from "./live-project.js";
+import { tabNavigationActive } from "./focus-input.js";
 import { Fieldset } from "./ui/fields.js";
 import { AddActionButton, Button } from "./ui/controls.js";
 import { matchesView, type WorldView } from "../world-settings.js";
@@ -170,6 +171,22 @@ export function SceneImage({
   );
 }
 
+function revealCard(view: HTMLElement, card: HTMLElement, camera: Point, inset: number) {
+  const viewport = view.getBoundingClientRect();
+  const bounds = card.getBoundingClientRect();
+  camera.x += revealOffset(
+    bounds.left,
+    bounds.right,
+    viewport.left + inset,
+    viewport.right - inset,
+  );
+  camera.y += revealOffset(
+    bounds.top,
+    bounds.bottom,
+    viewport.top + inset,
+    viewport.bottom - inset,
+  );
+}
 function revealOffset(start: number, end: number, viewStart: number, viewEnd: number) {
   // Center an oversized card. Otherwise move only the edge that is clipped.
   if (end - start > viewEnd - viewStart) return (viewStart + viewEnd - start - end) / 2;
@@ -339,23 +356,9 @@ export function WorldMap({
       `[data-scene="${CSS.escape(revealScene)}"]`,
     );
     if (card) {
-      const viewport = map.current.getBoundingClientRect();
-      const bounds = card.getBoundingClientRect();
-      const inset = crowded ? 6 : 0;
-      camera.x += revealOffset(
-        bounds.left,
-        bounds.right,
-        viewport.left + inset,
-        viewport.right - inset,
-      );
-      camera.y += revealOffset(
-        bounds.top,
-        bounds.bottom,
-        viewport.top + inset,
-        viewport.bottom - inset,
-      );
-      map.current.scrollIntoView({ block: "nearest" });
+      revealCard(map.current, card, camera, crowded ? 6 : 0);
       redraw((n) => n + 1);
+      map.current.scrollIntoView({ block: "nearest" });
     }
     onRevealed(card);
   }, [initialFitDone, revealScene, onRevealed, camera, crowded]);
@@ -637,7 +640,13 @@ export function WorldMap({
                 key={scene.id}
                 aria-label={scene.name}
                 title={label}
-                onFocus={() => setFocusedCard(scene.id)}
+                onFocus={(event) => {
+                  setFocusedCard(scene.id);
+                  if (tabNavigationActive && map.current) {
+                    revealCard(map.current, event.currentTarget, camera, 6);
+                    redraw((n) => n + 1);
+                  }
+                }}
                 aria-keyshortcuts="Enter"
                 aria-describedby={moveHint ? `${moveHint} ${description}` : description}
                 onBlur={() => {
