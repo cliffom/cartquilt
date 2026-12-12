@@ -207,3 +207,126 @@ test("rechecks stale endpoints and guards the local draft @platform-parity", asy
   expect(target.name).toBe("Loom Garden");
   expect(target.entrances).toHaveLength(1);
 });
+
+test("review distinguishes entrance facing from the exit and World overrides @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace, (p) => {
+    spawn(p);
+    p.settings = { facing: "right", velocity: "carry" };
+  });
+  const dialog = await place(page, false);
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await dialog.getByLabel("Entrance facing").selectOption("left");
+  await button("Preview connection").click();
+  const review = page.getByRole("dialog", { name: "Review connection" });
+  await expect(review).toContainText("Entrance facing · left");
+  await expect(review).toContainText("Exit facing · World default (right)");
+  await expect(review).toContainText("Velocity · World default (carry)");
+  await button("Edit endpoints").click();
+  await dialog.getByLabel("Override arrival facing").selectOption("up");
+  await button("Preview connection").click();
+  await expect(review).toContainText("Entrance facing · left");
+  await expect(review).toContainText("Exit facing · up");
+  await button("Apply connection").click();
+  await expect(review).toBeHidden();
+  const [source, destination] = (await snapshot(page)).project.scenes;
+  expect(source.exits[0].facing).toBe("up");
+  expect(destination.entrances[0].facing).toBe("left");
+});
+
+test("reconcile the return arrival when its existing ID is removed @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace, (p) => {
+    spawn(p);
+    p.scenes[0].entrances = [{ id: "old", name: "Dock", x: 10, y: 8 }];
+  });
+  const dialog = await place(page, false);
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await dialog.getByLabel("Create return route").check();
+  await dialog.getByLabel("Return exit X").fill("17");
+  await dialog.getByLabel("Return exit Y").fill("5");
+  const result = page.waitForRequest("**/api/project/connections/preview");
+  await button("Preview connection").click();
+  const request = (await result).postDataJSON();
+  await expect(button("Apply connection")).toBeVisible();
+  await withMCP(workspace.executable, workspace.folder, ["-mcp"], async (call) => {
+    const path = join(workspace.folder, "threadvale");
+    const reviewed = await call("preview_connection", {
+      path,
+      ...request,
+      returnRoute: { ...request.returnRoute, arrival: { x: 10, y: 8 } },
+    });
+    await call("edit_scene", {
+      path,
+      baseRevision: request.baseRevision,
+      sceneId: "willow-bank",
+      action: "remove-entrance",
+      entrance: { id: "old", name: "Dock", x: 10, y: 8 },
+    });
+    await button("Apply connection").click();
+    await button("Review latest").click();
+    await expect(dialog.getByLabel("Return arrival X")).toBeVisible();
+    expect(request.returnRoute.arrival).toEqual({ x: 10, y: 8 });
+    expect(reviewed.returnRoute.entrance.id).toBe("old");
+    await dialog.getByLabel("Return arrival X").fill("6");
+    await button("Preview connection").click();
+    await button("Apply connection").click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    expect((await snapshot(page)).project.scenes[0].entrances).toMatchObject([{ x: 6, y: 0 }]);
+  });
+});
+
+test("cancel allows independent setup and a completed link retires Resume", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace, undefined, "lockkeepers-crossing");
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await button("Create destination scene…").click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Scene name").fill("Pump House");
+  await button("Create scene").click();
+  await button("Resume · Connect rooms").click();
+  await button("Cancel").click();
+  await expect(button("Connect rooms · Sluice Walk")).toBeVisible();
+  await button("Add entrance").click();
+  await dialog.getByLabel("Name", { exact: true }).fill("Gate");
+  await dialog.getByRole("button", { name: "Add entrance", exact: true }).click();
+  const select = (name) =>
+    page.locator(".world-sidebar").getByRole("button", { name, exact: true }).click();
+  await select("Sluice Walk");
+  await button("Add exit").click();
+  await dialog.getByLabel("Name", { exact: true }).fill("Bridge");
+  await button("Create exit").click();
+  await select("Pump House");
+  await expect(button("Resume · Connect rooms")).toHaveCount(0);
+  await expect(button("Set up return to Sluice Walk…")).toBeVisible();
+});
+
+test("review refits on resize without changing the previous camera @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await openWorld(page, workspace, spawn);
+  const camera = page.locator(".world-plane");
+  const prior = await camera.getAttribute("style");
+  const dialog = await place(page, false);
+  await dialog.getByRole("button", { name: "Preview connection" }).click();
+  const review = page.getByRole("dialog", { name: "Review connection" });
+  await expect(review).toBeVisible();
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect
+    .poll(async () => {
+      const box = await review.boundingBox();
+      const card = await page.locator(".map-card[data-scene=loom-yard]").boundingBox();
+      return card.x + card.width <= box.x;
+    })
+    .toBe(true);
+  await review.press("Escape");
+  await expect(camera).toHaveAttribute("style", prior);
+});

@@ -189,7 +189,11 @@ export function WorldWorkbench() {
   const [target, setTarget] = useState<EditTarget>(),
     [, draw] = useState(0);
   const [revealScene, setRevealScene] = useState<{ id: string; focusEntrance?: boolean }>();
-  const [destinationSetup, setDestinationSetup] = useState<{ sourceId: string; sceneId: string }>();
+  const [destinationSetup, setDestinationSetup] = useState<{
+    sourceId: string;
+    sceneId: string;
+    resumable?: boolean;
+  }>();
   const [notice, setNotice] = useState<{ text: string; temporary?: boolean }>();
   useEffect(() => {
     if (!notice?.temporary) return;
@@ -548,6 +552,8 @@ export function WorldWorkbench() {
   }
   function close(saved = false) {
     setLinkPreview(undefined);
+    if (!saved && target?.newEntranceIn && destinationSetup?.sceneId === target.newEntranceIn)
+      setDestinationSetup({ ...destinationSetup, resumable: true });
     if (saved && target?.newEntranceIn) {
       setDestinationSetup(undefined);
       if (w?.selected !== target.sceneId) {
@@ -920,7 +926,10 @@ export function WorldWorkbench() {
   const destinations = scenes.filter((other) => other.id !== scene?.id);
   const exitAvailable = destinations.some((other) => other.entrances.length);
   const connectionSource =
-    destinationSetup?.sceneId === scene?.id
+    destinationSetup?.sceneId === scene?.id &&
+    !scenes
+      .find((s) => s.id === destinationSetup?.sourceId)
+      ?.exits.some((e) => e.destination.sceneId === scene?.id)
       ? scenes.find(({ id }) => id === destinationSetup?.sourceId)
       : undefined;
   const connections = w ? sceneConnections(w.snapshot.project) : [];
@@ -928,7 +937,8 @@ export function WorldWorkbench() {
   const returnRooms = new Map(incoming.map((link) => [link.source.id, link.source]));
   const linkDestinations = destinations.filter(
     (other) =>
-      other.id !== connectionSource?.id && (!returnRooms.has(other.id) || other.entrances.length),
+      (destinationSetup?.resumable || other.id !== connectionSource?.id) &&
+      (!returnRooms.has(other.id) || other.entrances.length),
   );
   function reveal(id: string, focusEntrance = false) {
     if (w) showSceneInView(w, id);
@@ -1575,7 +1585,11 @@ export function WorldWorkbench() {
                       <section
                         className="world-connection-group"
                         aria-label="Exits"
-                        hidden={!!connectionSource && scene.exits.length === 0}
+                        hidden={
+                          !!connectionSource &&
+                          !destinationSetup?.resumable &&
+                          scene.exits.length === 0
+                        }
                       >
                         <div className="world-group-heading">
                           <h4>

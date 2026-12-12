@@ -299,6 +299,7 @@ export function EditDialog({
         break;
       case "exit": {
         const [sceneId, entranceId] = destination.split("/");
+        const existing = scene?.entrances.find((e) => e.id === returnEntrance);
         edit = {
           action: "exit",
           ...(!target.objectId &&
@@ -306,7 +307,7 @@ export function EditDialog({
               returnRoute: {
                 trigger: { x: n("reverseX"), y: n("reverseY") },
                 entranceId: returnEntrance,
-                arrival: { x: n("arrivalX"), y: n("arrivalY") },
+                arrival: { x: existing?.x ?? n("arrivalX"), y: existing?.y ?? n("arrivalY") },
               },
             }),
           exit: {
@@ -425,6 +426,13 @@ export function EditDialog({
       if (actorForm && actorDoc && !w.compatibleSceneIn(next, target.sceneId))
         actorDoc.actorFormDraft = actorForm;
       refresh(next);
+      if (
+        returnEntrance &&
+        !next.project.scenes
+          .find((s) => s.id === target.sceneId)
+          ?.entrances.some((e) => e.id === returnEntrance)
+      )
+        setReturnEntrance("");
       lastCreate.current = undefined;
       setReview(true);
       setConflict(false);
@@ -527,10 +535,19 @@ export function EditDialog({
                     <p>
                       Arrive at {route.entrance.name} · ({route.entrance.x}, {route.entrance.y})
                     </p>
-                    {(route.exit.facing || route.entrance.facing || route.exit.velocity) && (
+                    {(route.entrance.facing || route.exit.facing || world?.facing) && (
+                      <>
+                        <p>Entrance facing · {route.entrance.facing || "Scene facing"}</p>
+                        <p>
+                          Exit facing ·{" "}
+                          {route.exit.facing ||
+                            (world?.facing ? `World default (${world.facing})` : "Use entrance")}
+                        </p>
+                      </>
+                    )}
+                    {(route.exit.velocity || world?.velocity) && (
                       <p>
-                        Facing · {route.exit.facing || route.entrance.facing || "World default"} ·
-                        Velocity · {route.exit.velocity || "World default"}
+                        Velocity · {route.exit.velocity || `World default (${world?.velocity})`}
                       </p>
                     )}
                     <small>

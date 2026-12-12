@@ -112,20 +112,59 @@ func (input ConnectionInput) plan(p Project) (ExitPreview, error) {
 		}
 		arrival = from.Entrances[i]
 	}
-	key, err := json.Marshal(struct {
-		ExitID   string
-		Entrance Entrance
-	}{c.Exit.ID, arrival})
-	if err != nil {
-		return ExitPreview{}, err
+	plan.ReturnRoute = input.reverse(c, arrival, "Return to "+from.Name)
+	return plan, nil
+}
+
+// Bind the generated names as well as the placements to the reviewed pair.
+// On retry read those names from the endpoints, since rooms can be renamed.
+func (input ConnectionInput) reverse(c ConnectionResult, arrival Entrance, name string) *ConnectionResult {
+	if input.ReturnRoute.EntranceID == "" {
+		arrival.ID = ""
 	}
+	key, _ := json.Marshal(struct {
+		ExitID   string
+		ExitName string
+		Entrance Entrance
+	}{c.Exit.ID, name, arrival})
 	digest := sha256.Sum256(key)
 	if arrival.ID == "" {
 		arrival.ID = fmt.Sprintf("entrance-%x", digest[:objectIDBytes])
 	}
-	plan.ReturnRoute = &ConnectionResult{Revision: c.Revision, SourceSceneID: to.ID, DestinationSceneID: from.ID, Entrance: arrival,
-		Exit: Exit{ID: fmt.Sprintf("exit-%x", digest[:objectIDBytes]), Name: "Return to " + from.Name, Width: 1, Height: 1, Point: route.Trigger, Destination: Destination{SceneID: from.ID, EntranceID: arrival.ID}}}
-	return plan, nil
+	return &ConnectionResult{
+		Revision: c.Revision, SourceSceneID: c.DestinationSceneID, DestinationSceneID: c.SourceSceneID, Entrance: arrival,
+		Exit: Exit{ID: fmt.Sprintf("exit-%x", digest[:objectIDBytes]), Name: name, Width: 1, Height: 1,
+			Point: input.ReturnRoute.Trigger, Destination: Destination{SceneID: c.SourceSceneID, EntranceID: arrival.ID}},
+	}
+}
+
+func (input ConnectionInput) committed(p Project) (ExitPreview, bool) {
+	c, err := input.endpoints()
+	if err != nil || !c.present(p) {
+		return ExitPreview{}, false
+	}
+	plan := ExitPreview{ConnectionResult: c}
+	route := input.ReturnRoute
+	if route == nil {
+		return plan, true
+	}
+	from, to := p.Scenes[sceneIndex(p, c.SourceSceneID)], p.Scenes[sceneIndex(p, c.DestinationSceneID)]
+	for _, exit := range to.Exits {
+		if exit.Destination.SceneID != from.ID || exit.Point != route.Trigger {
+			continue
+		}
+		for _, entry := range from.Entrances {
+			if entry.ID != exit.Destination.EntranceID || (route.EntranceID != "" && route.EntranceID != entry.ID) {
+				continue
+			}
+			candidate := input.reverse(c, entry, exit.Name)
+			if candidate.Exit == exit && candidate.Entrance == entry {
+				plan.ReturnRoute = candidate
+				return plan, true
+			}
+		}
+	}
+	return ExitPreview{}, false
 }
 
 func (input ConnectionInput) stage(p Project) (ExitPreview, Project, error) {
@@ -233,8 +272,7 @@ func SaveConnection(path string, input ConnectionInput) (ExitPreview, SceneResul
 		if loadErr != nil {
 			return ExitPreview{}, SceneResult{}, loadErr
 		}
-		retry, planErr := input.plan(current.Project)
-		if planErr == nil && retry.present(current.Project) && (retry.ReturnRoute == nil || retry.ReturnRoute.present(current.Project)) {
+		if retry, ok := input.committed(current.Project); ok {
 			plan = retry
 			saved = SceneResult{Snapshot: current, SceneID: input.SourceSceneID}
 			err = nil

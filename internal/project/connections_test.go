@@ -329,9 +329,20 @@ func TestReturnRouteUsesReviewedEndpoints(t *testing.T) {
 		if err != nil || retry.Revision != saved.Revision {
 			t.Fatalf("retry: %+v, %v", retry, err)
 		}
+		renamed, err := ApplySceneAction(path, "a", SceneActionInput{Action: "rename", BaseRevision: saved.Revision, Name: "New label"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		renamed, err = ApplySceneAction(path, "b", SceneActionInput{Action: "rename", BaseRevision: renamed.Revision, Name: "Other label"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if retried, err := ApplyConnection(path, input); err != nil || retried.Revision != renamed.Revision {
+			t.Fatalf("retry after rename: %v", err)
+		}
 		moved := plan.ReturnRoute.Entrance
 		moved.Y++
-		edited, err := ApplySceneAction(path, "a", SceneActionInput{Action: "entrance", BaseRevision: saved.Revision, Entrance: &moved})
+		edited, err := ApplySceneAction(path, "a", SceneActionInput{Action: "entrance", BaseRevision: renamed.Revision, Entrance: &moved})
 		if err != nil {
 			t.Fatal(err)
 		}

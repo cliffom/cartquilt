@@ -331,14 +331,20 @@ export function WorldMap({
   }, [proposal, camera]);
   const fittedProposal = useRef<string | undefined>(undefined);
   useLayoutEffect(() => {
-    if (proposal && proposal.id !== fittedProposal.current && map.current?.clientWidth) {
+    if (!proposal || !map.current?.clientWidth) return;
+    const fitReview = () =>
       fit(
         scenes.filter((s) =>
           routes.some((r) => r.sourceSceneId === s.id || r.destinationSceneId === s.id),
         ),
       );
+    if (proposal.id !== fittedProposal.current) {
+      fitReview();
       fittedProposal.current = proposal.id;
     }
+    if (!proposal.id.startsWith("local-")) return;
+    window.addEventListener("resize", fitReview);
+    return () => window.removeEventListener("resize", fitReview);
   });
   useLayoutEffect(() => {
     if (!revealScene || !map.current) return;
