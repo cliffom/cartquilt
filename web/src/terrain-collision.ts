@@ -9,7 +9,11 @@ import type { Actor } from "./model.js";
 export type SceneCollision = (
   x: number,
   y: number,
-  preview?: { terrain?: TerrainKind | null; override?: CollisionOverrideKind | null },
+  preview?: {
+    terrain?: TerrainKind | null;
+    override?: CollisionOverrideKind | null;
+    actorAt?: (x: number, y: number) => Pick<Actor, "id" | "name"> | undefined;
+  },
 ) =>
   | {
       blocked: boolean;

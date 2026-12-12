@@ -230,6 +230,8 @@ Hiding the collision overlay returns the editor to the terrain tool. Tiled expor
 
 The collision overlay uses a viewport-sized canvas above actor artwork so opaque sprites leave collision marks visible. The editing canvas still receives pointer and keyboard input.
 
+**Implemented for review · Interaction · 2026-12-12 · [#273](https://github.com/cliffom/cartquilt/issues/273).** Show the same resolved draft cell in Cell info and the existing canvas footer. Keep the pointer readout across the margin into Cell info without holding a brush preview or moving the selection. Distinguish ordinary blockers, overrides and landing surfaces by outline shape on the mask. Reuse the mask across cursor moves while the resolver, viewport and zoom are unchanged. Repaint throughout a Blockout stroke and on release, including cancellation. [Evidence](../design/reviews/m21-273/)
+
 ### D27 · Platformer terrain contacts
 
 **Implemented for review · R5 fourth slice.** Solid terrain blocks a swept pixel rectangle at the first crossed face. A one-way platform blocks only a downward crossing of its top edge. An actor can touch the edge without intersecting the cell. The Canvas overlay uses the same terrain classification and draws one-way contacts as top-edge marks.

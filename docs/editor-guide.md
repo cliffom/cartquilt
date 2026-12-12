@@ -69,6 +69,16 @@ Hover or keyboard-focus **Undo** and **Redo** to see the next action and its tar
 
 **Blockout** opens with terrain alone. **Artwork** shows terrain and artwork. **Sprites** shows terrain, artwork, and actors. Use **View** in the canvas footer to change references for the active tab. Each tab remembers its visibility settings, including **View → Collision overlay** in playable scenes.
 
+### Read collision at a tile
+
+Open **Cell info** and hover a tile or move the canvas cursor with the arrow keys. In a playable room, turn on **View → Collision overlay** for the result beside the view controls. Coordinates count tiles from (0, 0) at the upper left. Move into Cell info to read the last tile. To inspect a particular tile while crossing others, choose **Cell info** from its Blockout context menu.
+
+A square marks a blocker, a ring marks **Force open**, a cross marks **Force blocked**, and a top bar catches a platformer descending through its top edge. A player can jump up through the bar. Clearing an override restores the terrain and, in Top Down 2D, any blocking actor footprint. Play checks every tile touched by the player footprint, so an open tile can still be too narrow for the player.
+
+**Terrain** in Cell info comes from Blockout. Artwork terrain brushes choose matching visual tiles. A wall can remain visible in Play even when an override opens it. Hiding the overlay changes only the view.
+
+### Place the player and markers
+
 When **Play scene** or **Play World** needs a start, choose **Place player spawn**. Use **Move player spawn** if the existing marker is blocked. Click an open tile or move with the arrow keys and press Enter. A blocked tile leaves placement active and identifies the obstacle below the canvas. Escape cancels and returns to the original Play button. A valid tile creates one Blockout edit and focuses **Play scene**. Press Enter to try it, Undo to revert it, or **Save blockout** to keep it.
 
 Use **Details → Scene type** to choose how the room plays. The type saves when selected and leaves any other drafts pending. Use the pencils next to the scene name and size to rename or resize the room. In **Blockout**, use **Markers and guides** to place player spawns, checkpoints, and rectangular guides. **Add at selection** defaults to a **Named section** covering a multi-tile selection or a **Player spawn** on a single tile. You can change the type in the dialog. Without a selection, choose **Add marker or guide**, then click a tile on the scene grid or drag across tiles for a guide. Empty tiles work too. With the keyboard, use arrows to pick a tile, Shift + arrows to extend the area, and Enter to confirm. To reposition an existing item, open it from the list or **Cell info**, choose **Move marker on grid** or **Redraw guide on grid**, then choose **Apply changes**. These changes use the same Undo and **Save blockout** controls as terrain edits.
