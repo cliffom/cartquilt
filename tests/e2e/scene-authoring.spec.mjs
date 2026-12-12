@@ -32,7 +32,7 @@ async function encloseCells(page, x, y, endX, endY) {
   await page.mouse.up();
 }
 
-test("enables Copy, Cut, Duplicate, and Clear only for paint on the selected target", async ({
+test("enables Copy, Cut, Duplicate, and Clear only for paint on the selected target @platform-parity", async ({
   page,
   workspace,
 }) => {
@@ -90,13 +90,15 @@ test("enables Copy, Cut, Duplicate, and Clear only for paint on the selected tar
   const commandBounds = await commands.boundingBox();
   await expectPaintActions(false);
   await expect(button("Paste")).toBeDisabled();
-  await expectDisabledHint("Copy", "Use Select or Marquee to select painted cells.");
+  await expectDisabledHint("Copy", "Use Select / move or Marquee to select painted cells.");
   await expectDisabledHint("Paste", "Copy or cut terrain cells first.");
   await page.mouse.move(0, 0);
   await button("Copy").press("Tab");
   await expect(button("Cut")).toBeFocused();
   await expect(
-    commands.getByRole("tooltip", { name: "Cut · Use Select or Marquee to select painted cells." }),
+    commands.getByRole("tooltip", {
+      name: "Cut · Use Select / move or Marquee to select painted cells.",
+    }),
   ).toBeVisible();
   await button("Cut").press("Enter");
   await expect(button("Save blockout")).toBeDisabled();
@@ -108,8 +110,12 @@ test("enables Copy, Cut, Duplicate, and Clear only for paint on the selected tar
   const info = page.getByRole("region", { name: "Cell info" });
   await expect(info.getByRole("status", { name: "Selection" })).toHaveText("Selection -");
   const canvas = page.getByLabel("Blockout canvas", { exact: true });
-  for (const key of ["Control+c", "Control+x", "Control+d", "Delete", "Backspace"])
+  const sceneURL = page.url();
+  for (const key of ["Control+c", "Control+x", "Control+d", "Delete", "Backspace"]) {
     await canvas.press(key);
+    await expect(page).toHaveURL(sceneURL);
+    await expect(canvas).toBeFocused();
+  }
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(button("Paste")).toBeDisabled();
   await expect(button("Save blockout")).toBeDisabled();
@@ -128,17 +134,17 @@ test("enables Copy, Cut, Duplicate, and Clear only for paint on the selected tar
   expect(await commands.boundingBox()).toEqual(commandBounds);
   await expect(button("Paste")).toBeEnabled();
   await chooseEditingMode(page, "Artwork");
-  await expect(fillSelection).toHaveAccessibleDescription("Use Move to select an area first.");
+  await expect(fillSelection).toHaveAccessibleDescription("Use Marquee to select an area first.");
   expect(await commands.boundingBox()).toEqual(commandBounds);
   await expectDisabledHint("Paste", "The clipboard contains terrain. Copy or cut artwork cells.");
   await expectPaintActions(false);
   await selectArtworkLayer(page, "detail");
-  await button("Move").click();
+  await button("Select / move").click();
   await select(1, 1, 2, 2);
   await expect(fillSelection).toBeEnabled();
   await expectPaintActions(false);
   await selectArtworkLayer(page, "ground");
-  await button("Move").click();
+  await button("Select / move").click();
   await select(1, 1, 2, 2);
   await expectPaintActions(true);
   await button("Copy").click();
@@ -157,7 +163,7 @@ test("enables Copy, Cut, Duplicate, and Clear only for paint on the selected tar
   await expectDisabledHint("Paste", "Unlock the active layer.");
   const shapes = ["Freehand", "Rectangle", "Contiguous fill"];
   const canvasTools = page.getByRole("group", { name: "Canvas tools" });
-  const editingTools = ["Move", "Brush", "Eraser"];
+  const editingTools = ["Select / move", "Marquee", "Brush", "Eraser"];
   for (const name of editingTools)
     await expectDisabledHint(name, "Unlock the active layer.", canvasTools);
   await page.mouse.move(0, 0);
@@ -178,7 +184,7 @@ test("enables Copy, Cut, Duplicate, and Clear only for paint on the selected tar
   await button("Rectangle").press("Enter");
   await button("Hide Ground").click();
   await expect(button("Eyedropper")).toBeEnabled();
-  await expectDisabledHint("Move", "Show and unlock the active layer.", canvasTools);
+  await expectDisabledHint("Select / move", "Show and unlock the active layer.", canvasTools);
   await expectDisabledHint("Rectangle", "Show and unlock the active layer.", areaTools);
   await artworkLayerMenu(page, "ground").click();
   await button("Unlock layer").click();
@@ -276,7 +282,7 @@ test("stops selection erasing when the last selected terrain disappears", async 
     await page.mouse.click(point.x, point.y);
   };
   await button("Open scene").click();
-  await button("Select").click();
+  await button("Select / move").click();
   await click(2, 2);
   await button("Eraser").click();
   await button("Fill selection").click();
@@ -331,7 +337,7 @@ test("keeps contiguous fill active when choosing terrain and respects connected 
   await expect(page.getByText("This area already matches the fill.")).toBeVisible();
 
   await button("Eraser").click();
-  await button("Select").click();
+  await button("Select / move").click();
   await clickCell(1, 1);
   await canvas.press("g");
   await expect(button("Brush")).toHaveAttribute("aria-pressed", "true");
@@ -373,7 +379,7 @@ test("selects one Blockout cell or moves a marquee together in one undo step", a
     await page.mouse.up();
   };
   await canvas.press("v");
-  await expect(button("Select")).toHaveAttribute("aria-pressed", "true");
+  await expect(button("Select / move")).toHaveAttribute("aria-pressed", "true");
   await drag(2, 2, 4, 3);
   await expect(selection).toHaveText("Selection 4, 3 · 1 × 1");
   await canvas.press("m");
@@ -386,7 +392,7 @@ test("selects one Blockout cell or moves a marquee together in one undo step", a
   const painted = await tilePoint(page, 4, 3);
   await page.mouse.move(painted.x, painted.y);
   await expect(canvas).toHaveCSS("cursor", "grab");
-  await button("Select").click();
+  await button("Select / move").click();
   await drag(4, 3, 7, 4);
   await expect(selection).toHaveText("Selection 2 cells");
   const saveTerrain = async () => {
@@ -439,7 +445,7 @@ test("clears a rejected Blockout move when selection changes or Escape cancels",
   const button = (name) => page.getByRole("button", { name, exact: true });
   await button("Open scene").click();
   await openCellInfo(page);
-  await button("Select").click();
+  await button("Select / move").click();
   const canvas = page.getByLabel("Blockout canvas", { exact: true });
   const selection = page.getByRole("status", { name: "Selection" });
   const feedback = page.getByText("Keep the full selection inside the scene.", { exact: true });
@@ -915,7 +921,7 @@ test("pans a staged selection and sprite, then edits a guide and actor at a shar
   await button("Tile grid").press("Escape");
   await button("Fit scene").click();
   await canvas.press("Escape");
-  await button("Select").click();
+  await button("Select / move").click();
   const tile = await tilePoint(page, 9, 8);
   await page.mouse.click(tile.x, tile.y);
   // Cell info offers all overlapping objects using their individual stable IDs.

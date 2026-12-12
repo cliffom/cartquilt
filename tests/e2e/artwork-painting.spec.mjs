@@ -442,7 +442,7 @@ test("moves selected tiles across their source and protects unrelated artwork on
   const canvas = page.getByLabel("Artwork canvas");
   const undo = historyButton(page, "Undo");
   const saveArtwork = page.getByRole("button", { name: "Save artwork", exact: true });
-  const tool = page.getByRole("button", { name: "Move", exact: true });
+  const tool = page.getByRole("button", { name: "Select / move", exact: true });
   const pixels = await page.evaluate(async () => {
     const ctx = document.createElement("canvas").getContext("2d");
     const colors = [];

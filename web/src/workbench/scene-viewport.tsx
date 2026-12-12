@@ -481,10 +481,14 @@ export function SceneViewport({
 
   const active = gesture.current;
   let preview = scene;
+  // Artwork keeps the entire rectangle for bounded fills, including empty cells.
+  function selectionIn(bounds: TileArea | undefined): TileSelection | undefined {
+    return target === "blockout" ? paintedSelection(bounds, terrain) : bounds;
+  }
   let area = selectedArea;
   if (anchor !== undefined && rememberedCell !== undefined) {
     const bounds = tileArea(point(anchor), point(rememberedCell));
-    area = tileMove?.mode === "marquee" ? paintedSelection(bounds, terrain) : bounds;
+    area = selectionIn(bounds);
   }
   let blocked = false;
   if (active?.kind === "select") area = tileArea(point(active.start), point(active.last));
@@ -502,7 +506,7 @@ export function SceneViewport({
   const marqueeMode = tileMove?.mode === "marquee" || spriteMode === "marquee";
   const marquee = active?.kind === "marquee" ? active : undefined;
   const marqueeSelection = (start: Point, end: Point) =>
-    paintedSelection(enclosedTiles(start, end, columns, rows), terrain);
+    selectionIn(enclosedTiles(start, end, columns, rows));
   const inspectedSelection = marquee
     ? marqueeSelection(marquee.start, marquee.end)
     : (area ?? bound);
@@ -1111,6 +1115,10 @@ export function SceneViewport({
   }
   useImperativeHandle(cancelInteraction, () => () => {
     setTilePreviewFor(undefined);
+    if (spritePlacementPress.current) {
+      cancelSpritePlacementPress(spritePlacementPress.current.pointer);
+      return true;
+    }
     if (spriteGesture.current || spriteCorner) {
       finishSpriteGesture();
       setSpriteCorner(undefined);
@@ -1560,6 +1568,14 @@ export function SceneViewport({
             }}
             onKeyDown={(e) => {
               if (gesture.current || spriteGesture.current || pan.current) return;
+              if (
+                e.key === "Enter" &&
+                e.repeat &&
+                (spriteEditing || tileMove || shape !== "freehand")
+              ) {
+                e.preventDefault();
+                return;
+              }
               if (isContextMenuKey(e)) {
                 e.preventDefault();
                 const bounds = plane.current?.getBoundingClientRect();
@@ -1677,7 +1693,7 @@ export function SceneViewport({
                   onSelectArea(undefined);
                 } else {
                   const box = tileArea(point(anchor), point(rememberedCell));
-                  selectArea(tileMove.mode === "marquee" ? paintedSelection(box, terrain) : box);
+                  selectArea(selectionIn(box));
                 }
               } else if (e.key === "Enter" && !disabled && resolveBrush) {
                 e.preventDefault();

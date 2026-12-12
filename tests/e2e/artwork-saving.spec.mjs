@@ -507,7 +507,7 @@ test("recovers both halves of a paired move rejected by a terrain writer @platfo
   const original = await snapshot(page);
   await button("Open scene").click();
   await chooseEditingMode(page, "Artwork");
-  await button("Move").click();
+  await button("Select / move").click();
   await button("Selection options").press("Enter");
   await button("Include terrain").press("Enter");
   await page.keyboard.press("Escape");

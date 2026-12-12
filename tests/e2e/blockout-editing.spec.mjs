@@ -775,7 +775,7 @@ test("collapsing Cell info clears its outline and preserves explicit selection",
   await expect(outline).toHaveCount(0);
   await expect(button("Copy")).toBeDisabled();
 
-  await button("Select").click();
+  await button("Select / move").click();
   const selected = await tilePoint(page, 3, 3);
   await page.mouse.click(selected.x, selected.y);
   await expect(button("Copy")).toBeEnabled();
@@ -852,7 +852,7 @@ test("inspects overlapping cell contents independently of visibility and without
     await expect(info.locator("dd")).toHaveText(["Unpainted", "Open", "None", "-", "-", "-", "-"]);
   }
   await chooseEditingMode(page, "Blockout");
-  await page.getByRole("button", { name: "Select", exact: true }).click();
+  await page.getByRole("button", { name: "Select / move", exact: true }).click();
   const selected = await tilePoint(page, 4, 3);
   await page.mouse.click(selected.x, selected.y);
   const actions = info.getByRole("button", { name: /^Edit / });

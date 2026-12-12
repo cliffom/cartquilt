@@ -77,7 +77,7 @@ test.describe("landscape tablet scene editing", () => {
     await layer.tap();
     await artworkTile(page, "rug").tap();
     const toolbarBounds = await editor.locator(".scene-options").boundingBox();
-    for (const name of ["Brush", "Eraser", "Eyedropper", "Move"]) {
+    for (const name of ["Brush", "Eraser", "Eyedropper", "Select / move", "Marquee"]) {
       const tool = tools.getByRole("button", { name, exact: true });
       await expect(tool).toBeInViewport();
       const bounds = await tool.boundingBox();

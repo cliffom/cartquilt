@@ -485,7 +485,7 @@ for (const [width, height] of [
     await expect(toolbar.getByText("Paint · Solid ground", { exact: true })).toHaveCount(0);
     await expect(freehand).toHaveAttribute("aria-pressed", "true");
     await fit.focus();
-    const select = toolbar.getByRole("button", { name: "Select", exact: true });
+    const select = toolbar.getByRole("button", { name: "Select / move", exact: true });
     const selectBorder = await select.locator("svg").boundingBox();
     await toolbar.screenshot({ path: testInfo.outputPath("scene-tools.png") });
     const editorBounds = await editor.boundingBox();
@@ -607,7 +607,7 @@ for (const [width, height] of [
     await expect(editingMode(page)).toBeFocused();
     await expect(sceneInspector.getByRole("region", { name: "Project sprites" })).toBeVisible();
     expect(await modes.boundingBox()).toEqual(modeBounds);
-    const spriteSelect = toolbar.getByRole("button", { name: "Select", exact: true });
+    const spriteSelect = toolbar.getByRole("button", { name: "Select / move", exact: true });
     const place = toolbar.getByRole("button", { name: "Place sprite", exact: true });
     await expect(place.locator("svg.lucide-paintbrush")).toBeVisible();
     await expect(toolbar.getByRole("button", { name: "Cancel preview", exact: true })).toHaveCount(

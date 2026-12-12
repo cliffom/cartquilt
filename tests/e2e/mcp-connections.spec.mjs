@@ -119,7 +119,7 @@ mcpTest(
       await dialog.press("Escape");
       await expect(canvas).toBeFocused();
     };
-    await button("Select").click();
+    await button("Select / move").click();
     const notes = page.locator('.blockout-overlays [data-element="note"] .blockout-symbol');
     await expect(notes).toHaveText(Array(41).fill("N"));
     const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
@@ -1676,7 +1676,7 @@ mcpTest(
     expect(placement.cells).toHaveLength(4);
 
     const single = { x: 2, y: 2, width: 1, height: 1 };
-    await button("Move").click();
+    await button("Select / move").click();
     await drag(2, 2, 2, 2);
     await drag(2, 2, 6, 2);
     const partial = await save();
@@ -1976,7 +1976,7 @@ mcpTest(
     const save = button("Save artwork");
     const undo = historyButton(page, "Undo");
     await expect(button("Fill selection")).toBeDisabled();
-    await button("Move").click();
+    await button("Select / move").click();
     await stroke(page, 4, 4, 11, 5);
     await page.mouse.up();
     await expect(button("Fill selection")).toBeEnabled();
@@ -3067,9 +3067,9 @@ mcpTest(
     await weight(2).fill("0");
     await button("Use random brush").click();
     await expect(button("Random brush active")).toBeVisible();
-    await button("Move").click();
+    await button("Select / move").click();
     await canvas.press("r");
-    await expect(button("Move")).toHaveAttribute("aria-pressed", "true");
+    await expect(button("Select / move")).toHaveAttribute("aria-pressed", "true");
     await expect(button("Rectangle")).toBeDisabled();
     await button("Eraser").click();
     await expect(button("Rectangle")).toBeEnabled();
