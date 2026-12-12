@@ -781,7 +781,8 @@ export function SceneViewport({
           zoom,
           cursorCell !== undefined &&
             cursorCell !== outlinedCell &&
-            !resolveBrush &&
+            // With no artwork layers the cursor still locates a cell for inspection.
+            (!resolveBrush || !scene.tileLayers.length) &&
             (!marqueeMode || keyboardTarget) &&
             !selectionCursor &&
             !spriteAnchor

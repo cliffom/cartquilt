@@ -42,6 +42,12 @@ for (const [width, height] of [
     await expect(canvas).toHaveAccessibleDescription(reason);
     await showSceneInspector(page, "Details");
     await page.getByRole("button", { name: "Inspector", exact: true }).press("Enter");
+    // ResizeObserver recomputes Fit after the inspector collapses. Measure the tile
+    // only once the rendered zoom matches the new viewport.
+    const view = await page.locator(".blockout-viewport").boundingBox();
+    const { width: columns, height: rows } = before.project.scenes[0];
+    const fit = Math.floor(Math.min(8, view.width / (columns * 8), view.height / (rows * 8)));
+    await expect(page.locator(".scene-viewbar .zoom-level")).toHaveText(`${fit * 100}%`);
     const { x, y } = await tilePoint(page, 2, 3);
     await page.mouse.click(x, y);
     await expect(floor).toBeFocused();
@@ -50,6 +56,7 @@ for (const [width, height] of [
     await expect(undo).toBeDisabled();
     await page.keyboard.press("Escape");
     await expect(canvas).toBeFocused();
+    await expect(page.locator(".scene-coordinates")).toHaveText("Tile 2, 3");
     await expect(palette).not.toHaveAttribute("aria-describedby");
     await page.keyboard.down("Enter");
     await expect(floor).toBeFocused();
@@ -66,6 +73,7 @@ for (const [width, height] of [
     await page.keyboard.down("Enter");
     await expect(floor).toHaveAttribute("aria-pressed", "true");
     await expect(canvas).toBeFocused();
+    await expect(page.locator(".scene-coordinates")).toHaveText("Tile 2, 3");
     await expect(context).toHaveText("Brush · Freehand · Floor — Artwork");
     await page.keyboard.down("Enter");
     await page.keyboard.up("Enter");
