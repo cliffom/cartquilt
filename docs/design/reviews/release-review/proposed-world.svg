@@ -1,0 +1,237 @@
+<svg xml:space="preserve" xmlns="http://www.w3.org/2000/svg" width="1360" height="854" viewBox="0 0 1360 854">
+<title>World   /   Connect rooms</title>
+<defs>
+<pattern id="dots" patternUnits="userSpaceOnUse" width="16" height="16">
+<circle cx="8" cy="8" r="1" fill="#354341"/>
+</pattern>
+<pattern id="h" width="8" height="8" patternUnits="userSpaceOnUse">
+<path d="M-1 1L1 -1M0 8L8 0M7 9L9 7" stroke="#edb481"/>
+</pattern>
+</defs>
+<rect x="0" y="0" width="1360" height="854" rx="0" fill="#101617" stroke="none"/>
+<text font-family="Inter, Arial, sans-serif" font-size="20" font-weight="700" x="16" y="31" fill="#e1e9e5">World&#160;&#160;&#160;/&#160;&#160;&#160;Connect rooms</text>
+<text font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700" x="808" y="30" fill="#93cfd1">PROPOSAL&#160;&#160;&#160;&#160;/&#160;&#160;&#160;&#160;1024 × 768</text>
+<text font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700" x="1060" y="30" fill="#93cfd1">DESIGN NOTES</text>
+<g transform="translate(16,52)">
+<rect x="0" y="0" width="1024" height="768" rx="0" fill="#141a1b" stroke="#435351"/>
+<rect x="0" y="0" width="1024" height="38" rx="0" fill="#141a1b" stroke="none"/>
+<text font-family="Inter, Arial, sans-serif" font-size="17" font-weight="700" x="14" y="24" fill="#c4dfa0">cartquilt</text>
+<text font-family="Inter, Arial, sans-serif" font-size="14" font-weight="600" x="116" y="24" fill="#e1e9e5">River Market</text>
+<text font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" x="700" y="24" fill="#b0bfb9">Project saved</text>
+<text font-family="Inter, Arial, sans-serif" font-size="13" font-weight="500" x="922" y="24" fill="#b0bfb9">Switch project</text>
+<rect x="0" y="38" width="774" height="44" rx="0" fill="#202829" stroke="none"/>
+<rect x="774" y="38" width="250" height="730" rx="0" fill="#202829" stroke="#435351"/>
+<rect x="0" y="38" width="160" height="730" rx="0" fill="#202829" stroke="#435351"/>
+<text font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" x="14" y="64" fill="#e1e9e5">Scenes&#160;&#160;&#160;34</text>
+<rect x="12" y="79" width="136" height="28" rx="4" fill="#141a1b" stroke="#435351"/>
+<text font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" x="21" y="98" fill="#b0bfb9">Find scene…</text>
+<rect x="12" y="115" width="136" height="28" rx="4" fill="#262f30" stroke="#435351"/>
+<text font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" x="21" y="134" fill="#e1e9e5">+&#160;&#160;New scene</text>
+<rect x="8" y="158" width="144" height="30" rx="0" fill="#344634" stroke="none"/>
+<text font-family="Inter, Arial, sans-serif" font-size="13" font-weight="500" x="18" y="178" fill="#c4dfa0">Gate</text>
+<text font-family="Inter, Arial, sans-serif" font-size="13" font-weight="500" x="18" y="209" fill="#e1e9e5">Pump House</text>
+<text font-family="Inter, Arial, sans-serif" font-size="13" font-weight="500" x="18" y="240" fill="#e1e9e5">Wharf</text>
+<text font-family="Inter, Arial, sans-serif" font-size="13" font-weight="500" x="18" y="271" fill="#e1e9e5">Ferry landing</text>
+<text font-family="Inter, Arial, sans-serif" font-size="13" font-weight="500" x="18" y="302" fill="#e1e9e5">North canal</text>
+<text font-family="Inter, Arial, sans-serif" font-size="16" font-weight="700" x="174" y="65" fill="#e1e9e5">World map</text>
+<text font-family="Inter, Arial, sans-serif" font-size="13" font-weight="500" x="389" y="65" fill="#b0bfb9">−&#160;&#160;&#160;&#160;100%&#160;&#160;&#160;&#160;+&#160;&#160;&#160;&#160;Fit&#160;&#160;&#160;&#160;&#160;&#160;&#160;Export&#160;&#160;&#160;&#160;&#160;Settings&#160;&#160;&#160;&#160;&#160;Play&#160;&#160;&#160;&#160;&#160;Routes</text>
+<rect x="161" y="82" width="612" height="686" rx="0" fill="url(#dots)" stroke="none"/>
+<rect x="192" y="152" width="221" height="194" rx="5" fill="#344634" stroke="#c4dfa0"/>
+<rect x="202" y="162" width="19" height="19" rx="0" fill="#66835d" stroke="none"/>
+<rect x="202" y="182" width="19" height="19" rx="0" fill="#607d58" stroke="none"/>
+<rect x="202" y="202" width="19" height="19" rx="0" fill="#607d58" stroke="none"/>
+<rect x="202" y="222" width="19" height="19" rx="0" fill="#4a8088" stroke="none"/>
+<rect x="202" y="242" width="19" height="19" rx="0" fill="#4a8088" stroke="none"/>
+<rect x="202" y="262" width="19" height="19" rx="0" fill="#607d58" stroke="none"/>
+<rect x="202" y="282" width="19" height="19" rx="0" fill="#66835d" stroke="none"/>
+<rect x="222" y="162" width="19" height="19" rx="0" fill="#607d58" stroke="none"/>
+<rect x="222" y="182" width="19" height="19" rx="0" fill="#607d58" stroke="none"/>
+<rect x="222" y="202" width="19" height="19" rx="0" fill="#66835d" stroke="none"/>
+<rect x="222" y="222" width="19" height="19" rx="0" fill="#4a8088" stroke="none"/>
+<rect x="222" y="242" width="19" height="19" rx="0" fill="#4a8088" stroke="none"/>
+<rect x="222" y="262" width="19" height="19" rx="0" fill="#66835d" stroke="none"/>
+<rect x="222" y="282" width="19" height="19" rx="0" fill="#607d58" stroke="none"/>
+<rect x="242" y="162" width="19" height="19" rx="0" fill="#607d58" stroke="none"/>
+<rect x="242" y="182" width="19" height="19" rx="0" fill="#66835d" stroke="none"/>
+<rect x="242" y="202" width="19" height="19" rx="0" fill="#607d58" stroke="none"/>
+<rect x="242" y="222" width="19" height="19" rx="0" fill="#4a8088" stroke="none"/>
+<rect x="242" y="242" width="19" height="19" rx="0" fill="#4a8088" stroke="none"/>
+<rect x="242" y="262" width="19" height="19" rx="0" fill="#607d58" stroke="none"/>
+<rect x="242" y="282" width="19" height="19" rx="0" fill="#607d58" stroke="none"/>
+<rect x="262" y="162" width="19" height="19" rx="0" fill="#66835d" stroke="none"/>
+<rect x="262" y="182" width="19" height="19" rx="0" fill="#607d58" stroke="none"/>
+<rect x="262" y="202" width="19" height="19" rx="0" fill="#607d58" stroke="none"/>
+<rect x="262" y="222" width="19" height="19" rx="0" fill="#4a8088" stroke="none"/>
+<rect x="262" y="242" width="19" height="19" rx="0" fill="#4a8088" stroke="none"/>
+<rect x="262" y="262" width="19" height="19" rx="0" fill="#607d58" stroke="none"/>
+<rect x="262" y="282" width="19" height="19" rx="0" fill="#66835d" stroke="none"/>
+<rect x="282" y="162" width="19" height="19" rx="0" fill="#b8a77a" stroke="none"/>
+<rect x="282" y="182" width="19" height="19" rx="0" fill="#b8a77a" stroke="none"/>
+<rect x="282" y="202" width="19" height="19" rx="0" fill="#b8a77a" stroke="none"/>
+<rect x="282" y="222" width="19" height="19" rx="0" fill="#b8a77a" stroke="none"/>
+<rect x="282" y="242" width="19" height="19" rx="0" fill="#b8a77a" stroke="none"/>
+<rect x="282" y="262" width="19" height="19" rx="0" fill="#b8a77a" stroke="none"/>
+<rect x="282" y="282" width="19" height="19" rx="0" fill="#b8a77a" stroke="none"/>
+<rect x="302" y="162" width="19" height="19" rx="0" fill="#b8a77a" stroke="none"/>
+<rect x="302" y="182" width="19" height="19" rx="0" fill="#b8a77a" stroke="none"/>
+<rect x="302" y="202" width="19" height="19" rx="0" fill="#b8a77a" stroke="none"/>
+<rect x="302" y="222" width="19" height="19" rx="0" fill="#b8a77a" stroke="none"/>
+<rect x="302" y="242" width="19" height="19" rx="0" fill="#b8a77a" stroke="none"/>
+<rect x="302" y="262" width="19" height="19" rx="0" fill="#b8a77a" stroke="none"/>
+<rect x="302" y="282" width="19" height="19" rx="0" fill="#b8a77a" stroke="none"/>
+<rect x="322" y="162" width="19" height="19" rx="0" fill="#b8a77a" stroke="none"/>
+<rect x="322" y="182" width="19" height="19" rx="0" fill="#b8a77a" stroke="none"/>
+<rect x="322" y="202" width="19" height="19" rx="0" fill="#b8a77a" stroke="none"/>
+<rect x="322" y="222" width="19" height="19" rx="0" fill="#b8a77a" stroke="none"/>
+<rect x="322" y="242" width="19" height="19" rx="0" fill="#b8a77a" stroke="none"/>
+<rect x="322" y="262" width="19" height="19" rx="0" fill="#b8a77a" stroke="none"/>
+<rect x="322" y="282" width="19" height="19" rx="0" fill="#b8a77a" stroke="none"/>
+<rect x="342" y="162" width="19" height="19" rx="0" fill="#607d58" stroke="none"/>
+<rect x="342" y="182" width="19" height="19" rx="0" fill="#607d58" stroke="none"/>
+<rect x="342" y="202" width="19" height="19" rx="0" fill="#66835d" stroke="none"/>
+<rect x="342" y="222" width="19" height="19" rx="0" fill="#4a8088" stroke="none"/>
+<rect x="342" y="242" width="19" height="19" rx="0" fill="#4a8088" stroke="none"/>
+<rect x="342" y="262" width="19" height="19" rx="0" fill="#66835d" stroke="none"/>
+<rect x="342" y="282" width="19" height="19" rx="0" fill="#607d58" stroke="none"/>
+<rect x="362" y="162" width="19" height="19" rx="0" fill="#607d58" stroke="none"/>
+<rect x="362" y="182" width="19" height="19" rx="0" fill="#66835d" stroke="none"/>
+<rect x="362" y="202" width="19" height="19" rx="0" fill="#607d58" stroke="none"/>
+<rect x="362" y="222" width="19" height="19" rx="0" fill="#4a8088" stroke="none"/>
+<rect x="362" y="242" width="19" height="19" rx="0" fill="#4a8088" stroke="none"/>
+<rect x="362" y="262" width="19" height="19" rx="0" fill="#607d58" stroke="none"/>
+<rect x="362" y="282" width="19" height="19" rx="0" fill="#607d58" stroke="none"/>
+<rect x="382" y="162" width="19" height="19" rx="0" fill="#66835d" stroke="none"/>
+<rect x="382" y="182" width="19" height="19" rx="0" fill="#607d58" stroke="none"/>
+<rect x="382" y="202" width="19" height="19" rx="0" fill="#607d58" stroke="none"/>
+<rect x="382" y="222" width="19" height="19" rx="0" fill="#4a8088" stroke="none"/>
+<rect x="382" y="242" width="19" height="19" rx="0" fill="#4a8088" stroke="none"/>
+<rect x="382" y="262" width="19" height="19" rx="0" fill="#607d58" stroke="none"/>
+<rect x="382" y="282" width="19" height="19" rx="0" fill="#66835d" stroke="none"/>
+<text font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" x="202" y="329" fill="#e1e9e5">Gate</text>
+<rect x="520" y="428" width="221" height="194" rx="5" fill="#262f30" stroke="#435351"/>
+<rect x="530" y="438" width="19" height="19" rx="0" fill="#66835d" stroke="none"/>
+<rect x="530" y="458" width="19" height="19" rx="0" fill="#607d58" stroke="none"/>
+<rect x="530" y="478" width="19" height="19" rx="0" fill="#607d58" stroke="none"/>
+<rect x="530" y="498" width="19" height="19" rx="0" fill="#4a8088" stroke="none"/>
+<rect x="530" y="518" width="19" height="19" rx="0" fill="#4a8088" stroke="none"/>
+<rect x="530" y="538" width="19" height="19" rx="0" fill="#607d58" stroke="none"/>
+<rect x="530" y="558" width="19" height="19" rx="0" fill="#66835d" stroke="none"/>
+<rect x="550" y="438" width="19" height="19" rx="0" fill="#607d58" stroke="none"/>
+<rect x="550" y="458" width="19" height="19" rx="0" fill="#607d58" stroke="none"/>
+<rect x="550" y="478" width="19" height="19" rx="0" fill="#66835d" stroke="none"/>
+<rect x="550" y="498" width="19" height="19" rx="0" fill="#4a8088" stroke="none"/>
+<rect x="550" y="518" width="19" height="19" rx="0" fill="#4a8088" stroke="none"/>
+<rect x="550" y="538" width="19" height="19" rx="0" fill="#66835d" stroke="none"/>
+<rect x="550" y="558" width="19" height="19" rx="0" fill="#607d58" stroke="none"/>
+<rect x="570" y="438" width="19" height="19" rx="0" fill="#607d58" stroke="none"/>
+<rect x="570" y="458" width="19" height="19" rx="0" fill="#66835d" stroke="none"/>
+<rect x="570" y="478" width="19" height="19" rx="0" fill="#607d58" stroke="none"/>
+<rect x="570" y="498" width="19" height="19" rx="0" fill="#4a8088" stroke="none"/>
+<rect x="570" y="518" width="19" height="19" rx="0" fill="#4a8088" stroke="none"/>
+<rect x="570" y="538" width="19" height="19" rx="0" fill="#607d58" stroke="none"/>
+<rect x="570" y="558" width="19" height="19" rx="0" fill="#607d58" stroke="none"/>
+<rect x="590" y="438" width="19" height="19" rx="0" fill="#66835d" stroke="none"/>
+<rect x="590" y="458" width="19" height="19" rx="0" fill="#607d58" stroke="none"/>
+<rect x="590" y="478" width="19" height="19" rx="0" fill="#607d58" stroke="none"/>
+<rect x="590" y="498" width="19" height="19" rx="0" fill="#4a8088" stroke="none"/>
+<rect x="590" y="518" width="19" height="19" rx="0" fill="#4a8088" stroke="none"/>
+<rect x="590" y="538" width="19" height="19" rx="0" fill="#607d58" stroke="none"/>
+<rect x="590" y="558" width="19" height="19" rx="0" fill="#66835d" stroke="none"/>
+<rect x="610" y="438" width="19" height="19" rx="0" fill="#b8a77a" stroke="none"/>
+<rect x="610" y="458" width="19" height="19" rx="0" fill="#b8a77a" stroke="none"/>
+<rect x="610" y="478" width="19" height="19" rx="0" fill="#b8a77a" stroke="none"/>
+<rect x="610" y="498" width="19" height="19" rx="0" fill="#b8a77a" stroke="none"/>
+<rect x="610" y="518" width="19" height="19" rx="0" fill="#b8a77a" stroke="none"/>
+<rect x="610" y="538" width="19" height="19" rx="0" fill="#b8a77a" stroke="none"/>
+<rect x="610" y="558" width="19" height="19" rx="0" fill="#b8a77a" stroke="none"/>
+<rect x="630" y="438" width="19" height="19" rx="0" fill="#b8a77a" stroke="none"/>
+<rect x="630" y="458" width="19" height="19" rx="0" fill="#b8a77a" stroke="none"/>
+<rect x="630" y="478" width="19" height="19" rx="0" fill="#b8a77a" stroke="none"/>
+<rect x="630" y="498" width="19" height="19" rx="0" fill="#b8a77a" stroke="none"/>
+<rect x="630" y="518" width="19" height="19" rx="0" fill="#b8a77a" stroke="none"/>
+<rect x="630" y="538" width="19" height="19" rx="0" fill="#b8a77a" stroke="none"/>
+<rect x="630" y="558" width="19" height="19" rx="0" fill="#b8a77a" stroke="none"/>
+<rect x="650" y="438" width="19" height="19" rx="0" fill="#b8a77a" stroke="none"/>
+<rect x="650" y="458" width="19" height="19" rx="0" fill="#b8a77a" stroke="none"/>
+<rect x="650" y="478" width="19" height="19" rx="0" fill="#b8a77a" stroke="none"/>
+<rect x="650" y="498" width="19" height="19" rx="0" fill="#b8a77a" stroke="none"/>
+<rect x="650" y="518" width="19" height="19" rx="0" fill="#b8a77a" stroke="none"/>
+<rect x="650" y="538" width="19" height="19" rx="0" fill="#b8a77a" stroke="none"/>
+<rect x="650" y="558" width="19" height="19" rx="0" fill="#b8a77a" stroke="none"/>
+<rect x="670" y="438" width="19" height="19" rx="0" fill="#607d58" stroke="none"/>
+<rect x="670" y="458" width="19" height="19" rx="0" fill="#607d58" stroke="none"/>
+<rect x="670" y="478" width="19" height="19" rx="0" fill="#66835d" stroke="none"/>
+<rect x="670" y="498" width="19" height="19" rx="0" fill="#4a8088" stroke="none"/>
+<rect x="670" y="518" width="19" height="19" rx="0" fill="#4a8088" stroke="none"/>
+<rect x="670" y="538" width="19" height="19" rx="0" fill="#66835d" stroke="none"/>
+<rect x="670" y="558" width="19" height="19" rx="0" fill="#607d58" stroke="none"/>
+<rect x="690" y="438" width="19" height="19" rx="0" fill="#607d58" stroke="none"/>
+<rect x="690" y="458" width="19" height="19" rx="0" fill="#66835d" stroke="none"/>
+<rect x="690" y="478" width="19" height="19" rx="0" fill="#607d58" stroke="none"/>
+<rect x="690" y="498" width="19" height="19" rx="0" fill="#4a8088" stroke="none"/>
+<rect x="690" y="518" width="19" height="19" rx="0" fill="#4a8088" stroke="none"/>
+<rect x="690" y="538" width="19" height="19" rx="0" fill="#607d58" stroke="none"/>
+<rect x="690" y="558" width="19" height="19" rx="0" fill="#607d58" stroke="none"/>
+<rect x="710" y="438" width="19" height="19" rx="0" fill="#66835d" stroke="none"/>
+<rect x="710" y="458" width="19" height="19" rx="0" fill="#607d58" stroke="none"/>
+<rect x="710" y="478" width="19" height="19" rx="0" fill="#607d58" stroke="none"/>
+<rect x="710" y="498" width="19" height="19" rx="0" fill="#4a8088" stroke="none"/>
+<rect x="710" y="518" width="19" height="19" rx="0" fill="#4a8088" stroke="none"/>
+<rect x="710" y="538" width="19" height="19" rx="0" fill="#607d58" stroke="none"/>
+<rect x="710" y="558" width="19" height="19" rx="0" fill="#66835d" stroke="none"/>
+<text font-family="Inter, Arial, sans-serif" font-size="15" font-weight="700" x="530" y="605" fill="#e1e9e5">Pump House</text>
+<path d="M394 235H464V512H544" fill="none" stroke="#f2c877" stroke-width="3" stroke-dasharray="6 5"/>
+<path d="M531 505L544 512L531 519" stroke="#f2c877" fill="none" stroke-width="3"/>
+<rect x="380" y="222" width="20" height="24" rx="0" fill="none" stroke="#f2c877"/>
+<rect x="532" y="501" width="20" height="20" rx="0" fill="none" stroke="#f2c877"/>
+<rect x="415" y="354" width="101" height="28" rx="4" fill="#141a1b" stroke="#435351"/>
+<text font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" x="424" y="373" fill="#f2c877">Pending link</text>
+<text font-family="Inter, Arial, sans-serif" font-size="16" font-weight="700" x="790" y="67" fill="#e1e9e5">Connect rooms</text>
+<text font-family="Inter, Arial, sans-serif" font-size="13" font-weight="500" x="790" y="104" fill="#b0bfb9">From&#160;&#160;/&#160;&#160;Gate</text>
+<rect x="790" y="114" width="216" height="28" rx="4" fill="#262f30" stroke="#435351"/>
+<text font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" x="799" y="133" fill="#e1e9e5">East exit&#160;&#160;&#160;·&#160;&#160;&#160;9, 3&#160;&#160;&#160;·&#160;&#160;&#160;1 × 2</text>
+<text font-family="Inter, Arial, sans-serif" font-size="13" font-weight="500" x="790" y="184" fill="#b0bfb9">To&#160;&#160;/&#160;&#160;Pump House</text>
+<rect x="790" y="195" width="216" height="28" rx="4" fill="#262f30" stroke="#435351"/>
+<text font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" x="799" y="214" fill="#e1e9e5">West door&#160;&#160;&#160;·&#160;&#160;&#160;0, 3</text>
+<text font-family="Inter, Arial, sans-serif" font-size="13" font-weight="500" x="790" y="263" fill="#e1e9e5">Arrival&#160;&#160;&#160;&#160;&#160;Inherit defaults&#160;&#160;&#160;›</text>
+<text font-family="Inter, Arial, sans-serif" font-size="13" font-weight="500" x="790" y="309" fill="#e1e9e5">□&#160;&#160;&#160;&#160;Add return route</text>
+<text font-family="Inter, Arial, sans-serif" font-size="13" font-weight="500" x="790" y="371" fill="#f2c877">Both endpoints are drafts.</text>
+<text font-family="Inter, Arial, sans-serif" font-size="13" font-weight="500" x="790" y="392" fill="#b0bfb9">No link saved yet.</text>
+<rect x="790" y="424" width="78" height="28" rx="4" fill="#262f30" stroke="#435351"/>
+<text font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" x="799" y="443" fill="#e1e9e5">Cancel</text>
+<rect x="878" y="424" width="128" height="28" rx="4" fill="#c4dfa0" stroke="#435351"/>
+<text font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" x="887" y="443" fill="#141a1b">Save link</text>
+<circle cx="146" cy="95" r="12" stroke="#101719" stroke-width="2" fill="#93cfd1"/>
+<text font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" x="142" y="100" fill="#141a1b">1</text>
+<text font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" x="1060" y="67" fill="#93cfd1">01</text>
+<text font-family="Inter, Arial, sans-serif" font-size="16" font-weight="700" x="1090" y="67" fill="#e1e9e5">Find a room</text>
+<text font-family="Inter, Arial, sans-serif" font-size="14" font-weight="500" x="1090" y="93" fill="#b0bfb9">Reuse the same search in the</text>
+<text font-family="Inter, Arial, sans-serif" font-size="14" font-weight="500" x="1090" y="114" fill="#b0bfb9">Scene title. Keep map filters</text>
+<text font-family="Inter, Arial, sans-serif" font-size="14" font-weight="500" x="1090" y="135" fill="#b0bfb9">independent of navigation.</text>
+<rect x="1060" y="158" width="276" height="1" rx="0" fill="#435351" stroke="none"/>
+<circle cx="464" cy="344" r="12" stroke="#101719" stroke-width="2" fill="#93cfd1"/>
+<text font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" x="460" y="349" fill="#141a1b">2</text>
+<text font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" x="1060" y="208" fill="#93cfd1">02</text>
+<text font-family="Inter, Arial, sans-serif" font-size="16" font-weight="700" x="1090" y="208" fill="#e1e9e5">Preview the route</text>
+<text font-family="Inter, Arial, sans-serif" font-size="14" font-weight="500" x="1090" y="234" fill="#b0bfb9">A dashed connector denotes</text>
+<text font-family="Inter, Arial, sans-serif" font-size="14" font-weight="500" x="1090" y="255" fill="#b0bfb9">an uncommitted link. Endpoints</text>
+<text font-family="Inter, Arial, sans-serif" font-size="14" font-weight="500" x="1090" y="276" fill="#b0bfb9">remain editable in context.</text>
+<rect x="1060" y="299" width="276" height="1" rx="0" fill="#435351" stroke="none"/>
+<circle cx="990" cy="183" r="12" stroke="#101719" stroke-width="2" fill="#93cfd1"/>
+<text font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" x="986" y="188" fill="#141a1b">3</text>
+<text font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" x="1060" y="349" fill="#93cfd1">03</text>
+<text font-family="Inter, Arial, sans-serif" font-size="16" font-weight="700" x="1090" y="349" fill="#e1e9e5">Name both sides</text>
+<text font-family="Inter, Arial, sans-serif" font-size="14" font-weight="500" x="1090" y="375" fill="#b0bfb9">Keep source and destination</text>
+<text font-family="Inter, Arial, sans-serif" font-size="14" font-weight="500" x="1090" y="396" fill="#b0bfb9">in the same frame. Expand</text>
+<text font-family="Inter, Arial, sans-serif" font-size="14" font-weight="500" x="1090" y="417" fill="#b0bfb9">arrival rules only on request.</text>
+<rect x="1060" y="440" width="276" height="1" rx="0" fill="#435351" stroke="none"/>
+<circle cx="981" cy="419" r="12" stroke="#101719" stroke-width="2" fill="#93cfd1"/>
+<text font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" x="977" y="424" fill="#141a1b">4</text>
+<text font-family="Inter, Arial, sans-serif" font-size="14" font-weight="700" x="1060" y="490" fill="#93cfd1">04</text>
+<text font-family="Inter, Arial, sans-serif" font-size="16" font-weight="700" x="1090" y="490" fill="#e1e9e5">One commit</text>
+<text font-family="Inter, Arial, sans-serif" font-size="14" font-weight="500" x="1090" y="516" fill="#b0bfb9">Validate both ends together.</text>
+<text font-family="Inter, Arial, sans-serif" font-size="14" font-weight="500" x="1090" y="537" fill="#b0bfb9">Existing rooms survive Cancel.</text>
+<text font-family="Inter, Arial, sans-serif" font-size="14" font-weight="500" x="1090" y="558" fill="#b0bfb9">New rooms require explicit scope.</text>
+<rect x="1060" y="581" width="276" height="1" rx="0" fill="#435351" stroke="none"/>
+</g>
+</svg>
