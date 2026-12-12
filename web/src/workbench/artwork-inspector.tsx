@@ -46,6 +46,8 @@ import { ConfirmationDialog } from "./confirmation-dialog.js";
 import { TooltipButton } from "./tooltip-button.js";
 import { TileBrowser, type TileBrowserPreferences } from "./tile-browser.js";
 import { TileThumbnail, tileDisplayName } from "./tile-thumbnail.js";
+import { RandomArtworkPicker } from "./random-artwork-picker.js";
+import type { RandomArtworkChoice } from "../artwork-random.js";
 import { TerrainPicker } from "./terrain-picker.js";
 
 import type { TilesetUpdatePack } from "./tileset-update.js";
@@ -491,6 +493,8 @@ function ArtworkImportActions({
 export function ArtworkTiles({
   choosePattern,
   patternBrush,
+  randomChoices,
+  chooseRandom,
   tiles,
   pack,
   choosePack,
@@ -510,6 +514,8 @@ export function ArtworkTiles({
 }: {
   choosePattern: (pattern: ScenePattern) => void;
   patternBrush?: ScenePattern;
+  randomChoices?: readonly RandomArtworkChoice[];
+  chooseRandom: (choices: readonly RandomArtworkChoice[]) => void;
   tiles: ArtworkAsset[];
   pack: string;
   choosePack: (id: string) => void;
@@ -542,7 +548,12 @@ export function ArtworkTiles({
   const terrainSet = terrainSets.find(({ id }) => id === terrainId);
   const terrainName = terrainSet?.colors[Number(terrainColor) - 1];
   const selectedBrushName =
-    terrainName ?? (patternBrush ? "Sheet pattern" : selectedTile && tileDisplayName(selectedTile));
+    terrainName ??
+    (randomChoices
+      ? "Random brush"
+      : patternBrush
+        ? "Sheet pattern"
+        : selectedTile && tileDisplayName(selectedTile));
   const brushName = selectedBrushName ?? "No tile selected";
   const brushDetail = terrainName ? terrainSet?.packName : selectedTile?.packName;
   const brushSource = brushDetail !== brushName ? brushDetail : undefined;
@@ -628,6 +639,16 @@ export function ArtworkTiles({
               dismiss={() => setBrowseOpen(false)}
             />
           )}
+          {choices.length > 0 && (
+            <RandomArtworkPicker
+              tiles={choices}
+              packLabels={artworkPackLabels(tiles)}
+              active={randomChoices}
+              applyBrush={chooseRandom}
+              disabled={disabled}
+              versions={versions}
+            />
+          )}
           <SheetPalette
             tiles={tiles}
             choose={choosePattern}
@@ -651,6 +672,7 @@ export function ArtworkTiles({
               {selectedBrushName ? (
                 <>
                   <strong>{selectedBrushName}</strong>
+                  {randomChoices && <small>{randomChoices.length} choices</small>}
                   {brushDimensions && <small>{brushDimensions}</small>}
                   {brushSource && <small>{brushSource}</small>}
                 </>
@@ -667,6 +689,33 @@ export function ArtworkTiles({
   );
 }
 
+const allArtworkLabel = "All artwork";
+
+function artworkPackLabels(assets: readonly ArtworkAsset[]) {
+  const packs = new Map<string, string>();
+  for (const { packId, packName } of assets) {
+    if (packId) packs.set(packId, packName?.replace(/\s+/g, " ").trim() || packId);
+  }
+  const counts = new Map([[allArtworkLabel, 1]]);
+  for (const name of packs.values()) counts.set(name, (counts.get(name) ?? 0) + 1);
+  // Reserve literal names before assigning numbered labels.
+  const used = new Set(counts.keys());
+  const ordinals = new Map<string, number>();
+  return new Map(
+    [...packs].map(([id, name]): [string, string] => {
+      if (counts.get(name) === 1) return [id, name];
+      let ordinal = ordinals.get(name) ?? 0;
+      let label: string;
+      do {
+        label = `${name} · Import ${++ordinal}`;
+      } while (used.has(label));
+      used.add(label);
+      ordinals.set(name, ordinal);
+      return [id, label];
+    }),
+  );
+}
+
 function ArtworkPackField({
   assets,
   value,
@@ -678,37 +727,17 @@ function ArtworkPackField({
   choose: (id: string) => void;
   disabled: boolean;
 }) {
-  const allArtwork = "All artwork";
-  const packs = new Map<string, string>();
-  for (const { packId, packName } of assets) {
-    if (packId) packs.set(packId, packName?.replace(/\s+/g, " ").trim() || packId);
-  }
-  const counts = new Map([[allArtwork, 1]]);
-  for (const name of packs.values()) counts.set(name, (counts.get(name) ?? 0) + 1);
-  // Reserve literal names before assigning numbered labels.
-  const used = new Set(counts.keys());
-  const ordinals = new Map<string, number>();
-  const options = [...packs].map(([id, name]) => {
-    if (counts.get(name) === 1) return { id, label: name };
-    let ordinal = ordinals.get(name) ?? 0;
-    let label: string;
-    do {
-      label = `${name} · Import ${++ordinal}`;
-    } while (used.has(label));
-    used.add(label);
-    ordinals.set(name, ordinal);
-    return { id, label };
-  });
+  const options = artworkPackLabels(assets);
   return (
     <div className="artwork-pack-field">
       <Field label="Pack">
         <Select
-          value={packs.has(value) ? value : ""}
+          value={options.has(value) ? value : ""}
           disabled={disabled}
           onChange={(event) => choose(event.target.value)}
         >
-          <option value="">{allArtwork}</option>
-          {options.map(({ id, label }) => (
+          <option value="">{allArtworkLabel}</option>
+          {[...options].map(([id, label]) => (
             <option value={id} key={id}>
               {label}
             </option>

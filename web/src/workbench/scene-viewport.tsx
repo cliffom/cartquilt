@@ -210,7 +210,8 @@ export function SceneViewport({
   bound?: TileSelection;
   onSelectArea: (area?: TileSelection) => void;
   stamp?: {
-    pattern: ScenePattern;
+    pattern: Pick<ScenePattern, "width" | "height" | "target"> &
+      Partial<Pick<ScenePattern, "paintedCellsOnly" | "tiles">>;
     drag: boolean;
     preview: (position: Point | readonly Point[]) => Scene;
     commit: (position: Point | readonly Point[]) => boolean;

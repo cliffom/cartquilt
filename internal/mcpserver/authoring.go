@@ -61,6 +61,19 @@ type deleteImportResult struct {
 	UsedBy   []project.ArtworkUsage `json:"usedBy,omitempty"`
 }
 
+type randomArtworkPreviewInput struct {
+	inspectSceneInput
+	BaseRevision string                     `json:"baseRevision"`
+	LayerID      string                     `json:"layerId"`
+	Positions    []project.Point            `json:"positions" jsonschema:"Non-overlapping top-left positions in 8×8 scene cells."`
+	Random       project.RandomArtworkBrush `json:"random"`
+}
+
+type randomArtworkPreview struct {
+	Layer        project.TileLayer `json:"layer"`
+	BaseRevision string            `json:"baseRevision"`
+}
+
 type terrainPreviewInput struct {
 	inspectSceneInput
 	BaseRevision string                `json:"baseRevision"`
@@ -91,6 +104,7 @@ type assets struct {
 
 func addAuthoringTools(server *mcp.Server, live *Live) {
 	addTool(server, &mcp.Tool{Name: "edit_scene", Description: `Apply an editor scene action: rename, color, position, duplicate, delete, resize, entrance, exit, remove-entrance, remove-exit, or artwork. Artwork supports layer, tile, sprite, actor and footprint edits. Use artwork.op paint-stamp with layerId, tile (the Tiled stamp artwork ID from list_artwork), and position to apply one complete stamp. Use positions instead of position to apply several non-overlapping stamp origins in one atomic edit. Origins use top-left scene cells. Use artwork.op move-tiles with layerId, area (x, y, width, height) and position (destination top-left). A complete terrain stamp keeps its placement when moved to an aligned origin (even x and y for 16×16). Moving only part of a stamp or dropping it off the terrain grid removes its placement. Use artwork.op paint-terrain with layerId and the terrain object from preview_terrain to apply the entire stroke or fill atomically. Reuse the preview baseRevision.
+Use artwork.op paint-random with layerId, positions and random.choices to paint an entire weighted artwork stroke. Reuse the inputs and saved revision from preview_random_artwork.
 Use artwork.op edit-actors with actorChanges to move, remove or paste several sprites in one revision. Each change needs actorId and op. Move takes position in scene pixels. Insert takes actor with matching fresh ID, name, sprite, pixel x/y, width and height, and optional footprint. New placements use the sprite image dimensions. Set preserveSize on an insert to keep the display size of a copied actor. Omit index to append a new actor. A restore returned for undo preserves the saved actor record and may take a new position. Inserts and restores both require an available sprite image. Use inspect_scene to read actors before copying. The returned actorBatchUndo can be submitted as actorChanges to reverse the edit against the returned revision. Use a stable historyWriteId to safely retry an unconfirmed write.
 To create an entrance, omit entrance.id or pass an empty string. The response includes entranceId. Supply an existing entrance.id to update it.
 Example (substitute the saved path, scene ID and revision, and choose an empty tile):
@@ -231,6 +245,18 @@ Example (substitute the saved path, scene ID and revision, and choose an empty t
 			return project.ImportArtwork(saved.Path, project.ImportArtworkInput{BaseRevision: in.BaseRevision, ImportID: in.ImportID, Kind: in.Kind, PNGName: in.PNGName, PNG: png, Manifest: manifest, ManifestName: in.ManifestName})
 		})
 		return nil, result, err
+	})
+	addTool(server, &mcp.Tool{
+		Name:        "preview_random_artwork",
+		Description: "Preview a weighted artwork stroke on a visible, unlocked saved layer. Pass random.choices with ordered, distinct tile or Tiled stamp IDs from list_artwork. All choices need the same footprint. Weights are relative integers from 0 to 1000, defaulting to 1; zero excludes a choice. Pass non-overlapping top-left positions in 8×8 scene cells with no partial stamps. Returns the proposed layer without writing it. Apply using edit_scene with artwork.op paint-random and the same baseRevision, layerId, positions and random.",
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
+	}, func(_ context.Context, _ *mcp.CallToolRequest, in randomArtworkPreviewInput) (*mcp.CallToolResult, randomArtworkPreview, error) {
+		saved, err := project.Open(in.OpenInput)
+		if err != nil {
+			return nil, randomArtworkPreview{}, err
+		}
+		layer, err := project.PreviewRandomArtwork(saved, in.SceneID, in.BaseRevision, in.LayerID, in.Positions, in.Random)
+		return nil, randomArtworkPreview{Layer: layer, BaseRevision: saved.Revision}, err
 	})
 	terrainTool := &mcp.Tool{Name: "preview_terrain", Description: "Preview terrain paint or erase on a visible, unlocked saved artwork layer. Supply exactly one of terrain.cells for freehand, terrain.area for a rectangle, terrain.fill (seed and optional bounds) for a contiguous fill, or terrain.selection for fill selection. All use 8×8 scene coordinates. Fills include complete aligned terrain stamps inside their bounds and treat unrelated artwork as a boundary. Contiguous fill follows the seed’s empty or recognized terrain region through shared sides. Use color 0 to erase recognized terrain. Find setId and color indexes in list_artwork. Returns the proposed layer, including neighboring variants, and a changed flag. Weighted exact matches are deterministic at each scene coordinate. In Live MCP, review on the scene canvas and accept or dismiss using review_proposal. In headless MCP, apply with edit_scene artwork.op paint-terrain using the same baseRevision, layerId and terrain."}
 	if live == nil {

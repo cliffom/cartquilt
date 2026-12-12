@@ -6,6 +6,14 @@ In Artwork, open **Sheet pattern**, choose the imported source, and use **Update
 
 New color-keyed imports retain the original Tiled key in `tiledTransparentColor` alongside the existing keyed sheet preview. For older records with saved layout, Cartquilt can infer the key when it changed a pixel in that preview. If the layout is missing or the key cannot be inferred, select the original TSX or TSJ definition in the update dialog. Cartquilt verifies its geometry and color handling against the saved source and tile images before storing the recovered metadata. A change confined to a margin, gap or other unused part of the source is listed separately and can still be applied.
 
+## Scatter artwork with the Random brush
+
+In Artwork, expand **Random brush** and add at least two tiles or Tiled stamps. All choices must have the same footprint. Set relative weights from 0 to 1000 and select **Use random brush**. Choices start at weight 1. Set a choice to zero to leave it in the picker and exclude it from painting.
+
+Hover to preview a choice, drag for a stroke, or use the arrow keys and Enter for one placement. A stroke anchors to the first scene cell and skips partial stamps at the edges. Repeating a stroke with the same ordered choices and weights produces the same artwork at each coordinate. Escape cancels the preview. Undo removes the whole stroke, and Save stores the selected artwork. Use the ordinary Eraser to remove artwork. Rectangle and fill tools use the ordinary tile or Terrain brush.
+
+The random palette uses project tiles and imported Tiled stamps. Reusable stamps captured from a room are tracked separately in [#234](https://github.com/cliffom/cartquilt/issues/234). See [MCP tooling](codex-plugin.md) for the saved-revision preview and apply calls.
+
 ## Review a Terrain stroke
 
 Live `preview_terrain` opens the target scene in Artwork. The canvas frames the affected area and draws the selected layer with the proposed paint or erase stroke, including neighboring variants. The desktop acknowledges the proposal after its artwork has been painted. **Show saved artwork** compares the saved layer, and **Show artwork layers above** restores any upper layers that would cover the stroke. The preview itself changes neither the draft nor the saved project. Accept or dismiss with `review_proposal`. A local draft blocks acceptance and a newer saved revision invalidates the proposal.

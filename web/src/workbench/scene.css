@@ -1345,3 +1345,24 @@
 
 .artwork-tiles .tile-stamp-thumbnail { display: grid; width: 32px; }
 .artwork-tiles .tile-stamp-thumbnail img { width: 100%; height: auto; aspect-ratio: 1; }
+
+.artwork-random-fields {
+  display: grid;
+  gap: 6px;
+}
+.artwork-random-row {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.artwork-random-row .ui-field {
+  flex: 1 1 8rem;
+  min-inline-size: 0;
+}
+.artwork-random-row > img,
+.artwork-random-row > .tile-stamp-thumbnail {
+  align-self: center;
+  width: 32px;
+  image-rendering: pixelated;
+}
