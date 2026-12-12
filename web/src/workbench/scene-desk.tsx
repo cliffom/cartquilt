@@ -1,3 +1,4 @@
+import { Toolbar } from "./ui/toolbar.js";
 import { brushSizes, type BrushSize } from "../brush-footprint.js";
 import { pixelsPerTile } from "../project-constants.js";
 import { checkSpawnTile } from "../playtest-spawn.js";
@@ -591,7 +592,14 @@ export function SceneDesk({
     { id: "erase", name: "Eraser", shortcut: "E", Icon: Eraser },
     { id: "place", name: "Place sprite", shortcut: brushTool.shortcut, Icon: brushTool.Icon },
   ] as const;
-  const spriteEditingBlocked = saving || !!doc.pendingActorBatch || !!proposal;
+  const spriteEditingReason = saving
+    ? "Wait for the save to finish."
+    : doc.pendingActorBatch
+      ? "Confirm the pending sprite save first."
+      : proposal
+        ? "Finish reviewing the proposal first."
+        : undefined;
+  const spriteEditingBlocked = !!spriteEditingReason;
   const label =
     target === "blockout"
       ? "blockout"
@@ -698,7 +706,12 @@ export function SceneDesk({
     const bar = editingToolbar.current;
     if (!bar) return;
     const touch = window.matchMedia("(pointer: coarse)");
-    const measure = () => setCompactSelection(bar.clientWidth < (touch.matches ? 1220 : 960));
+    const measure = () => {
+      // A suspended desk has no layout. Keep its commands mounted for focus
+      // restoration and measure again when the row is visible.
+      const width = bar.clientWidth;
+      if (width) setCompactSelection(width < (touch.matches ? 1220 : 960));
+    };
     const observer = new ResizeObserver(measure);
     observer.observe(bar);
     touch.addEventListener("change", measure);
@@ -1334,7 +1347,7 @@ export function SceneDesk({
     subject = selectedActors,
     includePreview = true,
   ) {
-    if (spriteEditingBlocked) return "Wait for the save to finish.";
+    if (spriteEditingReason) return spriteEditingReason;
     if (command === "paste") {
       if (!workspace.actorClipboard.length) return "Copy or cut sprites first.";
     } else if (!subject.length && !(command === "clear" && includePreview && spritePreview))
@@ -1555,9 +1568,7 @@ export function SceneDesk({
     function disabled(reason: string) {
       return { label: action, disabledReason: reason };
     }
-    if (saving) return disabled("Wait for the save to finish.");
-    if (doc.pendingActorBatch) return disabled("Confirm the pending sprite save first.");
-    if (proposal) return disabled("Finish reviewing the proposal first.");
+    if (spriteEditingReason) return disabled(spriteEditingReason);
     if (!undo && previewHistory) return disabled("Finish or cancel the placement first.");
     if (!description) return disabled("Nothing to " + direction + ".");
 
@@ -1608,6 +1619,17 @@ export function SceneDesk({
       (doc.combinedMovePending &&
         (doc.hasLayerChanges("blockout") || doc.hasLayerChanges("tileLayers")))
     );
+  }
+
+  function saveDisabledReason() {
+    if (saving) return "Wait for the save to finish.";
+    if (terrainProposal) return "Finish reviewing the proposal first.";
+    if (proposal) return;
+    if (target === "sprites") {
+      if (spritePreview || doc.hasActorCanvasChanges || doc.actorPositionInput === "ready") return;
+      if (doc.actorPositionInput) return "Finish editing the position first.";
+    } else if (canSaveLayers(target)) return;
+    return "No changes to save.";
   }
 
   async function save() {
@@ -1996,7 +2018,11 @@ export function SceneDesk({
             ))
         )
           return;
-        if (e.repeat && key === "enter" && e.target === playButton.current) {
+        if (
+          e.repeat &&
+          ((key === "enter" && e.target === playButton.current) ||
+            ((e.metaKey || e.ctrlKey) && ["s", "z", "y"].includes(key)))
+        ) {
           e.preventDefault();
           return;
         }
@@ -2104,7 +2130,7 @@ export function SceneDesk({
             openScene={openScene}
           />
         </div>
-        <div className="scene-command-bar">
+        <Toolbar label="Scene commands" className="scene-command-bar">
           {playDescription && <small>Play uses draft</small>}
           <TooltipButton
             ref={exportTrigger}
@@ -2154,41 +2180,39 @@ export function SceneDesk({
               if (!activeStroke.current && !inFlight.current) openPlaytestRoutes(trigger);
             }}
           >
-            {editingAvailable &&
-              doc.scene.blockout.profile !== "logo" &&
-              doc.scene.entrances.length > 0 && (
-                <>
-                  <TooltipButton
-                    ref={entranceButton}
-                    label="Play from entrance"
-                    aria-description={playDescription}
-                    popoverTarget={entrancePickerId}
-                    onBlur={dismissEntrancePicker}
-                    disabled={saving}
-                  >
-                    <ChevronDown size={15} aria-hidden="true" />
-                  </TooltipButton>
-                  <CommandPopover
-                    id={entrancePickerId}
-                    ref={entrancePicker}
-                    className="world-title-menu-items scene-play-entrances"
-                    aria-label="Play from entrance"
-                  >
-                    {doc.scene.entrances.map(({ id, name }) => (
-                      <ActionButton
-                        variant="plain"
-                        type="button"
-                        key={id}
-                        disabled={saving}
-                        onBlur={dismissEntrancePicker}
-                        onClick={() => startPlaytest(id)}
-                      >
-                        {name}
-                      </ActionButton>
-                    ))}
-                  </CommandPopover>
-                </>
-              )}
+            {doc.scene.blockout.profile !== "logo" && doc.scene.entrances.length > 0 && (
+              <>
+                <TooltipButton
+                  ref={entranceButton}
+                  label="Play from entrance"
+                  aria-description={playDescription}
+                  popoverTarget={entrancePickerId}
+                  onBlur={dismissEntrancePicker}
+                  disabled={saving}
+                >
+                  <ChevronDown size={15} aria-hidden="true" />
+                </TooltipButton>
+                <CommandPopover
+                  id={entrancePickerId}
+                  ref={entrancePicker}
+                  className="world-title-menu-items scene-play-entrances"
+                  aria-label="Play from entrance"
+                >
+                  {doc.scene.entrances.map(({ id, name }) => (
+                    <ActionButton
+                      variant="plain"
+                      type="button"
+                      key={id}
+                      disabled={saving}
+                      onBlur={dismissEntrancePicker}
+                      onClick={() => startPlaytest(id)}
+                    >
+                      {name}
+                    </ActionButton>
+                  ))}
+                </CommandPopover>
+              </>
+            )}
           </SettingsPlayActions>
           <TooltipButton
             className="scene-inspector-toggle"
@@ -2207,7 +2231,7 @@ export function SceneDesk({
               <PanelRight size={16} aria-hidden="true" />
             )}
           </TooltipButton>
-        </div>
+        </Toolbar>
       </div>
       {saveStatusHost &&
         createPortal(
@@ -2321,7 +2345,12 @@ export function SceneDesk({
             </Button>
           ))}
         </div>
-        <div className="scene-canvas-actions" inert={!!proposal}>
+        <Toolbar
+          key={target}
+          label="Editing tools"
+          className="scene-canvas-actions"
+          inert={!!proposal}
+        >
           {target !== "sprites" ? (
             <>
               <Fieldset className="scene-paint-tools scene-canvas-tools" aria-label="Canvas tools">
@@ -2373,6 +2402,7 @@ export function SceneDesk({
                   selecting && (
                     <Button
                       type="button"
+                      data-toolbar-command="include-terrain"
                       aria-pressed={includeTerrain}
                       disabled={saving || !!proposal}
                       onClick={() => {
@@ -2397,7 +2427,7 @@ export function SceneDesk({
                     key={tool.id}
                     {...toolLabels(tool)}
                     aria-pressed={!hand && activeSpriteTool === tool.id}
-                    disabled={spriteEditingBlocked}
+                    disabledReason={spriteEditingReason}
                     {...buttonAction(() => chooseSpriteTool(tool.id))}
                   >
                     <tool.Icon size={16} aria-hidden="true" />
@@ -2411,45 +2441,38 @@ export function SceneDesk({
               />
             </>
           )}
-        </div>
-        <Fieldset
-          className="scene-paint-tools scene-history-actions"
-          aria-label="History and save"
-          ref={historyToolbar}
-        >
-          <TooltipButton
-            {...historyCommand("undo")}
-            data-history="undo"
-            onClick={() => history("undo")}
+        </Toolbar>
+        <Toolbar label="Edit history and saving">
+          <Fieldset
+            className="scene-paint-tools scene-history-actions"
+            aria-label="History and save"
+            ref={historyToolbar}
           >
-            <Undo2 size={16} aria-hidden="true" />
-          </TooltipButton>
-          <TooltipButton
-            {...historyCommand("redo")}
-            data-history="redo"
-            onClick={() => history("redo")}
-          >
-            <Redo2 size={16} aria-hidden="true" />
-          </TooltipButton>
-          <TooltipButton
-            label={`Save ${label}`}
-            aria-description={pairedSave ? "Saves Artwork and Terrain together" : undefined}
-            tooltip={`Save ${pairedSave ? "Artwork + Terrain" : label} (Ctrl/⌘+S)`}
-            {...buttonAction(save)}
-            disabled={
-              saving ||
-              !!terrainProposal ||
-              (!proposal &&
-                (target === "sprites"
-                  ? !spritePreview &&
-                    !doc.hasActorCanvasChanges &&
-                    doc.actorPositionInput !== "ready"
-                  : !canSaveLayers(target)))
-            }
-          >
-            <Save size={16} aria-hidden="true" />
-          </TooltipButton>
-        </Fieldset>
+            <TooltipButton
+              {...historyCommand("undo")}
+              data-history="undo"
+              onClick={() => history("undo")}
+            >
+              <Undo2 size={16} aria-hidden="true" />
+            </TooltipButton>
+            <TooltipButton
+              {...historyCommand("redo")}
+              data-history="redo"
+              onClick={() => history("redo")}
+            >
+              <Redo2 size={16} aria-hidden="true" />
+            </TooltipButton>
+            <TooltipButton
+              label={`Save ${label}`}
+              aria-description={pairedSave ? "Saves Artwork and Terrain together" : undefined}
+              tooltip={`Save ${pairedSave ? "Artwork + Terrain" : label} (Ctrl/⌘+S)`}
+              {...buttonAction(save)}
+              disabledReason={saveDisabledReason()}
+            >
+              <Save size={16} aria-hidden="true" />
+            </TooltipButton>
+          </Fieldset>
+        </Toolbar>
       </div>
       {terrainProposal && (
         <ToastRegion windowCorner>
@@ -2713,10 +2736,7 @@ export function SceneDesk({
                         markers={[]}
                         showCellInfo={() => {}}
                         disabledReason={(command) => {
-                          if (command === "clear" && onPreview)
-                            return spriteEditingBlocked
-                              ? "Wait for the save to finish."
-                              : undefined;
+                          if (command === "clear" && onPreview) return spriteEditingReason;
                           if (
                             command === "paste" &&
                             workspace.actorClipboard.length &&

@@ -1,3 +1,4 @@
+import { Toolbar } from "./ui/toolbar.js";
 import { ArrowRight, Download } from "lucide-react";
 import { useId, useMemo, useState, type ReactNode } from "react";
 import { playsDraft } from "./play-inputs.js";
@@ -39,7 +40,7 @@ export function WorldMapToolbar({
   const start = startingScene(p);
   return (
     <>
-      <div className="world-toolbar world-map-toolbar">
+      <Toolbar label="World commands" className="world-toolbar world-map-toolbar">
         <h2 tabIndex={-1}>World map</h2>
         {children}
         <SettingsPlayActions
@@ -79,7 +80,7 @@ export function WorldMapToolbar({
             }
           }}
         />
-      </div>
+      </Toolbar>
       {settingsOpen && (
         <SettingsDialog
           workspace={workspace}

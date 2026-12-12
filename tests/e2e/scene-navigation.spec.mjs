@@ -463,7 +463,7 @@ for (const [width, height] of [
     const eraser = toolbar.getByRole("button", { name: "Eraser", exact: true });
     const freehand = toolbar.getByRole("button", { name: "Freehand", exact: true });
     const tabKey = tabThroughControls(browserName);
-    await eraser.press(tabKey);
+    await eraser.press("ArrowRight");
     await expect(freehand).toBeFocused();
     const eraserBounds = await eraser.boundingBox();
     const freehandBounds = await freehand.boundingBox();

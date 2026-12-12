@@ -63,6 +63,20 @@ test("production controls keep their visual and keyboard states @platform-parity
     await expect(root).not.toHaveAttribute("data-pointer-input");
     await expectKeyboardFocus(button("Hide layer"));
     await expect(button("Hide layer")).toHaveAccessibleDescription("Select a layer first");
+    const toolbar = page.getByRole("toolbar", { name: "Layer history" });
+    const remove = button("Remove last");
+    await toolbar.getByRole("button", { name: "Add", exact: true }).press("ArrowRight");
+    await expectKeyboardFocus(button("Move down"));
+    await page.keyboard.press("End");
+    await expectKeyboardFocus(remove);
+    await page.keyboard.press("Space");
+    await page.keyboard.press("Enter");
+    await expect(remove).toBeDisabled();
+    await expect(button("Remove layer")).toBeDisabled();
+    await expect(page.locator("output")).toHaveText("1 layer · Unsaved changes");
+    await expectKeyboardFocus(button("Move down"));
+    await page.keyboard.press("ArrowRight");
+    await expectKeyboardFocus(toolbar.getByRole("button", { name: "Add", exact: true }));
   } finally {
     await server.close();
   }

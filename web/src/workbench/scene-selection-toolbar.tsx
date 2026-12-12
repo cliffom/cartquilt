@@ -1,3 +1,4 @@
+import { Toolbar } from "./ui/toolbar.js";
 import { ClipboardPaste, Copy, CopyPlus, Ellipsis, Scissors, Trash2 } from "lucide-react";
 import { useId, useRef, type ReactNode } from "react";
 import type { SelectionCommand } from "../selection-command.js";
@@ -29,6 +30,7 @@ export function SceneSelectionToolbar({
   const actions = selectionActions.map(({ id, name, shortcut, Icon }) => (
     <TooltipButton
       key={id}
+      data-toolbar-command={id}
       label={name}
       tooltip={`${name} (${shortcut})`}
       disabledReason={disabledReason(id)}
@@ -73,8 +75,10 @@ export function SceneSelectionToolbar({
         popover="auto"
         aria-label="Selection actions"
       >
-        {options}
-        {actions}
+        <Toolbar label="Selection commands" vertical>
+          {options}
+          {actions}
+        </Toolbar>
       </Fieldset>
     </>
   );

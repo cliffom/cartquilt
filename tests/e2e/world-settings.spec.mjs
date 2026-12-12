@@ -237,14 +237,14 @@ for (const [width, height] of [
     expect(routesBox.y).toBe(playBox.y);
     expect(playBox.y).toBe(settingsBox.y);
     expect(settingsBox.y).toBe(fitBox.y);
-    await fit.press("Tab");
+    await fit.press("ArrowRight");
     await expect(exportWorld).toBeFocused();
-    await page.keyboard.press("Tab");
+    await page.keyboard.press("ArrowRight");
     await expect(world).toBeFocused();
     await expect(commands.getByRole("tooltip", { name: "World settings" })).toBeVisible();
-    await page.keyboard.press("Tab");
+    await page.keyboard.press("ArrowRight");
     await expect(play).toBeFocused();
-    await page.keyboard.press("Tab");
+    await page.keyboard.press("ArrowRight");
     await expect(routes).toBeFocused();
     await expect(action).toHaveAttribute("aria-haspopup", "dialog");
     await expect(action).toHaveCSS("border-top-style", "solid");
@@ -638,7 +638,7 @@ test("Forest Path creates a low-gravity scene profile and retries the jump from 
   }
   await expect(gear).toHaveText("");
   await expect(launch).toHaveText("");
-  await gear.press("Tab");
+  await gear.press("ArrowRight");
   await expect(launch).toBeFocused();
   await gear.press("Enter");
   const d = page.getByRole("dialog");

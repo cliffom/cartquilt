@@ -230,3 +230,16 @@
 .ui-command-popover[popover]:not(:popover-open) { display: none; }
 .ui-command-popover[popover] button { text-align: start; white-space: normal; overflow-wrap: anywhere; }
 .tooltip-control:has(+ .ui-command-popover:popover-open) .control-tooltip { display: none; }
+
+/* Keep the ring at full contrast when explaining an unavailable command. */
+:where(html:not([data-pointer-input])) [role="toolbar"] button[aria-disabled="true"]:focus-visible {
+  opacity: 1;
+  color: var(--editor-muted);
+}
+[role="toolbar"] .tooltip-control > button[aria-pressed="true"] {
+  box-shadow: inset 0 -2px currentColor;
+}
+@media (forced-colors: active) {
+  .editor-theme [role="toolbar"] button[aria-pressed="true"] { border-block-end: 3px solid Highlight; }
+  .editor-theme [role="toolbar"] button[aria-disabled="true"] { opacity: 1; color: GrayText; }
+}

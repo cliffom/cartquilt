@@ -453,6 +453,10 @@ Both menus fit inside the tested windows and navigating either left Undo disable
 
 The retained picker handles arrow and endpoint navigation, timed prefix matching, Tab and Escape, selection, and focusing the checked item on open. The popover supplies top-layer placement and light dismissal. Radix supplied open-menu navigation but would still require custom behavior for the three differences above. The placement checks give us no reason to add Floating UI. Keep canvas context menus on their existing captured-target command path. Revisit a menu migration if a specific interaction or positioning defect warrants one.
 
+### Navigate button toolbars with a single Tab stop
+
+**Implemented for review · Interaction · 2026-12-12 · [#272](https://github.com/cliffom/cartquilt/issues/272).** Use the [ARIA toolbar pattern](https://www.w3.org/WAI/ARIA/apg/patterns/toolbar/) on related button commands in World and Scene. A local roving tab index remembers focus. Keep explained unavailable buttons reachable and skip native disabled buttons. Recover the nearest position after removal only when the group owned focus. Preserve [visible keyboard focus](https://www.w3.org/WAI/WCAG22/Understanding/focus-visible.html) independently of pressed state. Keep native popovers, tablists, fields and the canvas in charge of their own keys. The [three-stop route](../design/reviews/m21-272/) leaves global shortcuts unchanged.
+
 ### Workbench dialog lifecycles
 
 **Accepted · Interaction · 2026-12-05.** Use `useNativeDialog` for the Blockout marker and guide form and the World edit form. Both mount when opened. Blockout can temporarily hide its surface while the Scene desk is narrow. World owns the result of a successful save, including the entrance ID needed to open the next exit form.

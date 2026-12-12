@@ -110,7 +110,7 @@ test("keeps keyboard focus after the final undo for immediate redo @platform-par
   await page.keyboard.press("Control+Shift+z");
   await expect(undo).toBeEnabled();
   await expect(redo).toBeDisabled();
-  await page.keyboard.press("Tab");
+  await page.keyboard.press("ArrowRight");
   await expect(redo).toBeFocused();
   await expect(redo).toHaveAccessibleDescription("Nothing to redo.");
 });

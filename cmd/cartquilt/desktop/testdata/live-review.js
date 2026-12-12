@@ -275,7 +275,7 @@ async function observe(command) {
     saveState: sceneStatus?.querySelector(".project-save-value")?.dataset.state,
     toolbarVisible: modeTabs().some(tab => tab.getAttribute("aria-selected") === "true" && tab.getClientRects().length > 0),
     chatInstructions: document.body.innerText.includes("dismiss in chat"),
-    canSaveBlockout: !!named("Save blockout") && !named("Save blockout").disabled && !named("Save blockout").closest("[inert]"),
+    canSaveBlockout: !!named("Save blockout") && !named("Save blockout").matches(':disabled, [aria-disabled="true"]') && !named("Save blockout").closest("[inert]"),
     decisionButtons: !!named("Accept proposal") || !!named("Dismiss"),
     lastSeen: window.lastSeen,
     separatePane: !!document.querySelector(".live-proposal"),

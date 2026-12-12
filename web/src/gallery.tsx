@@ -1,3 +1,4 @@
+import { Toolbar } from "./workbench/ui/toolbar.js";
 import "./workbench/focus-input.js";
 import "./workbench/workbench.css";
 import "./workbench/world.css";
@@ -21,6 +22,7 @@ function Gallery() {
   const [view, setView] = useState("editing");
   const [offset, setOffset] = useState(8);
   const [pack, setPack] = useState("river");
+  const lastLayer = layers === 1;
   const invalid = !Number.isInteger(offset) || offset < 0 || offset > 159;
   return (
     <main className="control-gallery">
@@ -44,7 +46,7 @@ function Gallery() {
             <ActionButton
               variant="danger"
               icon={<Trash2 size={14} aria-hidden="true" />}
-              disabled={layers === 1}
+              disabled={lastLayer}
               onClick={() => setLayers(layers - 1)}
             >
               Remove layer
@@ -153,6 +155,21 @@ function Gallery() {
           </CommandPopover>
           <p>Duplicate a layer or press Escape to return to the launcher.</p>
         </div>
+      </section>
+      <section>
+        <div>
+          <h2>Command navigation</h2>
+          <code>Toolbar</code>
+        </div>
+        <Toolbar className="gallery-row" label="Layer history">
+          <ActionButton onClick={() => setLayers(layers + 1)}>Add</ActionButton>
+          <TooltipButton label="Move down" disabledReason="Already the last layer.">
+            ↓
+          </TooltipButton>
+          <ActionButton disabled={lastLayer} onClick={() => setLayers(layers - 1)}>
+            Remove last
+          </ActionButton>
+        </Toolbar>
       </section>
     </main>
   );
