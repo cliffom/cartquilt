@@ -11,11 +11,16 @@ export function searchRooms(rooms: readonly { id: string; name: string }[], quer
     if (seen.has(name)) duplicates.add(name);
     seen.add(name);
   }
+  // An authored name can itself look like a disambiguated label. In this
+  // rare case suffix every label. IDs are unique and cannot contain “ · ”.
+  const suffixAll = rooms.some(
+    ({ name, id }) => duplicates.has(name) && seen.has(`${name} · ${id}`),
+  );
   return filterBySearch(rooms, query, ({ name, id }) => [name, id], "words").map(
     ({ id, name }) => ({
       id,
       name,
-      label: duplicates.has(name) ? `${name} · ${id}` : name,
+      label: suffixAll || duplicates.has(name) ? `${name} · ${id}` : name,
     }),
   );
 }
