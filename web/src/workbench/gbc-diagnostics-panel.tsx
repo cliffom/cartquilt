@@ -101,6 +101,7 @@ export function GbcDiagnosticsPanel({
             Select in Sprites · {estimate.contributors.length} contributing{" "}
             {estimate.contributors.length === 1 ? "actor" : "actors"}
           </h4>
+          {!reveal && <p>Finish the pending save or review to select an actor.</p>}
           <div>
             {estimate.contributors.map(({ id, name }) => (
               <ActionButton

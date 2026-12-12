@@ -1239,10 +1239,11 @@ export function SceneDesk({
   }
 
   function revealContributor(id: string) {
-    const same = selectedActors.length === 1 && selectedActors[0].id === id;
+    const replacing =
+      selectedActors.length > 1 || (selectedActors.length === 1 && selectedActors[0].id !== id);
     return inspectActors(
       [id],
-      returnIds ?? (same ? undefined : selectedActors.map((actor) => actor.id)),
+      returnIds ?? (replacing ? selectedActors.map((actor) => actor.id) : undefined),
     );
   }
 
@@ -3128,13 +3129,7 @@ export function SceneDesk({
               selectedIds={selectedIds}
               disabled={spriteEditingBlocked}
               dirty={doc.hasActorCanvasChanges}
-              inspect={(id) => {
-                if (activeStroke.current || inFlight.current) return;
-                setPasting(false);
-                setHand(false);
-                setSpriteTool("select");
-                selectActors([id]);
-              }}
+              inspect={(id) => inspectActors([id])}
               move={moveActors}
               properties={(id, trigger) => editObject("artwork", id, trigger)}
             />

@@ -313,6 +313,8 @@ The playtest toolbar puts the run status and time on the left and groups Pause, 
 
 **Refined · Interaction · 2026-12-01 · R7.** The top handle and desktop frame border move the diagnostic camera in scene pixels with pointer capture. The handle also supports pixel and tile nudges. The guide shares its camera with the diagnostic sliders, and the active tool continues to receive interactions in the frame interior.
 
+**Proposed for review · Interaction · [#270](https://github.com/cliffom/cartquilt/issues/270).** Keep the GBC estimate visible independently of the frame. Reveal contributor IDs within the existing peak disclosure. A deliberate choice hands focus to the same working actor row as direct inspection. Retain the previous actor IDs as a return destination until another ordinary selection, filtering out removed instances. Escape before choosing leaves the selection untouched. Reference visibility, camera, saved state and history remain independent of inspection.
+
 ### Export a saved top-down blockout to a standalone GBDK runtime
 
 **Accepted · Architecture and distribution · 2026-12-01 · R7.** Ship a source ZIP with the saved revision and generated tile and effective collision grids. The bundled runtime uses one 32 × 32 tile background map, four placeholder terrain tiles and one 8 × 8 player sprite. It runs one top-down scene from its saved spawn and clamps the following camera to scene bounds. Authoring retains browser artwork, actor rendering, transitions, entrance selection, timing and replay. Keep compilation outside the Go service. Record compiled behavior separately from the Scene inspector estimates. [GBDK toolchain](https://gbdk.org/docs/api/docs_toolchain.html)
