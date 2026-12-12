@@ -1,3 +1,4 @@
+import { controlTab } from "./helpers/workbench-layout.mjs";
 import { choiceMenu } from "./helpers/scene-controls.mjs";
 import { expect, openWorld, test } from "./fixtures.mjs";
 import { confirmAction, save } from "./helpers/dialogs.mjs";
@@ -7,6 +8,7 @@ import { revealDelete } from "./helpers/world-map.mjs";
 test("creates a destination and follows the first World connection", async ({
   page,
   workspace,
+  browserName,
 }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openWorld(page, workspace, undefined, "lockkeepers-crossing");
@@ -53,7 +55,10 @@ test("creates a destination and follows the first World connection", async ({
   await expect(guided).toBeFocused();
   const pumpPreview = pumpHouse.locator(".world-image");
   await expect(pumpPreview).toHaveAttribute("data-empty-grid", "true");
-  await expect(pumpPreview).toHaveCSS("aspect-ratio", "1.11111 / 1");
+  await expect(pumpPreview).toHaveCSS(
+    "aspect-ratio",
+    browserName === "webkit" ? "1.111111 / 1" : "1.11111 / 1",
+  );
   await expect(card("Sluice Walk").locator(".world-image")).not.toHaveAttribute("data-empty-grid");
   await page.keyboard.press("Enter");
   const entrance = page.getByRole("dialog", { name: "Add entrance in Pump House" });
@@ -62,7 +67,7 @@ test("creates a destination and follows the first World connection", async ({
   await expect(entrance).toHaveAccessibleDescription("From Sluice Walk");
   const arrival = entrance.getByRole("button", { name: "Pump House tile grid" });
   await entrance.getByLabel("Name", { exact: true }).fill("South door");
-  await page.keyboard.press("Tab");
+  await page.keyboard.press(controlTab(browserName));
   await expect(arrival).toBeFocused();
   await expect(arrival).toHaveCSS("outline-style", "solid");
   await clickConnectionTile(arrival, 3, 4);
@@ -459,7 +464,7 @@ test("arranges real scenes and reopens named connections by stable ID", async ({
   for (let i = 0; i < 6; i++) await loom.press("ArrowLeft");
   await expect.poll(clipped).toBeGreaterThan(0);
   await zoomIn.focus();
-  await page.keyboard.press("Tab");
+  await page.keyboard.press("ArrowRight");
   await expect(fit).toBeFocused();
   expect(await tooltip.isVisible()).toBe(false);
   await expect(tooltip).toBeVisible();
@@ -526,7 +531,7 @@ test("arranges real scenes and reopens named connections by stable ID", async ({
   });
 });
 
-test("removes saved connections and scenes without breaking incoming links", async ({
+test("removes saved connections and scenes without breaking incoming links @platform-parity", async ({
   page,
   workspace,
 }) => {

@@ -73,6 +73,10 @@ When **Play scene** or **Play World** needs a start, choose **Place player spawn
 
 Use **Details → Scene type** to choose how the room plays. The type saves when selected and leaves any other drafts pending. Use the pencils next to the scene name and size to rename or resize the room. In **Blockout**, use **Markers and guides** to place player spawns, checkpoints, and rectangular guides. **Add at selection** defaults to a **Named section** covering a multi-tile selection or a **Player spawn** on a single tile. You can change the type in the dialog. Without a selection, choose **Add marker or guide**, then click a tile on the scene grid or drag across tiles for a guide. Empty tiles work too. With the keyboard, use arrows to pick a tile, Shift + arrows to extend the area, and Enter to confirm. To reposition an existing item, open it from the list or **Cell info**, choose **Move marker on grid** or **Redraw guide on grid**, then choose **Apply changes**. These changes use the same Undo and **Save blockout** controls as terrain edits.
 
+### Navigate command groups
+
+From the selected editing tab, press Tab three times to reach the canvas. Shift+Tab retraces the path through history and editing tools. In a toolbar, use Left and Right to explore the commands, Home or End to jump to an edge and Space or Enter to act. Focus an unavailable tool to see what it needs. In **Selection options** use Up and Down, then Escape to return. World commands, Scene commands and zoom use the same horizontal navigation. On macOS, use Option+Tab if WebKit skips buttons.
+
 ### Scene selection shortcuts
 
 **Select / move (V)** and **Marquee (M)** are the first two tools in every mode. In Artwork, **Select / move** is the Move tool for tiles. Drag inside a selection to move it or use Shift + arrows to move by one tile. Escape cancels the current gesture. On the canvas, Delete or Backspace clears the eligible selection. Use Ctrl or ⌘ with C, X, D or V to copy, cut, duplicate or paste.
