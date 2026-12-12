@@ -16,3 +16,24 @@ test("an authored name cannot impersonate another room's generated label", () =>
     ["Pump House · b", "Pump House · b · c", "Pump House · b · c · d"],
   );
 });
+
+test("rendered whitespace cannot hide the distinction between rooms", () => {
+  const rooms = [
+    { id: "a", name: "Pump House" },
+    { id: "b", name: "Pump  House" },
+    { id: "c", name: "Pump House  · b" },
+  ];
+  const results = searchRooms(rooms, "");
+  assert.deepEqual(
+    results.map(({ name }) => name),
+    rooms.map(({ name }) => name),
+  );
+  assert.deepEqual(
+    results.map(({ label }) => label.replace(/\s+/g, " ")),
+    ["Pump House · a", "Pump House · b", "Pump House · b · c"],
+  );
+  assert.deepEqual(
+    searchRooms(rooms, "b").map(({ label }) => label.replace(/\s+/g, " ")),
+    ["Pump House · b", "Pump House · b · c"],
+  );
+});
