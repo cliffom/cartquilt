@@ -933,3 +933,30 @@ test("room context follows working IDs across refresh, rename, deletion and repl
   assert.equal(w.tileLayerSelections.get(id), "draft");
   assert.equal(w.active.canUndo, true);
 });
+
+for (const route of ["World", "snapshot refresh"]) {
+  for (const target of ["marquee", "actors"]) {
+    test(`${route} preserves dormant ${target} for Undo`, () => {
+      const initial = decode(response);
+      const [first] = initial.project.scenes;
+      const id = first.id;
+      first.tileLayers = [{ id: "roof", name: "Roof", tiles: [], hidden: false }];
+      const w = new Workspace(initial);
+      w.openScene(id, true);
+      const selection = { area: { x: 1, y: 2, width: 2, height: 3 }, layerId: "roof" };
+      w.tileLayerSelections.set(id, "roof");
+      w.tileAreaSelections.set(id, selection);
+      w.actorSelections.set(id, ["courier"]);
+      if (target === "actors") w.active.changeActorCanvas([]);
+      else w.active.editTileLayer({ op: "remove-layer", layerId: "roof" });
+      if (route === "World") {
+        w.desk = "world";
+        w.openScene(id, true);
+      } else w.refreshSceneSnapshot(initial);
+      w.restoreSceneDraft(id, "undo");
+      assert.deepEqual(w.active.scene, first);
+      assert.deepEqual(w.tileAreaSelections.get(id), selection);
+      assert.deepEqual(w.actorSelections.get(id), ["courier"]);
+    });
+  }
+}

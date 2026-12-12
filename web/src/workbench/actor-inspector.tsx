@@ -7,6 +7,8 @@ import { NumberField } from "./ui/fields.js";
 
 type InspectorProps = {
   scene: Scene;
+  initialScrollTop?: number;
+  rememberScroll: (top: number) => void;
   selected: readonly Actor[];
   selectedIds: ReadonlySet<string>;
   disabled: boolean;
@@ -23,6 +25,8 @@ export function finishActorPosition() {
 
 export function ActorInspector({
   scene,
+  initialScrollTop,
+  rememberScroll,
   selected,
   selectedIds,
   inspect,
@@ -33,11 +37,31 @@ export function ActorInspector({
   properties,
 }: InspectorProps) {
   const row = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const restoreScroll = useRef(initialScrollTop);
   const actor = selected.length === 1 ? selected[0] : undefined;
   const footprint = actor?.footprint;
   const ids = selected.map(({ id }) => id);
   useLayoutEffect(() => {
-    if (actor?.id) row.current?.scrollIntoView({ block: "nearest" });
+    const view = list.current;
+    if (!view) return;
+    const reveal = () => {
+      if (!view.clientHeight) return;
+      if (restoreScroll.current !== undefined) {
+        view.scrollTop = restoreScroll.current;
+        restoreScroll.current = undefined;
+      }
+      if (actor?.id) row.current?.scrollIntoView({ block: "nearest" });
+    };
+    if (view.clientHeight) return reveal();
+    const observer = new ResizeObserver(() => {
+      if (view.clientHeight) {
+        reveal();
+        observer.disconnect();
+      }
+    });
+    observer.observe(view);
+    return () => observer.disconnect();
   }, [actor?.id]);
   return (
     <section className="scene-inspector-section" aria-label="Actors">
@@ -51,7 +75,13 @@ export function ActorInspector({
           </>
         }
       />
-      <div className="scene-actor-list">
+      <div
+        className="scene-actor-list"
+        ref={list}
+        onScroll={({ currentTarget }) => {
+          if (currentTarget.clientHeight) rememberScroll(currentTarget.scrollTop);
+        }}
+      >
         {scene.actors.map((item, index) => (
           <ActionButton
             key={item.id}

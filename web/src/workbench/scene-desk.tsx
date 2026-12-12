@@ -3195,6 +3195,8 @@ export function SceneDesk({
           )}
           {target === "sprites" && doc.scene.actors.length > 0 && (
             <ActorInspector
+              initialScrollTop={workspace.actorScrollTops.get(sceneId)}
+              rememberScroll={(top) => workspace.actorScrollTops.set(sceneId, top)}
               scene={doc.scene}
               selected={selectedActors}
               selectedIds={selectedIds}

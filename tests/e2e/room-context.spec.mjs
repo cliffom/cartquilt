@@ -303,3 +303,49 @@ test.describe("touch navigation", () => {
     await expect(stack).toHaveJSProperty("scrollTop", 180);
   });
 });
+
+test("World restores the visible range around a selected actor @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize(desktopSizes[0]);
+  await openWorld(page, workspace, ({ scenes: [room] }) => {
+    room.actors = Array.from({ length: 18 }, (_, i) => ({
+      ...room.actors[0],
+      id: "courier-" + i,
+      x: (i % 9) * 16,
+      y: Math.floor(i / 9) * 20,
+    }));
+  });
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await button("Open scene").click();
+  await chooseEditingMode(page, "Sprites");
+  const row = page.locator('.scene-actor[data-actor-id="courier-10"]');
+  await row.press("Enter");
+  const top = await row.evaluate((node) => {
+    const list = node.parentElement;
+    list.scrollTop += Math.round(
+      node.getBoundingClientRect().top - list.getBoundingClientRect().top - 60,
+    );
+    return list.scrollTop;
+  });
+  expect(top).toBeGreaterThan(0);
+  await expect(row).toBeInViewport({ ratio: 1 });
+  await button("World map").click();
+  await button("Open scene").click();
+  await expect(row).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".scene-actor-list")).toHaveJSProperty("scrollTop", top);
+  const saved = await snapshot(page);
+  await page.getByLabel("Sprite canvas", { exact: true }).press("Delete");
+  await expect(row).toHaveCount(0);
+  await button("World map").click();
+  await button("Open scene").click();
+  await expect(page.locator(".scene-actor-selection")).toHaveCount(0);
+  await historyButton(page, "Undo").click();
+  await expect(row).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".scene-actor-selection")).toHaveAttribute(
+    "data-actor-id",
+    "courier-10",
+  );
+  expect(await snapshot(page)).toEqual(saved);
+});

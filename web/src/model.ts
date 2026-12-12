@@ -1583,6 +1583,23 @@ export class SceneDocument {
       "tileLayerDraft" in entry && entry.tileLayerDraft.some((layer) => layer.id === id);
     return this.past.some(containsLayer) || this.future.some(containsLayer);
   }
+  // An erased group can contain many IDs. Walk the history snapshots once,
+  // only when the working actors no longer cover the selection.
+  addRestorableActorIds(ids: Set<string>) {
+    for (const stack of [this.past, this.future]) {
+      for (const entry of stack) {
+        if ("actorDraft" in entry) {
+          for (const actor of entry.actorDraft) ids.add(actor.id);
+        } else if ("artwork" in entry) {
+          const edit = entry.artwork;
+          if (edit?.op === "restore-actor" && edit.expectedActor) ids.add(edit.expectedActor.id);
+          // The inverse is recorded after the service snapshot has been accepted.
+          if (edit?.op === "remove-actor" && this.pendingActorHistory.has(edit))
+            ids.add(edit.actorId);
+        }
+      }
+    }
+  }
   hasDraftHistory(direction: HistoryDirection) {
     const entry = this.stack(direction).at(-1);
     return (
@@ -1772,6 +1789,7 @@ export class Workspace {
   gbcCameras = new Map<string, Point>();
   sceneModes = new Map<string, SceneMode>();
   layerScrollTops = new Map<string, number>();
+  actorScrollTops = new Map<string, number>();
   tileLayerSelections = new Map<string, string>();
   private artworkPacks = new Map<string, Partial<Record<ArtworkAsset["kind"], string>>>();
   clipboard?: ScenePattern;
@@ -1845,21 +1863,15 @@ export class Workspace {
   // Reconcile against the working copy. Unsaved layers and actors can be valid targets.
   private reconcileSelection(document: SceneDocument) {
     const { id, actors, tileLayers } = document.scene;
+    // Keep selections dormant while Undo or Redo can restore their targets.
+    // The inspector and canvas only expose IDs present in the working scene.
+    const missingLayer = (layerId: string) =>
+      !tileLayers.some((layer) => layer.id === layerId) && !document.canRestoreLayer(layerId);
     const area = this.tileAreaSelections.get(id);
-    if (
-      area &&
-      area.layerId !== terrainTarget &&
-      !tileLayers.some((layer) => layer.id === area.layerId)
-    )
+    if (area && area.layerId !== terrainTarget && missingLayer(area.layerId))
       this.tileAreaSelections.delete(id);
     const layer = this.tileLayerSelections.get(id);
-    // Keep a deleted layer's ID dormant for Undo. Until then the inspector
-    // uses its ordinary fallback and cannot paint on the missing layer.
-    if (
-      layer &&
-      !tileLayers.some((item) => item.id === layer) &&
-      !document.canRestoreLayer(layer)
-    ) {
+    if (layer && missingLayer(layer)) {
       this.tileLayerSelections.delete(id);
       this.layerScrollTops.delete(id);
     }
@@ -1868,11 +1880,11 @@ export class Workspace {
     if (!selected?.length && !object) return;
     const actorIds = new Set(actors.map((actor) => actor.id));
     if (object && !actorIds.has(object)) this.objects.delete(id);
-    if (selected?.some((actorId) => !actorIds.has(actorId)))
-      this.actorSelections.set(
-        id,
-        selected.filter((actorId) => actorIds.has(actorId)),
-      );
+    if (selected?.some((actorId) => !actorIds.has(actorId))) {
+      document.addRestorableActorIds(actorIds);
+      const retained = selected.filter((actorId) => actorIds.has(actorId));
+      if (retained.length !== selected.length) this.actorSelections.set(id, retained);
+    }
   }
   openScene(id: string, retainCamera = false) {
     this.reconcileSelection(this.documentFor(id));
@@ -2010,6 +2022,7 @@ export class Workspace {
       this.retainedSceneCameras.delete(target);
       this.sceneModes.delete(target);
       this.layerScrollTops.delete(target);
+      this.actorScrollTops.delete(target);
       this.actorSelections.delete(target);
       this.gbcCameras.delete(target);
       this.positions.delete(target);
@@ -2088,6 +2101,7 @@ export class Workspace {
       }
       this.objects.delete(id);
       this.layerScrollTops.delete(id);
+      this.actorScrollTops.delete(id);
       this.gbcCameras.delete(id);
       this.tileLayerSelections.delete(id);
       this.tileAreaSelections.delete(id);
