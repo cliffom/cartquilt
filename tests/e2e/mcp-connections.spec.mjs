@@ -1,3 +1,4 @@
+import { historyButton } from "./helpers/history.mjs";
 import { stageSpriteAt } from "./helpers/sprites.mjs";
 import {
   artworkImportsTrigger,
@@ -717,7 +718,7 @@ mcpTest(
     await page.mouse.click(destination.x, destination.y);
     await page.mouse.click(destination.x, destination.y, { button: "right" });
     await page.getByRole("menuitem", { name: "Copy", exact: true }).click();
-    await page.getByRole("button", { name: "Undo", exact: true }).click();
+    await historyButton(page, "Undo").click();
     await expect(sceneSaveState(page)).toHaveText("Saved");
     await openTileImportAction(page, "Manage imports", "keyboard");
     const manager = page.getByRole("dialog", { name: "Manage imports" });
@@ -1047,7 +1048,7 @@ mcpTest(
     await page.mouse.click(point.x, point.y);
     await expect.poll(() => artworkLayerPixel(page)).not.toEqual(blank);
     const save = page.getByRole("button", { name: "Save artwork", exact: true });
-    await page.getByRole("button", { name: "Undo", exact: true }).click();
+    await historyButton(page, "Undo").click();
     await expect(save).toBeDisabled();
     await expect.poll(() => artworkLayerPixel(page)).toEqual(blank);
     await page.mouse.click(point.x, point.y);
@@ -1359,7 +1360,7 @@ mcpTest(
     await expect(current).toHaveText("Floor");
     expect((await snapshot(page)).revision).toBe(external.revision);
     await expect(page.getByRole("button", { name: "Save artwork", exact: true })).toBeEnabled();
-    await page.getByRole("button", { name: "Undo", exact: true }).click();
+    await historyButton(page, "Undo").click();
     await expect(page.getByRole("button", { name: "Save artwork", exact: true })).toBeDisabled();
 
     await launcher.click();
@@ -1490,7 +1491,7 @@ mcpTest(
     await expect.poll(() => pixelAt(3, 8)).toEqual(clay);
     await page.mouse.up();
     await expect(save).toBeEnabled();
-    await button("Undo").click();
+    await historyButton(page, "Undo").click();
     await expect(save).toBeDisabled();
 
     const planeWidth = () => page.locator(".blockout-plane").evaluate((plane) => plane.offsetWidth);
@@ -1501,7 +1502,7 @@ mcpTest(
     await canvas.press("ArrowRight");
     await canvas.press("Enter");
     await expect(save).toBeEnabled();
-    await button("Undo").click();
+    await historyButton(page, "Undo").click();
     await expect(save).toBeDisabled();
     await move(1, 1);
     await page.mouse.down();
@@ -1525,7 +1526,7 @@ mcpTest(
     await expect.poll(() => pixelAt(7, 1)).toEqual(blank);
     await move(8, 1);
     await expect.poll(() => pixelAt(8, 1)).toEqual(clay);
-    await button("Undo").click();
+    await historyButton(page, "Undo").click();
     await expect(save).toBeDisabled();
 
     await move(1, 1);
@@ -1540,10 +1541,10 @@ mcpTest(
     await page.mouse.up();
     await expect(save).toBeEnabled();
     await move(19, 10);
-    await button("Undo").click();
+    await historyButton(page, "Undo").click();
     await expect(save).toBeDisabled();
     await expect.poll(() => pixelAt(3, 1)).toEqual(blank);
-    await button("Redo").click();
+    await historyButton(page, "Redo").click();
     await save.click();
     await expect(sceneSaveState(page)).toHaveText("Saved");
 
@@ -1688,11 +1689,11 @@ mcpTest(
       /other artwork occupies/i,
     );
 
-    await button("Undo").click();
+    await historyButton(page, "Undo").click();
     expectLayer(await save(), placed);
-    await button("Redo").click();
+    await historyButton(page, "Redo").click();
     expectLayer(await save(), partial);
-    await button("Undo").click();
+    await historyButton(page, "Undo").click();
     expectLayer(await save(), placed);
     const restored = await call("restore_scene_layer", {
       baseRevision: mcpPartial.revision,
@@ -1712,9 +1713,9 @@ mcpTest(
       terrainPlacements: [{ ...placement, x: 6, y: 4 }],
       tiles: placed.tiles.map((tile) => ({ ...tile, x: tile.x + 4, y: tile.y + 2 })),
     });
-    await button("Undo").click();
+    await historyButton(page, "Undo").click();
     expectLayer(await save(), placed);
-    await button("Redo").click();
+    await historyButton(page, "Redo").click();
     expectLayer(await save(), moved);
     const mcpMoved = await edit(restored.revision, move(full, 6, 4));
     expectLayer(layer(mcpMoved), moved);
@@ -1727,7 +1728,7 @@ mcpTest(
     );
     const mcpUnaligned = await edit(mcpMoved.revision, move({ ...full, x: 6, y: 4 }, 7, 4));
     expectLayer(layer(mcpUnaligned), unaligned);
-    await button("Undo").click();
+    await historyButton(page, "Undo").click();
     expectLayer(await save(), moved);
     await call("restore_scene_layer", {
       baseRevision: mcpUnaligned.revision,
@@ -1856,16 +1857,16 @@ mcpTest(
     await expect.poll(() => pixel(6, 4)).toEqual(nextCell);
     await expect.poll(() => pixel(2, 4)).toEqual(neighbor);
     await page.mouse.up();
-    await expect(button("Undo")).toBeDisabled();
+    await expect(historyButton(page, "Undo")).toBeDisabled();
     await expect(save).toBeDisabled();
 
     await stroke(page, 7, 5, 5, 5);
     await page.mouse.up();
     await expect(save).toBeEnabled();
-    await button("Undo").click();
+    await historyButton(page, "Undo").click();
     await expect(save).toBeDisabled();
-    await expect(button("Undo")).toBeDisabled();
-    await button("Redo").click();
+    await expect(historyButton(page, "Undo")).toBeDisabled();
+    await historyButton(page, "Redo").click();
     await expect(save).toBeEnabled();
     await save.click();
     await expect(sceneSaveState(page)).toHaveText("Saved");
@@ -1886,7 +1887,7 @@ mcpTest(
     const [erase] = await Promise.all([rectangleResponse(), canvas.press("Enter")]);
     expect(erase.request().postDataJSON().stroke.color).toBe(0);
     await expect(save).toBeEnabled();
-    await button("Undo").click();
+    await historyButton(page, "Undo").click();
     await expect(save).toBeDisabled();
 
     const applied = await callTool("edit_scene", {
@@ -1973,7 +1974,7 @@ mcpTest(
     await button("Road").click();
     const canvas = page.getByLabel("Artwork canvas", { exact: true });
     const save = button("Save artwork");
-    const undo = button("Undo");
+    const undo = historyButton(page, "Undo");
     await expect(button("Fill selection")).toBeDisabled();
     await button("Move").click();
     await stroke(page, 4, 4, 11, 5);
@@ -1997,7 +1998,7 @@ mcpTest(
     await undo.click();
     await expect(save).toBeDisabled();
     await expect(undo).toBeDisabled();
-    await button("Redo").click();
+    await historyButton(page, "Redo").click();
     await save.click();
     await expect(sceneSaveState(page)).toHaveText("Saved");
     expect(layer(await snapshot(page))).toEqual(bucketPreview.layer);
@@ -2036,7 +2037,7 @@ mcpTest(
     await expect(save).toBeEnabled();
     await undo.click();
     await expect(save).toBeDisabled();
-    await button("Redo").click();
+    await historyButton(page, "Redo").click();
     await save.click();
     await expect(sceneSaveState(page)).toHaveText("Saved");
     expect(layer(await snapshot(page))).toEqual(erased.layer);
@@ -2205,9 +2206,9 @@ mcpTest(
     await page.locator(".scene-desk h2").hover();
     await expect(page.locator(".scene-cell-outline")).toHaveCount(0);
     await expect(button("Copy")).toBeDisabled();
-    await button("Undo").click();
+    await historyButton(page, "Undo").click();
     await expect(save).toBeEnabled();
-    await button("Undo").click();
+    await historyButton(page, "Undo").click();
     await expect(save).toBeDisabled();
 
     const manualRoad = editorImport.assets.find((asset) => asset.tiled?.id === 0);
@@ -2244,9 +2245,9 @@ mcpTest(
     });
     await move(15, 9);
     await expect.poll(() => pixelAt(4, 4)).toEqual([125, 160, 80, 255]);
-    await button("Undo").click();
+    await historyButton(page, "Undo").click();
     await expect(save).toBeEnabled();
-    await button("Undo").click();
+    await historyButton(page, "Undo").click();
     await expect(save).toBeDisabled();
 
     await page.setViewportSize({ width: 1024, height: 768 });
@@ -2340,7 +2341,7 @@ mcpTest(
       await page.keyboard.press("Escape");
       await page.mouse.up();
       await expect(save).toBeDisabled();
-      await expect(button("Undo")).toBeDisabled();
+      await expect(historyButton(page, "Undo")).toBeDisabled();
       expect(await snapshot(page)).toEqual(canceled);
       await move(5, 5);
       await page.mouse.down();
@@ -2360,12 +2361,12 @@ mcpTest(
     const thirdPainted = await pixelAt(8, 4);
     await page.mouse.up();
     // Move off the canvas so a hover preview cannot mask the committed pixel.
-    await button("Undo").hover();
+    await historyButton(page, "Undo").hover();
     await expect(save).toBeEnabled();
     await expect.poll(() => pixelAt(8, 4)).toEqual(thirdPainted);
-    await button("Undo").click();
+    await historyButton(page, "Undo").click();
     await expect(save).toBeDisabled();
-    await expect(button("Undo")).toBeDisabled();
+    await expect(historyButton(page, "Undo")).toBeDisabled();
     await expect.poll(() => pixelAt(8, 4)).toEqual(thirdBefore);
     expect(await snapshot(page)).toEqual(canceled);
 
@@ -2394,9 +2395,9 @@ mcpTest(
       releaseCommit.resolve();
     }
     await expect(save).toBeEnabled();
-    await button("Undo").click();
+    await historyButton(page, "Undo").click();
     await expect(save).toBeDisabled();
-    await button("Redo").click();
+    await historyButton(page, "Redo").click();
     await save.click();
     await expect(sceneSaveState(page)).toHaveText("Saved");
     let editor = (await snapshot(page)).project.scenes[0];
@@ -2473,7 +2474,7 @@ mcpTest(
     }
     await expect(sceneSaveState(page)).toHaveAttribute("data-state", "Save failed");
     expect(await snapshot(page)).toEqual(beforeQueuedSave);
-    await expect(button("Undo")).toBeEnabled();
+    await expect(historyButton(page, "Undo")).toBeEnabled();
     await save.click();
     await expect(sceneSaveState(page)).toHaveText("Saved");
     editor = (await snapshot(page)).project.scenes[0];
@@ -2635,7 +2636,7 @@ mcpTest(
     expect(await reviewedPreview.json()).toMatchObject({ changed: true });
     await move(15, 9);
     await expect.poll(() => pixelAt(12, 2)).toEqual([125, 160, 80, 255]);
-    await button("Undo").click();
+    await historyButton(page, "Undo").click();
     await expect(save).toBeEnabled();
     await expect.poll(() => pixelAt(2, 6)).toEqual(draftCell);
     expect(await snapshot(page)).toEqual({
@@ -2775,7 +2776,7 @@ mcpTest(
       await expect(openPicker).toBeHidden();
       const save = page.getByRole("button", { name: "Save artwork", exact: true });
       await expect(save).toBeEnabled();
-      await page.getByRole("button", { name: "Undo", exact: true }).click();
+      await historyButton(page, "Undo").click();
       await expect(save).toBeDisabled();
     };
     await paintOne();
@@ -3007,7 +3008,7 @@ mcpTest(
       await page.mouse.click(x, y);
       await expect(tileMenu).toBeHidden();
       await expect(save).toBeEnabled();
-      await button("Undo").click();
+      await historyButton(page, "Undo").click();
       await expect(save).toBeDisabled();
     };
 
@@ -3032,7 +3033,7 @@ mcpTest(
     await canvas.press("ArrowRight");
     await canvas.press("Enter");
     await expect(save).toBeEnabled();
-    await button("Undo").click();
+    await historyButton(page, "Undo").click();
     await expect(save).toBeDisabled();
     await button("Remove Floor from random brush").press("Enter");
     await expect(tile).toBeFocused();
@@ -3082,7 +3083,7 @@ mcpTest(
     await canvas.press("ArrowRight");
     await canvas.press("Enter");
     await expect(save).toBeEnabled();
-    await button("Undo").click();
+    await historyButton(page, "Undo").click();
     await expect(save).toBeDisabled();
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(canvas).toBeHidden();
@@ -3132,9 +3133,9 @@ mcpTest(
     expect((await snapshot(page)).revision).toBe(imported.revision);
     await page.mouse.up();
     await expect(save).toBeEnabled();
-    await button("Undo").click();
+    await historyButton(page, "Undo").click();
     await expect(save).toBeDisabled();
-    await button("Redo").click();
+    await historyButton(page, "Redo").click();
     await save.click();
     await expect(sceneSaveState(page)).toHaveText("Saved");
 
@@ -3291,7 +3292,7 @@ mcpTest(
     await click(0, 0);
     await expect.poll(() => roomPixel(0, 0)).toEqual(rug);
     expect(await roomPixel(1, 0)).not.toEqual(rug);
-    await button("Undo").click();
+    await historyButton(page, "Undo").click();
     await expect(save).toBeDisabled();
 
     await chooseSize("5 × 5 tiles");
@@ -3303,17 +3304,17 @@ mcpTest(
     await expect.poll(() => roomPixel(6, 2)).toEqual(rug);
     expect(await roomPixel(7, 2)).not.toEqual(rug);
     await page.mouse.up();
-    await button("Undo").click();
+    await historyButton(page, "Undo").click();
     await expect(save).toBeDisabled();
-    await button("Redo").click();
+    await historyButton(page, "Redo").click();
 
     await click(4, 0);
     for (let y = 0; y < 3; y++) await canvas.press("ArrowDown");
     await canvas.press("Shift+Enter");
     await expect.poll(() => roomPixel(6, 5)).toEqual(rug);
-    await button("Undo").click();
+    await historyButton(page, "Undo").click();
     await expect.poll(() => roomPixel(6, 5)).not.toEqual(rug);
-    await button("Redo").click();
+    await historyButton(page, "Redo").click();
     const manual = await saveLayer("ground");
     const artwork = { layerId: "ground", brushSize: 5 };
     const painted = await apply({
@@ -3330,9 +3331,9 @@ mcpTest(
     await button("Eraser").click();
     await click(4, 0);
     await expect.poll(() => roomPixel(6, 2)).not.toEqual(rug);
-    await button("Undo").click();
+    await historyButton(page, "Undo").click();
     await expect(save).toBeDisabled();
-    await button("Redo").click();
+    await historyButton(page, "Redo").click();
     const erased = await saveLayer("ground");
     expect(layerCells(erased)).toEqual(
       layerCells(
@@ -3397,9 +3398,9 @@ mcpTest(
     await stroke(page, 1, 9, 3, 9);
     await page.mouse.up();
     await expect(save).toBeEnabled();
-    await button("Undo").click();
+    await historyButton(page, "Undo").click();
     await expect(save).toBeDisabled();
-    await button("Redo").click();
+    await historyButton(page, "Redo").click();
     await applyTerrain(firstTerrain);
     await page.keyboard.down("Shift");
     await click(7, 9);
@@ -3420,9 +3421,9 @@ mcpTest(
     await button("Eraser").click();
     await canvas.press("Enter");
     await expect(save).toBeEnabled();
-    await button("Undo").click();
+    await historyButton(page, "Undo").click();
     await expect(save).toBeDisabled();
-    await button("Redo").click();
+    await historyButton(page, "Redo").click();
     const erase = { ...terrain, color: 0, cells: [{ x: 6, y: 8 }] };
     const erasePreview = await terrainPreview(erase);
     expect(erasePreview.layer.terrainPlacements).toHaveLength(6);

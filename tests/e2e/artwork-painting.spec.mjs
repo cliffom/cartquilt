@@ -1,3 +1,4 @@
+import { historyButton } from "./helpers/history.mjs";
 import {
   chooseEditingMode,
   editingMode,
@@ -343,7 +344,7 @@ test("moves selected tiles across their source and protects unrelated artwork on
   await openWillowArtwork(page, "wall");
   await selectArtworkLayer(page, "details");
   const canvas = page.getByLabel("Artwork canvas");
-  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  const undo = historyButton(page, "Undo");
   const saveArtwork = page.getByRole("button", { name: "Save artwork", exact: true });
   const tool = page.getByRole("button", { name: "Move", exact: true });
   const pixels = await page.evaluate(async () => {

@@ -1,3 +1,4 @@
+import { historyButton } from "./helpers/history.mjs";
 import { cp } from "node:fs/promises";
 import { join } from "node:path";
 import { denseArtworkSave } from "../fixtures/dense-artwork-save.mjs";
@@ -13,7 +14,10 @@ test("retains dense artwork history across saves and switches rooms", {
   test.setTimeout(60_000);
   const fixture = denseArtworkSave();
   await openWorld(page, workspace, (project) => Object.assign(project, fixture));
-  const button = (name) => page.getByRole("button", { name, exact: true });
+  const button = (name) =>
+    name === "Undo" || name === "Redo"
+      ? historyButton(page, name)
+      : page.getByRole("button", { name, exact: true });
   await button("Open scene").click();
   await chooseEditingMode(page, "Artwork", "keyboard");
   await selectArtworkLayer(page, "ground");

@@ -1,3 +1,4 @@
+import { historyButton } from "./helpers/history.mjs";
 import { chooseEditingMode, sceneSaveState, setSceneReference } from "./helpers/scene-controls.mjs";
 import { expect, openWorld, test } from "./fixtures.mjs";
 import {
@@ -152,9 +153,9 @@ test("builds and reopens an Artwork stack from the empty Layers state", async ({
     }
   };
   await inspectStroke(rugPixel);
-  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await historyButton(page, "Undo").click();
   await inspectStroke(floorPixel);
-  await page.getByRole("button", { name: "Redo", exact: true }).click();
+  await historyButton(page, "Redo").click();
   await inspectStroke(rugPixel);
   await page.screenshot({ path: testInfo.outputPath("artwork-painted-layers-1440x900.png") });
 
@@ -184,9 +185,9 @@ test("builds and reopens an Artwork stack from the empty Layers state", async ({
   const renamed = upper.getByRole("button", { name: "Select layer Rug detail" });
   await expect(renamed).toBeVisible();
   await expect(active).toHaveAttribute("data-layer-id", lowerId);
-  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await historyButton(page, "Undo").click();
   await expect(upper.getByRole("button", { name: "Select layer Artwork 2" })).toBeVisible();
-  await page.getByRole("button", { name: "Redo", exact: true }).click();
+  await historyButton(page, "Redo").click();
   await expect(renamed).toBeVisible();
 
   const rows = stack.locator("[data-layer-id]");
@@ -196,10 +197,10 @@ test("builds and reopens an Artwork stack from the empty Layers state", async ({
   await expect(rows.first()).toHaveAttribute("data-layer-id", upperId);
   await expect(active).toHaveAttribute("data-layer-id", lowerId);
   await inspectStroke(rugPixel);
-  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await historyButton(page, "Undo").click();
   await expect(rows.first()).toHaveAttribute("data-layer-id", lowerId);
   await inspectStroke(floorPixel);
-  await page.getByRole("button", { name: "Redo", exact: true }).click();
+  await historyButton(page, "Redo").click();
   await expect(rows.first()).toHaveAttribute("data-layer-id", upperId);
   await inspectStroke(rugPixel);
   await upper.getByRole("button", { name: "Hide Rug detail" }).click();
@@ -298,8 +299,8 @@ test("raises and lowers the active artwork layer without changing its selection 
   const menu = artworkLayerMenu(page, "rug-layer");
   const raise = row.getByRole("button", { name: "Raise layer", exact: true });
   const lower = row.getByRole("button", { name: "Lower layer", exact: true });
-  const undo = page.getByRole("button", { name: "Undo", exact: true });
-  const redo = page.getByRole("button", { name: "Redo", exact: true });
+  const undo = historyButton(page, "Undo");
+  const redo = historyButton(page, "Redo");
   const saveArtwork = page.getByRole("button", { name: "Save artwork", exact: true });
   const [wall, rug] = await page.evaluate(async () => {
     const ctx = document.createElement("canvas").getContext("2d");
@@ -406,8 +407,8 @@ test("shows a saved hidden layer and undoes visibility without changing its artw
   const sample = page.getByRole("button", { name: "Eyedropper", exact: true });
   const show = page.getByRole("button", { name: "Show Decor", exact: true });
   const hide = page.getByRole("button", { name: "Hide Decor", exact: true });
-  const undo = page.getByRole("button", { name: "Undo", exact: true });
-  const redo = page.getByRole("button", { name: "Redo", exact: true });
+  const undo = historyButton(page, "Undo");
+  const redo = historyButton(page, "Redo");
   const saveArtwork = page.getByRole("button", { name: "Save artwork", exact: true });
   await expect(pick).toHaveAttribute("data-layer-id", decor.id);
   await expect(artworkLayerRow(page, decor.id)).toHaveAttribute("data-hidden", "true");
@@ -512,8 +513,8 @@ test("deletes the selected artwork layer and restores its ID, tiles, and order i
   const removeLayer = (id) =>
     artworkLayerRow(page, id).getByRole("button", { name: "Delete layer", exact: true });
   const rows = artworkStack(page).locator("[data-layer-id]");
-  const undo = page.getByRole("button", { name: "Undo", exact: true });
-  const redo = page.getByRole("button", { name: "Redo", exact: true });
+  const undo = historyButton(page, "Undo");
+  const redo = historyButton(page, "Redo");
   const saveArtwork = page.getByRole("button", { name: "Save artwork", exact: true });
   await expect(pick).toHaveAttribute("data-layer-id", decor.id);
   await expect.poll(() => artworkLayerPixel(page)).toEqual(rug);

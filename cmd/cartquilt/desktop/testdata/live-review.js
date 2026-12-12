@@ -1,6 +1,9 @@
 async function observe(command) {
   const buttons = [...document.querySelectorAll("button")];
   const named = name => buttons.find(b => b.textContent.trim() === name || b.getAttribute("aria-label") === name);
+  const historyAction = direction => document.querySelector(
+    `button[data-history="${direction}"]:enabled:not([aria-disabled="true"])`,
+  );
   const modeTabs = () => [...document.querySelectorAll('.scene-mode-tabs [role="tab"]')];
   const hasSceneDraft = () => modeTabs().some(tab => tab.dataset.dirty === "true");
   const links = [...document.querySelectorAll(".real-world-map [data-live-route]")].filter(el => el.getClientRects().length);
@@ -40,7 +43,7 @@ async function observe(command) {
   if (command === "finish-marker-pick") document.querySelector(".marker-placement-grid")?.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}));
   if (command === "save-shortcut") document.querySelector(".blockout-plane canvas")?.dispatchEvent(new KeyboardEvent("keydown",{key:"s",ctrlKey:true,bubbles:true}));
   if (command === "save") named("Save blockout")?.click();
-  if (command === "undo") named("Undo")?.click();
+  if (command === "undo") historyAction("undo")?.click();
   if (command === "world") named("World map")?.click();
   if (command === "play-scene") named("Play scene")?.click();
   if (command === "playtest-artwork") {
@@ -76,7 +79,7 @@ async function observe(command) {
       await new Promise(resolve=>setTimeout(resolve,30));
     }
   }
-  if (command === "dense-redo") named("Redo")?.click();
+  if (command === "dense-redo") historyAction("redo")?.click();
   if (command === "dense-save") named("Save artwork")?.click();
   const tilePack = document.querySelector(
     ".artwork-tiles .artwork-pack-field :is(button[aria-haspopup=menu], select)",
@@ -104,10 +107,10 @@ async function observe(command) {
     grid?.dispatchEvent(new KeyboardEvent("keydown", {key:"Enter", bubbles:true}));
   }
   if (command === "undo-import-draft") {
-    named("Undo")?.click();
+    historyAction("undo")?.click();
     if (window.addedDraftLayer) {
       await new Promise(resolve=>setTimeout(resolve,50));
-      if (hasSceneDraft()) named("Undo")?.click();
+      if (hasSceneDraft()) historyAction("undo")?.click();
     }
   }
   if(command==="count-assets" && window.assetRequests === undefined) {
@@ -308,7 +311,7 @@ async function observe(command) {
     tilePickerIDs: [...document.querySelectorAll(".artwork-tiles [data-tile-id]")].map(tile => tile.dataset.tileId),
     importedTile: !!document.querySelector('[data-tile-id^="tile:asset-"]'),
     draft: sceneStatus ? hasSceneDraft() : undefined,
-    undo: named("Undo")?.disabled === false,
+    undo: !!historyAction("undo"),
     stale: document.body.innerText.includes("Project changed."),
     path: location.pathname, width:innerWidth, overflow: document.documentElement.scrollWidth>innerWidth,focused:document.activeElement?.className,loaded:performance.timeOrigin,
   };

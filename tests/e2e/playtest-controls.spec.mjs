@@ -1,3 +1,4 @@
+import { historyButton } from "./helpers/history.mjs";
 import { checkControlLabel } from "./helpers/control-label.mjs";
 import { expect, openWorld, test } from "./fixtures.mjs";
 import { terrainPreviewAlpha, tilePoint } from "./helpers/canvas.mjs";
@@ -112,7 +113,7 @@ test("plays Forest Path with solid ground, walls, and one-way landings", {
   await page.keyboard.up("ArrowRight");
   await dialog.getByRole("button", { name: "Close playtest", exact: true }).click();
   await expect(saveBlockout).toBeEnabled();
-  await button("Undo").click();
+  await historyButton(page, "Undo").click();
   await expect(saveBlockout).toBeDisabled();
   expect(await snapshot(page)).toEqual(saved);
 });

@@ -1,3 +1,4 @@
+import { historyButton } from "./helpers/history.mjs";
 import { chooseEditingMode, sceneDraftState } from "./helpers/scene-controls.mjs";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -57,8 +58,8 @@ async function openFootprintEditor(page, workspace) {
     original,
     dialog,
     actions: new URL("./api/project/scenes/willow-bank/actions", projectURL(page)).href,
-    undo: page.getByRole("button", { name: "Undo", exact: true }),
-    redo: page.getByRole("button", { name: "Redo", exact: true }),
+    undo: historyButton(page, "Undo"),
+    redo: historyButton(page, "Redo"),
   };
 }
 

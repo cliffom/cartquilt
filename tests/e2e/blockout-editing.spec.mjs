@@ -1,3 +1,4 @@
+import { historyButton } from "./helpers/history.mjs";
 import {
   chooseCollisionBrush,
   chooseEditingMode,
@@ -57,7 +58,7 @@ test("hides blockout markers and guides independently of connections and the GBC
   await setSceneReference(page, "Blockout", true);
   await expect(spawn).toBeVisible();
   await expect(patrol).toBeVisible();
-  await expect(button("Undo")).toBeDisabled();
+  await expect(historyButton(page, "Undo")).toBeDisabled();
   expect(await snapshot(page)).toEqual(before);
 });
 
@@ -86,8 +87,8 @@ test("authors, edits, and removes saved blockout markers and guides", async ({
   const markerList = markers.locator("details");
   const markerListSummary = markerList.locator("summary");
   const dialog = page.getByRole("dialog");
-  const undo = page.getByRole("button", { name: "Undo", exact: true });
-  const redo = page.getByRole("button", { name: "Redo", exact: true });
+  const undo = historyButton(page, "Undo");
+  const redo = historyButton(page, "Redo");
   const spawn = page.locator('.scene-desk .blockout-overlays [data-element="player-spawn"]');
   const guide = page.locator('.scene-desk .blockout-overlays [data-element="patrol"]');
   await expect(markerList).toHaveJSProperty("open", false);
@@ -359,9 +360,9 @@ test("paints a Pump House wall from the named Blockout palette", async ({
   await stroke(page, 4, 6, 15, 6);
   await page.mouse.up();
   await inspectWall(true);
-  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await historyButton(page, "Undo").click();
   await inspectWall(false);
-  await page.getByRole("button", { name: "Redo", exact: true }).click();
+  await historyButton(page, "Redo").click();
   await inspectWall(true);
 
   const next = await tilePoint(page, 4, 7);

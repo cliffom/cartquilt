@@ -1,3 +1,4 @@
+import { historyButton } from "./helpers/history.mjs";
 import {
   artworkImportsTrigger,
   chooseEditingMode,
@@ -169,7 +170,7 @@ test.describe("landscape tablet scene editing", () => {
     expect(await tileEdgePixel(page, 5, 4)).not.toEqual(hover);
     await expect(outline).toHaveCount(0);
     await expect.poll(() => blockoutPixel(page, 1, 1)).toBeGreaterThan(0);
-    await page.getByRole("button", { name: "Undo", exact: true }).click();
+    await historyButton(page, "Undo").click();
     await expect.poll(() => blockoutPixel(page, 1, 1)).toBe(0);
     await expect(saveBlockout).toBeDisabled();
 

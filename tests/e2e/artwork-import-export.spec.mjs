@@ -1,3 +1,4 @@
+import { historyButton } from "./helpers/history.mjs";
 import {
   chooseEditingMode,
   editingMode,
@@ -67,7 +68,7 @@ test("composes a layered room, reopens the bookmarked project, and exports throu
   await stroke(page, 2, 2, 5, 2);
   await page.mouse.up();
   await expect.poll(() => artworkLayerPixel(page)).toEqual(rug);
-  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await historyButton(page, "Undo").click();
   await expect(saveArtwork).toBeDisabled();
   await expect.poll(() => artworkLayerPixel(page)).toEqual(floor);
   const decor = await tilePoint(page, 2, 2);
@@ -813,9 +814,9 @@ test("exports the last saved workbench scene to a Tiled ZIP and keeps the curren
   await expect(page).toHaveURL(sceneURL);
   await expect(unsaved).toBeVisible();
   expect(await snapshot(page)).toEqual(saved);
-  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await historyButton(page, "Undo").click();
   await expect(saveArtwork).toBeDisabled();
-  await page.getByRole("button", { name: "Redo", exact: true }).click();
+  await historyButton(page, "Redo").click();
   await expect(unsaved).toBeVisible();
   await saveArtwork.click();
   await expect(sceneSaveState(page)).toHaveText("Saved");

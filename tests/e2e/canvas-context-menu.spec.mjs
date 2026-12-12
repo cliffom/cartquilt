@@ -1,3 +1,4 @@
+import { historyButton } from "./helpers/history.mjs";
 import {
   chooseWorkbenchOption,
   chooseEditingMode,
@@ -405,7 +406,7 @@ for (const mode of ["Blockout", "Artwork"]) {
     await open(4, 4);
     if (mode === "Blockout") await item("Terrain").click();
     await erase.click();
-    await button("Undo").click();
+    await historyButton(page, "Undo").click();
     await open(4, 4);
     await item("Move").click();
     await expect(canvas).toBeFocused();

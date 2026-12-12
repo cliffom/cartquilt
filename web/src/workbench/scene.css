@@ -321,7 +321,7 @@
   padding-inline-start: 8px;
   border-inline-start: 1px solid var(--editor-edge);
 }
-.scene-history-actions .control-tooltip { inset-inline: auto 0; }
+.scene-history-actions .control-tooltip { inset-inline: auto 0; inline-size: max-content; max-inline-size: min(32rem, 50vw); white-space: normal; overflow-wrap: anywhere; }
 .scene-selection-trigger { flex: none; anchor-name: --scene-selection-trigger; }
 .scene-selection-menu {
   position: fixed;

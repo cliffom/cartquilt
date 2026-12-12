@@ -1,3 +1,4 @@
+import { historyButton } from "./helpers/history.mjs";
 import { stageSpriteAt } from "./helpers/sprites.mjs";
 import {
   chooseWorkbenchOption,
@@ -119,9 +120,9 @@ test("enables Copy, Cut, Duplicate, and Clear only for paint on the selected tar
   await button("Cut").click();
   await expectPaintActions(false);
   await expect(button("Paste")).toBeEnabled();
-  await button("Undo").click();
+  await historyButton(page, "Undo").click();
   await expectPaintActions(true);
-  await expect(button("Undo")).toBeDisabled();
+  await expect(historyButton(page, "Undo")).toBeDisabled();
   await expect(button("Save blockout")).toBeDisabled();
   await button("Brush").click();
   expect(await commands.boundingBox()).toEqual(commandBounds);
@@ -147,7 +148,7 @@ test("enables Copy, Cut, Duplicate, and Clear only for paint on the selected tar
   await expectPaintActions(true);
   await page.getByLabel("Artwork canvas", { exact: true }).press("Delete");
   await expectPaintActions(false);
-  await button("Undo").click();
+  await historyButton(page, "Undo").click();
   await expectPaintActions(true);
   await artworkLayerMenu(page, "ground").click();
   await button("Lock layer").click();
@@ -342,7 +343,7 @@ test("keeps contiguous fill active when choosing terrain and respects connected 
   ).toBeVisible();
   await clickCell(1, 1);
   await expect(save).toBeEnabled();
-  await button("Undo").click();
+  await historyButton(page, "Undo").click();
   await expect(save).toBeDisabled();
   await canvas.press("Escape");
   await expect(page.getByRole("status", { name: "Selection" })).toHaveText("Selection -");
@@ -398,7 +399,7 @@ test("selects one Blockout cell or moves a marquee together in one undo step", a
   expect(await saveTerrain()).toEqual(
     expect.arrayContaining([cell("water", 7, 4), cell("blocked", 6, 3)]),
   );
-  await button("Undo").click();
+  await historyButton(page, "Undo").click();
   expect(await saveTerrain()).toEqual(
     expect.arrayContaining([cell("water", 4, 3), cell("blocked", 3, 2)]),
   );
@@ -628,8 +629,8 @@ test("authors, copies and reopens a six-tile doorway with independent terrain, s
   await tap(19, 13);
   await expect(page.getByRole("alert")).toContainText("inside the scene");
   await tap(2, 2);
-  await button("Undo").click();
-  await button("Redo").click();
+  await historyButton(page, "Undo").click();
+  await historyButton(page, "Redo").click();
   await button("Save artwork").click();
   await expect(sceneSaveState(page)).toHaveText("Saved");
   const saved = await snapshot(page);
@@ -806,9 +807,11 @@ test("previews clipping and preserves connected geometry through anchored resize
     },
   });
   expect(stale.status()).toBe(409);
-  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(historyButton(page, "Undo")).toHaveAccessibleName("Undo resize · Scene");
+  await historyButton(page, "Undo").click();
   await expect.poll(async () => (await snapshot(page)).project).toEqual(baseline.project);
-  await page.getByRole("button", { name: "Redo", exact: true }).click();
+  await expect(historyButton(page, "Redo")).toHaveAccessibleName("Redo resize · Scene");
+  await historyButton(page, "Redo").click();
   await expect.poll(async () => (await snapshot(page)).project).toEqual(grown.project);
   await reopenWorld(page);
   expect((await snapshot(page)).project).toEqual(grown.project);
@@ -853,11 +856,11 @@ test("recovers a committed resize after repeated lost responses with one undo st
     },
     { times: 1 },
   );
-  await button("Undo").click();
-  await expect(button("Redo")).toBeEnabled();
-  await expect(button("Undo")).toBeDisabled();
+  await historyButton(page, "Undo").click();
+  await expect(historyButton(page, "Redo")).toBeEnabled();
+  await expect(historyButton(page, "Undo")).toBeDisabled();
   expect((await snapshot(page)).project).toEqual(baseline.project);
-  await button("Redo").click();
+  await historyButton(page, "Redo").click();
   await expect.poll(async () => (await snapshot(page)).project).toEqual(grown.project);
 });
 

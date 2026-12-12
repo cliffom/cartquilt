@@ -549,7 +549,7 @@ export function SceneDesk({
       terrainMode.size,
       freehandBrushSize,
     );
-    return createTerrainEdit(workspace, doc, editableLayer, terrainRevision, preview);
+    return createTerrainEdit(workspace, doc, editableLayer, terrainRevision, preview, erase);
   }, [
     workspace,
     doc,
@@ -1360,12 +1360,12 @@ export function SceneDesk({
     requestAnimationFrame(() => {
       const toolbar = historyToolbar.current;
       const next = toolbar?.querySelector<HTMLButtonElement>(
-        `button[data-history="${direction}"]:not(:disabled)`,
+        `button[data-history="${direction}"]:enabled:not([aria-disabled="true"])`,
       );
       const fallback = document.getElementById(`${canvasPanelId}-${target}`);
       (
         next ??
-        toolbar?.querySelector<HTMLButtonElement>("button:not(:disabled)") ??
+        toolbar?.querySelector<HTMLButtonElement>('button:enabled:not([aria-disabled="true"])') ??
         fallback
       )?.focus();
     });
@@ -1390,16 +1390,35 @@ export function SceneDesk({
       setSaving(false);
     }
   }
+  const previewHistory =
+    target === "sprites" && spritePreview && (spriteTool === "place" || !doc.hasActorCanvasChanges);
+  const undoCancelsPreview =
+    previewHistory &&
+    !doc.pendingSpritePlacement(({ actorId }) => actorId === spritePreview.actorId);
+
+  function historyCommand(direction: HistoryDirection) {
+    const undo = direction === "undo";
+    const action = undo ? "Undo" : "Redo";
+    const description =
+      undo && undoCancelsPreview ? "placement preview · Sprites" : doc.describeHistory(direction);
+
+    function disabled(reason: string) {
+      return { label: action, disabledReason: reason };
+    }
+    if (saving) return disabled("Wait for the save to finish.");
+    if (doc.pendingActorBatch) return disabled("Confirm the pending sprite save first.");
+    if (proposal) return disabled("Finish reviewing the proposal first.");
+    if (!undo && previewHistory) return disabled("Finish or cancel the placement first.");
+    if (!description) return disabled("Nothing to " + direction + ".");
+
+    const label = action + " " + description;
+    return { label, tooltip: label + (undo ? " (Ctrl/⌘+Z)" : " (Ctrl/⌘+Shift+Z)") };
+  }
   async function history(direction: HistoryDirection) {
     if (inFlight.current || activeStroke.current || doc.pendingActorBatch) return;
-    if (
-      target === "sprites" &&
-      spritePreview &&
-      (spriteTool === "place" || !doc.hasActorCanvasChanges) &&
-      (direction === "redo" ||
-        !doc.pendingSpritePlacement(({ actorId }) => actorId === spritePreview.actorId))
-    ) {
-      if (direction === "undo") cancelPlacement();
+    if (direction === "redo" && previewHistory) return;
+    if (direction === "undo" && undoCancelsPreview) {
+      cancelPlacement();
       return;
     }
     const resize = doc.resizeHistory(direction);
@@ -2233,42 +2252,16 @@ export function SceneDesk({
           ref={historyToolbar}
         >
           <TooltipButton
-            label="Undo"
-            tooltip="Undo (Ctrl/⌘+Z)"
+            {...historyCommand("undo")}
             data-history="undo"
             onClick={() => history("undo")}
-            disabled={
-              saving ||
-              !!doc.pendingActorBatch ||
-              !!proposal ||
-              (!(
-                target === "sprites" &&
-                (spriteTool === "place" || !doc.hasActorCanvasChanges) &&
-                spritePreview
-              ) &&
-                !doc.hasDraftHistory("undo") &&
-                !doc.artworkHistory("undo") &&
-                !doc.resizeHistory("undo"))
-            }
           >
             <Undo2 size={16} aria-hidden="true" />
           </TooltipButton>
           <TooltipButton
-            label="Redo"
-            tooltip="Redo (Ctrl/⌘+Shift+Z)"
+            {...historyCommand("redo")}
             data-history="redo"
             onClick={() => history("redo")}
-            disabled={
-              saving ||
-              !!doc.pendingActorBatch ||
-              !!proposal ||
-              (target === "sprites" &&
-                (spriteTool === "place" || !doc.hasActorCanvasChanges) &&
-                !!spritePreview) ||
-              (!doc.hasDraftHistory("redo") &&
-                !doc.artworkHistory("redo") &&
-                !doc.resizeHistory("redo"))
-            }
           >
             <Redo2 size={16} aria-hidden="true" />
           </TooltipButton>

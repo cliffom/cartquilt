@@ -740,7 +740,10 @@ test("undo and redo saved paint after live terrain and artwork edits preserve re
       },
     ],
   });
+  assert.equal(doc.describeHistory("undo"), "paint · Artwork · Floor");
   doc.restoreDraft("undo");
+  assert.equal(doc.describeHistory("undo"), "paint terrain · Blockout");
+  assert.equal(doc.describeHistory("redo"), "paint · Artwork · Floor");
   assert.deepEqual(doc.scene.tileLayers[0].tiles, [{ ...region, tile: "rug" }]);
   doc.restoreDraft("undo");
   assert.deepEqual(doc.scene.blockout.terrain, [{ ...region, kind: "water" }]);
@@ -815,4 +818,27 @@ test("decodes artwork import usage and rejects invalid scene references and coun
     Object.assign(invalid.imports[0].tileSheet, fields);
     assert.throws(() => decodeArtworkImports(invalid), /Invalid artwork import list/);
   }
+});
+
+test("the next draft operation follows its layer ID through removal, rename and branching", () => {
+  const doc = new SceneDocument({ ...decode(response).project.scenes[0], tileLayers: [] });
+  doc.addTileLayer("a", "Floor");
+  doc.paintTiles("a", "rug", new Set([0]));
+  doc.renameTileLayer("a", "Rugs");
+  doc.editTileLayer({ op: "remove-layer", layerId: "a" });
+  assert.equal(doc.describeHistory("undo"), "remove layer · Artwork · Rugs");
+  doc.restoreDraft("undo");
+  assert.equal(doc.describeHistory("undo"), "rename layer · Artwork · Rugs");
+  assert.equal(doc.describeHistory("redo"), "remove layer · Artwork · Rugs");
+  doc.restoreDraft("undo");
+  assert.equal(doc.describeHistory("undo"), "paint · Artwork · Floor");
+  assert.equal(doc.describeHistory("redo"), "rename layer · Artwork · Floor");
+  doc.paintTiles("a", undefined, new Set([0]));
+  assert.equal(doc.describeHistory("undo"), "erase · Artwork · Floor");
+  assert.equal(doc.describeHistory("redo"), undefined);
+  doc.changeActorCanvas([]);
+  assert.equal(doc.describeHistory("undo"), "remove · Sprites");
+  doc.restoreDraft("undo");
+  assert.equal(doc.describeHistory("redo"), "remove · Sprites");
+  assert.equal(doc.describeHistory("undo"), "erase · Artwork · Floor");
 });

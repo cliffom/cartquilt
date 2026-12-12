@@ -1,3 +1,4 @@
+import { historyButton } from "./helpers/history.mjs";
 import { chooseEditingMode } from "./helpers/scene-controls.mjs";
 import { join, resolve } from "node:path";
 import { createServer, normalizePath } from "vite";
@@ -52,7 +53,7 @@ test("refreshing WorldWorkbench preserves the active Scene document and undo his
     await expect(page).toHaveURL(url);
     await expect(button("Select layer Artwork")).toHaveAttribute("aria-pressed", "true");
     await expect(save).toBeEnabled();
-    await button("Undo").click();
+    await historyButton(page, "Undo").click();
     await expect(save).toBeDisabled();
     expect(snapshotReads).toBe(0);
   } finally {

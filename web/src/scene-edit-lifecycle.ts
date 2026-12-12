@@ -22,6 +22,7 @@ export function createTerrainEdit(
   layer: TileLayer,
   revision: string,
   preview: TerrainBrushPreview,
+  erase: boolean,
 ): TerrainEdit {
   const { id, width, height } = doc.scene;
   return {
@@ -33,7 +34,7 @@ export function createTerrainEdit(
       doc.scene.width === width &&
       doc.scene.height === height &&
       doc.scene.tileLayers.includes(layer),
-    apply: (next) => doc.applyTerrainLayer(layer, next),
+    apply: (next) => doc.applyTerrainLayer(layer, next, erase),
   };
 }
 

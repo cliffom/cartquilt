@@ -10,6 +10,7 @@ import { chromium, expect } from "@playwright/test";
 import { placeMarkerArea, stroke } from "./e2e/helpers/canvas.mjs";
 import { checkCollisionPicker } from "./e2e/helpers/collision-picker.mjs";
 import { checkControlLabel, checkWorldControlLabels } from "./e2e/helpers/control-label.mjs";
+import { historyButton } from "./e2e/helpers/history.mjs";
 import { checkPackagedMCP } from "./e2e/helpers/packaged-mcp.mjs";
 import { chooseEditingMode, editingMode } from "./e2e/helpers/scene-controls.mjs";
 
@@ -293,7 +294,7 @@ try {
   await expect(page.getByRole("alert")).toHaveText("Enter a layer name.");
   await nameField.press("Escape");
   await expect(layerActions).toBeFocused();
-  await page.locator('[data-history="undo"]').click();
+  await historyButton(page, "Undo").click();
   await chooseEditingMode(page, "Blockout", "keyboard");
   await page.getByRole("button", { name: "Walkable", exact: true }).click();
   // The starter has no spawn. Place one through the editor to exercise a playable room.
@@ -308,13 +309,15 @@ try {
     });
   }
   await player.getByRole("button", { name: "Close playtest" }).click();
-  await page.locator('[data-history="undo"]').click();
+  await historyButton(page, "Undo").click();
   await stroke(page, 2, 4, 5, 4);
   await page.mouse.up();
   action("Undo");
-  await page.waitForFunction(() => document.querySelector('[data-history="undo"]')?.disabled);
+  await expect(historyButton(page, "Undo")).toBeDisabled();
+  await expect(historyButton(page, "Redo")).toBeEnabled();
   action("Redo");
-  await page.waitForFunction(() => !document.querySelector('[data-history="undo"]')?.disabled);
+  await expect(historyButton(page, "Undo")).toBeEnabled();
+  await expect(historyButton(page, "Redo")).toBeDisabled();
   await page.evaluate(() => {
     const fetchNow = window.fetch;
     window.fetch = async (url, options) => {

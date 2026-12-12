@@ -1,3 +1,4 @@
+import { historyButton } from "./helpers/history.mjs";
 import { controlTab } from "./helpers/workbench-layout.mjs";
 import { chooseEditingMode, sceneCommands, switchScene } from "./helpers/scene-controls.mjs";
 import { expect, openWorld, test } from "./fixtures.mjs";
@@ -98,7 +99,7 @@ test.describe("Pump House playtest entry selection", () => {
     await button("Play scene").tap();
     await expectPosition(16, 16);
     await button("Close playtest").tap();
-    await sceneCommands(page).getByRole("button", { name: "Undo", exact: true }).tap();
+    await historyButton(sceneCommands(page), "Undo").tap();
     await expect(button("Save blockout")).toBeDisabled();
 
     await picker.press("Enter");
@@ -146,7 +147,7 @@ test.describe("Pump House playtest entry selection", () => {
     await button("Close playtest").press("Enter");
     await expect(button("Play scene")).toBeFocused();
     await expect(button("Save artwork")).toBeEnabled();
-    await sceneCommands(page).getByRole("button", { name: "Undo", exact: true }).press("Enter");
+    await historyButton(sceneCommands(page), "Undo").press("Enter");
     await expect(button("Save artwork")).toBeDisabled();
     expect(await snapshot(page)).toEqual(saved);
   });

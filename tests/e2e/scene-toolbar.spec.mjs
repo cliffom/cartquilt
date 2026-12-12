@@ -1,3 +1,4 @@
+import { historyButton } from "./helpers/history.mjs";
 import { expect, openWorld, test } from "./fixtures.mjs";
 import {
   chooseWorkbenchOption,
@@ -23,7 +24,7 @@ test("undoing a rejected blockout draft clears its save failure", async ({ page,
   });
   await save.click();
   await expect(scene).toContainText("Save failed · blockout");
-  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await historyButton(page, "Undo").click();
   await expect(save).toBeDisabled();
   await expect(scene).toContainText("Saved");
 });
@@ -273,7 +274,7 @@ test("edits Sluice Walk with the inspector collapsed at 1024 × 768 @platform-pa
   await page.keyboard.press("Escape");
   await expect(btn("Play scene")).toBeFocused();
   await expect(modeTab(page, "Blockout")).toHaveAccessibleDescription("Unsaved changes");
-  await btn("Undo").click();
+  await historyButton(page, "Undo").click();
   await expect(modeTab(page, "Blockout")).not.toHaveAccessibleDescription("Unsaved changes");
   await expect(blockoutLabel).toHaveCSS("color", savedLabelColor);
   expect(await snapshot(page)).toEqual(baseline);
