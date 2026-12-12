@@ -10,6 +10,12 @@ In Artwork, open **Sheet pattern**, choose the imported source, and use **Update
 
 New color-keyed imports retain the original Tiled key in `tiledTransparentColor` alongside the existing keyed sheet preview. For older records with saved layout, Cartquilt can infer the key when it changed a pixel in that preview. If the layout is missing or the key cannot be inferred, select the original TSX or TSJ definition in the update dialog. Cartquilt verifies its geometry and color handling against the saved source and tile images before storing the recovered metadata. A change confined to a margin, gap or other unused part of the source is listed separately and can still be applied.
 
+## Reverse a saved sprite change
+
+Open **Agent change** in World or Scene after a known sprite edit. In a separate browser, return to World to refresh the saved project. With pending drafts, review any external changes first. Compare actor IDs even when the names and sprites match. Reverting an eligible batch after an unrelated save retains that save. A change to any target stops the entire reversal. Resolve an overlapping draft before retrying. The comparison explains when a single-actor property operation has no batch inverse.
+
+The header identifies an observed change without a verified receipt as **External save**. Its comparison lists changed fields. The eight most recent sprite receipts live in the user cache for the current project path. A copy, external replacement or cleared cache can lose that history. [MCP equivalent](codex-plugin.md#workflow-inventory) · [Before and after](design/reviews/m23-283/)
+
 ## Scatter artwork with the Random brush
 
 In Artwork, expand **Random brush** and add at least two tiles or Tiled stamps. All choices must have the same footprint. Set relative weights from 0 to 1000 and select **Use random brush**. Choices start at weight 1. Set a choice to zero to leave it in the picker and exclude it from painting.

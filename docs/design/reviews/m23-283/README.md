@@ -1,0 +1,22 @@
+# Saved actor changes · CQ-19
+
+[Before](before.png) · [After](after.png) · [Review](review.png)
+
+Chromium, 1024 × 768, 400% fitted zoom. The [fixture](../../../../tests/e2e/actor-receipt.spec.mjs) copies Threadvale, adds a second Courier with the same PNG, adds two artwork layers and moves only `courier-two` from (104, 66) to (104, 50) px through stdio MCP. On main `7b53052`, opening Sprites showed Saved and disabled Undo. The returned inverse had no corresponding control. The same change at revision `76bcd07b79d301a5ecfd9467873b1ee7057516f558600add3fbc68ad818ae3fa` now exposes **Agent change** in the header without changing local Undo.
+
+ActionButton opens WorkbenchDialog. Close gets initial focus. Disclosure exposes full revisions, operation and receipt ID. Escape returns to the launcher with unchanged bytes. The test saves a Blockout stroke, adds an unsaved Artwork layer and drops the first successful reversal response. Two identical HTTP requests produce one new receipt. MCP recovers it with the same request and then reverses the reversal. Reopening preserves the saved stroke and exact actor records. The creator's next Undo still addresses the Artwork layer.
+
+[Project tests](../../../../internal/project/actor_receipts_test.go) cover mixed batches, no-op exclusion, intervening positions, draw order, footprints, actor ID reuse and deletion. [HTTP](../../../../internal/editor/actor_receipt_test.go) and [TypeScript](../../../../tests/actor-receipt.test.mjs) share a response fixture. [MCP retry](../../../../internal/mcpserver/actor_receipt_test.go) and [packaged Live](../../../../tests/desktop-live.mjs) exercise the two adapters.
+
+The dialog checks run in Chromium and WebKit at 1024 × 768, 1280 × 800, 1440 × 900 and 1920 × 1080. Browser automation covers keyboard entry, visible focus, Escape, pointer actions, clipping and accessible names. Physical touch and screen readers remain untested.
+
+## Bundle comparison
+
+macOS arm64, Node 24.22.1, Chromium 156.0.8078.4. Both release builds used the same temporary adaptation of the startup script with Threadvale, the Artwork tab and canvas, then first Play's spawn prompt at 1200 × 800. All three cold runs per build used 22 requests. Neither build includes the development gallery.
+
+| Bytes | Main | This change |
+| --- | ---: | ---: |
+| Entry JavaScript | 672,650 | 678,219 |
+| Entry CSS | 93,828 | 93,866 |
+| All 24 files | 1,006,901 | 1,012,508 |
+| Sum of individual gzip sizes | 459,911 | 461,406 |

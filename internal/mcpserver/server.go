@@ -118,9 +118,12 @@ func NewWithLive(live *Live) *mcp.Server {
 		Description: "Read the saved snapshot of a Cartquilt project from an explicitly chosen local folder or JSON file. Returns its project ID and revision so you can identify it across sessions.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input project.OpenInput) (*mcp.CallToolResult, project.Saved, error) {
-		project, err := project.Open(input)
-		live.opened(project, err)
-		return nil, project, err
+		saved, err := project.Open(input)
+		if err == nil {
+			saved.Snapshot = project.WithActorReceipts(saved.Path, saved.Snapshot)
+		}
+		live.opened(saved, err)
+		return nil, saved, err
 	})
 
 	addTool(server, &mcp.Tool{Name: "save_world_settings", Description: "Save World settings and/or scene options atomically against the reviewed project revision."}, func(ctx context.Context, _ *mcp.CallToolRequest, input settingsInput) (*mcp.CallToolResult, project.SceneResult, error) {

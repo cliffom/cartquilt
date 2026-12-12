@@ -36,6 +36,7 @@ type TileLayer struct {
 }
 
 type ArtworkEdit struct {
+	commit                     *actorCommit
 	ActorChanges               []ActorChange       `json:"actorChanges,omitempty"`
 	Random                     *RandomArtworkBrush `json:"random,omitempty"`
 	Terrain                    *TerrainStroke      `json:"terrain,omitempty"`
@@ -829,6 +830,9 @@ func applyArtwork(path, id, revision string, edit ArtworkEdit) (SceneResult, err
 			if err != nil {
 				return nil, "", err
 			}
+			if edit.commit != nil {
+				edit.commit.Inverse = actorBatchUndo
+			}
 			if len(actorBatchUndo) == 0 && edit.HistoryWriteID == "" {
 				unchanged = true
 				return entries, id, nil
@@ -952,7 +956,7 @@ func applyArtwork(path, id, revision string, edit ArtworkEdit) (SceneResult, err
 		entries[index] = encodeArtworkScene(fields)
 		return entries, id, nil
 	}
-	result, err := commitManifest(path, revision, func(path string, current Project, data []byte) ([]byte, string, error) {
+	result, err := commitManifestWithReceipt(path, revision, edit.commit, func(path string, current Project, data []byte) ([]byte, string, error) {
 		candidate, id, err := editManifestArray(current, data, "scenes", func(current Project, entries []json.RawMessage) ([]json.RawMessage, string, error) {
 			return editScenes(path, current, entries)
 		})

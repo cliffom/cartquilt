@@ -2,6 +2,7 @@ import { CommandSearch } from "./ui/command-search.js";
 import { searchRooms, shortRoomList } from "./room-search.js";
 import { suspendToolbarPopover } from "./ui/toolbar.js";
 import { downloadDraft, draftKind } from "./draft-download.js";
+import { ActorReceipts, type ExternalSave } from "./actor-receipts.js";
 import { ExternalWorldReview } from "./external-world-review.js";
 import { describeExternalWorld, samePosition, worldPositionDrafts } from "../world-refresh.js";
 import { TilesetChanges } from "./tileset-update.js";
@@ -309,6 +310,7 @@ export function WorldWorkbench() {
   const [dragPreview, setDragPreview] = useState<{ id: string; point: Point }>();
   const [pendingMove, setPendingMove] = useState<{ id: string; point: Point }>();
   const [pendingExternal, setExternal] = useState<{ snapshot: Snapshot; baseRevision: string }>();
+  const [externalSave, setExternalSave] = useState<ExternalSave>();
   const [reviewExternal, setReviewExternal] = useState(false);
   const external =
     pendingExternal?.baseRevision === w?.snapshot.revision ? pendingExternal?.snapshot : undefined;
@@ -688,6 +690,13 @@ export function WorldWorkbench() {
     if (next.revision === w.snapshot.revision) {
       setExternal(undefined);
       return;
+    }
+    if (next.actorReceipts?.[0]?.revision !== next.revision) {
+      setExternalSave({
+        revision: next.revision,
+        baseRevision: w.snapshot.revision,
+        changes: describeExternalWorld(w, next, draftPositionsForReview),
+      });
     }
     if (w.desk !== "world") {
       setExternal(undefined);
@@ -1134,6 +1143,12 @@ export function WorldWorkbench() {
               }
             />
             {inScene && <div className="scene-save-status-host" ref={setSaveStatusHost} />}
+            <ActorReceipts
+              workspace={w}
+              external={externalSave}
+              disabled={switchUnavailable || !!externalRevision || !!proposal || !!play}
+              refresh={refresh}
+            />
           </div>
           {!inDesktop() && (
             <ActionButton

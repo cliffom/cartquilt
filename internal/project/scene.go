@@ -280,6 +280,10 @@ func writeManifest(path, baseRevision string, edit func(string, Project, []byte)
 }
 
 func commitManifest(path, baseRevision string, edit func(string, Project, []byte) ([]byte, string, error)) (SceneResult, error) {
+	return commitManifestWithReceipt(path, baseRevision, nil, edit)
+}
+
+func commitManifestWithReceipt(path, baseRevision string, receipt *actorCommit, edit func(string, Project, []byte) ([]byte, string, error)) (SceneResult, error) {
 	path, err := canonicalPath(path)
 	if err != nil {
 		return SceneResult{}, err
@@ -312,6 +316,14 @@ func commitManifest(path, baseRevision string, edit func(string, Project, []byte
 		return SceneResult{}, ErrStaleRevision
 	}
 
+	if receipt != nil && receipt.Reverts != "" {
+		log := readActorLog(path, current)
+		if !slices.ContainsFunc(log.Commits, func(c actorCommit) bool {
+			return c.SceneID == receipt.SceneID && c.ID == receipt.Reverts && c.Blocked == ""
+		}) {
+			return SceneResult{}, ErrActorBatchChanged
+		}
+	}
 	updated, id, err := edit(path, current.Project, bytes.TrimSpace(data))
 	if err != nil {
 		return SceneResult{}, err
@@ -329,6 +341,12 @@ func commitManifest(path, baseRevision string, edit func(string, Project, []byte
 		return SceneResult{}, err
 	}
 	defer os.Remove(temp)
+	// Cache failure must not break ordinary saves. A reversal, however, needs
+	// its own receipt so that a lost response can be recovered safely.
+	next.ActorReceipts, err = stageActorLog(path, temp, current, next, receipt)
+	if err != nil && receipt != nil && receipt.Reverts != "" {
+		return SceneResult{}, fmt.Errorf("could not record reversal: %w", err)
+	}
 	// The candidate is already validated. Re-read only the saved byte hash
 	// to detect a writer that did not acquire the advisory lock.
 	file, err := os.Open(path)

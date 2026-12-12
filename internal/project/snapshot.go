@@ -61,8 +61,9 @@ type Project struct {
 	PlaytestRoutes []PlaytestRoute `json:"playtestRoutes,omitempty"`
 }
 type Snapshot struct {
-	Revision string  `json:"revision"`
-	Project  Project `json:"project"`
+	ActorReceipts []ActorReceipt `json:"actorReceipts,omitempty"`
+	Revision      string         `json:"revision"`
+	Project       Project        `json:"project"`
 }
 
 var idPattern = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
@@ -201,5 +202,5 @@ func decodeSnapshot(data []byte) (Snapshot, error) {
 	if err := validateConnections(p); err != nil {
 		return Snapshot{}, err
 	}
-	return Snapshot{fmt.Sprintf("%x", sha256.Sum256(data)), p}, nil
+	return Snapshot{Revision: fmt.Sprintf("%x", sha256.Sum256(data)), Project: p}, nil
 }

@@ -770,3 +770,5 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   gap: 5px;
   pointer-events: auto;
 }
+
+.actor-receipt { overflow-wrap: anywhere; }

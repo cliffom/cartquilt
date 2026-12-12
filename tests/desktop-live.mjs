@@ -813,8 +813,42 @@ try {
       await until("human sprite save", (s) => s.actorX === "9" && !s.draft);
       const saved = await inspect();
       assert.deepEqual(saved.scene.actors, [{ ...actor, x: 9 }]);
-      await change(saved.revision, move);
+      const movedActor = await change(saved.revision, move);
       await until("live pixel edit by ID", (s) => s.actorX === "10" && !s.draft);
+      const receipt = movedActor.actorReceipts[0];
+      assert.equal(receipt.origin, "Live MCP");
+      assert.equal(receipt.effects[0].actorId, "courier");
+      gesture("inspect-actor-receipt");
+      await until(
+        "identified Live sprite change",
+        (s) =>
+          s.actorReceipt?.includes("Live MCP") &&
+          s.actorReceipt.includes(receipt.id) &&
+          s.actorReceipt.includes("(9, 8) px") &&
+          s.actorReceipt.includes("(10, 8) px"),
+      );
+      gesture("revert-actor-change");
+      await until(
+        "editor reversal keeps inspector selection",
+        (s) => s.hasReversal && s.actorX === "9" && !s.draft && !s.actorReceipt,
+      );
+      const retry = await call("revert_actor_change", {
+        sceneId: roomId,
+        receiptId: receipt.id,
+        baseRevision: movedActor.revision,
+      });
+      assert.equal(retry.actorHistoryReplayed, true);
+      assert.deepEqual((await inspect()).scene.actors, saved.scene.actors);
+      const reversal = retry.actorReceipts[0];
+      assert.equal(reversal.reverts, receipt.id);
+      assert.equal(reversal.origin, "Editor");
+      const repeated = await call("revert_actor_change", {
+        sceneId: roomId,
+        receiptId: reversal.id,
+        baseRevision: retry.revision,
+      });
+      assert.deepEqual(repeated.project, movedActor.project);
+      await until("Live reversal refreshes selected actor", (s) => s.actorX === "10" && !s.draft);
     }
 
     {
