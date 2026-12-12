@@ -20,7 +20,7 @@ Live `preview_terrain` opens the target scene in Artwork. The canvas frames the 
 
 ## Tiled World archive
 
-From the World map toolbar, open **Export World to Tiled**, choose rooms, and download the Tiled ZIP. Extract the entire archive and open a `.tmj` file in Tiled so its relative tileset and image references resolve. Export reads the saved project revision and preserves working drafts.
+From the World map toolbar, open **Export World to Tiled**, [choose rooms by name or ID](editor-guide.md#export-rooms-from-world), and download the Tiled ZIP. The editor sends the complete set of checked IDs, including hidden selections. In MCP pass the same IDs to `export_world` with the saved `baseRevision`. Extract the entire archive and open a `.tmj` file in Tiled so its relative tileset and image references resolve. Export reads the saved project revision and preserves working drafts.
 
 - Each selected room provides one finite orthogonal `<sceneId>.tmj` map. If the map uses tiles or actors, it references its own `<sceneId>-artwork.tsj` image-collection tileset. Background layers reference images directly.
 - PNGs are stored once per distinct byte sequence under `images/`. Keep this folder alongside the maps and tilesets. Tile GIDs are local to each map.

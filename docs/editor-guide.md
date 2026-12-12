@@ -143,6 +143,12 @@ Use **PNG tilesheet** for 8×8 cells, **Single sprite PNG** for a single image, 
 
 Cartquilt preserves atlas animation metadata for future workflows. Existing loose PNGs in `assets/tiles/` and `assets/sprites/` also appear in the pickers.
 
+### Export rooms from World
+
+Open **Export World to Tiled** on the World toolbar. Every saved scene starts checked, including rooms outside the current map filters. Above eight scenes, choose **Clear all** to start a smaller set. Search by name or ID, press Enter to focus the first result and Space to toggle it. For example, type `pump 32` to find Pump House 32. Duplicate names show their IDs.
+
+**All matches** selects or clears only the filtered rooms. Changing the search keeps earlier checks. The selected count includes hidden choices. Choose **Export Tiled archive** to download the [saved maps and connection manifest](authoring-workflows.md#tiled-world-archive). Escape or **Cancel** returns to World without exporting. Working edits stay in the editor.
+
 ### Export a scene to Tiled
 
 When **Play uses draft** appears, Play includes working edits in this scene or a connected destination. Staged sprite previews stay outside the simulation. Open **Export scene** to see which unsaved targets in the current scene will be omitted. Choose **Export to Tiled** to download the saved version. The ZIP contains the last saved artwork, actors, blockout, connections, and referenced images. Extract it and open the `.tmj` file with its adjacent tileset and images. Turn on **Blockout** and **Connections** in Tiled to inspect their geometry and IDs. Saved collision overrides appear in **Blockout** as `collision-override` rectangles with an `open` or `blocked` value in `cartquiltKind`.

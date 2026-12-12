@@ -133,6 +133,21 @@
 }
 .world-export-dialog.modal { width: min(344px, calc(100% - 24px)); overflow-wrap: anywhere; }
 .world-dialog fieldset { margin: 14px 0; border: 0; padding: 0; min-width: 0; display: grid; gap: 12px; }
+.world-export-dialog[open], .world-export-dialog form { display: flex; flex-direction: column; min-height: 0; }
+.world-export-dialog form { gap: 12px; }
+.world-export-scope { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.world-export-dialog .world-export-list {
+  min-height: 64px;
+  overflow-y: auto;
+  scroll-padding: 4px;
+  align-content: start;
+  gap: 4px;
+  margin: 0;
+  padding: 4px;
+  border-block: 1px solid var(--editor-edge);
+}
+/* Reserve eight single-line checks so filtering keeps the footer in place. */
+.world-export-list[data-searchable] { height: calc(8 * 32px + 7 * 4px + 10px); }
 .world-dialog :where(label:not(.ui-field, .ui-check)) { display: grid; gap: 5px; }
 .world-dialog :is(input, select):where(:not(.ui-field > *, .ui-check > *)) { width: 100%; border: 1px solid var(--editor-control-edge); border-radius: 4px; }
 :where(.world-dialog) :is(input, select):where(:not(.ui-field > *, .ui-check > *)) { padding: 7px 8px; }

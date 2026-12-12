@@ -62,6 +62,14 @@ test("production controls keep their visual and keyboard states @platform-parity
     await expectKeyboardFocus(summary);
     await details.press("ArrowLeft");
     await expect(editing).toBeChecked();
+    const references = page.getByLabel("All references");
+    await expect(references).toBeChecked({ indeterminate: true });
+    await references.press("Space");
+    await expect(page.getByLabel("Show grid")).toBeChecked();
+    await expect(references).toBeChecked();
+    await references.press("Space");
+    await expect(page.getByLabel("Show collision")).not.toBeChecked();
+    await expect(references).not.toBeChecked();
     const x = page.getByRole("spinbutton");
     const root = page.locator("html");
     await x.click();

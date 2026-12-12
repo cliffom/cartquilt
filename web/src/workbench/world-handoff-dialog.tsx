@@ -1,11 +1,12 @@
 import { Trash2 } from "lucide-react";
-import { useLayoutEffect, useState, type FormEvent } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { editorWrite } from "../desktop.js";
 import { projectPath } from "../editor-route.js";
 import { decode, type Snapshot, type Workspace } from "../model.js";
 import type { PlaytestRecording } from "../playtest.js";
 import { runSavedPlaytestRoute } from "../playtest-route.js";
 import { downloadWorld } from "../scene-export.js";
+import { searchRooms, shortRoomList } from "./room-search.js";
 import { ActionButton, WorkbenchDialog, DialogActions } from "./ui/controls.js";
 import { CheckField, Choice, Field, Fieldset, Input } from "./ui/fields.js";
 import { useNativeDialog } from "./ui/use-native-dialog.js";
@@ -42,9 +43,34 @@ function WorldExportDialog({ workspace, dismiss }: Props) {
   const saved = workspace.snapshot;
   const scenes = saved.project.scenes;
   const [selected, setSelected] = useState(() => new Set(scenes.map(({ id }) => id)));
+  const [query, setQuery] = useState("");
+  const search = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLFieldSetElement>(null);
+  const exportButton = useRef<HTMLButtonElement>(null);
+  const wasPending = useRef(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const dialog = useNativeDialog(dismiss, { pending });
+  const searchable = scenes.length > shortRoomList;
+  const matches = useMemo(() => searchRooms(scenes, query), [scenes, query]);
+  const included = matches.filter(({ id }) => selected.has(id)).length;
+  const hidden = selected.size - included;
+
+  useLayoutEffect(() => {
+    // Disabled controls lose focus during export. A rejection or cancelled save panel leaves this dialog open.
+    if (wasPending.current && !pending) exportButton.current?.focus();
+    wasPending.current = pending;
+  }, [pending]);
+
+  function toggle(rooms: { id: string }[], checked: boolean) {
+    const next = new Set(selected);
+    for (const { id } of rooms) {
+      if (checked) next.add(id);
+      else next.delete(id);
+    }
+    setSelected(next);
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending || !selected.size) return;
@@ -72,28 +98,85 @@ function WorldExportDialog({ workspace, dismiss }: Props) {
     >
       <form onSubmit={submit}>
         <h2 id="world-export-title">Export World to Tiled</h2>
-        <Fieldset disabled={pending}>
-          <legend>Scenes from the saved project</legend>
-          {scenes.map(({ id, name }) => (
+        {searchable && (
+          <>
+            <Field label="Search saved scenes">
+              <Input
+                ref={search}
+                disabled={pending}
+                placeholder="Name or ID"
+                value={query}
+                onChange={({ target }) => {
+                  setQuery(target.value);
+                  if (list.current) list.current.scrollTop = 0;
+                }}
+                onKeyDown={(event) => {
+                  if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+                  event.preventDefault();
+                  if (!event.repeat) list.current?.querySelector("input")?.focus();
+                }}
+              />
+            </Field>
+            <div className="world-export-scope">
+              <CheckField
+                label={query.trim() ? `All matches (${matches.length})` : "All scenes"}
+                disabled={pending || !matches.length}
+                checked={!!matches.length && included === matches.length}
+                indeterminate={included > 0 && included < matches.length}
+                onChange={({ target }) => toggle(matches, target.checked)}
+              />
+              <ActionButton
+                aria-description="Clears all scenes, including hidden selections."
+                disabled={pending || !selected.size}
+                onClick={() => {
+                  setSelected(new Set());
+                  search.current?.focus();
+                }}
+              >
+                Clear all
+              </ActionButton>
+            </div>
+          </>
+        )}
+        <Fieldset
+          ref={list}
+          className="world-export-list"
+          data-searchable={searchable || undefined}
+          disabled={pending}
+          onKeyDown={(event) => {
+            // Enter moves from search to the first result. A held key must not submit.
+            if (event.key === "Enter" && event.repeat) event.preventDefault();
+          }}
+        >
+          <legend className={searchable ? "ui-visually-hidden" : undefined}>
+            Scenes from the saved project
+          </legend>
+          {!matches.length && <p>No matching scenes. Try a name or ID.</p>}
+          {matches.map((room) => (
             <CheckField
-              key={id}
-              label={name}
-              checked={selected.has(id)}
-              onChange={({ target }) => {
-                const next = new Set(selected);
-                if (target.checked) next.add(id);
-                else next.delete(id);
-                setSelected(next);
-              }}
+              key={room.id}
+              label={room.label}
+              checked={selected.has(room.id)}
+              onChange={({ target }) => toggle([room], target.checked)}
             />
           ))}
         </Fieldset>
+        <div role="status" aria-atomic="true">
+          {selected.size} of {scenes.length} selected
+          {hidden > 0 && ` (${hidden} hidden)`}
+          {query.trim() && ` · ${matches.length} shown`}
+        </div>
         {error && <p role="alert">{error}</p>}
         <DialogActions>
           <ActionButton type="button" onClick={dialog.cancel} disabled={pending}>
             Cancel
           </ActionButton>
-          <ActionButton type="submit" variant="primary" disabled={pending || !selected.size}>
+          <ActionButton
+            ref={exportButton}
+            type="submit"
+            variant="primary"
+            disabled={pending || !selected.size}
+          >
             {pending ? "Exporting…" : "Export Tiled archive"}
           </ActionButton>
         </DialogActions>
