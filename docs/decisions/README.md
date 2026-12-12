@@ -391,6 +391,10 @@ The optional v1 `settings` object holds the catalogs. Scene `options` stores exp
 
 Artwork saves include layer locks. A locked, visible layer remains available to the eyedropper. Room resizing fixes one corner and translates authored objects, including pixel-positioned actors. A shrink that would clip an object is rejected, preserving its ID and incoming links. Authors can reposition objects and review the preview again. The resize action uses the saved project revision. The service records a receipt with each editor resize. A retry recovers its Undo step only when the write ID, original revision, requested bounds and anchor, and resulting room still match. [Milestone 3](https://github.com/cliffom/cartquilt/milestone/3)
 
+### Transfer selection gestures across Scene modes
+
+**Implemented for review · Interaction · 2026-12-12.** Keep **Select / move (V)** and **Marquee (M)** in the same two toolbar positions. M encloses whole subjects. Artwork keeps empty cells in that rectangle for bounded fills. V preserves snapped Artwork selection, including tiles touched at either endpoint. Keep the Sprites Move tool and G binding for existing workflows, with a tooltip directing group moves to V. The editor consumes removal keys on an empty canvas selection to prevent WebKit history navigation. [Shortcut inventory and evidence](../design/reviews/m20-271/README.md)
+
 ### Platformer exits in connected play
 
 **Accepted · Playtest and authoring · 2026-12-04.** A linked exit works between any two platformer or top-down scenes, including in projects with no saved World settings. Entering the trigger places the player at the destination entrance. Facing and velocity settings customize arrival. With inherited defaults, the player takes the destination facing and starts with zero velocity. Logo scenes remain artwork previews. This extends the R6 single-room platformer preview.

@@ -14,6 +14,8 @@ Start with the [control inventory and review contracts](design/WORKBENCH.md). Ve
 | [6 · Human and agent change review](https://github.com/cliffom/cartquilt/milestone/23) | [#280](https://github.com/cliffom/cartquilt/issues/280), [#281](https://github.com/cliffom/cartquilt/issues/281), [#282](https://github.com/cliffom/cartquilt/issues/282), [#283](https://github.com/cliffom/cartquilt/issues/283) |
 | [7 · Desktop release qualification](https://github.com/cliffom/cartquilt/milestone/24) | [#284](https://github.com/cliffom/cartquilt/issues/284), [#285](https://github.com/cliffom/cartquilt/issues/285) |
 
+[Scene selection evidence](design/reviews/m20-271/README.md) for [#271](https://github.com/cliffom/cartquilt/issues/271) compares V and M, including Artwork bounds and the WebKit Backspace regression. [Cross-mode scenarios](../tests/e2e/selection-shortcuts.spec.mjs) verify gesture cancellation, group moves, history, scoped saves and keyboard ownership.
+
 [Draft target evidence](../tests/e2e/draft-targets.spec.mjs) covers scoped saves, keyboard return to each outstanding target and history after failure. [Partial save](design/reviews/m2-262/partial-after.png) · [Picker](design/reviews/m2-262/targets-after.png)
 
 [Artwork layer trial · #268](design/reviews/m20-268/) covers ten first-to-last alternations at 1024 × 768, keyboard and drag reordering beyond the visible rows, and one save with the painted layers verified after reopening. [Browser checks](../tests/e2e/artwork-stack.spec.mjs) also cover a 40-layer room at all four desktop sizes.

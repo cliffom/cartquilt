@@ -176,7 +176,7 @@ mcpTest(
     expect(original.player.y).toBeLessThan(32);
     await button(page, "Open scene").click();
     await chooseEditingMode(page, "Artwork");
-    await button(page, "Move").click();
+    await button(page, "Select / move").click();
     const selectionOptions = button(page, "Selection options");
     await selectionOptions.press("Enter");
     await button(page, "Include terrain").press("Enter");

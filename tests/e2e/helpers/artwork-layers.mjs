@@ -116,7 +116,7 @@ export async function checkArtworkCanvasSelection({ page, workspace }) {
   await expectCopyEnabled(false);
   expect(await scenePixel(page, edge)).not.toEqual(selectionColor);
 
-  await button("Move").click();
+  await button("Select / move").click();
   await page.mouse.click(cell.x, cell.y);
   await heading.hover();
   await expectCopyEnabled(true);

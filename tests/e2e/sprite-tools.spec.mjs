@@ -226,7 +226,7 @@ test("stages sprite edits like Blockout and matches MCP batch edits on Save @pla
   const toolbar = page.locator(".scene-options");
   await expect(canvas).toBeVisible();
   expect((await toolbar.boundingBox()).height).toBe(48);
-  for (const tool of ["Select", "Marquee", "Move", "Eraser", "Selection options"])
+  for (const tool of ["Select / move", "Marquee", "Move", "Eraser", "Selection options"])
     await expect(toolbar.getByRole("button", { name: tool, exact: true })).toBeInViewport({
       ratio: 1,
     });
@@ -409,7 +409,7 @@ test("stages sprite edits like Blockout and matches MCP batch edits on Save @pla
   await historyButton(page, "Undo").click();
   await expect(actorRows).toHaveCount(2);
 
-  await button("Select").press("Enter");
+  await button("Select / move").press("Enter");
   await clickAt(4, 2);
   await expect(selection).toHaveCount(1);
   await canvas.press("Shift+ArrowRight");

@@ -105,8 +105,8 @@ export async function checkToolbarEscape({ page, workspace }) {
   await button("Open scene").click();
   await openCellInfo(page);
   for (const [tab, tool, save] of [
-    ["Blockout", "Select", "Save blockout"],
-    ["Artwork", "Move", "Save artwork"],
+    ["Blockout", "Select / move", "Save blockout"],
+    ["Artwork", "Select / move", "Save artwork"],
   ]) {
     await chooseEditingMode(page, tab);
     await button(tool).click();

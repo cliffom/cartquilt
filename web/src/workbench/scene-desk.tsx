@@ -149,7 +149,7 @@ import {
   type ArtworkImportRequest,
 } from "./world-service.js";
 
-type CanvasTool = "paint" | "erase" | "sample" | "move" | "select" | "marquee";
+type CanvasTool = "paint" | "erase" | "sample" | "select" | "marquee";
 
 const sceneReferences = [
   { mode: "blockout", key: "blockout", label: "Blockout" },
@@ -163,27 +163,36 @@ const paintTools = [
   brushTool,
   { id: "erase", name: "Eraser", shortcut: "E", Icon: Eraser },
 ] as const;
-const artworkTools = [
-  { id: "move", name: "Move", shortcut: "V", Icon: Move },
-  ...paintTools,
-] as const;
+const selectTool = {
+  id: "select",
+  name: "Select / move",
+  shortcut: "V",
+  Icon: MousePointer2,
+} as const;
+const marqueeTool = {
+  id: "marquee",
+  name: "Marquee",
+  shortcut: "M",
+  Icon: SquareDashedMousePointer,
+} as const;
 const blockoutTools = [
-  {
-    id: "select",
-    name: "Select",
-    shortcut: "V",
-    Icon: MousePointer2,
-    hint: "Click a painted cell or drag it to move.",
-  },
-  {
-    id: "marquee",
-    name: "Marquee",
-    shortcut: "M",
-    Icon: SquareDashedMousePointer,
-    hint: "Enclose painted cells, then drag them to move.",
-  },
+  { ...selectTool, hint: "Click a painted cell or drag it to move." },
+  { ...marqueeTool, hint: "Enclose painted cells, then drag them to move." },
   ...paintTools,
 ] as const;
+const artworkTools = [
+  { ...selectTool, hint: "Drag to select tiles, then drag inside to move." },
+  { ...marqueeTool, hint: "Enclose whole tiles, including empty cells." },
+  ...paintTools,
+] as const;
+function toolLabels({ name, shortcut, hint }: { name: string; shortcut: string; hint?: string }) {
+  return {
+    label: name,
+    "aria-keyshortcuts": shortcut,
+    "aria-description": hint,
+    tooltip: `${name} (${shortcut})${hint ? " · " + hint : ""}`,
+  };
+}
 
 const areaTools = [
   { id: "freehand", name: "Freehand", Icon: PencilLine },
@@ -287,7 +296,6 @@ export function SceneDesk({
   const playButton = useRef<HTMLButtonElement>(null);
   const entrancePickerId = useId();
   const terrainHelpId = useId();
-  const terrainHelp = useRef<HTMLParagraphElement>(null);
   const entranceButton = useRef<HTMLButtonElement>(null);
   const entrancePicker = useRef<HTMLFieldSetElement>(null);
   const previousPlay = useRef<PlaytestSnapshot>(undefined);
@@ -571,11 +579,17 @@ export function SceneDesk({
     [gbcActors, selectedIds],
   );
   const spriteTools = [
-    { id: "select", label: "Select", key: "V", Icon: MousePointer2 },
-    { id: "marquee", label: "Marquee", key: "M", Icon: SquareDashedMousePointer },
-    { id: "move", label: "Move", key: "G", Icon: Move },
-    { id: "erase", label: "Eraser", key: "E", Icon: Eraser },
-    { id: "place", label: "Place sprite", key: brushTool.shortcut, Icon: brushTool.Icon },
+    { ...selectTool, hint: "Click a sprite or drag it to move." },
+    { ...marqueeTool, hint: "Enclose whole sprites, then drag them to move." },
+    {
+      id: "move",
+      name: "Move",
+      shortcut: "G",
+      Icon: Move,
+      hint: "Compatibility shortcut. V also moves groups.",
+    },
+    { id: "erase", name: "Eraser", shortcut: "E", Icon: Eraser },
+    { id: "place", name: "Place sprite", shortcut: brushTool.shortcut, Icon: brushTool.Icon },
   ] as const;
   const spriteEditingBlocked = saving || !!doc.pendingActorBatch || !!proposal;
   const label =
@@ -654,7 +668,7 @@ export function SceneDesk({
     if (tileStamp && !terrainMode) return "Choose a single tile to use area painting tools.";
   }
   const canvasTools = target === "blockout" ? blockoutTools : artworkTools;
-  const selecting = activeTool === "select" || activeTool === "marquee" || activeTool === "move";
+  const selecting = activeTool === "select" || activeTool === "marquee";
   const targetId = target === "blockout" ? terrainTarget : layer?.id;
   const writable = target === "blockout" || !!editableLayer;
   const activePattern =
@@ -721,10 +735,10 @@ export function SceneDesk({
   const terrainRegions = doc.scene.blockout.terrain;
   const selectedArea = useMemo(
     () =>
-      storedArea?.parts || activeTool === "select" || activeTool === "marquee"
+      target === "blockout" && (storedArea?.parts || selecting)
         ? paintedSelection(storedArea, terrainRegions)
         : storedArea,
-    [storedArea, activeTool, terrainRegions],
+    [storedArea, target, selecting, terrainRegions],
   );
   const brush =
     activePattern ||
@@ -830,9 +844,7 @@ export function SceneDesk({
       if (subject.destination) return "This tile has no paint on the active layer.";
       return subject.area
         ? "Select an area that contains painted cells."
-        : target === "blockout"
-          ? "Use Select or Marquee to select painted cells."
-          : "Use Move to select painted cells.";
+        : "Use Select / move or Marquee to select painted cells.";
     }
   }
   function selectionCommand(command: SelectionCommand, subject: SelectionTarget) {
@@ -914,7 +926,7 @@ export function SceneDesk({
           choose(() => {
             if (command === "move") {
               if (!targetId || editingReason || inFlight.current || activeStroke.current) return;
-              chooseEditingTool(target === "blockout" ? "select" : "move");
+              chooseEditingTool("select");
               workspace.tileAreaSelections.set(sceneId, { layerId: targetId, area });
               rememberCell(cell);
               setToolFeedback("Drag the tile or use Shift + arrow keys to move it.");
@@ -1326,7 +1338,7 @@ export function SceneDesk({
     if (command === "paste") {
       if (!workspace.actorClipboard.length) return "Copy or cut sprites first.";
     } else if (!subject.length && !(command === "clear" && includePreview && spritePreview))
-      return "Use Select or Marquee to select sprites.";
+      return "Use Select / move or Marquee to select sprites.";
   }
 
   function spriteSelectionCommand(command: SelectionCommand, subject = selectedActors, at?: Point) {
@@ -1851,18 +1863,20 @@ export function SceneDesk({
       if (activeSpriteTool === "paste")
         return "Click a tile or use arrows and Enter to paste. Escape cancels.";
       if (activeSpriteTool === "marquee")
-        return "Drag a box to select, then drag selected sprites to move. Use Enter to mark corners and Shift + arrows to move.";
+        return "Marquee (M). Enclose whole sprites or use Enter to mark corners. Drag selected sprites or use Shift + arrows to move.";
       if (activeSpriteTool === "move")
-        return "Drag a sprite or selection. Shift + arrows moves the selection one tile.";
+        return "Move (G). Drag a sprite or selection. Shift + arrows moves the selection one tile. V also moves groups.";
       if (activeSpriteTool === "erase")
         return "Drag across sprites or press Enter to erase. Delete erases the selection.";
-      return "Click or drag a sprite to select or move it. Use Enter to select and Shift + arrows to move.";
+      return "Select / move (V). Click or press Enter to select a sprite. Drag or use Shift + arrows to move.";
     }
     if (brushHelp) return brushHelp;
-    if (moving && activeTool === "select")
-      return "Click a tile or press Enter to select it. Right-click or press Shift + F10 for tile actions. Drag selected terrain or use Shift + arrows to move it.";
+    if (moving && target === "blockout" && activeTool === "select")
+      return "Select / move (V). Click a painted cell or press Enter to select it. Right-click or press Shift + F10 for tile actions. Drag selected terrain or use Shift + arrows to move it.";
+    if (moving && activeTool === "marquee")
+      return "Marquee (M). Enclose whole cells, then drag inside to move. Use Enter to mark corners and Shift + arrows to move.";
     if (moving)
-      return "Drag to select, then drag inside to move. Use Enter to mark corners and Shift + arrows to move.";
+      return "Select / move (V). Drag to select, then drag inside to move. Use Enter to mark corners and Shift + arrows to move.";
     if (sampling) {
       if (target === "blockout")
         return "Click or use arrow keys and Enter to sample authored terrain.";
@@ -1925,7 +1939,7 @@ export function SceneDesk({
       ? "Pan"
       : activeSpriteTool === "paste"
         ? "Paste sprites"
-        : spriteTools.find(({ id }) => id === activeSpriteTool)?.label;
+        : spriteTools.find(({ id }) => id === activeSpriteTool)?.name;
     const selection =
       hand || pasting
         ? undefined
@@ -1961,23 +1975,27 @@ export function SceneDesk({
       onFocusCapture={(e) => dismissPlacementOutside(e.target)}
       onKeyDown={(e) => {
         if (
+          e.defaultPrevented ||
+          e.nativeEvent.isComposing ||
+          (e.target instanceof HTMLElement &&
+            (e.target.isContentEditable || e.target.closest("input, textarea, select")))
+        )
+          return;
+        const key = e.key.toLowerCase();
+        // Backspace navigates WebKit history even when Clear has no eligible subject.
+        const clear = key === "delete" || key === "backspace";
+        if (clear) e.preventDefault();
+        if (
           importOpen ||
           !!updatePack ||
           entrancePicker.current?.matches(":popover-open") ||
           exportMenu.current?.matches(":popover-open") ||
-          (e.key === "Escape" &&
-            e.currentTarget.querySelector(
-              ":is(.artwork-import-menu, .artwork-terrain-picker, .scene-selection-menu):popover-open",
-            )) ||
-          (e.key === "Escape" && terrainHelp.current?.matches(":popover-open")) ||
-          e.target instanceof HTMLSelectElement ||
           (e.target instanceof HTMLElement &&
             e.target.closest(
-              "dialog, input, textarea, [contenteditable=true], .scene-override-picker, .artwork-import-menu, .artwork-terrain-picker",
+              "dialog, [role=menu], .scene-title:has(.scene-header-picker), .artwork-layer-menu[open], .scene-override-picker, .artwork-import-menu, .artwork-terrain-picker",
             ))
         )
           return;
-        const key = e.key.toLowerCase();
         if (e.repeat && key === "enter" && e.target === playButton.current) {
           e.preventDefault();
           return;
@@ -1989,8 +2007,16 @@ export function SceneDesk({
           }
           return;
         }
+        // Keep Save and history on the Terrain trigger, even with its choices open.
+        if ((e.metaKey || e.ctrlKey) && (key === "s" || key === "z" || key === "y")) {
+          e.preventDefault();
+          if (key === "s") void save();
+          else history(key === "y" || e.shiftKey ? "redo" : "undo");
+          return;
+        }
+        if (viewMenu.current?.open || e.currentTarget.querySelector(":popover-open")) return;
         if (key === "escape") {
-          if (e.defaultPrevented) return;
+          if (e.repeat) return;
           if (finishSpawnPlacement) {
             e.preventDefault();
             cancelMarkerPick();
@@ -2017,49 +2043,32 @@ export function SceneDesk({
           setPasting(false);
           setPattern(undefined);
         }
-        if (target === "sprites") {
-          if ((e.metaKey || e.ctrlKey) && isKeyOf(selectionShortcuts, key)) {
-            e.preventDefault();
-            spriteSelectionCommand(selectionShortcuts[key]);
-            return;
-          }
-          if (key === "delete" || key === "backspace") {
-            e.preventDefault();
-            spriteSelectionCommand("clear");
-            return;
-          }
-        }
-        if (target !== "sprites" && (e.metaKey || e.ctrlKey) && isKeyOf(selectionShortcuts, key)) {
+        const command = clear
+          ? "clear"
+          : (e.metaKey || e.ctrlKey) && isKeyOf(selectionShortcuts, key)
+            ? selectionShortcuts[key]
+            : undefined;
+        if (command) {
           e.preventDefault();
-          selectionCommand(selectionShortcuts[key], selection);
+          if (e.repeat) return;
+          if (target === "sprites") spriteSelectionCommand(command);
+          else selectionCommand(command, selection);
           return;
         }
-        if (
-          (key === "delete" || key === "backspace") &&
-          target !== "sprites" &&
-          !selectionDisabledReason("clear", selection)
-        ) {
-          e.preventDefault();
-          selectionCommand("clear", selection);
-          return;
-        }
-        if ((e.metaKey || e.ctrlKey) && (key === "s" || key === "z" || key === "y")) {
-          e.preventDefault();
-          if (key === "s") void save();
-          else history(key === "y" || e.shiftKey ? "redo" : "undo");
-        } else if (key === "escape" && target === "sprites") {
+        if (key === "escape" && target === "sprites") {
           if (spritePreview) cancelPlacement();
           else selectActors([]);
-        } else if (!e.metaKey && !e.ctrlKey && !e.altKey) {
+        } else if (!e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) {
           if (key === "h" && !activeStroke.current) setHand(!hand);
           if (target !== "sprites" && writable && (key === "g" || key === "r"))
             chooseShape(key === "g" ? "fill" : "rectangle");
           if (target === "sprites") {
-            const tool = spriteTools.find((tool) => tool.key.toLowerCase() === key);
+            const tool = spriteTools.find(({ shortcut }) => shortcut.toLowerCase() === key);
             if (tool) chooseSpriteTool(tool.id);
+          } else {
+            const tool = canvasTools.find(({ shortcut }) => shortcut.toLowerCase() === key);
+            if (tool) chooseCanvasTool(tool.id);
           }
-          const tool = canvasTools.find(({ shortcut }) => shortcut.toLowerCase() === key);
-          if (tool) chooseCanvasTool(tool.id);
         }
       }}
     >
@@ -2319,9 +2328,7 @@ export function SceneDesk({
                 {canvasTools.map((tool) => (
                   <TooltipButton
                     key={tool.id}
-                    label={tool.name}
-                    aria-description={"hint" in tool ? tool.hint : undefined}
-                    tooltip={`${tool.name} (${tool.shortcut})${"hint" in tool ? " · " + tool.hint : ""}`}
+                    {...toolLabels(tool)}
                     disabledReason={canvasToolDisabledReason(tool.id)}
                     aria-pressed={activeTool === tool.id && (target !== "blockout" || !override)}
                     {...buttonAction(() => chooseCanvasTool(tool.id))}
@@ -2336,9 +2343,7 @@ export function SceneDesk({
                     editingReason ??
                     artworkAreaDisabledReason(tool.id) ??
                     (tool.id === "selection" && !selectedArea
-                      ? target === "blockout"
-                        ? "Use Marquee to select an area first."
-                        : "Use Move to select an area first."
+                      ? "Use Marquee to select an area first."
                       : undefined);
                   const tooltip =
                     "shortcut" in tool ? `${tool.name} (${tool.shortcut})` : tool.name;
@@ -2365,7 +2370,7 @@ export function SceneDesk({
                 compact={compactSelection}
                 options={
                   target === "tileLayers" &&
-                  artworkTool === "move" && (
+                  selecting && (
                     <Button
                       type="button"
                       aria-pressed={includeTerrain}
@@ -2387,16 +2392,15 @@ export function SceneDesk({
           ) : (
             <>
               <Fieldset className="scene-paint-tools" aria-label="Canvas tools">
-                {spriteTools.map(({ id, label, key, Icon }) => (
+                {spriteTools.map((tool) => (
                   <TooltipButton
-                    key={id}
-                    label={label}
-                    tooltip={`${label} (${key})`}
-                    aria-pressed={!hand && activeSpriteTool === id}
+                    key={tool.id}
+                    {...toolLabels(tool)}
+                    aria-pressed={!hand && activeSpriteTool === tool.id}
                     disabled={spriteEditingBlocked}
-                    {...buttonAction(() => chooseSpriteTool(id))}
+                    {...buttonAction(() => chooseSpriteTool(tool.id))}
                   >
-                    <Icon size={16} aria-hidden="true" />
+                    <tool.Icon size={16} aria-hidden="true" />
                   </TooltipButton>
                 ))}
               </Fieldset>
@@ -2747,10 +2751,10 @@ export function SceneDesk({
             !proposal && moving
               ? {
                   mode:
-                    activeTool === "select"
-                      ? "single"
-                      : activeTool === "marquee"
-                        ? "marquee"
+                    activeTool === "marquee"
+                      ? "marquee"
+                      : target === "blockout"
+                        ? "single"
                         : "rectangle",
                   layerId: moving,
                   selection: selectedArea,
@@ -2896,7 +2900,6 @@ export function SceneDesk({
                 </div>
                 <p
                   id={terrainHelpId}
-                  ref={terrainHelp}
                   className="scene-terrain-help"
                   popover="auto"
                   role="note"
