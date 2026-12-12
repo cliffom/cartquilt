@@ -53,3 +53,81 @@ test("old exceptions cannot mask new occurrences or changed values and cannot go
   assert.equal(violations(css(".a {color:#456}"), baseline).length, 2);
   assert.match(violations([], baseline)[0], /unused UI exception/);
 });
+
+test("an exception follows a specific control through reformatting, not its replacement", () => {
+  const panel = (body) =>
+    tsx(`import { Button, ActionButton } from "./ui/controls.js";
+    function Panel() {return <>{${body}}</>}`);
+  const card = '<Button className="scene-card"><span>Scene</span></Button>';
+  const baseline = panel(card).map(({ key }) => key);
+  assert.equal(baseline.length, 1);
+  assert.deepEqual(violations(panel("\n" + card), baseline), []);
+  const replaced = panel(
+    '<><ActionButton>Scene</ActionButton><Button className="custom-save">Save</Button></>',
+  );
+  const errors = violations(replaced, baseline);
+  assert.equal(errors.length, 2);
+  assert.match(errors[0], /custom-save/);
+  assert.match(errors[1], /unused UI exception.*scene-card/);
+  assert.notEqual(panel("<Button>Save</Button>")[0].key, panel("<Button>Delete</Button>")[0].key);
+  assert.notEqual(
+    panel("<Button><span>Save</span></Button>")[0].key,
+    panel("<Button><span>Delete</span></Button>")[0].key,
+  );
+  assert.deepEqual(violations(panel(card).concat(panel(card)), baseline).length, 1);
+});
+
+test("only references to the imported binding consume exceptions", () => {
+  const source = `import {Button as Control} from "./ui/controls.js";
+    function caption(row: {Control: string}) {return row.Control}
+    function Other(Control: () => JSX.Element) {return <Control/>}
+    const metadata = {Control: "label"};`;
+  assert.deepEqual(tsx(source), []);
+  assert.equal(tsx(source + "const item = <Control/>;").length, 1);
+  assert.equal(tsx(source + "const actions = {Control};").length, 1);
+});
+
+test("JSX expression roles use the same policy as quoted roles", () => {
+  for (const role of ['"button"', '{"button"}', "{'button'}", "{`button`}", '{("button")}']) {
+    assert.equal(tsx(`const action = <span role=${role}/>;`).length, 1, role);
+  }
+  assert.deepEqual(tsx('const a = <div role={"group"}/>; const b = <div role={role}/>;'), []);
+});
+
+test("line endings do not change a multiline CSS exception", () => {
+  const style =
+    ".grid {background-image:linear-gradient(#fff, transparent),\n  linear-gradient(#000, transparent)}";
+  const baseline = css(style).map(({ key }) => key);
+  assert.equal(baseline.length, 1);
+  assert.deepEqual(violations(css(style.replaceAll("\n", "\r\n")), baseline), []);
+});
+
+test("check the target of each selector independently of ancestors and relational conditions", () => {
+  for (const selector of [
+    ".panel:has(.ui-action)",
+    ".panel:has(button:focus-visible)",
+    ".ui-action-list",
+    ".panel:not(.ui-action)",
+    ".ui-action > .caption",
+    "button + .card:hover",
+    ".ui-action + div, .other:hover",
+  ]) {
+    assert.deepEqual(css(selector + " {padding:4px}"), [], selector);
+  }
+  for (const selector of [
+    ".panel:has(.ui-action) > button:focus-visible",
+    ".panel .ui-action",
+    ".panel > :is(.other, .ui-action)",
+    ".panel, .toolbar button:hover",
+    ":where(button):disabled",
+    "button:not(:disabled):hover",
+  ]) {
+    assert.equal(css(selector + " {padding:4px}").length, 1, selector);
+  }
+  assert.deepEqual(css(".ui-action { & > .caption { padding: 4px } }"), []);
+  assert.equal(css("button { &:hover {outline:none} }").length, 1);
+  assert.equal(css("button:is(:hover, :focus-visible) {outline:none}").length, 1);
+  assert.deepEqual(css(":is(button, .label:hover) {padding:4px}"), []);
+  assert.equal(css("button:not([aria-pressed=true]) {border-color:transparent}").length, 1);
+  assert.equal(css(".ui-action { @media (width > 800px) { padding:4px } }").length, 1);
+});

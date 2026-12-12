@@ -105,7 +105,9 @@ Mount modal forms while open and spread `useNativeDialog`’s `dialogProps` on `
 
 Run `npm run check:ui` or the full `npm run check`. Biome restricts raw HTML control tags. The additional check detects direct uses of low-level Button, DialogSurface and DisclosureSurface imports outside the UI library, including aliases. Use named imports for public actions. It also checks literal button roles on div and span elements, common color literals in workbench CSS and appearance rules targeting standard control states. Place semantic colors in ui/controls.css. Keep container layout in feature CSS.
 
-The reviewed starting inventory in [ui-exceptions.json](../scripts/ui-exceptions.json) lists one existing occurrence per entry, including legitimate compound controls. A second use requires its own entry. Delete matching entries during migration. Do not regenerate the list. Any addition requires an explanation of the exact caller, a test, a removal condition and explicit review. Reviewers should check the diff for changed entries even when the count stays flat.
+The reviewed starting inventory in [ui-exceptions.json](../scripts/ui-exceptions.json) lists one existing occurrence per entry, including legitimate compound controls. A JSX entry identifies the caller, imported primitive and identifying attributes or label. CSS entries identify the selector and declaration, with line endings normalized. Styling a container that contains a control, including via `:has()`, is allowed. Styling the control itself follows the shared appearance rules.
+
+A second use requires its own entry. Delete matching entries during migration. Do not regenerate the list. Any addition requires an explanation of the exact caller, a test, a removal condition and explicit review. Reviewers should check the diff for changed entries even when the count stays flat.
 
 This is a structural check. It cannot infer component intent, computed CSS, generated markup, equivalent selectors, inline overrides or every import path. Review the rendered workflow and reject one-off styling even when these checks pass.
 
