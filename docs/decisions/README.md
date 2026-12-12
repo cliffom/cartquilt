@@ -509,3 +509,9 @@ An artwork selection can carry the terrain in the same area as an explicit opera
 ### Scene desk layout prototype
 
 **Proposed · Interaction · 2026-12-10.** Use persistent mode tabs with per-mode draft markers, put export, settings, play and Inspector beside the scene name, and group history and scoped Save as icons in the editing toolbar. Keep the inspector full height. Group secondary selection commands in a popover when the editing toolbar is narrow. Let the canvas take the inspector’s width on demand. Show current painting context beside the view controls. Keep the existing mode-specific Save actions, 1024 px editing minimum, and shared editor and MCP project semantics. Validate the prototype with Sluice Walk on both browser engines. [Scene toolbar scenario](../../tests/e2e/scene-toolbar.spec.mjs)
+
+### Workbench control ownership
+
+**Accepted direction · Interaction design · 2026-12-11 · [#258](https://github.com/cliffom/cartquilt/issues/258).** Restricting raw HTML alone still lets a feature recreate button states and menu geometry with a wrapper and local CSS. Use the [component catalog](../DESIGN-GUIDELINES.md#choose-a-component) as the public vocabulary. Compose controls before extending them. Features own domain commands and outer layout. Shared controls own internal appearance and interaction. Keep specialized pixel surfaces local and review exceptions individually.
+
+Migrate touched workflows incrementally to keep unrelated behavior stable. Verify both production callers and shared behavior using the [workbench contracts](../design/WORKBENCH.md). Revisit a low-level exception when the same requirement appears in another caller. Automated checks cover mechanical violations. Reviewers still assess whether a new abstraction duplicates an existing one.

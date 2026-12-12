@@ -131,3 +131,11 @@ Use the Blockout canvas workflow for Sprites. **Select** clicks or drags a sprit
 Put the icon-only **Inspector** disclosure in the Scene header with a tooltip that says **Show inspector** or **Hide inspector**. Collapsing it gives its width to the canvas and keeps the disclosure focused for keyboard users. Keep the current mode and drafts available. Reveal the inspector for the tile context menu's **Cell info** action and focus the inspected cell's disclosure. Reveal the inspector when a save or export error needs attention. Let the sprite import actions wrap as a group without breaking their labels.
 
 Put World and Scene save status in the project header. World reflects outstanding project edits, while Scene reflects the open scene. Name the save target during a scene save and when a save fails. Keep the World card markers and mode draft indicators visible when another target is saved.
+
+## Reuse and exceptions
+
+For every addition, use the closest public control above, compose existing controls, or extend an existing semantic variant. When none fits, build a shared control with a real caller, catalog entry, applicable interaction states and behavioral tests in the same change. Keep native semantics and pass refs and accessible names through. A generic Button with feature-owned colors, padding, keyboard handling and focus treatment creates a new control even when lint accepts it.
+
+Follow the [inventory and merge evidence](design/WORKBENCH.md). Layout may set grid area, wrapping, available width and gaps between controls. Move recurring internal spacing, hit areas, label alignment and interaction states into the owning component. A specialized renderer may draw sprite handles or pixel previews. Its surrounding commands still follow the catalog.
+
+Document any exception in the PR with the exact caller, behavior that cannot be composed, regression coverage and a condition for removal. Require explicit reviewer approval before merge. Record enduring exceptions in the inventory. A new interaction that applies across desks also needs a decision log entry.
