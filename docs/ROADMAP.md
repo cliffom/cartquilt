@@ -1,5 +1,21 @@
 # Cartquilt product roadmap
 
+## Workbench quality for 1.0
+
+Start with the [control inventory and review contracts](design/WORKBENCH.md). Verify the shared approach on Scene Export before expanding it to draft status, recovery and handoff. Keep existing project milestones in place. The Live work extends [area sharing](https://github.com/cliffom/cartquilt/issues/236) and [connected review](https://github.com/cliffom/cartquilt/issues/237).
+
+| Milestone | Work and acceptance evidence |
+| --- | --- |
+| [1 · Workbench foundations and component enforcement](https://github.com/cliffom/cartquilt/milestone/18) | [#258](https://github.com/cliffom/cartquilt/issues/258), [#259](https://github.com/cliffom/cartquilt/issues/259), [#260](https://github.com/cliffom/cartquilt/issues/260), [#261](https://github.com/cliffom/cartquilt/issues/261) |
+| [2 · Editing trust and draft recovery](https://github.com/cliffom/cartquilt/milestone/19) | [#262](https://github.com/cliffom/cartquilt/issues/262), [#263](https://github.com/cliffom/cartquilt/issues/263), [#264](https://github.com/cliffom/cartquilt/issues/264), [#265](https://github.com/cliffom/cartquilt/issues/265), [#266](https://github.com/cliffom/cartquilt/issues/266), [#267](https://github.com/cliffom/cartquilt/issues/267) |
+| [3 · Canvas ergonomics and authoring efficiency](https://github.com/cliffom/cartquilt/milestone/20) | [#268](https://github.com/cliffom/cartquilt/issues/268), [#269](https://github.com/cliffom/cartquilt/issues/269), [#270](https://github.com/cliffom/cartquilt/issues/270), [#271](https://github.com/cliffom/cartquilt/issues/271) |
+| [4 · Inspector and toolbar consistency](https://github.com/cliffom/cartquilt/milestone/21) | [#272](https://github.com/cliffom/cartquilt/issues/272), [#273](https://github.com/cliffom/cartquilt/issues/273), [#274](https://github.com/cliffom/cartquilt/issues/274), [#275](https://github.com/cliffom/cartquilt/issues/275) |
+| [5 · Large projects and connected rooms](https://github.com/cliffom/cartquilt/milestone/22) | [#276](https://github.com/cliffom/cartquilt/issues/276), [#277](https://github.com/cliffom/cartquilt/issues/277), [#278](https://github.com/cliffom/cartquilt/issues/278), [#279](https://github.com/cliffom/cartquilt/issues/279) |
+| [6 · Human and agent change review](https://github.com/cliffom/cartquilt/milestone/23) | [#280](https://github.com/cliffom/cartquilt/issues/280), [#281](https://github.com/cliffom/cartquilt/issues/281), [#282](https://github.com/cliffom/cartquilt/issues/282), [#283](https://github.com/cliffom/cartquilt/issues/283) |
+| [7 · Desktop release qualification](https://github.com/cliffom/cartquilt/milestone/24) | [#284](https://github.com/cliffom/cartquilt/issues/284), [#285](https://github.com/cliffom/cartquilt/issues/285) |
+
+Release review requires hands-on first Play, alternating between distant artwork layers, correcting a scanline peak, predicting a partial export and recovering concurrent edits. Record the exercised hosts and outstanding gaps with the linked issues.
+
 ## Upcoming baseline milestones
 
 1. **Artwork reliability** preserves terrain identity when moving intact stamps and keeps Terrain previews responsive on dense layers. Acceptance includes browser editor and MCP parity tests and a repeatable dense-layer benchmark. [Stamp move parity](../tests/e2e/mcp-connections.spec.mjs) covers intact and partial moves, save and reopen, Terrain erase, and editor undo and redo. [Dense Terrain preview benchmark](terrain-preview-benchmark.md) records request and response sizes, elapsed time, and Go allocations. [GitHub milestone 12](https://github.com/cliffom/cartquilt/milestone/12)

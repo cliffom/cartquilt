@@ -16,3 +16,9 @@ Keep `README.md` and `AGENTS.md` at the repository root. Put supporting project 
 - Track milestone evidence in [ROADMAP.md](docs/ROADMAP.md). Record consequential architecture, interaction, and distribution choices in the [decision log](docs/decisions/README.md), distinguishing proposals from accepted decisions.
 - Follow [VISION.md](docs/VISION.md), [ARCHITECTURE.md](docs/ARCHITECTURE.md), and [docs/design/UX.md](docs/design/UX.md) during the React migration. React owns presentation; editor commands, collision and simulation remain framework-independent. Zustand is not a competing document store. Preserve current behavior and project compatibility as each vertical slice lands.
 - For UI changes verify actual interaction, keyboard focus, pixel rendering and desktop/narrow layouts in a browser. Keep local brush feedback independent of network latency; use the same validated transaction semantics for browser and MCP.
+
+## Workbench changes
+
+- Start with the [control inventory and interaction contracts](docs/design/WORKBENCH.md) and [component catalog](docs/DESIGN-GUIDELINES.md#choose-a-component). Reuse, compose, extend, then introduce a shared control with its first real caller. A locally restyled primitive is a new control.
+- Feature code arranges controls and dispatches commands. Shared controls own appearance, focus, keyboard behavior and accessibility. Record narrow exceptions with rationale, reviewer approval and a regression test. Never expand a baseline or weaken an assertion to make CI pass.
+- For each corrected defect, reproduce the failure first. Supply the applicable [merge evidence](docs/design/WORKBENCH.md#merge-evidence), including desktop layout and parity checks. Keep project-specific rendering out of the shared controls.
