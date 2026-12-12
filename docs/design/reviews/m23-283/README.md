@@ -19,4 +19,4 @@ macOS arm64, Node 24.22.1, Chromium 156.0.8078.4. Both release builds used the s
 | Entry JavaScript | 672,650 | 678,219 |
 | Entry CSS | 93,828 | 93,866 |
 | All 24 files | 1,006,901 | 1,012,508 |
-| Sum of individual gzip sizes | 459,911 | 461,406 |
+| Sum of individual gzip sizes | 459,911 | 461,404 |
