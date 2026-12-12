@@ -212,8 +212,16 @@ export function WorldWorkbench() {
   }>();
   const [play, setPlaySnapshot] = useState<PlaytestSnapshot>();
   const [blockoutOnly, setBlockoutOnly] = useState(false);
+  const editingAvailable = useSyncExternalStore(subscribeToSceneWidth, canEditScene);
+  const [spawnPlacement, setSpawnPlacement] = useState<{
+    from: EditorRoute;
+    selected?: string;
+    inspectorScope: "world" | "scene";
+    trigger: HTMLButtonElement | null;
+  }>();
   const playSession = play && {
     snapshot: play,
+    placeSpawn: editingAvailable && !proposal ? beginSpawnPlacement : undefined,
     retainRouteRecording: (recording: PlaytestRecording, destinationSceneId: string) =>
       setRouteRecording({ recording, destinationSceneId }),
     routeRecording: routeRecording?.recording,
@@ -231,6 +239,7 @@ export function WorldWorkbench() {
   const [mode, setMode] = useState<SceneMode>("blockout");
   const routeFocus = useRef<{
     desk: EditorRoute["desk"];
+    trigger?: HTMLButtonElement | null;
     keyboard?: boolean;
     projectOpened?: boolean;
     draft?: boolean;
@@ -313,7 +322,6 @@ export function WorldWorkbench() {
   const sceneHeading = useRef<HTMLHeadingElement>(null);
   const activeStroke = useRef(false);
   const workbench = useRef<HTMLDivElement>(null);
-  const editingAvailable = useSyncExternalStore(subscribeToSceneWidth, canEditScene);
   const [suspended, setSuspended] = useState<{
     dialogs: HTMLDialogElement[];
     focus: HTMLElement | null;
@@ -466,9 +474,10 @@ export function WorldWorkbench() {
   function navigate(
     world: Workspace,
     route: EditorRoute,
-    action: "push" | "replace",
+    action: "push" | "replace" | "temporary",
     traversal?: { index: number; keyboard: boolean },
   ) {
+    setSpawnPlacement(undefined);
     setSceneMenu(undefined);
     setInspectorScope("scene");
     const unavailable = route.sceneId !== undefined && !world.documents.has(route.sceneId);
@@ -497,7 +506,7 @@ export function WorldWorkbench() {
       setDragPreview(undefined);
     }
     setNotice(unavailable ? { text: "This scene is unavailable." } : undefined);
-    recordRoute(next, action, traversal?.index);
+    if (action !== "temporary") recordRoute(next, action, traversal?.index);
   }
   function changed() {
     const id = entry.current?.route.sceneId;
@@ -586,6 +595,28 @@ export function WorldWorkbench() {
     if (action === "open") open(id);
     else if (action === "move") beginKeyboardMove(id);
     else edit({ kind: action, sceneId: id }, trigger);
+  }
+  function beginSpawnPlacement(trigger: HTMLButtonElement | null) {
+    if (!w || !play || busy || !editingAvailable || activeStroke.current || !entry.current) return;
+    const from = entry.current.route;
+    const selected = w.selected;
+    // Escape should leave browser history untouched. Only record the new desk if we stay there.
+    navigate(w, { desk: "scene", sceneId: play.scene.id, mode: "blockout" }, "temporary");
+    // MarkerPlacementGrid owns initial focus, even on a desk change.
+    routeFocus.current = undefined;
+    setSpawnPlacement({ from, selected, inspectorScope, trigger });
+  }
+  function finishSpawnPlacement(cancel = false) {
+    if (cancel && w && spawnPlacement) {
+      const { from, trigger } = spawnPlacement;
+      navigate(w, from, "replace");
+      w.selected = spawnPlacement.selected;
+      setInspectorScope(spawnPlacement.inspectorScope);
+      routeFocus.current = { desk: from.desk, trigger };
+    } else if (w?.desk === "scene" && w.selected) {
+      recordRoute({ desk: "scene", sceneId: w.selected, mode: "blockout" }, "push");
+    }
+    setSpawnPlacement(undefined);
   }
   function open(id: string) {
     if (w && !busy && !activeStroke.current) {
@@ -825,7 +856,7 @@ export function WorldWorkbench() {
     // Browser toolbar clicks produce no pointer event in the document.
     if (requested.keyboard !== undefined) setKeyboardFocus(requested.keyboard);
     const options = { preventScroll: inWorld, focusVisible: requested.keyboard };
-    destination?.focus(options);
+    (requested.trigger?.isConnected ? requested.trigger : destination)?.focus(options);
   });
   useLayoutEffect(() => {
     if (!inScene) {
@@ -1277,6 +1308,7 @@ export function WorldWorkbench() {
                   key={`${scene.id}/${scene.width}/${scene.height}`}
                   workspace={w}
                   playSession={playSession}
+                  finishSpawnPlacement={spawnPlacement ? finishSpawnPlacement : undefined}
                   setPlaySnapshot={setPlay}
                   openPlaytestRoutes={(trigger) => openHandoff("routes", trigger)}
                   sceneId={scene.id}

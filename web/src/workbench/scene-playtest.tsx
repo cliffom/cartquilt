@@ -3,6 +3,7 @@ import {
   ControlLabel,
   Button,
   DialogSurface,
+  DialogActions,
   WorkbenchDialog,
   ActionButton,
 } from "./ui/controls.js";
@@ -32,6 +33,7 @@ import {
   type CSSProperties,
   type MouseEvent,
   type ReactNode,
+  type RefObject,
 } from "react";
 import {
   canReplay,
@@ -42,6 +44,7 @@ import {
   type PlaytestRecording,
   type PlaytestSnapshot,
 } from "../playtest.js";
+import { PlayerSpawnError } from "../playtest-spawn.js";
 import { gbcViewportTiles, pixelsPerTile } from "../project-constants.js";
 import type { Traversal } from "../top-down-playtest.js";
 import { ticksPerSecond, type Direction } from "../top-down.js";
@@ -218,6 +221,7 @@ function KeyboardShortcuts({ platformer, climb }: { platformer: boolean; climb: 
 
 export type PlaytestSession = {
   snapshot: PlaytestSnapshot;
+  placeSpawn?: (trigger: HTMLButtonElement | null) => void;
   retainRouteRecording?: (recording: PlaytestRecording, destinationSceneId: string) => void;
   routeRecording?: PlaytestRecording;
   saveRouteOpen?: boolean;
@@ -230,6 +234,7 @@ export type PlaytestSession = {
 export function ScenePlaytest({
   session: {
     snapshot,
+    placeSpawn,
     blockoutOnly,
     setBlockoutOnly,
     tileImageVersions,
@@ -240,6 +245,7 @@ export function ScenePlaytest({
   },
   editingAvailable,
   canOpenBlockout,
+  playTrigger,
   recording,
   saveRecording,
   close,
@@ -247,6 +253,7 @@ export function ScenePlaytest({
   session: PlaytestSession;
   editingAvailable: boolean;
   canOpenBlockout: boolean;
+  playTrigger: RefObject<HTMLButtonElement | null>;
   recording?: PlaytestRecording;
   saveRecording: (recording: PlaytestRecording) => void;
   close: (openBlockout?: boolean) => void;
@@ -256,7 +263,7 @@ export function ScenePlaytest({
     try {
       return { run: startPlaytest(snapshot) };
     } catch (error) {
-      return { error: (error as Error).message };
+      return { error: error as Error };
     }
   });
   const [recoveredReplay, setRecoveredReplay] = useState<ReturnType<typeof startPlaytest>>();
@@ -291,6 +298,7 @@ export function ScenePlaytest({
   const fpsSample = useRef<{ start: number; frames: number }>(undefined);
   const progress = useRef<HTMLProgressElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
+  const spawnButton = useRef<HTMLButtonElement>(null);
   const held = useRef(new Map<string | number | symbol, GbcInput>());
   const pending = useRef<PlaytestInput>({});
   const controllerJumpPending = useRef(false);
@@ -343,7 +351,7 @@ export function ScenePlaytest({
   }, []);
 
   useLayoutEffect(() => {
-    (run ? viewport.current : closeButton.current)?.focus();
+    (run ? viewport.current : (spawnButton.current ?? closeButton.current))?.focus();
   }, [run]);
 
   // The room dimensions and artwork must commit before positioning the player on arrival.
@@ -683,6 +691,8 @@ export function ScenePlaytest({
     setHelpOpen(false);
   }
 
+  const spawnRecovery = error instanceof PlayerSpawnError && placeSpawn;
+  const missingSpawn = error instanceof PlayerSpawnError && error.reason === "missing";
   const replayTicks = run?.replayTicks;
   const ready = mode === "live" && !clockStarted;
 
@@ -756,6 +766,10 @@ export function ScenePlaytest({
       }}
       onKeyDown={(event) => {
         const key = event.key.toLowerCase();
+        if (event.repeat && key === "enter" && event.target === spawnButton.current) {
+          event.preventDefault();
+          return;
+        }
         if (key === "escape" && (helpOpen || event.repeat)) {
           event.preventDefault();
           if (!event.repeat) closeHelp();
@@ -1038,18 +1052,33 @@ export function ScenePlaytest({
         </>
       ) : (
         <>
-          <p role="alert">{error}</p>
-          {canReplay(snapshot.scene, recording) && recording.entranceId !== snapshot.entranceId && (
-            <ActionButton variant="plain" tabIndex={0} type="button" onClick={replayRecording}>
-              Replay
-            </ActionButton>
-          )}
+          <p role="alert">
+            {spawnRecovery && missingSpawn
+              ? "To play, add a Player spawn on an open tile."
+              : error?.message}
+          </p>
           {traversal && <p role="status">{traversal.message}</p>}
-          {canOpenBlockout && (
-            <ActionButton variant="plain" tabIndex={0} type="button" onClick={() => finish(true)}>
-              Open Blockout
-            </ActionButton>
-          )}
+          <DialogActions>
+            {canReplay(snapshot.scene, recording) &&
+              recording.entranceId !== snapshot.entranceId && (
+                <ActionButton onClick={replayRecording}>Replay</ActionButton>
+              )}
+            {canOpenBlockout && (
+              <ActionButton onClick={() => finish(true)}>Open Blockout</ActionButton>
+            )}
+            {spawnRecovery && (
+              <ActionButton
+                ref={spawnButton}
+                variant="primary"
+                onClick={() => {
+                  finish();
+                  spawnRecovery(playTrigger.current);
+                }}
+              >
+                {missingSpawn ? "Place player spawn" : "Move player spawn"}
+              </ActionButton>
+            )}
+          </DialogActions>
         </>
       )}
       {run && infoFps !== undefined && (

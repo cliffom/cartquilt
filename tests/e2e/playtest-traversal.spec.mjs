@@ -304,7 +304,12 @@ test("offers Blockout recovery when a top-down scene lacks a spawn", async ({
   const play = sceneCommands(page).getByRole("button", { name: "Play scene", exact: true });
   await play.click();
   const dialog = page.getByRole("dialog", { name: "Playtest Sluice Walk" });
-  await expect(dialog.getByRole("alert")).toContainText("Markers and guides");
+  await expect(dialog.getByRole("alert")).toHaveText(
+    "To play, add a Player spawn on an open tile.",
+  );
+  await expect(
+    dialog.getByRole("button", { name: "Place player spawn", exact: true }),
+  ).toBeFocused();
   await dialog.getByRole("button", { name: "Open Blockout", exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(play).toBeFocused();
