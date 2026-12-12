@@ -618,6 +618,7 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 .project-switch-dialog { overflow-wrap: anywhere; }
 .project-switch-dialog .project-switch-actions { margin-top: 16px; }
 .project-switch-dialog #recent-projects-title { margin-top: 16px; font-size: 15px; }
+.actor-receipt { overflow-wrap: anywhere; }
 .world-dialog-source { margin: 5px 0 0; color: var(--editor-muted); overflow-wrap: anywhere; }
 .world-confirmation-message { color: var(--editor-muted); overflow-wrap: anywhere; }
 .world-create-size {
@@ -770,5 +771,3 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   gap: 5px;
   pointer-events: auto;
 }
-
-.actor-receipt { overflow-wrap: anywhere; }
