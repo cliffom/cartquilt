@@ -49,12 +49,18 @@ test("production controls keep their visual and keyboard states @platform-parity
     await page.keyboard.press("ArrowLeft");
     await expect(editing).toBeChecked();
     const x = page.getByRole("spinbutton");
+    const root = page.locator("html");
+    await x.click();
+    await expect(x).toBeFocused();
+    await expect(root).toHaveAttribute("data-pointer-input");
+    await expect(x).toHaveCSS("outline-style", "none");
     await x.fill("160");
     await expect(x).toHaveAccessibleDescription("Enter a whole pixel from 0 to 159.");
     await expect(x).toHaveCSS("border-top-color", "rgb(255, 185, 173)");
     await x.fill("4");
     await expect(x).toHaveAttribute("aria-invalid", "false");
     await page.keyboard.press(tab);
+    await expect(root).not.toHaveAttribute("data-pointer-input");
     await expectKeyboardFocus(button("Hide layer"));
     await expect(button("Hide layer")).toHaveAccessibleDescription("Select a layer first");
   } finally {

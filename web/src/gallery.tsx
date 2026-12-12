@@ -1,3 +1,4 @@
+import "./workbench/focus-input.js";
 import "./workbench/workbench.css";
 import "./gallery.css";
 import { EyeOff, Trash2 } from "lucide-react";
