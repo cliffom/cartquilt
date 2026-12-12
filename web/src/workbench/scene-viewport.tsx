@@ -254,6 +254,16 @@ export function SceneViewport({
   const enterStartedOnCanvas = useRef(false);
   const cellInfo = useRef<HTMLDetailsElement>(null);
   const [cellActionFocused, setCellActionFocused] = useState(false);
+  useLayoutEffect(() => {
+    // Undo can remove the focused action during a commit without firing blur.
+    if (!cellActionFocused) return;
+    const details = cellInfo.current;
+    const active = document.activeElement;
+    if (active instanceof HTMLButtonElement && details?.contains(active) && !active.disabled)
+      return;
+    setCellActionFocused(false);
+    if (active === document.body && details?.open) details.querySelector("summary")?.focus();
+  });
   const [inspection, setInspection] = useState<{ markerCell?: number; pinnedCell?: number }>();
   useLayoutEffect(() => {
     const details = cellInfo.current;

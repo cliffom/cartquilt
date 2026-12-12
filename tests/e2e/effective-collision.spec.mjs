@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { expect, openWorld, test } from "./fixtures.mjs";
-import { tilePoint } from "./helpers/canvas.mjs";
+import { placeMarkerArea, tilePoint } from "./helpers/canvas.mjs";
 import { historyButton } from "./helpers/history.mjs";
 import { withMCP } from "./helpers/mcp.mjs";
 import { reopenWorld, snapshot } from "./helpers/project.mjs";
@@ -258,6 +258,40 @@ test("passes up through a platform and lands on its top in Play and MCP @platfor
   ).toBeLessThan(40);
   await page.clock.runFor(800);
   await expect(player).toHaveCSS("--player-y", "40");
+});
+
+test("undoing a focused Cell info marker releases pointer inspection @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace, ({ scenes: [room] }) => {
+    room.blockout = { profile: "top-down", terrain: [], elements: [] };
+  });
+  await button(page, "Open scene").press("Enter");
+  await button(page, "Add marker or guide").press("Enter");
+  await placeMarkerArea(page, 0, 0);
+  await button(page, "Add to blockout").click();
+  await openCellInfo(page);
+  await toggleCollisionOverlay(page);
+  const info = page.getByRole("region", { name: "Cell info" });
+  const canvas = page.getByLabel("Blockout canvas", { exact: true });
+  await canvas.press("ArrowRight");
+  await canvas.press("ArrowLeft");
+  await expect(info.locator(".scene-coordinates")).toHaveText("Tile 0, 0");
+  const edit = info.getByRole("button", { name: /^Edit / });
+  await edit.focus();
+  await expect(edit).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(edit).toHaveCount(0);
+  await expect(info.locator("summary")).toBeFocused();
+  await hover(page, 5, 2);
+  await expect(info.locator(".scene-coordinates")).toHaveText("Tile 5, 2");
+  await expect(info.locator("summary")).toBeFocused();
+  await expect(page.locator(".scene-collision-context")).toContainText("Tile 5, 2");
+  await page.keyboard.press("Control+Shift+z");
+  await hover(page, 0, 0);
+  await expect(edit).toBeVisible();
+  await expect(historyButton(page, "Undo")).toBeEnabled();
 });
 
 test("the inspector edge carries the readout without exposing another tile’s actions @platform-parity", async ({
