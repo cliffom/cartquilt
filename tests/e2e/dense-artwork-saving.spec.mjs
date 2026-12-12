@@ -33,7 +33,7 @@ test("retains dense artwork history across saves and switches rooms", {
     await canvas.press("ArrowLeft");
     await canvas.press("Enter");
     await expect(canvas).toBeFocused();
-    await expect(sceneSaveState(page)).toHaveText("Unsaved changes");
+    await expect(sceneSaveState(page)).toHaveText("Artwork unsaved");
     await button("Undo").click();
     await expect(save).toBeDisabled();
     await button("Redo").click();

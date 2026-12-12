@@ -12,7 +12,8 @@ import {
   type FormEvent,
   type Ref,
 } from "react";
-import type { Workspace } from "../model.js";
+import { sceneModes, type SceneMode } from "../editor-route.js";
+import type { Point, Workspace } from "../model.js";
 import {
   accessProject,
   clearProjectOpening,
@@ -36,15 +37,31 @@ function projectPath(folder: string, name: string) {
 
 export function SwitchProjectDialog({
   workspace,
+  openDraft,
+  positionDrafts,
   command,
   close,
 }: {
   workspace: Workspace;
+  openDraft: (sceneId: string, mode: SceneMode | "position") => void;
+  positionDrafts: ReadonlyMap<string, Point>;
   command?: ProjectFileCommand;
   close: () => void;
 }) {
   const cancelButton = useRef<HTMLButtonElement>(null);
-  const unsaved = [...workspace.documents.values()].filter((doc) => doc.hasUnresolvedEdits);
+  const nameCounts = new Map<string, number>();
+  for (const { name } of workspace.snapshot.project.scenes)
+    nameCounts.set(name, (nameCounts.get(name) ?? 0) + 1);
+  const unsaved = [...workspace.documents.values()].flatMap((doc) => {
+    const { id, name } = doc.scene;
+    const drafts = doc.draftTargets;
+    const targets: { id: SceneMode | "position"; label: string }[] = sceneModes.filter(({ id }) =>
+      drafts.includes(id),
+    );
+    if (positionDrafts.has(id)) targets.push({ id: "position", label: "Map position" });
+    const title = nameCounts.get(name) === 1 ? name : `${name} (${id})`;
+    return targets.length ? [{ id, title, targets }] : [];
+  });
   const detached = workspace.detachedBlockouts.size > 0;
   const blocked = unsaved.length > 0 || detached;
   const { dialogProps, close: dismiss } = useNativeDialog(close, {
@@ -68,10 +85,26 @@ export function SwitchProjectDialog({
           </p>
           {unsaved.length > 0 && (
             <>
-              <p>Return to these scenes to save or undo your edits.</p>
-              <ul>
-                {unsaved.map((doc) => (
-                  <li key={doc.scene.id}>{doc.scene.name}</li>
+              <p>Choose a draft to return to it.</p>
+              <ul className="project-drafts">
+                {unsaved.map(({ id: sceneId, title, targets }) => (
+                  <li key={sceneId}>
+                    <strong>{title}</strong>
+                    <div className="world-actions">
+                      {targets.map(({ id, label }) => (
+                        <ActionButton
+                          key={id}
+                          aria-label={`${title} · ${label}`}
+                          onClick={() => {
+                            dismiss();
+                            openDraft(sceneId, id);
+                          }}
+                        >
+                          {label}
+                        </ActionButton>
+                      ))}
+                    </div>
+                  </li>
                 ))}
               </ul>
             </>

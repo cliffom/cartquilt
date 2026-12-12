@@ -110,12 +110,12 @@ test("separates scene commands from canvas tools and reports independent drafts 
   await showSceneInspector(page, "Editing");
   const point = await tilePoint(page, 2, 2);
   await page.mouse.click(point.x, point.y);
-  await expect(scene).toContainText("Unsaved changes");
-  await expect(world).toContainText("Unsaved changes");
+  await expect(scene).toContainText("Blockout unsaved");
+  await expect(world).toContainText("1 draft");
   await expect(modeTab(page, "Blockout")).toHaveAccessibleDescription("Unsaved changes");
   await chooseEditingMode(page, "Artwork", "keyboard");
   await expect(editingMode(page)).toBeFocused();
-  await expect(scene).toContainText("Unsaved changes");
+  await expect(scene).toContainText("Blockout unsaved");
   await inspector.getByRole("button", { name: "Add artwork layer", exact: true }).click();
 
   const original = (await snapshot(page)).project.scenes[0];
@@ -154,12 +154,12 @@ test("separates scene commands from canvas tools and reports independent drafts 
     gate.resolve();
   }
   await expect(scene).toContainText("Save failed · blockout");
-  await expect(world).toContainText("Unsaved changes");
+  await expect(world).toContainText("2 drafts");
   await saveBlockout.click();
   await expect(modeTab(page, "Blockout")).not.toHaveAccessibleDescription("Unsaved changes");
   await expect(modeTab(page, "Artwork")).toHaveAccessibleDescription("Unsaved changes");
-  await expect(scene).toContainText("Unsaved changes");
-  await expect(world).toContainText("Unsaved changes");
+  await expect(scene).toContainText("Blockout saved · Artwork unsaved");
+  await expect(world).toContainText("1 draft");
   await chooseEditingMode(page, "Artwork", "keyboard");
   await history.getByRole("button", { name: "Save artwork", exact: true }).click();
   await expect(scene).toContainText("Saved");

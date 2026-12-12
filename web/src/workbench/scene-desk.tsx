@@ -81,7 +81,7 @@ import { createPortal } from "react-dom";
 import { SaveStatus } from "./save-status.js";
 import { sceneConnections } from "../connections.js";
 import { terrainColors } from "../terrain-rendering.js";
-import type { SceneMode } from "../editor-route.js";
+import { sceneModes, type SceneMode } from "../editor-route.js";
 import { estimateGbcSprites, gbcCameraBounds, gbcSpriteLimits } from "../gbc-diagnostics.js";
 import {
   applySelectionCommand,
@@ -147,12 +147,6 @@ import {
 } from "./world-service.js";
 
 type CanvasTool = "paint" | "erase" | "sample" | "move" | "select" | "marquee";
-
-const sceneModes = [
-  { id: "blockout", label: "Blockout" },
-  { id: "tileLayers", label: "Artwork" },
-  { id: "sprites", label: "Sprites" },
-] as const;
 
 const sceneReferences = [
   { mode: "blockout", key: "blockout", label: "Blockout" },
@@ -268,6 +262,7 @@ export function SceneDesk({
   const exportMenu = useRef<HTMLFieldSetElement>(null);
   const exportTrigger = useRef<HTMLButtonElement>(null);
   function updateSaveFailure(name: SceneSaveTarget, failed: boolean) {
+    if (failed) setReceipt(undefined);
     setSaveFailures((previous) => {
       const others = previous.filter((target) => target !== name);
       return failed ? [...others, name] : others;
@@ -275,6 +270,11 @@ export function SceneDesk({
   }
 
   const doc = workspace.documentFor(sceneId);
+  // A receipt belongs only to the working version that completed this save.
+  const [receipt, setReceipt] = useState<{ scene: Scene; label: string }>();
+  function confirmSave(label: string) {
+    setReceipt(doc.hasUnresolvedEdits ? { scene: doc.scene, label } : undefined);
+  }
   const previewCamera = useMemo(() => (proposal ? { x: 0, y: 0, zoom: 0 } : undefined), [proposal]);
   const project = workspace.snapshot.project;
   const sceneExits = useMemo(
@@ -1133,6 +1133,7 @@ export function SceneDesk({
         onDraftDetached();
         return false;
       }
+      if (!doc.hasActorChanges) confirmSave("Sprites");
       return true;
     } catch (error) {
       setError(`Could not save sprites. ${(error as Error).message}`);
@@ -1308,7 +1309,10 @@ export function SceneDesk({
           : await saveSceneActorEdit(workspace, sceneId, edit, direction);
       if (edit.op === "place-sprite" && doc.stagedSprite?.actorId === edit.actorId) {
         doc.stagedSprite = undefined;
-        if (!direction) selectActors([edit.actorId]);
+        if (!direction) {
+          selectActors([edit.actorId]);
+          if (outcome === "saved" && !doc.hasActorChanges) confirmSave("Sprites");
+        }
       }
       if (outcome === "placement-changed")
         setError("This sprite was saved and then changed on disk. Its saved actor was kept.");
@@ -1478,11 +1482,13 @@ export function SceneDesk({
         await saveProposal(proposal.id);
         return;
       }
-      const outcome = doc.combinedMovePending
+      const paired = doc.combinedMovePending;
+      const outcome = paired
         ? await saveCombinedMove(workspace, sceneId)
         : await saveSceneLayer(workspace, sceneId, target);
       if (outcome === "detached") onDraftDetached();
       else {
+        confirmSave(paired ? "Artwork + Terrain" : target === "blockout" ? "Blockout" : "Artwork");
         if (target === "blockout") {
           updateSaveFailure("scene type", false);
           setSceneTypeError("");
@@ -1618,12 +1624,16 @@ export function SceneDesk({
       JSON.stringify(proposal.candidate.blockout) !== JSON.stringify(doc.baseline.blockout),
     [proposal, doc.baseline.blockout],
   );
-  const dirtyModes = {
-    blockout: !!previewChanged || doc.hasLayerChanges("blockout"),
-    tileLayers: doc.hasLayerChanges("tileLayers"),
-    sprites: doc.hasActorChanges,
-  };
-  const draftModes = sceneModes.filter(({ id }) => dirtyModes[id]).map(({ label }) => label);
+  const dirtyModes = new Set(doc.draftTargets);
+  if (previewChanged) dirtyModes.add("blockout");
+  const draftModes = sceneModes.filter(({ id }) => dirtyModes.has(id)).map(({ label }) => label);
+  const partialSave =
+    receipt?.scene === doc.scene &&
+    !proposal &&
+    !(receipt.label === "Sprites" && dirtyModes.has("sprites"))
+      ? receipt.label + " saved · "
+      : "";
+  const pairedSave = target !== "sprites" && doc.combinedMovePending && canSaveLayers(target);
   const sceneDraft = draftModes.length > 0;
   const placementPending = !!placement || doc.hasPendingSpritePlacement;
   const pendingBlockout = doc.pendingLayers.blockout?.value;
@@ -1633,8 +1643,8 @@ export function SceneDesk({
       !Array.isArray(pendingBlockout) &&
       pendingBlockout.profile !== doc.baseline.blockout.profile);
   const pendingSaveTargets: Record<SceneSaveTarget, boolean> = {
-    blockout: dirtyModes.blockout,
-    artwork: dirtyModes.tileLayers,
+    blockout: dirtyModes.has("blockout"),
+    artwork: dirtyModes.has("tileLayers"),
     placement: placementPending,
     sprites: doc.hasActorCanvasChanges,
     "scene type": sceneTypePending,
@@ -2019,8 +2029,12 @@ export function SceneDesk({
               saving
                 ? saveTarget && `Saving ${saveTarget}…`
                 : saveFailure
-                  ? `Save failed · ${saveFailure}`
-                  : undefined
+                  ? partialSave
+                    ? `${partialSave}${saveFailure[0].toUpperCase()}${saveFailure.slice(1)} save failed`
+                    : `Save failed · ${saveFailure}`
+                  : sceneDraft
+                    ? partialSave + draftModes.join(", ") + " unsaved"
+                    : undefined
             }
             title={
               draftModes.length
@@ -2066,8 +2080,8 @@ export function SceneDesk({
               role="tab"
               aria-selected={target === id}
               aria-controls={canvasPanelId}
-              aria-description={dirtyModes[id] ? "Unsaved changes" : undefined}
-              data-dirty={dirtyModes[id] || undefined}
+              aria-description={dirtyModes.has(id) ? "Unsaved changes" : undefined}
+              data-dirty={dirtyModes.has(id) || undefined}
               tabIndex={target === id ? 0 : -1}
               disabled={saving || !!proposal}
               onKeyDown={(event) => {
@@ -2102,6 +2116,7 @@ export function SceneDesk({
               }}
             >
               <ControlLabel>{label}</ControlLabel>
+              {dirtyModes.has(id) && <span className="scene-draft-mark" aria-hidden="true" />}
             </Button>
           ))}
         </div>
@@ -2248,7 +2263,8 @@ export function SceneDesk({
           </TooltipButton>
           <TooltipButton
             label={`Save ${label}`}
-            tooltip={`Save ${label} (Ctrl/⌘+S)`}
+            aria-description={pairedSave ? "Saves Artwork and Terrain together" : undefined}
+            tooltip={`Save ${pairedSave ? "Artwork + Terrain" : label} (Ctrl/⌘+S)`}
             {...buttonAction(save)}
             disabled={
               saving ||

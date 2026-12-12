@@ -347,7 +347,7 @@ test("a failed map move gives way to a later scene draft and save", async ({ pag
   await card.press("Enter");
   await stroke(page, 1, 1, 2, 1);
   await page.mouse.up();
-  await expect(status).toContainText("Unsaved changes");
+  await expect(status).toHaveText("World·1 draft");
   await page.getByRole("button", { name: "Save blockout", exact: true }).click();
   await expect(status).toContainText("Saved");
   await page.getByRole("button", { name: "World map", exact: true }).click();

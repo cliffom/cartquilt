@@ -492,7 +492,7 @@ test.describe("landscape tablet scene editing", () => {
     await expect(coordinates).toHaveText("Tile 8, 6");
     expect(await preview.boundingBox()).toEqual(adjustedPreview);
     await savePlacement.click();
-    await expect(sceneSaveState(page)).toHaveText("Unsaved changes");
+    await expect(sceneSaveState(page)).toHaveText("Sprites saved · Artwork unsaved");
     const saved = (await snapshot(page)).project.scenes[0];
     expect(saved.tileLayers).toEqual(before.project.scenes[0].tileLayers);
     expect(saved.actors).toEqual([

@@ -107,6 +107,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  position: relative;
   padding: 4px 12px;
   border: 0;
   border-radius: 0;
@@ -120,6 +121,8 @@
   color: var(--editor-leaf);
   box-shadow: inset 0 -2px var(--editor-leaf);
 }
+.scene-draft-mark { position: absolute; inset-inline-end: 3px; }
+.scene-draft-mark::before { content: "*"; }
 .scene-desk .scene-mode-tabs button[data-dirty] { color: var(--draft); }
 :where(html:not([data-pointer-input])) .scene-desk .scene-mode-tabs button:focus-visible { outline-offset: -3px; }
 .scene-export-menu { width: 204px; }
