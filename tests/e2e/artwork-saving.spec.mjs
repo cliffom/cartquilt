@@ -1,4 +1,4 @@
-import { sceneSaveState } from "./helpers/scene-controls.mjs";
+import { choiceMenu, chooseWorkbenchOption, sceneSaveState } from "./helpers/scene-controls.mjs";
 import { cp, mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -310,12 +310,12 @@ test("isolates a conflicted lower artwork layer in both previews under an opaque
     .press("Enter");
   const latest = page.locator("figure").filter({ hasText: "Latest saved artwork" });
   const draft = page.locator("figure").filter({ hasText: "Your artwork draft" });
-  const selector = page.getByRole("combobox", { name: "Compare artwork layer" });
-  await expect(selector).toHaveValue("");
+  const selector = page.getByRole("button", { name: "Compare artwork layer" });
+  await expect(selector).toHaveAttribute("data-choice-value", "");
   await expect(latest.locator("[data-tile=floor]")).toBeVisible();
   await expect(draft.locator("[data-tile=floor]")).toBeVisible();
 
-  await selector.selectOption("ground");
+  await chooseWorkbenchOption(selector, "ground");
   await expect(latest.locator("[data-tile=floor]")).toHaveCount(0);
   await expect(draft.locator("[data-tile=floor]")).toHaveCount(0);
   await expect(latest.locator("[data-tile=wall]")).toBeVisible();
@@ -323,7 +323,7 @@ test("isolates a conflicted lower artwork layer in both previews under an opaque
   await expect(latest.getByRole("listitem")).toHaveText("Ground");
   await expect(draft.getByRole("listitem")).toHaveText("Ground");
 
-  await selector.selectOption("cover");
+  await chooseWorkbenchOption(selector, "cover");
   await expect(latest.locator("[data-tile=floor]")).toBeVisible();
   await expect(draft.locator("[data-tile=floor]")).toBeVisible();
   await expect(latest.locator("[data-tile=wall]")).toHaveCount(0);
@@ -372,14 +372,16 @@ test("keeps artwork comparison inside the scene pane at 1024 px with duplicate l
     .locator(".scene-comparison > summary")
     .filter({ hasText: "Review latest artwork" })
     .press("Enter");
-  const selector = page.getByRole("combobox", { name: "Compare artwork layer" });
+  const selector = page.getByRole("button", { name: "Compare artwork layer" });
+  await selector.click();
+  const layerMenu = await choiceMenu(selector);
   await expect(
-    selector.getByRole("option", { name: `Artwork (${ground})`, exact: true }),
+    layerMenu.getByRole("menuitemradio", { name: `Artwork (${ground})`, exact: true }),
   ).toHaveCount(1);
   await expect(
-    selector.getByRole("option", { name: `Artwork (${upper})`, exact: true }),
+    layerMenu.getByRole("menuitemradio", { name: `Artwork (${upper})`, exact: true }),
   ).toHaveCount(1);
-  await selector.selectOption(ground);
+  await layerMenu.getByRole("menuitemradio", { name: `Artwork (${ground})`, exact: true }).click();
   await expect(
     page.locator("figure").filter({ hasText: "Latest saved artwork" }).locator("[data-tile=wall]"),
   ).toBeVisible();
@@ -391,7 +393,7 @@ test("keeps artwork comparison inside the scene pane at 1024 px with duplicate l
     const { left, right } = pane.getBoundingClientRect();
     return [
       ...pane.querySelectorAll(
-        ".scene-comparison, .scene-comparison-controls, #compare-artwork-layer, .scene-comparison figure",
+        ".scene-comparison, .scene-comparison-controls, .scene-comparison-controls button[aria-haspopup=menu], .scene-comparison figure",
       ),
     ].map((node) => {
       const rect = node.getBoundingClientRect();

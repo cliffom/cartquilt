@@ -8,7 +8,7 @@ import {
   type PlaytestSnapshot,
 } from "../playtest.js";
 import { ToastRegion } from "./ui/toast-region.js";
-import { FieldLabel, Select } from "./ui/fields.js";
+import { PopoverChoice } from "./ui/popover-choice.js";
 import { defaultView, matchesView, startingScene, type WorldView } from "../world-settings.js";
 import { SettingsAction } from "./settings-action.js";
 import {
@@ -1631,43 +1631,16 @@ export function WorldWorkbench() {
                           </AddActionButton>
                         )}
                         {needsEntrance.length > 1 && (
-                          <form
+                          <DestinationEntranceChoice
                             key={scene.id}
-                            className="world-exit-setup"
-                            onSubmit={(event) => {
-                              event.preventDefault();
-                              const id = new FormData(event.currentTarget).get("destination");
-                              if (
-                                typeof id === "string" &&
-                                needsEntrance.some((room) => room.id === id)
-                              ) {
-                                const trigger = (event.nativeEvent as SubmitEvent).submitter;
-                                edit(
-                                  { kind: "entrance", sceneId: id, connectFrom: scene.id },
-                                  trigger instanceof HTMLElement ? trigger : undefined,
-                                );
-                              }
-                            }}
-                          >
-                            <FieldLabel>
-                              Destination scene
-                              <Select name="destination" required defaultValue="" data-1p-ignore="">
-                                <option value="">Choose a scene</option>
-                                {needsEntrance.map((room) => (
-                                  <option key={room.id} value={room.id}>
-                                    {room.name}
-                                  </option>
-                                ))}
-                              </Select>
-                            </FieldLabel>
-                            <AddActionButton
-                              variant="plain"
-                              type="submit"
-                              className="world-destination-action"
-                            >
-                              Add destination entrance
-                            </AddActionButton>
-                          </form>
+                            rooms={needsEntrance}
+                            add={(id, trigger) =>
+                              edit(
+                                { kind: "entrance", sceneId: id, connectFrom: scene.id },
+                                trigger,
+                              )
+                            }
+                          />
                         )}
                         {scene.exits.length === 0 &&
                           exitAvailable &&
@@ -1764,6 +1737,45 @@ const actorWriteLabels = {
   "place-sprite": "sprite placement",
   "restore-actor": "actor restoration",
 };
+
+function DestinationEntranceChoice({
+  rooms,
+  add,
+}: {
+  rooms: readonly { id: string; name: string }[];
+  add: (id: string, trigger: HTMLElement | undefined) => void;
+}) {
+  const [destination, setDestination] = useState("");
+  const valid = rooms.some(({ id }) => id === destination);
+  return (
+    <form
+      className="world-exit-setup"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!valid) return;
+        const trigger = (event.nativeEvent as SubmitEvent).submitter;
+        add(destination, trigger instanceof HTMLElement ? trigger : undefined);
+      }}
+    >
+      <PopoverChoice
+        label="Destination scene"
+        menuLabel="Destination scenes"
+        items={[{ id: "", name: "Choose a scene" }, ...rooms]}
+        value={valid ? destination : ""}
+        change={setDestination}
+        disabled={false}
+      />
+      <AddActionButton
+        variant="plain"
+        type="submit"
+        className="world-destination-action"
+        disabled={!valid}
+      >
+        Add destination entrance
+      </AddActionButton>
+    </form>
+  );
+}
 
 function DetachedBlockouts({
   workspace,

@@ -1,3 +1,4 @@
+import { choiceMenu } from "./helpers/scene-controls.mjs";
 import { expect, openWorld, test } from "./fixtures.mjs";
 import { confirmAction, save } from "./helpers/dialogs.mjs";
 import { projectURL, snapshot } from "./helpers/project.mjs";
@@ -379,12 +380,19 @@ test("chooses a room when multiple World destinations need entrances", async ({
     .getByRole("button", { name: "Sluice Walk", exact: true })
     .click();
   const exits = page.getByRole("region", { name: "Exits", exact: true });
-  const picker = exits.getByLabel("Destination scene");
-  await expect(picker).not.toHaveCSS("background-image", "none");
-  await expect(picker).toHaveCSS("padding-inline-end", "32px");
-  await expect(picker.locator("option")).toHaveText(["Choose a scene", "Pump House", "Spillway"]);
-  await picker.selectOption({ label: "Spillway" });
-  await exits.getByRole("button", { name: "Add destination entrance" }).click();
+  const picker = exits.getByRole("button", { name: "Destination scene", exact: true });
+  const add = exits.getByRole("button", { name: "Add destination entrance" });
+  await expect(add).toBeDisabled();
+  await expect(picker.locator("svg")).toBeVisible();
+  await picker.click();
+  const menu = await choiceMenu(picker);
+  await expect(menu.getByRole("menuitemradio")).toHaveText([
+    "Choose a scene",
+    "Pump House",
+    "Spillway",
+  ]);
+  await menu.getByRole("menuitemradio", { name: "Spillway" }).click();
+  await add.click();
   await expect(page.getByRole("dialog", { name: "Add entrance in Spillway" })).toBeVisible();
 });
 

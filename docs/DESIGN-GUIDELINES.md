@@ -50,6 +50,10 @@ Use the playtest dialog backdrop to dim the editor for both editor and live MCP 
 
 [Desktop inspector](design/reviews/world-options/scene-inspector-1440x900.png) · [Narrow inspector](design/reviews/world-options/scene-inspector-390x844.png)
 
+## Inspector dropdowns
+
+Use the shared workbench choice popover for non-modal Inspector dropdowns. A click outside the picker dismisses it and acts on the map or canvas. Keep Collision override swatches beside their choices. Preserve the existing Scene type save and focus behavior and require a destination selection before enabling **Add destination entrance**.
+
 ## Choose a component
 
 | Need | Use | Behavior |

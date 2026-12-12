@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { expect, openWorld, test } from "./fixtures.mjs";
 import { tilePoint } from "./helpers/canvas.mjs";
 import { save } from "./helpers/dialogs.mjs";
-import { openCellInfo, switchScene } from "./helpers/scene-controls.mjs";
+import { chooseWorkbenchOption, openCellInfo, switchScene } from "./helpers/scene-controls.mjs";
 import { withMCP } from "./helpers/mcp.mjs";
 import { reopenWorld, snapshot } from "./helpers/project.mjs";
 
@@ -199,6 +199,11 @@ test("renders a connected hub and tile grid saved through MCP", {
     expect(rowLayout.actual).toEqual(rowLayout.expected);
     await checks.press("Enter");
     await expect(checks).toBeFocused();
+    const startAt = button("Start at");
+    await chooseWorkbenchOption(startAt, "return");
+    await expect(startAt).toHaveText("Return");
+    await chooseWorkbenchOption(startAt, "");
+    await expect(startAt).toHaveText("Player spawn");
     await button("Check reachability").click();
     await expect(
       page.getByText(

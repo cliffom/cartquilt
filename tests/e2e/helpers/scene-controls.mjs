@@ -10,15 +10,28 @@ export function sceneCommands(page) {
   return page.locator(".scene-desk");
 }
 
+export async function choiceMenu(trigger) {
+  const id = await trigger.getAttribute("aria-controls");
+  return trigger.page().locator(`[id=${JSON.stringify(id)}]`);
+}
+
+export async function chooseWorkbenchOption(trigger, id) {
+  const menu = await choiceMenu(trigger);
+  await trigger.click();
+  await menu.locator(`[role=menuitemradio][data-choice-value=${JSON.stringify(id)}]`).click();
+  await expect(menu).toBeHidden();
+}
+
 export function sceneTypeField(page) {
-  return sceneInspector(page).getByRole("combobox", { name: "Scene type", exact: true });
+  return sceneInspector(page).getByRole("button", { name: "Scene type", exact: true });
 }
 
 export async function chooseSceneType(page, name) {
   await showSceneInspector(page, "Details");
   const profile = sceneTypeField(page);
-  await profile.selectOption({ label: name });
-  await expect(profile.locator("option:checked")).toHaveText(name);
+  await profile.click();
+  await (await choiceMenu(profile)).getByRole("menuitemradio", { name, exact: true }).click();
+  await expect(profile).toHaveText(name);
   await expect(profile).toBeEnabled();
   await showSceneInspector(page, "Editing");
 }

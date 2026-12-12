@@ -1,5 +1,7 @@
 import { stageSpriteAt } from "./helpers/sprites.mjs";
 import {
+  choiceMenu,
+  chooseWorkbenchOption,
   chooseEditingMode,
   editingMode,
   openCellInfo,
@@ -869,8 +871,14 @@ test("switches rooms and opens scene details from the Scene inspector", async ({
 
     await showSceneInspector(page, "Details");
     await expect(rename).toBeVisible();
-    await expect(profile).toHaveValue("top-down");
-    await expect(profile.locator("option")).toHaveText(["Logo", "Platformer", "Top Down 2D"]);
+    await expect(profile).toHaveAttribute("data-choice-value", "top-down");
+    await profile.click();
+    await expect((await choiceMenu(profile)).getByRole("menuitemradio")).toHaveText([
+      "Logo",
+      "Platformer",
+      "Top Down 2D",
+    ]);
+    await page.keyboard.press("Escape");
     await exportButton.press("Enter");
     const tiled = header.getByRole("button", { name: "Export to Tiled", exact: true });
     await expect(tiled).toHaveAccessibleDescription("Exports the last saved scene");
@@ -882,8 +890,8 @@ test("switches rooms and opens scene details from the Scene inspector", async ({
   await chooseEditingMode(page, "Artwork");
   await showSceneInspector(page, "Details");
   await page.screenshot({ path: testInfo.outputPath("scene-type-1440x900.png") });
-  await profile.selectOption("platformer");
-  await expect(profile).toHaveValue("platformer");
+  await chooseWorkbenchOption(profile, "platformer");
+  await expect(profile).toHaveAttribute("data-choice-value", "platformer");
   await expect(profile).toBeEnabled();
   await showSceneInspector(page, "Editing");
   await expect(editingMode(page)).toHaveAccessibleName("Artwork");
@@ -1005,7 +1013,7 @@ test("saves a Logo scene type and previews only its artwork after reopening", as
     .getByRole("button", { name: room.name, exact: true })
     .press("Enter");
   await showSceneInspector(page, "Details");
-  await sceneTypeField(page).selectOption("logo");
+  await chooseWorkbenchOption(sceneTypeField(page), "logo");
   await expect(sceneTypeField(page)).toBeEnabled();
   await showSceneInspector(page, "Editing");
   await expect(page.getByLabel("Collision override", { exact: true })).toHaveCount(0);
@@ -1013,7 +1021,7 @@ test("saves a Logo scene type and previews only its artwork after reopening", as
   await expect(sceneSaveState(page)).toHaveText("Saved");
   await page.reload();
   await showSceneInspector(page, "Details");
-  await expect(sceneTypeField(page)).toHaveValue("logo");
+  await expect(sceneTypeField(page)).toHaveAttribute("data-choice-value", "logo");
   await showSceneInspector(page, "Editing");
   const play = sceneCommands(page).getByRole("button", { name: "Play scene", exact: true });
   await play.click();

@@ -3,7 +3,7 @@ import type { Scene } from "../model.js";
 import type { WorldSettings } from "../world-settings.js";
 import { platformerReachability } from "../platformer-reachability.js";
 import { ActionButton, Disclosure } from "./ui/controls.js";
-import { Choice } from "./ui/fields.js";
+import { PopoverChoice } from "./ui/popover-choice.js";
 
 export function PlatformerChecks({ scene, settings }: { scene: Scene; settings?: WorldSettings }) {
   const [entrance, setEntrance] = useState("");
@@ -20,11 +20,12 @@ export function PlatformerChecks({ scene, settings }: { scene: Scene; settings?:
       className="scene-inspector-section scene-reachability"
     >
       {scene.entrances.length > 0 && (
-        <Choice
+        <PopoverChoice
           label="Start at"
-          empty="Player spawn"
-          items={scene.entrances}
-          value={entrance}
+          menuLabel="Reachability starting points"
+          items={[{ id: "", name: "Player spawn" }, ...scene.entrances]}
+          value={scene.entrances.some(({ id }) => id === entrance) ? entrance : ""}
+          disabled={false}
           change={(id) => {
             setEntrance(id);
             setChecked(undefined);

@@ -312,34 +312,6 @@
 }
 .scene-brush-palette button:not([aria-pressed="true"]) { border-color: transparent; }
 .scene-brush-palette .scene-terrain-swatch { width: 15px; height: 15px; }
-.scene-override-picker button { display: flex; align-items: center; gap: 8px; width: 100%; text-align: start; }
-.scene-override-picker .scene-override-trigger {
-  anchor-name: --collision-brush;
-  min-height: 29px;
-  padding: 4px 8px;
-  background: var(--editor-ink);
-  border-color: var(--editor-edge);
-}
-.scene-override-trigger svg, .scene-override-menu svg { margin-inline-start: auto; }
-.scene-override-menu {
-  position: fixed;
-  position-anchor: --collision-brush;
-  inset: auto;
-  top: calc(anchor(bottom) + 3px);
-  left: anchor(left);
-  position-try-fallbacks: flip-block;
-  width: anchor-size(width);
-  margin: 0;
-  padding: 3px;
-  color: var(--editor-text);
-  background: var(--editor-panel);
-  border: 1px solid var(--editor-edge);
-  border-radius: 4px;
-  box-shadow: 0 4px 12px #0005;
-}
-.scene-override-menu button { padding: 6px; border: 0; }
-:where(html:not([data-pointer-input])) .scene-override-menu button:focus-visible { outline-offset: -2px; }
-.scene-override-menu button[aria-checked="true"] { color: var(--editor-leaf); }
 .override-tile { flex: none; width: 13px; height: 13px; border: 1.5px solid currentColor; border-radius: 2px; }
 .override-tile[data-brush="blocked"] { background: currentColor; }
 .override-tile[data-brush="clear"] { border-style: dashed; }
@@ -1361,7 +1333,13 @@
   gap: 6px;
 }
 .artwork-random-add { grid-template-columns: minmax(0, 1fr) auto; }
-.artwork-choice-trigger > span {
+.artwork-choice-content {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.artwork-choice-trigger .artwork-choice-content > span:last-child {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

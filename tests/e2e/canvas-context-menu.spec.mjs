@@ -1,4 +1,8 @@
-import { chooseEditingMode, sceneSaveState } from "./helpers/scene-controls.mjs";
+import {
+  chooseWorkbenchOption,
+  chooseEditingMode,
+  sceneSaveState,
+} from "./helpers/scene-controls.mjs";
 import { expect, openWorld, test } from "./fixtures.mjs";
 import { placeMarkerArea, tilePoint } from "./helpers/canvas.mjs";
 import { snapshot } from "./helpers/project.mjs";
@@ -331,7 +335,15 @@ test("tile sampling follows the source selected for the toolbar Eyedropper", asy
   const menu = page.getByRole("menu", { name: "Scene canvas actions" });
   await open();
   await expect(menu).toHaveCount(0);
-  await page.getByLabel("Sample source").selectOption("visible");
+  const source = page.getByRole("button", { name: "Sample source" });
+  await chooseWorkbenchOption(source, "visible");
+  await source.click();
+  const sources = page.getByRole("menu", { name: "Sample sources" });
+  await expect(sources).toBeVisible();
+  await page.mouse.click(point.x, point.y);
+  await expect(sources).toBeHidden();
+  await expect(artworkTile(page, "rug")).toHaveAttribute("aria-pressed", "true");
+  await button("Eyedropper").click();
   await open();
   const cut = menu.getByRole("menuitem", { name: "Cut", exact: true });
   await expect(cut).toBeDisabled();

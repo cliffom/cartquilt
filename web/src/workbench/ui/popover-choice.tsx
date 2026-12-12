@@ -1,5 +1,5 @@
 import { Check, ChevronDown } from "lucide-react";
-import { useId, type RefObject } from "react";
+import { useId, type ReactNode, type RefObject } from "react";
 import { Button } from "./controls.js";
 import { Choice } from "./fields.js";
 import { useChoicePopover } from "./use-choice-popover.js";
@@ -18,7 +18,7 @@ export function PopoverChoice({
   label: string;
   menuLabel: string;
   hideLabel?: boolean;
-  items: readonly { id: string; name: string }[];
+  items: readonly { id: string; name: string; icon?: ReactNode }[];
   value: string;
   placeholder?: string;
   disabled: boolean;
@@ -65,7 +65,10 @@ export function PopoverChoice({
         data-choice-value={current?.id ?? ""}
         disabled={disabled}
       >
-        <span id={description}>{current?.name ?? placeholder}</span>
+        <span className="artwork-choice-content">
+          {current?.icon}
+          <span id={description}>{current?.name ?? placeholder}</span>
+        </span>
         <ChevronDown size={13} aria-hidden="true" />
       </Button>
       <div
@@ -75,7 +78,7 @@ export function PopoverChoice({
         aria-label={menuLabel}
         onFocus={(event) => event.target.scrollIntoView({ block: "nearest" })}
       >
-        {items.map(({ id, name }) => (
+        {items.map(({ id, name, icon }) => (
           <Button
             key={id}
             role="menuitemradio"
@@ -84,11 +87,14 @@ export function PopoverChoice({
             data-choice-value={id}
             disabled={disabled}
             onClick={() => {
-              change(id);
               dismiss();
+              change(id);
             }}
           >
-            <span>{name}</span>
+            <span className="artwork-choice-content">
+              {icon}
+              <span>{name}</span>
+            </span>
             {id === current?.id && <Check size={13} aria-hidden="true" />}
           </Button>
         ))}

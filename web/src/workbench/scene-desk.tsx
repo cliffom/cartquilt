@@ -2,7 +2,8 @@ import { pixelsPerTile } from "../project-constants.js";
 import { PlatformerChecks } from "./platformer-checks.js";
 import { ToastRegion } from "./ui/toast-region.js";
 import { SceneSelectionToolbar } from "./scene-selection-toolbar.js";
-import { Fieldset, FieldLabel, Select } from "./ui/fields.js";
+import { Fieldset } from "./ui/fields.js";
+import { PopoverChoice } from "./ui/popover-choice.js";
 import {
   ControlLabel,
   Button,
@@ -69,13 +70,13 @@ import type { CollisionOverrideBrush } from "../blockout-paint.js";
 import {
   elementKinds,
   isKeyOf,
+  sceneTypes,
   type BlockoutElementEdit,
   terrainKinds,
   type TerrainKind,
 } from "../blockout-model.js";
 import { createPortal } from "react-dom";
 import { SaveStatus } from "./save-status.js";
-import { SceneTypeField } from "./scene-type-field.js";
 import { sceneConnections } from "../connections.js";
 import { terrainColors } from "../terrain-rendering.js";
 import type { SceneMode } from "../editor-route.js";
@@ -252,7 +253,7 @@ export function SceneDesk({
   const [saveFailures, setSaveFailures] = useState<SceneSaveTarget[]>([]);
   const [saveTarget, setSaveTarget] = useState<SceneSaveTarget>();
   const [sceneTypeError, setSceneTypeError] = useState("");
-  const sceneTypeField = useRef<HTMLSelectElement>(null);
+  const sceneTypeField = useRef<HTMLButtonElement | HTMLSelectElement>(null);
   const restoreSceneTypeFocus = useRef(false);
   useLayoutEffect(() => {
     if (saving || !restoreSceneTypeFocus.current) return;
@@ -2602,11 +2603,18 @@ export function SceneDesk({
               </TooltipButton>
             </div>
             <div className="scene-type-setting">
-              <SceneTypeField
-                ref={sceneTypeField}
+              <PopoverChoice
+                controlRef={sceneTypeField}
+                label="Scene type"
+                menuLabel="Scene types"
+                items={Object.entries(sceneTypes).map(([id, name]) => ({ id, name }))}
                 value={displayedScene.blockout.profile}
-                onChange={(profile) => {
-                  if (!editBlockoutElement({ op: "profile", profile })) return;
+                change={(profile) => {
+                  if (
+                    !isKeyOf(sceneTypes, profile) ||
+                    !editBlockoutElement({ op: "profile", profile })
+                  )
+                    return;
                   restoreSceneTypeFocus.current = document.activeElement === sceneTypeField.current;
                   void saveSceneType();
                 }}
@@ -2649,16 +2657,17 @@ export function SceneDesk({
         <div hidden={inspectorScope !== "editing"} inert={!!proposal}>
           {sampling && target === "tileLayers" && (
             <section className="scene-inspector-section">
-              <FieldLabel>
-                Sample source{" "}
-                <Select
-                  value={topVisible ? "visible" : "active"}
-                  onChange={(e) => setTopVisible(e.target.value === "visible")}
-                >
-                  <option value="active">Active layer</option>
-                  <option value="visible">Top visible artwork tile</option>
-                </Select>
-              </FieldLabel>
+              <PopoverChoice
+                label="Sample source"
+                menuLabel="Sample sources"
+                value={topVisible ? "visible" : "active"}
+                disabled={saving}
+                items={[
+                  { id: "active", name: "Active layer" },
+                  { id: "visible", name: "Top visible artwork tile" },
+                ]}
+                change={(id) => setTopVisible(id === "visible")}
+              />
             </section>
           )}
           {target === "blockout" && (
@@ -3038,19 +3047,20 @@ function SceneConflictComparison({
     <Disclosure label={`Review latest ${label}`} className="scene-comparison">
       {artwork && layers.size > 0 && (
         <div className="scene-terrain scene-comparison-controls">
-          <FieldLabel htmlFor="compare-artwork-layer">Compare artwork layer</FieldLabel>
-          <Select
-            id="compare-artwork-layer"
+          <PopoverChoice
+            label="Compare artwork layer"
+            menuLabel="Artwork layers to compare"
             value={selectedLayer}
-            onChange={(event) => setLayerId(event.currentTarget.value)}
-          >
-            <option value="">All visible layers</option>
-            {[...layers].map(([id, name]) => (
-              <option key={id} value={id}>
-                {nameCounts.get(name) === 1 ? name : `${name} (${id})`}
-              </option>
-            ))}
-          </Select>
+            disabled={false}
+            items={[
+              { id: "", name: "All visible layers" },
+              ...[...layers].map(([id, name]) => ({
+                id,
+                name: nameCounts.get(name) === 1 ? name : `${name} (${id})`,
+              })),
+            ]}
+            change={setLayerId}
+          />
         </div>
       )}
       <div className="scene-comparison-grid">
