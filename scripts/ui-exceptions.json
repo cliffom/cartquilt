@@ -22,7 +22,6 @@
   "web/src/workbench/scene-desk.tsx | SceneDesk / DisclosureSurface / key={target} className=\"scene-view-menu\"",
   "web/src/workbench/scene-desk.tsx | ViewToggle / Button / className=\"scene-reference-toggle\" aria-label={accessibleLabel}",
   "web/src/workbench/scene-header-navigation.tsx | SceneHeaderNavigation / Button / className=\"scene-title-picker\" aria-label={`Switch scene, current scene ${scene.name}`}",
-  "web/src/workbench/scene-header-navigation.tsx | SceneHeaderNavigation / Button / key={id}",
   "web/src/workbench/scene-playtest.tsx | PlaytestInfo / DialogSurface / className=\"modal scene-playtest-info\" aria-labelledby={heading}",
   "web/src/workbench/scene-playtest.tsx | ScenePlaytest / Button / aria-label=\"Close playtest\" className=\"scene-playtest-close\"",
   "web/src/workbench/scene-playtest.tsx | controlButton / Button / key={input} aria-label={label}",

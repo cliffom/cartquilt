@@ -6,6 +6,10 @@ Use this log for choices that change project compatibility, state ownership, cre
 
 **Accepted · Architecture · 2026-11-26 · M0.** The loopback service owns the saved snapshot and revision. Each scene document owns its baseline, editable copy, and history. The workspace owns camera and selection. Putting all of this into one persisted document would cause viewing the map to look like editing it. Keep camera movement out of save conflicts and make both authored layout and content changes visible. The world → scene → world regression is the check.
 
+### Room search across World filters
+
+**Proposed for review · Interaction · 2026-12-12 · [#276](https://github.com/cliffom/cartquilt/issues/276).** Restricting lookup to visible cards hides rooms the creator needs. Clearing both filters discards their working view. Keep the query in the open control and track one revealed ID in the Workspace view. A new selection or filter change ends that exception. Revisit the eight-room cutoff if more short lists need scrolling. [Browser evidence](../design/reviews/m22-276/)
+
 ### D02 · Shared operations and explicit saves
 
 **Proposed · Architecture · 2026-11-26 · M1.** Direct plugin writes to project JSON would bypass browser validation and race an open draft. Route browser saves and MCP applies through one local project service. Keep UI controls and MCP arguments as adapters over the same typed operations. Go validates and commits against the base revision. The browser can apply operations provisionally for immediate feedback and undo. Shared fixtures catch semantic drift between the two languages.

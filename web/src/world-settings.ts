@@ -237,7 +237,7 @@ export function supportsTraversal(scene: Scene) {
   return scene.blockout.profile === "top-down" || scene.blockout.profile === "platformer";
 }
 
-export const defaultView = { region: "", floor: "", compact: false, labels: false };
+export const defaultView = { revealed: "", region: "", floor: "", compact: false, labels: false };
 export type WorldView = typeof defaultView;
 export function matchesView(scene: Scene, view: WorldView) {
   return (["region", "floor"] as const).every(

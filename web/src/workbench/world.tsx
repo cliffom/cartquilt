@@ -1,3 +1,5 @@
+import { CommandSearch } from "./ui/command-search.js";
+import { searchRooms, shortRoomList } from "./room-search.js";
 import { suspendToolbarPopover } from "./ui/toolbar.js";
 import { downloadDraft, draftKind } from "./draft-download.js";
 import { ExternalWorldReview } from "./external-world-review.js";
@@ -127,11 +129,20 @@ function canEditScene() {
   return window.matchMedia(sceneEditingWidth).matches;
 }
 
+// A room found outside the active filters stays visible only while selected.
+function includeSelection(workspace: Workspace, id?: string) {
+  const view = workspace.worldView;
+  const target = id && workspace.snapshot.project.scenes.find((scene) => scene.id === id);
+  const revealed = target && !matchesView(target, view) ? target.id : "";
+  if (revealed !== view.revealed) workspace.worldView = { ...view, revealed };
+}
+
 function showSceneInView(workspace: Workspace, id: string | undefined) {
   const view = workspace.worldView;
   if (!id || (!view.region && !view.floor)) return;
   const scene = workspace.snapshot.project.scenes.find((s) => s.id === id);
-  if (scene && !matchesView(scene, view)) workspace.worldView = { ...view, region: "", floor: "" };
+  if (scene && id !== view.revealed && !matchesView(scene, view))
+    workspace.worldView = { ...view, region: "", floor: "" };
 }
 
 function ConnectionEntry({
@@ -309,7 +320,8 @@ export function WorldWorkbench() {
   const view = w?.worldView ?? defaultView;
   function setView(next: WorldView) {
     if (w) {
-      w.worldView = next;
+      w.worldView =
+        next.region !== view.region || next.floor !== view.floor ? { ...next, revealed: "" } : next;
       changed();
     }
   }
@@ -509,14 +521,21 @@ export function WorldWorkbench() {
     } else {
       world.desk = "world";
       world.selected = next.sceneId ?? world.snapshot.project.scenes[0]?.id;
-      showSceneInView(world, next.sceneId);
+      includeSelection(world, next.sceneId);
     }
     // Direct scene URLs leave initial focus to the browser.
     if (entry.current && (deskChanged || (next.desk === "scene" && sceneChanged))) {
       routeFocus.current = { desk: next.desk, keyboard: traversal?.keyboard };
     }
     if (entry.current?.route.desk !== next.desk || sceneChanged) {
-      setRevealScene(undefined);
+      setRevealScene(
+        entry.current &&
+          next.desk === "world" &&
+          next.sceneId &&
+          (world.worldView.revealed || world.snapshot.project.scenes.length > shortRoomList)
+          ? { id: next.sceneId }
+          : undefined,
+      );
       setDestinationSetup(undefined);
       setKeyboardMove(undefined);
       setDragPreview(undefined);
@@ -594,6 +613,8 @@ export function WorldWorkbench() {
   function select(id?: string) {
     if (w) {
       setInspectorScope("scene");
+      if (w.worldView.revealed && w.worldView.revealed !== id)
+        w.worldView = { ...w.worldView, revealed: "" };
       w.selected = id;
       recordRoute({ desk: "world", sceneId: id }, "replace");
       changed();
@@ -602,6 +623,7 @@ export function WorldWorkbench() {
   function showSceneMenu(menu: SceneMenuTarget) {
     if (busy || dragPreview) return false;
     finishKeyboardMove(false, false);
+    if (w) includeSelection(w, menu.id);
     select(menu.id);
     setSceneMenu(menu);
     return true;
@@ -1222,23 +1244,35 @@ export function WorldWorkbench() {
                 >
                   New scene
                 </AddActionButton>
-                {scenes
-                  .filter((s) => matchesView(s, view))
-                  .map((s) => (
-                    <ActionButton
-                      variant="plain"
-                      icon={<Grid2X2 size={14} aria-hidden="true" />}
-                      type="button"
-                      className="world-list-item"
-                      key={s.id}
-                      {...sceneMenuTrigger(s.id, showSceneMenu, nativeMenuReady)}
-                      aria-pressed={s.id === scene?.id}
-                      onClick={() => select(s.id)}
-                      onDoubleClick={() => open(s.id)}
-                    >
-                      {s.name}
-                    </ActionButton>
-                  ))}
+                <CommandSearch
+                  label="Scenes"
+                  searchable={scenes.length > shortRoomList}
+                  current={scene?.id}
+                  icon={<Grid2X2 size={14} aria-hidden="true" />}
+                  itemProps={(id) => ({
+                    className: "world-list-item",
+                    ...sceneMenuTrigger(id, showSceneMenu, nativeMenuReady),
+                  })}
+                  matches={(query) => {
+                    const results = searchRooms(scenes, query);
+                    if (!view.region && !view.floor) return results;
+                    const visible = new Set(
+                      scenes.filter((s) => matchesView(s, view)).map((s) => s.id),
+                    );
+                    return results.flatMap((item) => {
+                      if (visible.has(item.id)) return [item];
+                      return query.trim() || view.revealed === item.id
+                        ? [{ ...item, hint: "Outside filters" }]
+                        : [];
+                    });
+                  }}
+                  select={(id) => {
+                    includeSelection(w, id);
+                    select(id);
+                    if (scenes.length > shortRoomList) setRevealScene({ id });
+                  }}
+                  open={open}
+                />
                 {w.detachedBlockouts.size > 0 && (
                   <DetachedBlockouts workspace={w} discard={discardDraft} heading={draftHeading} />
                 )}

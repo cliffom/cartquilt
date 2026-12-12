@@ -91,6 +91,15 @@ test("production controls keep their visual and keyboard states @platform-parity
     await expectKeyboardFocus(button("Move down"));
     await page.keyboard.press("ArrowRight");
     await expectKeyboardFocus(toolbar.getByRole("button", { name: "Add", exact: true }));
+    const search = page.getByRole("searchbox", { name: "Search scenes" });
+    await search.fill("pump 32");
+    await search.press("ArrowDown");
+    await expectKeyboardFocus(button("Pump House 32"));
+    await page.keyboard.press("Enter");
+    await expect(button("Pump House 32")).toHaveAttribute("aria-current", "true");
+    await page.keyboard.press("Escape");
+    await expect(search).toHaveValue("");
+    await expect(button("Reservoir · north")).toBeVisible();
   } finally {
     await server.close();
   }

@@ -239,6 +239,28 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   justify-content: space-between;
   gap: 8px;
 }
+.world-sidebar .ui-command-filter { margin-inline: -4px; }
+@media (min-width: 761px) {
+  .world-sidebar .ui-command-filter { position: sticky; top: -14px; background: var(--editor-panel); z-index: 1; }
+  .world-sidebar:has(.ui-command-filter) { scroll-padding-top: 84px; }
+}
+@media (max-width: 760px) {
+  .world-sidebar .ui-command-search { display: contents; }
+  .world-sidebar .ui-command-results { display: contents; }
+  .world-sidebar .ui-command-results .world-list-item { flex: none; }
+  .world-sidebar:has(.ui-command-filter) {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr);
+  }
+  .world-sidebar:has(.ui-command-filter) .ui-command-results {
+    grid-column: 1 / -1;
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 2px;
+  }
+  .world-sidebar .ui-command-filter { min-width: 0; }
+}
 .world-panel-heading span { color: var(--editor-muted); font: 11px var(--mono); }
 .world-desk .world-add {
   width: 100%;
@@ -293,6 +315,36 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   box-shadow: 0 3px 10px #0005;
   cursor: grab;
 }
+/* Ellipsize the leading context while retaining the natural direction inside bdi. */
+.world-plane[data-small] .map-card { grid-template-columns: minmax(0, 1fr); }
+.world-plane[data-small] .map-card strong {
+  grid-area: 2 / 1;
+  direction: rtl;
+  text-align: left;
+  font-size: var(--map-label-size);
+  line-height: 1.15;
+  margin-inline-start: 18px;
+}
+.world-plane[data-small] .map-card-meta { grid-area: 2 / 1; justify-self: end; }
+.world-plane[data-small] .map-card small { display: none; }
+.world-plane[data-tiny] .map-card strong { visibility: hidden; font-size: inherit; }
+.map-focus-name {
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline: 8px;
+  width: fit-content;
+  max-width: calc(100% - 16px);
+  margin-inline: auto;
+  padding: 6px 10px;
+  border: 1px solid var(--editor-control-edge);
+  background: var(--editor-panel);
+  color: var(--editor-text);
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  z-index: 2;
+}
+.map-focus-name[data-bottom] { inset-block: auto 8px; }
 .world-desk .map-card:active,
 .real-world-map[data-panning],
 .world-desk .real-world-map[data-panning] .map-card { cursor: grabbing; }

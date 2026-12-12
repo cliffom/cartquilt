@@ -14,6 +14,8 @@ Start with the [control inventory and review contracts](design/WORKBENCH.md). Ve
 | [6 · Human and agent change review](https://github.com/cliffom/cartquilt/milestone/23) | [#280](https://github.com/cliffom/cartquilt/issues/280), [#281](https://github.com/cliffom/cartquilt/issues/281), [#282](https://github.com/cliffom/cartquilt/issues/282), [#283](https://github.com/cliffom/cartquilt/issues/283) |
 | [7 · Desktop release qualification](https://github.com/cliffom/cartquilt/milestone/24) | [#284](https://github.com/cliffom/cartquilt/issues/284), [#285](https://github.com/cliffom/cartquilt/issues/285) |
 
+[Room search · #276](design/reviews/m22-276/) compares a 34-room World list and Scene title picker at fitted zoom. [Keyboard, touch and MCP checks](../tests/e2e/room-search.spec.mjs) cover duplicate names, temporary reveals across filters, focus and revision identity.
+
 [Toolbar evidence · #272](design/reviews/m21-272/) compares travel across three editing modes, both directions and four desktop sizes. [Keyboard checks](../tests/e2e/toolbar-keys.spec.mjs) cover compact and expanded commands, recovery after resizing and keyboard-only saves.
 
 [Scene selection evidence](design/reviews/m20-271/README.md) for [#271](https://github.com/cliffom/cartquilt/issues/271) compares V and M, including Artwork bounds and the WebKit Backspace regression. [Cross-mode scenarios](../tests/e2e/selection-shortcuts.spec.mjs) verify gesture cancellation, group moves, history, scoped saves and keyboard ownership.

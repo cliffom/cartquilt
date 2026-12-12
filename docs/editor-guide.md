@@ -56,6 +56,12 @@ To remove a connection, open its entrance or exit in the Inspector and choose **
 
 Open **Traversal checks** in **World overview** for lists of **Unreachable scenes** and **Blocked entrances**. Select the **Starting scene** row or use a **Show scene** arrow to reveal a room on the map. Choose **Edit entrance** to open a blocked entrance. **World view** filters the map and controls thumbnail size and connection labels for the current workspace.
 
+## Find a room
+
+With nine or more scenes, type in **Find scenes** above the World list or open the current scene title and start typing. For example, `pump 32` finds Pump House 32. Search matches words in any order across names and IDs. If two rooms share a name, use the ID beside it to tell them apart. Up and Down move focus. Enter opens the first match or focused result. Escape cancels the search and returns focus.
+
+In World, click a result or press Space on it to reveal its card. Double-click to open. While typing, results include rooms outside your region and floor. Choosing one shows that room alongside the filtered cards until you change the selection or filters. When zoomed out, focus a card to see its full name.
+
 ## Block out and dress a room
 
 1. Choose **Blockout**, select a terrain type, and drag across the grid. Choose **Save blockout** to write the geometry.

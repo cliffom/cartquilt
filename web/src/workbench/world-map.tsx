@@ -1,3 +1,4 @@
+import { searchRooms, shortRoomList } from "./room-search.js";
 import type { PlaytestSnapshot } from "../playtest.js";
 import type { PlaytestSession } from "./scene-playtest.js";
 import type { Proposal } from "./live-project.js";
@@ -275,10 +276,19 @@ export function WorldMap({
               ],
             };
         }
-        return displayed !== scene || matchesView(scene, view) ? [displayed] : [];
+        return displayed !== scene || scene.id === view.revealed || matchesView(scene, view)
+          ? [displayed]
+          : [];
       }),
     [w.snapshot.project.scenes, routes, view],
   );
+  const labels = useMemo(
+    () => new Map(searchRooms(w.snapshot.project.scenes, "").map(({ id, label }) => [id, label])),
+    [w.snapshot.project.scenes],
+  );
+  const [focusedCard, setFocusedCard] = useState<string>();
+  const crowded = w.snapshot.project.scenes.length > shortRoomList;
+  const small = crowded && w.camera.zoom < 0.8;
   const scale = view.compact ? 0.7 : 1;
   const labelRows = new Map<string, number>();
   const camera = w.camera;
@@ -329,13 +339,24 @@ export function WorldMap({
     if (card) {
       const viewport = map.current.getBoundingClientRect();
       const bounds = card.getBoundingClientRect();
-      camera.x += revealOffset(bounds.left, bounds.right, viewport.left, viewport.right);
-      camera.y += revealOffset(bounds.top, bounds.bottom, viewport.top, viewport.bottom);
+      const inset = crowded ? 6 : 0;
+      camera.x += revealOffset(
+        bounds.left,
+        bounds.right,
+        viewport.left + inset,
+        viewport.right - inset,
+      );
+      camera.y += revealOffset(
+        bounds.top,
+        bounds.bottom,
+        viewport.top + inset,
+        viewport.bottom - inset,
+      );
       map.current.scrollIntoView({ block: "nearest" });
       redraw((n) => n + 1);
     }
     onRevealed(card);
-  }, [revealScene, onRevealed, camera]);
+  }, [revealScene, onRevealed, camera, crowded]);
   function zoom(factor: number) {
     if (!map.current) return;
     const x = map.current.clientWidth / 2,
@@ -515,7 +536,14 @@ export function WorldMap({
         )}
         <div
           className="world-plane"
-          style={{ transform: `translate(${camera.x}px,${camera.y}px) scale(${camera.zoom})` }}
+          data-small={small || undefined}
+          data-tiny={(small && camera.zoom < 0.34) || undefined}
+          style={
+            {
+              transform: `translate(${camera.x}px,${camera.y}px) scale(${camera.zoom})`,
+              "--map-label-size": `${12 / camera.zoom}px`,
+            } as CSSProperties
+          }
         >
           {sceneConnections({ scenes }).map((link) => {
             const preview = routes.find(
@@ -593,7 +621,10 @@ export function WorldMap({
             const p = positionFor(scene.id);
             const status = dirtySceneIds.has(scene.id) ? "unsaved" : "saved";
             const moveHint = keyboardMove?.id === scene.id ? "world-move-hint" : undefined;
-            const description = `${statusPrefix}-${status}`;
+            const label = labels.get(scene.id);
+            const description =
+              `${statusPrefix}-${status}` +
+              (label !== scene.name ? ` ${statusPrefix}-id-${scene.id}` : "");
             return (
               <Button
                 type="button"
@@ -602,9 +633,12 @@ export function WorldMap({
                 data-scene={scene.id}
                 key={scene.id}
                 aria-label={scene.name}
+                title={label}
+                onFocus={() => setFocusedCard(scene.id)}
                 aria-keyshortcuts="Enter"
                 aria-describedby={moveHint ? `${moveHint} ${description}` : description}
                 onBlur={() => {
+                  setFocusedCard(undefined);
                   if (keyboardMove?.id === scene.id) finishKeyboardMove(false, false, true);
                 }}
                 aria-pressed={w.selected === scene.id}
@@ -624,7 +658,14 @@ export function WorldMap({
                   tileImageVersions={w.snapshot.tileImageVersions}
                   deferArtwork
                 />
-                <strong>{scene.name}</strong>
+                <strong>
+                  <bdi>{label}</bdi>
+                </strong>
+                {label !== scene.name && (
+                  <span hidden id={`${statusPrefix}-id-${scene.id}`}>
+                    {scene.id}
+                  </span>
+                )}
                 <span className="map-card-meta">
                   <small>
                     {scene.width} × {scene.height} tiles
@@ -635,6 +676,16 @@ export function WorldMap({
             );
           })}
         </div>
+        {focusedCard && labels.has(focusedCard) && crowded && !keyboardMove && (
+          <div
+            className="map-focus-name"
+            aria-hidden="true"
+            data-bottom={positionFor(focusedCard).y * camera.zoom + camera.y < 50 || undefined}
+          >
+            {labels.get(focusedCard)}
+            {focusedCard === view.revealed && " · Outside filters"}
+          </div>
+        )}
         {!scenes.length && w.snapshot.project.scenes.length > 0 && (
           <p className="world-move-hint">No scenes match these filters.</p>
         )}
