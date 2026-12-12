@@ -4,6 +4,7 @@ import {
   artworkImportsTrigger,
   chooseSourceSheet,
   chooseEditingMode,
+  editingMode,
   openTileImportAction,
   tileImportsTrigger,
   sceneDraftState,
@@ -2892,11 +2893,16 @@ mcpTest(
     await expect(spriteSearch).toBeFocused();
 
     await switchScene(page, "Loom Yard");
+    await expect(editingMode(page)).toHaveAccessibleName("Blockout");
+    await chooseEditingMode(page, "Sprites");
     await expect(spritePack).toHaveAttribute("data-choice-value", "");
     await chooseEditingMode(page, "Artwork");
     await expect(tilePack).toHaveAttribute("data-choice-value", "");
     await chooseTilePack(duplicate);
     await switchScene(page, "Willow Bank");
+    await expect(editingMode(page)).toHaveAccessibleName("Sprites");
+    await expect(spritePack).toHaveAttribute("data-choice-value", mixed);
+    await chooseEditingMode(page, "Artwork");
     await expect(tilePack).toHaveAttribute("data-choice-value", trees);
     await chooseEditingMode(page, "Sprites");
     await expect(spritePack).toHaveAttribute("data-choice-value", mixed);

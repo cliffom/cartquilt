@@ -567,6 +567,16 @@ try {
     const desk = await call("navigate_desktop", { action: "scene", sceneId: west.sceneId });
     assert.equal(desk.mode, "blockout");
     assert.equal(desk.sceneId, west.sceneId);
+    const navigateWest = (mode) =>
+      call("navigate_desktop", { action: "scene", sceneId: west.sceneId, mode });
+    assert.equal((await navigateWest("sprites")).mode, "sprites");
+    await call("navigate_desktop", { action: "world", sceneId: east.sceneId });
+    const resumed = await navigateWest();
+    assert.equal(resumed.mode, "sprites");
+    assert.equal(resumed.revision, desk.revision);
+    const explicit = await navigateWest("blockout");
+    assert.equal(explicit.mode, "blockout");
+    assert.equal(explicit.revision, desk.revision);
     async function capture(desk) {
       const result = await tool("capture_desktop", { path }, { raw: true });
       const png = Buffer.from(result.content.find((item) => item.type === "image").data, "base64");

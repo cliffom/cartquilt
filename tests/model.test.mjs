@@ -869,3 +869,67 @@ test("the next draft operation follows its layer ID through removal, rename and 
   assert.equal(doc.describeHistory("redo"), "remove · Sprites");
   assert.equal(doc.describeHistory("undo"), "erase · Artwork · Floor");
 });
+
+test("room context follows working IDs across refresh, rename, deletion and replacement", () => {
+  const initial = decode(response);
+  const [first] = initial.project.scenes;
+  const id = first.id;
+  first.tileLayers = [{ id: "roof", name: "Roof", tiles: [], hidden: false }];
+  first.actors.push({ ...first.actors[0], id: "other" });
+  const w = new Workspace(initial);
+  const area = { x: 1, y: 2, width: 2, height: 3 };
+  w.openScene(id, true);
+  Object.assign(w.viewportCamera, { x: 52, y: 75, zoom: 7, freePan: true });
+  w.sceneModes.set(id, "tileLayers");
+  w.tileLayerSelections.set(id, "roof");
+  w.layerScrollTops.set(id, 80);
+  w.tileAreaSelections.set(id, { area, layerId: "roof" });
+  w.actorSelections.set(id, ["courier", "other"]);
+  w.objects.set(id, "other");
+  w.desk = "world";
+  const next = structuredClone(initial);
+  const room = next.project.scenes[0];
+  room.name = "Reed Bank";
+  room.tileLayers[0].name = "Shingles";
+  w.refreshSceneSnapshot(next);
+  w.openScene(id, true);
+  assert.equal(w.sceneMode(id), "tileLayers");
+  assert.deepEqual(w.viewportCamera, { x: 52, y: 75, zoom: 7, freePan: true });
+  assert.equal(w.tileLayerSelections.get(id), "roof");
+  assert.equal(w.layerScrollTops.get(id), 80);
+  assert.deepEqual(w.tileAreaSelections.get(id), { area, layerId: "roof" });
+  assert.deepEqual(w.actorSelections.get(id), ["courier", "other"]);
+  const removed = structuredClone(next);
+  removed.project.scenes[0].actors.pop();
+  removed.project.scenes[0].tileLayers = [];
+  w.refreshSceneSnapshot(removed);
+  assert.equal(w.tileLayerSelections.has(id), false);
+  assert.equal(w.layerScrollTops.has(id), false);
+  assert.equal(w.tileAreaSelections.has(id), false);
+  assert.deepEqual(w.actorSelections.get(id), ["courier"]);
+  assert.equal(w.objects.has(id), false);
+  assert.equal(w.sceneMode(id), "tileLayers");
+  assert.equal(w.active.canUndo, false);
+  assert.equal(w.dirtySceneIds.size, 0);
+
+  // A later scene with the same ID starts fresh by either deletion path.
+  for (const external of [false, true]) {
+    w.sceneModes.set(id, "sprites");
+    w.actorSelections.set(id, ["courier"]);
+    const deleted = structuredClone(w.snapshot);
+    deleted.project.scenes = deleted.project.scenes.filter((scene) => scene.id !== id);
+    if (external) w.refreshSceneSnapshot(deleted);
+    else w.acceptSceneAction(deleted, id, "delete");
+    w.refreshSceneSnapshot(initial);
+    w.openScene(id, true);
+    assert.equal(w.sceneMode(id), "blockout");
+    assert.deepEqual(w.viewportCamera, { x: 0, y: 0, zoom: 0 });
+    assert.equal(w.actorSelections.has(id), false);
+  }
+  w.active.addTileLayer("draft", "Draft");
+  w.tileLayerSelections.set(id, "draft");
+  w.refreshSceneSnapshot(initial);
+  w.openScene(id, true);
+  assert.equal(w.tileLayerSelections.get(id), "draft");
+  assert.equal(w.active.canUndo, true);
+});

@@ -409,6 +409,12 @@ Artwork saves include layer locks. A locked, visible layer remains available to 
 
 **Accepted · Interaction · 2026-12-04.** The macOS File menu provides New Project (⌘N), Open Project (⌘O) and an Open Recent submenu populated from the launcher’s project history. The browser keeps Switch project in its header. Both entry points check for unsaved scenes and detached drafts before changing projects. The World map uses temporary save confirmations and persistent error and draft feedback within the canvas area.
 
+### Resume a room by stable ID
+
+**Implemented for review · Interaction · 2026-12-12 · [#277](https://github.com/cliffom/cartquilt/issues/277).** Workspace owns the last editing tab and layer-list scroll alongside each room's camera and selection. Resolve the requested destination once before recording its URL. World and the title picker resume the destination room, starting at Blockout on a first visit. A URL, draft link, diagnostic, exit or explicit Live mode supplies its own target. Temporary spawn placement borrows Blockout until confirmed. Renaming a room preserves its context. Deletion and opening a new project discard it.
+
+Reconcile IDs against the working copy so unsaved actors and layers remain selectable. Keep a locally deleted layer's ID available to Undo while the inspector uses its ordinary fallback. Hidden and locked layers retain their editing restrictions. The layer list restores its range once visible and keeps the active row in view. [Comparison and regression](../design/reviews/m22-277/)
+
 ### Shared workbench commands and dialogs
 
 **Accepted · Interaction · 2026-12-05.** Scene selection commands take an explicit target. A tile menu supplies its captured tile, and a shortcut or toolbar button uses the active selection. Workspace owns the clipboard and SceneDocument records committed edits. The webview owns placement previews and HTML dialog focus. Browser and desktop share these components so future WebView2 integration can exercise the same interactions through its native host. [Milestone 4](https://github.com/cliffom/cartquilt/milestone/4)

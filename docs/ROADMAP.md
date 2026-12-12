@@ -20,6 +20,8 @@ Start with the [control inventory and review contracts](design/WORKBENCH.md). Ve
 
 [Draft target evidence](../tests/e2e/draft-targets.spec.mjs) covers scoped saves, keyboard return to each outstanding target and history after failure. [Partial save](design/reviews/m2-262/partial-after.png) · [Picker](design/reviews/m2-262/targets-after.png)
 
+[Room context · #277](design/reviews/m22-277/) compares World and title-picker returns with 34 rooms. [Browser checks](../tests/e2e/room-context.spec.mjs) exercise per-room selection, zoom, scroll, layer deletion, explicit targets and project switching.
+
 [Artwork layer trial · #268](design/reviews/m20-268/) covers ten first-to-last alternations at 1024 × 768, keyboard and drag reordering beyond the visible rows, and one save with the painted layers verified after reopening. [Browser checks](../tests/e2e/artwork-stack.spec.mjs) also cover a 40-layer room at all four desktop sizes.
 
 Release review requires hands-on first Play, alternating between distant artwork layers, correcting a scanline peak, predicting a partial export and recovering concurrent edits. Record the exercised hosts and outstanding gaps with the linked issues.

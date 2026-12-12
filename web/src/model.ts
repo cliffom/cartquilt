@@ -1,3 +1,4 @@
+import type { SceneMode } from "./editor-route.js";
 import type { RandomArtworkPattern } from "./artwork-random.js";
 import {
   checkFacing,
@@ -1577,6 +1578,11 @@ export class SceneDocument {
           : "removal · Sprites";
     }
   }
+  canRestoreLayer(id: string) {
+    const containsLayer = (entry: SceneHistory) =>
+      "tileLayerDraft" in entry && entry.tileLayerDraft.some((layer) => layer.id === id);
+    return this.past.some(containsLayer) || this.future.some(containsLayer);
+  }
   hasDraftHistory(direction: HistoryDirection) {
     const entry = this.stack(direction).at(-1);
     return (
@@ -1764,6 +1770,8 @@ export class Workspace {
   positions = new Map<string, Point>();
   documents = new Map<string, SceneDocument>();
   gbcCameras = new Map<string, Point>();
+  sceneModes = new Map<string, SceneMode>();
+  layerScrollTops = new Map<string, number>();
   tileLayerSelections = new Map<string, string>();
   private artworkPacks = new Map<string, Partial<Record<ArtworkAsset["kind"], string>>>();
   clipboard?: ScenePattern;
@@ -1831,8 +1839,43 @@ export class Workspace {
   get viewportCamera() {
     return this.desk === "scene" ? this.sceneCamera : this.camera;
   }
+  sceneMode(id: string): SceneMode {
+    return this.sceneModes.get(id) ?? "blockout";
+  }
+  // Reconcile against the working copy. Unsaved layers and actors can be valid targets.
+  private reconcileSelection(document: SceneDocument) {
+    const { id, actors, tileLayers } = document.scene;
+    const area = this.tileAreaSelections.get(id);
+    if (
+      area &&
+      area.layerId !== terrainTarget &&
+      !tileLayers.some((layer) => layer.id === area.layerId)
+    )
+      this.tileAreaSelections.delete(id);
+    const layer = this.tileLayerSelections.get(id);
+    // Keep a deleted layer's ID dormant for Undo. Until then the inspector
+    // uses its ordinary fallback and cannot paint on the missing layer.
+    if (
+      layer &&
+      !tileLayers.some((item) => item.id === layer) &&
+      !document.canRestoreLayer(layer)
+    ) {
+      this.tileLayerSelections.delete(id);
+      this.layerScrollTops.delete(id);
+    }
+    const selected = this.actorSelections.get(id);
+    const object = this.objects.get(id);
+    if (!selected?.length && !object) return;
+    const actorIds = new Set(actors.map((actor) => actor.id));
+    if (object && !actorIds.has(object)) this.objects.delete(id);
+    if (selected?.some((actorId) => !actorIds.has(actorId)))
+      this.actorSelections.set(
+        id,
+        selected.filter((actorId) => actorIds.has(actorId)),
+      );
+  }
   openScene(id: string, retainCamera = false) {
-    this.documentFor(id);
+    this.reconcileSelection(this.documentFor(id));
     this.selected = id;
     if (retainCamera) {
       let camera = this.retainedSceneCameras.get(id);
@@ -1965,6 +2008,9 @@ export class Workspace {
       this.markDeletedSceneDrafts(target);
       this.documents.delete(target);
       this.retainedSceneCameras.delete(target);
+      this.sceneModes.delete(target);
+      this.layerScrollTops.delete(target);
+      this.actorSelections.delete(target);
       this.gbcCameras.delete(target);
       this.positions.delete(target);
       this.objects.delete(target);
@@ -1989,8 +2035,8 @@ export class Workspace {
       if (editedActor) document.acceptActorUpdate(editedActor, updateWorkingActor);
       if (edit?.op === "remove-actor" && previousActor) {
         document.forgetActor(edit.actorId);
-        if (this.objects.get(target) === edit.actorId) this.objects.delete(target);
       }
+      this.reconcileSelection(document);
     }
     this.setSnapshot(next);
   }
@@ -2022,6 +2068,7 @@ export class Workspace {
         scene.width === document?.baseline.width && scene.height === document?.baseline.height;
       if (document && sameSize) {
         document.refreshSceneLayers(scene, scene.id === target ? accepted : undefined);
+        this.reconcileSelection(document);
         documents.set(scene.id, document);
       } else documents.set(scene.id, new SceneDocument(scene));
       positions.set(scene.id, { ...(hasPositionDraft ? position : scene.world) });
@@ -2033,12 +2080,14 @@ export class Workspace {
         this.detachedBlockouts.set(this.nextDetachedBlockout++, document);
       }
       if (!replacement) {
+        this.sceneModes.delete(id);
         this.actorSelections.delete(id);
         this.spritePalette.delete(id);
         this.markDeletedSceneDrafts(id);
         this.artworkPacks.delete(id);
       }
       this.objects.delete(id);
+      this.layerScrollTops.delete(id);
       this.gbcCameras.delete(id);
       this.tileLayerSelections.delete(id);
       this.tileAreaSelections.delete(id);

@@ -245,7 +245,7 @@ export function SceneDesk({
   saveStatusHost: HTMLElement | null;
   changed: () => void;
   onDraftDetached: () => void;
-  openScene: (id: string) => void;
+  openScene: (id: string, mode?: SceneMode) => void;
   renameScene: (trigger: HTMLButtonElement) => void;
   detachedDrafts: ReactNode;
   playSession?: PlaytestSession;
@@ -3025,6 +3025,8 @@ export function SceneDesk({
           {target === "tileLayers" && (
             <>
               <ArtworkLayers
+                initialScrollTop={workspace.layerScrollTops.get(sceneId)}
+                rememberScroll={(top) => workspace.layerScrollTops.set(sceneId, top)}
                 layers={layers.slice().reverse()}
                 active={layer?.id}
                 disabled={saving}
@@ -3284,7 +3286,7 @@ export function SceneDesk({
           revision={workspace.snapshot.revision}
           hasDrafts={workspace.dirtySceneIds.size > 0}
           dismiss={() => setManageOpen(false)}
-          openScene={openScene}
+          openScene={(id) => openScene(id, target)}
           remove={async (packId, revision) => {
             if (inFlight.current || activeStroke.current)
               throw Error("Wait for the edit to finish.");

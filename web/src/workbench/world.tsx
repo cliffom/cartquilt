@@ -239,7 +239,8 @@ export function WorldWorkbench() {
     setPlaySnapshot(snapshot);
     setBlockoutOnly(initialBlockoutOnly);
   }
-  const [mode, setMode] = useState<SceneMode>("blockout");
+  // Spawn placement borrows Blockout until the creator confirms the marker.
+  const mode = w?.selected && !spawnPlacement ? w.sceneMode(w.selected) : "blockout";
   const routeFocus = useRef<{
     desk: EditorRoute["desk"];
     trigger?: HTMLButtonElement | null;
@@ -505,7 +506,7 @@ export function WorldWorkbench() {
     }
     if (next.desk === "scene") {
       if (deskChanged || sceneChanged) world.openScene(next.sceneId, true);
-      setMode(next.mode);
+      if (action !== "temporary") world.sceneModes.set(next.sceneId, next.mode);
     } else {
       world.desk = "world";
       world.selected = next.sceneId ?? world.snapshot.project.scenes[0]?.id;
@@ -630,17 +631,14 @@ export function WorldWorkbench() {
       setInspectorScope(spawnPlacement.inspectorScope);
       routeFocus.current = { desk: from.desk, trigger };
     } else if (w?.desk === "scene" && w.selected) {
+      w.sceneModes.set(w.selected, "blockout");
       recordRoute({ desk: "scene", sceneId: w.selected, mode: "blockout" }, "push");
     }
     setSpawnPlacement(undefined);
   }
-  function open(id: string) {
+  function open(id: string, requestedMode?: SceneMode) {
     if (w && !busy && !activeStroke.current) {
-      navigate(
-        w,
-        { desk: "scene", sceneId: id, mode: w.desk === "scene" ? mode : "blockout" },
-        "push",
-      );
+      navigate(w, { desk: "scene", sceneId: id, mode: requestedMode ?? w.sceneMode(id) }, "push");
       changed();
     }
   }
@@ -1045,7 +1043,11 @@ export function WorldWorkbench() {
         if (!command.sceneId) throw Error("Provide a scene ID.");
         navigate(
           w,
-          { desk: "scene", sceneId: command.sceneId, mode: command.mode ?? "blockout" },
+          {
+            desk: "scene",
+            sceneId: command.sceneId,
+            mode: command.mode ?? w.sceneMode(command.sceneId),
+          },
           "push",
         );
       } else {
@@ -1439,7 +1441,7 @@ export function WorldWorkbench() {
                           key={`${link.source.id}/${link.exit.id}`}
                           className="world-list-item"
                           onClick={() => {
-                            open(link.source.id);
+                            open(link.source.id, "blockout");
                             edit({ kind: "exit", sceneId: link.source.id, objectId: link.exit.id });
                           }}
                         >

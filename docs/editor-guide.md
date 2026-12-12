@@ -67,6 +67,8 @@ Use **X (px)** or **Y (px)** to set the top-left corner of a selected actor. The
 
 Hover or keyboard-focus **Undo** and **Redo** to see the next action and its target. The scene has one history across all three tabs. For example, **Undo paint · Artwork · Floor** reverses the stroke on Floor even while Sprites is open. **Undo move · Artwork + Blockout** restores the tiles and terrain together. **Undo placement preview · Sprites** cancels the staged sprite without consuming a previous edit.
 
+When you open a room from World or the Scene title picker, you return to its last tab, zoom, camera position and valid selection. The first visit starts in **Blockout**. In **Artwork**, the layer list returns to the selected layer. If it was removed, check the new target in the footer before painting. Renaming the room preserves your place. Reloading or switching projects starts a new session. A direct link to a tab or an exit opens that target.
+
 **Blockout** opens with terrain alone. **Artwork** shows terrain and artwork. **Sprites** shows terrain, artwork, and actors. Use **View** in the canvas footer to change references for the active tab. Each tab remembers its visibility settings, including **View → Collision overlay** in playable scenes.
 
 ### Read collision at a tile
