@@ -1,3 +1,4 @@
+import { controlTab } from "./helpers/workbench-layout.mjs";
 import { historyButton } from "./helpers/history.mjs";
 import {
   artworkImportsTrigger,
@@ -17,6 +18,7 @@ for (const [width, height, hasTouch] of [
     test("traces a scanline overage through an actor move and undo", async ({
       page,
       workspace,
+      browserName,
     }, testInfo) => {
       await openWorld(page, workspace, undefined, "reedwater-quay");
       await page.getByRole("button", { name: "Open scene", exact: true }).click();
@@ -74,7 +76,7 @@ for (const [width, height, hasTouch] of [
       expect(bounds.y + bounds.height).toBeCloseTo(chevron.y - 6, 0);
       expect(bounds.x).toBeGreaterThanOrEqual(0);
       expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
-      await close.press("Tab");
+      await close.press(controlTab(browserName));
       await expect(x).toBeFocused();
       await expect(x).toHaveValue("0");
       await expect(y).toHaveValue("0");
@@ -94,7 +96,9 @@ for (const [width, height, hasTouch] of [
       await clickCenter(viewBounds);
       await expect(panel).toBeHidden();
       await expect(view).toBeFocused();
-      await desk.getByRole("button", { name: "Collision overlay", exact: true }).press("Tab");
+      await desk
+        .getByRole("button", { name: "Collision overlay", exact: true })
+        .press(controlTab(browserName));
       await expect(guide).toBeFocused();
       expect(await guide.evaluate((element) => element.matches(":focus-visible"))).toBe(true);
       expect((await guide.boundingBox()).height).toBeGreaterThanOrEqual(44);
@@ -113,7 +117,7 @@ for (const [width, height, hasTouch] of [
 
       expect(await snapshot()).toEqual(before);
 
-      await y.press("Tab");
+      await y.press(controlTab(browserName));
       await expect(warning).toBeFocused();
       expect(await warning.evaluate((element) => element.matches(":focus-visible"))).toBe(true);
       expect((await warning.boundingBox()).height).toBeGreaterThanOrEqual(44);
@@ -160,7 +164,9 @@ for (const [width, height, hasTouch] of [
         await activate(view);
         await expect(guide).toHaveAttribute("aria-pressed", "true");
         await expect(panel).toHaveCount(0);
-        await expect(diagnostics).toHaveAccessibleDescription("Over sprite budget");
+        await expect(diagnostics).toHaveAccessibleDescription(
+          "Estimated peak of 12 objects per scanline, limit 10 · Over sprite budget",
+        );
         await activate(diagnostics);
         await expect(x).toHaveValue("96");
         await expect(y).toHaveValue("0");
@@ -186,7 +192,9 @@ for (const [width, height, hasTouch] of [
       await activate(close);
       await expect(panel).toHaveCount(0);
       await expect(sceneDraftState(page)).toBeVisible();
-      await expect(diagnostics).toHaveAccessibleDescription("Over sprite budget");
+      await expect(diagnostics).toHaveAccessibleDescription(
+        "Estimated peak of 12 objects per scanline, limit 10 · Over sprite budget",
+      );
       await activate(undo);
       await expect(sceneDraftState(page)).toHaveCount(0);
       expect(await snapshot()).toEqual(before);
@@ -214,7 +222,9 @@ for (const [width, height, hasTouch] of [
       await expect.poll(dockhandY).toBe(104);
       await expect(editingMode(page)).toHaveAccessibleName("Blockout");
       await expect(panel).toHaveCount(0);
-      await expect(diagnostics).not.toHaveAccessibleDescription("Over sprite budget");
+      await expect(diagnostics).toHaveAccessibleDescription(
+        "Estimated peak of 10 objects per scanline, limit 10 · At scanline limit",
+      );
       await activate(diagnostics);
       await expect(x).toHaveValue("96");
       await expect(y).toHaveValue("0");
@@ -236,7 +246,9 @@ for (const [width, height, hasTouch] of [
       await activate(undo);
       await expect.poll(dockhandY).toBe(120);
       await expect(panel).toHaveCount(0);
-      await expect(diagnostics).toHaveAccessibleDescription("Over sprite budget");
+      await expect(diagnostics).toHaveAccessibleDescription(
+        "Estimated peak of 12 objects per scanline, limit 10 · Over sprite budget",
+      );
       await activate(diagnostics);
       await expect(warning).toContainText("12 / 10 · 2 over");
       await expect(warning).toHaveAttribute("aria-pressed", "false");

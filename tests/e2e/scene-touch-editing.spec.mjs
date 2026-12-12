@@ -1,3 +1,4 @@
+import { controlTab } from "./helpers/workbench-layout.mjs";
 import { historyButton } from "./helpers/history.mjs";
 import {
   artworkImportsTrigger,
@@ -338,6 +339,7 @@ test.describe("landscape tablet scene editing", () => {
   test("previews, positions, and saves Courier over artwork", async ({
     page,
     workspace,
+    browserName,
   }, testInfo) => {
     await openWorld(page, workspace, ({ scenes: [scene] }) => {
       scene.actors = [];
@@ -465,13 +467,13 @@ test.describe("landscape tablet scene editing", () => {
     await expect(view).toBeFocused();
     await view.press("Enter");
     const artworkReference = page.getByRole("button", { name: "Artwork reference", exact: true });
-    await artworkReference.press("Tab");
+    await artworkReference.press(controlTab(browserName));
     const diagnostics = page.getByRole("button", { name: "GBC diagnostics", exact: true });
     await expect(diagnostics).toBeFocused();
-    await diagnostics.press("Tab");
+    await diagnostics.press(controlTab(browserName));
     const editing = page.getByRole("radio", { name: "Editing", exact: true });
     await expect(editing).toBeFocused();
-    await editing.press("Tab");
+    await editing.press(controlTab(browserName));
     await expect(artworkImportsTrigger(page, "Project sprites")).toBeFocused();
     await expect(artworkReference).toBeHidden();
     await expect(savePlacement).toBeEnabled();

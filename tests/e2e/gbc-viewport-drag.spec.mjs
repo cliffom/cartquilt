@@ -1,3 +1,4 @@
+import { controlTab } from "./helpers/workbench-layout.mjs";
 import { historyButton } from "./helpers/history.mjs";
 import { stageSpriteAt } from "./helpers/sprites.mjs";
 import {
@@ -59,6 +60,7 @@ test.describe("GBC viewport movement at 1024 × 768", () => {
   test("drags at two zoom levels and keeps camera movement separate from editing", async ({
     page,
     workspace,
+    browserName,
   }) => {
     const desk = await openTowpath(page, workspace);
     const diagnostics = desk.getByRole("button", { name: "GBC diagnostics", exact: true });
@@ -88,7 +90,9 @@ test.describe("GBC viewport movement at 1024 × 768", () => {
     // Release in the inspector, outside the canvas.
     await page.mouse.move(940, start.y);
     await expect(readout).toHaveText("X 96, Y 0 px");
-    await expect(diagnostics).toHaveAccessibleDescription("Over sprite budget");
+    await expect(diagnostics).toHaveAccessibleDescription(
+      "Estimated peak of 12 objects per scanline, limit 10 · Over sprite budget",
+    );
     await page.mouse.up();
     await expect(readout).toBeHidden();
     await expect(frame).not.toHaveAttribute("data-dragging", "true");
@@ -137,7 +141,7 @@ test.describe("GBC viewport movement at 1024 × 768", () => {
     await expect(staged).toBeVisible();
     expect(await snapshot()).toEqual(before);
 
-    await desk.getByLabel("Sprite canvas", { exact: true }).press("Tab");
+    await desk.getByLabel("Sprite canvas", { exact: true }).press(controlTab(browserName));
     await expect(handle).toBeFocused();
     expect(await handle.evaluate((element) => element.matches(":focus-visible"))).toBe(true);
     await handle.press("ArrowRight");
@@ -162,7 +166,9 @@ test.describe("GBC viewport movement at 1024 × 768", () => {
     await expect(actor).toContainText("(168, 104)");
     await expect(editingMode(page)).toHaveAccessibleName("Sprites");
     await expect(diagnostics).toHaveAttribute("aria-expanded", "false");
-    await expect(diagnostics).not.toHaveAccessibleDescription("Over sprite budget");
+    await expect(diagnostics).toHaveAccessibleDescription(
+      "Estimated peak of 10 objects per scanline, limit 10 · At scanline limit",
+    );
     await diagnostics.click();
     await expect(x).toHaveValue("96");
     await expect(y).toHaveValue("0");

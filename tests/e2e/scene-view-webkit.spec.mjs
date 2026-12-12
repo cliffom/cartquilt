@@ -175,7 +175,7 @@ test("keeps the terrain palette aligned when the inspector starts scrolling", as
   await page.screenshot({ path: testInfo.outputPath("area-toolbar.png") });
 });
 
-test("toggles anchored GBC diagnostics from the footer chevron with the viewport hidden", async ({
+test("toggles anchored GBC diagnostics from the GBC button with the viewport hidden", async ({
   page,
   workspace,
 }) => {

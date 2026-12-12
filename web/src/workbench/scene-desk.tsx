@@ -1199,10 +1199,52 @@ export function SceneDesk({
       return false;
     }
   }
-  function selectActors(ids: string[]) {
+  // Keep only the return destination of a diagnostic jump. The actual selection
+  // stays in Workspace and can be replaced by any ordinary actor command.
+  const [returnIds, setReturnIds] = useState<string[]>();
+  const previousActors = useMemo(() => {
+    if (!returnIds) return [];
+    const ids = new Set(returnIds);
+    return gbcActors.filter((actor) => ids.has(actor.id)).map((actor) => actor.id);
+  }, [gbcActors, returnIds]);
+  const focusActor = useRef<string>(undefined);
+  useLayoutEffect(() => {
+    if (!focusActor.current || target !== "sprites") return;
+    const row = document
+      .getElementById(inspectorId)
+      ?.querySelector<HTMLElement>(`[data-actor-id="${CSS.escape(focusActor.current)}"]`);
+    focusActor.current = undefined;
+    row?.focus({ preventScroll: true });
+    row?.scrollIntoView({ block: "nearest" });
+  });
+
+  function selectActors(ids: string[], returnTo?: string[]) {
+    setReturnIds(returnTo);
     workspace.actorSelections.set(sceneId, ids);
     setToolFeedback("");
     changed();
+  }
+
+  function inspectActors(ids: string[], returnTo?: string[]) {
+    if (activeStroke.current || inFlight.current || spriteEditingBlocked) return false;
+    if (target !== "sprites") setTarget("sprites");
+    setInspectorScope("editing");
+    setInspectorOpen(true);
+    setPasting(false);
+    setHand(false);
+    setSpriteTool("select");
+    focusActor.current = ids[0];
+    selectActors(ids, returnTo);
+    return true;
+  }
+
+  function revealContributor(id: string) {
+    const replacing =
+      selectedActors.length > 1 || (selectedActors.length === 1 && selectedActors[0].id !== id);
+    return inspectActors(
+      [id],
+      returnIds ?? (replacing ? selectedActors.map((actor) => actor.id) : undefined),
+    );
   }
 
   function chooseSpriteTool(tool: SpriteTool) {
@@ -2518,13 +2560,17 @@ export function SceneDesk({
               </DisclosureSurface>
               <GbcViewportControl
                 viewMenu={viewMenu}
-                guide={showGbcViewport}
                 diagnostics={{
                   bounds: gbcBounds,
                   origin: gbcCamera,
                   estimate: gbcEstimate,
                   highlightPeak,
                   changeOrigin: changeGbcOrigin,
+                  reveal: spriteEditingBlocked ? undefined : revealContributor,
+                  restore:
+                    !spriteEditingBlocked && previousActors.length
+                      ? () => inspectActors(previousActors)
+                      : undefined,
                   togglePeak: () => {
                     if (!highlightPeak) setShowGbcViewport(true);
                     setShowPeak(!highlightPeak);
@@ -3095,13 +3141,7 @@ export function SceneDesk({
                 doc.actorPositionInput = pending;
                 changed();
               }}
-              inspect={(id) => {
-                if (activeStroke.current || inFlight.current) return;
-                setPasting(false);
-                setHand(false);
-                setSpriteTool("select");
-                selectActors([id]);
-              }}
+              inspect={(id) => inspectActors([id])}
               move={moveActors}
               properties={(id, trigger) => editObject("artwork", id, trigger)}
             />
