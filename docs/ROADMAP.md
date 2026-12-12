@@ -18,6 +18,8 @@ Start with the [control inventory and review contracts](design/WORKBENCH.md). Ve
 
 Release review requires hands-on first Play, alternating between distant artwork layers, correcting a scanline peak, predicting a partial export and recovering concurrent edits. Record the exercised hosts and outstanding gaps with the linked issues.
 
+[Scene selection evidence](design/reviews/m20-271/README.md) for [#271](https://github.com/cliffom/cartquilt/issues/271) compares V and M, including Artwork bounds and the WebKit Backspace regression. [Cross-mode scenarios](../tests/e2e/selection-shortcuts.spec.mjs) verify gesture cancellation, group moves, history, scoped saves and keyboard ownership.
+
 ### Editing trust and recovery verification
 
 Track the independently reviewed changes through [Milestone 2](https://github.com/cliffom/cartquilt/milestone/19). [#291](https://github.com/cliffom/cartquilt/pull/291) exercises scoped save and draft links. [#294](https://github.com/cliffom/cartquilt/pull/294) compares working Play with a downloaded Tiled archive. [#292](https://github.com/cliffom/cartquilt/pull/292) checks history across tabs and paired moves. [#295](https://github.com/cliffom/cartquilt/pull/295) covers first Play and spawn recovery. [#293](https://github.com/cliffom/cartquilt/pull/293) tests brush prerequisites and return to the canvas.

@@ -1938,8 +1938,8 @@ export function SceneDesk({
         if (
           importOpen ||
           !!updatePack ||
-          viewMenu.current?.open ||
-          e.currentTarget.querySelector(":popover-open") ||
+          entrancePicker.current?.matches(":popover-open") ||
+          exportMenu.current?.matches(":popover-open") ||
           (e.target instanceof HTMLElement &&
             e.target.closest(
               "dialog, [role=menu], .scene-title:has(.scene-header-picker), .artwork-layer-menu[open], .scene-override-picker, .artwork-import-menu, .artwork-terrain-picker",
@@ -1957,6 +1957,14 @@ export function SceneDesk({
           }
           return;
         }
+        // Keep Save and history on the Terrain trigger, even with its choices open.
+        if ((e.metaKey || e.ctrlKey) && (key === "s" || key === "z" || key === "y")) {
+          e.preventDefault();
+          if (key === "s") void save();
+          else history(key === "y" || e.shiftKey ? "redo" : "undo");
+          return;
+        }
+        if (viewMenu.current?.open || e.currentTarget.querySelector(":popover-open")) return;
         if (key === "escape") {
           if (e.repeat) return;
           if (finishSpawnPlacement) {
@@ -1997,11 +2005,7 @@ export function SceneDesk({
           else selectionCommand(command, selection);
           return;
         }
-        if ((e.metaKey || e.ctrlKey) && (key === "s" || key === "z" || key === "y")) {
-          e.preventDefault();
-          if (key === "s") void save();
-          else history(key === "y" || e.shiftKey ? "redo" : "undo");
-        } else if (key === "escape" && target === "sprites") {
+        if (key === "escape" && target === "sprites") {
           if (spritePreview) cancelPlacement();
           else selectActors([]);
         } else if (!e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) {
