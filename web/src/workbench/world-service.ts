@@ -1039,10 +1039,12 @@ async function settleResolution(w: Workspace, sceneId: string) {
     w.refreshSceneSnapshot(latest);
     return "detached";
   }
-  doc.pendingLayers.blockout = undefined;
+  const conflict =
+    doc.layerDirty("blockout") || !sameSceneLayer(saved.blockout, pending.resolution.previous);
+  if (conflict) doc.supersedeBlockoutSave();
+  else doc.pendingLayers.blockout = undefined;
   w.refreshSceneSnapshot(latest);
-  if (doc.layerDirty("blockout") && !sameSceneLayer(saved.blockout, doc.baseline.blockout))
-    throw new SceneLayerConflict(saved, doc.combinedMovePending ? "both" : "blockout");
+  if (conflict) throw new SceneLayerConflict(saved, doc.combinedMovePending ? "both" : "blockout");
 }
 
 export async function saveCombinedMove(w: Workspace, sceneId: string) {
@@ -1058,6 +1060,7 @@ export async function saveCombinedMove(w: Workspace, sceneId: string) {
       w.refreshSceneSnapshot(next);
       return "detached";
     }
+    if (doc.blockoutReviewRequired) throw new SceneLayerConflict(saved, "both");
     const pending = doc.pendingCombinedMove;
     const matches = (value: SceneLayers) =>
       layers.every((layer) => sameSceneLayer(saved[layer], value[layer]));
@@ -1120,6 +1123,8 @@ export async function saveSceneLayer<K extends SceneLayer>(
       return false;
     }
 
+    if (layer === "blockout" && doc.blockoutReviewRequired)
+      throw new SceneLayerConflict(saved, layer);
     const value = saved[layer];
     const pending = doc.pendingLayers[layer];
     const matchesSubmission =
@@ -1131,6 +1136,10 @@ export async function saveSceneLayer<K extends SceneLayer>(
       !sameSceneLayer(value, desired()) &&
       !matchesSubmission
     ) {
+      if (layer === "blockout" && pending && pending.baseRevision !== latest.revision) {
+        doc.supersedeBlockoutSave();
+        w.refreshSceneSnapshot(latest);
+      }
       throw new SceneLayerConflict(saved, layer);
     }
     if (latest.revision !== w.snapshot.revision || !sameSceneLayer(value, doc.baseline[layer])) {

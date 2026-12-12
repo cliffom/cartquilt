@@ -645,7 +645,7 @@ type HistoryChange =
   | {
       blockoutDraft: Blockout;
       operation: string;
-      savedProfile?: boolean;
+      profileChange?: "draft" | "saved";
       tileMove?: TileMoveHistory;
     }
   | { tileLayerDraft: TileLayer[]; operation: string; layerId: string; tileMove?: TileMoveHistory }
@@ -666,6 +666,7 @@ export class SceneDocument {
   private future: SceneHistory[] = [];
   private nextHistoryOrder = 0;
   private savedBlockoutOrder = 0;
+  blockoutReviewRequired = false;
   private blockoutAncestor?: Pick<Scene, "entrances" | "exits"> & { layerIds: string[] };
   get blockoutStructure() {
     const { entrances, exits, tileLayers } = this.saved;
@@ -1075,7 +1076,11 @@ export class SceneDocument {
   }
   hasLayerChanges(layer: SceneLayer) {
     if (this.pendingCombinedMove) return true;
-    return this.layerDirty(layer) || !!this.pendingLayers[layer];
+    return (
+      (layer === "blockout" && this.blockoutReviewRequired) ||
+      this.layerDirty(layer) ||
+      !!this.pendingLayers[layer]
+    );
   }
   get unconfirmedActorWrites() {
     return Array.from(this.pendingActorHistory, ([edit, write]) => ({
@@ -1108,6 +1113,17 @@ export class SceneDocument {
   get hasPendingSpritePlacement() {
     return [...this.pendingActorHistory.keys()].some((edit) => edit.op === "place-sprite");
   }
+  supersedeBlockoutSave() {
+    // The old revision can no longer commit. Undo may have returned the
+    // draft to the original baseline, but accepting the newest terrain
+    // still requires review. For a resolution, Undo means the saved side
+    // of the reviewed comparison, including its independent cells.
+    const previous = this.pendingLayers.blockout?.resolution?.previous;
+    this.pendingLayers.blockout = undefined;
+    if (previous && !this.layerDirty("blockout"))
+      this.scene = { ...this.scene, blockout: previous };
+    this.blockoutReviewRequired = true;
+  }
   get canResolveBlockout() {
     return (
       !this.combinedMovePending &&
@@ -1121,11 +1137,12 @@ export class SceneDocument {
     );
   }
   acceptBlockoutResolution(previous: Scene, merged: Scene) {
+    this.blockoutReviewRequired = false;
     // Replace only the gestures that built this draft. Rebase older history
     // against the newest saved side before recording a single local step.
     this.past = this.past.filter((entry) => {
       if (entry.order < this.savedBlockoutOrder || !("blockoutDraft" in entry)) return true;
-      if (!entry.savedProfile) return false;
+      if (entry.profileChange !== "saved") return false;
       // Details saved just the scene type. Its inverse must not restore
       // unsaved paint from the moment the type changed.
       entry.blockoutDraft = { ...this.saved.blockout, profile: entry.blockoutDraft.profile };
@@ -1149,15 +1166,23 @@ export class SceneDocument {
     // Other rooms and layers can refresh while this draft still belongs
     // to the original layer order and connection geometry.
     this.blockoutAncestor = keepBlockout || partial ? this.blockoutStructure : undefined;
-    if (accepts("blockout") && !partial) this.savedBlockoutOrder = this.nextHistoryOrder;
+    if (accepts("blockout") && !partial) {
+      this.savedBlockoutOrder = this.nextHistoryOrder;
+      this.blockoutReviewRequired = false;
+    }
     if (
       partial &&
       this.saved.blockout.profile !== saved.blockout.profile &&
       this.scene.blockout.profile === saved.blockout.profile
     ) {
-      const entry = this.past.at(-1);
-      if (entry && "blockoutDraft" in entry && entry.operation === "change scene type")
-        entry.savedProfile = true;
+      // More gestures can arrive between a failed Details save and Retry.
+      for (let i = this.past.length - 1; i >= 0; i--) {
+        const entry = this.past[i];
+        if ("blockoutDraft" in entry && entry.profileChange) {
+          entry.profileChange = "saved";
+          break;
+        }
+      }
     }
     const keepTiles = retain("tileLayers");
     if (
@@ -1380,7 +1405,11 @@ export class SceneDocument {
   }
   moveArea(layerId: string, area: TileSelection, destination: Point, includeTerrain = false) {
     if (includeTerrain) {
-      if (this.pendingLayers.blockout || this.pendingLayers.tileLayers)
+      if (
+        this.blockoutReviewRequired ||
+        this.pendingLayers.blockout ||
+        this.pendingLayers.tileLayers
+      )
         throw Error("Confirm the pending layer save before moving artwork and terrain.");
       const next = this.previewAreaMove(layerId, area, destination, true);
       if (area.x === destination.x && area.y === destination.y) return false;
@@ -1628,7 +1657,12 @@ export class SceneDocument {
   private changeBlockout(operation: string, next: Blockout, tileMove?: TileMoveHistory) {
     this.branchHistory();
     if (!this.hasLayerChanges("blockout")) this.blockoutAncestor = undefined;
-    this.recordHistory({ blockoutDraft: this.scene.blockout, operation, tileMove });
+    this.recordHistory({
+      blockoutDraft: this.scene.blockout,
+      operation,
+      tileMove,
+      profileChange: this.scene.blockout.profile === next.profile ? undefined : "draft",
+    });
     this.group = undefined;
     this.scene = { ...this.scene, blockout: next };
     this.trimBlockoutHistory();
@@ -1730,7 +1764,7 @@ export class SceneDocument {
       this.advanceHistory(direction, {
         blockoutDraft: this.scene.blockout,
         operation: entry.operation,
-        savedProfile: entry.savedProfile,
+        profileChange: entry.profileChange,
         tileMove: move && { layerId: move.layerId, from: move.to, to: move.from },
       });
       this.scene = { ...this.scene, blockout: entry.blockoutDraft };
