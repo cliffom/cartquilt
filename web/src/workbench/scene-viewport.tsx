@@ -66,7 +66,7 @@ import {
 } from "../terrain-brush.js";
 import { previewTerrainStroke, type StrokeState } from "../scene-edit-lifecycle.js";
 import { terrainColors, terrainForRendering } from "../terrain-rendering.js";
-import { resolveTopDownCollision } from "../top-down-collision.js";
+import { previewActorFootprints, resolveTopDownCollision } from "../top-down-collision.js";
 import {
   drawCollisionOverlay,
   drawSceneViewport,
@@ -538,13 +538,19 @@ export function SceneViewport({
   const pasteValid = spritesFit(pastedActors, scene);
   // Hiding a reference only hides the image. Its footprint still blocks in Play.
   const previewActors = pastedActors.length ? [...visibleSprites, ...pastedActors] : visibleSprites;
-  const collisionActors = profile === "top-down" ? previewActors : actors;
+  const previewFootprints = useMemo(
+    () =>
+      profile === "top-down"
+        ? previewActorFootprints(columns, rows, actors, previewActors)
+        : undefined,
+    [profile, columns, rows, actors, previewActors],
+  );
   const draftCollision = useMemo(() => {
     if (!inspectCollision) return;
     return profile === "platformer"
       ? resolvePlatformerCollision(columns, rows, terrain, collisionOverrides).cellAt
-      : resolveTopDownCollision(columns, rows, terrain, collisionActors, collisionOverrides);
-  }, [inspectCollision, profile, columns, rows, terrain, collisionActors, collisionOverrides]);
+      : resolveTopDownCollision(columns, rows, terrain, actors, collisionOverrides);
+  }, [inspectCollision, profile, columns, rows, terrain, actors, collisionOverrides]);
   const stampStroke = active?.kind === "stamp" ? active : undefined;
   let stampError = "";
   if (stamp && (stampStroke || hoverCell !== undefined)) {
@@ -765,7 +771,7 @@ export function SceneViewport({
       }
       return previewTerrain
         ? draftCollision(x, y, { terrain: previewTerrain(x, y) ?? null })
-        : draftCollision(x, y);
+        : draftCollision(x, y, previewFootprints);
     });
   if ((shape === "selection" || shape === "fill") && bound) area = bound;
   useLayoutEffect(() => {
@@ -875,6 +881,7 @@ export function SceneViewport({
           zoom,
           draftCollision,
           previewTerrain,
+          previewFootprints,
         ];
         // The pointer alone changes the readout, not the mask. A stroke's mutable
         // cell set must still repaint on every frame and once more on release.

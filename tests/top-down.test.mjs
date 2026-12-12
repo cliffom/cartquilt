@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { startTopDown, ticksPerSecond } from "../.local/test-js/top-down.js";
+import {
+  previewActorFootprints,
+  resolveTopDownCollision,
+} from "../.local/test-js/top-down-collision.js";
 import { capturePlaytest } from "../.local/test-js/playtest.js";
 import { startTopDownPlaytest } from "../.local/test-js/top-down-playtest.js";
 import { terrainKinds } from "../.local/test-js/blockout-model.js";
@@ -97,6 +101,39 @@ test("an off-grid actor footprint blocks both touched cells, independent of its 
   const passable = startTopDown(scene);
   passable.step("up");
   assert.deepEqual(passable.player, { x: 16, y: 7 });
+});
+
+test("sparse footprint previews match committed collision for clipped and overlapping actors", () => {
+  const crate = {
+    id: "crate",
+    name: "Crate",
+    x: 0,
+    y: 0,
+    footprint: { x: -1, y: -1, width: 12, height: 12 },
+  };
+  const cart = { ...crate, id: "cart", name: "Cart", x: 8, y: 8 };
+  const flag = { id: "flag", name: "Flag", x: 0, y: 0 };
+  const actors = [crate, flag, cart];
+  const terrain = [{ kind: "blocked", x: 2, y: 1, width: 1, height: 1 }];
+  const overrides = [{ kind: "open", x: 1, y: 1, width: 1, height: 1 }];
+  const resolve = (list) => resolveTopDownCollision(4, 3, terrain, list, overrides);
+  const draft = resolve(actors);
+  const preview = (list) => previewActorFootprints(4, 3, actors, list);
+  assert.equal(preview([crate, { ...flag, x: 8 }, cart]), undefined);
+  assert.equal(draft(1, 1).actor.id, "cart");
+  assert.equal(draft(1, 1, preview([crate])).actor.id, "crate");
+  for (const list of [
+    [crate],
+    [flag],
+    [cart, crate],
+    [crate, { ...cart, x: 24, y: 16 }],
+    [...actors, { ...crate, id: "copy", y: 8 }],
+  ]) {
+    const proposed = preview(list);
+    const committed = resolve(list);
+    for (let y = 0; y < 3; y++)
+      for (let x = 0; x < 4; x++) assert.deepEqual(draft(x, y, proposed), committed(x, y));
+  }
 });
 
 test("top-down collision overrides take precedence over terrain and actor footprints", () => {

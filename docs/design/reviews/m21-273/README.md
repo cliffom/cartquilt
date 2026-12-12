@@ -46,6 +46,14 @@ Three trials per release build on macOS arm64, Node 24.22.1 and Playwright Chrom
 | Mask clears per 240 moves | 240 | 0 |
 | Requests | 0 | 0 |
 | Embedded release files | 24 | 24 |
-| Release bytes, raw / gzip | 981,124 / 451,974 | 983,541 / 452,801 |
+| Release bytes, raw / gzip | 981,124 / 451,974 | 984,059 / 453,027 |
 
 Timings measure DOM updates with synthetic events, excluding display latency. The mask now stays painted during plain hover. Camera, zoom, resolver and canvas changes invalidate it, and Blockout strokes still repaint their mutable previews. The [collision editing scenarios](../../../../tests/e2e/scene-collision.spec.mjs) exercise scrolling, previews, cancellation, history and saving.
+
+### Sprite previews in a 1024 × 1024 room
+
+In Chromium at `c238bb2`, crossing two tiles with a decorative sprite allocated 12 MiB of collision indexes, even with the mask off. The room contained a second actor with a footprint and a Force open override. With the mask on, dragging or pasting the decorative sprite across two tiles also cleared the mask twice.
+
+The [browser regression](../../../../tests/e2e/effective-collision.spec.mjs) counts room-sized Uint8Array and Uint32Array allocations and mask clears during each preview. Chromium and WebKit now measure zero room-sized allocations and zero mask clears for the decorative drag and paste. Dragging and pasting the physical actor repaint the mask without allocating room-sized arrays. These measurements exclude document commits.
+
+Preview footprints use the same clipped tile spans as Play and saved MCP inspection. Only occupied rows need preview storage. The [model comparison](../../../../tests/top-down.test.mjs) checks every cell against the corresponding committed resolver, including overlaps, reversed draw order, erasure, off-grid edges and override precedence.

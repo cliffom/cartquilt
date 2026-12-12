@@ -890,13 +890,13 @@ var CartquiltRuntime = (function(exports) {
 		};
 	}
 	// web/src/top-down-collision.ts
-	function resolveTopDownCollision(width, height, terrain, actors, overrides) {
-		const terrainAt = indexCollisionTerrain(width, height, terrain, "top-down");
-		const physicalActors = actors.filter(({ footprint }) => footprint !== void 0);
-		const actorAt = physicalActors.length ? new Uint32Array(width * height) : void 0;
+	function hasFootprint(actor) {
+		return actor.footprint !== void 0;
+	}
+	function visitFootprintRows(width, height, physicalActors, visit) {
 		for (const [index, actor] of physicalActors.entries()) {
 			const { footprint } = actor;
-			if (!actorAt || !footprint) continue;
+			if (!footprint) continue;
 			const x = actor.x + footprint.x;
 			const y = actor.y + footprint.y;
 			const left = Math.max(0, Math.floor(x / 8));
@@ -904,11 +904,19 @@ var CartquiltRuntime = (function(exports) {
 			const right = Math.min(width, Math.ceil((x + footprint.width) / 8));
 			const bottom = Math.min(height, Math.ceil((y + footprint.height) / 8));
 			if (left >= right) continue;
-			for (let row = top; row < bottom; row++) actorAt.fill(index + 1, row * width + left, row * width + right);
+			for (let row = top; row < bottom; row++) visit(row, left, right, index);
 		}
+	}
+	function resolveTopDownCollision(width, height, terrain, actors, overrides) {
+		const terrainAt = indexCollisionTerrain(width, height, terrain, "top-down");
+		const physicalActors = actors.filter(hasFootprint);
+		const actorAt = physicalActors.length ? new Uint32Array(width * height) : void 0;
+		if (actorAt) visitFootprintRows(width, height, physicalActors, (row, left, right, index) => {
+			actorAt.fill(index + 1, row * width + left, row * width + right);
+		});
 		return withCollisionOverrides(width, height, overrides, (x, y, preview) => {
 			const terrain = terrainAt(x, y, preview === null || preview === void 0 ? void 0 : preview.terrain);
-			const actor = actorAt && physicalActors[actorAt[y * width + x] - 1];
+			const actor = (preview === null || preview === void 0 ? void 0 : preview.actorAt) ? preview.actorAt(x, y) : actorAt && physicalActors[actorAt[y * width + x] - 1];
 			if (terrain || actor) return {
 				blocked: true,
 				terrain,

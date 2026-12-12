@@ -488,3 +488,116 @@ test("the collision caption leaves room for the Artwork brush target at 1024 × 
   }
   expect(await view.boundingBox()).toEqual(fit);
 });
+
+test("sprite previews reuse full-room collision indexes and preserve unchanged masks @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace, ({ scenes: [room] }) => {
+    delete room.art;
+    room.width = room.height = 1024;
+    room.blockout = {
+      profile: "top-down",
+      terrain: [],
+      collisionOverrides: [region("open", 10, 2)],
+    };
+    const courier = { ...room.actors[0], x: 16, y: 16, width: 8, height: 8 };
+    room.actors = [
+      courier,
+      {
+        ...courier,
+        id: "porter",
+        name: "Porter",
+        x: 64,
+        footprint: { x: 0, y: 0, width: 8, height: 8 },
+      },
+    ];
+  });
+  await button(page, "Open scene").click();
+  await chooseEditingMode(page, "Sprites");
+  await openCellInfo(page);
+  await button(page, "Select / move").click();
+  const canvas = page.getByLabel("Sprite canvas", { exact: true });
+  const collision = page.getByLabel("Cell collision");
+  const move = async (x) => {
+    const tile = await tilePoint(page, x, 2, 1024);
+    await page.mouse.move(tile.x, tile.y);
+  };
+  await move(2);
+  await expect(page.locator(".scene-coordinates")).toHaveText("Tile 2, 2");
+  // Count just the three room-sized collision buffers. Camera and document remain fixed during each sample.
+  const work = await page.evaluateHandle(() => {
+    const counts = { bytes: 0, clears: 0 };
+    for (const name of ["Uint8Array", "Uint32Array"]) {
+      window[name] = new Proxy(window[name], {
+        construct(type, args) {
+          const array = Reflect.construct(type, args);
+          if (args[0] === 1024 * 1024) counts.bytes += array.byteLength;
+          return array;
+        },
+      });
+    }
+    return counts;
+  });
+  const resetCounts = () =>
+    work.evaluate((counts) => {
+      counts.bytes = 0;
+      counts.clears = 0;
+    });
+  await page.mouse.down();
+  await move(3);
+  await move(4);
+  await expect(page.locator(".scene-coordinates")).toHaveText("Tile 4, 2");
+  await expect(collision).toHaveText("Open");
+  expect(await work.jsonValue()).toEqual({ bytes: 0, clears: 0 });
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await toggleCollisionOverlay(page);
+  await move(2);
+  await page.locator(".scene-collision-layer canvas").evaluate((node, counts) => {
+    counts.bytes = 0;
+    const ctx = node.getContext("2d");
+    const clear = ctx.clearRect.bind(ctx);
+    ctx.clearRect = (...args) => {
+      counts.clears++;
+      clear(...args);
+    };
+  }, work);
+  await page.mouse.down();
+  await move(3);
+  await move(4);
+  await expect(page.locator(".scene-coordinates")).toHaveText("Tile 4, 2");
+  expect(await work.jsonValue()).toEqual({ bytes: 0, clears: 0 });
+  await page.mouse.up();
+  await canvas.press("Control+c");
+  await canvas.press("Control+v");
+  await move(5);
+  await expect(page.locator(".scene-sprite-candidate")).toHaveCount(1);
+  await resetCounts();
+  await move(6);
+  await move(7);
+  await expect(page.locator(".scene-coordinates")).toHaveText("Tile 7, 2");
+  expect(await work.jsonValue()).toEqual({ bytes: 0, clears: 0 });
+  await canvas.press("Escape");
+  await move(8);
+  await page.mouse.down();
+  await resetCounts();
+  await move(9);
+  await expect(collision).toHaveAccessibleDescription(/Actor · Porter/);
+  await move(10);
+  await expect(collision).toHaveText("Open");
+  await expect(collision).toHaveAccessibleDescription(
+    /Override · Force open Underlying · Actor · Porter/,
+  );
+  expect((await work.jsonValue()).bytes).toBe(0);
+  expect((await work.jsonValue()).clears).toBeGreaterThan(0);
+  await page.mouse.up();
+  await canvas.press("Control+c");
+  await canvas.press("Control+v");
+  await move(11);
+  await resetCounts();
+  await move(12);
+  await expect(collision).toHaveAccessibleDescription(/Actor · Porter/);
+  expect((await work.jsonValue()).bytes).toBe(0);
+  expect((await work.jsonValue()).clears).toBeGreaterThan(0);
+});
