@@ -17,13 +17,109 @@ import {
   selectArtworkLayer,
   starterLayerPixel,
 } from "./helpers/artwork-layers.mjs";
-import { stroke, tilePoint } from "./helpers/canvas.mjs";
+import { sceneCellPixel, stroke, tilePoint } from "./helpers/canvas.mjs";
+import { desktopSizes } from "./helpers/workbench-layout.mjs";
 import { projectURL, reopenWorld, snapshot } from "./helpers/project.mjs";
 
 test(
   "keeps paint and erase separate from explicit selection and keyboard focus",
   checkArtworkCanvasSelection,
 );
+
+test("aligns Brush size with the other tile picker fields @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace);
+  await openWillowArtwork(page, "rug");
+  const tiles = page.getByRole("region", { name: "Tiles", exact: true });
+  const pack = tiles.getByRole("button", { name: "Pack", exact: true });
+  const size = tiles.getByRole("button", { name: "Brush size", exact: true });
+  for (const viewport of desktopSizes) {
+    await page.setViewportSize(viewport);
+    const packBox = await pack.boundingBox();
+    const search = await tiles.getByRole("searchbox").boundingBox();
+    const label = await tiles.getByText("Brush size", { exact: true }).boundingBox();
+    const field = await size.boundingBox();
+    const gap = search.y - packBox.y - packBox.height;
+    expect(gap).toBe(8);
+    expect(label.y - search.y - search.height).toBe(gap);
+    expect(field).toMatchObject({ x: packBox.x, width: packBox.width, height: packBox.height });
+    expect(label.x).toBe(packBox.x);
+  }
+});
+
+test("previews a manual tile on the active layer without painting @platform-parity", async ({
+  page,
+  workspace,
+}, info) => {
+  await page.setViewportSize(desktopSizes[0]);
+  await openWorld(page, workspace, ({ scenes: [room] }) => {
+    room.actors = [];
+    room.tileLayers = [
+      { id: "ground", name: "Ground", tiles: [] },
+      {
+        id: "details",
+        name: "Details",
+        tiles: [{ tile: "wall", x: 3, y: 3, width: 1, height: 1 }],
+      },
+    ];
+  });
+  await openWillowArtwork(page, "rug");
+  await selectArtworkLayer(page, "ground");
+  await setSceneReference(page, "Blockout", false);
+  const before = await snapshot(page);
+  const rug = await starterLayerPixel(page, "rug");
+  const cell = await tilePoint(page, 4, 3);
+  const pixel = () => sceneCellPixel(page, 4, 3);
+  const empty = await pixel();
+  const coveringTile = await sceneCellPixel(page, 3, 3);
+  expect(coveringTile).not.toEqual(rug);
+  expect(empty).not.toEqual(rug);
+  await page.mouse.move(cell.x, cell.y);
+  await page.screenshot({ path: info.outputPath("manual-hover.png") });
+  await expect.poll(pixel).toEqual(rug);
+  await expect(historyButton(page, "Undo")).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Save artwork" })).toBeDisabled();
+  await page.mouse.move(1, 1);
+  await expect.poll(pixel).toEqual(empty);
+  expect(await snapshot(page)).toEqual(before);
+  await page.mouse.click(cell.x, cell.y);
+  await expect(historyButton(page, "Undo")).toBeEnabled();
+  await expect.poll(pixel).toEqual(rug);
+  await page.keyboard.press("Control+z");
+  await expect.poll(pixel).toEqual(empty);
+  const canvas = page.getByLabel("Artwork canvas", { exact: true });
+  await canvas.press("ArrowRight");
+  await expect.poll(() => sceneCellPixel(page, 5, 3)).toEqual(rug);
+  await canvas.press("Escape");
+  await expect.poll(() => sceneCellPixel(page, 5, 3)).not.toEqual(rug);
+  await expect(historyButton(page, "Undo")).toBeDisabled();
+  await expect(historyButton(page, "Redo")).toBeEnabled();
+  const size = page.getByRole("button", { name: "Brush size", exact: true });
+  await size.press("ArrowDown");
+  await page.getByRole("menuitemradio", { name: "3 × 3 tiles" }).press("Enter");
+  await expect(size).toBeFocused();
+  await page.mouse.move(1, 1);
+  await page.mouse.move(cell.x, cell.y);
+  await expect.poll(() => sceneCellPixel(page, 5, 4)).toEqual(rug);
+  expect(await sceneCellPixel(page, 3, 3)).toEqual(coveringTile);
+  expect(await sceneCellPixel(page, 6, 4)).not.toEqual(rug);
+  await page.keyboard.press("Escape");
+  await expect.poll(pixel).toEqual(empty);
+  await expect(historyButton(page, "Redo")).toBeEnabled();
+
+  // Desk shortcuts still work with the pointer over the canvas and focus in the inspector.
+  await page.keyboard.press("Control+Shift+z");
+  await expect.poll(pixel).toEqual(rug);
+  await page.mouse.move(1, 1);
+  await page.mouse.move(cell.x, cell.y);
+  await expect(size).toBeFocused();
+  await expect.poll(() => sceneCellPixel(page, 5, 4)).toEqual(rug);
+  await page.keyboard.press("Control+z");
+  await expect(historyButton(page, "Redo")).toBeEnabled();
+  await expect.poll(pixel).toEqual(empty);
+});
 
 test("paints and undoes a project tile stroke without changing saved blockout or actors", async ({
   page,
