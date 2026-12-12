@@ -924,6 +924,11 @@ export function WorldWorkbench() {
     select(id);
     setRevealScene({ id, focusEntrance });
   }
+  function desktopInteractionPending() {
+    return !!document.querySelector(
+      "dialog[open], .marker-placement-grid, [data-actor-input-pending]",
+    );
+  }
   function desktopBlockers(includeDrafts = true) {
     const blockers: string[] = [];
     if (!w) blockers.push("Open the project in the desktop before editing.");
@@ -932,11 +937,7 @@ export function WorldWorkbench() {
       blockers.push(
         "The desktop has unsaved changes. Save or resolve the local draft before editing.",
       );
-    if (
-      switchUnavailable ||
-      activeStroke.current ||
-      workbench.current?.querySelector("dialog[open], .marker-placement-grid")
-    )
+    if (switchUnavailable || activeStroke.current || desktopInteractionPending())
       blockers.push(
         "The desktop has an edit in progress or unsaved changes. Finish the edit or close its dialog.",
       );
@@ -1125,16 +1126,15 @@ export function WorldWorkbench() {
             !w?.layoutDirty &&
             !switchUnavailable &&
             !activeStroke.current &&
-            !document.querySelector(
-              "dialog[open], .marker-placement-grid, .world-picker form[aria-busy=true], .world-picker input",
-            )
+            !desktopInteractionPending() &&
+            !document.querySelector(".world-picker form[aria-busy=true], .world-picker input")
           }
           canRefresh={() =>
             !busy &&
             !dragPreview &&
             !suspended?.dialogs.length &&
             !activeStroke.current &&
-            !workbench.current?.querySelector("dialog[open], .marker-placement-grid")
+            !desktopInteractionPending()
           }
           showProposal={(p) => {
             setProposal(p);

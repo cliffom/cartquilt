@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { decode, SceneDocument, Workspace } from "../.local/test-js/model.js";
 import { decodeArtworkImports } from "../.local/test-js/artwork-model.js";
+import { spritePositionRange, offsetSprites } from "../.local/test-js/sprite-editing.js";
 import { sceneMetrics } from "../.local/test-js/scene-metrics.js";
 import { createTerrainPreview, decodeTerrainPreview } from "../.local/test-js/terrain-brush.js";
 import { moveTileRegions } from "../.local/test-js/tile-move.js";
@@ -429,6 +430,32 @@ test("scene and actor bounds match the saved project contract", () => {
   actor.x--;
   scene.width++;
   assert.throws(() => decode(fixture), /Invalid coordinate or dimension/);
+});
+
+test("pixel edits bound every image and leave history intact after rejection", () => {
+  const fixture = structuredClone(response);
+  const scene = fixture.project.scenes[0];
+  const actor = scene.actors[0];
+  actor.x = 1;
+  scene.actors.push({ ...actor, id: "second", width: 24, x: scene.width * 8 - 25 });
+  const doc = new Workspace(decode(fixture)).active;
+  const before = doc.scene.actors;
+  assert.deepEqual(spritePositionRange(before, doc.scene, "x"), { value: 0, min: -1, max: 1 });
+  assert.deepEqual(spritePositionRange([before[1]], doc.scene, "x"), {
+    value: scene.width * 8 - 25,
+    min: 0,
+    max: scene.width * 8 - 24,
+  });
+  doc.changeActorCanvas(offsetSprites(before, { x: 1, y: 0 }));
+  doc.restoreDraft("undo");
+  for (const x of [-2, 2, 0.5, Number.NaN]) {
+    assert.throws(
+      () => doc.changeActorCanvas(offsetSprites(before, { x, y: 0 })),
+      /full selection/,
+    );
+    assert.deepEqual(doc.actorCanvasChanges(), []);
+    assert.equal(doc.describeHistory("redo"), "move · Sprites");
+  }
 });
 
 test("a saved entrance survives undo and redo of an actor draft", () => {

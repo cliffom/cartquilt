@@ -138,6 +138,7 @@ function Coordinate({
         disabled={disabled}
         value={draft ?? value}
         change={setDraft}
+        data-actor-input-pending={draft !== undefined || undefined}
         aria-invalid={invalid}
         aria-describedby={invalid ? error : undefined}
         onBlur={commit}
