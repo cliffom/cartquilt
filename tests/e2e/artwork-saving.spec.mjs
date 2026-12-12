@@ -1,4 +1,3 @@
-import { historyButton } from "./helpers/history.mjs";
 import { choiceMenu, chooseWorkbenchOption, sceneSaveState } from "./helpers/scene-controls.mjs";
 import { cp, mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
@@ -15,6 +14,7 @@ import {
 } from "./helpers/artwork-layers.mjs";
 import { stroke } from "./helpers/canvas.mjs";
 import { confirmAction } from "./helpers/dialogs.mjs";
+import { historyButton } from "./helpers/history.mjs";
 import { projectURL, reopenWorld, snapshot } from "./helpers/project.mjs";
 
 test("saves undo of a deleted layer with a missing PNG without accepting new missing cells", async ({

@@ -14,7 +14,10 @@ test("retains dense artwork history across saves and switches rooms", {
   test.setTimeout(60_000);
   const fixture = denseArtworkSave();
   await openWorld(page, workspace, (project) => Object.assign(project, fixture));
-  const button = (name) => page.getByRole("button", { name, exact: true });
+  const button = (name) =>
+    name === "Undo" || name === "Redo"
+      ? historyButton(page, name)
+      : page.getByRole("button", { name, exact: true });
   await button("Open scene").click();
   await chooseEditingMode(page, "Artwork", "keyboard");
   await selectArtworkLayer(page, "ground");
@@ -35,9 +38,9 @@ test("retains dense artwork history across saves and switches rooms", {
     await canvas.press("Enter");
     await expect(canvas).toBeFocused();
     await expect(sceneSaveState(page)).toHaveText("Unsaved changes");
-    await historyButton(page, "Undo").click();
+    await button("Undo").click();
     await expect(save).toBeDisabled();
-    await historyButton(page, "Redo").click();
+    await button("Redo").click();
     await expect(save).toBeEnabled();
     await save.click();
     await expect(sceneSaveState(page)).toHaveText("Saved");
@@ -48,9 +51,9 @@ test("retains dense artwork history across saves and switches rooms", {
       const zoom = button("Zoom in");
       if (await zoom.isEnabled()) await zoom.click();
     }
-    await expect(historyButton(page, "Undo")).toBeEnabled();
+    await expect(button("Undo")).toBeEnabled();
   }
-  await historyButton(page, "Undo").click();
+  await button("Undo").click();
   await save.click();
   await expect(sceneSaveState(page)).toHaveText("Saved");
   expect(await originTile()).toBe("floor");
