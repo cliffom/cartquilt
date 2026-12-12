@@ -3,7 +3,7 @@
 Run `npm run dev` at the repository root. Open [/gallery.html](http://127.0.0.1:5173/gallery.html) on the Vite origin. This development entry uses production React controls and styles. It has local sample state and no project connection. Reload to reset.
 
 - Tab to Add layer, press Enter and revert. Save and remove layers to compare the primary, danger and disabled actions.
-- Switch inspector views with the arrow keys. Toggle References and the check fields.
+- Switch inspector views with the arrow keys. Toggle References and the check fields. In Details, Tab to the long disclosure, press Space and compare the [open and closed sections](reviews/m21-275/gallery.png). Verify that both arrows align and that the disabled checkbox stays unavailable. Press Enter to collapse the section.
 - Set X to 160 to expose the invalid state. Enter 4 to clear it. Focus Hide layer to inspect the disabled reason.
 - Open Layer actions and choose Duplicate layer. Compare the count above. Reopen the menu and press Escape to return to the launcher.
 

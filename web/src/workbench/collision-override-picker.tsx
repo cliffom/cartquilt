@@ -1,3 +1,4 @@
+import { InspectorHeading } from "./ui/controls.js";
 import { PopoverChoice } from "./ui/popover-choice.js";
 import { collisionOverrideKinds, isKeyOf } from "../blockout-model.js";
 import type { CollisionOverrideBrush } from "../blockout-paint.js";
@@ -16,7 +17,7 @@ export function CollisionOverridePicker({
 }) {
   return (
     <section className="scene-inspector-section scene-override-picker">
-      <h3>Collision override</h3>
+      <InspectorHeading label="Collision override" />
       <PopoverChoice
         label="Collision override"
         menuLabel="Collision override brushes"
