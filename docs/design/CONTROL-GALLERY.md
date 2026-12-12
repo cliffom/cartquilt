@@ -5,6 +5,7 @@ Run `npm run dev` at the repository root. Open [/gallery.html](http://127.0.0.1:
 - Tab to Add layer, press Enter and revert. Save and remove layers to compare the primary, danger and disabled actions.
 - Switch inspector views with the arrow keys. Toggle References and the check fields.
 - Set X to 160 to expose the invalid state. Enter 4 to clear it. Focus Hide layer to inspect the disabled reason.
+- Open Layer actions and choose Duplicate layer. Compare the count above. Reopen the menu and press Escape to return to the launcher.
 
 [Keyboard example at 1024 × 768](reviews/control-gallery/keyboard-focus.png)
 

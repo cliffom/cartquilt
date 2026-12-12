@@ -1,3 +1,4 @@
+import { controlTab } from "./helpers/workbench-layout.mjs";
 import { chooseEditingMode, sceneCommands, switchScene } from "./helpers/scene-controls.mjs";
 import { expect, openWorld, test } from "./fixtures.mjs";
 import { artworkTile } from "./helpers/artwork-layers.mjs";
@@ -25,6 +26,7 @@ test.describe("Pump House playtest entry selection", () => {
 
   test("starts, restarts and replays from Entrance A across an artwork edit", async ({
     page,
+    browserName,
     workspace,
   }) => {
     await page.clock.install();
@@ -100,14 +102,14 @@ test.describe("Pump House playtest entry selection", () => {
     await expect(button("Save blockout")).toBeDisabled();
 
     await picker.press("Enter");
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(controlTab(browserName));
     await expect(button("Side door")).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(entry).toBeHidden();
     await expect(picker).toBeFocused();
     await picker.press("Space");
-    await page.keyboard.press("Tab");
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(controlTab(browserName));
+    await page.keyboard.press(controlTab(browserName));
     await expect(entry).toBeFocused();
     await expect(entry).toHaveCSS("outline-style", "solid");
     await page.keyboard.press("Enter");

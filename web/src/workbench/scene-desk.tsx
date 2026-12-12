@@ -6,6 +6,7 @@ import { SceneSelectionToolbar } from "./scene-selection-toolbar.js";
 import { Fieldset } from "./ui/fields.js";
 import { PopoverChoice } from "./ui/popover-choice.js";
 import {
+  CommandPopover,
   ControlLabel,
   Button,
   ActionButton,
@@ -1902,7 +1903,6 @@ export function SceneDesk({
         </div>
         <div className="scene-command-bar">
           <TooltipButton
-            className="scene-export-trigger"
             ref={exportTrigger}
             label="Export scene"
             popoverTarget={exportPickerId}
@@ -1910,11 +1910,10 @@ export function SceneDesk({
           >
             <Download size={16} aria-hidden="true" />
           </TooltipButton>
-          <Fieldset
+          <CommandPopover
             id={exportPickerId}
             ref={exportMenu}
             className="world-title-menu-items scene-export-menu"
-            popover="auto"
             aria-label="Export scene"
           >
             <small id={`${exportPickerId}-note`}>Exports the last saved scene</small>
@@ -1936,7 +1935,7 @@ export function SceneDesk({
                 {exporting === format ? "Exporting…" : `Export to ${sceneExportFormats[format]}`}
               </Button>
             ))}
-          </Fieldset>
+          </CommandPopover>
           <SettingsPlayActions
             scope="Scene"
             busy={saving || !!proposal}
@@ -1953,7 +1952,6 @@ export function SceneDesk({
               doc.scene.entrances.length > 0 && (
                 <>
                   <TooltipButton
-                    className="scene-play-entrance-trigger"
                     ref={entranceButton}
                     label="Play from entrance"
                     popoverTarget={entrancePickerId}
@@ -1962,10 +1960,9 @@ export function SceneDesk({
                   >
                     <ChevronDown size={15} aria-hidden="true" />
                   </TooltipButton>
-                  <Fieldset
+                  <CommandPopover
                     id={entrancePickerId}
                     ref={entrancePicker}
-                    popover="auto"
                     className="world-title-menu-items scene-play-entrances"
                     aria-label="Play from entrance"
                   >
@@ -1981,7 +1978,7 @@ export function SceneDesk({
                         {name}
                       </ActionButton>
                     ))}
-                  </Fieldset>
+                  </CommandPopover>
                 </>
               )}
           </SettingsPlayActions>

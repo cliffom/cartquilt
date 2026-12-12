@@ -63,6 +63,7 @@ Use the shared workbench choice popover for non-modal Inspector dropdowns. A cli
 | Open settings or play from a desk | `SettingsPlayActions` | Use the desk’s settings and play launchers as a pair. Both have named icons, delayed tooltips and keyboard focus restoration. |
 | Run a command or open a dialog | `ActionButton` | An outlined secondary button by default. Use `fullWidth` for a left-aligned inspector action. Set `aria-haspopup="dialog"` on a dialog launcher. |
 | Add an item | `AddActionButton` | Centers the visible plus and label together. Pass the action name as its label. |
+| Open a group of header actions | `CommandPopover` | Place it immediately after its `TooltipButton`. Match the button’s `popoverTarget` to the group ID, label both, and apply the shared menu surface. Keep the right edges aligned with a 4 px gap under the launcher. Hide its tooltip while open. Escape returns keyboard focus to the launcher. Use `PopoverChoice` for selecting a value. |
 | Commit the main action | `ActionButton variant="primary"` | Use the leaf fill for the main commitment in a group, such as Save settings. Within a form, set `type="submit"` explicitly. |
 | Confirm a destructive change | `ConfirmationDialog` | Name the affected object and the consequence. The confirm button uses the danger variant and a specific verb. Cancel keeps the current state. |
 | Expand controls or read details inline | `Disclosure` | Supply a short label. The native summary supports Enter and Space and exposes its expanded state. Keep interactive children in the body. |

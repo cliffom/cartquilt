@@ -212,3 +212,21 @@
 }
 
 .ui-field > :disabled, .ui-check > :disabled { opacity: .5; cursor: not-allowed; }
+
+/* Only the active launcher supplies the anchor, even with several menus in a row. */
+.tooltip-control:has(+ .ui-command-popover:popover-open) > button { anchor-name: --ui-command; }
+.ui-command-popover[popover] {
+  position: fixed;
+  position-anchor: --ui-command;
+  inset: auto;
+  top: calc(anchor(bottom) + 4px);
+  right: anchor(right);
+  margin: 0;
+  min-inline-size: 0;
+  max-inline-size: min(18rem, 90vw);
+  max-block-size: 45dvh;
+  overflow: auto;
+}
+.ui-command-popover[popover]:not(:popover-open) { display: none; }
+.ui-command-popover[popover] button { text-align: start; white-space: normal; overflow-wrap: anywhere; }
+.tooltip-control:has(+ .ui-command-popover:popover-open) .control-tooltip { display: none; }

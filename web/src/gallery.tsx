@@ -1,12 +1,14 @@
 import "./workbench/workbench.css";
+import "./workbench/world.css";
 import "./gallery.css";
-import { EyeOff, Trash2 } from "lucide-react";
+import { EyeOff, MoreHorizontal, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { TooltipButton } from "./workbench/tooltip-button.js";
 import {
   ActionButton,
   AddActionButton,
+  CommandPopover,
   Disclosure,
   SegmentedChoice,
 } from "./workbench/ui/controls.js";
@@ -123,6 +125,32 @@ function Gallery() {
             <EyeOff size={16} aria-hidden="true" />
           </TooltipButton>
           <p>Hover or focus the icon to see the prerequisite.</p>
+        </div>
+      </section>
+      <section>
+        <div>
+          <h2>Layer menu</h2>
+          <code>CommandPopover</code>
+        </div>
+        <div className="gallery-row">
+          <TooltipButton label="Layer actions" popoverTarget="layer-actions">
+            <MoreHorizontal size={16} aria-hidden="true" />
+          </TooltipButton>
+          <CommandPopover
+            id="layer-actions"
+            aria-label="Layer actions"
+            className="world-title-menu-items"
+          >
+            <ActionButton
+              variant="plain"
+              popoverTarget="layer-actions"
+              popoverTargetAction="hide"
+              onClick={() => setLayers(layers + 1)}
+            >
+              Duplicate layer
+            </ActionButton>
+          </CommandPopover>
+          <p>Duplicate a layer or press Escape to return to the launcher.</p>
         </div>
       </section>
     </main>
