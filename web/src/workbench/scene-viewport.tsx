@@ -2232,6 +2232,17 @@ export function SceneViewport({
           <Disclosure
             ref={cellInfo}
             label="Cell info"
+            onClickCapture={(event) => {
+              // Opening a dialog moves focus before the canvas receives pointerleave.
+              // Drop the previous hover now so the launcher stays mounted for return.
+              if (
+                event.target instanceof Element &&
+                event.target.closest('button[aria-haspopup="dialog"]')
+              ) {
+                setPointerCell(undefined);
+                setSidebarCell(undefined);
+              }
+            }}
             onFocus={(event) => setCellActionFocused(event.target instanceof HTMLButtonElement)}
             onBlur={(event) => {
               if (!event.currentTarget.contains(event.relatedTarget)) setCellActionFocused(false);

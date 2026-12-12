@@ -269,6 +269,14 @@ test("the inspector edge carries the readout without exposing another tile’s a
   await hover(page, 5, 2);
   await expect(edit).toBeFocused();
   await expect(coords).toHaveText("Tile 1, 0");
+  const dialog = page.getByRole("dialog", { name: "Move actor" });
+  await edit.press("Enter");
+  await expect(dialog).toBeVisible();
+  await dialog.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(edit).toBeFocused();
+  await expect(coords).toHaveText("Tile 1, 0");
+  await hover(page, 5, 2);
   await edit.press("Shift+Tab");
   await expect(info.locator("summary")).toBeFocused();
   await expect(coords).toHaveText("Tile 5, 2");
@@ -294,6 +302,12 @@ test("the inspector edge carries the readout without exposing another tile’s a
   await canvas.press("ArrowDown");
   await expect(coords).toHaveText("Tile 1, 1");
   await expect(edit).toBeVisible();
+  await edit.click();
+  await expect(dialog).toBeVisible();
+  await dialog.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(edit).toBeFocused();
+  await expect(coords).toHaveText("Tile 1, 1");
   await expect(historyButton(page, "Undo")).toBeDisabled();
 });
 

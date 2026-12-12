@@ -24,7 +24,7 @@ The shared Disclosure, Cell info output and Scene footer continue to serve the c
 ## Review regressions
 
 - The one-pixel inspector border interrupted the handoff across the viewport margin. The regression now passes over that pixel before entering Cell info. Leaving the section restores the keyboard cursor.
-- With the keyboard on Courier and the pointer on Porter, Cell info still offered Edit Courier. Object actions now appear only when their target matches the readout. Focusing Edit Courier holds Courier’s tile while the pointer moves. Shift+Tab returns focus to the summary and resumes inspection at the pointer.
+- With the keyboard on Courier and the pointer on Porter, Cell info still offered Edit Courier. Object actions now appear only when their target matches the readout. Focusing Edit Courier holds Courier’s tile while the pointer moves. Opening Move actor clears the old hover before the dialog takes focus. Escape returns to Edit Courier after either keyboard or pointer launch. Shift+Tab returns focus to the summary and resumes inspection at the pointer.
 - Force open preserves climbing on a Climb region. The caption reports “Open · climbable” and MCP replay ascends eight pixels.
 - During a wall move or paste, the terrain changed while the mask and readout stayed open. Both now pass the renderer’s preview terrain through the existing resolver. The test checks the source and destination pixels, including after Escape.
 
@@ -35,10 +35,10 @@ Three trials per release build on macOS arm64, Node 24.22.1 and Playwright Chrom
 | Measurement | 07f21f0 | After |
 | --- | --- | --- |
 | Trial medians (ms) | 0.2, 0.2, 0.1 | 0.1, 0.1, 0.1 |
-| Trial p95 (ms) | 0.3, 0.2, 0.2 | 0.3, 0.3, 0.2 |
+| Trial p95 (ms) | 0.3, 0.2, 0.2 | 0.2, 0.2, 0.2 |
 | Mask clears per 240 moves | 240 | 0 |
 | Requests | 0 | 0 |
 | Embedded release files | 24 | 24 |
-| Release bytes, raw / gzip | 981,124 / 451,974 | 983,095 / 452,667 |
+| Release bytes, raw / gzip | 981,124 / 451,974 | 983,220 / 452,694 |
 
 Timings measure DOM updates with synthetic events, excluding display latency. The mask now stays painted during plain hover. Camera, zoom, resolver and canvas changes invalidate it, and Blockout strokes still repaint their mutable previews. The [collision editing scenarios](../../../../tests/e2e/scene-collision.spec.mjs) exercise scrolling, previews, cancellation, history and saving.
