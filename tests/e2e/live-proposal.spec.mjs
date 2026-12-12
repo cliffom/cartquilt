@@ -374,3 +374,49 @@ test("a rejected decision retains keyboard focus @platform-parity", async ({ pag
   await expect(page.getByRole("alert")).toContainText("Unsaved local draft");
   await expectKeyboardFocus(accept);
 });
+
+test("the panel leaves the map edge visible for route review @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  const live = await liveFixture(page, workspace);
+  await live.show("Connection", {
+    ...connection,
+    exit: { ...connection.exit, name: "G" },
+    entrance: { ...connection.entrance, name: "B" },
+  });
+  const label = page.locator("[data-live-route]");
+  const panel = page.locator("[data-review]");
+  const map = page.locator(".real-world-map");
+  const area = await map.boundingBox(),
+    box = await label.boundingBox(),
+    toast = await panel.boundingBox();
+  const x = area.x + area.width - box.width - 6,
+    y = toast.y + 10;
+  await page.mouse.move(area.x + 20, area.y + 20);
+  await page.mouse.down({ button: "middle" });
+  await page.mouse.move(area.x + 20 + x - box.x, area.y + 20 + y - box.y, { steps: 6 });
+  await page.mouse.up({ button: "middle" });
+  await expect(label).toBeInViewport({ ratio: 1 });
+  await expect
+    .poll(async () => {
+      const route = await label.boundingBox(),
+        panelBox = await panel.boundingBox();
+      return route.x + route.width <= panelBox.x || route.y + route.height <= panelBox.y;
+    })
+    .toBe(true);
+});
+test("a fully visible cell beside the panel remains reviewable @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  const live = await liveFixture(page, workspace, ({ scenes: [room] }) => {
+    delete room.art;
+    room.height = 18;
+  });
+  await live.show("Blockout", paintAt(2, 16));
+  await expect(button(page, "Accept proposal")).toBeEnabled();
+  const panel = await page.locator("[data-review]").boundingBox();
+  const view = await page.locator(".blockout-viewport").boundingBox();
+  expect(panel.x).toBeGreaterThanOrEqual(view.x + view.width);
+});

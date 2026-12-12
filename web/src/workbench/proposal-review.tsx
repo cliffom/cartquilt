@@ -1,5 +1,5 @@
 import { useState, useLayoutEffect, useRef, type ReactNode } from "react";
-import { intersection, subtractArea, type TileArea } from "../grid-geometry.js";
+import { intersection, type TileArea } from "../grid-geometry.js";
 import { editorWrite } from "../desktop.js";
 import { projectRoot } from "../editor-route.js";
 import type { Proposal } from "./live-project.js";
@@ -29,7 +29,7 @@ export function paintedChange(
   plane: HTMLElement,
   id: string,
   tile: number,
-  frame: { visible: (area: TileArea) => boolean } | undefined,
+  frame: { visible: (area: TileArea, covered?: TileArea) => boolean } | undefined,
 ) {
   const origin = plane.getBoundingClientRect();
   const bitmap = canvas.getBoundingClientRect();
@@ -52,17 +52,14 @@ export function paintedChange(
     const panel = document
       .querySelector(`[data-review="${CSS.escape(id)}"]`)
       ?.getBoundingClientRect();
-    const parts = panel ? subtractArea(area, panel) : [area];
-    return parts.some(
-      (part) =>
-        !frame ||
-        frame.visible({
-          x: (part.x - current.x) / tile,
-          y: (part.y - current.y) / tile,
-          width: part.width / tile,
-          height: part.height / tile,
-        }),
-    );
+    const cells = (part: TileArea) => ({
+      x: (part.x - current.x) / tile,
+      y: (part.y - current.y) / tile,
+      width: part.width / tile,
+      height: part.height / tile,
+    });
+    const cover = panel && intersection(area, panel);
+    return !frame || frame.visible(cells(area), cover && cells(cover));
   };
   checks.set(canvas, check);
   return check();
@@ -74,13 +71,18 @@ export function displayed(target: DisplayTarget) {
   const id = CSS.escape(target.id);
   if (target.kind === "Tileset")
     return visible(document.querySelector(`[data-live-tileset="${id}"]`));
-  if (!visible(document.querySelector(`[data-review="${id}"]`))) return false;
+  const panel = document.querySelector(`[data-review="${id}"]`);
+  if (!panel || !visible(panel)) return false;
   if (target.kind === "Connection") {
     const routes = [...document.querySelectorAll(`[data-live-route="${id}"]`)];
     return (
       routes.length ===
         ("returnRoute" in target.candidate && target.candidate.returnRoute ? 2 : 1) &&
-      routes.every(visible)
+      routes.every(
+        (route) =>
+          visible(route) &&
+          !intersection(route.getBoundingClientRect(), panel.getBoundingClientRect()),
+      )
     );
   }
   const canvas = document.querySelector<HTMLCanvasElement>(`canvas[data-live-proposal="${id}"]`);

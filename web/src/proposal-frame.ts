@@ -102,7 +102,7 @@ function frame(width: number, height: number, changed: Uint8Array) {
   return {
     focus,
     bounds: { x: left, y: focus.y, width: right - left, height: bottom - focus.y },
-    visible(area: TileArea) {
+    visible(area: TileArea, covered?: TileArea) {
       const start = Math.max(0, Math.ceil(area.x));
       const end = Math.min(width, Math.floor(area.x + area.width));
       for (
@@ -110,7 +110,17 @@ function frame(width: number, height: number, changed: Uint8Array) {
         row < Math.min(height, Math.floor(area.y + area.height));
         row++
       ) {
-        if (changed.subarray(row * width + start, row * width + end).includes(1)) return true;
+        for (let x = start; x < end; x++) {
+          if (!changed[row * width + x]) continue;
+          if (
+            !covered ||
+            x + 1 <= covered.x ||
+            x >= covered.x + covered.width ||
+            row + 1 <= covered.y ||
+            row >= covered.y + covered.height
+          )
+            return true;
+        }
       }
       return false;
     },

@@ -764,8 +764,9 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 }
 
 
+/* Review must leave every canvas cell and map label unobscured. */
 .toast-region > .proposal-review {
-  max-width: min(330px, calc(100vw - 24px));
+  max-width: min(calc(var(--inspector-width) - 20px), calc(100vw - 24px));
   max-height: 50vh;
   overflow: auto;
   overflow-wrap: anywhere;
