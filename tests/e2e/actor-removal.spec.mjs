@@ -83,6 +83,7 @@ for (const loseResponse of [false, true]) {
     } else await page.setViewportSize({ width: 1024, height: 768 });
 
     await actorButton.click();
+    await page.getByRole("button", { name: "Actor properties…", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Move actor" });
     const remove = dialog.getByRole("button", { name: "Remove actor", exact: true });
     await expect(remove).toBeVisible();
@@ -159,6 +160,7 @@ for (const committed of [true, false]) {
     );
     await chooseEditingMode(page, "Sprites");
     await actor.click();
+    await page.getByRole("button", { name: "Actor properties…", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Move actor" });
     await dialog.getByRole("button", { name: "Remove actor", exact: true }).press("Enter");
     await confirmAction(page, "Remove actor");
@@ -238,6 +240,7 @@ for (const scenario of ["committed", "delayed", "receipt rollover"]) {
     const redo = historyButton(page, "Redo");
     await chooseEditingMode(page, "Sprites");
     await actor.click();
+    await page.getByRole("button", { name: "Actor properties…", exact: true }).click();
     await page.getByRole("button", { name: "Remove actor", exact: true }).press("Enter");
     await confirmAction(page, "Remove actor");
     await expect(actor).toHaveCount(0);
@@ -374,6 +377,7 @@ for (const lostResponses of [false, true]) {
     }
     await chooseEditingMode(page, "Sprites");
     await actor.click();
+    await page.getByRole("button", { name: "Actor properties…", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Move actor" });
     const removing = lostResponses
       ? undefined

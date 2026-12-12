@@ -195,6 +195,7 @@ for (const [width, height, hasTouch] of [
       await chooseEditingMode(page, "Sprites", hasTouch ? "tap" : "click");
       await expect(dockhand).toBeVisible();
       await activate(actor);
+      await activate(page.getByRole("button", { name: "Actor properties…", exact: true }));
       const dialog = page.getByRole("dialog", { name: "Move actor", exact: true });
       await expect(dialog.getByLabel("X (pixels)", { exact: true })).toHaveValue("168");
       const actorY = dialog.getByLabel("Y (pixels)", { exact: true });

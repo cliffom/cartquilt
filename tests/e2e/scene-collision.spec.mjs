@@ -193,6 +193,7 @@ test("edits and moves a blocking footprint with undo and reopens the saved crate
   const move = async (x) => {
     await chooseEditingMode(page, "Sprites");
     await crate.click();
+    await page.getByRole("button", { name: "Actor properties…", exact: true }).click();
     await dialog.getByLabel("X (pixels)", { exact: true }).fill(String(x));
     await save(dialog);
     await chooseEditingMode(page, "Blockout");
@@ -202,6 +203,7 @@ test("edits and moves a blocking footprint with undo and reopens the saved crate
   await expect(collision).toHaveAttribute("title", "Tile 3, 3 · Open · No terrain blocker");
   await chooseEditingMode(page, "Sprites");
   await crate.click();
+  await page.getByRole("button", { name: "Actor properties…", exact: true }).click();
   await expect(enabled).not.toBeChecked();
   await enabled.press("Space");
   await expect(enabled).toBeChecked();
@@ -252,11 +254,13 @@ test("edits and moves a blocking footprint with undo and reopens the saved crate
 
   await chooseEditingMode(page, "Sprites");
   await crate.click();
+  await page.getByRole("button", { name: "Actor properties…", exact: true }).click();
   await dialog.getByLabel("Footprint width (px)").fill("6");
   await save(dialog);
   expect((await readScene()).actors[1].footprint.width).toBe(6);
 
   await crate.click();
+  await page.getByRole("button", { name: "Actor properties…", exact: true }).click();
   await enabled.uncheck();
   await save(dialog);
   await chooseEditingMode(page, "Blockout");
@@ -293,6 +297,7 @@ test("edits and moves a blocking footprint with undo and reopens the saved crate
   await expect(overlay).toBeVisible();
   await overlay.press("Escape");
   await crate.click();
+  await page.getByRole("button", { name: "Actor properties…", exact: true }).click();
   await expect(enabled).toBeChecked();
   await expect(dialog.getByLabel("Footprint width (px)")).toHaveValue("6");
   await expect(dialog.getByLabel("Footprint Y offset (px)")).toHaveValue("2");
@@ -399,6 +404,7 @@ test("paints collision overrides, reveals their sources, and reopens the saved g
   const move = async (x) => {
     await chooseEditingMode(page, "Sprites");
     await crate.click();
+    await page.getByRole("button", { name: "Actor properties…", exact: true }).click();
     await moveDialog.getByLabel("X (pixels)", { exact: true }).fill(String(x));
     await moveDialog.getByLabel("Y (pixels)", { exact: true }).fill("16");
     await save(moveDialog);

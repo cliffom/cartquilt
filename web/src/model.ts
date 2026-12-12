@@ -624,6 +624,8 @@ export class SceneDocument {
   private layerDirtyCache: Partial<
     Record<SceneLayer, { working: Scene[SceneLayer]; saved: Scene[SceneLayer]; dirty: boolean }>
   > = {};
+  // Only the field owns unfinished text. Guard it without changing authored coordinates.
+  actorPositionInput?: "editing" | "ready";
   actorFormDraft?: { actorId: string; fields: Record<string, string> };
   stagedSprite?: { spriteId: string; point: Point; actorId: string };
   resizeWriteId?: string;
@@ -1035,7 +1037,7 @@ export class SceneDocument {
     const targets: (SceneLayer | "sprites")[] = [];
     if (this.hasLayerChanges("blockout")) targets.push("blockout");
     if (this.hasLayerChanges("tileLayers")) targets.push("tileLayers");
-    if (this.hasActorChanges) targets.push("sprites");
+    if (this.hasActorChanges || this.actorPositionInput) targets.push("sprites");
     return targets;
   }
   get hasUnresolvedEdits() {

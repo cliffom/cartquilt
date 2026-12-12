@@ -168,7 +168,6 @@
   "web/src/workbench/world.tsx | ConnectionEntry / Button / aria-label={route.accessibleName}",
   "web/src/workbench/world.tsx | DetachedBlockouts / DisclosureSurface / key={write.historyWriteId}",
   "web/src/workbench/world.tsx | DetachedBlockouts / DisclosureSurface / summary={<>Actor form entries</>}",
-  "web/src/workbench/world.tsx | WorldWorkbench / Button / className=\"scene-actor world-list-item\" key={actor.id}",
   "web/src/workbench/world.tsx | WorldWorkbench / Button / aria-label=\"World map\"",
   "web/src/workbench/world.tsx | WorldWorkbench / Button / className=\"world-open\" aria-label=\"Open scene\" Open",
   "web/src/workbench/world.tsx | WorldWorkbench / Button / aria-label=\"Add entrance\"",

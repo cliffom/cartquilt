@@ -740,6 +740,63 @@ try {
     );
 
     {
+      const inspect = () => call("inspect_scene", { sceneId: roomId });
+      const change = (baseRevision, edit) =>
+        call("edit_scene", {
+          sceneId: roomId,
+          baseRevision,
+          action: "artwork",
+          artwork: { op: "edit-actors", actorChanges: [{ actorId: "courier", ...edit }] },
+        });
+      const actor = {
+        id: "courier",
+        name: "Courier",
+        sprite: "starter:courier",
+        x: 8,
+        y: 8,
+        width: 12,
+        height: 16,
+      };
+      const inserted = await change((await inspect()).revision, { op: "insert", actor });
+      await call("navigate_desktop", { action: "scene", sceneId: roomId, mode: "sprites" });
+      await until("saved actor row", (s) => s.courier);
+      gesture("select-courier");
+      await until("selected courier", (s) => s.actorX === "8" && !s.draft);
+      gesture("move-courier-pixel");
+      await until("typed coordinate", (s) => s.actorX === "9");
+      gesture("check-actor-close");
+      await until("close checks unfinished input", (s) => s.actorCloseGuarded && s.draft);
+      const move = { op: "move", position: { x: 10, y: 8 } };
+      await assert.rejects(change(inserted.revision, move), /unsaved changes/);
+      gesture("reverse-step");
+      await until(
+        "unfinished input equal to the saved value",
+        (s) => s.actorX === "8" && s.pendingActorInput,
+      );
+      await assert.rejects(change(inserted.revision, move), /unsaved changes/);
+      gesture("cancel-courier-pixel");
+      await until(
+        "canceled field input",
+        (s) => s.actorX === "8" && !s.pendingActorInput && !s.draft,
+      );
+      gesture("check-actor-close");
+      await until("canceled input releases close", (s) => s.actorCloseGuarded === false);
+      gesture("move-courier-pixel");
+      await until("second pixel step", (s) => s.actorX === "9" && s.pendingActorInput);
+      gesture("apply-courier-pixel");
+      await until("pixel adjustment in sprite draft", (s) => s.actorX === "9" && s.draft && s.undo);
+      await assert.rejects(change(inserted.revision, move), /unsaved changes/);
+      assert.equal((await inspect()).revision, inserted.revision);
+      await until("local actor draft retained", (s) => s.actorX === "9" && s.draft);
+      gesture("save-sprites");
+      await until("human sprite save", (s) => s.actorX === "9" && !s.draft);
+      const saved = await inspect();
+      assert.deepEqual(saved.scene.actors, [{ ...actor, x: 9 }]);
+      await change(saved.revision, move);
+      await until("live pixel edit by ID", (s) => s.actorX === "10" && !s.draft);
+    }
+
+    {
       const ladderPath = join(folder, "Ladder Works");
       const ladder = (name, args = {}) => tool(name, { path: ladderPath, ...args });
       const ladderProject = await ladder("create_project", { name: "Ladder Works" });

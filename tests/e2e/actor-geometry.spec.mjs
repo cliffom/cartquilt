@@ -19,6 +19,7 @@ test("two writers moving the same actor retain the losing draft for explicit rec
     await p.getByRole("button", { name: "Open scene" }).click();
     await chooseEditingMode(p, "Sprites");
     await p.getByRole("button", { name: /^Courier \(/ }).click();
+    await p.getByRole("button", { name: "Actor properties…", exact: true }).click();
   }
   const first = page.getByRole("dialog"),
     second = other.getByRole("dialog");
@@ -51,6 +52,7 @@ async function openFootprintEditor(page, workspace) {
   const original = (await snapshot(page)).project.scenes[0];
   await chooseEditingMode(page, "Sprites");
   await page.getByRole("button", { name: /^Courier \(/ }).click();
+  await page.getByRole("button", { name: "Actor properties…", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Move actor" });
   await dialog.getByRole("checkbox", { name: "Blocking footprint" }).check();
   await dialog.getByLabel("Footprint width (px)").fill("5");
@@ -385,6 +387,7 @@ for (const restoreActor of [false, true]) {
       await expect(dialog.getByRole("alert")).toHaveCount(0);
       await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
       await courier.click();
+      await page.getByRole("button", { name: "Actor properties…", exact: true }).click();
       await dialog.getByRole("button", { name: "Remove actor", exact: true }).click();
       await confirmAction(page, "Remove actor");
       await expect(courier).toHaveCount(0);
@@ -400,6 +403,7 @@ for (const restoreActor of [false, true]) {
       await page.getByRole("button", { name: "Review latest", exact: true }).click();
       await expect(page.getByRole("alert")).toHaveCount(0);
       await courier.click();
+      await page.getByRole("button", { name: "Actor properties…", exact: true }).click();
       await expect(width).toHaveValue("5");
       await width.fill("6");
       await save(dialog);

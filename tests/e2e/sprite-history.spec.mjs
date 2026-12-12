@@ -249,6 +249,7 @@ for (const branched of [true, false]) {
       await expect(page.getByRole("alert")).toHaveCount(0);
     }
     await page.getByRole("button", { name: /Courier.*16, 24/ }).click();
+    await page.getByRole("button", { name: "Actor properties…", exact: true }).click();
     const inspector = page.getByRole("dialog");
     await inspector.getByLabel("X (pixels)").fill("32");
     await save(inspector);
@@ -457,6 +458,7 @@ test("undo and redo treat an inspector move and sprite placement as separate edi
   await expect(sceneSaveState(page)).toHaveText("Saved");
   const placed = (await snapshot(page)).project.scenes[0].actors[1];
   await page.getByRole("button", { name: /Courier.*16, 24/ }).click();
+  await page.getByRole("button", { name: "Actor properties…", exact: true }).click();
   const inspector = page.getByRole("dialog");
   await inspector.getByLabel("X (pixels)").fill("32");
   await save(inspector);
@@ -494,6 +496,7 @@ test("undo and redo cross a saved canvas move and an inspector edit @platform-pa
   await savePlacement.click();
   await expect(sceneSaveState(page)).toHaveText("Saved");
   await page.getByRole("button", { name: /Courier.*16, 24/ }).click();
+  await page.getByRole("button", { name: "Actor properties…", exact: true }).click();
   const inspector = page.getByRole("dialog");
   await inspector.getByLabel("X (pixels)").fill("32");
   await save(inspector);

@@ -51,7 +51,6 @@ import {
   Grid2X2,
   Plus,
 } from "lucide-react";
-import { artworkImage } from "../artwork-model.js";
 import { sceneTypes } from "../blockout-model.js";
 import { connectionLabel, sceneConnections } from "../connections.js";
 import {
@@ -79,6 +78,7 @@ import {
 import { LiveProject, type Proposal, type DesktopCommand } from "./live-project.js";
 import { WorldMap } from "./world-map.js";
 import { SaveStatus } from "./save-status.js";
+import { finishActorPosition } from "./actor-inspector.js";
 import { SceneDesk } from "./scene-desk.js";
 import { readProjectSnapshot, RevisionConflict, saveWorldEdit } from "./world-service.js";
 import "./world.css";
@@ -478,6 +478,9 @@ export function WorldWorkbench() {
     action: "push" | "replace" | "temporary",
     traversal?: { index: number; keyboard: boolean },
   ) {
+    // Same-document history can unmount the inspector without a native blur.
+    // Finish a valid coordinate against the old scene before changing routes.
+    finishActorPosition();
     setSpawnPlacement(undefined);
     setSceneMenu(undefined);
     setInspectorScope("scene");
@@ -925,6 +928,11 @@ export function WorldWorkbench() {
     select(id);
     setRevealScene({ id, focusEntrance });
   }
+  function desktopInteractionPending() {
+    return !!document.querySelector(
+      "dialog[open], .marker-placement-grid, [data-actor-input-pending]",
+    );
+  }
   function desktopBlockers(includeDrafts = true) {
     const blockers: string[] = [];
     if (!w) blockers.push("Open the project in the desktop before editing.");
@@ -933,11 +941,7 @@ export function WorldWorkbench() {
       blockers.push(
         "The desktop has unsaved changes. Save or resolve the local draft before editing.",
       );
-    if (
-      switchUnavailable ||
-      activeStroke.current ||
-      workbench.current?.querySelector("dialog[open], .marker-placement-grid")
-    )
+    if (switchUnavailable || activeStroke.current || desktopInteractionPending())
       blockers.push(
         "The desktop has an edit in progress or unsaved changes. Finish the edit or close its dialog.",
       );
@@ -1126,16 +1130,15 @@ export function WorldWorkbench() {
             !w?.layoutDirty &&
             !switchUnavailable &&
             !activeStroke.current &&
-            !document.querySelector(
-              "dialog[open], .marker-placement-grid, .world-picker form[aria-busy=true], .world-picker input",
-            )
+            !desktopInteractionPending() &&
+            !document.querySelector(".world-picker form[aria-busy=true], .world-picker input")
           }
           canRefresh={() =>
             !busy &&
             !dragPreview &&
             !suspended?.dialogs.length &&
             !activeStroke.current &&
-            !workbench.current?.querySelector("dialog[open], .marker-placement-grid")
+            !desktopInteractionPending()
           }
           showProposal={(p) => {
             setProposal(p);
@@ -1347,35 +1350,6 @@ export function WorldWorkbench() {
                   changed={changed}
                   editObject={(kind, objectId, trigger) =>
                     edit({ kind, objectId, sceneId: scene.id }, trigger)
-                  }
-                  actors={
-                    w.documentFor(scene.id).scene.actors.length > 0 && (
-                      <section className="scene-inspector-section" aria-label="Actors">
-                        <h3>Actors</h3>
-                        {w.documentFor(scene.id).scene.actors.map((actor) => (
-                          <Button
-                            type="button"
-                            className="scene-actor world-list-item"
-                            key={actor.id}
-                            disabled={savingScene || w.documentFor(scene.id).hasActorCanvasChanges}
-                            title={
-                              w.documentFor(scene.id).hasActorCanvasChanges
-                                ? "Save sprite edits before editing actor properties."
-                                : undefined
-                            }
-                            onClick={() => editCurrent("artwork", actor.id)}
-                          >
-                            <img src={artworkImage("sprite", actor.sprite)} alt="" loading="lazy" />
-                            <span>
-                              {actor.name}
-                              <small>
-                                ({actor.x}, {actor.y}) px
-                              </small>
-                            </span>
-                          </Button>
-                        ))}
-                      </section>
-                    )
                   }
                   openScene={open}
                   renameScene={(trigger) => edit({ kind: "rename", sceneId: scene.id }, trigger)}

@@ -95,6 +95,22 @@ async function observe(command) {
         ?.click();
     }
   }
+  const actorX = document.querySelector(".scene-actor-coordinates input");
+  if (command === "select-courier") document.querySelector('.scene-actor[data-actor-id="courier"]')?.click();
+  if (command === "move-courier-pixel" || command === "reverse-step") {
+    actorX.focus();
+    if (command === "reverse-step") actorX.stepDown();
+    else actorX.stepUp();
+    actorX.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  if (command === "apply-courier-pixel" || command === "cancel-courier-pixel") {
+    const key = command === "apply-courier-pixel" ? "Enter" : "Escape";
+    actorX.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+  }
+  if (command === "check-actor-close") {
+    window.actorCloseGuarded = !window.dispatchEvent(new Event("beforeunload", {cancelable:true}));
+  }
+  if (command === "save-sprites") named("Save sprites")?.click();
   if (command === "imported-tile-draft") {
     const tile = document.querySelector('[data-tile-id^="tile:asset-"]');
     if (!tile) throw Error("Expected an imported tile in the picker");
@@ -310,6 +326,10 @@ async function observe(command) {
     tilePack: tilePack?.dataset.choiceValue ?? tilePack?.value,
     tilePickerIDs: [...document.querySelectorAll(".artwork-tiles [data-tile-id]")].map(tile => tile.dataset.tileId),
     importedTile: !!document.querySelector('[data-tile-id^="tile:asset-"]'),
+    courier: !!document.querySelector('.scene-actor[data-actor-id="courier"]'),
+    actorX: actorX?.value,
+    actorCloseGuarded: window.actorCloseGuarded,
+    pendingActorInput: actorX?.hasAttribute("data-actor-input-pending"),
     draft: sceneStatus ? hasSceneDraft() : undefined,
     undo: !!historyAction("undo"),
     stale: document.body.innerText.includes("Project changed."),

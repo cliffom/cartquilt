@@ -44,9 +44,24 @@ export function offsetSprites(actors: readonly Actor[], delta: Point) {
   return actors.map((actor) => ({ ...actor, x: actor.x + delta.x, y: actor.y + delta.y }));
 }
 
+export function spritePositionRange(actors: readonly Actor[], scene: Scene, axis: keyof Point) {
+  const size = axis === "x" ? "width" : "height";
+  const extent = scene[size] * pixelsPerTile;
+  let min = -extent;
+  let max = extent;
+  for (const actor of actors) {
+    min = Math.max(min, -actor[axis]);
+    max = Math.min(max, extent - actor[axis] - actor[size]);
+  }
+  const value = actors.length === 1 ? actors[0][axis] : 0;
+  return { value, min: min + value, max: max + value };
+}
+
 export function spritesFit(actors: readonly Actor[], scene: Scene) {
   return actors.every(
     ({ x, y, width, height }) =>
+      Number.isInteger(x) &&
+      Number.isInteger(y) &&
       x >= 0 &&
       y >= 0 &&
       x + width <= scene.width * pixelsPerTile &&

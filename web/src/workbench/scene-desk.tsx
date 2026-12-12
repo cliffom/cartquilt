@@ -109,6 +109,7 @@ import type { HistoryDirection, Point, Scene, SceneLayer, Workspace } from "../m
 import { playsDraft } from "./play-inputs.js";
 import { capturePlaytest, type PlaytestRecording, type PlaytestSnapshot } from "../playtest.js";
 import { downloadScene, sceneExportFormats, type SceneExportFormat } from "../scene-export.js";
+import { ActorInspector, finishActorPosition } from "./actor-inspector.js";
 import { ArtworkLayers, ArtworkTiles, ProjectSprites } from "./artwork-inspector.js";
 import { CellActions, cellMarkers } from "./cell-info.js";
 import { ResizeRoom } from "./resize-room.js";
@@ -212,7 +213,6 @@ export function SceneDesk({
   openScene,
   renameScene,
   detachedDrafts,
-  actors,
   playSession,
   finishSpawnPlacement,
   setPlaySnapshot,
@@ -237,7 +237,6 @@ export function SceneDesk({
   openScene: (id: string) => void;
   renameScene: (trigger: HTMLButtonElement) => void;
   detachedDrafts: ReactNode;
-  actors: ReactNode;
   playSession?: PlaytestSession;
   finishSpawnPlacement?: (cancel?: boolean) => void;
   setPlaySnapshot: (snapshot?: PlaytestSnapshot) => void;
@@ -565,8 +564,12 @@ export function SceneDesk({
   const spritePreview = sprite && placement ? { asset: sprite, ...placement } : undefined;
   const [spriteTool, setSpriteTool] = useState<SpriteTool>(spriteId ? "place" : "select");
   const activeSpriteTool = pasting ? "paste" : spriteTool;
-  const actorSelection = workspace.actorSelections.get(sceneId) ?? [];
-  const selectedActors = doc.scene.actors.filter(({ id }) => actorSelection.includes(id));
+  const actorSelection = workspace.actorSelections.get(sceneId);
+  const selectedIds = useMemo(() => new Set(actorSelection), [actorSelection]);
+  const selectedActors = useMemo(
+    () => gbcActors.filter(({ id }) => selectedIds.has(id)),
+    [gbcActors, selectedIds],
+  );
   const spriteTools = [
     { id: "select", label: "Select", key: "V", Icon: MousePointer2 },
     { id: "marquee", label: "Marquee", key: "M", Icon: SquareDashedMousePointer },
@@ -1242,13 +1245,14 @@ export function SceneDesk({
 
   function moveActors(ids: string[], delta: Point) {
     if ((!delta.x && !delta.y) || spriteEditingBlocked) return false;
+    const requested = new Set(ids);
     const moved = new Map(
       offsetSprites(
-        doc.scene.actors.filter(({ id }) => ids.includes(id)),
+        doc.scene.actors.filter(({ id }) => requested.has(id)),
         delta,
       ).map((actor) => [actor.id, actor]),
     );
-    if (!spritesFit([...moved.values()], doc.scene)) {
+    if (moved.size !== requested.size || !spritesFit([...moved.values()], doc.scene)) {
       setToolFeedback("Keep the full selection inside the scene.");
       return false;
     }
@@ -1555,6 +1559,7 @@ export function SceneDesk({
   async function save() {
     if (sceneEdits.deferSave() || inFlight.current) return;
     if (target === "sprites") {
+      if (doc.actorPositionInput) finishActorPosition();
       if (doc.hasActorCanvasChanges) {
         if (
           spritePreview &&
@@ -1743,11 +1748,14 @@ export function SceneDesk({
   );
   const dirtyModes = new Set(doc.draftTargets);
   if (previewChanged) dirtyModes.add("blockout");
-  const draftModes = sceneModes.filter(({ id }) => dirtyModes.has(id)).map(({ label }) => label);
+  // Unfinished input guards close, but cannot replace a receipt or a list of authored edits.
+  const draftModes = sceneModes
+    .filter(({ id }) => (id === "sprites" ? doc.hasActorChanges : dirtyModes.has(id)))
+    .map(({ label }) => label);
   const partialSave =
     receipt?.scene === doc.scene &&
     !proposal &&
-    !(receipt.label === "Sprites" && dirtyModes.has("sprites"))
+    !(receipt.label === "Sprites" && doc.hasActorChanges)
       ? receipt.label + " saved · "
       : "";
   const pairedSave = target !== "sprites" && doc.combinedMovePending && canSaveLayers(target);
@@ -2160,7 +2168,7 @@ export function SceneDesk({
                 ? "Saving…"
                 : saveFailure
                   ? "Save failed"
-                  : sceneDraft
+                  : sceneDraft || doc.actorPositionInput
                     ? "Unsaved changes"
                     : "Saved"
             }
@@ -2173,7 +2181,9 @@ export function SceneDesk({
                     : `Save failed · ${saveFailure}`
                   : sceneDraft
                     ? partialSave + draftModes.join(", ") + " unsaved"
-                    : undefined
+                    : doc.actorPositionInput
+                      ? "Editing position"
+                      : undefined
             }
             title={
               draftModes.length
@@ -2385,7 +2395,9 @@ export function SceneDesk({
               !!terrainProposal ||
               (!proposal &&
                 (target === "sprites"
-                  ? !spritePreview && !doc.hasActorCanvasChanges
+                  ? !spritePreview &&
+                    !doc.hasActorCanvasChanges &&
+                    doc.actorPositionInput !== "ready"
                   : !canSaveLayers(target)))
             }
           >
@@ -3072,7 +3084,28 @@ export function SceneDesk({
               {keyboardHelp}
             </span>
           )}
-          {target === "sprites" && actors}
+          {target === "sprites" && doc.scene.actors.length > 0 && (
+            <ActorInspector
+              scene={doc.scene}
+              selected={selectedActors}
+              selectedIds={selectedIds}
+              disabled={spriteEditingBlocked}
+              dirty={doc.hasActorCanvasChanges}
+              positionPending={(pending) => {
+                doc.actorPositionInput = pending;
+                changed();
+              }}
+              inspect={(id) => {
+                if (activeStroke.current || inFlight.current) return;
+                setPasting(false);
+                setHand(false);
+                setSpriteTool("select");
+                selectActors([id]);
+              }}
+              move={moveActors}
+              properties={(id, trigger) => editObject("artwork", id, trigger)}
+            />
+          )}
           <section
             ref={setCellInfoHost}
             tabIndex={-1}
