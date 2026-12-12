@@ -3,6 +3,7 @@ package project
 import (
 	"bytes"
 	"errors"
+	"image"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -159,5 +160,76 @@ func TestGuardedActorReceipt(t *testing.T) {
 func TestActorLogRequiresManifestIdentity(t *testing.T) {
 	if (actorLog{Revision: "same"}).matches("same", [2]uint64{}) {
 		t.Fatal("unavailable file identity accepted as evidence of attribution")
+	}
+}
+
+func TestActorReceiptsSurviveSceneRetries(t *testing.T) {
+	root := t.TempDir()
+	for _, key := range []string{"HOME", "LocalAppData", "XDG_CACHE_HOME"} {
+		t.Setenv(key, root)
+	}
+	start, err := CreateStarter(filepath.Join(root, "project"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := start.Path
+	move := SceneActionInput{BaseRevision: start.Revision, Action: "artwork", Artwork: &ArtworkEdit{
+		Op: "edit-actors", ActorChanges: []ActorChange{{Op: "move", ActorID: "courier", Position: &Point{57, 66}}},
+	}}
+	agent, err := ApplyAgentSceneAction(path, "willow-bank", move, false)
+	if err != nil || len(agent.ActorReceipts) != 1 {
+		t.Fatalf("missing agent commit: %v", err)
+	}
+	// A retry reuses the original request, even after the first write advanced
+	// the revision. Both responses need the same receipt and saved snapshot.
+	revision := agent.Revision
+	retry := func(name string, write func(string) (SceneResult, error)) {
+		t.Helper()
+		first, err := write(revision)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		replay, err := write(revision)
+		if err != nil {
+			t.Fatalf("%s retry: %v", name, err)
+		}
+		if !reflect.DeepEqual(first.ActorReceipts, agent.ActorReceipts) || !reflect.DeepEqual(replay, first) {
+			t.Errorf("%s: expected identical responses with the agent receipt, got %d then %d receipts", name, len(first.ActorReceipts), len(replay.ActorReceipts))
+		}
+		revision = first.Revision
+	}
+	retry("resize", func(base string) (SceneResult, error) {
+		return ApplySceneAction(path, "willow-bank", SceneActionInput{BaseRevision: base, Action: "resize", ResizeWriteID: "expand", Size: &RoomSize{Width: 23, Height: 14, Anchor: "top-left"}})
+	})
+	retry("create", func(base string) (SceneResult, error) {
+		return AddScene(path, AddSceneInput{BaseRevision: base, SceneID: "gate", Name: "Gate", Width: 20, Height: 14})
+	})
+	retry("batch", func(base string) (SceneResult, error) {
+		return CreateSceneBatch(path, SceneBatchInput{BaseRevision: base, Scenes: []SceneDefinition{{ID: "market", Name: "Market", Width: 20, Height: 14}}})
+	})
+	retry("connect", func(base string) (SceneResult, error) {
+		_, result, err := SaveConnection(path, ConnectionInput{BaseRevision: base, SourceSceneID: "gate", DestinationSceneID: "market",
+			ExitName: "To market", EntranceName: "From gate", Trigger: TileArea{Point: Point{3, 4}, Width: 1, Height: 1}, Arrival: Point{2, 2}})
+		return result, err
+	})
+	retry("unchanged actor", func(base string) (SceneResult, error) {
+		move.BaseRevision = base
+		return ApplyAgentSceneAction(path, "willow-bank", move, false)
+	})
+
+	png, err := encodeArtworkCell(image.NewNRGBA(image.Rect(0, 0, 8, 8)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	imported, err := ImportArtwork(path, ImportArtworkInput{BaseRevision: revision, Kind: "tiles", PNGName: "track.png", PNG: png})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, apply, err := PrepareTilesetUpdate(path, imported.Revision, imported.Project.ArtworkImports[0].ID, png, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if same, err := apply(); err != nil || !reflect.DeepEqual(same, imported) {
+		t.Errorf("unchanged tileset dropped the saved snapshot or receipts: %v", err)
 	}
 }

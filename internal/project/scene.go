@@ -47,6 +47,12 @@ type SceneResult struct {
 	ActorHistoryCanceled bool   `json:"actorHistoryCanceled,omitempty"`
 }
 
+// Retries and no-op saves return an existing revision without staging a
+// manifest. Include the same trusted receipts as a fresh read of that revision.
+func existingSceneResult(path string, saved Snapshot, sceneID string) SceneResult {
+	return SceneResult{Snapshot: WithActorReceipts(path, saved), SceneID: sceneID}
+}
+
 func AddScene(path string, input AddSceneInput) (SceneResult, error) {
 	profile := input.SceneType
 	if profile == "" {
@@ -113,7 +119,7 @@ func AddScene(path string, input AddSceneInput) (SceneResult, error) {
 			}
 			if reflect.DeepEqual(scene.Options, input.Options) && slices.Equal(layerNames, input.Layers) && scene.sceneType() == profile && scene.Name == name && scene.Width == input.Width && scene.Height == input.Height &&
 				(input.World == nil || scene.World == *input.World) {
-				return SceneResult{Snapshot: current, SceneID: id}, nil
+				return existingSceneResult(path, current, id), nil
 			}
 		}
 	}
@@ -330,7 +336,7 @@ func commitManifestWithReceipt(path, baseRevision string, receipt *actorCommit, 
 	}
 
 	if updated == nil {
-		return SceneResult{Snapshot: current, SceneID: id}, nil
+		return existingSceneResult(path, current, id), nil
 	}
 	next, err := decodeSnapshot(updated)
 	if err != nil {

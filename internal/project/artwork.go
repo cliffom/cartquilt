@@ -739,10 +739,13 @@ func replayActorHistory(path, sceneID string, edit ArtworkEdit, operation string
 			return SceneResult{}, true, artworkError("this actor history write ID was used for another operation")
 		}
 		current, err := decodeSnapshot(data)
-		if err == nil {
-			current = WithActorReceipts(path, current)
+		if err != nil {
+			return SceneResult{}, true, err
 		}
-		return SceneResult{Snapshot: current, SceneID: sceneID, RemovedActor: receipt.RemovedActor, ActorBatchUndo: receipt.ActorBatchUndo, ActorHistoryReplayed: true, ActorHistoryCanceled: receipt.Canceled}, true, err
+		result := existingSceneResult(path, current, sceneID)
+		result.RemovedActor, result.ActorBatchUndo = receipt.RemovedActor, receipt.ActorBatchUndo
+		result.ActorHistoryReplayed, result.ActorHistoryCanceled = true, receipt.Canceled
+		return result, true, nil
 	}
 	return SceneResult{}, false, nil
 }

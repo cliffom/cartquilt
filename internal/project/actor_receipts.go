@@ -82,6 +82,9 @@ func (log actorLog) matches(revision string, identity [2]uint64) bool {
 }
 
 func (log actorLog) public() []ActorReceipt {
+	if len(log.Commits) == 0 {
+		return nil
+	}
 	result := make([]ActorReceipt, 0, len(log.Commits))
 	for _, entry := range log.Commits {
 		result = append(result, entry.ActorReceipt)
@@ -89,8 +92,8 @@ func (log actorLog) public() []ActorReceipt {
 	return result
 }
 
-// WithActorReceipts decorates an already validated snapshot at the adapter
-// boundary. Never import provenance from JSON supplied by a project.
+// WithActorReceipts decorates a validated saved snapshot for a reader or retry.
+// Never import provenance from JSON supplied by a project.
 func WithActorReceipts(path string, saved Snapshot) Snapshot {
 	if resolved, err := canonicalPath(path); err == nil {
 		saved.ActorReceipts = readActorLog(resolved, saved).public()

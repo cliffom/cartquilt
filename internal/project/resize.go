@@ -184,7 +184,10 @@ func applyRoomResize(path, id string, input SceneActionInput) (SceneResult, erro
 		}
 		if receipt == record.ResizeReceipt {
 			current, err := decodeSnapshot(data)
-			return SceneResult{Snapshot: current, SceneID: id}, err
+			if err != nil {
+				return SceneResult{}, err
+			}
+			return existingSceneResult(path, current, id), nil
 		}
 	}
 	return SceneResult{}, ErrStaleRevision

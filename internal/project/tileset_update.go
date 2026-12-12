@@ -172,6 +172,9 @@ func PrepareTilesetUpdate(path, baseRevision, packID string, data []byte, defini
 			if err == nil && latest.Revision != baseRevision {
 				err = ErrStaleRevision
 			}
+			if err == nil {
+				latest = WithActorReceipts(saved.Path, latest)
+			}
 			return latest, err
 		}
 		result, err := writeManifestArray(saved.Path, baseRevision, "artworkImports", func(path string, _ Project, entries []json.RawMessage) ([]json.RawMessage, string, error) {

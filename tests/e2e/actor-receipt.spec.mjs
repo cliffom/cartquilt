@@ -1,6 +1,6 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { tilePoint } from "./helpers/canvas.mjs";
-import { chooseEditingMode, modeTab } from "./helpers/scene-controls.mjs";
+import { chooseEditingMode, modeTab, showSceneInspector } from "./helpers/scene-controls.mjs";
 import { projectSprite } from "./helpers/sprites.mjs";
 import { desktopSizes, expectKeyboardFocus } from "./helpers/workbench-layout.mjs";
 import { join } from "node:path";
@@ -276,58 +276,76 @@ test("compare unsupported sprite properties on a narrow World @platform-parity",
   });
 });
 
-test("retain an agent receipt when retrying a saved Sprites draft @platform-parity", async ({
-  page,
-  workspace,
-}) => {
-  await openWorld(page, workspace);
-  const initial = await snapshot(page);
-  const path = join(workspace.folder, "threadvale");
-  const button = (name) => page.getByRole("button", { name, exact: true });
-  await withMCP(workspace.executable, workspace.folder, ["-mcp"], async (call) => {
-    const edited = await call("edit_scene", {
-      path,
-      sceneId: "willow-bank",
-      baseRevision: initial.revision,
-      action: "artwork",
-      artwork: {
-        op: "edit-actors",
-        actorChanges: [{ op: "move", actorId: "courier", position: { x: 57, y: 66 } }],
-      },
+for (const operation of ["Sprites draft", "room resize"]) {
+  test(`retain an agent receipt when retrying a saved ${operation} @platform-parity`, async ({
+    page,
+    workspace,
+  }) => {
+    await openWorld(page, workspace);
+    const initial = await snapshot(page);
+    const path = join(workspace.folder, "threadvale");
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    await withMCP(workspace.executable, workspace.folder, ["-mcp"], async (call) => {
+      const edited = await call("edit_scene", {
+        path,
+        sceneId: "willow-bank",
+        baseRevision: initial.revision,
+        action: "artwork",
+        artwork: {
+          op: "edit-actors",
+          actorChanges: [{ op: "move", actorId: "courier", position: { x: 57, y: 66 } }],
+        },
+      });
+      const change = button("Agent change");
+      await expect(change).toBeVisible();
+      await button("Open scene").click();
+      const requests = [];
+      await page.route("**/api/project/scenes/*/actions", async (route) => {
+        requests.push(route.request().postDataJSON());
+        if (requests.length === 1) {
+          const response = await route.fetch();
+          expect(response.ok()).toBe(true);
+          await route.abort();
+        } else await route.continue();
+      });
+      if (operation === "room resize") {
+        await showSceneInspector(page, "Details");
+        await button("Resize room…").click();
+        const dialog = page.getByRole("dialog", { name: "Resize room" });
+        await dialog.getByLabel("Width (tiles)").fill("23");
+        await dialog.getByLabel("Keep corner fixed").selectOption("top-left");
+        await dialog.getByRole("button", { name: "Resize room" }).click();
+        await expect(dialog).toBeHidden();
+        await expect(historyButton(page, "Undo")).toHaveAccessibleName("Undo resize · Scene");
+      } else {
+        await chooseEditingMode(page, "Sprites");
+        await projectSprite(page, "starter:courier").click();
+        const p = await tilePoint(page, 3, 2);
+        await page.mouse.click(p.x, p.y);
+        await expect(modeTab(page, "Sprites")).toHaveAccessibleDescription("Unsaved changes");
+        await button("Save sprites").click();
+        await expect(modeTab(page, "Sprites")).not.toHaveAccessibleDescription("Unsaved changes");
+      }
+      expect(requests).toHaveLength(2);
+      expect(requests[1]).toEqual(requests[0]);
+      const saved = await snapshot(page);
+      expect(saved.actorReceipts).toEqual(edited.actorReceipts);
+      const room = saved.project.scenes[0];
+      if (operation === "room resize") {
+        expect(room.width).toBe(23);
+        expect(room.actors).toEqual(edited.project.scenes[0].actors);
+      } else expect(room.actors).toHaveLength(2);
+      await expect(change).toBeVisible();
+      await change.click();
+      await button("Revert this change").click();
+      await expect(button("Reverted change")).toBeFocused();
+      const reversed = await snapshot(page);
+      expect(reversed.project.scenes[0].actors).toEqual([
+        initial.project.scenes[0].actors[0],
+        ...room.actors.slice(1),
+      ]);
+      expect(reversed.project.scenes[0].width).toBe(room.width);
+      expect(reversed.actorReceipts[0].reverts).toEqual(edited.actorReceipts[0].id);
     });
-    const change = button("Agent change");
-    await expect(change).toBeVisible();
-    await button("Open scene").click();
-    await chooseEditingMode(page, "Sprites");
-    await projectSprite(page, "starter:courier").click();
-    const p = await tilePoint(page, 3, 2);
-    await page.mouse.click(p.x, p.y);
-    await expect(modeTab(page, "Sprites")).toHaveAccessibleDescription("Unsaved changes");
-    const requests = [];
-    await page.route("**/api/project/scenes/*/actions", async (route) => {
-      requests.push(route.request().postDataJSON());
-      if (requests.length === 1) {
-        const response = await route.fetch();
-        expect(response.ok()).toBe(true);
-        await route.abort();
-      } else await route.continue();
-    });
-    await button("Save sprites").click();
-    await expect(modeTab(page, "Sprites")).not.toHaveAccessibleDescription("Unsaved changes");
-    expect(requests).toHaveLength(2);
-    expect(requests[1]).toEqual(requests[0]);
-    const saved = await snapshot(page);
-    expect(saved.actorReceipts).toEqual(edited.actorReceipts);
-    expect(saved.project.scenes[0].actors).toHaveLength(2);
-    await expect(change).toBeVisible();
-    await change.click();
-    await button("Revert this change").click();
-    await expect(button("Reverted change")).toBeFocused();
-    const reversed = await snapshot(page);
-    expect(reversed.project.scenes[0].actors).toEqual([
-      initial.project.scenes[0].actors[0],
-      saved.project.scenes[0].actors[1],
-    ]);
-    expect(reversed.actorReceipts[0].reverts).toEqual(edited.actorReceipts[0].id);
   });
-});
+}
