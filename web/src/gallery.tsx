@@ -1,3 +1,4 @@
+import "./workbench/focus-input.js";
 import "./workbench/workbench.css";
 import "./workbench/world.css";
 import "./gallery.css";
