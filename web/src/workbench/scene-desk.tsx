@@ -13,6 +13,7 @@ import {
   Button,
   ActionButton,
   DisclosureSurface,
+  InspectorHeading,
   SegmentedChoice,
 } from "./ui/controls.js";
 import { SettingsPlayActions } from "./ui/settings-play-actions.js";
@@ -2797,8 +2798,7 @@ export function SceneDesk({
         />
         <div hidden={inspectorScope !== "details"}>
           <section className="scene-inspector-section scene-details" aria-label="Scene details">
-            <div className="scene-detail-name">
-              <h3>{displayedScene.name}</h3>
+            <InspectorHeading className="scene-detail-name" label={displayedScene.name}>
               <TooltipButton
                 label="Rename scene…"
                 aria-haspopup="dialog"
@@ -2807,7 +2807,7 @@ export function SceneDesk({
               >
                 <Pencil size={14} aria-hidden="true" />
               </TooltipButton>
-            </div>
+            </InspectorHeading>
             <div className="scene-type-setting">
               <PopoverChoice
                 controlRef={sceneTypeField}
@@ -2888,8 +2888,7 @@ export function SceneDesk({
           {target === "blockout" && (
             <>
               <section className="scene-inspector-section">
-                <div className="artwork-section-heading scene-terrain-heading">
-                  <h3>Terrain</h3>
+                <InspectorHeading className="scene-terrain-heading" label="Terrain">
                   <TooltipButton
                     label="Terrain help"
                     className="scene-terrain-help-trigger"
@@ -2897,7 +2896,7 @@ export function SceneDesk({
                   >
                     <Info size={16} aria-hidden="true" />
                   </TooltipButton>
-                </div>
+                </InspectorHeading>
                 <p
                   id={terrainHelpId}
                   className="scene-terrain-help"

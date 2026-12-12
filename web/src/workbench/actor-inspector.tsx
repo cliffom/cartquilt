@@ -2,7 +2,7 @@ import { useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react"
 import { artworkImage } from "../artwork-model.js";
 import type { Actor, Point, Scene, SceneDocument } from "../model.js";
 import { spritePositionRange } from "../sprite-editing.js";
-import { ActionButton } from "./ui/controls.js";
+import { ActionButton, InspectorHeading } from "./ui/controls.js";
 import { NumberField } from "./ui/fields.js";
 
 type InspectorProps = {
@@ -41,12 +41,16 @@ export function ActorInspector({
   }, [actor?.id]);
   return (
     <section className="scene-inspector-section" aria-label="Actors">
-      <h3>
-        Actors{" "}
-        {selected.length > 0 && (
-          <span className="scene-element-count">{selected.length} selected</span>
-        )}
-      </h3>
+      <InspectorHeading
+        label={
+          <>
+            Actors{" "}
+            {selected.length > 0 && (
+              <span className="scene-element-count">{selected.length} selected</span>
+            )}
+          </>
+        }
+      />
       <div className="scene-actor-list">
         {scene.actors.map((item, index) => (
           <ActionButton

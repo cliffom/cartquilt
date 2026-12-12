@@ -16,6 +16,7 @@ import {
   AddActionButton,
   ActionButton,
   Disclosure,
+  InspectorHeading,
   SegmentedChoice,
   Button,
   DisclosureSurface,
@@ -1504,7 +1505,7 @@ export function WorldWorkbench() {
                       />
                     </section>
                     <section className="world-connections" aria-label="Scene connections">
-                      <h3>Connections</h3>
+                      <InspectorHeading label="Connections" />
                       <section className="world-connection-group" aria-label="Entrances">
                         <div className="world-group-heading">
                           <h4>
@@ -1852,8 +1853,8 @@ function DetachedBlockouts({
         <div key={id}>
           <strong>{document.scene.name}</strong>
           {document.unconfirmedActorWrites.map((write) => (
-            <DisclosureSurface
-              summary={
+            <Disclosure
+              label={
                 <>
                   Unconfirmed{" "}
                   {write.submissions.at(-1)?.intent === "undo"
@@ -1867,12 +1868,12 @@ function DetachedBlockouts({
               key={write.historyWriteId}
             >
               <pre>{JSON.stringify(write, null, 2)}</pre>
-            </DisclosureSurface>
+            </Disclosure>
           ))}
           {document.actorFormDraft && (
-            <DisclosureSurface summary={<>Actor form entries</>}>
+            <Disclosure label="Actor form entries">
               <pre>{JSON.stringify(document.actorFormDraft, null, 2)}</pre>
-            </DisclosureSurface>
+            </Disclosure>
           )}
           <div className="world-actions">
             <ActionButton

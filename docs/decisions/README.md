@@ -367,6 +367,10 @@ The desktop starter command holds the creation guard from the folder prompt thro
 
 **Accepted · Interaction · 2026-12-04.** The World map header groups the settings and play icons beside the viewport controls so both commands stay available across selection changes. The inspector has two scopes. World overview groups filters, traversal and the route list. Selecting a scene shows its details and local connections. Authors can return to World overview without clearing the selection. Labeled commands, inline disclosures and settings fields use shared workbench components that carry their own styling and native keyboard behavior. This keeps an action recognizable when a feature moves it between panels. [Design guidelines](../DESIGN-GUIDELINES.md)
 
+### Align inspector sections across desks
+
+**Implemented for review · Interaction · 2026-12-12 · [#275](https://github.com/cliffom/cartquilt/issues/275).** Share the section label between fixed headings and native disclosures. InspectorHeading separates commands from the heading text. Disclosure owns the summary insets and rotating trailing chevron. Let the browser keep expansion, keyboard and focus behavior. Reserve the same scrollbar space in both inspectors and size the segments from their text so the wider World label fits. Keep the rail, editing toolbar and canvas unchanged. [Comparison](../design/reviews/m21-275/)
+
 ### World defaults and scene overrides
 
 **Accepted · Project ownership and playtest · 2026-12-04 · R8.** Authors need to retune a walk or jump across connected scenes and still give a particular room its own behavior. Copying physics values into every scene would turn one tuning change into many edits. Store named movement and camera profiles in the World. A scene either follows the current World default or references a profile by stable ID. Editing that profile affects every scene using it. Keep the player collision footprint consistent across rooms and copy scene dimensions and starting layers only when creating a scene. Directed exits own exceptions to the World’s transition defaults.

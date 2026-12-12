@@ -11,6 +11,7 @@ import {
   AddActionButton,
   CommandPopover,
   Disclosure,
+  InspectorHeading,
   SegmentedChoice,
 } from "./workbench/ui/controls.js";
 import { CheckField, Choice, NumberField } from "./workbench/ui/fields.js";
@@ -80,7 +81,16 @@ function Gallery() {
               <CheckField label="Show grid" />
             </Disclosure>
           ) : (
-            <p>20 × 18 tiles · Top-down</p>
+            <div>
+              <InspectorHeading label="Scene details" />
+              <Disclosure label="Movement and camera settings for this scene">
+                <CheckField label="Use project settings" defaultChecked />
+                <CheckField label="Override camera" disabled />
+              </Disclosure>
+              <Disclosure label="Dimensions">
+                <p>20 × 18 tiles · Top-down</p>
+              </Disclosure>
+            </div>
           )}
         </div>
       </section>

@@ -56,6 +56,12 @@ Use the playtest dialog backdrop to dim the editor for both editor and live MCP 
 
 [Desktop inspector](design/reviews/world-options/scene-inspector-1440x900.png) · [Narrow inspector](design/reviews/world-options/scene-inspector-390x844.png)
 
+## Inspector sections
+
+Keep the scope switch aligned across desks and reserve a stable scrollbar gutter. Use the shared 13 px, weight 600 section label. A fixed heading takes no keyboard stop. Use Disclosure for expandable content. Give its native summary a minimum height of 32 px, an 8 px label inset and a trailing 14 px chevron at the same inset. Keep independent actions outside the summary. Markers places them beside the chevron.
+
+Use Field with Input for search and PopoverChoice for a value picker. Give adjacent groups at least `--editor-field-gap` (8 px). Keep the smaller label-to-input gap within a field. Use `--editor-field-edge` on editable boundaries, including picker triggers. The active scope has an underline, pressed full-width rows a leading stripe, and disabled fields a dashed boundary. Preserve the separate keyboard outline and text for errors, drafts and warnings. [Measurements and examples](design/reviews/m21-275/)
+
 ## Inspector dropdowns
 
 Use the shared workbench choice popover for non-modal Inspector dropdowns. A click outside the picker dismisses it and acts on the map or canvas. Close the picker when its trigger scrolls fully out of view. Confirming the current value closes a choice without resetting related state. Keep Collision override swatches beside their choices and let authors reapply the current override brush. Preserve the existing Scene type save and focus behavior and require a destination selection before enabling **Add destination entrance**.
@@ -70,6 +76,7 @@ Use the shared workbench choice popover for non-modal Inspector dropdowns. A cli
 | Open a group of header actions | `CommandPopover` | Place it immediately after its `TooltipButton`. Match the button’s `popoverTarget` to the group ID, label both, and apply the shared menu surface. Keep the right edges aligned with a 4 px gap under the launcher. Hide its tooltip while open. Escape returns keyboard focus to the launcher. Use `PopoverChoice` for selecting a value. |
 | Commit the main action | `ActionButton variant="primary"` | Use the leaf fill for the main commitment in a group, such as Save settings. Within a form, set `type="submit"` explicitly. |
 | Confirm a destructive change | `ConfirmationDialog` | Name the affected object and the consequence. The confirm button uses the danger variant and a specific verb. Cancel keeps the current state. |
+| Label an inspector section | `InspectorHeading` | Pass the heading and optional count as `label`. Put adjacent commands in the children so their names stay separate from the level-three heading. Keep long headings readable and allow groups of commands to wrap. |
 | Expand controls or read details inline | `Disclosure` | Supply a short label. The native summary supports Enter and Space and exposes its expanded state. Keep interactive children in the body. |
 | Select a catalog entry | `Choice` | Supply a visible label, a meaningful empty option and entries with stable IDs. Persist the ID so renaming an entry preserves the selection. |
 | Label a native text input, select or textarea | `Field` | Keep the visible label with the control. Use the same type, surface and focus ring for single-line and multiline fields. |

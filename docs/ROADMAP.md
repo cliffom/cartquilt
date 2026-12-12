@@ -22,6 +22,8 @@ Start with the [control inventory and review contracts](design/WORKBENCH.md). Ve
 
 Release review requires hands-on first Play, alternating between distant artwork layers, correcting a scanline peak, predicting a partial export and recovering concurrent edits. Record the exercised hosts and outstanding gaps with the linked issues.
 
+[Inspector consistency · #275](design/reviews/m21-275/) compares World and Scene on both engines. [Layout checks](../tests/e2e/inspector-layout.spec.mjs) cover field spacing, trailing chevrons, focus, selected states and fitted zoom at four desktop sizes.
+
 ### Draft actor positioning
 
 [#269](https://github.com/cliffom/cartquilt/issues/269) covers per-instance selection, whole-pixel adjustments, atomic group bounds, one actor batch and stale revision recovery. [Inspector and MCP parity](../tests/e2e/actor-inspector.spec.mjs) · [Live](../tests/desktop-live.mjs) · [Before](design/reviews/m20-269/before.png) · [After](design/reviews/m20-269/after.png) · [Group validation](design/reviews/m20-269/bounds.png)
