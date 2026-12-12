@@ -1024,10 +1024,15 @@ export class SceneDocument {
       acknowledgedGeometryWrites: write.acknowledgedGeometryWrites,
     }));
   }
+  get draftTargets() {
+    const targets: (SceneLayer | "sprites")[] = [];
+    if (this.hasLayerChanges("blockout")) targets.push("blockout");
+    if (this.hasLayerChanges("tileLayers")) targets.push("tileLayers");
+    if (this.hasActorChanges) targets.push("sprites");
+    return targets;
+  }
   get hasUnresolvedEdits() {
-    return (
-      this.hasActorChanges || this.hasLayerChanges("blockout") || this.hasLayerChanges("tileLayers")
-    );
+    return this.draftTargets.length > 0;
   }
   get hasActorChanges() {
     return (

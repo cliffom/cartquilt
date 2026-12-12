@@ -302,7 +302,7 @@ test("distinguishes saved and unsaved World map cards at desktop and narrow widt
   async function paint() {
     await stroke(page, 1, 2, 4, 2);
     await page.mouse.up();
-    await expect(savedState).toHaveText("Unsaved changes");
+    await expect(savedState).toHaveText("Blockout unsaved");
   }
   async function expectDrafts(names) {
     if (names.length) await expect(worldStatus).toHaveText("Unsaved changes");

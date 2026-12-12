@@ -544,6 +544,8 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 
 
 
+.project-drafts { display:grid; list-style:none; padding:0; gap:12px; }
+.project-drafts li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px; }
 .project-switch-dialog { overflow-wrap: anywhere; }
 .project-switch-dialog .project-switch-actions { margin-top: 16px; }
 .project-switch-dialog #recent-projects-title { margin-top: 16px; font-size: 15px; }

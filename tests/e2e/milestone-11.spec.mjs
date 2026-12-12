@@ -178,6 +178,7 @@ mcpTest(
     await page.mouse.up();
     const save = button(page, "Save artwork");
     await expect(save).toBeEnabled();
+    await expect(save).toHaveAccessibleDescription("Saves Artwork and Terrain together");
     const grid = page.getByLabel("Artwork canvas", { exact: true });
     await grid.press("Shift+ArrowRight");
     await expect(

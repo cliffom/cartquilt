@@ -1,4 +1,10 @@
-export type SceneMode = "blockout" | "tileLayers" | "sprites";
+export const sceneModes = [
+  { id: "blockout", label: "Blockout" },
+  { id: "tileLayers", label: "Artwork" },
+  { id: "sprites", label: "Sprites" },
+] as const;
+
+export type SceneMode = (typeof sceneModes)[number]["id"];
 
 export type EditorRoute =
   | { desk: "world"; sceneId?: string }

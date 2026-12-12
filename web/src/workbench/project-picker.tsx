@@ -12,6 +12,7 @@ import {
   type FormEvent,
   type Ref,
 } from "react";
+import { sceneModes, type SceneMode } from "../editor-route.js";
 import type { Workspace } from "../model.js";
 import {
   accessProject,
@@ -36,10 +37,12 @@ function projectPath(folder: string, name: string) {
 
 export function SwitchProjectDialog({
   workspace,
+  openDraft,
   command,
   close,
 }: {
   workspace: Workspace;
+  openDraft: (sceneId: string, mode: SceneMode) => void;
   command?: ProjectFileCommand;
   close: () => void;
 }) {
@@ -69,9 +72,27 @@ export function SwitchProjectDialog({
           {unsaved.length > 0 && (
             <>
               <p>Return to these scenes to save or undo your edits.</p>
-              <ul>
+              <ul className="project-drafts">
                 {unsaved.map((doc) => (
-                  <li key={doc.scene.id}>{doc.scene.name}</li>
+                  <li key={doc.scene.id}>
+                    <strong>{doc.scene.name}</strong>
+                    <div className="world-actions">
+                      {sceneModes
+                        .filter(({ id }) => doc.draftTargets.includes(id))
+                        .map(({ id, label }) => (
+                          <ActionButton
+                            key={id}
+                            aria-label={`${doc.scene.name} · ${label}`}
+                            onClick={() => {
+                              dismiss();
+                              openDraft(doc.scene.id, id);
+                            }}
+                          >
+                            {label}
+                          </ActionButton>
+                        ))}
+                    </div>
+                  </li>
                 ))}
               </ul>
             </>

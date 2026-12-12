@@ -82,8 +82,8 @@ test("inspects draft terrain collision independently of artwork and reopens the 
   await expect(collision).toHaveAttribute("title", blocker);
   await page.getByRole("button", { name: "Save artwork", exact: true }).click();
   const saveState = sceneSaveState(page);
-  await expect(saveState).toHaveText("Unsaved changes");
-  await expect(saveState).toHaveText("Unsaved changes");
+  await expect(saveState).toHaveText("Artwork saved · Blockout unsaved");
+  await expect(saveState).toHaveText("Artwork saved · Blockout unsaved");
   const withArtwork = (await snapshot(page)).project.scenes[0];
   expect(withArtwork.blockout).toEqual(original.project.scenes[0].blockout);
   expect(withArtwork.tileLayers[0].tiles).toEqual([

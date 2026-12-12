@@ -718,7 +718,7 @@ test("authors, copies and reopens a six-tile doorway with independent terrain, s
   await expect(button("Save artwork")).toBeEnabled();
   await chooseEditingMode(page, "Blockout");
   await button("Save blockout").click();
-  await expect(sceneSaveState(page)).toHaveText("Unsaved changes");
+  await expect(sceneSaveState(page)).toHaveText("Blockout saved · Artwork unsaved");
   expect((await snapshot(page)).project.scenes[0].blockout.terrain).toEqual([
     { kind: "water", x: 3, y: 5, width: 4, height: 2 },
   ]);

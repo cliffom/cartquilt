@@ -121,7 +121,7 @@ for (const committed of [true, false]) {
     if (committed) {
       await saveBlockout.click();
       await expect(editingMode(page)).not.toHaveAccessibleDescription("Unsaved changes");
-      await expect(sceneSaveState(page)).toHaveText("Unsaved changes");
+      await expect(sceneSaveState(page)).toHaveText("Blockout saved · Sprites unsaved");
     }
     const afterStroke = await snapshot(page);
 

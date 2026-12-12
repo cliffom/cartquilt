@@ -486,7 +486,7 @@ test("retains placement undo after dismissing and replacing an unconfirmed sprit
   await page.getByRole("button", { name: "Review latest", exact: true }).click();
   await expect(page.getByRole("alert")).toHaveCount(0);
   await save.click();
-  await expect(sceneSaveState(page)).toHaveText("Unsaved changes");
+  await expect(sceneSaveState(page)).toHaveText("Sprites unsaved");
   const second = (await snapshot(page)).project.scenes[0].actors[2];
   expect(second).toMatchObject({ x: 24, y: 24 });
   const undo = page.getByRole("button", { name: "Undo", exact: true });
@@ -525,7 +525,7 @@ test("recovers a saved sprite without duplicating it after the response is lost"
   await chooseEditingMode(page, "Sprites");
   await expect(preview).toBeVisible();
   await save.click();
-  await expect(sceneSaveState(page)).toHaveText("Unsaved changes");
+  await expect(sceneSaveState(page)).toHaveText("Sprites saved · Blockout unsaved");
   expect(await snapshot(page)).toEqual(afterBlockout);
 
   await chooseEditingMode(page, "Blockout");
