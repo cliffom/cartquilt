@@ -235,12 +235,13 @@
 .scene-inspector .ui-disclosure > summary {
   width: 100%;
   box-sizing: border-box;
-  padding-inline: 0 var(--inspector-chevron-inset);
+  padding-inline: var(--inspector-chevron-inset);
   font-weight: 600;
   color: var(--editor-text);
 }
 .scene-inspector .ui-disclosure > summary > svg { order: 1; margin-inline-start: auto; }
 :is(.scene-cell-info, .scene-comparison) .ui-disclosure-body { display: block; padding: 0; }
+.scene-cell-info .ui-disclosure-body { padding-inline: var(--inspector-chevron-inset); }
 .scene-reachability .ui-disclosure-body { padding-inline: 0; }
 .cell-readout { font-size: 12px; line-height: 1.45; }
 .cell-readout .scene-exit-inspection:not(:empty) { display: block; margin-top: 4px; }
@@ -497,6 +498,8 @@
 .artwork-layer-select small { flex: none; letter-spacing: 0; }
 .artwork-layer-stack .tooltip-control button, .artwork-layer-menu summary { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-color: transparent; }
 .artwork-layer-menu .world-danger { color: #ffb9ad; }
+.artwork-tiles > .scene-palette { margin-block-end: 8px; }
+.artwork-tiles > .ui-disclosure > .ui-disclosure-body { padding-inline-start: var(--inspector-chevron-inset); }
 .artwork-tiles .scene-palette button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--editor-leaf); }
 .artwork-tiles .scene-palette img { width: 32px; height: 32px; }
 .artwork-tiles p { color: var(--editor-muted); font-size: 12px; margin: 6px 0 0; }

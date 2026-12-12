@@ -2950,7 +2950,22 @@ mcpTest(
     const button = (name) => page.getByRole("button", { name, exact: true });
     await button("Select layer Ground").click();
     await artworkTile(page, "rug").click();
-    const picker = page.getByText("Random brush", { exact: true }).first();
+    const palette = page.getByRole("group", { name: "Tile palette" });
+    const picker = page.locator(".artwork-random-picker > summary");
+    const expectPickerSpacing = async () => {
+      await picker.hover();
+      const pickerBounds = await picker.boundingBox();
+      const paletteBounds = await palette.boundingBox();
+      expect(pickerBounds.y - paletteBounds.y - paletteBounds.height).toBeGreaterThanOrEqual(8);
+      await expect(picker).toHaveCSS("padding-inline-start", "8px");
+      const cellInfo = page.getByRole("region", { name: "Cell info" });
+      await expect(cellInfo.locator("summary")).toHaveCSS("padding-inline-start", "8px");
+      await expect(cellInfo.locator(".ui-disclosure-body")).toHaveCSS(
+        "padding-inline-start",
+        "8px",
+      );
+    };
+    await expectPickerSpacing();
     await picker.click();
     const tile = button("Random brush tile");
     const tileMenu = page.getByRole("menu", { name: "Random brush tiles" });
@@ -3037,6 +3052,7 @@ mcpTest(
     await button("Brush").click();
     await expect(button("Freehand")).toHaveAttribute("aria-pressed", "true");
     await page.setViewportSize({ width: 1024, height: 768 });
+    await expectPickerSpacing();
     await expectCompactRow();
     await canvas.press("ArrowRight");
     await canvas.press("Enter");
