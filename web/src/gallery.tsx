@@ -22,6 +22,7 @@ function Gallery() {
   const [view, setView] = useState("editing");
   const [offset, setOffset] = useState(8);
   const [pack, setPack] = useState("river");
+  const lastLayer = layers === 1;
   const invalid = !Number.isInteger(offset) || offset < 0 || offset > 159;
   return (
     <main className="control-gallery">
@@ -45,7 +46,7 @@ function Gallery() {
             <ActionButton
               variant="danger"
               icon={<Trash2 size={14} aria-hidden="true" />}
-              disabled={layers === 1}
+              disabled={lastLayer}
               onClick={() => setLayers(layers - 1)}
             >
               Remove layer
@@ -165,7 +166,7 @@ function Gallery() {
           <TooltipButton label="Move down" disabledReason="Already the last layer.">
             ↓
           </TooltipButton>
-          <ActionButton disabled={layers === 0} onClick={() => setLayers(layers - 1)}>
+          <ActionButton disabled={lastLayer} onClick={() => setLayers(layers - 1)}>
             Remove last
           </ActionButton>
         </Toolbar>

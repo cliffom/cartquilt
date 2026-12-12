@@ -9,7 +9,7 @@ Run `npm run dev` at the repository root. Open [/gallery.html](http://127.0.0.1:
 
 [Keyboard example at 1024 × 768](reviews/control-gallery/keyboard-focus.png)
 
-In **Command navigation**, use Left, Right, Home and End to move among Add, Move down and Remove last. Move down explains its prerequisite. Remove the last layer and check that focus moves to the adjacent command.
+In **Command navigation**, use Left, Right, Home and End to move among Add, Move down and Remove last. Move down explains its prerequisite. Remove layers until one remains. Check that both removal buttons become unavailable and focus moves to the adjacent command.
 
 ## Extend a fixture
 

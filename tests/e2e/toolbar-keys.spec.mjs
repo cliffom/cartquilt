@@ -357,12 +357,20 @@ test("suspended command popovers return to their visible launcher @platform-pari
   workspace,
   browserName,
 }) => {
-  await start(page, workspace);
-  for (const label of ["Selection options", "Export scene"]) {
+  await page.setViewportSize(desktopSizes[0]);
+  await openWorld(page, workspace, ({ scenes: [room] }) => {
+    room.entrances = [{ id: "arrival", name: "Arrival", x: 0, y: 0 }];
+  });
+  await button(page, "Open scene").press("Enter");
+  for (const [label, action] of [
+    ["Selection options", "Copy"],
+    ["Export scene", "Export to Tiled"],
+    ["Play from entrance", "Arrival"],
+  ]) {
     const trigger = button(page, label);
     await trigger.press("Enter");
-    if (label === "Export scene") await page.keyboard.press(controlTab(browserName));
-    const inside = button(page, label === "Export scene" ? "Export to Tiled" : "Copy");
+    if (label !== "Selection options") await page.keyboard.press(controlTab(browserName));
+    const inside = button(page, action);
     await expectKeyboardFocus(inside);
     await page.setViewportSize({ width: 1023, height: 768 });
     await expect(page.locator(".scene-width-gate h2")).toBeFocused();
@@ -374,6 +382,7 @@ test("suspended command popovers return to their visible launcher @platform-pari
     await page.keyboard.press("v");
   }
 });
+
 test("World toolbar Backspace stays in the current desk @platform-parity", async ({
   page,
   workspace,
@@ -388,4 +397,62 @@ test("World toolbar Backspace stays in the current desk @platform-parity", async
   await page.keyboard.press("ArrowRight");
   await expectKeyboardFocus(button(page, "World settings"));
   await expect(page).toHaveURL(path);
+});
+
+test("expanded commands retain focus across a direct suspension @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await start(page, workspace, desktopSizes[2]);
+  const clear = button(page, "Clear");
+  const options = button(page, "Selection options");
+  await button(page, "Marquee").press("End");
+  await expectKeyboardFocus(clear);
+  for (const size of [desktopSizes[2], desktopSizes[0]]) {
+    await page.setViewportSize({ width: 1023, height: 768 });
+    await expect(page.locator(".scene-width-gate h2")).toBeFocused();
+    await page.setViewportSize(size);
+    await expectKeyboardFocus(size === desktopSizes[2] ? clear : options);
+  }
+});
+
+test("sprite commands distinguish saving from an unconfirmed write @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await start(page, workspace, desktopSizes[2]);
+  await chooseEditingMode(page, "Sprites", "keyboard");
+  await page.locator(".scene-actor").first().press("Enter");
+  const x = page.getByLabel("X (px)", { exact: true });
+  await x.fill("74");
+  await x.press("Enter");
+  const save = button(page, "Save sprites");
+  const commands = [button(page, "Marquee"), button(page, "Copy"), historyButton(page, "Undo")];
+  let requests = 0;
+  const blocked = Promise.withResolvers();
+  await page.route("**/scenes/willow-bank/actions", async (route) => {
+    if (++requests <= 2) {
+      await blocked.promise;
+      return route.abort();
+    }
+    await route.continue();
+  });
+  await save.press("Enter");
+  await expect.poll(() => requests).toBe(1);
+  await expect(save).toBeDisabled();
+  for (const command of commands) {
+    await expect(command).toBeDisabled();
+    await expect(command).toHaveAccessibleDescription("Wait for the save to finish.");
+  }
+  blocked.resolve();
+  await expect.poll(() => requests).toBe(2);
+  await expect(save).toBeEnabled();
+  for (const command of commands) {
+    await expect(command).toBeDisabled();
+    await expect(command).toHaveAccessibleDescription("Confirm the pending sprite save first.");
+  }
+  await save.press("Enter");
+  await expect(sceneSaveState(page)).toHaveText("Saved");
+  expect(requests).toBe(3);
+  expect((await snapshot(page)).project.scenes[0].actors[0].x).toBe(74);
 });

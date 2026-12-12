@@ -592,7 +592,14 @@ export function SceneDesk({
     { id: "erase", name: "Eraser", shortcut: "E", Icon: Eraser },
     { id: "place", name: "Place sprite", shortcut: brushTool.shortcut, Icon: brushTool.Icon },
   ] as const;
-  const spriteEditingBlocked = saving || !!doc.pendingActorBatch || !!proposal;
+  const spriteEditingReason = saving
+    ? "Wait for the save to finish."
+    : doc.pendingActorBatch
+      ? "Confirm the pending sprite save first."
+      : proposal
+        ? "Finish reviewing the proposal first."
+        : undefined;
+  const spriteEditingBlocked = !!spriteEditingReason;
   const label =
     target === "blockout"
       ? "blockout"
@@ -699,7 +706,12 @@ export function SceneDesk({
     const bar = editingToolbar.current;
     if (!bar) return;
     const touch = window.matchMedia("(pointer: coarse)");
-    const measure = () => setCompactSelection(bar.clientWidth < (touch.matches ? 1220 : 960));
+    const measure = () => {
+      // A suspended desk has no layout. Keep its commands mounted for focus
+      // restoration and measure again when the row is visible.
+      const width = bar.clientWidth;
+      if (width) setCompactSelection(width < (touch.matches ? 1220 : 960));
+    };
     const observer = new ResizeObserver(measure);
     observer.observe(bar);
     touch.addEventListener("change", measure);
@@ -1335,7 +1347,7 @@ export function SceneDesk({
     subject = selectedActors,
     includePreview = true,
   ) {
-    if (spriteEditingBlocked) return "Wait for the save to finish.";
+    if (spriteEditingReason) return spriteEditingReason;
     if (command === "paste") {
       if (!workspace.actorClipboard.length) return "Copy or cut sprites first.";
     } else if (!subject.length && !(command === "clear" && includePreview && spritePreview))
@@ -1556,9 +1568,7 @@ export function SceneDesk({
     function disabled(reason: string) {
       return { label: action, disabledReason: reason };
     }
-    if (saving) return disabled("Wait for the save to finish.");
-    if (doc.pendingActorBatch) return disabled("Confirm the pending sprite save first.");
-    if (proposal) return disabled("Finish reviewing the proposal first.");
+    if (spriteEditingReason) return disabled(spriteEditingReason);
     if (!undo && previewHistory) return disabled("Finish or cancel the placement first.");
     if (!description) return disabled("Nothing to " + direction + ".");
 
@@ -2170,41 +2180,39 @@ export function SceneDesk({
               if (!activeStroke.current && !inFlight.current) openPlaytestRoutes(trigger);
             }}
           >
-            {editingAvailable &&
-              doc.scene.blockout.profile !== "logo" &&
-              doc.scene.entrances.length > 0 && (
-                <>
-                  <TooltipButton
-                    ref={entranceButton}
-                    label="Play from entrance"
-                    aria-description={playDescription}
-                    popoverTarget={entrancePickerId}
-                    onBlur={dismissEntrancePicker}
-                    disabled={saving}
-                  >
-                    <ChevronDown size={15} aria-hidden="true" />
-                  </TooltipButton>
-                  <CommandPopover
-                    id={entrancePickerId}
-                    ref={entrancePicker}
-                    className="world-title-menu-items scene-play-entrances"
-                    aria-label="Play from entrance"
-                  >
-                    {doc.scene.entrances.map(({ id, name }) => (
-                      <ActionButton
-                        variant="plain"
-                        type="button"
-                        key={id}
-                        disabled={saving}
-                        onBlur={dismissEntrancePicker}
-                        onClick={() => startPlaytest(id)}
-                      >
-                        {name}
-                      </ActionButton>
-                    ))}
-                  </CommandPopover>
-                </>
-              )}
+            {doc.scene.blockout.profile !== "logo" && doc.scene.entrances.length > 0 && (
+              <>
+                <TooltipButton
+                  ref={entranceButton}
+                  label="Play from entrance"
+                  aria-description={playDescription}
+                  popoverTarget={entrancePickerId}
+                  onBlur={dismissEntrancePicker}
+                  disabled={saving}
+                >
+                  <ChevronDown size={15} aria-hidden="true" />
+                </TooltipButton>
+                <CommandPopover
+                  id={entrancePickerId}
+                  ref={entrancePicker}
+                  className="world-title-menu-items scene-play-entrances"
+                  aria-label="Play from entrance"
+                >
+                  {doc.scene.entrances.map(({ id, name }) => (
+                    <ActionButton
+                      variant="plain"
+                      type="button"
+                      key={id}
+                      disabled={saving}
+                      onBlur={dismissEntrancePicker}
+                      onClick={() => startPlaytest(id)}
+                    >
+                      {name}
+                    </ActionButton>
+                  ))}
+                </CommandPopover>
+              </>
+            )}
           </SettingsPlayActions>
           <TooltipButton
             className="scene-inspector-toggle"
@@ -2419,13 +2427,7 @@ export function SceneDesk({
                     key={tool.id}
                     {...toolLabels(tool)}
                     aria-pressed={!hand && activeSpriteTool === tool.id}
-                    disabledReason={
-                      spriteEditingBlocked
-                        ? doc.pendingActorBatch
-                          ? "Confirm the pending sprite save first."
-                          : "Wait for the save to finish."
-                        : undefined
-                    }
+                    disabledReason={spriteEditingReason}
                     {...buttonAction(() => chooseSpriteTool(tool.id))}
                   >
                     <tool.Icon size={16} aria-hidden="true" />
@@ -2734,10 +2736,7 @@ export function SceneDesk({
                         markers={[]}
                         showCellInfo={() => {}}
                         disabledReason={(command) => {
-                          if (command === "clear" && onPreview)
-                            return spriteEditingBlocked
-                              ? "Wait for the save to finish."
-                              : undefined;
+                          if (command === "clear" && onPreview) return spriteEditingReason;
                           if (
                             command === "paste" &&
                             workspace.actorClipboard.length &&

@@ -72,6 +72,8 @@ test("production controls keep their visual and keyboard states @platform-parity
     await page.keyboard.press("Space");
     await page.keyboard.press("Enter");
     await expect(remove).toBeDisabled();
+    await expect(button("Remove layer")).toBeDisabled();
+    await expect(page.locator("output")).toHaveText("1 layer · Unsaved changes");
     await expectKeyboardFocus(button("Move down"));
     await page.keyboard.press("ArrowRight");
     await expectKeyboardFocus(toolbar.getByRole("button", { name: "Add", exact: true }));
