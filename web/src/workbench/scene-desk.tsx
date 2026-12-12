@@ -109,7 +109,7 @@ import type { HistoryDirection, Point, Scene, SceneLayer, Workspace } from "../m
 import { playsDraft } from "./play-inputs.js";
 import { capturePlaytest, type PlaytestRecording, type PlaytestSnapshot } from "../playtest.js";
 import { downloadScene, sceneExportFormats, type SceneExportFormat } from "../scene-export.js";
-import { ActorInspector } from "./actor-inspector.js";
+import { ActorInspector, finishActorPosition } from "./actor-inspector.js";
 import { ArtworkLayers, ArtworkTiles, ProjectSprites } from "./artwork-inspector.js";
 import { CellActions, cellMarkers } from "./cell-info.js";
 import { ResizeRoom } from "./resize-room.js";
@@ -1601,6 +1601,7 @@ export function SceneDesk({
   async function save() {
     if (sceneEdits.deferSave() || inFlight.current) return;
     if (target === "sprites") {
+      if (doc.actorPositionInput) finishActorPosition();
       if (doc.hasActorCanvasChanges) {
         if (
           spritePreview &&
@@ -1789,11 +1790,14 @@ export function SceneDesk({
   );
   const dirtyModes = new Set(doc.draftTargets);
   if (previewChanged) dirtyModes.add("blockout");
-  const draftModes = sceneModes.filter(({ id }) => dirtyModes.has(id)).map(({ label }) => label);
+  // Unfinished input guards close, but cannot replace a receipt or a list of authored edits.
+  const draftModes = sceneModes
+    .filter(({ id }) => (id === "sprites" ? doc.hasActorChanges : dirtyModes.has(id)))
+    .map(({ label }) => label);
   const partialSave =
     receipt?.scene === doc.scene &&
     !proposal &&
-    !(receipt.label === "Sprites" && dirtyModes.has("sprites"))
+    !(receipt.label === "Sprites" && doc.hasActorChanges)
       ? receipt.label + " saved · "
       : "";
   const pairedSave = target !== "sprites" && doc.combinedMovePending && canSaveLayers(target);
@@ -2206,7 +2210,7 @@ export function SceneDesk({
                 ? "Saving…"
                 : saveFailure
                   ? "Save failed"
-                  : sceneDraft
+                  : sceneDraft || doc.actorPositionInput
                     ? "Unsaved changes"
                     : "Saved"
             }
@@ -2219,7 +2223,9 @@ export function SceneDesk({
                     : `Save failed · ${saveFailure}`
                   : sceneDraft
                     ? partialSave + draftModes.join(", ") + " unsaved"
-                    : undefined
+                    : doc.actorPositionInput
+                      ? "Editing position"
+                      : undefined
             }
             title={
               draftModes.length
@@ -2431,7 +2437,9 @@ export function SceneDesk({
               !!terrainProposal ||
               (!proposal &&
                 (target === "sprites"
-                  ? !spritePreview && !doc.hasActorCanvasChanges
+                  ? !spritePreview &&
+                    !doc.hasActorCanvasChanges &&
+                    doc.actorPositionInput !== "ready"
                   : !canSaveLayers(target)))
             }
           >
@@ -3129,6 +3137,10 @@ export function SceneDesk({
               selectedIds={selectedIds}
               disabled={spriteEditingBlocked}
               dirty={doc.hasActorCanvasChanges}
+              positionPending={(pending) => {
+                doc.actorPositionInput = pending;
+                changed();
+              }}
               inspect={(id) => inspectActors([id])}
               move={moveActors}
               properties={(id, trigger) => editObject("artwork", id, trigger)}

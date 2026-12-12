@@ -1,6 +1,6 @@
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
 import { artworkImage } from "../artwork-model.js";
-import type { Actor, Point, Scene } from "../model.js";
+import type { Actor, Point, Scene, SceneDocument } from "../model.js";
 import { spritePositionRange } from "../sprite-editing.js";
 import { ActionButton } from "./ui/controls.js";
 import { NumberField } from "./ui/fields.js";
@@ -11,10 +11,15 @@ type InspectorProps = {
   selectedIds: ReadonlySet<string>;
   disabled: boolean;
   dirty: boolean;
+  positionPending: (input: SceneDocument["actorPositionInput"]) => void;
   inspect: (id: string) => void;
   move: (ids: string[], delta: Point) => boolean;
   properties: (id: string, trigger: HTMLElement) => void;
 };
+
+export function finishActorPosition() {
+  document.querySelector<HTMLInputElement>("[data-actor-input-pending]")?.blur();
+}
 
 export function ActorInspector({
   scene,
@@ -23,6 +28,7 @@ export function ActorInspector({
   inspect,
   disabled,
   dirty,
+  positionPending,
   move,
   properties,
 }: InspectorProps) {
@@ -31,8 +37,8 @@ export function ActorInspector({
   const footprint = actor?.footprint;
   const ids = selected.map(({ id }) => id);
   useLayoutEffect(() => {
-    if (actor) row.current?.scrollIntoView({ block: "nearest" });
-  }, [actor]);
+    if (actor?.id) row.current?.scrollIntoView({ block: "nearest" });
+  }, [actor?.id]);
   return (
     <section className="scene-inspector-section" aria-label="Actors">
       <h3>
@@ -78,6 +84,7 @@ export function ActorInspector({
                 label={`${actor ? "" : "Offset "}${axis.toUpperCase()} (px)`}
                 {...spritePositionRange(selected, scene, axis)}
                 disabled={disabled}
+                positionPending={positionPending}
                 adjust={(delta) =>
                   move(ids, axis === "x" ? { x: delta, y: 0 } : { x: 0, y: delta })
                 }
@@ -117,6 +124,7 @@ function Coordinate({
   min,
   max,
   disabled,
+  positionPending,
   adjust,
 }: {
   label: string;
@@ -124,11 +132,20 @@ function Coordinate({
   min: number;
   max: number;
   disabled: boolean;
+  positionPending: InspectorProps["positionPending"];
   adjust: (delta: number) => boolean;
 }) {
   const [draft, setDraft] = useState<number>();
   const error = useId();
-  const invalid = draft !== undefined && (!Number.isInteger(draft) || draft < min || draft > max);
+  const pending = draft !== undefined;
+  const invalid = pending && (!Number.isInteger(draft) || draft < min || draft > max);
+  const input = pending ? (!invalid && draft !== value ? "ready" : "editing") : undefined;
+  const notify = useEffectEvent(positionPending);
+  useLayoutEffect(() => {
+    if (!input) return;
+    notify(input);
+    return () => notify(undefined);
+  }, [input]);
   function commit() {
     if (draft !== undefined && draft !== value && !invalid) adjust(draft - value);
     setDraft(undefined);
@@ -136,13 +153,17 @@ function Coordinate({
   return (
     <div>
       <NumberField
-        label={label}
+        label={pending ? label + " *" : label}
+        aria-label={label}
+        aria-description={
+          pending ? "Editing position. Enter applies a valid value. Escape cancels." : undefined
+        }
         min={min}
         max={max}
         disabled={disabled}
         value={draft ?? value}
         change={setDraft}
-        data-actor-input-pending={draft !== undefined || undefined}
+        data-actor-input-pending={pending || undefined}
         aria-invalid={invalid}
         aria-describedby={invalid ? error : undefined}
         onBlur={commit}

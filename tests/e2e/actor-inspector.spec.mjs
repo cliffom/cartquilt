@@ -311,3 +311,102 @@ test("retains selected actor and unsaved pixels on revision rejection @platform-
   const [original, other] = saved.project.scenes[0].actors;
   expect((await snapshot(page)).project.scenes[0].actors).toEqual([{ ...original, x: 49 }, other]);
 });
+
+test("unfinished coordinates guard close and finish on browser navigation @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace);
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  await chooseEditingMode(page, "Sprites");
+  const first = page.locator(".scene-actor").first();
+  await first.click();
+  const x = page.getByLabel("X (px)", { exact: true });
+  const guarded = () =>
+    page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true })));
+  const undo = historyButton(page, "Undo");
+  await x.fill("74");
+  await expect(first).toContainText("(73, 66) px");
+  expect(await guarded()).toBe(true);
+  await expect(sceneSaveState(page)).toHaveText("Editing position");
+  await expect(undo).toBeDisabled();
+  await page.goBack();
+  await expect(modeTab(page, "Blockout")).toHaveAttribute("aria-selected", "true");
+  await page.goForward();
+  await expect(modeTab(page, "Sprites")).toHaveAttribute("aria-selected", "true");
+  await expect(x).toHaveValue("74");
+  await expect(first).toContainText("(74, 66) px");
+  await expect(undo).toHaveAccessibleName("Undo move · Sprites");
+  await undo.click();
+  await expect(x).toHaveValue("73");
+  await expect(undo).toBeDisabled();
+  expect(await guarded()).toBe(false);
+  await x.fill("-3");
+  expect(await guarded()).toBe(true);
+  await x.press("Escape");
+  expect(await guarded()).toBe(false);
+  await expect(sceneSaveState(page)).toHaveText("Saved");
+  await x.fill("75");
+  await chooseEditingMode(page, "Artwork");
+  await chooseEditingMode(page, "Sprites");
+  await expect(x).toHaveValue("75");
+  expect((await snapshot(page)).project.scenes[0].actors[0].x).toBe(73);
+});
+
+test("a blur commit keeps a distant row under the pointer @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await openWorld(page, workspace, ({ scenes: [scene] }) => {
+    const [first] = scene.actors;
+    scene.actors = Array.from({ length: 20 }, (_, i) => ({ ...first, id: "actor-" + i }));
+  });
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  await chooseEditingMode(page, "Sprites");
+  const rows = page.locator(".scene-actor");
+  await rows.first().click();
+  const x = page.getByLabel("X (px)", { exact: true });
+  await x.fill("74");
+  await rows.last().scrollIntoViewIfNeeded();
+  await rows.last().click();
+  await expect(rows.first()).toContainText("(74, 66) px");
+  await expect(rows.last()).toHaveAttribute("aria-pressed", "true");
+  await expect(rows.last()).toBeInViewport({ ratio: 1 });
+  await expect(x).toHaveValue("73");
+  await expect(page.locator(".scene-actor-selection")).toHaveAttribute("data-actor-id", "actor-19");
+});
+
+test("Save accepts a valid coordinate on the first click and keeps other drafts visible @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace);
+  const save = page.getByRole("button", { name: "Save sprites", exact: true });
+  const x = page.getByLabel("X (px)", { exact: true });
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  await chooseEditingMode(page, "Sprites");
+  await page.locator(".scene-actor").first().click();
+  await x.fill("74");
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect(sceneSaveState(page)).toHaveText("Saved");
+  expect((await snapshot(page)).project.scenes[0].actors[0].x).toBe(74);
+  await chooseEditingMode(page, "Blockout");
+  const tile = await tilePoint(page, 2, 2);
+  await page.mouse.click(tile.x, tile.y);
+  await chooseEditingMode(page, "Artwork");
+  await page.getByRole("button", { name: "Add artwork layer" }).click();
+  await chooseEditingMode(page, "Sprites");
+  await page.locator(".scene-actor").first().click();
+  await x.fill("75");
+  await expect(sceneSaveState(page)).toHaveText("Blockout, Artwork unsaved");
+  await x.press("Enter");
+  await expect(sceneSaveState(page)).toHaveText("Blockout, Artwork, Sprites unsaved");
+  await save.click();
+  await expect(sceneSaveState(page)).toHaveText("Sprites saved · Blockout, Artwork unsaved");
+  await x.fill("76");
+  await expect(sceneSaveState(page)).toHaveText("Sprites saved · Blockout, Artwork unsaved");
+  await x.press("Escape");
+  expect((await snapshot(page)).project.scenes[0].actors[0].x).toBe(75);
+});

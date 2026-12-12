@@ -107,6 +107,9 @@ async function observe(command) {
     const key = command === "apply-courier-pixel" ? "Enter" : "Escape";
     actorX.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
   }
+  if (command === "check-actor-close") {
+    window.actorCloseGuarded = !window.dispatchEvent(new Event("beforeunload", {cancelable:true}));
+  }
   if (command === "save-sprites") named("Save sprites")?.click();
   if (command === "imported-tile-draft") {
     const tile = document.querySelector('[data-tile-id^="tile:asset-"]');
@@ -325,6 +328,7 @@ async function observe(command) {
     importedTile: !!document.querySelector('[data-tile-id^="tile:asset-"]'),
     courier: !!document.querySelector('.scene-actor[data-actor-id="courier"]'),
     actorX: actorX?.value,
+    actorCloseGuarded: window.actorCloseGuarded,
     pendingActorInput: actorX?.hasAttribute("data-actor-input-pending"),
     draft: sceneStatus ? hasSceneDraft() : undefined,
     undo: !!historyAction("undo"),
