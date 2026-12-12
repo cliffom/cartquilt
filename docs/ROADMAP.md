@@ -111,6 +111,8 @@ For [#155](https://github.com/cliffom/cartquilt/issues/155), the [native install
 | [#159](https://github.com/cliffom/cartquilt/issues/159) | [Stdio and recorded replay](../tests/e2e/scene-migration.spec.mjs) cover the hub-to-hut round trip at the Settlement doorway coordinates, one-way routes, byte-for-byte preservation on rejection and exact retries. The [packaged desktop scenario](../tests/desktop-live.mjs) checks that the room and route appear on the open map. |
 | [#160](https://github.com/cliffom/cartquilt/issues/160) | [Cell info and collision grid parity](../tests/e2e/scene-migration.spec.mjs) covers the 18 × 13 hut, both override directions and platformer landing surfaces. |
 
+[Milestone 21 · #273](design/reviews/m21-273/) adds shape cues and a draft collision explanation to this workflow. [Browser and MCP checks](../tests/e2e/effective-collision.spec.mjs) compare a wide player crossing an overridden wall and a platformer jumping through a landing surface.
+
 ## v0.7.0 release candidate
 
 The project picker now gives slow opens and creates a centered status with the project name. The [browser handoff regressions](../tests/e2e/project-picker.spec.mjs) cover the transition into World, reduced motion, and retry after a failed workspace load. [Issue #230](https://github.com/cliffom/cartquilt/issues/230)

@@ -9,12 +9,49 @@ import {
   blockoutElementName,
   isKeyOf,
   terrainKinds,
-  type CollisionOverrideKind,
 } from "../blockout-model.js";
+import { isLandingOnly, type SceneCollision } from "../terrain-collision.js";
 import type { TerrainBrush } from "../blockout-paint.js";
 import { pixelsPerTile } from "../project-constants.js";
 
 type ArtworkPreview = { layerId: string; tile: string | undefined };
+
+// Format the same resolved cell as the mask and Play, including brush previews.
+export function describeCollision(position: string, cell: ReturnType<SceneCollision>) {
+  const { terrain, actor, override } = cell ?? {};
+  const landing = isLandingOnly(cell);
+  const state = landing ? "Landing only" : cell?.blocked ? "Blocked" : "Open";
+  const material = terrain && terrainKinds[terrain];
+  const result = `Tile ${position} · ${state}`;
+  let detail = result;
+  let cause: string | undefined = material;
+  let qualifier: string | undefined;
+  if (override) {
+    const sources = [material && `Terrain · ${material}`, actor && `Actor · ${actor.name}`].filter(
+      Boolean,
+    );
+    detail += ` · Override · ${collisionOverrideKinds[override]} Underlying · ${sources.join(" · ") || "Open"}`;
+    const base = [material, actor && "actor footprint"].filter(Boolean).join(" + ");
+    cause = `overrides ${base || "open terrain"}`;
+    if (actor) qualifier = "overrides footprint";
+    else if (terrain || cell?.blocked) qualifier = "by override";
+  } else {
+    if (material) detail += ` · Terrain · ${material}`;
+    if (actor) {
+      detail += ` Actor · ${actor.name}`;
+      cause = qualifier = "actor footprint";
+    } else if (landing) {
+      cause = qualifier = "from above";
+    } else if (!material) detail += " · No terrain blocker";
+  }
+  return {
+    state,
+    override,
+    qualifier,
+    detail: position && detail,
+    caption: position && (cause ? `${result} · ${cause}` : result),
+  };
+}
 
 export function cellMarkers(scene: Scene, { x, y }: Point) {
   return scene.blockout.elements.filter((item) => containsTile(item, x, y));
@@ -69,7 +106,7 @@ export function CellContents({
   cell: Point | undefined;
   previewTerrain?: TerrainBrush;
   previewArtwork?: ArtworkPreview;
-  collision?: { state: string; detail: string; override?: CollisionOverrideKind };
+  collision?: ReturnType<typeof describeCollision>;
   editMarker?: (id: string, trigger: HTMLButtonElement) => void;
   disabled: boolean;
 }) {
@@ -89,6 +126,7 @@ export function CellContents({
             <output aria-label="Cell collision" title={collision.detail || undefined}>
               {cell ? collision.state : "-"}
             </output>
+            {cell && collision.qualifier && <span> · {collision.qualifier}</span>}
           </CellDetail>
           <CellDetail label="Override">
             {!cell ? "-" : collision.override ? collisionOverrideKinds[collision.override] : "None"}

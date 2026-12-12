@@ -16,7 +16,7 @@ import {
   type ContextMenuTarget,
 } from "./ui/context-menu.js";
 import { createPortal } from "react-dom";
-import { CellContents, cellMarkers } from "./cell-info.js";
+import { CellContents, cellMarkers, describeCollision } from "./cell-info.js";
 import {
   useEffect,
   useEffectEvent,
@@ -40,7 +40,6 @@ import {
   spritesIn,
   type SpriteTool,
 } from "../sprite-editing.js";
-import { terrainKinds, collisionOverrideKinds } from "../blockout-model.js";
 import type { sceneConnections } from "../connections.js";
 import type { SceneMode } from "../editor-route.js";
 import type { GbcSpriteEstimate } from "../gbc-diagnostics.js";
@@ -57,7 +56,7 @@ import {
   traceTiles,
 } from "../grid-geometry.js";
 import type { Actor, Point, Scene, SceneCamera } from "../model.js";
-import { isLandingOnly, type SceneCollision } from "../terrain-collision.js";
+import type { SceneCollision } from "../terrain-collision.js";
 import { resolvePlatformerCollision } from "../platformer-collision.js";
 import { pixelsPerTile } from "../project-constants.js";
 import {
@@ -275,6 +274,7 @@ export function SceneViewport({
   }
   const selectionCanvas = useRef<HTMLCanvasElement>(null);
   const lastPaint = useRef<readonly unknown[]>(undefined);
+  const lastCollisionPaint = useRef<readonly unknown[]>(undefined);
   const collisionCanvas = useRef<HTMLCanvasElement>(null);
   const gesture = useRef<Gesture | null>(null);
   const pan = useRef<{ pointer: number; start: Point; origin: Point }>(undefined);
@@ -337,12 +337,21 @@ export function SceneViewport({
   }
   const [panning, setPanning] = useState(false);
   const [size, setSize] = useState({ width: 0, height: 0, outerWidth: 0, outerHeight: 0 });
+  // Carry the readout across the viewport margin without keeping a brush preview
+  // active or changing the keyboard cursor, selection or context-menu target.
+  const [sidebarCell, setSidebarCell] = useState<number>();
+  useEffect(() => {
+    const leave = () => setSidebarCell(undefined);
+    cellInfoHost?.addEventListener("pointerleave", leave);
+    return () => cellInfoHost?.removeEventListener("pointerleave", leave);
+  }, [cellInfoHost]);
   const [pointerCell, setPointerCell] = useState<number>();
   const [previousTarget, setPreviousTarget] = useState(target);
   const [keyboardTarget, setKeyboardTarget] = useState(false);
 
   if (target !== previousTarget) {
     setPreviousTarget(target);
+    setSidebarCell(undefined);
     setPointerCell(undefined);
     setKeyboardTarget(false);
     setSelectionAnchor(undefined);
@@ -731,6 +740,7 @@ export function SceneViewport({
     });
   if ((shape === "selection" || shape === "fill") && bound) area = bound;
   useLayoutEffect(() => {
+    if (!collisionCanvas.current) lastCollisionPaint.current = undefined;
     if (!editingAvailable) return;
     const node = canvas.current,
       view = scroll.current;
@@ -826,8 +836,23 @@ export function SceneViewport({
         );
       }
       if (collisionAt && collisionCanvas.current) {
+        const overlay = collisionCanvas.current;
+        const paint = [
+          overlay,
+          overlay.width,
+          overlay.height,
+          offset.x,
+          offset.y,
+          zoom,
+          draftCollision,
+        ];
+        // The pointer alone changes the readout, not the mask. A stroke's mutable
+        // cell set must still repaint on every frame and once more on release.
+        const painting = displayStroke?.brush.target === "blockout";
+        if (!painting && paint.every((part, i) => part === lastCollisionPaint.current?.[i])) return;
+        lastCollisionPaint.current = painting ? undefined : paint;
         drawCollisionOverlay(
-          collisionCanvas.current,
+          overlay,
           scene,
           offset,
           zoom,
@@ -1125,6 +1150,7 @@ export function SceneViewport({
       return true;
     }
     setInspection(undefined);
+    setSidebarCell(undefined);
     setKeyboardTarget(false);
     if (terrainBrush && shape === "fill") setPointerCell(undefined);
     setCorner(undefined);
@@ -1201,6 +1227,7 @@ export function SceneViewport({
     };
   }
   function showKeyboardCell(cell: number) {
+    setSidebarCell(undefined);
     rememberCell(cell);
     setKeyboardTarget(true);
     const { x, y } = point(cell);
@@ -1229,7 +1256,7 @@ export function SceneViewport({
   const infoCell =
     canvasMenu?.cell ??
     inspectionCell ??
-    (marqueeMode ? rememberedCell : (cursorCell ?? rememberedCell));
+    (marqueeMode ? rememberedCell : (cursorCell ?? sidebarCell ?? rememberedCell));
   const inspected = infoCell === undefined ? undefined : point(infoCell);
   const editCell = inspectionCell ?? rememberedCell;
   const editPoint = editCell === undefined ? undefined : point(editCell);
@@ -1339,29 +1366,9 @@ export function SceneViewport({
         .join(", ")
     : "";
   const tilePosition = inspected ? `${inspected.x}, ${inspected.y}` : "";
-  const coordinates = inspected ? `Tile ${tilePosition}` : "";
-  const blocker = inspected && collisionAt?.(inspected.x, inspected.y);
-  const sources = [
-    blocker?.terrain && `Terrain · ${terrainKinds[blocker.terrain]}`,
-    blocker?.actor && `Actor · ${blocker.actor.name}`,
-  ].filter(Boolean);
-  const underlying = `Underlying · ${sources.join(" · ") || "Open"}`;
-  const effective = blocker?.override
-    ? `${blocker.blocked ? "Blocked" : "Open"} · Override · ${collisionOverrideKinds[blocker.override]}`
-    : isLandingOnly(blocker)
-      ? "Landing only · Terrain · One-way platform"
-      : blocker?.terrain
-        ? `Blocked · Terrain · ${terrainKinds[blocker.terrain]}`
-        : blocker?.actor
-          ? "Blocked"
-          : "Open · No terrain blocker";
-  const collisionDetail = inspected ? `${coordinates} · ${effective}` : "";
-  const explanation = blocker?.override
-    ? underlying
-    : blocker?.actor
-      ? `Actor · ${blocker.actor.name}`
-      : "";
-  const collisionTitle = [collisionDetail, explanation].filter(Boolean).join(" ");
+  const collision = inspectCollision
+    ? describeCollision(tilePosition, inspected && collisionAt?.(inspected.x, inspected.y))
+    : undefined;
   const previewBrush =
     displayStroke && infoCell !== undefined && displayStroke.cells.has(infoCell)
       ? displayStroke.brush
@@ -1500,6 +1507,10 @@ export function SceneViewport({
             finishStroke("canceled");
           }
           if (event.button === 1 || hand) finishPan(event.pointerId);
+        }}
+        onPointerLeave={(event) => {
+          if (!(event.relatedTarget instanceof Node && cellInfoHost?.contains(event.relatedTarget)))
+            setSidebarCell(undefined);
         }}
         onPointerCancel={(event) => finishPan(event.pointerId)}
         onLostPointerCapture={(event) => {
@@ -1833,6 +1844,7 @@ export function SceneViewport({
               trackSpritePlacementPress(e);
               setShiftHeld(e.shiftKey);
               const target = index(e);
+              setSidebarCell(undefined);
               setPointerCell(target);
               setKeyboardTarget(false);
               if (
@@ -1870,7 +1882,19 @@ export function SceneViewport({
               extend(active, target);
               redraw((n) => n + 1);
             }}
-            onPointerLeave={() => {
+            onPointerLeave={(e) => {
+              if (
+                e.pointerType === "mouse" &&
+                !e.buttons &&
+                !keyboardTarget &&
+                inspectionCell === undefined &&
+                !canvasMenu &&
+                e.relatedTarget instanceof Node &&
+                (cellInfoHost?.contains(e.relatedTarget) ||
+                  scroll.current?.contains(e.relatedTarget))
+              ) {
+                setSidebarCell(pointerCell);
+              }
               setSpriteHovered(false);
               if (!keyboardTarget) setTilePreviewFor(undefined);
               setPointerCell(undefined);
@@ -2156,6 +2180,19 @@ export function SceneViewport({
         {(spriteBlocked || previewError) && (
           <small role="status">{spriteBlocked ? "Sprite won’t fit" : previewError}</small>
         )}
+        {collisionEnabled &&
+          collision?.caption &&
+          !markerGrid &&
+          !spriteBlocked &&
+          !previewError && (
+            <span
+              className="scene-collision-context"
+              aria-live={keyboardTarget ? "polite" : "off"}
+              title={collision.detail}
+            >
+              {collision.caption}
+            </span>
+          )}
         {!spriteBlocked && !previewError && toolContext && (
           <span
             className="scene-tool-context"
@@ -2188,19 +2225,7 @@ export function SceneViewport({
                 previewBrush?.target === "blockout" ? previewBrush.terrain : undefined
               }
               previewArtwork={previewBrush?.target === "tileLayers" ? previewBrush : undefined}
-              collision={
-                inspectCollision
-                  ? {
-                      state: isLandingOnly(blocker)
-                        ? "Landing only"
-                        : blocker?.blocked
-                          ? "Blocked"
-                          : "Open",
-                      detail: collisionTitle,
-                      override: blocker?.override,
-                    }
-                  : undefined
-              }
+              collision={collision}
             />
           </Disclosure>,
           cellInfoHost,
