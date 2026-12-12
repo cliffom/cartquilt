@@ -108,6 +108,17 @@ test("previews a manual tile on the active layer without painting @platform-pari
   await page.keyboard.press("Escape");
   await expect.poll(pixel).toEqual(empty);
   await expect(historyButton(page, "Redo")).toBeEnabled();
+
+  // Desk shortcuts still work with the pointer over the canvas and focus in the inspector.
+  await page.keyboard.press("Control+Shift+z");
+  await expect.poll(pixel).toEqual(rug);
+  await page.mouse.move(1, 1);
+  await page.mouse.move(cell.x, cell.y);
+  await expect(size).toBeFocused();
+  await expect.poll(() => sceneCellPixel(page, 5, 4)).toEqual(rug);
+  await page.keyboard.press("Control+z");
+  await expect(historyButton(page, "Redo")).toBeEnabled();
+  await expect.poll(pixel).toEqual(empty);
 });
 
 test("paints and undoes a project tile stroke without changing saved blockout or actors", async ({

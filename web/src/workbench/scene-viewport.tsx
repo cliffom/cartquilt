@@ -284,7 +284,10 @@ export function SceneViewport({
     lineBrush && lineBrush.target === "tileLayers" && lineBrush.tile && !terrainBrush
       ? lineBrush
       : undefined;
-  const [showTilePreview, setShowTilePreview] = useState(false);
+  const [tilePreviewFor, setTilePreviewFor] = useState<Scene["tileLayers"]>();
+  // Desk-level Undo can change the artwork while focus stays in the inspector.
+  // Wait for fresh pointer or keyboard movement before covering the result.
+  if (tilePreviewFor && tilePreviewFor !== scene.tileLayers) setTilePreviewFor(undefined);
   const lineStamp = brushSize > 1 && !!stamp?.drag && !hand && !markerGrid;
   const [brushAnchor, setBrushAnchor] = useState<number>();
   const [shiftHeld, setShiftHeld] = useState(false);
@@ -322,7 +325,7 @@ export function SceneViewport({
   const [selectionAnchor, setSelectionAnchor] = useState<{ layerId: string; cell: number }>();
   if (lastMode !== gestureMode) {
     setInspection(undefined);
-    setShowTilePreview(false);
+    setTilePreviewFor(undefined);
     setBrushAnchor(undefined);
     setSelectionAnchor(undefined);
     setLastMode(gestureMode);
@@ -738,7 +741,7 @@ export function SceneViewport({
       if (
         !stroke &&
         manualBrush &&
-        showTilePreview &&
+        tilePreviewFor === scene.tileLayers &&
         hoverCell !== undefined &&
         !disabled &&
         !active &&
@@ -1107,7 +1110,7 @@ export function SceneViewport({
     redraw((n) => n + 1);
   }
   useImperativeHandle(cancelInteraction, () => () => {
-    setShowTilePreview(false);
+    setTilePreviewFor(undefined);
     if (spriteGesture.current || spriteCorner) {
       finishSpriteGesture();
       setSpriteCorner(undefined);
@@ -1551,7 +1554,7 @@ export function SceneViewport({
               enterStartedOnCanvas.current = false;
               if (keyboardTarget) {
                 setPointerCell(undefined);
-                setShowTilePreview(false);
+                setTilePreviewFor(undefined);
               }
               setKeyboardTarget(false);
             }}
@@ -1580,7 +1583,8 @@ export function SceneViewport({
                 return;
               }
               const delta = offsets[e.key];
-              if (e.key !== "Shift") setShowTilePreview(!!manualBrush && !!delta);
+              if (e.key !== "Shift")
+                setTilePreviewFor(manualBrush && delta ? scene.tileLayers : undefined);
               if (hand && delta) {
                 e.preventDefault();
                 if (!freePan) {
@@ -1697,7 +1701,7 @@ export function SceneViewport({
             }}
             onPointerDown={(e) => {
               if (isMacControlClick(e) || e.button !== 0) return;
-              setShowTilePreview(false);
+              setTilePreviewFor(undefined);
               suppressSpriteClick.current = false;
               spritePlacementPress.current = undefined;
               setKeyboardTarget(false);
@@ -1809,7 +1813,7 @@ export function SceneViewport({
             }}
             onPointerMove={(e) => {
               if (pan.current || (e.pointerType === "touch" && !e.buttons)) return;
-              setShowTilePreview(!!manualBrush && !e.buttons);
+              setTilePreviewFor(manualBrush && !e.buttons ? scene.tileLayers : undefined);
               trackSpritePlacementPress(e);
               setShiftHeld(e.shiftKey);
               const target = index(e);
@@ -1852,7 +1856,7 @@ export function SceneViewport({
             }}
             onPointerLeave={() => {
               setSpriteHovered(false);
-              if (!keyboardTarget) setShowTilePreview(false);
+              if (!keyboardTarget) setTilePreviewFor(undefined);
               setPointerCell(undefined);
             }}
             onPointerUp={(e) => {
