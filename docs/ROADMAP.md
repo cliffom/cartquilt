@@ -14,11 +14,11 @@ Start with the [control inventory and review contracts](design/WORKBENCH.md). Ve
 | [6 · Human and agent change review](https://github.com/cliffom/cartquilt/milestone/23) | [#280](https://github.com/cliffom/cartquilt/issues/280), [#281](https://github.com/cliffom/cartquilt/issues/281), [#282](https://github.com/cliffom/cartquilt/issues/282), [#283](https://github.com/cliffom/cartquilt/issues/283) |
 | [7 · Desktop release qualification](https://github.com/cliffom/cartquilt/milestone/24) | [#284](https://github.com/cliffom/cartquilt/issues/284), [#285](https://github.com/cliffom/cartquilt/issues/285) |
 
+[Scene selection evidence](design/reviews/m20-271/README.md) for [#271](https://github.com/cliffom/cartquilt/issues/271) compares V and M, including Artwork bounds and the WebKit Backspace regression. [Cross-mode scenarios](../tests/e2e/selection-shortcuts.spec.mjs) verify gesture cancellation, group moves, history, scoped saves and keyboard ownership.
+
 [Draft target evidence](../tests/e2e/draft-targets.spec.mjs) covers scoped saves, keyboard return to each outstanding target and history after failure. [Partial save](design/reviews/m2-262/partial-after.png) · [Picker](design/reviews/m2-262/targets-after.png)
 
 Release review requires hands-on first Play, alternating between distant artwork layers, correcting a scanline peak, predicting a partial export and recovering concurrent edits. Record the exercised hosts and outstanding gaps with the linked issues.
-
-[Scene selection evidence](design/reviews/m20-271/README.md) for [#271](https://github.com/cliffom/cartquilt/issues/271) compares V and M, including Artwork bounds and the WebKit Backspace regression. [Cross-mode scenarios](../tests/e2e/selection-shortcuts.spec.mjs) verify gesture cancellation, group moves, history, scoped saves and keyboard ownership.
 
 ### Editing trust and recovery verification
 
