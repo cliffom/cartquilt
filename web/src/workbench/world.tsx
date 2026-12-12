@@ -282,7 +282,8 @@ export function WorldWorkbench() {
   const external =
     pendingExternal?.baseRevision === w?.snapshot.revision ? pendingExternal?.snapshot : undefined;
   const externalRevision = external?.revision;
-  const positionDrafts = w && worldPositionDrafts(w);
+  const positionDrafts = w ? worldPositionDrafts(w) : new Map<string, Point>();
+  const positionAction = useRef<HTMLButtonElement>(null);
   const draftPositionsForReview = new Map(positionDrafts);
   for (const move of [keyboardMove, dragPreview]) {
     const original = move && w?.snapshot.project.scenes.find(({ id }) => id === move.id);
@@ -306,7 +307,7 @@ export function WorldWorkbench() {
   const busy = savingScene || !!pendingMove;
   const dirtySceneIds = w?.dirtySceneIds ?? new Set<string>();
   const draftCount = w
-    ? [...w.documents.values()].reduce((n, doc) => n + doc.draftTargets.length, 0)
+    ? [...w.documents.values()].reduce((n, doc) => n + doc.draftTargets.length, positionDrafts.size)
     : 0;
   const hasDraft = dirtySceneIds.size > 0 || (w?.detachedBlockouts.size ?? 0) > 0;
   const sceneHeading = useRef<HTMLHeadingElement>(null);
@@ -816,6 +817,7 @@ export function WorldWorkbench() {
       : requested.draft && editingAvailable
         ? workbench.current?.querySelector<HTMLElement>('.scene-mode-tabs [aria-selected="true"]')
         : sceneHeading.current;
+    if (inWorld && requested.draft && positionAction.current) destination = positionAction.current;
     if (requested.projectOpened && !destination)
       destination =
         mapArea.current?.querySelector<HTMLButtonElement>(".world-first-scene") ??
@@ -1246,6 +1248,7 @@ export function WorldWorkbench() {
                       <ActionButton
                         type="button"
                         aria-haspopup="dialog"
+                        ref={positionAction}
                         disabled={busy || !!dragPreview}
                         onClick={() => setReviewExternal(true)}
                       >
@@ -1254,11 +1257,12 @@ export function WorldWorkbench() {
                     </div>
                   )}
                   {!externalRevision &&
-                    [...(positionDrafts ?? [])].map(([id, point]) => (
+                    [...positionDrafts].map(([id, point]) => (
                       <div className="world-external-action" key={id}>
                         <ActionButton
                           type="button"
                           disabled={busy}
+                          ref={w.selected === id ? positionAction : undefined}
                           onClick={() => void moveScene(id, point)}
                         >
                           Save position for {w.documentFor(id).scene.name}
@@ -1719,9 +1723,14 @@ export function WorldWorkbench() {
             )}
           {switchingProject && (
             <SwitchProjectDialog
+              positionDrafts={positionDrafts}
               openDraft={(sceneId, mode) => {
-                navigate(w, { desk: "scene", sceneId, mode }, "push");
-                routeFocus.current = { desk: "scene", draft: true };
+                const route: EditorRoute =
+                  mode === "position"
+                    ? { desk: "world", sceneId }
+                    : { desk: "scene", sceneId, mode };
+                navigate(w, route, "push");
+                routeFocus.current = { desk: route.desk, draft: true };
                 changed();
               }}
               command={switchingProject === "choose" ? undefined : switchingProject}

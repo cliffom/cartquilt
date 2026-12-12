@@ -119,7 +119,17 @@ mcpTest(
     await expect(page.getByRole("status", { name: "World save state" })).toContainText(
       "Unsaved changes",
     );
-    await button(page, "Save position for Willow Bank").click();
+    const savedBeforeSwitch = await snapshot(page);
+    await button(page, "Switch project").press("Enter");
+    const switcher = page.getByRole("dialog", { name: "Switch project" });
+    await expect(switcher.getByText(/Resolve unsaved changes/)).toBeVisible();
+    await expect(button(switcher, "Open Project…")).toHaveCount(0);
+    await button(switcher, "Willow Bank · Map position").press("Enter");
+    const savePosition = button(page, "Save position for Willow Bank");
+    await expect(savePosition).toBeFocused();
+    expect(await position(willow)).toEqual(draft);
+    expect(await snapshot(page)).toEqual(savedBeforeSwitch);
+    await savePosition.click();
     await expect(page.getByRole("status", { name: "World save state" })).toContainText("Saved");
     expect((await snapshot(page)).project.scenes[0].world).toEqual({
       x: parseInt(draft[0], 10),

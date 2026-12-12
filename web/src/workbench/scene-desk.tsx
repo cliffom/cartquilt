@@ -263,6 +263,7 @@ export function SceneDesk({
   const exportMenu = useRef<HTMLFieldSetElement>(null);
   const exportTrigger = useRef<HTMLButtonElement>(null);
   function updateSaveFailure(name: SceneSaveTarget, failed: boolean) {
+    if (failed) setReceipt(undefined);
     setSaveFailures((previous) => {
       const others = previous.filter((target) => target !== name);
       return failed ? [...others, name] : others;
@@ -1311,7 +1312,7 @@ export function SceneDesk({
         doc.stagedSprite = undefined;
         if (!direction) {
           selectActors([edit.actorId]);
-          if (!doc.hasActorChanges) confirmSave("Sprites");
+          if (outcome === "saved" && !doc.hasActorChanges) confirmSave("Sprites");
         }
       }
       if (outcome === "placement-changed")
@@ -2039,7 +2040,9 @@ export function SceneDesk({
               saving
                 ? saveTarget && `Saving ${saveTarget}…`
                 : saveFailure
-                  ? `Save failed · ${saveFailure}`
+                  ? partialSave
+                    ? `${partialSave}${saveFailure[0].toUpperCase()}${saveFailure.slice(1)} save failed`
+                    : `Save failed · ${saveFailure}`
                   : sceneDraft
                     ? partialSave + draftModes.join(", ") + " unsaved"
                     : undefined

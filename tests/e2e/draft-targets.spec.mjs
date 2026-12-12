@@ -2,6 +2,7 @@ import { controlTab, desktopSizes, expectKeyboardFocus } from "./helpers/workben
 import { expect, openWorld, test } from "./fixtures.mjs";
 import { tilePoint } from "./helpers/canvas.mjs";
 import { chooseEditingMode, modeTab, sceneSaveState } from "./helpers/scene-controls.mjs";
+import { previewWillowSprite, writeActorFromAnotherClient } from "./helpers/sprites.mjs";
 import { snapshot } from "./helpers/project.mjs";
 
 test("save Sprites and return to outstanding targets by keyboard @platform-parity", async ({
@@ -74,4 +75,94 @@ test("save Sprites and return to outstanding targets by keyboard @platform-parit
   await art.press("Control+Shift+z");
   await expect(sceneSaveState(page)).toHaveText("Blockout, Artwork unsaved");
   expect((await snapshot(page)).project.scenes[0]).toEqual(saved);
+});
+
+test("reports a successful save beside the other target's failure @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await openWorld(page, workspace);
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const before = (await snapshot(page)).project.scenes[0];
+  await button("Open scene").click();
+  const point = await tilePoint(page, 2, 2);
+  await page.mouse.click(point.x, point.y);
+  await expect(modeTab(page, "Blockout")).toHaveAccessibleDescription("Unsaved changes");
+  await page.route("**/api/project/scenes/*/blockout", (route) => route.fulfill({ status: 400 }), {
+    times: 1,
+  });
+  await button("Save blockout").click();
+  await expect(sceneSaveState(page)).toHaveText("Save failed · blockout");
+  await chooseEditingMode(page, "Artwork");
+  await button("Add artwork layer").click();
+  await button("Save artwork").click();
+  await expect(sceneSaveState(page)).toHaveText("Artwork saved · Blockout save failed");
+  await expect(sceneSaveState(page)).toBeInViewport({ ratio: 1 });
+  const saved = (await snapshot(page)).project.scenes[0];
+  expect(saved.tileLayers).toHaveLength((before.tileLayers?.length ?? 0) + 1);
+  expect(saved.blockout).toEqual(before.blockout);
+  await chooseEditingMode(page, "Blockout", "keyboard");
+  await button("Save blockout").press("Enter");
+  await expect(sceneSaveState(page)).toHaveText("Saved");
+});
+
+test("distinguishes equal scene names when opening drafts @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace, ({ scenes }) => {
+    for (const scene of scenes) scene.name = "Bank";
+  });
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  for (const index of [0, 1]) {
+    await page
+      .locator(".world-sidebar")
+      .getByRole("button", { name: "Bank", exact: true })
+      .nth(index)
+      .dblclick();
+    const point = await tilePoint(page, 2, 2);
+    await page.mouse.click(point.x, point.y);
+    await expect(modeTab(page, "Blockout")).toHaveAccessibleDescription("Unsaved changes");
+    await button("World map").click();
+  }
+  for (const id of ["willow-bank", "loom-yard"]) {
+    await button("Switch project").press("Enter");
+    const target = "Bank (" + id + ")";
+    await expect(page.getByRole("dialog").getByText(target, { exact: true })).toBeVisible();
+    await button(target + " · Blockout").press("Enter");
+    await expectKeyboardFocus(modeTab(page, "Blockout"));
+    expect(new URL(page.url()).pathname.endsWith("/scenes/" + id + "/")).toBe(true);
+  }
+});
+
+test("a changed placement does not generate a success receipt", async ({ page, workspace }) => {
+  const { actions, save } = await previewWillowSprite(page, workspace);
+  await chooseEditingMode(page, "Blockout");
+  const point = await tilePoint(page, 2, 2);
+  await page.mouse.click(point.x, point.y);
+  await expect(modeTab(page, "Blockout")).toHaveAccessibleDescription("Unsaved changes");
+  await chooseEditingMode(page, "Sprites");
+  await page.route(
+    actions,
+    async (route) => {
+      const { artwork } = route.request().postDataJSON();
+      await writeActorFromAnotherClient(page, actions, {
+        op: "place-sprite",
+        actorId: artwork.actorId,
+        sprite: artwork.sprite,
+        area: { ...artwork.area, x: 4 },
+      });
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  await save.click();
+  await expect(page.getByRole("alert")).toContainText("Another writer saved");
+  await page.getByRole("button", { name: "Review latest" }).click();
+  const changed = await snapshot(page);
+  await save.click();
+  await expect(page.getByRole("alert")).toContainText("Its saved actor was kept");
+  await expect(sceneSaveState(page)).toHaveText("Blockout unsaved");
+  expect(await snapshot(page)).toEqual(changed);
 });

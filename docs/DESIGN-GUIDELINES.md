@@ -141,7 +141,7 @@ Use the Blockout canvas workflow for Sprites. **Select** clicks or drags a sprit
 
 Put the icon-only **Inspector** disclosure in the Scene header with a tooltip that says **Show inspector** or **Hide inspector**. Collapsing it gives its width to the canvas and keeps the disclosure focused for keyboard users. Keep the current mode and drafts available. Reveal the inspector for the tile context menu's **Cell info** action and focus the inspected cell's disclosure. Reveal the inspector when a save or export error needs attention. Let the sprite import actions wrap as a group without breaking their labels.
 
-Put World and Scene save status in the project header. World reflects outstanding project edits, while Scene reflects the open scene. Name the save target during a scene save, after a partial save and when a save fails. Count outstanding scene targets across the project. Group draft actions by scene in the project switcher and focus the selected editing tab on return. Keep the World card markers and mode draft indicators visible when another target is saved.
+Put World and Scene save status in the project header. World reflects outstanding project edits, while Scene reflects the open scene. Name the save target during a scene save, after a partial save and when a save fails. Count outstanding scene targets across the project. Group draft actions by scene in the project switcher and include IDs when names repeat. Focus the selected editing tab on return, or the existing World review or save action for a retained map position. Keep the World card markers and mode draft indicators visible when another target is saved.
 
 ## Reuse and exceptions
 
