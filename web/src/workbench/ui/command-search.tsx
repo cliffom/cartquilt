@@ -41,6 +41,7 @@ export function CommandSearch({
 }) {
   const [text, setText] = useState("");
   const field = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const previous = useRef<HTMLElement | null>(null);
   const status = useId();
   const query = searchable ? text : "";
@@ -48,6 +49,11 @@ export function CommandSearch({
   useLayoutEffect(() => {
     if (focusSearch) field.current?.focus();
   }, [focusSearch]);
+  // Enter acts on the first match even after the author scrolled to the end.
+  useLayoutEffect(() => {
+    if (field.current?.value === query && field.current === document.activeElement)
+      list.current?.firstElementChild?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [query]);
   return (
     <Fieldset
       className="ui-command-search"
@@ -74,7 +80,7 @@ export function CommandSearch({
           if (event.repeat) return;
           setText("");
           if (cancel) cancel();
-          else if (previous.current?.isConnected) previous.current.focus({ preventScroll: true });
+          else if (previous.current?.isConnected) previous.current.focus();
           else field.current?.focus();
           return;
         }
@@ -122,7 +128,7 @@ export function CommandSearch({
           </div>
         </div>
       )}
-      <div className="ui-command-results">
+      <div className="ui-command-results" ref={list}>
         {results.map(({ id, label, hint }) => (
           <ActionButton
             key={id}

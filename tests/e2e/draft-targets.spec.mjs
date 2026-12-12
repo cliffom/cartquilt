@@ -115,12 +115,12 @@ test("distinguishes equal scene names when opening drafts @platform-parity", asy
     for (const scene of scenes) scene.name = "Bank";
   });
   const button = (name) => page.getByRole("button", { name, exact: true });
-  for (const index of [0, 1]) {
+  for (const id of ["willow-bank", "loom-yard"]) {
     await page
       .locator(".world-sidebar")
-      .getByRole("button", { name: "Bank", exact: true })
-      .nth(index)
+      .getByRole("button", { name: `Bank · ${id}`, exact: true })
       .dblclick();
+    expect(new URL(page.url()).pathname.endsWith(`/scenes/${id}/`)).toBe(true);
     const point = await tilePoint(page, 2, 2);
     await page.mouse.click(point.x, point.y);
     await expect(modeTab(page, "Blockout")).toHaveAccessibleDescription("Unsaved changes");

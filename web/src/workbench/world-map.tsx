@@ -308,16 +308,18 @@ export function WorldMap({
     redraw((n) => n + 1);
   }
   // The map stays mounted while viewing a scene, preserving camera and keyboard focus target.
-  const initialFitDone = useRef(false);
+  // A direct Scene URL first mounts the map hidden. Wait for its fitted transform
+  // to reach the DOM before measuring the destination card on return.
+  const [initialFitDone, setInitialFitDone] = useState(false);
   useLayoutEffect(() => {
     if (
-      initialFitDone.current ||
+      initialFitDone ||
       w.desk !== "world" ||
       !map.current?.clientWidth ||
       !map.current.clientHeight
     )
       return;
-    initialFitDone.current = true;
+    setInitialFitDone(true);
     fit();
   });
   const fittedProposal = useRef<string | undefined>(undefined);
@@ -332,7 +334,7 @@ export function WorldMap({
     }
   });
   useLayoutEffect(() => {
-    if (!revealScene || !map.current) return;
+    if (!initialFitDone || !revealScene || !map.current) return;
     const card = map.current.querySelector<HTMLButtonElement>(
       `[data-scene="${CSS.escape(revealScene)}"]`,
     );
@@ -356,7 +358,7 @@ export function WorldMap({
       redraw((n) => n + 1);
     }
     onRevealed(card);
-  }, [revealScene, onRevealed, camera, crowded]);
+  }, [initialFitDone, revealScene, onRevealed, camera, crowded]);
   function zoom(factor: number) {
     if (!map.current) return;
     const x = map.current.clientWidth / 2,
@@ -454,6 +456,7 @@ export function WorldMap({
             return;
           }
           if (e.key === "Escape") {
+            if (e.repeat) return;
             if (!drag.current) select();
             end();
             return;
@@ -683,7 +686,9 @@ export function WorldMap({
             data-bottom={positionFor(focusedCard).y * camera.zoom + camera.y < 50 || undefined}
           >
             {labels.get(focusedCard)}
-            {focusedCard === view.revealed && " · Outside filters"}
+            {focusedCard === view.revealed &&
+              scenes.some((scene) => scene.id === focusedCard && !matchesView(scene, view)) &&
+              " · Outside filters"}
           </div>
         )}
         {!scenes.length && w.snapshot.project.scenes.length > 0 && (

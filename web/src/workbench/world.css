@@ -316,7 +316,8 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   cursor: grab;
 }
 /* Ellipsize the leading context while retaining the natural direction inside bdi. */
-.world-plane[data-small] .map-card { grid-template-columns: minmax(0, 1fr); }
+.world-plane .map-card { grid-template-columns: minmax(0, 1fr); }
+.map-card .world-image-frame { grid-area: 1 / 1; display: flex; align-items: center; justify-content: center; }
 .world-plane[data-small] .map-card strong {
   grid-area: 2 / 1;
   direction: rtl;

@@ -248,3 +248,106 @@ test("search preserves text input, held Enter and the zoomed map @platform-parit
   await expectCardFocus(target);
   expect((await target.boundingBox()).width).toBeCloseTo(cardWidth);
 });
+
+for (const desk of ["World", "Scene"]) {
+  test(`A new query reveals its first result after scrolling in ${desk} @platform-parity`, async ({
+    page,
+    workspace,
+  }) => {
+    await page.setViewportSize(desktopSizes[0]);
+    await openWorld(page, workspace, pumpHouses);
+    if (desk === "Scene") {
+      await map(page).locator("[data-scene=pump-2]").press("Enter");
+      await picker(page).press("Enter");
+    }
+    const field = search(page);
+    await field.focus();
+    const scroll = page.locator(
+      desk === "World" ? ".world-sidebar" : ".scene-header-picker .ui-command-results",
+    );
+    await scroll.evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+    });
+    const first = result(page, "Reservoir District Maintenance Building 1");
+    await expect(first).not.toBeInViewport();
+    await field.pressSequentially("building");
+    await expect(first).toBeInViewport({ ratio: 1 });
+    const box = await first.boundingBox();
+    const filter = await page.locator(".ui-command-filter").boundingBox();
+    expect(box.y).toBeGreaterThanOrEqual(filter.y + filter.height);
+    await field.press("Enter");
+    await expect(page).toHaveURL(/\/scenes\/pump-1\/#blockout$/);
+  });
+}
+
+test("direct scene return fits before revealing the target @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize(desktopSizes[0]);
+  await openWorld(page, workspace, pumpHouses);
+  await page.goto(new URL("scenes/pump-30/#blockout", page.url()).href);
+  await back(page);
+  await expectCardFocus(map(page).locator("[data-scene=pump-30]"));
+  await expect(map(page).locator("[data-scene=pump-1]")).toBeInViewport();
+});
+
+test("Escape returns visibly to New scene after the last result @platform-parity", async ({
+  page,
+  workspace,
+  browserName,
+}) => {
+  await page.setViewportSize(desktopSizes[0]);
+  await openWorld(page, workspace, pumpHouses);
+  const create = page.getByRole("button", { name: "New scene", exact: true });
+  const camera = await map(page).locator(".world-plane").getAttribute("style");
+  await create.press(controlTab(browserName));
+  await expect(search(page)).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expectKeyboardFocus(result(page, "Pump House Annex · pump-34"));
+  await page.keyboard.press("Escape");
+  await expectKeyboardFocus(create);
+  await expect(map(page).locator(".world-plane")).toHaveAttribute("style", camera);
+});
+
+test("held Escape leaves the selected map card and URL intact @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace, pumpHouses);
+  const card = map(page).locator("[data-scene=pump-2]");
+  await card.click();
+  await card.focus();
+  const url = page.url();
+  await search(page).fill("pump 32");
+  await page.keyboard.down("Escape");
+  await expect(card).toBeFocused();
+  await page.keyboard.down("Escape");
+  await page.keyboard.up("Escape");
+  await expect(card).toHaveAttribute("aria-pressed", "true");
+  expect(page.url()).toBe(url);
+});
+
+test("filter exception ends when a second writer changes the selected room's region @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace, pumpHouses);
+  await page.getByRole("radio", { name: "World overview" }).check();
+  await page.getByText("World view", { exact: true }).click();
+  await chooseWorkbenchOption(page.getByRole("button", { name: "Filter by region" }), "canal");
+  await search(page).fill("pump 32");
+  await result(page, "Pump House 32 Outside filters").click();
+  const label = map(page).locator(".map-focus-name");
+  await expect(label).toHaveText("Pump House 32 · Outside filters");
+  await withMCP(workspace.executable, workspace.folder, ["-mcp"], async (call) => {
+    await call("save_world_settings", {
+      path: join(workspace.folder, "threadvale"),
+      baseRevision: (await snapshot(page)).revision,
+      sceneId: "pump-32",
+      options: { region: "canal", floor: "upper" },
+    });
+  });
+  await expect(result(page, "Pump House 32")).toHaveAttribute("aria-pressed", "true");
+  await expect(label).toHaveText("Pump House 32");
+});

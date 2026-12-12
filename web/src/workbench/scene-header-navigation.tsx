@@ -2,7 +2,7 @@ import { CommandSearch } from "./ui/command-search.js";
 import { searchRooms, shortRoomList } from "./room-search.js";
 import { Button } from "./ui/controls.js";
 import { ChevronDown } from "lucide-react";
-import { useEffect, useRef, useState, type Ref } from "react";
+import { useEffect, useMemo, useRef, useState, type Ref } from "react";
 import type { Scene } from "../model.js";
 
 export function SceneHeaderNavigation({
@@ -19,9 +19,10 @@ export function SceneHeaderNavigation({
   openScene: (id: string) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const title = scenes.some((other) => other.id !== scene.id && other.name === scene.name)
-    ? `${scene.name} · ${scene.id}`
-    : scene.name;
+  const title = useMemo(
+    () => searchRooms(scenes, "").find((room) => room.id === scene.id)?.label ?? scene.name,
+    [scenes, scene.id, scene.name],
+  );
   const group = useRef<HTMLDivElement>(null);
   const pickerButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
