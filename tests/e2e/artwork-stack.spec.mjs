@@ -256,3 +256,35 @@ test("keep focus visible when reordering and deleting an inactive layer @platfor
   await expectKeyboardFocus(active.getByRole("button", { name: "Select layer Artwork 12" }));
   await checkPicker(page, swatches);
 });
+
+test("layer actions keep Backspace in the scene and allow scoped Save @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize(desktopSizes[0]);
+  await openWorld(page, workspace);
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  await chooseEditingMode(page, "Artwork");
+  await page.getByRole("button", { name: "Add artwork layer" }).press("Enter");
+  const active = activeArtworkLayer(page);
+  await expectKeyboardFocus(active.getByRole("button", { name: /Select layer/ }));
+  const id = await active.getAttribute("data-layer-id");
+  const url = page.url();
+  const actions = artworkLayerMenu(page, id);
+  await actions.press("Enter");
+  const rename = active.getByRole("button", { name: "Rename layer" });
+  await rename.focus();
+  for (const key of ["Backspace", "Delete"]) {
+    await page.keyboard.press(key);
+    await expectKeyboardFocus(rename);
+    await expect(page).toHaveURL(url);
+    await expect(active).toHaveAttribute("data-layer-id", id);
+    await expect(sceneSaveState(page)).toHaveText("Artwork unsaved");
+  }
+  await page.keyboard.press("Escape");
+  await expectKeyboardFocus(actions);
+  await actions.press("Enter");
+  await page.keyboard.press("Control+s");
+  await expect(sceneSaveState(page)).toHaveText("Saved");
+  expect((await snapshot(page)).project.scenes[0].tileLayers.at(-1).id).toBe(id);
+});

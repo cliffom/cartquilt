@@ -240,7 +240,13 @@ export function ArtworkLayers({
             endDrag();
           }}
           onKeyDown={(event) => {
-            if (event.currentTarget.querySelector(":popover-open")) event.stopPropagation();
+            if (!event.currentTarget.querySelector(":popover-open")) return;
+            // Keep desk Save and history available, but never clear canvas content
+            // or navigate WebKit history from a layer command.
+            const key = event.key.toLowerCase();
+            if ((event.metaKey || event.ctrlKey) && ["s", "z", "y"].includes(key)) return;
+            if (key === "backspace" || key === "delete") event.preventDefault();
+            event.stopPropagation();
           }}
         >
           {layers.map((layer, index) => (
