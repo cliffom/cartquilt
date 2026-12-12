@@ -185,6 +185,14 @@ test.describe("Touch and narrow windows", () => {
     await field.fill("pump 32");
     await expect(result(page, "Pump House 32")).toBeInViewport({ ratio: 1 });
     await expect(map(page).locator("[data-scene=pump-1] .background")).toBeVisible();
+    const previews = map(page).locator(".map-card .background");
+    await expect(previews).toHaveCount(34);
+    for (const { width, height } of await previews.evaluateAll((images) =>
+      images.map((img) => img.getBoundingClientRect()),
+    )) {
+      expect(height).toBeGreaterThan(0);
+      expect(width / height).toBeCloseTo(20 / 14, 2);
+    }
     await result(page, "Pump House 32").tap();
     await expect(map(page).locator("[data-scene=pump-32]")).toHaveAttribute("aria-pressed", "true");
     await page.getByRole("button", { name: "Open scene", exact: true }).tap();
