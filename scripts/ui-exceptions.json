@@ -1,6 +1,5 @@
 [
   "web/src/workbench/artwork-inspector.tsx | ArtworkLayers / Button / className=\"artwork-layer-select\" aria-label={`Select layer ${layer.name}`}",
-  "web/src/workbench/artwork-inspector.tsx | ArtworkLayers / DisclosureSurface / className=\"world-title-menu artwork-layer-menu\"",
   "web/src/workbench/artwork-inspector.tsx | ArtworkTiles / Button / key={asset.id} aria-label={`Use tile ${asset.name} (${asset.id})`}",
   "web/src/workbench/artwork-inspector.tsx | ProjectSprites / Button / key={id}",
   "web/src/workbench/blockout-elements.tsx | MarkerPlacementGrid / Button / className=\"marker-placement-grid\" aria-label=\"Place marker or guide on scene grid\"",
@@ -29,8 +28,6 @@
   "web/src/workbench/scene-playtest.tsx | PlaytestInfo / DialogSurface / className=\"modal scene-playtest-info\" aria-labelledby={heading}",
   "web/src/workbench/scene-playtest.tsx | ScenePlaytest / Button / aria-label=\"Close playtest\" className=\"scene-playtest-close\"",
   "web/src/workbench/scene-playtest.tsx | controlButton / Button / key={input} aria-label={label}",
-  "web/src/workbench/scene.css | .artwork-layer-menu .world-danger / color: #ffb9ad",
-  "web/src/workbench/scene.css | .artwork-layer-stack > li:has(.artwork-layer-select[aria-pressed=\"true\"]) / border-color: #657e56",
   "web/src/workbench/scene.css | .artwork-terrain-picker button[aria-pressed=\"true\"] / color: var(--editor-leaf)",
   "web/src/workbench/scene.css | .artwork-tiles .scene-palette button[aria-pressed=\"true\"] / box-shadow: inset 0 0 0 1px var(--editor-leaf)",
   "web/src/workbench/scene.css | .scene-brush-palette button:not([aria-pressed=\"true\"]) / border-color: transparent",

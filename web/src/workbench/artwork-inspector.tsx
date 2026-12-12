@@ -8,7 +8,7 @@ import {
   ActionButton,
   Button,
   Disclosure,
-  DisclosureSurface,
+  CommandPopover,
   WorkbenchDialog,
   DialogActions,
 } from "./ui/controls.js";
@@ -57,6 +57,17 @@ import type { TilesetUpdatePack } from "./tileset-update.js";
 import { SheetPalette } from "./sheet-palette.js";
 import type { ScenePattern } from "../scene-area.js";
 
+// Native drag events can still name the previous row after the stack scrolls.
+function layerAtPoint(list: HTMLUListElement, x: number, y: number) {
+  const hit = document.elementFromPoint(x, y);
+  // An insertion between rows also accepts the four-pixel gap.
+  const row =
+    hit === list ? document.elementFromPoint(x, y + 4)?.closest("li") : hit?.closest("li");
+  if (!row?.dataset.layerId || row.parentElement !== list) return;
+  const { top, height } = row.getBoundingClientRect();
+  return { id: row.dataset.layerId, above: y < top + height / 2 };
+}
+
 export function ArtworkLayers({
   layers,
   active,
@@ -90,38 +101,73 @@ export function ArtworkLayers({
   const [dragged, setDragged] = useState<string>();
   const [dropTarget, setDropTarget] = useState<{ id: string; above: boolean }>();
 
+  const menuId = useId();
+  const activeIndex = layers.findIndex((layer) => layer.id === active);
+  useLayoutEffect(() => {
+    const list = stack.current;
+    if (!list || !active || activeIndex < 0 || dragged) return;
+    // Resize also covers reopening the inspector or returning from Details.
+    const reveal = () => list.children[activeIndex]?.scrollIntoView({ block: "nearest" });
+    reveal();
+    const observer = new ResizeObserver(reveal);
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [active, activeIndex, dragged]);
+
+  const dragPoint = useRef<{ x: number; y: number } | null>(null);
+  useLayoutEffect(() => {
+    const list = stack.current;
+    if (!dragged || !list || disabled) return;
+    // WebKit can leave an edge drag stationary. Keep scrolling and resolving
+    // the insertion line under the pointer even without another dragover.
+    let frame: number;
+    let previous = performance.now();
+    const update = (time: number) => {
+      const point = dragPoint.current;
+      if (point) {
+        const { x, y } = point;
+        const { top, bottom } = list.getBoundingClientRect();
+        const direction = y < top + 16 ? -1 : y > bottom - 16 ? 1 : 0;
+        if (direction)
+          list.scrollTop += direction * Math.min(12, Math.max(0, time - previous) * 0.3);
+        const target = layerAtPoint(list, x, y);
+        const next = target?.id === dragged ? undefined : target;
+        setDropTarget((old) => (old?.id === next?.id && old?.above === next?.above ? old : next));
+      }
+      previous = time;
+      frame = requestAnimationFrame(update);
+    };
+    frame = requestAnimationFrame(update);
+    return () => cancelAnimationFrame(frame);
+  }, [disabled, dragged]);
+
   function endDrag() {
+    dragPoint.current = null;
     setDragged(undefined);
     setDropTarget(undefined);
   }
 
-  function dropAbove(event: DragEvent<HTMLLIElement>) {
-    const { top, height } = event.currentTarget.getBoundingClientRect();
-    return event.clientY < top + height / 2;
+  function trackDrag(event: DragEvent<HTMLUListElement>) {
+    if (disabled || !dragged) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    dragPoint.current = { x: event.clientX, y: event.clientY };
   }
 
   function runAction(event: MouseEvent<HTMLButtonElement>, action: () => void) {
-    const menu = event.currentTarget.closest("details");
+    const menu = event.currentTarget.closest("fieldset");
+    const trigger = menu?.closest("li")?.querySelector<HTMLButtonElement>("[popovertarget]");
+    menu?.hidePopover();
+    layerTrigger.current = trigger ?? null;
+    trigger?.focus({ preventScroll: true });
     action();
-    if (!menu) return;
-    menu.open = false;
+    // React can detach a reordered row during reconciliation.
     requestAnimationFrame(() => {
-      const focus =
-        (menu.isConnected && menu.querySelector("summary")) ||
-        stack.current?.querySelector<HTMLButtonElement>(
-          '.artwork-layer-select[aria-pressed="true"]',
-        ) ||
-        addButton.current;
-      focus?.focus({ preventScroll: true });
+      if (!trigger?.isConnected) return;
+      if (document.activeElement === document.body) trigger.focus({ preventScroll: true });
+      if (document.activeElement === trigger)
+        trigger.closest("li")?.scrollIntoView({ block: "nearest" });
     });
-  }
-
-  function openLayerDialog(event: MouseEvent<HTMLButtonElement>, open: () => void) {
-    const menu = event.currentTarget.closest("details");
-    if (menu) menu.open = false;
-    layerTrigger.current = menu?.querySelector("summary") ?? null;
-    layerTrigger.current?.focus();
-    open();
   }
 
   function addLayer() {
@@ -136,7 +182,10 @@ export function ArtworkLayers({
   return (
     <section className="scene-inspector-section artwork-layers" aria-label="Layers">
       <div className="artwork-section-heading">
-        <h3>Layers</h3>
+        <h3>
+          Layers{" "}
+          {layers.length > 1 && <small className="scene-element-count">{layers.length}</small>}
+        </h3>
         {layers.length > 0 && (
           <TooltipButton label="Add artwork layer" disabled={disabled} onClick={addLayer}>
             <Plus size={15} aria-hidden="true" />
@@ -155,7 +204,40 @@ export function ArtworkLayers({
           Add artwork layer
         </AddActionButton>
       ) : (
-        <ul className="artwork-layer-stack" ref={stack} onDragEnd={endDrag}>
+        <ul
+          className="artwork-layer-stack"
+          ref={stack}
+          onScroll={({ currentTarget: list }) => {
+            // Keyboard focus can scroll the launcher into view as its menu opens.
+            const menu = list.querySelector<HTMLElement>(":popover-open");
+            const row = menu?.closest("li")?.getBoundingClientRect();
+            if (!menu || !row) return;
+            const bounds = list.getBoundingClientRect();
+            if (row.bottom <= bounds.top || row.top >= bounds.bottom) menu.hidePopover();
+          }}
+          onDragEnd={endDrag}
+          onDragEnter={trackDrag}
+          onDragOver={trackDrag}
+          onDragLeave={(event) => {
+            if (
+              event.relatedTarget instanceof Node &&
+              event.currentTarget.contains(event.relatedTarget)
+            )
+              return;
+            dragPoint.current = null;
+            setDropTarget(undefined);
+          }}
+          onDrop={(event) => {
+            if (disabled || !dragged) return;
+            event.preventDefault();
+            const target = layerAtPoint(event.currentTarget, event.clientX, event.clientY);
+            if (target && target.id !== dragged) move(dragged, target.id, target.above);
+            endDrag();
+          }}
+          onKeyDown={(event) => {
+            if (event.currentTarget.querySelector(":popover-open")) event.stopPropagation();
+          }}
+        >
           {layers.map((layer, index) => (
             <li
               key={layer.id}
@@ -165,30 +247,6 @@ export function ArtworkLayers({
               data-drop-edge={
                 dropTarget?.id === layer.id ? (dropTarget.above ? "above" : "below") : undefined
               }
-              onDragOver={(event) => {
-                if (disabled || !dragged || dragged === layer.id) return;
-                event.preventDefault();
-                event.dataTransfer.dropEffect = "move";
-                const above = dropAbove(event);
-                if (dropTarget?.id !== layer.id || dropTarget.above !== above)
-                  setDropTarget({ id: layer.id, above });
-              }}
-              onDragLeave={(event) => {
-                if (
-                  dropTarget?.id === layer.id &&
-                  !(
-                    event.relatedTarget instanceof Node &&
-                    event.currentTarget.contains(event.relatedTarget)
-                  )
-                )
-                  setDropTarget(undefined);
-              }}
-              onDrop={(event) => {
-                if (disabled || !dragged || dragged === layer.id) return;
-                event.preventDefault();
-                move(dragged, layer.id, dropAbove(event));
-                endDrag();
-              }}
             >
               {layers.length > 1 && (
                 <span
@@ -221,7 +279,7 @@ export function ArtworkLayers({
                 onClick={() => select(layer.id)}
               >
                 <span>{layer.name}</span>
-                {layer.hidden && <small>Hidden</small>}
+                {layer.hidden && !layer.locked && <small>Hidden</small>}
                 {layer.locked && <small>Locked</small>}
               </Button>
               <TooltipButton
@@ -235,76 +293,67 @@ export function ArtworkLayers({
                   <Eye size={15} aria-hidden="true" />
                 )}
               </TooltipButton>
-              <DisclosureSurface
-                summary={
-                  <>
-                    <Ellipsis size={15} aria-hidden="true" />
-                  </>
-                }
-                summaryProps={{
-                  "aria-label": `Actions for ${layer.name}`,
-                  title: `Actions for ${layer.name}`,
-                }}
-                className="world-title-menu artwork-layer-menu"
-                name="artwork-layer-actions"
-                onKeyDown={(event) => {
-                  if (event.key !== "Escape" || !event.currentTarget.open) return;
-                  event.preventDefault();
-                  event.currentTarget.open = false;
-                  event.currentTarget.querySelector("summary")?.focus();
-                }}
+              <TooltipButton
+                label={`Actions for ${layer.name}`}
+                popoverTarget={`${menuId}-${index}`}
+                disabled={disabled}
               >
-                <div className="world-title-menu-items">
-                  <ActionButton
-                    variant="plain"
-                    icon={<Pencil size={14} aria-hidden="true" />}
-                    type="button"
-                    aria-haspopup="dialog"
-                    disabled={disabled}
-                    onClick={(event) => openLayerDialog(event, () => setRenaming(layer))}
-                  >
-                    Rename layer
-                  </ActionButton>
-                  <ActionButton
-                    variant="plain"
-                    type="button"
-                    aria-pressed={!!layer.locked}
-                    disabled={disabled}
-                    onClick={(event) => runAction(event, () => lock(layer.id))}
-                  >
-                    {layer.locked ? "Unlock layer" : "Lock layer"}
-                  </ActionButton>
-                  <ActionButton
-                    variant="plain"
-                    icon={<ArrowUp size={14} aria-hidden="true" />}
-                    type="button"
-                    disabled={disabled || index === 0}
-                    onClick={(event) => runAction(event, () => reorder(layer.id, true))}
-                  >
-                    Raise layer
-                  </ActionButton>
-                  <ActionButton
-                    variant="plain"
-                    icon={<ArrowDown size={14} aria-hidden="true" />}
-                    type="button"
-                    disabled={disabled || index === layers.length - 1}
-                    onClick={(event) => runAction(event, () => reorder(layer.id, false))}
-                  >
-                    Lower layer
-                  </ActionButton>
-                  <ActionButton
-                    variant="plain"
-                    icon={<Trash2 size={14} aria-hidden="true" />}
-                    type="button"
-                    className="world-danger"
-                    aria-haspopup="dialog"
-                    disabled={disabled || layer.locked}
-                    onClick={(event) => openLayerDialog(event, () => setDeleting(layer))}
-                  >
-                    Delete layer
-                  </ActionButton>
-                </div>
-              </DisclosureSurface>
+                <Ellipsis size={15} aria-hidden="true" />
+              </TooltipButton>
+              <CommandPopover
+                id={`${menuId}-${index}`}
+                aria-label={`Layer actions for ${layer.name}`}
+                className="world-title-menu-items"
+              >
+                <ActionButton
+                  variant="plain"
+                  icon={<Pencil size={14} aria-hidden="true" />}
+                  type="button"
+                  aria-haspopup="dialog"
+                  disabled={disabled}
+                  onClick={(event) => runAction(event, () => setRenaming(layer))}
+                >
+                  Rename layer
+                </ActionButton>
+                <ActionButton
+                  variant="plain"
+                  type="button"
+                  aria-pressed={!!layer.locked}
+                  disabled={disabled}
+                  onClick={(event) => runAction(event, () => lock(layer.id))}
+                >
+                  {layer.locked ? "Unlock layer" : "Lock layer"}
+                </ActionButton>
+                <ActionButton
+                  variant="plain"
+                  icon={<ArrowUp size={14} aria-hidden="true" />}
+                  type="button"
+                  disabled={disabled || index === 0}
+                  onClick={(event) => runAction(event, () => reorder(layer.id, true))}
+                >
+                  Raise layer
+                </ActionButton>
+                <ActionButton
+                  variant="plain"
+                  icon={<ArrowDown size={14} aria-hidden="true" />}
+                  type="button"
+                  disabled={disabled || index === layers.length - 1}
+                  onClick={(event) => runAction(event, () => reorder(layer.id, false))}
+                >
+                  Lower layer
+                </ActionButton>
+                <ActionButton
+                  variant="plain"
+                  icon={<Trash2 size={14} aria-hidden="true" />}
+                  type="button"
+                  className="world-danger"
+                  aria-haspopup="dialog"
+                  disabled={disabled || layer.locked}
+                  onClick={(event) => runAction(event, () => setDeleting(layer))}
+                >
+                  Delete layer
+                </ActionButton>
+              </CommandPopover>
             </li>
           ))}
         </ul>
