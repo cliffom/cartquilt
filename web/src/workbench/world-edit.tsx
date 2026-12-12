@@ -143,9 +143,10 @@ export function EditDialog({
   const lastReviewing = useRef(false);
   useLayoutEffect(() => {
     if (paired && !busy && error) (conflict ? latest : primary).current?.focus();
-    else if (reviewing !== lastReviewing.current) heading.current?.focus();
+    else if (reviewing !== lastReviewing.current || (paired && review && !busy))
+      heading.current?.focus();
     lastReviewing.current = reviewing;
-  }, [reviewing, paired, busy, conflict, error]);
+  }, [reviewing, paired, busy, conflict, error, review]);
   const actor = scene?.actors.find((p) => p.id === target.objectId);
   const [blocksMovement, setBlocksMovement] = useState(!!actor?.footprint);
   const creating = target.kind === "create";
@@ -503,6 +504,10 @@ export function EditDialog({
         ref={form}
         autoComplete="off"
         onSubmit={submit}
+        onKeyDown={(event) => {
+          // An error can move focus to Retry while Enter is still held.
+          if (paired && event.key === "Enter" && event.repeat) event.preventDefault();
+        }}
         onChange={(e) => {
           setDirty(formValues(e.currentTarget, connection) !== initialValues.current);
           if (creating) {

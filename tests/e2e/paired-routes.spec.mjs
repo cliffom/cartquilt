@@ -196,8 +196,9 @@ test("rechecks stale endpoints and guards the local draft @platform-parity", asy
   await button("Apply connection").click();
   await expect(dialog.getByRole("alert")).toContainText("Another writer");
   expect(await snapshot(page)).toEqual(changed);
-  await button("Review latest").click();
+  await button("Review latest").press("Enter");
   await expect(dialog).toContainText("Loom Garden");
+  await expect(dialog.getByRole("heading", { name: "Connect rooms" })).toBeFocused();
   await expect(dialog.getByLabel("Exit name")).toHaveValue("Bridge");
   await button("Preview connection").click();
   await button("Apply connection").click();
@@ -397,12 +398,26 @@ for (const dropped of [false, true]) {
       }
       await page.route(api, (r) => r.fulfill({ status: 409, body: "Project busy" }), { times: 1 });
       const action = b(dropped ? "Retry save" : "Apply connection");
-      await action.press("Enter");
+      await action.focus();
+      await page.keyboard.down("Enter");
       await expect(page.getByRole("dialog").getByRole("alert")).toContainText("Project busy");
       await expect(b("Edit endpoints")).toBeEnabled({ enabled: !dropped });
       await expect(action).toBeFocused();
+      await page.evaluate(() => {
+        window.addEventListener(
+          "keydown",
+          (event) => {
+            window.repeatBlocked = event.repeat && event.defaultPrevented;
+          },
+          { once: true },
+        );
+      });
+      await page.keyboard.down("Enter");
+      await page.keyboard.up("Enter");
+      expect(await page.evaluate(() => window.repeatBlocked)).toBe(true);
       expect(await snapshot(page)).toEqual(before);
-      await action.press("Enter");
+      await action.focus();
+      await page.keyboard.down("Enter");
       await expect(page.getByRole("dialog")).toHaveCount(0);
       expect((await snapshot(page)).revision).not.toBe(before.revision);
     },
