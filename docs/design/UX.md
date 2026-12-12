@@ -36,6 +36,8 @@ Separate editing target (tiles, geometry, actors, connections) from visualizatio
 
 In Blockout, V selects a painted cell and M starts a marquee. In Artwork, V activates Move. In both painting tabs, B selects Brush, E selects Eraser, R chooses Rectangle, G chooses Contiguous fill, and I selects Eyedropper. H toggles pan. Avoid intercepting text inputs and leave keyboard equivalents for every essential pointer action.
 
+If the Artwork brush needs a tile, the canvas footer names the target layer. Click the canvas or press Enter to reveal **Tiles** and focus the first matching tile. If the search has no matches, focus moves to the search field. Choose a tile to return to the canvas, or press Escape to return without a choice. Painting takes a separate click or Enter. The footer also identifies when you need to add, show or unlock a layer.
+
 ### Browse source sheets
 
 Open **Artwork → Tiles → Browse** to see a pack in its original sheet layout. Switch sources or zoom in to distinguish similar variants. Search by tile name or original Tiled ID. Matches stay in their original positions, and Enter in the search field moves focus to the first match. Click or activate a tile to use it as the brush. Close or Escape keeps the current brush. Use the **Imports** menu in **Tiles** to add or manage packs.

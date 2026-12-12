@@ -497,6 +497,7 @@ export function SceneDesk({
   const override = canEditOverrides ? overrideBrush : undefined;
   const [includeTerrain, setIncludeTerrain] = useState(false);
   const [artworkTool, setArtworkTool] = useState<CanvasTool>("paint");
+  const [tileRequest, setTileRequest] = useState<HTMLCanvasElement>();
   const [toolFeedback, setToolFeedback] = useState("");
   const [error, setError] = useState("");
   const [previewSaveError, setPreviewSaveError] = useState<{ id: string; message: string }>();
@@ -761,6 +762,33 @@ export function SceneDesk({
     }
   }
   const editingReason = editingDisabledReason();
+  const artworkBrushActive =
+    target === "tileLayers" &&
+    !hand &&
+    !proposal &&
+    !pasting &&
+    !saving &&
+    (artworkTool === "paint" || artworkTool === "erase");
+  const missingTile =
+    artworkBrushActive &&
+    editableLayer &&
+    !erase &&
+    !terrainMode &&
+    !usingRandom &&
+    !activePattern &&
+    !tile;
+  const tileHelp = tileAssets.length
+    ? `Choose a tile to paint on ${layer?.name}`
+    : !assets && !assetError
+      ? "Loading tiles…"
+      : "Import tiles to start painting.";
+  const brushHelp = artworkBrushActive && (editingReason ?? (missingTile ? tileHelp : undefined));
+  if (tileRequest && !missingTile) setTileRequest(undefined);
+  function revealBrushControls(canvas: HTMLCanvasElement) {
+    setInspectorOpen(true);
+    setInspectorScope("editing");
+    if (missingTile && tileAssets.length) setTileRequest(canvas);
+  }
   function canvasToolDisabledReason(tool: CanvasTool): string | undefined {
     if (tool !== "sample" || saving) return editingReason;
     if (target === "tileLayers" && !layers.some((item) => !item.hidden))
@@ -1771,6 +1799,7 @@ export function SceneDesk({
         return "Drag across sprites or press Enter to erase. Delete erases the selection.";
       return "Click or drag a sprite to select or move it. Use Enter to select and Shift + arrows to move.";
     }
+    if (brushHelp) return brushHelp;
     if (moving && activeTool === "select")
       return "Click a tile or press Enter to select it. Right-click or press Shift + F10 for tile actions. Drag selected terrain or use Shift + arrows to move it.";
     if (moving)
@@ -2399,7 +2428,8 @@ export function SceneDesk({
             setInspectorScope("editing");
             setInspectorOpen(true);
           }}
-          toolContext={toolContext}
+          toolContext={brushHelp || toolContext}
+          resolveBrush={brushHelp ? revealBrushControls : undefined}
           proposalId={showingSavedTerrain || showingUpperArtwork ? undefined : proposal?.id}
           terrainReview={terrainProposal?.candidate}
           scene={displayedScene}
@@ -2873,6 +2903,8 @@ export function SceneDesk({
                 remove={(id) => editLayer(id, "remove-layer")}
               />
               <ArtworkTiles
+                requestedBy={tileRequest}
+                endRequest={() => setTileRequest(undefined)}
                 strokeSizeControl={
                   <PopoverChoice
                     label="Brush size"

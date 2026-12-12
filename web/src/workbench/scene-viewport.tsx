@@ -158,6 +158,7 @@ export function SceneViewport({
   cellInfoHost,
   revealCellInfo,
   toolContext,
+  resolveBrush,
 }: {
   proposalId?: string;
   terrainReview?: {
@@ -245,11 +246,13 @@ export function SceneViewport({
   cellInfoHost: HTMLElement | null;
   revealCellInfo: () => void;
   toolContext?: string;
+  resolveBrush?: (canvas: HTMLCanvasElement) => void;
 }) {
   const scroll = useRef<HTMLDivElement>(null);
   const plane = useRef<HTMLDivElement>(null);
   const [viewbar, setViewbar] = useState<HTMLDivElement | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const enterStartedOnCanvas = useRef(false);
   const cellInfo = useRef<HTMLDetailsElement>(null);
   const [inspection, setInspection] = useState<{ markerCell?: number; pinnedCell?: number }>();
   useLayoutEffect(() => {
@@ -781,6 +784,8 @@ export function SceneViewport({
           zoom,
           cursorCell !== undefined &&
             cursorCell !== outlinedCell &&
+            // With no artwork layers the cursor still locates a cell for inspection.
+            (!resolveBrush || !scene.tileLayers.length) &&
             (!marqueeMode || keyboardTarget) &&
             !selectionCursor &&
             !spriteAnchor
@@ -1522,6 +1527,7 @@ export function SceneViewport({
               }
             }}
             onBlur={() => {
+              enterStartedOnCanvas.current = false;
               if (keyboardTarget) setPointerCell(undefined);
               setKeyboardTarget(false);
             }}
@@ -1644,8 +1650,14 @@ export function SceneViewport({
                   const box = tileArea(point(anchor), point(rememberedCell));
                   selectArea(tileMove.mode === "marquee" ? paintedSelection(box, terrain) : box);
                 }
+              } else if (e.key === "Enter" && !disabled && resolveBrush) {
+                e.preventDefault();
+                if (!e.repeat) resolveBrush(e.currentTarget);
               } else if (e.key === "Enter" && !disabled && (brush || activateTile)) {
                 e.preventDefault();
+                // Choosing a tile returns focus here before Enter is released.
+                if (e.repeat && !enterStartedOnCanvas.current) return;
+                enterStartedOnCanvas.current = true;
                 const cell = placeSprite ? (cursorCell ?? rememberedCell) : rememberedCell;
                 if (cell === undefined) return;
                 showKeyboardCell(cell);
@@ -1887,13 +1899,17 @@ export function SceneViewport({
                 isMacControlClick(e) ||
                 hand ||
                 disabled ||
-                !activateTile ||
+                (!activateTile && !resolveBrush) ||
                 pan.current ||
                 stamp?.drag
               )
                 return;
               const cell = index(e);
               if (cell === undefined) return;
+              if (resolveBrush) {
+                resolveBrush(e.currentTarget);
+                return;
+              }
               if (placeSprite) rememberCell(cell);
               activate(cell);
             }}

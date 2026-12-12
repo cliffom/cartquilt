@@ -33,6 +33,7 @@ import {
   useRef,
   useState,
   type DragEvent,
+  type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
 } from "react";
@@ -493,6 +494,8 @@ function ArtworkImportActions({
 }
 
 export function ArtworkTiles({
+  requestedBy,
+  endRequest,
   strokeSizeControl,
   choosePattern,
   patternBrush,
@@ -515,6 +518,8 @@ export function ArtworkTiles({
   versions,
   update,
 }: {
+  requestedBy?: HTMLElement;
+  endRequest: () => void;
   strokeSizeControl?: ReactNode;
   choosePattern: (pattern: ScenePattern) => void;
   patternBrush?: ScenePattern;
@@ -547,6 +552,29 @@ export function ArtworkTiles({
     return tiles.filter(({ id }) => !stampParts.has(id));
   }, [tiles]);
   const filtered = filterAssets(choices, pack, query);
+  const firstTile = useRef<HTMLButtonElement>(null);
+  const search = useRef<HTMLInputElement>(null);
+  const helpId = useId();
+  useLayoutEffect(() => {
+    if (requestedBy) (firstTile.current ?? search.current)?.focus();
+  }, [requestedBy]);
+
+  function returnToCanvas() {
+    if (!requestedBy) return;
+    endRequest();
+    requestedBy.focus({ preventScroll: true });
+  }
+  function handleRequestKey(event: KeyboardEvent) {
+    if (!requestedBy) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      returnToCanvas();
+    } else if (event.key === "Enter") {
+      // A held Enter from the canvas must never pick the first tile.
+      if (event.repeat) event.preventDefault();
+      else if (event.target === search.current) firstTile.current?.focus();
+    }
+  }
   const selectedTile = tiles.find(({ id }) => id === selected);
   const [terrainId, terrainColor] = terrainValue.split("/");
   const terrainSet = terrainSets.find(({ id }) => id === terrainId);
@@ -606,23 +634,50 @@ export function ArtworkTiles({
           <Input
             type="search"
             aria-label="Search tiles by name or pack"
+            ref={search}
+            onKeyDown={handleRequestKey}
+            aria-describedby={requestedBy ? helpId : undefined}
+            onBlur={(event) => {
+              if (!firstTile.current || event.relatedTarget !== firstTile.current) endRequest();
+            }}
             placeholder="Find tile or pack"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
           {strokeSizeControl}
-          {!filtered.length && <small>No matching tiles.</small>}
-          <Fieldset className="scene-palette" aria-label="Tile palette">
-            {filtered.map((asset) => (
+          {!filtered.length && !requestedBy && <small>No matching tiles.</small>}
+          {requestedBy && (
+            <small role="status" id={helpId}>
+              {filtered.length ? "Choose a tile" : "Change the search"} · Esc to return
+            </small>
+          )}
+          <Fieldset
+            className="scene-palette"
+            aria-label="Tile palette"
+            aria-describedby={requestedBy ? helpId : undefined}
+            onKeyDown={handleRequestKey}
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) endRequest();
+            }}
+          >
+            {filtered.map((asset, index) => (
               <Button
                 type="button"
                 key={asset.id}
                 data-tile-id={asset.id}
+                ref={index === 0 ? firstTile : undefined}
                 aria-pressed={selected === asset.id}
                 title={[asset.name, asset.packName].filter(Boolean).join(" · ")}
                 aria-label={`Use tile ${asset.name} (${asset.id})`}
                 disabled={disabled}
-                onClick={() => choose(asset.id)}
+                onMouseDown={(event) => {
+                  // WebKit blurs a focused tile before clicking a different button.
+                  if (requestedBy && event.button === 0) event.preventDefault();
+                }}
+                onClick={() => {
+                  choose(asset.id);
+                  returnToCanvas();
+                }}
               >
                 <TileThumbnail tile={asset} versions={versions} />
               </Button>
