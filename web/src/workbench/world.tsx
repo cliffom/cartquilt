@@ -51,7 +51,6 @@ import {
   Grid2X2,
   Plus,
 } from "lucide-react";
-import { artworkImage } from "../artwork-model.js";
 import { sceneTypes } from "../blockout-model.js";
 import { connectionLabel, sceneConnections } from "../connections.js";
 import {
@@ -1347,35 +1346,6 @@ export function WorldWorkbench() {
                   changed={changed}
                   editObject={(kind, objectId, trigger) =>
                     edit({ kind, objectId, sceneId: scene.id }, trigger)
-                  }
-                  actors={
-                    w.documentFor(scene.id).scene.actors.length > 0 && (
-                      <section className="scene-inspector-section" aria-label="Actors">
-                        <h3>Actors</h3>
-                        {w.documentFor(scene.id).scene.actors.map((actor) => (
-                          <Button
-                            type="button"
-                            className="scene-actor world-list-item"
-                            key={actor.id}
-                            disabled={savingScene || w.documentFor(scene.id).hasActorCanvasChanges}
-                            title={
-                              w.documentFor(scene.id).hasActorCanvasChanges
-                                ? "Save sprite edits before editing actor properties."
-                                : undefined
-                            }
-                            onClick={() => editCurrent("artwork", actor.id)}
-                          >
-                            <img src={artworkImage("sprite", actor.sprite)} alt="" loading="lazy" />
-                            <span>
-                              {actor.name}
-                              <small>
-                                ({actor.x}, {actor.y}) px
-                              </small>
-                            </span>
-                          </Button>
-                        ))}
-                      </section>
-                    )
                   }
                   openScene={open}
                   renameScene={(trigger) => edit({ kind: "rename", sceneId: scene.id }, trigger)}

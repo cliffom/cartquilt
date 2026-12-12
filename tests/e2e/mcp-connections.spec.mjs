@@ -2619,6 +2619,7 @@ mcpTest(
     });
     await chooseEditingMode(page, "Sprites");
     await page.getByRole("button", { name: /^Courier \(/ }).click();
+    await page.getByRole("button", { name: "Actor properties…", exact: true }).click();
     const actor = page.getByRole("dialog", { name: "Move actor" });
     await actor.getByLabel("X (pixels)").fill("24");
     await actor.getByRole("button", { name: "Save", exact: true }).click();

@@ -280,7 +280,13 @@
 .scene-palette { border: 0; min-inline-size: 0; display: grid; grid-template-columns: repeat(auto-fill,minmax(44px,1fr)); gap: 4px; max-block-size: 190px; overflow: auto; padding: 4px; margin: 8px -4px 0; }
 .scene-palette button { display: grid; place-items: center; min-width: 0; padding: 5px; background: var(--editor-ink); }
 .scene-palette img, .scene-actor img { width: 24px; height: 24px; image-rendering: pixelated; object-fit: contain; }
-.scene-inspector .scene-actor { display: flex; align-items: center; gap: 8px; }
+.scene-actor-list { display: grid; gap: 4px; max-block-size: 29vh; overflow: auto; padding: 4px; margin: -4px; }
+.scene-actor-list .ui-control-label { overflow-wrap: anywhere; min-inline-size: 0; }
+.scene-actor-list .scene-actor img { flex: none; }
+.scene-actor-fields { display: grid; gap: 8px; margin-top: 10px; }
+.scene-actor-coordinates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.scene-actor-fields small { color: var(--editor-muted); line-height: 1.4; }
+.scene-actor-fields [role=alert] { color: var(--editor-error); }
 .scene-actor small { display: block; margin-top: 3px; font-family: var(--mono); }
 .scene-desk .detached-blockouts { padding: 8px 14px; }
 

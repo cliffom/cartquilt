@@ -155,6 +155,7 @@ test.describe("GBC viewport movement at 1024 × 768", () => {
 
     const actor = desk.getByRole("button", { name: /^Dockhand 1 / });
     await actor.click();
+    await page.getByRole("button", { name: "Actor properties…", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Move actor", exact: true });
     await dialog.getByLabel("Y (pixels)", { exact: true }).fill("104");
     await dialog.getByRole("button", { name: "Save", exact: true }).click();

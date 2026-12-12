@@ -413,6 +413,14 @@ Artwork saves include layer locks. A locked, visible layer remains available to 
 
 **Accepted · Interaction design · 2026-12-11.** Keep actor selections and the sprite clipboard in Workspace. Stage canvas placements, moves, erasures, and pastes in SceneDocument with one undo step per gesture, as in Blockout. Keep Place active for successive copies so they can share one save. Save the current sprite draft in one revision-checked transaction through the shared scene action. Applying each actor separately would allow a group to move or erase only in part. Go returns the records needed to recover draw order and opaque saved fields when undoing a removal. [Canvas and MCP parity](../../tests/e2e/sprite-tools.spec.mjs)
 
+### Position actor instances in the sprite draft
+
+**Proposed for review · [#269](https://github.com/cliffom/cartquilt/issues/269).** An actor row selects the instance ID held by Workspace, including the ID allocated at placement. A draw-order number disambiguates overlapping names and coordinates. Project sprites still identifies the placement asset. Neither a display name nor an array index identifies an edit.
+
+The inspector reads SceneDocument’s working actors. A single origin is the top-left pixel in scene coordinates. A group uses one signed delta on an axis, constrained by the full image bounds of every selected actor. An unfinished field owns only a transient numeric value. Enter or leaving a valid field stages one move in the canvas history. Escape, invalid values and zero movement leave the document unchanged. Moving keeps draw order, sprite references, dimensions and relative footprint offsets. The saved geometry dialog remains available for footprint changes and removal when the sprite batch is clean.
+
+Save sprites diffs the same working copy against its baseline. Provisional actors become inserts at their final coordinates, saved actors become moves, and a single revision-checked edit-actors request covers the batch. Preserve the submission ID on uncertain retries and the working draft after conflicting writes. MCP uses the same Go transaction with explicit IDs and final pixel positions. Live writes respect the editor draft guard. Neither selection nor field input is part of a saved revision.
+
 ### Desktop scene-list menus
 
 **Accepted · Interaction · 2026-12-05.** A secondary click on a desktop scene-list row opens a Wails context menu. Its typed event identifies the menu invocation, so React runs the same command on the captured scene as the browser. Keyboard invocation uses the shared menu anchored to the focused row. Wails 3.1 positions Windows context menus at the mouse cursor, which may be far from keyboard focus.

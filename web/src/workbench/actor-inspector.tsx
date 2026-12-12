@@ -1,0 +1,162 @@
+import { useId, useLayoutEffect, useRef, useState } from "react";
+import { artworkImage } from "../artwork-model.js";
+import type { Actor, Point, Scene } from "../model.js";
+import { spritePositionRange } from "../sprite-editing.js";
+import { ActionButton } from "./ui/controls.js";
+import { NumberField } from "./ui/fields.js";
+
+type InspectorProps = {
+  scene: Scene;
+  selected: readonly Actor[];
+  selectedIds: ReadonlySet<string>;
+  disabled: boolean;
+  dirty: boolean;
+  inspect: (id: string) => void;
+  move: (ids: string[], delta: Point) => boolean;
+  properties: (id: string, trigger: HTMLElement) => void;
+};
+
+export function ActorInspector({
+  scene,
+  selected,
+  selectedIds,
+  inspect,
+  disabled,
+  dirty,
+  move,
+  properties,
+}: InspectorProps) {
+  const row = useRef<HTMLButtonElement>(null);
+  const actor = selected.length === 1 ? selected[0] : undefined;
+  const footprint = actor?.footprint;
+  const ids = selected.map(({ id }) => id);
+  useLayoutEffect(() => {
+    if (actor) row.current?.scrollIntoView({ block: "nearest" });
+  }, [actor]);
+  return (
+    <section className="scene-inspector-section" aria-label="Actors">
+      <h3>
+        Actors{" "}
+        {selected.length > 0 && (
+          <span className="scene-element-count">{selected.length} selected</span>
+        )}
+      </h3>
+      <div className="scene-actor-list">
+        {scene.actors.map((item, index) => (
+          <ActionButton
+            key={item.id}
+            ref={actor === item ? row : undefined}
+            className="scene-actor"
+            data-actor-id={item.id}
+            fullWidth
+            disabled={disabled}
+            aria-pressed={selectedIds.has(item.id)}
+            aria-description={`Actor ${index + 1}, ${item.id}`}
+            icon={<img src={artworkImage("sprite", item.sprite)} alt="" loading="lazy" />}
+            onClick={() => inspect(item.id)}
+          >
+            {item.name}
+            <small>
+              <span>
+                ({item.x}, {item.y}) px
+              </span>{" "}
+              <span aria-hidden="true">· #{index + 1}</span>
+            </small>
+          </ActionButton>
+        ))}
+      </div>
+      {selected.length > 0 && (
+        <div className="scene-actor-fields" key={ids.join(",")}>
+          <div className="scene-actor-coordinates">
+            {(["x", "y"] as const).map((axis) => (
+              <Coordinate
+                key={axis}
+                label={`${actor ? "" : "Offset "}${axis.toUpperCase()} (px)`}
+                {...spritePositionRange(selected, scene, axis)}
+                disabled={disabled}
+                adjust={(delta) =>
+                  move(ids, axis === "x" ? { x: delta, y: 0 } : { x: 0, y: delta })
+                }
+              />
+            ))}
+          </div>
+          {actor && (
+            <>
+              {footprint && (
+                <small>
+                  Footprint {footprint.width} × {footprint.height} px at ({footprint.x},{" "}
+                  {footprint.y})
+                </small>
+              )}
+              {dirty ? (
+                <small>Save sprites to edit footprints.</small>
+              ) : (
+                <ActionButton
+                  aria-haspopup="dialog"
+                  disabled={disabled}
+                  onClick={(e) => properties(actor.id, e.currentTarget)}
+                >
+                  Actor properties…
+                </ActionButton>
+              )}
+            </>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Coordinate({
+  label,
+  value,
+  min,
+  max,
+  disabled,
+  adjust,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  disabled: boolean;
+  adjust: (delta: number) => boolean;
+}) {
+  const [draft, setDraft] = useState<number>();
+  const error = useId();
+  const invalid = draft !== undefined && (!Number.isInteger(draft) || draft < min || draft > max);
+  function commit() {
+    if (draft !== undefined && draft !== value && !invalid) adjust(draft - value);
+    setDraft(undefined);
+  }
+  return (
+    <div>
+      <NumberField
+        label={label}
+        min={min}
+        max={max}
+        disabled={disabled}
+        value={draft ?? value}
+        change={setDraft}
+        aria-invalid={invalid}
+        aria-describedby={invalid ? error : undefined}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing) return;
+          if (e.key === "Escape") {
+            e.preventDefault();
+            setDraft(undefined);
+          } else if (e.key === "Enter") {
+            e.preventDefault();
+            if (!invalid) commit();
+          }
+        }}
+      />
+      {invalid && (
+        <small id={error} role="alert">
+          Use whole pixels from {min} to {max}.
+        </small>
+      )}
+    </div>
+  );
+}
