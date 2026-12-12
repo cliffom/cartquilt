@@ -2829,6 +2829,27 @@ mcpTest(
     await chooseSourceSheet(page, trees);
     await paintOne(sourceSheetMenu);
     await sheetPattern.click();
+    await page.setViewportSize({ width: 1024, height: 390 });
+    const randomBrush = tiles.locator(".artwork-random-picker > summary");
+    await randomBrush.click();
+    await tilePack.click();
+    await expect(tilePackMenu).toBeVisible();
+    const inspector = page.getByRole("complementary", { name: "Scene inspector" });
+    await inspector.evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+    });
+    await expect
+      .poll(() =>
+        tilePack.evaluate(
+          (button) =>
+            button.getBoundingClientRect().bottom <=
+            button.closest("aside").getBoundingClientRect().top,
+        ),
+      )
+      .toBe(true);
+    await expect(tilePackMenu).toBeHidden();
+    await randomBrush.click();
+    await page.setViewportSize({ width: 1440, height: 900 });
     expect(await snapshot(page)).toEqual(before);
     await chooseTilePack(trees);
 

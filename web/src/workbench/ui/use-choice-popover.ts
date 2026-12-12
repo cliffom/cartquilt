@@ -47,9 +47,14 @@ export function useChoicePopover({
     function followScroll(event: Event) {
       if (event.target instanceof Node && event.target.contains(button)) reposition();
     }
+    const visibility = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting && surface.matches(":popover-open")) surface.hidePopover();
+    });
+    visibility.observe(button);
     window.addEventListener("resize", reposition);
     window.addEventListener("scroll", followScroll, true);
     return () => {
+      visibility.disconnect();
       window.removeEventListener("resize", reposition);
       window.removeEventListener("scroll", followScroll, true);
     };

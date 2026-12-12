@@ -205,11 +205,12 @@ test("renders a connected hub and tile grid saved through MCP", {
     await chooseWorkbenchOption(startAt, "");
     await expect(startAt).toHaveText("Player spawn");
     await button("Check reachability").click();
-    await expect(
-      page.getByText(
-        `${result.reachability.reachedPlatforms} landing surfaces and ${result.reachability.reachedTargets.length} targets reached in sampled play.`,
-      ),
-    ).toBeVisible();
+    const reachability = page.getByText(
+      `${result.reachability.reachedPlatforms} landing surfaces and ${result.reachability.reachedTargets.length} targets reached in sampled play.`,
+    );
+    await expect(reachability).toBeVisible();
+    await chooseWorkbenchOption(startAt, "");
+    await expect(reachability).toBeVisible();
     await page.setViewportSize({ width: 520, height: 740 });
     await expect(canvas).toBeHidden();
     await button("World map").click();

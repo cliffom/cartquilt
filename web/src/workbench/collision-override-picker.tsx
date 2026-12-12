@@ -21,6 +21,7 @@ export function CollisionOverridePicker({
         label="Collision override"
         menuLabel="Collision override brushes"
         hideLabel
+        reselect
         items={overrideBrushes.map((brush) => ({
           id: brush,
           name: overrideLabels[brush],

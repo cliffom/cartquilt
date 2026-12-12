@@ -12,6 +12,7 @@ export function PopoverChoice({
   value,
   placeholder = "",
   disabled,
+  reselect = false,
   change,
   controlRef,
 }: {
@@ -22,16 +23,20 @@ export function PopoverChoice({
   value: string;
   placeholder?: string;
   disabled: boolean;
+  reselect?: boolean;
   change: (id: string) => void;
   controlRef?: RefObject<HTMLButtonElement | HTMLSelectElement | null>;
 }) {
   const description = useId();
   const selected = items.findIndex(({ id }) => id === value);
   const current = items[selected];
+  function choose(id: string) {
+    if (reselect || id !== current?.id) change(id);
+  }
   const { dismiss, triggerProps, menuProps } = useChoicePopover({
     selected,
     alignToTrigger: true,
-    chooseFromTrigger: (index) => change(items[index].id),
+    chooseFromTrigger: (index) => choose(items[index].id),
   });
 
   if (typeof HTMLElement.prototype.showPopover !== "function") {
@@ -88,7 +93,7 @@ export function PopoverChoice({
             disabled={disabled}
             onClick={() => {
               dismiss();
-              change(id);
+              choose(id);
             }}
           >
             <span className="artwork-choice-content">

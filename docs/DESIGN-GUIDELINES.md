@@ -52,7 +52,7 @@ Use the playtest dialog backdrop to dim the editor for both editor and live MCP 
 
 ## Inspector dropdowns
 
-Use the shared workbench choice popover for non-modal Inspector dropdowns. A click outside the picker dismisses it and acts on the map or canvas. Keep Collision override swatches beside their choices. Preserve the existing Scene type save and focus behavior and require a destination selection before enabling **Add destination entrance**.
+Use the shared workbench choice popover for non-modal Inspector dropdowns. A click outside the picker dismisses it and acts on the map or canvas. Close the picker when its trigger scrolls fully out of view. Confirming the current value closes a choice without resetting related state. Keep Collision override swatches beside their choices and let authors reapply the current override brush. Preserve the existing Scene type save and focus behavior and require a destination selection before enabling **Add destination entrance**.
 
 ## Choose a component
 
