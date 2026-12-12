@@ -1,3 +1,4 @@
+import type { RandomArtworkPattern } from "./artwork-random.js";
 import {
   checkFacing,
   checkVelocity,
@@ -1312,8 +1313,25 @@ export class SceneDocument {
   ) {
     if ((layerId === terrainTarget) !== (pattern.target === "terrain"))
       throw Error("Choose the matching editing target.");
+    return this.previewPatterns(layerId, () => pattern, position, overwrite);
+  }
+  previewRandomArtwork(
+    layerId: string,
+    brush: RandomArtworkPattern,
+    position: Point | readonly Point[],
+  ) {
+    if (layerId === terrainTarget) throw Error("Choose an artwork layer.");
+    return this.previewPatterns(layerId, brush.at, position, true);
+  }
+  private previewPatterns(
+    layerId: string,
+    patternAt: (point: Point) => ScenePattern,
+    position: Point | readonly Point[],
+    overwrite: boolean,
+  ) {
     const positions = "x" in position ? [position] : position;
-    const footprints = positions.map((point) => ({
+    const entries = positions.map((point) => ({ point, pattern: patternAt(point) }));
+    const footprints = entries.map(({ point, pattern }) => ({
       ...point,
       width: pattern.width,
       height: pattern.height,
@@ -1329,7 +1347,7 @@ export class SceneDocument {
     )
       throw Error("Keep the full pattern inside the scene.");
     let tiles = targetTiles(this.scene, layerId);
-    const placed = positions.flatMap((point) =>
+    const placed = entries.flatMap(({ point, pattern }) =>
       pattern.tiles.map((region) => ({
         ...region,
         x: region.x + point.x,
@@ -1337,17 +1355,45 @@ export class SceneDocument {
       })),
     );
     if (!overwrite) {
-      const footprint = pattern.paintedCellsOnly ? placed : footprints;
+      const footprint = entries[0]?.pattern.paintedCellsOnly ? placed : footprints;
       if (footprint.some((piece) => tiles.some((region) => areasOverlap(region, piece))))
         throw Error("The destination contains painted cells.");
     }
+    const covered = new Set<number>();
     if (overwrite) {
-      const covered = new Set<number>();
       for (const region of placed)
         for (const cell of areaCells(region, this.scene.width)) covered.add(cell);
       tiles = paintRegions(tiles, "tile", this.scene.width, this.scene.height, covered);
     }
-    return this.withAreaTiles(layerId, [...tiles, ...placed]);
+    const next = this.withAreaTiles(layerId, [...tiles, ...placed]);
+    const stamps = entries.flatMap(({ point, pattern }) =>
+      pattern.tiled?.width === 2 && pattern.tiled.height === 2
+        ? [{ ...point, cells: pattern.tiled.cells }]
+        : [],
+    );
+    if (stamps.length === 0) return next;
+    if (!overwrite)
+      for (const region of placed)
+        for (const cell of areaCells(region, this.scene.width)) covered.add(cell);
+    return {
+      ...next,
+      tileLayers: next.tileLayers.map((layer) =>
+        layer.id === layerId
+          ? {
+              ...layer,
+              terrainPlacements: [
+                ...(layer.terrainPlacements ?? []).filter(
+                  (placement) =>
+                    ![...areaCells(terrainPlacementArea(placement), this.scene.width)].some(
+                      (cell) => covered.has(cell),
+                    ),
+                ),
+                ...stamps,
+              ],
+            }
+          : layer,
+      ),
+    };
   }
   placePattern(
     layerId: string,
@@ -1357,32 +1403,14 @@ export class SceneDocument {
   ) {
     const next = this.previewPattern(layerId, pattern, position, overwrite);
     if (layerId === terrainTarget) this.changeBlockout(next.blockout);
-    else if (pattern.tiled?.width === 2 && pattern.tiled.height === 2) {
-      const cells = pattern.tiled.cells;
-      const positions = "x" in position ? [position] : position;
-      const covered = new Set<number>();
-      for (const point of positions)
-        for (const cell of areaCells({ ...point, width: 2, height: 2 }, this.scene.width))
-          covered.add(cell);
-      this.changeTileLayers(
-        next.tileLayers.map((layer) =>
-          layer.id === layerId
-            ? {
-                ...layer,
-                terrainPlacements: [
-                  ...(layer.terrainPlacements ?? []).filter(
-                    (placement) =>
-                      ![...areaCells(terrainPlacementArea(placement), this.scene.width)].some(
-                        (cell) => covered.has(cell),
-                      ),
-                  ),
-                  ...positions.map((point) => ({ ...point, cells })),
-                ],
-              }
-            : layer,
-        ),
-      );
-    } else this.changeTileLayers(next.tileLayers);
+    else this.changeTileLayers(next.tileLayers);
+  }
+  placeRandomArtwork(
+    layerId: string,
+    brush: RandomArtworkPattern,
+    position: Point | readonly Point[],
+  ) {
+    this.changeTileLayers(this.previewRandomArtwork(layerId, brush, position).tileLayers);
   }
   applyTerrainLayer(previous: TileLayer, layer: TileLayer) {
     if (layer.id !== previous.id || !this.scene.tileLayers.includes(previous))

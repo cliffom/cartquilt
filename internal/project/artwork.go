@@ -36,25 +36,26 @@ type TileLayer struct {
 }
 
 type ArtworkEdit struct {
-	ActorChanges               []ActorChange   `json:"actorChanges,omitempty"`
-	Terrain                    *TerrainStroke  `json:"terrain,omitempty"`
-	Op                         string          `json:"op"`
-	LayerID                    string          `json:"layerId,omitempty"`
-	AdjacentLayerID            string          `json:"adjacentLayerId,omitempty"`
-	Above                      bool            `json:"above,omitempty"`
-	Tile                       string          `json:"tile,omitempty"`
-	Sprite                     string          `json:"sprite,omitempty"`
-	ActorID                    string          `json:"actorId,omitempty"`
-	Position                   *Point          `json:"position,omitempty"`
-	Positions                  []Point         `json:"positions,omitempty" jsonschema:"Non-overlapping top-left scene cells for a paint-stamp stroke. Use instead of position."`
-	Footprint                  *ActorFootprint `json:"footprint,omitempty"`
-	Area                       *TileArea       `json:"area,omitempty"`
-	Name                       string          `json:"name,omitempty"`
-	ActorRecord                string          `json:"actorRecord,omitempty"`
-	ActorIndex                 *int            `json:"actorIndex,omitempty"`
-	HistoryWriteID             string          `json:"historyWriteId,omitempty"`
-	RemovalWriteID             string          `json:"removalWriteId,omitempty"`
-	AcknowledgedGeometryWrites []string        `json:"acknowledgedGeometryWrites,omitempty"`
+	ActorChanges               []ActorChange       `json:"actorChanges,omitempty"`
+	Random                     *RandomArtworkBrush `json:"random,omitempty"`
+	Terrain                    *TerrainStroke      `json:"terrain,omitempty"`
+	Op                         string              `json:"op"`
+	LayerID                    string              `json:"layerId,omitempty"`
+	AdjacentLayerID            string              `json:"adjacentLayerId,omitempty"`
+	Above                      bool                `json:"above,omitempty"`
+	Tile                       string              `json:"tile,omitempty"`
+	Sprite                     string              `json:"sprite,omitempty"`
+	ActorID                    string              `json:"actorId,omitempty"`
+	Position                   *Point              `json:"position,omitempty"`
+	Positions                  []Point             `json:"positions,omitempty" jsonschema:"Non-overlapping top-left scene cells for a paint-stamp or paint-random stroke. Use instead of position for paint-stamp."`
+	Footprint                  *ActorFootprint     `json:"footprint,omitempty"`
+	Area                       *TileArea           `json:"area,omitempty"`
+	Name                       string              `json:"name,omitempty"`
+	ActorRecord                string              `json:"actorRecord,omitempty"`
+	ActorIndex                 *int                `json:"actorIndex,omitempty"`
+	HistoryWriteID             string              `json:"historyWriteId,omitempty"`
+	RemovalWriteID             string              `json:"removalWriteId,omitempty"`
+	AcknowledgedGeometryWrites []string            `json:"acknowledgedGeometryWrites,omitempty"`
 	restoreLayers              []TileLayer
 	advanceRevision            bool
 	cancelPendingWrite         bool
@@ -249,7 +250,7 @@ func editTileLayers(path string, current Project, scene Scene, edit ArtworkEdit)
 		return nil, artworkError("the tile layer no longer exists")
 	}
 	layer := &layers[index]
-	if layer.Locked && (edit.Op == "paint-stamp" || edit.Op == "paint" || edit.Op == "erase" || edit.Op == "move-tiles" || edit.Op == "move-tile" || edit.Op == "remove-layer") {
+	if layer.Locked && (edit.Op == "paint-stamp" || edit.Op == "paint-random" || edit.Op == "paint" || edit.Op == "erase" || edit.Op == "move-tiles" || edit.Op == "move-tile" || edit.Op == "remove-layer") {
 		return nil, artworkError("unlock the layer before editing")
 	}
 	switch edit.Op {
@@ -320,6 +321,10 @@ func editTileLayers(path string, current Project, scene Scene, edit ArtworkEdit)
 			return nil, err
 		}
 		*layer = result.Layer
+	case "paint-random":
+		if err := paintRandomArtwork(path, current, scene, layer, edit); err != nil {
+			return nil, err
+		}
 	case "paint-stamp":
 		if err := paintArtworkStamps(path, current, scene, layer, edit); err != nil {
 			return nil, err
@@ -362,7 +367,7 @@ func editTileLayers(path string, current Project, scene Scene, edit ArtworkEdit)
 		return nil, artworkError("unknown artwork operation")
 	}
 	switch edit.Op {
-	case "paint", "erase", "paint-stamp":
+	case "paint", "erase", "paint-stamp", "paint-random":
 		pruneTerrainPlacements(scene, layer)
 	}
 	return layers, nil
@@ -377,14 +382,25 @@ func paintArtworkStamps(path string, current Project, scene Scene, layer *TileLa
 	if !ok || asset.Tiled == nil || len(positions) == 0 || (edit.Position != nil && edit.Positions != nil) {
 		return artworkError("choose an imported Tiled stamp and provide either position or positions")
 	}
+	for _, tile := range asset.Tiled.Cells {
+		if _, err := resolveArtworkAsset(path, current, "tile", tile); err != nil {
+			return err
+		}
+	}
+
+	return paintStampStroke(scene, layer, positions, *asset.Tiled, func(Point) []string {
+		return asset.Tiled.Cells
+	})
+}
+
+func paintStampStroke(scene Scene, layer *TileLayer, positions []Point, stamp TiledStamp, cellsAt func(Point) []string) error {
 	if layer.Hidden {
 		return artworkError("show the tile layer before editing it")
 	}
-	stamp := asset.Tiled
 	if len(positions) > (scene.Width*scene.Height)/(stamp.Width*stamp.Height) {
 		return artworkError("the stamp stroke contains too many positions for the scene")
 	}
-	covered := make(map[Point]bool, len(positions)*len(stamp.Cells))
+	covered := make(map[Point]bool, len(positions)*stamp.Width*stamp.Height)
 	for _, p := range positions {
 		area := TileArea{p, stamp.Width, stamp.Height}
 		if !area.inBounds(scene) {
@@ -398,11 +414,6 @@ func paintArtworkStamps(path string, current Project, scene Scene, layer *TileLa
 				}
 				covered[cell] = true
 			}
-		}
-	}
-	for _, tile := range stamp.Cells {
-		if _, err := resolveArtworkAsset(path, current, "tile", tile); err != nil {
-			return err
 		}
 	}
 
@@ -430,13 +441,14 @@ func paintArtworkStamps(path string, current Project, scene Scene, layer *TileLa
 		})
 	}
 	for _, p := range positions {
-		for i, tile := range stamp.Cells {
+		cells := cellsAt(p)
+		for i, tile := range cells {
 			tiles = append(tiles, PaintedTile{Tile: tile, TileArea: TileArea{
 				Point: Point{X: p.X + i%stamp.Width, Y: p.Y + i/stamp.Width}, Width: 1, Height: 1,
 			}})
 		}
 		if stamp.Width == 2 && stamp.Height == 2 {
-			layer.TerrainPlacements = append(layer.TerrainPlacements, TerrainPlacement{p, "", stamp.Cells})
+			layer.TerrainPlacements = append(layer.TerrainPlacements, TerrainPlacement{p, "", cells})
 		}
 	}
 	layer.Tiles = tiles

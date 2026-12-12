@@ -46,6 +46,8 @@ import { ConfirmationDialog } from "./confirmation-dialog.js";
 import { TooltipButton } from "./tooltip-button.js";
 import { TileBrowser, type TileBrowserPreferences } from "./tile-browser.js";
 import { TileThumbnail, tileDisplayName } from "./tile-thumbnail.js";
+import { RandomArtworkPicker } from "./random-artwork-picker.js";
+import type { RandomArtworkChoice } from "../artwork-random.js";
 import { TerrainPicker } from "./terrain-picker.js";
 
 import type { TilesetUpdatePack } from "./tileset-update.js";
@@ -491,6 +493,8 @@ function ArtworkImportActions({
 export function ArtworkTiles({
   choosePattern,
   patternBrush,
+  randomChoices,
+  chooseRandom,
   tiles,
   pack,
   choosePack,
@@ -510,6 +514,8 @@ export function ArtworkTiles({
 }: {
   choosePattern: (pattern: ScenePattern) => void;
   patternBrush?: ScenePattern;
+  randomChoices?: readonly RandomArtworkChoice[];
+  chooseRandom: (choices: readonly RandomArtworkChoice[]) => void;
   tiles: ArtworkAsset[];
   pack: string;
   choosePack: (id: string) => void;
@@ -542,7 +548,12 @@ export function ArtworkTiles({
   const terrainSet = terrainSets.find(({ id }) => id === terrainId);
   const terrainName = terrainSet?.colors[Number(terrainColor) - 1];
   const selectedBrushName =
-    terrainName ?? (patternBrush ? "Sheet pattern" : selectedTile && tileDisplayName(selectedTile));
+    terrainName ??
+    (randomChoices
+      ? "Random brush"
+      : patternBrush
+        ? "Sheet pattern"
+        : selectedTile && tileDisplayName(selectedTile));
   const brushName = selectedBrushName ?? "No tile selected";
   const brushDetail = terrainName ? terrainSet?.packName : selectedTile?.packName;
   const brushSource = brushDetail !== brushName ? brushDetail : undefined;
@@ -583,6 +594,15 @@ export function ArtworkTiles({
           name={terrainName}
           disabled={disabled}
           choose={chooseTerrain}
+        />
+      )}
+      {choices.length > 0 && (
+        <RandomArtworkPicker
+          tiles={choices}
+          active={randomChoices}
+          applyBrush={chooseRandom}
+          disabled={disabled}
+          versions={versions}
         />
       )}
       <ArtworkPackField assets={tiles} value={pack} choose={choosePack} disabled={disabled} />
@@ -651,6 +671,7 @@ export function ArtworkTiles({
               {selectedBrushName ? (
                 <>
                   <strong>{selectedBrushName}</strong>
+                  {randomChoices && <small>{randomChoices.length} choices</small>}
                   {brushDimensions && <small>{brushDimensions}</small>}
                   {brushSource && <small>{brushSource}</small>}
                 </>

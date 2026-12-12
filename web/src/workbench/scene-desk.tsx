@@ -86,6 +86,11 @@ import {
   type SelectionCommand,
   type SelectionTarget,
 } from "../selection-command.js";
+import {
+  randomArtworkPattern,
+  type RandomArtworkChoice,
+  type RandomArtworkPattern,
+} from "../artwork-random.js";
 import { tiledStampPattern, terrainTarget, type ScenePattern } from "../scene-area.js";
 import {
   paintedSelection,
@@ -302,6 +307,7 @@ export function SceneDesk({
   const [terrainTool, setTerrainTool] = useState<CanvasTool>("paint");
   const [shape, setShape] = useState<"freehand" | "rectangle" | "fill" | "selection">("freehand");
   const [pattern, setPattern] = useState<ScenePattern>();
+  const [randomChoices, setRandomChoices] = useState<readonly RandomArtworkChoice[]>();
   const [pasting, setPasting] = useState(false);
   const [rememberedByMode, setRememberedByMode] = useState<Partial<Record<SceneMode, number>>>({});
   const rememberedCell = rememberedByMode[target];
@@ -468,11 +474,14 @@ export function SceneDesk({
     direction: HistoryDirection;
     edit: ActorHistoryEdit | ActorGeometryEdit;
   }>();
-  const library = new Map<string, ArtworkAsset>();
-  for (const asset of [...(assets ?? []), ...importedAssets]) {
-    if (!asset.packId || workspace.snapshot.artworkImportIDs?.has(asset.packId))
-      library.set(asset.id, asset);
-  }
+  const importIDs = workspace.snapshot.artworkImportIDs;
+  const library = useMemo(() => {
+    const entries = new Map<string, ArtworkAsset>();
+    for (const asset of [...(assets ?? []), ...importedAssets]) {
+      if (!asset.packId || importIDs?.has(asset.packId)) entries.set(asset.id, asset);
+    }
+    return entries;
+  }, [assets, importedAssets, importIDs]);
   const tile = !pickedTile.startsWith("tile:asset-") || library.has(pickedTile) ? pickedTile : "";
   const selectedStamp = library.get(tile)?.tiled;
   const tileStamp = useMemo(
@@ -549,8 +558,22 @@ export function SceneDesk({
     terrainColor,
   ]);
   const terrainPreview = terrainEdit?.preview;
-  const stampAreaReason =
-    target === "tileLayers" && !erase && tileStamp && !terrainMode
+  const usingRandom =
+    target === "tileLayers" && artworkTool === "paint" && !!randomChoices && !pasting;
+  const { randomBrush, randomProblem } = useMemo<{
+    randomBrush?: RandomArtworkPattern;
+    randomProblem?: string;
+  }>(() => {
+    if (!usingRandom || !randomChoices) return {};
+    try {
+      return { randomBrush: randomArtworkPattern(randomChoices, library) };
+    } catch (err) {
+      return { randomProblem: (err as Error).message };
+    }
+  }, [library, randomChoices, usingRandom]);
+  const stampAreaReason = usingRandom
+    ? "The random brush uses freehand strokes."
+    : target === "tileLayers" && !erase && tileStamp && !terrainMode
       ? "Choose a single tile to use area painting tools."
       : undefined;
   const canvasTools = target === "blockout" ? blockoutTools : artworkTools;
@@ -560,6 +583,7 @@ export function SceneDesk({
   const activePattern =
     target !== "sprites" &&
     writable &&
+    !usingRandom &&
     (pasting
       ? workspace.clipboard
       : target === "tileLayers" && artworkTool === "paint" && !terrainMode
@@ -628,6 +652,7 @@ export function SceneDesk({
   );
   const brush =
     activePattern ||
+    usingRandom ||
     activeTool === "sample" ||
     selecting ||
     (shape === "selection" && !selectedArea)
@@ -1511,8 +1536,9 @@ export function SceneDesk({
   }
   function chooseShape(value: typeof shape) {
     if (activeStroke.current || saving || (value === "selection" && !selectedArea)) return;
-    setToolFeedback(stampAreaReason ?? "");
-    if (stampAreaReason) return;
+    const blocked = usingRandom && value === "freehand" ? undefined : stampAreaReason;
+    setToolFeedback(blocked ?? "");
+    if (blocked) return;
     if (target === "blockout") {
       setTerrainTool(erase ? "erase" : "paint");
       setOverrideBrush(undefined);
@@ -1525,11 +1551,13 @@ export function SceneDesk({
   function chooseTile(id: string) {
     if (activeStroke.current || saving) return;
     setTerrainSelection("");
+    setRandomChoices(undefined);
     setTile(id);
     chooseEditingTool("paint", shape);
   }
   function chooseArtworkTerrain(value: string) {
     if (activeStroke.current || inFlight.current) return;
+    setRandomChoices(undefined);
     setTerrainSelection(value);
     chooseEditingTool("paint", shape);
   }
@@ -1602,12 +1630,14 @@ export function SceneDesk({
   if (!sceneTypePending && sceneTypeError) setSceneTypeError("");
   const unconfirmedSave =
     !saving && (target === "sprites" ? doc.pendingActorBatch : doc.pendingLayers[target]);
-  const patternAction = activePattern
-    ? `${pasting ? "Paste" : pattern ? "Pattern" : "Stamp"} · ${activePattern.width} × ${activePattern.height}`
-    : undefined;
+  const patternAction = usingRandom
+    ? "Random brush"
+    : activePattern
+      ? `${pasting ? "Paste" : pattern ? "Pattern" : "Stamp"} · ${activePattern.width} × ${activePattern.height}`
+      : undefined;
   function describeAction() {
     if (hand || target === "sprites") return "";
-    if (patternProblem) return patternProblem;
+    if (randomProblem || patternProblem) return randomProblem ?? patternProblem ?? "";
     if (pasting && patternAction) return patternAction;
     return "";
   }
@@ -1640,7 +1670,9 @@ export function SceneDesk({
       const source = topVisible ? "the top visible tile" : "the active layer";
       return `Click or use arrow keys and Enter to sample ${source}.`;
     }
-    if (patternProblem) return;
+    if (randomProblem || patternProblem) return;
+    if (usingRandom && randomBrush)
+      return "Drag to paint a random stroke. Use arrows to preview, Enter to place or Escape to cancel.";
     if (patternAction) {
       const dragHelp =
         !pasting && activePattern && activePattern.tiled ? " Drag to paint a stamp stroke." : "";
@@ -2083,7 +2115,7 @@ export function SceneDesk({
                 {areaTools.map((tool) => {
                   const reason =
                     editingReason ??
-                    stampAreaReason ??
+                    (usingRandom && tool.id === "freehand" ? undefined : stampAreaReason) ??
                     (tool.id === "selection" && !selectedArea
                       ? target === "blockout"
                         ? "Use Marquee to select an area first."
@@ -2098,7 +2130,7 @@ export function SceneDesk({
                       tooltip={tooltip}
                       disabledReason={reason}
                       aria-pressed={
-                        !!brush &&
+                        (!!brush || usingRandom) &&
                         (target !== "blockout" || !override) &&
                         !hand &&
                         shape === tool.id
@@ -2394,15 +2426,34 @@ export function SceneDesk({
             />
           )}
           stamp={
-            !proposal && activePattern && !patternProblem && targetId
+            !proposal && randomBrush && editableLayer
               ? {
-                  pattern: activePattern,
-                  drag: !pasting && !!activePattern.tiled,
-                  preview: (position) =>
-                    doc.previewPattern(targetId, activePattern, position, !pasting),
-                  commit: (position) => placePattern(targetId, activePattern, position, !pasting),
+                  pattern: randomBrush,
+                  drag: true,
+                  preview: (positions) =>
+                    doc.previewRandomArtwork(editableLayer.id, randomBrush, positions),
+                  commit: (positions) => {
+                    if (inFlight.current) return false;
+                    try {
+                      doc.placeRandomArtwork(editableLayer.id, randomBrush, positions);
+                      setError("");
+                      changed();
+                      return true;
+                    } catch (err) {
+                      setError((err as Error).message);
+                      return false;
+                    }
+                  },
                 }
-              : undefined
+              : !proposal && activePattern && !patternProblem && targetId
+                ? {
+                    pattern: activePattern,
+                    drag: !pasting && !!activePattern.tiled,
+                    preview: (position) =>
+                      doc.previewPattern(targetId, activePattern, position, !pasting),
+                    commit: (position) => placePattern(targetId, activePattern, position, !pasting),
+                  }
+                : undefined
           }
           camera={previewCamera ?? workspace.viewportCamera}
           editingAvailable={editingAvailable}
@@ -2708,11 +2759,20 @@ export function SceneDesk({
               />
               <ArtworkTiles
                 choosePattern={(value) => {
+                  if (inFlight.current || activeStroke.current) return;
+                  setRandomChoices(undefined);
                   setTerrainSelection("");
                   chooseEditingTool("paint");
                   setPattern(value);
                 }}
                 patternBrush={pattern}
+                randomChoices={randomChoices}
+                chooseRandom={(choices) => {
+                  if (inFlight.current || activeStroke.current) return;
+                  setTerrainSelection("");
+                  chooseEditingTool("paint");
+                  setRandomChoices(choices);
+                }}
                 tiles={tileAssets}
                 pack={workspace.artworkPack(sceneId, "tile")}
                 choosePack={(id) => {
@@ -2722,7 +2782,7 @@ export function SceneDesk({
                 terrainSets={terrainSets}
                 terrainValue={terrainSet ? terrainSelection : ""}
                 chooseTerrain={chooseArtworkTerrain}
-                selected={terrainSet || pattern ? "" : tile}
+                selected={terrainSet || pattern || randomChoices ? "" : tile}
                 revision={workspace.snapshot.revision}
                 refreshCatalog={refreshTileCatalog}
                 disabled={saving}

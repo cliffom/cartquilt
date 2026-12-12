@@ -2830,3 +2830,195 @@ mcpTest(
     expect(await snapshot(page)).toEqual(before);
   },
 );
+
+mcpTest(
+  "previews and saves a weighted random artwork stroke in the editor and MCP",
+  {
+    tag: "@platform-parity",
+  },
+  async ({ page, workspace, callTool }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    let sceneId;
+    await openWorld(page, workspace, ({ scenes: [scene] }) => {
+      sceneId = scene.id;
+      scene.tileLayers = [
+        { id: "comparison", name: "Comparison", tiles: [] },
+        { id: "ground", name: "Ground", tiles: [] },
+      ];
+    });
+    const path = join(workspace.folder, "threadvale");
+    const call = (name, args) => callTool(name, { path, ...args });
+    const colors = [
+      [172, 101, 47, 255],
+      [80, 131, 74, 255],
+      [78, 119, 149, 255],
+    ];
+    const png = await page.evaluate((colors) => {
+      const sheet = document.createElement("canvas");
+      sheet.width = 16 * colors.length;
+      sheet.height = 16;
+      const context = sheet.getContext("2d");
+      colors.forEach(([r, g, b], index) => {
+        context.fillStyle = `rgb(${r}, ${g}, ${b})`;
+        context.fillRect(index * 16, 0, 16, 16);
+      });
+      return sheet.toDataURL().split(",")[1];
+    }, colors);
+    const imported = await call("import_artwork", {
+      baseRevision: (await snapshot(page)).revision,
+      importId: `import-${"a".repeat(32)}`,
+      kind: "tiled",
+      pngName: "variants.png",
+      png,
+      manifestName: "variants.tsx",
+      manifest: Buffer.from(
+        '<tileset name="Variants" tilewidth="16" tileheight="16" tilecount="3" columns="3"><image source="variants.png"/></tileset>',
+      ).toString("base64"),
+    });
+    const stamps = imported.project.artworkImports[0].assets.filter(({ tiled }) => tiled);
+    const random = {
+      choices: stamps.map(({ id }, index) => ({ tile: id, weight: [1, 3, 0][index] })),
+    };
+    const positions = Array.from({ length: 9 }, (_, index) => ({ x: 1 + index * 2, y: 1 }));
+    const toolInput = {
+      sceneId,
+      layerId: "comparison",
+      positions,
+      random,
+      baseRevision: imported.revision,
+    };
+    const preview = await call("preview_random_artwork", toolInput);
+    expect(preview.baseRevision).toBe(imported.revision);
+    expect(await call("preview_random_artwork", toolInput)).toEqual(preview);
+    const paintedStamps = new Set(preview.layer.terrainPlacements.map(({ cells }) => cells[0]));
+    expect(paintedStamps).toEqual(new Set(stamps.slice(0, 2).map(({ id }) => id)));
+
+    await page.reload();
+    await page.getByRole("button", { name: "Open scene", exact: true }).click();
+    await chooseEditingMode(page, "Artwork");
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    await button("Select layer Ground").click();
+    const picker = page.getByText("Random brush", { exact: true }).first();
+    await picker.click();
+    const tile = page.getByLabel("Random brush tile");
+    await tile.focus();
+    await expect(tile).toBeFocused();
+    await tile.selectOption("floor");
+    await button("Add to random brush").press("Enter");
+    await tile.selectOption("rug");
+    await button("Add to random brush").click();
+    await button("Use random brush").click();
+    const canvas = page.getByLabel("Artwork canvas", { exact: true });
+    const save = button("Save artwork");
+    await canvas.press("ArrowRight");
+    await canvas.press("Enter");
+    await expect(save).toBeEnabled();
+    await button("Undo").click();
+    await expect(save).toBeDisabled();
+    await button("Remove Floor from random brush").click();
+    await button("Remove Rug from random brush").click();
+
+    await tile.selectOption(stamps[0].id);
+    await button("Add to random brush").click();
+    await expect(tile.locator("option[value=floor]")).toHaveCount(0);
+    for (const { id } of stamps.slice(1)) {
+      await tile.selectOption(id);
+      await button("Add to random brush").click();
+    }
+    const weight = (index) =>
+      page.getByRole("spinbutton", { name: `Weight for Tile ${index} · Variants` });
+    await expect(weight(0)).toHaveValue("1");
+    await weight(1).fill("3");
+    await weight(2).fill("0");
+    await button("Use random brush").click();
+    await expect(button("Random brush active")).toBeVisible();
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await canvas.press("ArrowRight");
+    await canvas.press("Enter");
+    await expect(save).toBeEnabled();
+    await button("Undo").click();
+    await expect(save).toBeDisabled();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(canvas).toBeHidden();
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    const move = async (x, y) => {
+      const p = await tilePoint(page, x, y);
+      await page.mouse.move(p.x, p.y);
+    };
+    const pixelAt = (x, y) =>
+      canvas.evaluate(
+        (node, { x, y }) => {
+          const rect = node.getBoundingClientRect();
+          const plane = node.parentElement.getBoundingClientRect();
+          const size = plane.width / 20;
+          return [
+            ...node
+              .getContext("2d")
+              .getImageData(
+                (x + 0.5) * size + plane.x - rect.x,
+                (y + 0.5) * size + plane.y - rect.y,
+                1,
+                1,
+              ).data,
+          ];
+        },
+        { x, y },
+      );
+    const moveAcross = async () => {
+      await move(1, 1);
+      await page.mouse.down();
+      await move(19, 1);
+    };
+    const blank = await pixelAt(5, 1);
+    const expected = preview.layer.terrainPlacements.find(({ x }) => x === 5).cells[0];
+    const expectedColor = colors[stamps.findIndex(({ id }) => id === expected)];
+    await moveAcross();
+    await expect.poll(() => pixelAt(5, 1)).toEqual(expectedColor);
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+    await expect(save).toBeDisabled();
+    await expect.poll(() => pixelAt(5, 1)).toEqual(blank);
+
+    await moveAcross();
+    await expect.poll(() => pixelAt(5, 1)).toEqual(expectedColor);
+    expect((await snapshot(page)).revision).toBe(imported.revision);
+    await page.mouse.up();
+    await expect(save).toBeEnabled();
+    await button("Undo").click();
+    await expect(save).toBeDisabled();
+    await button("Redo").click();
+    await save.click();
+    await expect(sceneSaveState(page)).toHaveText("Saved");
+
+    const saved = await snapshot(page);
+    const ground = saved.project.scenes[0].tileLayers[1];
+    expect(ground.tiles).toEqual(preview.layer.tiles);
+    expect(ground.terrainPlacements).toEqual(preview.layer.terrainPlacements);
+    await expect(call("preview_random_artwork", toolInput)).rejects.toThrow(
+      /project changed on disk/,
+    );
+    const paint = (args = {}, baseRevision = saved.revision) =>
+      call("edit_scene", {
+        sceneId,
+        baseRevision,
+        action: "artwork",
+        artwork: { op: "paint-random", layerId: "comparison", positions, random, ...args },
+      });
+    await expect(paint({}, imported.revision)).rejects.toThrow(/project changed on disk/);
+    await expect(paint({ positions: [...positions, { x: 19, y: 1 }] })).rejects.toThrow(
+      /inside the scene/,
+    );
+    await expect(paint({ positions: [...positions, { x: 2, y: 1 }] })).rejects.toThrow(
+      /must not overlap/,
+    );
+    await expect(
+      paint({ random: { choices: [{ tile: stamps[0].id }, { tile: "floor" }] } }),
+    ).rejects.toThrow(/same footprint/);
+    expect(await snapshot(page)).toEqual(saved);
+    const applied = await paint();
+    expect(applied.project.scenes[0].tileLayers[0]).toEqual(preview.layer);
+    await page.reload();
+    expect((await snapshot(page)).project.scenes[0].tileLayers[1]).toEqual(ground);
+  },
+);

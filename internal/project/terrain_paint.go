@@ -211,6 +211,14 @@ func chooseTerrainVariant(group []weightedTerrainVariant, p Point) *terrainVaria
 	if len(group) == 1 {
 		return group[0].variant
 	}
+	bits := artworkPositionHash(p)
+	total := group[len(group)-1].upper
+	draw := float64(bits>>11) * (total / (1 << 53))
+	i := sort.Search(len(group), func(i int) bool { return group[i].upper > draw })
+	return group[i].variant
+}
+
+func artworkPositionHash(p Point) uint64 {
 	// A SplitMix64 draw from the packed scene coordinates is independent of
 	// stroke order, revision, and the generated IDs assigned on import.
 	bits := uint64(p.X)<<32 | uint64(p.Y)
@@ -218,10 +226,7 @@ func chooseTerrainVariant(group []weightedTerrainVariant, p Point) *terrainVaria
 	bits = (bits ^ (bits >> 30)) * 0xbf58476d1ce4e5b9
 	bits = (bits ^ (bits >> 27)) * 0x94d049bb133111eb
 	bits ^= bits >> 31
-	total := group[len(group)-1].upper
-	draw := float64(bits>>11) * (total / (1 << 53))
-	i := sort.Search(len(group), func(i int) bool { return group[i].upper > draw })
-	return group[i].variant
+	return bits
 }
 
 func terrainRules(project Project, setID string) (TiledTerrainSet, []terrainVariant, bool) {
