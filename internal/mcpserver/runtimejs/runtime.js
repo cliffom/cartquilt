@@ -796,19 +796,37 @@ var CartquiltRuntime = (function(exports) {
 			y: position.y + footprint.y
 		};
 	}
+	var PlayerSpawnError = class extends Error {
+		constructor(reason, message) {
+			super(message);
+			this.reason = reason;
+		}
+	};
 	function playtestSpawn(blockout, blockerAt, entrance, width, height, footprint = standardFootprint) {
-		var _blockerAt;
 		const spawn = entrance !== null && entrance !== void 0 ? entrance : blockout.elements.find((element) => element.kind === "player-spawn");
-		if (!spawn) throw Error("In Blockout, use Markers and guides to add a Player spawn on an open tile.");
+		if (!spawn) throw new PlayerSpawnError("missing", "In Blockout, use Markers and guides to add a Player spawn on an open tile.");
+		const result = checkSpawnTile(spawn, blockerAt, width, height, footprint);
+		if (result.position) return result.position;
+		const detail = (entrance ? `${entrance.name} is on a blocked tile.` : "The player spawn is on a blocked tile. Move the spawn or remove the blocker before playing.") + (result.outside ? " Keep the whole player footprint inside the room." : "");
+		if (entrance) throw Error(detail);
+		throw new PlayerSpawnError("blocked", detail);
+	}
+	function checkSpawnTile(spawn, blockerAt, width, height, footprint = standardFootprint) {
 		const position = {
 			x: spawn.x * 8,
 			y: spawn.y * 8
 		};
 		const b = playerBounds(position, footprint);
-		const message = entrance ? `${entrance.name} is on a blocked tile.` : "The player spawn is on a blocked tile. Move the spawn or remove the blocker before playing.";
-		if (b.x < 0 || b.y < 0 || b.x + b.width > width * 8 || b.y + b.height > height * 8) throw Error(message + " Keep the whole player footprint inside the room.");
-		for (let y = Math.floor(b.y / 8); y < Math.ceil((b.y + b.height) / 8); y++) for (let x = Math.floor(b.x / 8); x < Math.ceil((b.x + b.width) / 8); x++) if ((_blockerAt = blockerAt(x, y)) === null || _blockerAt === void 0 ? void 0 : _blockerAt.blocked) throw Error(message);
-		return position;
+		if (b.x < 0 || b.y < 0 || b.x + b.width > width * 8 || b.y + b.height > height * 8) return { outside: true };
+		for (let y = Math.floor(b.y / 8); y < Math.ceil((b.y + b.height) / 8); y++) for (let x = Math.floor(b.x / 8); x < Math.ceil((b.x + b.width) / 8); x++) {
+			const cell = blockerAt(x, y);
+			if (cell === null || cell === void 0 ? void 0 : cell.blocked) return { blocker: {
+				x,
+				y,
+				cell
+			} };
+		}
+		return { position };
 	}
 	// web/src/platformer.ts
 	function startPlatformer(scene, entrance, settings) {

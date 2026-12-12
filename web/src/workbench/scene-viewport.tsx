@@ -57,7 +57,7 @@ import {
   traceTiles,
 } from "../grid-geometry.js";
 import type { Actor, Point, Scene, SceneCamera } from "../model.js";
-import { isLandingOnly } from "../terrain-collision.js";
+import { isLandingOnly, type SceneCollision } from "../terrain-collision.js";
 import { resolvePlatformerCollision } from "../platformer-collision.js";
 import { pixelsPerTile } from "../project-constants.js";
 import {
@@ -209,7 +209,10 @@ export function SceneViewport({
   grid: boolean;
   hand: boolean;
   shape: "freehand" | "rectangle" | "fill" | "selection";
-  markerGrid?: ReactNode;
+  markerGrid?: (
+    collision: SceneCollision | undefined,
+    visibleTile: (preferred: Point) => Point,
+  ) => ReactNode;
   bound?: TileSelection;
   onSelectArea: (area?: TileSelection) => void;
   stamp?: {
@@ -1148,6 +1151,18 @@ export function SceneViewport({
     pan.current = undefined;
     setPanning(false);
   }
+  // Keep a spawn target in the visible part of a zoomed room without moving the camera.
+  function visibleTile(preferred: Point) {
+    function visible(value: number, offset: number, extent: number, count: number) {
+      const first = Math.ceil(offset / tile);
+      const last = Math.floor((offset + extent) / tile) - 1;
+      return Math.max(0, Math.min(count - 1, Math.max(first, Math.min(last, value))));
+    }
+    return {
+      x: visible(preferred.x, camera.x - (freePan ? size.outerWidth : 0), size.width, columns),
+      y: visible(preferred.y, camera.y - (freePan ? size.outerHeight : 0), size.height, rows),
+    };
+  }
   function showKeyboardCell(cell: number) {
     rememberCell(cell);
     setKeyboardTarget(true);
@@ -1999,7 +2014,7 @@ export function SceneViewport({
               }}
             />
           )}
-          {markerGrid}
+          {size.width > 0 && markerGrid?.(draftCollision, visibleTile)}
           {gbcFrame && viewbar && (
             <GbcViewportGuide
               origin={gbcFrame}
@@ -2078,7 +2093,11 @@ export function SceneViewport({
           <small role="status">{spriteBlocked ? "Sprite won’t fit" : previewError}</small>
         )}
         {!spriteBlocked && !previewError && toolContext && (
-          <span className="scene-tool-context" title={toolContext}>
+          <span
+            className="scene-tool-context"
+            role={markerGrid ? "status" : undefined}
+            title={toolContext}
+          >
             {toolContext}
           </span>
         )}

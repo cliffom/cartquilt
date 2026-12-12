@@ -84,6 +84,7 @@ export function WorldMapToolbar({
       {play && (
         <ScenePlaytest
           session={play}
+          playTrigger={playTrigger}
           editingAvailable
           canOpenBlockout={false}
           close={() => setPlay(undefined)}

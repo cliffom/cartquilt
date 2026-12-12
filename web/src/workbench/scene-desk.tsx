@@ -1,5 +1,7 @@
 import { brushSizes, type BrushSize } from "../brush-footprint.js";
 import { pixelsPerTile } from "../project-constants.js";
+import { checkSpawnTile } from "../playtest-spawn.js";
+import type { SceneCollision } from "../terrain-collision.js";
 import { PlatformerChecks } from "./platformer-checks.js";
 import { ToastRegion } from "./ui/toast-region.js";
 import { SceneSelectionToolbar } from "./scene-selection-toolbar.js";
@@ -218,6 +220,7 @@ export function SceneDesk({
   detachedDrafts,
   actors,
   playSession,
+  finishSpawnPlacement,
   setPlaySnapshot,
   openPlaytestRoutes,
   editObject,
@@ -242,6 +245,7 @@ export function SceneDesk({
   detachedDrafts: ReactNode;
   actors: ReactNode;
   playSession?: PlaytestSession;
+  finishSpawnPlacement?: (cancel?: boolean) => void;
   setPlaySnapshot: (snapshot?: PlaytestSnapshot) => void;
   openPlaytestRoutes: (trigger: HTMLButtonElement) => void;
   editObject: (kind: "artwork" | "exit" | "entrance", id: string, trigger: HTMLElement) => void;
@@ -291,11 +295,11 @@ export function SceneDesk({
   useLayoutEffect(() => {
     const finished = previousPlay.current;
     previousPlay.current = playSnapshot;
-    if (!playSnapshot && finished) {
+    if (!playSnapshot && finished && !finishSpawnPlacement) {
       const trigger = finished.entranceId ? entranceButton.current : playButton.current;
       (trigger ?? playButton.current)?.focus({ preventScroll: true });
     }
-  }, [playSnapshot]);
+  }, [playSnapshot, finishSpawnPlacement]);
   const [gameplay, setGameplay] = useState(false);
   const gameplayTrigger = useDialogTrigger(gameplay);
   const [playRecording, setPlayRecording] = useState<PlaytestRecording>();
@@ -321,7 +325,18 @@ export function SceneDesk({
     );
   }
   const [markerDraft, setMarkerDraft] = useState<MarkerDraft>();
-  const [pickingMarker, setPickingMarker] = useState(false);
+  const [pickingManualMarker, setPickingMarker] = useState(false);
+  const [spawnIssue, setSpawnIssue] = useState("");
+  const pickingMarker = pickingManualMarker || !!finishSpawnPlacement;
+  const markerStart = (finishSpawnPlacement &&
+    doc.scene.blockout.elements.find(({ kind }) => kind === "player-spawn")) ??
+    markerDraft?.area ?? {
+      x: (rememberedCell ?? 0) % doc.scene.width,
+      y: Math.floor((rememberedCell ?? 0) / doc.scene.width),
+      width: 1,
+      height: 1,
+    };
+
   const addMarkerButton = useRef<HTMLButtonElement>(null);
   const markerTrigger = useRef<HTMLElement | null>(null);
   const restoreMarkerFocus = useRef(false);
@@ -340,7 +355,46 @@ export function SceneDesk({
     const { kind, label, x, y, width, height } = element;
     setMarkerDraft({ id, kind, label: label ?? "", area: { x, y, width, height } });
   }
-  function chooseMarkerArea(area: TileArea) {
+  function chooseMarkerArea(area: TileArea, collision?: SceneCollision) {
+    if (finishSpawnPlacement) {
+      if (!collision) {
+        setSpawnIssue("Choose a playable scene type before placing a player spawn.");
+        return;
+      }
+      const { width, height } = doc.scene;
+      const { position, blocker } = checkSpawnTile(
+        area,
+        collision,
+        width,
+        height,
+        project.settings?.footprint,
+      );
+      if (!position) {
+        if (!blocker) setSpawnIssue("Keep the whole player footprint inside the room.");
+        else {
+          const { x, y, cell } = blocker;
+          const reason = cell.override
+            ? "Collision override"
+            : (cell.actor?.name ?? "Solid ground");
+          setSpawnIssue(`Blocked at (${x}, ${y}) · ${reason}`);
+        }
+        return;
+      }
+      try {
+        if (!editBlockoutElement({ op: "place", kind: "player-spawn", area })) {
+          setSpawnIssue("Finish the current edit before placing the player spawn.");
+          return;
+        }
+      } catch (error) {
+        setSpawnIssue((error as Error).message);
+        return;
+      }
+      finishSpawnPlacement();
+      setSpawnIssue("");
+      markerTrigger.current = playButton.current;
+      closeMarkerEditor();
+      return;
+    }
     setPickingMarker(false);
     setMarkerDraft(
       markerDraft
@@ -358,7 +412,10 @@ export function SceneDesk({
     setPickingMarker(false);
   }
   function cancelMarkerPick() {
-    if (markerDraft) setPickingMarker(false);
+    if (finishSpawnPlacement) {
+      setSpawnIssue("");
+      finishSpawnPlacement(true);
+    } else if (markerDraft) setPickingMarker(false);
     else closeMarkerEditor();
   }
   function dismissPlacementOutside(target: EventTarget) {
@@ -367,8 +424,11 @@ export function SceneDesk({
       target instanceof Element &&
       !target.closest(".marker-placement-grid") &&
       !addMarkerButton.current?.contains(target)
-    )
+    ) {
       setPickingMarker(false);
+      setSpawnIssue("");
+      finishSpawnPlacement?.();
+    }
   }
   const [overrideBrush, setOverrideBrush] = useState<CollisionOverrideBrush>();
   const [references, setReferences] = useState({
@@ -1793,6 +1853,10 @@ export function SceneDesk({
         )
           return;
         const key = e.key.toLowerCase();
+        if (e.repeat && key === "enter" && e.target === playButton.current) {
+          e.preventDefault();
+          return;
+        }
         if (proposal) {
           if ((e.metaKey || e.ctrlKey) && key === "s") {
             e.preventDefault();
@@ -1802,6 +1866,11 @@ export function SceneDesk({
         }
         if (key === "escape") {
           if (e.defaultPrevented) return;
+          if (finishSpawnPlacement) {
+            e.preventDefault();
+            cancelMarkerPick();
+            return;
+          }
           if (target === "sprites" && pasting) {
             setPasting(false);
             setToolFeedback("");
@@ -2041,6 +2110,7 @@ export function SceneDesk({
       {playSession && (
         <ScenePlaytest
           session={playSession}
+          playTrigger={playButton}
           recording={playRecording}
           saveRecording={setPlayRecording}
           editingAvailable={editingAvailable}
@@ -2307,7 +2377,11 @@ export function SceneDesk({
             setInspectorScope("editing");
             setInspectorOpen(true);
           }}
-          toolContext={toolContext}
+          toolContext={
+            finishSpawnPlacement
+              ? spawnIssue || "Player spawn · Pick an open tile · Esc to cancel"
+              : toolContext
+          }
           proposalId={showingSavedTerrain || showingUpperArtwork ? undefined : proposal?.id}
           terrainReview={terrainProposal?.candidate}
           scene={displayedScene}
@@ -2395,22 +2469,24 @@ export function SceneDesk({
           shape={shape}
           brushSize={canSizeBrush ? freehandBrushSize : 1}
           markerGrid={
-            pickingMarker && (
-              <MarkerPlacementGrid
-                scene={doc.scene}
-                start={
-                  markerDraft?.area ?? {
-                    x: (rememberedCell ?? 0) % doc.scene.width,
-                    y: Math.floor((rememberedCell ?? 0) / doc.scene.width),
-                    width: 1,
-                    height: 1,
-                  }
-                }
-                pointOnly={markerDraft && elementKinds[markerDraft.kind].point}
-                choose={chooseMarkerArea}
-                cancel={cancelMarkerPick}
-              />
-            )
+            pickingMarker
+              ? (collision, visibleTile) => (
+                  <MarkerPlacementGrid
+                    scene={doc.scene}
+                    start={
+                      finishSpawnPlacement
+                        ? { ...visibleTile(markerStart), width: 1, height: 1 }
+                        : markerStart
+                    }
+                    pointOnly={
+                      !!finishSpawnPlacement ||
+                      (markerDraft && elementKinds[markerDraft.kind].point)
+                    }
+                    choose={(area) => chooseMarkerArea(area, collision)}
+                    cancel={cancelMarkerPick}
+                  />
+                )
+              : undefined
           }
           bound={selectedArea}
           onSelectArea={(area) => {

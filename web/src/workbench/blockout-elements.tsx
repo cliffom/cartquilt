@@ -232,6 +232,8 @@ export function MarkerPlacementGrid({
       onPointerUp={(e) => {
         if (pointer.current !== e.pointerId || !anchor) return;
         pointer.current = undefined;
+        // WebKit blurs buttons on click. A rejected tile must keep arrows and Escape available.
+        e.currentTarget.focus({ preventScroll: true });
         const end = tileAt(e);
         choose(tileArea(pointOnly ? end : anchor, end));
       }}
@@ -249,7 +251,7 @@ export function MarkerPlacementGrid({
         if (pointer.current !== undefined) return;
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
-          choose(area);
+          if (!e.repeat) choose(area);
           return;
         }
         if (!isKeyOf(arrowSteps, e.key)) return;
