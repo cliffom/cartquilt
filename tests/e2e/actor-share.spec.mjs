@@ -387,3 +387,56 @@ test("actor review waits for a canvas gesture started during the revision read @
   }
   await expect(historyButton(page, "Undo")).toBeDisabled();
 });
+
+for (const pending of [false, true]) {
+  test(`a replacement actor suggestion never inherits a ${pending ? "pending" : "failed"} staging check @platform-parity`, async ({
+    page,
+    workspace,
+  }) => {
+    const { share, saved, disk, send } = await livePair(page, workspace);
+    const command = await share();
+    const {
+      state: { actorReviewId: reviewId },
+    } = await command("preview", { offset: { x: 2, y: -1 } });
+    let release;
+    const hold = new Promise((done) => {
+      release = done;
+    });
+    const failed = page.waitForResponse(
+      (response) => response.url().endsWith("/api/project") && response.status() === 409,
+    );
+    await page.route(
+      "**/api/project",
+      async (route) => {
+        if (pending) await hold;
+        await route.fulfill({
+          status: 409,
+          body: "Original suggestion could not load the saved revision.",
+        });
+      },
+      { times: 1 },
+    );
+    const stage = button(page, "Stage in sprite draft");
+    const alert = page.getByRole("alert");
+    await stage.press("Enter");
+    try {
+      if (pending) await expect(stage).toBeDisabled();
+      else await expect(alert).toContainText("Original suggestion");
+      expect((await command("dismiss", { reviewId })).error).toBeUndefined();
+      const next = await command("preview", { offset: { x: 1, y: 0 } });
+      expect(next.state.actorReviewId).not.toBe(reviewId);
+      await expect(page.locator("[data-actor-review]")).toContainText("(1, 0) px");
+      await expect(stage).toBeEnabled();
+      release();
+      await (await failed).finished();
+      expect((await send()).state.actorReviewId).toBe(next.state.actorReviewId);
+      await expect(alert).toHaveCount(0);
+      await expect(historyButton(page, "Undo")).toBeDisabled();
+      await stage.press("Enter");
+      await expect(page.locator(".scene-actor")).toHaveText([/33, 48/, /57, 48/]);
+      expect(await disk()).toEqual(saved);
+    } finally {
+      release();
+    }
+  });
+}

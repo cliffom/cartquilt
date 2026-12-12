@@ -202,8 +202,9 @@ function ActorShare({
   const blocker = actorShareBlocker(workspace);
   const description = useId();
   const toggle = useRef<HTMLButtonElement>(null);
-  const [failure, setFailure] = useState<string>();
-  const [checking, setChecking] = useState(false);
+  const [failure, setFailure] = useState<{ id: string; message: string }>();
+  const [checkingId, setCheckingId] = useState<string>();
+  const checking = review && checkingId === review.id;
   const controls = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (review) controls.current?.scrollIntoView({ block: "nearest" });
@@ -217,7 +218,7 @@ function ActorShare({
     setFailure(undefined);
     try {
       if (action === "stage") {
-        setChecking(true);
+        setCheckingId(review.id);
         const saved = await readProjectSnapshot();
         if (handoff.review !== review || unavailable.current) return;
         if (activeStroke.current) throw Error("Finish the canvas gesture before staging.");
@@ -239,9 +240,10 @@ function ActorShare({
           : document.querySelector<HTMLButtonElement>('.scene-actor[aria-pressed="true"]');
       target?.focus();
     } catch (error) {
-      setFailure((error as Error).message);
+      if (handoff.review === review)
+        setFailure({ id: review.id, message: (error as Error).message });
     } finally {
-      setChecking(false);
+      setCheckingId((id) => (id === review.id ? undefined : id));
     }
   }
   function reviewKey(event: React.KeyboardEvent) {
@@ -304,7 +306,7 @@ function ActorShare({
           >
             Stage in sprite draft
           </ActionButton>
-          {failure && <small role="alert">{failure}</small>}
+          {failure?.id === review.id && <small role="alert">{failure.message}</small>}
         </div>
       )}
     </>
