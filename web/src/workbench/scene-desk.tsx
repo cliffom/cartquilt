@@ -526,7 +526,28 @@ export function SceneDesk({
   const updateTrigger = useDialogTrigger(!!updatePack);
   const importFallback = useRef<HTMLButtonElement>(null);
   const importTrigger = useDialogTrigger(importOpen, importFallback);
-  const [importStatus, setImportStatus] = useState("");
+  const [importNotice, setImportNotice] = useState<{
+    target: SceneMode;
+    revision: string;
+    message: string;
+  }>();
+  const clearImportNotice = importNotice && (() => setImportNotice(undefined));
+  // Route changes and Live updates can arrive without an input event on the desk.
+  if (
+    importNotice &&
+    (importNotice.target !== target ||
+      importNotice.revision !== workspace.snapshot.revision ||
+      proposal)
+  ) {
+    setImportNotice(undefined);
+  }
+  useEffect(() => {
+    if (!importNotice || !editingAvailable) return;
+    const timer = window.setTimeout(() => {
+      setImportNotice((current) => (current === importNotice ? undefined : current));
+    }, 3000);
+    return () => window.clearTimeout(timer);
+  }, [importNotice, editingAvailable]);
   const [assetError, setAssetError] = useState("");
   const [pickedTile, setTile] = useState("");
   const [terrainSelection, setTerrainSelection] = useState("");
@@ -1056,7 +1077,11 @@ export function SceneDesk({
       const counts = [];
       if (tiles) counts.push(`${tiles} ${tiles === 1 ? "tile" : "tiles"}`);
       if (sprites) counts.push(`${sprites} ${sprites === 1 ? "sprite" : "sprites"}`);
-      setImportStatus(`Imported ${counts.join(" and ")}.`);
+      setImportNotice({
+        target,
+        revision: workspace.snapshot.revision,
+        message: `Imported ${counts.join(" and ")}.`,
+      });
       changed();
     } finally {
       inFlight.current = false;
@@ -1142,7 +1167,6 @@ export function SceneDesk({
     if (saving || activeStroke.current || inFlight.current) return;
     importTrigger.current = trigger;
     importFallback.current = fallback ?? null;
-    setImportStatus("");
     setImportOpen(true);
   }
   function chooseTerrainBrush(eraseTerrain: boolean, nextShape: typeof shape = "freehand") {
@@ -1971,7 +1995,12 @@ export function SceneDesk({
       className="world-detail scene-desk"
       data-inspector-open={inspectorOpen}
       hidden={!editingAvailable}
-      onPointerDownCapture={(e) => dismissPlacementOutside(e.target)}
+      onPointerDownCapture={(e) => {
+        clearImportNotice?.();
+        dismissPlacementOutside(e.target);
+      }}
+      onClickCapture={clearImportNotice}
+      onKeyDownCapture={clearImportNotice}
       onFocusCapture={(e) => dismissPlacementOutside(e.target)}
       onKeyDown={(e) => {
         if (
@@ -2488,6 +2517,11 @@ export function SceneDesk({
         role="tabpanel"
         aria-labelledby={`${canvasPanelId}-${target}`}
       >
+        <ToastRegion>
+          <div role="status" aria-atomic="true">
+            {importNotice?.message}
+          </div>
+        </ToastRegion>
         <SceneViewport
           tileImageVersions={workspace.snapshot.tileImageVersions}
           cellInfoHost={cellInfoHost}
@@ -3067,14 +3101,11 @@ export function SceneDesk({
               openManager={openImportManager}
             />
           )}
-          {(unconfirmedSave || importStatus) && (
+          {unconfirmedSave && (
             <div className="scene-feedback">
-              {importStatus && <span role="status">{importStatus}</span>}
-              {unconfirmedSave && (
-                <span role="status" className="scene-draft">
-                  Save outcome unconfirmed
-                </span>
-              )}
+              <span role="status" className="scene-draft">
+                Save outcome unconfirmed
+              </span>
             </div>
           )}
           <div aria-live="polite">
@@ -3235,7 +3266,6 @@ export function SceneDesk({
             try {
               await deleteSceneArtwork(workspace, packId, revision);
               setImportedAssets((current) => current.filter((asset) => asset.packId !== packId));
-              setImportStatus("Artwork import deleted.");
             } finally {
               inFlight.current = false;
               setSaving(false);

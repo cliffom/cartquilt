@@ -41,6 +41,7 @@ export function ManageImports({
   const [confirming, setConfirming] = useState<{ pack: ArtworkImportSummary; revision: string }>();
   const deleteTrigger = useDialogTrigger(!!confirming);
   const [pending, setPending] = useState(false);
+  const [deleted, setDeleted] = useState(false);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const { dialogProps, close, cancel } = useNativeDialog(dismiss, { pending });
@@ -78,6 +79,7 @@ export function ManageImports({
       const remaining = packs.filter(({ packId }) => packId !== target.packId);
       setSelected(remaining[Math.min(Math.max(index, 0), remaining.length - 1)]?.packId);
       setCatalog({ revision: baseRevision, imports: remaining });
+      setDeleted(true);
       focusAfterDelete.current = true;
     } catch (err) {
       setError((err as Error).message);
@@ -102,7 +104,10 @@ export function ManageImports({
     >
       <header className="manage-imports-header">
         <div>
-          <small>Asset library</small>
+          <small>
+            Asset library
+            <span role="status">{deleted && !error ? " · Artwork import deleted." : ""}</span>
+          </small>
           <h2 id="manage-imports-title" ref={heading} tabIndex={-1}>
             Manage imports
           </h2>
@@ -123,7 +128,10 @@ export function ManageImports({
                 ref={pack.packId === item.packId ? selection : undefined}
                 aria-pressed={pack.packId === item.packId}
                 disabled={pending}
-                onClick={() => setSelected(item.packId)}
+                onClick={() => {
+                  setDeleted(false);
+                  setSelected(item.packId);
+                }}
               >
                 {thumbnail(preview(item.packId))}
                 <span>
@@ -187,7 +195,10 @@ export function ManageImports({
               icon={<Trash2 size={14} aria-hidden="true" />}
               ref={deleteTrigger}
               disabled={pending || hasDrafts || !!pack.usedBy.length || !catalog}
-              onClick={() => catalog && setConfirming({ pack, revision: catalog.revision })}
+              onClick={() => {
+                setDeleted(false);
+                if (catalog) setConfirming({ pack, revision: catalog.revision });
+              }}
             >
               {pending ? "Deleting…" : "Delete import"}
             </ActionButton>

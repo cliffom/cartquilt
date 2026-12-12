@@ -183,6 +183,8 @@ For v0.9.1, [issue #195](https://github.com/cliffom/cartquilt/issues/195) adds s
 
 [Issue #198](https://github.com/cliffom/cartquilt/issues/198) groups tile import actions in the Imports menu and keeps the brush name and source visible while browsing. The [Tiled import scenario](../tests/e2e/mcp-connections.spec.mjs) covers long pack names, narrow layouts, import dialog focus and a brush hidden by search. The [Artwork editing scenario](../tests/e2e/artwork-layers.spec.mjs) covers brush selection during hover and keyboard focus.
 
+[Issue #274](https://github.com/cliffom/cartquilt/issues/274) returns the inspector to the current edit after an import. [Before and after](design/reviews/m21-274/) · [Import, paint, adjust two actors and save](../tests/e2e/import-feedback.spec.mjs). The checks also cover duplicate imports, focus after deletion and recovery from an unconfirmed save.
+
 **Browse tiles** opens the source sheet at integer zoom and preserves the brush during search and navigation. The [browser and MCP scenario](../tests/e2e/mcp-connections.spec.mjs) checks the same source geometry in both catalogs, preserves gaps during search, exercises focus and narrow-window suspension, and paints equivalent 16×16 stamps.
 
 [Issue #200](https://github.com/cliffom/cartquilt/issues/200) adds continuous manual stamp painting with footprint spacing, an immediate local preview, and one undo for the drag. The [browser and MCP scenario](../tests/e2e/mcp-connections.spec.mjs) verifies turns, scene edges, cancellation, undo and equivalent stamp placement in one saved edit.
