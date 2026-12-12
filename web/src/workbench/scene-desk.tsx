@@ -2783,26 +2783,24 @@ export function SceneDesk({
               />
               <ArtworkTiles
                 strokeSizeControl={
-                  canSizeBrush && (
-                    <PopoverChoice
-                      label="Brush size"
-                      menuLabel="Brush sizes"
-                      value={brushSize}
-                      items={brushSizes.map((id) => ({
-                        id,
-                        name: `${id} × ${id} ${brushUnit}${id === "1" ? "" : "s"}`,
-                      }))}
-                      change={(size) => {
-                        if (saving || activeStroke.current) return;
-                        const selected = brushSizes.find((id) => id === size);
-                        if (selected) {
-                          setToolFeedback("");
-                          setBrushSize(selected);
-                        }
-                      }}
-                      disabled={saving || !!proposal}
-                    />
-                  )
+                  <PopoverChoice
+                    label="Brush size"
+                    menuLabel="Brush sizes"
+                    value={brushSize}
+                    items={brushSizes.map((id) => ({
+                      id,
+                      name: `${id} × ${id} ${brushUnit}${id === "1" ? "" : "s"}`,
+                    }))}
+                    change={(size) => {
+                      if (saving || activeStroke.current) return;
+                      const selected = brushSizes.find((id) => id === size);
+                      if (selected) {
+                        setToolFeedback("");
+                        setBrushSize(selected);
+                      }
+                    }}
+                    disabled={!canSizeBrush || saving || !!proposal}
+                  />
                 }
                 choosePattern={(value) => {
                   if (inFlight.current || activeStroke.current) return;

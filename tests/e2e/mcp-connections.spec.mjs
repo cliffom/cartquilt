@@ -912,6 +912,8 @@ mcpTest(
         };
       });
     const unselectedLayout = await paletteLayout();
+    const sizeControl = tiles.getByRole("button", { name: "Brush size", exact: true });
+    await expect(sizeControl).toBeDisabled();
     await expect(brushSummary).toHaveText("No tile selected");
     await expect(page.locator(".scene-artwork-action")).toHaveCount(0);
     await expect(brushDetails).not.toHaveAttribute("open");
@@ -919,6 +921,7 @@ mcpTest(
     await button.press("Enter");
     await expect(button).toHaveAttribute("aria-pressed", "true");
     expect(await paletteLayout()).toEqual(unselectedLayout);
+    await expect(sizeControl).toBeEnabled();
     await expect(page.locator(".scene-artwork-action")).toHaveCount(0);
     await expect(page.getByLabel("Artwork canvas", { exact: true })).toHaveAccessibleDescription(
       /Stamp · 2 × 2.*Enter to place/,
