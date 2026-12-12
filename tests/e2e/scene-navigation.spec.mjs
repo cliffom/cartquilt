@@ -1,3 +1,4 @@
+import { historyButton } from "./helpers/history.mjs";
 import { stageSpriteAt } from "./helpers/sprites.mjs";
 import {
   choiceMenu,
@@ -375,7 +376,7 @@ test("distinguishes saved and unsaved World map cards at desktop and narrow widt
   await world();
   await expectDrafts([loom]);
   await enter(loom);
-  await button("Undo").click();
+  await historyButton(page, "Undo").click();
   await expect(savedState).toHaveText("Saved");
   await world();
   await expectDrafts([]);
@@ -797,7 +798,7 @@ test("preserves the scene draft and camera across the 1024 px breakpoint", async
   expect(await tilePoint(page, 4, 4)).toEqual(previousPosition);
   expect(await sceneCellPixel(page, 4, 4)).toEqual(draftPixel);
   await expect(page.getByTitle(/unsaved .*Artwork/)).toBeVisible();
-  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await historyButton(page, "Undo").click();
   await expect(page.getByRole("button", { name: "Save artwork", exact: true })).toBeDisabled();
   expect(await sceneCellPixel(page, 4, 4)).not.toEqual(draftPixel);
 
@@ -949,7 +950,7 @@ test("zooms and middle-drags the Scene canvas without shifting tile targeting", 
   const plane = page.locator(".blockout-plane");
   const zoom = page.getByRole("group", { name: "Scene view controls" }).locator(".zoom-level");
   const fit = page.getByRole("button", { name: "Fit scene", exact: true });
-  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  const undo = historyButton(page, "Undo");
   await fit.click();
   const original = await plane.boundingBox();
   const initialZoom = await zoom.textContent();

@@ -30,13 +30,20 @@ function setup() {
   };
   const response = Promise.withResolvers();
   const calls = [];
-  const edit = createTerrainEdit(workspace, doc, doc.scene.tileLayers[0], snapshot.revision, {
-    size: 2,
-    request(cells, signal) {
-      calls.push(["request", cells, signal]);
-      return response.promise;
+  const edit = createTerrainEdit(
+    workspace,
+    doc,
+    doc.scene.tileLayers[0],
+    snapshot.revision,
+    {
+      size: 2,
+      request(cells, signal) {
+        calls.push(["request", cells, signal]);
+        return response.promise;
+      },
     },
-  });
+    false,
+  );
   const events = {
     start: () => calls.push("start"),
     finish: () => calls.push("finish"),

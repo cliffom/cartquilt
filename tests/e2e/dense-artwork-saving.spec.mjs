@@ -1,3 +1,4 @@
+import { historyButton } from "./helpers/history.mjs";
 import { cp } from "node:fs/promises";
 import { join } from "node:path";
 import { denseArtworkSave } from "../fixtures/dense-artwork-save.mjs";
@@ -34,9 +35,9 @@ test("retains dense artwork history across saves and switches rooms", {
     await canvas.press("Enter");
     await expect(canvas).toBeFocused();
     await expect(sceneSaveState(page)).toHaveText("Unsaved changes");
-    await button("Undo").click();
+    await historyButton(page, "Undo").click();
     await expect(save).toBeDisabled();
-    await button("Redo").click();
+    await historyButton(page, "Redo").click();
     await expect(save).toBeEnabled();
     await save.click();
     await expect(sceneSaveState(page)).toHaveText("Saved");
@@ -47,9 +48,9 @@ test("retains dense artwork history across saves and switches rooms", {
       const zoom = button("Zoom in");
       if (await zoom.isEnabled()) await zoom.click();
     }
-    await expect(button("Undo")).toBeEnabled();
+    await expect(historyButton(page, "Undo")).toBeEnabled();
   }
-  await button("Undo").click();
+  await historyButton(page, "Undo").click();
   await save.click();
   await expect(sceneSaveState(page)).toHaveText("Saved");
   expect(await originTile()).toBe("floor");

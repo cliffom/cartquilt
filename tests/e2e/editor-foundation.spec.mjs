@@ -1,3 +1,4 @@
+import { historyButton } from "./helpers/history.mjs";
 import { expect, openWorld, test } from "./fixtures.mjs";
 import { artworkLayerPixel, artworkTile, starterLayerPixel } from "./helpers/artwork-layers.mjs";
 import { stroke } from "./helpers/canvas.mjs";
@@ -52,9 +53,9 @@ for (const viewport of [
     await canvas.press("Enter");
     const floor = await starterLayerPixel(page, "floor");
     await expect.poll(() => artworkLayerPixel(page)).toEqual(floor);
-    await button("Undo").press("Enter");
+    await historyButton(page, "Undo").press("Enter");
     await expect.poll(() => artworkLayerPixel(page)).toEqual(empty);
-    await expect(button("Undo")).toBeDisabled();
+    await expect(historyButton(page, "Undo")).toBeDisabled();
 
     const view = await openSceneView(page);
     const collision = view.getByRole("button", { name: "Collision overlay", exact: true });

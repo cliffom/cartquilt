@@ -1,3 +1,4 @@
+import { historyButton } from "./helpers/history.mjs";
 import {
   artworkImportsTrigger,
   chooseEditingMode,
@@ -28,8 +29,8 @@ for (const [width, height, hasTouch] of [
       const usage = desk.getByRole("region", { name: "Estimated sprite usage", exact: true });
       const x = desk.getByRole("slider", { name: "Camera X" });
       const y = desk.getByRole("slider", { name: "Camera Y" });
-      const undo = desk.getByRole("button", { name: "Undo", exact: true });
-      const redo = desk.getByRole("button", { name: "Redo", exact: true });
+      const undo = historyButton(desk, "Undo");
+      const redo = historyButton(desk, "Redo");
       const frame = desk.locator(".scene-gbc-frame");
       const line = frame.locator(".scene-gbc-scanline");
       const contributors = desk.locator(".scene-gbc-contributor");

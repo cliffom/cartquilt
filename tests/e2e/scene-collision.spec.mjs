@@ -1,3 +1,4 @@
+import { historyButton } from "./helpers/history.mjs";
 import {
   chooseCollisionBrush,
   chooseEditingMode,
@@ -187,8 +188,8 @@ test("edits and moves a blocking footprint with undo and reopens the saved crate
   const crate = page.getByRole("button", { name: /Crate with a long inventory description/ });
   const dialog = page.getByRole("dialog", { name: "Move actor" });
   const enabled = dialog.getByRole("checkbox", { name: "Blocking footprint" });
-  const undo = page.getByRole("button", { name: "Undo", exact: true });
-  const redo = page.getByRole("button", { name: "Redo", exact: true });
+  const undo = historyButton(page, "Undo");
+  const redo = historyButton(page, "Redo");
   const move = async (x) => {
     await chooseEditingMode(page, "Sprites");
     await crate.click();
@@ -330,8 +331,8 @@ test("paints collision overrides, reveals their sources, and reopens the saved g
   const tool = page.getByLabel("Collision override", { exact: true });
   const overlay = page.getByRole("button", { name: "Collision overlay", exact: true });
   const collision = page.getByRole("status", { name: "Cell collision", exact: true });
-  const undo = page.getByRole("button", { name: "Undo", exact: true });
-  const redo = page.getByRole("button", { name: "Redo", exact: true });
+  const undo = historyButton(page, "Undo");
+  const redo = historyButton(page, "Redo");
   const saveBlockout = page.getByRole("button", { name: "Save blockout", exact: true });
   const canvas = page.getByLabel("Blockout canvas", { exact: true });
   const terrain = "Terrain · Solid ground";
@@ -589,8 +590,8 @@ test("inspects one-way platforms from the draft through undo, redo, and reopenin
   const overlay = page.getByRole("button", { name: "Collision overlay", exact: true });
   const collision = page.getByRole("status", { name: "Cell collision", exact: true });
   const override = page.getByLabel("Collision override", { exact: true });
-  const undo = page.getByRole("button", { name: "Undo", exact: true });
-  const redo = page.getByRole("button", { name: "Redo", exact: true });
+  const undo = historyButton(page, "Undo");
+  const redo = historyButton(page, "Redo");
   const saveBlockout = page.getByRole("button", { name: "Save blockout", exact: true });
   const oneWay = "Landing only · Terrain · One-way platform";
   const openTile = "Open · No terrain blocker";

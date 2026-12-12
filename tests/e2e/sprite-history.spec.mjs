@@ -1,3 +1,4 @@
+import { historyButton } from "./helpers/history.mjs";
 import { tilePoint } from "./helpers/canvas.mjs";
 import {
   chooseEditingMode,
@@ -25,8 +26,8 @@ for (const direction of ["undo", "redo"]) {
     await save.click();
     await expect(sceneSaveState(page)).toHaveText("Saved");
     const placed = (await snapshot(page)).project.scenes[0].actors[1];
-    const undo = page.getByRole("button", { name: "Undo", exact: true });
-    const redo = page.getByRole("button", { name: "Redo", exact: true });
+    const undo = historyButton(page, "Undo");
+    const redo = historyButton(page, "Redo");
     const actor = page.locator(`.blockout-viewport [data-actor="${placed.id}"]`);
     const isUndo = direction === "undo";
     if (!isUndo) {
@@ -91,8 +92,8 @@ for (const committed of [true, false]) {
     await save.click();
     await expect(sceneSaveState(page)).toHaveText("Saved");
     const placed = (await snapshot(page)).project.scenes[0].actors[1];
-    const undo = page.getByRole("button", { name: "Undo", exact: true });
-    const redo = page.getByRole("button", { name: "Redo", exact: true });
+    const undo = historyButton(page, "Undo");
+    const redo = historyButton(page, "Redo");
     await undo.click();
     await expect(redo).toBeEnabled();
 
@@ -158,8 +159,8 @@ for (const committed of [true, false]) {
 }
 
 async function loseSpriteRedoResponse(page, actions) {
-  await page.getByRole("button", { name: "Undo", exact: true }).click();
-  const redo = page.getByRole("button", { name: "Redo", exact: true });
+  await historyButton(page, "Undo").click();
+  const redo = historyButton(page, "Redo");
   await expect(redo).toBeEnabled();
   await page.route(
     actions.replace(/actions$/, "artwork"),
@@ -194,12 +195,12 @@ for (const scenario of [
     await loseSpriteRedoResponse(page, actions);
     await page.getByRole("button", { name: "Review latest", exact: true }).click();
     await expect(page.getByRole("alert")).toHaveCount(0);
-    const undo = page.getByRole("button", { name: "Undo", exact: true });
+    const undo = historyButton(page, "Undo");
     if (scenario === "both responses lost") {
       await loseSpriteRedoResponse(page, actions);
     } else {
       await undo.click();
-      const redo = page.getByRole("button", { name: "Redo", exact: true });
+      const redo = historyButton(page, "Redo");
       await expect(redo).toBeEnabled();
       await redo.click();
       await expect(undo).toBeEnabled();
@@ -254,7 +255,7 @@ for (const branched of [true, false]) {
     const moved = (await snapshot(page)).project.scenes[0];
     expect(moved.actors).toEqual([original, { ...placed, x: 32 }]);
 
-    const undo = page.getByRole("button", { name: "Undo", exact: true });
+    const undo = historyButton(page, "Undo");
     await expect(redo).toBeDisabled();
     await undo.click();
     await expect(page.getByRole("button", { name: /Courier.*16, 24/ })).toBeVisible();
@@ -291,8 +292,8 @@ for (const survivingNeighbor of [true, false]) {
     workspace,
   }) => {
     const { actions, save } = await previewWillowSprite(page, workspace);
-    const undo = page.getByRole("button", { name: "Undo", exact: true });
-    const redo = page.getByRole("button", { name: "Redo", exact: true });
+    const undo = historyButton(page, "Undo");
+    const redo = historyButton(page, "Redo");
     const alert = page.getByRole("alert");
     const actorIds = async () =>
       (await snapshot(page)).project.scenes[0].actors.map(({ id }) => id);
@@ -363,7 +364,7 @@ test("undo after a recovered redo removes the restored actor by ID when actor or
   await page.getByRole("button", { name: "Review latest", exact: true }).click();
   await expect(page.getByRole("alert")).toHaveCount(0);
   await redo.click();
-  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  const undo = historyButton(page, "Undo");
   await expect(undo).toBeEnabled();
   expect(await snapshot(page)).toEqual(latest);
 
@@ -394,7 +395,7 @@ test("skips a conflicted actor undo and keeps the older blockout stroke undoable
     position: { x: 44, y: 54 },
   });
   const latest = await snapshot(page);
-  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  const undo = historyButton(page, "Undo");
   const skip = page.getByRole("button", { name: "Skip history entry", exact: true });
   expect(latest.project.scenes[0].blockout.terrain).toHaveLength(1);
   await undo.click();
@@ -461,8 +462,8 @@ test("undo and redo treat an inspector move and sprite placement as separate edi
   await save(inspector);
 
   const actor = page.locator(`.blockout-viewport [data-actor="${placed.id}"]`);
-  const undo = page.getByRole("button", { name: "Undo", exact: true });
-  const redo = page.getByRole("button", { name: "Redo", exact: true });
+  const undo = historyButton(page, "Undo");
+  const redo = historyButton(page, "Redo");
   const placedScene = { ...initial, actors: [...initial.actors, placed] };
 
   await undo.click();
@@ -506,16 +507,16 @@ test("undo and redo cross a saved canvas move and an inspector edit @platform-pa
   await button("Save sprites").click();
   await expect.poll(savedX).toBe(48);
 
-  await button("Undo").click();
+  await historyButton(page, "Undo").click();
   await expect(page.getByRole("button", { name: /Courier.*32, 24/ })).toBeVisible();
   expect(await savedX()).toBe(48);
-  await button("Undo").click();
+  await historyButton(page, "Undo").click();
   await expect.poll(savedX).toBe(16);
   await expect(page.getByRole("button", { name: /Courier.*16, 24/ })).toBeVisible();
 
-  await button("Redo").click();
+  await historyButton(page, "Redo").click();
   await expect.poll(savedX).toBe(32);
-  await button("Redo").click();
+  await historyButton(page, "Redo").click();
   await expect(page.getByRole("button", { name: /Courier.*48, 24/ })).toBeVisible();
   expect(await savedX()).toBe(32);
 });
@@ -543,7 +544,7 @@ test("sprite undo preserves an actor moved by another writer after a blockout re
   await expect(page.getByRole("button", { name: /Courier.*44, 54/ })).toBeVisible();
   await chooseEditingMode(page, "Blockout");
   const latest = await snapshot(page);
-  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  const undo = historyButton(page, "Undo");
   await undo.click();
   await expect(sceneDraftState(page)).toBeVisible();
   await undo.click();

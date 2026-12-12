@@ -1,3 +1,4 @@
+import { historyButton } from "./helpers/history.mjs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, openWorld, test } from "./fixtures.mjs";
@@ -63,9 +64,9 @@ test("copies scaled sprites and rejects missing assets in batch restores @platfo
   await page.mouse.click(destination.x, destination.y);
   const rows = page.getByRole("region", { name: "Actors" }).locator(".scene-actor");
   await expect(rows).toHaveCount(2);
-  await button("Undo").click();
+  await historyButton(page, "Undo").click();
   await expect(rows).toHaveCount(1);
-  await button("Redo").click();
+  await historyButton(page, "Redo").click();
   await expect(rows).toHaveCount(2);
   await button("Save sprites").click();
   await expect.poll(async () => (await savedActors()).length).toBe(2);
@@ -73,10 +74,10 @@ test("copies scaled sprites and rejects missing assets in batch restores @platfo
   expect(copy).toEqual({ ...original, id: copy.id, x: 32, y: 24 });
   expect(copy.id).not.toBe(original.id);
 
-  await button("Undo").click();
+  await historyButton(page, "Undo").click();
   await button("Save sprites").click();
   await expect.poll(savedActors).toEqual([original]);
-  await button("Redo").click();
+  await historyButton(page, "Redo").click();
   await button("Save sprites").click();
   await expect.poll(savedActors).toEqual([original, copy]);
 
@@ -142,7 +143,7 @@ test("keeps a legacy sprite through Erase, Save, Undo, Move, and Save @platform-
   await page.mouse.click(from.x, from.y);
   await button("Save sprites").click();
   await expect.poll(savedActors).toEqual([]);
-  await button("Undo").click();
+  await historyButton(page, "Undo").click();
   await button("Move").click();
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
@@ -261,7 +262,7 @@ test("stages sprite edits like Blockout and matches MCP batch edits on Save @pla
   await expect(actorRows.first()).toContainText("(26, 16) px");
   await dirty();
   expect(await savedActors()).toEqual(starterActors);
-  await button("Undo").click();
+  await historyButton(page, "Undo").click();
   await expect(actorRows.first()).toContainText("(18, 16) px");
   await clean();
 
@@ -318,7 +319,7 @@ test("stages sprite edits like Blockout and matches MCP batch edits on Save @pla
   await save();
   await expect.poll(savedActors).toEqual(moved);
   await clean();
-  await button("Undo").click();
+  await historyButton(page, "Undo").click();
   await expect(actorRows.first()).toContainText("(18, 16) px");
   expect(await savedActors()).toEqual(moved);
   await dirty();
@@ -354,7 +355,7 @@ test("stages sprite edits like Blockout and matches MCP batch edits on Save @pla
     expect(restored.project.scenes[0].actors).toEqual(starterActors);
   });
 
-  await button("Redo").click();
+  await historyButton(page, "Redo").click();
   await expect(actorRows.first()).toContainText("(34, 16) px");
   await save();
   await expect.poll(savedActors).toEqual(moved);
@@ -391,10 +392,10 @@ test("stages sprite edits like Blockout and matches MCP batch edits on Save @pla
   await canvas.press("Delete");
   await expect(actorRows).toHaveCount(2);
   expect(await savedActors()).toEqual([...moved, ...copies]);
-  await button("Undo").click();
+  await historyButton(page, "Undo").click();
   await expect(actorRows).toHaveCount(4);
   await clean();
-  await button("Redo").click();
+  await historyButton(page, "Redo").click();
   await save();
   await expect.poll(savedActors).toEqual(moved);
 
@@ -405,7 +406,7 @@ test("stages sprite edits like Blockout and matches MCP batch edits on Save @pla
   expect(await savedActors()).toEqual(moved);
   await save();
   await expect.poll(savedActors).toEqual([]);
-  await button("Undo").click();
+  await historyButton(page, "Undo").click();
   await expect(actorRows).toHaveCount(2);
 
   await button("Select").press("Enter");
@@ -467,7 +468,7 @@ for (const overlap of [false, true]) {
     await expect(modeTab(page, "Sprites")).toHaveAccessibleDescription("Unsaved changes");
 
     if (overlap) {
-      await button("Undo").click();
+      await historyButton(page, "Undo").click();
       await expect(actorRows.first()).toContainText("(56, 24) px");
       await expect(modeTab(page, "Sprites")).not.toHaveAccessibleDescription("Unsaved changes");
       expect(await savedActors()).toEqual([

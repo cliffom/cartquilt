@@ -1,3 +1,4 @@
+import { historyButton } from "./helpers/history.mjs";
 import { stageSpriteAt } from "./helpers/sprites.mjs";
 import {
   chooseCollisionBrush,
@@ -69,7 +70,7 @@ test("plays an unsaved Sluice Walk wall, returns to the same editing context, an
   const zoom = page.getByRole("group", { name: "Scene view controls" }).locator(".zoom-level");
   const camera = () => view.evaluate((node) => [node.scrollLeft, node.scrollTop]);
   const collision = page.getByLabel("Cell collision");
-  const undo = sceneCommands(page).getByRole("button", { name: "Undo", exact: true });
+  const undo = historyButton(sceneCommands(page), "Undo");
   const pause = dialog.getByRole("button", { name: "Start (Pause)", exact: true });
   const resume = dialog.getByRole("button", { name: "Start (Resume)", exact: true });
   const restart = dialog.getByRole("button", { name: "Restart", exact: true });
@@ -163,7 +164,7 @@ test("plays an unsaved Sluice Walk wall, returns to the same editing context, an
     await expect(collision).toHaveText("Open");
   }
 
-  await sceneCommands(page).getByRole("button", { name: "Redo", exact: true }).click();
+  await historyButton(sceneCommands(page), "Redo").click();
   await chooseCollisionBrush(page, "Force open");
   const point = await inspect(4, 8);
   await page.mouse.click(point.x, point.y);
@@ -279,10 +280,8 @@ test.describe("touch playtest", () => {
     await exit.tap();
     await expect(dialog).toBeHidden();
     await expect(play).toBeFocused();
-    await sceneCommands(page).getByRole("button", { name: "Undo", exact: true }).tap();
-    await expect(
-      sceneCommands(page).getByRole("button", { name: "Redo", exact: true }),
-    ).toBeEnabled();
+    await historyButton(sceneCommands(page), "Undo").tap();
+    await expect(historyButton(sceneCommands(page), "Redo")).toBeEnabled();
     expect(await snapshot(page)).toEqual(before);
   });
 });
@@ -385,7 +384,7 @@ test("walks through Sluice Walk Exit B and arrives at Pump House Entrance A", as
   expect(await snapshot(page)).toEqual(before);
 
   await switchScene(page, "Pump House");
-  await sceneCommands(page).getByRole("button", { name: "Undo", exact: true }).click();
+  await historyButton(sceneCommands(page), "Undo").click();
   await expect(button("Save blockout")).toBeDisabled();
   await switchScene(page, "Sluice Walk");
   await play.press("Enter");
@@ -672,7 +671,7 @@ test("follows a chained playtest route using the final room's unsaved collision 
   await expect(play).toBeFocused();
   await switchScene(page, "Spillway");
   await expect(saveBlockout).toBeEnabled();
-  await sceneCommands(page).getByRole("button", { name: "Undo", exact: true }).click();
+  await historyButton(sceneCommands(page), "Undo").click();
   await expect(saveBlockout).toBeDisabled();
   expect(await snapshot(page)).toEqual(saved);
 });

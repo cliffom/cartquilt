@@ -1,3 +1,4 @@
+import { historyButton } from "./helpers/history.mjs";
 import {
   sceneCommands,
   sceneDraftState,
@@ -37,7 +38,7 @@ test("paints and undoes an entire real stroke, retains a failed save, and reopen
   await expect(saveBlockout).toBeDisabled();
   await expect.poll(() => blockoutPixel(page, 4, 2)).toBe(0);
   await expect.poll(() => blockoutPixel(page, 6, 2)).toBe(0);
-  await page.getByRole("button", { name: "Redo", exact: true }).click();
+  await historyButton(page, "Redo").click();
   await expect.poll(() => blockoutPixel(page, 4, 2)).toBeGreaterThan(0);
 
   await page.setViewportSize({ width: 1024, height: 768 });
@@ -110,7 +111,7 @@ test("paints and undoes an entire real stroke, retains a failed save, and reopen
   await expect.poll(() => blockoutPixel(page, 4, 2)).toBe(0);
   await canvas.press("Control+z");
   await expect(saveBlockout).toBeDisabled();
-  await page.getByRole("button", { name: "Redo", exact: true }).click();
+  await historyButton(page, "Redo").click();
   await saveBlockout.click();
   await expect(sceneSaveState(page)).toHaveText("Saved");
   await reopenWorld(page);

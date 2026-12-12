@@ -1,3 +1,4 @@
+import { historyButton } from "./helpers/history.mjs";
 import { stageSpriteAt } from "./helpers/sprites.mjs";
 import {
   chooseEditingMode,
@@ -66,7 +67,7 @@ test.describe("GBC viewport movement at 1024 × 768", () => {
     const readout = desk.locator(".scene-gbc-position");
     const x = desk.getByRole("slider", { name: "Camera X" });
     const y = desk.getByRole("slider", { name: "Camera Y" });
-    const undo = desk.getByRole("button", { name: "Undo", exact: true });
+    const undo = historyButton(desk, "Undo");
     const endpoint = new URL("../../api/project", page.url()).href;
     const snapshot = () => page.request.get(endpoint).then((response) => response.json());
     const before = await snapshot();
@@ -289,7 +290,7 @@ test.describe("GBC viewport movement at 1024 × 768", () => {
       await send("touchEnd");
       await expect(readout).toBeHidden();
       expect(await framePosition(frame)).toEqual({ x: 95, y: 0 });
-      await expect(desk.getByRole("button", { name: "Undo", exact: true })).toBeDisabled();
+      await expect(historyButton(desk, "Undo")).toBeDisabled();
       await expect(sceneDraftState(page)).toHaveCount(0);
       await touch.detach();
     });

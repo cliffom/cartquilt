@@ -1,3 +1,4 @@
+import { historyButton } from "./helpers/history.mjs";
 import { sceneDraftState, toggleSceneViewOption } from "./helpers/scene-controls.mjs";
 import { readFile } from "node:fs/promises";
 import { unzipSync } from "fflate";
@@ -81,7 +82,7 @@ for (const viewport of [
     await download.saveAs(testInfo.outputPath("towpath-gbdk.zip"));
     await expect(actions).toBeFocused();
     await expect(sceneDraftState(page)).toBeVisible();
-    await expect(desk.getByRole("button", { name: "Undo", exact: true })).toBeEnabled();
+    await expect(historyButton(desk, "Undo")).toBeEnabled();
     expect(await page.request.get(endpoint).then((response) => response.json())).toEqual(saved);
     await desk.getByRole("button", { name: "World map", exact: true }).click();
     await expect(page.getByRole("heading", { name: "World map", exact: true })).toBeVisible();

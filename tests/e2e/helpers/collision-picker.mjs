@@ -1,3 +1,4 @@
+import { historyButton } from "./history.mjs";
 import { expect } from "@playwright/test";
 
 export async function checkCollisionPicker(page) {
@@ -6,7 +7,7 @@ export async function checkCollisionPicker(page) {
   const open = menu.getByRole("menuitemradio", { name: "Force open" });
   const blocked = menu.getByRole("menuitemradio", { name: "Force blocked" });
   const clear = menu.getByRole("menuitemradio", { name: "Clear override" });
-  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  const undo = historyButton(page, "Undo");
   await expect(undo).toBeDisabled();
   // Respect the host's keyboard navigation preference when leaving the picker.
   await trigger.press("Tab");

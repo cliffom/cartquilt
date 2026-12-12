@@ -1,3 +1,4 @@
+import { historyButton } from "./helpers/history.mjs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, openWorld, test } from "./fixtures.mjs";
@@ -183,9 +184,14 @@ mcpTest(
     await expect(
       page.getByText("The destination overlaps another tile region on this layer."),
     ).toBeVisible();
-    await button(page, "Undo").click();
+    const undo = historyButton(page, "Undo");
+    const redo = historyButton(page, "Redo");
+    await expect(undo).toHaveAccessibleName("Undo move · Artwork + Blockout");
+    await undo.click();
     await expect(save).toBeDisabled();
-    await button(page, "Redo").click();
+    await expect(undo).toBeDisabled();
+    await expect(redo).toHaveAccessibleName("Redo move · Artwork + Blockout");
+    await redo.click();
     await save.click();
     await expect(sceneSaveState(page)).toHaveText("Saved");
     const updated = await snapshot(page);
@@ -227,7 +233,7 @@ mcpTest(
       Number(await player.evaluate((node) => node.style.getPropertyValue("--player-y"))),
     ).toBeLessThan(32);
     await button(page, "Close playtest").click();
-    await button(page, "Undo").click();
+    await historyButton(page, "Undo").click();
     await save.click();
     await expect(sceneSaveState(page)).toHaveText("Saved");
     const restored = (await snapshot(page)).project.scenes[0];

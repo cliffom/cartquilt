@@ -1,3 +1,4 @@
+import { historyButton } from "./helpers/history.mjs";
 import { checkArtworkCanvasSelection } from "./helpers/artwork-layers.mjs";
 import { openCellInfo, chooseCollisionBrush } from "./helpers/scene-controls.mjs";
 import { expect, openWorld, test } from "./fixtures.mjs";
@@ -26,7 +27,7 @@ test("applies the chosen collision brush on the first canvas click", async ({
   await page.getByText("Collision override", { exact: true }).click();
   await expect(brushes).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByRole("menu", { name: "Collision override brushes" })).toBeHidden();
-  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  const undo = historyButton(page, "Undo");
   const tile = await tilePoint(page, 4, 7);
   for (const [kind, name] of [
     ["open", "Force open"],

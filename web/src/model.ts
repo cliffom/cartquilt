@@ -599,10 +599,10 @@ type ActorHistoryWrite = {
 type HistoryChange =
   | { resize: RoomSize }
   | { actors: Actor[] }
-  | { actorDraft: Actor[] }
+  | { actorDraft: Actor[]; operation: string }
   | { blockout: Blockout | undefined }
-  | { blockoutDraft: Blockout; tileMove?: TileMoveHistory }
-  | { tileLayerDraft: TileLayer[]; tileMove?: TileMoveHistory }
+  | { blockoutDraft: Blockout; operation: string; tileMove?: TileMoveHistory }
+  | { tileLayerDraft: TileLayer[]; operation: string; layerId: string; tileMove?: TileMoveHistory }
   | { selectionMove: Pick<Scene, "blockout" | "tileLayers">; tileMove: TileMoveHistory }
   | {
       artwork: ArtworkHistoryEdit | undefined;
@@ -818,7 +818,14 @@ export class SceneDocument {
     if (this.pendingActorBatch || sameActors(this.scene.actors, actors)) return false;
     if (!spritesFit(actors, this.scene)) throw Error("Keep the full selection inside the scene.");
     this.branchHistory();
-    this.recordHistory({ actorDraft: this.scene.actors });
+    const operation = copies.length
+      ? "paste"
+      : actors.length > this.scene.actors.length
+        ? "place"
+        : actors.length < this.scene.actors.length
+          ? "remove"
+          : "move";
+    this.recordHistory({ actorDraft: this.scene.actors, operation });
     this.group = undefined;
     this.scene = { ...this.scene, actors };
     for (const { id } of copies) this.copiedActorIds.add(id);
@@ -1113,7 +1120,7 @@ export class SceneDocument {
     if (!id.test(layerId) || !name.trim()) throw Error("Enter a valid tile layer name and ID.");
     if (this.scene.tileLayers.some((layer) => layer.id === layerId))
       throw Error("Tile layer already exists.");
-    this.changeTileLayers([
+    this.changeTileLayers("add layer", layerId, [
       ...this.scene.tileLayers,
       { id: layerId, name: name.trim(), hidden: false, tiles: [] },
     ]);
@@ -1126,6 +1133,8 @@ export class SceneDocument {
     if (!trimmed) throw Error("Enter a layer name.");
     if (trimmed !== layer.name)
       this.changeTileLayers(
+        "rename layer",
+        layerId,
         layers.map((entry) => (entry === layer ? { ...layer, name: trimmed } : entry)),
       );
   }
@@ -1135,6 +1144,8 @@ export class SceneDocument {
     if (!layer) throw Error("The tile layer no longer exists.");
     if (op === "remove-layer" && layer.locked) throw Error("Unlock the layer before removing it.");
     this.changeTileLayers(
+      op === "remove-layer" ? "remove layer" : layer.hidden ? "show layer" : "hide layer",
+      layerId,
       op === "toggle-layer"
         ? layers.map((entry) => (entry === layer ? { ...layer, hidden: !layer.hidden } : entry))
         : layers.filter((entry) => entry !== layer),
@@ -1155,11 +1166,15 @@ export class SceneDocument {
     const reordered = layers.slice();
     const [moving] = reordered.splice(index, 1);
     reordered.splice(destination, 0, moving);
-    this.changeTileLayers(reordered);
+    this.changeTileLayers("reorder layer", layerId, reordered);
     return true;
   }
   toggleLayerLock(id: string) {
     this.changeTileLayers(
+      this.scene.tileLayers.find((layer) => layer.id === id)?.locked
+        ? "unlock layer"
+        : "lock layer",
+      id,
       this.scene.tileLayers.map((layer) =>
         layer.id === id ? { ...layer, locked: layer.locked ? undefined : true } : layer,
       ),
@@ -1181,6 +1196,8 @@ export class SceneDocument {
     const tiles = paintRegions(layer.tiles, "tile", width, height, stroke, tile);
     if (tiles !== layer.tiles) {
       this.changeTileLayers(
+        tile === undefined ? "erase" : "paint",
+        layerId,
         tileLayers.map((entry) =>
           entry === layer
             ? withMatchingTerrainPlacements({ ...layer, tiles }, width, height)
@@ -1205,7 +1222,7 @@ export class SceneDocument {
       ? this.previewAreaMove(layerId, area, destination).tileLayers
       : this.previewTileMove(layerId, area, destination);
     if (layers === this.scene.tileLayers) return false;
-    this.changeTileLayers(layers, {
+    this.changeTileLayers("move", layerId, layers, {
       layerId,
       from: { ...area, x: destination.x, y: destination.y },
       to: area,
@@ -1277,7 +1294,11 @@ export class SceneDocument {
     if (layerId !== terrainTarget) return this.moveTiles(layerId, area, destination);
     const next = this.previewAreaMove(layerId, area, destination);
     if (sameSceneLayer(next.blockout, this.scene.blockout)) return false;
-    this.changeBlockout(next.blockout, { layerId, from: { ...area, ...destination }, to: area });
+    this.changeBlockout("move", next.blockout, {
+      layerId,
+      from: { ...area, ...destination },
+      to: area,
+    });
     return true;
   }
   private withAreaTiles(
@@ -1411,26 +1432,38 @@ export class SceneDocument {
     overwrite: boolean,
   ) {
     const next = this.previewPattern(layerId, pattern, position, overwrite);
-    if (layerId === terrainTarget) this.changeBlockout(next.blockout);
-    else this.changeTileLayers(next.tileLayers);
+    const operation = overwrite ? "stamp" : "paste";
+    if (layerId === terrainTarget) this.changeBlockout(operation, next.blockout);
+    else this.changeTileLayers(operation, layerId, next.tileLayers);
   }
   placeRandomArtwork(
     layerId: string,
     brush: RandomArtworkPattern,
     position: Point | readonly Point[],
   ) {
-    this.changeTileLayers(this.previewRandomArtwork(layerId, brush, position).tileLayers);
+    this.changeTileLayers(
+      "random paint",
+      layerId,
+      this.previewRandomArtwork(layerId, brush, position).tileLayers,
+    );
   }
-  applyTerrainLayer(previous: TileLayer, layer: TileLayer) {
+  applyTerrainLayer(previous: TileLayer, layer: TileLayer, erase: boolean) {
     if (layer.id !== previous.id || !this.scene.tileLayers.includes(previous))
       throw Error("The artwork layer changed. Try the terrain stroke again.");
     this.changeTileLayers(
+      erase ? "erase terrain" : "paint terrain",
+      layer.id,
       this.scene.tileLayers.map((entry) => (entry === previous ? layer : entry)),
     );
   }
-  private changeTileLayers(tileLayers: TileLayer[], tileMove?: TileMoveHistory) {
+  private changeTileLayers(
+    operation: string,
+    layerId: string,
+    tileLayers: TileLayer[],
+    tileMove?: TileMoveHistory,
+  ) {
     this.branchHistory();
-    this.recordHistory({ tileLayerDraft: this.scene.tileLayers, tileMove });
+    this.recordHistory({ tileLayerDraft: this.scene.tileLayers, operation, layerId, tileMove });
     this.group = undefined;
     this.scene = { ...this.scene, tileLayers };
   }
@@ -1438,18 +1471,24 @@ export class SceneDocument {
     const { blockout, width, height } = this.scene;
     const next = paintBlockout(blockout, width, height, stroke, brush);
     if (next === blockout) return;
-    this.changeBlockout(next);
+    this.changeBlockout(brush === "erase" ? "erase terrain" : "paint terrain", next);
   }
   paintCollisionOverrides(stroke: ReadonlySet<number>, brush: CollisionOverrideBrush) {
     const { blockout, width, height } = this.scene;
     const next = paintCollisionOverrides(blockout, width, height, stroke, brush);
-    if (next !== blockout) this.changeBlockout(next);
+    if (next !== blockout)
+      this.changeBlockout(
+        brush === "clear" ? "clear collision override" : "paint collision override",
+        next,
+      );
   }
   editBlockoutElement(edit: BlockoutElementEdit) {
     const { blockout, width, height } = this.scene;
     const { elements } = blockout;
     let next: Blockout;
+    let operation: string;
     if (edit.op === "profile") {
+      operation = "change scene type";
       next = { ...blockout, profile: edit.profile };
     } else {
       const existing = edit.id
@@ -1459,8 +1498,12 @@ export class SceneDocument {
           : undefined;
       if (edit.id && !existing) throw Error("This marker or guide no longer exists.");
       if (edit.op === "remove") {
+        operation = existing
+          ? "remove " + elementKinds[existing.kind].label.toLowerCase()
+          : "remove marker";
         next = { ...blockout, elements: elements.filter((element) => element !== existing) };
       } else {
+        operation = (existing ? "edit " : "place ") + elementKinds[edit.kind].label.toLowerCase();
         const element = {
           id: existing?.id ?? `element-${crypto.randomUUID()}`,
           kind: edit.kind,
@@ -1476,14 +1519,56 @@ export class SceneDocument {
       }
     }
     const validated = decodeBlockout(next, width, height);
-    if (!sameSceneLayer(blockout, validated)) this.changeBlockout(validated);
+    if (!sameSceneLayer(blockout, validated)) this.changeBlockout(operation, validated);
   }
-  private changeBlockout(next: Blockout, tileMove?: TileMoveHistory) {
+  private changeBlockout(operation: string, next: Blockout, tileMove?: TileMoveHistory) {
     this.branchHistory();
-    this.recordHistory({ blockoutDraft: this.scene.blockout, tileMove });
+    this.recordHistory({ blockoutDraft: this.scene.blockout, operation, tileMove });
     this.group = undefined;
     this.scene = { ...this.scene, blockout: next };
     this.trimBlockoutHistory();
+  }
+  // Draft snapshots retain the gesture when advancing in either direction. Look up the
+  // current layer name by ID, falling back to the snapshot for removed layers.
+  describeHistory(direction: HistoryDirection) {
+    const entry = this.stack(direction).at(-1);
+    if (!entry) return;
+    if ("resize" in entry) return "resize · Scene";
+    if ("selectionMove" in entry) return "move · Artwork + Blockout";
+    if ("blockoutDraft" in entry) return entry.operation + " · Blockout";
+    if ("actorDraft" in entry) return entry.operation + " · Sprites";
+    if ("tileLayerDraft" in entry) {
+      const layer =
+        this.scene.tileLayers.find((layer) => layer.id === entry.layerId) ??
+        entry.tileLayerDraft.find((layer) => layer.id === entry.layerId);
+      return entry.operation + " · Artwork · " + (layer?.name ?? entry.layerId);
+    }
+    if (!("artwork" in entry) || !entry.artwork) return;
+    // Confirmed edits store the inverse on Undo. An unresolved submission still
+    // contains its original command until its receipt arrives.
+    const edit = entry.artwork;
+    switch (edit.op) {
+      case "edit-actor":
+        return "edit actor · Sprites";
+      case "move-actor":
+        return "move · Sprites";
+      case "move-tiles":
+        return "move · Artwork";
+      case "restore-layers":
+        return "layer edit · Artwork";
+      case "place-sprite":
+        return "placement · Sprites";
+      case "remove-actor":
+        return direction === "redo" ||
+          entry.branchedRedo ||
+          this.pendingActorRemovals.get(edit.actorId) === edit
+          ? "removal · Sprites"
+          : "placement · Sprites";
+      case "restore-actor":
+        return direction === "redo" || entry.branchedRedo
+          ? "placement · Sprites"
+          : "removal · Sprites";
+    }
   }
   hasDraftHistory(direction: HistoryDirection) {
     const entry = this.stack(direction).at(-1);
@@ -1499,7 +1584,7 @@ export class SceneDocument {
     const entry = this.stack(direction).at(-1);
     if (!entry) return;
     if ("actorDraft" in entry) {
-      this.advanceHistory(direction, { actorDraft: this.scene.actors });
+      this.advanceHistory(direction, { actorDraft: this.scene.actors, operation: entry.operation });
       this.scene = { ...this.scene, actors: entry.actorDraft };
       return;
     }
@@ -1517,6 +1602,7 @@ export class SceneDocument {
       const move = entry.tileMove;
       this.advanceHistory(direction, {
         blockoutDraft: this.scene.blockout,
+        operation: entry.operation,
         tileMove: move && { layerId: move.layerId, from: move.to, to: move.from },
       });
       this.scene = { ...this.scene, blockout: entry.blockoutDraft };
@@ -1525,6 +1611,8 @@ export class SceneDocument {
       const { tileMove } = entry;
       this.advanceHistory(direction, {
         tileLayerDraft: this.scene.tileLayers,
+        operation: entry.operation,
+        layerId: entry.layerId,
         tileMove: tileMove && { layerId: tileMove.layerId, from: tileMove.to, to: tileMove.from },
       });
       this.scene = { ...this.scene, tileLayers: entry.tileLayerDraft };

@@ -1,3 +1,4 @@
+import { historyButton } from "./helpers/history.mjs";
 import {
   chooseEditingMode,
   sceneDraftState,
@@ -47,7 +48,7 @@ test.describe("scene references on a landscape touch screen", () => {
     await expect(background).toBeVisible();
     await expect.poll(() => blockoutPixel(page, 2, 2)).toBe(102);
     expect(await blockoutPixel(page, 3, 2)).toBe(0);
-    await expect(button("Undo")).toBeDisabled();
+    await expect(historyButton(page, "Undo")).toBeDisabled();
     await expect(button("Save blockout")).toBeDisabled();
     expect(await snapshot(page)).toEqual(before);
 
@@ -60,7 +61,7 @@ test.describe("scene references on a landscape touch screen", () => {
     await button("Eraser").tap();
     await page.touchscreen.tap(point.x, point.y);
     await expect(button("Save blockout")).toBeDisabled();
-    await button("Undo").tap();
+    await historyButton(page, "Undo").tap();
     await button("Save blockout").tap();
     await expect(sceneSaveState(page)).toHaveText("Saved");
     const after = await snapshot(page);
@@ -97,7 +98,7 @@ test.describe("scene references on a landscape touch screen", () => {
     await chooseEditingMode(page, "Blockout", "tap");
     await expect(background).toBeVisible();
     await expect(courier).toBeVisible();
-    await expect(button("Undo")).toBeEnabled();
+    await expect(historyButton(page, "Undo")).toBeEnabled();
     await chooseEditingMode(page, "Artwork", "tap");
     await expect(courier).toBeVisible();
     await chooseEditingMode(page, "Sprites", "tap");
@@ -159,7 +160,7 @@ for (const [width, height, hasTouch] of [
       else await blockout.click();
       await view.click();
       await expect.poll(() => artworkLayerPixel(page)).toEqual(rug);
-      await button("Undo").click();
+      await historyButton(page, "Undo").click();
       await expect.poll(() => artworkLayerPixel(page)).toEqual(floor);
       await expect(button("Save artwork")).toBeDisabled();
       expect(await snapshot(page)).toEqual(before);

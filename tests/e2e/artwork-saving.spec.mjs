@@ -1,3 +1,4 @@
+import { historyButton } from "./helpers/history.mjs";
 import { choiceMenu, chooseWorkbenchOption, sceneSaveState } from "./helpers/scene-controls.mjs";
 import { cp, mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
@@ -60,7 +61,7 @@ test("saves undo of a deleted layer with a missing PNG without accepting new mis
   expect(await rejected.text()).toContain("the artwork file is unavailable");
   expect(await snapshot(page)).toEqual(deleted);
 
-  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await historyButton(page, "Undo").click();
   await expect(pick).toHaveAttribute("data-layer-id", decor.id);
   await expect(artworkLayerRow(page, decor.id)).toHaveAttribute("data-hidden", "true");
   await saveArtwork.click();

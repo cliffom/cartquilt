@@ -1,3 +1,4 @@
+import { historyButton } from "./helpers/history.mjs";
 import {
   chooseEditingMode,
   editingMode,
@@ -213,13 +214,13 @@ for (const committed of [true, false]) {
         reply.url() === actions && reply.request().postDataJSON()?.cancelPendingPlacement === true,
       { timeout: 5000 },
     );
-    await page.getByRole("button", { name: "Undo", exact: true }).click();
+    await historyButton(page, "Undo").click();
     expect((await response).ok()).toBe(true);
     await expect(page.locator(".scene-sprite-preview")).toHaveCount(0);
     await expect(page.getByRole("alert")).toHaveCount(0);
     const undone = await snapshot(page);
     expect(undone.project).toEqual(original.project);
-    const redo = page.getByRole("button", { name: "Redo", exact: true });
+    const redo = historyButton(page, "Redo");
 
     if (committed) {
       await redo.click();
@@ -274,8 +275,8 @@ test("undo resolves a live sprite placement after its recent receipt rolls out o
     latest = await result.json();
   }
   const scene = latest.project.scenes[0];
-  await page.getByRole("button", { name: "Undo", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Redo", exact: true })).toBeEnabled();
+  await historyButton(page, "Undo").click();
+  await expect(historyButton(page, "Redo")).toBeEnabled();
   expect((await snapshot(page)).project.scenes[0]).toEqual({
     ...scene,
     actors: scene.actors.filter(({ id }) => id !== placed.id),
@@ -287,8 +288,8 @@ test("settling a placement undo does not consume a later redo that also lost its
   workspace,
 }) => {
   const { actions, save } = await previewWillowSprite(page, workspace);
-  const undo = page.getByRole("button", { name: "Undo", exact: true });
-  const redo = page.getByRole("button", { name: "Redo", exact: true });
+  const undo = historyButton(page, "Undo");
+  const redo = historyButton(page, "Redo");
   const canvas = page.getByLabel("Sprite canvas");
   const actors = async () => (await snapshot(page)).project.scenes[0].actors;
   await save.click();
@@ -342,8 +343,8 @@ test("canceling a placement that never reached Go preserves an older redo", asyn
   await save.click();
   await expect(sceneSaveState(page)).toHaveText("Saved");
   const [original, first] = (await snapshot(page)).project.scenes[0].actors;
-  const undo = page.getByRole("button", { name: "Undo", exact: true });
-  const redo = page.getByRole("button", { name: "Redo", exact: true });
+  const undo = historyButton(page, "Undo");
+  const redo = historyButton(page, "Redo");
   await undo.click();
   await expect(redo).toBeEnabled();
 
@@ -392,7 +393,7 @@ test("Save placement places the actor after Go cancels its earlier write and los
     },
     { times: 1 },
   );
-  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await historyButton(page, "Undo").click();
   await expect(page.getByRole("alert")).toContainText("Could not undo");
   await expect(preview).toBeVisible();
   expect((await snapshot(page)).project.scenes[0]).toEqual(original);
@@ -426,7 +427,7 @@ test("places a retried sprite after the intervening stroke in undo history if th
   await save.click();
   await expect(sceneSaveState(page)).toHaveText("Saved");
   const placed = (await snapshot(page)).project.scenes[0].actors[1];
-  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  const undo = historyButton(page, "Undo");
   await undo.click();
   await expect(page.locator(`.blockout-viewport [data-actor="${placed.id}"]`)).toHaveCount(0);
   expect((await snapshot(page)).project.scenes[0]).toEqual(afterStroke);
@@ -489,7 +490,7 @@ test("retains placement undo after dismissing and replacing an unconfirmed sprit
   await expect(sceneSaveState(page)).toHaveText("Unsaved changes");
   const second = (await snapshot(page)).project.scenes[0].actors[2];
   expect(second).toMatchObject({ x: 24, y: 24 });
-  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  const undo = historyButton(page, "Undo");
   const actor = (id) => page.locator(`.blockout-viewport [data-actor="${id}"]`);
   await undo.click();
   await expect(actor(second.id)).toHaveCount(0);
@@ -529,7 +530,7 @@ test("recovers a saved sprite without duplicating it after the response is lost"
   expect(await snapshot(page)).toEqual(afterBlockout);
 
   await chooseEditingMode(page, "Blockout");
-  const redo = page.getByRole("button", { name: "Redo", exact: true });
+  const redo = historyButton(page, "Redo");
   await expect(redo).toBeEnabled();
   await redo.click();
   await expect(page.getByRole("button", { name: "Save blockout" })).toBeDisabled();
@@ -571,7 +572,7 @@ test("a footprint added by another writer prevents undoing an unconfirmed sprite
   expect(external.project.scenes[0].actors[1]).toEqual({ ...placed, footprint });
 
   await save.click();
-  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await historyButton(page, "Undo").click();
   await expect(alert).toContainText("Could not undo.");
   await expect(alert).toContainText("Its saved record was kept.");
   await expect(page.locator(`.blockout-viewport [data-actor="${placed.id}"]`)).toBeVisible();
@@ -725,9 +726,9 @@ test("erases a placement preview and a freshly saved sprite on Sluice Walk @plat
   await page.mouse.click(point.x, point.y);
   await expect(actorRows).toHaveCount(0);
   expect(await savedActors()).toEqual([actor]);
-  await button("Undo").click();
+  await historyButton(page, "Undo").click();
   await expect(actorRows).toHaveCount(1);
-  await button("Redo").click();
+  await historyButton(page, "Redo").click();
   await button("Save sprites").click();
   await expect.poll(savedActors).toEqual([]);
 });
@@ -783,9 +784,9 @@ test("keeps Place active and saves repeated copies together @platform-parity", a
   await expect(courier).toHaveAttribute("aria-pressed", "true");
   expect(await snapshot(page)).toEqual(initial);
 
-  await button("Undo").click();
+  await historyButton(page, "Undo").click();
   await expect(actorRows).toHaveCount(1);
-  await button("Redo").click();
+  await historyButton(page, "Redo").click();
   await expect(actorRows).toHaveCount(2);
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();

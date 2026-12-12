@@ -1,3 +1,4 @@
+import { historyButton } from "./helpers/history.mjs";
 import { chooseEditingMode, sceneDraftState } from "./helpers/scene-controls.mjs";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -100,7 +101,8 @@ for (const loseResponse of [false, true]) {
     const without = { ...before, actors: before.actors.filter(({ id }) => id !== "courier") };
     expect(sceneIn(await snapshot(page))).toEqual(without);
 
-    const undo = page.getByRole("button", { name: "Undo", exact: true });
+    const undo = historyButton(page, "Undo");
+    await expect(undo).toHaveAccessibleName("Undo removal · Sprites");
     await undo.click();
     await expect(actorButton).toBeVisible();
     await expect(actorImage).toBeVisible();
@@ -113,7 +115,8 @@ for (const loseResponse of [false, true]) {
     expect(restoredActor).toMatchObject({ ...courier, custom });
     expect(restored).toMatch(/"customOrdinal":\s*9007199254740993/);
 
-    await page.getByRole("button", { name: "Redo", exact: true }).click();
+    await expect(historyButton(page, "Redo")).toHaveAccessibleName("Redo removal · Sprites");
+    await historyButton(page, "Redo").click();
     await expect(actorButton).toHaveCount(0);
     await expect(actorImage).toHaveCount(0);
     expect(sceneIn(await snapshot(page))).toEqual(without);
@@ -140,8 +143,8 @@ for (const committed of [true, false]) {
       .getByRole("complementary", { name: "Scene inspector" })
       .getByRole("button", { name: /^Courier \(/ });
     const image = page.locator('.scene-desk .world-sprite[data-actor="courier"]');
-    const undo = page.getByRole("button", { name: "Undo", exact: true });
-    const redo = page.getByRole("button", { name: "Redo", exact: true });
+    const undo = historyButton(page, "Undo");
+    const redo = historyButton(page, "Redo");
     const submissions = [];
     await page.route(
       actions,
@@ -231,8 +234,8 @@ for (const scenario of ["committed", "delayed", "receipt rollover"]) {
       .getByRole("complementary", { name: "Scene inspector" })
       .getByRole("button", { name: `Courier (${courier.x}, ${courier.y}) px`, exact: true });
     const image = page.locator('.scene-desk .world-sprite[data-actor="courier"]');
-    const undo = page.getByRole("button", { name: "Undo", exact: true });
-    const redo = page.getByRole("button", { name: "Redo", exact: true });
+    const undo = historyButton(page, "Undo");
+    const redo = historyButton(page, "Redo");
     await chooseEditingMode(page, "Sprites");
     await actor.click();
     await page.getByRole("button", { name: "Remove actor", exact: true }).press("Enter");
@@ -351,7 +354,7 @@ for (const lostResponses of [false, true]) {
       .getByRole("complementary", { name: "Scene inspector" })
       .getByRole("button", { name: /^Courier \(/ });
     const image = page.locator('.scene-desk .world-sprite[data-actor="courier"]');
-    const undo = page.getByRole("button", { name: "Undo", exact: true });
+    const undo = historyButton(page, "Undo");
     let removed;
     let removalId;
     if (lostResponses) {
