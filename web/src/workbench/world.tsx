@@ -1,3 +1,4 @@
+import { toolbarReturnTarget } from "./ui/toolbar.js";
 import { downloadDraft, draftKind } from "./draft-download.js";
 import { ExternalWorldReview } from "./external-world-review.js";
 import { describeExternalWorld, samePosition, worldPositionDrafts } from "../world-refresh.js";
@@ -338,12 +339,14 @@ export function WorldWorkbench() {
     // Restore focus after the modal unmounts, before the next keyboard action.
     const trigger = returnFocus.current;
     returnFocus.current = undefined;
-    const focus = trigger?.isConnected
-      ? trigger
-      : (sceneHeading.current ??
-        inspectorHeading.current ??
-        mapArea.current?.querySelector<HTMLButtonElement>(".world-first-scene") ??
-        mapArea.current?.querySelector("h2"));
+    // WebKit can leave body active when a dialog is opened by pointer.
+    const focus =
+      trigger?.isConnected && trigger !== document.body
+        ? trigger
+        : (sceneHeading.current ??
+          inspectorHeading.current ??
+          mapArea.current?.querySelector<HTMLButtonElement>(".world-first-scene") ??
+          mapArea.current?.querySelector("h2"));
     focus?.focus({ preventScroll: true });
   }, [target]);
   const switchUnavailable = busy || !!suspended?.dialogs.length || !!keyboardMove || !!dragPreview;
@@ -409,6 +412,14 @@ export function WorldWorkbench() {
     function keydown(event: KeyboardEvent) {
       const current = entry.current;
       if (!current) return;
+      if (
+        event.key === "Backspace" &&
+        event.target instanceof HTMLButtonElement &&
+        event.target.closest(".world-map-toolbar")
+      ) {
+        event.preventDefault();
+        return;
+      }
       const direction = historyShortcut(event);
       if (!direction) return;
       event.preventDefault();
@@ -888,7 +899,10 @@ export function WorldWorkbench() {
         ) ?? [],
       );
       const focus = document.activeElement;
-      setSuspended({ dialogs, focus: focus instanceof HTMLElement ? focus : null });
+      setSuspended({
+        dialogs,
+        focus: focus instanceof HTMLElement ? toolbarReturnTarget(focus) : null,
+      });
       for (const dialog of dialogs.slice().reverse()) dialog.close();
       sceneHeading.current?.focus({ preventScroll: true });
       return;
@@ -900,6 +914,8 @@ export function WorldWorkbench() {
     (focus?.isConnected && focus !== document.body ? focus : sceneHeading.current)?.focus({
       preventScroll: true,
     });
+    if (document.activeElement === document.body)
+      sceneHeading.current?.focus({ preventScroll: true });
   }, [editingAvailable, inScene, suspended]);
   // The recovery heading can move between desks while the saving sidebar is still inert.
   useLayoutEffect(() => {

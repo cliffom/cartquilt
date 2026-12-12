@@ -2394,6 +2394,7 @@ export function SceneDesk({
                   selecting && (
                     <Button
                       type="button"
+                      data-toolbar-command="include-terrain"
                       aria-pressed={includeTerrain}
                       disabled={saving || !!proposal}
                       onClick={() => {

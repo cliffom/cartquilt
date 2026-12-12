@@ -127,6 +127,14 @@ test("selection overflow, keyboard reasons, resize and removal preserve focus @p
   await expect(button(page, "Clear")).toBeFocused();
   await page.setViewportSize(desktopSizes[0]);
   await expectKeyboardFocus(options);
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("End");
+  await expectKeyboardFocus(button(menu, "Clear"));
+  await page.setViewportSize(desktopSizes[2]);
+  await expect(options).toHaveCount(0);
+  await expectKeyboardFocus(button(page, "Clear"));
+  await page.setViewportSize(desktopSizes[0]);
+  await expectKeyboardFocus(options);
   await page.keyboard.press(key);
   await expectKeyboardFocus(historyButton(page, "Undo"));
   await page.setViewportSize(desktopSizes[2]);
@@ -343,3 +351,41 @@ for (const mode of ["Artwork", "Sprites"]) {
       expect(room.tileLayers[0].tiles).toEqual([{ x: 1, y: 1, width: 1, height: 1, tile: "rug" }]);
   });
 }
+
+test("suspended command popovers return to their visible launcher @platform-parity", async ({
+  page,
+  workspace,
+  browserName,
+}) => {
+  await start(page, workspace);
+  for (const label of ["Selection options", "Export scene"]) {
+    const trigger = button(page, label);
+    await trigger.press("Enter");
+    if (label === "Export scene") await page.keyboard.press(controlTab(browserName));
+    const inside = button(page, label === "Export scene" ? "Export to Tiled" : "Copy");
+    await expectKeyboardFocus(inside);
+    await page.setViewportSize({ width: 1023, height: 768 });
+    await expect(page.locator(".scene-width-gate h2")).toBeFocused();
+    await page.setViewportSize(desktopSizes[0]);
+    await expect(inside).toBeHidden();
+    await expectKeyboardFocus(trigger);
+    await page.keyboard.press("m");
+    await expect(button(page, "Marquee")).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("v");
+  }
+});
+test("World toolbar Backspace stays in the current desk @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await start(page, workspace);
+  await button(page, "World map").press("Enter");
+  await button(page, "Fit all scenes in view").press("ArrowRight");
+  const command = button(page, "Export World to Tiled");
+  await expectKeyboardFocus(command);
+  const path = page.url();
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("ArrowRight");
+  await expectKeyboardFocus(button(page, "World settings"));
+  await expect(page).toHaveURL(path);
+});

@@ -9,6 +9,25 @@ function commands(bar: HTMLElement) {
   );
 }
 
+// A native popover closes when the desk becomes inert. Remember its
+// launcher instead of restoring focus into the now-hidden surface.
+export function toolbarReturnTarget(focus: HTMLElement) {
+  const popover = focus.closest("[popover]");
+  const bar = popover?.parentElement?.closest('[role="toolbar"]');
+  if (!bar) return focus;
+  return (
+    Array.from(bar.querySelectorAll<HTMLButtonElement>("button[popovertarget]")).find(
+      (button) => button.popoverTargetElement === popover,
+    ) ?? focus
+  );
+}
+
+function setEntry(bar: HTMLElement, button: HTMLButtonElement, active: boolean) {
+  button.tabIndex = active ? 0 : -1;
+  // Native focus runs synchronously as the popover opens, before the next key.
+  if (bar.parentElement?.hasAttribute("popover")) button.toggleAttribute("autofocus", active);
+}
+
 export function Toolbar({
   label,
   className,
@@ -34,16 +53,18 @@ export function Toolbar({
       if (!bar) return;
       const buttons = commands(bar);
       const previous = entry.current;
+      const command = focused.current?.dataset.toolbarCommand;
       const current =
         previous && buttons.includes(previous)
           ? previous
           : previous
-            ? buttons[Math.min(position.current, buttons.length - 1)]
+            ? (command && buttons.find((button) => button.dataset.toolbarCommand === command)) ||
+              buttons[Math.min(position.current, buttons.length - 1)]
             : (buttons.find((button) => button.getAttribute("aria-disabled") !== "true") ??
               buttons[0]);
       entry.current = current;
       if (current) position.current = buttons.indexOf(current);
-      for (const button of buttons) button.tabIndex = button === current ? 0 : -1;
+      for (const button of buttons) setEntry(bar, button, button === current);
 
       // Replacing the overflow launcher or a focused command can leave focus on body.
       const lost = focused.current;
@@ -80,10 +101,10 @@ export function Toolbar({
         focused.current = button;
         const bar = event.currentTarget;
         if (button.closest('[role="toolbar"], [popover]') !== bar) return;
-        if (entry.current) entry.current.tabIndex = -1;
+        if (entry.current) setEntry(bar, entry.current, false);
         entry.current = button;
         position.current = commands(bar).indexOf(button);
-        button.tabIndex = 0;
+        setEntry(bar, button, true);
       }}
       onBlurCapture={(event) => {
         const button: EventTarget = event.target;

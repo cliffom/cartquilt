@@ -30,6 +30,7 @@ export function SceneSelectionToolbar({
   const actions = selectionActions.map(({ id, name, shortcut, Icon }) => (
     <TooltipButton
       key={id}
+      data-toolbar-command={id}
       label={name}
       tooltip={`${name} (${shortcut})`}
       disabledReason={disabledReason(id)}
@@ -72,10 +73,6 @@ export function SceneSelectionToolbar({
         id={menuId}
         className="world-title-menu-items scene-selection-menu"
         popover="auto"
-        onToggle={(event) => {
-          if (event.newState === "open" && document.activeElement === trigger.current)
-            menu.current?.querySelector<HTMLButtonElement>('button[tabindex="0"]')?.focus();
-        }}
         aria-label="Selection actions"
       >
         <Toolbar label="Selection commands" vertical>
