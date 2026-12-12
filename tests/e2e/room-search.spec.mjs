@@ -351,3 +351,22 @@ test("filter exception ends when a second writer changes the selected room's reg
   await expect(result(page, "Pump House 32")).toHaveAttribute("aria-pressed", "true");
   await expect(label).toHaveText("Pump House 32");
 });
+
+test("Escape preserves actual panned card bounds in World @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize(desktopSizes[0]);
+  await openWorld(page, workspace, pumpHouses);
+  const last = map(page).locator("[data-scene=pump-6]");
+  const first = map(page).locator("[data-scene=pump-1]");
+  await last.focus();
+  for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowLeft");
+  await expect(last).not.toBeInViewport();
+  const bounds = await first.boundingBox();
+  await search(page).click();
+  await search(page).fill("pump 32");
+  await search(page).press("Escape");
+  await expect(last).toBeFocused();
+  expect(await first.boundingBox()).toEqual(bounds);
+});
