@@ -16,7 +16,7 @@ import {
   type ContextMenuTarget,
 } from "./ui/context-menu.js";
 import { createPortal } from "react-dom";
-import { CellContents, cellMarkers } from "./cell-info.js";
+import { CellContents, cellMarkers, describeCollision } from "./cell-info.js";
 import {
   useEffect,
   useEffectEvent,
@@ -40,7 +40,6 @@ import {
   spritesIn,
   type SpriteTool,
 } from "../sprite-editing.js";
-import { terrainKinds, collisionOverrideKinds } from "../blockout-model.js";
 import type { sceneConnections } from "../connections.js";
 import type { SceneMode } from "../editor-route.js";
 import type { GbcSpriteEstimate } from "../gbc-diagnostics.js";
@@ -57,7 +56,7 @@ import {
   traceTiles,
 } from "../grid-geometry.js";
 import type { Actor, Point, Scene, SceneCamera } from "../model.js";
-import { isLandingOnly, type SceneCollision } from "../terrain-collision.js";
+import type { SceneCollision } from "../terrain-collision.js";
 import { resolvePlatformerCollision } from "../platformer-collision.js";
 import { pixelsPerTile } from "../project-constants.js";
 import {
@@ -66,8 +65,8 @@ import {
   type TerrainBrushPreview,
 } from "../terrain-brush.js";
 import { previewTerrainStroke, type StrokeState } from "../scene-edit-lifecycle.js";
-import { terrainColors } from "../terrain-rendering.js";
-import { resolveTopDownCollision } from "../top-down-collision.js";
+import { terrainColors, terrainForRendering } from "../terrain-rendering.js";
+import { previewActorFootprints, resolveTopDownCollision } from "../top-down-collision.js";
 import {
   drawCollisionOverlay,
   drawSceneViewport,
@@ -254,6 +253,17 @@ export function SceneViewport({
   const canvas = useRef<HTMLCanvasElement>(null);
   const enterStartedOnCanvas = useRef(false);
   const cellInfo = useRef<HTMLDetailsElement>(null);
+  const [cellActionFocused, setCellActionFocused] = useState(false);
+  useLayoutEffect(() => {
+    // Undo can remove the focused action during a commit without firing blur.
+    if (!cellActionFocused) return;
+    const details = cellInfo.current;
+    const active = document.activeElement;
+    if (active instanceof HTMLButtonElement && details?.contains(active) && !active.disabled)
+      return;
+    setCellActionFocused(false);
+    if (active === document.body && details?.open) details.querySelector("summary")?.focus();
+  });
   const [inspection, setInspection] = useState<{ markerCell?: number; pinnedCell?: number }>();
   useLayoutEffect(() => {
     const details = cellInfo.current;
@@ -275,6 +285,7 @@ export function SceneViewport({
   }
   const selectionCanvas = useRef<HTMLCanvasElement>(null);
   const lastPaint = useRef<readonly unknown[]>(undefined);
+  const lastCollisionPaint = useRef<readonly unknown[]>(undefined);
   const collisionCanvas = useRef<HTMLCanvasElement>(null);
   const gesture = useRef<Gesture | null>(null);
   const pan = useRef<{ pointer: number; start: Point; origin: Point }>(undefined);
@@ -337,12 +348,34 @@ export function SceneViewport({
   }
   const [panning, setPanning] = useState(false);
   const [size, setSize] = useState({ width: 0, height: 0, outerWidth: 0, outerHeight: 0 });
+  // Carry the readout across the viewport margin without keeping a brush preview
+  // active or changing the keyboard cursor, selection or context-menu target.
+  const [sidebarCell, setSidebarCell] = useState<number>();
+  const inspector = useMemo(() => cellInfoHost?.closest(".scene-inspector"), [cellInfoHost]);
+  function entersReadout(target: EventTarget | null) {
+    return target instanceof Node && (target === inspector || cellInfoHost?.contains(target));
+  }
+  useEffect(() => {
+    if (sidebarCell === undefined || !inspector || !cellInfoHost) return;
+    const leave = () => setSidebarCell(undefined);
+    // A pointer can land on the inspector border before entering Cell info.
+    const over = ({ target }: Event) => {
+      if (target instanceof Node && target !== inspector && !cellInfoHost.contains(target)) leave();
+    };
+    inspector.addEventListener("pointerover", over);
+    inspector.addEventListener("pointerleave", leave);
+    return () => {
+      inspector.removeEventListener("pointerover", over);
+      inspector.removeEventListener("pointerleave", leave);
+    };
+  }, [sidebarCell, inspector, cellInfoHost]);
   const [pointerCell, setPointerCell] = useState<number>();
   const [previousTarget, setPreviousTarget] = useState(target);
   const [keyboardTarget, setKeyboardTarget] = useState(false);
 
   if (target !== previousTarget) {
     setPreviousTarget(target);
+    setSidebarCell(undefined);
     setPointerCell(undefined);
     setKeyboardTarget(false);
     setSelectionAnchor(undefined);
@@ -358,12 +391,6 @@ export function SceneViewport({
   const { actors: showActors, artwork: showArtwork } = visibility;
   const collisionEnabled = profile !== "logo" && visibility.collision;
   const inspectCollision = profile !== "logo";
-  const draftCollision = useMemo(() => {
-    if (!inspectCollision) return;
-    return profile === "platformer"
-      ? resolvePlatformerCollision(columns, rows, terrain, collisionOverrides).cellAt
-      : resolveTopDownCollision(columns, rows, terrain, actors, collisionOverrides);
-  }, [inspectCollision, profile, columns, rows, terrain, actors, collisionOverrides]);
   const [spriteDrag, setSpriteDrag] = useState<SpriteGesture>();
   const spriteGesture = useRef<SpriteGesture>(undefined);
   const suppressSpriteClick = useRef(false);
@@ -387,23 +414,22 @@ export function SceneViewport({
       y: drag.origin.y + delta.y / pixelsPerTile,
     };
   }
-  const dragDelta = spriteDrag?.kind === "move" && spriteDelta(spriteDrag.start, spriteDrag.end);
-  const movedActors =
-    spriteDrag?.kind === "move" && dragDelta
-      ? actors.map((actor) =>
-          spriteDrag.ids.includes(actor.id)
-            ? { ...actor, x: actor.x + dragDelta.x, y: actor.y + dragDelta.y }
-            : actor,
-        )
-      : actors;
-  const visibleSprites =
-    spriteDrag?.kind === "erase"
-      ? actors.filter(({ id }) => !spriteDrag.erased.has(id))
-      : movedActors;
+  // Reuse the sprite list and its collision index while the snapped position is unchanged.
+  const movingIds = spriteDrag?.kind === "move" ? spriteDrag.ids : undefined;
+  const erasedIds = spriteDrag?.kind === "erase" ? spriteDrag.erased : undefined;
+  const { x: dx, y: dy } =
+    spriteDrag?.kind === "move" ? spriteDelta(spriteDrag.start, spriteDrag.end) : { x: 0, y: 0 };
+  const visibleSprites = useMemo(() => {
+    if (erasedIds?.size) return actors.filter(({ id }) => !erasedIds.has(id));
+    if (!movingIds || (!dx && !dy)) return actors;
+    return actors.map((actor) =>
+      movingIds.includes(actor.id) ? { ...actor, x: actor.x + dx, y: actor.y + dy } : actor,
+    );
+  }, [actors, movingIds, erasedIds, dx, dy]);
   const movingSpritesFit =
     spriteDrag?.kind !== "move" ||
     spritesFit(
-      movedActors.filter(({ id }) => spriteDrag.ids.includes(id)),
+      visibleSprites.filter(({ id }) => spriteDrag.ids.includes(id)),
       scene,
     );
   const overlay = useMemo(
@@ -515,6 +541,26 @@ export function SceneViewport({
     0,
   );
   const hoverCell = canvasMenu?.cell ?? (keyboardTarget ? rememberedCell : pointerCell);
+  const pastedActors =
+    !hand && showActors && hoverCell !== undefined && spriteEditing?.tool === "paste"
+      ? pasteSprites(spriteEditing.clipboard, point(hoverCell))
+      : [];
+  const pasteValid = spritesFit(pastedActors, scene);
+  // Hiding a reference only hides the image. Its footprint still blocks in Play.
+  const previewActors = pastedActors.length ? [...visibleSprites, ...pastedActors] : visibleSprites;
+  const previewFootprints = useMemo(
+    () =>
+      profile === "top-down"
+        ? previewActorFootprints(columns, rows, actors, previewActors)
+        : undefined,
+    [profile, columns, rows, actors, previewActors],
+  );
+  const draftCollision = useMemo(() => {
+    if (!inspectCollision) return;
+    return profile === "platformer"
+      ? resolvePlatformerCollision(columns, rows, terrain, collisionOverrides).cellAt
+      : resolveTopDownCollision(columns, rows, terrain, actors, collisionOverrides);
+  }, [inspectCollision, profile, columns, rows, terrain, actors, collisionOverrides]);
   const stampStroke = active?.kind === "stamp" ? active : undefined;
   let stampError = "";
   if (stamp && (stampStroke || hoverCell !== undefined)) {
@@ -717,6 +763,12 @@ export function SceneViewport({
     stamp?.pattern.target,
     tileImageVersions,
   ]);
+  // Moves and pastes already supply indexed preview terrain to the renderer.
+  // Feed it through the resolver's preview input, retaining footprints and overrides.
+  const previewTerrain =
+    draftCollision && preview.blockout.terrain !== terrain
+      ? terrainForRendering(preview)
+      : undefined;
   const collisionAt =
     draftCollision &&
     ((x: number, y: number) => {
@@ -727,10 +779,13 @@ export function SceneViewport({
           override: override === "clear" ? null : override,
         });
       }
-      return draftCollision(x, y);
+      return previewTerrain
+        ? draftCollision(x, y, { terrain: previewTerrain(x, y) ?? null })
+        : draftCollision(x, y, previewFootprints);
     });
   if ((shape === "selection" || shape === "fill") && bound) area = bound;
   useLayoutEffect(() => {
+    if (!collisionCanvas.current) lastCollisionPaint.current = undefined;
     if (!editingAvailable) return;
     const node = canvas.current,
       view = scroll.current;
@@ -826,8 +881,25 @@ export function SceneViewport({
         );
       }
       if (collisionAt && collisionCanvas.current) {
+        const overlay = collisionCanvas.current;
+        const paint = [
+          overlay,
+          overlay.width,
+          overlay.height,
+          offset.x,
+          offset.y,
+          zoom,
+          draftCollision,
+          previewTerrain,
+          previewFootprints,
+        ];
+        // The pointer alone changes the readout, not the mask. A stroke's mutable
+        // cell set must still repaint on every frame and once more on release.
+        const painting = displayStroke?.brush.target === "blockout";
+        if (!painting && paint.every((part, i) => part === lastCollisionPaint.current?.[i])) return;
+        lastCollisionPaint.current = painting ? undefined : paint;
         drawCollisionOverlay(
-          collisionCanvas.current,
+          overlay,
           scene,
           offset,
           zoom,
@@ -919,7 +991,12 @@ export function SceneViewport({
         if (actor) erased.add(actor.id);
       }
     }
-    return { ...drag, end, erased, erasePreview };
+    return {
+      ...drag,
+      end,
+      erased: erased.size === drag.erased.size ? drag.erased : erased,
+      erasePreview,
+    };
   }
   function finishSpriteGesture(committed = false) {
     if (!spriteGesture.current) return;
@@ -1125,6 +1202,7 @@ export function SceneViewport({
       return true;
     }
     setInspection(undefined);
+    setSidebarCell(undefined);
     setKeyboardTarget(false);
     if (terrainBrush && shape === "fill") setPointerCell(undefined);
     setCorner(undefined);
@@ -1201,6 +1279,7 @@ export function SceneViewport({
     };
   }
   function showKeyboardCell(cell: number) {
+    setSidebarCell(undefined);
     rememberCell(cell);
     setKeyboardTarget(true);
     const { x, y } = point(cell);
@@ -1229,10 +1308,13 @@ export function SceneViewport({
   const infoCell =
     canvasMenu?.cell ??
     inspectionCell ??
-    (marqueeMode ? rememberedCell : (cursorCell ?? rememberedCell));
+    // Moving the pointer must not unmount an action that owns keyboard focus.
+    (marqueeMode || cellActionFocused
+      ? rememberedCell
+      : (cursorCell ?? sidebarCell ?? rememberedCell));
   const inspected = infoCell === undefined ? undefined : point(infoCell);
   const editCell = inspectionCell ?? rememberedCell;
-  const editPoint = editCell === undefined ? undefined : point(editCell);
+  const editPoint = editCell === infoCell && visibleSprites === actors ? inspected : undefined;
   const cursorPoint = cursorCell === undefined ? undefined : point(cursorCell);
   const overSelection =
     !active &&
@@ -1261,11 +1343,6 @@ export function SceneViewport({
         spriteDrag?.kind === "marquee" ? spriteDrag.additive : shiftHeld,
       )
     : new Set(spriteEditing?.selected);
-  const pastedActors =
-    !hand && cursorPoint && spriteEditing?.tool === "paste"
-      ? pasteSprites(spriteEditing.clipboard, cursorPoint)
-      : [];
-  const pasteValid = spritesFit(pastedActors, scene);
   const actorStyle = (box: TileArea) => ({
     left: box.x * zoom,
     top: box.y * zoom,
@@ -1339,29 +1416,9 @@ export function SceneViewport({
         .join(", ")
     : "";
   const tilePosition = inspected ? `${inspected.x}, ${inspected.y}` : "";
-  const coordinates = inspected ? `Tile ${tilePosition}` : "";
-  const blocker = inspected && collisionAt?.(inspected.x, inspected.y);
-  const sources = [
-    blocker?.terrain && `Terrain · ${terrainKinds[blocker.terrain]}`,
-    blocker?.actor && `Actor · ${blocker.actor.name}`,
-  ].filter(Boolean);
-  const underlying = `Underlying · ${sources.join(" · ") || "Open"}`;
-  const effective = blocker?.override
-    ? `${blocker.blocked ? "Blocked" : "Open"} · Override · ${collisionOverrideKinds[blocker.override]}`
-    : isLandingOnly(blocker)
-      ? "Landing only · Terrain · One-way platform"
-      : blocker?.terrain
-        ? `Blocked · Terrain · ${terrainKinds[blocker.terrain]}`
-        : blocker?.actor
-          ? "Blocked"
-          : "Open · No terrain blocker";
-  const collisionDetail = inspected ? `${coordinates} · ${effective}` : "";
-  const explanation = blocker?.override
-    ? underlying
-    : blocker?.actor
-      ? `Actor · ${blocker.actor.name}`
-      : "";
-  const collisionTitle = [collisionDetail, explanation].filter(Boolean).join(" ");
+  const collision = inspectCollision
+    ? describeCollision(tilePosition, inspected && collisionAt?.(inspected.x, inspected.y))
+    : undefined;
   const previewBrush =
     displayStroke && infoCell !== undefined && displayStroke.cells.has(infoCell)
       ? displayStroke.brush
@@ -1500,6 +1557,9 @@ export function SceneViewport({
             finishStroke("canceled");
           }
           if (event.button === 1 || hand) finishPan(event.pointerId);
+        }}
+        onPointerLeave={(event) => {
+          if (!entersReadout(event.relatedTarget)) setSidebarCell(undefined);
         }}
         onPointerCancel={(event) => finishPan(event.pointerId)}
         onLostPointerCapture={(event) => {
@@ -1833,6 +1893,7 @@ export function SceneViewport({
               trackSpritePlacementPress(e);
               setShiftHeld(e.shiftKey);
               const target = index(e);
+              setSidebarCell(undefined);
               setPointerCell(target);
               setKeyboardTarget(false);
               if (
@@ -1870,7 +1931,18 @@ export function SceneViewport({
               extend(active, target);
               redraw((n) => n + 1);
             }}
-            onPointerLeave={() => {
+            onPointerLeave={(e) => {
+              if (
+                e.pointerType === "mouse" &&
+                !e.buttons &&
+                !keyboardTarget &&
+                inspectionCell === undefined &&
+                !canvasMenu &&
+                e.relatedTarget instanceof Node &&
+                (entersReadout(e.relatedTarget) || scroll.current?.contains(e.relatedTarget))
+              ) {
+                setSidebarCell(pointerCell);
+              }
               setSpriteHovered(false);
               if (!keyboardTarget) setTilePreviewFor(undefined);
               setPointerCell(undefined);
@@ -2153,17 +2225,29 @@ export function SceneViewport({
           />
           {viewMenu}
         </div>
-        {(spriteBlocked || previewError) && (
+        {spriteBlocked || previewError ? (
           <small role="status">{spriteBlocked ? "Sprite won’t fit" : previewError}</small>
-        )}
-        {!spriteBlocked && !previewError && toolContext && (
-          <span
-            className="scene-tool-context"
-            role={markerGrid ? "status" : undefined}
-            title={toolContext}
-          >
-            {toolContext}
-          </span>
+        ) : (
+          <div className="scene-view-context">
+            {collisionEnabled && collision?.caption && !markerGrid && (
+              <span
+                className="scene-collision-context"
+                aria-live={keyboardTarget ? "polite" : "off"}
+                title={collision.detail}
+              >
+                {collision.caption}
+              </span>
+            )}
+            {toolContext && (
+              <span
+                className="scene-tool-context"
+                role={markerGrid ? "status" : undefined}
+                title={toolContext}
+              >
+                {toolContext}
+              </span>
+            )}
+          </div>
         )}
       </div>
       {cellInfoHost &&
@@ -2171,6 +2255,21 @@ export function SceneViewport({
           <Disclosure
             ref={cellInfo}
             label="Cell info"
+            onClickCapture={(event) => {
+              // Opening a dialog moves focus before the canvas receives pointerleave.
+              // Drop the previous hover now so the launcher stays mounted for return.
+              if (
+                event.target instanceof Element &&
+                event.target.closest('button[aria-haspopup="dialog"]')
+              ) {
+                setPointerCell(undefined);
+                setSidebarCell(undefined);
+              }
+            }}
+            onFocus={(event) => setCellActionFocused(event.target instanceof HTMLButtonElement)}
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) setCellActionFocused(false);
+            }}
             onToggle={(event) => {
               if (event.currentTarget.open || inspection?.pinnedCell === undefined) return;
               const markerCell = inspection.markerCell;
@@ -2180,7 +2279,7 @@ export function SceneViewport({
             {editPoint && cellActions(editPoint)}
             {readout}
             <CellContents
-              scene={preview}
+              scene={previewActors === actors ? preview : { ...preview, actors: previewActors }}
               cell={inspected}
               editMarker={!proposalId && infoCell === editCell ? editMarker : undefined}
               disabled={disabled}
@@ -2188,19 +2287,7 @@ export function SceneViewport({
                 previewBrush?.target === "blockout" ? previewBrush.terrain : undefined
               }
               previewArtwork={previewBrush?.target === "tileLayers" ? previewBrush : undefined}
-              collision={
-                inspectCollision
-                  ? {
-                      state: isLandingOnly(blocker)
-                        ? "Landing only"
-                        : blocker?.blocked
-                          ? "Blocked"
-                          : "Open",
-                      detail: collisionTitle,
-                      override: blocker?.override,
-                    }
-                  : undefined
-              }
+              collision={collision}
             />
           </Disclosure>,
           cellInfoHost,

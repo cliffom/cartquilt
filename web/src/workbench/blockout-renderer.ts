@@ -217,25 +217,41 @@ export function drawCollisionOverlay(
       const cell = collisionAt(column, row);
       if (previewCells)
         ctx.globalAlpha = previewCells.has(row * scene.width + column) ? linePreviewOpacity : 1;
+      if (!cell) continue;
+      const x = column * tile - offset.x + inset;
+      const y = row * tile - offset.y + inset;
+      // Keyline both light and dark artwork. The top edge is contact on descent.
+      const ink = "#141a1b";
       if (isLandingOnly(cell)) {
+        ctx.fillStyle = ink;
+        ctx.fillRect(x - 1, y - 1, interior + 2, inset + 2);
         ctx.fillStyle = "#8bd4fa";
-        ctx.fillRect(
-          column * tile - offset.x + inset,
-          row * tile - offset.y + inset,
-          interior,
-          inset,
-        );
+        ctx.fillRect(x, y, interior, inset);
         continue;
       }
-      if (!cell?.blocked && !cell?.override) continue;
+      if (!cell.blocked && !cell.override) continue;
       const color =
         cell.override === "open" ? "#63dac5" : cell.override === "blocked" ? "#ff9169" : "#ffc857";
       ctx.fillStyle = `${color}60`;
-      ctx.strokeStyle = color;
-      const x = column * tile - offset.x + inset;
-      const y = row * tile - offset.y + inset;
       ctx.fillRect(x, y, interior, interior);
-      ctx.strokeRect(x + 0.5, y + 0.5, interior - 1, interior - 1);
+      ctx.beginPath();
+      if (cell.override === "open") {
+        ctx.arc(x + interior / 2, y + interior / 2, 2 * inset, 0, Math.PI * 2);
+      } else if (cell.override === "blocked") {
+        ctx.moveTo(x + inset, y + inset);
+        ctx.lineTo(x + interior - inset, y + interior - inset);
+        ctx.moveTo(x + interior - inset, y + inset);
+        ctx.lineTo(x + inset, y + interior - inset);
+      } else {
+        ctx.rect(x + 0.5, y + 0.5, interior - 1, interior - 1);
+      }
+      const line = cell.override ? Math.max(1, inset * 0.75) : 1;
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = line + Math.min(inset, 2);
+      ctx.stroke();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = line;
+      ctx.stroke();
     }
   }
   ctx.globalAlpha = 1;
