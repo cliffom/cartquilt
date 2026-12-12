@@ -63,10 +63,13 @@ for (const [width, height] of [
     await expect(save).toBeDisabled();
     expect(await snapshot(page)).toEqual(before);
     await page.screenshot({ path: testInfo.outputPath("choose-tile.png") });
-    await page.keyboard.press("Enter");
+    await page.keyboard.down("Enter");
     await expect(floor).toHaveAttribute("aria-pressed", "true");
     await expect(canvas).toBeFocused();
     await expect(context).toHaveText("Brush · Freehand · Floor — Artwork");
+    await page.keyboard.down("Enter");
+    await page.keyboard.up("Enter");
+    await expect(save).toBeDisabled();
     await expect(undo).toBeDisabled();
     await page.keyboard.press("Enter");
     const pixel = await starterLayerPixel(page, "floor");

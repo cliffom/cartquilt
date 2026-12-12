@@ -249,6 +249,7 @@ export function SceneViewport({
   const plane = useRef<HTMLDivElement>(null);
   const [viewbar, setViewbar] = useState<HTMLDivElement | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const enterStartedOnCanvas = useRef(false);
   const cellInfo = useRef<HTMLDetailsElement>(null);
   const [inspection, setInspection] = useState<{ markerCell?: number; pinnedCell?: number }>();
   useLayoutEffect(() => {
@@ -1510,6 +1511,7 @@ export function SceneViewport({
               }
             }}
             onBlur={() => {
+              enterStartedOnCanvas.current = false;
               if (keyboardTarget) setPointerCell(undefined);
               setKeyboardTarget(false);
             }}
@@ -1637,6 +1639,9 @@ export function SceneViewport({
                 if (!e.repeat) resolveBrush(e.currentTarget);
               } else if (e.key === "Enter" && !disabled && (brush || activateTile)) {
                 e.preventDefault();
+                // Choosing a tile returns focus here before Enter is released.
+                if (e.repeat && !enterStartedOnCanvas.current) return;
+                enterStartedOnCanvas.current = true;
                 const cell = placeSprite ? (cursorCell ?? rememberedCell) : rememberedCell;
                 if (cell === undefined) return;
                 showKeyboardCell(cell);
