@@ -1355,12 +1355,12 @@ export function SceneDesk({
     requestAnimationFrame(() => {
       const toolbar = historyToolbar.current;
       const next = toolbar?.querySelector<HTMLButtonElement>(
-        `button[data-history="${direction}"]:not(:disabled)`,
+        `button[data-history="${direction}"]:enabled:not([aria-disabled="true"])`,
       );
       const fallback = document.getElementById(`${canvasPanelId}-${target}`);
       (
         next ??
-        toolbar?.querySelector<HTMLButtonElement>("button:not(:disabled)") ??
+        toolbar?.querySelector<HTMLButtonElement>('button:enabled:not([aria-disabled="true"])') ??
         fallback
       )?.focus();
     });
@@ -1398,12 +1398,7 @@ export function SceneDesk({
       undo && undoCancelsPreview ? "placement preview · Sprites" : doc.describeHistory(direction);
 
     function disabled(reason: string) {
-      return {
-        label: action,
-        disabled: true,
-        "aria-description": reason,
-        tooltip: action + " · " + reason,
-      };
+      return { label: action, disabledReason: reason };
     }
     if (saving) return disabled("Wait for the save to finish.");
     if (doc.pendingActorBatch) return disabled("Confirm the pending sprite save first.");

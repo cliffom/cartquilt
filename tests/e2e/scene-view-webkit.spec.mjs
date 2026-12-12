@@ -21,7 +21,7 @@ test("applies the chosen collision brush on the first canvas click", async ({
   await openWorld(page, workspace);
   await page.getByRole("button", { name: "Open scene", exact: true }).click();
   await openCellInfo(page);
-  const brushes = page.getByRole("button", { name: "Collision override" });
+  const brushes = page.getByRole("button", { name: "Collision override", exact: true });
   const readout = page.getByLabel("Cell collision", { exact: true });
   const info = page.getByRole("region", { name: "Cell info" });
   await page.getByText("Collision override", { exact: true }).click();

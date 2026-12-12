@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { historyButton } from "./helpers/history.mjs";
 import { previewWillowSprite, stageSpriteAt } from "./helpers/sprites.mjs";
 import { snapshot } from "./helpers/project.mjs";
@@ -85,4 +86,57 @@ test("distinguishes preview cancellation from persisted placement history @platf
   await expect(redo).toHaveAccessibleName("Redo placement · Sprites");
   await expect(redo).toBeEnabled();
   expect((await snapshot(page)).project).toEqual(before.project);
+});
+
+test("keeps keyboard focus after the final undo for immediate redo @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace);
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  const canvas = page.getByLabel("Blockout canvas", { exact: true });
+  await canvas.press("ArrowRight");
+  await canvas.press("Enter");
+  const undo = historyButton(page, "Undo");
+  const redo = historyButton(page, "Redo");
+  await expect(undo).toHaveAccessibleName("Undo paint terrain · Blockout");
+  await undo.focus();
+  await page.keyboard.press("Enter");
+  await expect(undo).toBeDisabled();
+  await expect(redo).toBeEnabled();
+  await expect(undo).toBeFocused();
+  await expect(undo).toHaveAccessibleDescription("Nothing to undo.");
+  await expect(page.getByRole("tooltip")).toHaveText("Undo · Nothing to undo.");
+  await page.keyboard.press("Control+Shift+z");
+  await expect(undo).toBeEnabled();
+  await expect(redo).toBeDisabled();
+  await page.keyboard.press("Tab");
+  await expect(redo).toBeFocused();
+  await expect(redo).toHaveAccessibleDescription("Nothing to redo.");
+});
+
+test("desktop review can observe and operate both history directions", async ({
+  page,
+  workspace,
+}) => {
+  const review = await readFile("cmd/cartquilt/desktop/testdata/live-review.js", "utf8");
+  await page.addInitScript({ content: review + "\nwindow.observe = observe;" });
+  await page.route("**/desktop/test-observation", (route) => route.fulfill({ status: 204 }));
+  const observe = async (command) => {
+    const request = page.waitForRequest("**/desktop/test-observation");
+    await page.evaluate((command) => window.observe(command), command);
+    return (await request).postDataJSON();
+  };
+  await openWorld(page, workspace);
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  await expect(historyButton(page, "Undo")).toBeDisabled();
+  await observe("paint");
+  await expect(historyButton(page, "Undo")).toBeEnabled();
+  expect(await observe("")).toMatchObject({ draft: true, undo: true });
+  await observe("undo");
+  await expect(historyButton(page, "Redo")).toBeEnabled();
+  expect(await observe("")).toMatchObject({ draft: false, undo: false });
+  await observe("dense-redo");
+  await expect(historyButton(page, "Undo")).toBeEnabled();
+  expect(await observe("")).toMatchObject({ draft: true, undo: true });
 });
