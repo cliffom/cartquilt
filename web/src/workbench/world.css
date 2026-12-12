@@ -13,8 +13,8 @@
 .world-layout { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(140px, 15%) minmax(0, 1fr) minmax(220px, 22%); }
 .world-sidebar, .world-inspector { padding: 16px; overflow: auto; background: var(--panel); }
 .world-sidebar { border-right: 1px solid var(--border); }
-.world-inspector { border-left: 1px solid var(--border); }
-.world-inspector p { color: #bac4cb; line-height: 1.5; }
+.world-inspector { border-left: 1px solid var(--border); scrollbar-gutter: stable; }
+.world-inspector p { color: var(--editor-muted); line-height: 1.5; }
 .world-list-item { display: block; width: 100%; text-align: left; overflow-wrap: anywhere; }
 .world-toolbar button { display: inline-flex; align-items: center; gap: 6px; }
 .world-add { margin: 10px 0; }
@@ -335,7 +335,7 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 .world-title-actions { display: flex; flex: none; gap: 4px; }
 .world-title-menu-items .world-danger { color: #ffb9ad; }
 .world-connections { border-top: 1px solid var(--editor-edge); margin-top: 6px; }
-.world-inspector .world-connections h3 { margin: 14px 0 10px; }
+.world-connections > .ui-inspector-heading { margin-block-start: 14px; }
 .world-connection-group {
   margin-bottom: 8px;
   padding: 8px;
@@ -614,10 +614,9 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   box-shadow: inset 0 0 0 1px var(--editor-ink), inset 0 0 0 3px #ffb9ad;
 }
 
-.world-inspector > .ui-segmented-choice { margin-bottom: 12px; }
+.world-inspector > .ui-segmented-choice { margin: -2px -2px 12px; }
 .world-settings-controls { display: grid; }
 .world-settings-controls > details + details { border-top: 1px solid var(--editor-edge); }
-.world-settings-controls > details > summary { min-height: 38px; color: var(--editor-text); }
 .world-settings-controls .world-list-item { border: 1px solid var(--editor-edge); }
 .world-inspector .world-traversal-start {
   display: grid;

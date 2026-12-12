@@ -12,6 +12,10 @@
   --editor-leaf: #c4dfa0;
   --editor-active: #344634;
   --editor-control-edge: #536460;
+  --editor-field-edge: #748983;
+  --editor-field-gap: 8px;
+  --inspector-chevron-inset: 8px;
+  --inspector-chevron-width: 14px;
   --editor-on-leaf: #1a2518;
   --editor-leaf-hover: #d3ecb5;
   --editor-danger: #5d3436;
@@ -64,7 +68,7 @@
 .ui-dialog h2 { font-size: 19px; letter-spacing: -.02em; }
 .ui-dialog p { line-height: 1.6; color: var(--editor-muted); }
 .ui-dialog label { color: var(--editor-muted); }
-.ui-dialog :is(input, select) {
+.ui-dialog :where(input, select) {
   min-width: 0;
   background-color: var(--editor-ink);
   border-color: var(--editor-control-edge);
@@ -72,21 +76,44 @@
 }
 :where(html:not([data-pointer-input])) .ui-dialog :is(input, select, button):focus-visible { outline: 2px solid var(--editor-leaf); }
 .ui-dialog-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.ui-inspector-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-block-end: var(--editor-field-gap);
+}
+.ui-inspector-heading > h3.ui-control-label, .ui-disclosure > summary {
+  margin: 0;
+  color: var(--editor-text);
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.ui-inspector-heading > .tooltip-control { flex: none; }
+.ui-inspector-heading > .tooltip-control > button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 28px;
+  padding: 0;
+}
+.ui-disclosure { min-width: 0; }
 .ui-disclosure > summary {
   display: flex;
   align-items: center;
   gap: 6px;
   min-height: 32px;
-  padding: 4px;
+  padding: 4px var(--inspector-chevron-inset);
   border-radius: 4px;
-  color: var(--editor-muted);
   list-style: none;
   cursor: pointer;
 }
 .ui-disclosure > summary::-webkit-details-marker { display: none; }
-.ui-disclosure > summary:hover { background: var(--editor-raised); color: var(--editor-text); }
-.ui-disclosure[open] > summary svg { transform: rotate(90deg); }
-.ui-disclosure-body { display: grid; gap: 8px; padding: 4px 4px 8px; }
+.ui-disclosure > summary:hover { background: var(--editor-raised); color: var(--editor-leaf); }
+.ui-disclosure > summary > svg { margin-inline-start: auto; width: var(--inspector-chevron-width); }
+.ui-disclosure[open] > summary > svg { transform: rotate(90deg); }
+.ui-disclosure-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--editor-field-gap); padding: var(--editor-field-gap) var(--inspector-chevron-inset); }
 .ui-disclosure-body > p { margin: 0; }
 .ui-visually-hidden {
   position: absolute;
@@ -97,13 +124,13 @@
   white-space: nowrap;
 }
 .ui-field { display: grid; gap: 4px; min-width: 0; color: var(--editor-muted); }
-.ui-field > :is(input, select, textarea) {
+.ui-field > :is(input, select, textarea, button) {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
   min-height: 32px;
   padding: 6px 8px;
-  border: 1px solid var(--editor-control-edge);
+  border: 1px solid var(--editor-field-edge);
   border-radius: 4px;
   background-color: var(--editor-ink);
   color: var(--editor-text);
@@ -113,6 +140,21 @@
   .ui-field > select { padding-inline-end: 32px; }
 }
 .ui-field textarea { resize: vertical; }
+.ui-field > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: start;
+}
+.ui-field > button > span { min-width: 0; overflow-wrap: anywhere; }
+.ui-field > button svg { flex: none; }
+.ui-field > input::placeholder { color: var(--editor-muted); opacity: 1; }
+.ui-field > :is(input, select, textarea, button):where(:enabled:hover, [aria-expanded="true"]) {
+  border-color: var(--editor-muted);
+}
+.ui-field > :disabled { border-style: dashed; }
+.ui-action[data-full-width][aria-pressed="true"] { box-shadow: inset 3px 0 var(--editor-leaf); }
 .ui-check {
   display: flex;
   align-items: center;
@@ -129,7 +171,7 @@
   padding: 0;
   accent-color: var(--editor-leaf);
 }
-:where(html:not([data-pointer-input])) :is(.ui-action, .ui-disclosure > summary, .ui-check > input, .ui-field > :is(input,select,textarea)):focus-visible {
+:where(html:not([data-pointer-input])) :is(.ui-action, .ui-disclosure > summary, .ui-check > input, .ui-field > :is(input,select,textarea,button)):focus-visible {
   outline: 2px solid var(--editor-leaf);
   outline-offset: 2px;
 }
@@ -145,7 +187,7 @@
   border-radius: 6px;
   background: var(--editor-ink);
 }
-.ui-segmented-choice label { flex: 1; position: relative; min-width: 0; }
+.ui-segmented-choice label { flex: 1 1 auto; position: relative; min-width: 0; }
 .ui-segmented-choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .ui-segmented-choice input + span {
   display: grid;
@@ -158,7 +200,7 @@
   text-align: center;
 }
 .ui-segmented-choice input:enabled:not(:checked):hover + span { background: var(--editor-raised); }
-.ui-segmented-choice input:checked + span { background: var(--editor-active); color: var(--editor-leaf); }
+.ui-segmented-choice input:checked + span { background: var(--editor-active); color: var(--editor-leaf); box-shadow: 0 2px currentColor; }
 .ui-segmented-choice input:disabled { cursor: not-allowed; }
 .ui-segmented-choice input:disabled + span { opacity: .5; }
 :where(html:not([data-pointer-input])) .ui-segmented-choice input:focus-visible + span {
@@ -166,7 +208,8 @@
   outline-offset: -2px;
 }
 @media (forced-colors: active) {
-  .ui-segmented-choice input:checked + span { border: 2px solid Highlight; }
+  .ui-segmented-choice input:checked + span { border-block-end: 2px solid Highlight; }
+  .ui-action[data-full-width][aria-pressed="true"] { border-inline-start: 3px solid Highlight; }
 }
 
 @media (forced-colors: none) {

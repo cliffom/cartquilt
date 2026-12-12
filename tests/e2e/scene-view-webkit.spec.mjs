@@ -160,6 +160,11 @@ test("keeps the terrain palette aligned when the inspector starts scrolling", as
   await expect(inspector).toHaveCSS("overflow-y", "auto");
   const palette = inspector.getByRole("group", { name: "Terrain palette" });
   const bounds = await palette.boundingBox();
+  // The collapsed sections now fit at 550px. Exercise real overflow with the
+  // readout expanded and verify that opening it also leaves the palette fixed.
+  await openCellInfo(page);
+  await expect.poll(overflows).toBe(false);
+  expect(await palette.boundingBox()).toEqual(bounds);
   await page.setViewportSize({ width: 1200, height: 550 });
   await expect.poll(overflows).toBe(true);
   await expect(inspector).toHaveCSS("scrollbar-gutter", "stable");

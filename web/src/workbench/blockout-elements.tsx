@@ -1,5 +1,5 @@
 import { useNativeDialog } from "./ui/use-native-dialog.js";
-import { Fieldset, FieldLabel, Select, Input } from "./ui/fields.js";
+import { Fieldset, Field, Select, Input } from "./ui/fields.js";
 import { Button, ActionButton, WorkbenchDialog, DialogActions, Disclosure } from "./ui/controls.js";
 import { filterBySearch } from "./ui/list-search.js";
 import { TooltipButton } from "./tooltip-button.js";
@@ -113,20 +113,21 @@ export function BlockoutElements({
         }}
       >
         {searching && (
-          <Input
-            ref={searchInput}
-            id={searchId}
-            type="search"
-            aria-label="Search markers and guides"
-            placeholder="Find a marker or guide"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key !== "Escape") return;
-              event.preventDefault();
-              closeSearch();
-            }}
-          />
+          <Field label="Search markers and guides" hideLabel>
+            <Input
+              ref={searchInput}
+              id={searchId}
+              type="search"
+              placeholder="Find a marker or guide"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key !== "Escape") return;
+                event.preventDefault();
+                closeSearch();
+              }}
+            />
+          </Field>
         )}
         {query?.trim() && (
           <small role="status">
@@ -347,8 +348,7 @@ export function ElementDialog({
           </ActionButton>
         )}
         <Fieldset>
-          <FieldLabel>
-            Marker or guide type
+          <Field label="Marker or guide type">
             <Select
               data-1p-ignore=""
               value={kind}
@@ -363,9 +363,8 @@ export function ElementDialog({
                 </option>
               ))}
             </Select>
-          </FieldLabel>
-          <FieldLabel>
-            Label
+          </Field>
+          <Field label="Label">
             <Input
               name="label"
               autoComplete="off"
@@ -373,7 +372,7 @@ export function ElementDialog({
               value={draft.label}
               onChange={(e) => change({ ...draft, label: e.currentTarget.value })}
             />
-          </FieldLabel>
+          </Field>
         </Fieldset>
         {error && <p role="alert">{error}</p>}
         <DialogActions>

@@ -1,6 +1,6 @@
 import { useDialogTrigger } from "./ui/use-dialog-trigger.js";
 import { useNativeDialog } from "./ui/use-native-dialog.js";
-import { FieldLabel, Input, Fieldset } from "./ui/fields.js";
+import { Field, Input, Fieldset } from "./ui/fields.js";
 import { PopoverChoice } from "./ui/popover-choice.js";
 import { filterBySearch } from "./ui/list-search.js";
 import {
@@ -8,6 +8,7 @@ import {
   ActionButton,
   Button,
   Disclosure,
+  InspectorHeading,
   CommandPopover,
   WorkbenchDialog,
   DialogActions,
@@ -186,17 +187,20 @@ export function ArtworkLayers({
 
   return (
     <section className="scene-inspector-section artwork-layers" aria-label="Layers">
-      <div className="artwork-section-heading">
-        <h3>
-          Layers{" "}
-          {layers.length > 1 && <small className="scene-element-count">{layers.length}</small>}
-        </h3>
+      <InspectorHeading
+        label={
+          <>
+            Layers{" "}
+            {layers.length > 1 && <small className="scene-element-count">{layers.length}</small>}
+          </>
+        }
+      >
         {layers.length > 0 && (
           <TooltipButton label="Add artwork layer" disabled={disabled} onClick={addLayer}>
             <Plus size={15} aria-hidden="true" />
           </TooltipButton>
         )}
-      </div>
+      </InspectorHeading>
       {layers.length === 0 ? (
         <AddActionButton
           variant="primary"
@@ -422,8 +426,7 @@ function RenameLayer({
         }}
       >
         <h2>Rename layer</h2>
-        <FieldLabel>
-          Layer name
+        <Field label="Layer name">
           <Input
             ref={field}
             name="layer-name"
@@ -438,7 +441,7 @@ function RenameLayer({
               setError("");
             }}
           />
-        </FieldLabel>
+        </Field>
         {error && (
           <p role="alert" id="artwork-layer-name-error">
             {error}
@@ -651,8 +654,7 @@ export function ArtworkTiles({
 
   return (
     <section className="scene-inspector-section artwork-tiles" aria-label="Tiles">
-      <div className="artwork-section-heading artwork-picker-heading">
-        <h3>Tiles</h3>
+      <InspectorHeading className="artwork-picker-heading" label="Tiles">
         <div className="artwork-picker-actions">
           {!!choices.length && (
             <ActionButton
@@ -672,7 +674,7 @@ export function ArtworkTiles({
             openManager={openManager}
           />
         </div>
-      </div>
+      </InspectorHeading>
       {terrainSets.length > 0 && (
         <TerrainPicker
           sets={terrainSets}
@@ -685,19 +687,20 @@ export function ArtworkTiles({
       <ArtworkPackField assets={tiles} value={pack} choose={choosePack} disabled={disabled} />
       {tiles.length > 0 ? (
         <>
-          <Input
-            type="search"
-            aria-label="Search tiles by name or pack"
-            ref={search}
-            onKeyDown={handleRequestKey}
-            aria-describedby={requestedBy ? helpId : undefined}
-            onBlur={(event) => {
-              if (!firstTile.current || event.relatedTarget !== firstTile.current) endRequest();
-            }}
-            placeholder="Find tile or pack"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
+          <Field label="Search tiles by name or pack" hideLabel>
+            <Input
+              type="search"
+              ref={search}
+              onKeyDown={handleRequestKey}
+              aria-describedby={requestedBy ? helpId : undefined}
+              onBlur={(event) => {
+                if (!firstTile.current || event.relatedTarget !== firstTile.current) endRequest();
+              }}
+              placeholder="Find tile or pack"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </Field>
           {strokeSizeControl}
           {!filtered.length && !requestedBy && <small>No matching tiles.</small>}
           {requestedBy && (
@@ -887,8 +890,7 @@ export function ProjectSprites({
   const filtered = filterAssets(sprites, pack, query);
   return (
     <section className="scene-inspector-section project-sprites" aria-label="Project sprites">
-      <div className="artwork-section-heading artwork-picker-heading">
-        <h3>Project sprites</h3>
+      <InspectorHeading className="artwork-picker-heading" label="Project sprites">
         <div className="artwork-picker-actions">
           <ArtworkImportActions
             kind="sprite"
@@ -898,16 +900,17 @@ export function ProjectSprites({
             openManager={openManager}
           />
         </div>
-      </div>
+      </InspectorHeading>
       <ArtworkPackField assets={sprites} value={pack} choose={choosePack} disabled={disabled} />
       {!!sprites.length && (
-        <Input
-          type="search"
-          aria-label="Search sprites by name or pack"
-          placeholder="Find sprite or pack"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
+        <Field label="Search sprites by name or pack" hideLabel>
+          <Input
+            type="search"
+            placeholder="Find sprite or pack"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </Field>
       )}
       {!!sprites.length && !filtered.length && <small>No matching sprites.</small>}
       {sprites.length ? (

@@ -1,3 +1,4 @@
+import { expectKeyboardFocus } from "./helpers/workbench-layout.mjs";
 import { historyButton } from "./helpers/history.mjs";
 import { chooseEditingMode, sceneDraftState } from "./helpers/scene-controls.mjs";
 import { readFile, writeFile } from "node:fs/promises";
@@ -158,7 +159,9 @@ test("keeps the actor form after a rejected Save when the scene was resized", as
   await dialog.getByRole("button", { name: "Review latest" }).click();
   const drafts = page.getByRole("region", { name: "Detached scene drafts" });
   await expect(drafts.getByRole("heading", { name: "Detached drafts" })).toBeFocused();
-  await drafts.getByText("Actor form entries", { exact: true }).press("Enter");
+  const summary = drafts.locator("summary").filter({ hasText: /^Actor form entries$/ });
+  await summary.press("Enter");
+  await expectKeyboardFocus(summary);
   const form = {
     actorId: original.actors[0].id,
     fields: {
@@ -220,7 +223,11 @@ for (const committed of [true, false]) {
     const saved = await snapshot(page);
     await page.getByRole("button", { name: "Review latest", exact: true }).click();
     const drafts = page.getByRole("region", { name: "Detached scene drafts" });
-    await drafts.getByText("Unconfirmed undo of actor geometry", { exact: true }).press("Enter");
+    const summary = drafts
+      .locator("summary")
+      .filter({ hasText: /^Unconfirmed undo of actor geometry$/ });
+    await summary.press("Enter");
+    await expectKeyboardFocus(summary);
     await expect(drafts.locator("pre")).toBeVisible();
     const record = JSON.parse(await drafts.locator("pre").textContent());
     expect(record).toMatchObject({

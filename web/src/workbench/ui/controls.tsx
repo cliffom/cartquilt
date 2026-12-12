@@ -85,6 +85,24 @@ export function DialogActions({ children }: { children: ReactNode }) {
   return <div className="ui-dialog-actions">{children}</div>;
 }
 
+/** Keep heading semantics separate from adjacent commands and their accessible names. */
+export function InspectorHeading({
+  label,
+  children,
+  className = "",
+}: {
+  label: ReactNode;
+  children?: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={`ui-inspector-heading ${className}`}>
+      <h3 className="ui-control-label">{label}</h3>
+      {children}
+    </div>
+  );
+}
+
 export function Disclosure({
   label,
   children,
@@ -103,8 +121,8 @@ export function Disclosure({
       summaryProps={summaryProps}
       summary={
         <>
-          <ChevronRight size={14} aria-hidden="true" />
           <ControlLabel>{label}</ControlLabel>
+          <ChevronRight size={14} aria-hidden="true" />
         </>
       }
     >
