@@ -17,7 +17,8 @@
     "format": "gofmt -w cmd internal web && biome format --write",
     "format:check": "node scripts/check-go-format.mjs && biome format",
     "lint": "go vet ./... && biome lint --error-on-warnings && tsc --noEmit",
-    "check": "npm run format:check && npm run lint && npm test"
+    "check:ui": "node scripts/check-ui.mjs",
+    "check": "npm run format:check && npm run lint && npm run check:ui && npm test"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.6",
@@ -27,6 +28,7 @@
     "@vitejs/plugin-react": "6.3.1",
     "@wailsio/runtime": "3.1.0",
     "fflate": "0.8.3",
+    "postcss": "8.5.34",
     "typescript": "5.9.3",
     "vite": "8.4.0"
   },
