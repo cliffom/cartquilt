@@ -90,6 +90,13 @@ export function sceneInspector(page) {
   return page.getByRole("complementary", { name: "Scene inspector" });
 }
 
+export async function chooseSourceSheet(page, id) {
+  await page.getByRole("button", { name: "Source sheet", exact: true }).click();
+  const menu = page.getByRole("menu", { name: "Source sheets" });
+  await menu.locator(`[role=menuitemradio][data-choice-value="${id}"]`).click();
+  await expect(menu).toBeHidden();
+}
+
 export function tileImportsTrigger(page) {
   return artworkImportsTrigger(page, "Tiles");
 }

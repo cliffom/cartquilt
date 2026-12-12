@@ -1,3 +1,4 @@
+import { Trash2 } from "lucide-react";
 import { useNativeDialog } from "./ui/use-native-dialog.js";
 import { standardPreset, type Velocity } from "../world-settings.js";
 import { FacingField } from "./world-settings-dialog.js";
@@ -723,6 +724,7 @@ export function EditDialog({
           {actor && target.kind === "artwork" && (
             <ActionButton
               type="button"
+              icon={<Trash2 size={14} aria-hidden="true" />}
               aria-haspopup="dialog"
               onClick={(event) => {
                 event.currentTarget.focus();
@@ -736,6 +738,7 @@ export function EditDialog({
           {stored && target.objectId && (target.kind === "entrance" || target.kind === "exit") && (
             <ActionButton
               type="button"
+              icon={<Trash2 size={14} aria-hidden="true" />}
               aria-haspopup="dialog"
               onClick={(event) => {
                 event.currentTarget.focus();
@@ -761,6 +764,7 @@ export function EditDialog({
           )}
           <ActionButton
             variant={deleting ? "danger" : "primary"}
+            icon={deleting ? <Trash2 size={14} aria-hidden="true" /> : undefined}
             type="submit"
             disabled={
               busy ||

@@ -1,18 +1,59 @@
-import { useId, useRef, useState, type KeyboardEvent, type ToggleEvent } from "react";
+import {
+  useLayoutEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ToggleEvent,
+} from "react";
+
+export function positionChoicePopover(button: HTMLElement, menu: HTMLElement) {
+  const rect = button.getBoundingClientRect();
+  const viewportHeight = document.documentElement.clientHeight;
+  const gap = 3;
+  menu.style.left = `${rect.left}px`;
+  menu.style.width = `${rect.width}px`;
+  const below = viewportHeight - rect.bottom - gap;
+  const above = rect.top - gap;
+  const desiredHeight = Math.min(360, viewportHeight / 2, menu.scrollHeight + 2);
+  const flip = below < desiredHeight && above > below;
+  menu.style.maxHeight = `${Math.max(0, Math.min(desiredHeight, flip ? above : below))}px`;
+  menu.style.top = flip ? "auto" : `${rect.bottom + gap}px`;
+  menu.style.bottom = flip ? `${viewportHeight - rect.top + gap}px` : "auto";
+  menu.setAttribute("data-positioned", "");
+}
 
 /** Native popover with single-choice menu keyboard navigation. */
 export function useChoicePopover({
   selected,
   chooseFromTrigger,
+  alignToTrigger = false,
 }: {
   selected: number;
   chooseFromTrigger?: (index: number) => void;
+  alignToTrigger?: boolean;
 }) {
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState(false);
   const typed = useRef({ prefix: "", time: 0 });
+
+  useLayoutEffect(() => {
+    const button = trigger.current;
+    const surface = menu.current;
+    if (!alignToTrigger || !expanded || !button || !surface) return;
+    const reposition = () => positionChoicePopover(button, surface);
+    function followScroll(event: Event) {
+      if (event.target instanceof Node && event.target.contains(button)) reposition();
+    }
+    window.addEventListener("resize", reposition);
+    window.addEventListener("scroll", followScroll, true);
+    return () => {
+      window.removeEventListener("resize", reposition);
+      window.removeEventListener("scroll", followScroll, true);
+    };
+  }, [alignToTrigger, expanded]);
 
   function choices() {
     return Array.from(
@@ -91,6 +132,10 @@ export function useChoicePopover({
     const visible = event.currentTarget.matches(":popover-open");
     setExpanded(visible);
     typed.current = { prefix: "", time: 0 };
+    if (alignToTrigger) {
+      if (visible && trigger.current) positionChoicePopover(trigger.current, event.currentTarget);
+      else event.currentTarget.removeAttribute("data-positioned");
+    }
     if (visible && !event.currentTarget.contains(document.activeElement)) focusSelection();
   }
 

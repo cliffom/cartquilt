@@ -2,7 +2,12 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, openWorld, test } from "./fixtures.mjs";
 import { tilePoint, stroke } from "./helpers/canvas.mjs";
-import { chooseEditingMode, sceneSaveState, setSceneReference } from "./helpers/scene-controls.mjs";
+import {
+  chooseSourceSheet,
+  chooseEditingMode,
+  sceneSaveState,
+  setSceneReference,
+} from "./helpers/scene-controls.mjs";
 import { snapshot } from "./helpers/project.mjs";
 import { withMCP } from "./helpers/mcp.mjs";
 import { originalSheet, replacementSheet, wrongGrid } from "./helpers/tileset.mjs";
@@ -291,7 +296,7 @@ mcpTest(
     await expect.poll(() => pixel(2)).toEqual(red);
     const camera = await tilePoint(page, 2, 2);
     await page.getByText("Sheet pattern", { exact: true }).click();
-    await page.getByLabel("Source sheet").selectOption(pack.id);
+    await chooseSourceSheet(page, pack.id);
     const trigger = button(page, "Update from PNG");
     const dialog = page.getByRole("dialog", { name: "Update Rungs from PNG" });
     const choose = async (image) => {

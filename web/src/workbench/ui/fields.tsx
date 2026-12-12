@@ -20,10 +20,18 @@ export function FieldLabel(props: ComponentPropsWithRef<"label">) {
   return <label {...props} />;
 }
 
-export function Field({ label, children }: { label: string; children: ReactNode }) {
+export function Field({
+  label,
+  hideLabel,
+  children,
+}: {
+  label: string;
+  hideLabel?: boolean;
+  children: ReactNode;
+}) {
   return (
     <FieldLabel className="ui-field">
-      {label}
+      {hideLabel ? <span className="ui-visually-hidden">{label}</span> : label}
       {children}
     </FieldLabel>
   );
@@ -43,6 +51,7 @@ export function CheckField({
 
 export function NumberField({
   label,
+  hideLabel,
   value,
   change,
   min = 0,
@@ -54,6 +63,7 @@ export function NumberField({
   "children" | "type" | "value" | "defaultValue" | "onChange" | "min" | "max" | "step"
 > & {
   label: string;
+  hideLabel?: boolean;
   value: number;
   change: (value: number) => void;
   min?: number;
@@ -61,7 +71,7 @@ export function NumberField({
   step?: number | "any";
 }) {
   return (
-    <Field label={label}>
+    <Field label={label} hideLabel={hideLabel}>
       <Input
         data-1p-ignore=""
         type="number"
@@ -78,6 +88,7 @@ export function NumberField({
 }
 export function Choice({
   label,
+  hideLabel,
   items,
   value,
   empty,
@@ -88,13 +99,14 @@ export function Choice({
   "children" | "value" | "defaultValue" | "onChange" | "multiple"
 > & {
   label: string;
+  hideLabel?: boolean;
   items: readonly { id: string; name: string }[];
   value?: string;
   empty: string;
   change: (id: string) => void;
 }) {
   return (
-    <Field label={label}>
+    <Field label={label} hideLabel={hideLabel}>
       <Select
         {...props}
         data-1p-ignore=""

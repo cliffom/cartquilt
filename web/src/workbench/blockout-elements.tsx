@@ -3,7 +3,7 @@ import { Fieldset, FieldLabel, Select, Input } from "./ui/fields.js";
 import { Button, ActionButton, WorkbenchDialog, DialogActions, Disclosure } from "./ui/controls.js";
 import { filterBySearch } from "./ui/list-search.js";
 import { TooltipButton } from "./tooltip-button.js";
-import { Plus, Search, X } from "lucide-react";
+import { Plus, Search, Trash2, X } from "lucide-react";
 import {
   useId,
   useLayoutEffect,
@@ -379,6 +379,7 @@ export function ElementDialog({
             <ActionButton
               variant="plain"
               type="button"
+              icon={<Trash2 size={14} aria-hidden="true" />}
               onClick={() => finish({ op: "remove", id })}
             >
               Remove

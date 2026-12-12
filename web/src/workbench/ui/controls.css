@@ -88,6 +88,14 @@
 .ui-disclosure[open] > summary svg { transform: rotate(90deg); }
 .ui-disclosure-body { display: grid; gap: 8px; padding: 4px 4px 8px; }
 .ui-disclosure-body > p { margin: 0; }
+.ui-visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .ui-field { display: grid; gap: 4px; min-width: 0; color: var(--editor-muted); }
 .ui-field > :is(input, select, textarea) {
   box-sizing: border-box;

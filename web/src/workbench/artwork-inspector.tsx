@@ -1,6 +1,7 @@
 import { useDialogTrigger } from "./ui/use-dialog-trigger.js";
 import { useNativeDialog } from "./ui/use-native-dialog.js";
-import { Field, FieldLabel, Input, Fieldset, Select } from "./ui/fields.js";
+import { FieldLabel, Input, Fieldset } from "./ui/fields.js";
+import { PopoverChoice } from "./ui/popover-choice.js";
 import { filterBySearch } from "./ui/list-search.js";
 import {
   AddActionButton,
@@ -730,20 +731,17 @@ function ArtworkPackField({
   const options = artworkPackLabels(assets);
   return (
     <div className="artwork-pack-field">
-      <Field label="Pack">
-        <Select
-          value={options.has(value) ? value : ""}
-          disabled={disabled}
-          onChange={(event) => choose(event.target.value)}
-        >
-          <option value="">{allArtworkLabel}</option>
-          {[...options].map(([id, label]) => (
-            <option value={id} key={id}>
-              {label}
-            </option>
-          ))}
-        </Select>
-      </Field>
+      <PopoverChoice
+        label="Pack"
+        menuLabel="Artwork packs"
+        items={[
+          { id: "", name: allArtworkLabel },
+          ...[...options].map(([id, name]) => ({ id, name })),
+        ]}
+        value={options.has(value) ? value : ""}
+        change={choose}
+        disabled={disabled}
+      />
     </div>
   );
 }

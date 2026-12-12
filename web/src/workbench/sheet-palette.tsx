@@ -1,5 +1,5 @@
 import type { TilesetUpdatePack } from "./tileset-update.js";
-import { FieldLabel, Select } from "./ui/fields.js";
+import { PopoverChoice } from "./ui/popover-choice.js";
 import { Disclosure, Button } from "./ui/controls.js";
 import { useState, useRef } from "react";
 import { artworkImage, type ArtworkAsset } from "../artwork-model.js";
@@ -64,24 +64,21 @@ export function SheetPalette({
   if (!packs.size) return null;
   return (
     <Disclosure label="Sheet pattern" className="sheet-palette">
-      <FieldLabel>
-        Source sheet{" "}
-        <Select
-          value={sheet}
-          onChange={(e) => {
-            setSheet(e.target.value);
-            setAnchor(undefined);
-            setEnd(undefined);
-          }}
-        >
-          <option value="">Choose a sheet</option>
-          {[...packs].map(([id, { name }]) => (
-            <option value={id} key={id}>
-              {name}
-            </option>
-          ))}
-        </Select>
-      </FieldLabel>
+      <PopoverChoice
+        label="Source sheet"
+        menuLabel="Source sheets"
+        items={[
+          { id: "", name: "Choose a sheet" },
+          ...[...packs.values()].map(({ id, name }) => ({ id, name })),
+        ]}
+        value={selectedPack ? sheet : ""}
+        disabled={disabled}
+        change={(id) => {
+          setSheet(id);
+          setAnchor(undefined);
+          setEnd(undefined);
+        }}
+      />
       {sheet && (
         <>
           {selectedPack?.updatable && (

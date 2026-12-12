@@ -1,6 +1,7 @@
 import { stageSpriteAt } from "./helpers/sprites.mjs";
 import {
   artworkImportsTrigger,
+  chooseSourceSheet,
   chooseEditingMode,
   openTileImportAction,
   tileImportsTrigger,
@@ -704,7 +705,7 @@ mcpTest(
     await page.getByRole("button", { name: "Open scene", exact: true }).click();
     await chooseEditingMode(page, "Artwork");
     await page.getByText("Sheet pattern", { exact: true }).click();
-    await page.getByLabel("Source sheet").selectOption(old.id);
+    await chooseSourceSheet(page, old.id);
     await page.locator("[data-sheet-x][data-sheet-y]").first().press("Enter");
     await page.locator("[data-sheet-x][data-sheet-y]").last().press("Enter");
     await expect(page.locator(".scene-artwork-action")).toHaveCount(0);
@@ -2080,6 +2081,15 @@ mcpTest(
     const editorRoot = page.url();
     await openArtwork();
     const select = page.getByRole("button", { name: /^Terrain brush / });
+    const expectPackGap = async (terrainControl) => {
+      const pack = page
+        .getByRole("region", { name: "Tiles", exact: true })
+        .locator(".artwork-pack-field");
+      await expect(terrainControl).toBeVisible();
+      const terrainBounds = await terrainControl.boundingBox();
+      const packBounds = await pack.boundingBox();
+      expect(packBounds.y - terrainBounds.y - terrainBounds.height).toBeCloseTo(8, 0);
+    };
     const terrainOptions = page.getByRole("group", { name: "Terrain brush", exact: true });
     const terrainOption = (name) => terrainOptions.getByRole("button", { name, exact: true });
     const chooseTerrain = async (name) => {
@@ -2103,6 +2113,7 @@ mcpTest(
     });
     await dialog.getByRole("button", { name: "Import", exact: true }).click();
     await expect(dialog).toBeHidden();
+    await expectPackGap(select);
     const editorImport = (await snapshot(page)).project.artworkImports[0];
     const prior = await call("list_artwork", {});
     const imported = await call("import_artwork", {
@@ -2235,7 +2246,7 @@ mcpTest(
     await expect(save).toBeDisabled();
 
     await page.setViewportSize({ width: 1024, height: 768 });
-    await expect(select).toBeVisible();
+    await expectPackGap(select);
     await chooseTerrain("Manual tiles");
     const cellInfoTop = () =>
       page
@@ -2577,6 +2588,7 @@ mcpTest(
     });
     await page.reload();
     const nativePicker = page.getByRole("combobox", { name: "Terrain brush" });
+    await expectPackGap(nativePicker);
     await nativePicker.selectOption({ label: "Road" });
     await expect(page.locator(".artwork-brush-preview")).toHaveText("Road");
 
@@ -2633,7 +2645,9 @@ mcpTest(
   "filters artwork by the same pack and kind in the Scene pickers and MCP",
   { tag: "@platform-parity" },
   async ({ page, workspace, callTool, browserName }) => {
-    await openWorld(page, workspace);
+    await openWorld(page, workspace, ({ scenes: [scene] }) => {
+      scene.tileLayers = [{ id: "ground", name: "Ground", tiles: [] }];
+    });
     const path = join(workspace.folder, "threadvale");
     const atlas = (file) => new URL(`../fixtures/atlas/${file}`, import.meta.url);
     const png = await readFile(atlas("room.png"));
@@ -2710,14 +2724,23 @@ mcpTest(
     await page.getByRole("button", { name: "Open scene", exact: true }).click();
     await chooseEditingMode(page, "Artwork");
     const tiles = page.getByRole("region", { name: "Tiles", exact: true });
-    const tilePack = tiles.getByRole("combobox", { name: "Pack", exact: true });
+    const tilePack = tiles.getByRole("button", { name: "Pack", exact: true });
+    const tilePackMenu = tiles.getByRole("menu", { name: "Artwork packs" });
     const tileSearch = tiles.getByRole("searchbox");
     const tileIDs = () =>
       tiles
         .locator("[data-tile-id]")
         .evaluateAll((rows) => rows.map((row) => row.dataset.tileId).sort());
     const spritePicker = page.getByRole("region", { name: "Project sprites", exact: true });
-    const spritePack = spritePicker.getByRole("combobox", { name: "Pack", exact: true });
+    const spritePack = spritePicker.getByRole("button", { name: "Pack", exact: true });
+    const spritePackMenu = spritePicker.getByRole("menu", { name: "Artwork packs" });
+    const choosePack = async (trigger, menu, id) => {
+      await trigger.click();
+      await menu.locator(`[role=menuitemradio][data-choice-value="${id}"]`).click();
+      await expect(menu).toBeHidden();
+    };
+    const chooseTilePack = (id) => choosePack(tilePack, tilePackMenu, id);
+    const chooseSpritePack = (id) => choosePack(spritePack, spritePackMenu, id);
     const spriteIDs = () =>
       spritePicker
         .locator("[data-sprite-id]")
@@ -2733,7 +2756,8 @@ mcpTest(
     await page.getByRole("button", { name: "Zoom in", exact: true }).click();
     const camera = await cameraBounds();
     const before = await snapshot(page);
-    await expect(tilePack.getByRole("option")).toHaveText([
+    await tilePack.click();
+    await expect(tilePackMenu.getByRole("menuitemradio")).toHaveText([
       "All artwork",
       "Background Trees · Import 2",
       "Background Trees · Import 3",
@@ -2741,12 +2765,23 @@ mcpTest(
       "All artwork · Import 1",
       all.imports.at(-1).name,
     ]);
-    await tilePack.selectOption(trees);
+    const paintOne = async (openPicker = tilePackMenu) => {
+      const { x, y } = await tilePoint(page, 10, 7);
+      await page.mouse.click(x, y);
+      await expect(openPicker).toBeHidden();
+      const save = page.getByRole("button", { name: "Save artwork", exact: true });
+      await expect(save).toBeEnabled();
+      await page.getByRole("button", { name: "Undo", exact: true }).click();
+      await expect(save).toBeDisabled();
+    };
+    await paintOne();
+    await chooseTilePack(trees);
+    await paintOne();
     await expect.poll(tileIDs).toEqual(await checkCatalog({ packId: trees, kind: "tile" }));
-    await tilePack.selectOption(duplicate);
+    await chooseTilePack(duplicate);
     await expect.poll(tileIDs).toEqual(await checkCatalog({ packId: duplicate, kind: "tile" }));
     for (const packId of [numbered, allArtworkPack, mixed]) {
-      await tilePack.selectOption(packId);
+      await chooseTilePack(packId);
       await expect.poll(tileIDs).toEqual(await checkCatalog({ packId, kind: "tile" }));
     }
     const [match] = all.assets.filter(({ packId, kind }) => packId === mixed && kind === "tile");
@@ -2766,8 +2801,8 @@ mcpTest(
       await page.keyboard.press(tab);
       await expect(tilePack).toBeFocused();
       await page.keyboard.press("a");
-      await expect(tilePack).toHaveValue("");
-      await tilePack.selectOption(mixed);
+      await expect(tilePack).toHaveAttribute("data-choice-value", "");
+      await chooseTilePack(mixed);
       await page.keyboard.press(tab);
       await expect(tileSearch).toBeFocused();
       expect(
@@ -2781,27 +2816,39 @@ mcpTest(
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(tilePack).toBeHidden();
     await page.setViewportSize({ width: 1440, height: 900 });
-    await expect(tilePack).toHaveValue(mixed);
-    await tilePack.selectOption("");
+    await expect(tilePack).toHaveAttribute("data-choice-value", mixed);
+    await chooseTilePack("");
     await expect.poll(tileIDs).toEqual(allTiles);
+    const sheetPattern = page.getByText("Sheet pattern", { exact: true });
+    await sheetPattern.click();
+    const sourceSheetMenu = page.getByRole("menu", { name: "Source sheets" });
+    await page.getByRole("button", { name: "Source sheet", exact: true }).click();
+    await expect(sourceSheetMenu).toBeVisible();
+    await paintOne(sourceSheetMenu);
+    await chooseSourceSheet(page, trees);
+    await paintOne(sourceSheetMenu);
+    await sheetPattern.click();
     expect(await snapshot(page)).toEqual(before);
-    await tilePack.selectOption(trees);
+    await chooseTilePack(trees);
 
     await chooseEditingMode(page, "Sprites");
     const allSprites = await checkCatalog({ kind: "sprite" });
     expect(allSprites).toEqual(expect.arrayContaining(["starter:courier", "sprite:loose.png"]));
     await expect.poll(spriteIDs).toEqual(allSprites);
-    await expect(spritePack.getByRole("option")).toHaveText([
+    await spritePack.click();
+    await expect(spritePackMenu.getByRole("menuitemradio")).toHaveText([
       "All artwork",
       all.imports.at(-1).name,
     ]);
+    await page.keyboard.press("Escape");
+    await expect(spritePack).toBeFocused();
     await spritePicker.locator('[data-sprite-id="starter:courier"]').click();
     const spriteCell = await tilePoint(page, 5, 4);
     await stageSpriteAt(page, spriteCell);
     const preview = page.locator(".scene-sprite-preview");
     await expect(preview).toBeVisible();
     const position = await preview.boundingBox();
-    await spritePack.selectOption(mixed);
+    await chooseSpritePack(mixed);
     await expect(preview).toBeVisible();
     expect(await preview.boundingBox()).toEqual(position);
     await page.getByLabel("Sprite canvas", { exact: true }).press("Escape");
@@ -2818,14 +2865,14 @@ mcpTest(
     await expect(spriteSearch).toBeFocused();
 
     await switchScene(page, "Loom Yard");
-    await expect(spritePack).toHaveValue("");
+    await expect(spritePack).toHaveAttribute("data-choice-value", "");
     await chooseEditingMode(page, "Artwork");
-    await expect(tilePack).toHaveValue("");
-    await tilePack.selectOption(duplicate);
+    await expect(tilePack).toHaveAttribute("data-choice-value", "");
+    await chooseTilePack(duplicate);
     await switchScene(page, "Willow Bank");
-    await expect(tilePack).toHaveValue(trees);
+    await expect(tilePack).toHaveAttribute("data-choice-value", trees);
     await chooseEditingMode(page, "Sprites");
-    await expect(spritePack).toHaveValue(mixed);
+    await expect(spritePack).toHaveAttribute("data-choice-value", mixed);
     expect(await list()).toEqual(all);
     expect(await snapshot(page)).toEqual(before);
   },
@@ -2902,26 +2949,46 @@ mcpTest(
     await chooseEditingMode(page, "Artwork");
     const button = (name) => page.getByRole("button", { name, exact: true });
     await button("Select layer Ground").click();
+    await artworkTile(page, "rug").click();
     const picker = page.getByText("Random brush", { exact: true }).first();
     await picker.click();
-    const tile = page.getByLabel("Random brush tile");
-    await tile.focus();
+    const tile = button("Random brush tile");
+    const tileMenu = page.getByRole("menu", { name: "Random brush tiles" });
+    const option = (name) => tileMenu.getByRole("menuitemradio", { name, exact: true });
+    const chooseTile = async (name) => {
+      await tile.click();
+      await option(name).click();
+      await expect(tileMenu).toBeHidden();
+    };
+    const canvas = page.getByLabel("Artwork canvas", { exact: true });
+    const save = button("Save artwork");
+    const paintOne = async () => {
+      const { x, y } = await tilePoint(page, 14, 2);
+      await page.mouse.click(x, y);
+      await expect(tileMenu).toBeHidden();
+      await expect(save).toBeEnabled();
+      await button("Undo").click();
+      await expect(save).toBeDisabled();
+    };
+
+    await tile.click();
+    await expect(option("Tile 0 · Variants · Import 1")).toBeVisible();
+    await expect(option("Tile 0 · Variants · Import 2")).toBeVisible();
+    await paintOne();
+
+    await tile.press("ArrowDown");
+    await expect(tileMenu).toBeVisible();
+    await page.keyboard.press("f");
+    await expect(option("Floor")).toBeFocused();
+    await page.keyboard.press("Enter");
     await expect(tile).toBeFocused();
-    await expect(
-      tile.getByRole("option", { name: "Tile 0 · Variants · Import 1", exact: true }),
-    ).toHaveCount(1);
-    await expect(
-      tile.getByRole("option", { name: "Tile 0 · Variants · Import 2", exact: true }),
-    ).toHaveCount(1);
-    await tile.selectOption("floor");
+    await paintOne();
     await button("Add to random brush").press("Enter");
     await expect(tile).toBeFocused();
-    await tile.selectOption("rug");
+    await chooseTile("Rug");
     await button("Add to random brush").click();
     await button("Use random brush").press("Enter");
     await expect(button("Random brush active")).toBeFocused();
-    const canvas = page.getByLabel("Artwork canvas", { exact: true });
-    const save = button("Save artwork");
     await canvas.press("ArrowRight");
     await canvas.press("Enter");
     await expect(save).toBeEnabled();
@@ -2931,16 +2998,30 @@ mcpTest(
     await expect(tile).toBeFocused();
     await button("Remove Rug from random brush").click();
 
-    await tile.selectOption(stamps[0].id);
+    await chooseTile("Tile 0 · Variants · Import 1");
     await button("Add to random brush").click();
-    await expect(tile.locator("option[value=floor]")).toHaveCount(0);
-    for (const { id } of stamps.slice(1)) {
-      await tile.selectOption(id);
+    await tile.click();
+    await expect(option("Floor")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(tile).toBeFocused();
+    for (const index of [1, 2]) {
+      await chooseTile(`Tile ${index} · Variants · Import 1`);
       await button("Add to random brush").click();
     }
     const weight = (index) =>
       page.getByRole("spinbutton", { name: `Weight for Tile ${index} · Variants · Import 1` });
     await expect(weight(0)).toHaveValue("1");
+    const removeStamp = button("Remove Tile 0 · Variants · Import 1 from random brush");
+    await expect(removeStamp.locator("svg")).toBeVisible();
+    const expectCompactRow = async () => {
+      const field = await weight(0).boundingBox();
+      const remove = await removeStamp.boundingBox();
+      expect(field).not.toBeNull();
+      expect(remove).not.toBeNull();
+      expect(field.y + field.height / 2).toBeCloseTo(remove.y + remove.height / 2, 0);
+      expect(remove.x).toBeGreaterThan(field.x + field.width);
+    };
+    await expectCompactRow();
     await weight(1).fill("3");
     await weight(2).fill("0");
     await button("Use random brush").click();
@@ -2956,6 +3037,7 @@ mcpTest(
     await button("Brush").click();
     await expect(button("Freehand")).toHaveAttribute("aria-pressed", "true");
     await page.setViewportSize({ width: 1024, height: 768 });
+    await expectCompactRow();
     await canvas.press("ArrowRight");
     await canvas.press("Enter");
     await expect(save).toBeEnabled();

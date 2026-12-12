@@ -6,7 +6,7 @@ import { expect, openWorld, test } from "./fixtures.mjs";
 import { withMCP } from "./helpers/mcp.mjs";
 import { projectURL, reopenWorld, snapshot } from "./helpers/project.mjs";
 import { playDialog, recordCrossing } from "./helpers/rendering-performance.mjs";
-import { chooseEditingMode } from "./helpers/scene-controls.mjs";
+import { chooseSourceSheet, chooseEditingMode } from "./helpers/scene-controls.mjs";
 import { originalSheet, replacementSheet, wrongGrid } from "./helpers/tileset.mjs";
 
 const button = (scope, name) => scope.getByRole("button", { name, exact: true });
@@ -560,7 +560,7 @@ test("reviews and replaces an imported Tiled sheet in place through the editor a
     await button(page, "Open scene").click();
     await chooseEditingMode(page, "Artwork");
     await page.getByText("Sheet pattern", { exact: true }).click();
-    await page.getByLabel("Source sheet").selectOption(pack.id);
+    await chooseSourceSheet(page, pack.id);
     await button(page, "Update from PNG").press("Enter");
     const dialog = page.getByRole("dialog", { name: "Update Floors from PNG" });
     const file = dialog.getByLabel("Replacement PNG");

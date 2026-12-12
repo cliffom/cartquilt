@@ -3,22 +3,7 @@ import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "re
 import type { ArtworkTerrainSet } from "../artwork-model.js";
 import { Button } from "./ui/controls.js";
 import { Field, Fieldset, Select } from "./ui/fields.js";
-
-function positionPicker(button: HTMLButtonElement, menu: HTMLFieldSetElement) {
-  const rect = button.getBoundingClientRect();
-  const viewportHeight = document.documentElement.clientHeight;
-  const gap = 3;
-  menu.style.left = `${rect.left}px`;
-  menu.style.width = `${rect.width}px`;
-  const below = viewportHeight - rect.bottom - gap;
-  const above = rect.top - gap;
-  const desiredHeight = Math.min(360, viewportHeight / 2, menu.scrollHeight + 2);
-  const flip = below < desiredHeight && above > below;
-  menu.style.maxHeight = `${Math.max(0, Math.min(desiredHeight, flip ? above : below))}px`;
-  menu.style.top = flip ? "auto" : `${rect.bottom + gap}px`;
-  menu.style.bottom = flip ? `${viewportHeight - rect.top + gap}px` : "auto";
-  menu.setAttribute("data-positioned", "");
-}
+import { positionChoicePopover } from "./ui/use-choice-popover.js";
 
 export function TerrainPicker({
   sets,
@@ -43,7 +28,7 @@ export function TerrainPicker({
     const button = trigger.current;
     const menu = picker.current;
     if (!open || !button || !menu) return;
-    const reposition = () => positionPicker(button, menu);
+    const reposition = () => positionChoicePopover(button, menu);
     function followScroll(event: Event) {
       if (event.target instanceof Node && event.target.contains(button)) reposition();
     }
@@ -162,7 +147,7 @@ export function TerrainPicker({
             menu.removeAttribute("data-positioned");
             return;
           }
-          positionPicker(button, menu);
+          positionChoicePopover(button, menu);
           if (!document.documentElement.hasAttribute("data-pointer-input"))
             menu.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')?.focus();
         }}
