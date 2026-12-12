@@ -31,6 +31,10 @@ export function capturePlaytest(
   entranceId?: string,
   settings?: WorldSettings,
 ): PlaytestSnapshot {
+  return structuredClone({ scene, scenes: playtestScenes(scene, sceneFor), entranceId, settings });
+}
+
+export function playtestScenes(scene: Scene, sceneFor: (id: string) => Scene) {
   const scenes = [scene];
   const visited = new Set([scene.id]);
   for (let index = 0; index < scenes.length; index++) {
@@ -44,7 +48,7 @@ export function capturePlaytest(
       scenes.push(sceneFor(destination.sceneId));
     }
   }
-  return structuredClone({ scene, scenes, entranceId, settings });
+  return scenes;
 }
 
 export function canReplay(

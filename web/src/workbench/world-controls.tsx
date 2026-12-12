@@ -1,5 +1,6 @@
 import { ArrowRight, Download } from "lucide-react";
 import { useId, useMemo, useState, type ReactNode } from "react";
+import { playsDraft } from "./play-inputs.js";
 import { capturePlaytest, type PlaytestRecording, type PlaytestSnapshot } from "../playtest.js";
 import type { Workspace } from "../model.js";
 import { startingScene, type WorldView } from "../world-settings.js";
@@ -43,6 +44,11 @@ export function WorldMapToolbar({
         {children}
         <SettingsPlayActions
           scope="World"
+          playDescription={
+            workspace.desk === "world" && start && playsDraft(workspace, start.id)
+              ? "Uses working changes"
+              : undefined
+          }
           busy={busy}
           settingsRef={settingsTrigger}
           playRef={playTrigger}

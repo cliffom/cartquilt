@@ -717,7 +717,9 @@ test("exports the last saved workbench scene to a Tiled ZIP and keeps the curren
   await page.setViewportSize({ width: 1024, height: 768 });
   await sceneCommands(page).getByRole("button", { name: "Export scene", exact: true }).click();
   const exportButton = page.getByRole("button", { name: "Export to Tiled", exact: true });
-  await expect(exportButton).toHaveAccessibleDescription("Exports the last saved scene");
+  await expect(exportButton).toHaveAccessibleDescription(
+    "Exports the last saved scene. Excludes unsaved Artwork.",
+  );
   await expect(exportButton).toBeVisible();
   expect(
     await exportButton.evaluate((button) => {
