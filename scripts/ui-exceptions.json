@@ -35,7 +35,6 @@
   "web/src/workbench/scene.css | .artwork-tiles .scene-palette button[aria-pressed=\"true\"] / box-shadow: inset 0 0 0 1px var(--editor-leaf)",
   "web/src/workbench/scene.css | .scene-brush-palette button:not([aria-pressed=\"true\"]) / border-color: transparent",
   "web/src/workbench/scene.css | .scene-cell-outline / border: 1px solid #f6e6a0",
-  "web/src/workbench/scene.css | .scene-comparison figcaption / color: #d8dce4",
   "web/src/workbench/scene.css | .scene-desk .blockout-plane / background: #37444b",
   "web/src/workbench/scene.css | .scene-desk .blockout-plane / box-shadow: 0 0 0 1px #718480, 0 14px 40px #0006",
   "web/src/workbench/scene.css | .scene-desk .blockout-viewport / background: radial-gradient(#364242 1px, transparent 1px) 0 0 / 16px 16px, var(--editor-ink)",

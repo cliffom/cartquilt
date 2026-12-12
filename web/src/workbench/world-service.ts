@@ -857,10 +857,12 @@ export async function saveSceneActorEdit(
 export class SceneLayerConflict extends RevisionConflict {
   constructor(
     readonly saved: Scene,
-    layer: SceneLayer,
+    layer: SceneLayer | "both",
   ) {
     super(
-      `Another writer saved this ${layer === "blockout" ? "blockout" : "artwork"}. Your draft is still here.`,
+      layer === "both"
+        ? "Another writer changed Artwork or Terrain. Your combined move is still here."
+        : `Another writer saved this ${layer === "blockout" ? "blockout" : "artwork"}. Your draft is still here.`,
     );
   }
 }
@@ -881,10 +883,7 @@ export async function saveCombinedMove(w: Workspace, sceneId: string) {
       layers.every((layer) => sameSceneLayer(saved[layer], value[layer]));
     const accepted = (pending && matches(pending.value)) || matches(desired);
     if (!accepted && !matches(doc.baseline)) {
-      const changed = layers.filter((layer) => !sameSceneLayer(saved[layer], doc.baseline[layer]));
-      throw Error(
-        `Another writer saved ${changed.join(" and ")} in this scene. Your combined move is still here.`,
-      );
+      throw new SceneLayerConflict(saved, "both");
     }
     if (matches(desired) && pending?.baseRevision !== next.revision) {
       w.refreshSceneSnapshot(next, sceneId, "both");
@@ -903,7 +902,10 @@ export async function saveCombinedMove(w: Workspace, sceneId: string) {
         ),
       );
     } catch (err) {
-      if (err instanceof RejectedWorldWrite) doc.pendingCombinedMove = pending;
+      // A stale revision explicitly rejects this submission. Retain any earlier
+      // uncertain write, just as for a validation rejection.
+      if (err instanceof RejectedWorldWrite || err instanceof RevisionConflict)
+        doc.pendingCombinedMove = pending;
       if (!(err instanceof RevisionConflict)) throw err;
       const latest = await readProjectSnapshot();
       if (!latest) throw Error("The open project is unavailable. Your move is still here.");

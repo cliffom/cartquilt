@@ -10,7 +10,6 @@ import {
   ControlLabel,
   Button,
   ActionButton,
-  Disclosure,
   DisclosureSurface,
   SegmentedChoice,
 } from "./ui/controls.js";
@@ -128,7 +127,7 @@ import type { CanvasProposal } from "./live-project.js";
 import { type CanvasStroke, SceneViewport } from "./scene-viewport.js";
 import { TooltipButton } from "./tooltip-button.js";
 import { useTouchButtonAction } from "./touch-button-action.js";
-import { SceneImage } from "./world-map.js";
+import { ConflictReview } from "./conflict-review.js";
 import {
   ActorHistoryConflict,
   importSceneArtwork,
@@ -441,7 +440,12 @@ export function SceneDesk({
   const [previewSaveError, setPreviewSaveError] = useState<{ id: string; message: string }>();
   const [exportError, setExportError] = useState("");
   const [exporting, setExporting] = useState<SceneExportFormat>();
-  const [conflict, setConflict] = useState<{ scene: Scene; target: SceneLayer }>();
+  const [conflicts, setConflicts] = useState<Partial<Record<SceneLayer, Scene>>>({});
+  function rememberConflict(layer: SceneLayer, saved?: Scene, paired = false) {
+    setConflicts((previous) =>
+      paired ? { blockout: saved, tileLayers: saved } : { ...previous, [layer]: saved },
+    );
+  }
   const catalogKey = workspace.snapshot.artworkCatalogKey ?? "";
   const loadedCatalog = useRef<string | undefined>(undefined);
   const [assets, setAssets] = useState<ArtworkAsset[]>();
@@ -1469,7 +1473,6 @@ export function SceneDesk({
     setSaveTarget(label);
     setSaving(true);
     setError("");
-    setConflict(undefined);
     setReviewActorSave(false);
     setBlockedHistory(undefined);
     try {
@@ -1478,7 +1481,8 @@ export function SceneDesk({
         await saveProposal(proposal.id);
         return;
       }
-      const outcome = doc.combinedMovePending
+      const paired = doc.combinedMovePending;
+      const outcome = paired
         ? await saveCombinedMove(workspace, sceneId)
         : await saveSceneLayer(workspace, sceneId, target);
       if (outcome === "detached") onDraftDetached();
@@ -1487,6 +1491,7 @@ export function SceneDesk({
           updateSaveFailure("scene type", false);
           setSceneTypeError("");
         }
+        rememberConflict(target, undefined, paired);
         changed();
       }
     } catch (err) {
@@ -1494,7 +1499,8 @@ export function SceneDesk({
       const message = `Could not save ${label}. ${(err as Error).message}`;
       if (proposal) setPreviewSaveError({ id: proposal.id, message });
       else setError(message);
-      if (err instanceof SceneLayerConflict) setConflict({ scene: err.saved, target });
+      if (err instanceof SceneLayerConflict)
+        rememberConflict(target, err.saved, doc.combinedMovePending);
     } finally {
       inFlight.current = false;
       setSaveTarget(undefined);
@@ -1511,8 +1517,12 @@ export function SceneDesk({
     try {
       const outcome = await saveSceneLayer(workspace, sceneId, "blockout", true);
       if (outcome === "detached") onDraftDetached();
-      else changed();
+      else {
+        rememberConflict("blockout");
+        changed();
+      }
     } catch (err) {
+      if (err instanceof SceneLayerConflict) rememberConflict("blockout", err.saved);
       updateSaveFailure("scene type", true);
       setSceneTypeError(`Could not save scene type. ${(err as Error).message}`);
     } finally {
@@ -2634,6 +2644,15 @@ export function SceneDesk({
               {sceneTypeError && (
                 <div className="scene-type-feedback">
                   <p role="alert">{sceneTypeError}</p>
+                  {target !== "blockout" && conflicts.blockout && (
+                    <ConflictReview
+                      saved={conflicts.blockout}
+                      doc={doc}
+                      projectId={project.id}
+                      target="blockout"
+                      disabled={saving || !!proposal}
+                    />
+                  )}
                   <ActionButton
                     disabled={saving || !!proposal}
                     onClick={() => {
@@ -2904,8 +2923,15 @@ export function SceneDesk({
                 Skip history entry
               </ActionButton>
             )}
-          {conflict?.target === target && (
-            <SceneConflictComparison saved={conflict.scene} draft={doc.scene} target={target} />
+          {target !== "sprites" && conflicts[target] && canSaveLayers(target) && (
+            <ConflictReview
+              key={target}
+              saved={conflicts[target]}
+              doc={doc}
+              projectId={project.id}
+              target={target}
+              disabled={saving || !!proposal}
+            />
           )}
         </div>
         {canvasAction && (
@@ -3051,121 +3077,5 @@ function ViewToggle({
       <Icon size={15} aria-hidden="true" />
       <span>{label}</span>
     </Button>
-  );
-}
-
-function SceneConflictComparison({
-  saved,
-  draft,
-  target,
-}: {
-  saved: Scene;
-  draft: Scene;
-  target: SceneLayer;
-}) {
-  const [layerId, setLayerId] = useState("");
-  const artwork = target === "tileLayers";
-  const label = artwork ? "artwork" : "blockout";
-  const layers = new Map<string, string>();
-  if (artwork) {
-    for (const layer of [...saved.tileLayers, ...draft.tileLayers])
-      layers.set(layer.id, layer.name);
-  }
-  const nameCounts = new Map<string, number>();
-  for (const name of layers.values()) nameCounts.set(name, (nameCounts.get(name) ?? 0) + 1);
-  const selectedLayer = layers.has(layerId) ? layerId : "";
-  return (
-    <Disclosure label={`Review latest ${label}`} className="scene-comparison">
-      {artwork && layers.size > 0 && (
-        <div className="scene-terrain scene-comparison-controls">
-          <PopoverChoice
-            label="Compare artwork layer"
-            menuLabel="Artwork layers to compare"
-            value={selectedLayer}
-            disabled={false}
-            items={[
-              { id: "", name: "All visible layers" },
-              ...[...layers].map(([id, name]) => ({
-                id,
-                name: nameCounts.get(name) === 1 ? name : `${name} (${id})`,
-              })),
-            ]}
-            change={setLayerId}
-          />
-        </div>
-      )}
-      <div className="scene-comparison-grid">
-        <SceneLayerComparison
-          label={`Latest saved ${label}`}
-          scene={saved}
-          target={target}
-          layerId={selectedLayer}
-        />
-        <SceneLayerComparison
-          label={`Your ${label} draft`}
-          scene={draft}
-          target={target}
-          layerId={selectedLayer}
-        />
-      </div>
-    </Disclosure>
-  );
-}
-
-function SceneLayerComparison({
-  label,
-  scene,
-  target,
-  layerId,
-}: {
-  label: string;
-  scene: Scene;
-  target: SceneLayer;
-  layerId: string;
-}) {
-  const blockout = target === "blockout";
-  const layers = layerId
-    ? scene.tileLayers.filter((layer) => layer.id === layerId)
-    : scene.tileLayers;
-  return (
-    <figure>
-      <figcaption>{label}</figcaption>
-      <SceneImage
-        showOverrides={blockout}
-        scene={{
-          ...scene,
-          art: "",
-          blockout: blockout ? scene.blockout : { ...scene.blockout, terrain: [], elements: [] },
-          tileLayers: blockout
-            ? []
-            : layerId
-              ? layers.map((layer) => ({ ...layer, hidden: false }))
-              : layers,
-          actors: [],
-          entrances: [],
-          exits: [],
-        }}
-      />
-      {blockout ? (
-        <div>
-          {scene.blockout.terrain.length} terrain regions · {scene.blockout.elements.length} markers
-          and guides
-          {scene.blockout.collisionOverrides?.length
-            ? ` · ${scene.blockout.collisionOverrides.length} override regions`
-            : ""}
-        </div>
-      ) : layers.length ? (
-        <ul className="scene-comparison-layers" aria-label="Artwork layers">
-          {layers.map((layer) => (
-            <li key={layer.id}>
-              {layer.name}
-              {layer.hidden ? " (hidden)" : ""}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <div>{layerId ? "Layer absent" : "No artwork layers"}</div>
-      )}
-    </figure>
   );
 }

@@ -1,3 +1,4 @@
+import { downloadDraft, draftKind } from "./draft-download.js";
 import { ExternalWorldReview } from "./external-world-review.js";
 import { describeExternalWorld, samePosition, worldPositionDrafts } from "../world-refresh.js";
 import { TilesetChanges } from "./tileset-update.js";
@@ -1790,48 +1791,12 @@ function DetachedBlockouts({
   const [downloadError, setDownloadError] = useState("");
   async function download(doc: SceneDocument) {
     setDownloadError("");
-    const { scene, pendingLayers } = doc;
-    const { id, name, width, height, blockout } = scene;
-    const data = {
-      projectId: workspace.snapshot.project.id,
-      sceneId: id,
-      name,
-      width,
-      height,
-      blockout,
-      tileLayers: scene.tileLayers,
-      stagedSprite: doc.stagedSprite,
-      actors: doc.hasActorCanvasChanges ? scene.actors : undefined,
-      unconfirmedSpriteEdit: doc.pendingActorBatch,
-      actorFormDraft: doc.actorFormDraft,
-      unconfirmedActorWrites: doc.unconfirmedActorWrites,
-      unconfirmedBlockout: pendingLayers.blockout?.value,
-      unconfirmedArtwork: pendingLayers.tileLayers?.value,
-    };
-    const filename = `${id}-${draftKind(doc)}-draft.json`;
-    const json = JSON.stringify(data, null, 2);
-    if (inDesktop()) {
-      try {
-        const response = await editorWrite(`/desktop/drafts/${encodeURIComponent(filename)}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: json,
-        });
-        if (!response.ok) throw Error((await response.text()).trim());
-      } catch (err) {
-        setDownloadError(`Could not save the draft. ${(err as Error).message}`);
-      }
-      return;
+    try {
+      await downloadDraft(workspace.snapshot.project.id, doc);
+    } catch (err) {
+      setDownloadError(`Could not save the draft. ${(err as Error).message}`);
     }
-    const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = filename;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 30_000);
   }
-  const draftKind = (doc: SceneDocument) =>
-    doc.hasLayerChanges("tileLayers") || doc.hasActorChanges ? "scene" : "blockout";
   const anyArtwork = [...workspace.detachedBlockouts.values()].some(
     (doc) => draftKind(doc) === "scene",
   );

@@ -1,4 +1,7 @@
 import {
+  chooseEditingMode,
+  chooseWorkbenchOption,
+  sceneTypeField,
   sceneCommands,
   sceneDraftState,
   sceneSaveState,
@@ -122,7 +125,7 @@ test("paints and undoes an entire real stroke, retains a failed save, and reopen
   ]);
 });
 
-test("keeps a blockout draft when another writer saves a different stroke", async ({
+test("keeps a blockout draft when another writer saves a different stroke @platform-parity", async ({
   page,
   context,
   workspace,
@@ -135,6 +138,17 @@ test("keeps a blockout draft when another writer saves a different stroke", asyn
   }
   await stroke(page, 1, 2, 3, 2);
   await page.mouse.up();
+  await other.setViewportSize({ width: 1024, height: 768 });
+  for (let i = 0; i < 3; i++) await other.getByRole("button", { name: "Zoom in" }).click();
+  const viewport = other.locator(".blockout-viewport");
+  const offset = (locator) => locator.evaluate((v) => [v.scrollLeft, v.scrollTop]);
+  await viewport.evaluate((v) => {
+    const p = v.querySelector(".blockout-plane");
+    v.scrollBy(
+      p.getBoundingClientRect().x - v.getBoundingClientRect().x + 20,
+      p.getBoundingClientRect().y - v.getBoundingClientRect().y + 40,
+    );
+  });
   await stroke(other, 1, 4, 3, 4);
   await other.mouse.up();
   await page.getByRole("button", { name: "Save blockout" }).click();
@@ -143,16 +157,30 @@ test("keeps a blockout draft when another writer saves a different stroke", asyn
   await expect(other.getByRole("alert")).toContainText("Another writer saved");
   await expect(sceneDraftState(other)).toBeVisible();
   await expect.poll(() => blockoutPixel(other, 2, 4)).toBeGreaterThan(0);
-  await other.getByText("Review latest blockout", { exact: true }).click();
+  const camera = await offset(viewport);
+  const launcher = other.getByRole("button", { name: "Review blockout conflict" });
+  await launcher.click();
   const comparison = (caption) =>
     other.locator("figure").filter({ hasText: caption }).locator(".blockout-terrain");
-  const latest = comparison("Latest saved blockout");
+  const latest = comparison("Saved blockout at conflict");
   const draft = comparison("Your blockout draft");
   // A visible preview canvas can still be waiting for its first resize-driven paint.
   await expect.poll(() => terrainPreviewAlpha(latest, 2.5, 2.5)).toBeGreaterThan(0);
   expect(await terrainPreviewAlpha(latest, 2.5, 4.5)).toBe(0);
+  const shared = other.getByRole("group", { name: "Comparison canvas" });
+  await shared.evaluate((v) => v.scrollTo(70, 90));
+  expect(await offset(shared)).toEqual([70, 90]);
+  await other.getByRole("radio", { name: "Draft" }).click();
+  expect(await offset(shared)).toEqual([70, 90]);
   await expect.poll(() => terrainPreviewAlpha(draft, 2.5, 4.5)).toBeGreaterThan(0);
   expect(await terrainPreviewAlpha(draft, 2.5, 2.5)).toBe(0);
+  const pending = other.waitForEvent("download");
+  await other.getByRole("button", { name: "Download draft" }).press("Enter");
+  const copy = JSON.parse(await readFile(await (await pending).path(), "utf8"));
+  expect(copy.blockout.terrain).toEqual([{ kind: "blocked", x: 1, y: 4, width: 3, height: 1 }]);
+  await other.getByRole("button", { name: "Defer" }).click();
+  await expect(launcher).toBeFocused();
+  expect(await offset(viewport)).toEqual(camera);
   expect((await snapshot(page)).project.scenes[0].blockout.terrain).toEqual([
     { kind: "blocked", x: 1, y: 2, width: 3, height: 1 },
   ]);
@@ -613,4 +641,29 @@ test("previews and undoes a freehand Eraser line", async ({ page, workspace }) =
   await canvas.press("Control+z");
   for (const x of [2, 3, 4, 5]) expect(await blockoutPixel(page, x, 2)).toBe(original);
   await expect(save).toBeDisabled();
+});
+
+test("identifies a scene type conflict on an empty grid @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace);
+  await page.getByRole("button", { name: "Open scene", exact: true }).click();
+  await chooseEditingMode(page, "Artwork");
+  await showSceneInspector(page, "Details");
+  const endpoint = new URL("./api/project/scenes/willow-bank/blockout", projectURL(page));
+  await expect(
+    await page.request.put(endpoint.href, {
+      data: { baseRevision: (await snapshot(page)).revision, blockout: { profile: "platformer" } },
+    }),
+  ).toBeOK();
+  const saved = await snapshot(page);
+  await chooseWorkbenchOption(sceneTypeField(page), "logo");
+  await page.getByRole("button", { name: "Review blockout conflict" }).press("Enter");
+  const caption = page.getByRole("dialog").locator("figcaption");
+  await expect(caption).toContainText("Platformer");
+  await page.getByRole("radio", { name: "Draft" }).click();
+  await expect(caption).toContainText("Logo");
+  await page.keyboard.press("Escape");
+  expect(await snapshot(page)).toEqual(saved);
 });
