@@ -296,3 +296,58 @@ test("a Live artwork and terrain move clears import feedback without advancing t
   expect(await success(page).count()).toBe(0);
   expect(await readSaved()).toEqual(saved);
 });
+
+test("suspending Scene retires a shown count but holds a pending result for first display @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize(desktopSizes[0]);
+  await openWorld(page, workspace);
+  await button(page, "Open scene").press("Enter");
+  await chooseEditingMode(page, "Artwork", "keyboard");
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)));
+  const suspended = page.getByText(/Scene editing needs a wider window/);
+  const narrow = { width: 390, height: 844 };
+
+  await importSheet(page);
+  await page.clock.fastForward(2900);
+  await expect(success(page)).toBeVisible();
+  await page.setViewportSize(narrow);
+  await expect(suspended).toBeVisible();
+  await page.clock.fastForward(60000);
+  await page.setViewportSize(desktopSizes[0]);
+  await expectKeyboardFocus(tileImportsTrigger(page));
+  expect(await success(page).count()).toBe(0);
+
+  let release;
+  const pending = new Promise((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    "**/api/artwork-assets/import",
+    async (route) => {
+      await pending;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  await openTileImportAction(page, "Import artwork", "keyboard");
+  const dialog = page.getByRole("dialog", { name: "Import artwork" });
+  await dialog.getByLabel("PNG image").setInputFiles(sheet);
+  await button(dialog, "Import").press("Enter");
+  try {
+    await expect(button(dialog, "Cancel")).toBeDisabled();
+    await page.setViewportSize(narrow);
+    await expect(suspended).toBeVisible();
+  } finally {
+    release();
+  }
+  await expect(page.locator("#scene-import-title")).toHaveCount(0);
+  await page.clock.fastForward(60000);
+  await page.setViewportSize(desktopSizes[0]);
+  await expect(success(page)).toBeVisible();
+  await page.clock.fastForward(3000);
+  await expect(success(page)).toHaveCount(0);
+  expect((await snapshot(page)).project.artworkImports).toHaveLength(2);
+});

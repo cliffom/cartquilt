@@ -543,6 +543,11 @@ export function SceneDesk({
   ) {
     setImportNotice(undefined);
   }
+  // Retire the displayed count on suspension. An upload that finishes later
+  // while the desk is hidden still gets its first announcement on return.
+  useLayoutEffect(() => {
+    if (!editingAvailable) setImportNotice(undefined);
+  }, [editingAvailable]);
   useEffect(() => {
     if (!importNotice || !editingAvailable) return;
     const timer = window.setTimeout(() => {
@@ -2522,7 +2527,7 @@ export function SceneDesk({
       >
         <ToastRegion>
           <div role="status" aria-atomic="true">
-            {importNotice?.message}
+            {editingAvailable && importNotice?.message}
           </div>
         </ToastRegion>
         <SceneViewport

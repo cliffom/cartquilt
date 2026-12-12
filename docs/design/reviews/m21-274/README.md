@@ -16,7 +16,7 @@ The fitted plane stays 640 × 448 px at 400%. The count now sits 12 px above the
 
 | Result | Where it belongs | Lifetime |
 | --- | --- | --- |
-| Confirmed PNG tilesheet, single sprite, atlas or Tiled import | One atomic status in the existing ToastRegion | Clears on the next Scene desk key, pointer press or activation, on working scene, mode or revision change, or when a canvas proposal arrives. A three-second idle timeout follows World. Each timer owns only its own result. |
+| Confirmed PNG tilesheet, single sprite, atlas or Tiled import | One atomic status in the existing ToastRegion | Clears on the next Scene desk key, pointer press or activation, on working scene, mode or revision change, or when a canvas proposal arrives. A three-second idle timeout follows World. Each timer owns only its own result. Narrowing the desk clears a displayed count. An upload that finishes while narrow gets its first announcement when editing resumes. |
 | Validation, failed request or uncertain upload | Import form | Files stay available for correction or retry. The existing import ID lets a retry check for a committed pack before uploading again. |
 | Successful deletion | Manage imports header | Clears on pack selection, another deletion attempt or closing the manager. The next pack or the empty heading receives focus. Errors stay in the dialog. |
 | PNG replacement | Sheet pattern → Update from PNG | The existing review lists affected cells and scenes before Apply. Manage imports already names rooms using a pack and blocks deletion while in use. This change keeps those entry points. |
