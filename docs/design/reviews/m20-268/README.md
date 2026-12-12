@@ -17,18 +17,18 @@ Starting at layer 12, alternate ten times between layers 1 and 12. Each time, cl
 
 | Measurement | Main | Bounded stack |
 | --- | ---: | ---: |
-| First swatch top | 838 | 490 |
-| Second row bottom | 930 | 582 |
+| First swatch top | 838 | 494 |
+| Second row bottom | 930 | 586 |
 | Inspector scroll distance | 3,883 | 0 |
 | Layer list scroll distance | 0 | 2,880 |
-| Layer to swatch pointer travel | 3,361 | 3,618 |
-| Total pointer travel | 13,063 | 13,336 |
+| Layer to swatch pointer travel | 3,361 | 3,657 |
+| Total pointer travel | 13,063 | 13,391 |
 | Fitted scene at 400% | 640 × 448 | 640 × 448 |
 
-Total scrolling fell 26%. Pointer travel grew 2% because the palette stays below the entire four-row list. The creator can keep the selected row and brush in view through the whole sequence. Actual wheel input and completion time depend on the author.
+Total scrolling fell 26%. Pointer travel grew 2.5% because the palette stays below the entire four-row list. The creator can keep the selected row and brush in view through the whole sequence. Actual wheel input and completion time depend on the author.
 
 ## Checks
 
-Chromium and WebKit cover the ten switches, five keyboard moves, a drag to the far end, Undo, Redo, one Artwork save and reopening. The regression compares the order and tile placements on every layer. The 40-layer trial checks keyboard brush recovery, focus, overflow, unavailable deletion, and a long hidden and locked name. It exercises 1024 × 768, 1280 × 800, 1440 × 900 and 1920 × 1080.
+Chromium and WebKit cover the ten switches, five keyboard moves, a drag to the far end, Undo, Redo, one Artwork save and reopening. The regression compares the order and tile placements on every layer. Keyboard reordering keeps focus on the moved row, even when another layer is active. Confirming deletion brings the active row into view before restoring focus. The 40-layer trial checks keyboard brush recovery, focus, overflow, unavailable deletion, and a long hidden and locked name. It exercises 1024 × 768, 1280 × 800, 1440 × 900 and 1920 × 1080.
 
 The layer list and its scroll offset belong to the workbench. This change leaves the [editor and MCP operations](../../../codex-plugin.md#workflow-inventory), validation, revision checks and Live draft protection unchanged. The [dense restore comparison](../../../../tests/e2e/dense-artwork-saving.spec.mjs) exercises the shared whole-stack save path.

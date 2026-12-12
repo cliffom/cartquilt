@@ -440,7 +440,6 @@
 .scene-inspector .scene-terrain-heading h3 { margin-inline-end: auto; }
 .artwork-section-heading button, .artwork-layers > button { display: flex; align-items: center; gap: 5px; padding: 5px 7px; }
 .artwork-layers { padding-block: 8px; }
-.artwork-tiles { padding-block-start: 8px; }
 /* Four rows at 768px. Use extra height for layers as well as palette choices. */
 .artwork-layer-stack {
   list-style: none;

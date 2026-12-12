@@ -228,3 +228,31 @@ test("large stack keeps layer states, keyboard brush recovery and focus at deskt
   await checkPicker(page, swatches);
   await expect(historyButton(page, "Undo")).toBeDisabled();
 });
+
+test("keep focus visible when reordering and deleting an inactive layer @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize(desktopSizes[0]);
+  const swatches = await openStack(page, workspace);
+  const active = activeArtworkLayer(page);
+  const actions = artworkLayerMenu(page, "layer-1");
+  const row = artworkLayerRow(page, "layer-1");
+  await expect(active).toHaveAttribute("data-layer-id", "layer-12");
+  for (let i = 0; i < 5; i++) {
+    await actions.press("Enter");
+    await row.getByRole("button", { name: "Raise layer" }).press("Enter");
+    await expectKeyboardFocus(actions);
+    await expect(row).toBeInViewport({ ratio: 1 });
+    await expect(active).toHaveAttribute("data-layer-id", "layer-12");
+  }
+  await actions.press("Enter");
+  await row.getByRole("button", { name: "Delete layer" }).press("Enter");
+  const confirmation = page.getByRole("alertdialog", { name: "Delete layer" });
+  await expect(active).not.toBeInViewport();
+  await confirmation.getByRole("button", { name: "Delete layer" }).press("Enter");
+  await expect(row).toHaveCount(0);
+  await expect(active).toHaveAttribute("data-layer-id", "layer-12");
+  await expectKeyboardFocus(active.getByRole("button", { name: "Select layer Artwork 12" }));
+  await checkPicker(page, swatches);
+});

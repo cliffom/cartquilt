@@ -170,13 +170,18 @@ export function ArtworkLayers({
     });
   }
 
+  // Adding or deleting another row can leave the active index unchanged.
+  function focusActiveLayer() {
+    const row = stack.current?.querySelector<HTMLButtonElement>(
+      '.artwork-layer-select[aria-pressed="true"]',
+    );
+    row?.closest("li")?.scrollIntoView({ block: "nearest" });
+    (row ?? addButton.current)?.focus({ preventScroll: true });
+  }
+
   function addLayer() {
     add();
-    requestAnimationFrame(() =>
-      stack.current
-        ?.querySelector<HTMLButtonElement>('.artwork-layer-select[aria-pressed="true"]')
-        ?.focus({ preventScroll: true }),
-    );
+    requestAnimationFrame(focusActiveLayer);
   }
 
   return (
@@ -369,13 +374,7 @@ export function ArtworkLayers({
           close={() => setDeleting(undefined)}
           confirm={() => {
             remove(deleting.id);
-            requestAnimationFrame(() => {
-              const focus =
-                stack.current?.querySelector<HTMLButtonElement>(
-                  '.artwork-layer-select[aria-pressed="true"]',
-                ) ?? addButton.current;
-              focus?.focus({ preventScroll: true });
-            });
+            requestAnimationFrame(focusActiveLayer);
           }}
         />
       )}
