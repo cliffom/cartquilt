@@ -1,3 +1,4 @@
+import { connectionRoomLabels } from "./connection-room-labels.js";
 import type { Proposal } from "./live-project.js";
 import { Trash2 } from "lucide-react";
 import { useNativeDialog } from "./ui/use-native-dialog.js";
@@ -5,7 +6,7 @@ import { standardPreset, type Velocity } from "../world-settings.js";
 import { FacingField } from "./world-settings-dialog.js";
 import { ActionButton, WorkbenchDialog, DialogActions } from "./ui/controls.js";
 import { Choice, Field, CheckField, Input, Fieldset, Textarea, Select } from "./ui/fields.js";
-import { useLayoutEffect, useEffect, useRef, useState, type FormEvent } from "react";
+import { useMemo, useLayoutEffect, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   maxFootprintPixels,
   type Exit,
@@ -23,6 +24,7 @@ import { useBeforeUnload } from "./use-before-unload.js";
 import { ConfirmationDialog } from "./confirmation-dialog.js";
 import {
   requestConnection,
+  RejectedWorldWrite,
   connectionCandidate,
   type ConnectionRequest,
   readProjectSnapshot,
@@ -117,11 +119,10 @@ export function EditDialog({
   const [confirmRemoval, setConfirmRemoval] = useState(false);
   const scene = w.snapshot.project.scenes.find((s) => s.id === target.sceneId);
   const paired = !!target.newEntranceIn;
-  function roomLabel(room?: Scene) {
-    return room && w.snapshot.project.scenes.some((s) => s.id !== room.id && s.name === room.name)
-      ? `${room.name} · ${room.id}`
-      : room?.name;
-  }
+  const roomLabel = useMemo(
+    () => connectionRoomLabels(w.snapshot.project.scenes),
+    [w.snapshot.project.scenes],
+  );
   const destinationRoom = w.snapshot.project.scenes.find((s) => s.id === target.newEntranceIn);
   const [arrival, setArrival] = useState<TilePlacement>({
     x: "0",
@@ -136,12 +137,15 @@ export function EditDialog({
   }>();
   const [uncertain, setUncertain] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
+  const primary = useRef<HTMLButtonElement>(null);
+  const latest = useRef<HTMLButtonElement>(null);
   const reviewing = !!preview;
   const lastReviewing = useRef(false);
   useLayoutEffect(() => {
-    if (reviewing !== lastReviewing.current) heading.current?.focus();
+    if (paired && !busy && error) (conflict ? latest : primary).current?.focus();
+    else if (reviewing !== lastReviewing.current) heading.current?.focus();
     lastReviewing.current = reviewing;
-  }, [reviewing]);
+  }, [reviewing, paired, busy, conflict, error]);
   const actor = scene?.actors.find((p) => p.id === target.objectId);
   const [blocksMovement, setBlocksMovement] = useState(!!actor?.footprint);
   const creating = target.kind === "create";
@@ -223,6 +227,8 @@ export function EditDialog({
         revise();
         setConflict(true);
         setUncertain(false);
+        setError(err.message);
+      } else if (!uncertain && err instanceof RejectedWorldWrite) {
         setError(err.message);
       } else {
         setUncertain(true);
@@ -513,8 +519,8 @@ export function EditDialog({
         )}
         {paired && (
           <p id="link-pending" role="status" className="settings-draft">
-            {uncertain ? "Save unconfirmed" : busy ? "Working…" : "Link pending"} · {scene?.name} →{" "}
-            {destinationRoom?.name}
+            {uncertain ? "Save unconfirmed" : busy ? "Working…" : "Link pending"} ·{" "}
+            {roomLabel(scene)} → {roomLabel(destinationRoom)}
             {returnRoute ? " · with return" : ""}
           </p>
         )}
@@ -525,8 +531,8 @@ export function EditDialog({
                 route && (
                   <section key={route.sourceSceneId} className="connection-summary">
                     <strong>
-                      {i ? "Return" : "Outbound"} · {i ? destinationRoom?.name : scene?.name} →{" "}
-                      {i ? scene?.name : destinationRoom?.name}
+                      {i ? "Return" : "Outbound"} · {roomLabel(i ? destinationRoom : scene)} →{" "}
+                      {roomLabel(i ? scene : destinationRoom)}
                     </strong>
                     <p>
                       {route.exit.name} · ({route.exit.x}, {route.exit.y}) · {route.exit.width} ×{" "}
@@ -952,7 +958,7 @@ export function EditDialog({
             Cancel
           </ActionButton>
           {conflict && (
-            <ActionButton type="button" onClick={() => void compare()} disabled={busy}>
+            <ActionButton ref={latest} type="button" onClick={() => void compare()} disabled={busy}>
               Review latest
             </ActionButton>
           )}
@@ -967,6 +973,7 @@ export function EditDialog({
                 Edit endpoints
               </ActionButton>
               <ActionButton
+                ref={primary}
                 variant="primary"
                 type="button"
                 disabled={busy}
@@ -977,6 +984,7 @@ export function EditDialog({
             </>
           ) : (
             <ActionButton
+              ref={primary}
               variant={deleting ? "danger" : "primary"}
               icon={deleting ? <Trash2 size={14} aria-hidden="true" /> : undefined}
               type="submit"

@@ -39,6 +39,7 @@ import {
   useEffectEvent,
   useLayoutEffect,
   useRef,
+  useMemo,
   useState,
   useSyncExternalStore,
   type Ref,
@@ -54,6 +55,7 @@ import {
   Plus,
 } from "lucide-react";
 import { sceneTypes } from "../blockout-model.js";
+import { connectionRoomLabels } from "./connection-room-labels.js";
 import { connectionLabel, sceneConnections } from "../connections.js";
 import {
   type EditorRoute,
@@ -923,6 +925,7 @@ export function WorldWorkbench() {
     });
     setDraftFocus(undefined);
   }, [busy, draftFocus, editingAvailable, inScene, target]);
+  const roomLabel = useMemo(() => connectionRoomLabels(scenes), [scenes]);
   const destinations = scenes.filter((other) => other.id !== scene?.id);
   const exitAvailable = destinations.some((other) => other.entrances.length);
   const connectionSource =
@@ -1540,7 +1543,7 @@ export function WorldWorkbench() {
                         {connectionSource && (
                           <>
                             <p role="status">Room saved · link pending</p>
-                            <p>From {connectionSource.name}</p>
+                            <p>From {roomLabel(connectionSource)}</p>
                             <AddActionButton
                               variant="primary"
                               type="button"
@@ -1676,13 +1679,16 @@ export function WorldWorkbench() {
                               )
                             }
                           >
-                            Connect rooms · {linkDestinations[0].name}
+                            Connect rooms · {roomLabel(linkDestinations[0])}
                           </AddActionButton>
                         )}
                         {linkDestinations.length > 1 && (
                           <DestinationEntranceChoice
                             key={scene.id}
-                            rooms={linkDestinations}
+                            rooms={linkDestinations.map((room) => ({
+                              id: room.id,
+                              name: roomLabel(room) ?? room.name,
+                            }))}
                             add={(id, trigger) =>
                               edit({ kind: "exit", sceneId: scene.id, newEntranceIn: id }, trigger)
                             }
@@ -1803,8 +1809,6 @@ function DestinationEntranceChoice({
   add: (id: string, trigger: HTMLElement | undefined) => void;
 }) {
   const [destination, setDestination] = useState("");
-  const counts = new Map<string, number>();
-  for (const room of rooms) counts.set(room.name, (counts.get(room.name) ?? 0) + 1);
   const valid = rooms.some(({ id }) => id === destination);
   return (
     <form
@@ -1819,14 +1823,7 @@ function DestinationEntranceChoice({
       <PopoverChoice
         label="Destination scene"
         menuLabel="Destination scenes"
-        items={[
-          { id: "", name: "Choose a scene" },
-          ...rooms.map((room) =>
-            (counts.get(room.name) ?? 0) > 1
-              ? { id: room.id, name: `${room.name} · ${room.id}` }
-              : room,
-          ),
-        ]}
+        items={[{ id: "", name: "Choose a scene" }, ...rooms]}
         value={valid ? destination : ""}
         change={setDestination}
         disabled={false}

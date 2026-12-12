@@ -66,7 +66,7 @@ export type WorldEdit =
 
 export class RevisionConflict extends Error {}
 export class ActorHistoryConflict extends Error {}
-class RejectedWorldWrite extends Error {
+export class RejectedWorldWrite extends Error {
   constructor(
     message: string,
     readonly status: number,
@@ -432,7 +432,10 @@ export async function requestConnection(w: Workspace, input: ConnectionRequest, 
     throw new RevisionConflict("The reviewed revision changed. Review the latest rooms.");
   const dirty = w.dirtySceneIds;
   if (dirty.has(input.sourceSceneId) || dirty.has(input.destinationSceneId))
-    throw Error("Save or resolve drafts in both rooms before connecting them.");
+    throw new RejectedWorldWrite(
+      "Save or resolve drafts in both rooms before connecting them.",
+      409,
+    );
   const path = projectPath(apply ? "api/project/connections" : "api/project/connections/preview");
   const result = await writeWorldEdit(path, input, apply ? "PUT" : "POST");
   const next = decode(result);

@@ -330,3 +330,81 @@ test("review refits on resize without changing the previous camera @platform-par
   await review.press("Escape");
   await expect(camera).toHaveAttribute("style", prior);
 });
+
+test("route destinations distinguish authored names from generated labels @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace, (p) => {
+    const [source, room] = p.scenes;
+    p.scenes = [
+      source,
+      ...["a", "b", "c"].map((id, i) => ({
+        ...structuredClone(room),
+        id,
+        name: i === 2 ? "Pump House · b" : "Pump House",
+        world: { x: 260 * (i + 1), y: 0 },
+      })),
+    ];
+  });
+  const picker = page.getByRole("button", { name: "Destination scene", exact: true });
+  for (const [id, label] of [
+    ["b", "Pump House · b"],
+    ["c", "Pump House · b · c"],
+  ]) {
+    await picker.click();
+    const menu = page.getByRole("menu", { name: "Destination scenes" });
+    await expect(menu).toBeVisible();
+    const option = menu.getByRole("menuitemradio", { name: label, exact: true });
+    await expect(option).toHaveCount(1);
+    await expect(option).toHaveAttribute("data-choice-value", id);
+    await option.click();
+    await page.getByRole("button", { name: "Connect rooms", exact: true }).click();
+    await expect(page.getByText("Entrance · " + label, { exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+  }
+});
+
+test("failed preview returns focus to Preview connection @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace, spawn);
+  const dialog = await place(page, true);
+  const preview = dialog.getByRole("button", { name: "Preview connection" });
+  await preview.press("Enter");
+  await expect(dialog.getByRole("alert")).toContainText("overlaps");
+  await expect(preview).toBeFocused();
+});
+
+for (const dropped of [false, true]) {
+  test(
+    "busy project after " +
+      (dropped ? "uncertain" : "first") +
+      " apply retains the right retry and focus @platform-parity",
+    async ({ page, workspace }) => {
+      await openWorld(page, workspace, spawn);
+      const before = await snapshot(page);
+      await place(page, false);
+      const b = (name) => page.getByRole("button", { name, exact: true });
+      await b("Preview connection").press("Enter");
+      const api = "**/api/project/connections";
+      if (dropped) {
+        await page.route(api, (r) => r.abort(), { times: 1 });
+        await b("Apply connection").press("Enter");
+        await expect(page.getByRole("dialog").getByRole("alert")).toContainText("Save unconfirmed");
+        await expect(b("Retry save")).toBeFocused();
+      }
+      await page.route(api, (r) => r.fulfill({ status: 409, body: "Project busy" }), { times: 1 });
+      const action = b(dropped ? "Retry save" : "Apply connection");
+      await action.press("Enter");
+      await expect(page.getByRole("dialog").getByRole("alert")).toContainText("Project busy");
+      await expect(b("Edit endpoints")).toBeEnabled({ enabled: !dropped });
+      await expect(action).toBeFocused();
+      expect(await snapshot(page)).toEqual(before);
+      await action.press("Enter");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      expect((await snapshot(page)).revision).not.toBe(before.revision);
+    },
+  );
+}
