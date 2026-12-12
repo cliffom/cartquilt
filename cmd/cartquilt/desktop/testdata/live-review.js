@@ -234,6 +234,12 @@ async function observe(command) {
   }
   const playtest = document.querySelector(".scene-playtest[open]");
   const sceneStatus = document.querySelector('[role="status"][aria-label="Scene save state"]');
+  const sceneType = document.querySelector(
+    ".scene-type-setting :is(button[data-choice-value], select)",
+  );
+  const profile = sceneType instanceof HTMLSelectElement
+    ? sceneType.selectedOptions[0]?.textContent
+    : sceneType?.textContent;
   const status = {
     benchmarkLauncher: !!document.querySelector(".launcher-actions"),
     benchmarkZoom: document.querySelector(".scene-viewbar .zoom-level")?.textContent,
@@ -243,7 +249,7 @@ async function observe(command) {
     picking: !!document.querySelector(".marker-placement-grid"),
     marker: document.querySelector(".scene-elements li button")?.textContent,
     markerLabel: document.querySelector('input[name="label"]')?.value,
-    profile: document.querySelector('.scene-details select[name="sceneType"]')?.selectedOptions[0]?.textContent,
+    profile,
     visible: !document.hidden,
     canvasSize: canvas && [canvas.width,canvas.height],
     previewId: canvas?.dataset.liveProposal,

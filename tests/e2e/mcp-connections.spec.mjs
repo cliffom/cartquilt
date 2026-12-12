@@ -139,17 +139,18 @@ mcpTest(
         const markerChevron = bounds(".scene-elements summary > svg");
         return {
           labelFits: label.right <= search.left && label.height <= search.height,
-          markerLeft: label.left,
-          cellInfoLeft: bounds(".scene-cell-info summary .ui-control-label").left,
-          terrainLeft: bounds(".scene-terrain-heading h3").left,
+          markerInset: label.left - summary.getBoundingClientRect().left,
+          cellInfoInset:
+            bounds(".scene-cell-info summary .ui-control-label").left -
+            bounds(".scene-cell-info summary").left,
           markerChevronRight: markerChevron.right,
           cellChevronRight: bounds(".scene-cell-info summary > svg").right,
           addBeforeChevron: add.right <= markerChevron.left,
         };
       });
       expect(layout.labelFits).toBe(true);
-      expect(layout.markerLeft).toBeCloseTo(layout.terrainLeft);
-      expect(layout.cellInfoLeft).toBeCloseTo(layout.terrainLeft);
+      expect(layout.markerInset).toBeCloseTo(8);
+      expect(layout.cellInfoInset).toBeCloseTo(8);
       expect(layout.markerChevronRight).toBeCloseTo(layout.cellChevronRight);
       expect(layout.addBeforeChevron).toBe(true);
       await expect(list.locator("details")).toHaveJSProperty("open", false);
