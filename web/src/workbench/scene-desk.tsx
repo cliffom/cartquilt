@@ -148,6 +148,9 @@ import {
   saveSceneActorEdit,
   saveSceneLayer,
   saveCombinedMove,
+  resolveBlockout,
+  type BlockoutReview,
+  type ResolutionSide,
   type ArtworkImportRequest,
 } from "./world-service.js";
 
@@ -1734,6 +1737,33 @@ export function SceneDesk({
       setSaving(false);
     }
   }
+  const returnAfterResolution = useRef(false);
+  useLayoutEffect(() => {
+    if (!returnAfterResolution.current || saving) return;
+    returnAfterResolution.current = false;
+    document.getElementById(`${canvasPanelId}-${target}`)?.focus({ preventScroll: true });
+  });
+  async function saveResolution(review: BlockoutReview, choices: ResolutionSide[]) {
+    if (inFlight.current || activeStroke.current) throw Error("Finish the current edit first.");
+    inFlight.current = true;
+    setSaving(true);
+    setSaveTarget("blockout");
+    try {
+      await resolveBlockout(workspace, review, choices);
+      updateSaveFailure("blockout", false);
+      updateSaveFailure("scene type", false);
+      setError("");
+      setSceneTypeError("");
+      rememberConflict("blockout");
+      confirmSave("Blockout");
+      returnAfterResolution.current = true;
+      changed();
+    } finally {
+      inFlight.current = false;
+      setSaving(false);
+      setSaveTarget(undefined);
+    }
+  }
   async function saveSceneType() {
     if (inFlight.current || activeStroke.current) return;
     inFlight.current = true;
@@ -2893,6 +2923,7 @@ export function SceneDesk({
                   <p role="alert">{sceneTypeError}</p>
                   {target !== "blockout" && conflicts.blockout && (
                     <ConflictReview
+                      saveResolution={saveResolution}
                       saved={conflicts.blockout}
                       doc={doc}
                       projectId={project.id}
@@ -3171,6 +3202,7 @@ export function SceneDesk({
             )}
           {target !== "sprites" && conflicts[target] && canSaveLayers(target) && (
             <ConflictReview
+              saveResolution={saveResolution}
               key={target}
               saved={conflicts[target]}
               doc={doc}

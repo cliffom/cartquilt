@@ -10,6 +10,8 @@ import {
 } from "../artwork-model.js";
 import {
   decode,
+  decodeBlockoutComparison,
+  type SceneDocument,
   matchesSpritePlacement,
   sameSceneLayer,
   type Workspace,
@@ -903,6 +905,72 @@ export async function saveSceneActorEdit(
   if (direction) doc.acceptArtworkHistory(direction, inverse, write.order, edit);
   else doc.beginArtworkEdit()(inverse);
   return "saved";
+}
+
+export type ResolutionSide = "saved" | "draft";
+export type BlockoutReview = Extract<Awaited<ReturnType<typeof reviewBlockout>>, { input: object }>;
+export async function reviewBlockout(projectId: string, doc: SceneDocument) {
+  if (!doc.canResolveBlockout)
+    throw Error("Confirm pending saves or undo moves before resolving terrain.");
+  const { id, width, height, entrances, exits, tileLayers, blockout: baseline } = doc.baseline;
+  const draft = doc.scene.blockout;
+  const snapshot = await readProjectSnapshot();
+  const saved = snapshot?.project.scenes.find((s) => s.id === id);
+  if (
+    !saved ||
+    !snapshot ||
+    snapshot.project.id !== projectId ||
+    saved.width !== width ||
+    saved.height !== height
+  )
+    throw Error("The project or room changed.");
+  const input = {
+    projectId,
+    width,
+    height,
+    entrances,
+    exits,
+    layerIds: tileLayers.map((l) => l.id),
+    baseline,
+    draft,
+    baseRevision: snapshot.revision,
+  };
+  const path = projectPath(`api/project/scenes/${encodeURIComponent(id)}/blockout-resolution`);
+  try {
+    const diff = decodeBlockoutComparison(
+      await writeWorldEdit(path, input),
+      snapshot.revision,
+      saved,
+    );
+    return { saved, input, path, ...diff };
+  } catch (err) {
+    // Even an unsupported third write can be inspected in the matched view.
+    if (err instanceof RejectedWorldWrite) return { saved, problem: err.message };
+    throw err;
+  }
+}
+
+export async function resolveBlockout(
+  w: Workspace,
+  review: BlockoutReview,
+  sides: ResolutionSide[],
+) {
+  const { input, path, saved, conflicts } = review;
+  const doc = w.documentFor(saved.id);
+  if (
+    !doc.canResolveBlockout ||
+    doc.scene.blockout !== input.draft ||
+    doc.baseline.blockout !== input.baseline ||
+    input.projectId !== w.snapshot.project.id
+  )
+    throw Error("The draft changed. Close this comparison and review it again.");
+  const choices = conflicts.map(({ x, y }, i) => ({ x, y, side: sides[i] }));
+  const next = decode(await writeWorldEdit(path, { ...input, choices }, "PUT"));
+  const merged = w.compatibleSceneIn(next, saved.id);
+  if (!merged || next.revision === input.baseRevision || next.project.id !== input.projectId)
+    throw Error("Could not confirm this resolution. Review the latest save.");
+  doc.acceptBlockoutResolution(saved, merged);
+  w.refreshSceneSnapshot(next, saved.id, "blockout");
 }
 
 export class SceneLayerConflict extends RevisionConflict {

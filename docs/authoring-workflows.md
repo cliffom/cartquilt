@@ -4,6 +4,10 @@
 
 Start from the source room in World. **Connect rooms** places a new exit and destination entrance together, with an optional return. Review the dashed line, room names, trigger rectangle and arrival tiles. Cancel discards all proposed endpoints. Save or resolve drafts in either room before previewing. Other rooms keep their drafts. A room created separately remains saved even if you cancel. [Editor steps](editor-guide.md#arrange-and-connect-scenes) · [Tool contract](codex-plugin.md#workflow-inventory)
 
+## Resolve a Blockout paint conflict
+
+Open **Review blockout conflict**. Compare Saved and Draft in the same frame. Keep either paint for each outlined cell, then choose **Save resolution**. For four cells in dispute at (4, 1) through (7, 1), another writer’s adjacent paint at (8, 1) survives every choice. A newer save clears the choices. Review it again before committing. **Undo** restores the saved Blockout immediately before resolution. Use **Save blockout** to persist the undo. [Review captures](design/reviews/m23-280/) · [Tool contract](codex-plugin.md#resolve-blockout-terrain)
+
 ## Replace a Tiled source sheet
 
 In Artwork, open **Sheet pattern**, choose the imported source, and use **Update from PNG**. Review the changed source tiles and the scenes that use them. Apply uses the saved revision from the review. Source pixels are cut using the imported cell size, columns, margins and spacing. The import retains its pack, tile and stamp IDs, terrain rules, and placements. A source tile containing four 8×8 cells still has one entry in the review.

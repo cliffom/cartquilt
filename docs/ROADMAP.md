@@ -44,6 +44,8 @@ Release review requires hands-on first Play, alternating between distant artwork
 
 Track the independently reviewed changes through [Milestone 2](https://github.com/cliffom/cartquilt/milestone/19). [#291](https://github.com/cliffom/cartquilt/pull/291) exercises scoped save and draft links. [#294](https://github.com/cliffom/cartquilt/pull/294) compares working Play with a downloaded Tiled archive. [#292](https://github.com/cliffom/cartquilt/pull/292) checks history across tabs and paired moves. [#295](https://github.com/cliffom/cartquilt/pull/295) covers first Play and spawn recovery. [#293](https://github.com/cliffom/cartquilt/pull/293) tests brush prerequisites and return to the canvas.
 
+[Blockout resolution · #280](design/reviews/m23-280/) compares four contested tiles against the common baseline. [Editor and MCP parity](../tests/e2e/blockout-resolution.spec.mjs) covers a third write, reviewed choices, deferral, draft recovery and history after reopening.
+
 [Artwork conflict checks](../tests/e2e/artwork-saving.spec.mjs) compare saved bytes after deferral and retry, inspect the recovery JSON and isolate overlapping layers. [Blockout checks](../tests/e2e/blockout-saving.spec.mjs) cover shared framing, camera preservation and scene types. [Comparison before](design/reviews/m2-267/before.png) · [after](design/reviews/m2-267/after.png)
 
 ## Upcoming baseline milestones
