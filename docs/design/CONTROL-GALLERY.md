@@ -11,6 +11,8 @@ Run `npm run dev` at the repository root. Open [/gallery.html](http://127.0.0.1:
 
 In **Command navigation**, use Left, Right, Home and End to move among Add, Move down and Remove last. Move down explains its prerequisite. Remove layers until one remains. Check that both removal buttons become unavailable and focus moves to the adjacent command.
 
+In **Find a command**, type `pump 32` and press Down, then Enter. Check the current mark on Pump House 32. Escape clears the query. Type `reservoir` and compare the IDs in both result labels.
+
 ## Extend a fixture
 
 Compose the real control in [gallery.tsx](../../web/src/gallery.tsx). Use the [component catalog](../DESIGN-GUIDELINES.md#choose-a-component). Keep examples deterministic and independent of the editor. Limit gallery CSS to the surrounding layout and explanatory text. Never import this entry from the workbench or add it to static assets.

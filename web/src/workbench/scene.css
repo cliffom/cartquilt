@@ -45,8 +45,7 @@
 .scene-title { position: relative; min-width: 0; display: flex; align-items: center; gap: 8px; }
 .scene-title h2 { min-width: 0; margin: 0; font-size: 18px; letter-spacing: -.025em; }
 .scene-title h2:not(:has(button)),
-.scene-title-picker span,
-.scene-header-picker span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scene-title-picker span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .scene-heading-bar .scene-title-picker {
   display: flex;
   max-width: 100%;
@@ -70,6 +69,15 @@
   min-inline-size: 0;
   margin: 0;
   max-block-size: min(290px, 45dvh);
+  overflow: auto;
+}
+.scene-title .scene-header-picker:has(.ui-command-filter) {
+  width: min(320px, calc(100vw - 62px));
+  overflow: hidden;
+}
+.scene-header-picker:has(.ui-command-filter) .ui-command-results {
+  max-height: min(212px, calc(45dvh - 78px));
+  padding-block: 2px;
   overflow: auto;
 }
 .scene-header-picker button { justify-content: space-between; text-align: start; }

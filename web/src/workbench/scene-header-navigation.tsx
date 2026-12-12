@@ -1,7 +1,8 @@
-import { Fieldset } from "./ui/fields.js";
+import { CommandSearch } from "./ui/command-search.js";
+import { searchRooms, shortRoomList } from "./room-search.js";
 import { Button } from "./ui/controls.js";
-import { Check, ChevronDown } from "lucide-react";
-import { useEffect, useRef, useState, type Ref } from "react";
+import { ChevronDown } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type Ref } from "react";
 import type { Scene } from "../model.js";
 
 export function SceneHeaderNavigation({
@@ -18,6 +19,10 @@ export function SceneHeaderNavigation({
   openScene: (id: string) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const title = useMemo(
+    () => searchRooms(scenes, "").find((room) => room.id === scene.id)?.label ?? scene.name,
+    [scenes, scene.id, scene.name],
+  );
   const group = useRef<HTMLDivElement>(null);
   const pickerButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -41,25 +46,26 @@ export function SceneHeaderNavigation({
           setOpen(false);
       }}
       onKeyDown={(event) => {
-        if (!open || event.key !== "Escape") return;
+        if (!open || event.key !== "Escape" || event.nativeEvent.isComposing) return;
         event.preventDefault();
         event.stopPropagation();
         pickerButton.current?.focus();
         setOpen(false);
       }}
     >
-      <h2 ref={heading} tabIndex={-1} aria-label={scene.name} title={scene.name}>
+      <h2 ref={heading} tabIndex={-1} aria-label={title} title={title}>
         {scenes.length > 1 ? (
           <Button
             type="button"
             className="scene-title-picker"
             ref={pickerButton}
             aria-label={`Switch scene, current scene ${scene.name}`}
+            aria-description={title !== scene.name ? scene.id : undefined}
             aria-expanded={open}
             disabled={disabled}
             onClick={() => setOpen(!open)}
           >
-            <span>{scene.name}</span>
+            <span>{title}</span>
             <ChevronDown size={15} aria-hidden="true" />
           </Button>
         ) : (
@@ -67,25 +73,25 @@ export function SceneHeaderNavigation({
         )}
       </h2>
       {open && (
-        <Fieldset className="world-title-menu-items scene-header-picker" aria-label="Scenes">
-          {scenes.map(({ id, name }) => (
-            <Button
-              key={id}
-              type="button"
-              title={name}
-              aria-current={id === scene.id ? "true" : undefined}
-              disabled={disabled}
-              onClick={() => {
-                pickerButton.current?.focus();
-                setOpen(false);
-                if (id !== scene.id) openScene(id);
-              }}
-            >
-              <span>{name}</span>
-              {id === scene.id && <Check size={15} aria-hidden="true" />}
-            </Button>
-          ))}
-        </Fieldset>
+        <div className="world-title-menu-items scene-header-picker">
+          <CommandSearch
+            label="Scenes"
+            current={scene.id}
+            searchable={scenes.length > shortRoomList}
+            focusSearch
+            disabled={disabled}
+            matches={(query) => searchRooms(scenes, query)}
+            cancel={() => {
+              pickerButton.current?.focus();
+              setOpen(false);
+            }}
+            open={(id) => {
+              pickerButton.current?.focus();
+              setOpen(false);
+              if (id !== scene.id) openScene(id);
+            }}
+          />
+        </div>
       )}
     </div>
   );

@@ -286,3 +286,20 @@
   .editor-theme [role="toolbar"] button[aria-pressed="true"] { border-block-end: 3px solid Highlight; }
   .editor-theme [role="toolbar"] button[aria-disabled="true"] { opacity: 1; color: GrayText; }
 }
+
+.ui-command-search { margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+.ui-command-filter { padding: 4px; }
+.ui-command-filter [role="status"] { color: var(--editor-muted); font-size: 12px; line-height: 1.4; }
+.ui-command-filter [role="status"]:not(:empty) { margin-block-start: 6px; }
+.ui-command-search .ui-action .ui-control-label {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  line-height: 1.4;
+}
+.ui-command-search .ui-control-label small { display: block; color: var(--editor-muted); }
+.ui-command-search .ui-control-label svg { float: inline-end; }
+.ui-command-search .ui-action[aria-current] { color: var(--editor-leaf); background: var(--editor-active); }
+.ui-command-search [data-command] { scroll-margin-block: 4px; }
+.ui-command-search .ui-action:focus-visible { outline-offset: -2px; }

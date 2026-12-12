@@ -1,3 +1,5 @@
+import { CommandSearch } from "./workbench/ui/command-search.js";
+import { searchRooms } from "./workbench/room-search.js";
 import { Toolbar } from "./workbench/ui/toolbar.js";
 import "./workbench/focus-input.js";
 import "./workbench/workbench.css";
@@ -16,6 +18,29 @@ import {
   SegmentedChoice,
 } from "./workbench/ui/controls.js";
 import { CheckField, Choice, NumberField } from "./workbench/ui/fields.js";
+
+function SearchExample() {
+  const [current, choose] = useState("east");
+  return (
+    <CommandSearch
+      label="Scenes"
+      searchable
+      current={current}
+      open={choose}
+      matches={(query) =>
+        searchRooms(
+          [
+            { id: "east", name: "Pump House 2" },
+            { id: "west", name: "Pump House 32" },
+            { id: "south", name: "Reservoir" },
+            { id: "north", name: "Reservoir" },
+          ],
+          query,
+        )
+      }
+    />
+  );
+}
 
 function Gallery() {
   const [layers, setLayers] = useState(2);
@@ -180,6 +205,13 @@ function Gallery() {
             Remove last
           </ActionButton>
         </Toolbar>
+      </section>
+      <section>
+        <div>
+          <h2>Find a command</h2>
+          <code>CommandSearch</code>
+        </div>
+        <SearchExample />
       </section>
     </main>
   );
