@@ -94,8 +94,8 @@ test("encodes only the unsaved layer edits in a Terrain preview request", async 
     requests.push(JSON.parse(init.body));
     return { ok: true, json: async () => ({ changed: false }) };
   });
-  const request = (layer, saved, target = [4]) =>
-    createTerrainPreview(scene, revision, layer, saved, setId, 1, 2).request(
+  const request = (layer, saved, target = [4], brushSize = 1) =>
+    createTerrainPreview(scene, revision, layer, saved, setId, 1, 2, brushSize).request(
       target,
       new AbortController().signal,
     );
@@ -107,6 +107,8 @@ test("encodes only the unsaved layer edits in a Terrain preview request", async 
   const fill = { seed: { x: 4, y: 0 }, bounds: area };
   await request(layer, layer, { fill });
   await request(layer, layer, { selection: area });
+  await request(layer, layer, [4], 5);
+  await request(layer, layer, { area }, 5);
   const clean = {
     baseRevision: revision,
     layerId: layer.id,
@@ -130,6 +132,8 @@ test("encodes only the unsaved layer edits in a Terrain preview request", async 
     { ...clean, stroke: { setId, color: 1, area } },
     { ...clean, stroke: { setId, color: 1, fill } },
     { ...clean, stroke: { setId, color: 1, selection: area } },
+    { ...clean, stroke: { ...clean.stroke, brushSize: 5 } },
+    { ...clean, stroke: { setId, color: 1, area } },
   ]);
 });
 

@@ -47,7 +47,8 @@ type ArtworkEdit struct {
 	Sprite                     string              `json:"sprite,omitempty"`
 	ActorID                    string              `json:"actorId,omitempty"`
 	Position                   *Point              `json:"position,omitempty"`
-	Positions                  []Point             `json:"positions,omitempty" jsonschema:"Non-overlapping top-left scene cells for a paint-stamp or paint-random stroke. Use instead of position for paint-stamp."`
+	BrushSize                  *int                `json:"brushSize,omitempty" jsonschema:"Optional width of a paint or erase stroke in scene cells: 1, 3 or 5. Requires positions."`
+	Positions                  []Point             `json:"positions,omitempty" jsonschema:"Scene cells at the center of each paint or erase footprint, or non-overlapping top-left origins for paint-stamp or paint-random."`
 	Footprint                  *ActorFootprint     `json:"footprint,omitempty"`
 	Area                       *TileArea           `json:"area,omitempty"`
 	Name                       string              `json:"name,omitempty"`
@@ -237,6 +238,10 @@ func editTileLayers(path string, current Project, scene Scene, edit ArtworkEdit)
 		}
 		return candidate.TileLayers, nil
 	}
+	if !validBrushSize(edit.BrushSize) || (edit.BrushSize != nil &&
+		((edit.Op != "paint" && edit.Op != "erase") || edit.Positions == nil)) {
+		return nil, artworkError("choose a paint or erase stroke size of 1, 3, or 5 scene cells")
+	}
 	layers := slices.Clone(scene.TileLayers)
 	if edit.Op == "add-layer" {
 		name := strings.TrimSpace(edit.Name)
@@ -330,7 +335,11 @@ func editTileLayers(path string, current Project, scene Scene, edit ArtworkEdit)
 			return nil, err
 		}
 	case "paint", "erase":
-		if edit.Area == nil || !edit.Area.inBounds(scene) {
+		if edit.Positions != nil {
+			if edit.Area != nil || edit.Position != nil {
+				return nil, artworkError("provide either the artwork rectangle or stroke centers")
+			}
+		} else if edit.Area == nil || !edit.Area.inBounds(scene) {
 			return nil, artworkError("keep the artwork rectangle inside the scene")
 		}
 		if layer.Hidden {
@@ -340,6 +349,12 @@ func editTileLayers(path string, current Project, scene Scene, edit ArtworkEdit)
 			if _, err := resolveArtworkAsset(path, current, "tile", edit.Tile); err != nil {
 				return nil, err
 			}
+		}
+		if edit.Positions != nil {
+			if err := paintArtworkStroke(scene, layer, edit); err != nil {
+				return nil, err
+			}
+			break
 		}
 		area := *edit.Area
 		if edit.Op == "paint" {

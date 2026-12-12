@@ -3,6 +3,9 @@ package project
 import "context"
 
 func (stroke TerrainStroke) validateTargets() error {
+	if !validBrushSize(stroke.BrushSize) || (stroke.BrushSize != nil && stroke.Cells == nil) {
+		return artworkError("choose a freehand brush size of 1, 3, or 5 terrain stamps")
+	}
 	count := 0
 	for _, supplied := range []bool{stroke.Cells != nil, stroke.Area != nil, stroke.Fill != nil, stroke.Selection != nil} {
 		if supplied {

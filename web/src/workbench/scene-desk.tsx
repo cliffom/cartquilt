@@ -1,3 +1,4 @@
+import { brushSizes, type BrushSize } from "../brush-footprint.js";
 import { pixelsPerTile } from "../project-constants.js";
 import { PlatformerChecks } from "./platformer-checks.js";
 import { ToastRegion } from "./ui/toast-region.js";
@@ -306,6 +307,7 @@ export function SceneDesk({
   const [hand, setHand] = useState(false);
   const [topVisible, setTopVisible] = useState(false);
   const [terrainTool, setTerrainTool] = useState<CanvasTool>("paint");
+  const [brushSize, setBrushSize] = useState<BrushSize>("1");
   const [shape, setShape] = useState<"freehand" | "rectangle" | "fill" | "selection">("freehand");
   const [pattern, setPattern] = useState<ScenePattern>();
   const [randomChoices, setRandomChoices] = useState<readonly RandomArtworkChoice[]>();
@@ -531,6 +533,7 @@ export function SceneDesk({
     .find((scene) => scene.id === sceneId)
     ?.tileLayers.find((item) => item.id === editableLayer?.id);
   const { width, height } = doc.scene;
+  const freehandBrushSize = target === "tileLayers" && shape === "freehand" ? Number(brushSize) : 1;
   const terrainEdit = useMemo(() => {
     if (!terrainMode || !editableLayer || (artworkTool !== "paint" && artworkTool !== "erase"))
       return;
@@ -542,6 +545,7 @@ export function SceneDesk({
       terrainMode.id,
       erase ? 0 : terrainColor,
       terrainMode.size,
+      freehandBrushSize,
     );
     return createTerrainEdit(workspace, doc, editableLayer, terrainRevision, preview);
   }, [
@@ -557,6 +561,7 @@ export function SceneDesk({
     terrainRevision,
     erase,
     terrainColor,
+    freehandBrushSize,
   ]);
   const terrainPreview = terrainEdit?.preview;
   const usingRandom =
@@ -583,14 +588,13 @@ export function SceneDesk({
   const targetId = target === "blockout" ? terrainTarget : layer?.id;
   const writable = target === "blockout" || !!editableLayer;
   const activePattern =
-    target !== "sprites" &&
-    writable &&
-    !usingRandom &&
-    (pasting
-      ? workspace.clipboard
-      : target === "tileLayers" && artworkTool === "paint" && !terrainMode
-        ? (pattern ?? tileStamp)
-        : undefined);
+    target !== "sprites" && writable && !usingRandom
+      ? pasting
+        ? workspace.clipboard
+        : target === "tileLayers" && artworkTool === "paint" && !terrainMode
+          ? (pattern ?? tileStamp)
+          : undefined
+      : undefined;
   function unavailablePattern(candidate: ScenePattern) {
     if (
       candidate.target === "artwork" &&
@@ -668,6 +672,14 @@ export function SceneDesk({
             (terrainPreview || artworkTool === "erase" || (artworkTool === "paint" && tile))
           ? { target, layerId: editableLayer.id, tile: artworkTool === "erase" ? undefined : tile }
           : undefined;
+  const canSizeBrush =
+    target === "tileLayers" &&
+    shape === "freehand" &&
+    !pasting &&
+    !hand &&
+    (!!brush || !!randomBrush || (!!activePattern?.tiled && !patternProblem));
+  const brushUnit =
+    terrainMode || randomBrush?.width === 2 || activePattern?.tiled ? "stamp" : "tile";
   const paintRegions = target === "blockout" ? doc.scene.blockout.terrain : editableLayer?.tiles;
   const hasSelectedPaint = useMemo(
     () =>
@@ -1039,7 +1051,7 @@ export function SceneDesk({
     setReference("collision", !view.collision);
   }
 
-  function commit(stroke: CanvasStroke, contiguousFill = false) {
+  function commit(stroke: CanvasStroke, contiguousFill = false, applied?: () => void) {
     if (inFlight.current) return false;
     const { brush } = stroke;
     if (sceneEdits.terrainGesture || (brush.target === "tileLayers" && terrainEdit)) {
@@ -1056,8 +1068,9 @@ export function SceneDesk({
             inFlight.current = false;
             setSaving(false);
           },
-          matched: (applied) => {
-            if (applied) changed();
+          matched: (changedLayer) => {
+            applied?.();
+            if (changedLayer) changed();
             setError("");
           },
           rejected: setToolFeedback,
@@ -1683,7 +1696,7 @@ export function SceneDesk({
     if (terrainPreview && brush && !pasting) {
       const action = erase ? "erase" : "paint";
       if (shape === "freehand")
-        return `Drag to ${action} connected terrain. Use arrows to preview and Enter to apply.`;
+        return `Drag to ${action} connected terrain. Use arrows to preview and Enter to apply. Shift-click or Shift+Enter draws a line from the last stroke.`;
       const gesture =
         shape === "rectangle"
           ? `Drag a rectangle to ${action} connected terrain.`
@@ -1707,7 +1720,7 @@ export function SceneDesk({
     const action = target === "blockout" && override ? overrideLabels[override] : "the brush";
     const keys = `Arrow keys move the canvas cursor. Enter applies ${action}.`;
     if (erase)
-      return "Arrow keys move the canvas cursor. Enter erases the tile. Hold Shift to preview a line, then click or press Enter to erase it.";
+      return "Arrow keys move the canvas cursor. Enter applies the eraser. Hold Shift to preview a line, then click or press Enter to erase it.";
     return `${keys} Shift-click or Shift+Enter paints a line from the last tile.`;
   }
   const keyboardHelp = describeKeys();
@@ -2383,6 +2396,7 @@ export function SceneDesk({
           grid={grid}
           hand={!!proposal || hand}
           shape={shape}
+          brushSize={canSizeBrush ? freehandBrushSize : 1}
           markerGrid={
             pickingMarker && (
               <MarkerPlacementGrid
@@ -2466,7 +2480,7 @@ export function SceneDesk({
           target={target}
           disabled={saving || !!proposal || (target === "sprites" && !!doc.pendingActorBatch)}
           hasKeyboardHelp={!!keyboardHelp}
-          commit={(stroke) => commit(stroke, shape === "fill")}
+          commit={(stroke, applied) => commit(stroke, shape === "fill", applied)}
           onStrokeStateChange={strokeStateChanged}
           placeSprite={
             target === "sprites" && !doc.pendingActorBatch
@@ -2768,6 +2782,26 @@ export function SceneDesk({
                 remove={(id) => editLayer(id, "remove-layer")}
               />
               <ArtworkTiles
+                strokeSizeControl={
+                  <PopoverChoice
+                    label="Brush size"
+                    menuLabel="Brush sizes"
+                    value={brushSize}
+                    items={brushSizes.map((id) => ({
+                      id,
+                      name: `${id} × ${id} ${brushUnit}${id === "1" ? "" : "s"}`,
+                    }))}
+                    change={(size) => {
+                      if (saving || activeStroke.current) return;
+                      const selected = brushSizes.find((id) => id === size);
+                      if (selected) {
+                        setToolFeedback("");
+                        setBrushSize(selected);
+                      }
+                    }}
+                    disabled={!canSizeBrush || saving || !!proposal}
+                  />
+                }
                 choosePattern={(value) => {
                   if (inFlight.current || activeStroke.current) return;
                   setRandomChoices(undefined);

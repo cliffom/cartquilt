@@ -912,6 +912,8 @@ mcpTest(
         };
       });
     const unselectedLayout = await paletteLayout();
+    const sizeControl = tiles.getByRole("button", { name: "Brush size", exact: true });
+    await expect(sizeControl).toBeDisabled();
     await expect(brushSummary).toHaveText("No tile selected");
     await expect(page.locator(".scene-artwork-action")).toHaveCount(0);
     await expect(brushDetails).not.toHaveAttribute("open");
@@ -919,6 +921,7 @@ mcpTest(
     await button.press("Enter");
     await expect(button).toHaveAttribute("aria-pressed", "true");
     expect(await paletteLayout()).toEqual(unselectedLayout);
+    await expect(sizeControl).toBeEnabled();
     await expect(page.locator(".scene-artwork-action")).toHaveCount(0);
     await expect(page.getByLabel("Artwork canvas", { exact: true })).toHaveAccessibleDescription(
       /Stamp · 2 × 2.*Enter to place/,
@@ -3164,5 +3167,266 @@ mcpTest(
     expect(applied.project.scenes[0].tileLayers[0]).toEqual(preview.layer);
     await page.reload();
     expect((await snapshot(page)).project.scenes[0].tileLayers[1]).toEqual(ground);
+  },
+);
+
+mcpTest(
+  "sizes Artwork and Terrain strokes with clipped footprints in the editor and MCP",
+  { tag: "@platform-parity" },
+  async ({ page, workspace, callTool }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    let sceneId;
+    await openWorld(page, workspace, ({ scenes: [scene] }) => {
+      sceneId = scene.id;
+      scene.actors = [];
+      scene.tileLayers = [
+        { id: "terrain", name: "Terrain", tiles: [] },
+        { id: "stamps", name: "Stamps", tiles: [] },
+        { id: "ground", name: "Ground", tiles: [] },
+      ];
+    });
+    const editorPath = join(workspace.folder, "threadvale");
+    const mcpPath = join(workspace.folder, "mcp-brush");
+    const fixture = (extension) =>
+      readFile(new URL(`../fixtures/tiled-terrain/trails.${extension}`, import.meta.url));
+    const imported = await callTool("import_artwork", {
+      path: editorPath,
+      baseRevision: (await snapshot(page)).revision,
+      importId: `import-${"4".repeat(32)}`,
+      kind: "tiled",
+      pngName: "trails.png",
+      png: (await fixture("png")).toString("base64"),
+      manifestName: "trails.tsj",
+      manifest: (await fixture("tsj")).toString("base64"),
+    });
+    await cp(editorPath, mcpPath, { recursive: true });
+    const [pack] = imported.project.artworkImports;
+    const [{ id: setId }] = pack.terrainSets;
+    const call = (name, args) => callTool(name, { path: mcpPath, sceneId, ...args });
+    let baseRevision = imported.revision;
+    const apply = async (artwork) => {
+      const result = await call("edit_scene", { baseRevision, action: "artwork", artwork });
+      baseRevision = result.revision;
+      return sceneLayer(result, artwork.layerId);
+    };
+    const sceneLayer = ({ project }, layerId) =>
+      project.scenes.find(({ id }) => id === sceneId).tileLayers.find(({ id }) => id === layerId);
+    const layerCells = ({ tiles }) =>
+      tiles
+        .flatMap(({ x, y, width, height, tile }) =>
+          Array.from({ length: width * height }, (_, i) =>
+            [x + (i % width), y + Math.floor(i / width), tile].join(","),
+          ),
+        )
+        .sort();
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    const canvas = page.getByLabel("Artwork canvas", { exact: true });
+    const save = button("Save artwork");
+    const size = button("Brush size");
+    const chooseSize = async (label) => {
+      await size.press("ArrowDown");
+      const option = page.getByRole("menuitemradio", { name: label, exact: true });
+      await expect(option).toBeVisible();
+      await option.click();
+      await expect(size).toBeFocused();
+      await expect(size).toHaveAccessibleDescription(label);
+    };
+    const click = async (x, y) => {
+      const point = await tilePoint(page, x, y);
+      await page.mouse.click(point.x, point.y);
+    };
+    const saveLayer = async (layerId) => {
+      await expect(save).toBeEnabled();
+      await save.click();
+      await expect(sceneSaveState(page)).toHaveText("Saved");
+      return sceneLayer(await snapshot(page), layerId);
+    };
+    const outlinePixel = (x, y) =>
+      page
+        .locator(".scene-selection-layer canvas")
+        .first()
+        .evaluate(
+          (canvas, [x, y]) => {
+            const plane = canvas.closest(".blockout-plane");
+            const viewport = plane.parentElement;
+            const tile = plane.offsetWidth / 20;
+            return canvas
+              .getContext("2d")
+              .getImageData(
+                (x + 0.5) * tile - viewport.scrollLeft,
+                y * tile - viewport.scrollTop,
+                1,
+                1,
+              ).data[3];
+          },
+          [x, y],
+        );
+    const roomPixel = (x, y) =>
+      canvas.evaluate(
+        (node, [x, y]) => {
+          const plane = node.parentElement;
+          const viewport = plane.parentElement;
+          const tile = plane.offsetWidth / 20;
+          return [
+            ...node
+              .getContext("2d")
+              .getImageData(
+                (x + 0.5) * tile - viewport.scrollLeft,
+                (y + 0.5) * tile - viewport.scrollTop,
+                1,
+                1,
+              ).data,
+          ];
+        },
+        [x, y],
+      );
+
+    await page.reload();
+    await button("Open scene").click();
+    await chooseEditingMode(page, "Artwork");
+    await setSceneReference(page, "Blockout", false);
+    await artworkTile(page, "rug").click();
+    const rug = await starterLayerPixel(page, "rug");
+    await expect(size).toHaveAccessibleDescription("1 × 1 tile");
+    await click(0, 0);
+    await expect.poll(() => roomPixel(0, 0)).toEqual(rug);
+    expect(await roomPixel(1, 0)).not.toEqual(rug);
+    await button("Undo").click();
+    await expect(save).toBeDisabled();
+
+    await chooseSize("5 × 5 tiles");
+    const edge = await tilePoint(page, 0, 0);
+    await page.mouse.move(edge.x, edge.y);
+    await expect.poll(() => outlinePixel(2, 0)).toBe(255);
+    expect(await outlinePixel(3, 0)).toBe(0);
+    await stroke(page, 0, 0, 4, 0);
+    await expect.poll(() => roomPixel(6, 2)).toEqual(rug);
+    expect(await roomPixel(7, 2)).not.toEqual(rug);
+    await page.mouse.up();
+    await button("Undo").click();
+    await expect(save).toBeDisabled();
+    await button("Redo").click();
+
+    await click(4, 0);
+    for (let y = 0; y < 3; y++) await canvas.press("ArrowDown");
+    await canvas.press("Shift+Enter");
+    await expect.poll(() => roomPixel(6, 5)).toEqual(rug);
+    await button("Undo").click();
+    await expect.poll(() => roomPixel(6, 5)).not.toEqual(rug);
+    await button("Redo").click();
+    const manual = await saveLayer("ground");
+    const artwork = { layerId: "ground", brushSize: 5 };
+    const painted = await apply({
+      ...artwork,
+      op: "paint",
+      tile: "rug",
+      positions: [
+        ...Array.from({ length: 5 }, (_, x) => ({ x, y: 0 })),
+        ...Array.from({ length: 3 }, (_, i) => ({ x: 4, y: i + 1 })),
+      ],
+    });
+    expect(layerCells(manual)).toEqual(layerCells(painted));
+
+    await button("Eraser").click();
+    await click(4, 0);
+    await expect.poll(() => roomPixel(6, 2)).not.toEqual(rug);
+    await button("Undo").click();
+    await expect(save).toBeDisabled();
+    await button("Redo").click();
+    const erased = await saveLayer("ground");
+    expect(layerCells(erased)).toEqual(
+      layerCells(
+        await apply({
+          ...artwork,
+          op: "erase",
+          positions: [{ x: 4, y: 0 }],
+        }),
+      ),
+    );
+
+    await button("Select layer Stamps").click();
+    const stamp = pack.assets.find(({ tiled }) => tiled?.id === 0);
+    await artworkTile(page, stamp.id).click();
+    await chooseSize("3 × 3 stamps");
+    await stroke(page, 1, 1, 3, 1);
+    await page.mouse.up();
+    const stampLayer = await saveLayer("stamps");
+    const stamps = await apply({
+      op: "paint-stamp",
+      layerId: "stamps",
+      tile: stamp.id,
+      positions: [
+        { x: 1, y: 1 },
+        { x: 3, y: 1 },
+        { x: 5, y: 1 },
+        { x: 1, y: 3 },
+        { x: 3, y: 3 },
+        { x: 5, y: 3 },
+      ],
+    });
+    expect(layerCells(stampLayer)).toEqual(layerCells(stamps));
+    const origins = (layer) => layer.terrainPlacements.map(({ x, y }) => [x, y].join(",")).sort();
+    expect(origins(stampLayer)).toEqual(origins(stamps));
+
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await button("Select layer Terrain").click();
+    await page.getByRole("button", { name: /^Terrain brush / }).click();
+    await page
+      .getByRole("group", { name: "Terrain brush", exact: true })
+      .getByRole("button", { name: "Trail", exact: true })
+      .click();
+    await expect(size).toHaveAccessibleDescription("3 × 3 stamps");
+    const terrainLayer = "terrain";
+    const terrainPreview = (terrain) =>
+      call("preview_terrain", { baseRevision, layerId: terrainLayer, terrain });
+    const applyTerrain = (terrain) =>
+      apply({ op: "paint-terrain", layerId: terrainLayer, terrain });
+    const firstTerrain = {
+      setId,
+      color: 1,
+      brushSize: 3,
+      cells: [
+        { x: 0, y: 8 },
+        { x: 2, y: 8 },
+      ],
+    };
+    const terrainEdge = await tilePoint(page, 1, 9);
+    await page.mouse.move(terrainEdge.x, terrainEdge.y);
+    await expect.poll(() => outlinePixel(3, 6)).toBe(255);
+    expect(await outlinePixel(4, 6)).toBe(0);
+    await stroke(page, 1, 9, 3, 9);
+    await page.mouse.up();
+    await expect(save).toBeEnabled();
+    await button("Undo").click();
+    await expect(save).toBeDisabled();
+    await button("Redo").click();
+    await applyTerrain(firstTerrain);
+    await page.keyboard.down("Shift");
+    await click(7, 9);
+    await page.keyboard.up("Shift");
+    const terrain = {
+      ...firstTerrain,
+      cells: [
+        { x: 2, y: 8 },
+        { x: 4, y: 8 },
+        { x: 6, y: 8 },
+      ],
+    };
+    const preview = await terrainPreview(terrain);
+    expect(preview.layer.terrainPlacements).toHaveLength(15);
+    expect(await saveLayer(terrainLayer)).toEqual(preview.layer);
+    expect(await applyTerrain(terrain)).toEqual(preview.layer);
+
+    await button("Eraser").click();
+    await canvas.press("Enter");
+    await expect(save).toBeEnabled();
+    await button("Undo").click();
+    await expect(save).toBeDisabled();
+    await button("Redo").click();
+    const erase = { ...terrain, color: 0, cells: [{ x: 6, y: 8 }] };
+    const erasePreview = await terrainPreview(erase);
+    expect(erasePreview.layer.terrainPlacements).toHaveLength(6);
+    expect(await saveLayer(terrainLayer)).toEqual(erasePreview.layer);
+    expect(await applyTerrain(erase)).toEqual(erasePreview.layer);
   },
 );
