@@ -527,6 +527,7 @@ export function SceneDesk({
   const importFallback = useRef<HTMLButtonElement>(null);
   const importTrigger = useDialogTrigger(importOpen, importFallback);
   const [importNotice, setImportNotice] = useState<{
+    scene: Scene;
     target: SceneMode;
     revision: string;
     message: string;
@@ -535,7 +536,8 @@ export function SceneDesk({
   // Route changes and Live updates can arrive without an input event on the desk.
   if (
     importNotice &&
-    (importNotice.target !== target ||
+    (importNotice.scene !== doc.scene ||
+      importNotice.target !== target ||
       importNotice.revision !== workspace.snapshot.revision ||
       proposal)
   ) {
@@ -1078,6 +1080,7 @@ export function SceneDesk({
       if (tiles) counts.push(`${tiles} ${tiles === 1 ? "tile" : "tiles"}`);
       if (sprites) counts.push(`${sprites} ${sprites === 1 ? "sprite" : "sprites"}`);
       setImportNotice({
+        scene: doc.scene,
         target,
         revision: workspace.snapshot.revision,
         message: `Imported ${counts.join(" and ")}.`,

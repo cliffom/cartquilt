@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { expect, openWorld, test } from "./fixtures.mjs";
 import { activeArtworkLayer, artworkTile } from "./helpers/artwork-layers.mjs";
@@ -226,4 +227,72 @@ test("identical imports each get one fresh announcement and cannot hide a later 
   await page.keyboard.press("Escape");
   await expect(tileImportsTrigger(page)).toBeFocused();
   expect(await snapshot(page)).toEqual(saved);
+});
+
+test("a Live artwork and terrain move clears import feedback without advancing the revision @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  const area = { x: 2, y: 2, width: 1, height: 1 };
+  await openWorld(page, workspace, ({ scenes: [scene] }) => {
+    scene.tileLayers = [{ id: "ground", name: "Ground", tiles: [{ tile: "wall", ...area }] }];
+    scene.blockout = { profile: "top-down", terrain: [{ kind: "blocked", ...area }], elements: [] };
+  });
+  // Serve the release at the desktop origin and deliver a Live command after the
+  // real form upload. Keep the project, canvas and command handler unchanged.
+  const desktop = "http://wails.localhost";
+  const project = new URL(page.url());
+  let deliver;
+  const command = new Promise((resolve) => {
+    deliver = resolve;
+  });
+  await page.route(desktop + "/**", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.pathname === "/desktop/live")
+      return route.fulfill({ json: { version: "1", command: await command } });
+    if (url.pathname.startsWith("/desktop/live/command/")) return route.fulfill({ status: 204 });
+    if (url.pathname === "/wails/runtime.js")
+      return route.fulfill({
+        contentType: "text/javascript",
+        body: "export const Events={On:()=>()=>{}},Create={Events:{}},Call={ByID:async()=>{}};",
+      });
+    const endpoint = workspace.origin + url.pathname + url.search;
+    if (url.pathname.endsWith("/artwork-assets/import")) {
+      // Intercepted multipart uploads can omit file bytes. Forward the real
+      // form fields and the same PNG to Go.
+      const multipart = await new Response(request.postDataBuffer(), {
+        headers: { "Content-Type": request.headers()["content-type"] },
+      }).formData();
+      multipart.set("png", new Blob([await readFile(sheet)], { type: "image/png" }), "room.png");
+      return route.fulfill({ response: await page.request.post(endpoint, { multipart }) });
+    }
+    expect(request.method()).toBe("GET");
+    await route.fulfill({ response: await page.request.get(endpoint) });
+  });
+  await page.goto(desktop + project.pathname);
+  await button(page, "Open scene").press("Enter");
+  await chooseEditingMode(page, "Artwork", "keyboard");
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)));
+  await importSheet(page);
+  const readSaved = () =>
+    page.request.get(new URL("api/project", project).href).then((r) => r.json());
+  const saved = await readSaved();
+  deliver({
+    id: "paired",
+    action: "move-artwork-and-terrain",
+    sceneId: "willow-bank",
+    move: {
+      layerId: "ground",
+      area,
+      offset: { x: 1, y: 0 },
+      baseRevision: saved.revision,
+    },
+  });
+  await expect(sceneSaveState(page)).toHaveText("Blockout, Artwork unsaved");
+  await expect(modeTab(page, "Artwork")).toHaveAttribute("aria-selected", "true");
+  await expect(historyButton(page, "Undo")).toHaveAccessibleName("Undo move · Artwork + Blockout");
+  expect(await success(page).count()).toBe(0);
+  expect(await readSaved()).toEqual(saved);
 });
