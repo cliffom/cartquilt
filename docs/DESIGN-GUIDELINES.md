@@ -101,6 +101,16 @@ Mount modal forms while open and spread `useNativeDialog`’s `dialogProps` on `
 - Put a small solid green dot for saved scenes and a larger solid yellow dot for unsaved scenes beside the dimensions on each World card. Pair the larger dot with **Unsaved changes** in the World toolbar while local edits remain. Give each card its own accessible save description while preserving its scene name and keyboard behavior.
 - Let action rows wrap and long labels flow. At phone widths the World inspector follows the map and can scroll into view. Scene editing requires 1024 CSS pixels. Keep the return to World available below that width. Preserve nearest-neighbor sampling for scene artwork at every zoom.
 
+## Automated component checks
+
+Run `npm run check:ui` or the full `npm run check`. Biome restricts raw HTML control tags. The additional check detects direct uses of low-level Button, DialogSurface and DisclosureSurface imports outside the UI library, including aliases. Use named imports for public actions. It also checks literal button roles on div and span elements, common color literals in workbench CSS and appearance rules targeting standard control states. Place semantic colors in ui/controls.css. Keep container layout in feature CSS.
+
+The reviewed starting inventory in [ui-exceptions.json](../scripts/ui-exceptions.json) lists one existing occurrence per entry, including legitimate compound controls. A JSX entry identifies the caller, imported primitive and identifying attributes or label. CSS entries identify the selector and declaration, with line endings normalized. Styling a container that contains a control, including via `:has()`, is allowed. Styling the control itself follows the shared appearance rules.
+
+A second use requires its own entry. Delete matching entries during migration. Do not regenerate the list. Any addition requires an explanation of the exact caller, a test, a removal condition and explicit review. Reviewers should check the diff for changed entries even when the count stays flat.
+
+This is a structural check. It cannot infer component intent, computed CSS, generated markup, equivalent selectors, inline overrides or every import path. Review the rendered workflow and reject one-off styling even when these checks pass.
+
 ## Verify in the workbench
 
 Open a real project and try the control with both pointer and keyboard. Inspect its resting appearance before opening it. Check the selected and empty states, visible focus, Escape, Cancel, Save and the focus destination. Resize to 1440 × 900, 1024 × 768 and 390 × 844. Check wrapping, scroll access, pixel edges and reachable dialog actions at each size.
