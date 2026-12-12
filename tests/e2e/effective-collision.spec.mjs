@@ -9,6 +9,7 @@ import {
   chooseEditingMode,
   openCellInfo,
   sceneSaveState,
+  setSceneReference,
   toggleCollisionOverlay,
 } from "./helpers/scene-controls.mjs";
 
@@ -37,6 +38,18 @@ function button(page, name) {
 async function hover(page, x, y) {
   const p = await tilePoint(page, x, y);
   await page.mouse.move(p.x, p.y);
+}
+function maskAt(page, columns, row) {
+  return page.locator(".scene-collision-layer canvas").evaluate(
+    (node, { columns, row }) => {
+      const tile = node.closest(".blockout-plane").offsetWidth / 20;
+      const ctx = node.getContext("2d");
+      return columns.map(
+        (x) => ctx.getImageData((x + 0.5) * tile, (row + 0.5) * tile, 1, 1).data[3] > 0,
+      );
+    },
+    { columns, row },
+  );
 }
 async function compareSaved(workspace, revision, y, row, inputs, player) {
   await withMCP(workspace.executable, workspace.folder, ["-mcp"], async (call) => {
@@ -350,12 +363,7 @@ test("a moving or pasted wall previews the same terrain and collision @platform-
   const info = page.getByRole("region", { name: "Cell info" });
   const collision = page.getByLabel("Cell collision");
   const canvas = page.getByLabel("Blockout canvas", { exact: true });
-  const mask = () =>
-    page.locator(".scene-collision-layer canvas").evaluate((node) => {
-      const tile = node.closest(".blockout-plane").offsetWidth / 20;
-      const ctx = node.getContext("2d");
-      return [2, 4, 6].map((x) => ctx.getImageData((x + 0.5) * tile, 2.5 * tile, 1, 1).data[3] > 0);
-    });
+  const mask = () => maskAt(page, [2, 4, 6], 2);
   await hover(page, 2, 2);
   await page.mouse.down();
   await page.mouse.up();
@@ -377,4 +385,106 @@ test("a moving or pasted wall previews the same terrain and collision @platform-
   await hover(page, 6, 2);
   await expect(collision).toHaveText("Open");
   expect(await mask()).toEqual([false, true, false]);
+});
+
+test("a sprite footprint follows move, paste and erase previews even before release @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace, ({ scenes: [room] }) => {
+    room.blockout = { profile: "top-down", terrain: [] };
+    Object.assign(room.actors[0], {
+      x: 16,
+      y: 16,
+      width: 8,
+      height: 8,
+      footprint: { x: 0, y: 0, width: 8, height: 8 },
+    });
+  });
+  await button(page, "Open scene").click();
+  await chooseEditingMode(page, "Sprites");
+  await openCellInfo(page);
+  await toggleCollisionOverlay(page);
+  await button(page, "Select / move").click();
+  const info = page.getByRole("region", { name: "Cell info" });
+  const caption = page.locator(".scene-collision-context");
+  const collision = info.getByLabel("Cell collision");
+  const actor = info.getByText("Courier", { exact: true });
+  const mask = () => maskAt(page, [2, 5], 2);
+  await hover(page, 2, 2);
+  await expect(caption).toHaveText("Tile 2, 2 · Blocked · actor footprint");
+  expect(await mask()).toEqual([true, false]);
+  await page.mouse.down();
+  await hover(page, 5, 2);
+  await expect(caption).toHaveText("Tile 5, 2 · Blocked · actor footprint");
+  await expect(collision).toHaveAccessibleDescription(/Actor · Courier/);
+  await expect(actor).toBeVisible();
+  expect(await mask()).toEqual([false, true]);
+  await page.mouse.up();
+  await expect(caption).toHaveText("Tile 5, 2 · Blocked · actor footprint");
+  const canvas = page.getByLabel("Sprite canvas", { exact: true });
+  await canvas.press("Control+c");
+  await canvas.press("Control+v");
+  await hover(page, 2, 2);
+  await expect(page.locator(".scene-sprite-candidate")).toHaveCount(1);
+  await expect(caption).toHaveText("Tile 2, 2 · Blocked · actor footprint");
+  expect(await mask()).toEqual([true, true]);
+  await canvas.press("Escape");
+  await hover(page, 2, 2);
+  await expect(caption).toHaveText("Tile 2, 2 · Open");
+  expect(await mask()).toEqual([false, true]);
+  await button(page, "Eraser").click();
+  await hover(page, 5, 2);
+  await page.mouse.down();
+  await expect(caption).toHaveText("Tile 5, 2 · Open");
+  await expect(collision).toHaveText("Open");
+  await expect(actor).toHaveCount(0);
+  await expect(info.getByRole("button", { name: "Edit Courier" })).toHaveCount(0);
+  expect(await mask()).toEqual([false, false]);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await hover(page, 5, 2);
+  await expect(caption).toHaveText("Tile 5, 2 · Blocked · actor footprint");
+  expect(await mask()).toEqual([false, true]);
+  await historyButton(page, "Undo").click();
+  await chooseEditingMode(page, "Blockout");
+  await setSceneReference(page, "Actors", false);
+  await toggleCollisionOverlay(page);
+  await hover(page, 2, 2);
+  await expect(caption).toHaveText("Tile 2, 2 · Blocked · actor footprint");
+  expect(await mask()).toEqual([true, false]);
+});
+
+test("the collision caption leaves room for the Artwork brush target at 1024 × 768 @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await openWorld(page, workspace, ({ scenes: [room] }) => {
+    room.tileLayers = [{ id: "artwork", name: "Artwork", tiles: [] }];
+    room.blockout = {
+      profile: "platformer",
+      terrain: [region("one-way", 15, 6)],
+      collisionOverrides: [region("open", 15, 6)],
+    };
+  });
+  await button(page, "Open scene").click();
+  await chooseEditingMode(page, "Artwork");
+  const tool = page.locator(".scene-tool-context");
+  const caption = page.locator(".scene-collision-context");
+  const view = page.locator(".scene-viewbar");
+  await expect(tool).toHaveText("Choose a tile to paint on Artwork");
+  const fit = await view.boundingBox();
+  await toggleCollisionOverlay(page);
+  await hover(page, 15, 6);
+  await expect(caption).toHaveText("Tile 15, 6 · Open · overrides One-way platform");
+  for (const label of [tool, caption]) {
+    await expect(label).toBeInViewport({ ratio: 1 });
+    expect(
+      await label.evaluate(
+        (e) => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight,
+      ),
+    ).toBe(true);
+  }
+  expect(await view.boundingBox()).toEqual(fit);
 });

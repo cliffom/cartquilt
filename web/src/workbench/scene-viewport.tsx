@@ -381,12 +381,6 @@ export function SceneViewport({
   const { actors: showActors, artwork: showArtwork } = visibility;
   const collisionEnabled = profile !== "logo" && visibility.collision;
   const inspectCollision = profile !== "logo";
-  const draftCollision = useMemo(() => {
-    if (!inspectCollision) return;
-    return profile === "platformer"
-      ? resolvePlatformerCollision(columns, rows, terrain, collisionOverrides).cellAt
-      : resolveTopDownCollision(columns, rows, terrain, actors, collisionOverrides);
-  }, [inspectCollision, profile, columns, rows, terrain, actors, collisionOverrides]);
   const [spriteDrag, setSpriteDrag] = useState<SpriteGesture>();
   const spriteGesture = useRef<SpriteGesture>(undefined);
   const suppressSpriteClick = useRef(false);
@@ -410,23 +404,22 @@ export function SceneViewport({
       y: drag.origin.y + delta.y / pixelsPerTile,
     };
   }
-  const dragDelta = spriteDrag?.kind === "move" && spriteDelta(spriteDrag.start, spriteDrag.end);
-  const movedActors =
-    spriteDrag?.kind === "move" && dragDelta
-      ? actors.map((actor) =>
-          spriteDrag.ids.includes(actor.id)
-            ? { ...actor, x: actor.x + dragDelta.x, y: actor.y + dragDelta.y }
-            : actor,
-        )
-      : actors;
-  const visibleSprites =
-    spriteDrag?.kind === "erase"
-      ? actors.filter(({ id }) => !spriteDrag.erased.has(id))
-      : movedActors;
+  // Reuse the sprite list and its collision index while the snapped position is unchanged.
+  const movingIds = spriteDrag?.kind === "move" ? spriteDrag.ids : undefined;
+  const erasedIds = spriteDrag?.kind === "erase" ? spriteDrag.erased : undefined;
+  const { x: dx, y: dy } =
+    spriteDrag?.kind === "move" ? spriteDelta(spriteDrag.start, spriteDrag.end) : { x: 0, y: 0 };
+  const visibleSprites = useMemo(() => {
+    if (erasedIds?.size) return actors.filter(({ id }) => !erasedIds.has(id));
+    if (!movingIds || (!dx && !dy)) return actors;
+    return actors.map((actor) =>
+      movingIds.includes(actor.id) ? { ...actor, x: actor.x + dx, y: actor.y + dy } : actor,
+    );
+  }, [actors, movingIds, erasedIds, dx, dy]);
   const movingSpritesFit =
     spriteDrag?.kind !== "move" ||
     spritesFit(
-      movedActors.filter(({ id }) => spriteDrag.ids.includes(id)),
+      visibleSprites.filter(({ id }) => spriteDrag.ids.includes(id)),
       scene,
     );
   const overlay = useMemo(
@@ -538,6 +531,20 @@ export function SceneViewport({
     0,
   );
   const hoverCell = canvasMenu?.cell ?? (keyboardTarget ? rememberedCell : pointerCell);
+  const pastedActors =
+    !hand && showActors && hoverCell !== undefined && spriteEditing?.tool === "paste"
+      ? pasteSprites(spriteEditing.clipboard, point(hoverCell))
+      : [];
+  const pasteValid = spritesFit(pastedActors, scene);
+  // Hiding a reference only hides the image. Its footprint still blocks in Play.
+  const previewActors = pastedActors.length ? [...visibleSprites, ...pastedActors] : visibleSprites;
+  const collisionActors = profile === "top-down" ? previewActors : actors;
+  const draftCollision = useMemo(() => {
+    if (!inspectCollision) return;
+    return profile === "platformer"
+      ? resolvePlatformerCollision(columns, rows, terrain, collisionOverrides).cellAt
+      : resolveTopDownCollision(columns, rows, terrain, collisionActors, collisionOverrides);
+  }, [inspectCollision, profile, columns, rows, terrain, collisionActors, collisionOverrides]);
   const stampStroke = active?.kind === "stamp" ? active : undefined;
   let stampError = "";
   if (stamp && (stampStroke || hoverCell !== undefined)) {
@@ -967,7 +974,12 @@ export function SceneViewport({
         if (actor) erased.add(actor.id);
       }
     }
-    return { ...drag, end, erased, erasePreview };
+    return {
+      ...drag,
+      end,
+      erased: erased.size === drag.erased.size ? drag.erased : erased,
+      erasePreview,
+    };
   }
   function finishSpriteGesture(committed = false) {
     if (!spriteGesture.current) return;
@@ -1285,7 +1297,7 @@ export function SceneViewport({
       : (cursorCell ?? sidebarCell ?? rememberedCell));
   const inspected = infoCell === undefined ? undefined : point(infoCell);
   const editCell = inspectionCell ?? rememberedCell;
-  const editPoint = editCell === infoCell ? inspected : undefined;
+  const editPoint = editCell === infoCell && visibleSprites === actors ? inspected : undefined;
   const cursorPoint = cursorCell === undefined ? undefined : point(cursorCell);
   const overSelection =
     !active &&
@@ -1314,11 +1326,6 @@ export function SceneViewport({
         spriteDrag?.kind === "marquee" ? spriteDrag.additive : shiftHeld,
       )
     : new Set(spriteEditing?.selected);
-  const pastedActors =
-    !hand && cursorPoint && spriteEditing?.tool === "paste"
-      ? pasteSprites(spriteEditing.clipboard, cursorPoint)
-      : [];
-  const pasteValid = spritesFit(pastedActors, scene);
   const actorStyle = (box: TileArea) => ({
     left: box.x * zoom,
     top: box.y * zoom,
@@ -2201,30 +2208,29 @@ export function SceneViewport({
           />
           {viewMenu}
         </div>
-        {(spriteBlocked || previewError) && (
+        {spriteBlocked || previewError ? (
           <small role="status">{spriteBlocked ? "Sprite won’t fit" : previewError}</small>
-        )}
-        {collisionEnabled &&
-          collision?.caption &&
-          !markerGrid &&
-          !spriteBlocked &&
-          !previewError && (
-            <span
-              className="scene-collision-context"
-              aria-live={keyboardTarget ? "polite" : "off"}
-              title={collision.detail}
-            >
-              {collision.caption}
-            </span>
-          )}
-        {!spriteBlocked && !previewError && toolContext && (
-          <span
-            className="scene-tool-context"
-            role={markerGrid ? "status" : undefined}
-            title={toolContext}
-          >
-            {toolContext}
-          </span>
+        ) : (
+          <div className="scene-view-context">
+            {collisionEnabled && collision?.caption && !markerGrid && (
+              <span
+                className="scene-collision-context"
+                aria-live={keyboardTarget ? "polite" : "off"}
+                title={collision.detail}
+              >
+                {collision.caption}
+              </span>
+            )}
+            {toolContext && (
+              <span
+                className="scene-tool-context"
+                role={markerGrid ? "status" : undefined}
+                title={toolContext}
+              >
+                {toolContext}
+              </span>
+            )}
+          </div>
         )}
       </div>
       {cellInfoHost &&
@@ -2256,7 +2262,7 @@ export function SceneViewport({
             {editPoint && cellActions(editPoint)}
             {readout}
             <CellContents
-              scene={preview}
+              scene={previewActors === actors ? preview : { ...preview, actors: previewActors }}
               cell={inspected}
               editMarker={!proposalId && infoCell === editCell ? editMarker : undefined}
               disabled={disabled}

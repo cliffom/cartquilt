@@ -27,6 +27,13 @@ The shared Disclosure, Cell info output and Scene footer continue to serve the c
 - With the keyboard on Courier and the pointer on Porter, Cell info still offered Edit Courier. Object actions now appear only when their target matches the readout. Focusing Edit Courier holds Courier’s tile while the pointer moves. Opening Move actor clears the old hover before the dialog takes focus. Escape returns to Edit Courier after either keyboard or pointer launch. Shift+Tab returns focus to the summary and resumes inspection at the pointer.
 - Force open preserves climbing on a Climb region. The caption reports “Open · climbable” and MCP replay ascends eight pixels.
 - During a wall move or paste, the terrain changed while the mask and readout stayed open. Both now pass the renderer’s preview terrain through the existing resolver. The test checks the source and destination pixels, including after Escape.
+- During a sprite move or paste, the footprint stayed behind. Erasing left the footprint and Edit Courier visible. Cell info and collision now use the same actor positions as the canvas during these previews. The test samples both tiles before release, cancels paste and erase, undoes the move and verifies a hidden actor still blocks.
+- At 1024 × 768 with the inspector open, a forced-open platform at (15, 6) left only 147 px for the 186 px Artwork brush instruction. The two captions now wrap inside the existing 56 px bar. Chromium and WebKit check both labels for clipping and compare the full bar bounds before and after showing the overlay.
+
+| Chromium at 1024 × 768 | Footer |
+| --- | --- |
+| Before wrap, `9276fec` | ![The brush instruction cuts off before the layer name.](before-footer.png) |
+| After wrap | ![The full collision caption and Choose a tile to paint on Artwork fit on two lines.](after-footer.png) |
 
 ## Pointer cost
 
@@ -39,6 +46,6 @@ Three trials per release build on macOS arm64, Node 24.22.1 and Playwright Chrom
 | Mask clears per 240 moves | 240 | 0 |
 | Requests | 0 | 0 |
 | Embedded release files | 24 | 24 |
-| Release bytes, raw / gzip | 981,124 / 451,974 | 983,220 / 452,694 |
+| Release bytes, raw / gzip | 981,124 / 451,974 | 983,541 / 452,801 |
 
 Timings measure DOM updates with synthetic events, excluding display latency. The mask now stays painted during plain hover. Camera, zoom, resolver and canvas changes invalidate it, and Blockout strokes still repaint their mutable previews. The [collision editing scenarios](../../../../tests/e2e/scene-collision.spec.mjs) exercise scrolling, previews, cancellation, history and saving.
