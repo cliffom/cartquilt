@@ -1,3 +1,4 @@
+import { controlTab } from "./helpers/workbench-layout.mjs";
 import { historyButton } from "./helpers/history.mjs";
 import {
   chooseEditingMode,
@@ -159,7 +160,8 @@ test("composes a layered room, reopens the bookmarked project, and exports throu
   ]);
 });
 
-test("imports a tilesheet and sprite over an unsaved artwork stroke", async ({
+test("imports a tilesheet and sprite over an unsaved artwork stroke @platform-parity", async ({
+  browserName,
   page,
   workspace,
 }) => {
@@ -209,9 +211,10 @@ test("imports a tilesheet and sprite over an unsaved artwork stroke", async ({
   await openTileImportAction(page, "Import artwork", "keyboard");
   await expect(format).toBeFocused();
   expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
-  await format.press("Tab");
+  const tab = controlTab(browserName);
+  await format.press(tab);
   await expect(png).toBeFocused();
-  await png.press("Shift+Tab");
+  await png.press(`Shift+${tab}`);
   await expect(format).toBeFocused();
   await dialog.getByRole("button", { name: "Cancel" }).press("Enter");
   await expect(importButton).toBeFocused();

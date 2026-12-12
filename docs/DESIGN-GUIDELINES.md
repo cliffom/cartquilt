@@ -34,6 +34,8 @@ Leave an 8 px gap below the tile palette before its disclosures. Show **Random b
 
 For a live Terrain proposal, open Artwork with the candidate layer in context and frame the affected area. Wait for the candidate artwork to paint before enabling chat acceptance. The **Show saved artwork** toggle swaps the saved and proposed renderings on the same canvas and camera. Temporarily hide artwork layers above the reviewed layer so the outlined change stays visible. **Show artwork layers above** restores the full artwork stack for comparison. Use the live proposal controls in chat to accept or dismiss. Keep the local draft and history available afterward.
 
+Announce a confirmed import once in a click-through ToastRegion above the Scene footer. Clear the count on the next desk input or mode change. Keep validation and retry messages with the open form and preserve unconfirmed save feedback in the inspector. Confirm a deletion inside the active manager dialog so the message is accessible while the rest of the desk is inert.
+
 Open **Manage imports** from the Tiles and Project sprites pickers. Show project-wide usage in the selected pack's details. Keep **Delete import** beside that usage and explain which placements block deletion. Confirm with the pack name and asset count and focus Cancel. After deletion focus the next pack, or the imports heading if the library is empty. Follow the Scene desk suspension behavior below 1024 px and restore the open manager when the window widens.
 
 ## Put the action beside its subject
