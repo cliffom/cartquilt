@@ -239,9 +239,9 @@ export function WorldWorkbench() {
   const [mode, setMode] = useState<SceneMode>("blockout");
   const routeFocus = useRef<{
     desk: EditorRoute["desk"];
+    trigger?: HTMLButtonElement | null;
     keyboard?: boolean;
     projectOpened?: boolean;
-    trigger?: HTMLButtonElement | null;
   }>(undefined);
   const keyboardHistoryIndex = useRef<number>(undefined);
   const entry = useRef<{ route: EditorRoute; url: string; index: number }>(undefined);

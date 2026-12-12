@@ -1795,7 +1795,9 @@ export function SceneDesk({
         ? terrainMode.colors[terrainColor - 1]
         : library.get(tile)?.name;
   let toolContext: string | undefined;
-  if (target === "sprites") {
+  if (finishSpawnPlacement) {
+    toolContext = spawnIssue || "Player spawn · Pick an open tile · Esc to cancel";
+  } else if (target === "sprites") {
     const action = hand
       ? "Pan"
       : activeSpriteTool === "paste"
@@ -2377,11 +2379,7 @@ export function SceneDesk({
             setInspectorScope("editing");
             setInspectorOpen(true);
           }}
-          toolContext={
-            finishSpawnPlacement
-              ? spawnIssue || "Player spawn · Pick an open tile · Esc to cancel"
-              : toolContext
-          }
+          toolContext={toolContext}
           proposalId={showingSavedTerrain || showingUpperArtwork ? undefined : proposal?.id}
           terrainReview={terrainProposal?.candidate}
           scene={displayedScene}
