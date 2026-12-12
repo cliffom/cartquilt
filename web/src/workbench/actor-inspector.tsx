@@ -53,6 +53,10 @@ export function ActorInspector({
             aria-pressed={selectedIds.has(item.id)}
             aria-description={`Actor ${index + 1}, ${item.id}`}
             icon={<img src={artworkImage("sprite", item.sprite)} alt="" loading="lazy" />}
+            onKeyDown={(event) => {
+              // Focus can arrive while Enter is still held on a diagnostic command.
+              if (event.key === "Enter" && event.repeat) event.preventDefault();
+            }}
             onClick={() => inspect(item.id)}
           >
             {item.name}

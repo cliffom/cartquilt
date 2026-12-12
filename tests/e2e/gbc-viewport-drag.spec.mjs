@@ -90,7 +90,9 @@ test.describe("GBC viewport movement at 1024 × 768", () => {
     // Release in the inspector, outside the canvas.
     await page.mouse.move(940, start.y);
     await expect(readout).toHaveText("X 96, Y 0 px");
-    await expect(diagnostics).toHaveAccessibleDescription("Over sprite budget");
+    await expect(diagnostics).toHaveAccessibleDescription(
+      "Estimated peak of 12 objects per scanline, limit 10 · Over sprite budget",
+    );
     await page.mouse.up();
     await expect(readout).toBeHidden();
     await expect(frame).not.toHaveAttribute("data-dragging", "true");
@@ -164,7 +166,9 @@ test.describe("GBC viewport movement at 1024 × 768", () => {
     await expect(actor).toContainText("(168, 104)");
     await expect(editingMode(page)).toHaveAccessibleName("Sprites");
     await expect(diagnostics).toHaveAttribute("aria-expanded", "false");
-    await expect(diagnostics).not.toHaveAccessibleDescription("Over sprite budget");
+    await expect(diagnostics).toHaveAccessibleDescription(
+      "Estimated peak of 10 objects per scanline, limit 10 · At scanline limit",
+    );
     await diagnostics.click();
     await expect(x).toHaveValue("96");
     await expect(y).toHaveValue("0");

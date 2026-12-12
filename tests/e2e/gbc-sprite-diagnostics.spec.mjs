@@ -164,7 +164,9 @@ for (const [width, height, hasTouch] of [
         await activate(view);
         await expect(guide).toHaveAttribute("aria-pressed", "true");
         await expect(panel).toHaveCount(0);
-        await expect(diagnostics).toHaveAccessibleDescription("Over sprite budget");
+        await expect(diagnostics).toHaveAccessibleDescription(
+          "Estimated peak of 12 objects per scanline, limit 10 · Over sprite budget",
+        );
         await activate(diagnostics);
         await expect(x).toHaveValue("96");
         await expect(y).toHaveValue("0");
@@ -190,7 +192,9 @@ for (const [width, height, hasTouch] of [
       await activate(close);
       await expect(panel).toHaveCount(0);
       await expect(sceneDraftState(page)).toBeVisible();
-      await expect(diagnostics).toHaveAccessibleDescription("Over sprite budget");
+      await expect(diagnostics).toHaveAccessibleDescription(
+        "Estimated peak of 12 objects per scanline, limit 10 · Over sprite budget",
+      );
       await activate(undo);
       await expect(sceneDraftState(page)).toHaveCount(0);
       expect(await snapshot()).toEqual(before);
@@ -218,7 +222,9 @@ for (const [width, height, hasTouch] of [
       await expect.poll(dockhandY).toBe(104);
       await expect(editingMode(page)).toHaveAccessibleName("Blockout");
       await expect(panel).toHaveCount(0);
-      await expect(diagnostics).not.toHaveAccessibleDescription("Over sprite budget");
+      await expect(diagnostics).toHaveAccessibleDescription(
+        "Estimated peak of 10 objects per scanline, limit 10 · At scanline limit",
+      );
       await activate(diagnostics);
       await expect(x).toHaveValue("96");
       await expect(y).toHaveValue("0");
@@ -240,7 +246,9 @@ for (const [width, height, hasTouch] of [
       await activate(undo);
       await expect.poll(dockhandY).toBe(120);
       await expect(panel).toHaveCount(0);
-      await expect(diagnostics).toHaveAccessibleDescription("Over sprite budget");
+      await expect(diagnostics).toHaveAccessibleDescription(
+        "Estimated peak of 12 objects per scanline, limit 10 · Over sprite budget",
+      );
       await activate(diagnostics);
       await expect(warning).toContainText("12 / 10 · 2 over");
       await expect(warning).toHaveAttribute("aria-pressed", "false");

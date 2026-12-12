@@ -46,7 +46,8 @@ export function GbcViewportControl({
   const atLimit = peak === gbcSpriteLimits.perScanline;
   const count = `≈${peak}/${gbcSpriteLimits.perScanline}`;
   const budget = overBudget ? "Over sprite budget" : atLimit ? "At scanline limit" : "";
-  const estimate = `Estimated peak of ${peak} objects per scanline`;
+  const estimate = `Estimated peak of ${peak} objects per scanline, limit ${gbcSpriteLimits.perScanline}`;
+  const description = [estimate, budget].filter(Boolean).join(" · ");
 
   return (
     <>
@@ -58,7 +59,7 @@ export function GbcViewportControl({
         aria-expanded={open}
         aria-controls={panelId}
         aria-describedby={warningId}
-        title={["GBC diagnostics", estimate, budget].filter(Boolean).join(" · ")}
+        title={`GBC diagnostics · ${description}`}
         icon={
           overBudget && <TriangleAlert className="scene-gbc-warning" size={15} aria-hidden="true" />
         }
@@ -70,7 +71,7 @@ export function GbcViewportControl({
         GBC {count}
       </ActionButton>
       <span id={warningId} className="scene-gbc-warning-description">
-        {budget || estimate}
+        {description}
       </span>
       <DialogSurface
         ref={dialog}

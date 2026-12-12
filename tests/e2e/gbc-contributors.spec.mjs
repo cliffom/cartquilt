@@ -46,11 +46,17 @@ for (const { width, height } of desktopSizes) {
     await expect(plane.locator("canvas").first()).toHaveCSS("image-rendering", "pixelated");
     const bounds = await plane.boundingBox();
     await expect(plane.locator("[data-actor]")).toHaveCount(0);
+    await expect(gbc).toHaveAccessibleDescription(
+      "Estimated peak of 0 objects per scanline, limit 10",
+    );
     await gbc.press("Enter");
     const slider = await x.boundingBox();
     await x.press("End");
     await expect(x).toHaveValue("96");
     await expect(gbc).toHaveText("GBC ≈12/10");
+    await expect(gbc).toHaveAccessibleDescription(
+      "Estimated peak of 12 objects per scanline, limit 10 · Over sprite budget",
+    );
     expect((await x.boundingBox()).x).toBe(slider.x);
     await expect(page.locator(".scene-gbc-frame")).toHaveCount(0);
     await peak.press("Enter");
@@ -77,7 +83,9 @@ for (const { width, height } of desktopSizes) {
     await y.fill("104");
     await y.press("Enter");
     await expect(gbc).toHaveText("GBC ≈10/10");
-    await expect(gbc).toHaveAccessibleDescription("At scanline limit");
+    await expect(gbc).toHaveAccessibleDescription(
+      "Estimated peak of 10 objects per scanline, limit 10 · At scanline limit",
+    );
     await gbc.click();
     await expect(x).toHaveValue("96");
     await expect(page.getByText("10 / 10 · At limit", { exact: true })).toBeVisible();
@@ -226,4 +234,40 @@ test("follows duplicate draft contributors through one save and an equivalent MC
       expect(sprites.contributors.map((actor) => actor.id)).toEqual([...ids.slice(0, 4), a]);
     }
   });
+});
+
+test("holding Enter during a contributor jump or return preserves the group @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await openWorld(page, workspace, undefined, "reedwater-quay");
+  const { button, gbc, x, peak, choices, rows, undo } = controls(page);
+  await button("Open scene").click();
+  await gbc.press("Enter");
+  await x.press("End");
+  await peak.press("Enter");
+  await choices.first().press("Enter");
+  const second = await tilePoint(page, 23, 15, 32);
+  await page.keyboard.down("Shift");
+  await page.mouse.click(second.x, second.y);
+  await page.keyboard.up("Shift");
+  const selected = rows.and(page.locator('[aria-pressed="true"]'));
+  await expect(selected).toHaveCount(2);
+  async function holdEnter(command, target) {
+    await command.focus();
+    await page.keyboard.down("Enter");
+    await expect(target).toBeFocused();
+    await page.keyboard.down("Enter");
+    await page.keyboard.up("Enter");
+  }
+  await gbc.press("Enter");
+  await holdEnter(choices.last(), rows.last());
+  await expect(selected).toHaveCount(1);
+  await gbc.press("Enter");
+  await holdEnter(button("Restore previous actor selection"), rows.first());
+  await expect(selected).toHaveCount(2);
+  await expect(rows.first()).toHaveAttribute("aria-pressed", "true");
+  await expect(rows.nth(1)).toHaveAttribute("aria-pressed", "true");
+  await expect(undo).toBeDisabled();
 });
