@@ -26,6 +26,7 @@ import {
   type TerrainBrush,
 } from "./blockout-paint.js";
 import { containsTile, areasOverlap, type TileSelection, type TileArea } from "./grid-geometry.js";
+import { clearArtworkStampStroke } from "./artwork-regions.js";
 import { moveTerrainPlacements, moveTileRegions } from "./tile-move.js";
 import {
   type ArtworkAsset,
@@ -1313,7 +1314,12 @@ export class SceneDocument {
   ) {
     if ((layerId === terrainTarget) !== (pattern.target === "terrain"))
       throw Error("Choose the matching editing target.");
-    return this.previewPatterns(layerId, () => pattern, position, overwrite);
+    return this.previewPatterns(
+      layerId,
+      () => pattern,
+      position,
+      overwrite ? "overwrite" : "paste",
+    );
   }
   previewRandomArtwork(
     layerId: string,
@@ -1321,13 +1327,13 @@ export class SceneDocument {
     position: Point | readonly Point[],
   ) {
     if (layerId === terrainTarget) throw Error("Choose an artwork layer.");
-    return this.previewPatterns(layerId, brush.at, position, true);
+    return this.previewPatterns(layerId, brush.at, position, "random");
   }
   private previewPatterns(
     layerId: string,
     patternAt: (point: Point) => ScenePattern,
     position: Point | readonly Point[],
-    overwrite: boolean,
+    mode: "paste" | "overwrite" | "random",
   ) {
     const positions = "x" in position ? [position] : position;
     const entries = positions.map((point) => ({ point, pattern: patternAt(point) }));
@@ -1354,16 +1360,19 @@ export class SceneDocument {
         y: region.y + point.y,
       })),
     );
-    if (!overwrite) {
+    if (mode === "paste") {
       const footprint = entries[0]?.pattern.paintedCellsOnly ? placed : footprints;
       if (footprint.some((piece) => tiles.some((region) => areasOverlap(region, piece))))
         throw Error("The destination contains painted cells.");
     }
     const covered = new Set<number>();
-    if (overwrite) {
+    if (mode !== "paste") {
       for (const region of placed)
         for (const cell of areaCells(region, this.scene.width)) covered.add(cell);
-      tiles = paintRegions(tiles, "tile", this.scene.width, this.scene.height, covered);
+      tiles =
+        mode === "random"
+          ? clearArtworkStampStroke(tiles, footprints, covered, this.scene.width)
+          : paintRegions(tiles, "tile", this.scene.width, this.scene.height, covered);
     }
     const next = this.withAreaTiles(layerId, [...tiles, ...placed]);
     const stamps = entries.flatMap(({ point, pattern }) =>
@@ -1372,7 +1381,7 @@ export class SceneDocument {
         : [],
     );
     if (stamps.length === 0) return next;
-    if (!overwrite)
+    if (mode === "paste")
       for (const region of placed)
         for (const cell of areaCells(region, this.scene.width)) covered.add(cell);
     return {

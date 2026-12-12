@@ -1,23 +1,9 @@
 import { type TileLayer, withMatchingTerrainPlacements } from "./artwork-model.js";
 import { maxBlockoutEntries, type Blockout } from "./blockout-model.js";
-import { intersection, type TileArea } from "./grid-geometry.js";
+import { intersection, subtractArea, type TileArea } from "./grid-geometry.js";
 
 function equal(a: unknown, b: unknown) {
   return JSON.stringify(a) === JSON.stringify(b);
-}
-
-// Keep the pieces of a painted rectangle outside a changed area.
-function subtract<T extends TileArea>(region: T, area: TileArea): T[] {
-  const cut = intersection(region, area);
-  if (!cut) return [region];
-  const right = cut.x + cut.width,
-    bottom = cut.y + cut.height;
-  return [
-    { ...region, height: cut.y - region.y },
-    { ...region, y: bottom, height: region.y + region.height - bottom },
-    { ...region, y: cut.y, height: cut.height, width: cut.x - region.x },
-    { ...region, x: right, y: cut.y, height: cut.height, width: region.x + region.width - right },
-  ].filter((piece) => piece.width && piece.height);
 }
 
 function difference<T extends TileArea>(from: T[], other: T[], value: keyof T) {
@@ -25,7 +11,7 @@ function difference<T extends TileArea>(from: T[], other: T[], value: keyof T) {
     let pieces = [region];
     for (const match of other) {
       if (match[value] === region[value] && intersection(region, match)) {
-        pieces = pieces.flatMap((piece) => subtract(piece, match));
+        pieces = pieces.flatMap((piece) => subtractArea(piece, match));
         if (!pieces.length) break;
       }
     }
@@ -39,7 +25,7 @@ function regionPatch<T extends TileArea>(before: T[], after: T[], value: keyof T
   const changed = [...difference(before, after, value), ...added];
   return (history: T[]) => {
     let regions = history;
-    for (const area of changed) regions = regions.flatMap((region) => subtract(region, area));
+    for (const area of changed) regions = regions.flatMap((region) => subtractArea(region, area));
     return regions.concat(added);
   };
 }

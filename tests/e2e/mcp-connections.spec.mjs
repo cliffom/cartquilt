@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 import { expect, openWorld, test } from "./fixtures.mjs";
 import { scenePixel, stroke, tilePoint } from "./helpers/canvas.mjs";
 import { mockStandardGamepad } from "./helpers/playtest.mjs";
-import { artworkLayerPixel, artworkTile } from "./helpers/artwork-layers.mjs";
+import { artworkLayerPixel, artworkTile, starterLayerPixel } from "./helpers/artwork-layers.mjs";
 import { snapshot } from "./helpers/project.mjs";
 
 // Exercise the same newline-delimited stdio transport as the installed plugin.
@@ -2841,9 +2841,10 @@ mcpTest(
     let sceneId;
     await openWorld(page, workspace, ({ scenes: [scene] }) => {
       sceneId = scene.id;
+      const tiles = [{ tile: "floor", x: 0, y: 0, width: 12, height: 8 }];
       scene.tileLayers = [
-        { id: "comparison", name: "Comparison", tiles: [] },
-        { id: "ground", name: "Ground", tiles: [] },
+        { id: "comparison", name: "Comparison", tiles },
+        { id: "ground", name: "Ground", tiles },
       ];
     });
     const path = join(workspace.folder, "threadvale");
@@ -2864,18 +2865,21 @@ mcpTest(
       });
       return sheet.toDataURL().split(",")[1];
     }, colors);
-    const imported = await call("import_artwork", {
-      baseRevision: (await snapshot(page)).revision,
-      importId: `import-${"a".repeat(32)}`,
-      kind: "tiled",
-      pngName: "variants.png",
-      png,
-      manifestName: "variants.tsx",
-      manifest: Buffer.from(
-        '<tileset name="Variants" tilewidth="16" tileheight="16" tilecount="3" columns="3"><image source="variants.png"/></tileset>',
-      ).toString("base64"),
-    });
-    const stamps = imported.project.artworkImports[0].assets.filter(({ tiled }) => tiled);
+    const importSource = (baseRevision, key) =>
+      call("import_artwork", {
+        baseRevision,
+        importId: `import-${key.repeat(32)}`,
+        kind: "tiled",
+        pngName: "variants.png",
+        png,
+        manifestName: "variants.tsx",
+        manifest: Buffer.from(
+          '<tileset name="Variants" tilewidth="16" tileheight="16" tilecount="3" columns="3"><image source="variants.png"/></tileset>',
+        ).toString("base64"),
+      });
+    const source = await importSource((await snapshot(page)).revision, "a");
+    const imported = await importSource(source.revision, "b");
+    const stamps = source.project.artworkImports[0].assets.filter(({ tiled }) => tiled);
     const random = {
       choices: stamps.map(({ id }, index) => ({ tile: id, weight: [1, 3, 0][index] })),
     };
@@ -2903,11 +2907,19 @@ mcpTest(
     const tile = page.getByLabel("Random brush tile");
     await tile.focus();
     await expect(tile).toBeFocused();
+    await expect(
+      tile.getByRole("option", { name: "Tile 0 · Variants · Import 1", exact: true }),
+    ).toHaveCount(1);
+    await expect(
+      tile.getByRole("option", { name: "Tile 0 · Variants · Import 2", exact: true }),
+    ).toHaveCount(1);
     await tile.selectOption("floor");
     await button("Add to random brush").press("Enter");
+    await expect(tile).toBeFocused();
     await tile.selectOption("rug");
     await button("Add to random brush").click();
-    await button("Use random brush").click();
+    await button("Use random brush").press("Enter");
+    await expect(button("Random brush active")).toBeFocused();
     const canvas = page.getByLabel("Artwork canvas", { exact: true });
     const save = button("Save artwork");
     await canvas.press("ArrowRight");
@@ -2915,7 +2927,8 @@ mcpTest(
     await expect(save).toBeEnabled();
     await button("Undo").click();
     await expect(save).toBeDisabled();
-    await button("Remove Floor from random brush").click();
+    await button("Remove Floor from random brush").press("Enter");
+    await expect(tile).toBeFocused();
     await button("Remove Rug from random brush").click();
 
     await tile.selectOption(stamps[0].id);
@@ -2926,12 +2939,22 @@ mcpTest(
       await button("Add to random brush").click();
     }
     const weight = (index) =>
-      page.getByRole("spinbutton", { name: `Weight for Tile ${index} · Variants` });
+      page.getByRole("spinbutton", { name: `Weight for Tile ${index} · Variants · Import 1` });
     await expect(weight(0)).toHaveValue("1");
     await weight(1).fill("3");
     await weight(2).fill("0");
     await button("Use random brush").click();
     await expect(button("Random brush active")).toBeVisible();
+    await button("Move").click();
+    await canvas.press("r");
+    await expect(button("Move")).toHaveAttribute("aria-pressed", "true");
+    await expect(button("Rectangle")).toBeDisabled();
+    await button("Eraser").click();
+    await expect(button("Rectangle")).toBeEnabled();
+    await button("Rectangle").click();
+    await expect(button("Rectangle")).toHaveAttribute("aria-pressed", "true");
+    await button("Brush").click();
+    await expect(button("Freehand")).toHaveAttribute("aria-pressed", "true");
     await page.setViewportSize({ width: 1024, height: 768 });
     await canvas.press("ArrowRight");
     await canvas.press("Enter");
@@ -2970,7 +2993,8 @@ mcpTest(
       await page.mouse.down();
       await move(19, 1);
     };
-    const blank = await pixelAt(5, 1);
+    const floor = await starterLayerPixel(page, "floor");
+    await expect.poll(() => pixelAt(5, 1)).toEqual(floor);
     const expected = preview.layer.terrainPlacements.find(({ x }) => x === 5).cells[0];
     const expectedColor = colors[stamps.findIndex(({ id }) => id === expected)];
     await moveAcross();
@@ -2978,7 +3002,7 @@ mcpTest(
     await page.keyboard.press("Escape");
     await page.mouse.up();
     await expect(save).toBeDisabled();
-    await expect.poll(() => pixelAt(5, 1)).toEqual(blank);
+    await expect.poll(() => pixelAt(5, 1)).toEqual(floor);
 
     await moveAcross();
     await expect.poll(() => pixelAt(5, 1)).toEqual(expectedColor);

@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import {
   maxRandomArtworkChoices,
   maxRandomArtworkWeight,
@@ -12,12 +12,14 @@ import { TileThumbnail, tileDisplayName } from "./tile-thumbnail.js";
 
 export function RandomArtworkPicker({
   tiles,
+  packLabels,
   active,
   disabled,
   applyBrush,
   versions,
 }: {
   tiles: readonly ArtworkAsset[];
+  packLabels: ReadonlyMap<string, string>;
   active?: readonly RandomArtworkChoice[];
   disabled: boolean;
   applyBrush: (choices: readonly RandomArtworkChoice[]) => void;
@@ -26,6 +28,7 @@ export function RandomArtworkPicker({
   const [choices, setChoices] = useState(active ?? []);
   const [selected, setSelected] = useState("");
   const helpId = useId();
+  const tilePicker = useRef<HTMLSelectElement>(null);
   const tileById = new Map(tiles.map((tile) => [tile.id, tile]));
   const firstTile = choices.map(({ tile }) => tileById.get(tile)).find(Boolean);
   const footprint = firstTile && randomArtworkFootprint(firstTile);
@@ -36,9 +39,20 @@ export function RandomArtworkPicker({
       (!footprint || (size.width === footprint.width && size.height === footprint.height))
     );
   });
-  const nameOf = (tile: ArtworkAsset) =>
-    [tileDisplayName(tile), tile.packName].filter(Boolean).join(" · ");
-  const items = entries.map((tile) => ({ id: tile.id, name: nameOf(tile) }));
+  const labels = new Map<string, string>();
+  const counts = new Map<string, number>();
+  for (const tile of tiles) {
+    const pack = tile.packId && packLabels.get(tile.packId);
+    const label = [tileDisplayName(tile), pack].filter(Boolean).join(" · ");
+    labels.set(tile.id, label);
+    counts.set(label, (counts.get(label) ?? 0) + 1);
+  }
+  const nameOf = (id: string) => {
+    const label = labels.get(id);
+    if (!label) return "Unavailable tile";
+    return counts.get(label) === 1 ? label : `${label} (${id})`;
+  };
+  const items = entries.map(({ id }) => ({ id, name: nameOf(id) }));
   const validSelection = entries.some(({ id }) => id === selected) ? selected : "";
   const invalidWeight = ({ weight = 1 }: RandomArtworkChoice) =>
     !Number.isInteger(weight) || weight < 0 || weight > maxRandomArtworkWeight;
@@ -57,11 +71,12 @@ export function RandomArtworkPicker({
     <Disclosure className="artwork-random-picker" label="Random brush">
       <div className="artwork-random-fields">
         <Choice
+          ref={tilePicker}
           label="Random brush tile"
           items={items}
           value={validSelection}
           empty={items.length ? "Choose a tile or stamp" : "No compatible tiles available"}
-          disabled={disabled || choices.length === maxRandomArtworkChoices}
+          disabled={disabled}
           change={setSelected}
         />
         <ActionButton
@@ -69,13 +84,14 @@ export function RandomArtworkPicker({
           onClick={() => {
             setChoices([...choices, { tile: validSelection, weight: 1 }]);
             setSelected("");
+            tilePicker.current?.focus();
           }}
         >
           Add to random brush
         </ActionButton>
         {choices.map((choice) => {
           const asset = tileById.get(choice.tile);
-          const name = asset ? nameOf(asset) : "Unavailable tile";
+          const name = nameOf(choice.tile);
           return (
             <div className="artwork-random-row" key={choice.tile}>
               {asset && <TileThumbnail tile={asset} versions={versions} />}
@@ -95,7 +111,10 @@ export function RandomArtworkPicker({
               <ActionButton
                 disabled={disabled}
                 aria-label={`Remove ${name} from random brush`}
-                onClick={() => setChoices(choices.filter((entry) => entry !== choice))}
+                onClick={() => {
+                  setChoices(choices.filter((entry) => entry !== choice));
+                  tilePicker.current?.focus();
+                }}
               >
                 Remove
               </ActionButton>
@@ -106,9 +125,12 @@ export function RandomArtworkPicker({
           {problem ?? "Zero excludes a tile. Higher weights make a tile more common."}
         </small>
         <ActionButton
-          disabled={disabled || !!problem || applied}
+          disabled={disabled || !!problem}
+          aria-disabled={applied || undefined}
           aria-describedby={helpId}
-          onClick={() => applyBrush(choices)}
+          onClick={() => {
+            if (!applied) applyBrush(choices);
+          }}
         >
           {applied ? "Random brush active" : "Use random brush"}
         </ActionButton>

@@ -571,11 +571,12 @@ export function SceneDesk({
       return { randomProblem: (err as Error).message };
     }
   }, [library, randomChoices, usingRandom]);
-  const stampAreaReason = usingRandom
-    ? "The random brush uses freehand strokes."
-    : target === "tileLayers" && !erase && tileStamp && !terrainMode
-      ? "Choose a single tile to use area painting tools."
-      : undefined;
+  function artworkAreaDisabledReason(value: typeof shape) {
+    if (target !== "tileLayers" || erase) return;
+    if (randomChoices)
+      return value === "freehand" ? undefined : "The random brush uses freehand strokes.";
+    if (tileStamp && !terrainMode) return "Choose a single tile to use area painting tools.";
+  }
   const canvasTools = target === "blockout" ? blockoutTools : artworkTools;
   const selecting = activeTool === "select" || activeTool === "marquee" || activeTool === "move";
   const targetId = target === "blockout" ? terrainTarget : layer?.id;
@@ -1536,7 +1537,7 @@ export function SceneDesk({
   }
   function chooseShape(value: typeof shape) {
     if (activeStroke.current || saving || (value === "selection" && !selectedArea)) return;
-    const blocked = usingRandom && value === "freehand" ? undefined : stampAreaReason;
+    const blocked = artworkAreaDisabledReason(value);
     setToolFeedback(blocked ?? "");
     if (blocked) return;
     if (target === "blockout") {
@@ -2115,7 +2116,7 @@ export function SceneDesk({
                 {areaTools.map((tool) => {
                   const reason =
                     editingReason ??
-                    (usingRandom && tool.id === "freehand" ? undefined : stampAreaReason) ??
+                    artworkAreaDisabledReason(tool.id) ??
                     (tool.id === "selection" && !selectedArea
                       ? target === "blockout"
                         ? "Use Marquee to select an area first."

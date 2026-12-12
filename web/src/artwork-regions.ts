@@ -1,5 +1,5 @@
 import type { PaintedTile } from "./artwork-model.js";
-import type { TileArea } from "./grid-geometry.js";
+import { subtractArea, type TileArea } from "./grid-geometry.js";
 
 const bucketSize = 16;
 const indexThreshold = 512;
@@ -57,4 +57,39 @@ export function artworkInArea(tiles: readonly PaintedTile[], area: TileArea) {
   return Array.from(entries)
     .sort((a, b) => a.order - b.order)
     .map(({ region }) => region);
+}
+
+// Keep the same pieces, in the same order, as the saved Go stamp writer.
+export function clearArtworkStampStroke(
+  tiles: PaintedTile[],
+  footprints: readonly TileArea[],
+  covered: ReadonlySet<number>,
+  width: number,
+) {
+  if (footprints.length === 1) return tiles.flatMap((tile) => subtractArea(tile, footprints[0]));
+  const remaining: PaintedTile[] = [];
+  const cut = (x: number, y: number) => covered.has(y * width + x);
+  for (const tile of tiles) {
+    const right = tile.x + tile.width;
+    const bottom = tile.y + tile.height;
+    let firstChangedRow = tile.y;
+    scan: for (; firstChangedRow < bottom; firstChangedRow++) {
+      for (let x = tile.x; x < right; x++) if (cut(x, firstChangedRow)) break scan;
+    }
+    if (firstChangedRow === bottom) {
+      remaining.push(tile);
+      continue;
+    }
+    if (firstChangedRow > tile.y) remaining.push({ ...tile, height: firstChangedRow - tile.y });
+    for (let y = firstChangedRow; y < bottom; y++) {
+      let start = tile.x;
+      for (let x = tile.x; x < right; x++) {
+        if (!cut(x, y)) continue;
+        if (start < x) remaining.push({ ...tile, x: start, y, width: x - start, height: 1 });
+        start = x + 1;
+      }
+      if (start < right) remaining.push({ ...tile, x: start, y, width: right - start, height: 1 });
+    }
+  }
+  return remaining;
 }
