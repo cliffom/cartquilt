@@ -1,0 +1,13 @@
+.control-gallery { max-width: 920px; margin: 32px auto; background: var(--editor-panel); color: var(--editor-text); padding: 0 20px; }
+.control-gallery header, .gallery-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.control-gallery header { justify-content: space-between; padding-top: 16px; }
+.control-gallery h1, .control-gallery h2, .control-gallery p { margin: 0; }
+.control-gallery h1 { font-size: 16px; }
+.control-gallery h2 { font-size: 14px; margin-bottom: 6px; }
+.control-gallery p, .control-gallery code, .control-gallery output { color: var(--editor-muted); line-height: 18px; }
+.control-gallery header p { color: var(--editor-leaf); }
+.control-gallery > p { margin: 4px 0 16px; }
+.control-gallery section { display: grid; grid-template-columns: 260px 1fr; gap: 16px; padding: 16px 0; border-top: 1px solid var(--editor-edge); }
+.control-gallery output, .control-gallery #offset-help { display: block; margin-top: 8px; font-variant-numeric: tabular-nums; }
+.control-gallery section:has([aria-invalid="true"]) #offset-help { color: var(--editor-error); }
+.gallery-inspector { width: 250px; display: grid; gap: 8px; }

@@ -1,0 +1,132 @@
+import "./workbench/workbench.css";
+import "./gallery.css";
+import { EyeOff, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { createRoot } from "react-dom/client";
+import { TooltipButton } from "./workbench/tooltip-button.js";
+import {
+  ActionButton,
+  AddActionButton,
+  Disclosure,
+  SegmentedChoice,
+} from "./workbench/ui/controls.js";
+import { CheckField, Choice, NumberField } from "./workbench/ui/fields.js";
+
+function Gallery() {
+  const [layers, setLayers] = useState(2);
+  const [saved, setSaved] = useState(2);
+  const [view, setView] = useState("editing");
+  const [offset, setOffset] = useState(8);
+  const [pack, setPack] = useState("river");
+  const invalid = !Number.isInteger(offset) || offset < 0 || offset > 159;
+  return (
+    <main className="control-gallery">
+      <header>
+        <h1>Workbench controls</h1>
+        <p>Cartquilt · Development</p>
+      </header>
+      <p>Use Tab to inspect focus and arrow keys to change choices. Changes stay on this page.</p>
+
+      <section>
+        <div>
+          <h2>Layer actions</h2>
+          <code>ActionButton · AddActionButton</code>
+        </div>
+        <div>
+          <div className="gallery-row">
+            <AddActionButton onClick={() => setLayers(layers + 1)}>Add layer</AddActionButton>
+            <ActionButton variant="primary" onClick={() => setSaved(layers)}>
+              Save layers
+            </ActionButton>
+            <ActionButton
+              variant="danger"
+              icon={<Trash2 size={14} aria-hidden="true" />}
+              disabled={layers === 1}
+              onClick={() => setLayers(layers - 1)}
+            >
+              Remove layer
+            </ActionButton>
+            <ActionButton disabled={layers === saved} onClick={() => setLayers(saved)}>
+              Revert
+            </ActionButton>
+          </div>
+          <output>
+            {layers} {layers === 1 ? "layer" : "layers"} ·{" "}
+            {layers === saved ? "Saved" : "Unsaved changes"}
+          </output>
+        </div>
+      </section>
+      <section>
+        <div>
+          <h2>Inspector</h2>
+          <code>SegmentedChoice · Disclosure</code>
+        </div>
+        <div className="gallery-inspector">
+          <SegmentedChoice
+            label="Inspector view"
+            value={view}
+            onChange={setView}
+            options={[
+              { label: "Editing", value: "editing" },
+              { label: "Details", value: "details" },
+            ]}
+          />
+          {view === "editing" ? (
+            <Disclosure label="References" open>
+              <CheckField label="Show collision" defaultChecked />
+              <CheckField label="Show grid" />
+            </Disclosure>
+          ) : (
+            <p>20 × 18 tiles · Top-down</p>
+          )}
+        </div>
+      </section>
+      <section>
+        <div>
+          <h2>Placement</h2>
+          <code>Choice · NumberField</code>
+        </div>
+        <div>
+          <div className="gallery-row">
+            <Choice
+              label="Tile pack"
+              items={[
+                { id: "river", name: "River" },
+                { id: "forest", name: "Forest" },
+              ]}
+              value={pack}
+              change={setPack}
+              empty="Choose pack"
+            />
+            <NumberField
+              label="X position (px)"
+              value={offset}
+              change={setOffset}
+              min={0}
+              max={159}
+              aria-invalid={invalid}
+              aria-describedby="offset-help"
+            />
+          </div>
+          <p id="offset-help" aria-live="polite">
+            {invalid ? "Enter a whole pixel from 0 to 159." : "Range 0–159 px"}
+          </p>
+        </div>
+      </section>
+      <section>
+        <div>
+          <h2>Unavailable tool</h2>
+          <code>TooltipButton</code>
+        </div>
+        <div className="gallery-row">
+          <TooltipButton label="Hide layer" disabledReason="Select a layer first">
+            <EyeOff size={16} aria-hidden="true" />
+          </TooltipButton>
+          <p>Hover or focus the icon to see the prerequisite.</p>
+        </div>
+      </section>
+    </main>
+  );
+}
+const root = document.getElementById("gallery");
+if (root) createRoot(root).render(<Gallery />);
