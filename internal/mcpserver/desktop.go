@@ -171,7 +171,7 @@ func (l *Live) addDesktopTools(server *mcp.Server) {
 		reply, err := l.control(ctx, "", desktopCommand{Action: "status"})
 		return nil, desktopOutput{reply.State}, err
 	})
-	addTool(server, &mcp.Tool{Name: "navigate_desktop", Description: "Focus the World map with action world (optional sceneId), or open a scene with action scene and its stable sceneId. Modes: blockout, tileLayers, sprites."}, func(ctx context.Context, _ *mcp.CallToolRequest, in desktopInput) (*mcp.CallToolResult, desktopOutput, error) {
+	addTool(server, &mcp.Tool{Name: "navigate_desktop", Description: "Focus the World map with action world (optional sceneId), or open a scene with action scene and its stable sceneId. Set mode to blockout, tileLayers or sprites. Omit mode to resume the room’s last tab in this workspace (initially blockout)."}, func(ctx context.Context, _ *mcp.CallToolRequest, in desktopInput) (*mcp.CallToolResult, desktopOutput, error) {
 		if (in.Action != "world" && in.Action != "scene") || (in.Action == "scene" && in.SceneID == "") ||
 			(in.Mode != "" && (in.Action != "scene" || (in.Mode != "blockout" && in.Mode != "tileLayers" && in.Mode != "sprites"))) {
 			return nil, desktopOutput{}, errors.New("choose world or scene, with a stable scene ID and valid editor mode for scene")

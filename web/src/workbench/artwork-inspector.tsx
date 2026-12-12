@@ -70,6 +70,8 @@ function layerAtPoint(list: HTMLUListElement, x: number, y: number) {
 }
 
 export function ArtworkLayers({
+  initialScrollTop,
+  rememberScroll,
   layers,
   active,
   disabled,
@@ -83,6 +85,8 @@ export function ArtworkLayers({
   remove,
 }: {
   layers: TileLayer[];
+  initialScrollTop?: number;
+  rememberScroll: (top: number) => void;
   active?: string;
   disabled: boolean;
   select: (id: string) => void;
@@ -103,12 +107,21 @@ export function ArtworkLayers({
   const [dropTarget, setDropTarget] = useState<{ id: string; above: boolean }>();
 
   const menuId = useId();
+  const restoreScroll = useRef(initialScrollTop);
   const activeIndex = layers.findIndex((layer) => layer.id === active);
   useLayoutEffect(() => {
     const list = stack.current;
     if (!list || !active || activeIndex < 0 || dragged) return;
-    // Resize also covers reopening the inspector or returning from Details.
-    const reveal = () => list.children[activeIndex]?.scrollIntoView({ block: "nearest" });
+    // Opening below the editing minimum mounts a hidden list. Wait for its first
+    // usable layout, then keep the active row visible even if the stack changed.
+    const reveal = () => {
+      if (!list.clientHeight) return;
+      if (restoreScroll.current !== undefined) {
+        list.scrollTop = restoreScroll.current;
+        restoreScroll.current = undefined;
+      }
+      list.children[activeIndex]?.scrollIntoView({ block: "nearest" });
+    };
     reveal();
     const observer = new ResizeObserver(reveal);
     observer.observe(list);
@@ -217,6 +230,7 @@ export function ArtworkLayers({
           className="artwork-layer-stack"
           ref={stack}
           onScroll={({ currentTarget: list }) => {
+            if (list.clientHeight) rememberScroll(list.scrollTop);
             // Keyboard focus can scroll the launcher into view as its menu opens.
             const menu = list.querySelector<HTMLElement>(":popover-open");
             const row = menu?.closest("li")?.getBoundingClientRect();
