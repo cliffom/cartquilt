@@ -21,6 +21,13 @@ The shared Disclosure, Cell info output and Scene footer continue to serve the c
 - In Platformer, Play jumped up through the one-way tile at (4, 6) and landed at y = 40 px. Saved MCP inspection returned `=` and replay reached the same position.
 - This is presentation and local inspection. The [existing tools](../../../codex-plugin.md#workflow-inventory) retain their saved-revision boundary. Project data, authored operations, Live, validation and simulation are unchanged.
 
+## Review regressions
+
+- The one-pixel inspector border interrupted the handoff across the viewport margin. The regression now passes over that pixel before entering Cell info. Leaving the section restores the keyboard cursor.
+- With the keyboard on Courier and the pointer on Porter, Cell info still offered Edit Courier. Object actions now appear only when their target matches the readout.
+- Force open preserves climbing on a Climb region. The caption reports “Open · climbable” and MCP replay ascends eight pixels.
+- During a wall move or paste, the terrain changed while the mask and readout stayed open. Both now pass the renderer’s preview terrain through the existing resolver. The test checks the source and destination pixels, including after Escape.
+
 ## Pointer cost
 
 Three trials per release build on macOS arm64, Node 24.22.1 and Playwright Chromium. In the 400% Blockout fixture with Cell info and the mask open, dispatch 240 mouse pointer moves to tile centers, cycling across row 6. For each, measure from dispatch to a MutationObserver seeing the new tile coordinate. Discard 40 warm-ups for timing. Count overlay canvas clears by wrapping its context’s clearRect. Record page requests through all trials.
@@ -28,10 +35,10 @@ Three trials per release build on macOS arm64, Node 24.22.1 and Playwright Chrom
 | Measurement | 07f21f0 | After |
 | --- | --- | --- |
 | Trial medians (ms) | 0.2, 0.2, 0.1 | 0.1, 0.1, 0.1 |
-| Trial p95 (ms) | 0.3, 0.2, 0.2 | 0.2, 0.2, 0.2 |
+| Trial p95 (ms) | 0.3, 0.2, 0.2 | 0.3, 0.2, 0.2 |
 | Mask clears per 240 moves | 240 | 0 |
 | Requests | 0 | 0 |
 | Embedded release files | 24 | 24 |
-| Release bytes, raw / gzip | 981,124 / 451,974 | 982,525 / 452,469 |
+| Release bytes, raw / gzip | 981,124 / 451,974 | 982,929 / 452,592 |
 
 Timings measure DOM updates with synthetic events, excluding display latency. The mask now stays painted during plain hover. Camera, zoom, resolver and canvas changes invalidate it, and Blockout strokes still repaint their mutable previews. The [collision editing scenarios](../../../../tests/e2e/scene-collision.spec.mjs) exercise scrolling, previews, cancellation, history and saving.

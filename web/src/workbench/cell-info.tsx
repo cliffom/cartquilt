@@ -33,7 +33,8 @@ export function describeCollision(position: string, cell: ReturnType<SceneCollis
     detail += ` · Override · ${collisionOverrideKinds[override]} Underlying · ${sources.join(" · ") || "Open"}`;
     const base = [material, actor && "actor footprint"].filter(Boolean).join(" + ");
     cause = `overrides ${base || "open terrain"}`;
-    if (actor) qualifier = "overrides footprint";
+    if (terrain === "climb" && override === "open") cause = qualifier = "climbable";
+    else if (actor) qualifier = "overrides footprint";
     else if (terrain || cell?.blocked) qualifier = "by override";
   } else {
     if (material) detail += ` · Terrain · ${material}`;

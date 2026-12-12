@@ -246,3 +246,110 @@ test("passes up through a platform and lands on its top in Play and MCP @platfor
   await page.clock.runFor(800);
   await expect(player).toHaveCSS("--player-y", "40");
 });
+
+test("the inspector edge carries the readout without exposing another tile’s actions @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await openWorld(page, workspace, ({ scenes: [room] }) => {
+    const courier = { ...room.actors[0], x: 8, y: 0 };
+    room.actors = [courier, { ...courier, id: "porter", name: "Porter", x: 40, y: 16 }];
+  });
+  await button(page, "Open scene").click();
+  await openCellInfo(page);
+  const canvas = page.getByLabel("Blockout canvas", { exact: true });
+  const info = page.getByRole("region", { name: "Cell info" });
+  const coords = info.locator(".scene-coordinates");
+  const edit = info.getByRole("button", { name: "Edit Courier" });
+  await canvas.press("ArrowRight");
+  await expect(edit).toBeVisible();
+  await hover(page, 5, 2);
+  await info.locator("summary").hover();
+  await expect(coords).toHaveText("Tile 5, 2");
+  await expect(info.getByText("Porter", { exact: true })).toBeVisible();
+  await expect(edit).toHaveCount(0);
+  await page.mouse.move(1, 1);
+  await expect(edit).toBeVisible();
+  await hover(page, 5, 2);
+  const edge = await page.locator(".scene-inspector").boundingBox();
+  const heading = await info.locator("summary").boundingBox();
+  const y = heading.y + heading.height / 2;
+  await page.mouse.move(edge.x - 4, y);
+  await page.mouse.move(edge.x, y);
+  await page.mouse.move(heading.x + 4, y);
+  await expect(coords).toHaveText("Tile 5, 2");
+  await expect(edit).toHaveCount(0);
+  await canvas.press("ArrowDown");
+  await expect(coords).toHaveText("Tile 1, 1");
+  await expect(edit).toBeVisible();
+  await expect(historyButton(page, "Undo")).toBeDisabled();
+});
+
+test("force open preserves platformer climbing @platform-parity", async ({ page, workspace }) => {
+  await openWorld(page, workspace, ({ scenes: [room] }) => {
+    room.blockout = {
+      profile: "platformer",
+      terrain: [{ ...region("climb", 2, 2), height: 3 }, region("blocked", 0, 5, 20)],
+      collisionOverrides: [region("open", 2, 4)],
+      elements: [{ ...region("player-spawn", 2, 4), id: "start" }],
+    };
+  });
+  await button(page, "Open scene").click();
+  await openCellInfo(page);
+  await toggleCollisionOverlay(page);
+  await hover(page, 2, 4);
+  await expect(page.getByLabel("Cell collision")).toHaveText("Open");
+  await expect(page.locator(".scene-collision-context")).toHaveText("Tile 2, 4 · Open · climbable");
+  await compareSaved(
+    workspace,
+    (await snapshot(page)).revision,
+    4,
+    "....................",
+    [{ direction: "up", ticks: 8 }],
+    { y: 24 },
+  );
+});
+
+test("a moving or pasted wall previews the same terrain and collision @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await openWorld(page, workspace, ({ scenes: [room] }) => {
+    room.blockout = { profile: "top-down", terrain: [region("blocked", 2, 2)] };
+  });
+  await button(page, "Open scene").click();
+  await openCellInfo(page);
+  await toggleCollisionOverlay(page);
+  await button(page, "Select / move").click();
+  const info = page.getByRole("region", { name: "Cell info" });
+  const collision = page.getByLabel("Cell collision");
+  const canvas = page.getByLabel("Blockout canvas", { exact: true });
+  const mask = () =>
+    page.locator(".scene-collision-layer canvas").evaluate((node) => {
+      const tile = node.closest(".blockout-plane").offsetWidth / 20;
+      const ctx = node.getContext("2d");
+      return [2, 4, 6].map((x) => ctx.getImageData((x + 0.5) * tile, 2.5 * tile, 1, 1).data[3] > 0);
+    });
+  await hover(page, 2, 2);
+  await page.mouse.down();
+  await page.mouse.up();
+  await page.mouse.down();
+  await hover(page, 4, 2);
+  await expect(info.locator(".scene-coordinates")).toHaveText("Tile 4, 2");
+  await expect(info.getByText("Solid ground", { exact: true })).toBeVisible();
+  await expect(collision).toHaveText("Blocked");
+  expect(await mask()).toEqual([false, true, false]);
+  await page.mouse.up();
+  await expect(collision).toHaveText("Blocked");
+  await canvas.press("Control+c");
+  await canvas.press("Control+v");
+  await hover(page, 6, 2);
+  await expect(info.getByText("Solid ground", { exact: true })).toBeVisible();
+  await expect(collision).toHaveText("Blocked");
+  expect(await mask()).toEqual([false, true, true]);
+  await canvas.press("Escape");
+  await hover(page, 6, 2);
+  await expect(collision).toHaveText("Open");
+  expect(await mask()).toEqual([false, true, false]);
+});

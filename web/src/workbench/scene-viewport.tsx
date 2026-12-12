@@ -65,7 +65,7 @@ import {
   type TerrainBrushPreview,
 } from "../terrain-brush.js";
 import { previewTerrainStroke, type StrokeState } from "../scene-edit-lifecycle.js";
-import { terrainColors } from "../terrain-rendering.js";
+import { terrainColors, terrainForRendering } from "../terrain-rendering.js";
 import { resolveTopDownCollision } from "../top-down-collision.js";
 import {
   drawCollisionOverlay,
@@ -340,11 +340,24 @@ export function SceneViewport({
   // Carry the readout across the viewport margin without keeping a brush preview
   // active or changing the keyboard cursor, selection or context-menu target.
   const [sidebarCell, setSidebarCell] = useState<number>();
+  const inspector = useMemo(() => cellInfoHost?.closest(".scene-inspector"), [cellInfoHost]);
+  function entersReadout(target: EventTarget | null) {
+    return target instanceof Node && (target === inspector || cellInfoHost?.contains(target));
+  }
   useEffect(() => {
+    if (sidebarCell === undefined || !inspector || !cellInfoHost) return;
     const leave = () => setSidebarCell(undefined);
-    cellInfoHost?.addEventListener("pointerleave", leave);
-    return () => cellInfoHost?.removeEventListener("pointerleave", leave);
-  }, [cellInfoHost]);
+    // A pointer can land on the inspector border before entering Cell info.
+    const over = ({ target }: Event) => {
+      if (target instanceof Node && target !== inspector && !cellInfoHost.contains(target)) leave();
+    };
+    inspector.addEventListener("pointerover", over);
+    inspector.addEventListener("pointerleave", leave);
+    return () => {
+      inspector.removeEventListener("pointerover", over);
+      inspector.removeEventListener("pointerleave", leave);
+    };
+  }, [sidebarCell, inspector, cellInfoHost]);
   const [pointerCell, setPointerCell] = useState<number>();
   const [previousTarget, setPreviousTarget] = useState(target);
   const [keyboardTarget, setKeyboardTarget] = useState(false);
@@ -726,6 +739,12 @@ export function SceneViewport({
     stamp?.pattern.target,
     tileImageVersions,
   ]);
+  // Moves and pastes already supply indexed preview terrain to the renderer.
+  // Feed it through the resolver's preview input, retaining footprints and overrides.
+  const previewTerrain =
+    draftCollision && preview.blockout.terrain !== terrain
+      ? terrainForRendering(preview)
+      : undefined;
   const collisionAt =
     draftCollision &&
     ((x: number, y: number) => {
@@ -736,7 +755,9 @@ export function SceneViewport({
           override: override === "clear" ? null : override,
         });
       }
-      return draftCollision(x, y);
+      return previewTerrain
+        ? draftCollision(x, y, { terrain: previewTerrain(x, y) ?? null })
+        : draftCollision(x, y);
     });
   if ((shape === "selection" || shape === "fill") && bound) area = bound;
   useLayoutEffect(() => {
@@ -845,6 +866,7 @@ export function SceneViewport({
           offset.y,
           zoom,
           draftCollision,
+          previewTerrain,
         ];
         // The pointer alone changes the readout, not the mask. A stroke's mutable
         // cell set must still repaint on every frame and once more on release.
@@ -1259,7 +1281,7 @@ export function SceneViewport({
     (marqueeMode ? rememberedCell : (cursorCell ?? sidebarCell ?? rememberedCell));
   const inspected = infoCell === undefined ? undefined : point(infoCell);
   const editCell = inspectionCell ?? rememberedCell;
-  const editPoint = editCell === undefined ? undefined : point(editCell);
+  const editPoint = editCell === infoCell ? inspected : undefined;
   const cursorPoint = cursorCell === undefined ? undefined : point(cursorCell);
   const overSelection =
     !active &&
@@ -1509,8 +1531,7 @@ export function SceneViewport({
           if (event.button === 1 || hand) finishPan(event.pointerId);
         }}
         onPointerLeave={(event) => {
-          if (!(event.relatedTarget instanceof Node && cellInfoHost?.contains(event.relatedTarget)))
-            setSidebarCell(undefined);
+          if (!entersReadout(event.relatedTarget)) setSidebarCell(undefined);
         }}
         onPointerCancel={(event) => finishPan(event.pointerId)}
         onLostPointerCapture={(event) => {
@@ -1890,8 +1911,7 @@ export function SceneViewport({
                 inspectionCell === undefined &&
                 !canvasMenu &&
                 e.relatedTarget instanceof Node &&
-                (cellInfoHost?.contains(e.relatedTarget) ||
-                  scroll.current?.contains(e.relatedTarget))
+                (entersReadout(e.relatedTarget) || scroll.current?.contains(e.relatedTarget))
               ) {
                 setSidebarCell(pointerCell);
               }
