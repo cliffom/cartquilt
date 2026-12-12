@@ -10,6 +10,7 @@ import (
 type TerrainStroke struct {
 	SetID     string       `json:"setId"`
 	Color     int          `json:"color" jsonschema:"One-based terrain color index. Use 0 to erase terrain."`
+	BrushSize *int         `json:"brushSize,omitempty" jsonschema:"Optional freehand width in terrain stamps: 1, 3 or 5. Defaults to 1."`
 	Cells     []Point      `json:"cells,omitempty" jsonschema:"Freehand coordinates on the 8×8 scene grid."`
 	Area      *TileArea    `json:"area,omitempty" jsonschema:"Rectangle on the 8×8 scene grid. Includes every terrain stamp touched by the rectangle."`
 	Fill      *TerrainFill `json:"fill,omitempty" jsonschema:"Four-way contiguous fill of empty cells or recognized terrain in the selected set."`
@@ -38,6 +39,9 @@ func (stroke TerrainStroke) positions(scene Scene, size int) ([]Point, error) {
 	}
 	if len(stroke.Cells) == 0 || len(stroke.Cells) > scene.Width*scene.Height {
 		return nil, artworkError("choose terrain cells to paint or erase")
+	}
+	if stroke.BrushSize != nil && *stroke.BrushSize > 1 {
+		return brushPositions(scene, stroke.Cells, stroke.BrushSize, size)
 	}
 	positions := slices.Clone(stroke.Cells)
 	slices.SortFunc(positions, pointOrder)

@@ -11,6 +11,7 @@ export type TerrainAreaTarget =
 export type TerrainBrushTarget = number[] | TerrainAreaTarget;
 
 export type TerrainBrushPreview = {
+  key: string;
   size: number;
   request: (target: TerrainBrushTarget, signal: AbortSignal) => Promise<TileLayer | undefined>;
 };
@@ -267,13 +268,16 @@ export function createTerrainPreview(
   setId: string,
   color: number,
   size: number,
+  brushSize = 1,
 ): TerrainBrushPreview {
   const draft = layerDraft(savedLayer, layer, scene.width);
   return {
+    key: `${setId}/${color}`,
     size,
     async request(target, signal) {
       const footprint = Array.isArray(target)
         ? {
+            ...(brushSize > 1 && { brushSize }),
             cells: target.map((cell) => ({
               x: cell % scene.width,
               y: Math.floor(cell / scene.width),

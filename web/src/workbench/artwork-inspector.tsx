@@ -34,6 +34,7 @@ import {
   useState,
   type DragEvent,
   type MouseEvent,
+  type ReactNode,
 } from "react";
 import {
   artworkImage,
@@ -492,6 +493,7 @@ function ArtworkImportActions({
 }
 
 export function ArtworkTiles({
+  strokeSizeControl,
   choosePattern,
   patternBrush,
   randomChoices,
@@ -513,6 +515,7 @@ export function ArtworkTiles({
   versions,
   update,
 }: {
+  strokeSizeControl?: ReactNode;
   choosePattern: (pattern: ScenePattern) => void;
   patternBrush?: ScenePattern;
   randomChoices?: readonly RandomArtworkChoice[];
@@ -607,6 +610,7 @@ export function ArtworkTiles({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
+          {strokeSizeControl}
           {!filtered.length && <small>No matching tiles.</small>}
           <Fieldset className="scene-palette" aria-label="Tile palette">
             {filtered.map((asset) => (

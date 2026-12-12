@@ -1,3 +1,4 @@
+import { brushFootprint } from "../brush-footprint.js";
 import { Disclosure } from "./ui/controls.js";
 import {
   areaCells,
@@ -118,6 +119,7 @@ export function SceneViewport({
   camera,
   editingAvailable,
   brush,
+  brushSize,
   terrainBrush,
   terrainCommitPending,
   terrainFeedback,
@@ -170,13 +172,14 @@ export function SceneViewport({
   camera: SceneCamera;
   editingAvailable: boolean;
   brush?: SceneBrush;
+  brushSize: number;
   terrainBrush?: TerrainBrushPreview;
   terrainCommitPending: boolean;
   terrainFeedback?: string;
   target: SceneMode;
   disabled: boolean;
   hasKeyboardHelp: boolean;
-  commit: (stroke: CanvasStroke) => boolean;
+  commit: (stroke: CanvasStroke, applied?: () => void) => boolean;
   onStrokeStateChange: (state: StrokeState) => void;
   placeSprite?: (point: Point) => void;
   stageSprite?: (point: Point) => void;
@@ -270,7 +273,8 @@ export function SceneViewport({
   const gesture = useRef<Gesture | null>(null);
   const pan = useRef<{ pointer: number; start: Point; origin: Point }>(undefined);
   const [corner, setCorner] = useState<number>();
-  const lineBrush = shape === "freehand" && !hand && !markerGrid && !terrainBrush && brush;
+  const lineBrush = shape === "freehand" && !hand && !markerGrid && brush;
+  const lineStamp = brushSize > 1 && !!stamp?.drag && !hand && !markerGrid;
   const [brushAnchor, setBrushAnchor] = useState<number>();
   const [shiftHeld, setShiftHeld] = useState(false);
   useEffect(() => {
@@ -289,7 +293,9 @@ export function SceneViewport({
     target,
     hand,
     shape,
+    brushSize,
     !!lineBrush,
+    lineStamp,
     brush && isEraser(brush),
     brush?.target === "blockout" && !!brush.override,
     tileMove?.layerId,
@@ -298,6 +304,7 @@ export function SceneViewport({
     !!stamp,
     !!sampleTile,
     brush?.target === "tileLayers" ? brush.layerId : "",
+    terrainBrush?.key,
   ].join("/");
   const [lastMode, setLastMode] = useState(gestureMode);
   const [lastTerrainBrush, setLastTerrainBrush] = useState(terrainBrush);
@@ -500,6 +507,8 @@ export function SceneViewport({
         height: stamp.pattern.height,
         parts: stamp.pattern.paintedCellsOnly ? stamp.pattern.tiles : undefined,
       };
+      if (lineStamp && origin.x + area.width <= columns && origin.y + area.height <= rows)
+        area = brushFootprint(scene, origin, brushSize, stamp.pattern.width, stamp.pattern.height);
     };
     try {
       if (stampStroke) {
@@ -514,9 +523,14 @@ export function SceneViewport({
           );
         if (stampStroke.positions.size)
           preview = stamp.preview([...stampStroke.positions.values()]);
-      } else if (cursor) {
-        outline(cursor);
-        preview = stamp.preview(cursor);
+      } else if (hoverCell !== undefined) {
+        const origin = point(hoverCell);
+        const start = brushStart(hoverCell, shiftHeld);
+        if (lineStamp && start !== hoverCell)
+          traceStampOrigins(scene, stamp.pattern, point(start), origin, origin, outline);
+        else outline(origin);
+        const positions = lineStamp ? stampPositions(start, hoverCell) : undefined;
+        preview = stamp.preview(positions?.size ? [...positions.values()] : origin);
       }
     } catch (err) {
       blocked = true;
@@ -614,6 +628,10 @@ export function SceneViewport({
         layer.id === candidateLayer.id ? candidateLayer : layer,
       ),
     };
+  if (brush && !terrainBrush && brushSize > 1 && !disabled && !hand && !panning) {
+    const cell = hoverCell ?? (active?.kind === "stroke" ? active.last : undefined);
+    if (cell !== undefined) area = brushFootprint(scene, point(cell), brushSize);
+  }
   if (terrainBrush && terrainFootprint) {
     const size = terrainBrush.size;
     if ("area" in terrainFootprint) {
@@ -630,7 +648,10 @@ export function SceneViewport({
       area = terrainFootprint.selection;
     } else if (hoverCell !== undefined) {
       const { x, y } = point(hoverCell);
-      area = { x: x - (x % size), y: y - (y % size), width: size, height: size };
+      const origin = { x: x - (x % size), y: y - (y % size) };
+      area = { ...origin, width: size, height: size };
+      if (brushSize > 1 && origin.x + size <= columns && origin.y + size <= rows)
+        area = brushFootprint(scene, origin, brushSize, size);
     }
     blocked =
       !!terrainCandidate?.error ||
@@ -918,10 +939,18 @@ export function SceneViewport({
         point(end),
         bound,
       );
-    const cells = new Set([end]);
-    if (shape === "freehand" && start !== end)
-      traceTiles(scene.width, start, end, (cell) => cells.add(cell));
+    const cells = new Set<number>();
+    addStrokeCenter(cells, end);
+    if (start !== end) traceTiles(scene.width, start, end, (cell) => addStrokeCenter(cells, cell));
     return cells;
+  }
+  function addStrokeCenter(cells: Set<number>, cell: number) {
+    if (brushSize === 1 || terrainBrush) cells.add(cell);
+    else {
+      const { x, y, width, height } = brushFootprint(scene, point(cell), brushSize);
+      for (let row = y; row < y + height; row++)
+        for (let col = x; col < x + width; col++) cells.add(row * columns + col);
+    }
   }
   function brushStroke(start: number, end: number, brush: SceneBrush): CanvasStroke {
     const terrain = terrainBrush && terrainAreaTarget(end, start);
@@ -951,7 +980,7 @@ export function SceneViewport({
     return cells && terrainStrokeCells(cells, columns, size);
   }
   function brushStart(cell: number, shift: boolean) {
-    return shift && lineBrush ? (brushAnchor ?? cell) : cell;
+    return shift && (lineBrush || lineStamp) ? (brushAnchor ?? cell) : cell;
   }
   function commitBrush(stroke: CanvasStroke, end: number) {
     if (terrainBrush) {
@@ -967,8 +996,11 @@ export function SceneViewport({
             : undefined;
       setTerrainCommitPreview(layer ? { brush: terrainBrush, layer } : undefined);
     }
-    const applied = commit(stroke);
-    if (applied && lineBrush) setBrushAnchor(end);
+    const rememberAnchor = () => {
+      if (lineBrush) setBrushAnchor(end);
+    };
+    const applied = commit(stroke, terrainBrush ? rememberAnchor : undefined);
+    if (applied) rememberAnchor();
     return applied;
   }
   function extend(active: TileGesture, target: number) {
@@ -977,20 +1009,46 @@ export function SceneViewport({
       if (shape !== "freehand") {
         if (active.last !== target) active.stroke = brushStroke(active.start, target, stroke.brush);
       } else if ("cells" in stroke) {
-        traceTiles(scene.width, active.last, target, (cell) => stroke.cells.add(cell));
+        traceTiles(scene.width, active.last, target, (cell) => addStrokeCenter(stroke.cells, cell));
       }
-    } else if (active.kind === "stamp" && stamp)
+    } else if (active.kind === "stamp") {
+      stampPositions(active.start, target, active.last, active.positions);
+    }
+    active.last = target;
+  }
+  function stampPositions(
+    start: number,
+    end: number,
+    from = start,
+    positions = new Map<number, Point>(),
+  ) {
+    if (!stamp) return positions;
+    const { width, height } = stamp.pattern;
+    traceStampOrigins(scene, stamp.pattern, point(start), point(from), point(end), (origin) => {
+      const area = brushFootprint(scene, origin, brushSize, width, height);
+      for (let y = area.y; y < area.y + area.height; y += height)
+        for (let x = area.x; x < area.x + area.width; x += width)
+          positions.set(y * columns + x, { x, y });
+    });
+    return positions;
+  }
+  function commitStamp(start: number, end: number, positions = stampPositions(start, end)) {
+    if (!stamp) return false;
+    const applied = positions.size
+      ? stamp.commit([...positions.values()])
+      : start === end && stamp.commit(point(start));
+    if (applied && lineStamp)
       traceStampOrigins(
         scene,
         stamp.pattern,
-        point(active.start),
-        point(active.last),
-        point(target),
-        (origin) => {
-          active.positions.set(origin.y * columns + origin.x, origin);
+        point(start),
+        point(start),
+        point(end),
+        ({ x, y }) => {
+          setBrushAnchor(y * columns + x);
         },
       );
-    active.last = target;
+    return applied;
   }
   const activeSpritePlacement = target === "sprites" && spriteEditing?.tool === "place";
   const activateTile = stamp?.commit ?? placeSprite ?? sampleTile;
@@ -1581,7 +1639,8 @@ export function SceneViewport({
                   const start = corner ?? brushStart(cell, e.shiftKey);
                   commitBrush(brushStroke(start, cell, brush), cell);
                   setCorner(undefined);
-                } else activate(cell);
+                } else if (lineStamp) commitStamp(brushStart(cell, e.shiftKey), cell);
+                else activate(cell);
               }
             }}
             onPointerDown={(e) => {
@@ -1685,10 +1744,10 @@ export function SceneViewport({
                 const stroke = {
                   ...pointer,
                   kind: "stamp" as const,
-                  start: target,
+                  start: brushStart(target, e.shiftKey),
                   positions: new Map<number, Point>(),
                 };
-                extend(stroke, target);
+                stampPositions(stroke.start, target, stroke.start, stroke.positions);
                 gesture.current = stroke;
               } else return;
               e.currentTarget.setPointerCapture(e.pointerId);
@@ -1784,10 +1843,7 @@ export function SceneViewport({
                 finishStroke(moved ? "committed" : "canceled");
               } else if (active.kind === "stamp") {
                 const applied =
-                  stamp?.drag &&
-                  (active.positions.size
-                    ? stamp.commit([...active.positions.values()])
-                    : active.last === active.start && stamp.commit(point(active.start)));
+                  stamp?.drag && commitStamp(active.start, active.last, active.positions);
                 finishStroke(applied ? "committed" : "canceled");
               } else if ("terrain" in active.stroke && target === undefined)
                 finishStroke("canceled");
