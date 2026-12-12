@@ -283,9 +283,9 @@ try {
     .filter({ has: page.locator('[aria-pressed="true"].artwork-layer-select') });
   // Adding a layer focuses its row on the next animation frame.
   await expect(layer.locator(".artwork-layer-select")).toBeFocused();
-  const layerActions = layer.locator("summary");
+  const layerActions = layer.getByRole("button", { name: /^Actions for / });
   await layerActions.press("Enter");
-  await expect(layer.locator("details.artwork-layer-menu")).toHaveJSProperty("open", true);
+  await expect(layer.locator(".ui-command-popover:popover-open")).toBeInViewport({ ratio: 1 });
   await layer.getByRole("button", { name: "Rename layer" }).press("Enter");
   const nameField = page.getByRole("textbox", { name: "Layer name" });
   await expect(nameField).toBeFocused();

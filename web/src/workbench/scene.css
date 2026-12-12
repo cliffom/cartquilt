@@ -439,14 +439,38 @@
 .scene-inspector .artwork-section-heading h3 { margin: 0; }
 .scene-inspector .scene-terrain-heading h3 { margin-inline-end: auto; }
 .artwork-section-heading button, .artwork-layers > button { display: flex; align-items: center; gap: 5px; padding: 5px 7px; }
-.artwork-layer-stack { list-style: none; display: grid; gap: 4px; margin: 0; padding: 0; }
+.artwork-layers { padding-block: 8px; }
+/* Four rows at 768px. Use extra height for layers as well as palette choices. */
+.artwork-layer-stack {
+  list-style: none;
+  display: grid;
+  gap: 4px;
+  /* Leave space for keyboard rings at both ends. */
+  margin: -2px 0;
+  padding: 2px 0;
+  scroll-padding-block: 2px;
+  max-block-size: clamp(108px, 50dvh - 240px, 360px);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+.artwork-layer-stack .tooltip-control { anchor-scope: --layer-tool; anchor-name: --layer-tool; }
+.artwork-layer-stack .control-tooltip {
+  position: fixed;
+  position-anchor: --layer-tool;
+  top: anchor(bottom);
+  right: anchor(right);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  inline-size: max-content;
+  max-inline-size: 16rem;
+}
 .artwork-layer-stack > li {
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 3px;
-  padding: 3px;
+  padding: 1px 3px;
   border: 1px solid var(--editor-edge);
   border-radius: 5px;
   background: var(--editor-ink);
@@ -463,9 +487,9 @@
   background: var(--editor-leaf);
   pointer-events: none;
 }
-.artwork-layer-stack > li[data-drop-edge="above"]::after { top: -4px; }
-.artwork-layer-stack > li[data-drop-edge="below"]::after { bottom: -4px; }
-.artwork-layer-stack > li:has(.artwork-layer-select[aria-pressed="true"]) { background: var(--editor-active); border-color: #657e56; }
+.artwork-layer-stack > li[data-drop-edge="above"]::after { top: 0; }
+.artwork-layer-stack > li[data-drop-edge="below"]::after { bottom: 0; }
+.artwork-layer-stack > li:has(.artwork-layer-select[aria-pressed="true"]) { background: var(--editor-active); border-color: var(--editor-leaf); }
 .scene-desk .artwork-layer-select {
   display: flex;
   min-width: 0;
@@ -478,8 +502,7 @@
 .scene-desk .artwork-layer-select[aria-pressed="true"] { border-color: transparent; background: transparent; font-weight: 650; }
 .artwork-layer-select span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .artwork-layer-select small { flex: none; letter-spacing: 0; }
-.artwork-layer-stack .tooltip-control button, .artwork-layer-menu summary { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-color: transparent; }
-.artwork-layer-menu .world-danger { color: #ffb9ad; }
+.artwork-layer-stack .tooltip-control button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-color: transparent; }
 .artwork-tiles > .scene-palette { margin-block-end: 8px; }
 .artwork-tiles > .ui-disclosure > .ui-disclosure-body { padding-inline-start: var(--inspector-chevron-inset); }
 .artwork-tiles .scene-palette button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--editor-leaf); }
