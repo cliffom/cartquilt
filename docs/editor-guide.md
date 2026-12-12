@@ -113,7 +113,13 @@ Live play shows **Ready · 0.00 s** until you first move or use a bound gameplay
 
 ### Import artwork
 
-In the Scene desk, choose **Import PNG artwork**. Use **PNG tilesheet** for 8×8 cells, **PNG sprite** for a single image, or **GBC Atlas pack** for a PNG and its matching v1 `.atlas.json`. The form reports validation errors and imported assets become available in the tile and sprite pickers. Cartquilt preserves atlas animation metadata for future workflows. Existing loose PNGs in `assets/tiles/` and `assets/sprites/` also appear in the pickers.
+In **Tiles** or **Project sprites**, choose **Imports → Import**. An empty sprite library shows **Import** directly. If the menu is unavailable, both pickers show **Import** and **Manage imports** in their headers.
+
+Use **PNG tilesheet** for 8×8 cells, **Single sprite PNG** for a single image, **GBC Atlas pack** for a PNG and its matching v1 `.atlas.json`, or **Tiled tileset** for a TSJ or TSX and the referenced PNG. The form keeps validation errors beside the files for correction. After a successful import, the count appears briefly above the canvas footer and clears when you resume editing. Choose a tile or sprite to use it. Importing leaves your scene drafts and active brush in place.
+
+**Imports → Manage imports** lists the scenes using each pack and confirms deletion of an unused pack in the dialog. To replace a supported sheet, choose it under **Sheet pattern → Source sheet**, then choose **Update from PNG**. Review the changed cells and affected scenes before applying the update.
+
+Cartquilt preserves atlas animation metadata for future workflows. Existing loose PNGs in `assets/tiles/` and `assets/sprites/` also appear in the pickers.
 
 ### Export a scene to Tiled
 
