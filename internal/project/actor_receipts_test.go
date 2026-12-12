@@ -233,3 +233,46 @@ func TestActorReceiptsSurviveSceneRetries(t *testing.T) {
 		t.Errorf("unchanged tileset dropped the saved snapshot or receipts: %v", err)
 	}
 }
+
+func TestActorReceiptAfterUnchangedGeometry(t *testing.T) {
+	root := t.TempDir()
+	for _, key := range []string{"HOME", "LocalAppData", "XDG_CACHE_HOME"} {
+		t.Setenv(key, root)
+	}
+	for _, op := range []string{"move-actor", "edit-actor", "resize"} {
+		t.Run(op, func(t *testing.T) {
+			initial, err := CreateStarter(filepath.Join(root, op))
+			if err != nil {
+				t.Fatal(err)
+			}
+			actor := Actor{ID: "extra", Name: "Courier", Sprite: starterCourier, Width: 12, Height: 16, Footprint: &ActorFootprint{Point: Point{1, 4}, Width: 6, Height: 8}}
+			change := ActorChange{Op: "insert", ActorID: actor.ID, Actor: &actor}
+			if op != "move-actor" {
+				// A valid opaque record may omit zero coordinates or carry future fields.
+				index := 1
+				change = ActorChange{Op: "restore", ActorID: actor.ID, Index: &index, Record: `{"id":"extra","name":"Courier","sprite":"starter:courier","width":12,"height":16,"footprint":{"x":1,"y":4,"width":6,"height":8,"future":9007199254740993}}`}
+			}
+			placed, err := ApplyAgentSceneAction(initial.Path, "willow-bank", SceneActionInput{BaseRevision: initial.Revision, Action: "artwork", Artwork: &ArtworkEdit{Op: "edit-actors", ActorChanges: []ActorChange{change}}}, false)
+			if err != nil || len(placed.ActorReceipts) != 1 {
+				t.Fatalf("insert: %v", err)
+			}
+			edit := ArtworkEdit{Op: op, ActorID: actor.ID, Position: &actor.Point}
+			if op == "edit-actor" {
+				edit.Footprint = actor.Footprint
+				edit.HistoryWriteID = "unchanged-geometry"
+			}
+			input := SceneActionInput{Action: "artwork", BaseRevision: placed.Revision, Artwork: &edit}
+			if op == "resize" {
+				input = SceneActionInput{Action: "resize", BaseRevision: placed.Revision, Size: &RoomSize{Width: 23, Height: 14, Anchor: "top-left"}}
+			}
+			same, err := ApplySceneAction(initial.Path, "willow-bank", input)
+			if err != nil || !reflect.DeepEqual(same.ActorReceipts, placed.ActorReceipts) {
+				t.Fatalf("unchanged geometry invalidated the receipt: %v", err)
+			}
+			reversed, err := RevertActorChange(initial.Path, RevertActorInput{SceneID: "willow-bank", BaseRevision: same.Revision, ReceiptID: placed.ActorReceipts[0].ID}, "Editor")
+			if err != nil || !reflect.DeepEqual(reversed.Project.Scenes[0].Actors, initial.Project.Scenes[0].Actors) {
+				t.Fatalf("unchanged geometry no longer reversible: %v", err)
+			}
+		})
+	}
+}

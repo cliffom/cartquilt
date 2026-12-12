@@ -33,7 +33,7 @@ From the World map toolbar, open **Export World to Tiled**, [choose rooms by nam
 
 ## Reverse a saved sprite change
 
-Open **Agent change** in World or Scene after a known sprite edit. In a separate browser, return to World to refresh the saved project. With pending drafts, review any external changes first. Compare actor IDs even when the names and sprites match. Reverting an eligible batch after an unrelated save retains that save. A change to any target stops the entire reversal. Resolve an overlapping draft before retrying. The comparison explains when a single-actor property operation has no batch inverse.
+Open **Agent change** in World or Scene after a known sprite edit. In a separate browser, return to World to refresh the saved project. With pending drafts, review any external changes first. Compare actor IDs even when the names and sprites match. Reverting an eligible batch after an unrelated save retains that save. A change to any target stops the entire reversal. If a smaller room would clip a restored sprite, the comparison explains why reversal is unavailable. You can check again after enlarging the room. Resolve an overlapping draft before retrying. The comparison explains when a single-actor property operation has no batch inverse.
 
 The header identifies an observed change without a verified receipt as **External save**. Its comparison lists changed fields. The eight most recent sprite receipts live in the user cache for the current project path. A copy, external replacement or cleared cache can lose that history. [MCP equivalent](codex-plugin.md#workflow-inventory) · [Before and after](design/reviews/m23-283/)
 

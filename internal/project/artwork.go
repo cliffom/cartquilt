@@ -11,6 +11,7 @@ import (
 	"iter"
 	"maps"
 	"os"
+	"reflect"
 	"slices"
 	"strings"
 )
@@ -525,6 +526,12 @@ func editSceneActors(path string, current Project, scene Scene, saved json.RawMe
 	actor := scene.Actors[index]
 	if edit.Position == nil || !spriteFits(scene, *edit.Position, actor.Width, actor.Height) {
 		return nil, artworkError("keep the full sprite inside the scene")
+	}
+	// A batch inverse guards the complete opaque actor record. Re-encoding
+	// unchanged geometry through a map would reorder keys and drop extensions.
+	// Tracked geometry writes still record their history at the scene level.
+	if actor.Point == *edit.Position && (edit.Op == "move-actor" || reflect.DeepEqual(actor.Footprint, edit.Footprint)) {
+		return saved, nil
 	}
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(actors[index], &fields); err != nil {

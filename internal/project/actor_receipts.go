@@ -81,13 +81,34 @@ func (log actorLog) matches(revision string, identity [2]uint64) bool {
 	return identity != [2]uint64{} && log.Revision == revision && log.Identity == identity
 }
 
-func (log actorLog) public() []ActorReceipt {
+// Room bounds can change without touching any actor. Unlike an overlapping
+// actor edit, a temporary shrink need not invalidate a receipt permanently.
+func (c actorCommit) inverseBoundsProblem(p Project) string {
+	index := sceneIndex(p, c.SceneID)
+	if index < 0 {
+		return "The original scene is unavailable."
+	}
+	for _, effect := range c.Effects {
+		// Moves and removals need room for the original sprite. Undoing
+		// an insertion removes the sprite and needs no space.
+		if a := effect.Before; a != nil && !spriteFits(p.Scenes[index], a.Point, a.Width, a.Height) {
+			return "The original sprite would not fit in this room."
+		}
+	}
+	return ""
+}
+
+func (log actorLog) public(p Project) []ActorReceipt {
 	if len(log.Commits) == 0 {
 		return nil
 	}
 	result := make([]ActorReceipt, 0, len(log.Commits))
 	for _, entry := range log.Commits {
-		result = append(result, entry.ActorReceipt)
+		receipt := entry.ActorReceipt
+		if receipt.Blocked == "" {
+			receipt.Blocked = entry.inverseBoundsProblem(p)
+		}
+		result = append(result, receipt)
 	}
 	return result
 }
@@ -96,7 +117,7 @@ func (log actorLog) public() []ActorReceipt {
 // Never import provenance from JSON supplied by a project.
 func WithActorReceipts(path string, saved Snapshot) Snapshot {
 	if resolved, err := canonicalPath(path); err == nil {
-		saved.ActorReceipts = readActorLog(resolved, saved).public()
+		saved.ActorReceipts = readActorLog(resolved, saved).public(saved.Project)
 	}
 	return saved
 }
@@ -216,7 +237,7 @@ func stageActorLog(path, temp string, current, next Snapshot, entry *actorCommit
 	if err := os.Rename(candidate, name); err != nil {
 		return nil, err
 	}
-	return updated.public(), nil
+	return updated.public(next.Project), nil
 }
 
 // ApplyAgentSceneAction identifies the adapter at the call site, never through client input.
@@ -252,7 +273,7 @@ func RevertActorChange(path string, in RevertActorInput, origin string) (SceneRe
 	log := readActorLog(saved.Path, saved.Snapshot)
 	for _, entry := range log.Commits {
 		if entry.SceneID == in.SceneID && entry.Reverts == in.ReceiptID && entry.BaseRevision == in.BaseRevision {
-			saved.ActorReceipts = log.public()
+			saved.ActorReceipts = log.public(saved.Project)
 			return SceneResult{Snapshot: saved.Snapshot, SceneID: in.SceneID, ActorHistoryReplayed: true, ActorBatchUndo: entry.Inverse}, nil
 		}
 	}
@@ -265,6 +286,9 @@ func RevertActorChange(path string, in RevertActorInput, origin string) (SceneRe
 		}
 		if entry.Blocked != "" || len(entry.Inverse) == 0 {
 			return SceneResult{}, ErrActorBatchChanged
+		}
+		if problem := entry.inverseBoundsProblem(saved.Project); problem != "" {
+			return SceneResult{}, artworkError(problem)
 		}
 		commit := &actorCommit{ActorReceipt: ActorReceipt{Origin: origin, SceneID: in.SceneID, Operation: "revert", Reverts: entry.ID}}
 		return applyArtwork(saved.Path, in.SceneID, in.BaseRevision, ArtworkEdit{Op: "edit-actors", ActorChanges: entry.Inverse, commit: commit, advanceRevision: true})

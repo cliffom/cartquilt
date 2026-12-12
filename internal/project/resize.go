@@ -69,6 +69,11 @@ func translateRoomField(raw json.RawMessage, path []string, shift Point, bounds 
 			return nil, fmt.Errorf("%w: resize would clip an actor footprint", ErrInvalidInput)
 		}
 	}
+	// Validate stationary objects too, but preserve their opaque records,
+	// including any omitted zero coordinates used by guarded actor inverses.
+	if shift == (Point{}) {
+		return raw, nil
+	}
 	next, err := setManifestInteger(raw, "x", item.X)
 	if err != nil {
 		return nil, err

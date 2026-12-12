@@ -349,3 +349,62 @@ for (const operation of ["Sprites draft", "room resize"]) {
     });
   });
 }
+
+for (const op of ["move", "remove"]) {
+  test(`guard a sprite ${op} inverse against room shrinkage @platform-parity`, async ({
+    page,
+    workspace,
+  }) => {
+    await openWorld(page, workspace);
+    const before = await snapshot(page);
+    const path = join(workspace.folder, "threadvale");
+    await withMCP(workspace.executable, workspace.folder, ["-mcp"], async (call) => {
+      const target = { path, sceneId: "willow-bank" };
+      const moved = await call("edit_scene", {
+        ...target,
+        baseRevision: before.revision,
+        action: "artwork",
+        artwork: {
+          op: "edit-actors",
+          actorChanges: [
+            { op, actorId: "courier", ...(op === "move" && { position: { x: 17, y: 66 } }) },
+          ],
+        },
+      });
+      const [receipt] = moved.actorReceipts;
+      const resize = (baseRevision, width) =>
+        call("edit_scene", {
+          ...target,
+          action: "resize",
+          baseRevision,
+          size: { width, height: 14, anchor: "top-left" },
+        });
+      const small = await resize(moved.revision, 8);
+      const problem = "The original sprite would not fit in this room.";
+      expect(small.actorReceipts).toEqual([{ ...receipt, blocked: problem }]);
+      await page.reload();
+      const button = (name) => page.getByRole("button", { name, exact: true });
+      await button("Agent change").click();
+      await expect(page.getByRole("dialog")).toContainText(problem);
+      await expect(button("Revert this change")).toHaveCount(0);
+      await page.keyboard.press("Escape");
+      await expect(
+        call("revert_actor_change", {
+          ...target,
+          receiptId: receipt.id,
+          baseRevision: small.revision,
+        }),
+      ).rejects.toThrow(/would not fit/);
+      expect((await snapshot(page)).revision).toBe(small.revision);
+      const roomy = await resize(small.revision, 22);
+      expect(roomy.actorReceipts).toEqual([receipt]);
+      await page.reload();
+      await button("Agent change").click();
+      await button("Revert this change").click();
+      await expect(button("Reverted change")).toBeFocused();
+      const restored = await snapshot(page);
+      expect(restored.project.scenes[0].width).toBe(22);
+      expect(restored.project.scenes[0].actors).toEqual(before.project.scenes[0].actors);
+    });
+  });
+}
