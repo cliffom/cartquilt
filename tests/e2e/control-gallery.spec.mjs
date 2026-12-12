@@ -1,0 +1,69 @@
+import { expect, test } from "@playwright/test";
+import { createServer } from "vite";
+import { desktopSizes, expectKeyboardFocus } from "./helpers/workbench-layout.mjs";
+
+test("production controls keep their visual and keyboard states @platform-parity", async ({
+  page,
+  browserName,
+}, info) => {
+  const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+  const server = await createServer({
+    root: "web",
+    configFile: "web/vite.config.mjs",
+    cacheDir: "../node_modules/.vite-gallery",
+    server: { host: "127.0.0.1", port: 0, strictPort: false, hmr: false, open: false },
+  });
+  try {
+    await server.listen();
+    await page.goto(server.resolvedUrls.local[0] + "gallery.html");
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    const add = button("Add layer");
+    const save = button("Save layers");
+    const revert = button("Revert");
+    await expect(add).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    for (const size of desktopSizes) {
+      await page.setViewportSize(size);
+      await expect(revert).toBeInViewport({ ratio: 1 });
+      await expect(button("Hide layer")).toBeInViewport({ ratio: 1 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(size.width);
+    }
+    await page.setViewportSize(desktopSizes[0]);
+    await expect(revert).toBeDisabled();
+    await expect(save).toHaveCSS("background-color", "rgb(196, 223, 160)");
+    await expect(add).toHaveCSS("background-color", "rgb(38, 47, 48)");
+    await expect(add).toHaveCSS("border-radius", "4px");
+    await expect(add).toHaveCSS("min-height", "32px");
+    await page.keyboard.press(tab);
+    await expectKeyboardFocus(add);
+    await page.screenshot({ path: info.outputPath("gallery-focus.png") });
+    await page.keyboard.press("Enter");
+    await expect(revert).toBeEnabled();
+    await revert.click();
+    await expect(revert).toBeDisabled();
+
+    const editing = page.getByRole("radio", { name: "Editing" });
+    await editing.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByRole("radio", { name: "Details" })).toBeChecked();
+    await page.keyboard.press("ArrowLeft");
+    await expect(editing).toBeChecked();
+    const x = page.getByRole("spinbutton");
+    const root = page.locator("html");
+    await x.click();
+    await expect(x).toBeFocused();
+    await expect(root).toHaveAttribute("data-pointer-input");
+    await expect(x).toHaveCSS("outline-style", "none");
+    await x.fill("160");
+    await expect(x).toHaveAccessibleDescription("Enter a whole pixel from 0 to 159.");
+    await expect(x).toHaveCSS("border-top-color", "rgb(255, 185, 173)");
+    await x.fill("4");
+    await expect(x).toHaveAttribute("aria-invalid", "false");
+    await page.keyboard.press(tab);
+    await expect(root).not.toHaveAttribute("data-pointer-input");
+    await expectKeyboardFocus(button("Hide layer"));
+    await expect(button("Hide layer")).toHaveAccessibleDescription("Select a layer first");
+  } finally {
+    await server.close();
+  }
+});

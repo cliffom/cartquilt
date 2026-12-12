@@ -1,0 +1,15 @@
+# Inspect workbench controls
+
+Run `npm run dev` at the repository root. Open [/gallery.html](http://127.0.0.1:5173/gallery.html) on the Vite origin. This development entry uses production React controls and styles. It has local sample state and no project connection. Reload to reset.
+
+- Tab to Add layer, press Enter and revert. Save and remove layers to compare the primary, danger and disabled actions.
+- Switch inspector views with the arrow keys. Toggle References and the check fields.
+- Set X to 160 to expose the invalid state. Enter 4 to clear it. Focus Hide layer to inspect the disabled reason.
+
+[Keyboard example at 1024 × 768](reviews/control-gallery/keyboard-focus.png)
+
+## Extend a fixture
+
+Compose the real control in [gallery.tsx](../../web/src/gallery.tsx). Use the [component catalog](../DESIGN-GUIDELINES.md#choose-a-component). Keep examples deterministic and independent of the editor. Limit gallery CSS to the surrounding layout and explanatory text. Never import this entry from the workbench or add it to static assets.
+
+Run `npx playwright test --config tests/playwright.config.mjs control-gallery.spec` and repeat with `--browser webkit`. The test starts its own Vite server, checks all four desktop sizes, verifies action and error colors, sizing and keyboard focus, and saves a focus screenshot for review. These checks use selected computed properties and live behavior so font rasterization differences do not require separate pixel baselines. Review visible changes against the linked image before updating expectations.
