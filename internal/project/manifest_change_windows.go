@@ -47,11 +47,12 @@ func statManifest(path string) (manifestState, error) {
 	if stat, ok := queryManifestByName(path); ok && stat.id != 0 && stat.changed != 0 {
 		modified := windows.Filetime{LowDateTime: uint32(stat.modified), HighDateTime: uint32(stat.modified >> 32)}
 		return manifestState{
-			regular:  stat.attributes&(windows.FILE_ATTRIBUTE_DIRECTORY|windows.FILE_ATTRIBUTE_DEVICE) == 0,
-			size:     stat.size,
-			modified: time.Unix(0, modified.Nanoseconds()),
-			change:   [2]int64{stat.changed},
-			identity: [2]uint64{uint64(stat.id), uint64(stat.created)},
+			observedTick: windows.DurationSinceBoot(),
+			regular:      stat.attributes&(windows.FILE_ATTRIBUTE_DIRECTORY|windows.FILE_ATTRIBUTE_DEVICE) == 0,
+			size:         stat.size,
+			modified:     time.Unix(0, modified.Nanoseconds()),
+			change:       [2]int64{stat.changed},
+			identity:     [2]uint64{uint64(stat.id), uint64(stat.created)},
 		}, nil
 	}
 
@@ -62,4 +63,27 @@ func statManifest(path string) (manifestState, error) {
 		return manifestState{}, err
 	}
 	return manifestState{regular: info.Mode().IsRegular()}, nil
+}
+
+// Let another writer replace the manifest while a digest is being read.
+func openManifestForDigest(path string) (*os.File, error) {
+	// The cache supplies a canonical absolute path, including long UNC names.
+	if !strings.HasPrefix(path, `\\?\`) {
+		if unc, ok := strings.CutPrefix(path, `\\`); ok {
+			path = `\\?\UNC\` + unc
+		} else {
+			path = `\\?\` + path
+		}
+	}
+	name, err := windows.UTF16PtrFromString(path)
+	if err != nil {
+		return nil, err
+	}
+	handle, err := windows.CreateFile(name, windows.GENERIC_READ,
+		windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE,
+		nil, windows.OPEN_EXISTING, windows.FILE_ATTRIBUTE_NORMAL, 0)
+	if err != nil {
+		return nil, &os.PathError{Op: "open", Path: path, Err: err}
+	}
+	return os.NewFile(uintptr(handle), path), nil
 }

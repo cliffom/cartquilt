@@ -17,7 +17,7 @@ func TestManifestMetadataTracksAtomicReplacement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !before.matches(before) {
+	if !before.matches(before) || before.observedTick == 0 {
 		t.Fatal("metadata probe did not return a Windows cache key")
 	}
 

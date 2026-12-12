@@ -331,16 +331,11 @@ func commitManifest(path, baseRevision string, edit func(string, Project, []byte
 	defer os.Remove(temp)
 	// The candidate is already validated. Re-read only the saved byte hash
 	// to detect a writer that did not acquire the advisory lock.
-	file, err := os.Open(path)
+	revision, err := manifestDigest(os.Open(path))
 	if err != nil {
 		return SceneResult{}, err
 	}
-	hash := sha256.New()
-	_, readErr := io.Copy(hash, file)
-	if err := errors.Join(readErr, file.Close()); err != nil {
-		return SceneResult{}, err
-	}
-	if fmt.Sprintf("%x", hash.Sum(nil)) != current.Revision {
+	if revision != current.Revision {
 		return SceneResult{}, ErrStaleRevision
 	}
 	if err := os.Rename(temp, path); err != nil {
@@ -373,4 +368,16 @@ func appendManifestFieldPrefix(dst, data []byte, field string, start, end int) [
 		dst = fmt.Appendf(dst, "%q:", field)
 	}
 	return dst
+}
+
+func manifestDigest(file *os.File, err error) (string, error) {
+	if err != nil {
+		return "", err
+	}
+	hash := sha256.New()
+	_, readErr := io.Copy(hash, file)
+	if err := errors.Join(readErr, file.Close()); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%x", hash.Sum(nil)), nil
 }
