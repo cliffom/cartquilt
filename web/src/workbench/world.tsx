@@ -78,6 +78,7 @@ import {
 import { LiveProject, type Proposal, type DesktopCommand } from "./live-project.js";
 import { WorldMap } from "./world-map.js";
 import { SaveStatus } from "./save-status.js";
+import { finishActorPosition } from "./actor-inspector.js";
 import { SceneDesk } from "./scene-desk.js";
 import { readProjectSnapshot, RevisionConflict, saveWorldEdit } from "./world-service.js";
 import "./world.css";
@@ -477,6 +478,9 @@ export function WorldWorkbench() {
     action: "push" | "replace" | "temporary",
     traversal?: { index: number; keyboard: boolean },
   ) {
+    // Same-document history can unmount the inspector without a native blur.
+    // Finish a valid coordinate against the old scene before changing routes.
+    finishActorPosition();
     setSpawnPlacement(undefined);
     setSceneMenu(undefined);
     setInspectorScope("scene");

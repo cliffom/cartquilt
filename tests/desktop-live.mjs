@@ -764,6 +764,8 @@ try {
       await until("selected courier", (s) => s.actorX === "8" && !s.draft);
       gesture("move-courier-pixel");
       await until("typed coordinate", (s) => s.actorX === "9");
+      gesture("check-actor-close");
+      await until("close checks unfinished input", (s) => s.actorCloseGuarded && s.draft);
       const move = { op: "move", position: { x: 10, y: 8 } };
       await assert.rejects(change(inserted.revision, move), /unsaved changes/);
       gesture("reverse-step");
@@ -777,6 +779,8 @@ try {
         "canceled field input",
         (s) => s.actorX === "8" && !s.pendingActorInput && !s.draft,
       );
+      gesture("check-actor-close");
+      await until("canceled input releases close", (s) => s.actorCloseGuarded === false);
       gesture("move-courier-pixel");
       await until("second pixel step", (s) => s.actorX === "9" && s.pendingActorInput);
       gesture("apply-courier-pixel");
