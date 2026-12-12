@@ -196,6 +196,7 @@ export function WorldWorkbench() {
     const timer = window.setTimeout(() => setNotice(undefined), 3000);
     return () => window.clearTimeout(timer);
   }, [notice]);
+  const [linkPreview, setLinkPreview] = useState<Extract<Proposal, { kind: "Connection" }>>();
   const [proposal, setProposal] = useState<Proposal>();
   const canvasProposal =
     !proposal?.stale && (proposal?.kind === "Blockout" || proposal?.kind === "Terrain")
@@ -545,33 +546,25 @@ export function WorldWorkbench() {
       trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     setTarget(t);
   }
-  function close(saved = false, newEntranceId?: string) {
-    if (saved && newEntranceId && target?.connectFrom) {
-      if (w?.selected !== target.connectFrom) {
-        select(target.connectFrom);
+  function close(saved = false) {
+    setLinkPreview(undefined);
+    if (saved && target?.newEntranceIn) {
+      setDestinationSetup(undefined);
+      if (w?.selected !== target.sceneId) {
+        select(target.sceneId);
         returnFocus.current = null;
       }
-      setNotice({ text: "Entrance saved", temporary: true });
-      setTarget({
-        kind: "exit",
-        sceneId: target.connectFrom,
-        destination: { sceneId: target.sceneId, entranceId: newEntranceId },
-      });
-      return;
-    }
-    if (
-      destinationSetup &&
-      ((target?.kind === "entrance" &&
-        target.sceneId === destinationSetup.sceneId &&
-        target.connectFrom === destinationSetup.sourceId) ||
-        (target?.kind === "exit" &&
-          target.sceneId === destinationSetup.sourceId &&
-          target.destination?.sceneId === destinationSetup.sceneId))
-    ) {
-      setDestinationSetup(undefined);
     }
     setTarget(undefined);
-    if (saved) setNotice({ text: "Changes saved", temporary: true });
+    if (saved)
+      setNotice({
+        text: target?.newEntranceIn
+          ? "Connection saved"
+          : target?.sourceSceneId
+            ? "Room saved · link pending"
+            : "Changes saved",
+        temporary: true,
+      });
     if (saved && w && target?.kind === "delete") {
       returnFocus.current = null;
       recordRoute({ desk: "world", sceneId: w.selected }, "replace");
@@ -933,9 +926,9 @@ export function WorldWorkbench() {
   const connections = w ? sceneConnections(w.snapshot.project) : [];
   const incoming = connections.filter((link) => link.target.id === scene?.id);
   const returnRooms = new Map(incoming.map((link) => [link.source.id, link.source]));
-  const needsEntrance = destinations.filter(
+  const linkDestinations = destinations.filter(
     (other) =>
-      other.id !== connectionSource?.id && !returnRooms.has(other.id) && !other.entrances.length,
+      other.id !== connectionSource?.id && (!returnRooms.has(other.id) || other.entrances.length),
   );
   function reveal(id: string, focusEntrance = false) {
     if (w) showSceneInView(w, id);
@@ -1248,11 +1241,12 @@ export function WorldWorkbench() {
               <div className="world-map-holder" ref={mapArea} hidden={w.desk !== "world"}>
                 <WorldMap
                   proposal={
-                    proposal?.kind === "Connection" &&
+                    linkPreview ??
+                    (proposal?.kind === "Connection" &&
                     proposal.revision === w.snapshot.revision &&
                     !proposal.stale
                       ? proposal
-                      : undefined
+                      : undefined)
                   }
                   busy={busy}
                   play={!inScene ? playSession : undefined}
@@ -1524,19 +1518,18 @@ export function WorldWorkbench() {
                           <h4>
                             <ArrowDownLeft size={14} aria-hidden="true" /> Entrances
                           </h4>
-                          {!connectionSource && (
-                            <Button
-                              type="button"
-                              onClick={() => editCurrent("entrance")}
-                              aria-label="Add entrance"
-                              title="Add entrance"
-                            >
-                              <Plus size={15} aria-hidden="true" />
-                            </Button>
-                          )}
+                          <Button
+                            type="button"
+                            onClick={() => editCurrent("entrance")}
+                            aria-label="Add entrance"
+                            title="Add entrance"
+                          >
+                            <Plus size={15} aria-hidden="true" />
+                          </Button>
                         </div>
                         {connectionSource && (
                           <>
+                            <p role="status">Room saved · link pending</p>
                             <p>From {connectionSource.name}</p>
                             <AddActionButton
                               variant="primary"
@@ -1546,15 +1539,15 @@ export function WorldWorkbench() {
                               onClick={(event) =>
                                 edit(
                                   {
-                                    kind: "entrance",
-                                    sceneId: scene.id,
-                                    connectFrom: connectionSource.id,
+                                    kind: "exit",
+                                    sceneId: connectionSource.id,
+                                    newEntranceIn: scene.id,
                                   },
                                   event.currentTarget,
                                 )
                               }
                             >
-                              Add entrance in {scene.name}
+                              Resume · Connect rooms
                             </AddActionButton>
                           </>
                         )}
@@ -1645,7 +1638,7 @@ export function WorldWorkbench() {
                                       sceneId: scene.id,
                                       destination: { sceneId: source.id, entranceId: entrance.id },
                                     }
-                                  : { kind: "entrance", sceneId: source.id, connectFrom: scene.id },
+                                  : { kind: "exit", sceneId: scene.id, newEntranceIn: source.id },
                                 event.currentTarget,
                               );
                             }}
@@ -1653,7 +1646,7 @@ export function WorldWorkbench() {
                             Set up return to {source.name}…
                           </ActionButton>
                         ))}
-                        {needsEntrance.length === 1 && (
+                        {linkDestinations.length === 1 && (
                           <AddActionButton
                             variant="plain"
                             type="button"
@@ -1661,32 +1654,29 @@ export function WorldWorkbench() {
                             onClick={(event) =>
                               edit(
                                 {
-                                  kind: "entrance",
-                                  sceneId: needsEntrance[0].id,
-                                  connectFrom: scene.id,
+                                  kind: "exit",
+                                  sceneId: scene.id,
+                                  newEntranceIn: linkDestinations[0].id,
                                 },
                                 event.currentTarget,
                               )
                             }
                           >
-                            Add entrance in {needsEntrance[0].name}
+                            Connect rooms · {linkDestinations[0].name}
                           </AddActionButton>
                         )}
-                        {needsEntrance.length > 1 && (
+                        {linkDestinations.length > 1 && (
                           <DestinationEntranceChoice
                             key={scene.id}
-                            rooms={needsEntrance}
+                            rooms={linkDestinations}
                             add={(id, trigger) =>
-                              edit(
-                                { kind: "entrance", sceneId: id, connectFrom: scene.id },
-                                trigger,
-                              )
+                              edit({ kind: "exit", sceneId: scene.id, newEntranceIn: id }, trigger)
                             }
                           />
                         )}
                         {scene.exits.length === 0 &&
                           exitAvailable &&
-                          needsEntrance.length === 0 &&
+                          linkDestinations.length === 0 &&
                           returnRooms.size === 0 && (
                             <p>Choose a destination entrance with Add exit.</p>
                           )}
@@ -1772,6 +1762,7 @@ export function WorldWorkbench() {
               key={`${target.kind}/${target.sceneId}`}
               w={w}
               target={target}
+              showLink={setLinkPreview}
               close={close}
               refresh={refresh}
               placementForScene={placementForScene}
@@ -1798,6 +1789,8 @@ function DestinationEntranceChoice({
   add: (id: string, trigger: HTMLElement | undefined) => void;
 }) {
   const [destination, setDestination] = useState("");
+  const counts = new Map<string, number>();
+  for (const room of rooms) counts.set(room.name, (counts.get(room.name) ?? 0) + 1);
   const valid = rooms.some(({ id }) => id === destination);
   return (
     <form
@@ -1812,7 +1805,14 @@ function DestinationEntranceChoice({
       <PopoverChoice
         label="Destination scene"
         menuLabel="Destination scenes"
-        items={[{ id: "", name: "Choose a scene" }, ...rooms]}
+        items={[
+          { id: "", name: "Choose a scene" },
+          ...rooms.map((room) =>
+            (counts.get(room.name) ?? 0) > 1
+              ? { id: room.id, name: `${room.name} · ${room.id}` }
+              : room,
+          ),
+        ]}
         value={valid ? destination : ""}
         change={setDestination}
         disabled={false}
@@ -1823,7 +1823,7 @@ function DestinationEntranceChoice({
         className="world-destination-action"
         disabled={!valid}
       >
-        Add destination entrance
+        Connect rooms
       </AddActionButton>
     </form>
   );

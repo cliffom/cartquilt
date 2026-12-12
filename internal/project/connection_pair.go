@@ -9,16 +9,20 @@ import (
 	"strings"
 )
 
-// ConnectionInput creates a new entrance and a one-way exit targeting it.
+// ConnectionInput creates a new entrance and an exit targeting it, with an optional return.
 // Positions and trigger dimensions are in tiles.
 type ConnectionInput struct {
-	BaseRevision       string   `json:"baseRevision"`
-	SourceSceneID      string   `json:"sourceSceneId"`
-	ExitName           string   `json:"exitName"`
-	Trigger            TileArea `json:"trigger" jsonschema:"Rectangle of departure tiles in the source scene"`
-	DestinationSceneID string   `json:"destinationSceneId"`
-	EntranceName       string   `json:"entranceName"`
-	Arrival            Point    `json:"arrival" jsonschema:"Arrival tile in the destination scene"`
+	BaseRevision       string            `json:"baseRevision"`
+	SourceSceneID      string            `json:"sourceSceneId"`
+	ExitName           string            `json:"exitName"`
+	Trigger            TileArea          `json:"trigger" jsonschema:"Rectangle of departure tiles in the source scene"`
+	DestinationSceneID string            `json:"destinationSceneId"`
+	EntranceName       string            `json:"entranceName"`
+	ExitFacing         string            `json:"exitFacing,omitempty"`
+	EntranceFacing     string            `json:"entranceFacing,omitempty"`
+	Velocity           string            `json:"velocity,omitempty"`
+	ReturnRoute        *ReturnRouteInput `json:"returnRoute,omitempty" jsonschema:"Optional single-tile return trigger in the destination and existing entrance ID or new arrival tile in the source"`
+	Arrival            Point             `json:"arrival" jsonschema:"Arrival tile in the destination scene"`
 }
 
 type ConnectionResult struct {
@@ -71,9 +75,9 @@ func (input ConnectionInput) endpoints() (ConnectionResult, error) {
 		return ConnectionResult{}, err
 	}
 	digest := sha256.Sum256(key)
-	entrance := Entrance{ID: fmt.Sprintf("entrance-%x", digest[:objectIDBytes]), Name: input.EntranceName, Point: input.Arrival}
+	entrance := Entrance{ID: fmt.Sprintf("entrance-%x", digest[:objectIDBytes]), Name: input.EntranceName, Facing: input.EntranceFacing, Point: input.Arrival}
 	exit := Exit{
-		ID: fmt.Sprintf("exit-%x", digest[:objectIDBytes]), Name: input.ExitName,
+		ID: fmt.Sprintf("exit-%x", digest[:objectIDBytes]), Name: input.ExitName, Facing: input.ExitFacing, Velocity: input.Velocity,
 		Point: input.Trigger.Point, Width: input.Trigger.Width, Height: input.Trigger.Height,
 		Destination: Destination{SceneID: input.DestinationSceneID, EntranceID: entrance.ID},
 	}
@@ -83,76 +87,165 @@ func (input ConnectionInput) endpoints() (ConnectionResult, error) {
 	}, nil
 }
 
-func (c ConnectionResult) validate(p Project) (source, destination int, err error) {
-	source, destination = sceneIndex(p, c.SourceSceneID), sceneIndex(p, c.DestinationSceneID)
-	if source < 0 {
-		return 0, 0, fmt.Errorf("source exit in scene %q: %w", c.SourceSceneID, ErrSceneNotFound)
+// Derive the reverse IDs from the reviewed request and the resolved return
+// entrance. A moved or renamed existing entrance invalidates an old retry.
+func (input ConnectionInput) plan(p Project) (ExitPreview, error) {
+	c, err := input.endpoints()
+	if err != nil {
+		return ExitPreview{}, err
 	}
-	if destination < 0 {
-		return 0, 0, fmt.Errorf("destination entrance in scene %q: %w", c.DestinationSceneID, ErrSceneNotFound)
+	plan := ExitPreview{ConnectionResult: c}
+	route := input.ReturnRoute
+	if route == nil {
+		return plan, nil
 	}
-	if source == destination {
-		return 0, 0, fmt.Errorf("%w: destination entrance must be in a different scene from source exit %q in %q", ErrInvalidInput, c.Exit.Name, c.SourceSceneID)
+	source, destination := sceneIndex(p, c.SourceSceneID), sceneIndex(p, c.DestinationSceneID)
+	if source < 0 || destination < 0 || source == destination {
+		return ExitPreview{}, fmt.Errorf("%w: choose two different existing rooms", ErrInvalidInput)
 	}
 	from, to := p.Scenes[source], p.Scenes[destination]
-	if err := validatePlacement(from, "exit", "", c.Exit.area()); err != nil {
-		return 0, 0, fmt.Errorf("source exit in scene %q: %w", from.ID, err)
+	arrival := Entrance{Name: "Return from " + to.Name, Point: route.Arrival}
+	if route.EntranceID != "" {
+		i := slices.IndexFunc(from.Entrances, func(e Entrance) bool { return e.ID == route.EntranceID })
+		if i < 0 {
+			return ExitPreview{}, fmt.Errorf("%w: return entrance %q not found in %s", ErrInvalidInput, route.EntranceID, from.Name)
+		}
+		arrival = from.Entrances[i]
 	}
-	if err := validatePlacement(to, "entrance", "", c.Entrance.area()); err != nil {
-		return 0, 0, fmt.Errorf("destination entrance in scene %q: %w", to.ID, err)
+	key, err := json.Marshal(struct {
+		ExitID   string
+		Entrance Entrance
+	}{c.Exit.ID, arrival})
+	if err != nil {
+		return ExitPreview{}, err
+	}
+	digest := sha256.Sum256(key)
+	if arrival.ID == "" {
+		arrival.ID = fmt.Sprintf("entrance-%x", digest[:objectIDBytes])
+	}
+	plan.ReturnRoute = &ConnectionResult{Revision: c.Revision, SourceSceneID: to.ID, DestinationSceneID: from.ID, Entrance: arrival,
+		Exit: Exit{ID: fmt.Sprintf("exit-%x", digest[:objectIDBytes]), Name: "Return to " + from.Name, Width: 1, Height: 1, Point: route.Trigger, Destination: Destination{SceneID: from.ID, EntranceID: arrival.ID}}}
+	return plan, nil
+}
+
+func (input ConnectionInput) stage(p Project) (ExitPreview, Project, error) {
+	plan, err := input.plan(p)
+	if err != nil {
+		return ExitPreview{}, Project{}, err
 	}
 	p.Scenes = slices.Clone(p.Scenes)
-	p.Scenes[source].Exits = append(slices.Clip(from.Exits), c.Exit)
-	p.Scenes[destination].Entrances = append(slices.Clip(to.Entrances), c.Entrance)
-	if err := validateConnections(p); err != nil {
-		return 0, 0, fmt.Errorf("%w: %v", ErrInvalidInput, err)
+	if err = plan.ConnectionResult.stage(p, true); err != nil {
+		return ExitPreview{}, Project{}, err
 	}
-	return source, destination, nil
+	if plan.ReturnRoute != nil {
+		if err = plan.ReturnRoute.stage(p, input.ReturnRoute.EntranceID == ""); err != nil {
+			return ExitPreview{}, Project{}, fmt.Errorf("return route: %w", err)
+		}
+	}
+	if err = validateConnections(p); err != nil {
+		return ExitPreview{}, Project{}, fmt.Errorf("%w: %v", ErrInvalidInput, err)
+	}
+	return plan, p, nil
 }
 
-func PreviewConnection(snapshot Snapshot, input ConnectionInput) (ConnectionResult, error) {
+func (c ConnectionResult) stage(p Project, newEntrance bool) error {
+	source, destination := sceneIndex(p, c.SourceSceneID), sceneIndex(p, c.DestinationSceneID)
+	if source < 0 {
+		return fmt.Errorf("source exit in scene %q: %w", c.SourceSceneID, ErrSceneNotFound)
+	}
+	if destination < 0 {
+		return fmt.Errorf("destination entrance in scene %q: %w", c.DestinationSceneID, ErrSceneNotFound)
+	}
+	if source == destination {
+		return fmt.Errorf("%w: destination entrance must be in a different scene from source exit %q in %q", ErrInvalidInput, c.Exit.Name, c.SourceSceneID)
+	}
+	from, to := &p.Scenes[source], &p.Scenes[destination]
+	if err := validatePlacement(*from, "exit", "", c.Exit.area()); err != nil {
+		return fmt.Errorf("source exit in scene %q: %w", from.ID, err)
+	}
+	from.Exits = append(slices.Clip(from.Exits), c.Exit)
+	if newEntrance {
+		if err := validatePlacement(*to, "entrance", "", c.Entrance.area()); err != nil {
+			return fmt.Errorf("destination entrance in scene %q: %w", to.ID, err)
+		}
+		to.Entrances = append(slices.Clip(to.Entrances), c.Entrance)
+	}
+	return nil
+}
+
+func PreviewConnection(snapshot Snapshot, input ConnectionInput) (ExitPreview, error) {
 	if input.BaseRevision != snapshot.Revision {
-		return ConnectionResult{}, ErrStaleRevision
+		return ExitPreview{}, ErrStaleRevision
 	}
-	c, err := input.endpoints()
-	if err != nil {
-		return ConnectionResult{}, err
-	}
-	_, _, err = c.validate(snapshot.Project)
-	return c, err
+	plan, _, err := input.stage(snapshot.Project)
+	return plan, err
 }
 
-func ApplyConnection(path string, input ConnectionInput) (ConnectionResult, error) {
-	c, err := input.endpoints()
+// ReviewConnection uses the ordinary project wire format so the editor can
+// validate all references before showing a candidate on the map.
+func ReviewConnection(path string, input ConnectionInput) (SceneResult, error) {
+	snapshot, err := Load(path)
 	if err != nil {
-		return ConnectionResult{}, err
+		return SceneResult{}, err
 	}
+	if snapshot.Revision != input.BaseRevision {
+		return SceneResult{}, ErrStaleRevision
+	}
+	_, snapshot.Project, err = input.stage(snapshot.Project)
+	return SceneResult{Snapshot: snapshot, SceneID: input.SourceSceneID}, err
+}
+
+func (c ConnectionResult) present(p Project) bool {
+	from, to := sceneIndex(p, c.SourceSceneID), sceneIndex(p, c.DestinationSceneID)
+	return from >= 0 && to >= 0 && slices.Contains(p.Scenes[from].Exits, c.Exit) && slices.Contains(p.Scenes[to].Entrances, c.Entrance)
+}
+
+func ApplyConnection(path string, input ConnectionInput) (ExitPreview, error) {
+	plan, _, err := SaveConnection(path, input)
+	return plan, err
+}
+
+func SaveConnection(path string, input ConnectionInput) (ExitPreview, SceneResult, error) {
+	var plan ExitPreview
 	saved, err := writeScenes(path, input.BaseRevision, func(p Project, entries []json.RawMessage) ([]json.RawMessage, string, error) {
-		from, to, err := c.validate(p)
+		var next Project
+		var err error
+		plan, next, err = input.stage(p)
 		if err != nil {
 			return nil, "", err
 		}
-		entries[from], err = editConnection(entries[from], "exits", c.Exit, -1, true, false)
-		if err != nil {
-			return nil, "", err
+		for _, id := range []string{input.SourceSceneID, input.DestinationSceneID} {
+			i := sceneIndex(p, id)
+			before, after := p.Scenes[i], next.Scenes[i]
+			entries[i], err = appendConnections(entries[i], "exits", after.Exits[len(before.Exits):])
+			if err != nil {
+				return nil, "", err
+			}
+			entries[i], err = appendConnections(entries[i], "entrances", after.Entrances[len(before.Entrances):])
+			if err != nil {
+				return nil, "", err
+			}
 		}
-		entries[to], err = editConnection(entries[to], "entrances", c.Entrance, -1, true, false)
-		return entries, c.SourceSceneID, err
+		return entries, input.SourceSceneID, nil
 	})
 	if errors.Is(err, ErrStaleRevision) {
 		current, loadErr := Load(path)
 		if loadErr != nil {
-			return ConnectionResult{}, loadErr
+			return ExitPreview{}, SceneResult{}, loadErr
 		}
-		from, to := sceneIndex(current.Project, c.SourceSceneID), sceneIndex(current.Project, c.DestinationSceneID)
-		if from >= 0 && to >= 0 && slices.Contains(current.Project.Scenes[from].Exits, c.Exit) && slices.Contains(current.Project.Scenes[to].Entrances, c.Entrance) {
-			c.Revision = current.Revision
-			return c, nil
+		retry, planErr := input.plan(current.Project)
+		if planErr == nil && retry.present(current.Project) && (retry.ReturnRoute == nil || retry.ReturnRoute.present(current.Project)) {
+			plan = retry
+			saved = SceneResult{Snapshot: current, SceneID: input.SourceSceneID}
+			err = nil
 		}
 	}
 	if err != nil {
-		return ConnectionResult{}, err
+		return ExitPreview{}, SceneResult{}, err
 	}
-	c.Revision = saved.Revision
-	return c, nil
+	plan.Revision = saved.Revision
+	if plan.ReturnRoute != nil {
+		plan.ReturnRoute.Revision = saved.Revision
+	}
+	return plan, saved, nil
 }

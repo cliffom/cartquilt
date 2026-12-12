@@ -275,3 +275,72 @@ func TestConnectionPairValidatesBeforeWritingEitherRoom(t *testing.T) {
 		t.Fatalf("retry changed editor save: %v", err)
 	}
 }
+
+func TestReturnRouteUsesReviewedEndpoints(t *testing.T) {
+	for _, existing := range []bool{false, true} {
+		path := filepath.Join(t.TempDir(), "project.json")
+		data := []byte(`{"version":1,"id":"world","name":"World","scenes":[
+ {"id":"a","name":"Room","width":8,"height":6,"actors":[],"entrances":[{"id":"old","name":"Old","x":0,"y":0}]},
+ {"id":"b","name":"Room","width":8,"height":6,"actors":[]}
+ ]}`)
+		if err := os.WriteFile(path, data, 0600); err != nil {
+			t.Fatal(err)
+		}
+		base, err := Load(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		input := ConnectionInput{BaseRevision: base.Revision, SourceSceneID: "a", DestinationSceneID: "b", ExitName: "Gate", EntranceName: "Arrival", Trigger: TileArea{Point{1, 2}, 2, 1}, Arrival: Point{3, 4}, EntranceFacing: "left", ExitFacing: "right", Velocity: "reset"}
+		for _, bad := range []ReturnRouteInput{
+			{Trigger: Point{3, 4}, EntranceID: "old"},
+			{Trigger: Point{1, 1}, Arrival: Point{2, 2}},
+			{Trigger: Point{1, 1}, EntranceID: "unknown"},
+			{Trigger: Point{8, 0}, EntranceID: "old"},
+		} {
+			input.ReturnRoute = &bad
+			_, previewErr := PreviewConnection(base, input)
+			_, saveErr := ApplyConnection(path, input)
+			if !errors.Is(previewErr, ErrInvalidInput) || !errors.Is(saveErr, ErrInvalidInput) {
+				t.Fatalf("invalid return %+v: preview %v, save %v", bad, previewErr, saveErr)
+			}
+			if got, err := os.ReadFile(path); err != nil || !bytes.Equal(got, data) {
+				t.Fatalf("partial write %s, %v", got, err)
+			}
+		}
+		input.ReturnRoute = &ReturnRouteInput{Trigger: Point{2, 4}, Arrival: Point{4, 2}}
+		if existing {
+			input.ReturnRoute.EntranceID = "old"
+		}
+		preview, err := PreviewConnection(base, input)
+		if err != nil {
+			t.Fatal(err)
+		}
+		plan, saved, err := SaveConnection(path, input)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if plan.Exit != preview.Exit || plan.Entrance != preview.Entrance || plan.ReturnRoute.Exit != preview.ReturnRoute.Exit || plan.ReturnRoute.Entrance != preview.ReturnRoute.Entrance || plan.ReturnRoute.Revision != saved.Revision {
+			t.Fatalf("changed plan: %+v", plan)
+		}
+		if existing && len(saved.Project.Scenes[0].Entrances) != 1 {
+			t.Fatal("duplicated return entrance")
+		}
+		retry, err := ApplyConnection(path, input)
+		if err != nil || retry.Revision != saved.Revision {
+			t.Fatalf("retry: %+v, %v", retry, err)
+		}
+		moved := plan.ReturnRoute.Entrance
+		moved.Y++
+		edited, err := ApplySceneAction(path, "a", SceneActionInput{Action: "entrance", BaseRevision: saved.Revision, Entrance: &moved})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := ApplyConnection(path, input); !errors.Is(err, ErrStaleRevision) {
+			t.Fatalf("retry after return move: %v", err)
+		}
+		now, err := Load(path)
+		if err != nil || now.Revision != edited.Revision {
+			t.Fatal("overwrote moved return")
+		}
+	}
+}

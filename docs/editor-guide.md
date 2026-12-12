@@ -50,6 +50,10 @@ To try the [Threadvale sample](../examples/threadvale), download and extract the
 3. Select the destination scene and choose **Add entrance** in the Inspector. Select the source scene and choose **Add exit** to set its trigger rectangle and destination entrance. In top-down and platformer Play, crossing into that trigger takes you to the linked entrance. Arrival facing and velocity overrides are optional. Choose a named connection in the Inspector to edit its source trigger.
 4. Double-click a card or choose **Open scene**. **World map** returns to the same camera and selected scene.
 
+To make both ends together, choose **Connect rooms** in the source room’s Exits section. If you first use **Create destination scene**, that room is saved separately. **Room saved · link pending** offers **Resume** in its inspector. Cancel keeps the new room and discards the pending link. After reopening, start again from the source room.
+
+Choose both tiles with the grids, arrow keys or coordinates. Name the exit and entrance and optionally choose **Create return route**. Use separate tiles for departures and arrivals. Choose **Preview connection**, check both directions and **Apply connection** to save. **Edit endpoints** returns to placement. After a conflict choose **Review latest** and preview again. If a response is lost, **Retry save** checks the same endpoints.
+
 To remove a connection, open its entrance or exit in the Inspector and choose **Remove**. Use **Delete scene** to remove the selected scene. Relink or remove incoming exits before removing an entrance or scene they reference.
 
 **World settings** lets you choose the starting room and entrance for **Play World**, tune shared movement and cameras, and define presets for new rooms. Use **Scene gameplay settings** to assign a room its own profile, camera bounds, region or floor. Walk speed is shown in pixels and tiles per second. For a platformer jump, edit the height and time to apex or switch to **Advanced jump physics** for gravity and launch speed.

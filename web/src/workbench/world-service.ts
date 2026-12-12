@@ -413,6 +413,54 @@ export async function resizeScene(
   w.documentFor(id).acceptResize(doc, size.anchor, direction);
 }
 
+export type ConnectionRequest = {
+  baseRevision: string;
+  sourceSceneId: string;
+  destinationSceneId: string;
+  trigger: Point & { width: number; height: number };
+  arrival: Point;
+  exitName: string;
+  entranceName: string;
+  exitFacing?: Exit["facing"];
+  entranceFacing?: Entrance["facing"];
+  velocity?: Exit["velocity"];
+  returnRoute?: Extract<WorldEdit, { action: "exit" }>["returnRoute"];
+};
+
+export async function requestConnection(w: Workspace, input: ConnectionRequest, apply: boolean) {
+  if (input.baseRevision !== w.snapshot.revision)
+    throw new RevisionConflict("The reviewed revision changed. Review the latest rooms.");
+  const dirty = w.dirtySceneIds;
+  if (dirty.has(input.sourceSceneId) || dirty.has(input.destinationSceneId))
+    throw Error("Save or resolve drafts in both rooms before connecting them.");
+  const path = projectPath(apply ? "api/project/connections" : "api/project/connections/preview");
+  const result = await writeWorldEdit(path, input, apply ? "PUT" : "POST");
+  const next = decode(result);
+  if (
+    next.project.id !== w.snapshot.project.id ||
+    result.sceneId !== input.sourceSceneId ||
+    (!apply && next.revision !== input.baseRevision)
+  )
+    throw Error("Unexpected connection response.");
+  return next;
+}
+
+export function connectionCandidate(next: Snapshot, input: ConnectionRequest) {
+  function route(sourceSceneId: string, destinationSceneId: string) {
+    const source = next.project.scenes.find((s) => s.id === sourceSceneId);
+    const target = next.project.scenes.find((s) => s.id === destinationSceneId);
+    const exit = source?.exits.at(-1);
+    const entrance = target?.entrances.find((e) => e.id === exit?.destination.entranceId);
+    if (!exit || exit.destination.sceneId !== destinationSceneId || !entrance)
+      throw Error("The connection preview is incomplete.");
+    return { sourceSceneId, destinationSceneId, exit, entrance };
+  }
+  return {
+    ...route(input.sourceSceneId, input.destinationSceneId),
+    ...(input.returnRoute && { returnRoute: route(input.destinationSceneId, input.sourceSceneId) }),
+  };
+}
+
 export async function saveWorldEdit(w: Workspace, sceneId: string | undefined, edit: WorldEdit) {
   const { action, ...fields } = edit;
   const create = action === "create";

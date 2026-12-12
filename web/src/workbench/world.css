@@ -560,6 +560,18 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 }
 
 
+.connection-summary p { margin: 4px 0; }
+.ui-dialog #link-pending { margin-block: 0; color: var(--draft); overflow-wrap: anywhere; }
+.world-desk .map-line[data-pending]::after { border-left-color: var(--draft); }
+.connection-edit.ui-dialog { width: min(840px, calc(100% - 24px)); }
+.connection-pair { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); }
+.connection-pair > section { display: grid; align-content: start; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.connection-summary { padding-block: 10px; border-block-start: 1px solid var(--editor-edge); overflow-wrap: anywhere; }
+.connection-review.ui-dialog { width: min(360px, calc(100% - 24px)); }
+@media (min-width: 1024px) {
+  .connection-review.ui-dialog { margin-inline: auto 12px; }
+}
+.world-desk .map-line[data-pending] { background: transparent; border-top: 2px dashed var(--draft); }
 .connection-picker {
   display: grid;
   gap: 8px;
