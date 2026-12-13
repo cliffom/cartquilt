@@ -92,6 +92,7 @@ try {
     0,
   );
   console.log("Packaged launcher opened and closed", digest);
+  execFileSync(process.execPath, [resolve("tests/shipped-live.mjs"), cwd], { stdio: "inherit" });
 
   const desktop = start(join(process.env.RUNNER_TEMP, "cartquilt-webview-test.exe"), [], {
     CARTQUILT_WEBVIEW_TEST_PROFILE: join(cwd, "test-profile"),
