@@ -1,0 +1,15 @@
+package main
+import("fmt"; "image/png"; "os"; "sort")
+func main(){for _,arg:=range os.Args[1:]{
+ file,err:=os.Open(arg); if err!=nil{panic(err)}; im,err:=png.Decode(file); if err!=nil{panic(err)}
+ w,h:=im.Bounds().Dx(),im.Bounds().Dy()
+ xs:=map[int]int{}; var center int
+ for y:=0;y<h;y++ {for x:=0;x<w;x++ {r,g,b,_:=im.At(x,y).RGBA(); if r>>8>210 && g>>8>175 && b>>8<195 {xs[y]++}}; if xs[y]>xs[center] {center=y} }
+ var rows []int;for y:=range xs{if xs[y]>=4{rows=append(rows,y)}};sort.Ints(rows)
+ if len(rows)==0 {fmt.Println("none");continue}
+ y:=(rows[0]+rows[len(rows)-1])/2
+ fmt.Printf("%s %dx%d yellow y=%d..%d long row length %dpx, sample y=%d\n",arg,w,h,rows[0],rows[len(rows)-1],xs[center],y)
+ count:=0;last:=""; n:=0
+ for x:=0;x<w;x++ {r,g,b,_:=im.At(x,y).RGBA(); cur:=fmt.Sprintf("#%02x%02x%02x",r>>8,g>>8,b>>8); if cur!=last {if n>0&&x>w/5&&x<2*w/5 {fmt.Printf("%s×%d ",last,n); count++};n=0}; n++;last=cur}
+ fmt.Println()
+}}

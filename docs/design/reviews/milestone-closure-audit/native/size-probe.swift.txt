@@ -1,0 +1,53 @@
+import AppKit
+import ApplicationServices
+import Foundation
+let pid = pid_t(Int32(CommandLine.arguments[1])!)
+let app = AXUIElementCreateApplication(pid)
+func attr(_ elem: AXUIElement, _ key: String) -> AnyObject? {
+ var got: CFTypeRef?
+ guard AXUIElementCopyAttributeValue(elem,key as CFString,&got) == .success else {return nil}
+ return got
+}
+guard let windows=attr(app,"AXWindows") as? [AXUIElement], let window=windows.first else {print("no window");exit(1)}
+func findWeb(_ elem:AXUIElement, _ depth:Int) -> AXUIElement? {
+ if (attr(elem,"AXRole") as? String)=="AXWebArea" {return elem}
+ if depth>6 {return nil}
+ for child in attr(elem,"AXChildren") as? [AXUIElement] ?? [] {
+   if let found=findWeb(child,depth+1) {return found}
+ }
+ return nil
+}
+func size(_ elem:AXUIElement) -> CGSize {
+ var s=CGSize.zero
+ if let got=attr(elem,"AXSize") {
+    AXValueGetValue((got as! AXValue),.cgSize,&s)
+ }
+ return s
+}
+func read(_ elem:AXUIElement)->[Double]{
+ let s=size(elem)
+ return [s.width,s.height]
+}
+var summary:[String:Any]=[:]
+summary["before"]=read(window)
+var chrome=0.0
+if let web=findWeb(window,0){
+ summary["webBefore"]=read(web)
+ chrome=size(window).height - size(web).height
+}
+if CommandLine.arguments.count==4 {
+ let h = Double(CommandLine.arguments[3])!
+ let w = Double(CommandLine.arguments[2])!
+ var s=CGSize(width:w,height:h+chrome)
+ let err=AXUIElementSetAttributeValue(window,"AXSize" as CFString,AXValueCreate(.cgSize,&s)!)
+ summary["error"]=err.rawValue
+ Thread.sleep(forTimeInterval:0.7)
+}
+summary["after"]=read(window)
+if let web=findWeb(window,0){summary["webAfter"]=read(web)}
+summary["foreground"]=NSRunningApplication(processIdentifier:pid)?.isActive
+if let screen=NSScreen.main {
+ summary["displayScale"]=screen.backingScaleFactor
+ summary["logical"]=[screen.frame.size.width,screen.frame.size.height]
+}
+print(String(data:try! JSONSerialization.data(withJSONObject:summary),encoding:.utf8)!)

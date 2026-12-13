@@ -1,0 +1,998 @@
+[
+  {
+    "rev": "e4c3fd0",
+    "version": "156.0.8078.4",
+    "browserName": "chromium",
+    "popups": [
+      {
+        "width": 1024,
+        "height": 768,
+        "name": "Export scene",
+        "t": {
+          "x": 557,
+          "y": 46,
+          "width": 30,
+          "height": 30
+        },
+        "p": {
+          "x": 0,
+          "y": 81,
+          "width": 204,
+          "height": 82
+        },
+        "gap": 5,
+        "tipVisible": true,
+        "tipBox": {
+          "x": 494.40625,
+          "y": 76,
+          "width": 92.59375,
+          "height": 27
+        },
+        "focusBack": true
+      },
+      {
+        "width": 1024,
+        "height": 768,
+        "name": "Play from entrance",
+        "t": {
+          "x": 660,
+          "y": 46,
+          "width": 30,
+          "height": 30
+        },
+        "p": {
+          "x": 530,
+          "y": 80,
+          "width": 160,
+          "height": 31.453125
+        },
+        "gap": 4,
+        "tipVisible": true,
+        "tipBox": {
+          "x": 564.6875,
+          "y": 76,
+          "width": 125.3125,
+          "height": 27
+        },
+        "focusBack": true
+      },
+      {
+        "width": 1024,
+        "height": 768,
+        "name": "Selection options",
+        "t": {
+          "x": 508.65625,
+          "y": 95,
+          "width": 27,
+          "height": 27
+        },
+        "p": {
+          "x": 381.65625,
+          "y": 127,
+          "width": 154,
+          "height": 150
+        },
+        "gap": 5,
+        "tipVisible": true,
+        "tipBox": {
+          "x": 419.703125,
+          "y": 122,
+          "width": 115.953125,
+          "height": 27
+        },
+        "focusBack": true
+      },
+      {
+        "width": 1280,
+        "height": 800,
+        "name": "Export scene",
+        "t": {
+          "x": 794.203125,
+          "y": 46,
+          "width": 30,
+          "height": 30
+        },
+        "p": {
+          "x": 0,
+          "y": 81,
+          "width": 204,
+          "height": 82
+        },
+        "gap": 5,
+        "tipVisible": true,
+        "tipBox": {
+          "x": 731.609375,
+          "y": 76,
+          "width": 92.59375,
+          "height": 27
+        },
+        "focusBack": true
+      },
+      {
+        "width": 1280,
+        "height": 800,
+        "name": "Play from entrance",
+        "t": {
+          "x": 897.203125,
+          "y": 46,
+          "width": 30,
+          "height": 30
+        },
+        "p": {
+          "x": 767.203125,
+          "y": 80,
+          "width": 160,
+          "height": 31.453125
+        },
+        "gap": 4,
+        "tipVisible": true,
+        "tipBox": {
+          "x": 801.890625,
+          "y": 76,
+          "width": 125.3125,
+          "height": 27
+        },
+        "focusBack": true
+      },
+      {
+        "width": 1280,
+        "height": 800,
+        "name": "Selection options",
+        "visible": false
+      },
+      {
+        "width": 1440,
+        "height": 900,
+        "name": "Export scene",
+        "t": {
+          "x": 921,
+          "y": 46,
+          "width": 30,
+          "height": 30
+        },
+        "p": {
+          "x": 0,
+          "y": 81,
+          "width": 204,
+          "height": 82
+        },
+        "gap": 5,
+        "tipVisible": true,
+        "tipBox": {
+          "x": 858.40625,
+          "y": 76,
+          "width": 92.59375,
+          "height": 27
+        },
+        "focusBack": true
+      },
+      {
+        "width": 1440,
+        "height": 900,
+        "name": "Play from entrance",
+        "t": {
+          "x": 1024,
+          "y": 46,
+          "width": 30,
+          "height": 30
+        },
+        "p": {
+          "x": 894,
+          "y": 80,
+          "width": 160,
+          "height": 31.453125
+        },
+        "gap": 4,
+        "tipVisible": true,
+        "tipBox": {
+          "x": 928.6875,
+          "y": 76,
+          "width": 125.3125,
+          "height": 27
+        },
+        "focusBack": true
+      },
+      {
+        "width": 1440,
+        "height": 900,
+        "name": "Selection options",
+        "visible": false
+      },
+      {
+        "width": 1920,
+        "height": 1080,
+        "name": "Export scene",
+        "t": {
+          "x": 1401,
+          "y": 46,
+          "width": 30,
+          "height": 30
+        },
+        "p": {
+          "x": 0,
+          "y": 81,
+          "width": 204,
+          "height": 82
+        },
+        "gap": 5,
+        "tipVisible": true,
+        "tipBox": {
+          "x": 1338.40625,
+          "y": 76,
+          "width": 92.59375,
+          "height": 27
+        },
+        "focusBack": true
+      },
+      {
+        "width": 1920,
+        "height": 1080,
+        "name": "Play from entrance",
+        "t": {
+          "x": 1504,
+          "y": 46,
+          "width": 30,
+          "height": 30
+        },
+        "p": {
+          "x": 1374,
+          "y": 80,
+          "width": 160,
+          "height": 31.453125
+        },
+        "gap": 4,
+        "tipVisible": true,
+        "tipBox": {
+          "x": 1408.6875,
+          "y": 76,
+          "width": 125.3125,
+          "height": 27
+        },
+        "focusBack": true
+      },
+      {
+        "width": 1920,
+        "height": 1080,
+        "name": "Selection options",
+        "visible": false
+      }
+    ],
+    "dpr": 1,
+    "export": {
+      "revision": "a6115376cdd625534c65ffa153f8f07e2f887b25f4a5f7313767e15bbbcac4d1",
+      "files": [
+        "scene-696163c84b4775cc26d1d61282745605.tmj"
+      ],
+      "matches": [
+        "scene-696163c84b4775cc26d1d61282745605.tmj"
+      ]
+    }
+  },
+  {
+    "rev": "e4c3fd0",
+    "version": "27.2",
+    "browserName": "webkit",
+    "popups": [
+      {
+        "width": 1024,
+        "height": 768,
+        "name": "Export scene",
+        "t": {
+          "x": 557,
+          "y": 46,
+          "width": 30,
+          "height": 30
+        },
+        "p": {
+          "x": 557,
+          "y": 81,
+          "width": 204,
+          "height": 82
+        },
+        "gap": 5,
+        "tipVisible": true,
+        "tipBox": {
+          "x": 494.40625,
+          "y": 76,
+          "width": 92.59375,
+          "height": 27
+        },
+        "focusBack": true
+      },
+      {
+        "width": 1024,
+        "height": 768,
+        "name": "Play from entrance",
+        "t": {
+          "x": 660,
+          "y": 46,
+          "width": 30,
+          "height": 30
+        },
+        "p": {
+          "x": 530,
+          "y": 80,
+          "width": 160,
+          "height": 31.453125
+        },
+        "gap": 4,
+        "tipVisible": true,
+        "tipBox": {
+          "x": 564.6875,
+          "y": 76,
+          "width": 125.3125,
+          "height": 27
+        },
+        "focusBack": true
+      },
+      {
+        "width": 1024,
+        "height": 768,
+        "name": "Selection options",
+        "t": {
+          "x": 508.65625,
+          "y": 95,
+          "width": 27,
+          "height": 27
+        },
+        "p": {
+          "x": 381.65625,
+          "y": 127,
+          "width": 154,
+          "height": 150
+        },
+        "gap": 5,
+        "tipVisible": true,
+        "tipBox": {
+          "x": 419.703125,
+          "y": 122,
+          "width": 115.953125,
+          "height": 27
+        },
+        "focusBack": true
+      },
+      {
+        "width": 1280,
+        "height": 800,
+        "name": "Export scene",
+        "t": {
+          "x": 794.203125,
+          "y": 46,
+          "width": 30,
+          "height": 30
+        },
+        "p": {
+          "x": 794.203125,
+          "y": 81,
+          "width": 204,
+          "height": 82
+        },
+        "gap": 5,
+        "tipVisible": true,
+        "tipBox": {
+          "x": 731.609375,
+          "y": 76,
+          "width": 92.59375,
+          "height": 27
+        },
+        "focusBack": true
+      },
+      {
+        "width": 1280,
+        "height": 800,
+        "name": "Play from entrance",
+        "t": {
+          "x": 897.203125,
+          "y": 46,
+          "width": 30,
+          "height": 30
+        },
+        "p": {
+          "x": 767.203125,
+          "y": 80,
+          "width": 160,
+          "height": 31.453125
+        },
+        "gap": 4,
+        "tipVisible": true,
+        "tipBox": {
+          "x": 801.890625,
+          "y": 76,
+          "width": 125.3125,
+          "height": 27
+        },
+        "focusBack": true
+      },
+      {
+        "width": 1280,
+        "height": 800,
+        "name": "Selection options",
+        "visible": false
+      },
+      {
+        "width": 1440,
+        "height": 900,
+        "name": "Export scene",
+        "t": {
+          "x": 921,
+          "y": 46,
+          "width": 30,
+          "height": 30
+        },
+        "p": {
+          "x": 921,
+          "y": 81,
+          "width": 204,
+          "height": 82
+        },
+        "gap": 5,
+        "tipVisible": true,
+        "tipBox": {
+          "x": 858.40625,
+          "y": 76,
+          "width": 92.59375,
+          "height": 27
+        },
+        "focusBack": true
+      },
+      {
+        "width": 1440,
+        "height": 900,
+        "name": "Play from entrance",
+        "t": {
+          "x": 1024,
+          "y": 46,
+          "width": 30,
+          "height": 30
+        },
+        "p": {
+          "x": 894,
+          "y": 80,
+          "width": 160,
+          "height": 31.453125
+        },
+        "gap": 4,
+        "tipVisible": true,
+        "tipBox": {
+          "x": 928.6875,
+          "y": 76,
+          "width": 125.3125,
+          "height": 27
+        },
+        "focusBack": true
+      },
+      {
+        "width": 1440,
+        "height": 900,
+        "name": "Selection options",
+        "visible": false
+      },
+      {
+        "width": 1920,
+        "height": 1080,
+        "name": "Export scene",
+        "t": {
+          "x": 1401,
+          "y": 46,
+          "width": 30,
+          "height": 30
+        },
+        "p": {
+          "x": 1401,
+          "y": 81,
+          "width": 204,
+          "height": 82
+        },
+        "gap": 5,
+        "tipVisible": true,
+        "tipBox": {
+          "x": 1338.40625,
+          "y": 76,
+          "width": 92.59375,
+          "height": 27
+        },
+        "focusBack": true
+      },
+      {
+        "width": 1920,
+        "height": 1080,
+        "name": "Play from entrance",
+        "t": {
+          "x": 1504,
+          "y": 46,
+          "width": 30,
+          "height": 30
+        },
+        "p": {
+          "x": 1374,
+          "y": 80,
+          "width": 160,
+          "height": 31.453125
+        },
+        "gap": 4,
+        "tipVisible": true,
+        "tipBox": {
+          "x": 1408.6875,
+          "y": 76,
+          "width": 125.3125,
+          "height": 27
+        },
+        "focusBack": true
+      },
+      {
+        "width": 1920,
+        "height": 1080,
+        "name": "Selection options",
+        "visible": false
+      }
+    ],
+    "dpr": 1,
+    "export": {
+      "revision": "a6115376cdd625534c65ffa153f8f07e2f887b25f4a5f7313767e15bbbcac4d1",
+      "files": [
+        "scene-696163c84b4775cc26d1d61282745605.tmj"
+      ],
+      "matches": [
+        "scene-696163c84b4775cc26d1d61282745605.tmj"
+      ]
+    }
+  },
+  {
+    "rev": "0918591",
+    "version": "156.0.8078.4",
+    "browserName": "chromium",
+    "popups": [
+      {
+        "width": 1024,
+        "height": 768,
+        "name": "Export scene",
+        "t": {
+          "x": 557,
+          "y": 46,
+          "width": 30,
+          "height": 30
+        },
+        "p": {
+          "x": 383,
+          "y": 80,
+          "width": 204,
+          "height": 82
+        },
+        "gap": 4,
+        "tipVisible": false,
+        "tipBox": null,
+        "focusBack": true
+      },
+      {
+        "width": 1024,
+        "height": 768,
+        "name": "Play from entrance",
+        "t": {
+          "x": 660,
+          "y": 46,
+          "width": 30,
+          "height": 30
+        },
+        "p": {
+          "x": 530,
+          "y": 80,
+          "width": 160,
+          "height": 31.453125
+        },
+        "gap": 4,
+        "tipVisible": false,
+        "tipBox": null,
+        "focusBack": true
+      },
+      {
+        "width": 1024,
+        "height": 768,
+        "name": "Selection options",
+        "t": {
+          "x": 508.65625,
+          "y": 95,
+          "width": 27,
+          "height": 27
+        },
+        "p": {
+          "x": 381.65625,
+          "y": 127,
+          "width": 154,
+          "height": 150
+        },
+        "gap": 5,
+        "tipVisible": true,
+        "tipBox": {
+          "x": 419.703125,
+          "y": 122,
+          "width": 115.953125,
+          "height": 27
+        },
+        "focusBack": true
+      },
+      {
+        "width": 1280,
+        "height": 800,
+        "name": "Export scene",
+        "t": {
+          "x": 794.203125,
+          "y": 46,
+          "width": 30,
+          "height": 30
+        },
+        "p": {
+          "x": 620.203125,
+          "y": 80,
+          "width": 204,
+          "height": 82
+        },
+        "gap": 4,
+        "tipVisible": false,
+        "tipBox": null,
+        "focusBack": true
+      },
+      {
+        "width": 1280,
+        "height": 800,
+        "name": "Play from entrance",
+        "t": {
+          "x": 897.203125,
+          "y": 46,
+          "width": 30,
+          "height": 30
+        },
+        "p": {
+          "x": 767.203125,
+          "y": 80,
+          "width": 160,
+          "height": 31.453125
+        },
+        "gap": 4,
+        "tipVisible": false,
+        "tipBox": null,
+        "focusBack": true
+      },
+      {
+        "width": 1280,
+        "height": 800,
+        "name": "Selection options",
+        "visible": false
+      },
+      {
+        "width": 1440,
+        "height": 900,
+        "name": "Export scene",
+        "t": {
+          "x": 921,
+          "y": 46,
+          "width": 30,
+          "height": 30
+        },
+        "p": {
+          "x": 747,
+          "y": 80,
+          "width": 204,
+          "height": 82
+        },
+        "gap": 4,
+        "tipVisible": false,
+        "tipBox": null,
+        "focusBack": true
+      },
+      {
+        "width": 1440,
+        "height": 900,
+        "name": "Play from entrance",
+        "t": {
+          "x": 1024,
+          "y": 46,
+          "width": 30,
+          "height": 30
+        },
+        "p": {
+          "x": 894,
+          "y": 80,
+          "width": 160,
+          "height": 31.453125
+        },
+        "gap": 4,
+        "tipVisible": false,
+        "tipBox": null,
+        "focusBack": true
+      },
+      {
+        "width": 1440,
+        "height": 900,
+        "name": "Selection options",
+        "visible": false
+      },
+      {
+        "width": 1920,
+        "height": 1080,
+        "name": "Export scene",
+        "t": {
+          "x": 1401,
+          "y": 46,
+          "width": 30,
+          "height": 30
+        },
+        "p": {
+          "x": 1227,
+          "y": 80,
+          "width": 204,
+          "height": 82
+        },
+        "gap": 4,
+        "tipVisible": false,
+        "tipBox": null,
+        "focusBack": true
+      },
+      {
+        "width": 1920,
+        "height": 1080,
+        "name": "Play from entrance",
+        "t": {
+          "x": 1504,
+          "y": 46,
+          "width": 30,
+          "height": 30
+        },
+        "p": {
+          "x": 1374,
+          "y": 80,
+          "width": 160,
+          "height": 31.453125
+        },
+        "gap": 4,
+        "tipVisible": false,
+        "tipBox": null,
+        "focusBack": true
+      },
+      {
+        "width": 1920,
+        "height": 1080,
+        "name": "Selection options",
+        "visible": false
+      }
+    ],
+    "dpr": 1,
+    "export": {
+      "revision": "a6115376cdd625534c65ffa153f8f07e2f887b25f4a5f7313767e15bbbcac4d1",
+      "files": [
+        "scene-696163c84b4775cc26d1d61282745605.tmj"
+      ],
+      "matches": [
+        "scene-696163c84b4775cc26d1d61282745605.tmj"
+      ]
+    }
+  },
+  {
+    "rev": "0918591",
+    "version": "27.2",
+    "browserName": "webkit",
+    "popups": [
+      {
+        "width": 1024,
+        "height": 768,
+        "name": "Export scene",
+        "t": {
+          "x": 557,
+          "y": 46,
+          "width": 30,
+          "height": 30
+        },
+        "p": {
+          "x": 383,
+          "y": 80,
+          "width": 204,
+          "height": 82
+        },
+        "gap": 4,
+        "tipVisible": false,
+        "tipBox": null,
+        "focusBack": true
+      },
+      {
+        "width": 1024,
+        "height": 768,
+        "name": "Play from entrance",
+        "t": {
+          "x": 660,
+          "y": 46,
+          "width": 30,
+          "height": 30
+        },
+        "p": {
+          "x": 530,
+          "y": 80,
+          "width": 160,
+          "height": 31.453125
+        },
+        "gap": 4,
+        "tipVisible": false,
+        "tipBox": null,
+        "focusBack": true
+      },
+      {
+        "width": 1024,
+        "height": 768,
+        "name": "Selection options",
+        "t": {
+          "x": 508.65625,
+          "y": 95,
+          "width": 27,
+          "height": 27
+        },
+        "p": {
+          "x": 381.65625,
+          "y": 127,
+          "width": 154,
+          "height": 150
+        },
+        "gap": 5,
+        "tipVisible": true,
+        "tipBox": {
+          "x": 419.703125,
+          "y": 122,
+          "width": 115.953125,
+          "height": 27
+        },
+        "focusBack": true
+      },
+      {
+        "width": 1280,
+        "height": 800,
+        "name": "Export scene",
+        "t": {
+          "x": 794.203125,
+          "y": 46,
+          "width": 30,
+          "height": 30
+        },
+        "p": {
+          "x": 620.203125,
+          "y": 80,
+          "width": 204,
+          "height": 82
+        },
+        "gap": 4,
+        "tipVisible": false,
+        "tipBox": null,
+        "focusBack": true
+      },
+      {
+        "width": 1280,
+        "height": 800,
+        "name": "Play from entrance",
+        "t": {
+          "x": 897.203125,
+          "y": 46,
+          "width": 30,
+          "height": 30
+        },
+        "p": {
+          "x": 767.203125,
+          "y": 80,
+          "width": 160,
+          "height": 31.453125
+        },
+        "gap": 4,
+        "tipVisible": false,
+        "tipBox": null,
+        "focusBack": true
+      },
+      {
+        "width": 1280,
+        "height": 800,
+        "name": "Selection options",
+        "visible": false
+      },
+      {
+        "width": 1440,
+        "height": 900,
+        "name": "Export scene",
+        "t": {
+          "x": 921,
+          "y": 46,
+          "width": 30,
+          "height": 30
+        },
+        "p": {
+          "x": 747,
+          "y": 80,
+          "width": 204,
+          "height": 82
+        },
+        "gap": 4,
+        "tipVisible": false,
+        "tipBox": null,
+        "focusBack": true
+      },
+      {
+        "width": 1440,
+        "height": 900,
+        "name": "Play from entrance",
+        "t": {
+          "x": 1024,
+          "y": 46,
+          "width": 30,
+          "height": 30
+        },
+        "p": {
+          "x": 894,
+          "y": 80,
+          "width": 160,
+          "height": 31.453125
+        },
+        "gap": 4,
+        "tipVisible": false,
+        "tipBox": null,
+        "focusBack": true
+      },
+      {
+        "width": 1440,
+        "height": 900,
+        "name": "Selection options",
+        "visible": false
+      },
+      {
+        "width": 1920,
+        "height": 1080,
+        "name": "Export scene",
+        "t": {
+          "x": 1401,
+          "y": 46,
+          "width": 30,
+          "height": 30
+        },
+        "p": {
+          "x": 1227,
+          "y": 80,
+          "width": 204,
+          "height": 82
+        },
+        "gap": 4,
+        "tipVisible": false,
+        "tipBox": null,
+        "focusBack": true
+      },
+      {
+        "width": 1920,
+        "height": 1080,
+        "name": "Play from entrance",
+        "t": {
+          "x": 1504,
+          "y": 46,
+          "width": 30,
+          "height": 30
+        },
+        "p": {
+          "x": 1374,
+          "y": 80,
+          "width": 160,
+          "height": 31.453125
+        },
+        "gap": 4,
+        "tipVisible": false,
+        "tipBox": null,
+        "focusBack": true
+      },
+      {
+        "width": 1920,
+        "height": 1080,
+        "name": "Selection options",
+        "visible": false
+      }
+    ],
+    "dpr": 1,
+    "export": {
+      "revision": "a6115376cdd625534c65ffa153f8f07e2f887b25f4a5f7313767e15bbbcac4d1",
+      "files": [
+        "scene-696163c84b4775cc26d1d61282745605.tmj"
+      ],
+      "matches": [
+        "scene-696163c84b4775cc26d1d61282745605.tmj"
+      ]
+    }
+  }
+]

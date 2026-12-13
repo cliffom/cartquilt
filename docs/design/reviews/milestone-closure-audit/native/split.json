@@ -1,0 +1,41 @@
+[
+  {
+    "width": 1896,
+    "height": 1222,
+    "desk": "scene",
+    "mode": "blockout",
+    "proposed": {
+      "profile": "top-down",
+      "terrain": [
+        {
+          "height": 1,
+          "kind": "blocked",
+          "width": 1,
+          "x": 189,
+          "y": 117
+        },
+        {
+          "height": 1,
+          "kind": "water",
+          "width": 1,
+          "x": 2,
+          "y": 2
+        }
+      ]
+    }
+  },
+  {
+    "test": "shipped-live",
+    "os": "27.2.0",
+    "platform": "darwin",
+    "app": "fe62b2fc56477b9ff1c1ec39b693e2c5e4d9ee1b226368b5648b2cb87fa067b9",
+    "cli": "3438063caf0f707d2e724f7638663ab3be58911e43e8f3bba678f0d09a481954",
+    "sceneId": "scene-6cf31cfc63b57ba83478cc021b67d8e9",
+    "base": "eb787233c98dd45dc4cc39d12e5620ee8e8a4b41a2fb867adfc8497725995952",
+    "accepted": "YJG2LGEYJHWCHHVMEYFUFYOPWM",
+    "revision": "7d7248e5ed3ea98b26f138c8efd129681e29950ef60b9bca9bf66e35e52b7ead",
+    "dismissed": "A7ESRLK2POMVNNAP7E4AJL2HAR",
+    "before": "eb787233c98dd45dc4cc39d12e5620ee8e8a4b41a2fb867adfc8497725995952",
+    "committed": "7d7248e5ed3ea98b26f138c8efd129681e29950ef60b9bca9bf66e35e52b7ead"
+  }
+]

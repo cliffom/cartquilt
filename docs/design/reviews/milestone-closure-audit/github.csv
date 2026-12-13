@@ -1,0 +1,79 @@
+number,type,title,milestone,state,reason,closed_at_utc,closing_PR,timeline_references,comments,formal_reviews,review_threads,merge_sha,url
+114,issue,"Implement Windows project dialogs, import, export and draft recovery",5,open,,,,,1,,,,https://github.com/cliffom/cartquilt/issues/114
+134,issue,Make narrow-screen dialog suspension explicit in the Scene desk,,open,,,,,0,,,,https://github.com/cliffom/cartquilt/issues/134
+187,PR,Add signed in-app desktop updates for review,,open,,,,,0,,,,https://github.com/cliffom/cartquilt/pull/187
+211,issue,"Measure cold launch, project open, and first Play in the production editor",13,closed,completed,2026-12-10T01:41:54Z,,,0,,,,https://github.com/cliffom/cartquilt/issues/211
+222,PR,Implement milestone 13: Editor foundation cleanup,13,closed,,2026-12-10T01:41:51Z,,,0,,,,https://github.com/cliffom/cartquilt/pull/222
+229,issue,Reduce dense-project WebView memory peaks and artwork save round-trip latency,,open,,,,,0,,,,https://github.com/cliffom/cartquilt/issues/229
+234,issue,Capture and paint reusable artwork stamps across rooms,16,open,,,,,0,,,,https://github.com/cliffom/cartquilt/issues/234
+235,issue,Flip and rotate artwork stamps before painting,16,open,,,,,0,,,,https://github.com/cliffom/cartquilt/issues/235
+236,issue,Share a selected scene area with Live MCP and return to editing,16,open,,,,,0,,,,https://github.com/cliffom/cartquilt/issues/236
+237,issue,Review and apply a connected edit across existing rooms,16,open,,,,,0,,,,https://github.com/cliffom/cartquilt/issues/237
+238,issue,Ship a playable starter that proves the cross-room authoring loop,16,open,,,,,0,,,,https://github.com/cliffom/cartquilt/issues/238
+243,issue,Support automatically transformed Tiled terrain variants,17,open,,,,,0,,,,https://github.com/cliffom/cartquilt/issues/243
+245,issue,Add ellipse and polygon artwork area brushes,17,open,,,,,0,,,,https://github.com/cliffom/cartquilt/issues/245
+246,issue,Add optional symmetrical artwork and terrain painting,17,open,,,,,0,,,,https://github.com/cliffom/cartquilt/issues/246
+250,PR,Redesign the Scene desk and add sprite canvas editing,,closed,,2026-12-11T20:32:09Z,,,0,,,,https://github.com/cliffom/cartquilt/pull/250
+258,issue,Define component ownership and audit workbench controls,18,CLOSED,completed,2026-12-12T11:51:40Z,286,286,0,,,,https://github.com/cliffom/cartquilt/issues/258
+259,issue,Reject new control bypasses in the UI check,18,CLOSED,completed,2026-12-12T11:52:14Z,287,286 287,0,,,,https://github.com/cliffom/cartquilt/issues/259
+260,issue,Exercise production controls in a development gallery,18,CLOSED,completed,2026-12-12T11:52:27Z,288,288,0,,,,https://github.com/cliffom/cartquilt/issues/260
+261,issue,Anchor Scene Export and entrance actions to their launchers · CQ-03,18,CLOSED,completed,2026-12-12T11:52:56Z,289,289,0,,,,https://github.com/cliffom/cartquilt/issues/261
+262,issue,Identify saved and outstanding scene targets · CQ-01,19,CLOSED,completed,2026-12-12T15:28:35Z,291,291,0,,,,https://github.com/cliffom/cartquilt/issues/262
+263,issue,"Identify draft Play and saved Export inputs · CQ-15, CQ-03",19,CLOSED,completed,2026-12-12T15:44:26Z,294,291 294,0,,,,https://github.com/cliffom/cartquilt/issues/263
+264,issue,Describe the next Undo and Redo from history · CQ-10,19,CLOSED,completed,2026-12-12T15:44:58Z,292,292,0,,,,https://github.com/cliffom/cartquilt/issues/264
+265,issue,Offer spawn placement after a blocked first Play · CQ-04,19,CLOSED,completed,2026-12-12T15:45:20Z,295,295,0,,,,https://github.com/cliffom/cartquilt/issues/265
+266,issue,Explain the missing tile when a brush cannot paint · CQ-11,19,CLOSED,completed,2026-12-12T15:45:41Z,293,293,0,,,,https://github.com/cliffom/cartquilt/issues/266
+267,issue,Compare conflicting scene drafts on the same canvas · CQ-02,19,CLOSED,completed,2026-12-12T15:46:02Z,296,296,0,,,,https://github.com/cliffom/cartquilt/issues/267
+268,issue,Keep the active layer and tile palette visible together · CQ-07,20,CLOSED,completed,2026-12-12T19:46:46Z,300,300 301 302,0,,,,https://github.com/cliffom/cartquilt/issues/268
+269,issue,Inspect draft actors and adjust positions by pixel · CQ-05,20,CLOSED,completed,2026-12-12T19:47:16Z,299,299 302,0,,,,https://github.com/cliffom/cartquilt/issues/269
+270,issue,Reveal contributors from a scanline warning · CQ-08,20,CLOSED,completed,2026-12-12T19:47:36Z,301,299 300 301 302,0,,,,https://github.com/cliffom/cartquilt/issues/270
+271,issue,Align selection and marquee shortcuts across scene modes · CQ-13,20,CLOSED,completed,2026-12-12T19:47:56Z,302,301 302,0,,,,https://github.com/cliffom/cartquilt/issues/271
+272,issue,Shorten keyboard travel through shared toolbars · CQ-20,21,CLOSED,completed,2026-12-12T21:56:21Z,305,305 303 304 306,0,,,,https://github.com/cliffom/cartquilt/issues/272
+273,issue,Explain effective collision and overrides at the cursor · CQ-14,21,CLOSED,completed,2026-12-12T21:56:52Z,304,304 303 305 306,0,,,,https://github.com/cliffom/cartquilt/issues/273
+274,issue,Expire unrelated import feedback when editing resumes · CQ-16,21,CLOSED,completed,2026-12-12T21:57:07Z,303,303 305 304 306,0,,,,https://github.com/cliffom/cartquilt/issues/274
+275,issue,Consolidate inspector boundaries and disclosure states · CQ-22,21,CLOSED,completed,2026-12-12T21:57:23Z,306,303 305 304 306,0,,,,https://github.com/cliffom/cartquilt/issues/275
+276,issue,Find and reveal a room by name in World and Scene · CQ-09,22,CLOSED,completed,2026-12-12T23:06:10Z,310,307 308 310,0,,,,https://github.com/cliffom/cartquilt/issues/276
+277,issue,Restore scene editing context on return from World · CQ-12,22,CLOSED,completed,2026-12-12T23:06:40Z,308,308,0,,,,https://github.com/cliffom/cartquilt/issues/277
+278,issue,Select a subset efficiently for World export · CQ-21,22,CLOSED,completed,2026-12-12T23:07:00Z,307,307 310,0,,,,https://github.com/cliffom/cartquilt/issues/278
+279,issue,Preview both ends of a route and apply them together · CQ-06,22,CLOSED,completed,2026-12-12T23:07:15Z,309,308 309,0,,,,https://github.com/cliffom/cartquilt/issues/279
+280,issue,Resolve overlapping Blockout cells against a common baseline · CQ-02,23,CLOSED,completed,2026-12-13T00:21:31Z,314,311 314,0,,,,https://github.com/cliffom/cartquilt/issues/280
+281,issue,Extend Live selection handoff to identified actors · CQ-17,23,CLOSED,completed,2026-12-13T00:23:10Z,312,311 312,0,,,,https://github.com/cliffom/cartquilt/issues/281
+282,issue,Identify and acknowledge the displayed Live proposal · CQ-18,23,CLOSED,completed,2026-12-13T00:23:38Z,311,311,0,,,,https://github.com/cliffom/cartquilt/issues/282
+283,issue,Provide attributed receipts and guarded actor reversal · CQ-19,23,CLOSED,completed,2026-12-13T00:23:55Z,313,311 313,0,,,,https://github.com/cliffom/cartquilt/issues/283
+284,issue,Qualify creator workflows and accessibility for desktop release,24,CLOSED,completed,2026-12-13T08:45:20Z,315,315 316,0,,,,https://github.com/cliffom/cartquilt/issues/284
+285,issue,Verify packaged Live handoff and recovery on macOS and Windows,24,CLOSED,completed,2026-12-13T08:46:15Z,316,315 316,0,,,,https://github.com/cliffom/cartquilt/issues/285
+286,PR,Define component ownership and workbench review criteria,,MERGED,,2026-12-12T11:51:39Z,,,0,0,0,0c3fde7919be6d3725af9b4bac8fb99059657d72,https://github.com/cliffom/cartquilt/pull/286
+287,PR,Detect new low-level controls and workbench CSS overrides in CI,,MERGED,,2026-12-12T11:52:13Z,,,0,0,0,d26ad0ba64b4307ae07c1aaf48579e504ec9e1e5,https://github.com/cliffom/cartquilt/pull/287
+288,PR,Exercise real workbench controls in a development-only gallery,,MERGED,,2026-12-12T11:52:26Z,,,0,0,0,6f052f9baa0ecd94d9e9d71c363d78599d8d91e8,https://github.com/cliffom/cartquilt/pull/288
+289,PR,Anchor Export and Play from entrance to the active Scene command,,MERGED,,2026-12-12T11:52:55Z,,,0,0,0,39eedc0f8cdd056782cd8cbf73daa335aed35adf,https://github.com/cliffom/cartquilt/pull/289
+290,PR,Archive the original Cartquilt UI/UX review and visual evidence,,MERGED,,2026-12-12T12:03:12Z,,,0,0,0,32df122ded92468f922953f412d25cc3facaca13,https://github.com/cliffom/cartquilt/pull/290
+291,PR,Identify scoped saves and open outstanding scene drafts from the switcher,,MERGED,,2026-12-12T15:28:34Z,,,1,0,0,b57a16cbe50cb12a1f0e4dc2adc14600f0a68719,https://github.com/cliffom/cartquilt/pull/291
+292,PR,Name the next Scene Undo and Redo from document history,,MERGED,,2026-12-12T15:44:57Z,,,0,0,0,17bec9c4b9047e51e0d0ec2eeedfc0cc39b12c5c,https://github.com/cliffom/cartquilt/pull/292
+293,PR,Guide an empty Artwork brush to the tile palette,,MERGED,,2026-12-12T15:45:40Z,,,2,0,0,a89702efa29459a4f9ec72083fd0931ee0097395,https://github.com/cliffom/cartquilt/pull/293
+294,PR,Distinguish working Play from saved scene exports,,MERGED,,2026-12-12T15:44:23Z,,,0,0,0,a6cde1768ee57286fc1114237b27ab7116d5aa2a,https://github.com/cliffom/cartquilt/pull/294
+295,PR,Offer player spawn placement directly from blocked Play,,MERGED,,2026-12-12T15:45:19Z,,,0,0,0,dfe0dc2a454ef3394f1be4d189917b80ecce7e26,https://github.com/cliffom/cartquilt/pull/295
+296,PR,Compare conflicting scene versions at one camera and download the draft,,MERGED,,2026-12-12T15:46:01Z,,,0,0,0,ae42eedb11d703c5f4f032542ae8fb5fb932376d,https://github.com/cliffom/cartquilt/pull/296
+297,issue,Align Artwork brush controls and preview Manual tiles on hover,,closed,completed,2026-12-12T17:03:07Z,298,,0,,,,https://github.com/cliffom/cartquilt/issues/297
+298,PR,Preview manual Artwork brushes and align Brush size spacing,,MERGED,,2026-12-12T17:03:06Z,,,0,0,0,880afa0b7b946f2727d96f8f33d6c58b12aaf826,https://github.com/cliffom/cartquilt/pull/298
+299,PR,Inspect draft actors and stage pixel adjustments by instance,,MERGED,,2026-12-12T19:47:15Z,,,0,0,0,8939ec77bbcf7c7e20cf79bbff528becc4dae29e,https://github.com/cliffom/cartquilt/pull/299
+300,PR,Keep the active Artwork layer and tile palette in view,,MERGED,,2026-12-12T19:46:45Z,,,0,0,0,8fbe9651b2f2773e0aa4096ddb3b2fe5588a389c,https://github.com/cliffom/cartquilt/pull/300
+301,PR,Select contributing actors from GBC scanline warnings,,MERGED,,2026-12-12T19:47:35Z,,,0,0,0,388703a5de30d22179c1bfb88cd16425d35cef2f,https://github.com/cliffom/cartquilt/pull/301
+302,PR,Align Select / move and Marquee across scene modes,,MERGED,,2026-12-12T19:47:55Z,,,0,0,0,07f21f04e94ca8124644d86efebcc808efe4129c,https://github.com/cliffom/cartquilt/pull/302
+303,PR,Expire import feedback when scene editing resumes,,MERGED,,2026-12-12T21:57:06Z,,,0,0,0,b45f70a28cc489796ef06214ebe8ac109040d478,https://github.com/cliffom/cartquilt/pull/303
+304,PR,Explain effective collision and overrides at the cursor,,MERGED,,2026-12-12T21:56:51Z,,,0,0,0,b8691fe5ee085a4db076a560919e7adb20c42243,https://github.com/cliffom/cartquilt/pull/304
+305,PR,Shorten keyboard travel through World and Scene toolbars,,MERGED,,2026-12-12T21:56:20Z,,,0,0,0,a5caa31841ae1a6d0b7aadea1b7c81df3c8f71ae,https://github.com/cliffom/cartquilt/pull/305
+306,PR,Align inspector boundaries and disclosures across World and Scene,,MERGED,,2026-12-12T21:57:22Z,,,0,0,0,dc51352661986a9a1742f42cd04ad3582d41301f,https://github.com/cliffom/cartquilt/pull/306
+307,PR,Choose saved rooms for World export with search and scoped bulk selection,,MERGED,,2026-12-12T23:06:59Z,,,0,0,0,cc36153b5fdedf15f5b4af3b849af3a33e95f19a,https://github.com/cliffom/cartquilt/pull/307
+308,PR,Resume each room’s editing tab and layer position when returning to Scene,,MERGED,,2026-12-12T23:06:39Z,,,0,0,0,f352441867d8b58f415b334034a47312d59cf010,https://github.com/cliffom/cartquilt/pull/308
+309,PR,Preview both ends of a World route and apply them together,,MERGED,,2026-12-12T23:07:14Z,,,0,0,0,7b530524896034aa324bea717cdcf8b200238cf7,https://github.com/cliffom/cartquilt/pull/309
+310,PR,Find rooms by name in World and Scene without losing filters,,MERGED,,2026-12-12T23:06:09Z,,,0,0,0,2035fd62d8337d2392f03daf9a7f7c82b8d104ba,https://github.com/cliffom/cartquilt/pull/310
+311,PR,Review the displayed Live proposal separately from human Save,,MERGED,,2026-12-13T00:23:37Z,,,0,0,0,16f811bc25d2f044803c72b66674ab439d895bb0,https://github.com/cliffom/cartquilt/pull/311
+312,PR,Share saved actor selections with Live and stage reviewed pixel offsets,,MERGED,,2026-12-13T00:23:09Z,,,0,0,0,a73d25335449fc290142fb57b7fa8c422efa1a84,https://github.com/cliffom/cartquilt/pull/312
+313,PR,Review saved sprite changes and reverse an identified actor batch,,MERGED,,2026-12-13T00:23:54Z,,,0,0,0,af1506216b8821ec22a16fd9e334c04d5cc4d5be,https://github.com/cliffom/cartquilt/pull/313
+314,PR,Resolve disputed Blockout paints against the latest saved room,,MERGED,,2026-12-13T00:21:30Z,,,0,0,0,777b472c95abc23ae0af00d5261f1e1a31eb8fd6,https://github.com/cliffom/cartquilt/pull/314
+315,PR,Qualify creator workflows and keep selection and sampling visible,,MERGED,,2026-12-13T08:45:19Z,,,0,0,0,d6fc4c76e5d9d6bea1485794fba0e8f03a591473,https://github.com/cliffom/cartquilt/pull/315
+316,PR,"Verify packaged Live decisions, two-writer recovery and actor reversal",,MERGED,,2026-12-13T08:46:14Z,,,0,0,0,0918591b662bf4b99e83b92b1bfb91a6c8c7e4de,https://github.com/cliffom/cartquilt/pull/316
+317,issue,Document why each workbench UI exception remains and how to retire it,25,OPEN,,,,,0,,,,https://github.com/cliffom/cartquilt/issues/317
+318,issue,Migrate routine workbench commands and review specialized controls,25,OPEN,,,,,0,,,,https://github.com/cliffom/cartquilt/issues/318
+319,issue,"Consolidate repeated focus, hover, selection and disabled styles",25,OPEN,,,,,0,,,,https://github.com/cliffom/cartquilt/issues/319
+320,issue,Replace repeated workbench color literals with semantic theme tokens,25,OPEN,,,,,0,,,,https://github.com/cliffom/cartquilt/issues/320

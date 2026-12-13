@@ -1,0 +1,390 @@
+{
+  "engine": "chromium",
+  "version": "156.0.8078.4",
+  "errors": [],
+  "initial": "54a2533c37de18c60cea4be4a0417bbe5d3914c62b2581211f2023af869d3084",
+  "dpr": 1,
+  "viewport": [
+    {
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "flight": [
+        {
+          "x": 0,
+          "y": 85,
+          "width": 774,
+          "height": 48
+        },
+        {
+          "x": 67,
+          "y": 198.5,
+          "width": 640,
+          "height": 448
+        },
+        {
+          "focus": "Select / move",
+          "outline": "2px"
+        },
+        {
+          "focus": "Undo",
+          "outline": "2px"
+        },
+        {
+          "focus": "Blockout canvas",
+          "outline": "2px"
+        },
+        {
+          "focus": "Undo",
+          "outline": "2px"
+        },
+        {
+          "focus": "Select / move",
+          "outline": "2px"
+        },
+        {
+          "focus": "Blockout",
+          "outline": "2px"
+        }
+      ]
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "flight": [
+        {
+          "x": 0,
+          "y": 85,
+          "width": 1011.203125,
+          "height": 48
+        },
+        {
+          "x": 105.609375,
+          "y": 158.5,
+          "width": 800,
+          "height": 560
+        },
+        {
+          "focus": "Select / move",
+          "outline": "2px"
+        },
+        {
+          "focus": "Undo",
+          "outline": "2px"
+        },
+        {
+          "focus": "Blockout canvas",
+          "outline": "2px"
+        },
+        {
+          "focus": "Undo",
+          "outline": "2px"
+        },
+        {
+          "focus": "Select / move",
+          "outline": "2px"
+        },
+        {
+          "focus": "Blockout",
+          "outline": "2px"
+        }
+      ]
+    },
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "flight": [
+        {
+          "x": 0,
+          "y": 85,
+          "width": 1138,
+          "height": 48
+        },
+        {
+          "x": 89,
+          "y": 152.5,
+          "width": 960,
+          "height": 672
+        },
+        {
+          "focus": "Select / move",
+          "outline": "2px"
+        },
+        {
+          "focus": "Undo",
+          "outline": "2px"
+        },
+        {
+          "focus": "Blockout canvas",
+          "outline": "2px"
+        },
+        {
+          "focus": "Undo",
+          "outline": "2px"
+        },
+        {
+          "focus": "Select / move",
+          "outline": "2px"
+        },
+        {
+          "focus": "Blockout",
+          "outline": "2px"
+        }
+      ]
+    },
+    {
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "flight": [
+        {
+          "x": 0,
+          "y": 85,
+          "width": 1618,
+          "height": 48
+        },
+        {
+          "x": 249,
+          "y": 186.5,
+          "width": 1120,
+          "height": 784
+        },
+        {
+          "focus": "Select / move",
+          "outline": "2px"
+        },
+        {
+          "focus": "Undo",
+          "outline": "2px"
+        },
+        {
+          "focus": "Blockout canvas",
+          "outline": "2px"
+        },
+        {
+          "focus": "Undo",
+          "outline": "2px"
+        },
+        {
+          "focus": "Select / move",
+          "outline": "2px"
+        },
+        {
+          "focus": "Blockout",
+          "outline": "2px"
+        }
+      ]
+    }
+  ],
+  "escape": {
+    "focus": {
+      "focus": "Reservoir District Maintenance Building 1",
+      "outline": "2px"
+    },
+    "sameCamera": true
+  },
+  "disabled": {
+    "focus": "Cut",
+    "outline": "2px"
+  },
+  "menuReturn": {
+    "focus": "Selection options",
+    "outline": "2px"
+  },
+  "firstCamera": {
+    "x": 0,
+    "y": 142.5,
+    "width": 800,
+    "height": 560
+  },
+  "returnCamera": {
+    "x": 0,
+    "y": 142.5,
+    "width": 800,
+    "height": 560
+  },
+  "selection": "2 of 34 selected (1 hidden) · 2 shown",
+  "export": {
+    "files": [
+      "images/8ac60d4db3b2e138a262fcbd49f75b2b3b6a419843b8c138671b51756d8edf50.png",
+      "images/6963dff9c91421d057fc0ff56850e848ad6dfd75829e3c4a328de56da7a519b8.png",
+      "pump-22-artwork.tsj",
+      "pump-22.tmj",
+      "pump-34-artwork.tsj",
+      "pump-34.tmj",
+      "manifest.json"
+    ],
+    "ids": [
+      "pump-22",
+      "pump-34"
+    ],
+    "revision": "54a2533c37de18c60cea4be4a0417bbe5d3914c62b2581211f2023af869d3084",
+    "digest": "40184cea5b558c3c8c9c3951f94c0e7cf213fe50b6d182746ba6320af7c3ab36",
+    "mcpDigest": "40184cea5b558c3c8c9c3951f94c0e7cf213fe50b6d182746ba6320af7c3ab36"
+  },
+  "afterExport": "54a2533c37de18c60cea4be4a0417bbe5d3914c62b2581211f2023af869d3084",
+  "destinationOptions": [
+    {
+      "label": "Choose an entrance",
+      "value": ""
+    },
+    {
+      "label": "Pump House Annex · North door",
+      "value": "pump-33/north"
+    },
+    {
+      "label": "Pump House Annex · North door",
+      "value": "pump-34/north"
+    }
+  ],
+  "invalid": "return route: source exit in scene \"pump-34\": invalid project input: the exit overlaps entrance \"South door\". Choose empty tiles",
+  "afterInvalid": "54a2533c37de18c60cea4be4a0417bbe5d3914c62b2581211f2023af869d3084",
+  "review": "Review connection\n\nLink pending · Pump House 22 → Pump House Annex · pump-34 · with return\n\nOutbound · Pump House 22 → Pump House Annex · pump-34\n\nBridge · (4, 4) · 1 × 1\n\nArrive at South door · (19, 5)\n\npump-22 → pump-34\nReturn · Pump House Annex · pump-34 → Pump House 22\n\nReturn to Pump House 22 · (17, 5) · 1 × 1\n\nArrive at Return from Pump House Annex · (0, 6)\n\npump-34 → pump-22\nCancel\nEdit endpoints\nApply connection",
+  "afterCancel": "54a2533c37de18c60cea4be4a0417bbe5d3914c62b2581211f2023af869d3084",
+  "afterPair": "b82abd3aec4e11c70cf76b166819a19d45f6417d760820974b264a8bbe4f361e",
+  "links": [
+    [
+      "pump-22",
+      [
+        {
+          "id": "exit-0472278a0ed4a9e4501b68c071543580",
+          "name": "Bridge",
+          "width": 1,
+          "height": 1,
+          "destination": {
+            "sceneId": "pump-34",
+            "entranceId": "entrance-0472278a0ed4a9e4501b68c071543580"
+          },
+          "x": 4,
+          "y": 4
+        }
+      ]
+    ],
+    [
+      "pump-34",
+      [
+        {
+          "id": "exit-9b1cdb648632fdd752b8e61c85592b84",
+          "name": "Return to Pump House 22",
+          "width": 1,
+          "height": 1,
+          "destination": {
+            "sceneId": "pump-22",
+            "entranceId": "entrance-9b1cdb648632fdd752b8e61c85592b84"
+          },
+          "x": 17,
+          "y": 5
+        }
+      ]
+    ]
+  ],
+  "replay": [
+    {
+      "entranceName": "South door",
+      "exitName": "Bridge",
+      "kind": "arrival",
+      "message": "Bridge → Pump House Annex · South door",
+      "sourceName": "Pump House 22",
+      "tick": 12
+    },
+    {
+      "entranceName": "Return from Pump House Annex",
+      "exitName": "Return to Pump House 22",
+      "kind": "arrival",
+      "message": "Return to Pump House 22 → Pump House 22 · Return from Pump House Annex",
+      "sourceName": "Pump House Annex",
+      "tick": 73
+    }
+  ],
+  "terrain": [
+    {
+      "kind": "blocked",
+      "x": 4,
+      "y": 5,
+      "width": 5,
+      "height": 1
+    }
+  ],
+  "final": "b2c84efcd2f06afa4d4e72d282c3d34e2fdf17616eaad6879483c1b0916a108a",
+  "keptLinks": [
+    [
+      "pump-22",
+      [
+        {
+          "id": "exit-0472278a0ed4a9e4501b68c071543580",
+          "name": "Bridge",
+          "width": 1,
+          "height": 1,
+          "destination": {
+            "sceneId": "pump-34",
+            "entranceId": "entrance-0472278a0ed4a9e4501b68c071543580"
+          },
+          "x": 4,
+          "y": 4
+        }
+      ]
+    ],
+    [
+      "pump-34",
+      [
+        {
+          "id": "exit-9b1cdb648632fdd752b8e61c85592b84",
+          "name": "Return to Pump House 22",
+          "width": 1,
+          "height": 1,
+          "destination": {
+            "sceneId": "pump-22",
+            "entranceId": "entrance-9b1cdb648632fdd752b8e61c85592b84"
+          },
+          "x": 17,
+          "y": 5
+        }
+      ]
+    ]
+  ],
+  "destinations": [
+    {
+      "id": "exit-0472278a0ed4a9e4501b68c071543580",
+      "name": "Bridge",
+      "width": 1,
+      "height": 1,
+      "destination": {
+        "sceneId": "pump-34",
+        "entranceId": "entrance-0472278a0ed4a9e4501b68c071543580"
+      },
+      "x": 4,
+      "y": 4
+    },
+    {
+      "id": "exit-ede9436e8f883564aeb029c3e515e7ad",
+      "name": "North 1",
+      "width": 1,
+      "height": 1,
+      "destination": {
+        "sceneId": "pump-33",
+        "entranceId": "north"
+      },
+      "x": 1,
+      "y": 0
+    },
+    {
+      "id": "exit-e3bf21fb592c327b3b4260af2d200135",
+      "name": "North 2",
+      "width": 1,
+      "height": 1,
+      "destination": {
+        "sceneId": "pump-34",
+        "entranceId": "north"
+      },
+      "x": 2,
+      "y": 0
+    }
+  ],
+  "savedLabels": "Exits\nBridge\n(4, 4)\nPump House Annex · South door\nNorth 1\n(1, 0)\nPump House Annex · North door\nNorth 2\n(2, 0)\nPump House Annex · North door\nSet up return to Pump House Annex…\nDestination scene\nChoose a scene\nConnect rooms"
+}

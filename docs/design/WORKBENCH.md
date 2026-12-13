@@ -4,6 +4,8 @@ Use the [component catalog](../DESIGN-GUIDELINES.md#choose-a-component) for API 
 
 ## Inventory
 
+The [Milestone 25 exception register](reviews/m25/exceptions.csv) traces each original allowance at `0918591` to its caller or rule, proposed action, responsible role, regression evidence or gap, and reassessment condition. The [approved plan](reviews/CARTQUILT_AUDIT_PROGRESS.md#inventory-approval) leaves final decisions to the evidence for each change. See the [#317 review and evidence rules](reviews/CARTQUILT_AUDIT_PROGRESS.md#milestone-25) before changing an allowance or counting an exception as retained.
+
 | Need | First choice and caller | Evidence and consolidation |
 | --- | --- | --- |
 | Labeled commands and creation | ActionButton and AddActionButton in ui/controls.tsx. artwork-inspector.tsx uses AddActionButton for visible Add artwork layer and TooltipButton for its compact icon. | artwork-layers.spec.mjs. Keep the two presentations on the same command. Avoid local plus alignment. |

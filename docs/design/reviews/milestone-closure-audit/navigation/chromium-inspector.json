@@ -1,0 +1,189 @@
+{
+  "engine": "chromium",
+  "version": "156.0.8078.4",
+  "errors": [],
+  "world": {
+    "height": 32,
+    "inset": 8,
+    "focus": {
+      "focus": "World view",
+      "outline": "2px"
+    }
+  },
+  "filtersGap": 8,
+  "pack": "import-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "mcp": [
+    {
+      "cell": {
+        "x": 0,
+        "y": 0
+      },
+      "scenes": [
+        {
+          "id": "pump-33",
+          "name": "Pump House Annex"
+        },
+        {
+          "id": "pump-34",
+          "name": "Pump House Annex"
+        }
+      ],
+      "tileId": "tile:asset-86ae80c92d30412b99cac02aed041e8f"
+    }
+  ],
+  "cell": {
+    "height": 32,
+    "inset": 8,
+    "focus": {
+      "focus": "Cell info",
+      "outline": "2px"
+    }
+  },
+  "pending": [
+    {
+      "label": null,
+      "selected": "true",
+      "color": "rgb(0, 0, 0)",
+      "bg": "rgb(255, 255, 255)",
+      "shadow": "none",
+      "border": "0px none rgb(0, 0, 0)",
+      "outline": "rgb(0, 0, 0) none 3px",
+      "font": "600"
+    },
+    {
+      "label": null,
+      "selected": "false",
+      "color": "rgb(0, 0, 0)",
+      "bg": "rgba(255, 255, 255, 0)",
+      "shadow": "none",
+      "border": "0px none rgb(0, 0, 0)",
+      "outline": "rgb(0, 0, 0) none 3px",
+      "font": "600"
+    },
+    {
+      "label": null,
+      "selected": "false",
+      "color": "rgb(0, 0, 0)",
+      "bg": "rgba(255, 255, 255, 0)",
+      "shadow": "none",
+      "border": "0px none rgb(0, 0, 0)",
+      "outline": "rgb(0, 0, 0) none 3px",
+      "font": "600"
+    }
+  ],
+  "tabBox": {
+    "x": 0,
+    "y": 85,
+    "width": 227.65625,
+    "height": 47
+  },
+  "art": [
+    {
+      "label": null,
+      "selected": "false",
+      "color": "rgb(0, 0, 0)",
+      "bg": "rgba(255, 255, 255, 0)",
+      "shadow": "none",
+      "border": "0px none rgb(0, 0, 0)",
+      "outline": "rgb(0, 0, 0) none 3px",
+      "font": "600"
+    },
+    {
+      "label": null,
+      "selected": "true",
+      "color": "rgb(0, 0, 0)",
+      "bg": "rgb(255, 255, 255)",
+      "shadow": "none",
+      "border": "0px none rgb(0, 0, 0)",
+      "outline": "rgb(0, 0, 0) none 3px",
+      "font": "600"
+    },
+    {
+      "label": null,
+      "selected": "false",
+      "color": "rgb(0, 0, 0)",
+      "bg": "rgba(255, 255, 255, 0)",
+      "shadow": "none",
+      "border": "0px none rgb(0, 0, 0)",
+      "outline": "rgb(0, 0, 0) none 3px",
+      "font": "600"
+    }
+  ],
+  "sprites": [
+    {
+      "label": null,
+      "selected": "false",
+      "color": "rgb(0, 0, 0)",
+      "bg": "rgba(255, 255, 255, 0)",
+      "shadow": "none",
+      "border": "0px none rgb(0, 0, 0)",
+      "outline": "rgb(0, 0, 0) none 3px",
+      "font": "600"
+    },
+    {
+      "label": null,
+      "selected": "false",
+      "color": "rgb(0, 0, 0)",
+      "bg": "rgba(255, 255, 255, 0)",
+      "shadow": "none",
+      "border": "0px none rgb(0, 0, 0)",
+      "outline": "rgb(0, 0, 0) none 3px",
+      "font": "600"
+    },
+    {
+      "label": null,
+      "selected": "true",
+      "color": "rgb(0, 0, 0)",
+      "bg": "rgb(255, 255, 255)",
+      "shadow": "none",
+      "border": "0px none rgb(0, 0, 0)",
+      "outline": "rgb(0, 0, 0) none 3px",
+      "font": "600"
+    }
+  ],
+  "artFields": [
+    8,
+    8
+  ],
+  "manager": "Asset library\nManage imports\nClose\nRungs\n2 assets · Used in 2 scenes\nRungs\n2 assets · Used in 2 scenes\nPump House Annex\n2 painted cells\nOpen scene\nPump House Annex\n2 painted cells\nOpen scene\n\nRemove these placements to delete this import.\n\nDelete import",
+  "before": "8d233244346eda079a1ce89e2b75279e6a823d9e65f952a226287a66b590a209",
+  "changes": "Update Rungs from PNG\nReplacement PNG\nCell 1, 1 · Pump House Annex, Pump House Annex\nCancel\nApply update",
+  "afterReview": "8d233244346eda079a1ce89e2b75279e6a823d9e65f952a226287a66b590a209",
+  "afterCancel": "8d233244346eda079a1ce89e2b75279e6a823d9e65f952a226287a66b590a209",
+  "spriteGap": 8,
+  "actorGap": 8,
+  "fieldFocus": {
+    "focus": "X (px)",
+    "outline": "2px"
+  },
+  "selection": [
+    {
+      "bg": "bright",
+      "box": {
+        "x": 347,
+        "y": 282.5,
+        "width": 48,
+        "height": 64
+      },
+      "focus": {
+        "focus": "Y (px)",
+        "outline": "2px"
+      },
+      "selected": "true"
+    },
+    {
+      "bg": "dark",
+      "box": {
+        "x": 139,
+        "y": 282.5,
+        "width": 48,
+        "height": 64
+      },
+      "focus": {
+        "focus": "Y (px)",
+        "outline": "2px"
+      },
+      "selected": "true"
+    }
+  ]
+}

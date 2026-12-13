@@ -1,0 +1,31 @@
+  await withMCP(cli, folder, ["-mcp", "-live"], async (tool) => {
+    const path = join(folder,"Brook recovery");
+    const call=(name, args={})=>tool(name,{...args,path});
+    const created=await call("create_project",{name:"Brook recovery"});
+    await until("project",s=>s.project==="Brook recovery");
+    const room=await call("create_scene",{name:"Sparse",width:192,height:120,baseRevision:created.revision});
+    await until("room",s=>s.scenes.includes("Sparse"));
+    const sceneId=room.sceneId;
+    const paint=(x,y,kind)=>({op:"paint",kind,area:{x,y,width:1,height:1}});
+    const prop=await call("preview_blockout",{sceneId,baseRevision:room.revision, edits:[paint(2,2,"water"),paint(189,117,"blocked")]});
+    const s=await until("displayed",s=>s.reviewed===prop.proposalId && s.lastSeen?.endsWith("/"+prop.proposalId+"/seen") && s.decisionButtons);
+    await delay(500);
+    const {image,...nativeWindow}=await native("capture-workbench");
+    await writeFile("../sparse.png",Buffer.from(image,"base64"));
+    const {sceneCamera,benchmarkZoom,webFocus,visible,width,height,scale,reviewText,reviewed,canvasSize}=s;
+    const before=await readFile(created.path);
+    gesture("accept-review");
+    await until("accepted",s=>!s.reviewId&&!s.previewId&&!s.reviewAlert);
+    const receipt=await call("review_proposal",{proposalId:prop.proposalId,decision:"accept"});
+    await assert.rejects(call("review_proposal",{proposalId:prop.proposalId,decision:"dismiss"}),/proposal changed/);
+    const after=await readFile(created.path);
+    const hash=async bytes=>(await import("node:crypto")).createHash("sha256").update(bytes).digest("hex");
+    assert.equal(await hash(before),room.revision);
+    assert.equal(await hash(after),receipt.revision);
+    await withMCP(cli,folder,["-mcp"],async read=>{
+      const disk=await read("inspect_scene",{path,sceneId});
+      assert.deepEqual(disk.scene.blockout,prop.blockout);
+      assert.equal(disk.revision,receipt.revision);
+      await writeFile("../sparse.json", JSON.stringify({sceneId,sceneCamera,benchmarkZoom,webFocus,visible,width,height,scale,reviewText,reviewed,canvasSize,nativeWindow,before:room.revision,receipt,saved:disk.scene.blockout,oppositeDecision:"refused"},null,2)+"\n");
+    });
+  });

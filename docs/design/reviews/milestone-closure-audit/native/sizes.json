@@ -1,0 +1,227 @@
+[
+  {
+    "w": 1024,
+    "h": 768,
+    "sizes": {
+      "webBefore": [
+        1200,
+        800
+      ],
+      "error": 0,
+      "displayScale": 2,
+      "after": [
+        1023,
+        799
+      ],
+      "logical": [
+        3008,
+        1692
+      ],
+      "webAfter": [
+        1024,
+        768
+      ],
+      "before": [
+        1199,
+        831
+      ],
+      "foreground": false
+    },
+    "width": 1548,
+    "height": 1158,
+    "desk": "scene",
+    "mode": "blockout",
+    "dirty": false,
+    "revision": "4845926e228f4d4a0db770a1294c80b46ad47e18c6718c324ddf4cde670a9bca",
+    "sha": "96aa06175b20a1b48acef6444942b91a85259e55afa2c09fe85dc93e6dcf575f"
+  },
+  {
+    "w": 1280,
+    "h": 800,
+    "sizes": {
+      "logical": [
+        3008,
+        1692
+      ],
+      "after": [
+        1279,
+        831
+      ],
+      "webAfter": [
+        1280,
+        800
+      ],
+      "error": 0,
+      "webBefore": [
+        1024,
+        768
+      ],
+      "before": [
+        1023,
+        799
+      ],
+      "displayScale": 2,
+      "foreground": false
+    },
+    "width": 2022,
+    "height": 1222,
+    "desk": "scene",
+    "mode": "blockout",
+    "dirty": false,
+    "revision": "4845926e228f4d4a0db770a1294c80b46ad47e18c6718c324ddf4cde670a9bca",
+    "sha": "8a5ac2863d3c3cdade952f0d6549fe2894254a53f2a6bf7e04f906666f1adcc0"
+  },
+  {
+    "w": 1440,
+    "h": 900,
+    "sizes": {
+      "logical": [
+        3008,
+        1692
+      ],
+      "webBefore": [
+        1280,
+        800
+      ],
+      "displayScale": 2,
+      "error": 0,
+      "foreground": false,
+      "after": [
+        1439,
+        931
+      ],
+      "webAfter": [
+        1440,
+        900
+      ],
+      "before": [
+        1279,
+        831
+      ]
+    },
+    "width": 2276,
+    "height": 1422,
+    "desk": "scene",
+    "mode": "blockout",
+    "dirty": false,
+    "revision": "4845926e228f4d4a0db770a1294c80b46ad47e18c6718c324ddf4cde670a9bca",
+    "sha": "d4ee3b81b1c83f2490d8f7ffec690042ab79b6f6867fb6b39827a811d4f37eba"
+  },
+  {
+    "w": 1920,
+    "h": 1080,
+    "sizes": {
+      "displayScale": 2,
+      "logical": [
+        3008,
+        1692
+      ],
+      "webAfter": [
+        1920,
+        1080
+      ],
+      "after": [
+        1919,
+        1111
+      ],
+      "before": [
+        1439,
+        931
+      ],
+      "error": 0,
+      "webBefore": [
+        1440,
+        900
+      ],
+      "foreground": false
+    },
+    "width": 3236,
+    "height": 1782,
+    "desk": "scene",
+    "mode": "blockout",
+    "dirty": false,
+    "revision": "4845926e228f4d4a0db770a1294c80b46ad47e18c6718c324ddf4cde670a9bca",
+    "sha": "6e55dfd6a8421cedbf07d360f275ea020375c5c24646c1838c36eab5e946f351"
+  },
+  {
+    "w": 1023,
+    "h": 768,
+    "sizes": {
+      "error": 0,
+      "logical": [
+        3008,
+        1692
+      ],
+      "after": [
+        1022,
+        799
+      ],
+      "webBefore": [
+        1920,
+        1080
+      ],
+      "webAfter": [
+        1023,
+        768
+      ],
+      "before": [
+        1919,
+        1111
+      ],
+      "displayScale": 2,
+      "foreground": false
+    },
+    "refusal": "The desktop canvas is hidden.",
+    "narrowRefusal": "open the matching project and wait for the desktop preview to be displayed"
+  },
+  {
+    "w": 1024,
+    "h": 768,
+    "sizes": {
+      "before": [
+        1022,
+        799
+      ],
+      "error": 0,
+      "webAfter": [
+        1024,
+        768
+      ],
+      "logical": [
+        3008,
+        1692
+      ],
+      "foreground": false,
+      "after": [
+        1023,
+        799
+      ],
+      "webBefore": [
+        1023,
+        768
+      ],
+      "displayScale": 2
+    },
+    "width": 1548,
+    "height": 1158,
+    "desk": "scene",
+    "mode": "blockout",
+    "dirty": false,
+    "revision": "4845926e228f4d4a0db770a1294c80b46ad47e18c6718c324ddf4cde670a9bca",
+    "sha": "96aa06175b20a1b48acef6444942b91a85259e55afa2c09fe85dc93e6dcf575f"
+  },
+  {
+    "test": "shipped-live",
+    "os": "27.2.0",
+    "platform": "darwin",
+    "app": "c69e3ff1aa3aec446a3bbb869ccc34f49b059d960e1efc63ee540dc6276fd355",
+    "cli": "3438063caf0f707d2e724f7638663ab3be58911e43e8f3bba678f0d09a481954",
+    "sceneId": "scene-9e50a6677860f1cb5e3437f1d376707e",
+    "base": "4845926e228f4d4a0db770a1294c80b46ad47e18c6718c324ddf4cde670a9bca",
+    "accepted": "CNJSXICVHUSE2OZSA37A4RNBWK",
+    "revision": "139c96a33f6c19a4133f2b3ad93a54f7e95258d55c7f715a9c62c6532344dd6b",
+    "dismissed": "JRZJSF6AYSPQVPE7YELWGCYQBU",
+    "before": "4845926e228f4d4a0db770a1294c80b46ad47e18c6718c324ddf4cde670a9bca",
+    "committed": "139c96a33f6c19a4133f2b3ad93a54f7e95258d55c7f715a9c62c6532344dd6b"
+  }
+]

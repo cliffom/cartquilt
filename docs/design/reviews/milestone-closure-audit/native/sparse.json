@@ -1,0 +1,51 @@
+{
+  "sceneId": "scene-fc0c9d0a0c93fa08fe88c29764fe4c6c",
+  "sceneCamera": [
+    0,
+    0,
+    1536
+  ],
+  "benchmarkZoom": "100%",
+  "webFocus": true,
+  "visible": true,
+  "width": 1200,
+  "height": 800,
+  "scale": 2,
+  "reviewText": "Agent proposal · Replace Blockout · Sparse (scene-fc0c9d0a0c93fa08fe88c29764fe4c6c) · Top Down 2DShowing proposal · Save is for your edits only.CompareDismissAccept",
+  "reviewed": "IVKR7EDHIC7UZRPWX3XSNRNMRU",
+  "canvasSize": [
+    931,
+    594
+  ],
+  "nativeWindow": {
+    "minimised": false,
+    "visible": true,
+    "focused": false
+  },
+  "before": "1bf519a9dda7aba7bf19c11fcba84484cf21ea1e0a49b34bbf663fd2d1f7b51e",
+  "receipt": {
+    "decision": "accept",
+    "proposalId": "IVKR7EDHIC7UZRPWX3XSNRNMRU",
+    "revision": "6f1d7525a512806840c0685f1fe11e0a85a8543708da4e047a6e0c8c977cc081"
+  },
+  "saved": {
+    "profile": "top-down",
+    "terrain": [
+      {
+        "height": 1,
+        "kind": "blocked",
+        "width": 1,
+        "x": 189,
+        "y": 117
+      },
+      {
+        "height": 1,
+        "kind": "water",
+        "width": 1,
+        "x": 2,
+        "y": 2
+      }
+    ]
+  },
+  "oppositeDecision": "refused"
+}

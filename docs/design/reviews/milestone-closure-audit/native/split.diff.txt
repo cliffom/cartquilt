@@ -1,0 +1,62 @@
+--- tests/shipped-live.mjs	2026-12-13 00:46:13
++++ tests/audit-split.mjs	2026-12-13 08:19:40
+@@ -2,7 +2,7 @@
+ import assert from "node:assert/strict";
+ import { spawn } from "node:child_process";
+ import { createHash } from "node:crypto";
+-import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
++import { mkdtemp, writeFile, readdir, readFile, rm } from "node:fs/promises";
+ import { tmpdir, release } from "node:os";
+ import { join, resolve } from "node:path";
+ import { setTimeout as delay } from "node:timers/promises";
+@@ -88,8 +88,8 @@
+   await current(start.revision);
+   const room = await call("create_scene", {
+     name: "Dock",
+-    width: 20,
+-    height: 18,
++    width: 192,
++    height: 120,
+     baseRevision: start.revision,
+   });
+   await current(room.revision);
+@@ -98,7 +98,10 @@
+     call("preview_blockout", {
+       sceneId,
+       baseRevision,
+-      edits: [{ op: "paint", kind, area: { x: 4, y: 1, width: 4, height: 1 } }],
++      edits: [
++        {op:"paint",kind,area:{x:2,y:2,width:1,height:1}},
++        {op:"paint",kind:"blocked",area:{x:189,y:117,width:1,height:1}}
++      ],
+     });
+   const before = await sha(start.path);
+   const water = await propose(room.revision, "water");
+@@ -108,6 +111,12 @@
+     return state.sceneId === sceneId && state.proposalId === water.proposalId;
+   });
+   assert.equal(await sha(start.path), before);
++  await delay(1800);
++  const result = await tool("capture_desktop", { path }, { raw: true });
++  const png = Buffer.from(result.content.find(item=>item.type==="image").data,"base64");
++  await writeFile("../split.png",png);
++  const {width,height,desk,mode} = result.structuredContent;
++  console.log(JSON.stringify({width,height,desk,mode,proposed:water.blockout}));
+   let accepted;
+   await waitFor("desktop acknowledgement", async () => {
+     try {
+@@ -122,12 +131,14 @@
+   const committed = await sha(start.path);
+   assert.notEqual(committed, before);
+   assert.deepEqual(await call("review_proposal", decision), accepted);
++  await assert.rejects(call("review_proposal", { ...decision,decision:"dismiss" }), /proposal changed/);
+   assert.equal(await sha(start.path), committed);
+   await current(accepted.revision);
+   const other = await propose(accepted.revision, "blocked");
+   await waitFor("second proposal", async () => (await status()).proposalId === other.proposalId);
+   await call("review_proposal", { proposalId: other.proposalId, decision: "dismiss" });
+   await waitFor("dismissal", async () => !(await status()).proposalId);
++  await assert.rejects(call("review_proposal", { ...decision,decision:"dismiss" }), /proposal changed/);
+   assert.equal(await sha(start.path), committed);
+   const inspected = await call("inspect_scene", { sceneId });
+   assert.equal(inspected.revision, accepted.revision);

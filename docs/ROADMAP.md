@@ -14,6 +14,8 @@ Start with the [control inventory and review contracts](design/WORKBENCH.md). Ve
 | [6 · Human and agent change review](https://github.com/cliffom/cartquilt/milestone/23) | [#280](https://github.com/cliffom/cartquilt/issues/280), [#281](https://github.com/cliffom/cartquilt/issues/281), [#282](https://github.com/cliffom/cartquilt/issues/282), [#283](https://github.com/cliffom/cartquilt/issues/283) |
 | [7 · Desktop release qualification](https://github.com/cliffom/cartquilt/milestone/24) | [#284](https://github.com/cliffom/cartquilt/issues/284), [#285](https://github.com/cliffom/cartquilt/issues/285) |
 
+[Milestone 25 · Workbench maintenance](https://github.com/cliffom/cartquilt/milestone/25) opened its [#317 inventory review](design/reviews/CARTQUILT_AUDIT_PROGRESS.md#opening-review) on 2026-12-13 at `0918591`. All 164 [original exceptions](design/reviews/m25/exceptions.csv) matched at opening. The [approved plan](design/reviews/CARTQUILT_AUDIT_PROGRESS.md#inventory-approval) starts #318 with M25-081 alone. Keep #317 open through component, interaction and color changes and the final integrated audit. Release qualification remains separate.
+
 [Packaged Live recovery · #285](design/reviews/m24-285/) separates the shipped CLI and application check from instrumented native review. Follow the [attended protocol](design/reviews/m24-285/attended.md) to verify foreground decisions and return to manual editing on both hosts.
 
 [Live proposal review · #282](design/reviews/live-proposal/) covers [render and keyboard checks](../tests/e2e/live-proposal.spec.mjs), [serialized decisions](../internal/mcpserver/live_review_test.go) and [packaged Scene and World review](../tests/desktop-live.mjs).
