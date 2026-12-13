@@ -32,7 +32,66 @@ type externalWorldChange struct {
 	Overlaps []string `json:"overlaps"`
 }
 
+type sharedActors struct {
+	ProjectID  string           `json:"projectId"`
+	Revision   string           `json:"revision"`
+	SceneID    string           `json:"sceneId"`
+	Mode       string           `json:"mode"`
+	Layer      string           `json:"layer"`
+	ActorIDs   []string         `json:"actorIds"`
+	Bounds     project.TileArea `json:"bounds"`
+	Units      string           `json:"units"`
+	Generation string           `json:"generation"`
+	SceneDraft bool             `json:"sceneDraft"`
+	ActorDraft bool             `json:"actorDraft"`
+}
+
+// Check the explicit selection against the manifest independently of the
+// renderer. Never return private actor records or provisional identities.
+func (s *sharedActors) matches(saved project.Saved, state desktopState) bool {
+	if s.ProjectID != saved.Project.ID || s.ProjectID != state.ProjectID || s.Revision != saved.Revision || s.Revision != state.Revision || s.SceneID != state.SceneID || s.Mode != "sprites" || state.Mode != s.Mode || state.Desk != "scene" || s.Layer != "actors" || s.Units != "px" || s.Generation == "" || s.ActorDraft || len(s.ActorIDs) == 0 {
+		return false
+	}
+	for _, scene := range saved.Project.Scenes {
+		if scene.ID != s.SceneID {
+			continue
+		}
+		wanted := make(map[string]bool, len(s.ActorIDs))
+		for _, id := range s.ActorIDs {
+			wanted[id] = true
+		}
+		if len(wanted) != len(s.ActorIDs) {
+			return false
+		}
+		var left, top, right, bottom int
+		for _, actor := range scene.Actors {
+			if !wanted[actor.ID] {
+				continue
+			}
+			if len(wanted) == len(s.ActorIDs) {
+				left, top = actor.X, actor.Y
+			}
+			delete(wanted, actor.ID)
+			left, top = min(left, actor.X), min(top, actor.Y)
+			right, bottom = max(right, actor.X+actor.Width), max(bottom, actor.Y+actor.Height)
+		}
+		return len(wanted) == 0 && s.Bounds == (project.TileArea{Point: project.Point{X: left, Y: top}, Width: right - left, Height: bottom - top})
+	}
+	return false
+}
+
+type actorMove struct {
+	SceneID      string         `json:"sceneId"`
+	BaseRevision string         `json:"baseRevision"`
+	Generation   string         `json:"generation"`
+	Action       string         `json:"action"`
+	Offset       *project.Point `json:"offset,omitempty"`
+	ReviewID     string         `json:"reviewId,omitempty"`
+}
+
 type desktopState struct {
+	ActorSelection       *sharedActors         `json:"actorSelection,omitempty"`
+	ActorReviewID        string                `json:"actorReviewId,omitempty"`
 	ExternalRevision     string                `json:"externalRevision,omitempty"`
 	ExternalChanges      []externalWorldChange `json:"externalChanges,omitempty"`
 	Path                 string                `json:"path"`
@@ -58,6 +117,7 @@ type desktopAreaMove struct {
 }
 
 type desktopCommand struct {
+	ActorMove        *actorMove       `json:"actorMove,omitempty"`
 	ExternalRevision string           `json:"externalRevision,omitempty"`
 	KeepPositions    bool             `json:"keepPositions,omitempty"`
 	Move             *desktopAreaMove `json:"move,omitempty"`
@@ -119,6 +179,17 @@ func (l *Live) control(ctx context.Context, path string, command desktopCommand)
 		return reply, errors.New(reply.Error)
 	}
 	reply.State.Path = reply.path
+	if command.Action != "status" && command.Action != "review-actor-move" {
+		reply.State.ActorSelection = nil
+		reply.State.ActorReviewID = ""
+	} else if selection := reply.State.ActorSelection; selection != nil {
+		saved, openErr := project.Open(project.OpenInput{Path: reply.path})
+		if openErr != nil || !selection.matches(saved, reply.State) {
+			reply.State.ActorSelection = nil
+			reply.State.ActorReviewID = ""
+			reply.State.Blockers = append(reply.State.Blockers, "The shared actor selection is stale. Refresh and share again.")
+		}
+	}
 	return reply, nil
 }
 
@@ -167,7 +238,7 @@ type desktopOutput struct {
 }
 
 func (l *Live) addDesktopTools(server *mcp.Server) {
-	addTool(server, &mcp.Tool{Name: "desktop_session", Description: "Report the active desktop project, scene, editor mode, unsaved changes (including dirtySceneIds for World map cards), playtest, pending proposal, external World changes and mutation blockers.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, desktopOutput, error) {
+	addTool(server, &mcp.Tool{Name: "desktop_session", Description: "Report the active desktop project, scene, editor mode, unsaved changes (including dirtySceneIds for World map cards), playtest, pending proposal, external World changes and mutation blockers. actorSelection lists saved IDs and pixel bounds only while explicitly shared in Sprites. Use its generation for review_actor_move.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}}, func(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, desktopOutput, error) {
 		reply, err := l.control(ctx, "", desktopCommand{Action: "status"})
 		return nil, desktopOutput{reply.State}, err
 	})
@@ -187,6 +258,36 @@ func (l *Live) addDesktopTools(server *mcp.Server) {
 			return nil, desktopOutput{}, errors.New("blockoutOnly applies to start")
 		}
 		reply, err := l.runDesktop(ctx, in.desktopInput, in.Action, in.BlockoutOnly)
+		return nil, desktopOutput{reply.State}, err
+	})
+	type actorInput struct {
+		project.OpenInput
+		actorMove
+	}
+	addTool(server, &mcp.Tool{Name: "review_actor_move", Description: "Use the actorSelection from desktop_session. Pass its sceneId, revision as baseRevision and generation. action preview suggests a nonzero whole-pixel offset {x,y} for exactly these actors. For stage or dismiss pass the returned actorReviewId as reviewId instead of offset. Stage makes one undoable Sprites draft. Only Save sprites persists the move."}, func(ctx context.Context, _ *mcp.CallToolRequest, in actorInput) (*mcp.CallToolResult, desktopOutput, error) {
+		if in.Generation == "" || in.SceneID == "" || in.BaseRevision == "" {
+			return nil, desktopOutput{}, errors.New("use the scene, revision and generation shared in desktop_session")
+		}
+		switch in.Action {
+		case "preview":
+			if in.Offset == nil || *in.Offset == (project.Point{}) || in.ReviewID != "" {
+				return nil, desktopOutput{}, errors.New("preview requires a nonzero pixel offset and no reviewId")
+			}
+		case "stage", "dismiss":
+			if in.ReviewID == "" || in.Offset != nil {
+				return nil, desktopOutput{}, errors.New("stage or dismiss requires the displayed reviewId and no offset")
+			}
+		default:
+			return nil, desktopOutput{}, errors.New("choose preview, stage or dismiss")
+		}
+		saved, err := project.Open(in.OpenInput)
+		if err != nil {
+			return nil, desktopOutput{}, err
+		}
+		if in.Action != "dismiss" && saved.Revision != in.BaseRevision {
+			return nil, desktopOutput{}, project.ErrStaleRevision
+		}
+		reply, err := l.control(ctx, saved.Path, desktopCommand{Action: "review-actor-move", ActorMove: &in.actorMove})
 		return nil, desktopOutput{reply.State}, err
 	})
 	type moveInput struct {

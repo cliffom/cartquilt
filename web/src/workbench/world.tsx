@@ -84,7 +84,7 @@ import {
 import { LiveProject, type Proposal, type DesktopCommand } from "./live-project.js";
 import { WorldMap } from "./world-map.js";
 import { SaveStatus } from "./save-status.js";
-import { finishActorPosition } from "./actor-inspector.js";
+import { actorMoveVisible, finishActorPosition } from "./actor-inspector.js";
 import { SceneDesk } from "./scene-desk.js";
 import { readProjectSnapshot, RevisionConflict, saveWorldEdit } from "./world-service.js";
 import "./world.css";
@@ -520,6 +520,8 @@ export function WorldWorkbench() {
     const next: EditorRoute = unavailable ? { desk: "world" } : route;
     const deskChanged = world.desk !== next.desk;
     const sceneChanged = world.selected !== next.sceneId;
+    if (deskChanged || sceneChanged || next.desk !== "scene" || next.mode !== "sprites")
+      world.actorHandoff.clear();
     if (deskChanged || (next.desk === "scene" && sceneChanged)) {
       setHandoff(undefined);
     }
@@ -552,6 +554,7 @@ export function WorldWorkbench() {
     if (action !== "temporary") recordRoute(next, action, traversal?.index);
   }
   function changed() {
+    w?.actorHandoff.reconcile(w);
     const id = entry.current?.route.sceneId;
     if (w?.desk === "world" && id !== undefined && !w.documents.has(id))
       recordRoute({ desk: "world", sceneId: w.selected }, "replace");
@@ -975,6 +978,7 @@ export function WorldWorkbench() {
   }
   function desktopBlockers(includeDrafts = true) {
     const blockers: string[] = [];
+    if (w?.actorHandoff.review) blockers.push("Stage or dismiss the shared actor move first.");
     if (!w) blockers.push("Open the project in the desktop before editing.");
     if (play) blockers.push("Stop the desktop playtest before editing.");
     if (includeDrafts && (hasDraft || w?.layoutDirty))
@@ -989,7 +993,10 @@ export function WorldWorkbench() {
   }
 
   function desktopState() {
+    const actorSelection = w?.actorHandoff.current(w);
     return {
+      actorSelection,
+      actorReviewId: actorSelection ? w?.actorHandoff.review?.id : undefined,
       desk: w?.desk ?? "picker",
       sceneId: w?.selected,
       mode: w?.desk === "scene" ? mode : (w?.desk ?? "picker"),
@@ -1024,6 +1031,20 @@ export function WorldWorkbench() {
       if (busy || dragPreview || play || workbench.current?.querySelector("dialog[open]"))
         throw Error("Finish the desktop interaction before resolving external changes.");
       resolveExternal(command.keepPositions === true);
+      return;
+    }
+    if (command.action === "review-actor-move") {
+      const move = command.actorMove;
+      if (!move) throw Error("Missing actor move.");
+      if (!editingAvailable || document.hidden)
+        throw Error("Show the Sprites desk in a wide desktop window before reviewing actors.");
+      if (proposal && !proposal.stale) throw Error("Accept or dismiss the Live proposal first.");
+      if (play || switchUnavailable || activeStroke.current || desktopInteractionPending())
+        throw Error("Finish the desktop interaction before reviewing actors.");
+      if (move.action === "stage" && !actorMoveVisible(move.reviewId))
+        throw Error("Show the actor suggestion in the inspector before staging.");
+      w.actorHandoff.run(w, move);
+      changed();
       return;
     }
     // Starting a playtest snapshots working data and leaves drafts in their documents.
@@ -1178,6 +1199,7 @@ export function WorldWorkbench() {
             !document.querySelector(".world-picker form[aria-busy=true], .world-picker input")
           }
           canRefresh={() =>
+            !w?.actorHandoff.review &&
             !busy &&
             !dragPreview &&
             !suspended?.dialogs.length &&

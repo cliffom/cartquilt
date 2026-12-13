@@ -449,6 +449,12 @@ The inspector reads SceneDocument’s working actors. A single origin is the top
 
 Save sprites diffs the same working copy against its baseline. Provisional actors become inserts at their final coordinates, saved actors become moves, and a single revision-checked edit-actors request covers the batch. Preserve the submission ID on uncertain retries and the working draft after conflicting writes. MCP uses the same Go transaction with explicit IDs and final pixel positions. Live writes respect the editor draft guard. Neither selection nor field input is part of a saved revision.
 
+### Explicit actor sharing
+
+**Proposed for review · Interaction and architecture · [#281](https://github.com/cliffom/cartquilt/issues/281).** Keep the active share in Workspace and identify each share by a fresh opaque generation. Live can read saved IDs and their combined image bounds after a creator chooses **Share selection**. Clear the share on selection changes, leaving Sprites, a sprite edit or a revision change. Require a clean Sprites target because the workbench saves its sprite batch together. Other scene drafts can remain open.
+
+An offset suggestion names a generation and has its own review ID. Both the editor and Live can stage the displayed move as one ordinary SceneDocument draft gesture. The separate **Save sprites** action runs the established revision-checked actor transaction. Selection and suggestion review add no fields to the manifest. [Verification](../design/reviews/m23-281/)
+
 ### Desktop scene-list menus
 
 **Accepted · Interaction · 2026-12-05.** A secondary click on a desktop scene-list row opens a Wails context menu. Its typed event identifies the menu invocation, so React runs the same command on the captured scene as the browser. Keyboard invocation uses the shared menu anchored to the focused row. Wails 3.1 positions Windows context menus at the mouse cursor, which may be far from keyboard focus.

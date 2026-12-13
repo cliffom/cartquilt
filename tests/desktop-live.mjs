@@ -783,6 +783,46 @@ try {
       await until("saved actor row", (s) => s.courier);
       gesture("select-courier");
       await until("selected courier", (s) => s.actorX === "8" && !s.draft);
+      assert.equal((await tool("desktop_session", {})).actorSelection, undefined);
+      gesture("foreground");
+      await until("visible actor inspector", (s) => s.visible && s.courier);
+      gesture("share-actors");
+      await until("actor sharing enabled", (s) => s.actorShared);
+      const shared = (await tool("desktop_session", {})).actorSelection;
+      assert.deepEqual(shared.actorIds, ["courier"]);
+      assert.deepEqual(shared.bounds, { x: 8, y: 8, width: 12, height: 16 });
+      assert.equal(shared.revision, inserted.revision);
+      const suggestion = (action, args) =>
+        call("review_actor_move", {
+          sceneId: roomId,
+          baseRevision: shared.revision,
+          generation: shared.generation,
+          action,
+          ...args,
+        });
+      const offset = { x: 1, y: 0 };
+      const first = await suggestion("preview", { offset });
+      await until(
+        "Live actor move",
+        (s) => first.actorReviewId && s.actorReview === first.actorReviewId && !s.draft,
+      );
+      await suggestion("dismiss", { reviewId: first.actorReviewId });
+      await until("actor dismissal", (s) => !s.actorReview && s.actorShared && !s.draft);
+      const next = await suggestion("preview", { offset });
+      await until(
+        "new actor move",
+        (s) => next.actorReviewId && s.actorReview === next.actorReviewId,
+      );
+      await assert.rejects(suggestion("stage", { reviewId: first.actorReviewId }), /suggestion/);
+      await suggestion("stage", { reviewId: next.actorReviewId });
+      await until(
+        "one local sprite draft",
+        (s) => s.actorX === "9" && s.draft && s.undo && !s.actorShared,
+      );
+      assert.equal((await inspect()).revision, inserted.revision);
+      gesture("undo");
+      await until("undo shared draft", (s) => s.actorX === "8" && !s.draft);
+      await assert.rejects(suggestion("preview", { offset }), /selection changed/);
       gesture("move-courier-pixel");
       await until("typed coordinate", (s) => s.actorX === "9");
       gesture("check-actor-close");

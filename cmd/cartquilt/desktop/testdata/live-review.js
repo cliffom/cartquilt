@@ -96,6 +96,7 @@ async function observe(command) {
     }
   }
   const actorX = document.querySelector(".scene-actor-coordinates input");
+  if (command === "share-actors") named("Share selection")?.click();
   if (command === "select-courier") document.querySelector('.scene-actor[data-actor-id="courier"]')?.click();
   if (command === "move-courier-pixel" || command === "reverse-step") {
     actorX.focus();
@@ -328,6 +329,8 @@ async function observe(command) {
     importedTile: !!document.querySelector('[data-tile-id^="tile:asset-"]'),
     courier: !!document.querySelector('.scene-actor[data-actor-id="courier"]'),
     actorX: actorX?.value,
+    actorShared: !!named("Stop sharing"),
+    actorReview: document.querySelector("[data-actor-review]")?.dataset.actorReview,
     actorCloseGuarded: window.actorCloseGuarded,
     pendingActorInput: actorX?.hasAttribute("data-actor-input-pending"),
     draft: sceneStatus ? hasSceneDraft() : undefined,

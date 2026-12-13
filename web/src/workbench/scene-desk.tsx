@@ -1281,7 +1281,7 @@ export function SceneDesk({
 
   function selectActors(ids: string[], returnTo?: string[]) {
     setReturnIds(returnTo);
-    workspace.actorSelections.set(sceneId, ids);
+    workspace.selectActors(sceneId, ids);
     setToolFeedback("");
     changed();
   }
@@ -3230,6 +3230,9 @@ export function SceneDesk({
           )}
           {target === "sprites" && doc.scene.actors.length > 0 && (
             <ActorInspector
+              activeStroke={activeStroke}
+              workspace={workspace}
+              changed={changed}
               initialScrollTop={workspace.actorScrollTops.get(sceneId)}
               rememberScroll={(top) => workspace.actorScrollTops.set(sceneId, top)}
               scene={doc.scene}

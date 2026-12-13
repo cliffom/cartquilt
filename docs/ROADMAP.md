@@ -36,6 +36,8 @@ Release review requires hands-on first Play, alternating between distant artwork
 
 [#269](https://github.com/cliffom/cartquilt/issues/269) covers per-instance selection, whole-pixel adjustments, atomic group bounds, one actor batch and stale revision recovery. [Inspector and MCP parity](../tests/e2e/actor-inspector.spec.mjs) · [Live](../tests/desktop-live.mjs) · [Before](design/reviews/m20-269/before.png) · [After](design/reviews/m20-269/after.png) · [Group validation](design/reviews/m20-269/bounds.png)
 
+[Live actor handoff · #281](design/reviews/m23-281/) extends the same Sprites inspector with explicit selection sharing. [Desktop and stdio comparison](../tests/e2e/actor-share.spec.mjs) checks same-name instances, revocation, review, local history and one scoped save. [Packaged host checks](../tests/desktop-live.mjs) exercise the Live commands through the CLI.
+
 ### World export selection
 
 [#278](https://github.com/cliffom/cartquilt/issues/278) reduces two-room export in a 34-room project from 32 deselections to **Clear all** and two checks. [Matched captures and measurements](design/reviews/m22-278/) · [Editor and MCP archive comparison](../tests/e2e/world-export.spec.mjs)

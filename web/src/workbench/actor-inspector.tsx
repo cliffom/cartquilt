@@ -1,4 +1,8 @@
 import { useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
+import { actorShareBlocker } from "../actor-handoff.js";
+import { inDesktop } from "../desktop.js";
+import type { Workspace } from "../model.js";
+import { readProjectSnapshot } from "./world-service.js";
 import { artworkImage } from "../artwork-model.js";
 import type { Actor, Point, Scene, SceneDocument } from "../model.js";
 import { spritePositionRange } from "../sprite-editing.js";
@@ -6,6 +10,9 @@ import { ActionButton, InspectorHeading } from "./ui/controls.js";
 import { NumberField } from "./ui/fields.js";
 
 type InspectorProps = {
+  workspace: Workspace;
+  activeStroke: React.RefObject<boolean>;
+  changed: () => void;
   scene: Scene;
   initialScrollTop?: number;
   rememberScroll: (top: number) => void;
@@ -24,6 +31,9 @@ export function finishActorPosition() {
 }
 
 export function ActorInspector({
+  workspace,
+  activeStroke,
+  changed,
   scene,
   initialScrollTop,
   rememberScroll,
@@ -146,9 +156,160 @@ export function ActorInspector({
               )}
             </>
           )}
+          {inDesktop() && (
+            <ActorShare
+              activeStroke={activeStroke}
+              workspace={workspace}
+              changed={changed}
+              disabled={disabled}
+            />
+          )}
         </div>
       )}
     </section>
+  );
+}
+
+// The action must still identify the displayed suggestion, including when the
+// inspector has been hidden, scrolled away, or suspended mid-request.
+export function actorMoveVisible(id: string) {
+  const el = document.querySelector<HTMLElement>("[data-actor-review]");
+  if (!el || el.dataset.actorReview !== id || document.hidden || el.closest("[inert]"))
+    return false;
+  const inspector = el.closest(".scene-inspector")?.getBoundingClientRect();
+  if (!inspector) return false;
+  const rect = el.getBoundingClientRect();
+  return (
+    rect.width > 0 &&
+    rect.height > 0 &&
+    rect.left >= Math.max(0, inspector.left) &&
+    rect.top >= Math.max(0, inspector.top) &&
+    rect.right <= Math.min(window.innerWidth, inspector.right) &&
+    rect.bottom <= Math.min(window.innerHeight, inspector.bottom) &&
+    el.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2))
+  );
+}
+
+function ActorShare({
+  workspace,
+  activeStroke,
+  changed,
+  disabled,
+}: Pick<InspectorProps, "workspace" | "activeStroke" | "changed" | "disabled">) {
+  const handoff = workspace.actorHandoff;
+  const shared = handoff.current(workspace);
+  const review = shared && handoff.review;
+  const blocker = actorShareBlocker(workspace);
+  const description = useId();
+  const toggle = useRef<HTMLButtonElement>(null);
+  const [failure, setFailure] = useState<{ id: string; message: string }>();
+  const [checkingId, setCheckingId] = useState<string>();
+  const checking = review && checkingId === review.id;
+  const controls = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (review) controls.current?.scrollIntoView({ block: "nearest" });
+  }, [review]);
+  const unavailable = useRef(disabled);
+  useLayoutEffect(() => {
+    unavailable.current = disabled;
+  }, [disabled]);
+  async function decide(action: "stage" | "dismiss") {
+    if (!review || !shared || checking) return;
+    setFailure(undefined);
+    try {
+      if (action === "stage") {
+        setCheckingId(review.id);
+        const saved = await readProjectSnapshot();
+        if (handoff.review !== review || unavailable.current) return;
+        if (activeStroke.current) throw Error("Finish the canvas gesture before staging.");
+        if (!saved || saved.revision !== shared.revision)
+          throw Error("The saved revision changed. Dismiss and refresh before sharing again.");
+        if (!actorMoveVisible(review.id)) throw Error("Show the actor suggestion before staging.");
+      }
+      handoff.run(workspace, {
+        action,
+        reviewId: review.id,
+        sceneId: shared.sceneId,
+        baseRevision: shared.revision,
+        generation: shared.generation,
+      });
+      changed();
+      const target =
+        action === "dismiss"
+          ? toggle.current
+          : document.querySelector<HTMLButtonElement>('.scene-actor[aria-pressed="true"]');
+      target?.focus();
+    } catch (error) {
+      if (handoff.review === review)
+        setFailure({ id: review.id, message: (error as Error).message });
+    } finally {
+      setCheckingId((id) => (id === review.id ? undefined : id));
+    }
+  }
+  function reviewKey(event: React.KeyboardEvent) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      void decide("dismiss");
+    }
+    if (event.key === "Enter" && event.repeat) event.preventDefault();
+  }
+  return (
+    <>
+      <ActionButton
+        ref={toggle}
+        aria-describedby={description}
+        disabled={disabled || !!blocker}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && event.repeat) event.preventDefault();
+        }}
+        onClick={() => {
+          if (shared) handoff.clear();
+          else if (!actorShareBlocker(workspace)) handoff.share(workspace);
+          setFailure(undefined);
+          changed();
+        }}
+      >
+        {shared ? "Stop sharing" : "Share selection"}
+      </ActionButton>
+      <small role="status" id={description}>
+        {shared ? (
+          <>
+            Shared with Live · {shared.actorIds.join(", ")}
+            <br />
+            {shared.bounds.width} × {shared.bounds.height} px at ({shared.bounds.x},{" "}
+            {shared.bounds.y})
+          </>
+        ) : (
+          (blocker ?? "Share saved actor IDs and bounds with Live.")
+        )}
+      </small>
+      {review && (
+        <div className="scene-actor-fields" ref={controls} key={review.id}>
+          <strong role="status" data-actor-review={review.id}>
+            Live suggests moving {shared.actorIds.length}{" "}
+            {shared.actorIds.length === 1 ? "actor" : "actors"} by ({review.offset.x},{" "}
+            {review.offset.y}) px
+          </strong>
+          <ActionButton
+            onKeyDown={reviewKey}
+            disabled={disabled || checking}
+            onClick={() => void decide("dismiss")}
+          >
+            Dismiss
+          </ActionButton>
+          <ActionButton
+            variant="primary"
+            onKeyDown={reviewKey}
+            disabled={disabled || checking}
+            onClick={() => void decide("stage")}
+          >
+            Stage in sprite draft
+          </ActionButton>
+          {failure?.id === review.id && <small role="alert">{failure.message}</small>}
+        </div>
+      )}
+    </>
   );
 }
 
