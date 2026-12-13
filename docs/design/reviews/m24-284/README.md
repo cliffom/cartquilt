@@ -41,6 +41,10 @@ The following checks used the same candidate editor and hosts. [Fixture and part
 
 Focused release runs passed 54 Artwork and scene-view checks plus 144 workflow checks across both engines. These are targeted runs and overlap the full suite. Repeat with the same Playwright options below, omitting the grep, first with `artwork-stack.spec artwork-prerequisites.spec scene-view-webkit.spec artwork-painting.spec`, then with `first-play.spec gbc-contributors.spec gbc-sprite-diagnostics.spec draft-targets.spec world-export.spec partial-delivery.spec blockout-resolution.spec toolbar-keys.spec project-picker.spec`.
 
+### Returning to a panned room
+
+[Linux WebKit at 1920 × 1080](https://github.com/cliffom/cartquilt/actions/runs/49047063487/job/150867021634) returned to Willow Bank at (1449,891) instead of (1413,869), losing the last 36 × 22 px middle-button drag at 800%. The [room regression](../../../../tests/e2e/room-context.spec.mjs) models leaving before the outgoing viewport delivers its scroll event. Both Chromium and WebKit reproduced that exact offset on main. SceneViewport now records the browser's clamped scroll position in the existing Workspace camera when the drag ends. Both engines restored (1413,869) and all 22 room-context cases passed, including the original four-size test. This changes only local navigation.
+
 ## Repeat the comparison
 
 Build each checkout with `npm ci` and `npm run build:release`. From the candidate checkout, set `CARTQUILT_TEST_BINARY` to each absolute release executable in turn. Use a distinct output directory per build. The baseline should fail all eight monochrome checks and the WebKit palette shortcut. Keep the generated metrics.json and PNGs. Traces and project-picker screenshots may include private temporary paths, so inspect them locally.
