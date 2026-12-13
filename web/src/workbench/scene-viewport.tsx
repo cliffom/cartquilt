@@ -1,3 +1,4 @@
+import { paintedChange } from "./proposal-review.js";
 import { brushFootprint } from "../brush-footprint.js";
 import { Disclosure } from "./ui/controls.js";
 import {
@@ -56,7 +57,7 @@ import {
   traceTiles,
 } from "../grid-geometry.js";
 import type { Actor, Point, Scene, SceneCamera } from "../model.js";
-import type { SceneCollision } from "../terrain-collision.js";
+import { withCollisionOverrides, type SceneCollision } from "../terrain-collision.js";
 import { resolvePlatformerCollision } from "../platformer-collision.js";
 import { pixelsPerTile } from "../project-constants.js";
 import {
@@ -112,6 +113,7 @@ type SpriteGesture = { pointer: number; start: Point; end: Point } & (
 
 export function SceneViewport({
   proposalId,
+  reviewFrame,
   terrainReview,
   scene,
   artwork,
@@ -161,6 +163,7 @@ export function SceneViewport({
   resolveBrush,
 }: {
   proposalId?: string;
+  reviewFrame?: ReturnType<typeof import("../proposal-frame.js").blockoutFrame>;
   terrainReview?: {
     bounds: TileArea;
     focus: Point;
@@ -390,8 +393,11 @@ export function SceneViewport({
   const { terrain, profile, collisionOverrides } = scene.blockout;
   const { width: columns, height: rows, actors } = scene;
   const { actors: showActors, artwork: showArtwork } = visibility;
-  const collisionEnabled = profile !== "logo" && visibility.collision;
-  const inspectCollision = profile !== "logo";
+  // A restore can change overrides preserved in a Logo scene. Show the
+  // actual override marks during review without inventing movement rules.
+  const inspectCollision =
+    profile !== "logo" || (target === "blockout" && !!reviewFrame && !!collisionOverrides?.length);
+  const collisionEnabled = inspectCollision && visibility.collision;
   const [spriteDrag, setSpriteDrag] = useState<SpriteGesture>();
   const spriteGesture = useRef<SpriteGesture>(undefined);
   const suppressSpriteClick = useRef(false);
@@ -478,25 +484,24 @@ export function SceneViewport({
     if (editingAvailable && view?.clientWidth) view.scrollTo(camera.x, camera.y);
   }, [camera, editingAvailable, freePan, zoom, size.width, size.height]);
 
-  const fittedTerrainProposal = useRef<typeof terrainReview>(undefined);
+  const fittedProposal = useRef<typeof reviewFrame>(undefined);
   useLayoutEffect(() => {
     const view = scroll.current;
     if (
-      !terrainReview ||
-      terrainReview === fittedTerrainProposal.current ||
+      !reviewFrame ||
+      reviewFrame === fittedProposal.current ||
       !view?.clientWidth ||
       !editingAvailable
     )
       return;
-    const { x, y, width, height } = terrainReview.bounds;
-    const focusX = width * tile <= view.clientWidth ? x + width / 2 : terrainReview.focus.x + 0.5;
-    const focusY =
-      height * tile <= view.clientHeight ? y + height / 2 : terrainReview.focus.y + 0.5;
+    const { x, y, width, height } = reviewFrame.bounds;
+    const focusX = width * tile <= view.clientWidth ? x + width / 2 : reviewFrame.focus.x + 0.5;
+    const focusY = height * tile <= view.clientHeight ? y + height / 2 : reviewFrame.focus.y + 0.5;
     view.scrollTo(focusX * tile - view.clientWidth / 2, focusY * tile - view.clientHeight / 2);
     camera.x = view.scrollLeft;
     camera.y = view.scrollTop;
-    fittedTerrainProposal.current = terrainReview;
-  }, [camera, editingAvailable, terrainReview, tile]);
+    fittedProposal.current = reviewFrame;
+  }, [camera, editingAvailable, reviewFrame, tile]);
 
   useLayoutEffect(() => {
     const node = canvas.current;
@@ -558,6 +563,8 @@ export function SceneViewport({
   );
   const draftCollision = useMemo(() => {
     if (!inspectCollision) return;
+    if (profile === "logo")
+      return withCollisionOverrides(columns, rows, collisionOverrides, () => undefined);
     return profile === "platformer"
       ? resolvePlatformerCollision(columns, rows, terrain, collisionOverrides).cellAt
       : resolveTopDownCollision(columns, rows, terrain, actors, collisionOverrides);
@@ -818,6 +825,7 @@ export function SceneViewport({
         offset.y,
         zoom,
         preview,
+        proposalId,
         target,
         visibility.artwork,
         visibility.blockout,
@@ -838,14 +846,14 @@ export function SceneViewport({
           previewLine,
         );
         lastPaint.current = stroke ? undefined : paint;
+      }
+      if (proposalId) {
+        const onCanvas = paintedChange(node, view, surface, proposalId, tile, reviewFrame);
+        if (target === "blockout" && onCanvas) node.dataset.blockoutPainted = proposalId;
+        else delete node.dataset.blockoutPainted;
         if (terrainReview) {
-          const { bounds } = terrainReview;
-          const onCanvas =
-            bounds.x * tile < offset.x + drawn.width &&
-            (bounds.x + bounds.width) * tile > offset.x &&
-            bounds.y * tile < offset.y + drawn.height &&
-            (bounds.y + bounds.height) * tile > offset.y;
           const ready =
+            reviewFrame &&
             onCanvas &&
             terrainReviewImages?.every((id) => {
               const image = images.current.get(id);
@@ -855,9 +863,12 @@ export function SceneViewport({
                 image.getAttribute("src") === artworkImage("tile", id, tileImageVersions?.get(id))
               );
             });
-          if (ready && proposalId) node.dataset.terrainPainted = proposalId;
+          if (ready) node.dataset.terrainPainted = proposalId;
           else delete node.dataset.terrainPainted;
         }
+      } else if (node.dataset.terrainPainted || node.dataset.blockoutPainted) {
+        delete node.dataset.terrainPainted;
+        delete node.dataset.blockoutPainted;
       }
       if (selectionCanvas.current) {
         drawSceneSelection(
@@ -874,8 +885,8 @@ export function SceneViewport({
             !spriteAnchor
             ? { cell: cursorCell, blocked: spriteBlocked }
             : undefined,
-          terrainReview
-            ? { area: terrainReview.bounds, blocked: false }
+          reviewFrame
+            ? { area: reviewFrame.bounds, blocked: false }
             : marquee
               ? inspectedSelection && { area: inspectedSelection, blocked: false }
               : area && { area, blocked },

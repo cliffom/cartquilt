@@ -1,3 +1,5 @@
+import { blockoutFrame, terrainFrame } from "../proposal-frame.js";
+import { ProposalReview } from "./proposal-review.js";
 import { Toolbar } from "./ui/toolbar.js";
 import { brushSizes, type BrushSize } from "../brush-footprint.js";
 import { pixelsPerTile } from "../project-constants.js";
@@ -214,7 +216,7 @@ export function SceneDesk({
   target,
   activeStroke,
   proposal,
-  saveProposal,
+  acknowledged,
   setTarget,
   heading,
   editingAvailable,
@@ -238,7 +240,7 @@ export function SceneDesk({
   target: SceneMode;
   activeStroke: RefObject<boolean>;
   proposal?: CanvasProposal;
-  saveProposal: (id: string) => Promise<void>;
+  acknowledged?: string;
   setTarget: (target: SceneMode) => void;
   heading?: Ref<HTMLHeadingElement>;
   editingAvailable: boolean;
@@ -511,7 +513,7 @@ export function SceneDesk({
   const [tileRequest, setTileRequest] = useState<HTMLCanvasElement>();
   const [toolFeedback, setToolFeedback] = useState("");
   const [error, setError] = useState("");
-  const [previewSaveError, setPreviewSaveError] = useState<{ id: string; message: string }>();
+
   const [exportError, setExportError] = useState("");
   const [exporting, setExporting] = useState<SceneExportFormat>();
   const [conflicts, setConflicts] = useState<Partial<Record<SceneLayer, Scene>>>({});
@@ -1659,8 +1661,7 @@ export function SceneDesk({
 
   function saveDisabledReason() {
     if (saving) return "Wait for the save to finish.";
-    if (terrainProposal) return "Finish reviewing the proposal first.";
-    if (proposal) return;
+    if (proposal) return "Save is for your edits. Use Accept to apply the proposal.";
     if (target === "sprites") {
       if (spritePreview || doc.hasActorCanvasChanges || doc.actorPositionInput === "ready") return;
       if (doc.actorPositionInput) return "Finish editing the position first.";
@@ -1669,7 +1670,7 @@ export function SceneDesk({
   }
 
   async function save() {
-    if (sceneEdits.deferSave() || inFlight.current) return;
+    if (proposal || sceneEdits.deferSave() || inFlight.current) return;
     if (target === "sprites") {
       if (doc.actorPositionInput) finishActorPosition();
       if (doc.hasActorCanvasChanges) {
@@ -1696,7 +1697,7 @@ export function SceneDesk({
         });
       return;
     }
-    if (proposal?.kind === "Terrain" || (!proposal && !canSaveLayers(target))) return;
+    if (!canSaveLayers(target)) return;
     inFlight.current = true;
     updateSaveFailure(label, false);
     setSaveTarget(label);
@@ -1705,11 +1706,6 @@ export function SceneDesk({
     setReviewActorSave(false);
     setBlockedHistory(undefined);
     try {
-      if (proposal) {
-        setPreviewSaveError(undefined);
-        await saveProposal(proposal.id);
-        return;
-      }
       const paired = doc.combinedMovePending;
       const outcome = paired
         ? await saveCombinedMove(workspace, sceneId)
@@ -1727,8 +1723,7 @@ export function SceneDesk({
     } catch (err) {
       updateSaveFailure(label, true);
       const message = `Could not save ${label}. ${(err as Error).message}`;
-      if (proposal) setPreviewSaveError({ id: proposal.id, message });
-      else setError(message);
+      setError(message);
       if (err instanceof SceneLayerConflict)
         rememberConflict(target, err.saved, doc.combinedMovePending);
     } finally {
@@ -1854,10 +1849,10 @@ export function SceneDesk({
     changed();
     return true;
   }
-  const [compareTerrain, setCompareTerrain] = useState<string>();
+  const [compareSaved, setCompareSaved] = useState<string>();
   const [contextTerrain, setContextTerrain] = useState<string>();
   const terrainProposal = proposal?.kind === "Terrain" ? proposal : undefined;
-  const showingSavedTerrain = !!terrainProposal && compareTerrain === terrainProposal.id;
+  const showingSaved = !!proposal && compareSaved === proposal.id;
   const showingUpperArtwork = !!terrainProposal && contextTerrain === terrainProposal.id;
   const layersAboveReview = terrainProposal?.candidate.saved.tileLayers
     .slice(
@@ -1866,9 +1861,24 @@ export function SceneDesk({
       ) + 1,
     )
     .some(({ hidden }) => !hidden);
+  const savedBlockout =
+    proposal?.kind === "Blockout"
+      ? workspace.snapshot.project.scenes.find(({ id }) => id === sceneId)
+      : undefined;
+  const reviewFrame = useMemo(
+    () =>
+      proposal?.kind === "Terrain"
+        ? terrainFrame(proposal.candidate.saved, proposal.candidate.layer)
+        : savedBlockout && proposal?.kind === "Blockout"
+          ? blockoutFrame(savedBlockout, proposal.candidate.blockout)
+          : undefined,
+    [savedBlockout, proposal],
+  );
   const displayedScene = useMemo(() => {
-    if (proposal?.kind === "Blockout")
-      return { ...doc.scene, blockout: proposal.candidate.blockout };
+    if (proposal?.kind === "Blockout" && savedBlockout)
+      return showingSaved
+        ? savedBlockout
+        : { ...savedBlockout, blockout: proposal.candidate.blockout };
     if (!terrainProposal) return doc.scene;
     const { layer, saved } = terrainProposal.candidate;
     const targetIndex = saved.tileLayers.findIndex(({ id }) => id === layer.id);
@@ -1877,19 +1887,12 @@ export function SceneDesk({
       : saved.tileLayers.slice(0, targetIndex + 1);
     return {
       ...saved,
-      tileLayers: showingSavedTerrain
+      tileLayers: showingSaved
         ? visible
         : visible.map((entry) => (entry.id === layer.id ? layer : entry)),
     };
-  }, [proposal, terrainProposal, showingSavedTerrain, showingUpperArtwork, doc.scene]);
-  const previewChanged = useMemo(
-    () =>
-      proposal?.kind === "Blockout" &&
-      JSON.stringify(proposal.candidate.blockout) !== JSON.stringify(doc.baseline.blockout),
-    [proposal, doc.baseline.blockout],
-  );
+  }, [proposal, terrainProposal, showingSaved, showingUpperArtwork, doc.scene, savedBlockout]);
   const dirtyModes = new Set(doc.draftTargets);
-  if (previewChanged) dirtyModes.add("blockout");
   // Unfinished input guards close, but cannot replace a receipt or a list of authored edits.
   const draftModes = sceneModes
     .filter(({ id }) => (id === "sprites" ? doc.hasActorChanges : dirtyModes.has(id)))
@@ -2098,10 +2101,7 @@ export function SceneDesk({
           return;
         }
         if (proposal) {
-          if ((e.metaKey || e.ctrlKey) && key === "s") {
-            e.preventDefault();
-            void save();
-          }
+          if ((e.metaKey || e.ctrlKey) && key === "s") e.preventDefault();
           return;
         }
         // Keep Save and history on the Terrain trigger, even with its choices open.
@@ -2169,11 +2169,6 @@ export function SceneDesk({
         }
       }}
     >
-      {previewSaveError && previewSaveError.id === proposal?.id && (
-        <ToastRegion windowCorner>
-          <div role="alert">{previewSaveError.message}</div>
-        </ToastRegion>
-      )}
       <div
         className="world-toolbar scene-heading-bar"
         onClickCapture={(event) => {
@@ -2545,36 +2540,30 @@ export function SceneDesk({
           </Fieldset>
         </Toolbar>
       </div>
-      {terrainProposal && (
-        <ToastRegion windowCorner>
-          <section
-            className="world-draft-notice terrain-proposal-notice"
-            aria-label="Terrain stroke preview"
-          >
-            <strong>Terrain preview · {terrainProposal.candidate.layer.name}</strong>
+      {proposal && editingAvailable && (
+        <ProposalReview
+          key={proposal.id}
+          proposal={proposal}
+          scope={
+            terrainProposal
+              ? `Terrain · ${displayedScene.name} · ${terrainProposal.candidate.layer.name} (${terrainProposal.candidate.layer.id})`
+              : `Replace Blockout · ${displayedScene.name} (${sceneId}) · ${sceneTypes[displayedScene.blockout.profile]}`
+          }
+          compare={showingSaved}
+          disabled={showingUpperArtwork || acknowledged !== proposal.id}
+          toggle={() => setCompareSaved(showingSaved ? undefined : proposal.id)}
+        >
+          {terrainProposal && layersAboveReview && (
             <ActionButton
-              type="button"
-              aria-pressed={showingSavedTerrain}
+              aria-pressed={showingUpperArtwork}
               onClick={() =>
-                setCompareTerrain(showingSavedTerrain ? undefined : terrainProposal.id)
+                setContextTerrain(showingUpperArtwork ? undefined : terrainProposal.id)
               }
             >
-              Show saved artwork
+              Show artwork layers above
             </ActionButton>
-            {layersAboveReview && (
-              <ActionButton
-                type="button"
-                aria-pressed={showingUpperArtwork}
-                onClick={() =>
-                  setContextTerrain(showingUpperArtwork ? undefined : terrainProposal.id)
-                }
-              >
-                Show artwork layers above
-              </ActionButton>
-            )}
-            <span>Accept or dismiss the preview in chat.</span>
-          </section>
-        </ToastRegion>
+          )}
+        </ProposalReview>
       )}
       <div
         className="scene-editor"
@@ -2596,10 +2585,11 @@ export function SceneDesk({
           }}
           toolContext={brushHelp || toolContext}
           resolveBrush={brushHelp ? revealBrushControls : undefined}
-          proposalId={showingSavedTerrain || showingUpperArtwork ? undefined : proposal?.id}
+          proposalId={showingSaved || showingUpperArtwork ? undefined : proposal?.id}
+          reviewFrame={reviewFrame}
           terrainReview={terrainProposal?.candidate}
           scene={displayedScene}
-          artwork={terrainProposal?.candidate.saved ?? doc.baseline}
+          artwork={terrainProposal?.candidate.saved ?? savedBlockout ?? doc.baseline}
           exits={sceneExits}
           visibility={
             proposal?.kind === "Blockout"
@@ -2607,7 +2597,9 @@ export function SceneDesk({
                   ...view,
                   blockout: true,
                   collision:
-                    view.collision || !!proposal.candidate.blockout.collisionOverrides?.length,
+                    view.collision ||
+                    !!savedBlockout?.blockout.collisionOverrides?.length ||
+                    !!proposal.candidate.blockout.collisionOverrides?.length,
                 }
               : terrainProposal
                 ? { ...view, artwork: true }

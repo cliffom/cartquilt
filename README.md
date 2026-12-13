@@ -40,7 +40,7 @@ Download the matching v0.12.0 desktop archive for your platform, extract it, and
 
 > Use @cartquilt live to open River Market from its saved folder. Tell me which project is visible, then preview a bridge across the river in Ferry Landing.
 
-Review the proposed blockout on the canvas. Ask Codex to accept, revise or dismiss it, or choose **Save blockout** in the editor. [Live tools](docs/codex-plugin.md#control-and-inspect-the-live-desktop) · [Editor guide](docs/editor-guide.md)
+Review the proposed blockout on the canvas. Ask Codex to accept, revise or dismiss it, or use **Compare**, **Accept** and **Dismiss** in the editor. [Live tools](docs/codex-plugin.md#control-and-inspect-the-live-desktop) · [Editor guide](docs/editor-guide.md)
 
 ## Development mode
 

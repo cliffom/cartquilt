@@ -750,7 +750,15 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 
 .settings-play-actions .control-tooltip { inset-inline: auto 0; }
 
-.map-line-label[data-live-route] { z-index: 1; }
+.map-line-label[data-live-route] {
+  z-index: 2;
+  font-size: var(--map-label-size);
+  width: max-content;
+  max-width: 25em;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: .17em .34em;
+}
 .map-line-label small { display: block; }
 
 .toast-region.window-toasts { position: fixed; inset-inline: auto 12px; z-index: 10; }
@@ -764,9 +772,21 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 }
 
 
-.toast-region > .terrain-proposal-notice {
+/* Review must leave every canvas cell and map label unobscured. */
+.toast-region > .proposal-review {
+  max-width: min(calc(var(--inspector-width) - 20px), calc(100vw - 24px));
+  max-height: 50vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
   display: grid;
   justify-items: start;
   gap: 5px;
   pointer-events: auto;
 }
+
+.proposal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.proposal-review [role="alert"] { color: var(--editor-error); }

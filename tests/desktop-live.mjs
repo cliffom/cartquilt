@@ -95,8 +95,10 @@ try {
         !s.modal &&
         s.previewId === hiddenRoom.proposalId &&
         s.path.includes(east.sceneId) &&
-        s.saveState === "Unsaved changes" &&
-        s.draft === true &&
+        s.saveState === "Saved" &&
+        s.draft === false &&
+        s.decisionButtons &&
+        s.lastSeen?.includes(hiddenRoom.proposalId) &&
         s.profile === "Platformer" &&
         s.toolbarVisible &&
         !s.chatInstructions,
@@ -116,9 +118,21 @@ try {
         }
       }
     }
-    assert.equal(last.canSaveBlockout, true);
+    assert.equal(last.canSaveBlockout, false);
     assert.deepEqual((await tool("desktop_session", {})).dirtySceneIds, []);
-    gesture("save");
+    gesture("compare-review");
+    await until(
+      "saved Blockout comparison",
+      (s) => s.reviewId === hiddenRoom.proposalId && !s.previewId,
+    );
+    await assert.rejects(
+      call("review_proposal", { proposalId: hiddenRoom.proposalId, decision: "accept" }),
+      /desktop preview/,
+    );
+    assert.equal((await call("inspect_scene", { sceneId: east.sceneId })).revision, east.revision);
+    gesture("compare-review");
+    await until("returned to the proposed Blockout", (s) => s.previewId === hiddenRoom.proposalId);
+    gesture("accept-review");
     await until(
       "returned to scene editing",
       (s) => s.canvas && !s.previewId && s.saveState === "Saved" && s.draft === false,
@@ -137,11 +151,17 @@ try {
     });
     await until(
       "already saved blockout stays clean",
-      (s) => s.previewId === same.proposalId && s.saveState === "Saved" && s.canSaveBlockout,
+      (s) =>
+        s.previewId === same.proposalId &&
+        s.saveState === "Saved" &&
+        !s.canSaveBlockout &&
+        s.decisionButtons,
     );
     gesture("save-shortcut");
+    assert.equal((await tool("desktop_session", {})).proposalId, same.proposalId);
+    gesture("dismiss-review");
     await until(
-      "shortcut finishes the displayed preview",
+      "explicit dismissal ends review",
       (s) => s.canvas && !s.previewId && s.saveState === "Saved",
     );
     gesture("world");
@@ -251,7 +271,7 @@ try {
       (s) =>
         s.previewId === replaced.proposalId &&
         matchesColor(s.terrain, [223, 128, 119]) &&
-        !s.decisionButtons,
+        s.decisionButtons,
     );
     await assert.rejects(
       call("apply_blockout", {
@@ -261,10 +281,16 @@ try {
       }),
       /unsaved changes/,
     );
-    gesture("save");
+    await until("acknowledged preview over draft", (s) =>
+      s.lastSeen?.includes(replaced.proposalId),
+    );
+    gesture("accept-review");
     await until(
-      "manual save protects a local draft",
-      (s) => s.previewId === replaced.proposalId && s.toastAlert,
+      "manual acceptance protects a local draft",
+      (s) =>
+        s.previewId === replaced.proposalId &&
+        s.toastAlert &&
+        s.reviewAlert?.includes("unsaved changes"),
     );
     assert.equal(await readFile(created.path, "utf8"), before);
     const water = await preview("water");
@@ -358,7 +384,29 @@ try {
     await assert.rejects(acceptVisible(reviewed.proposalId), /unsaved changes/);
     gesture("undo");
     await until("human draft cleared", (s) => s.draft === false);
-    await acceptVisible(reviewed.proposalId);
+    await assert.rejects(
+      call("review_proposal", { proposalId: reviewed.proposalId, decision: "accept" }),
+      /desktop preview/,
+    );
+    gesture("world");
+    await until(
+      "review visible again",
+      (s) => s.reviewId === reviewed.proposalId && s.routeCount === 2,
+    );
+    gesture("compare-review");
+    await until(
+      "paired routes hidden for comparison",
+      (s) => s.reviewId === reviewed.proposalId && !s.proposal,
+    );
+    await assert.rejects(
+      call("review_proposal", { proposalId: reviewed.proposalId, decision: "accept" }),
+      /desktop preview/,
+    );
+    gesture("compare-review");
+    await until("both routes displayed again", (s) => s.routeCount === 2);
+    gesture("accept-review");
+    await until("accepted on clean map", (s) => !s.proposal && !s.reviewId);
+    gesture("open");
     await until("accepted on clean scene", (s) => !s.previewId && !s.proposal && s.draft === false);
     assert.deepEqual((await call("inspect_scene", { sceneId: west.sceneId })).scene.exits, [
       reviewed.exit,
@@ -385,7 +433,7 @@ try {
       baseRevision: reopened.revision,
       edits: [{ op: "paint", kind: "water", area: { x: 10, y: 5, width: 1, height: 1 } }],
     });
-    await until("chat review", (s) => s.previewId === paint.proposalId && !s.decisionButtons);
+    await until("chat review", (s) => s.previewId === paint.proposalId && s.decisionButtons);
     const decision = { proposalId: paint.proposalId, decision: "accept" };
     const accepted = await acceptVisible(paint.proposalId);
     assert.deepEqual(await call("review_proposal", decision), accepted);
@@ -1160,6 +1208,19 @@ try {
           "fresh terrain candidate acknowledged",
           (s) => s.previewId === visible.proposalId && s.lastSeen?.includes(visible.proposalId),
         );
+        gesture("compare-review");
+        await until("saved terrain excludes candidate", (s) => s.compareTerrain && !s.previewId);
+        await assert.rejects(
+          ladder("review_proposal", { proposalId: visible.proposalId, decision: "accept" }),
+          /desktop preview/,
+        );
+        gesture("compare-review");
+        await until(
+          "painted terrain for explicit acceptance",
+          (s) => s.terrainPainted === visible.proposalId,
+        );
+        gesture("accept-review");
+        await until("accepted terrain", (s) => !s.reviewId && !s.previewId);
         revision = (
           await ladder("review_proposal", { proposalId: visible.proposalId, decision: "accept" })
         ).revision;

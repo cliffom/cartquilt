@@ -7,11 +7,12 @@ import (
 )
 
 type manifestState struct {
-	regular  bool
-	size     int64
-	modified time.Time
-	change   [2]int64
-	identity [2]uint64
+	regular      bool
+	size         int64
+	modified     time.Time
+	change       [2]int64
+	identity     [2]uint64
+	observedTick time.Duration
 }
 
 func (state manifestState) matches(other manifestState) bool {
@@ -44,7 +45,22 @@ func (cache *ManifestCache) Read(path string) (Saved, error) {
 		return Saved{}, fmt.Errorf("load Cartquilt project: expected a regular manifest file")
 	}
 	if cache.saved.Path == resolved && state.matches(cache.state) {
-		return cache.saved, nil
+		// A Windows in-place edit can restore mtime without advancing the
+		// filesystem change time within one clock tick. Verify the digest
+		// through the first hit in a later tick, then trust metadata again.
+		if cache.state.observedTick == 0 {
+			return cache.saved, nil
+		}
+		revision, err := manifestDigest(openManifestForDigest(resolved))
+		if err != nil {
+			return Saved{}, err
+		}
+		if revision == cache.saved.Revision {
+			if state.observedTick != cache.state.observedTick {
+				cache.state.observedTick = 0
+			}
+			return cache.saved, nil
+		}
 	}
 
 	// Load closes the file before decoding. On Windows, an open data handle
