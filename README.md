@@ -44,7 +44,7 @@ Review the proposed blockout on the canvas. Ask Codex to accept, revise or dismi
 
 ## Development mode
 
-Install Go 1.27.4 or later and Node.js 20.19+ on the Node 20 line, or 22.12+ with npm. From the repository root, start the Go service and Vite:
+Install Go 1.27.4 or later and the [supported Node.js LTS version](docs/development.md#nodejs-version) with npm. From the repository root, start the Go service and Vite:
 
 ```sh
 npm ci

@@ -12,7 +12,7 @@ Run `cartquilt` (`cartquilt.exe` on Windows) from any directory and open the loo
 
 ## Build from source
 
-Install Go 1.27.4 or later and Node.js 20.19+ on the Node 20 line, or Node.js 22.12+ with npm. Start Cartquilt from the repository root.
+Install Go 1.27.4 or later and the [supported Node.js LTS version](development.md#nodejs-version) with npm. Start Cartquilt from the repository root.
 
 ```sh
 npm ci
