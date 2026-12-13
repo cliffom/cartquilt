@@ -1,6 +1,6 @@
 import { useNativeDialog } from "./ui/use-native-dialog.js";
 import { Fieldset, FieldLabel, Input } from "./ui/fields.js";
-import { AddActionButton, WorkbenchDialog, ActionButton, Button } from "./ui/controls.js";
+import { AddActionButton, WorkbenchDialog, ActionButton } from "./ui/controls.js";
 import { Folder, FolderOpen, X } from "lucide-react";
 import { inDesktop } from "../desktop.js";
 import {
@@ -457,8 +457,10 @@ export function ProjectPicker({
           <ul className="project-recents">
             {recent.map((project, index) => (
               <li key={project.path}>
-                <Button
+                <ActionButton
+                  variant="plain"
                   type="button"
+                  fullWidth
                   title={project.path}
                   disabled={busy || browsing}
                   onClick={(event) =>
@@ -469,15 +471,13 @@ export function ProjectPicker({
                       { name: project.name },
                     )
                   }
+                  icon={<Folder size={16} aria-hidden="true" />}
                 >
-                  <Folder size={16} aria-hidden="true" />
-                  <span>
-                    {project.name}
-                    {recent.some(
-                      (other) => other.name === project.name && other.path !== project.path,
-                    ) && <small>{project.path}</small>}
-                  </span>
-                </Button>
+                  {project.name}
+                  {recent.some(
+                    (other) => other.name === project.name && other.path !== project.path,
+                  ) && <small>{project.path}</small>}
+                </ActionButton>
                 <ActionButton
                   variant="plain"
                   type="button"

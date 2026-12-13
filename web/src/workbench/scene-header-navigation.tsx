@@ -1,6 +1,6 @@
 import { CommandSearch } from "./ui/command-search.js";
 import { searchRooms, shortRoomList } from "./room-search.js";
-import { Button } from "./ui/controls.js";
+import { ActionButton } from "./ui/controls.js";
 import { ChevronDown } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type Ref } from "react";
 import type { Scene } from "../model.js";
@@ -55,7 +55,8 @@ export function SceneHeaderNavigation({
     >
       <h2 ref={heading} tabIndex={-1} aria-label={title} title={title}>
         {scenes.length > 1 ? (
-          <Button
+          <ActionButton
+            variant="plain"
             type="button"
             className="scene-title-picker"
             ref={pickerButton}
@@ -64,10 +65,10 @@ export function SceneHeaderNavigation({
             aria-expanded={open}
             disabled={disabled}
             onClick={() => setOpen(!open)}
+            trailing={<ChevronDown size={15} aria-hidden="true" />}
           >
-            <span>{title}</span>
-            <ChevronDown size={15} aria-hidden="true" />
-          </Button>
+            {title}
+          </ActionButton>
         ) : (
           scene.name
         )}

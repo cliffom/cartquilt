@@ -8,7 +8,7 @@ import { startingScene, type WorldView } from "../world-settings.js";
 import { worldChecks } from "../world-checks.js";
 import { SettingsDialog } from "./world-settings-dialog.js";
 import { SettingsPlayActions } from "./ui/settings-play-actions.js";
-import { ActionButton, Button, Disclosure } from "./ui/controls.js";
+import { ActionButton, Disclosure } from "./ui/controls.js";
 import { ScenePlaytest, type PlaytestSession } from "./scene-playtest.js";
 import { CheckField } from "./ui/fields.js";
 import { PopoverChoice } from "./ui/popover-choice.js";
@@ -170,18 +170,17 @@ export function WorldControls({
         {checks &&
           (start ? (
             <>
-              <Button
+              <ActionButton
+                variant="plain"
                 className="world-traversal-start"
                 tabIndex={0}
                 aria-label={`Show starting scene · ${start.name}`}
                 onClick={() => inspect(start.id)}
+                trailing={<ArrowRight size={16} aria-hidden="true" />}
               >
-                <span>
-                  <span className="world-traversal-start-label">Starting scene</span>
-                  <strong>{start.name}</strong>
-                </span>
-                <ArrowRight size={16} aria-hidden="true" />
-              </Button>
+                <span className="world-traversal-start-label">Starting scene</span>
+                <strong>{start.name}</strong>
+              </ActionButton>
               {unreachableScenes.length > 0 && (
                 <section
                   className="world-traversal-group"

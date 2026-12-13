@@ -1,3 +1,4 @@
+import { TooltipButton } from "./tooltip-button.js";
 import { ProposalReview } from "./proposal-review.js";
 import { CommandSearch } from "./ui/command-search.js";
 import { searchRooms, shortRoomList } from "./room-search.js";
@@ -23,7 +24,6 @@ import {
   Disclosure,
   InspectorHeading,
   SegmentedChoice,
-  Button,
   DisclosureSurface,
 } from "./ui/controls.js";
 import { WorldControls } from "./world-controls.js";
@@ -167,24 +167,33 @@ function ConnectionEntry({
   const Arrow = direction === "incoming" ? ArrowLeft : ArrowRight;
   return (
     <div className="world-connection-entry">
-      <Button className="world-connection-name" type="button" onClick={edit}>
-        <span>{name}</span>
-        <small>
-          ({position.x}, {position.y})
-        </small>
-      </Button>
+      <ActionButton
+        variant="plain"
+        className="world-connection-name"
+        type="button"
+        onClick={edit}
+        trailing={
+          <small>
+            ({position.x}, {position.y})
+          </small>
+        }
+      >
+        {name}
+      </ActionButton>
       {routes.length > 0 && (
         <ul className="world-connection-routes">
           {routes.map((route) => (
             <li key={route.id}>
-              <Button
+              <ActionButton
+                variant="plain"
                 type="button"
+                fullWidth
                 aria-label={route.accessibleName}
                 onClick={() => reveal(route.sceneId)}
+                icon={<Arrow size={14} aria-hidden="true" />}
               >
-                <Arrow size={14} aria-hidden="true" />
-                <span>{route.label}</span>
-              </Button>
+                {route.label}
+              </ActionButton>
             </li>
           ))}
         </ul>
@@ -1517,14 +1526,13 @@ export function WorldWorkbench() {
               {scene && inScene && !editingAvailable && (
                 <section className="scene-width-gate">
                   <div className="scene-width-header">
-                    <Button
-                      type="button"
-                      aria-label="World map"
+                    <TooltipButton
+                      label="World map"
                       onClick={back}
                       disabled={savingScene || !!suspended?.dialogs.length}
                     >
                       <ArrowLeft size={16} aria-hidden="true" />
-                    </Button>
+                    </TooltipButton>
                     <h2 ref={sceneHeading} tabIndex={-1} aria-describedby="scene-width-message">
                       {scene.name}
                     </h2>
@@ -1594,14 +1602,16 @@ export function WorldWorkbench() {
                           {scene.name}
                         </h2>
                         <div className="world-title-actions">
-                          <Button
+                          <ActionButton
+                            variant="primary"
                             type="button"
                             className="world-open"
                             aria-label="Open scene"
                             onClick={() => open(scene.id)}
+                            trailing={<ChevronRight size={14} aria-hidden="true" />}
                           >
-                            Open <ChevronRight size={14} aria-hidden="true" />
-                          </Button>
+                            Open
+                          </ActionButton>
                           <DisclosureSurface
                             summary={
                               <>
@@ -1656,14 +1666,12 @@ export function WorldWorkbench() {
                           <h4>
                             <ArrowDownLeft size={14} aria-hidden="true" /> Entrances
                           </h4>
-                          <Button
-                            type="button"
+                          <TooltipButton
                             onClick={() => editCurrent("entrance")}
-                            aria-label="Add entrance"
-                            title="Add entrance"
+                            label="Add entrance"
                           >
                             <Plus size={15} aria-hidden="true" />
-                          </Button>
+                          </TooltipButton>
                         </div>
                         {connectionSource && (
                           <>
@@ -1724,14 +1732,9 @@ export function WorldWorkbench() {
                             <ArrowUpRight size={14} aria-hidden="true" /> Exits
                           </h4>
                           {exitAvailable && (
-                            <Button
-                              type="button"
-                              onClick={() => editCurrent("exit")}
-                              aria-label="Add exit"
-                              title="Add exit"
-                            >
+                            <TooltipButton onClick={() => editCurrent("exit")} label="Add exit">
                               <Plus size={15} aria-hidden="true" />
-                            </Button>
+                            </TooltipButton>
                           )}
                         </div>
                         {connections

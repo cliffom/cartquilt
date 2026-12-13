@@ -303,3 +303,4 @@
 .ui-command-search .ui-action[aria-current] { color: var(--editor-leaf); background: var(--editor-active); }
 .ui-command-search [data-command] { scroll-margin-block: 4px; }
 .ui-command-search .ui-action:focus-visible { outline-offset: -2px; }
+.tooltip-control:has(button[aria-expanded="true"]) .control-tooltip { display: none; }

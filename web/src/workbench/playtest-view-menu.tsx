@@ -1,6 +1,7 @@
+import { TooltipButton } from "./tooltip-button.js";
 import { Check, ChevronDown } from "lucide-react";
 import { useChoicePopover } from "./ui/use-choice-popover.js";
-import { Button } from "./ui/controls.js";
+import { ActionButton } from "./ui/controls.js";
 
 const views = [
   { label: "Artwork", blockoutOnly: false },
@@ -21,15 +22,14 @@ export function PlaytestViewMenu({
 
   return (
     <>
-      <Button
-        type="button"
+      <TooltipButton
         className="scene-playtest-view-trigger"
         {...triggerProps}
-        aria-label={`Playtest view: ${views[selected].label}`}
+        label={`Playtest view: ${views[selected].label}`}
         data-blockout-only={blockoutOnly || undefined}
       >
         <ChevronDown size={15} aria-hidden="true" />
-      </Button>
+      </TooltipButton>
       <div
         {...menuProps}
         role="menu"
@@ -37,9 +37,11 @@ export function PlaytestViewMenu({
         className="scene-playtest-view-menu"
       >
         {views.map((view, index) => (
-          <Button
+          <ActionButton
+            variant="plain"
             key={view.label}
             type="button"
+            fullWidth
             role="menuitemradio"
             aria-checked={index === selected}
             tabIndex={-1}
@@ -47,10 +49,10 @@ export function PlaytestViewMenu({
               choose(view.blockoutOnly);
               dismiss(focusViewport);
             }}
+            icon={<Check size={14} aria-hidden="true" />}
           >
-            <Check size={14} aria-hidden="true" />
             {view.label}
-          </Button>
+          </ActionButton>
         ))}
       </div>
     </>

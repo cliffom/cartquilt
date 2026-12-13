@@ -1,4 +1,4 @@
-import { ActionButton, DialogSurface } from "./ui/controls.js";
+import { ActionButton, WorkbenchDialog } from "./ui/controls.js";
 import { TriangleAlert, X } from "lucide-react";
 import {
   type ComponentProps,
@@ -73,7 +73,7 @@ export function GbcViewportControl({
       <span id={warningId} className="scene-gbc-warning-description">
         {description}
       </span>
-      <DialogSurface
+      <WorkbenchDialog
         ref={dialog}
         id={panelId}
         className="scene-gbc-dialog"
@@ -101,7 +101,7 @@ export function GbcViewportControl({
           </TooltipButton>
         </header>
         {open && <GbcDiagnosticsPanel {...diagnostics} close={() => dialog.current?.close()} />}
-      </DialogSurface>
+      </WorkbenchDialog>
     </>
   );
 }

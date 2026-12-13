@@ -308,8 +308,10 @@ export function ArtworkLayers({
                   <GripVertical size={14} />
                 </span>
               )}
-              <Button
+              <ActionButton
+                variant="plain"
                 type="button"
+                fullWidth
                 className="artwork-layer-select"
                 aria-pressed={active === layer.id}
                 aria-label={`Select layer ${layer.name}`}
@@ -320,11 +322,12 @@ export function ArtworkLayers({
                 title={layer.name}
                 disabled={disabled}
                 onClick={() => select(layer.id)}
+                trailing={
+                  layer.locked ? <small>Locked</small> : layer.hidden ? <small>Hidden</small> : null
+                }
               >
-                <span>{layer.name}</span>
-                {layer.hidden && !layer.locked && <small>Hidden</small>}
-                {layer.locked && <small>Locked</small>}
-              </Button>
+                {layer.name}
+              </ActionButton>
               <TooltipButton
                 label={`${layer.hidden ? "Show" : "Hide"} ${layer.name}`}
                 disabled={disabled}

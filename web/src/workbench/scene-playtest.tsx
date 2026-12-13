@@ -2,7 +2,6 @@ import { Fieldset } from "./ui/fields.js";
 import {
   ControlLabel,
   Button,
-  DialogSurface,
   DialogActions,
   WorkbenchDialog,
   ActionButton,
@@ -88,9 +87,9 @@ function PlaytestInfo({
   const closeButton = useRef<HTMLButtonElement>(null);
   const dialog = useNativeDialog(close, { initialFocus: closeButton });
   return (
-    <DialogSurface
+    <WorkbenchDialog
       {...dialog.dialogProps}
-      className="modal scene-playtest-info"
+      className="scene-playtest-info"
       aria-labelledby={heading}
       onKeyDown={(event) => {
         event.stopPropagation();
@@ -129,7 +128,7 @@ function PlaytestInfo({
       ) : (
         <p>No arrivals yet.</p>
       )}
-    </DialogSurface>
+    </WorkbenchDialog>
   );
 }
 
@@ -718,16 +717,15 @@ export function ScenePlaytest({
       {run && traversal?.kind === "blocked" && (
         <span className="scene-playtest-issue">Check Playtest info</span>
       )}
-      <Button
-        type="button"
-        aria-label="Close playtest"
+      <TooltipButton
+        label="Close playtest"
         tabIndex={0}
         className="scene-playtest-close"
         ref={closeButton}
         onClick={() => finish()}
       >
         <X size={18} aria-hidden="true" />
-      </Button>
+      </TooltipButton>
     </header>
   );
 

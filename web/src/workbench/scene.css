@@ -1447,3 +1447,8 @@
   grid-template-columns: minmax(0, 1fr) minmax(420px, 55%);
   gap: 8px;
 }
+/* The footer anchor, rather than the dialog gutter, bounds this panel. */
+.scene-workspace .scene-gbc-dialog.modal { max-height: 75dvh; }
+.scene-header-leading > .tooltip-control .control-tooltip,
+.scene-width-header > .tooltip-control .control-tooltip { inset-inline: 0 auto; }
+.scene-viewbar .viewport-zoom .control-tooltip { inset-inline: 0 auto; }
