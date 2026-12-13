@@ -1,3 +1,4 @@
+import { pumpHouseEntry } from "../fixtures/pump-house-entry.mjs";
 import { historyButton } from "./helpers/history.mjs";
 import { controlTab } from "./helpers/workbench-layout.mjs";
 import { chooseEditingMode, sceneCommands, switchScene } from "./helpers/scene-controls.mjs";
@@ -31,42 +32,7 @@ test.describe("Pump House playtest entry selection", () => {
     workspace,
   }) => {
     await page.clock.install();
-    await openWorld(
-      page,
-      workspace,
-      ({ scenes }) => {
-        scenes.push({
-          id: "pump-house",
-          name: "Pump House",
-          width: 16,
-          height: 12,
-          world: { x: 30, y: -98 },
-          art: "",
-          actors: [],
-          entrances: [
-            { id: "side", name: "Side door", x: 1, y: 1 },
-            { id: "entrance-a", name: "Entrance A", x: 4, y: 5 },
-          ],
-          blockout: {
-            profile: "top-down",
-            terrain: [],
-            elements: [
-              {
-                id: "spawn",
-                kind: "player-spawn",
-                label: "Landing",
-                x: 2,
-                y: 2,
-                width: 1,
-                height: 1,
-              },
-            ],
-          },
-          tileLayers: [{ id: "ground", name: "Ground", tiles: [] }],
-        });
-      },
-      "lockkeepers-crossing",
-    );
+    await openWorld(page, workspace, pumpHouseEntry, "lockkeepers-crossing");
     const saved = await snapshot(page);
     const button = (name) => page.getByRole("button", { name, exact: true });
     await button("Open scene").click();
@@ -731,4 +697,46 @@ test.describe("live playtest clock", () => {
       await expectReady();
     });
   }
+});
+
+test("repair a blocked named entrance with keyboard Undo and return to Play @platform-parity", async ({
+  page,
+  browserName,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await openWorld(page, workspace, pumpHouseEntry, "lockkeepers-crossing");
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await button("Open scene").press("Enter");
+  await switchScene(page, "Pump House");
+  const original = await snapshot(page);
+  const grid = page.getByLabel("Blockout canvas", { exact: true });
+  await grid.focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");
+  for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(button("Save blockout")).toBeEnabled();
+  const picker = button("Play from entrance");
+  async function launch() {
+    await picker.press("Enter");
+    await page.keyboard.press(controlTab(browserName));
+    await page.keyboard.press(controlTab(browserName));
+    await expect(button("Entrance A")).toBeFocused();
+    await page.keyboard.press("Enter");
+  }
+  await launch();
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText(
+    "Entrance A is on a blocked tile.",
+  );
+  await page.keyboard.press("Escape");
+  await expect(picker).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(button("Save blockout")).toBeDisabled();
+  await launch();
+  const player = page.getByRole("img", { name: "Player", exact: true });
+  await expect(player).toHaveCSS("--player-x", "32");
+  await expect(player).toHaveCSS("--player-y", "40");
+  await page.keyboard.press("Escape");
+  await expect(picker).toBeFocused();
+  expect(await snapshot(page)).toEqual(original);
 });

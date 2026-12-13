@@ -1,3 +1,4 @@
+import { pumpHouseEntry } from "./fixtures/pump-house-entry.mjs";
 // Prepare a new, independent set for one facilitator run. Never open the originals.
 import { cp, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -13,10 +14,13 @@ console.log(folder);
 await withMCP(binary, folder, ["-mcp"], async (call) => {
   const blank = await call("create_project", { path: join(folder, "Start"), name: "Start" });
   console.log("Start", blank.revision);
-  for (const name of ["Paint", "Diagnose", "Deliver", "Recover"]) {
+  for (const name of ["Entrance", "Paint", "Diagnose", "Deliver", "Recover"]) {
     const path = join(folder, name);
     const source =
-      name === "Diagnose" ? "tests/fixtures/reedwater-quay" : "internal/project/threadvale";
+      {
+        Diagnose: "tests/fixtures/reedwater-quay",
+        Entrance: "tests/fixtures/lockkeepers-crossing",
+      }[name] ?? "internal/project/threadvale";
     await cp(source, path, { recursive: true });
     const manifest = join(path, "project.json");
     const project = JSON.parse(await readFile(manifest, "utf8"));
@@ -28,6 +32,7 @@ await withMCP(binary, folder, ["-mcp"], async (call) => {
         tiles: [],
       }));
     }
+    if (name === "Entrance") pumpHouseEntry(project);
     if (name === "Deliver") pumpHouses(project);
     if (name === "Recover") {
       room.actors.push({ ...room.actors[0], id: "courier-two", x: 104 });
