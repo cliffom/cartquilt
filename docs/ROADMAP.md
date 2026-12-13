@@ -30,6 +30,8 @@ Start with the [control inventory and review contracts](design/WORKBENCH.md). Ve
 
 [Artwork layer trial · #268](design/reviews/m20-268/) covers ten first-to-last alternations at 1024 × 768, keyboard and drag reordering beyond the visible rows, and one save with the painted layers verified after reopening. [Browser checks](../tests/e2e/artwork-stack.spec.mjs) also cover a 40-layer room at all four desktop sizes.
 
+[Desktop creator qualification · #284](design/reviews/m24-284/) records fitted pixels, keyboard travel and export checks. Use the [facilitator sheet](design/reviews/m24-284/facilitator.md) to collect missing first attempts, system scaling and screen reader speech before release.
+
 Release review requires hands-on first Play, alternating between distant artwork layers, correcting a scanline peak, predicting a partial export and recovering concurrent edits. Record the exercised hosts and outstanding gaps with the linked issues.
 
 [Inspector consistency · #275](design/reviews/m21-275/) compares World and Scene on both engines. [Layout checks](../tests/e2e/inspector-layout.spec.mjs) cover field spacing, trailing chevrons, focus, selected states and fitted zoom at four desktop sizes.
