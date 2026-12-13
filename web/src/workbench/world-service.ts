@@ -1026,6 +1026,7 @@ async function settleResolution(w: Workspace, sceneId: string) {
   const doc = w.documentFor(sceneId);
   const pending = doc.pendingLayers.blockout;
   if (!pending?.resolution) return;
+  let fenced = false;
   let latest = await readProjectSnapshot();
   if (latest?.revision === pending.baseRevision && w.compatibleSceneIn(latest, sceneId)) {
     try {
@@ -1040,6 +1041,7 @@ async function settleResolution(w: Workspace, sceneId: string) {
           "PUT",
         ),
       );
+      fenced = true;
     } catch (err) {
       if (!(err instanceof RevisionConflict)) throw err;
       latest = await readProjectSnapshot();
@@ -1052,10 +1054,13 @@ async function settleResolution(w: Workspace, sceneId: string) {
     w.refreshSceneSnapshot(latest);
     return "detached";
   }
-  const conflict =
-    doc.layerDirty("blockout") || !sameSceneLayer(saved.blockout, pending.resolution.previous);
-  if (conflict) doc.supersedeBlockoutSave();
-  else doc.pendingLayers.blockout = undefined;
+  const unchanged = sameSceneLayer(saved.blockout, pending.resolution.previous);
+  const conflict = doc.layerDirty("blockout") || !unchanged;
+  // Only our own successful write at the disputed revision proves that
+  // the delayed resolution cannot have committed. Review the actual draft
+  // normally in that case, including any independent paint or partial Undo.
+  if (!conflict || (fenced && unchanged)) doc.pendingLayers.blockout = undefined;
+  else doc.supersedeBlockoutSave();
   w.refreshSceneSnapshot(latest);
   if (conflict) throw new SceneLayerConflict(saved, doc.combinedMovePending ? "both" : "blockout");
 }

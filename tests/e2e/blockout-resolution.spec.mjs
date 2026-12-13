@@ -643,3 +643,99 @@ for (const scenario of [
       expect((await snapshot(page)).project).toEqual(latest.project);
     }
   });
+
+for (const outcome of ["fenced", "fenced after partial Undo", "resolution won"])
+  test(`fresh comparison keeps independent paint after delayed resolution · ${outcome} @platform-parity`, async ({
+    page,
+    context,
+    workspace,
+  }) => {
+    const partial = outcome === "fenced after partial Undo";
+    const won = outcome === "resolution won";
+    await contest(
+      page,
+      context,
+      workspace,
+      partial
+        ? [
+            [3, 5],
+            [6, 7],
+          ]
+        : [[3, 7]],
+    );
+    const before = await snapshot(page);
+    const dialog = page.getByRole("dialog");
+    const route = new URL("./api/project/scenes/willow-bank/blockout-resolution", projectURL(page))
+      .href;
+    const inputs = dialog.getByRole("radio", { name: "Draft · Solid ground" });
+    await expect(inputs).toHaveCount(4);
+    for (const input of await inputs.all()) await input.click();
+    let delayed;
+    await page.route(
+      route,
+      async (request) => {
+        delayed = request.request().postDataJSON();
+        await request.abort("connectionreset");
+      },
+      { times: 1 },
+    );
+    await button(page, "Save resolution").click();
+    await expect(dialog.getByRole("alert")).toContainText("check the saved revision");
+    await button(page, "Defer").click();
+    if (partial) await button(page, "Undo paint terrain · Blockout").click();
+    if (won)
+      await page.route(
+        "**/scenes/willow-bank/blockout",
+        async (request) => {
+          await expect(await page.request.put(route, { data: delayed })).toBeOK();
+          await request.continue();
+        },
+        { times: 1 },
+      );
+    await button(page, "Save blockout").click();
+    await button(page, "Review blockout conflict").click();
+    const status = dialog.getByRole("status");
+    if (won) {
+      await expect(status).toContainText("5 matching");
+      await expect(status).toContainText("0 draft only");
+      const download = page.waitForEvent("download");
+      await button(dialog, "Download draft").click();
+      const copy = JSON.parse(await readFile(await (await download).path(), "utf8"));
+      expect(copy.interruptedResolution.resolution.choices).toEqual(delayed.choices);
+      return;
+    }
+    const fenced = await snapshot(page);
+    expect(fenced.revision).not.toBe(before.revision);
+    expect(fenced.project).toEqual(before.project);
+    expect((await page.request.put(route, { data: delayed })).status()).toBe(409);
+    await expect(status).toContainText("1 draft only");
+    await expect(status).toContainText(
+      partial ? "2 of 2 disputed tiles left" : "4 of 4 disputed tiles left",
+    );
+    const pending = page.waitForEvent("download");
+    await button(dialog, "Download draft").click();
+    const copy = JSON.parse(await readFile(await (await pending).path(), "utf8"));
+    expect(copy.interruptedResolution).toBeUndefined();
+    await button(page, "Defer").click();
+    await button(page, "Review blockout conflict").click();
+    await expect(status).toContainText("1 draft only");
+    expect(copy.blockout.terrain).toEqual([
+      { kind: "blocked", x: 3, y: 1, width: partial ? 3 : 5, height: 1 },
+    ]);
+    for (const input of await dialog.getByRole("radio", { name: "Saved · Water" }).all())
+      await input.click();
+    await button(page, "Save resolution").click();
+    await expect(dialog).toHaveCount(0);
+    const expected = structuredClone(before.project);
+    expected.scenes[0].blockout.terrain.unshift({
+      kind: "blocked",
+      x: 3,
+      y: 1,
+      width: 1,
+      height: 1,
+    });
+    expect((await snapshot(page)).project).toEqual(expected);
+    await button(page, "Undo resolve cells · Blockout").click();
+    await save(page);
+    expect((await snapshot(page)).project).toEqual(before.project);
+  });
