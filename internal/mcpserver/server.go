@@ -101,6 +101,7 @@ func NewWithLive(live *Live) *mcp.Server {
 		}
 		return nil, review, err
 	})
+	addBlockoutResolutionTool(server, live)
 	addTool(server, &mcp.Tool{
 		Name: "apply_blockout", Description: "Save an ordered blockout edit batch atomically against the current project revision. Uses the same terrain, elements, and validation as the editor and preview_blockout.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, input blockoutInput) (*mcp.CallToolResult, project.SceneResult, error) {

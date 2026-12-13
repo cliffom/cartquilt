@@ -92,10 +92,11 @@ export function blockoutHistoryPatch(before: Blockout, after: Blockout) {
       elements.filter((e) => e.kind === "player-spawn").length > 1
     )
       return;
+    // Match decodeBlockout's key order for the save acknowledgement comparison.
     return {
       profile: before.profile === after.profile ? history.profile : after.profile,
-      elements,
       terrain,
+      elements,
       ...(overrides.length && { collisionOverrides: overrides }),
     };
   };

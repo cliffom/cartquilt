@@ -521,6 +521,12 @@ Keep GBC diagnostics mounted with its footer trigger. Opening is a user action, 
 
 **Proposed for review · 2026-12-12 · [#267](https://github.com/cliffom/cartquilt/issues/267).** Two inspector thumbnails lose spatial detail. Frame one read-only comparison from the editing viewport and keep its scrolling local to the dialog. Keep the saved scene captured on rejection separate from SceneDocument’s current working copy. Download through the existing detached draft path. Never advance the baseline on comparison, download or deferral. A subsequent rejected save supplies a fresh comparison. Preserve uncertain submissions when a later request receives an explicit revision rejection. Revisit this boundary before adding any merge operation.
 
+### Resolve disputed Blockout terrain
+
+**Implemented for review · 2026-12-12 · [#280](https://github.com/cliffom/cartquilt/issues/280).** Compare the two sets of paints by tile value against a caller-owned common ancestor. Revisions identify the complete saved project, so even an unrelated intervening write requires another explicit review. Keep the comparison read-only until the creator chooses **Save resolution**. Go recomputes the overlap before a revision-checked Blockout restore. SceneDocument replaces the disputed draft gestures with a single local history step whose inverse is the saved terrain immediately before the resolution. Choosing the saved values everywhere adds no Undo step when the layer stays unchanged.
+
+Existing projects have no persistent terrain stroke identities. Keep resolution to small paint conflicts, excluding moves, erasures, changed markers, overrides, profile or layer order and edits touching stamps or connections. These remain available through comparison and recovery. MCP supplies the baseline and draft explicitly. The server keeps no copy of browser drafts.
+
 ### External World review and paired artwork edits
 
 **Accepted · Architecture and interaction · 2026-12-08.** World observes revision changes through a conditional local project read. Apply a clean update in place. Keep a dirty World on its current revision until the creator can compare changes and choose how to handle overlapping positions. This also detects a separate headless write without the Live host's notification token.

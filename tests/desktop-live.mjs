@@ -1197,6 +1197,55 @@ try {
       });
     }
   });
+  await withMCP(cli, folder, ["-mcp", "-live"], async (call) => {
+    const path = join(folder, "Cell review");
+    const project = await call("create_project", { path, name: "Cell review" });
+    await until("Blockout resolution project", (state) => state.project === "Cell review");
+    const room = { width: 20, height: 18 };
+    const created = await call("create_scene", {
+      path,
+      ...room,
+      name: "Brook",
+      baseRevision: project.revision,
+    });
+    await until("Blockout resolution room", (state) => state.scenes.includes("Brook"));
+    const target = { path, sceneId: created.sceneId };
+    await call("navigate_desktop", { ...target, action: "scene", mode: "blockout" });
+    const saved = await call("apply_blockout", {
+      ...target,
+      baseRevision: created.revision,
+      edits: [{ op: "paint", kind: "water", area: { x: 2, y: 2, width: 2, height: 1 } }],
+    });
+    const visible = (rgb) => (state) =>
+      state.canvas &&
+      state.terrain?.every((value, i) => Math.abs(value - rgb[i]) <= 2) &&
+      state.saveState === "Saved" &&
+      !state.draft &&
+      !state.undo;
+    await until("saved water before resolution", visible([109, 169, 199]));
+    const input = {
+      ...target,
+      ...room,
+      projectId: created.project.id,
+      baseRevision: saved.revision,
+      baseline: { profile: "top-down" },
+      draft: {
+        profile: "top-down",
+        terrain: [{ x: 2, y: 2, width: 1, height: 1, kind: "blocked" }],
+      },
+    };
+    const { comparison } = await call("resolve_blockout", input);
+    assert.equal(comparison.savedOnly, 1);
+    assert.equal(comparison.conflicts.length, 1);
+    const result = await call("resolve_blockout", {
+      ...input,
+      commit: true,
+      choices: [{ x: 2, y: 2, side: "draft" }],
+    });
+    await until("Live resolution repainted without local Undo", visible([223, 128, 119]));
+    assert.equal((await call("desktop_session", {})).revision, result.saved.revision);
+    assert.deepEqual((await call("inspect_scene", target)).scene.blockout, result.saved.blockout);
+  });
   const crossing = join(folder, "Dense Crossing");
   await cp("tests/fixtures/lockkeepers-crossing", crossing, { recursive: true });
   const manifest = join(crossing, "project.json");

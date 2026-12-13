@@ -4,7 +4,12 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { decode, SceneDocument, Workspace } from "../.local/test-js/model.js";
+import {
+  decode,
+  decodeBlockoutComparison,
+  SceneDocument,
+  Workspace,
+} from "../.local/test-js/model.js";
 import { decodeArtworkImports } from "../.local/test-js/artwork-model.js";
 import { spritePositionRange, offsetSprites } from "../.local/test-js/sprite-editing.js";
 import { sceneMetrics } from "../.local/test-js/scene-metrics.js";
@@ -15,9 +20,11 @@ const temp = mkdtempSync(join(tmpdir(), "cartquilt-contract-"));
 let response;
 let worldResponse;
 let terrainResponse;
+let blockoutResponse;
 try {
   const output = join(temp, "response.json");
   const worldOutput = join(temp, "world.json");
+  const blockoutOutput = join(temp, "resolution.json");
   const terrainOutput = join(temp, "terrain.json");
   execFileSync(
     "go",
@@ -25,7 +32,7 @@ try {
       "test",
       "-count=1",
       "-run",
-      "^Test(WorldPosition|TerrainPreview)?SnapshotResponse$",
+      "^Test(WorldPosition|TerrainPreview|BlockoutComparison)?SnapshotResponse$",
       "./internal/editor",
     ],
     {
@@ -34,15 +41,77 @@ try {
         CARTQUILT_CONTRACT_OUTPUT: output,
         CARTQUILT_WORLD_CONTRACT_OUTPUT: worldOutput,
         CARTQUILT_TERRAIN_CONTRACT_OUTPUT: terrainOutput,
+        CARTQUILT_BLOCKOUT_CONTRACT_OUTPUT: blockoutOutput,
       },
     },
   );
   response = JSON.parse(readFileSync(output, "utf8"));
   worldResponse = JSON.parse(readFileSync(worldOutput, "utf8"));
+  blockoutResponse = JSON.parse(readFileSync(blockoutOutput, "utf8"));
   terrainResponse = JSON.parse(readFileSync(terrainOutput, "utf8"));
 } finally {
   rmSync(temp, { recursive: true, force: true });
 }
+
+test("checks the HTTP comparison against the reviewed scene and revision", () => {
+  const scene = { ...decode(response).project.scenes[0], id: "bank" };
+  const read = (data) => decodeBlockoutComparison(data, blockoutResponse.revision, scene);
+  const report = read(blockoutResponse);
+  assert.equal(report.savedOnly, 1);
+  assert.deepEqual(
+    report.conflicts,
+    [4, 5, 6, 7].map((x) => ({ x, y: 1, baseline: undefined, saved: "water", draft: "blocked" })),
+  );
+  const [first] = blockoutResponse.conflicts;
+  for (const change of [
+    { revision: "old" },
+    { sceneId: "other" },
+    { draftOnly: -1 },
+    { identical: 280 },
+    { conflicts: [first, first] },
+    { conflicts: [{ ...first, x: 20 }] },
+    { conflicts: [{ ...first, draft: first.saved }] },
+    { conflicts: [{ ...first, baseline: "unknown" }] },
+  ]) {
+    assert.throws(() => read({ ...blockoutResponse, ...change }), /Invalid/);
+  }
+});
+
+test("replaces disputed strokes with a single step while preserving Artwork and earlier history", () => {
+  const original = {
+    ...decode(response).project.scenes[0],
+    tileLayers: [{ id: "floor", name: "Floor", hidden: false, tiles: [] }],
+  };
+  const doc = new SceneDocument(original);
+  doc.paintBlockout(new Set([0]), "walkable");
+  doc.refreshSceneLayers(doc.scene, "blockout");
+  const base = doc.baseline;
+  doc.paintBlockout(new Set([1, 2]), "blocked");
+  doc.paintTiles("floor", "rug", new Set([6]));
+  doc.paintBlockout(new Set([3, 4]), "blocked");
+  const working = doc.scene.tileLayers;
+  const saved = new SceneDocument(base);
+  saved.paintBlockout(new Set([1, 2, 3, 4, 5]), "water");
+  const merged = new SceneDocument(saved.scene);
+  merged.paintBlockout(new Set([1, 3]), "blocked");
+  doc.acceptBlockoutResolution(saved.scene, merged.scene);
+  doc.refreshSceneLayers(merged.scene, "blockout");
+  assert.deepEqual(doc.draftTargets, ["tileLayers"]);
+  assert.deepEqual(doc.scene.tileLayers, working);
+  assert.equal(doc.describeHistory("undo"), "resolve cells · Blockout");
+  doc.restoreDraft("undo");
+  assert.deepEqual(doc.scene.blockout, saved.scene.blockout);
+  doc.restoreDraft("undo");
+  assert.deepEqual(doc.scene.tileLayers, original.tileLayers);
+  doc.restoreDraft("undo");
+  assert.deepEqual(doc.scene.blockout.terrain, [
+    { kind: "water", x: 1, y: 0, width: 5, height: 1 },
+  ]);
+  assert.equal(doc.canUndo, false);
+  for (let i = 0; i < 3; i++) doc.restoreDraft("redo");
+  assert.deepEqual(doc.scene.blockout, merged.scene.blockout);
+  assert.deepEqual(doc.scene.tileLayers, working);
+});
 
 test("decodes compact Terrain preview responses from the HTTP handler", () => {
   const [scene] = decode(terrainResponse.snapshot).project.scenes;

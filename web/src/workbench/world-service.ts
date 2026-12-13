@@ -10,6 +10,8 @@ import {
 } from "../artwork-model.js";
 import {
   decode,
+  decodeBlockoutComparison,
+  type SceneDocument,
   matchesSpritePlacement,
   sameSceneLayer,
   type Workspace,
@@ -905,6 +907,105 @@ export async function saveSceneActorEdit(
   return "saved";
 }
 
+export type ResolutionSide = "saved" | "draft";
+export type BlockoutReview = Extract<Awaited<ReturnType<typeof reviewBlockout>>, { input: object }>;
+export async function reviewBlockout(projectId: string, doc: SceneDocument) {
+  try {
+    return await requestBlockoutReview(projectId, doc);
+  } catch (err) {
+    // The project can change between the snapshot GET and the comparison.
+    if (!(err instanceof RevisionConflict)) throw err;
+    return requestBlockoutReview(projectId, doc);
+  }
+}
+async function requestBlockoutReview(projectId: string, doc: SceneDocument) {
+  if (!doc.canResolveBlockout)
+    throw Error("Confirm pending saves or undo moves before resolving terrain.");
+  const { id, width, height, blockout: baseline } = doc.baseline;
+  const structure = doc.blockoutStructure;
+  const snapshot = await readProjectSnapshot();
+  const saved = snapshot?.project.scenes.find((s) => s.id === id);
+  if (
+    !saved ||
+    !snapshot ||
+    snapshot.project.id !== projectId ||
+    saved.width !== width ||
+    saved.height !== height
+  )
+    throw Error("The project or room changed.");
+  const working = doc.scene.blockout;
+  let draft: Scene["blockout"];
+  try {
+    draft = doc.blockoutReviewDraft;
+  } catch (error) {
+    return { saved, problem: (error as Error).message };
+  }
+  const input = {
+    projectId,
+    width,
+    height,
+    ...structure,
+    baseline,
+    draft,
+    baseRevision: snapshot.revision,
+  };
+  const path = projectPath(`api/project/scenes/${encodeURIComponent(id)}/blockout-resolution`);
+  try {
+    const diff = decodeBlockoutComparison(
+      await writeWorldEdit(path, input),
+      snapshot.revision,
+      saved,
+    );
+    // A renewed comparison must never apply an ambiguous recovery as a
+    // draft-only paint, even if a writer erased the tile during review.
+    if (doc.interruptedResolution && diff.draftOnly)
+      return {
+        saved,
+        problem: "An interrupted resolution would paint unconfirmed cells automatically.",
+      };
+    return { saved, input, working, path, ...diff };
+  } catch (err) {
+    // Even an unsupported third write can be inspected in the matched view.
+    if (err instanceof RejectedWorldWrite) return { saved, problem: err.message };
+    throw err;
+  }
+}
+
+export async function resolveBlockout(
+  w: Workspace,
+  review: BlockoutReview,
+  sides: ResolutionSide[],
+) {
+  const { input, path, saved, conflicts } = review;
+  const doc = w.documentFor(saved.id);
+  if (
+    !doc.canResolveBlockout ||
+    doc.scene.blockout !== review.working ||
+    doc.baseline.blockout !== input.baseline ||
+    input.projectId !== w.snapshot.project.id
+  )
+    throw Error("The draft changed. Close this comparison and review it again.");
+  const choices = conflicts.map(({ x, y }, i) => ({ x, y, side: sides[i] }));
+  doc.pendingLayers.blockout = {
+    baseRevision: input.baseRevision,
+    value: input.draft,
+    resolution: { previous: saved.blockout, choices, draftOnly: review.draftOnly },
+  };
+  try {
+    const next = decode(await writeWorldEdit(path, { ...input, choices }, "PUT"));
+    const merged = w.compatibleSceneIn(next, saved.id);
+    if (!merged || next.revision === input.baseRevision)
+      throw Error("Could not confirm this resolution.");
+    doc.pendingLayers.blockout = undefined;
+    doc.acceptBlockoutResolution(saved, merged);
+    w.refreshSceneSnapshot(next, saved.id, "blockout");
+  } catch (error) {
+    if (error instanceof RevisionConflict || error instanceof RejectedWorldWrite)
+      doc.pendingLayers.blockout = undefined;
+    throw error;
+  }
+}
+
 export class SceneLayerConflict extends RevisionConflict {
   constructor(
     readonly saved: Scene,
@@ -918,8 +1019,56 @@ export class SceneLayerConflict extends RevisionConflict {
   }
 }
 
+// A lost resolution reply does not authorize a plain PUT of the original
+// draft. Fence a delayed request with exactly the reviewed saved terrain,
+// then compare any remaining edits against the newest saved side.
+async function settleResolution(w: Workspace, sceneId: string) {
+  const doc = w.documentFor(sceneId);
+  const pending = doc.pendingLayers.blockout;
+  if (!pending?.resolution) return;
+  let fenced = false;
+  let latest = await readProjectSnapshot();
+  if (latest?.revision === pending.baseRevision && w.compatibleSceneIn(latest, sceneId)) {
+    try {
+      latest = decode(
+        await writeWorldEdit(
+          projectPath(`api/project/scenes/${encodeURIComponent(sceneId)}/blockout`),
+          {
+            baseRevision: pending.baseRevision,
+            blockout: pending.resolution.previous,
+            advanceRevision: true,
+          },
+          "PUT",
+        ),
+      );
+      fenced = true;
+    } catch (err) {
+      if (!(err instanceof RevisionConflict)) throw err;
+      latest = await readProjectSnapshot();
+    }
+  }
+  if (!latest || latest.revision === pending.baseRevision)
+    throw Error("Could not confirm this resolution. Save again to check.");
+  const saved = w.compatibleSceneIn(latest, sceneId);
+  if (!saved) {
+    w.refreshSceneSnapshot(latest);
+    return "detached";
+  }
+  const unchanged = sameSceneLayer(saved.blockout, pending.resolution.previous);
+  const conflict = doc.layerDirty("blockout") || !unchanged;
+  // Only our own successful write at the disputed revision proves that
+  // the delayed resolution cannot have committed. Review the actual draft
+  // normally in that case, including any independent paint or partial Undo.
+  if (!conflict || (fenced && unchanged)) doc.pendingLayers.blockout = undefined;
+  else doc.supersedeBlockoutSave();
+  w.refreshSceneSnapshot(latest);
+  if (conflict) throw new SceneLayerConflict(saved, doc.combinedMovePending ? "both" : "blockout");
+}
+
 export async function saveCombinedMove(w: Workspace, sceneId: string) {
   const doc = w.documentFor(sceneId);
+  if (doc.pendingLayers.blockout?.resolution && (await settleResolution(w, sceneId)))
+    return "detached";
   const desired = { blockout: doc.scene.blockout, tileLayers: doc.scene.tileLayers };
   const layers = ["blockout", "tileLayers"] as const;
   let next = w.snapshot;
@@ -929,6 +1078,7 @@ export async function saveCombinedMove(w: Workspace, sceneId: string) {
       w.refreshSceneSnapshot(next);
       return "detached";
     }
+    if (doc.blockoutReviewRequired) throw new SceneLayerConflict(saved, "both");
     const pending = doc.pendingCombinedMove;
     const matches = (value: SceneLayers) =>
       layers.every((layer) => sameSceneLayer(saved[layer], value[layer]));
@@ -973,6 +1123,12 @@ export async function saveSceneLayer<K extends SceneLayer>(
   settingsOnly = false,
 ) {
   const doc = w.documentFor(sceneId);
+  if (
+    layer === "blockout" &&
+    doc.pendingLayers.blockout?.resolution &&
+    (await settleResolution(w, sceneId))
+  )
+    return "detached";
   function desired(): Scene[SceneLayer] {
     return settingsOnly
       ? { ...doc.baseline.blockout, profile: doc.scene.blockout.profile }
@@ -985,6 +1141,8 @@ export async function saveSceneLayer<K extends SceneLayer>(
       return false;
     }
 
+    if (layer === "blockout" && doc.blockoutReviewRequired)
+      throw new SceneLayerConflict(saved, layer);
     const value = saved[layer];
     const pending = doc.pendingLayers[layer];
     const matchesSubmission =
@@ -996,6 +1154,10 @@ export async function saveSceneLayer<K extends SceneLayer>(
       !sameSceneLayer(value, desired()) &&
       !matchesSubmission
     ) {
+      if (layer === "blockout" && pending && pending.baseRevision !== latest.revision) {
+        doc.supersedeBlockoutSave();
+        w.refreshSceneSnapshot(latest);
+      }
       throw new SceneLayerConflict(saved, layer);
     }
     if (latest.revision !== w.snapshot.revision || !sameSceneLayer(value, doc.baseline[layer])) {

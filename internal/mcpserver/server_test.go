@@ -201,4 +201,19 @@ func TestBlockoutMCPUsesSavedRevisions(t *testing.T) {
 	if got := updated.Project.Scenes[0].Blockout.Elements; !reflect.DeepEqual(got, want) {
 		t.Fatalf("edit by previewed ID: got %+v, want %+v", got, want)
 	}
+
+	// A resolver cannot substitute a private editor draft or infer an ancestor.
+	resolution := resolutionInput{inspectSceneInput: inspectSceneInput{OpenInput: input.OpenInput, SceneID: created.SceneID}, BlockoutResolutionInput: project.BlockoutResolutionInput{
+		ProjectID: updated.Project.ID, BaseRevision: updated.Revision, Width: 8, Height: 6, Baseline: updated.Project.Scenes[0].Blockout}}
+	beforeReview := readManifest()
+	if result := call("resolve_blockout", resolution); !result.IsError {
+		t.Fatal("missing draft accepted")
+	}
+	resolution.Draft = resolution.Baseline
+	var comparison resolutionResult
+	decode(call("resolve_blockout", resolution), &comparison)
+	if comparison.Comparison == nil || comparison.Comparison.Revision != updated.Revision || len(comparison.Comparison.Conflicts) != 0 || !bytes.Equal(beforeReview, readManifest()) {
+		t.Fatal("unexpected comparison or manifest change")
+	}
+
 }

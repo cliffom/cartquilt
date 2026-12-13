@@ -289,6 +289,33 @@ func projectRoutes(path string, files http.Handler, web fs.FS) http.Handler {
 		updated, err := project.ApplySceneAction(path, r.PathValue("scene"), input)
 		writeSceneResult(w, updated, err, http.StatusOK)
 	})
+	mux.HandleFunc("POST /api/project/scenes/{scene}/blockout-resolution", func(w http.ResponseWriter, r *http.Request) {
+		var input project.BlockoutResolutionInput
+		if !decodeLocalRequestWithLimit(w, r, &input, maxSceneRestoreSize*2) {
+			return
+		}
+		snapshot, err := readSnapshot()
+		if err != nil {
+			http.Error(w, "Could not read the saved project.", http.StatusUnprocessableEntity)
+			return
+		}
+		review, err := project.CompareBlockout(snapshot, r.PathValue("scene"), input)
+		if err != nil {
+			writeSceneResult(w, project.SceneResult{}, err, http.StatusOK)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(review)
+	})
+	mux.HandleFunc("PUT /api/project/scenes/{scene}/blockout-resolution", func(w http.ResponseWriter, r *http.Request) {
+		var input project.BlockoutResolutionInput
+		if !decodeLocalRequestWithLimit(w, r, &input, maxSceneRestoreSize*2) {
+			return
+		}
+		updated, err := project.ResolveBlockout(path, r.PathValue("scene"), input)
+		writeSceneResult(w, updated, err, http.StatusOK)
+	})
 	mux.HandleFunc("PUT /api/project/scenes/{scene}/blockout", func(w http.ResponseWriter, r *http.Request) {
 		var input project.RestoreBlockoutInput
 		if !decodeLocalRequestWithLimit(w, r, &input, maxSceneRestoreSize) {

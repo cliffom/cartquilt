@@ -1418,5 +1418,31 @@
   background: var(--editor-ink);
 }
 .scene-comparison-scroll .world-image-frame { flex: none; width: 100%; height: 100%; }
-.scene-comparison-plane { flex: none; margin: auto; }
+.scene-comparison-plane { position: relative; flex: none; margin: auto; }
 .scene-comparison footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+.scene-comparison[data-disputed="true"] .scene-comparison-scroll { height: min(39dvh, 480px); }
+.scene-disputed-cell {
+  position: absolute;
+  border: 1px dashed var(--editor-text);
+  pointer-events: none;
+}
+.scene-disputed-cell[data-current="true"] {
+  border: 2px solid var(--editor-leaf);
+  box-shadow: inset 0 0 0 1px var(--editor-ink);
+}
+.scene-resolution { display: grid; gap: 8px; }
+.scene-disputed-cells {
+  display: grid;
+  gap: 4px;
+  max-height: 164px;
+  overflow-y: auto;
+  padding: 0;
+  margin: 0;
+}
+.scene-disputed-cells li {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) minmax(420px, 55%);
+  gap: 8px;
+}
