@@ -180,16 +180,19 @@ export function drawSceneSelection(
     ctx.strokeRect(x + 0.5, y + 0.5, tile - 1, tile - 1);
   }
   if (selection) {
-    ctx.strokeStyle = selection.blocked ? terrainColors.blocked : "#f6e6a0";
-    ctx.lineWidth = 2;
-    for (const { x, y, width, height } of selectionParts(selection.area))
-      ctx.strokeRect(
-        x * tile - offset.x + 1,
-        y * tile - offset.y + 1,
-        width * tile - 2,
-        height * tile - 2,
-      );
-    ctx.lineWidth = 1;
+    // Keep both strokes inside the selection. Either ink alone can match the artwork.
+    const parts = selectionParts(selection.area);
+    const accent = selection.blocked ? terrainColors.blocked : "#f6e6a0";
+    for (const inset of [0.5, 1.5]) {
+      ctx.strokeStyle = inset === 0.5 ? "#151c26" : accent;
+      for (const { x, y, width, height } of parts)
+        ctx.strokeRect(
+          x * tile - offset.x + inset,
+          y * tile - offset.y + inset,
+          width * tile - 2 * inset,
+          height * tile - 2 * inset,
+        );
+    }
   }
 }
 
