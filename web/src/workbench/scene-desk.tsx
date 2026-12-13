@@ -320,6 +320,7 @@ export function SceneDesk({
   const [terrain, setTerrain] = useState<TerrainKind>("blocked");
   const [cellInfoHost, setCellInfoHost] = useState<HTMLElement | null>(null);
   const cancelCanvasInteraction = useRef<() => boolean>(null);
+  const cancelSheetSelection = useRef<() => boolean>(null);
   const resizeTrigger = useRef<HTMLElement>(null);
   const [resizeOpen, setResizeOpen] = useState(false);
   const [grid, setGrid] = useState(true);
@@ -2114,6 +2115,11 @@ export function SceneDesk({
         if (viewMenu.current?.open || e.currentTarget.querySelector(":popover-open")) return;
         if (key === "escape") {
           if (e.repeat) return;
+          // Tabbing out of the sheet doesn't end a drag or a two-corner selection.
+          if (cancelSheetSelection.current?.()) {
+            e.preventDefault();
+            return;
+          }
           if (finishSpawnPlacement) {
             e.preventDefault();
             cancelMarkerPick();
@@ -3071,6 +3077,7 @@ export function SceneDesk({
                 remove={(id) => editLayer(id, "remove-layer")}
               />
               <ArtworkTiles
+                cancelSheetSelection={cancelSheetSelection}
                 requestedBy={tileRequest}
                 endRequest={() => setTileRequest(undefined)}
                 strokeSizeControl={

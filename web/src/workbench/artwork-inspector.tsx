@@ -37,6 +37,7 @@ import {
   type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
+  type Ref,
 } from "react";
 import {
   artworkImage,
@@ -114,16 +115,29 @@ export function ArtworkLayers({
     if (!list || !active || activeIndex < 0 || dragged) return;
     // Opening below the editing minimum mounts a hidden list. Wait for its first
     // usable layout, then keep the active row visible even if the stack changed.
-    const reveal = () => {
+    const reveal = (resizing: boolean) => {
       if (!list.clientHeight) return;
       if (restoreScroll.current !== undefined) {
         list.scrollTop = restoreScroll.current;
         restoreScroll.current = undefined;
       }
-      list.children[activeIndex]?.scrollIntoView({ block: "nearest" });
+      const row = list.children[activeIndex];
+      if (!row) return;
+      if (!resizing) {
+        row.scrollIntoView({ block: "nearest" });
+        return;
+      }
+      // On resume, scrolling the whole inspector can hide the restored sheet focus.
+      // Keep the active layer visible within its own scroll area only.
+      const bounds = list.getBoundingClientRect();
+      const target = row.getBoundingClientRect();
+      const inset = Number.parseFloat(getComputedStyle(list).scrollPaddingTop) || 0;
+      if (target.top < bounds.top + inset) list.scrollTop += target.top - bounds.top - inset;
+      else if (target.bottom > bounds.bottom - inset)
+        list.scrollTop += target.bottom - bounds.bottom + inset;
     };
-    reveal();
-    const observer = new ResizeObserver(reveal);
+    reveal(false);
+    const observer = new ResizeObserver(() => reveal(true));
     observer.observe(list);
     return () => observer.disconnect();
   }, [active, activeIndex, dragged]);
@@ -565,6 +579,7 @@ function ArtworkImportActions({
 }
 
 export function ArtworkTiles({
+  cancelSheetSelection,
   requestedBy,
   endRequest,
   strokeSizeControl,
@@ -589,6 +604,7 @@ export function ArtworkTiles({
   versions,
   update,
 }: {
+  cancelSheetSelection: Ref<() => boolean>;
   requestedBy?: HTMLElement;
   endRequest: () => void;
   strokeSizeControl?: ReactNode;
@@ -795,6 +811,7 @@ export function ArtworkTiles({
             />
           )}
           <SheetPalette
+            cancelSelection={cancelSheetSelection}
             tiles={tiles}
             choose={choosePattern}
             versions={versions}
