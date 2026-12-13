@@ -40,6 +40,15 @@ runs:
         python tests/plugin-install.py $env:RELEASE_TAG .local "$env:RUNNER_TEMP/marketplace"
     - run: node tests/desktop-live.mjs
       shell: pwsh
+    - uses: actions/upload-artifact@v7
+      if: always() && github.event_name == 'pull_request'
+      with:
+        name: live-recovery-win32
+        path: |
+          .local/live-recovery/*.png
+          .local/live-recovery/trace.json
+        include-hidden-files: true
+        if-no-files-found: error
     - run: git diff --exit-code -- web/src/desktop-bindings
       shell: pwsh
     - run: go test ./...

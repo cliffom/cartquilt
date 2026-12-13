@@ -1,0 +1,170 @@
+{
+  "build": "af1506216b8821ec22a16fd9e334c04d5cc4d5be",
+  "host": "darwin",
+  "arch": "arm64",
+  "os": "27.2.0",
+  "testHost": "livereviewtest",
+  "steps": [
+    {
+      "step": "start",
+      "window": {
+        "minimised": false,
+        "visible": true,
+        "focused": true
+      },
+      "webFocus": true,
+      "visible": true,
+      "width": 1200,
+      "height": 800,
+      "scale": 2,
+      "activeMode": "Blockout",
+      "canvasFocused": false,
+      "sceneCamera": [
+        0,
+        0,
+        640
+      ],
+      "artworkDraft": false,
+      "selectedActors": [],
+      "sha256": "b37c5dba94c8bd498471c28b07bb015a1cbe8a6a2d8b8c36e2fd833986ae78bd",
+      "revision": "b37c5dba94c8bd498471c28b07bb015a1cbe8a6a2d8b8c36e2fd833986ae78bd"
+    },
+    {
+      "step": "conflict",
+      "window": {
+        "minimised": false,
+        "visible": true,
+        "focused": true
+      },
+      "webFocus": true,
+      "visible": true,
+      "width": 1200,
+      "height": 800,
+      "scale": 2,
+      "activeMode": "Blockout",
+      "canvasFocused": false,
+      "sceneCamera": [
+        0,
+        0,
+        640
+      ],
+      "undoTarget": "Undo paint terrain · Blockout",
+      "artworkDraft": true,
+      "selectedActors": [],
+      "sha256": "2bf95d3049536da67ca03722693d771bd9432f0fb9691de88bccfbcb0e9bce3b",
+      "revision": "2bf95d3049536da67ca03722693d771bd9432f0fb9691de88bccfbcb0e9bce3b"
+    },
+    {
+      "step": "resolved",
+      "window": {
+        "minimised": false,
+        "visible": true,
+        "focused": true
+      },
+      "webFocus": true,
+      "visible": true,
+      "width": 1200,
+      "height": 800,
+      "scale": 2,
+      "activeMode": "Blockout",
+      "canvasFocused": false,
+      "sceneCamera": [
+        0,
+        0,
+        640
+      ],
+      "undoTarget": "Undo resolve cells · Blockout",
+      "artworkDraft": true,
+      "selectedActors": [],
+      "sha256": "e1e359c38b744f80fa99c23a02124e61b6ffe0b79ca0db68f55a347e06d90019"
+    },
+    {
+      "step": "minimised",
+      "window": {
+        "minimised": true,
+        "visible": false,
+        "focused": false,
+        "image": ""
+      },
+      "retired": "EJ7XERYMYFHXCH4ANT6BBCV327",
+      "pending": "HJASQKRJ52B3P3LIDUNY5E27NP",
+      "sha256": "e1e359c38b744f80fa99c23a02124e61b6ffe0b79ca0db68f55a347e06d90019"
+    },
+    {
+      "step": "draft-blocked",
+      "window": {
+        "minimised": false,
+        "visible": true,
+        "focused": true
+      },
+      "webFocus": true,
+      "visible": true,
+      "width": 1200,
+      "height": 800,
+      "scale": 2,
+      "activeMode": "Blockout",
+      "canvasFocused": false,
+      "sceneCamera": [
+        0,
+        0,
+        640
+      ],
+      "artworkDraft": true,
+      "reviewId": "HJASQKRJ52B3P3LIDUNY5E27NP",
+      "selectedActors": [],
+      "sha256": "e1e359c38b744f80fa99c23a02124e61b6ffe0b79ca0db68f55a347e06d90019",
+      "base": "e1e359c38b744f80fa99c23a02124e61b6ffe0b79ca0db68f55a347e06d90019"
+    },
+    {
+      "step": "stale",
+      "window": {
+        "minimised": false,
+        "visible": true,
+        "focused": true
+      },
+      "webFocus": true,
+      "visible": true,
+      "width": 1200,
+      "height": 800,
+      "scale": 2,
+      "activeMode": "Blockout",
+      "canvasFocused": false,
+      "sceneCamera": [
+        0,
+        0,
+        640
+      ],
+      "undoTarget": "Undo resolve cells · Blockout",
+      "artworkDraft": true,
+      "selectedActors": [],
+      "sha256": "ab68eae43c88f74631cf7742309acd3bdedcf66025cc5ad4b1f51d2046fe5229",
+      "retired": "HJASQKRJ52B3P3LIDUNY5E27NP",
+      "revision": "ab68eae43c88f74631cf7742309acd3bdedcf66025cc5ad4b1f51d2046fe5229"
+    },
+    {
+      "step": "scoped-save",
+      "window": {
+        "minimised": false,
+        "visible": true,
+        "focused": true
+      },
+      "webFocus": true,
+      "visible": true,
+      "width": 1200,
+      "height": 800,
+      "scale": 2,
+      "activeMode": "Artwork",
+      "canvasFocused": false,
+      "sceneCamera": [
+        0,
+        0,
+        640
+      ],
+      "undoTarget": "Undo resolve cells · Blockout",
+      "artworkDraft": false,
+      "selectedActors": [],
+      "sha256": "b12ce8a15179e3452a1fc93915554a217d1daa054c99c11fa427f465f9627cb8"
+    }
+  ],
+  "webview": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) wails.io"
+}

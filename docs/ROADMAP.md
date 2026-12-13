@@ -14,6 +14,8 @@ Start with the [control inventory and review contracts](design/WORKBENCH.md). Ve
 | [6 · Human and agent change review](https://github.com/cliffom/cartquilt/milestone/23) | [#280](https://github.com/cliffom/cartquilt/issues/280), [#281](https://github.com/cliffom/cartquilt/issues/281), [#282](https://github.com/cliffom/cartquilt/issues/282), [#283](https://github.com/cliffom/cartquilt/issues/283) |
 | [7 · Desktop release qualification](https://github.com/cliffom/cartquilt/milestone/24) | [#284](https://github.com/cliffom/cartquilt/issues/284), [#285](https://github.com/cliffom/cartquilt/issues/285) |
 
+[Packaged Live recovery · #285](design/reviews/m24-285/) separates the shipped CLI and application check from instrumented native review. Follow the [attended protocol](design/reviews/m24-285/attended.md) to verify foreground decisions and return to manual editing on both hosts.
+
 [Live proposal review · #282](design/reviews/live-proposal/) covers [render and keyboard checks](../tests/e2e/live-proposal.spec.mjs), [serialized decisions](../internal/mcpserver/live_review_test.go) and [packaged Scene and World review](../tests/desktop-live.mjs).
 
 [Room search · #276](design/reviews/m22-276/) compares a 34-room World list and Scene title picker at fitted zoom. [Keyboard, touch and MCP checks](../tests/e2e/room-search.spec.mjs) cover duplicate names, temporary reveals across filters, focus and revision identity.

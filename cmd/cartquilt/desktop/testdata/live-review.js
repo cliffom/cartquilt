@@ -99,6 +99,28 @@ async function observe(command) {
     }
   }
   const actorX = document.querySelector(".scene-actor-coordinates input");
+  if (command === "stop-sharing") named("Stop sharing")?.click();
+  if (command === "add-layer") named("Add artwork layer")?.click();
+  if (command === "resolve") named("Review blockout conflict")?.click();
+  if (command === "save-resolution") named("Save resolution")?.click();
+  if (command === "choose-draft") {
+    for (const row of document.querySelectorAll(".scene-disputed-cells li")) {
+      row.querySelector("input[value=draft]")?.click();
+      await new Promise(resolve => setTimeout(resolve, 30));
+    }
+  }
+  if (command === "drop-reversal-reply") {
+    window.reversalRequests = [];
+    const original = window.fetch;
+    window.fetch = async function(url, ...args) {
+      if (!String(url).endsWith("/revert-actor-change")) return original.call(window, url, ...args);
+      window.reversalRequests.push(JSON.parse(args[0].body));
+      const response = await original.call(window, url, ...args);
+      if (response.ok && window.reversalRequests.length === 1) throw new TypeError("Lost reversal reply");
+      window.fetch = original;
+      return response;
+    };
+  }
   if (command === "share-actors") named("Share selection")?.click();
   if (command === "select-courier") document.querySelector('.scene-actor[data-actor-id="courier"]')?.click();
   if (command === "move-courier-pixel" || command === "reverse-step") {
@@ -195,6 +217,22 @@ async function observe(command) {
   }
   if (command === "resume-poll") window.resumeLivePoll = true;
   const canvas = document.querySelector(".blockout-plane > canvas");
+  if (command === "contest" || command === "select-pair" || command === "resume-edit") {
+    // Paint four cells from (4,1), enclose both actors with a keyboard
+    // marquee, or move down from the restored (7,1) without refocusing.
+    const keys = {
+      "contest": "D" + "R".repeat(4) + "E" + "RE".repeat(3),
+      "select-pair": "m" + "L".repeat(12) + "U".repeat(10) + "E" + "R".repeat(10) + "DDDDE",
+      "resume-edit": "DE",
+    }[command];
+    const names = { L:"ArrowLeft", R:"ArrowRight", U:"ArrowUp", D:"ArrowDown", E:"Enter" };
+    if (command !== "resume-edit") canvas.focus();
+    for (const key of keys) {
+      document.activeElement.dispatchEvent(new KeyboardEvent("keydown", {key: names[key] ?? key, bubbles:true}));
+      await new Promise(resolve => setTimeout(resolve, 30));
+    }
+    window.lastKeys = command;
+  }
   if (command === "focus-canvas") canvas?.focus();
   if (command === "zoom-scene") named("Zoom in")?.click();
   if (command === "move-map-preview") {
@@ -236,7 +274,7 @@ async function observe(command) {
       return [...canvas.getContext("2d").getImageData(x,y,1,1).data].slice(0,3).join();
     });
   }
-  let terrain;
+  let terrain, waterSample;
   if (canvas && canvas.getClientRects().length) {
     const plane = canvas.parentElement.getBoundingClientRect();
     const bounds = canvas.getBoundingClientRect();
@@ -246,6 +284,9 @@ async function observe(command) {
     const y = Math.floor(plane.top + 2.5 * tile - bounds.top);
     const pixel = canvas.getContext("2d").getImageData(x,y,1,1).data;
     terrain = [...pixel].slice(0,3);
+    const waterX = Math.floor(plane.left + 8.5 * tile - bounds.left);
+    const waterY = Math.floor(plane.top + 1.5 * tile - bounds.top);
+    waterSample = [...canvas.getContext("2d").getImageData(waterX,waterY,1,1).data].slice(0,3);
   }
   const viewport = canvas?.closest(".blockout-viewport");
   let ladderDestination;
@@ -266,6 +307,24 @@ async function observe(command) {
     ? sceneType.selectedOptions[0]?.textContent
     : sceneType?.textContent;
   const status = {
+    ...(document.querySelector(".project-name")?.textContent === "Brook recovery" && {
+      lastKeys: window.lastKeys,
+      webview: navigator.userAgent,
+      height: innerHeight,
+      scale: devicePixelRatio,
+      webFocus: document.hasFocus(),
+      reviewText: document.querySelector("[data-review]")?.textContent,
+      reviewed: canvas?.dataset.blockoutPainted,
+      resolve: !!named("Review blockout conflict"),
+      disputed: document.querySelectorAll(".scene-disputed-cells li").length,
+      resolutionReady: !!named("Save resolution")?.matches(":enabled"),
+      selectedActors: [...document.querySelectorAll('.scene-actor[aria-pressed="true"]')].map(el=>el.dataset.actorId),
+      actorRows: [...document.querySelectorAll('.scene-actor[data-actor-id]')].map(el=>el.textContent),
+      undoTarget: historyAction("undo")?.getAttribute("aria-label"),
+      reversalRequests: window.reversalRequests,
+      artworkDraft: modeTabs().some(tab=>tab.textContent.includes("Artwork") && tab.dataset.dirty === "true"),
+      activeMode: modeTabs().find(tab=>tab.getAttribute("aria-selected") === "true")?.textContent,
+    }),
     benchmarkLauncher: !!document.querySelector(".launcher-actions"),
     benchmarkZoom: document.querySelector(".scene-viewbar .zoom-level")?.textContent,
     canvasFocused: !!canvas && document.activeElement === canvas,
@@ -319,7 +378,7 @@ async function observe(command) {
     project: document.querySelector(".project-name")?.textContent,
     scenes: [...document.querySelectorAll(".world-list-item")].map(e=>e.textContent),
     proposal: links.map(el=>el.innerText).join(" "),
-    terrain,
+    terrain, waterSample,
     roadPixels,
     terrainPainted: canvas?.dataset.terrainPainted,
     pendingTerrainImages: window.pendingTerrainImages?.length,

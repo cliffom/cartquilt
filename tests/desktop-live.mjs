@@ -1,3 +1,4 @@
+import { exerciseRecovery } from "./desktop-recovery.mjs";
 import assert from "node:assert/strict";
 import { spawn, execFileSync } from "node:child_process";
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -32,9 +33,17 @@ try {
   });
   if (mac) execFileSync("codesign", ["--force", "--sign", "-", join(folder, "Cartquilt.app")]);
   process.env.CARTQUILT_LIVE_SOCKET = join(folder, "live.sock");
-  child = spawn(app, [], { cwd: folder, stdio: ["pipe", "pipe", "inherit"] });
-  let last;
+  const profile = mac
+    ? { HOME: folder, CFFIXED_USER_HOME: folder }
+    : { WEBVIEW2_USER_DATA_FOLDER: join(folder, "profile") };
+  child = spawn(app, [], {
+    cwd: folder,
+    stdio: ["pipe", "pipe", "inherit"],
+    env: { ...process.env, ...profile },
+  });
+  let last, nativeReply;
   createInterface({ input: child.stdout }).on("line", (line) => {
+    if (line.startsWith("CARTQUILT_NATIVE ")) nativeReply = JSON.parse(line.slice(17));
     if (line.startsWith("CARTQUILT_TEST ")) last = JSON.parse(line.slice(15));
   });
   const gesture = (name) => child.stdin.write(name + "\n");
@@ -43,13 +52,27 @@ try {
       assert.equal(child.exitCode, null, "desktop exited");
       gesture(command);
       await delay(150);
-      if (last && match(last)) return;
+      if (last && match(last)) return last;
     }
     throw Error(`Timed out waiting for ${description}: ${JSON.stringify(last)}`);
+  }
+  async function native(command) {
+    nativeReply = undefined;
+    gesture(command);
+    for (let i = 0; i < 100; i++) {
+      await delay(100);
+      if (nativeReply) return nativeReply;
+    }
+    throw Error("Native window did not respond to " + command);
   }
   await until("launcher", (s) => s.path === "/");
   gesture("foreground");
   await until("visible desktop window", (s) => s.visible);
+  await withMCP(cli, folder, ["-mcp", "-live"], async (tool) => {
+    await withMCP(cli, folder, ["-mcp"], async (writer) => {
+      await exerciseRecovery({ folder, tool, writer, gesture, until, native });
+    });
+  });
   await withMCP(cli, folder, ["-mcp", "-live"], async (tool) => {
     const path = join(folder, "River Market");
     const call = (name, args = {}) => tool(name, { path, ...args });
@@ -1440,5 +1463,6 @@ try {
       await closed;
     }
   }
-  await rm(folder, { recursive: true, force: true });
+  // WebView2 child processes can briefly retain profile files after the host exits.
+  await rm(folder, { recursive: true, force: true, maxRetries: 10 });
 }

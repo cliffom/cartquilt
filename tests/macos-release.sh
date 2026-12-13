@@ -46,6 +46,7 @@ for tag in "$preview" "$final"; do
   plutil -lint "$plist"
   codesign --verify --deep --strict "$app"
   node tests/packaged-mcp.mjs "$app/Contents/Helpers/cartquilt" "$work"
+  if [[ "$tag" == "$final" ]]; then node tests/shipped-live.mjs; fi
   expected_version=$version
   expected_build=$build
   if [[ $tag == "$preview" ]]; then
