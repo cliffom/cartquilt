@@ -25,6 +25,19 @@ The independent writer saved water at x=4…8 on row 1. Choosing the local four 
 
 That run stopped at a pixel assertion before acceptance. WKWebView returned blue 198 for a nominal 199. The regression now compares the candidate pixel exactly with the independently saved water cell on the same host and checks it differs from the previous pixel. The locked local desktop prevented a fresh foreground run. Use the CI artifacts for the complete revision sequences on the current test build. A partial trace cannot establish those results.
 
+### First CI observations
+
+[Run 49046809627](https://github.com/cliffom/cartquilt/actions/runs/49046809627) exercised [7ac258d](https://github.com/cliffom/cartquilt/commit/7ac258d76e752f4d9e7025034817799c2df40620) on main af15062. Both instrumented hosts reported merge build `96715fdf01ba655572717bc282d8fd65c182628d`, scale 1 and focused, visible clients during comparison and acceptance. The captures show the candidate cell at (2,2), the saved comparison, return to the canvas, two staged actors, the attributed receipt and the retained Artwork draft after reversal. These are automated window observations. Physical monitor scale and human perception are unknown.
+
+| Host and full revision trace | Review | Recovery |
+| --- | --- | --- |
+| [macOS 26.7.3 arm64, WKWebView 21624.5.1.11.3, 1025 × 646](darwin/trace.json) | [Saved](darwin/compare.png) · [Water](darwin/candidate.png) · [Dismissed](darwin/dismissed.png) | [Staged](darwin/staged.png) · [Receipt](darwin/receipt.png) · [Reversed](darwin/reversed.png) · [Final](darwin/final.png) |
+| [Windows 10.0.26100 x64, WebView2 reporting Edg/158, 1028 × 729](win32/trace.json) | [Saved](win32/compare.png) · [Water](win32/candidate.png) · [Dismissed](win32/dismissed.png) | [Staged](win32/staged.png) · [Receipt](win32/receipt.png) · [Reversed](win32/reversed.png) · [Final](win32/final.png) |
+
+On Mac, acceptance advanced a4a232a9 → 7ad0dd53. The direct batch, unrelated save, reversal and final readback were bb75ac85 → a2f92b64 → f4d708e0 → 0a6bc64d. Windows recorded bb3c4e4f → 9ad46a9b and f73eb8b9 → 7e9b25e9 → d47b3ac3 → 753e0c2b respectively. On both, dismissal retained the accepted revision and staging retained the shared revision. Full digests, intermediate writes and IDs are in each trace.
+
+This first run tested refusal before display and a conflict on a one-actor batch. It predates the extra minimization after acknowledgement, the two-actor conflict, temporary profile requests and the creator PR. Use the current run’s artifacts for those revised test steps. Test both PRs together before drawing conclusions about the revised selection frame.
+
 ## Automated assertions and reproduction
 
 Use a disposable OS account with no personal projects or recents for every local run, including automation. The private socket isolates writers. The launchers request temporary profile locations, but OS-managed webview data may outlive them. Run from a clean checkout and keep the app unobscured on an unlocked display. Install dependencies with `npm ci`. The [shipping check](../../../../tests/shipped-live.mjs) starts the packaged executable and its bundled CLI. Look for `shipped-live` in the package test log. It checks the Canal manifest, Live acknowledgement, acceptance, retry, dismissal and independent readback. It has no visual observer.
