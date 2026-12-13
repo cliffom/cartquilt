@@ -52,6 +52,8 @@ export async function exerciseRecovery({ folder, tool, writer, gesture, until, n
     testHost: "livereviewtest",
     steps: [],
   };
+  const flushTrace = () =>
+    writeFile(join(evidence, "trace.json"), JSON.stringify(trace, null, 2) + "\n");
   async function record(step, details = {}, capture = true) {
     const {
       webview,
@@ -98,7 +100,7 @@ export async function exerciseRecovery({ folder, tool, writer, gesture, until, n
       ...details,
     });
     console.log("Live recovery", step, sha256, JSON.stringify(details));
-    await writeFile(join(evidence, "trace.json"), JSON.stringify(trace, null, 2) + "\n");
+    await flushTrace();
     return state;
   }
   const navigate = (mode) => tool("navigate_desktop", { ...target, action: "scene", mode });
@@ -154,13 +156,17 @@ export async function exerciseRecovery({ folder, tool, writer, gesture, until, n
     await assert.rejects(accept(candidate), reason);
     assert.deepEqual(await bytes(), before);
   };
-  gesture("minimise");
-  let hidden;
-  for (let i = 0; i < 50; i++) {
-    hidden = await native("native-state");
-    if (hidden.minimised) break;
+  async function minimise() {
+    gesture("minimise");
+    let hidden;
+    for (let i = 0; i < 50; i++) {
+      hidden = await native("native-state");
+      if (hidden.minimised) break;
+    }
+    assert.equal(hidden.minimised, true);
+    return hidden;
   }
-  assert.equal(hidden.minimised, true);
+  const hidden = await minimise();
   const retired = await proposal(resolved.revision, "blocked");
   await refusal(retired, /desktop preview/);
   const pending = await proposal(resolved.revision);
@@ -174,6 +180,7 @@ export async function exerciseRecovery({ folder, tool, writer, gesture, until, n
     pending: pending.proposalId,
     sha256: digest(await bytes()),
   });
+  await flushTrace();
   gesture("foreground");
   const view = await shown(pending);
   assert.ok(view.artworkDraft);
@@ -210,6 +217,21 @@ export async function exerciseRecovery({ folder, tool, writer, gesture, until, n
   assert.equal(fresh.sceneId, sceneId);
   assert.equal((await session()).proposalId, fresh.proposalId);
   const before = await bytes();
+  // A new ID is always rejected before /seen, even on a visible host. Also
+  // exercise the guard after a clean review has actually been acknowledged.
+  const concealed = await minimise();
+  await refusal(fresh, /desktop preview/);
+  assert.equal((await native("native-state")).minimised, true);
+  trace.steps.push({
+    step: "minimised-after-display",
+    window: concealed,
+    proposalId: fresh.proposalId,
+    base: baseline.revision,
+    sha256: digest(await bytes()),
+  });
+  await flushTrace();
+  gesture("foreground");
+  await shown(fresh);
   gesture("save-shortcut");
   gesture("compare-review");
   await until(
@@ -413,7 +435,8 @@ export async function exerciseRecovery({ folder, tool, writer, gesture, until, n
   assert.equal(replay.actorReceipts[0].origin, "Editor");
   assert.equal(replay.actorReceipts[0].baseRevision, intervening.revision);
   assert.equal(digest(await bytes()), inverse.revision);
-  const next = await batch(inverse.revision, [move(pair[0], 37)]);
+  const next = await batch(inverse.revision, [move(pair[0], 37), move(pair[1], 61)]);
+  assert.equal(next.actorReceipts[0].effects.length, 2);
   const conflicting = await batch(next.revision, [move(pair[0], 41)]);
   await assert.rejects(
     tool("revert_actor_change", {
@@ -424,7 +447,12 @@ export async function exerciseRecovery({ folder, tool, writer, gesture, until, n
     /sprite changed/,
   );
   assert.equal(digest(await bytes()), conflicting.revision);
-  await record("conflicting", { refused: next.actorReceipts[0].id });
+  const expectedActors = [
+    { ...pair[0], x: 41 },
+    { ...pair[1], x: 61 },
+  ];
+  const refused = await record("conflicting", { refused: next.actorReceipts[0].id });
+  assert.deepEqual(refused.scene.actors, expectedActors);
   gesture("blockout");
   await until("keyboard return", (s) => s.activeMode === "Blockout");
   gesture("paint");
@@ -436,7 +464,7 @@ export async function exerciseRecovery({ folder, tool, writer, gesture, until, n
   const reopened = await writer("open_project", { path });
   assert.equal(reopened.revision, final.revision);
   assert.deepEqual(reopened.project.scenes[0], final.scene);
-  assert.deepEqual(final.scene.actors, [{ ...pair[0], x: 41 }, pair[1]]);
+  assert.deepEqual(final.scene.actors, expectedActors);
   const archive = await tool("export_scene", {
     ...target,
     baseRevision: final.revision,

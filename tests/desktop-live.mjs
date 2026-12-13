@@ -33,7 +33,14 @@ try {
   });
   if (mac) execFileSync("codesign", ["--force", "--sign", "-", join(folder, "Cartquilt.app")]);
   process.env.CARTQUILT_LIVE_SOCKET = join(folder, "live.sock");
-  child = spawn(app, [], { cwd: folder, stdio: ["pipe", "pipe", "inherit"] });
+  const profile = mac
+    ? { HOME: folder, CFFIXED_USER_HOME: folder }
+    : { WEBVIEW2_USER_DATA_FOLDER: join(folder, "profile") };
+  child = spawn(app, [], {
+    cwd: folder,
+    stdio: ["pipe", "pipe", "inherit"],
+    env: { ...process.env, ...profile },
+  });
   let last, nativeReply;
   createInterface({ input: child.stdout }).on("line", (line) => {
     if (line.startsWith("CARTQUILT_NATIVE ")) nativeReply = JSON.parse(line.slice(17));
@@ -1456,5 +1463,6 @@ try {
       await closed;
     }
   }
-  await rm(folder, { recursive: true, force: true });
+  // WebView2 child processes can briefly retain profile files after the host exits.
+  await rm(folder, { recursive: true, force: true, maxRetries: 10 });
 }
