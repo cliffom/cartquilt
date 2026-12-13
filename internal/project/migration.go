@@ -183,7 +183,7 @@ func CreateSceneBatch(path string, input SceneBatchInput) (SceneResult, error) {
 		}
 	}
 	if found == len(input.Scenes) && input.connectionsStillSaved(saved.Project) {
-		return SceneResult{Snapshot: saved, SceneID: first}, nil
+		return existingSceneResult(path, saved, first), nil
 	}
 	return result, err
 }

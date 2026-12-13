@@ -11,6 +11,7 @@ import (
 	"iter"
 	"maps"
 	"os"
+	"reflect"
 	"slices"
 	"strings"
 )
@@ -36,6 +37,7 @@ type TileLayer struct {
 }
 
 type ArtworkEdit struct {
+	commit                     *actorCommit
 	ActorChanges               []ActorChange       `json:"actorChanges,omitempty"`
 	Random                     *RandomArtworkBrush `json:"random,omitempty"`
 	Terrain                    *TerrainStroke      `json:"terrain,omitempty"`
@@ -525,6 +527,12 @@ func editSceneActors(path string, current Project, scene Scene, saved json.RawMe
 	if edit.Position == nil || !spriteFits(scene, *edit.Position, actor.Width, actor.Height) {
 		return nil, artworkError("keep the full sprite inside the scene")
 	}
+	// A batch inverse guards the complete opaque actor record. Re-encoding
+	// unchanged geometry through a map would reorder keys and drop extensions.
+	// Tracked geometry writes still record their history at the scene level.
+	if actor.Point == *edit.Position && (edit.Op == "move-actor" || reflect.DeepEqual(actor.Footprint, edit.Footprint)) {
+		return saved, nil
+	}
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(actors[index], &fields); err != nil {
 		return nil, err
@@ -738,7 +746,13 @@ func replayActorHistory(path, sceneID string, edit ArtworkEdit, operation string
 			return SceneResult{}, true, artworkError("this actor history write ID was used for another operation")
 		}
 		current, err := decodeSnapshot(data)
-		return SceneResult{Snapshot: current, SceneID: sceneID, RemovedActor: receipt.RemovedActor, ActorBatchUndo: receipt.ActorBatchUndo, ActorHistoryReplayed: true, ActorHistoryCanceled: receipt.Canceled}, true, err
+		if err != nil {
+			return SceneResult{}, true, err
+		}
+		result := existingSceneResult(path, current, sceneID)
+		result.RemovedActor, result.ActorBatchUndo = receipt.RemovedActor, receipt.ActorBatchUndo
+		result.ActorHistoryReplayed, result.ActorHistoryCanceled = true, receipt.Canceled
+		return result, true, nil
 	}
 	return SceneResult{}, false, nil
 }
@@ -828,6 +842,9 @@ func applyArtwork(path, id, revision string, edit ArtworkEdit) (SceneResult, err
 			fields["actors"], actorBatchUndo, err = editActorBatch(path, current, scene, fields["actors"], edit.ActorChanges)
 			if err != nil {
 				return nil, "", err
+			}
+			if edit.commit != nil {
+				edit.commit.Inverse = actorBatchUndo
 			}
 			if len(actorBatchUndo) == 0 && edit.HistoryWriteID == "" {
 				unchanged = true
@@ -932,9 +949,10 @@ func applyArtwork(path, id, revision string, edit ArtworkEdit) (SceneResult, err
 				return nil, "", err
 			}
 			fields["tileLayers"] = bytes.TrimSuffix(encoded.Bytes(), []byte("\n"))
-			if edit.advanceRevision {
-				fields["artworkWriteID"], _ = json.Marshal(newObjectID("artwork-write"))
-			}
+		}
+		if edit.advanceRevision {
+			// Restoring the same content must not revive a stale revision.
+			fields["artworkWriteID"], _ = json.Marshal(newObjectID("artwork-write"))
 		}
 		if edit.HistoryWriteID != "" {
 			var receipts []actorHistoryReceipt
@@ -952,7 +970,7 @@ func applyArtwork(path, id, revision string, edit ArtworkEdit) (SceneResult, err
 		entries[index] = encodeArtworkScene(fields)
 		return entries, id, nil
 	}
-	result, err := commitManifest(path, revision, func(path string, current Project, data []byte) ([]byte, string, error) {
+	result, err := commitManifestWithReceipt(path, revision, edit.commit, func(path string, current Project, data []byte) ([]byte, string, error) {
 		candidate, id, err := editManifestArray(current, data, "scenes", func(current Project, entries []json.RawMessage) ([]json.RawMessage, string, error) {
 			return editScenes(path, current, entries)
 		})

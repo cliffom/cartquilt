@@ -142,6 +142,13 @@ var CartquiltRuntime = (function(exports) {
 		width: 20,
 		height: 18
 	};
+	// web/src/sprite-editing.ts
+	function sameFootprint(a, b) {
+		return a === b || !!a && !!b && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
+	}
+	function sameActor(a, b) {
+		return a === b || !!a && !!b && a.id === b.id && a.name === b.name && a.sprite === b.sprite && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height && sameFootprint(a.footprint, b.footprint);
+	}
 	// web/src/artwork-model.ts
 	var roomTiles = {
 		floor: "Floor",
@@ -485,32 +492,68 @@ var CartquiltRuntime = (function(exports) {
 			};
 		});
 	}
+	function decodeActor(a, width, height) {
+		var _raw$x, _raw$y;
+		const w = integer(a.width, 1, width * 8), h = integer(a.height, 1, height * 8);
+		const raw = a.footprint == null ? void 0 : record(a.footprint);
+		return {
+			id: str(a.id, id),
+			name: str(a.name),
+			width: w,
+			height: h,
+			sprite: isArtworkReference("sprite", a.sprite) ? a.sprite : str(a.sprite, asset),
+			x: integer(a.x, 0, width * 8 - w),
+			y: integer(a.y, 0, height * 8 - h),
+			...raw && { footprint: {
+				x: integer((_raw$x = raw.x) !== null && _raw$x !== void 0 ? _raw$x : 0, -maxFootprintPixels, maxFootprintPixels),
+				y: integer((_raw$y = raw.y) !== null && _raw$y !== void 0 ? _raw$y : 0, -maxFootprintPixels, maxFootprintPixels),
+				width: integer(raw.width, 1, maxFootprintPixels),
+				height: integer(raw.height, 1, maxFootprintPixels)
+			} }
+		};
+	}
+	function decodeActorReceipts(value) {
+		const hash = /^[0-9a-f]{64}$/;
+		return items(value, (receipt) => {
+			const effects = items(receipt.effects, (effect) => {
+				const actorId = str(effect.actorId, id);
+				const actor = (raw) => {
+					if (raw === void 0) return;
+					const result = decodeActor(record(raw), maxSceneTilesPerAxis, maxSceneTilesPerAxis);
+					if (result.id !== actorId) throw Error("Mismatched actor receipt");
+					return result;
+				};
+				const before = actor(effect.before), after = actor(effect.after);
+				if (sameActor(before, after)) throw Error("Missing actor difference");
+				return {
+					id: actorId,
+					before,
+					after
+				};
+			});
+			const operation = str(receipt.operation, /^(edit-actors|move-actor|edit-actor|place-sprite|remove-actor|restore-actor|revert)$/);
+			const reverts = receipt.reverts === void 0 ? void 0 : str(receipt.reverts, id);
+			if (!effects.length || operation === "revert" !== !!reverts) throw Error("Invalid actor receipt");
+			return {
+				id: str(receipt.id, id),
+				sceneId: str(receipt.sceneId, id),
+				baseRevision: str(receipt.baseRevision, hash),
+				revision: str(receipt.revision, hash),
+				origin: str(receipt.origin, /^(MCP|Live MCP|Editor)$/),
+				operation,
+				effects,
+				reverts,
+				blocked: receipt.blocked === void 0 ? void 0 : str(receipt.blocked)
+			};
+		});
+	}
 	function decode(value) {
 		const snapshot = record(value), p = record(snapshot.project);
 		if (p.version !== 1) throw Error("Unsupported project version");
 		const scenes = items(p.scenes, (s) => {
 			const sceneID = str(s.id, id);
 			const width = integer(s.width, 1, maxSceneTilesPerAxis), height = integer(s.height, 1, maxSceneTilesPerAxis);
-			const actors = items(s.actors, (a) => {
-				var _raw$x, _raw$y;
-				const w = integer(a.width, 1, width * 8), h = integer(a.height, 1, height * 8);
-				const raw = a.footprint == null ? void 0 : record(a.footprint);
-				return {
-					id: str(a.id, id),
-					name: str(a.name),
-					width: w,
-					height: h,
-					sprite: isArtworkReference("sprite", a.sprite) ? a.sprite : str(a.sprite, asset),
-					x: integer(a.x, 0, width * 8 - w),
-					y: integer(a.y, 0, height * 8 - h),
-					...raw && { footprint: {
-						x: integer((_raw$x = raw.x) !== null && _raw$x !== void 0 ? _raw$x : 0, -maxFootprintPixels, maxFootprintPixels),
-						y: integer((_raw$y = raw.y) !== null && _raw$y !== void 0 ? _raw$y : 0, -maxFootprintPixels, maxFootprintPixels),
-						width: integer(raw.width, 1, maxFootprintPixels),
-						height: integer(raw.height, 1, maxFootprintPixels)
-					} }
-				};
-			});
+			const actors = items(s.actors, (a) => decodeActor(a, width, height));
 			return {
 				id: sceneID,
 				...s.options != null && { options: s.options },
@@ -606,6 +649,7 @@ var CartquiltRuntime = (function(exports) {
 		}
 		if (new Set(terrainSets.map(({ id }) => id)).size !== terrainSets.length) throw Error("Duplicate Tiled terrain set");
 		return {
+			...snapshot.actorReceipts !== void 0 && { actorReceipts: decodeActorReceipts(snapshot.actorReceipts) },
 			...terrainSets.length > 0 && { terrainSets },
 			...p.artworkImports !== void 0 && { artworkCatalogKey: JSON.stringify(p.artworkImports) },
 			...artworkImportIDs.size > 0 && { artworkImportIDs },

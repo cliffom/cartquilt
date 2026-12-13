@@ -423,8 +423,40 @@ mcpTest(
       const response = await page.request.post(url.href, { data: input });
       expect(response.ok(), await response.text()).toBe(true);
       const expected = await response.json();
+      const previous = saved;
       saved = await call("edit_scene", { sceneId, ...input });
-      expect(saved).toEqual(expected);
+      expect(await readFile(join(path, "cartquilt.json"))).toEqual(
+        await readFile(join(twin, "cartquilt.json")),
+      );
+      if (!input.artwork) {
+        expect(saved).toStrictEqual(expected);
+        return;
+      }
+      // Only the agent adapter attributes this edit. Both writers must still
+      // agree on every authoring field, including the exact revision.
+      expect(expected).not.toHaveProperty("actorReceipts");
+      const { actorReceipts, ...authoring } = saved;
+      expect(authoring).toStrictEqual(expected);
+      const prior = previous.actorReceipts ?? [];
+      const { id } = actorReceipts[0];
+      expect(id).toMatch(/^change-[a-f0-9]{32}$/);
+      expect(prior.map((receipt) => receipt.id)).not.toContain(id);
+      const actorId = input.artwork.actorId;
+      const before = previous.project.scenes[0].actors.find((actor) => actor.id === actorId);
+      const after = expected.project.scenes[0].actors.find((actor) => actor.id === actorId);
+      expect(actorReceipts).toStrictEqual([
+        {
+          id,
+          sceneId,
+          operation: input.artwork.op,
+          origin: "MCP",
+          baseRevision: input.baseRevision,
+          revision: expected.revision,
+          effects: [{ actorId, ...(before && { before }), ...(after && { after }) }],
+          blocked: "Only sprite batches have a guarded inverse.",
+        },
+        ...prior,
+      ]);
     };
     await compare({ action: "rename", name: "River Market" });
     await compare({ action: "position", world: { x: 80, y: 56 } });

@@ -71,7 +71,7 @@ func editActorBatch(path string, project Project, scene Scene, saved json.RawMes
 				return nil, nil, err
 			}
 			records[index] = record
-			inverse = append(inverse, ActorChange{Op: "move", ActorID: id, Position: &actor.Point, Expected: string(records[index])})
+			inverse = append(inverse, ActorChange{Op: "move", ActorID: id, Position: &actor.Point, Expected: savedActorExpectation(record)})
 		case "insert", "restore":
 			if index >= 0 {
 				return nil, nil, artworkError("the actor ID already exists")
@@ -120,7 +120,7 @@ func editActorBatch(path string, project Project, scene Scene, saved json.RawMes
 			}
 			records = slices.Insert(records, at, record)
 			actors = slices.Insert(actors, at, actor)
-			inverse = append(inverse, ActorChange{Op: "remove", ActorID: id, Expected: string(record)})
+			inverse = append(inverse, ActorChange{Op: "remove", ActorID: id, Expected: savedActorExpectation(record)})
 		default:
 			return nil, nil, artworkError("choose move, remove, insert, or restore")
 		}
@@ -128,6 +128,14 @@ func editActorBatch(path string, project Project, scene Scene, saved json.RawMes
 	slices.Reverse(inverse)
 	data, err := json.Marshal(records)
 	return data, inverse, err
+}
+
+// Match the HTML escaping json.Marshal applies to raw array elements on save.
+// The guard still compares all opaque fields and their original ordering.
+func savedActorExpectation(record json.RawMessage) string {
+	var encoded bytes.Buffer
+	json.HTMLEscape(&encoded, record)
+	return encoded.String()
 }
 
 func setActorRecordPosition(record json.RawMessage, position Point) (json.RawMessage, error) {

@@ -1,7 +1,7 @@
 import type { SceneType } from "../blockout-model.js";
 import { editorWrite } from "../desktop.js";
 import { projectPath } from "../editor-route.js";
-import { sameActors } from "../sprite-editing.js";
+import { sameActor, sameActors } from "../sprite-editing.js";
 import {
   decodeArtworkAssets,
   decodeActorBatchUndo,
@@ -16,6 +16,7 @@ import {
   sameSceneLayer,
   type Workspace,
   type Actor,
+  type ActorReceipt,
   type Entrance,
   type Exit,
   type HistoryDirection,
@@ -318,6 +319,61 @@ async function writeWorldEdit(path: string, body: object, method = "POST") {
     throw Error(message);
   }
   return response.json();
+}
+
+export function actorRevertBlocker(w: Workspace, receipt: ActorReceipt) {
+  if (receipt.blocked) return receipt.blocked;
+  const doc = w.documents.get(receipt.sceneId);
+  if (!doc) return "The original scene is unavailable.";
+  if (
+    doc.pendingActorBatch ||
+    doc.unconfirmedActorWrites.length ||
+    doc.actorPositionInput ||
+    doc.actorFormDraft ||
+    doc.stagedSprite ||
+    receipt.effects.some(
+      ({ id, after }) =>
+        !sameActor(
+          doc.scene.actors.find((a) => a.id === id),
+          after,
+        ) ||
+        !sameActor(
+          doc.baseline.actors.find((a) => a.id === id),
+          after,
+        ),
+    ) ||
+    [...w.detachedBlockouts.values()].some(
+      (d) => d.scene.id === receipt.sceneId && d.draftTargets.includes("sprites"),
+    )
+  )
+    return "Save or resolve the Sprites draft in this room first.";
+}
+
+export async function revertActorChange(w: Workspace, receipt: ActorReceipt, baseRevision: string) {
+  const problem = actorRevertBlocker(w, receipt);
+  if (problem) throw Error(problem);
+  if (w.snapshot.revision !== baseRevision)
+    throw new RevisionConflict("The project changed. Review the current receipt.");
+  const { sceneId, id: receiptId } = receipt;
+  const submit = () =>
+    writeWorldEdit(projectPath("api/project/revert-actor-change"), {
+      receiptId,
+      sceneId,
+      baseRevision,
+    });
+  const response = await submit().catch((err: unknown) => {
+    if (actorRequestRejected(err)) throw err;
+    return submit();
+  });
+  const next = decode(response);
+  if (
+    next.project.id !== w.snapshot.project.id ||
+    !next.actorReceipts?.some(
+      (r) => r.sceneId === sceneId && r.reverts === receiptId && r.baseRevision === baseRevision,
+    )
+  )
+    throw Error("Could not confirm the reversal. Review the latest saved project.");
+  return next;
 }
 
 export async function saveActorCanvas(w: Workspace, sceneId: string) {

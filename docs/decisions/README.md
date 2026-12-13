@@ -16,6 +16,12 @@ Use this log for choices that change project compatibility, state ownership, cre
 
 An apply identifies the exact reviewed proposal. A stale revision requires a fresh comparison. An open dirty tab keeps its draft and original base when another client saves, receives notice of the new revision, and can reconcile explicitly. Test this with two processes and a restarted service before accepting the design. Decide session discovery and draft notification transport during M1/M4.
 
+### Receipts for saved sprite changes
+
+**Proposed for review · Architecture and interaction · 2026-12-12 · [#283](https://github.com/cliffom/cartquilt/issues/283).** An agent can commit while no editor is open. Its inverse belongs to the saved change. Putting it on a browser Undo stack would change the meaning of the creator’s next keystroke. Cache the eight most recent actor receipts for this user, canonical path and project ID. Publish them under the manifest lock, using the file identity and revision to select the current generation. Never read attribution from gameplay JSON. Surface unknown writers as external saves.
+
+Use the existing batch validator with a cached inverse and the latest inspected revision. A reversal is itself a saved change. Its source receipt and base revision identify an identical retry. Cache eviction, an untracked manifest replacement or working on another computer loses the local chain. The saved project remains usable. Revisit retention and identity if cross-device history becomes a requirement. [Evidence](../design/reviews/m23-283/)
+
 ### D03 · Editable blockouts and collision
 
 **Proposed · Interaction design · 2026-11-26 · M3.** Store a blockout as editable grid regions, placements, and references. A generated bitmap alone would lose the intent behind a bridge or gate. Render art, collisions, triggers, and selections separately. Store authored collision cells and object footprints, then derive effective occupancy with a source reference per blocker. A red overlay is the initial visual treatment. Patterns, labels, and keyboard inspection must also distinguish blocked space.

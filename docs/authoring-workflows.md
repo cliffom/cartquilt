@@ -41,6 +41,12 @@ From the World map toolbar, open **Export World to Tiled**, [choose rooms by nam
 - `manifest.json` has `version: 1`, `projectId`, `revision`, `scenes` and `connections`. A scene entry contains its `id`, `name`, `map`, World card position, and saved `entrances` and `exits`. Positions in `world` are Cartquilt's layout coordinates.
 - A connection supplies `sceneId`, `exitId`, `destination: {sceneId, entranceId}`, `sourceIncluded` and `destinationIncluded`. The manifest includes connections with at least one selected end. A false endpoint flag means that room's map is outside the archive. Maps also carry the Cartquilt identifiers as custom properties.
 
+## Reverse a saved sprite change
+
+Open **Agent change** in World or Scene after a known sprite edit. In a separate browser, return to World to refresh the saved project. With pending drafts, review any external changes first. Compare actor IDs even when the names and sprites match. Reverting an eligible batch after an unrelated save retains that save. A change to any target stops the entire reversal. If a smaller room would clip a restored sprite, the comparison explains why reversal is unavailable. You can check again after enlarging the room. Resolve an overlapping draft before retrying. The comparison explains when a single-actor property operation has no batch inverse.
+
+The header identifies an observed change without a verified receipt as **External save**. Its comparison lists changed fields. The eight most recent sprite receipts live in the user cache for the current project path. A copy, external replacement or cleared cache can lose that history. [MCP equivalent](codex-plugin.md#workflow-inventory) · [Before and after](design/reviews/m23-283/)
+
 ## Saved playtest routes
 
 Record in Play from World or a Scene. Stop recording and choose **Save as route** beside the playback controls. Name the recording and set a final scene or an ordered sequence of expected exits. Use **Save as** to choose a new route or replace one by its existing ID. To rerun a saved route or save the last recording after closing Play, choose **Playtest routes** beside Play in either the World or Scene toolbar. Routes are available across the project from any scene. The editor requests the current saved snapshot and requires it to match the selected revision. MCP callers supply the revision explicitly.

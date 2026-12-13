@@ -42,7 +42,7 @@ func projectRoutes(path string, files http.Handler, web fs.FS) http.Handler {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(snapshot)
+		json.NewEncoder(w).Encode(project.WithActorReceipts(path, snapshot))
 	})
 	mux.HandleFunc("GET /api/artwork-assets", func(w http.ResponseWriter, r *http.Request) {
 		saved, err := readSaved()
@@ -241,6 +241,14 @@ func projectRoutes(path string, files http.Handler, web fs.FS) http.Handler {
 	}
 	mux.HandleFunc("POST /api/project/connections/preview", connection)
 	mux.HandleFunc("PUT /api/project/connections", connection)
+	mux.HandleFunc("POST /api/project/revert-actor-change", func(w http.ResponseWriter, r *http.Request) {
+		var input project.RevertActorInput
+		if !decodeLocalRequest(w, r, &input) {
+			return
+		}
+		result, err := project.RevertActorChange(path, input, "Editor")
+		writeSceneResult(w, result, err, http.StatusOK)
+	})
 	mux.HandleFunc("PUT /api/project/settings", func(w http.ResponseWriter, r *http.Request) {
 		var input project.SettingsInput
 		if !decodeLocalRequestWithLimit(w, r, &input, maxSceneRestoreSize) {

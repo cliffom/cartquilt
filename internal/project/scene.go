@@ -47,6 +47,12 @@ type SceneResult struct {
 	ActorHistoryCanceled bool   `json:"actorHistoryCanceled,omitempty"`
 }
 
+// Retries and no-op saves return an existing revision without staging a
+// manifest. Include the same trusted receipts as a fresh read of that revision.
+func existingSceneResult(path string, saved Snapshot, sceneID string) SceneResult {
+	return SceneResult{Snapshot: WithActorReceipts(path, saved), SceneID: sceneID}
+}
+
 func AddScene(path string, input AddSceneInput) (SceneResult, error) {
 	profile := input.SceneType
 	if profile == "" {
@@ -113,7 +119,7 @@ func AddScene(path string, input AddSceneInput) (SceneResult, error) {
 			}
 			if reflect.DeepEqual(scene.Options, input.Options) && slices.Equal(layerNames, input.Layers) && scene.sceneType() == profile && scene.Name == name && scene.Width == input.Width && scene.Height == input.Height &&
 				(input.World == nil || scene.World == *input.World) {
-				return SceneResult{Snapshot: current, SceneID: id}, nil
+				return existingSceneResult(path, current, id), nil
 			}
 		}
 	}
@@ -280,6 +286,10 @@ func writeManifest(path, baseRevision string, edit func(string, Project, []byte)
 }
 
 func commitManifest(path, baseRevision string, edit func(string, Project, []byte) ([]byte, string, error)) (SceneResult, error) {
+	return commitManifestWithReceipt(path, baseRevision, nil, edit)
+}
+
+func commitManifestWithReceipt(path, baseRevision string, receipt *actorCommit, edit func(string, Project, []byte) ([]byte, string, error)) (SceneResult, error) {
 	path, err := canonicalPath(path)
 	if err != nil {
 		return SceneResult{}, err
@@ -312,13 +322,21 @@ func commitManifest(path, baseRevision string, edit func(string, Project, []byte
 		return SceneResult{}, ErrStaleRevision
 	}
 
+	if receipt != nil && receipt.Reverts != "" {
+		log := readActorLog(path, current)
+		if !slices.ContainsFunc(log.Commits, func(c actorCommit) bool {
+			return c.SceneID == receipt.SceneID && c.ID == receipt.Reverts && c.Blocked == ""
+		}) {
+			return SceneResult{}, ErrActorBatchChanged
+		}
+	}
 	updated, id, err := edit(path, current.Project, bytes.TrimSpace(data))
 	if err != nil {
 		return SceneResult{}, err
 	}
 
 	if updated == nil {
-		return SceneResult{Snapshot: current, SceneID: id}, nil
+		return existingSceneResult(path, current, id), nil
 	}
 	next, err := decodeSnapshot(updated)
 	if err != nil {
@@ -329,6 +347,12 @@ func commitManifest(path, baseRevision string, edit func(string, Project, []byte
 		return SceneResult{}, err
 	}
 	defer os.Remove(temp)
+	// Cache failure must not break ordinary saves. A reversal, however, needs
+	// its own receipt so that a lost response can be recovered safely.
+	next.ActorReceipts, err = stageActorLog(path, temp, current, next, receipt)
+	if err != nil && receipt != nil && receipt.Reverts != "" {
+		return SceneResult{}, fmt.Errorf("could not record reversal: %w", err)
+	}
 	// The candidate is already validated. Re-read only the saved byte hash
 	// to detect a writer that did not acquire the advisory lock.
 	revision, err := manifestDigest(os.Open(path))

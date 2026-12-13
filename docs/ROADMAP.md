@@ -26,6 +26,8 @@ Start with the [control inventory and review contracts](design/WORKBENCH.md). Ve
 
 [Room context · #277](design/reviews/m22-277/) compares World and title-picker returns with 34 rooms. [Browser checks](../tests/e2e/room-context.spec.mjs) exercise per-room selection, zoom, scroll, layer deletion, explicit targets and project switching.
 
+[Guarded actor reversal · #283](design/reviews/m23-283/) covers an attributed actor batch, an unrelated save, preserved local history and one reversal after a lost response. [Shared editor and MCP checks](../tests/e2e/actor-receipt.spec.mjs) also exercise same-actor conflicts and unidentified saves.
+
 [Artwork layer trial · #268](design/reviews/m20-268/) covers ten first-to-last alternations at 1024 × 768, keyboard and drag reordering beyond the visible rows, and one save with the painted layers verified after reopening. [Browser checks](../tests/e2e/artwork-stack.spec.mjs) also cover a 40-layer room at all four desktop sizes.
 
 Release review requires hands-on first Play, alternating between distant artwork layers, correcting a scanline peak, predicting a partial export and recovering concurrent edits. Record the exercised hosts and outstanding gaps with the linked issues.

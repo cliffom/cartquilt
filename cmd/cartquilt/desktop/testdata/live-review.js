@@ -114,6 +114,8 @@ async function observe(command) {
   if (command === "check-actor-close") {
     window.actorCloseGuarded = !window.dispatchEvent(new Event("beforeunload", {cancelable:true}));
   }
+  if (command === "inspect-actor-receipt") named("Agent change")?.click();
+  if (command === "revert-actor-change") named("Revert this change")?.click();
   if (command === "save-sprites") named("Save sprites")?.click();
   if (command === "imported-tile-draft") {
     const tile = document.querySelector('[data-tile-id^="tile:asset-"]');
@@ -329,6 +331,8 @@ async function observe(command) {
     externalReview: !!named("Review external changes"),
     worldCamera: document.querySelector(".world-plane")?.getAttribute("style"),
 
+    actorReceipt: document.querySelector(".actor-receipt[open]")?.textContent,
+    hasReversal: !!named("Reverted change"),
     tilePack: tilePack?.dataset.choiceValue ?? tilePack?.value,
     tilePickerIDs: [...document.querySelectorAll(".artwork-tiles [data-tile-id]")].map(tile => tile.dataset.tileId),
     importedTile: !!document.querySelector('[data-tile-id^="tile:asset-"]'),

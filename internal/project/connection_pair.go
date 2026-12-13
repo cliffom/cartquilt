@@ -274,7 +274,7 @@ func SaveConnection(path string, input ConnectionInput) (ExitPreview, SceneResul
 		}
 		if retry, ok := input.committed(current.Project); ok {
 			plan = retry
-			saved = SceneResult{Snapshot: current, SceneID: input.SourceSceneID}
+			saved = existingSceneResult(path, current, input.SourceSceneID)
 			err = nil
 		}
 	}
