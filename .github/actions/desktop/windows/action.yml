@@ -41,7 +41,7 @@ runs:
     - run: node tests/desktop-live.mjs
       shell: pwsh
     - uses: actions/upload-artifact@v7
-      if: github.event_name == 'pull_request'
+      if: always() && github.event_name == 'pull_request'
       with:
         name: live-recovery-win32
         path: |
