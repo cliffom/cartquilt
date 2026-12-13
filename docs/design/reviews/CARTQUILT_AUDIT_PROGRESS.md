@@ -1,6 +1,6 @@
 # Cartquilt audit progress
 
-**Next step** · The [approved inventory plan](#inventory-approval) authorizes [M25-081 only](#first-proposed-change-for-318) for #318. All 164 dispositions remain Pending at this checkpoint. The [opening pass](m25/START.md) is complete. Keep [#317](https://github.com/cliffom/cartquilt/issues/317) open through the final integrated audit.
+**Status** · The owner [approved M25-081 and Node 24 LTS](#m25-081-approval). One exception is removed and 163 remain pending. Further #318 work awaits separate authorization. [Packaged keyboard checks](m25/081/README.md#desktop-focus) remain open. The [opening pass](m25/START.md) is complete. Keep [#317](https://github.com/cliffom/cartquilt/issues/317) open through the final integrated audit.
 
 **Release decision** · Hold broader preview, public beta and 1.0. Controlled creator trials can proceed. Milestone 25 covers reusable components and styling. Release qualification has [separate gates](milestone-closure-audit/desktop.md#release-gate-ledger).
 
@@ -17,7 +17,7 @@ After each reviewed change, update the affected rows and append a dated entry be
 | Issue | GitHub at last check | Latest evidence by criterion | Next proof |
 |---|---|---|---|
 | [#317](https://github.com/cliffom/cartquilt/issues/317) · Inventory | Open | 317.1 and 317.3 VERIFIED for inventory and policy, 317.2 PARTIAL, 317.4 UNVERIFIED | Collect change and approval evidence against the [approved plan](#inventory-approval), then reconcile at closeout. |
-| [#318](https://github.com/cliffom/cartquilt/issues/318) · Components | Open | 318.1–318.5 UNVERIFIED | Compare routine commands first. Demonstrate real pointer, keyboard, dismissal and focus behavior. |
+| [#318](https://github.com/cliffom/cartquilt/issues/318) · Components | Open | 318.1, 318.4 and 318.5 PARTIAL for [M25-081](#update-from-png). 318.2–318.3 UNVERIFIED | Verify stock packaged focus for the approved launcher. Other callers remain outside this change. |
 | [#319](https://github.com/cliffom/cartquilt/issues/319) · Interaction styles | Open | 319.1–319.4 UNVERIFIED | Reproduce N2 first. Verify selected states after focus leaves, including Windows contrast themes before desktop sign-off. |
 | [#320](https://github.com/cliffom/cartquilt/issues/320) · Tokens | Open | 320.1–320.4 UNVERIFIED | Map by semantic role. Compare bright, dark and monochrome artwork at integer zoom. |
 
@@ -25,12 +25,12 @@ After each reviewed change, update the affected rows and append a dated entry be
 
 | Original category | Starting | Pending | Removed | Retained with approval |
 |---|---:|---:|---:|---:|
-| Button | 37 | 37 | 0 | 0 |
+| Button | 37 | 36 | 1 | 0 |
 | DialogSurface | 2 | 2 | 0 | 0 |
 | DisclosureSurface | 2 | 2 | 0 | 0 |
 | Control appearance | 42 | 42 | 0 | 0 |
 | Literal color | 81 | 81 | 0 | 0 |
-| **Total** | **164** | **164** | **0** | **0** |
+| **Total** | **164** | **163** | **1** | **0** |
 
 In [exceptions.csv](m25/exceptions.csv), each ID follows the original one-based array position. Preserve IDs, keys, original categories and source locations. Group related rows by file and caller or selector. For shared decisions, link each applicable row to the same supporting record. Blank fields mean evidence has yet to be recorded.
 
@@ -40,15 +40,34 @@ In [exceptions.csv](m25/exceptions.csv), each ID follows the original one-based 
 
 Reconcile starting = pending + removed + retained in each category. Report newly discovered cases separately. Closing #317 requires zero pending rows, all 17 criteria reassessed, and a passing checker on the integrated tree. List any unmet criteria explicitly before recommending milestone closure.
 
+### Update from PNG
+
+**2026-12-13 · #318 · S2 · M25-081 only** — [Commits and tested file identities](m25/081/README.md#tested-change) · [Before and after](m25/081/README.md#focused-sheet-palette) · [Desktop focus](m25/081/README.md#desktop-focus)
+
+The [register](m25/exceptions.csv) records the [approved removal](#m25-081-approval) in `2f915a8`. The primitive Button use and matching allowance are gone. All 163 remaining original keys match by multiplicity and location, including M25-082. Of the 41 #318 entries, 40 remain Pending. No retention has been approved. Recheck after integration.
+
+| Criterion | Verdict for #318 | Scope and limits |
+|---|---|---|
+| 318.1 | PARTIAL | The approved routine command uses the default secondary ActionButton. Other commands await separate review. |
+| 318.2–318.3 | UNVERIFIED | No specialized controls, low-level dialog surfaces or disclosure callers migrated. |
+| 318.4 | PARTIAL | Chromium and WebKit covered pointer, keyboard, suspension, return to World and focus recovery. Instrumented macOS focus returned. Stock Mac and Windows keyboard checks remain open. |
+| 318.5 | PARTIAL | The [browser comparisons](m25/081/README.md#browser-evidence) passed on Node 20 and 24. The checker is unchanged and only the matching allowance was removed. The [supported Node 24 LTS checks](m25/081/README.md#node-24-lts-review) passed. The [seven pre-existing Node 20 failures](m25/081/README.md#node-20-compatibility) are historical. Existing Tiled coverage compares the editor and MCP. Other changes and integrated verification remain open. |
+
+### M25-081 approval
+
+**2026-12-13 · Project owner approval · #318 · S2** — The owner approved the revised [Update from PNG change](m25/081/README.md#tested-change) and the [Node 24 LTS standard](../../development.md#nodejs-version) in this review. The local commits are `2f915a82036838055a36f2ab3721e240c2ac71ce` for M25-081 and `3013765fb24a09847b28571b2992a8f58a77c133` for tooling. The [register](m25/exceptions.csv) links the launcher commit. Use the local IDs until publication.
+
+The approval covers this removal and the tooling change only. M25-082 remains Pending and unstarted. The [stock macOS and Windows checks](m25/081/README.md#desktop-focus) and integrated audit remain open. No issue verdict changed.
+
 ### Inventory approval
 
 **2026-12-13 · #317 · S2** — The project owner approved the [revised inventory and proposed dispositions](#revised-proposals) in this review after the [coverage clarifications](#coverage-review) and authorized only M25-081 for the first #318 change. Approval covers the plan. All 25 proposed retentions still require individual evidence and sign-off. Apply the [disposition rules](#exception-accounting) to each change. Keep #317 open through the integrated audit.
 
 ### Revised proposals
 
-**2026-12-13 · #317 · Revised proposals at review.** The review covered the opening 35 retention proposals and 21 entries without a linked scenario. Four entries belonged to both groups (M25-057, 064, 066 and 067). This revision updated 43 rows in the [register](m25/exceptions.csv). It preserves every original ID, key, category, source location, issue and proposed owner. At review all approval and change fields were blank and implementation had yet to start.
+**2026-12-13 · #317 · Approved proposal mix before implementation.** The review covered the opening 35 retention proposals and 21 entries without a linked scenario. Four entries belonged to both groups (M25-057, 064, 066 and 067). This revision updated 43 rows in the [register](m25/exceptions.csv). It preserves every original ID, key, category, source location, issue and proposed owner. At review all approval and change fields were blank and implementation had yet to start.
 
-| Issue | Migrate or consolidate | Compare composition | Verify reachability | Investigate behavior | Propose retaining | Pending |
+| Issue | Migrate or consolidate | Compare composition | Verify reachability | Investigate behavior | Propose retaining | Pending at approval |
 |---|---:|---:|---:|---:|---:|---:|
 | #318 | 25 | 2 | 0 | 0 | 14 | 41 |
 | #319 | 38 | 0 | 1 | 1 | 2 | 42 |
@@ -65,7 +84,7 @@ These are proposed actions. The [exception accounting](#exception-accounting) re
 
 #### Coverage review
 
-Of the 21 opening entries without a scenario, 20 now cite an existing assertion or a related workflow to extend. **163 rows cite a scenario. Only M25-102 lacks a scenario link. All 164 still identify missing proof.** A linked workflow can establish setup or geometry while leaving the pixels untested. These references come from reading the tests. No new end-to-end run is claimed.
+Of the 21 opening entries without a scenario, 20 now cite an existing assertion or a related workflow to extend. **163 rows cite a scenario. Only M25-102 lacks a scenario link. All 164 identified missing proof at approval.** A linked workflow can establish setup or geometry while leaving the pixels untested. These references come from reading the tests. No new end-to-end run is claimed.
 
 | IDs | Existing evidence and remaining work |
 |---|---|
@@ -103,7 +122,7 @@ Read-only GitHub check on the same date found milestone 25 open with four open a
 | 317.1 | VERIFIED | All 164 original positions map to a caller or selector, exact key, category and source line in the register. Each has an individual proposal or the same rationale and evidence as its linked peers. |
 | 317.2 | PARTIAL | All rows have a proposed responsible role, rationale, test or specific gap and revisit condition. No change links or approvals exist. The 35 opening retention proposals required review and demonstrated coverage. |
 | 317.3 | VERIFIED | The control inventory links the register. The unchanged [checker](../../../scripts/check-ui.mjs#L231) still consumes one allowance per occurrence. [Policy tests](../../../tests/ui-policy.test.mjs) reject new, repeated, changed-key and stale uses. S1 limits what the current key and selector rules detect. |
-| 317.4 | UNVERIFIED | Counts above are opening counts. All 164 remain pending. Final counts, evidence for each survivor, reassessment of all 17 criteria and a fresh integrated check await the other changes. |
+| 317.4 | UNVERIFIED | All 164 were pending at opening. See the [current counts](#exception-accounting). Final counts, evidence for each survivor, reassessment of all 17 criteria and a fresh integrated check await the other changes. |
 
 #### Reconciliation
 
@@ -151,7 +170,7 @@ Use disposable grid and Tiled projects in Chromium and WebKit. Compare [grid rep
 | Finding | Current disposition | Next evidence or destination |
 |---|---|---|
 | [S1](milestone-closure-audit/system.md#s1--the-checker-misses-real-control-states-and-can-reuse-a-changed-control-identity) · Checker gaps | Reproduced | Proposed additions to #317 and #319. Test changed meaning, quoted labels and checked/current states. |
-| [S2](milestone-closure-audit/system.md#s2--maintenance-needs-a-review-record-and-shared-ownership-of-recurring-appearance) · Reuse and ownership | 164 proposals recorded, all pending | Follow the [approved plan](#inventory-approval) for the 25 retention proposals and six unresolved decisions. Link changes, real workflow comparisons and approvals as #318–320 land. |
+| [S2](milestone-closure-audit/system.md#s2--maintenance-needs-a-review-record-and-shared-ownership-of-recurring-appearance) · Reuse and ownership | [M25-081 approved and removed](#m25-081-approval), 163 pending | Follow the [approved plan](#inventory-approval) for the 25 retention proposals and six unresolved decisions. Link changes, real workflow comparisons and approvals as #318–320 land. |
 | [N2](milestone-closure-audit/navigation.md#n2--keep-the-active-editing-tab-visible-when-forced-colors-remove-shadows) · Active tab | Reproduced in Chromium emulation | Proposed #319 coverage. Windows remains unverified. |
 | [D1](milestone-closure-audit/desktop.md#d1--disclose-all-changed-regions-before-live-approval) · Offscreen proposal scope | Reproduced | Require complete review on both approval paths. |
 | [D2](milestone-closure-audit/desktop.md#d2--accept-a-disjoint-proposal-without-forcing-an-unrelated-draft-to-disk) · Independent drafts | Reproduced refusal | Prove scoped acceptance and continued overlap protection. |
@@ -173,3 +192,7 @@ The release work outside M25 remains proposed. No new GitHub milestone or issue 
 | 2026-12-13 · `0918591b662bf4b99e83b92b1bfb91a6c8c7e4de` plus local documentation | [#317 revision](#revised-proposals) · no PR · S1, S2, N2 · 317.1–317.4 | macOS 27.2.1 arm64, Node 24.22.1, npm 11.19.1, Go 1.27.5. 317.1 and 317.3 VERIFIED for the unchanged inventory and policy. 317.2 PARTIAL pending decisions and evidence. 317.4 UNVERIFIED pending integrated audit. All 164 keys and locations matched. [Register](m25/exceptions.csv) links and 140 [checksums](milestone-closure-audit/SHA256SUMS) verified. `npm run check:ui` passed at 164, `node --test tests/ui-policy.test.mjs` passed 9/9 and `npm run check` passed including Go and 108 Node tests. Biome informational diagnostics and Vite chunk-size warning remain. [Checker probe](#checker-interaction) and [isolated hover evidence](#destructive-hover) leave real workflows, N2 and packaged-host checks outstanding. Review revisions before #318. GitHub status remains as last checked at opening. |
 | 2026-12-13 · `0918591b662bf4b99e83b92b1bfb91a6c8c7e4de` plus local documentation | [#317 coverage clarifications](#coverage-review) · no PR · S2 · 317.1–317.4 | macOS 27.2.1 arm64, Node 24.22.1, npm 11.19.1, Go 1.27.5. Clarified gamepad holds for M25-058, 067 and 068 and confirmed World and Scene callers for 092 in the [register](m25/exceptions.csv). No new visual or host tests. All 164 dispositions remain Pending and verdicts are unchanged. Verified original keys, locations, links in both documents and all 140 [audit checksums](milestone-closure-audit/SHA256SUMS). `npm run check:ui`, `node --test tests/ui-policy.test.mjs` (9/9) and `npm run check` (Go and 108 Node tests) passed. Biome informational diagnostics and the Vite chunk-size warning remain. Await inventory approval before #318. |
 | 2026-12-13 · `0918591b662bf4b99e83b92b1bfb91a6c8c7e4de` plus local documentation | [#317 inventory approval](#inventory-approval) · no PR · S2 · 317.1–317.4 | Project owner approved the plan after review. On macOS arm64 all 140 [audit files](milestone-closure-audit/SHA256SUMS) verified. The 164 [rows](m25/exceptions.csv) remain Pending and the four verdicts are unchanged. Compare M25-081 before and after in both browser engines. Individual decisions and integrated verification remain outstanding. |
+| 2026-12-13 · `c3f26dfafda9f680a8d834963ee385cf6861661e` plus [tested changes](m25/081/README.md#tested-change) | [#318](https://github.com/cliffom/cartquilt/issues/318) · M25-081 · no PR · S2 · 317.1–317.4, 318.1–318.5 | macOS 27.2.1 arm64, Node 24.22.1, npm 11.19.1, Go 1.27.5. [Grid, launcher and Tiled](m25/081/README.md#browser-evidence) passed before and after in Chromium and WebKit. UI check passed at 163, policy 9/9 and full check passed. [Mac probe](m25/081/mac-focus.json) recorded focus return. #317 verdicts unchanged. Review this [single removal](#update-from-png) and verify foreground input on stock macOS and Windows packages. GitHub status remains as last checked at opening. |
+| 2026-12-13 · `c3f26dfafda9f680a8d834963ee385cf6861661e` plus [tested changes](m25/081/README.md#tested-change) · test blob `a85df1693a7cdd2f8205009a4f3ebd6f59f06d9b` | [#318](https://github.com/cliffom/cartquilt/issues/318) · M25-081 · no PR · S2 · 318.4–318.5 PARTIAL | macOS 27.2.1 arm64, Node 20.19.0 and 24.22.1, npm 11.19.1, Go 1.27.5. [Reproduced and fixed the launcher test failure](m25/081/README.md#node-20-compatibility). All 24 before/after Chromium and WebKit cases passed. UI checks passed at 163 and policy tests passed 9/9 on both runtimes. Full check passed on Node 24. Node 20 failed the same seven scene edit lifecycle tests at the checkpoint and with the change. Track those separately. One removal, 163 pending and no verdict changes. Review M25-081 and verify stock Mac and Windows keyboard focus. |
+| 2026-12-13 · `c3f26dfafda9f680a8d834963ee385cf6861661e` plus [tested changes](m25/081/README.md#tested-change) · manifest blob `88124aeb27d50843c419efb28e021a02e7435d42` | [#318](https://github.com/cliffom/cartquilt/issues/318) · M25-081 review · no PR · S2 · 318.4–318.5 PARTIAL | macOS 27.2.1 arm64, npm 11.19.1, Go 1.27.5. [Launcher compatibility verified](m25/081/README.md#node-24-lts-review) on 20.19.0 and 24.22.1. The separate [Node 24 LTS standard](../../development.md#nodejs-version) passed full checks on 24.11.0 and 24.22.1. All 163 pending entries and the single removal reconcile. Await owner approval and stock macOS and Windows keyboard checks. |
+| 2026-12-13 · M25-081 `2f915a82036838055a36f2ab3721e240c2ac71ce` · Node 24 LTS `3013765fb24a09847b28571b2992a8f58a77c133` | [Owner approval](#m25-081-approval) · [#318](https://github.com/cliffom/cartquilt/issues/318) · no PR · S2 · 317.2, 318.1, 318.4 and 318.5 PARTIAL | macOS arm64, Node 24.22.1, npm 11.19.1, Go 1.27.5. The committed files match the [tested blobs](m25/081/README.md#tested-change). UI check passed at 163, policy tests passed 9/9 and the full check at `3013765` passed including Go and 108 Node tests. All 140 [audit checksums](milestone-closure-audit/SHA256SUMS) verified. Verify stock packaged keyboard focus and reconcile at integration. Further #318 work is on hold. |
