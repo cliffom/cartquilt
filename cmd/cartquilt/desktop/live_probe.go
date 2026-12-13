@@ -4,7 +4,9 @@ package main
 
 import (
 	"bufio"
+	"context"
 	_ "embed"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,6 +16,8 @@ import (
 	"runtime"
 	"runtime/pprof"
 	"strings"
+
+	"cartquilt/internal/mcpserver"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
@@ -62,7 +66,24 @@ func main() {
 					}
 					continue
 
+				case "minimise":
+					window.Minimise()
+					continue
+				case "native-state", "capture-workbench":
+					// Request the entire native client area. Both adapters clip
+					// to the actual webview bounds, independent of CSS scale.
+					var image []byte
+					if scanner.Text() == "capture-workbench" {
+						var err error
+						image, err = captureCanvas(context.Background(), window, mcpserver.DesktopBounds{Width: 8192, Height: 8192, Scale: 1})
+						if err != nil {
+							fmt.Fprintln(os.Stderr, err)
+						}
+					}
+					fmt.Printf(`CARTQUILT_NATIVE {"minimised":%t,"visible":%t,"focused":%t,"image":"%s"}`+"\n", window.IsMinimised(), window.IsVisible(), window.IsFocused(), base64.StdEncoding.EncodeToString(image))
+					continue
 				case "foreground":
+					window.UnMinimise()
 					window.Show()
 					window.SetAlwaysOnTop(true)
 					window.Focus()

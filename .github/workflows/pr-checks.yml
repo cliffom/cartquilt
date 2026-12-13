@@ -99,6 +99,15 @@ jobs:
           python3 scripts/package-plugin.py "$tag" macos-arm64 .local "$RUNNER_TEMP/marketplace"
           python3 tests/plugin-install.py "$tag" .local "$RUNNER_TEMP/marketplace"
       - run: node tests/desktop-live.mjs
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'pull_request'
+        with:
+          name: live-recovery-darwin
+          path: |
+            .local/live-recovery/*.png
+            .local/live-recovery/trace.json
+          include-hidden-files: true
+          if-no-files-found: error
       - run: go -C cmd/cartquilt/desktop vet -tags production,release ./...
       - run: go -C cmd/cartquilt/desktop test -race -tags production,release ./...
 
