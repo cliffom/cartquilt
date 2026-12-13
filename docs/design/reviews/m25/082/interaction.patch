@@ -1,0 +1,56 @@
+--- a/tests/e2e/sheet-pattern.spec.mjs
++++ b/tests/e2e/sheet-pattern.spec.mjs
+@@ -259,2 +259,53 @@
+   },
+ );
++
++test("sheet cell focus stays visible when Scene resumes", async ({
++  page,
++  workspace,
++  browserName,
++}, testInfo) => {
++  await openSheet(page, workspace);
++  const left = cell(page, 12, 11);
++  const right = cell(page, 14, 10);
++  for (const size of desktopSizes) {
++    await page.setViewportSize(size);
++    await left.scrollIntoViewIfNeeded();
++    await left.press(controlTab(browserName));
++    await expectKeyboardFocus(right);
++  }
++  await page.setViewportSize({ width: 1023, height: 768 });
++  await expect(page.locator(".scene-width-gate h2")).toBeFocused();
++  await expect(right).toBeHidden();
++  await page.setViewportSize(desktopSizes[0]);
++  await expect(right).toBeFocused();
++  await page.screenshot({ path: testInfo.outputPath("resume.png") });
++  await expectKeyboardFocus(right);
++});
++
++test("Escape cancels a held sheet drag before mouse release", async ({
++  page,
++  workspace,
++}, testInfo) => {
++  await page.setViewportSize(desktopSizes[0]);
++  const { revision } = await openSheet(page, workspace);
++  const scroll = page.locator(".sheet-scroll");
++  await scroll.scrollIntoViewIfNeeded();
++  await scroll.evaluate((s) => s.scrollTo(s.scrollWidth, s.scrollHeight));
++  const brush = page.locator(".artwork-current-brush > summary");
++  const initial = await brush.getAttribute("aria-label");
++  const selected = scroll.locator('[aria-pressed="true"]');
++  await cell(page, 12, 10).hover();
++  await page.mouse.down();
++  const r = await cell(page, 14, 11).boundingBox();
++  await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
++  await expect(selected).toHaveCount(4);
++  const focus = await page.evaluate(() => document.activeElement.tagName);
++  await page.keyboard.press("Escape");
++  const remaining = await selected.count();
++  await page.mouse.up();
++  await page.screenshot({ path: testInfo.outputPath("escape.png") });
++  console.log({ focus, remaining, initial, after: await brush.getAttribute("aria-label") });
++  expect((await snapshot(page)).revision).toBe(revision);
++  expect.soft(remaining).toBe(0);
++  await expect(brush).toHaveAttribute("aria-label", initial);
++});

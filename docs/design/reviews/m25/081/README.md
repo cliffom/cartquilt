@@ -13,11 +13,11 @@ Use `git show 2f915a8` and `git show 3013765` to inspect the local commits. The 
 
 | File | Git blob after the change |
 |---|---|
-| [SheetPalette](../../../../../web/src/workbench/sheet-palette.tsx#L85) | `e67f4d5c23d174039728c0ca5bb0e0ecc4c021e8` |
+| [SheetPalette](../../../../../web/src/workbench/sheet-palette.tsx#L120) | `e67f4d5c23d174039728c0ca5bb0e0ecc4c021e8` |
 | [Allowances](../../../../../scripts/ui-exceptions.json#L82) | `cf737e80f4e72f2d15a278e9771d0ce6f5263655` |
 | [Launcher regression](../../../../../tests/e2e/milestone-11.spec.mjs#L363) | `a85df1693a7cdd2f8205009a4f3ebd6f59f06d9b` |
 
-The [secondary ActionButton](../../../../../web/src/workbench/ui/controls.tsx#L19) supplies the outlined surface and label. The eligibility condition, native disabled flag, button type, dialog relationship and [focus return target](../../../../../web/src/workbench/scene-desk.tsx#L3129) stayed in place. This changes presentation only. The editor and MCP still use the existing tileset review and apply operations. No protocol, project capability or tool documentation change.
+The [secondary ActionButton](../../../../../web/src/workbench/ui/controls.tsx#L19) supplies the outlined surface and label. The eligibility condition, native disabled flag, button type, dialog relationship and [focus return target](../../../../../web/src/workbench/scene-desk.tsx#L3138) stayed in place. This changes presentation only. The editor and MCP still use the existing tileset review and apply operations. No protocol, project capability or tool documentation change.
 
 ```diff
 diff --git a/scripts/ui-exceptions.json b/scripts/ui-exceptions.json
@@ -41,7 +41,7 @@ index 6648253..e67f4d5 100644
 +            </ActionButton>
 ```
 
-The [checker](../../../../../scripts/check-ui.mjs#L231) found 163 occurrences. Comparing full keys and multiplicities against the opening 164 identified only M25-081 as absent from both the source and the allowance list. Using the old list with current findings reports exactly that one unused allowance. M25-082 remains the [sheet cell](../../../../../web/src/workbench/sheet-palette.tsx#L119). No checker changes.
+The [checker](../../../../../scripts/check-ui.mjs#L231) found 163 occurrences. Comparing full keys and multiplicities against the opening 164 identified only M25-081 as absent from both the source and the allowance list. Using the old list with current findings reports exactly that one unused allowance. M25-082 remains the [sheet cell](../../../../../web/src/workbench/sheet-palette.tsx#L150). No checker changes.
 
 ## Browser evidence
 

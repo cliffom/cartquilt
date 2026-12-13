@@ -1,0 +1,33 @@
+engine,variant,viewport_width,viewport_height,direct_children,button_w,button_h,padding,image_x,image_y,image_w,image_h,inner_x,inner_y,inner_w,inner_h,scroll_left,scroll_top,focus,outline,edge_hit,center_hit
+chromium,baseline,1024,768,IMG,26,26,0px,1,1,24,24,1,1,24,24,226,171,True,"rgb(196, 223, 160) solid 2px",True,True
+chromium,baseline,1280,800,IMG,26,26,0px,1,1,24,24,1,1,24,24,207,171,True,"rgb(196, 223, 160) solid 2px",True,True
+chromium,baseline,1440,900,IMG,26,26,0px,1,1,24,24,1,1,24,24,174,171,True,"rgb(196, 223, 160) solid 2px",True,True
+chromium,baseline,1920,1080,IMG,26,26,0px,1,1,24,24,1,1,24,24,174,171,True,"rgb(196, 223, 160) solid 2px",True,True
+chromium,secondary,1024,768,SPAN,26,32.0,5px 8px,9,12.71875,8,8,1,1,24,30,226,175,True,"rgb(196, 223, 160) solid 2px",True,True
+chromium,secondary,1280,800,SPAN,26,32.0,5px 8px,9,12.71875,8,8,1,1,24,30,207,175,True,"rgb(196, 223, 160) solid 2px",True,True
+chromium,secondary,1440,900,SPAN,26,32.0,5px 8px,9,12.71875,8,8,1,1,24,30,174,175,True,"rgb(196, 223, 160) solid 2px",True,True
+chromium,secondary,1920,1080,SPAN,26,32.0,5px 8px,9,12.71875,8,8,1,1,24,30,174,175,True,"rgb(196, 223, 160) solid 2px",True,True
+chromium,plain,1024,768,SPAN,26,26,0px,9,9.71875,8,8,1,1,24,24,226,169,True,"rgb(196, 223, 160) solid 2px",True,True
+chromium,plain,1280,800,SPAN,26,26,0px,9,9.71875,8,8,1,1,24,24,207,169,True,"rgb(196, 223, 160) solid 2px",True,True
+chromium,plain,1440,900,SPAN,26,26,0px,9,9.71875,8,8,1,1,24,24,174,169,True,"rgb(196, 223, 160) solid 2px",True,True
+chromium,plain,1920,1080,SPAN,26,26,0px,9,9.71875,8,8,1,1,24,24,174,169,True,"rgb(196, 223, 160) solid 2px",True,True
+chromium,icon,1024,768,IMG+SPAN,26,26,0px,-2,1,24,24,1,1,24,24,226,169,True,"rgb(196, 223, 160) solid 2px",True,True
+chromium,icon,1280,800,IMG+SPAN,26,26,0px,-2,1,24,24,1,1,24,24,207,169,True,"rgb(196, 223, 160) solid 2px",True,True
+chromium,icon,1440,900,IMG+SPAN,26,26,0px,-2,1,24,24,1,1,24,24,174,169,True,"rgb(196, 223, 160) solid 2px",True,True
+chromium,icon,1920,1080,IMG+SPAN,26,26,0px,-2,1,24,24,1,1,24,24,174,169,True,"rgb(196, 223, 160) solid 2px",True,True
+webkit,baseline,1024,768,IMG,26,26,0px,1,1,24,24,1,1,24,24,211,171,True,"2px solid rgb(196, 223, 160)",True,True
+webkit,baseline,1280,800,IMG,26,26,0px,1,1,24,24,1,1,24,24,192,171,True,"2px solid rgb(196, 223, 160)",True,True
+webkit,baseline,1440,900,IMG,26,26,0px,1,1,24,24,1,1,24,24,159,171,True,"2px solid rgb(196, 223, 160)",True,True
+webkit,baseline,1920,1080,IMG,26,26,0px,1,1,24,24,1,1,24,24,159,171,True,"2px solid rgb(196, 223, 160)",True,True
+webkit,secondary,1024,768,SPAN,26,32.0,5px 8px,9,12.71875,8,8,1,1,24,30,211,175,True,"2px solid rgb(196, 223, 160)",True,True
+webkit,secondary,1280,800,SPAN,26,32.0,5px 8px,9,12.71875,8,8,1,1,24,30,192,175,True,"2px solid rgb(196, 223, 160)",True,True
+webkit,secondary,1440,900,SPAN,26,32.0,5px 8px,9,12.71875,8,8,1,1,24,30,159,175,True,"2px solid rgb(196, 223, 160)",True,True
+webkit,secondary,1920,1080,SPAN,26,32.0,5px 8px,9,12.71875,8,8,1,1,24,30,159,175,True,"2px solid rgb(196, 223, 160)",True,True
+webkit,plain,1024,768,SPAN,26,26,0px,9,9.71875,8,8,1,1,24,24,211,169,True,"2px solid rgb(196, 223, 160)",True,True
+webkit,plain,1280,800,SPAN,26,26,0px,9,9.71875,8,8,1,1,24,24,192,169,True,"2px solid rgb(196, 223, 160)",True,True
+webkit,plain,1440,900,SPAN,26,26,0px,9,9.71875,8,8,1,1,24,24,159,169,True,"2px solid rgb(196, 223, 160)",True,True
+webkit,plain,1920,1080,SPAN,26,26,0px,9,9.71875,8,8,1,1,24,24,159,169,True,"2px solid rgb(196, 223, 160)",True,True
+webkit,icon,1024,768,IMG+SPAN,26,26,0px,-2,1,24,24,1,1,24,24,211,169,True,"2px solid rgb(196, 223, 160)",True,True
+webkit,icon,1280,800,IMG+SPAN,26,26,0px,-2,1,24,24,1,1,24,24,192,169,True,"2px solid rgb(196, 223, 160)",True,True
+webkit,icon,1440,900,IMG+SPAN,26,26,0px,-2,1,24,24,1,1,24,24,159,169,True,"2px solid rgb(196, 223, 160)",True,True
+webkit,icon,1920,1080,IMG+SPAN,26,26,0px,-2,1,24,24,1,1,24,24,159,169,True,"2px solid rgb(196, 223, 160)",True,True
