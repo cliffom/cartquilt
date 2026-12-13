@@ -624,6 +624,7 @@ export function ArtworkTiles({
   }, [tiles]);
   const filtered = filterAssets(choices, pack, query);
   const firstTile = useRef<HTMLButtonElement>(null);
+  const mouseTile = useRef<HTMLButtonElement | null>(null);
   const search = useRef<HTMLInputElement>(null);
   const helpId = useId();
   useLayoutEffect(() => {
@@ -741,11 +742,24 @@ export function ArtworkTiles({
                 title={[asset.name, asset.packName].filter(Boolean).join(" · ")}
                 aria-label={`Use tile ${asset.name} (${asset.id})`}
                 disabled={disabled}
+                onPointerDown={(event) => {
+                  // WebKit can report a touch release as a mouse click.
+                  mouseTile.current = event.pointerType === "mouse" ? event.currentTarget : null;
+                }}
                 onMouseDown={(event) => {
                   // WebKit blurs a focused tile before clicking a different button.
                   if (requestedBy && event.button === 0) event.preventDefault();
                 }}
-                onClick={() => {
+                onClick={(event) => {
+                  // Keep scene shortcuts active when WebKit leaves focus on the page.
+                  if (
+                    !requestedBy &&
+                    event.detail &&
+                    document.activeElement === document.body &&
+                    mouseTile.current === event.currentTarget
+                  )
+                    event.currentTarget.focus({ preventScroll: true });
+                  mouseTile.current = null;
                   choose(asset.id);
                   returnToCanvas();
                 }}

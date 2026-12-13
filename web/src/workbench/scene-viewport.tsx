@@ -1275,6 +1275,12 @@ export function SceneViewport({
 
   function finishPan(pointer: number) {
     if (pan.current?.pointer !== pointer) return;
+    // A room switch can unmount the viewport before its last scroll event.
+    const view = scroll.current;
+    if (editingAvailable && view?.clientWidth) {
+      camera.x = view.scrollLeft;
+      camera.y = view.scrollTop;
+    }
     pan.current = undefined;
     setPanning(false);
   }

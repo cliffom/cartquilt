@@ -349,3 +349,37 @@ test("World restores the visible range around a selected actor @platform-parity"
   );
   expect(await snapshot(page)).toEqual(saved);
 });
+
+test("World remembers a finished pan before the next scroll event @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await openWorld(page, workspace);
+  const willow = page
+    .getByLabel("World map canvas")
+    .getByRole("button", { name: "Willow Bank", exact: true });
+  await willow.press("Enter");
+  await chooseEditingMode(page, "Sprites", "keyboard");
+  await page.getByRole("button", { name: "Zoom in", exact: true }).click();
+  const view = page.locator(".blockout-viewport");
+  const { x, y } = await view.boundingBox();
+  await page.mouse.move(x + 24, y + 24);
+  await page.mouse.down({ button: "middle" });
+  await expect.poll(async () => (await camera(page)).x).toBeGreaterThan(36);
+  const start = await camera(page);
+  // Model leaving the room before the browser delivers the queued scroll notification.
+  // Only the outgoing viewport loses its notifications. Real scrolling still takes place.
+  await view.evaluate((node) => {
+    node.addEventListener("scroll", (event) => event.stopImmediatePropagation(), { capture: true });
+  });
+  await page.mouse.move(x + 60, y + 46);
+  await page.mouse.up({ button: "middle" });
+  const moved = { x: start.x - 36, y: start.y - 22, zoom: start.zoom };
+  await expect.poll(() => camera(page)).toEqual(moved);
+  await page.getByRole("button", { name: "World map", exact: true }).press("Enter");
+  await expectKeyboardFocus(willow);
+  await willow.press("Enter");
+  await expect(editingMode(page)).toHaveAccessibleName("Sprites");
+  await expect.poll(() => camera(page)).toEqual(moved);
+});

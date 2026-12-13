@@ -3,10 +3,12 @@ import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, openWorld, test } from "./fixtures.mjs";
 import { save } from "./helpers/dialogs.mjs";
+import { controlTab } from "./helpers/workbench-layout.mjs";
 import { snapshot } from "./helpers/project.mjs";
 import { expectCenteredInMap, revealDelete } from "./helpers/world-map.mjs";
 
-test("the main window launches projects and restores keyboard focus on cancel", async ({
+test("the main window launches projects and restores keyboard focus on cancel @platform-parity", async ({
+  browserName,
   page,
   workspace,
 }, testInfo) => {
@@ -26,7 +28,7 @@ test("the main window launches projects and restores keyboard focus on cancel", 
   await expect(page.getByLabel("Project folder or JSON file")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(open).toBeFocused();
-  await page.keyboard.press("Tab");
+  await page.keyboard.press(controlTab(browserName));
   await expect(create).toBeFocused();
   await page.keyboard.press("Space");
   await expect(page.getByLabel("Project name")).toBeFocused();
@@ -41,8 +43,8 @@ test("the main window launches projects and restores keyboard focus on cancel", 
   await expect(create).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await page.screenshot({ path: testInfo.outputPath("recent-narrow.png") });
-  await open.press("Tab");
-  await page.keyboard.press("Tab");
+  await open.press(controlTab(browserName));
+  await page.keyboard.press(controlTab(browserName));
   await expect(project).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByLabel("World map canvas")).toBeVisible();
@@ -269,7 +271,8 @@ test("creates a saved project and first scene from the workbench", async ({ page
   await expect(switcher.getByRole("button", { name: "Open Project…", exact: true })).toBeFocused();
 });
 
-test("confirms a project switch and returns to the current scene after cancel or failure", async ({
+test("confirms a project switch and returns to the current scene after cancel or failure @platform-parity", async ({
+  browserName,
   page,
   workspace,
 }) => {
@@ -285,7 +288,7 @@ test("confirms a project switch and returns to the current scene after cancel or
   const create = switcher.getByRole("button", { name: "New Project…", exact: true });
   await expect(open).toBeFocused();
   await expect(switcher.getByRole("textbox")).toHaveCount(0);
-  await page.keyboard.press("Tab");
+  await page.keyboard.press(controlTab(browserName));
   await expect(create).toBeFocused();
   await page.setViewportSize({ width: 390, height: 480 });
   await expect(open).toBeInViewport();
