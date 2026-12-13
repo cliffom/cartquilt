@@ -1,6 +1,6 @@
 import type { TilesetUpdatePack } from "./tileset-update.js";
 import { PopoverChoice } from "./ui/popover-choice.js";
-import { Disclosure, Button } from "./ui/controls.js";
+import { ActionButton, Button, Disclosure } from "./ui/controls.js";
 import { useState, useRef } from "react";
 import { artworkImage, type ArtworkAsset } from "../artwork-model.js";
 import { containsTile, tileArea } from "../grid-geometry.js";
@@ -82,14 +82,14 @@ export function SheetPalette({
       {sheet && (
         <>
           {selectedPack?.updatable && (
-            <Button
+            <ActionButton
               type="button"
               aria-haspopup="dialog"
               disabled={disabled}
               onClick={(event) => update(selectedPack, event.currentTarget)}
             >
               Update from PNG
-            </Button>
+            </ActionButton>
           )}
           {!!source.length && (
             <>

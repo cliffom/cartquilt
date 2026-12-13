@@ -1,4 +1,5 @@
 import { historyButton } from "./helpers/history.mjs";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, openWorld, test } from "./fixtures.mjs";
@@ -12,6 +13,8 @@ import {
 import { snapshot } from "./helpers/project.mjs";
 import { withMCP } from "./helpers/mcp.mjs";
 import { originalSheet, replacementSheet, wrongGrid } from "./helpers/tileset.mjs";
+import { controlTab, desktopSizes, expectKeyboardFocus } from "./helpers/workbench-layout.mjs";
+import { checkControlLabel } from "./helpers/control-label.mjs";
 
 const binary = fileURLToPath(new URL("../../.local/cartquilt-e2e.exe", import.meta.url));
 const mcpTest = test.extend({
@@ -354,5 +357,103 @@ mcpTest(
     await button(page, "World map").click();
     await openRoom("Loom Yard");
     await expect.poll(() => pixel(2)).toEqual(green);
+  },
+);
+
+mcpTest(
+  "Update from PNG launcher follows the selected sheet and restores keyboard focus",
+  { tag: "@platform-parity" },
+  async ({ page, workspace, call, browserName }, testInfo) => {
+    await openWorld(page, workspace);
+    const imported = await call("import_artwork", {
+      baseRevision: (await snapshot(page)).revision,
+      importId: "import-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      kind: "tiles",
+      pngName: "Rungs.png",
+      png: originalSheet,
+    });
+    const [pack] = imported.project.artworkImports;
+    await page.reload();
+    await button(page, "Open scene").click();
+    await chooseEditingMode(page, "Artwork");
+    await page.getByText("Sheet pattern", { exact: true }).click();
+    const trigger = button(page, "Update from PNG");
+    const source = button(page, "Source sheet");
+    const dialog = page.getByRole("dialog", { name: "Update Rungs from PNG" });
+    await expect(source).toBeVisible();
+    await expect(trigger).toHaveCount(0);
+    await chooseSourceSheet(page, pack.id);
+    await expect(trigger).toHaveAttribute("type", "button");
+    await expect(trigger).toHaveAttribute("aria-haspopup", "dialog");
+    await expect(trigger).toHaveAttribute("data-variant", "secondary");
+    await expect(trigger).toHaveText("Update from PNG");
+    const tab = controlTab(browserName);
+    const firstTile = page.locator('[data-sheet-x="0"][data-sheet-y="0"]');
+    for (const size of desktopSizes) {
+      await page.setViewportSize(size);
+      await source.press(tab);
+      await expectKeyboardFocus(trigger);
+      await checkControlLabel(trigger, { horizontal: true });
+      expect(await trigger.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await page.locator(".sheet-palette").screenshot({
+        path: testInfo.outputPath(`sheet-${size.width}.png`),
+      });
+      await page.keyboard.press(tab);
+      await expect(firstTile).toBeFocused();
+      await expect(firstTile).toBeInViewport({ ratio: 1 });
+    }
+    await page.setViewportSize(desktopSizes[0]);
+    await source.press(tab);
+    await page.keyboard.press("Space");
+    await expect(dialog).toBeVisible();
+    await page.setViewportSize({ width: 1023, height: 768 });
+    await expect(dialog).toBeHidden();
+    await expect(button(page.locator(".scene-width-gate"), "World map")).toBeDisabled();
+    await page.setViewportSize(desktopSizes[0]);
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expectKeyboardFocus(trigger);
+    await expect(source).toHaveAttribute("data-choice-value", pack.id);
+    expect((await snapshot(page)).revision).toBe(imported.revision);
+
+    // Hold an actual save in flight so the launcher must inherit the native disabled state.
+    await button(page, "Add artwork layer").click();
+    let releaseSave;
+    const saveGate = new Promise((resolve) => {
+      releaseSave = resolve;
+    });
+    await page.route(
+      "**/scenes/willow-bank/artwork",
+      async (route) => {
+        await saveGate;
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    try {
+      await button(page, "Save artwork").click();
+      await expect(trigger).toHaveJSProperty("disabled", true);
+    } finally {
+      releaseSave();
+    }
+    await expect(sceneSaveState(page)).toHaveText("Saved");
+    await expect(trigger).toBeEnabled();
+    await chooseSourceSheet(page, "");
+    await expect(trigger).toHaveCount(0);
+    await button(page, "World map").click();
+    await expect(button(page.getByLabel("World map canvas"), "Willow Bank")).toBeFocused();
+
+    // A pack with incomplete source coordinates can supply a pattern but cannot be replaced.
+    const { project } = await snapshot(page);
+    delete project.artworkImports[0].assets[1].sourceCell;
+    await writeFile(join(workspace.folder, "threadvale", "project.json"), JSON.stringify(project));
+    await page.reload();
+    await button(page, "Open scene").click();
+    await chooseEditingMode(page, "Artwork");
+    await page.getByText("Sheet pattern", { exact: true }).click();
+    await chooseSourceSheet(page, pack.id);
+    await expect(firstTile).toBeVisible();
+    await expect(trigger).toHaveCount(0);
   },
 );

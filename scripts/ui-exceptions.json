@@ -79,7 +79,6 @@
   "web/src/workbench/scene.css | :where(html:not([data-pointer-input])) .scene-desk :is(button, select, summary):focus-visible / outline-offset: 2px",
   "web/src/workbench/scene.css | :where(html:not([data-pointer-input])) .scene-desk :is(button, select, summary):focus-visible / outline: 2px solid var(--editor-leaf)",
   "web/src/workbench/scene.css | :where(html:not([data-pointer-input])) .scene-view-buttons > button:focus-visible / outline-offset: -3px",
-  "web/src/workbench/sheet-palette.tsx | SheetPalette / Button / Update from PNG",
   "web/src/workbench/sheet-palette.tsx | SheetPalette / Button / key={id} aria-label={`${name} at ${p.x}, ${p.y}`}",
   "web/src/workbench/terrain-picker.tsx | TerrainPicker / Button / className=\"artwork-terrain-trigger\" aria-labelledby={`${id}-label ${id}-value`}",
   "web/src/workbench/terrain-picker.tsx | choice / Button / key={option}",
