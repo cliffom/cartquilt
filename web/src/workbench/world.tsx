@@ -1191,7 +1191,12 @@ export function WorldWorkbench() {
             !document.querySelector(".world-picker form[aria-busy=true], .world-picker input")
           }
           canRefresh={() =>
-            !switchUnavailable && !activeStroke.current && !desktopInteractionPending()
+            !busy &&
+            !dragPreview &&
+            !keyboardMove &&
+            !suspended?.dialogs.length &&
+            !activeStroke.current &&
+            !desktopInteractionPending()
           }
           acknowledged={setAcknowledged}
           showProposal={(p, restore, replacing) => {
