@@ -53,3 +53,5 @@ On macOS arm64, formatting, UI policy, the full check (Go and 116 Node tests) an
 ### Connection markers during Blockout comparison
 
 At `c25c2b1`, Chromium showed the saved entrance again after Compare on a terrain-only Blockout proposal. The viewport now keeps entrance and exit markers hidden for the entire review. The regression starts with both markers visible, checks both the candidate and saved views, clicks Dismiss, delivers the dismissal through the Live fixture and verifies that both markers return. Chromium and WebKit each passed all 20 proposal scenarios and six real editor/MCP decisions. The full repository check passed, including Go and 116 Node tests.
+
+All three hosted jobs passed at `9ab7563`: **Format, lint, and test**, **Build and test macOS arm64**, and **Build and test Windows x64**. D1.1–D1.4 remain VERIFIED. D1.5 remains PARTIAL pending sparse proposal input on stock Windows and attended review on stock macOS and Windows. [GitHub Actions run 49332708875](https://github.com/cliffom/cartquilt/actions/runs/49332708875)
