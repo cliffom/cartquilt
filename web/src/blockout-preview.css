@@ -26,8 +26,8 @@
   display: grid;
   place-items: center;
   background: var(--canvas);
-  border: 1px solid var(--accent);
-  color: var(--accent);
+  border: 1px solid var(--marker-ink);
+  color: var(--marker-ink);
 }
 .blockout-guide {
   border: 1px dashed var(--draft);

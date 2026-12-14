@@ -12,7 +12,15 @@
   --editor-leaf: #c4dfa0;
   --editor-accent-edge: #657e56;
   --editor-danger-tint: #3a3031;
-  --menu-shadow: 0 4px 16px #0007;
+  --shadow-soft: #0005;
+  --shadow-raised: #0006;
+  --shadow-floating: #0007;
+  --menu-shadow: 0 4px 16px var(--shadow-floating);
+  --help-shadow: 0 4px 12px var(--shadow-soft);
+  --dialog-shadow: 0 12px 50px #0009;
+  --dialog-scrim: #0c121370;
+  --play-scrim: #0c1213cc;
+  --nested-scrim: #15161892;
   --editor-active: #344634;
   --editor-control-edge: #536460;
   --editor-field-edge: #748983;
@@ -26,6 +34,40 @@
   --editor-error: #ffb9ad;
   --editor-on-danger: #ffe1d9;
   --editor-danger-hover: #744042;
+
+  /* Artwork and overlay paint. Keep the translucent washes independent of
+     panel colors and match the collision renderer's 96/255 alpha. */
+  --artwork-base: #37444b;
+  --artwork-edge: #718480;
+  --selection-edge: #f6e6a0;
+  --selection-wash: #f6e6a014;
+  --swatch-edge: #ffffff45;
+  --marker-ink: #8eb8be;
+  --map-route: #92afb0;
+  --map-grid: #b8d2c41c;
+  --connection-grid: #141a1b66;
+  --invalid-wash: #ffb9ad44;
+  --entrance-edge: #add6d3;
+  --entrance-wash: #82b9ae66;
+  --exit-edge: #e1b27a;
+  --exit-wash: #e1b27a66;
+  --collision-open: #63dac5;
+  --collision-open-wash: #63dac560;
+  --collision-blocked: #ff9169;
+  --collision-blocked-wash: #ff916960;
+
+  /* Neutral device materials surround the game without tinting its pixels. */
+  --play-control: #2b2d30;
+  --play-control-ink: #f2f3f3;
+  --play-shell: linear-gradient(146deg, #82868b, #64696f 39%, #494d53);
+  --play-shell-edge: #34373b;
+  --play-shell-rim: inset 0 1px 2px #fff5, inset 0 -3px 5px #0004;
+  --play-bezel: #25272a;
+  --play-bezel-edge: #191a1c;
+  --play-screen-edge: #171819;
+  --play-pad-recess: #202224;
+  --play-key-highlight: #fff3;
+  --play-pill-highlight: #fff4;
 }
 /* Center the visible letters independently of the system font's extra leading. */
 .ui-control-label { display: block; text-box: trim-both cap alphabetic; }
@@ -68,9 +110,9 @@
   border-radius: 8px;
   background: var(--editor-panel);
   color: var(--editor-text);
-  box-shadow: 0 12px 50px #0009;
+  box-shadow: var(--dialog-shadow);
 }
-.ui-dialog::backdrop { background: #0c121370; }
+.ui-dialog::backdrop { background: var(--dialog-scrim); }
 @media (min-width: 761px) {
   .ui-dialog { --dialog-top: clamp(48px, 7vh, 80px); inset-block-start: var(--dialog-top); margin-block: 0 auto; }
 }

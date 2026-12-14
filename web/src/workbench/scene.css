@@ -144,24 +144,24 @@
   border: 1px solid var(--editor-edge);
   border-radius: 4px;
 }
-.scene-terrain-swatch { width: 20px; height: 20px; flex: none; border: 1px solid #ffffff45; border-radius: 3px; }
+.scene-terrain-swatch { width: 20px; height: 20px; flex: none; border: 1px solid var(--swatch-edge); border-radius: 3px; }
 .scene-desk .blockout-viewport {
   min-width: 0;
   min-height: 0;
   overflow: auto;
   margin: 0;
   display: flex;
-  scrollbar-color: #59616c var(--editor-ink);
-  background: radial-gradient(#364242 1px, transparent 1px) 0 0 / 16px 16px, var(--editor-ink);
+  scrollbar-color: var(--editor-field-edge) var(--editor-ink);
+  background: radial-gradient(var(--editor-edge) 1px, transparent 1px) 0 0 / 16px 16px, var(--editor-ink);
 }
 .scene-desk .blockout-viewport[data-panning],
 .scene-desk .blockout-viewport[data-panning] canvas { cursor: grabbing; }
 .scene-desk .blockout-plane {
   flex: none;
   position: relative;
-  background: #37444b;
+  background: var(--artwork-base);
   margin: auto;
-  box-shadow: 0 0 0 1px #718480, 0 14px 40px #0006;
+  box-shadow: 0 0 0 1px var(--artwork-edge), 0 14px 40px var(--shadow-raised);
 }
 :where(html:not([data-pointer-input])) .scene-desk .blockout-plane canvas:focus-visible { outline: 2px solid var(--editor-leaf); outline-offset: -2px; }
 
@@ -349,7 +349,7 @@
   background: var(--editor-panel);
   border: 1px solid var(--editor-edge);
   border-radius: 4px;
-  box-shadow: 0 4px 12px #0005;
+  box-shadow: var(--help-shadow);
 }
 .scene-view-menu { position: relative; min-inline-size: 0; }
 .scene-view-menu summary {
@@ -375,7 +375,7 @@
   border: 1px solid var(--editor-edge);
   border-radius: 6px;
   background: var(--editor-panel);
-  box-shadow: 0 6px 18px #0005;
+  box-shadow: 0 6px 18px var(--shadow-soft);
 }
 .scene-reference-toggle { display: flex; align-items: center; gap: 8px; min-height: 44px; }
 .blockout-plane > .world-image-frame { position: absolute; inset: 0; }
@@ -390,9 +390,9 @@
 :is(.scene-actor-selection, .scene-sprite-candidate)[data-invalid] { outline-color: var(--draft); }
 .scene-sprite-anchor { position: absolute; pointer-events: none; box-shadow: inset 0 0 0 1px var(--editor-leaf); }
 .blockout-viewport[data-marquee] { touch-action: none; }
-.scene-marquee { position: absolute; pointer-events: none; box-sizing: border-box; border: 1px dashed #f6e6a0; background: #f6e6a014; }
+.scene-marquee { position: absolute; pointer-events: none; box-sizing: border-box; border: 1px dashed var(--selection-edge); background: var(--selection-wash); }
 .scene-desk button.marker-placement-grid { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 0; background: transparent; cursor: crosshair; touch-action: none; }
-.scene-cell-outline { position: absolute; pointer-events: none; box-sizing: border-box; border: 1px solid #f6e6a0; }
+.scene-cell-outline { position: absolute; pointer-events: none; box-sizing: border-box; border: 1px solid var(--selection-edge); }
 .scene-cell-outline.keyboard { border-style: dashed; }
 .blockout-overlays, .scene-collision-layer, .scene-selection-layer { position: absolute; inset: 0; pointer-events: none; }
 .blockout-overlays .world-image-frame { position: absolute; inset: 0; }
@@ -555,7 +555,7 @@
   box-shadow: none;
   overflow: hidden;
 }
-.scene-playtest.ui-dialog.modal::backdrop { background-color: #0c1213cc; }
+.scene-playtest.ui-dialog.modal::backdrop { background-color: var(--play-scrim); }
 .scene-playtest-device-scroll { min-block-size: 0; overflow: auto; scrollbar-width: none; }
 .scene-playtest > header, .scene-playtest-shell > header { position: relative; gap: 8px; margin-block-end: 0; }
 .scene-playtest > header h2, .scene-playtest-shell > header h2 { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
@@ -602,7 +602,7 @@
   border-radius: 6px;
   color: var(--editor-text);
   background: var(--editor-panel);
-  box-shadow: 0 4px 12px #0005;
+  box-shadow: var(--help-shadow);
 }
 @media (pointer: coarse) {
   .scene-playtest-title .scene-playtest-view-trigger,
@@ -687,7 +687,7 @@
   border: 1px solid var(--editor-edge);
   border-radius: 12px;
   background: var(--editor-panel);
-  box-shadow: 0 2px 6px #0006;
+  box-shadow: 0 2px 6px var(--shadow-raised);
 }
 :is(.scene-playtest-run, .scene-playtest-save-route) .control-tooltip {
   inset-block-start: 50%;
@@ -724,6 +724,9 @@
   border: 0;
   background: var(--editor-raised);
 }
+.scene-playtest-run progress,
+.scene-playtest-run progress::-webkit-progress-bar,
+.scene-playtest-run progress::-webkit-progress-value { border-radius: 4px; }
 .scene-playtest-run progress::-webkit-progress-bar { background: var(--editor-raised); }
 .scene-playtest-run progress::-webkit-progress-value { background: var(--editor-leaf); }
 .scene-playtest-run progress::-moz-progress-bar { background: var(--editor-leaf); }
@@ -753,12 +756,10 @@
   --play-shell-inset: 11px;
   --play-shell-corner: 16px;
   --play-header-inset: calc(var(--play-shell-inset) / 2);
-  --play-control: #2b2d30;
-  --play-control-ink: #f2f3f3;
-  border: 1px solid #34373b;
+  border: 1px solid var(--play-shell-edge);
   border-radius: var(--play-shell-corner) var(--play-shell-corner) 30px 30px;
-  background: linear-gradient(146deg, #82868b, #64696f 39%, #494d53);
-  box-shadow: inset 0 1px 2px #fff5, inset 0 -3px 5px #0004;
+  background: var(--play-shell);
+  box-shadow: var(--play-shell-rim);
 }
 .scene-playtest-device-face {
   padding: var(--play-shell-inset);
@@ -768,10 +769,10 @@
   display: grid;
   place-items: center;
   padding: 9px;
-  border: 1px solid #191a1c;
+  border: 1px solid var(--play-bezel-edge);
   border-radius: 12px 12px 16px 16px;
-  background: #25272a;
-  box-shadow: 0 2px 3px #0006;
+  background: var(--play-bezel);
+  box-shadow: 0 2px 3px var(--shadow-raised);
 }
 .scene-playtest-viewport {
   width: calc(var(--view-width) * var(--play-pixel));
@@ -779,7 +780,7 @@
   position: relative;
   overflow: hidden;
   background: var(--editor-ink);
-  box-shadow: 0 0 0 1px #171819;
+  box-shadow: 0 0 0 1px var(--play-screen-edge);
 }
 /* The viewport receives gameplay input programmatically. Tab navigates the surrounding controls. */
 .scene-playtest .scene-playtest-viewport:focus { outline: none; }
@@ -832,7 +833,7 @@
   color: var(--editor-text);
   overflow: auto;
 }
-.scene-playtest-info::backdrop { background: #15161892; }
+.scene-playtest-info::backdrop { background: var(--nested-scrim); }
 .scene-playtest-info header { margin: 0 0 6px; }
 .scene-playtest-info h2 { font-size: 16px; margin: 0; }
 .scene-playtest-info h3 { font-size: 13px; margin: 12px 0 8px; }
@@ -868,7 +869,7 @@
   height: 9px;
   border-radius: 8px;
   background: var(--play-control);
-  box-shadow: inset 0 1px 1px #fff4, 0 2px 1px #0005;
+  box-shadow: inset 0 1px 1px var(--play-pill-highlight), 0 2px 1px var(--shadow-soft);
 }
 .scene-playtest-system > [data-gameplay-input="select"] { grid-area: select; }
 .scene-playtest-system > .ui-action { grid-area: start; }
@@ -898,7 +899,7 @@
   border: 1px solid var(--editor-edge);
   border-radius: 6px;
   background: var(--editor-panel);
-  box-shadow: 0 4px 16px #0005;
+  box-shadow: 0 4px 16px var(--shadow-soft);
 }
 :where(html:not([data-pointer-input])) .scene-playtest-help:focus-visible { outline: 2px solid var(--editor-leaf); outline-offset: 2px; }
 .scene-playtest-help dl {
@@ -930,7 +931,7 @@
   grid-area: directions;
   align-self: center;
   justify-self: start;
-  filter: drop-shadow(0 2px 2px #0005);
+  filter: drop-shadow(0 2px 2px var(--shadow-soft));
   display: grid;
   grid-template-areas: ". up ." "left center right" ". down .";
   grid-template-columns: repeat(3, var(--pad-arm));
@@ -939,7 +940,7 @@
 .scene-playtest-directions::before {
   content: "";
   grid-area: center;
-  background: radial-gradient(circle, #202224 0 25%, var(--play-control) 29%);
+  background: radial-gradient(circle, var(--play-pad-recess) 0 25%, var(--play-control) 29%);
 }
 .scene-playtest-directions button {
   display: grid;
@@ -963,7 +964,7 @@
   border-radius: 50%;
   background: var(--play-control);
   color: var(--play-control-ink);
-  box-shadow: inset 0 1px 1px #fff3, 0 3px 2px #0006;
+  box-shadow: inset 0 1px 1px var(--play-key-highlight), 0 3px 2px var(--shadow-raised);
   font-weight: 700;
   font-size: 18px;
 }
@@ -1190,7 +1191,7 @@
   border: 1px solid var(--editor-edge);
   border-radius: 6px;
   background: var(--editor-panel);
-  box-shadow: 0 8px 24px #0007;
+  box-shadow: 0 8px 24px var(--shadow-floating);
 }
 .scene-gbc-dialog header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
 .scene-gbc-dialog header h3 { margin: 0; }
