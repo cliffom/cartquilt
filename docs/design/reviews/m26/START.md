@@ -1,5 +1,7 @@
 # Milestone 26 opening prompt · D1
 
+> **Archived prompt · [D1 implementation #327](https://github.com/cliffom/cartquilt/issues/327).** Retained for historical context. Use the current GitHub issue and [tracking guidance](../../../development.md#tracking-work) for new work. The instructions below to update or push a tracker entry have been retired.
+
 Use this prompt from the Cartquilt repository root. Milestone 26 is the working title for **Editing trust and creator workflow refinement**.
 
 ---

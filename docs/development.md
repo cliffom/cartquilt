@@ -8,6 +8,25 @@ For browser development, run `npm run dev` from the repository root and open [th
 
 Both development modes use React Fast Refresh. Editing a label or JSX layout in a component-only module preserves compatible component state, including an open scene draft. Changing a component’s hook order can remount it. Changes to the HTML entry, or to a module whose update reaches the entry without a refresh boundary, can reload the page. Save in-memory edits before those changes. CSS updates apply in place.
 
+## Tracking work
+
+Use [GitHub milestones](https://github.com/cliffom/cartquilt/milestones) for objectives, scope and exit conditions. Use [issues](https://github.com/cliffom/cartquilt/issues) for current requirements, dependencies, acceptance criteria and outstanding checks. Start from the implementation or qualification issue template. Read the issue, linked decisions and relevant evidence before working.
+
+1. Give criteria stable IDs when they span reviews. Keep the current checklist in the issue body. Preserve the original expectation when scope changes and link the decision.
+2. Link the issue from the PR. Put the implementation summary, regression, editor and MCP results, captures, CI links and unresolved risks in the PR. Include durable takeaways in the issue when logs or artifacts can expire.
+3. At meaningful checkpoints post a dated issue comment with the tested SHA or build, PR, environments, observations, evidence and next action. Use VERIFIED, PARTIAL, FAILED, UNVERIFIED or SUPERSEDED per criterion. VERIFIED needs evidence. SUPERSEDED needs a linked decision. Distinguish simulated, packaged, attended and participant results. Remove private paths, credentials and identifying details from public evidence.
+4. Leave incomplete work open or explicitly transfer it to a linked issue with the remaining criteria and owner role. Keep the original verdict visible. Use a non-closing PR reference when acceptance still depends on follow-up. Separate implementation closure from release qualification.
+
+Keep strategic direction in the [roadmap](ROADMAP.md), design decisions in the [decision log](decisions/README.md), and published changes in [GitHub Releases](https://github.com/cliffom/cartquilt/releases). Maintain reproducible tests, contracts, user and tool guidance, and reviewed exceptions alongside the code. Historical audits, evidence and prompts are snapshots. When an older instruction points to the archived audit tracker for results, post them on the corresponding GitHub issue instead. No tracking-only commit is needed after opening a PR, running CI or closing an issue.
+
+## Documentation-only pull requests
+
+Use `[skip ci]` at the end of each commit subject when the entire PR changes only prose, static documentation images or Markdown issue and PR templates. For example, `Clarify the editor guide [skip ci]`. Keep the marker in the squash or merge commit title. This is a contributor convention. GitHub reads the [skip instruction](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/skip-workflow-runs) from the PR head commit, so adding it only at merge time is too late for PR checks.
+
+Before pushing, fetch the target branch and review the complete diff, including both sides of renames. For `main`, use `git diff --name-status origin/main...HEAD` and inspect the patch. Recheck before merging. Run `git diff --check origin/main...HEAD`, check links and validate any template front matter locally. Report the checks in the PR.
+
+Use normal CI if any change affects code, tests, fixtures, generated or shipped inputs, enforcement baselines, dependencies, configuration, automation or release behavior, even under `docs/`. A documentation follow-up on a feature PR still needs CI. When scope changes, push a new head without a skip instruction and verify checks run. Keep skip instructions out of mixed PR commit messages, including the merge body. If required checks would be left pending or the diff is uncertain, run CI.
+
 ## Node.js version
 
 Use the latest patch of **Node.js 24 LTS** with npm. [Node 24.11.0](https://nodejs.org/en/blog/release/v24.11.0) was the first LTS release in this line. The [project manifest](../package.json) sets the supported range in `engines.node`. The [npm configuration](../.npmrc) enforces it during installation. Pull requests, desktop builds and publishing read the same range.

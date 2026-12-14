@@ -1,6 +1,8 @@
 # Cartquilt audit progress
 
-**Next up · Proposed Milestone 26 — Editing trust and creator workflow refinement.** Start with [D1 · Review the full Live proposal](m26/START.md). The [post-M25 baseline](m26/baseline/README.md) records the browser reproductions at `d86a6ef`. The [D1 checkpoint](m26/d1/README.md) records the implementation, decision matrix and outstanding host checks.
+**Archived 14 December 2026 after [PR #325](https://github.com/cliffom/cartquilt/pull/325) merged at [c78055b](https://github.com/cliffom/cartquilt/commit/c78055bed95b64721cc8b39951444e90b01571af).** This file preserves historical evidence and stable links. Use [Milestone 26](https://github.com/cliffom/cartquilt/milestone/26) and [GitHub issues](https://github.com/cliffom/cartquilt/issues) for current status. Follow [tracking work](../../development.md#tracking-work) instead of appending entries here.
+
+[D1 implementation #327](https://github.com/cliffom/cartquilt/issues/327) records the completed work. [D4 #326](https://github.com/cliffom/cartquilt/issues/326) carries D1.5 qualification. Record Windows and touch findings directly on [#322](https://github.com/cliffom/cartquilt/issues/322) and [#323](https://github.com/cliffom/cartquilt/issues/323). The original instructions and dated verdicts below describe their respective checkpoints.
 
 **Milestone 25 closed on 2026-12-13.** The [closure decision](#closure-decision) transferred Windows verification to [#322](https://github.com/cliffom/cartquilt/issues/322) and physical touch to [#323](https://github.com/cliffom/cartquilt/issues/323). Of 164 original exceptions, 148 were removed and 16 retained with approval. None await review. The [17 original verdicts](m25/integrated.md#acceptance) remain 13 VERIFIED and 4 PARTIAL.
 
@@ -10,9 +12,9 @@
 
 ## Baseline and update rules
 
-The [independent audit](CARTQUILT_MILESTONE_CLOSURE_AUDIT.md) and [123-row matrix](milestone-closure-audit/traceability.csv) record the assessment at [0918591](https://github.com/cliffom/cartquilt/commit/0918591b662bf4b99e83b92b1bfb91a6c8c7e4de) on 13 December 2026. Preserve them and the checksummed evidence. Record subsequent results here, including contradictory findings and regressions.
+The [independent audit](CARTQUILT_MILESTONE_CLOSURE_AUDIT.md) and [123-row matrix](milestone-closure-audit/traceability.csv) record the assessment at [0918591](https://github.com/cliffom/cartquilt/commit/0918591b662bf4b99e83b92b1bfb91a6c8c7e4de) on 13 December 2026. Preserve them and the checksummed evidence.
 
-After each reviewed change, update the affected rows and append a dated entry below. Include the exact tested revision, issue and PR if any, finding and criterion IDs, evidence links, environments, remaining gaps and next action. Retain previous entries. Record GitHub closure separately from the verdict. Use VERIFIED, PARTIAL, FAILED, UNVERIFIED or SUPERSEDED for reassessments. Require a linked decision for SUPERSEDED and new evidence for VERIFIED.
+Entries below distinguish GitHub closure from acceptance verdicts. The verdicts are VERIFIED, PARTIAL, FAILED, UNVERIFIED and SUPERSEDED.
 
 ## Milestone 25
 
@@ -29,7 +31,7 @@ After each reviewed change, update the affected rows and append a dated entry be
 
 On 2026-12-13 the project owner approved closing #317–320 and Milestone 25 after transferring the remaining checks to two issues outside the milestone. The [owner-approved scope change](https://github.com/cliffom/cartquilt/issues/317#issuecomment-7688102731) covers workbench maintenance only. The [retention approvals](#consolidated-retention-approval), original acceptance criteria and release qualification requirements stand.
 
-[Windows WebView2 #322](https://github.com/cliffom/cartquilt/issues/322) covers 318.3, 318.4, 319.2 and 320.3. [Physical touch #323](https://github.com/cliffom/cartquilt/issues/323) covers the hardware portion of 318.4. Record the tested build, host, inputs and results here before changing any verdict. Reassess 318.4 against evidence from both issues.
+[Windows WebView2 #322](https://github.com/cliffom/cartquilt/issues/322) covers 318.3, 318.4, 319.2 and 320.3. [Physical touch #323](https://github.com/cliffom/cartquilt/issues/323) covers the hardware portion of 318.4. Record the tested build, host, inputs and results on the respective GitHub issues. Reassess 318.4 against evidence from both issues.
 
 ### Exception accounting
 
@@ -202,7 +204,7 @@ Use disposable grid and Tiled projects in Chromium and WebKit. Compare [grid rep
 
 ## Milestone 26 proposal
 
-D1 is the first implementation task. Its [acceptance checks](m26/START.md#acceptance-checks) apply to CQ-18 and the review behavior from [#282](https://github.com/cliffom/cartquilt/issues/282). Track D1.1–D1.5 separately in the evidence log. Preserve the original CQ-18 verdict until a reassessment establishes the complete outcome.
+D1 was the first implementation task. Its [acceptance checks](m26/START.md#acceptance-checks) apply to CQ-18 and the review behavior from [#282](https://github.com/cliffom/cartquilt/issues/282). Preserve the original CQ-18 verdict until a reassessment establishes the complete outcome.
 
 | Proposed scope | Starting evidence | Exit evidence |
 |---|---|---|
@@ -212,7 +214,7 @@ D1 is the first implementation task. Its [acceptance checks](m26/START.md#accept
 | D1.4 · Transaction and recovery | VERIFIED · [file and recovery checks](m26/d1/README.md#failure-and-correction) | Exact bytes, receipts, dismissal and subsequent editing |
 | D1.5 · Parity and qualification | PARTIAL · [host ledger](m26/d1/README.md#verification-on-macos-arm64) | Verify stock Windows sparse input and attended stock-host review |
 
-Keep D2, N1 and R1 separate. Preserve the existing draft guard during D1. Plan D3 creator sessions and D4 host qualification independently, including S3 measurement repair. Carry forward D5 package confirmation. [#322](https://github.com/cliffom/cartquilt/issues/322) and [#323](https://github.com/cliffom/cartquilt/issues/323) retain the four partial M25 criteria. These are local planning references, with no new GitHub assignment implied.
+The remaining findings moved to [D2 · independent drafts](https://github.com/cliffom/cartquilt/issues/328), [N1 · room identity](https://github.com/cliffom/cartquilt/issues/329), [R1 · deferred recovery](https://github.com/cliffom/cartquilt/issues/330), [D3 · creator trials](https://github.com/cliffom/cartquilt/issues/331), [D4 · host qualification](https://github.com/cliffom/cartquilt/issues/326), [D5 · version pairing](https://github.com/cliffom/cartquilt/issues/332) and [S3 · startup measurement](https://github.com/cliffom/cartquilt/issues/333).
 
 ## Audit findings
 
