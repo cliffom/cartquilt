@@ -1,6 +1,18 @@
 ## Summary
 
+<!-- Link the issue and relevant criteria. Use “Refs #…” when qualification or another acceptance step remains open. -->
+
+Related issue and criteria
+
+What changed for creators or maintainers?
+
 ## Verification
+
+- Tested revision, environments and commands
+- Results by criterion, including the regression before the fix
+- Evidence and any remaining gaps or linked follow-ups
+
+<!-- Keep CI links and review updates here. Record significant outcomes on the issue. No tracker commit is needed. -->
 
 ## MCP parity
 

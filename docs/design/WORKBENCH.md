@@ -29,7 +29,7 @@ The [Milestone 25 exception register](reviews/m25/exceptions.csv) traces each or
 - Commit one logical gesture per undo step, including paired edits. Preserve unrelated history, drafts and focus after failures. Expose the target of Save and history commands. Test what Play uses and what exported files actually contain.
 - Keep camera and selection in Workspace, baselines and history in SceneDocument, and saved revision checks in Go. Reject stale writes. For Live proposals, verify the displayed candidate before accepting it and preserve unrelated drafts on dismissal.
 
-These contracts guide new changes. Outstanding authoring and recovery gaps are tracked in the [1.0 roadmap](../ROADMAP.md#workbench-quality-for-10).
+These contracts guide new changes. See the [1.0 roadmap](../ROADMAP.md#workbench-quality-for-10) for direction and [GitHub issues](https://github.com/cliffom/cartquilt/issues) for outstanding authoring and recovery gaps. Attach merge evidence to the PR and record verdicts on the linked issue using the [tracking guidance](../development.md#tracking-work).
 
 ## Merge evidence
 

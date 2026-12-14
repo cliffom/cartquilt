@@ -1,5 +1,7 @@
 # Milestone 25 opening prompt
 
+> **Archived prompt · [Milestone 25](https://github.com/cliffom/cartquilt/milestone/25).** Retained for historical context. Use the current GitHub issue and [tracking guidance](../../../development.md#tracking-work) for new work. The instructions below to update or push a tracker entry have been retired.
+
 Use the following text in a Cartquilt checkout containing the local audit and progress files.
 
 ---

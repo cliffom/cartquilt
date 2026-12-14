@@ -2,7 +2,15 @@
 
 ## Workbench quality for 1.0
 
-Start with the [control inventory and review contracts](design/WORKBENCH.md). Verify the shared approach on Scene Export before expanding it to draft status, recovery and handoff. Keep existing project milestones in place. The Live work extends [area sharing](https://github.com/cliffom/cartquilt/issues/236) and [connected review](https://github.com/cliffom/cartquilt/issues/237).
+The workbench should let creators identify every affected target, preserve private drafts and recover from interruptions across manual and Live editing. Use the [interaction contracts](design/WORKBENCH.md) and keep the editor and MCP aligned.
+
+[Milestone 26 · Editing trust and creator workflow refinement](https://github.com/cliffom/cartquilt/milestone/26) covers proposal scope, independent drafts, room identity, recovery and release qualification. [Area sharing](https://github.com/cliffom/cartquilt/issues/236) and [connected review](https://github.com/cliffom/cartquilt/issues/237) have separate scopes.
+
+Follow [GitHub milestones](https://github.com/cliffom/cartquilt/milestones) and their issues for current objectives, progress and verification. See [tracking work](development.md#tracking-work) for the handoff between issues, PRs and releases.
+
+### Historical workbench evidence
+
+The [original audit](design/reviews/CARTQUILT_MILESTONE_CLOSURE_AUDIT.md), [archived progress record](design/reviews/CARTQUILT_AUDIT_PROGRESS.md), [Milestone 25 review](design/reviews/m25/integrated.md) and [D1 implementation evidence](design/reviews/m26/d1/README.md) preserve the research and decisions at the transition to GitHub tracking.
 
 | Milestone | Work and acceptance evidence |
 | --- | --- |
@@ -13,12 +21,6 @@ Start with the [control inventory and review contracts](design/WORKBENCH.md). Ve
 | [5 · Large projects and connected rooms](https://github.com/cliffom/cartquilt/milestone/22) | [#276](https://github.com/cliffom/cartquilt/issues/276), [#277](https://github.com/cliffom/cartquilt/issues/277), [#278](https://github.com/cliffom/cartquilt/issues/278), [#279](https://github.com/cliffom/cartquilt/issues/279) |
 | [6 · Human and agent change review](https://github.com/cliffom/cartquilt/milestone/23) | [#280](https://github.com/cliffom/cartquilt/issues/280), [#281](https://github.com/cliffom/cartquilt/issues/281), [#282](https://github.com/cliffom/cartquilt/issues/282), [#283](https://github.com/cliffom/cartquilt/issues/283) |
 | [7 · Desktop release qualification](https://github.com/cliffom/cartquilt/milestone/24) | [#284](https://github.com/cliffom/cartquilt/issues/284), [#285](https://github.com/cliffom/cartquilt/issues/285) |
-
-[Milestone 25 · Workbench maintenance](https://github.com/cliffom/cartquilt/milestone/25) opened its [#317 inventory review](design/reviews/CARTQUILT_AUDIT_PROGRESS.md#opening-review) on 2026-12-13 at `0918591`. All 164 [original exceptions](design/reviews/m25/exceptions.csv) matched at opening. The [owner approved](design/reviews/CARTQUILT_AUDIT_PROGRESS.md#m25-081-approval) the #318 migration of [Update from PNG · M25-081](design/reviews/m25/081/README.md) to ActionButton (`2f915a8`) and the separate [Node 24 LTS standard](development.md#nodejs-version) (`3013765`). The launcher comparisons passed. The owner [approved retaining the M25-082 sheet cell Button](design/reviews/CARTQUILT_AUDIT_PROGRESS.md#m25-082-approval) because ActionButton changed tile bounds. Chromium and WebKit passed the [focus and cancellation checks](design/reviews/m25/082/README.md#approval-checks) for `6dddb1f`. The [integrated assessment](design/reviews/m25/integrated.md) through `24bd85f` records 148 removals, 16 approved retentions and zero pending after [consolidated owner approval](design/reviews/CARTQUILT_AUDIT_PROGRESS.md#consolidated-retention-approval). Thirteen criteria are verified and four partial. The [macOS test host](design/reviews/m25/macos/README.md) verified the large sheet at all four desktop sizes. The [foreground Mac pass](design/reviews/m25/macos/README.md#foreground-verification) verified focus, cancellation, Play and layer feedback using the stock app and an instrumented copy. [PR #321](https://github.com/cliffom/cartquilt/pull/321) shipped in [v0.13.0](https://github.com/cliffom/cartquilt/releases/tag/v0.13.0) with the [final glyph correction](design/reviews/m25/review.md#release-regression-for-001-and-023) in `c05830a`.
-
-**Milestone 25 closed on 2026-12-13.** The [approved scope change](design/reviews/CARTQUILT_AUDIT_PROGRESS.md#closure-decision) closed #317–320 and transferred the four partial criteria to [Windows WebView2 #322](https://github.com/cliffom/cartquilt/issues/322) and [physical touch #323](https://github.com/cliffom/cartquilt/issues/323). Release qualification remains separate.
-
-**Proposed Milestone 26 · Editing trust and creator workflow refinement.** Start with [D1 · Complete Live proposal review](design/reviews/m26/START.md). The [opening evidence](design/reviews/m26/baseline/README.md) covers separated Blockout and Terrain changes. The [D1 result](design/reviews/m26/d1/README.md) records real editor and chat writes plus stock and instrumented host coverage. The [review corrections](design/reviews/m26/d1/README.md#pr-review-corrections) cover profile-only collision changes, obscuring references and fragmented outlines. Track [individual outcomes](design/reviews/CARTQUILT_AUDIT_PROGRESS.md#milestone-26-proposal) separately from desktop qualification.
 
 [Packaged Live recovery · #285](design/reviews/m24-285/) separates the shipped CLI and application check from instrumented native review. Follow the [attended protocol](design/reviews/m24-285/attended.md) to verify foreground decisions and return to manual editing on both hosts.
 
