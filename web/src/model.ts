@@ -787,6 +787,9 @@ export class SceneDocument {
   updateTileCatalog(versions: Snapshot["tileImageVersions"]) {
     this.tileVersions = versions;
   }
+  get tileCatalog() {
+    return this.tileVersions;
+  }
   hasCurrentTileImage(id: string) {
     const version = this.tileVersions?.get(id);
     return !!version && this.tileOrigins.get(this.scene.tileLayers)?.get(id) === version;

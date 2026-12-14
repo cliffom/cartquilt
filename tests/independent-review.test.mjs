@@ -378,3 +378,83 @@ test("partial crossing cuts retain sequential fragment order across repeated his
     assert.deepEqual(patch(history).terrain, [...expected, after.terrain[0]]);
   }
 });
+
+test("maximum-size scene with 6,000 Artwork layers only compares changed coverage before authorization", () => {
+  const { scene, proposal } = fixture();
+  scene.width = scene.height = 1024;
+  for (let i = 1; i < 6000; i++)
+    scene.tileLayers.push({ id: "layer" + i, name: "Layer " + i, hidden: false, tiles: [] });
+  const w = new Workspace({ revision: "base", project: { id: "river", scenes: [scene] } });
+  const doc = w.active;
+  const cell = 1023 * 1024 + 1;
+  doc.paintTiles("ground", "rug", new Set([cell]));
+  const start = performance.now();
+  const check = blockoutReview(w, scene, proposal);
+  const prepared = performance.now();
+  assert.equal(check(w), "independent");
+  const duration = performance.now() - prepared;
+  assert.ok(duration < 1000, "many-layer authorization took " + duration + " ms");
+  assert.ok(prepared - start < 4000, "many-layer preparation took " + (prepared - start) + " ms");
+  doc.renameTileLayer("layer5999", "Changed");
+  assert.equal(check(w), "changed");
+  assert.equal(blockoutReview(w, scene, proposal)(w), "blocked");
+  doc.restoreDraft("undo");
+  doc.paintTiles("layer5999", "rug", new Set([2]));
+  assert.equal(blockoutReview(w, scene, proposal)(w), "blocked");
+  doc.restoreDraft("undo");
+  assert.equal(blockoutReview(w, scene, proposal)(w), "independent");
+  w.refreshSceneSnapshot({
+    revision: "accepted",
+    project: { id: "river", scenes: [{ ...scene, blockout: proposal }] },
+  });
+  assert.deepEqual(doc.draftTargets, ["tileLayers"]);
+  doc.restoreDraft("undo");
+  assert.equal(doc.scene.tileLayers[0].tiles.length, 0);
+  doc.restoreDraft("redo");
+  assert.equal(doc.sampleTile("ground", { x: 1, y: 1023 }), "rug");
+  assert.deepEqual(doc.scene.blockout, proposal);
+});
+
+test("authorization rechecks catalog identity and live blockers without repeating tile work", () => {
+  const { scene, proposal } = fixture();
+  const tile = "tile:asset-" + "1".repeat(32);
+  const versions = new Map([[tile, "a".repeat(64)]]);
+  const w = new Workspace({
+    revision: "base",
+    project: { id: "river", scenes: [scene] },
+    tileImageVersions: versions,
+  });
+  const doc = w.active;
+  doc.paintTiles("ground", tile, new Set([1]));
+  let reads = 0;
+  const verify = doc.hasCurrentTileImage.bind(doc);
+  doc.hasCurrentTileImage = (id) => {
+    reads++;
+    return verify(id);
+  };
+  const check = blockoutReview(w, scene, proposal);
+  assert.equal(reads, 1);
+  assert.equal(check(w), "independent");
+  doc.pendingLayers.tileLayers = {};
+  assert.equal(check(w), "blocked");
+  doc.pendingLayers.tileLayers = undefined;
+  doc.updateTileCatalog(new Map());
+  assert.equal(check(w), "changed");
+  assert.equal(reads, 1);
+  assert.equal(blockoutReview(w, scene, proposal)(w), "assets");
+});
+
+test("equal rectangle counts still detect replacement and erasure on the proposal", () => {
+  const { scene, proposal } = fixture();
+  scene.tileLayers[0].tiles = [{ x: 4, y: 0, width: 1, height: 1, tile: "rug" }];
+  const w = new Workspace({ revision: "base", project: { id: "river", scenes: [scene] } });
+  const doc = w.active;
+  doc.paintTiles("ground", "floor", new Set([4]));
+  assert.equal(doc.scene.tileLayers[0].tiles.length, 1);
+  assert.equal(blockoutReview(w, scene, proposal)(w), "blocked");
+  doc.restoreDraft("undo");
+  doc.paintTiles("ground", undefined, new Set([4]));
+  doc.paintTiles("ground", "rug", new Set([1]));
+  assert.equal(doc.scene.tileLayers[0].tiles.length, 1);
+  assert.equal(blockoutReview(w, scene, proposal)(w), "blocked");
+});

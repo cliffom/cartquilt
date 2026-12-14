@@ -1,5 +1,5 @@
 import type { Blockout } from "./blockout-model.js";
-import type { Scene, Workspace, SceneDocument } from "./model.js";
+import { sameSceneLayer, type Scene, type Workspace, type SceneDocument } from "./model.js";
 import { blockoutFrame, terrainFrame } from "./proposal-frame.js";
 
 // A gesture (including Undo or Redo) replaces the working scene. Keep only
@@ -8,8 +8,16 @@ export function blockoutReview(workspace: Workspace, saved: Scene, proposed: Blo
   const { revision, project } = workspace.snapshot;
   const document = workspace.documents.get(saved.id);
   const working = document?.scene;
+  const baseline = document?.baseline;
+  const catalog = document?.tileCatalog;
   const dirty = workspace.dirtySceneIds;
   const history = document?.prepareBlockoutHistory(proposed);
+  // Compare coverage and verify imported paint before acknowledging the preview.
+  // Only the immutable inputs and verdict survive into the timed write check.
+  const tiles =
+    document && dirty.size === 1 && dirty.has(saved.id) && document.layerDirty("tileLayers")
+      ? independentTiles(saved, document, proposed)
+      : "blocked";
   return (current: Workspace) => {
     if (
       current !== workspace ||
@@ -19,6 +27,8 @@ export function blockoutReview(workspace: Workspace, saved: Scene, proposed: Blo
       !working ||
       current.documents.get(saved.id) !== document ||
       document.scene !== working ||
+      document.baseline !== baseline ||
+      document.tileCatalog !== catalog ||
       !history?.current()
     )
       return "changed";
@@ -40,8 +50,7 @@ export function blockoutReview(workspace: Workspace, saved: Scene, proposed: Blo
       !document.layerDirty("tileLayers")
     )
       return "blocked";
-    const result = independentTiles(saved, document, proposed);
-    if (result !== "independent") return result;
+    if (tiles !== "independent") return tiles;
     return history.preserved ? "independent" : "history";
   };
 }
@@ -54,8 +63,8 @@ function independentTiles(saved: Scene, document: SceneDocument, proposed: Block
   if (
     saved.id !== working.id ||
     saved.id !== baseline.id ||
-    JSON.stringify(baseline.tileLayers) !== JSON.stringify(tileLayers) ||
-    JSON.stringify(baseline.blockout) !== JSON.stringify(blockout) ||
+    !sameSceneLayer(baseline.tileLayers, tileLayers) ||
+    !sameSceneLayer(baseline.blockout, blockout) ||
     proposed.profile !== blockout.profile ||
     proposed.profile === "logo" ||
     JSON.stringify(proposed.elements) !== JSON.stringify(blockout.elements) ||
@@ -79,6 +88,24 @@ function independentTiles(saved: Scene, document: SceneDocument, proposed: Block
       original.terrainPlacements?.length
     )
       return "blocked";
+    // A freshly opened working copy is a deep clone. Compare stored rectangles
+    // before allocating scene-sized buffers. Different splits can still paint
+    // identical cells, so only the resolved frame can establish a change.
+    if (
+      layer.tiles === original.tiles ||
+      (layer.tiles.length === original.tiles.length &&
+        layer.tiles.every((tile, i) => {
+          const other = original.tiles[i];
+          return (
+            tile.tile === other.tile &&
+            tile.x === other.x &&
+            tile.y === other.y &&
+            tile.width === other.width &&
+            tile.height === other.height
+          );
+        }))
+    )
+      continue;
     const art = terrainFrame(saved, layer);
     if (!art) continue;
     if (
