@@ -2,7 +2,7 @@
 
 **Status** · Hold M25 acceptance for [native checks](m25/integrated.md#native-hosts). Implementation through `24bd85f` · 148 removed, 16 approved retentions and zero pending. [All 17 verdicts](m25/integrated.md#acceptance) · 13 VERIFIED, 4 PARTIAL. [Consolidated approval](#consolidated-retention-approval) · [081](#m25-081-approval) · [082](#m25-082-approval).
 
-**Current focus** · [macOS](m25/macos/README.md). The instrumented host passed the large-sheet layout and input-state checks. Resume [stock foreground checks](m25/macos/README.md#remaining-foreground-checks) on an unlocked Mac. Windows and physical touch are deferred.
+**macOS checkpoint** · [Foreground verification](m25/macos/README.md#foreground-verification) passed after unlock. Stock checks covered sheet focus, World return, Play release and field errors. Two overlapping gestures used the instrumented host. Windows and physical touch are deferred.
 
 **Release decision** · Hold broader preview, public beta and 1.0. Controlled creator trials can proceed. Milestone 25 covers reusable components and styling. Release qualification has [separate gates](milestone-closure-audit/desktop.md#release-gate-ledger).
 
@@ -19,9 +19,9 @@ After each reviewed change, update the affected rows and append a dated entry be
 | Issue | GitHub at last check | Latest evidence by criterion | Next proof |
 |---|---|---|---|
 | [#317](https://github.com/cliffom/cartquilt/issues/317) · Inventory | Open | 317.1–317.4 VERIFIED | [Reconciled](m25/integrated.md#reconciliation). Repeat the checker at closure. |
-| [#318](https://github.com/cliffom/cartquilt/issues/318) · Components | Open | 318.1–318.2 and 318.5 VERIFIED, 318.3–318.4 PARTIAL | Verify foreground Mac sheet focus and drag cancellation, then Windows handoff and touch. |
-| [#319](https://github.com/cliffom/cartquilt/issues/319) · Interaction styles | Open | 319.1 and 319.3–319.4 VERIFIED, 319.2 PARTIAL | Verify foreground Mac held inputs, then Windows input and contrast themes. |
-| [#320](https://github.com/cliffom/cartquilt/issues/320) · Tokens | Open | 320.1–320.2 and 320.4 VERIFIED, 320.3 PARTIAL | Check the Mac layer error in the foreground and compare Windows rendering. See [palette evidence](m25/review.md#batch-320). |
+| [#318](https://github.com/cliffom/cartquilt/issues/318) · Components | Open | 318.1–318.2 and 318.5 VERIFIED, 318.3–318.4 PARTIAL | Verify Windows handoff, sheet input and physical touch cancellation. |
+| [#319](https://github.com/cliffom/cartquilt/issues/319) · Interaction styles | Open | 319.1 and 319.3–319.4 VERIFIED, 319.2 PARTIAL | Verify Windows input and contrast themes. |
+| [#320](https://github.com/cliffom/cartquilt/issues/320) · Tokens | Open | 320.1–320.2 and 320.4 VERIFIED, 320.3 PARTIAL | Compare Windows rendering and feedback. See [palette evidence](m25/review.md#batch-320). |
 
 ### Exception accounting
 
@@ -234,3 +234,4 @@ The release work outside M25 remains proposed. No new GitHub milestone or issue 
 | 2026-12-13 · `24bd85fa5182ce234701b4d9a1a742d6dea45d25` | #317–320 · S1, S2, N2 · [17 verdicts](m25/integrated.md#acceptance) and [integrated checks](m25/integrated.md#integrated-checks). No PR. | 164 reconciled, 148 removed, 1 approved retention, 15 pending. Hold for owner and host evidence. |
 | 2026-12-13 · `17d4fc1b162f11ee2f4e7ccf467a6e26aa9e5b8b` plus approval records | #317–319 · S2 · [Owner approval](#consolidated-retention-approval) · 317.2, 317.4 and 318.2 now VERIFIED. No PR. | macOS arm64, Node 24.22.1. UI check passed with 16 exact matches, policy 12/12 and full check passed with Go and 111 Node tests. 148 removed, 16 retained, zero pending. [318.3, 318.4, 319.2 and 320.3](m25/integrated.md#acceptance) still need native evidence. |
 | 2026-12-13 · `5638e9ab151a9fc336a0726e44d4964f792b1e78` | #317–320 · S1, S2 · 318.3, 318.4, 319.2 and 320.3 PARTIAL · [macOS evidence](m25/macos/README.md). No PR. | macOS 27.2.1 arm64. Four desktop sizes and two suspensions passed in the instrumented host. Stock input interrupted by screen lock. Chromium and WebKit each passed 14/14. UI check matched 16, policy 12/12 and full check passed. All 140 audit checksums verified. No disposition changes. 148 removed, 16 approved retentions, zero pending. Resume foreground Mac checks. Windows and touch deferred. |
+| 2026-12-13 · `9edc8f3fa0213603aa4b44cb81628f93b4d390e5` | #317–320 · S1, S2 · [macOS foreground](m25/macos/README.md#foreground-verification) · 318.3, 318.4, 319.2 and 320.3 remain PARTIAL. No PR. | macOS 27.2.1 arm64. Stock navigation, focus, movement, release and validation passed. [Test host](m25/macos/foreground.csv) verified cancellation before release and Info during a hold. Chromium and WebKit each passed 14/14. UI check matched 16, policy 12/12, full check passed and all 140 checksums verified. No changes to the 148 removals, 16 approved retentions or zero pending. Hold for Windows and physical touch evidence. |

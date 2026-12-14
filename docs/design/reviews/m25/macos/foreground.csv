@@ -1,0 +1,23 @@
+trial,ms,phase,focus,foreground,playerX,pressed,info,pointerCapture,selected,preview,brush,undo
+Play 1,0,keydown,Playtest view,True,554,right,False,,,,,
+Play 1,181,held,Playtest view,True,580,right,False,,,,,
+Play 1,371,open,Close playtest info,True,580,,True,,,,,
+Play 1,571,returned,Open playtest info,True,580,,False,,,,,
+Play 1,831,still-held,Open playtest info,True,580,,False,,,,,
+Play 1,1226,keyup,Open playtest info,True,580,,False,,,,,
+Play 1,1447,settled,Open playtest info,True,580,,False,,,,,
+Play 2,0,keydown,Playtest view,True,554,right,False,,,,,
+Play 2,181,held,Playtest view,True,576,right,False,,,,,
+Play 2,371,open,Close playtest info,True,576,,True,,,,,
+Play 2,571,returned,Open playtest info,True,576,,False,,,,,
+Play 2,831,still-held,Open playtest info,True,576,,False,,,,,
+Play 2,1416,keyup,Open playtest info,True,576,,False,,,,,
+Play 2,1636,settled,Open playtest info,True,576,,False,,,,,
+Empty,0,down,"left (13, 1) at 12, 10",True,,,,True,1,1 × 1,"Current brush, No tile selected",False
+Empty,7,drag,"left (13, 1) at 12, 10",True,,,,True,4,3 × 2,"Current brush, No tile selected",False
+Empty,8,escape,"left (13, 1) at 12, 10",True,,,,True,0,,"Current brush, No tile selected",False
+Empty,136,release,"left (13, 1) at 12, 10",True,,,,False,0,,"Current brush, No tile selected",False
+Pattern,0,down,"left (13, 1) at 12, 10",True,,,,True,1,1 × 1,"Current brush, Sheet pattern",False
+Pattern,7,drag,"left (13, 1) at 12, 10",True,,,,True,4,3 × 2,"Current brush, Sheet pattern",False
+Pattern,8,escape,"left (13, 1) at 12, 10",True,,,,True,0,,"Current brush, Sheet pattern",False
+Pattern,130,release,"left (13, 1) at 12, 10",True,,,,False,0,,"Current brush, Sheet pattern",False
