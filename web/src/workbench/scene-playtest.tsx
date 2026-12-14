@@ -2,7 +2,6 @@ import { Fieldset } from "./ui/fields.js";
 import {
   ControlLabel,
   Button,
-  DialogSurface,
   DialogActions,
   WorkbenchDialog,
   ActionButton,
@@ -88,9 +87,9 @@ function PlaytestInfo({
   const closeButton = useRef<HTMLButtonElement>(null);
   const dialog = useNativeDialog(close, { initialFocus: closeButton });
   return (
-    <DialogSurface
+    <WorkbenchDialog
       {...dialog.dialogProps}
-      className="modal scene-playtest-info"
+      className="scene-playtest-info"
       aria-labelledby={heading}
       onKeyDown={(event) => {
         event.stopPropagation();
@@ -129,7 +128,7 @@ function PlaytestInfo({
       ) : (
         <p>No arrivals yet.</p>
       )}
-    </DialogSurface>
+    </WorkbenchDialog>
   );
 }
 
@@ -718,16 +717,15 @@ export function ScenePlaytest({
       {run && traversal?.kind === "blocked" && (
         <span className="scene-playtest-issue">Check Playtest info</span>
       )}
-      <Button
-        type="button"
-        aria-label="Close playtest"
+      <TooltipButton
+        label="Close playtest"
         tabIndex={0}
-        className="scene-playtest-close"
+        className={run ? "scene-playtest-close" : "scene-playtest-close ui-dismiss"}
         ref={closeButton}
         onClick={() => finish()}
       >
         <X size={18} aria-hidden="true" />
-      </Button>
+      </TooltipButton>
     </header>
   );
 
@@ -857,7 +855,7 @@ export function ScenePlaytest({
                   </section>
                 </div>
                 <div className="scene-playtest-controls">
-                  <Fieldset className="scene-playtest-directions" aria-label="D-pad">
+                  <Fieldset className="scene-playtest-directions ui-gamepad" aria-label="D-pad">
                     {directions.map(([direction, Icon]) =>
                       controlButton(
                         direction,
@@ -866,7 +864,7 @@ export function ScenePlaytest({
                       ),
                     )}
                   </Fieldset>
-                  <div className="scene-playtest-system">
+                  <div className="scene-playtest-system ui-system-keys">
                     {controlButton("select", "Select", "Select")}
                     <TooltipButton
                       tabIndex={0}
@@ -921,7 +919,7 @@ export function ScenePlaytest({
                       <KeyboardShortcuts platformer={platformer} climb={climb} />
                     </section>
                   </div>
-                  <Fieldset className="scene-playtest-face" aria-label="Face buttons">
+                  <Fieldset className="scene-playtest-face ui-gamepad" aria-label="Face buttons">
                     {controlButton("b", "B", "B")}
                     {controlButton("a", "A", "A")}
                   </Fieldset>
@@ -931,7 +929,7 @@ export function ScenePlaytest({
           </div>
           <div className="scene-playtest-tools">
             <section className="scene-playtest-run" data-mode={mode} aria-label="Run">
-              <div className="scene-playtest-toolbar">
+              <div className="scene-playtest-toolbar ui-command-strip">
                 <Fieldset className="scene-playtest-playback" aria-label="Playback">
                   <TooltipButton
                     tabIndex={0}
@@ -1038,7 +1036,7 @@ export function ScenePlaytest({
               canReplay(snapshot.scene, recording) &&
               recording === routeRecording &&
               mode !== "recording" && (
-                <div className="scene-playtest-toolbar scene-playtest-save-route">
+                <div className="scene-playtest-toolbar scene-playtest-save-route ui-command-strip">
                   <TooltipButton
                     label="Save as route"
                     aria-haspopup="dialog"

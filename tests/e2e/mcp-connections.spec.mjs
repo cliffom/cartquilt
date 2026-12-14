@@ -1402,6 +1402,21 @@ mcpTest(
     await expect(current).toHaveText("Tile 0");
 
     await launcher.click();
+    const ring = (cell) => cell.evaluate((node) => getComputedStyle(node, "::after").boxShadow);
+    await expect(tile(0)).toHaveAttribute("aria-pressed", "true");
+    await search.focus();
+    await tile(0).hover();
+    const selectionRing = await ring(tile(0));
+    expect(selectionRing).toContain("196, 223, 160");
+    expect(selectionRing).toContain("4px");
+    await tile(1).hover();
+    expect(await ring(tile(1))).toContain("225, 233, 229");
+    expect(await ring(tile(1))).toContain("3px");
+    expect(await ring(tile(0))).toBe(selectionRing);
+    await search.hover();
+    expect(await ring(tile(1))).toBe("none");
+    expect(await ring(tile(0))).toBe(selectionRing);
+    await expect(search).toBeFocused();
     await expect(search).toHaveValue("Tile 4");
     await expect(browser.getByRole("status")).toHaveText("1 of 5 tiles match");
     await search.press("Enter");

@@ -23,12 +23,6 @@
 .scene-width-header h2 { min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .scene-width-gate p { max-width: 40ch; margin: 32px auto; padding: 0 16px; line-height: 1.5; }
 .scene-workspace .modal { max-height: calc(100dvh - clamp(48px, 7vh, 80px) - 12px); overflow-y: auto; }
-:where(html:not([data-pointer-input])) .scene-desk :is(button, select, summary):focus-visible { outline: 2px solid var(--editor-leaf); outline-offset: 2px; }
-.scene-desk button[aria-pressed="true"] {
-  background: var(--editor-active);
-  border-color: #657e56;
-  color: var(--editor-leaf);
-}
 .scene-desk :is(label, summary) { cursor: pointer; }
 .scene-desk .scene-heading-bar {
   grid-column: 1;
@@ -44,8 +38,7 @@
 .scene-header-leading .scene-back { flex: none; }
 .scene-title { position: relative; min-width: 0; display: flex; align-items: center; gap: 8px; }
 .scene-title h2 { min-width: 0; margin: 0; font-size: 18px; letter-spacing: -.025em; }
-.scene-title h2:not(:has(button)),
-.scene-title-picker span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scene-title h2:not(:has(button)) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .scene-heading-bar .scene-title-picker {
   display: flex;
   max-width: 100%;
@@ -58,8 +51,7 @@
   letter-spacing: inherit;
 }
 .scene-title-picker svg, .scene-header-picker svg { flex: none; }
-.scene-title button[aria-expanded="true"] { background: var(--editor-active); }
-.scene-title .world-title-menu-items {
+.scene-title .ui-menu {
   z-index: 4;
   inset-inline-end: auto;
 }
@@ -81,7 +73,6 @@
   overflow: auto;
 }
 .scene-header-picker button { justify-content: space-between; text-align: start; }
-.scene-header-picker button[aria-current="true"] { color: var(--editor-leaf); }
 .scene-type-setting { display: grid; gap: 8px; }
 .scene-type-setting label, .scene-detail-size { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .scene-type-setting label { white-space: nowrap; }
@@ -111,33 +102,11 @@
   align-self: stretch;
   border-inline-end: 1px solid var(--editor-edge);
 }
-.scene-desk .scene-mode-tabs button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-  padding: 4px 12px;
-  border: 0;
-  border-radius: 0;
-  box-shadow: inset 0 -2px transparent;
-  color: var(--editor-muted);
-  font-weight: 600;
-  white-space: nowrap;
-}
-.scene-desk .scene-mode-tabs button[aria-selected="true"] {
-  background: var(--editor-active);
-  color: var(--editor-leaf);
-  box-shadow: inset 0 -2px var(--editor-leaf);
-}
 .scene-draft-mark { position: absolute; inset-inline-end: 3px; }
 .scene-draft-mark::before { content: "*"; }
-.scene-desk .scene-mode-tabs button[data-dirty] { color: var(--draft); }
-:where(html:not([data-pointer-input])) .scene-desk .scene-mode-tabs button:focus-visible { outline-offset: -3px; }
 .scene-export-menu { width: 204px; }
 .scene-play-entrances { width: 160px; }
 .scene-export-menu small { padding: 5px; color: var(--editor-muted); }
-.scene-export-menu button[aria-disabled="true"] { opacity: .6; }
-
 .scene-editor > .toast-region { grid-row: 1 / 2; z-index: 1; }
 .scene-editor {
   position: relative;
@@ -174,24 +143,24 @@
   border: 1px solid var(--editor-edge);
   border-radius: 4px;
 }
-.scene-terrain-swatch { width: 20px; height: 20px; flex: none; border: 1px solid #ffffff45; border-radius: 3px; }
+.scene-terrain-swatch { width: 20px; height: 20px; flex: none; border: 1px solid var(--swatch-edge); border-radius: 3px; }
 .scene-desk .blockout-viewport {
   min-width: 0;
   min-height: 0;
   overflow: auto;
   margin: 0;
   display: flex;
-  scrollbar-color: #59616c var(--editor-ink);
-  background: radial-gradient(#364242 1px, transparent 1px) 0 0 / 16px 16px, var(--editor-ink);
+  scrollbar-color: var(--editor-field-edge) var(--editor-ink);
+  background: radial-gradient(var(--editor-edge) 1px, transparent 1px) 0 0 / 16px 16px, var(--editor-ink);
 }
 .scene-desk .blockout-viewport[data-panning],
 .scene-desk .blockout-viewport[data-panning] canvas { cursor: grabbing; }
 .scene-desk .blockout-plane {
   flex: none;
   position: relative;
-  background: #37444b;
+  background: var(--artwork-base);
   margin: auto;
-  box-shadow: 0 0 0 1px #718480, 0 14px 40px #0006;
+  box-shadow: 0 0 0 1px var(--artwork-edge), 0 14px 40px var(--shadow-raised);
 }
 :where(html:not([data-pointer-input])) .scene-desk .blockout-plane canvas:focus-visible { outline: 2px solid var(--editor-leaf); outline-offset: -2px; }
 
@@ -303,7 +272,6 @@
   text-align: start;
   padding: 5px 7px;
 }
-.scene-brush-palette button:not([aria-pressed="true"]) { border-color: transparent; }
 .scene-brush-palette .scene-terrain-swatch { width: 15px; height: 15px; }
 .override-tile { flex: none; width: 13px; height: 13px; border: 1.5px solid currentColor; border-radius: 2px; }
 .override-tile[data-brush="blocked"] { background: currentColor; }
@@ -380,7 +348,7 @@
   background: var(--editor-panel);
   border: 1px solid var(--editor-edge);
   border-radius: 4px;
-  box-shadow: 0 4px 12px #0005;
+  box-shadow: var(--help-shadow);
 }
 .scene-view-menu { position: relative; min-inline-size: 0; }
 .scene-view-menu summary {
@@ -406,7 +374,7 @@
   border: 1px solid var(--editor-edge);
   border-radius: 6px;
   background: var(--editor-panel);
-  box-shadow: 0 6px 18px #0005;
+  box-shadow: 0 6px 18px var(--shadow-soft);
 }
 .scene-reference-toggle { display: flex; align-items: center; gap: 8px; min-height: 44px; }
 .blockout-plane > .world-image-frame { position: absolute; inset: 0; }
@@ -421,9 +389,9 @@
 :is(.scene-actor-selection, .scene-sprite-candidate)[data-invalid] { outline-color: var(--draft); }
 .scene-sprite-anchor { position: absolute; pointer-events: none; box-shadow: inset 0 0 0 1px var(--editor-leaf); }
 .blockout-viewport[data-marquee] { touch-action: none; }
-.scene-marquee { position: absolute; pointer-events: none; box-sizing: border-box; border: 1px dashed #f6e6a0; background: #f6e6a014; }
+.scene-marquee { position: absolute; pointer-events: none; box-sizing: border-box; border: 1px dashed var(--selection-edge); background: var(--selection-wash); }
 .scene-desk button.marker-placement-grid { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 0; background: transparent; cursor: crosshair; touch-action: none; }
-.scene-cell-outline { position: absolute; pointer-events: none; box-sizing: border-box; border: 1px solid #f6e6a0; }
+.scene-cell-outline { position: absolute; pointer-events: none; box-sizing: border-box; border: 1px solid var(--selection-edge); }
 .scene-cell-outline.keyboard { border-style: dashed; }
 .blockout-overlays, .scene-collision-layer, .scene-selection-layer { position: absolute; inset: 0; pointer-events: none; }
 .blockout-overlays .world-image-frame { position: absolute; inset: 0; }
@@ -499,11 +467,9 @@
   border-color: transparent;
 }
 .scene-desk .artwork-layer-select[aria-pressed="true"] { border-color: transparent; background: transparent; font-weight: 650; }
-.artwork-layer-select span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .artwork-layer-select small { flex: none; letter-spacing: 0; }
 .artwork-layer-stack .tooltip-control button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-color: transparent; }
 .artwork-tiles > .scene-palette { margin-block-end: 8px; }
-.artwork-tiles .scene-palette button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--editor-leaf); }
 .artwork-tiles .scene-palette img { width: 32px; height: 32px; }
 .artwork-tiles p { color: var(--editor-muted); font-size: 12px; margin: 6px 0 0; }
 .artwork-pack-field { margin-block-end: 8px; }
@@ -527,33 +493,6 @@
 }
 .artwork-import-menu:not(:popover-open) { display: none; }
 .artwork-import-menu button { justify-content: flex-start; text-align: start; min-height: 32px; }
-.artwork-terrain-picker button > span { min-width: 0; overflow-wrap: anywhere; }
-.artwork-terrain-picker svg { flex: none; }
-.artwork-terrain-picker {
-  position: fixed;
-  inset: auto;
-  margin: 0;
-  min-width: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-}
-.artwork-terrain-picker:not(:popover-open) { display: none; }
-.artwork-terrain-picker:not([data-positioned]) { visibility: hidden; }
-.artwork-terrain-picker > button:first-child { margin-block-end: 4px; }
-.artwork-terrain-group { min-width: 0; margin: 0; padding: 0; border: 0; }
-.artwork-terrain-group + .artwork-terrain-group { margin-block-start: 4px; }
-.artwork-terrain-picker legend {
-  box-sizing: border-box;
-  width: 100%;
-  padding: 5px 8px 3px;
-  border-block-start: 1px solid var(--editor-edge);
-  color: var(--editor-muted);
-  font-size: 12px;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.artwork-terrain-picker button { justify-content: space-between; min-height: 32px; text-align: start; white-space: normal; }
-.artwork-terrain-picker button[aria-pressed="true"] { color: var(--editor-leaf); }
 .artwork-current-brush { margin-block-start: 8px; }
 .artwork-current-brush > summary .ui-control-label { flex: 1; min-inline-size: 0; }
 .artwork-brush-heading {
@@ -614,7 +553,7 @@
   box-shadow: none;
   overflow: hidden;
 }
-.scene-playtest.ui-dialog.modal::backdrop { background-color: #0c1213cc; }
+.scene-playtest.ui-dialog.modal::backdrop { background-color: var(--play-scrim); }
 .scene-playtest-device-scroll { min-block-size: 0; overflow: auto; scrollbar-width: none; }
 .scene-playtest > header, .scene-playtest-shell > header { position: relative; gap: 8px; margin-block-end: 0; }
 .scene-playtest > header h2, .scene-playtest-shell > header h2 { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
@@ -661,21 +600,8 @@
   border-radius: 6px;
   color: var(--editor-text);
   background: var(--editor-panel);
-  box-shadow: 0 4px 12px #0005;
+  box-shadow: var(--help-shadow);
 }
-.scene-playtest-view-menu button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 32px;
-  padding: 5px 7px;
-  border-color: transparent;
-  background: transparent;
-}
-.scene-playtest-view-menu button:is(:hover, :focus-visible) { background: var(--editor-active); }
-.scene-playtest-view-menu button[aria-checked="true"] { color: var(--editor-leaf); }
-.scene-playtest-view-menu button[aria-checked="false"] svg { visibility: hidden; }
 @media (pointer: coarse) {
   .scene-playtest-title .scene-playtest-view-trigger,
   .scene-playtest-view-menu button { min-height: 44px; }
@@ -699,16 +625,6 @@
   border-color: transparent;
   background: transparent;
   white-space: nowrap;
-}
-.scene-playtest .scene-playtest-toolbar button:not(:disabled):hover,
-.scene-playtest > header .scene-playtest-close:hover {
-  background: var(--editor-raised);
-  color: var(--editor-text);
-}
-.scene-playtest .scene-playtest-toolbar button:not(:disabled):active,
-.scene-playtest > header .scene-playtest-close:active {
-  background: var(--editor-active);
-  color: var(--editor-leaf);
 }
 .scene-playtest .scene-playtest-close { width: 44px; padding: 0; color: var(--editor-muted); }
 .scene-playtest .scene-playtest-shell .scene-playtest-close {
@@ -769,7 +685,7 @@
   border: 1px solid var(--editor-edge);
   border-radius: 12px;
   background: var(--editor-panel);
-  box-shadow: 0 2px 6px #0006;
+  box-shadow: 0 2px 6px var(--shadow-raised);
 }
 :is(.scene-playtest-run, .scene-playtest-save-route) .control-tooltip {
   inset-block-start: 50%;
@@ -806,6 +722,9 @@
   border: 0;
   background: var(--editor-raised);
 }
+.scene-playtest-run progress,
+.scene-playtest-run progress::-webkit-progress-bar,
+.scene-playtest-run progress::-webkit-progress-value { border-radius: 4px; }
 .scene-playtest-run progress::-webkit-progress-bar { background: var(--editor-raised); }
 .scene-playtest-run progress::-webkit-progress-value { background: var(--editor-leaf); }
 .scene-playtest-run progress::-moz-progress-bar { background: var(--editor-leaf); }
@@ -835,12 +754,10 @@
   --play-shell-inset: 11px;
   --play-shell-corner: 16px;
   --play-header-inset: calc(var(--play-shell-inset) / 2);
-  --play-control: #2b2d30;
-  --play-control-ink: #f2f3f3;
-  border: 1px solid #34373b;
+  border: 1px solid var(--play-shell-edge);
   border-radius: var(--play-shell-corner) var(--play-shell-corner) 30px 30px;
-  background: linear-gradient(146deg, #82868b, #64696f 39%, #494d53);
-  box-shadow: inset 0 1px 2px #fff5, inset 0 -3px 5px #0004;
+  background: var(--play-shell);
+  box-shadow: var(--play-shell-rim);
 }
 .scene-playtest-device-face {
   padding: var(--play-shell-inset);
@@ -850,10 +767,10 @@
   display: grid;
   place-items: center;
   padding: 9px;
-  border: 1px solid #191a1c;
+  border: 1px solid var(--play-bezel-edge);
   border-radius: 12px 12px 16px 16px;
-  background: #25272a;
-  box-shadow: 0 2px 3px #0006;
+  background: var(--play-bezel);
+  box-shadow: 0 2px 3px var(--shadow-raised);
 }
 .scene-playtest-viewport {
   width: calc(var(--view-width) * var(--play-pixel));
@@ -861,7 +778,7 @@
   position: relative;
   overflow: hidden;
   background: var(--editor-ink);
-  box-shadow: 0 0 0 1px #171819;
+  box-shadow: 0 0 0 1px var(--play-screen-edge);
 }
 /* The viewport receives gameplay input programmatically. Tab navigates the surrounding controls. */
 .scene-playtest .scene-playtest-viewport:focus { outline: none; }
@@ -914,7 +831,7 @@
   color: var(--editor-text);
   overflow: auto;
 }
-.scene-playtest-info::backdrop { background: #15161892; }
+.scene-playtest-info::backdrop { background: var(--nested-scrim); }
 .scene-playtest-info header { margin: 0 0 6px; }
 .scene-playtest-info h2 { font-size: 16px; margin: 0; }
 .scene-playtest-info h3 { font-size: 13px; margin: 12px 0 8px; }
@@ -950,11 +867,10 @@
   height: 9px;
   border-radius: 8px;
   background: var(--play-control);
-  box-shadow: inset 0 1px 1px #fff4, 0 2px 1px #0005;
+  box-shadow: inset 0 1px 1px var(--play-pill-highlight), 0 2px 1px var(--shadow-soft);
 }
 .scene-playtest-system > [data-gameplay-input="select"] { grid-area: select; }
 .scene-playtest-system > .ui-action { grid-area: start; }
-.scene-playtest-system > button:is(:active:enabled, [data-paused], [data-input-pressed="true"])::before { background: var(--editor-leaf); }
 .scene-playtest-system > .tooltip-control:has(.scene-playtest-info-trigger) { grid-area: info; justify-self: center; }
 .scene-playtest-system > .tooltip-control:has(.scene-playtest-help-trigger) { position: absolute; inset: auto 0 0 auto; }
 .scene-playtest-system :is(.scene-playtest-info-trigger, .scene-playtest-help-trigger) {
@@ -981,7 +897,7 @@
   border: 1px solid var(--editor-edge);
   border-radius: 6px;
   background: var(--editor-panel);
-  box-shadow: 0 4px 16px #0005;
+  box-shadow: 0 4px 16px var(--shadow-soft);
 }
 :where(html:not([data-pointer-input])) .scene-playtest-help:focus-visible { outline: 2px solid var(--editor-leaf); outline-offset: 2px; }
 .scene-playtest-help dl {
@@ -1013,7 +929,7 @@
   grid-area: directions;
   align-self: center;
   justify-self: start;
-  filter: drop-shadow(0 2px 2px #0005);
+  filter: drop-shadow(0 2px 2px var(--shadow-soft));
   display: grid;
   grid-template-areas: ". up ." "left center right" ". down .";
   grid-template-columns: repeat(3, var(--pad-arm));
@@ -1022,7 +938,7 @@
 .scene-playtest-directions::before {
   content: "";
   grid-area: center;
-  background: radial-gradient(circle, #202224 0 25%, var(--play-control) 29%);
+  background: radial-gradient(circle, var(--play-pad-recess) 0 25%, var(--play-control) 29%);
 }
 .scene-playtest-directions button {
   display: grid;
@@ -1046,19 +962,13 @@
   border-radius: 50%;
   background: var(--play-control);
   color: var(--play-control-ink);
-  box-shadow: inset 0 1px 1px #fff3, 0 3px 2px #0006;
+  box-shadow: inset 0 1px 1px var(--play-key-highlight), 0 3px 2px var(--shadow-raised);
   font-weight: 700;
   font-size: 18px;
 }
 .scene-playtest-controls .scene-playtest-face { padding-block: 8px; }
 .scene-playtest-face button[data-gameplay-input="b"] { transform: translateY(8px); }
 .scene-playtest-face button[data-gameplay-input="a"] { transform: translateY(-8px); }
-.scene-playtest :is(.scene-playtest-directions, .scene-playtest-face) button:is(:active, [data-input-pressed="true"]):enabled {
-  background: var(--editor-leaf);
-  border-color: var(--editor-leaf);
-  color: var(--editor-ink);
-}
-.scene-playtest :is(.scene-playtest-directions, .scene-playtest-face) button[data-input-pressed="true"]:disabled { border-color: var(--editor-leaf); }
 @media (max-width: 430px) {
   .scene-playtest-directions { --pad-arm: 28px; }
   .scene-playtest-face button { width: 38px; height: 38px; }
@@ -1251,7 +1161,6 @@
   border-start-start-radius: 0;
   border-end-start-radius: 0;
 }
-:where(html:not([data-pointer-input])) .scene-view-buttons > button:focus-visible { outline-offset: -3px; }
 .scene-gbc-trigger[aria-expanded="true"] {
   background: var(--editor-active);
   color: var(--editor-leaf);
@@ -1280,7 +1189,7 @@
   border: 1px solid var(--editor-edge);
   border-radius: 6px;
   background: var(--editor-panel);
-  box-shadow: 0 8px 24px #0007;
+  box-shadow: 0 8px 24px var(--shadow-floating);
 }
 .scene-gbc-dialog header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
 .scene-gbc-dialog header h3 { margin: 0; }
@@ -1288,7 +1197,8 @@
 
 .sheet-scroll { overflow: auto; max-height: 15rem; }
 .sheet-grid { display: grid; width: max-content; grid-auto-columns: 2rem; grid-auto-rows: 2rem; touch-action: none; }
-.sheet-grid button { padding: 0; }
+.sheet-grid button { padding: 0; scroll-margin: 4px; }
+.sheet-grid button:focus-visible { z-index: 1; }
 .sheet-grid img { width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; }
 .sheet-grid [aria-pressed=true] { outline: 2px solid currentColor; outline-offset: -2px; }
 .sheet-palette { margin-block: 0.4rem; }
@@ -1341,7 +1251,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.artwork-choice-menu [aria-checked="true"] { color: var(--editor-leaf); }
 .artwork-random-columns,
 .artwork-random-row {
   grid-template-columns: minmax(0, 1fr) var(--random-weight-width) var(--random-icon-width);
@@ -1446,3 +1355,8 @@
   grid-template-columns: minmax(0, 1fr) minmax(420px, 55%);
   gap: 8px;
 }
+/* The footer anchor, rather than the dialog gutter, bounds this panel. */
+.scene-workspace .scene-gbc-dialog.modal { max-height: 75dvh; }
+.scene-header-leading > .tooltip-control .control-tooltip,
+.scene-width-header > .tooltip-control .control-tooltip { inset-inline: 0 auto; }
+.scene-viewbar .viewport-zoom .control-tooltip { inset-inline: 0 auto; }

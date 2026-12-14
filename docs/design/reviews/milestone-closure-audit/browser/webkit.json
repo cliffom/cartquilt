@@ -1,0 +1,70 @@
+[
+  {
+    "engine": "webkit",
+    "version": "27.2",
+    "width": 1024,
+    "height": 768,
+    "dpr": 1,
+    "view": [
+      774,
+      579
+    ],
+    "plane": [
+      640,
+      448
+    ],
+    "overflow": 0,
+    "rendering": "pixelated"
+  },
+  {
+    "engine": "webkit",
+    "version": "27.2",
+    "width": 1280,
+    "height": 800,
+    "dpr": 1,
+    "view": [
+      1011,
+      611
+    ],
+    "plane": [
+      800,
+      560
+    ],
+    "overflow": 0,
+    "rendering": "pixelated"
+  },
+  {
+    "engine": "webkit",
+    "version": "27.2",
+    "width": 1440,
+    "height": 900,
+    "dpr": 1,
+    "view": [
+      1138,
+      711
+    ],
+    "plane": [
+      960,
+      672
+    ],
+    "overflow": 0,
+    "rendering": "pixelated"
+  },
+  {
+    "engine": "webkit",
+    "version": "27.2",
+    "width": 1920,
+    "height": 1080,
+    "dpr": 1,
+    "view": [
+      1618,
+      891
+    ],
+    "plane": [
+      1120,
+      784
+    ],
+    "overflow": 0,
+    "rendering": "pixelated"
+  }
+]

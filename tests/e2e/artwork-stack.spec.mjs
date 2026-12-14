@@ -455,6 +455,8 @@ for (const size of desktopSizes) {
     await toggleSceneViewOption(page, "Tile grid");
     expect((await snapshot(page)).project.scenes[0].tileLayers).toMatchObject(marks);
     await expect(page.getByRole("button", { name: "Save artwork" })).toBeDisabled();
+    await page.mouse.move(0, 0);
+    await page.screenshot({ path: testInfo.outputPath("split.png") });
     const pixels = await monochromeEdge(page, zoom, testInfo);
     const metrics = {
       size,

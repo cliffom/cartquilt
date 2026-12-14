@@ -1,0 +1,100 @@
+[
+  {
+    "test": "shipped-live",
+    "os": "25.6.0",
+    "platform": "darwin",
+    "app": "84323634d153afa170f1ab59a5c9615cd44f0d4cd42ef63c660376d97c6026bc",
+    "cli": "3304573dd1b38047c278b9079719fc840a7f6d8213ba8a11202c6a35bfba79b2",
+    "sceneId": "scene-95fc44ed1368d3d43221643200e21dd3",
+    "base": "9be02ef14b620f132b182c6f971365be5e7d6da9af04f54e3862e253fe027227",
+    "accepted": "UE5QZHUCYSFJD24TBKAFX2ND7O",
+    "revision": "142dec7e0f41a4f45f92d2f1210f7217c8b069597e27aa0dc6783ef71821dde0",
+    "dismissed": "WVKNRMFJAHOMPWOADJU77ZVF3V",
+    "before": "9be02ef14b620f132b182c6f971365be5e7d6da9af04f54e3862e253fe027227",
+    "committed": "142dec7e0f41a4f45f92d2f1210f7217c8b069597e27aa0dc6783ef71821dde0"
+  },
+  {
+    "benchmark": "packaged-play",
+    "platform": "darwin",
+    "room": "Lock chamber 2",
+    "arrival": "East gate → Lock chamber 2 · West gate",
+    "mode": "complete",
+    "ticks": 592,
+    "paused": false,
+    "position": [
+      136,
+      64
+    ],
+    "surface": [
+      232,
+      176
+    ],
+    "pixelRatio": 1,
+    "result": {
+      "steady": {
+        "median": 23,
+        "p95": 43,
+        "p99": 120,
+        "worst": 143,
+        "missed": 207
+      },
+      "transitions": {
+        "median": 28,
+        "p95": 45,
+        "p99": 45,
+        "worst": 45,
+        "missed": 4
+      },
+      "pauses": 0
+    }
+  },
+  {
+    "benchmark": "packaged-play",
+    "platform": "win32",
+    "room": "Lock chamber 2",
+    "arrival": "East gate → Lock chamber 2 · West gate",
+    "mode": "complete",
+    "ticks": 592,
+    "paused": false,
+    "position": [
+      136,
+      64
+    ],
+    "surface": [
+      232,
+      176
+    ],
+    "pixelRatio": 1,
+    "result": {
+      "steady": {
+        "median": 15.600000000000364,
+        "p95": 15.700000000000728,
+        "p99": 15.700000000000728,
+        "worst": 15.800000000000182,
+        "missed": 0
+      },
+      "transitions": {
+        "median": 15.699999999998909,
+        "p95": 15.699999999999818,
+        "p99": 15.699999999999818,
+        "worst": 15.699999999999818,
+        "missed": 0
+      },
+      "pauses": 0
+    }
+  },
+  {
+    "test": "shipped-live",
+    "os": "10.0.26100",
+    "platform": "win32",
+    "app": "691fc9c992575f70dc55a6bbfb3c10f88cc8318fe5aa90fa66515e50d22d0a3b",
+    "cli": "837aee9e3dae2ba19e143ad8c3fb4aabe96b00be6bc55ea877a79468be3d4c9b",
+    "sceneId": "scene-4932ceccabb13312cb5d4a26cf20390a",
+    "base": "51139022438761b6acfb6d12f375d7591fa779a7ea24bdc1a713eeab3cad63bf",
+    "accepted": "D7LMOMR26C7AX5LUYWBH72KB7G",
+    "revision": "40c2559d0e7754e63b9037ebe80a2a9d10df0c13508822207accc1133f8cf667",
+    "dismissed": "3LLYGOSGAB5N3ITC6N6ZUOYFTB",
+    "before": "51139022438761b6acfb6d12f375d7591fa779a7ea24bdc1a713eeab3cad63bf",
+    "committed": "40c2559d0e7754e63b9037ebe80a2a9d10df0c13508822207accc1133f8cf667"
+  }
+]

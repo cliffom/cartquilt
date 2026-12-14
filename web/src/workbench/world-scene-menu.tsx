@@ -70,7 +70,7 @@ export function SceneActionItems({
         role={contextual ? "menuitem" : undefined}
         tabIndex={contextual ? -1 : 0}
         aria-label={text}
-        className={id === "delete" ? "world-danger" : undefined}
+        className={id === "delete" ? "ui-menu-danger" : undefined}
         onClick={(event) => choose(id, event.currentTarget)}
       >
         {id === "rename" && !contextual ? "Rename" : text}

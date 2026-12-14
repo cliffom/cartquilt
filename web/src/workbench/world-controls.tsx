@@ -8,7 +8,7 @@ import { startingScene, type WorldView } from "../world-settings.js";
 import { worldChecks } from "../world-checks.js";
 import { SettingsDialog } from "./world-settings-dialog.js";
 import { SettingsPlayActions } from "./ui/settings-play-actions.js";
-import { ActionButton, Button, Disclosure } from "./ui/controls.js";
+import { ActionButton, Disclosure } from "./ui/controls.js";
 import { ScenePlaytest, type PlaytestSession } from "./scene-playtest.js";
 import { CheckField } from "./ui/fields.js";
 import { PopoverChoice } from "./ui/popover-choice.js";
@@ -170,25 +170,24 @@ export function WorldControls({
         {checks &&
           (start ? (
             <>
-              <Button
+              <ActionButton
+                variant="plain"
                 className="world-traversal-start"
                 tabIndex={0}
                 aria-label={`Show starting scene · ${start.name}`}
                 onClick={() => inspect(start.id)}
+                trailing={<ArrowRight size={16} aria-hidden="true" />}
               >
-                <span>
-                  <span className="world-traversal-start-label">Starting scene</span>
-                  <strong>{start.name}</strong>
-                </span>
-                <ArrowRight size={16} aria-hidden="true" />
-              </Button>
+                <span className="world-traversal-start-label">Starting scene</span>
+                <strong>{start.name}</strong>
+              </ActionButton>
               {unreachableScenes.length > 0 && (
                 <section
                   className="world-traversal-group"
                   aria-labelledby={`${traversalId}-unreachable`}
                 >
                   <h3 id={`${traversalId}-unreachable`}>Unreachable scenes</h3>
-                  <ul className="world-traversal-findings">
+                  <ul className="world-traversal-findings ui-link-actions">
                     {unreachableScenes.map(({ id, name }) => (
                       <li key={id}>
                         <span className="world-traversal-message">{name}</span>
@@ -211,7 +210,7 @@ export function WorldControls({
                   aria-labelledby={`${traversalId}-blocked`}
                 >
                   <h3 id={`${traversalId}-blocked`}>Blocked entrances</h3>
-                  <ul className="world-traversal-findings">
+                  <ul className="world-traversal-findings ui-link-actions">
                     {blockedEntrances.map(({ sceneId, entranceId, message }) => (
                       <li key={`${sceneId}/${entranceId}`}>
                         <span className="world-traversal-message">{message}</span>

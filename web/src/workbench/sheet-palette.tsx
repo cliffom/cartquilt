@@ -1,19 +1,28 @@
 import type { TilesetUpdatePack } from "./tileset-update.js";
 import { PopoverChoice } from "./ui/popover-choice.js";
-import { Disclosure, Button } from "./ui/controls.js";
-import { useState, useRef } from "react";
+import { ActionButton, Button, Disclosure } from "./ui/controls.js";
+import {
+  type Ref,
+  useCallback,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { artworkImage, type ArtworkAsset } from "../artwork-model.js";
 import { containsTile, tileArea } from "../grid-geometry.js";
 import type { Point } from "../model.js";
 import type { ScenePattern } from "../scene-area.js";
 
 export function SheetPalette({
+  cancelSelection,
   tiles,
   choose,
   versions,
   update,
   disabled,
 }: {
+  cancelSelection: Ref<() => boolean>;
   tiles: ArtworkAsset[];
   versions?: ReadonlyMap<string, string>;
   update: (pack: TilesetUpdatePack, trigger: HTMLButtonElement) => void;
@@ -42,6 +51,34 @@ export function SheetPalette({
   const source = tiles.filter((t) => t.packId === sheet && t.sourceCell);
   const selectedPack = packs.get(sheet);
   const bounds = anchor && end && tileArea(anchor, end);
+  function resetSelection() {
+    pointer.current = undefined;
+    setAnchor(undefined);
+    setEnd(undefined);
+  }
+  useImperativeHandle(cancelSelection, () => () => {
+    if (!anchor) return false;
+    resetSelection();
+    return true;
+  });
+
+  // Scene restores focus without scrolling. Keep the cell visible as the inspector
+  // resizes, but never scroll the grid under a captured pointer.
+  const revealFocusedCell = useCallback(() => {
+    const cell = document.activeElement;
+    if (pointer.current === undefined && cell && grid.current?.contains(cell))
+      cell.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, []);
+  const showGrid = !!sheet && source.length > 0;
+  useLayoutEffect(() => {
+    if (!showGrid) return;
+    const inspector = grid.current?.closest(".scene-inspector");
+    if (!inspector) return;
+    const observer = new ResizeObserver(revealFocusedCell);
+    observer.observe(inspector);
+    return () => observer.disconnect();
+  }, [showGrid, revealFocusedCell]);
+
   function finish(first: Point, last: Point) {
     const area = tileArea(first, last);
     const regions = source.flatMap(({ id, sourceCell }) =>
@@ -51,8 +88,7 @@ export function SheetPalette({
     );
     if (regions.length)
       choose({ width: area.width, height: area.height, tiles: regions, target: "artwork" });
-    setAnchor(undefined);
-    setEnd(undefined);
+    resetSelection();
   }
   function at(x: number, y: number) {
     const node = document
@@ -75,23 +111,22 @@ export function SheetPalette({
         disabled={disabled}
         change={(id) => {
           setSheet(id);
-          setAnchor(undefined);
-          setEnd(undefined);
+          resetSelection();
         }}
       />
       {sheet && (
         <>
           {selectedPack?.updatable && (
-            <Button
+            <ActionButton
               type="button"
               aria-haspopup="dialog"
               disabled={disabled}
               onClick={(event) => update(selectedPack, event.currentTarget)}
             >
               Update from PNG
-            </Button>
+            </ActionButton>
           )}
-          {!!source.length && (
+          {showGrid && (
             <>
               <small>Drag across tiles or activate two corners with Enter. Escape cancels.</small>
               <div className="sheet-scroll">
@@ -103,15 +138,11 @@ export function SheetPalette({
                   }}
                   onPointerUp={(e) => {
                     if (pointer.current !== e.pointerId) return;
-                    pointer.current = undefined;
                     const last = at(e.clientX, e.clientY);
                     if (anchor && last) finish(anchor, last);
-                    else setAnchor(undefined);
+                    else resetSelection();
                   }}
-                  onPointerCancel={() => {
-                    pointer.current = undefined;
-                    setAnchor(undefined);
-                  }}
+                  onPointerCancel={resetSelection}
                 >
                   {source.map(
                     ({ id, name, sourceCell: p }) =>
@@ -124,10 +155,14 @@ export function SheetPalette({
                           aria-label={`${name} at ${p.x}, ${p.y}`}
                           aria-pressed={!!bounds && containsTile(bounds, p.x, p.y)}
                           style={{ gridColumn: p.x + 1, gridRow: p.y + 1 }}
+                          onFocus={revealFocusedCell}
                           onPointerDown={(e) => {
                             if (e.button !== 0) return;
+                            // WebKit's default mouse down can leave Escape targeting the page.
+                            e.preventDefault();
                             pointer.current = e.pointerId;
                             e.currentTarget.setPointerCapture(e.pointerId);
+                            e.currentTarget.focus({ preventScroll: true });
                             setAnchor(p);
                             setEnd(p);
                           }}
@@ -138,13 +173,6 @@ export function SheetPalette({
                                 setAnchor(p);
                                 setEnd(p);
                               }
-                            }
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === "Escape") {
-                              pointer.current = undefined;
-                              setAnchor(undefined);
-                              setEnd(undefined);
                             }
                           }}
                         >

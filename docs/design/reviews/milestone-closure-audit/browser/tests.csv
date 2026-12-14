@@ -1,0 +1,807 @@
+run,number,result,test,time
+default,1,pass,tests/e2e/actor-inspector.spec.mjs:27:3 › inspect provisional actors by ID at 1024 @platform-parity,1.1s
+default,3,pass,tests/e2e/actor-geometry.spec.mjs:11:1 › two writers moving the same actor retain the losing draft for explicit reconciliation,1.3s
+default,2,pass,tests/e2e/actor-receipt.spec.mjs:12:1 › review and reverse a committed actor batch @platform-parity,1.5s
+default,4,pass,tests/e2e/actor-inspector.spec.mjs:27:3 › inspect provisional actors by ID at 1280 @platform-parity,765ms
+default,5,pass,tests/e2e/actor-geometry.spec.mjs:99:3 › recovers an unconfirmed footprint after an external scene delete,745ms
+default,7,pass,tests/e2e/actor-inspector.spec.mjs:27:3 › inspect provisional actors by ID at 1440 @platform-parity,713ms
+default,8,pass,tests/e2e/actor-geometry.spec.mjs:99:3 › recovers an unconfirmed footprint after an external scene resize,715ms
+default,6,pass,"tests/e2e/actor-receipt.spec.mjs:156:1 › decline overlapping drafts, stale reversals and conflicting actor batches @platform-parity",1.7s
+default,9,pass,tests/e2e/actor-inspector.spec.mjs:27:3 › inspect provisional actors by ID at 1920 @platform-parity,753ms
+default,10,pass,tests/e2e/actor-geometry.spec.mjs:147:1 › keeps the actor form after a rejected Save when the scene was resized,694ms
+default,12,pass,"tests/e2e/actor-inspector.spec.mjs:95:1 › saves two placements and the pixel correction in one batch, matching stdio @platform-parity",852ms
+default,13,pass,tests/e2e/actor-geometry.spec.mjs:190:3 › exports the cancellation revision after lost actor Save and Undo responses (committed Save),810ms
+default,11,pass,tests/e2e/actor-receipt.spec.mjs:223:1 › unidentified saves offer comparison without agent attribution @platform-parity,1.1s
+default,15,pass,tests/e2e/actor-geometry.spec.mjs:190:3 › exports the cancellation revision after lost actor Save and Undo responses (delayed Save),800ms
+default,14,pass,"tests/e2e/actor-inspector.spec.mjs:197:1 › rejects invalid group offsets, cancels edits and commits once on blur @platform-parity",866ms
+default,16,pass,tests/e2e/actor-receipt.spec.mjs:243:1 › compare unsupported sprite properties on a narrow World @platform-parity,1.2s
+default,18,pass,tests/e2e/actor-inspector.spec.mjs:254:1 › retains selected actor and unsaved pixels on revision rejection @platform-parity,731ms
+default,17,pass,tests/e2e/actor-geometry.spec.mjs:248:1 › recovers an initial footprint Save and records one Undo after a lost response,751ms
+default,20,pass,tests/e2e/actor-inspector.spec.mjs:315:1 › unfinished coordinates guard close and finish on browser navigation @platform-parity,602ms
+default,21,pass,tests/e2e/actor-geometry.spec.mjs:274:1 › a corrected footprint Save fences out its delayed first write,789ms
+default,19,pass,tests/e2e/actor-receipt.spec.mjs:280:3 › retain an agent receipt when retrying a saved Sprites draft @platform-parity,1.5s
+default,22,pass,tests/e2e/actor-inspector.spec.mjs:356:1 › a blur commit keeps a distant row under the pointer @platform-parity,561ms
+default,23,pass,tests/e2e/actor-geometry.spec.mjs:299:3 › a new stroke retains the outcome of a footprint Redo with a lost response (committed),907ms
+default,25,pass,tests/e2e/actor-inspector.spec.mjs:380:1 › Save accepts a valid coordinate on the first click and keeps other drafts visible @platform-parity,829ms
+default,26,pass,tests/e2e/actor-geometry.spec.mjs:299:3 › a new stroke retains the outcome of a footprint Redo with a lost response (delayed),859ms
+default,24,pass,tests/e2e/actor-receipt.spec.mjs:280:3 › retain an agent receipt when retrying a saved room resize @platform-parity,1.5s
+default,27,pass,tests/e2e/actor-removal.spec.mjs:11:3 › removes a saved actor and restores its original record and draw order,908ms
+default,29,pass,tests/e2e/actor-receipt.spec.mjs:354:3 › guard a sprite move inverse against room shrinkage @platform-parity,591ms
+default,31,pass,tests/e2e/actor-receipt.spec.mjs:354:3 › guard a sprite remove inverse against room shrinkage @platform-parity,564ms
+default,30,pass,tests/e2e/actor-removal.spec.mjs:11:3 › removes a saved actor and restores its original record and draw order after a lost response,925ms
+default,28,pass,tests/e2e/actor-geometry.spec.mjs:380:3 › recovers pending footprint history after editing and undoing the same actor and rolling over the log,1.3s
+default,33,pass,tests/e2e/actor-removal.spec.mjs:135:3 › undo resolves a removal after both responses are lost and a later save refreshes the scene (committed),1.1s
+default,34,pass,tests/e2e/actor-geometry.spec.mjs:380:3 › recovers pending footprint history after removing and restoring the same actor and rolling over the log,1.1s
+default,32,pass,tests/e2e/actor-share.spec.mjs:91:3 › Live shares only the selected saved IDs at 1024 @platform-parity,1.9s
+default,36,pass,tests/e2e/actor-geometry.spec.mjs:449:3 › recovers footprint Undo after Go commits and the response is lost,839ms
+default,35,pass,tests/e2e/actor-removal.spec.mjs:135:3 › undo resolves a removal after both responses are lost and a later save refreshes the scene (delayed),1.0s
+default,38,pass,tests/e2e/actor-geometry.spec.mjs:449:3 › recovers footprint Undo after Go commits and the response is lost and its receipt rolls over,995ms
+default,39,pass,tests/e2e/actor-removal.spec.mjs:225:3 › a new stroke keeps a removal redo undoable after its response is lost (committed),1.1s
+default,37,pass,tests/e2e/actor-share.spec.mjs:91:3 › Live shares only the selected saved IDs at 1280 @platform-parity,1.8s
+default,41,pass,tests/e2e/actor-removal.spec.mjs:225:3 › a new stroke keeps a removal redo undoable after its response is lost (delayed),1.0s
+default,40,pass,"tests/e2e/artwork-import-export.spec.mjs:27:1 › composes a layered room, reopens the bookmarked project, and exports through the promoted editor",1.6s
+default,43,pass,tests/e2e/actor-removal.spec.mjs:225:3 › a new stroke keeps a removal redo undoable after its response is lost (receipt rollover),1.2s
+default,42,pass,tests/e2e/actor-share.spec.mjs:91:3 › Live shares only the selected saved IDs at 1440 @platform-parity,1.8s
+default,44,pass,tests/e2e/artwork-import-export.spec.mjs:163:1 › imports a tilesheet and sprite over an unsaved artwork stroke @platform-parity,1.3s
+default,45,pass,tests/e2e/actor-removal.spec.mjs:347:3 › undo leaves a newer writer's removal of the same actor ID intact (confirmed),871ms
+default,47,pass,tests/e2e/artwork-import-export.spec.mjs:330:1 › imports a GBC Atlas over an unsaved stroke and reopens its placed tile and sprite,1.4s
+default,48,pass,tests/e2e/actor-removal.spec.mjs:347:3 › undo leaves a newer writer's removal of the same actor ID intact (unconfirmed),901ms
+default,46,pass,tests/e2e/actor-share.spec.mjs:91:3 › Live shares only the selected saved IDs at 1920 @platform-parity,1.8s
+default,50,pass,tests/e2e/artwork-layers.spec.mjs:19:1 › protects an unfinished layer rename on refresh in a clean scene,390ms
+default,49,pass,tests/e2e/artwork-import-export.spec.mjs:466:3 › recovers a committed import without reuploading,867ms
+default,53,pass,tests/e2e/artwork-import-export.spec.mjs:466:3 › recovers a committed import without reuploading after a failed status check,880ms
+default,54,pass,tests/e2e/artwork-import-export.spec.mjs:593:1 › retries a stale PNG import after another tab saves and preserves the artwork stroke,1.2s
+default,52,pass,tests/e2e/artwork-layers.spec.mjs:57:1 › builds and reopens an Artwork stack from the empty Layers state,3.0s
+default,55,pass,tests/e2e/artwork-import-export.spec.mjs:673:1 › exports the last saved workbench scene to a Tiled ZIP and keeps the current draft,994ms
+default,56,pass,tests/e2e/artwork-layers.spec.mjs:259:1 › raises and lowers the active artwork layer without changing its selection or contents,1.0s
+default,57,pass,tests/e2e/artwork-painting.spec.mjs:24:1 › keeps paint and erase separate from explicit selection and keyboard focus,862ms
+default,59,pass,tests/e2e/artwork-painting.spec.mjs:29:1 › aligns Brush size with the other tile picker fields @platform-parity,467ms
+default,51,pass,tests/e2e/actor-share.spec.mjs:127:1 › Live rejects an old generation and keeps dismissal outside local history @platform-parity,5.9s
+default,60,pass,tests/e2e/artwork-painting.spec.mjs:52:1 › previews a manual tile on the active layer without painting @platform-parity,1.3s
+default,62,pass,tests/e2e/artwork-painting.spec.mjs:124:1 › paints and undoes a project tile stroke without changing saved blockout or actors,1.0s
+default,58,pass,tests/e2e/artwork-layers.spec.mjs:392:1 › shows a saved hidden layer and undoes visibility without changing its artwork,3.9s
+default,63,pass,"tests/e2e/artwork-painting.spec.mjs:250:1 › samples and erases only the active artwork layer across undo, redo, and reopening",1.1s
+default,61,pass,tests/e2e/actor-share.spec.mjs:166:1 › a displayed suggestion stages one draft and matches a saved actor batch @platform-parity,3.6s
+default,64,pass,"tests/e2e/artwork-layers.spec.mjs:496:1 › deletes the selected artwork layer and restores its ID, tiles, and order in one undo",1.4s
+default,65,pass,tests/e2e/artwork-painting.spec.mjs:407:1 › moves selected tiles across their source and protects unrelated artwork on the same layer,1.5s
+default,67,pass,tests/e2e/artwork-prerequisites.spec.mjs:27:3 › resolve a missing brush at 1024 × 768 @platform-parity,663ms
+default,69,pass,tests/e2e/artwork-prerequisites.spec.mjs:27:3 › resolve a missing brush at 1280 × 800 @platform-parity,655ms
+default,68,pass,tests/e2e/artwork-saving.spec.mjs:26:1 › saves undo of a deleted layer with a missing PNG without accepting new missing cells,1.1s
+default,66,pass,tests/e2e/actor-share.spec.mjs:224:1 › a second writer invalidates the displayed move before either staging action @platform-parity,1.9s
+default,70,pass,tests/e2e/artwork-prerequisites.spec.mjs:27:3 › resolve a missing brush at 1440 × 900 @platform-parity,658ms
+default,71,pass,tests/e2e/artwork-saving.spec.mjs:81:1 › rejects new cells for a removed tile and retains the existing references,737ms
+default,73,pass,tests/e2e/artwork-prerequisites.spec.mjs:27:3 › resolve a missing brush at 1920 × 1080 @platform-parity,675ms
+default,74,pass,tests/e2e/artwork-saving.spec.mjs:126:3 › saves corrected artwork after a rejected retry when the delayed write arrives after the save,776ms
+default,75,pass,tests/e2e/artwork-prerequisites.spec.mjs:98:1 › keep layer remedies distinct and preserve a filtered palette @platform-parity,760ms
+default,76,pass,tests/e2e/artwork-saving.spec.mjs:126:3 › saves corrected artwork after a rejected retry when the delayed write wins the race,811ms
+default,72,pass,"tests/e2e/actor-share.spec.mjs:253:1 › a retained Blockout draft survives staging, while provisional and edited actors stay private @platform-parity",2.5s
+default,79,pass,tests/e2e/actor-share.spec.mjs:286:1 › actor review rejects the retained baseline when the saved Couriers exchanged positions @platform-parity,908ms
+default,78,pass,tests/e2e/artwork-saving.spec.mjs:214:1 › compares artwork at one camera and downloads a draft without writing either @platform-parity,1.7s
+default,81,pass,tests/e2e/artwork-saving.spec.mjs:321:1 › isolates a conflicted lower artwork layer in both previews under an opaque upper layer,1.3s
+default,80,pass,tests/e2e/actor-share.spec.mjs:326:1 › actor review requires the whole offset even with its midpoint visible @platform-parity,2.4s
+default,82,pass,tests/e2e/artwork-saving.spec.mjs:403:1 › keeps artwork comparison inside the comparison dialog at 1024 px with duplicate layer names,1.2s
+default,77,pass,"tests/e2e/artwork-stack.spec.mjs:77:1 › alternate distant layers, paint and reorder in one artwork save @platform-parity",4.9s
+default,84,pass,tests/e2e/artwork-saving.spec.mjs:496:1 › recovers both halves of a paired move rejected by a terrain writer @platform-parity,776ms
+default,83,pass,tests/e2e/actor-share.spec.mjs:355:1 › actor review waits for a canvas gesture started during the revision read @platform-parity,1.4s
+default,86,pass,tests/e2e/blockout-editing.spec.mjs:20:1 › hides blockout markers and guides independently of connections and the GBC viewport,823ms
+default,85,pass,"tests/e2e/artwork-stack.spec.mjs:182:1 › large stack keeps layer states, keyboard brush recovery and focus at desktop sizes @platform-parity",2.2s
+default,89,pass,tests/e2e/artwork-stack.spec.mjs:235:1 › keep focus visible when reordering and deleting an inactive layer @platform-parity,989ms
+default,88,pass,"tests/e2e/blockout-editing.spec.mjs:65:1 › authors, edits, and removes saved blockout markers and guides",2.0s
+default,87,pass,tests/e2e/actor-share.spec.mjs:392:3 › a replacement actor suggestion never inherits a failed staging check @platform-parity,2.9s
+default,90,pass,tests/e2e/artwork-stack.spec.mjs:263:1 › layer actions keep Backspace in the scene and allow scoped Save @platform-parity,520ms
+default,91,pass,tests/e2e/blockout-editing.spec.mjs:199:1 › moving a player spawn through Add preserves its label while Edit can clear it,1.2s
+default,92,pass,tests/e2e/actor-share.spec.mjs:392:3 › a replacement actor suggestion never inherits a pending staging check @platform-parity,2.9s
+default,93,pass,tests/e2e/artwork-stack.spec.mjs:397:3 › desktop qualification at 1024 preserves artwork and monochrome selection @platform-parity,3.6s
+default,95,pass,tests/e2e/blockout-resolution.spec.mjs:44:1 › resolves only disputed Blockout cells after a third save @platform-parity,1.7s
+default,97,pass,tests/e2e/blockout-resolution.spec.mjs:203:3 › keeps all saved choices without losing the independent cell @platform-parity,913ms
+default,94,pass,tests/e2e/blockout-editing.spec.mjs:261:1 › paints a Pump House wall from the named Blockout palette,5.3s
+default,98,pass,tests/e2e/blockout-resolution.spec.mjs:203:3 › keeps all draft choices without losing the independent cell @platform-parity,862ms
+default,99,pass,tests/e2e/blockout-editing.spec.mjs:487:1 › adds one tile to a dense blockout without repartitioning untouched terrain,538ms
+default,96,pass,tests/e2e/artwork-stack.spec.mjs:397:3 › desktop qualification at 1280 preserves artwork and monochrome selection @platform-parity,3.6s
+default,100,pass,tests/e2e/blockout-resolution.spec.mjs:227:1 › refreshes a structural third write for comparison but refuses to resolve it @platform-parity,987ms
+default,101,pass,tests/e2e/blockout-editing.spec.mjs:533:1 › compacts fragmented terrain losslessly when a new stroke exceeds the region cap,659ms
+default,104,pass,tests/e2e/blockout-editing.spec.mjs:581:1 › cancels a queued save when the active stroke exceeds the region cap,678ms
+default,103,pass,tests/e2e/blockout-resolution.spec.mjs:259:1 › pending resolution survives Undo and fences delayed writes @platform-parity,984ms
+default,106,pass,tests/e2e/blockout-resolution.spec.mjs:300:1 › refreshing another room cannot replace the original layer order @platform-parity,695ms
+default,105,pass,tests/e2e/blockout-editing.spec.mjs:648:1 › keeps Cell info in place when inspecting or leaving a tile across scene tabs,1.1s
+default,108,pass,tests/e2e/blockout-editing.spec.mjs:746:1 › collapsing Cell info clears its outline and preserves explicit selection,630ms
+default,107,pass,tests/e2e/blockout-resolution.spec.mjs:336:3 › keeps the saved scene-type step below a terrain resolution on first save @platform-parity,975ms
+default,109,pass,tests/e2e/blockout-editing.spec.mjs:797:1 › inspects overlapping cell contents independently of visibility and without editing,977ms
+default,102,pass,tests/e2e/artwork-stack.spec.mjs:397:3 › desktop qualification at 1440 preserves artwork and monochrome selection @platform-parity,3.6s
+default,110,pass,tests/e2e/blockout-resolution.spec.mjs:336:3 › keeps the saved scene-type step below a terrain resolution after retry @platform-parity,1.2s
+default,113,pass,tests/e2e/blockout-resolution.spec.mjs:383:1 › refreshes an intervening write between comparison read and validation @platform-parity,767ms
+default,111,pass,"tests/e2e/blockout-saving.spec.mjs:18:1 › paints and undoes an entire real stroke, retains a failed save, and reopens the saved geometry",1.3s
+default,114,pass,tests/e2e/blockout-resolution.spec.mjs:409:1 › requires explicit zero coordinates in resolution choices,257ms
+default,115,pass,tests/e2e/blockout-saving.spec.mjs:129:1 › keeps a blockout draft when another writer saves a different stroke @platform-parity,995ms
+default,116,pass,tests/e2e/blockout-resolution.spec.mjs:440:3 › a lost reply never replays the raw draft over a committed resolution after Defer @platform-parity,1.1s
+default,117,pass,tests/e2e/blockout-saving.spec.mjs:190:1 › paints a scrolled tile and recovers when the successful save response is lost,670ms
+default,119,pass,tests/e2e/blockout-saving.spec.mjs:234:1 › saves an undo after a committed save loses its response,510ms
+default,112,pass,tests/e2e/artwork-stack.spec.mjs:397:3 › desktop qualification at 1920 preserves artwork and monochrome selection @platform-parity,3.6s
+default,118,pass,tests/e2e/blockout-resolution.spec.mjs:440:3 › a lost reply never replays the raw draft over a committed resolution after Undo @platform-parity,1.4s
+default,120,pass,tests/e2e/blockout-saving.spec.mjs:276:1 › refreshes the revision after another scene is saved without losing the draft or undo,679ms
+default,121,pass,tests/e2e/artwork-stack.spec.mjs:490:1 › a palette click retains scene shortcuts for sampling @platform-parity,774ms
+default,123,pass,tests/e2e/blockout-saving.spec.mjs:312:1 › defers the save shortcut until the active stroke commits,454ms
+default,122,pass,tests/e2e/blockout-resolution.spec.mjs:498:3 › a superseded Blockout submission can be reviewed after a lost reply with paint @platform-parity,866ms
+default,124,pass,tests/e2e/artwork-stack.spec.mjs:515:3 › palette input › tap respects native focus and requested brush returns to the canvas @platform-parity,848ms
+default,126,pass,tests/e2e/blockout-resolution.spec.mjs:498:3 › a superseded Blockout submission can be reviewed after a lost reply with Undo @platform-parity,662ms
+default,125,pass,tests/e2e/blockout-saving.spec.mjs:340:1 › a scene metadata save keeps the original baseline for a conflicting blockout draft,1.1s
+default,127,pass,tests/e2e/canvas-context-menu.spec.mjs:13:1 › keeps keyboard focus in the Blockout menu when hover switches flyouts @platform-parity,952ms
+default,129,pass,tests/e2e/blockout-saving.spec.mjs:388:1 › saves an intact scene and retains a deleted scene's draft for download,830ms
+default,128,pass,tests/e2e/blockout-resolution.spec.mjs:553:3 › recovers only reviewed cells after lost resolution and independent erasure @platform-parity,1.3s
+default,130,pass,tests/e2e/canvas-context-menu.spec.mjs:55:1 › closes a hovered Blockout flyout when keyboard focus moves to another branch @platform-parity,571ms
+default,131,pass,tests/e2e/blockout-saving.spec.mjs:459:1 › saving a deleted scene exposes the active draft for download,517ms
+default,133,pass,tests/e2e/canvas-context-menu.spec.mjs:79:1 › cancels a delayed Blockout flyout when the pointer leaves the opener for the heading or canvas @platform-parity,392ms
+default,134,pass,tests/e2e/blockout-saving.spec.mjs:507:1 › undo and save fence out a PUT that arrives after its response was lost,588ms
+default,135,pass,tests/e2e/canvas-context-menu.spec.mjs:110:1 › wraps a wide marker flyout beside the parent at the minimum editor width @platform-parity,590ms
+default,132,pass,tests/e2e/blockout-resolution.spec.mjs:553:3 › recovers only reviewed cells after lost resolution and partial Undo @platform-parity,1.3s
+default,137,pass,tests/e2e/canvas-context-menu.spec.mjs:143:3 › closing a marker editor preserves focus for the next pointer command @platform-parity,374ms
+default,136,pass,tests/e2e/blockout-saving.spec.mjs:556:1 › chains freehand brush lines from the last stroke endpoint,579ms
+default,139,pass,tests/e2e/canvas-context-menu.spec.mjs:143:3 › closing a marker editor preserves focus for the next keyboard command @platform-parity,381ms
+default,140,pass,tests/e2e/blockout-saving.spec.mjs:614:1 › previews and undoes a freehand Eraser line,453ms
+default,141,pass,tests/e2e/canvas-context-menu.spec.mjs:190:1 › right-click stays silent on workbench chrome and preserves text editing,603ms
+default,142,pass,tests/e2e/blockout-saving.spec.mjs:647:1 › identifies a scene type conflict on an empty grid @platform-parity,558ms
+default,138,pass,tests/e2e/blockout-resolution.spec.mjs:553:3 › recovers only reviewed cells after lost resolution and disputed erasure @platform-parity,1.2s
+default,143,pass,tests/e2e/canvas-context-menu.spec.mjs:220:1 › empty map context menu places a scene at the requested world coordinates,496ms
+default,144,pass,tests/e2e/collision-picker.spec.mjs:4:1 › collision override keyboard navigation at the minimum desk width @platform-parity,476ms
+default,146,pass,tests/e2e/canvas-context-menu.spec.mjs:258:1 › scene canvas context menus sample and stage without a paint stroke,733ms
+default,145,pass,tests/e2e/blockout-resolution.spec.mjs:553:3 › recovers only reviewed cells after lost resolution and independent local paint @platform-parity,1.1s
+default,147,pass,tests/e2e/control-gallery.spec.mjs:5:1 › production controls keep their visual and keyboard states @platform-parity,930ms
+default,148,pass,tests/e2e/canvas-context-menu.spec.mjs:315:1 › tile sampling follows the source selected for the toolbar Eyedropper,676ms
+default,149,pass,tests/e2e/blockout-resolution.spec.mjs:648:3 › fresh comparison keeps independent paint after delayed resolution · fenced @platform-parity,1.5s
+default,151,pass,tests/e2e/canvas-context-menu.spec.mjs:357:3 › Blockout tile commands edit the clicked cell and use scene undo,894ms
+default,153,pass,tests/e2e/canvas-context-menu.spec.mjs:357:3 › Artwork tile commands edit the clicked cell and use scene undo,847ms
+default,152,pass,tests/e2e/blockout-resolution.spec.mjs:648:3 › fresh comparison keeps independent paint after delayed resolution · fenced after partial Undo @platform-parity,1.5s
+default,154,pass,tests/e2e/canvas-context-menu.spec.mjs:433:1 › blockout tile collision and marker actions use the chosen coordinates,833ms
+default,150,pass,tests/e2e/dense-artwork-saving.spec.mjs:11:1 › retains dense artwork history across saves and switches rooms @platform-parity,3.4s
+default,155,pass,tests/e2e/blockout-resolution.spec.mjs:648:3 › fresh comparison keeps independent paint after delayed resolution · resolution won @platform-parity,1.1s
+default,156,pass,tests/e2e/draft-targets.spec.mjs:8:1 › save Sprites and return to outstanding targets by keyboard @platform-parity,970ms
+default,157,pass,tests/e2e/dense-artwork-saving.spec.mjs:62:1 › validates the same dense bulk restore in the browser and MCP,964ms
+default,159,pass,tests/e2e/draft-targets.spec.mjs:80:1 › reports a successful save beside the other target's failure @platform-parity,596ms
+default,158,pass,tests/e2e/editor-foundation.spec.mjs:38:3 › authors artwork and returns from Play at 1440×900 @platform-parity,777ms
+default,161,pass,tests/e2e/draft-targets.spec.mjs:110:1 › distinguishes equal scene names when opening drafts @platform-parity,513ms
+default,162,pass,tests/e2e/editor-foundation.spec.mjs:38:3 › authors artwork and returns from Play at 1024×768 @platform-parity,743ms
+default,163,pass,tests/e2e/draft-targets.spec.mjs:139:1 › a changed placement does not generate a success receipt,657ms
+default,164,pass,tests/e2e/editor-foundation.spec.mjs:95:1 › canceled geometry and collision overrides preserve independently sampled artwork,1.4s
+default,160,pass,tests/e2e/effective-collision.spec.mjs:65:1 › keeps a causal tile readout across the margin and distinguishes masks without hue @platform-parity,2.4s
+default,165,pass,tests/e2e/fast-refresh.spec.mjs:7:1 › refreshing WorldWorkbench preserves the active Scene document and undo history,1.3s
+default,166,pass,tests/e2e/first-play.spec.mjs:15:3 › first Play at 1024 places one undoable spawn only on a valid tile @platform-parity,947ms
+default,168,pass,tests/e2e/gbc-contributors.spec.mjs:35:3 › Towpath peak leads to a working actor at 1024 @platform-parity,850ms
+default,167,pass,"tests/e2e/effective-collision.spec.mjs:158:1 › diagnoses a wall, crosses its draft opening with a wide player and compares the saved MCP grid @platform-parity",1.5s
+default,169,pass,tests/e2e/first-play.spec.mjs:15:3 › first Play at 1280 places one undoable spawn only on a valid tile @platform-parity,920ms
+default,170,pass,tests/e2e/gbc-contributors.spec.mjs:35:3 › Towpath peak leads to a working actor at 1280 @platform-parity,782ms
+default,171,pass,tests/e2e/effective-collision.spec.mjs:230:1 › passes up through a platform and lands on its top in Play and MCP @platform-parity,686ms
+default,173,pass,tests/e2e/gbc-contributors.spec.mjs:35:3 › Towpath peak leads to a working actor at 1440 @platform-parity,837ms
+default,172,pass,tests/e2e/first-play.spec.mjs:15:3 › first Play at 1440 places one undoable spawn only on a valid tile @platform-parity,898ms
+default,174,pass,tests/e2e/effective-collision.spec.mjs:263:1 › undoing a focused Cell info marker releases pointer inspection @platform-parity,581ms
+default,177,pass,tests/e2e/effective-collision.spec.mjs:297:1 › the inspector edge carries the readout without exposing another tile’s actions @platform-parity,696ms
+default,175,pass,tests/e2e/gbc-contributors.spec.mjs:35:3 › Towpath peak leads to a working actor at 1920 @platform-parity,893ms
+default,176,pass,tests/e2e/first-play.spec.mjs:15:3 › first Play at 1920 places one undoable spawn only on a valid tile @platform-parity,971ms
+default,178,pass,tests/e2e/effective-collision.spec.mjs:361:1 › force open preserves platformer climbing @platform-parity,514ms
+default,180,pass,tests/e2e/first-play.spec.mjs:111:1 › World Play cancellation restores World and the Play launcher @platform-parity,404ms
+default,181,pass,tests/e2e/effective-collision.spec.mjs:386:1 › a moving or pasted wall previews the same terrain and collision @platform-parity,594ms
+default,179,pass,tests/e2e/gbc-contributors.spec.mjs:117:1 › follows duplicate draft contributors through one save and an equivalent MCP batch @platform-parity,1.2s
+default,182,pass,tests/e2e/first-play.spec.mjs:145:1 › moving a blocked spawn preserves identity and matches an MCP move @platform-parity,706ms
+default,185,pass,tests/e2e/first-play.spec.mjs:222:1 › a zoomed room keeps a visible keyboard target when placing the first spawn @platform-parity,442ms
+default,184,pass,tests/e2e/gbc-contributors.spec.mjs:239:1 › holding Enter during a contributor jump or return preserves the group @platform-parity,510ms
+default,183,pass,"tests/e2e/effective-collision.spec.mjs:424:1 › a sprite footprint follows move, paste and erase previews even before release @platform-parity",1.0s
+default,186,pass,tests/e2e/first-play.spec.mjs:252:1 › holding Enter cannot authorize placement or confirm a tile @platform-parity,333ms
+default,188,pass,tests/e2e/effective-collision.spec.mjs:492:1 › the collision caption leaves room for the Artwork brush target at 1024 × 768 @platform-parity,552ms
+default,189,pass,tests/e2e/gbc-target.spec.mjs:12:3 › inspects and exports the scrolling GBC fixture at 1440px,635ms
+default,191,pass,tests/e2e/gbc-target.spec.mjs:12:3 › inspects and exports the scrolling GBC fixture at 1024px,598ms
+default,190,pass,tests/e2e/effective-collision.spec.mjs:526:1 › sprite previews reuse full-room collision indexes and preserve unchanged masks @platform-parity,812ms
+default,193,pass,tests/e2e/import-feedback.spec.mjs:33:3 › four-tile import clears on authoring at 1024 @platform-parity,921ms
+default,192,pass,tests/e2e/gbc-viewport-drag.spec.mjs:60:3 › GBC viewport movement at 1024 × 768 › drags at two zoom levels and keeps camera movement separate from editing,1.3s
+default,187,pass,tests/e2e/gbc-sprite-diagnostics.spec.mjs:18:5 › GBC sprite diagnostics at 1024 × 768 › traces a scanline overage through an actor move and undo,3.1s
+default,194,pass,tests/e2e/import-feedback.spec.mjs:33:3 › four-tile import clears on authoring at 1280 @platform-parity,970ms
+default,195,pass,tests/e2e/gbc-viewport-drag.spec.mjs:179:3 › GBC viewport movement at 1024 × 768 › keeps the keyboard grip and coordinates visible at 800% zoom,769ms
+default,198,pass,tests/e2e/gbc-viewport-drag.spec.mjs:204:5 › GBC viewport movement at 1024 × 768 › shows full coordinates at 100% zoom in a 32-tile-wide room,529ms
+default,197,pass,tests/e2e/import-feedback.spec.mjs:33:3 › four-tile import clears on authoring at 1440 @platform-parity,926ms
+default,199,pass,tests/e2e/gbc-viewport-drag.spec.mjs:204:5 › GBC viewport movement at 1024 × 768 › shows full coordinates at 100% zoom in a 4-tile-wide room,532ms
+default,201,pass,tests/e2e/gbc-viewport-drag.spec.mjs:240:3 › GBC viewport movement at 1024 × 768 › paints through the fixed guide in a one-tile room,652ms
+default,200,pass,tests/e2e/import-feedback.spec.mjs:33:3 › four-tile import clears on authoring at 1920 @platform-parity,904ms
+default,196,pass,tests/e2e/gbc-sprite-diagnostics.spec.mjs:18:5 › GBC sprite diagnostics at 1280 × 720 › traces a scanline overage through an actor move and undo,2.5s
+default,202,pass,tests/e2e/gbc-viewport-drag.spec.mjs:268:5 › GBC viewport movement at 1024 × 768 › touch › moves from the enlarged handle and releases or cancels without a paint stroke,586ms
+default,203,pass,tests/e2e/import-feedback.spec.mjs:117:1 › deletion feedback stays in Manage imports @platform-parity,655ms
+default,204,pass,tests/e2e/inspector-layout.spec.mjs:32:3 › World and Scene keep inspector boundaries aligned at 1024 @platform-parity,1.1s
+default,206,pass,tests/e2e/import-feedback.spec.mjs:142:1 › import notices expire on route changes and leave failed saves recoverable @platform-parity,831ms
+default,208,pass,tests/e2e/import-feedback.spec.mjs:187:1 › identical imports each get one fresh announcement and cannot hide a later error @platform-parity,681ms
+default,207,pass,tests/e2e/inspector-layout.spec.mjs:32:3 › World and Scene keep inspector boundaries aligned at 1280 @platform-parity,1.2s
+default,209,pass,tests/e2e/import-feedback.spec.mjs:232:1 › a Live artwork and terrain move clears import feedback without advancing the revision @platform-parity,554ms
+default,205,pass,tests/e2e/live-proposal.spec.mjs:10:1 › only the painted Live proposal is reviewable @platform-parity,2.4s
+default,211,pass,tests/e2e/import-feedback.spec.mjs:300:1 › suspending Scene retires a shown count but holds a pending result for first display @platform-parity,608ms
+default,210,pass,tests/e2e/inspector-layout.spec.mjs:32:3 › World and Scene keep inspector boundaries aligned at 1440 @platform-parity,1.1s
+default,214,pass,tests/e2e/inspector-layout.spec.mjs:32:3 › World and Scene keep inspector boundaries aligned at 1920 @platform-parity,1.1s
+default,212,pass,tests/e2e/live-proposal.spec.mjs:210:1 › chat dismissal after leaving a connection keeps unfinished marker input @platform-parity,2.2s
+default,216,pass,tests/e2e/live-proposal.spec.mjs:225:1 › a clipped route cannot be approved @platform-parity,1.3s
+default,215,pass,tests/e2e/milestone-11.spec.mjs:28:1 › refreshes the open World from another session and resolves a card position conflict @platform-parity,2.5s
+default,213,pass,tests/e2e/mcp-connections.spec.mjs:34:1 › identifies the same markers and guides from the Blockout canvas and MCP @platform-parity,4.4s
+default,217,pass,tests/e2e/live-proposal.spec.mjs:239:1 › a distant Blockout edit is framed and must stay visible @platform-parity,1.3s
+default,218,pass,tests/e2e/milestone-11.spec.mjs:142:1 › moves a ladder's pixels and climb region together with one Undo and one save @platform-parity,1.4s
+default,219,pass,"tests/e2e/mcp-connections.spec.mjs:290:1 › previews a door, preserves concurrent browser edits, and walks to the reviewed entrance",1.2s
+default,222,pass,"tests/e2e/mcp-connections.spec.mjs:393:1 › matches editor authoring, diagnostics, playtest and export on the same revision",337ms
+default,223,pass,"tests/e2e/mcp-connections.spec.mjs:526:1 › imports an atlas, restores tile layers and reopens its original metadata",117ms
+default,224,pass,tests/e2e/mcp-connections.spec.mjs:588:1 › replays the editor's Forest Path jump and reports Reedwater scanline locations,62ms
+default,220,pass,tests/e2e/live-proposal.spec.mjs:259:1 › a replacement Terrain proposal updates the recorded route @platform-parity,1.9s
+default,221,pass,tests/e2e/milestone-11.spec.mjs:256:1 › reviews and replaces one tile pixel across two rooms without moving the camera @platform-parity,1.5s
+default,225,pass,tests/e2e/mcp-connections.spec.mjs:625:1 › deletes only the selected unused import in the editor and MCP @platform-parity,1.4s
+default,227,pass,tests/e2e/milestone-14.spec.mjs:69:1 › exports selected saved rooms with shared Tiled images and excluded connections @platform-parity,1.4s
+default,226,pass,tests/e2e/live-proposal.spec.mjs:282:1 › Compare uses the latest saved revision beside a conflicting local draft @platform-parity,2.6s
+default,228,pass,tests/e2e/mcp-connections.spec.mjs:850:1 › imports a Tiled sheet and paints matching editor and MCP stamps @platform-parity,2.2s
+default,230,pass,tests/e2e/live-proposal.spec.mjs:315:1 › free pan clips the only change in a fitted scene @platform-parity,1.4s
+default,232,pass,tests/e2e/live-proposal.spec.mjs:332:1 › sparse Terrain erasures cannot be approved between stamps @platform-parity,1.3s
+default,231,pass,tests/e2e/mcp-connections.spec.mjs:1168:1 › browses original sheet positions without changing the brush until selection @platform-parity,2.8s
+default,229,pass,tests/e2e/milestone-14.spec.mjs:209:1 › saves recorded transitions and reruns at the same revision as MCP @platform-parity,4.5s
+default,235,pass,tests/e2e/milestone-14.spec.mjs:339:3 › cancels a pending Scene routes dialog when opening World map @platform-parity,388ms
+default,233,pass,tests/e2e/live-proposal.spec.mjs:361:1 › a Tileset replacement restores the original scene URL @platform-parity,1.5s
+default,236,pass,tests/e2e/milestone-14.spec.mjs:339:3 › cancels a pending Scene routes dialog when opening Scene settings @platform-parity,717ms
+default,234,pass,tests/e2e/mcp-connections.spec.mjs:1443:1 › paints one continuous Tiled stamp stroke in the editor and MCP @platform-parity,1.4s
+default,237,pass,tests/e2e/live-proposal.spec.mjs:374:1 › a rejected decision retains keyboard focus @platform-parity,1.2s
+default,238,pass,tests/e2e/milestone-14.spec.mjs:391:1 › saves a Scene Play recording after resizing the workbench @platform-parity,607ms
+default,240,pass,tests/e2e/live-proposal.spec.mjs:383:1 › the panel leaves the map edge visible for route review @platform-parity,1.3s
+default,241,pass,tests/e2e/milestone-14.spec.mjs:457:1 › offers the last World recording through routes after changing the starting scene,1.4s
+default,239,pass,tests/e2e/mcp-connections.spec.mjs:1618:1 › preserves terrain identity only for intact aligned artwork moves in the editor and MCP @platform-parity,2.3s
+default,243,pass,tests/e2e/milestone-14.spec.mjs:480:1 › reviews and replaces an imported Tiled sheet in place through the editor and headless MCP @platform-parity,944ms
+default,242,pass,tests/e2e/live-proposal.spec.mjs:414:1 › a fully visible cell beside the panel remains reviewable @platform-parity,1.2s
+default,244,pass,tests/e2e/mcp-connections.spec.mjs:1786:1 › previews and saves a Terrain rectangle with its neighbors in the editor and MCP @platform-parity,1.5s
+default,245,pass,"tests/e2e/paired-routes.spec.mjs:42:3 › checks one-way World, MCP and saved Play parity @platform-parity",1.2s
+default,246,pass,tests/e2e/live-proposal.spec.mjs:429:1 › one pixel of route padding cannot approve a transition @platform-parity,1.4s
+default,248,pass,"tests/e2e/paired-routes.spec.mjs:42:3 › checks two-way World, MCP and saved Play parity @platform-parity",1.9s
+default,247,pass,tests/e2e/mcp-connections.spec.mjs:1940:1 › bounds Terrain fills by stamp identity and selection in the editor and stdio @platform-parity,2.1s
+default,250,pass,tests/e2e/paired-routes.spec.mjs:163:1 › rechecks stale endpoints and guards the local draft @platform-parity,1.1s
+default,249,pass,tests/e2e/live-proposal.spec.mjs:450:1 › a connection waits for an active keyboard move @platform-parity,3.1s
+default,252,pass,tests/e2e/paired-routes.spec.mjs:212:1 › review distinguishes entrance facing from the exit and World overrides @platform-parity,618ms
+default,254,pass,tests/e2e/paired-routes.spec.mjs:240:1 › reconcile the return arrival when its existing ID is removed @platform-parity,783ms
+default,253,pass,tests/e2e/live-proposal.spec.mjs:468:1 › compare an override-only Logo restore @platform-parity,1.2s
+default,255,pass,tests/e2e/paired-routes.spec.mjs:284:1 › cancel allows independent setup and a completed link retires Resume,621ms
+default,257,pass,tests/e2e/paired-routes.spec.mjs:311:1 › review refits on resize without changing the previous camera @platform-parity,563ms
+default,256,pass,tests/e2e/live-proposal.spec.mjs:488:1 › wide transition names wrap without hiding arrival settings @platform-parity,1.3s
+default,258,pass,tests/e2e/paired-routes.spec.mjs:335:1 › route destinations distinguish authored names from generated labels @platform-parity,548ms
+default,251,pass,"tests/e2e/mcp-connections.spec.mjs:2083:1 › previews, paints, and erases matching Tiled terrain in the editor and MCP @platform-parity",4.3s
+default,260,pass,tests/e2e/paired-routes.spec.mjs:369:1 › failed preview returns focus to Preview connection @platform-parity,480ms
+default,262,pass,tests/e2e/paired-routes.spec.mjs:382:3 › busy project after first apply retains the right retry and focus @platform-parity,484ms
+default,259,pass,tests/e2e/partial-delivery.spec.mjs:13:1 › partial delivery preserves sprite history and exports only the saved wall @platform-parity,1.5s
+default,263,pass,tests/e2e/paired-routes.spec.mjs:382:3 › busy project after uncertain apply retains the right retry and focus @platform-parity,517ms
+default,264,pass,tests/e2e/play-inputs.spec.mjs:9:1 › Play sees the blocked spawn while Tiled receives saved geometry @platform-parity,705ms
+default,261,pass,tests/e2e/mcp-connections.spec.mjs:2683:1 › filters artwork by the same pack and kind in the Scene pickers and MCP @platform-parity,3.1s
+default,266,pass,"tests/e2e/playtest-replay.spec.mjs:29:3 › Pump House playtest entry selection › starts, restarts and replays from Entrance A across an artwork edit",1.4s
+default,268,pass,tests/e2e/playtest-replay.spec.mjs:123:3 › replays an entrance recording after repainting with a missing live spawn,871ms
+default,269,pass,tests/e2e/playtest-replay.spec.mjs:123:3 › replays an entrance recording after repainting with a blocked live spawn,906ms
+default,267,pass,tests/e2e/mcp-connections.spec.mjs:2946:1 › previews and saves a weighted random artwork stroke in the editor and MCP @platform-parity,2.2s
+default,265,pass,"tests/e2e/playtest-controls.spec.mjs:14:1 › plays Forest Path with solid ground, walls, and one-way landings @platform-parity",4.2s
+default,272,pass,tests/e2e/playtest-controls.spec.mjs:121:1 › plays a draft gap in a one-way platform and restores the landing when cleared,2.0s
+default,271,pass,tests/e2e/mcp-connections.spec.mjs:3213:1 › sizes Artwork and Terrain strokes with clipped footprints in the editor and MCP @platform-parity,2.3s
+default,270,pass,tests/e2e/playtest-replay.spec.mjs:187:1 › replays the same timed Sluice Walk exit after an artwork edit,3.5s
+default,273,pass,tests/e2e/playtest-controls.spec.mjs:159:3 › Forest Path touch playtest › jumps onto a branch and walks through its exit at the minimum Scene size,1.6s
+default,276,pass,tests/e2e/playtest-controls.spec.mjs:214:3 › World Play shows held keyboard and controller inputs after crossing an exit,719ms
+default,274,pass,"tests/e2e/playtest-traversal.spec.mjs:29:1 › plays an unsaved Sluice Walk wall, returns to the same editing context, and undoes it",2.9s
+default,277,pass,tests/e2e/playtest-controls.spec.mjs:214:3 › Scene Play shows held keyboard and controller inputs after crossing an exit,812ms
+default,279,pass,tests/e2e/playtest-controls.spec.mjs:300:3 › World Play measures animation frames independently of simulation ticks,620ms
+default,280,pass,tests/e2e/playtest-controls.spec.mjs:300:3 › Scene Play measures animation frames independently of simulation ticks,802ms
+default,281,pass,tests/e2e/playtest-controls.spec.mjs:345:1 › keeps platformer scrolling evenly paced through consecutive exits @platform-parity,347ms
+default,278,pass,tests/e2e/playtest-traversal.spec.mjs:212:3 › touch playtest › plays and returns from Sluice Walk at the minimum Scene size,2.9s
+default,275,pass,tests/e2e/playtest-replay.spec.mjs:271:1 › replays the timed Forest Entryway jump with an artwork draft,4.9s
+default,282,pass,tests/e2e/playtest-controls.spec.mjs:438:1 › uses a standard gamepad to move and jump in Forest Entryway and stops on disconnect,1.4s
+default,283,pass,tests/e2e/playtest-traversal.spec.mjs:289:1 › offers Blockout recovery when a top-down scene lacks a spawn,643ms
+default,285,pass,tests/e2e/playtest-controls.spec.mjs:517:1 › uses the left stick and D-pad for top-down gamepad movement in Sluice Walk,408ms
+default,287,pass,tests/e2e/playtest-controls.spec.mjs:542:1 › crossing into a platformer clears the held gamepad direction until the next input,978ms
+default,288,pass,tests/e2e/playtest-controls.spec.mjs:571:1 › matches the SN30 Pro's printed face buttons in Forest Entryway,727ms
+default,284,pass,tests/e2e/playtest-replay.spec.mjs:327:1 › gameplay keys leave the device scroll and pinned playback bar alone during replay,2.8s
+default,289,pass,tests/e2e/playtest-controls.spec.mjs:597:1 › jumps on Space press with a gameplay button focused,1.6s
+default,286,pass,tests/e2e/playtest-traversal.spec.mjs:328:1 › walks through Sluice Walk Exit B and arrives at Pump House Entrance A,3.9s
+default,291,pass,tests/e2e/playtest-controls.spec.mjs:621:1 › gameplay keys keep pointer focus quiet and Tab still identifies the active control,411ms
+default,293,pass,tests/e2e/playtest-controls.spec.mjs:648:1 › clicking either resume control returns focus for a Space jump,1.1s
+default,292,pass,tests/e2e/playtest-traversal.spec.mjs:431:1 › opens Playtest info without moving the screen or centered gamepad @platform-parity,2.2s
+default,294,pass,tests/e2e/playtest-controls.spec.mjs:699:3 › simultaneous platformer touch controls › a second finger stops and saves a recording while Right is held,1.1s
+default,295,pass,tests/e2e/playtest-traversal.spec.mjs:595:1 › follows a chained playtest route using the final room's unsaved collision edit,1.7s
+default,297,pass,tests/e2e/playtest-view.spec.mjs:6:3 › switches Playtest views in place and retains the choice on arrival at 1024px @platform-parity,931ms
+default,296,pass,tests/e2e/playtest-controls.spec.mjs:745:3 › simultaneous platformer touch controls › holds either D-pad direction across a second-finger A press and stops on release or cancellation,3.1s
+default,298,pass,tests/e2e/playtest-view.spec.mjs:6:3 › switches Playtest views in place and retains the choice on arrival at 390px @platform-parity,935ms
+default,299,pass,tests/e2e/project-picker.spec.mjs:10:1 › the main window launches projects and restores keyboard focus on cancel @platform-parity,473ms
+default,290,pass,tests/e2e/playtest-replay.spec.mjs:373:1 › focuses Play live and scrolls it into view when replay completes,7.8s
+default,300,pass,tests/e2e/playtest-view.spec.mjs:155:1 › jumps immediately after choosing a Playtest view with the keyboard @platform-parity,499ms
+default,301,pass,tests/e2e/project-picker.spec.mjs:53:1 › a slow create keeps the picker in place through workspace startup @platform-parity,586ms
+default,304,pass,tests/e2e/project-picker.spec.mjs:111:1 › a failed workspace load returns to the picker and lets a recent project reopen,622ms
+default,305,pass,tests/e2e/project-picker.spec.mjs:146:1 › browser Browse preserves the field on cancel and selects a parent for Create,252ms
+default,306,pass,tests/e2e/project-picker.spec.mjs:186:1 › creates a saved project and first scene from the workbench,724ms
+default,307,pass,tests/e2e/project-picker.spec.mjs:274:1 › confirms a project switch and returns to the current scene after cancel or failure @platform-parity,835ms
+default,308,pass,tests/e2e/project-picker.spec.mjs:332:1 › canceling a pending project open keeps the original workspace,366ms
+default,309,pass,tests/e2e/project-picker.spec.mjs:368:3 › stays in the workspace while a recent project's page is loading,408ms
+default,310,pass,tests/e2e/project-picker.spec.mjs:368:3 › stays in the workspace while a new project's page is loading,580ms
+default,311,pass,"tests/e2e/project-picker.spec.mjs:454:1 › File commands open the requested workflow, respect active dialogs and restore focus",346ms
+default,312,pass,tests/e2e/room-context.spec.mjs:35:3 › World and the picker resume each room at 1024 @platform-parity,1.2s
+default,313,pass,tests/e2e/room-context.spec.mjs:35:3 › World and the picker resume each room at 1280 @platform-parity,1.3s
+default,314,pass,tests/e2e/room-context.spec.mjs:35:3 › World and the picker resume each room at 1440 @platform-parity,1.3s
+default,302,pass,"tests/e2e/playtest-replay.spec.mjs:418:3 › records, repeats, and resumes live play with keyboard shortcuts at 1024×768",8.4s
+default,315,pass,tests/e2e/room-context.spec.mjs:35:3 › World and the picker resume each room at 1920 @platform-parity,1.3s
+default,317,pass,tests/e2e/room-context.spec.mjs:149:1 › the active artwork row retains its scroll position across a picker round trip @platform-parity,630ms
+default,318,pass,tests/e2e/room-context.spec.mjs:173:1 › removing a remembered layer keeps the Artwork draft and safe fallback @platform-parity,579ms
+default,319,pass,tests/e2e/room-context.spec.mjs:205:1 › an exit and a fragment override mode without losing the room camera @platform-parity,652ms
+default,320,pass,tests/e2e/room-context.spec.mjs:252:1 › a second project with the same scene IDs opens fresh @platform-parity,759ms
+default,303,pass,tests/e2e/rendering-performance.spec.mjs:20:1 › renders dense connected artwork and replays the same route as MCP @platform-parity,12.5s
+default,321,pass,tests/e2e/room-context.spec.mjs:281:3 › touch navigation › resumes a room opened while the editing desk is suspended @platform-parity,615ms
+default,323,pass,tests/e2e/room-context.spec.mjs:307:1 › World restores the visible range around a selected actor @platform-parity,595ms
+default,324,pass,tests/e2e/room-context.spec.mjs:353:1 › World remembers a finished pan before the next scroll event @platform-parity,443ms
+default,325,pass,tests/e2e/room-search.spec.mjs:53:3 › World and Scene open by separated name words at 1024px @platform-parity,832ms
+default,326,pass,tests/e2e/room-search.spec.mjs:53:3 › World and Scene open by separated name words at 1280px @platform-parity,815ms
+default,322,pass,tests/e2e/rendering-performance.spec.mjs:189:1 › keeps keyboard focus across a large Browse Tiles sheet @platform-parity,3.2s
+default,328,skip,tests/e2e/rendering-performance.spec.mjs:333:1 › measures World and Scene interactions on artwork-heavy projects,
+default,327,pass,tests/e2e/room-search.spec.mjs:53:3 › World and Scene open by separated name words at 1440px @platform-parity,874ms
+default,316,pass,"tests/e2e/playtest-replay.spec.mjs:418:3 › records, repeats, and resumes live play with keyboard shortcuts at 1280×720",8.3s
+default,331,pass,tests/e2e/playtest-replay.spec.mjs:576:1 › reveals Keyboard shortcuts when Escape restores focus in a short dialog,447ms
+default,330,pass,tests/e2e/room-search.spec.mjs:53:3 › World and Scene open by separated name words at 1920px @platform-parity,872ms
+default,333,pass,tests/e2e/room-search.spec.mjs:122:1 › Search includes hidden rooms without replacing region or floor @platform-parity,889ms
+default,332,pass,tests/e2e/playtest-replay.spec.mjs:618:5 › live playtest clock › starts on gameplay input and stays ready through setup at 1024×768,1.6s
+default,334,pass,"tests/e2e/room-search.spec.mjs:177:3 › Touch and narrow windows › tap to reveal, suspend Scene and return to search @platform-parity",700ms
+default,336,pass,tests/e2e/room-search.spec.mjs:216:1 › two-room projects keep direct commands,360ms
+default,337,pass,"tests/e2e/room-search.spec.mjs:226:1 › search preserves text input, held Enter and the zoomed map @platform-parity",603ms
+default,338,pass,tests/e2e/room-search.spec.mjs:261:3 › A new query reveals its first result after scrolling in World @platform-parity,366ms
+default,335,pass,tests/e2e/playtest-replay.spec.mjs:618:5 › live playtest clock › starts on gameplay input and stays ready through setup at 1280×720,1.7s
+default,339,pass,tests/e2e/room-search.spec.mjs:261:3 › A new query reveals its first result after scrolling in Scene @platform-parity,414ms
+default,340,pass,tests/e2e/playtest-replay.spec.mjs:702:1 › repair a blocked named entrance with keyboard Undo and return to Play @platform-parity,531ms
+default,341,pass,tests/e2e/room-search.spec.mjs:291:1 › direct scene return fits before revealing the target @platform-parity,382ms
+default,343,pass,tests/e2e/room-search.spec.mjs:303:1 › Escape returns visibly to New scene after the last result @platform-parity,346ms
+default,344,pass,tests/e2e/room-search.spec.mjs:321:1 › held Escape leaves the selected map card and URL intact @platform-parity,336ms
+default,342,pass,tests/e2e/scene-collision.spec.mjs:26:1 › inspects draft terrain collision independently of artwork and reopens the saved blocker,2.1s
+default,345,pass,tests/e2e/room-search.spec.mjs:339:1 › filter exception ends when a second writer changes the selected room's region @platform-parity,1.3s
+default,347,pass,tests/e2e/room-search.spec.mjs:363:1 › Escape preserves actual panned card bounds in World @platform-parity,358ms
+default,348,pass,tests/e2e/room-search.spec.mjs:382:1 › Tab reveals cards beyond either edge of a panned map @platform-parity,361ms
+default,329,pass,"tests/e2e/scene-authoring.spec.mjs:64:1 › enables Copy, Cut, Duplicate, and Clear only for paint on the selected target @platform-parity",8.8s
+default,346,pass,tests/e2e/scene-collision.spec.mjs:152:1 › edits and moves a blocking footprint with undo and reopens the saved crate,2.5s
+default,351,pass,"tests/e2e/scene-collision.spec.mjs:306:1 › paints collision overrides, reveals their sources, and reopens the saved geometry",2.6s
+default,352,pass,tests/e2e/scene-collision.spec.mjs:515:1 › renders collision override previews above a faded actor when zoomed and scrolled,1.0s
+default,353,pass,"tests/e2e/scene-collision.spec.mjs:578:1 › inspects one-way platforms from the draft through undo, redo, and reopening",1.9s
+default,349,pass,tests/e2e/scene-command-menus.spec.mjs:4:1 › Scene command popovers stay with their launchers @platform-parity,7.5s
+default,355,pass,tests/e2e/scene-migration.spec.mjs:11:1 › renders a connected hub and tile grid saved through MCP @platform-parity,898ms
+default,350,pass,tests/e2e/scene-authoring.spec.mjs:188:1 › locked artwork explains unavailable selection and area tools @platform-parity,8.1s
+default,356,pass,tests/e2e/scene-migration.spec.mjs:221:1 › attaches an 18 by 13 hut in one save and replays both doorway crossings @platform-parity,849ms
+default,358,pass,tests/e2e/scene-migration.spec.mjs:488:1 › creates an entrance from the published MCP example and matches the editor @platform-parity,413ms
+default,359,pass,tests/e2e/scene-navigation.spec.mjs:30:3 › restores map and scene focus on browser Back and Forward at 1440px,446ms
+default,360,pass,tests/e2e/scene-navigation.spec.mjs:30:3 › restores map and scene focus on browser Back and Forward at 390px,386ms
+default,361,pass,"tests/e2e/scene-navigation.spec.mjs:67:1 › restores shareable project, scene, and tab URLs with the Go service",1.6s
+default,354,pass,tests/e2e/scene-history.spec.mjs:10:1 › names the next history step after switching modes @platform-parity,4.9s
+default,362,pass,tests/e2e/scene-navigation.spec.mjs:200:1 › preserves native fragment history when a dialog blocks Back,432ms
+default,363,pass,tests/e2e/scene-history.spec.mjs:67:1 › distinguishes preview cancellation from persisted placement history @platform-parity,627ms
+default,364,pass,tests/e2e/scene-navigation.spec.mjs:231:1 › keeps an unsaved scene stroke when traversing editor history,656ms
+default,365,pass,tests/e2e/scene-history.spec.mjs:91:1 › keeps keyboard focus after the final undo for immediate redo @platform-parity,1.1s
+default,367,pass,tests/e2e/scene-history.spec.mjs:118:1 › desktop review can observe and operate both history directions,437ms
+default,366,pass,tests/e2e/scene-navigation.spec.mjs:281:1 › distinguishes saved and unsaved World map cards at desktop and narrow widths @platform-parity,1.7s
+default,368,pass,tests/e2e/scene-references.spec.mjs:16:3 › scene references on a landscape touch screen › paints through an actor against faded artwork and preserves authored layers,1.4s
+default,370,pass,tests/e2e/scene-references.spec.mjs:116:5 › Artwork blockout reference at 1024 × 768 › paints artwork over draft terrain with collision inspection off,817ms
+default,371,pass,tests/e2e/scene-references.spec.mjs:116:5 › Artwork blockout reference at 1440 × 900 › paints artwork over draft terrain with collision inspection off,736ms
+default,369,pass,tests/e2e/scene-navigation.spec.mjs:416:3 › authors Sluice Walk in the Scene workspace at 1440×900,2.7s
+default,372,pass,tests/e2e/scene-toolbar.spec.mjs:15:1 › undoing a rejected blockout draft clears its save failure,408ms
+default,357,pass,tests/e2e/scene-authoring.spec.mjs:215:1 › hidden artwork updates selection and area tools on unlock and show @platform-parity,10.0s
+default,374,pass,tests/e2e/scene-toolbar.spec.mjs:32:1 › separates scene commands from canvas tools and reports independent drafts in the shared header,1.2s
+default,375,pass,tests/e2e/scene-authoring.spec.mjs:241:1 › places horizontal and vertical guides and a single-tile marker from their selection defaults,680ms
+default,377,pass,tests/e2e/scene-authoring.spec.mjs:274:1 › places a marker on an empty tile by touch without painting terrain,616ms
+default,373,pass,tests/e2e/scene-navigation.spec.mjs:416:3 › authors Sluice Walk in the Scene workspace at 1024×768,2.6s
+default,378,pass,tests/e2e/scene-authoring.spec.mjs:302:1 › stops selection erasing when the last selected terrain disappears,586ms
+default,376,pass,tests/e2e/scene-toolbar.spec.mjs:176:1 › edits Sluice Walk with the inspector collapsed at 1024 × 768 @platform-parity,2.4s
+default,380,pass,tests/e2e/scene-authoring.spec.mjs:337:1 › Escape after clicking Copy clears the selection in both tabs,702ms
+default,382,pass,tests/e2e/scene-authoring.spec.mjs:339:1 › keeps contiguous fill active when choosing terrain and respects connected cells,776ms
+default,379,pass,tests/e2e/scene-navigation.spec.mjs:416:3 › authors Sluice Walk in the Scene workspace at 1280×720,2.8s
+default,381,pass,tests/e2e/scene-touch-editing.spec.mjs:28:3 › landscape tablet scene editing › paints terrain and populated artwork with touch,1.7s
+default,383,pass,tests/e2e/scene-authoring.spec.mjs:400:1 › selects one Blockout cell or moves a marquee together in one undo step,849ms
+default,384,pass,tests/e2e/scene-navigation.spec.mjs:681:1 › keeps the compact Open scene action reachable beside a long title at 390 px,337ms
+default,386,pass,tests/e2e/scene-authoring.spec.mjs:468:1 › clears a rejected Blockout move when selection changes or Escape cancels,499ms
+default,385,pass,"tests/e2e/scene-touch-editing.spec.mjs:123:3 › landscape tablet scene editing › shows only the active tile across keyboard, mouse, and touch input",865ms
+default,388,pass,tests/e2e/scene-authoring.spec.mjs:514:1 › draws a free dashed marquee and selects only fully enclosed Blockout cells,536ms
+default,387,pass,tests/e2e/scene-navigation.spec.mjs:738:1 › preserves the scene draft and camera across the 1024 px breakpoint,1.1s
+default,390,pass,tests/e2e/scene-authoring.spec.mjs:551:1 › shows a grab cursor only on selected terrain and leaves hovered marquee cells unhighlighted,710ms
+default,389,pass,tests/e2e/scene-touch-editing.spec.mjs:218:3 › landscape tablet scene editing › keeps repeated Courier placements in Sluice Walk’s draft through navigation,1.2s
+default,393,pass,tests/e2e/scene-touch-editing.spec.mjs:304:3 › landscape tablet scene editing › a canceled touch or drag out and back keeps the placement draft,620ms
+default,391,pass,tests/e2e/scene-navigation.spec.mjs:824:1 › switches rooms and opens scene details from the Scene inspector,1.6s
+default,395,pass,tests/e2e/scene-navigation.spec.mjs:938:1 › zooms and middle-drags the Scene canvas without shifting tile targeting,751ms
+default,396,pass,tests/e2e/scene-navigation.spec.mjs:1006:1 › saves a Logo scene type and previews only its artwork after reopening,669ms
+default,392,pass,"tests/e2e/scene-authoring.spec.mjs:599:1 › authors, copies and reopens a six-tile doorway with independent terrain, settings and layer drafts",2.9s
+default,394,pass,"tests/e2e/scene-touch-editing.spec.mjs:339:3 › landscape tablet scene editing › previews, positions, and saves Courier over artwork",2.3s
+default,399,pass,tests/e2e/shared-controls.spec.mjs:9:1 › matches the World and Scene Play button styles @platform-parity,426ms
+default,398,pass,"tests/e2e/scene-authoring.spec.mjs:791:1 › previews clipping and preserves connected geometry through anchored resize, undo and reopen",867ms
+default,401,pass,tests/e2e/scene-authoring.spec.mjs:862:1 › recovers a committed resize after repeated lost responses with one undo step,704ms
+default,400,pass,tests/e2e/shared-controls.spec.mjs:33:1 › shares dialog styling and import launcher focus across desks and pickers @platform-parity,1.6s
+default,402,pass,"tests/e2e/scene-authoring.spec.mjs:909:1 › pans a staged selection and sprite, then edits a guide and actor at a shared tile",1.2s
+default,403,pass,tests/e2e/shared-controls.spec.mjs:109:1 › restores focus when the first sprite import removes the empty picker action @platform-parity,534ms
+default,405,pass,tests/e2e/shared-controls.spec.mjs:142:1 › keeps both pickers' import actions reachable without CSS anchors @platform-parity,546ms
+default,404,pass,"tests/e2e/scene-authoring.spec.mjs:1007:1 › a stale settings save keeps terrain, placement and artwork drafts available",848ms
+default,406,pass,tests/e2e/shared-controls.spec.mjs:173:1 › keeps the World Export footer reachable below a long scene list @platform-parity,1.1s
+default,407,pass,tests/e2e/scene-authoring.spec.mjs:1054:1 › previews keyboard rectangles and selected fills on one artwork layer at zoom,881ms
+default,397,pass,"tests/e2e/selection-shortcuts.spec.mjs:33:3 › V and M keep their names, shortcuts and toolbar positions at 1024×768 @platform-parity",5.4s
+default,409,pass,tests/e2e/sprite-placement.spec.mjs:23:1 › downloads a staged sprite when another writer deletes its scene,714ms
+default,408,pass,tests/e2e/sprite-history.spec.mjs:20:3 › recovers sprite undo after Go commits and the response is lost,813ms
+default,412,pass,tests/e2e/sprite-history.spec.mjs:20:3 › recovers sprite redo after Go commits and the response is lost,847ms
+default,411,pass,tests/e2e/sprite-placement.spec.mjs:79:1 › places a project sprite on a zoomed and scrolled scene and undoes just that actor,1.0s
+default,414,pass,tests/e2e/sprite-placement.spec.mjs:189:3 › undo resolves an unconfirmed placement when the save committed,650ms
+default,413,pass,tests/e2e/sprite-history.spec.mjs:86:3 › keeps sprite history after a new stroke when the lost redo committed,967ms
+default,415,pass,tests/e2e/sprite-placement.spec.mjs:189:3 › undo resolves an unconfirmed placement when the save arrives late,571ms
+default,416,pass,tests/e2e/sprite-history.spec.mjs:86:3 › keeps sprite history after a new stroke when the lost redo arrives late,838ms
+default,417,pass,tests/e2e/sprite-placement.spec.mjs:243:1 › undo resolves a live sprite placement after its recent receipt rolls out of the scene log,775ms
+default,418,pass,tests/e2e/sprite-history.spec.mjs:183:3 › preserves sprite redo commit order with both responses lost,1.3s
+default,419,pass,tests/e2e/sprite-placement.spec.mjs:286:1 › settling a placement undo does not consume a later redo that also lost its response,1.1s
+default,421,pass,tests/e2e/sprite-placement.spec.mjs:338:1 › canceling a placement that never reached Go preserves an older redo,811ms
+default,410,pass,"tests/e2e/selection-shortcuts.spec.mjs:33:3 › V and M keep their names, shortcuts and toolbar positions at 1280×800 @platform-parity",5.4s
+default,420,pass,tests/e2e/sprite-history.spec.mjs:183:3 › preserves sprite redo commit order with later response confirmed,1.3s
+default,422,pass,tests/e2e/sprite-placement.spec.mjs:368:1 › Save placement places the actor after Go cancels its earlier write and loses the response,663ms
+default,425,pass,tests/e2e/sprite-placement.spec.mjs:413:1 › places a retried sprite after the intervening stroke in undo history if the first write never landed,988ms
+default,424,pass,tests/e2e/sprite-history.spec.mjs:183:3 › preserves sprite redo commit order with earlier response recovered last,1.4s
+default,426,pass,tests/e2e/sprite-placement.spec.mjs:439:1 › discarding a rejected sprite preview clears the scene save failure,513ms
+default,428,pass,tests/e2e/sprite-placement.spec.mjs:455:1 › retains placement undo after dismissing and replacing an unconfirmed sprite preview,887ms
+default,427,pass,tests/e2e/sprite-history.spec.mjs:235:3 › keeps a same-tab inspector move undoable before recovering a branched redo,1.4s
+default,429,pass,tests/e2e/sprite-placement.spec.mjs:503:1 › recovers a saved sprite without duplicating it after the response is lost,1.0s
+default,430,pass,tests/e2e/sprite-history.spec.mjs:235:3 › keeps a same-tab inspector move undoable before recovering a pending redo,1.1s
+default,431,pass,tests/e2e/sprite-placement.spec.mjs:547:1 › a footprint added by another writer prevents undoing an unconfirmed sprite placement,605ms
+default,433,pass,tests/e2e/sprite-placement.spec.mjs:582:1 › reviews latest after a stale sprite save and keeps the preview available to save,638ms
+default,432,pass,tests/e2e/sprite-history.spec.mjs:291:3 › sprite redo preserves draw order beside a surviving neighbor,1.0s
+default,423,pass,"tests/e2e/selection-shortcuts.spec.mjs:33:3 › V and M keep their names, shortcuts and toolbar positions at 1440×900 @platform-parity",5.4s
+default,434,pass,tests/e2e/sprite-placement.spec.mjs:616:1 › drags a newly saved sprite and its placement preview without leaving Place @platform-parity,936ms
+default,435,pass,tests/e2e/sprite-history.spec.mjs:291:3 › sprite redo surfaces a conflict when its draw-order neighbors are gone,930ms
+default,438,pass,tests/e2e/sprite-history.spec.mjs:346:1 › undo after a recovered redo removes the restored actor by ID when actor order changes,832ms
+default,437,pass,tests/e2e/sprite-placement.spec.mjs:673:1 › erases a placement preview and a freshly saved sprite on Sluice Walk @platform-parity,1.2s
+default,440,pass,tests/e2e/sprite-placement.spec.mjs:736:1 › Place ignores drags that start on empty canvas @platform-parity,746ms
+default,439,pass,tests/e2e/sprite-history.spec.mjs:382:1 › skips a conflicted actor undo and keeps the older blockout stroke undoable,1.1s
+default,441,pass,tests/e2e/sprite-placement.spec.mjs:764:1 › keeps Place active and saves repeated copies together @platform-parity,761ms
+default,442,pass,tests/e2e/sprite-history.spec.mjs:424:1 › skips a recovered redo whose actor was moved after the write,794ms
+default,443,pass,tests/e2e/sprite-tools.spec.mjs:32:1 › copies scaled sprites and rejects missing assets in batch restores @platform-parity,997ms
+default,444,pass,tests/e2e/sprite-history.spec.mjs:451:1 › undo and redo treat an inspector move and sprite placement as separate edits,932ms
+default,445,pass,"tests/e2e/sprite-tools.spec.mjs:122:1 › keeps a legacy sprite through Erase, Save, Undo, Move, and Save @platform-parity",715ms
+default,436,pass,"tests/e2e/selection-shortcuts.spec.mjs:33:3 › V and M keep their names, shortcuts and toolbar positions at 1920×1080 @platform-parity",5.4s
+default,446,pass,tests/e2e/sprite-history.spec.mjs:489:1 › undo and redo cross a saved canvas move and an inspector edit @platform-parity,1.2s
+default,447,pass,tests/e2e/sprite-tools.spec.mjs:158:1 › Cell info explains why actor properties are locked during sprite edits @platform-parity,771ms
+default,449,pass,tests/e2e/sprite-history.spec.mjs:527:1 › sprite undo preserves an actor moved by another writer after a blockout refresh,923ms
+default,448,pass,"tests/e2e/selection-shortcuts.spec.mjs:79:1 › marquee, cancel and move share one history step per mode with scoped saves @platform-parity",1.4s
+default,451,pass,tests/e2e/standalone.spec.mjs:8:1 › a copied executable serves the editor and edits its bundled starter,745ms
+default,453,pass,tests/e2e/terrain-rendering.spec.mjs:31:3 › renders tapered terrain from coverage at 1440px @platform-parity,557ms
+default,452,pass,"tests/e2e/selection-shortcuts.spec.mjs:155:1 › keyboard rectangles, movement, deletion and cancellation stay on the scene @platform-parity",1.1s
+default,450,pass,tests/e2e/sprite-tools.spec.mjs:204:1 › stages sprite edits like Blockout and matches MCP batch edits on Save @platform-parity,2.5s
+default,454,pass,tests/e2e/terrain-rendering.spec.mjs:31:3 › renders tapered terrain from coverage at 1024px @platform-parity,556ms
+default,457,pass,tests/e2e/terrain-rendering.spec.mjs:31:3 › renders tapered terrain from coverage at 390px @platform-parity,357ms
+default,456,pass,tests/e2e/sprite-tools.spec.mjs:424:3 › keeps a Sprite draft when another writer moves a different sprite,589ms
+default,455,pass,tests/e2e/selection-shortcuts.spec.mjs:198:1 › menus and fields own keystrokes and held keys cannot rearm Fill or duplicate Place @platform-parity,912ms
+default,458,pass,tests/e2e/terrain-rendering.spec.mjs:109:1 › keeps thin outlines and single-tile terrain across preview sizes @platform-parity,439ms
+default,459,pass,tests/e2e/sprite-tools.spec.mjs:424:3 › keeps a Sprite draft when another writer moves the same sprite,493ms
+default,461,pass,tests/e2e/terrain-rendering.spec.mjs:162:1 › keeps terrain borders one display pixel wide in a large playtest @platform-parity,542ms
+default,460,pass,tests/e2e/toolbar-keys.spec.mjs:20:3 › three stops each way and all editing commands at 1024 @platform-parity,1.3s
+default,462,pass,tests/e2e/world-connections.spec.mjs:8:1 › creates a destination and follows the first World connection,1.3s
+default,463,pass,tests/e2e/world-export.spec.mjs:14:1 › export two saved rooms across searches with a retained draft @platform-parity,1.5s
+default,464,pass,tests/e2e/toolbar-keys.spec.mjs:20:3 › three stops each way and all editing commands at 1280 @platform-parity,1.4s
+default,465,pass,tests/e2e/world-connections.spec.mjs:173:1 › inspects the same saved one-way route from either room,1.4s
+default,466,pass,tests/e2e/world-export.spec.mjs:139:3 › World export on touch screens › bulk selection is scoped to matches while the footer stays visible @platform-parity,1.4s
+default,468,pass,tests/e2e/world-connections.spec.mjs:306:3 › leaves the World inspector in its normal state after canceling the guided entrance @platform-parity,572ms
+default,467,pass,tests/e2e/toolbar-keys.spec.mjs:20:3 › three stops each way and all editing commands at 1440 @platform-parity,1.3s
+default,470,pass,tests/e2e/world-connections.spec.mjs:306:3 › leaves the World inspector in its normal state after canceling the guided exit @platform-parity,721ms
+default,469,pass,tests/e2e/world-export.spec.mjs:194:1 › two saved scenes keep the direct checklist @platform-parity,1.1s
+default,472,pass,tests/e2e/world-connections.spec.mjs:306:3 › leaves the World inspector in its normal state after canceling the guided preview @platform-parity,738ms
+default,471,pass,tests/e2e/toolbar-keys.spec.mjs:20:3 › three stops each way and all editing commands at 1920 @platform-parity,1.3s
+default,474,pass,tests/e2e/world-connections.spec.mjs:367:1 › chooses a room when multiple World destinations need entrances,623ms
+default,473,pass,"tests/e2e/world-export.spec.mjs:206:1 › a stale export keeps the subset, error and keyboard focus in the dialog @platform-parity",1.2s
+default,477,pass,"tests/e2e/world-map.spec.mjs:7:1 › New scene fits at 390 px, preserves a rejected draft, and restores focus",308ms
+default,478,pass,tests/e2e/world-map.spec.mjs:65:1 › scene context menus target the clicked card or list entry @platform-parity,601ms
+default,475,pass,"tests/e2e/toolbar-keys.spec.mjs:93:1 › selection overflow, keyboard reasons, resize and removal preserve focus @platform-parity",1.6s
+default,479,pass,tests/e2e/world-map.spec.mjs:118:1 › places new scenes beside a visible selection and at the center of an empty view,535ms
+default,480,pass,"tests/e2e/toolbar-keys.spec.mjs:144:1 › keyboard-only terrain editing, history and save with an open popover @platform-parity",727ms
+default,482,pass,tests/e2e/toolbar-keys.spec.mjs:204:1 › leaving compact selection releases canvas shortcuts @platform-parity,334ms
+default,481,pass,tests/e2e/world-map.spec.mjs:161:1 › persists pointer and keyboard card moves without changing connections,967ms
+default,483,pass,tests/e2e/toolbar-keys.spec.mjs:222:1 › World and Scene toolbars leave native popovers and zoom limits operable @platform-parity,560ms
+default,476,pass,tests/e2e/world-connections.spec.mjs:418:1 › arranges real scenes and reopens named connections by stable ID,3.0s
+default,484,pass,tests/e2e/world-map.spec.mjs:334:1 › a failed map move gives way to a later scene draft and save,516ms
+default,485,pass,tests/e2e/toolbar-keys.spec.mjs:271:1 › a command appearing and disappearing on Artwork keeps the toolbar entry @platform-parity,415ms
+default,488,pass,tests/e2e/toolbar-keys.spec.mjs:298:1 › forced colors retain the pressed edge and unavailable focus,330ms
+default,489,pass,tests/e2e/toolbar-keys.spec.mjs:310:3 › keyboard authoring and scoped save in Artwork @platform-parity,707ms
+default,486,pass,tests/e2e/world-connections.spec.mjs:542:1 › removes saved connections and scenes without breaking incoming links @platform-parity,1.5s
+default,490,pass,tests/e2e/toolbar-keys.spec.mjs:310:3 › keyboard authoring and scoped save in Sprites @platform-parity,564ms
+default,491,pass,tests/e2e/world-connections.spec.mjs:634:3 › creates a platformer scene and defaults its destination to the same type,437ms
+default,493,pass,tests/e2e/world-connections.spec.mjs:634:3 › creates a logo scene and defaults its destination to the same type,436ms
+default,492,pass,tests/e2e/toolbar-keys.spec.mjs:355:1 › suspended command popovers return to their visible launcher @platform-parity,809ms
+default,494,pass,tests/e2e/world-settings.spec.mjs:19:3 › high-density controls › centers the New scene icon and label together @platform-parity,309ms
+default,495,pass,tests/e2e/toolbar-keys.spec.mjs:401:1 › World toolbar Backspace stays in the current desk @platform-parity,318ms
+default,497,pass,tests/e2e/toolbar-keys.spec.mjs:417:1 › expanded commands retain focus across a direct suspension @platform-parity,437ms
+default,498,pass,tests/e2e/toolbar-keys.spec.mjs:434:1 › sprite commands distinguish saving from an unconfirmed write @platform-parity,519ms
+default,487,pass,tests/e2e/world-map.spec.mjs:357:1 › a rejected card drop returns to the saved position and can be retried,3.8s
+default,499,pass,tests/e2e/world-map.spec.mjs:402:1 › recovers a committed create after a lost response and reveals the saved card at the same zoom,447ms
+default,500,pass,tests/e2e/world-map.spec.mjs:434:1 › retries a lost create at its original position after the World viewport resizes,405ms
+default,496,pass,"tests/e2e/world-settings.spec.mjs:32:3 › authors named World entry, filters and checks by keyboard at 1440px @platform-parity",2.4s
+default,502,pass,tests/e2e/world-map.spec.mjs:461:3 › compares a revised name with the scene saved before its response was lost,508ms
+default,501,pass,tests/e2e/playtest-webkit.spec.mjs:11:1 › one WebKit tap starts recording once and mouse and keyboard still activate the control,866ms
+default,504,pass,tests/e2e/world-map.spec.mjs:461:3 › compares a revised type with the scene saved before its response was lost,520ms
+default,505,pass,tests/e2e/scene-view-webkit.spec.mjs:9:1 › keeps paint and erase separate from explicit selection and keyboard focus,1.2s
+default,503,pass,"tests/e2e/world-settings.spec.mjs:32:3 › authors named World entry, filters and checks by keyboard at 390px @platform-parity",2.2s
+default,506,pass,tests/e2e/scene-view-webkit.spec.mjs:14:1 › Escape after clicking Copy clears the selection in both tabs,811ms
+default,507,pass,tests/e2e/world-settings.spec.mjs:143:1 › reveals a filtered scene when moving its card or returning from the scene editor,766ms
+default,509,pass,tests/e2e/world-settings.spec.mjs:172:1 › scene-only edits preserve legacy settings and the starting scene can follow the first room,521ms
+default,508,pass,tests/e2e/scene-view-webkit.spec.mjs:16:1 › applies the chosen collision brush on the first canvas click,1.1s
+default,511,pass,tests/e2e/scene-view-webkit.spec.mjs:79:1 › activates View labels and marker controls before dismissing outside,708ms
+default,510,pass,tests/e2e/world-settings.spec.mjs:204:3 › inspector actions follow the selected scene at 1440px,1.5s
+default,512,pass,tests/e2e/scene-view-webkit.spec.mjs:148:1 › keeps the terrain palette aligned when the inspector starts scrolling,639ms
+default,514,pass,tests/e2e/scene-view-webkit.spec.mjs:183:1 › toggles anchored GBC diagnostics from the GBC button with the viewport hidden,690ms
+default,513,pass,tests/e2e/world-settings.spec.mjs:204:3 › inspector actions follow the selected scene at 1024px,1.5s
+default,515,pass,tests/e2e/world-settings.spec.mjs:204:3 › inspector actions follow the selected scene at 390px,1.5s
+default,516,pass,"tests/e2e/world-settings.spec.mjs:302:3 › settings fields, drafts and actions stay usable at 1440px",646ms
+default,517,pass,"tests/e2e/world-settings.spec.mjs:302:3 › settings fields, drafts and actions stay usable at 1024px",631ms
+default,518,pass,"tests/e2e/world-settings.spec.mjs:302:3 › settings fields, drafts and actions stay usable at 390px",610ms
+default,519,pass,tests/e2e/world-settings.spec.mjs:395:1 › presets copy dimensions and layers while saved scene profile references stay independent,798ms
+default,520,pass,tests/e2e/world-settings.spec.mjs:444:1 › a new platformer exit takes the player from Water Way to Forest with default settings,893ms
+default,521,pass,tests/e2e/world-settings.spec.mjs:496:1 › World checks and Play World see the same unsaved entrance blocker,793ms
+default,522,pass,tests/e2e/world-settings.spec.mjs:529:1 › reviewing a concurrent exit edit keeps untouched overrides and shows both saved values,521ms
+default,523,pass,tests/e2e/world-settings.spec.mjs:560:1 › renames a movement profile with a jump height below 0.001 tiles,360ms
+default,524,pass,tests/e2e/world-settings.spec.mjs:588:1 › stale settings preserve the edited field and the competing revision,306ms
+default,525,pass,tests/e2e/world-settings.spec.mjs:623:1 › Forest Path creates a low-gravity scene profile and retries the jump from its authored start,1.1s
+default,526,pass,tests/e2e/world-settings.spec.mjs:678:1 › return route cancellation and an invalid reverse exit leave the graph intact,620ms
+default,527,pass,tests/e2e/world-settings.spec.mjs:728:1 › Scene Play uses its selected entrance independently of World start and restores its editor,385ms
+default,528,pass,tests/e2e/world-settings.spec.mjs:763:1 › Scene settings keep a pending save across Escape and a narrow desk,409ms
+webkit,1,pass,[webkit] › tests/e2e/actor-inspector.spec.mjs:27:3 › inspect provisional actors by ID at 1024 @platform-parity,1.3s
+webkit,2,pass,[webkit] › tests/e2e/actor-inspector.spec.mjs:27:3 › inspect provisional actors by ID at 1280 @platform-parity,886ms
+webkit,3,pass,[webkit] › tests/e2e/actor-inspector.spec.mjs:27:3 › inspect provisional actors by ID at 1440 @platform-parity,957ms
+webkit,4,pass,[webkit] › tests/e2e/actor-inspector.spec.mjs:27:3 › inspect provisional actors by ID at 1920 @platform-parity,959ms
+webkit,5,pass,"[webkit] › tests/e2e/actor-inspector.spec.mjs:95:1 › saves two placements and the pixel correction in one batch, matching stdio @platform-parity",1.2s
+webkit,6,pass,"[webkit] › tests/e2e/actor-inspector.spec.mjs:197:1 › rejects invalid group offsets, cancels edits and commits once on blur @platform-parity",1.3s
+webkit,7,pass,[webkit] › tests/e2e/actor-inspector.spec.mjs:254:1 › retains selected actor and unsaved pixels on revision rejection @platform-parity,945ms
+webkit,8,pass,[webkit] › tests/e2e/actor-inspector.spec.mjs:315:1 › unfinished coordinates guard close and finish on browser navigation @platform-parity,800ms
+webkit,9,pass,[webkit] › tests/e2e/actor-inspector.spec.mjs:356:1 › a blur commit keeps a distant row under the pointer @platform-parity,665ms
+webkit,10,pass,[webkit] › tests/e2e/actor-inspector.spec.mjs:380:1 › Save accepts a valid coordinate on the first click and keeps other drafts visible @platform-parity,1.2s
+webkit,11,pass,[webkit] › tests/e2e/actor-receipt.spec.mjs:12:1 › review and reverse a committed actor batch @platform-parity,1.5s
+webkit,12,pass,"[webkit] › tests/e2e/actor-receipt.spec.mjs:156:1 › decline overlapping drafts, stale reversals and conflicting actor batches @platform-parity",1.9s
+webkit,13,pass,[webkit] › tests/e2e/actor-receipt.spec.mjs:223:1 › unidentified saves offer comparison without agent attribution @platform-parity,1.2s
+webkit,14,pass,[webkit] › tests/e2e/actor-receipt.spec.mjs:243:1 › compare unsupported sprite properties on a narrow World @platform-parity,1.3s
+webkit,15,pass,[webkit] › tests/e2e/actor-receipt.spec.mjs:280:3 › retain an agent receipt when retrying a saved Sprites draft @platform-parity,1.6s
+webkit,16,pass,[webkit] › tests/e2e/actor-receipt.spec.mjs:280:3 › retain an agent receipt when retrying a saved room resize @platform-parity,1.6s
+webkit,17,pass,[webkit] › tests/e2e/actor-receipt.spec.mjs:354:3 › guard a sprite move inverse against room shrinkage @platform-parity,726ms
+webkit,18,pass,[webkit] › tests/e2e/actor-receipt.spec.mjs:354:3 › guard a sprite remove inverse against room shrinkage @platform-parity,741ms
+webkit,19,pass,[webkit] › tests/e2e/actor-share.spec.mjs:91:3 › Live shares only the selected saved IDs at 1024 @platform-parity,2.1s
+webkit,20,pass,[webkit] › tests/e2e/actor-share.spec.mjs:91:3 › Live shares only the selected saved IDs at 1280 @platform-parity,2.1s
+webkit,21,pass,[webkit] › tests/e2e/actor-share.spec.mjs:91:3 › Live shares only the selected saved IDs at 1440 @platform-parity,2.1s
+webkit,22,pass,[webkit] › tests/e2e/actor-share.spec.mjs:91:3 › Live shares only the selected saved IDs at 1920 @platform-parity,2.1s
+webkit,23,pass,[webkit] › tests/e2e/actor-share.spec.mjs:127:1 › Live rejects an old generation and keeps dismissal outside local history @platform-parity,6.2s
+webkit,24,pass,[webkit] › tests/e2e/actor-share.spec.mjs:166:1 › a displayed suggestion stages one draft and matches a saved actor batch @platform-parity,3.9s
+webkit,25,pass,[webkit] › tests/e2e/actor-share.spec.mjs:224:1 › a second writer invalidates the displayed move before either staging action @platform-parity,2.2s
+webkit,26,pass,"[webkit] › tests/e2e/actor-share.spec.mjs:253:1 › a retained Blockout draft survives staging, while provisional and edited actors stay private @platform-parity",2.7s
+webkit,27,pass,[webkit] › tests/e2e/actor-share.spec.mjs:286:1 › actor review rejects the retained baseline when the saved Couriers exchanged positions @platform-parity,1.1s
+webkit,28,pass,[webkit] › tests/e2e/actor-share.spec.mjs:326:1 › actor review requires the whole offset even with its midpoint visible @platform-parity,2.6s
+webkit,29,pass,[webkit] › tests/e2e/actor-share.spec.mjs:355:1 › actor review waits for a canvas gesture started during the revision read @platform-parity,1.7s
+webkit,30,pass,[webkit] › tests/e2e/actor-share.spec.mjs:392:3 › a replacement actor suggestion never inherits a failed staging check @platform-parity,3.2s
+webkit,31,pass,[webkit] › tests/e2e/actor-share.spec.mjs:392:3 › a replacement actor suggestion never inherits a pending staging check @platform-parity,3.2s
+webkit,32,pass,[webkit] › tests/e2e/artwork-import-export.spec.mjs:163:1 › imports a tilesheet and sprite over an unsaved artwork stroke @platform-parity,1.8s
+webkit,33,pass,[webkit] › tests/e2e/artwork-painting.spec.mjs:29:1 › aligns Brush size with the other tile picker fields @platform-parity,726ms
+webkit,34,pass,[webkit] › tests/e2e/artwork-painting.spec.mjs:52:1 › previews a manual tile on the active layer without painting @platform-parity,1.4s
+webkit,35,pass,[webkit] › tests/e2e/artwork-prerequisites.spec.mjs:27:3 › resolve a missing brush at 1024 × 768 @platform-parity,905ms
+webkit,36,pass,[webkit] › tests/e2e/artwork-prerequisites.spec.mjs:27:3 › resolve a missing brush at 1280 × 800 @platform-parity,1.0s
+webkit,37,pass,[webkit] › tests/e2e/artwork-prerequisites.spec.mjs:27:3 › resolve a missing brush at 1440 × 900 @platform-parity,1.0s
+webkit,38,pass,[webkit] › tests/e2e/artwork-prerequisites.spec.mjs:27:3 › resolve a missing brush at 1920 × 1080 @platform-parity,1.6s
+webkit,39,pass,[webkit] › tests/e2e/artwork-prerequisites.spec.mjs:98:1 › keep layer remedies distinct and preserve a filtered palette @platform-parity,1.1s
+webkit,40,pass,[webkit] › tests/e2e/artwork-saving.spec.mjs:214:1 › compares artwork at one camera and downloads a draft without writing either @platform-parity,2.5s
+webkit,41,pass,[webkit] › tests/e2e/artwork-saving.spec.mjs:496:1 › recovers both halves of a paired move rejected by a terrain writer @platform-parity,1.1s
+webkit,42,pass,"[webkit] › tests/e2e/artwork-stack.spec.mjs:77:1 › alternate distant layers, paint and reorder in one artwork save @platform-parity",5.8s
+webkit,43,pass,"[webkit] › tests/e2e/artwork-stack.spec.mjs:182:1 › large stack keeps layer states, keyboard brush recovery and focus at desktop sizes @platform-parity",2.9s
+webkit,44,pass,[webkit] › tests/e2e/artwork-stack.spec.mjs:235:1 › keep focus visible when reordering and deleting an inactive layer @platform-parity,1.7s
+webkit,45,pass,[webkit] › tests/e2e/artwork-stack.spec.mjs:263:1 › layer actions keep Backspace in the scene and allow scoped Save @platform-parity,746ms
+webkit,46,pass,[webkit] › tests/e2e/artwork-stack.spec.mjs:397:3 › desktop qualification at 1024 preserves artwork and monochrome selection @platform-parity,4.8s
+webkit,47,pass,[webkit] › tests/e2e/artwork-stack.spec.mjs:397:3 › desktop qualification at 1280 preserves artwork and monochrome selection @platform-parity,4.9s
+webkit,48,pass,[webkit] › tests/e2e/artwork-stack.spec.mjs:397:3 › desktop qualification at 1440 preserves artwork and monochrome selection @platform-parity,5.2s
+webkit,49,pass,[webkit] › tests/e2e/artwork-stack.spec.mjs:397:3 › desktop qualification at 1920 preserves artwork and monochrome selection @platform-parity,4.9s
+webkit,50,pass,[webkit] › tests/e2e/artwork-stack.spec.mjs:490:1 › a palette click retains scene shortcuts for sampling @platform-parity,1.1s
+webkit,51,pass,[webkit] › tests/e2e/artwork-stack.spec.mjs:515:3 › palette input › tap respects native focus and requested brush returns to the canvas @platform-parity,1.0s
+webkit,52,pass,[webkit] › tests/e2e/blockout-resolution.spec.mjs:44:1 › resolves only disputed Blockout cells after a third save @platform-parity,2.3s
+webkit,53,pass,[webkit] › tests/e2e/blockout-resolution.spec.mjs:203:3 › keeps all saved choices without losing the independent cell @platform-parity,1.2s
+webkit,54,pass,[webkit] › tests/e2e/blockout-resolution.spec.mjs:203:3 › keeps all draft choices without losing the independent cell @platform-parity,1.3s
+webkit,55,pass,[webkit] › tests/e2e/blockout-resolution.spec.mjs:227:1 › refreshes a structural third write for comparison but refuses to resolve it @platform-parity,1.4s
+webkit,56,pass,[webkit] › tests/e2e/blockout-resolution.spec.mjs:259:1 › pending resolution survives Undo and fences delayed writes @platform-parity,1.5s
+webkit,57,pass,[webkit] › tests/e2e/blockout-resolution.spec.mjs:300:1 › refreshing another room cannot replace the original layer order @platform-parity,864ms
+webkit,58,pass,[webkit] › tests/e2e/blockout-resolution.spec.mjs:336:3 › keeps the saved scene-type step below a terrain resolution on first save @platform-parity,1.1s
+webkit,59,pass,[webkit] › tests/e2e/blockout-resolution.spec.mjs:336:3 › keeps the saved scene-type step below a terrain resolution after retry @platform-parity,1.4s
+webkit,60,pass,[webkit] › tests/e2e/blockout-resolution.spec.mjs:383:1 › refreshes an intervening write between comparison read and validation @platform-parity,1.1s
+webkit,61,pass,[webkit] › tests/e2e/blockout-resolution.spec.mjs:440:3 › a lost reply never replays the raw draft over a committed resolution after Defer @platform-parity,1.5s
+webkit,62,pass,[webkit] › tests/e2e/blockout-resolution.spec.mjs:440:3 › a lost reply never replays the raw draft over a committed resolution after Undo @platform-parity,2.0s
+webkit,63,pass,[webkit] › tests/e2e/blockout-resolution.spec.mjs:498:3 › a superseded Blockout submission can be reviewed after a lost reply with paint @platform-parity,1.1s
+webkit,64,pass,[webkit] › tests/e2e/blockout-resolution.spec.mjs:498:3 › a superseded Blockout submission can be reviewed after a lost reply with Undo @platform-parity,841ms
+webkit,65,pass,[webkit] › tests/e2e/blockout-resolution.spec.mjs:553:3 › recovers only reviewed cells after lost resolution and independent erasure @platform-parity,1.8s
+webkit,66,pass,[webkit] › tests/e2e/blockout-resolution.spec.mjs:553:3 › recovers only reviewed cells after lost resolution and partial Undo @platform-parity,1.8s
+webkit,67,pass,[webkit] › tests/e2e/blockout-resolution.spec.mjs:553:3 › recovers only reviewed cells after lost resolution and disputed erasure @platform-parity,1.6s
+webkit,68,pass,[webkit] › tests/e2e/blockout-resolution.spec.mjs:553:3 › recovers only reviewed cells after lost resolution and independent local paint @platform-parity,1.6s
+webkit,69,pass,[webkit] › tests/e2e/blockout-resolution.spec.mjs:648:3 › fresh comparison keeps independent paint after delayed resolution · fenced @platform-parity,2.1s
+webkit,70,pass,[webkit] › tests/e2e/blockout-resolution.spec.mjs:648:3 › fresh comparison keeps independent paint after delayed resolution · fenced after partial Undo @platform-parity,2.1s
+webkit,71,pass,[webkit] › tests/e2e/blockout-resolution.spec.mjs:648:3 › fresh comparison keeps independent paint after delayed resolution · resolution won @platform-parity,1.7s
+webkit,72,pass,[webkit] › tests/e2e/blockout-saving.spec.mjs:129:1 › keeps a blockout draft when another writer saves a different stroke @platform-parity,1.3s
+webkit,73,pass,[webkit] › tests/e2e/blockout-saving.spec.mjs:647:1 › identifies a scene type conflict on an empty grid @platform-parity,773ms
+webkit,74,pass,[webkit] › tests/e2e/canvas-context-menu.spec.mjs:13:1 › keeps keyboard focus in the Blockout menu when hover switches flyouts @platform-parity,1.0s
+webkit,75,pass,[webkit] › tests/e2e/canvas-context-menu.spec.mjs:55:1 › closes a hovered Blockout flyout when keyboard focus moves to another branch @platform-parity,728ms
+webkit,76,pass,[webkit] › tests/e2e/canvas-context-menu.spec.mjs:79:1 › cancels a delayed Blockout flyout when the pointer leaves the opener for the heading or canvas @platform-parity,546ms
+webkit,77,pass,[webkit] › tests/e2e/canvas-context-menu.spec.mjs:110:1 › wraps a wide marker flyout beside the parent at the minimum editor width @platform-parity,722ms
+webkit,78,pass,[webkit] › tests/e2e/canvas-context-menu.spec.mjs:143:3 › closing a marker editor preserves focus for the next pointer command @platform-parity,593ms
+webkit,79,pass,[webkit] › tests/e2e/canvas-context-menu.spec.mjs:143:3 › closing a marker editor preserves focus for the next keyboard command @platform-parity,575ms
+webkit,80,pass,[webkit] › tests/e2e/collision-picker.spec.mjs:4:1 › collision override keyboard navigation at the minimum desk width @platform-parity,627ms
+webkit,81,pass,[webkit] › tests/e2e/control-gallery.spec.mjs:5:1 › production controls keep their visual and keyboard states @platform-parity,1.0s
+webkit,82,pass,[webkit] › tests/e2e/dense-artwork-saving.spec.mjs:11:1 › retains dense artwork history across saves and switches rooms @platform-parity,3.5s
+webkit,83,pass,[webkit] › tests/e2e/draft-targets.spec.mjs:8:1 › save Sprites and return to outstanding targets by keyboard @platform-parity,1.3s
+webkit,84,pass,[webkit] › tests/e2e/draft-targets.spec.mjs:80:1 › reports a successful save beside the other target's failure @platform-parity,741ms
+webkit,85,pass,[webkit] › tests/e2e/draft-targets.spec.mjs:110:1 › distinguishes equal scene names when opening drafts @platform-parity,803ms
+webkit,86,pass,[webkit] › tests/e2e/editor-foundation.spec.mjs:38:3 › authors artwork and returns from Play at 1440×900 @platform-parity,1.1s
+webkit,87,pass,[webkit] › tests/e2e/editor-foundation.spec.mjs:38:3 › authors artwork and returns from Play at 1024×768 @platform-parity,1.0s
+webkit,88,pass,[webkit] › tests/e2e/effective-collision.spec.mjs:65:1 › keeps a causal tile readout across the margin and distinguishes masks without hue @platform-parity,2.8s
+webkit,89,pass,"[webkit] › tests/e2e/effective-collision.spec.mjs:158:1 › diagnoses a wall, crosses its draft opening with a wide player and compares the saved MCP grid @platform-parity",1.9s
+webkit,90,pass,[webkit] › tests/e2e/effective-collision.spec.mjs:230:1 › passes up through a platform and lands on its top in Play and MCP @platform-parity,945ms
+webkit,91,pass,[webkit] › tests/e2e/effective-collision.spec.mjs:263:1 › undoing a focused Cell info marker releases pointer inspection @platform-parity,862ms
+webkit,92,pass,[webkit] › tests/e2e/effective-collision.spec.mjs:297:1 › the inspector edge carries the readout without exposing another tile’s actions @platform-parity,974ms
+webkit,93,pass,[webkit] › tests/e2e/effective-collision.spec.mjs:361:1 › force open preserves platformer climbing @platform-parity,706ms
+webkit,94,pass,[webkit] › tests/e2e/effective-collision.spec.mjs:386:1 › a moving or pasted wall previews the same terrain and collision @platform-parity,785ms
+webkit,95,pass,"[webkit] › tests/e2e/effective-collision.spec.mjs:424:1 › a sprite footprint follows move, paste and erase previews even before release @platform-parity",1.3s
+webkit,96,pass,[webkit] › tests/e2e/effective-collision.spec.mjs:492:1 › the collision caption leaves room for the Artwork brush target at 1024 × 768 @platform-parity,638ms
+webkit,97,pass,[webkit] › tests/e2e/effective-collision.spec.mjs:526:1 › sprite previews reuse full-room collision indexes and preserve unchanged masks @platform-parity,1.0s
+webkit,98,pass,[webkit] › tests/e2e/first-play.spec.mjs:15:3 › first Play at 1024 places one undoable spawn only on a valid tile @platform-parity,1.2s
+webkit,99,pass,[webkit] › tests/e2e/first-play.spec.mjs:15:3 › first Play at 1280 places one undoable spawn only on a valid tile @platform-parity,1.2s
+webkit,100,pass,[webkit] › tests/e2e/first-play.spec.mjs:15:3 › first Play at 1440 places one undoable spawn only on a valid tile @platform-parity,1.3s
+webkit,101,pass,[webkit] › tests/e2e/first-play.spec.mjs:15:3 › first Play at 1920 places one undoable spawn only on a valid tile @platform-parity,1.3s
+webkit,102,pass,[webkit] › tests/e2e/first-play.spec.mjs:111:1 › World Play cancellation restores World and the Play launcher @platform-parity,634ms
+webkit,103,pass,[webkit] › tests/e2e/first-play.spec.mjs:145:1 › moving a blocked spawn preserves identity and matches an MCP move @platform-parity,935ms
+webkit,104,pass,[webkit] › tests/e2e/first-play.spec.mjs:222:1 › a zoomed room keeps a visible keyboard target when placing the first spawn @platform-parity,594ms
+webkit,105,pass,[webkit] › tests/e2e/first-play.spec.mjs:252:1 › holding Enter cannot authorize placement or confirm a tile @platform-parity,506ms
+webkit,106,pass,[webkit] › tests/e2e/gbc-contributors.spec.mjs:35:3 › Towpath peak leads to a working actor at 1024 @platform-parity,1.1s
+webkit,107,pass,[webkit] › tests/e2e/gbc-contributors.spec.mjs:35:3 › Towpath peak leads to a working actor at 1280 @platform-parity,1.0s
+webkit,108,pass,[webkit] › tests/e2e/gbc-contributors.spec.mjs:35:3 › Towpath peak leads to a working actor at 1440 @platform-parity,1.1s
+webkit,109,pass,[webkit] › tests/e2e/gbc-contributors.spec.mjs:35:3 › Towpath peak leads to a working actor at 1920 @platform-parity,1.1s
+webkit,110,pass,[webkit] › tests/e2e/gbc-contributors.spec.mjs:117:1 › follows duplicate draft contributors through one save and an equivalent MCP batch @platform-parity,1.4s
+webkit,111,pass,[webkit] › tests/e2e/gbc-contributors.spec.mjs:239:1 › holding Enter during a contributor jump or return preserves the group @platform-parity,648ms
+webkit,112,pass,[webkit] › tests/e2e/import-feedback.spec.mjs:33:3 › four-tile import clears on authoring at 1024 @platform-parity,1.2s
+webkit,113,pass,[webkit] › tests/e2e/import-feedback.spec.mjs:33:3 › four-tile import clears on authoring at 1280 @platform-parity,1.3s
+webkit,114,pass,[webkit] › tests/e2e/import-feedback.spec.mjs:33:3 › four-tile import clears on authoring at 1440 @platform-parity,1.3s
+webkit,115,pass,[webkit] › tests/e2e/import-feedback.spec.mjs:33:3 › four-tile import clears on authoring at 1920 @platform-parity,1.3s
+webkit,116,pass,[webkit] › tests/e2e/import-feedback.spec.mjs:117:1 › deletion feedback stays in Manage imports @platform-parity,901ms
+webkit,117,pass,[webkit] › tests/e2e/import-feedback.spec.mjs:142:1 › import notices expire on route changes and leave failed saves recoverable @platform-parity,1.2s
+webkit,118,pass,[webkit] › tests/e2e/import-feedback.spec.mjs:187:1 › identical imports each get one fresh announcement and cannot hide a later error @platform-parity,989ms
+webkit,119,pass,[webkit] › tests/e2e/import-feedback.spec.mjs:232:1 › a Live artwork and terrain move clears import feedback without advancing the revision @platform-parity,897ms
+webkit,120,pass,[webkit] › tests/e2e/import-feedback.spec.mjs:300:1 › suspending Scene retires a shown count but holds a pending result for first display @platform-parity,874ms
+webkit,121,pass,[webkit] › tests/e2e/inspector-layout.spec.mjs:32:3 › World and Scene keep inspector boundaries aligned at 1024 @platform-parity,1.3s
+webkit,122,pass,[webkit] › tests/e2e/inspector-layout.spec.mjs:32:3 › World and Scene keep inspector boundaries aligned at 1280 @platform-parity,1.4s
+webkit,123,pass,[webkit] › tests/e2e/inspector-layout.spec.mjs:32:3 › World and Scene keep inspector boundaries aligned at 1440 @platform-parity,1.4s
+webkit,124,pass,[webkit] › tests/e2e/inspector-layout.spec.mjs:32:3 › World and Scene keep inspector boundaries aligned at 1920 @platform-parity,1.4s
+webkit,125,pass,[webkit] › tests/e2e/live-proposal.spec.mjs:10:1 › only the painted Live proposal is reviewable @platform-parity,2.7s
+webkit,126,pass,[webkit] › tests/e2e/live-proposal.spec.mjs:210:1 › chat dismissal after leaving a connection keeps unfinished marker input @platform-parity,2.5s
+webkit,127,pass,[webkit] › tests/e2e/live-proposal.spec.mjs:225:1 › a clipped route cannot be approved @platform-parity,1.5s
+webkit,128,pass,[webkit] › tests/e2e/live-proposal.spec.mjs:239:1 › a distant Blockout edit is framed and must stay visible @platform-parity,1.5s
+webkit,129,pass,[webkit] › tests/e2e/live-proposal.spec.mjs:259:1 › a replacement Terrain proposal updates the recorded route @platform-parity,1.9s
+webkit,130,pass,[webkit] › tests/e2e/live-proposal.spec.mjs:282:1 › Compare uses the latest saved revision beside a conflicting local draft @platform-parity,2.8s
+webkit,131,pass,[webkit] › tests/e2e/live-proposal.spec.mjs:315:1 › free pan clips the only change in a fitted scene @platform-parity,1.5s
+webkit,132,pass,[webkit] › tests/e2e/live-proposal.spec.mjs:332:1 › sparse Terrain erasures cannot be approved between stamps @platform-parity,1.5s
+webkit,133,pass,[webkit] › tests/e2e/live-proposal.spec.mjs:361:1 › a Tileset replacement restores the original scene URL @platform-parity,1.6s
+webkit,134,pass,[webkit] › tests/e2e/live-proposal.spec.mjs:374:1 › a rejected decision retains keyboard focus @platform-parity,1.5s
+webkit,135,pass,[webkit] › tests/e2e/live-proposal.spec.mjs:383:1 › the panel leaves the map edge visible for route review @platform-parity,1.5s
+webkit,136,pass,[webkit] › tests/e2e/live-proposal.spec.mjs:414:1 › a fully visible cell beside the panel remains reviewable @platform-parity,1.4s
+webkit,137,pass,[webkit] › tests/e2e/live-proposal.spec.mjs:429:1 › one pixel of route padding cannot approve a transition @platform-parity,1.5s
+webkit,138,pass,[webkit] › tests/e2e/live-proposal.spec.mjs:450:1 › a connection waits for an active keyboard move @platform-parity,3.3s
+webkit,139,pass,[webkit] › tests/e2e/live-proposal.spec.mjs:468:1 › compare an override-only Logo restore @platform-parity,1.5s
+webkit,140,pass,[webkit] › tests/e2e/live-proposal.spec.mjs:488:1 › wide transition names wrap without hiding arrival settings @platform-parity,1.4s
+webkit,141,pass,[webkit] › tests/e2e/mcp-connections.spec.mjs:34:1 › identifies the same markers and guides from the Blockout canvas and MCP @platform-parity,4.7s
+webkit,142,pass,[webkit] › tests/e2e/mcp-connections.spec.mjs:625:1 › deletes only the selected unused import in the editor and MCP @platform-parity,1.6s
+webkit,143,pass,[webkit] › tests/e2e/mcp-connections.spec.mjs:850:1 › imports a Tiled sheet and paints matching editor and MCP stamps @platform-parity,2.4s
+webkit,144,pass,[webkit] › tests/e2e/mcp-connections.spec.mjs:1168:1 › browses original sheet positions without changing the brush until selection @platform-parity,2.9s
+webkit,145,pass,[webkit] › tests/e2e/mcp-connections.spec.mjs:1443:1 › paints one continuous Tiled stamp stroke in the editor and MCP @platform-parity,1.4s
+webkit,146,pass,[webkit] › tests/e2e/mcp-connections.spec.mjs:1618:1 › preserves terrain identity only for intact aligned artwork moves in the editor and MCP @platform-parity,2.6s
+webkit,147,pass,[webkit] › tests/e2e/mcp-connections.spec.mjs:1786:1 › previews and saves a Terrain rectangle with its neighbors in the editor and MCP @platform-parity,1.6s
+webkit,148,pass,[webkit] › tests/e2e/mcp-connections.spec.mjs:1940:1 › bounds Terrain fills by stamp identity and selection in the editor and stdio @platform-parity,2.1s
+webkit,149,pass,"[webkit] › tests/e2e/mcp-connections.spec.mjs:2083:1 › previews, paints, and erases matching Tiled terrain in the editor and MCP @platform-parity",4.8s
+webkit,150,pass,[webkit] › tests/e2e/mcp-connections.spec.mjs:2683:1 › filters artwork by the same pack and kind in the Scene pickers and MCP @platform-parity,3.3s
+webkit,151,pass,[webkit] › tests/e2e/mcp-connections.spec.mjs:2946:1 › previews and saves a weighted random artwork stroke in the editor and MCP @platform-parity,2.7s
+webkit,152,pass,[webkit] › tests/e2e/mcp-connections.spec.mjs:3213:1 › sizes Artwork and Terrain strokes with clipped footprints in the editor and MCP @platform-parity,2.4s
+webkit,153,pass,[webkit] › tests/e2e/milestone-11.spec.mjs:28:1 › refreshes the open World from another session and resolves a card position conflict @platform-parity,2.6s
+webkit,154,pass,[webkit] › tests/e2e/milestone-11.spec.mjs:142:1 › moves a ladder's pixels and climb region together with one Undo and one save @platform-parity,1.2s
+webkit,155,pass,[webkit] › tests/e2e/milestone-11.spec.mjs:256:1 › reviews and replaces one tile pixel across two rooms without moving the camera @platform-parity,1.6s
+webkit,156,pass,[webkit] › tests/e2e/milestone-14.spec.mjs:69:1 › exports selected saved rooms with shared Tiled images and excluded connections @platform-parity,1.5s
+webkit,157,pass,[webkit] › tests/e2e/milestone-14.spec.mjs:209:1 › saves recorded transitions and reruns at the same revision as MCP @platform-parity,4.5s
+webkit,158,pass,[webkit] › tests/e2e/milestone-14.spec.mjs:339:3 › cancels a pending Scene routes dialog when opening World map @platform-parity,585ms
+webkit,159,pass,[webkit] › tests/e2e/milestone-14.spec.mjs:339:3 › cancels a pending Scene routes dialog when opening Scene settings @platform-parity,876ms
+webkit,160,pass,[webkit] › tests/e2e/milestone-14.spec.mjs:391:1 › saves a Scene Play recording after resizing the workbench @platform-parity,815ms
+webkit,161,pass,[webkit] › tests/e2e/milestone-14.spec.mjs:480:1 › reviews and replaces an imported Tiled sheet in place through the editor and headless MCP @platform-parity,1.0s
+webkit,162,pass,"[webkit] › tests/e2e/paired-routes.spec.mjs:42:3 › checks one-way World, MCP and saved Play parity @platform-parity",1.3s
+webkit,163,pass,"[webkit] › tests/e2e/paired-routes.spec.mjs:42:3 › checks two-way World, MCP and saved Play parity @platform-parity",1.9s
+webkit,164,pass,[webkit] › tests/e2e/paired-routes.spec.mjs:163:1 › rechecks stale endpoints and guards the local draft @platform-parity,1.1s
+webkit,165,pass,[webkit] › tests/e2e/paired-routes.spec.mjs:212:1 › review distinguishes entrance facing from the exit and World overrides @platform-parity,642ms
+webkit,166,pass,[webkit] › tests/e2e/paired-routes.spec.mjs:240:1 › reconcile the return arrival when its existing ID is removed @platform-parity,776ms
+webkit,167,pass,[webkit] › tests/e2e/paired-routes.spec.mjs:311:1 › review refits on resize without changing the previous camera @platform-parity,543ms
+webkit,168,pass,[webkit] › tests/e2e/paired-routes.spec.mjs:335:1 › route destinations distinguish authored names from generated labels @platform-parity,680ms
+webkit,169,pass,[webkit] › tests/e2e/paired-routes.spec.mjs:369:1 › failed preview returns focus to Preview connection @platform-parity,559ms
+webkit,170,pass,[webkit] › tests/e2e/paired-routes.spec.mjs:382:3 › busy project after first apply retains the right retry and focus @platform-parity,537ms
+webkit,171,pass,[webkit] › tests/e2e/paired-routes.spec.mjs:382:3 › busy project after uncertain apply retains the right retry and focus @platform-parity,550ms
+webkit,172,pass,[webkit] › tests/e2e/partial-delivery.spec.mjs:13:1 › partial delivery preserves sprite history and exports only the saved wall @platform-parity,1.8s
+webkit,173,pass,[webkit] › tests/e2e/play-inputs.spec.mjs:9:1 › Play sees the blocked spawn while Tiled receives saved geometry @platform-parity,937ms
+webkit,174,pass,"[webkit] › tests/e2e/playtest-controls.spec.mjs:14:1 › plays Forest Path with solid ground, walls, and one-way landings @platform-parity",4.6s
+webkit,175,pass,[webkit] › tests/e2e/playtest-controls.spec.mjs:345:1 › keeps platformer scrolling evenly paced through consecutive exits @platform-parity,466ms
+webkit,176,pass,[webkit] › tests/e2e/playtest-replay.spec.mjs:702:1 › repair a blocked named entrance with keyboard Undo and return to Play @platform-parity,712ms
+webkit,177,pass,[webkit] › tests/e2e/playtest-traversal.spec.mjs:431:1 › opens Playtest info without moving the screen or centered gamepad @platform-parity,2.6s
+webkit,178,pass,[webkit] › tests/e2e/playtest-view.spec.mjs:6:3 › switches Playtest views in place and retains the choice on arrival at 1024px @platform-parity,1.2s
+webkit,179,pass,[webkit] › tests/e2e/playtest-view.spec.mjs:6:3 › switches Playtest views in place and retains the choice on arrival at 390px @platform-parity,1.2s
+webkit,180,pass,[webkit] › tests/e2e/playtest-view.spec.mjs:155:1 › jumps immediately after choosing a Playtest view with the keyboard @platform-parity,677ms
+webkit,181,pass,[webkit] › tests/e2e/project-picker.spec.mjs:10:1 › the main window launches projects and restores keyboard focus on cancel @platform-parity,625ms
+webkit,182,pass,[webkit] › tests/e2e/project-picker.spec.mjs:53:1 › a slow create keeps the picker in place through workspace startup @platform-parity,698ms
+webkit,183,pass,[webkit] › tests/e2e/project-picker.spec.mjs:274:1 › confirms a project switch and returns to the current scene after cancel or failure @platform-parity,1.1s
+webkit,184,pass,[webkit] › tests/e2e/rendering-performance.spec.mjs:20:1 › renders dense connected artwork and replays the same route as MCP @platform-parity,12.4s
+webkit,185,pass,[webkit] › tests/e2e/rendering-performance.spec.mjs:189:1 › keeps keyboard focus across a large Browse Tiles sheet @platform-parity,2.9s
+webkit,186,pass,[webkit] › tests/e2e/room-context.spec.mjs:35:3 › World and the picker resume each room at 1024 @platform-parity,1.5s
+webkit,187,pass,[webkit] › tests/e2e/room-context.spec.mjs:35:3 › World and the picker resume each room at 1280 @platform-parity,1.5s
+webkit,188,pass,[webkit] › tests/e2e/room-context.spec.mjs:35:3 › World and the picker resume each room at 1440 @platform-parity,1.4s
+webkit,189,pass,[webkit] › tests/e2e/room-context.spec.mjs:35:3 › World and the picker resume each room at 1920 @platform-parity,1.4s
+webkit,190,pass,[webkit] › tests/e2e/room-context.spec.mjs:149:1 › the active artwork row retains its scroll position across a picker round trip @platform-parity,828ms
+webkit,191,pass,[webkit] › tests/e2e/room-context.spec.mjs:173:1 › removing a remembered layer keeps the Artwork draft and safe fallback @platform-parity,763ms
+webkit,192,pass,[webkit] › tests/e2e/room-context.spec.mjs:205:1 › an exit and a fragment override mode without losing the room camera @platform-parity,797ms
+webkit,193,pass,[webkit] › tests/e2e/room-context.spec.mjs:252:1 › a second project with the same scene IDs opens fresh @platform-parity,920ms
+webkit,194,pass,[webkit] › tests/e2e/room-context.spec.mjs:281:3 › touch navigation › resumes a room opened while the editing desk is suspended @platform-parity,685ms
+webkit,195,pass,[webkit] › tests/e2e/room-context.spec.mjs:307:1 › World restores the visible range around a selected actor @platform-parity,816ms
+webkit,196,pass,[webkit] › tests/e2e/room-context.spec.mjs:353:1 › World remembers a finished pan before the next scroll event @platform-parity,579ms
+webkit,197,pass,[webkit] › tests/e2e/room-search.spec.mjs:53:3 › World and Scene open by separated name words at 1024px @platform-parity,1.1s
+webkit,198,pass,[webkit] › tests/e2e/room-search.spec.mjs:53:3 › World and Scene open by separated name words at 1280px @platform-parity,1.1s
+webkit,199,pass,[webkit] › tests/e2e/room-search.spec.mjs:53:3 › World and Scene open by separated name words at 1440px @platform-parity,1.0s
+webkit,200,pass,[webkit] › tests/e2e/room-search.spec.mjs:53:3 › World and Scene open by separated name words at 1920px @platform-parity,1.1s
+webkit,201,pass,[webkit] › tests/e2e/room-search.spec.mjs:122:1 › Search includes hidden rooms without replacing region or floor @platform-parity,1.0s
+webkit,202,pass,"[webkit] › tests/e2e/room-search.spec.mjs:177:3 › Touch and narrow windows › tap to reveal, suspend Scene and return to search @platform-parity",757ms
+webkit,203,pass,"[webkit] › tests/e2e/room-search.spec.mjs:226:1 › search preserves text input, held Enter and the zoomed map @platform-parity",759ms
+webkit,204,pass,[webkit] › tests/e2e/room-search.spec.mjs:261:3 › A new query reveals its first result after scrolling in World @platform-parity,529ms
+webkit,205,pass,[webkit] › tests/e2e/room-search.spec.mjs:261:3 › A new query reveals its first result after scrolling in Scene @platform-parity,502ms
+webkit,206,pass,[webkit] › tests/e2e/room-search.spec.mjs:291:1 › direct scene return fits before revealing the target @platform-parity,517ms
+webkit,207,pass,[webkit] › tests/e2e/room-search.spec.mjs:303:1 › Escape returns visibly to New scene after the last result @platform-parity,443ms
+webkit,208,pass,[webkit] › tests/e2e/room-search.spec.mjs:321:1 › held Escape leaves the selected map card and URL intact @platform-parity,474ms
+webkit,209,pass,[webkit] › tests/e2e/room-search.spec.mjs:339:1 › filter exception ends when a second writer changes the selected room's region @platform-parity,1.5s
+webkit,210,pass,[webkit] › tests/e2e/room-search.spec.mjs:363:1 › Escape preserves actual panned card bounds in World @platform-parity,537ms
+webkit,211,pass,[webkit] › tests/e2e/room-search.spec.mjs:382:1 › Tab reveals cards beyond either edge of a panned map @platform-parity,528ms
+webkit,212,pass,"[webkit] › tests/e2e/scene-authoring.spec.mjs:64:1 › enables Copy, Cut, Duplicate, and Clear only for paint on the selected target @platform-parity",8.9s
+webkit,213,pass,[webkit] › tests/e2e/scene-authoring.spec.mjs:188:1 › locked artwork explains unavailable selection and area tools @platform-parity,8.3s
+webkit,214,pass,[webkit] › tests/e2e/scene-authoring.spec.mjs:215:1 › hidden artwork updates selection and area tools on unlock and show @platform-parity,10.5s
+webkit,215,pass,[webkit] › tests/e2e/scene-command-menus.spec.mjs:4:1 › Scene command popovers stay with their launchers @platform-parity,7.7s
+webkit,216,pass,[webkit] › tests/e2e/scene-history.spec.mjs:10:1 › names the next history step after switching modes @platform-parity,2.9s
+webkit,217,pass,[webkit] › tests/e2e/scene-history.spec.mjs:67:1 › distinguishes preview cancellation from persisted placement history @platform-parity,782ms
+webkit,218,pass,[webkit] › tests/e2e/scene-history.spec.mjs:91:1 › keeps keyboard focus after the final undo for immediate redo @platform-parity,1.3s
+webkit,219,pass,[webkit] › tests/e2e/scene-migration.spec.mjs:11:1 › renders a connected hub and tile grid saved through MCP @platform-parity,1.1s
+webkit,220,pass,[webkit] › tests/e2e/scene-migration.spec.mjs:221:1 › attaches an 18 by 13 hut in one save and replays both doorway crossings @platform-parity,1.1s
+webkit,221,pass,[webkit] › tests/e2e/scene-migration.spec.mjs:488:1 › creates an entrance from the published MCP example and matches the editor @platform-parity,546ms
+webkit,222,pass,[webkit] › tests/e2e/scene-navigation.spec.mjs:281:1 › distinguishes saved and unsaved World map cards at desktop and narrow widths @platform-parity,1.8s
+webkit,223,pass,[webkit] › tests/e2e/scene-toolbar.spec.mjs:176:1 › edits Sluice Walk with the inspector collapsed at 1024 × 768 @platform-parity,2.5s
+webkit,224,pass,"[webkit] › tests/e2e/selection-shortcuts.spec.mjs:33:3 › V and M keep their names, shortcuts and toolbar positions at 1024×768 @platform-parity",5.6s
+webkit,225,pass,"[webkit] › tests/e2e/selection-shortcuts.spec.mjs:33:3 › V and M keep their names, shortcuts and toolbar positions at 1280×800 @platform-parity",5.8s
+webkit,226,pass,"[webkit] › tests/e2e/selection-shortcuts.spec.mjs:33:3 › V and M keep their names, shortcuts and toolbar positions at 1440×900 @platform-parity",5.8s
+webkit,227,pass,"[webkit] › tests/e2e/selection-shortcuts.spec.mjs:33:3 › V and M keep their names, shortcuts and toolbar positions at 1920×1080 @platform-parity",5.8s
+webkit,228,pass,"[webkit] › tests/e2e/selection-shortcuts.spec.mjs:79:1 › marquee, cancel and move share one history step per mode with scoped saves @platform-parity",1.7s
+webkit,229,pass,"[webkit] › tests/e2e/selection-shortcuts.spec.mjs:155:1 › keyboard rectangles, movement, deletion and cancellation stay on the scene @platform-parity",1.3s
+webkit,230,pass,[webkit] › tests/e2e/selection-shortcuts.spec.mjs:198:1 › menus and fields own keystrokes and held keys cannot rearm Fill or duplicate Place @platform-parity,1.1s
+webkit,231,pass,[webkit] › tests/e2e/shared-controls.spec.mjs:9:1 › matches the World and Scene Play button styles @platform-parity,546ms
+webkit,232,pass,[webkit] › tests/e2e/shared-controls.spec.mjs:33:1 › shares dialog styling and import launcher focus across desks and pickers @platform-parity,1.9s
+webkit,233,pass,[webkit] › tests/e2e/shared-controls.spec.mjs:109:1 › restores focus when the first sprite import removes the empty picker action @platform-parity,670ms
+webkit,234,pass,[webkit] › tests/e2e/shared-controls.spec.mjs:142:1 › keeps both pickers' import actions reachable without CSS anchors @platform-parity,771ms
+webkit,235,pass,[webkit] › tests/e2e/shared-controls.spec.mjs:173:1 › keeps the World Export footer reachable below a long scene list @platform-parity,1.2s
+webkit,236,pass,[webkit] › tests/e2e/sprite-history.spec.mjs:489:1 › undo and redo cross a saved canvas move and an inspector edit @platform-parity,1.4s
+webkit,237,pass,[webkit] › tests/e2e/sprite-placement.spec.mjs:616:1 › drags a newly saved sprite and its placement preview without leaving Place @platform-parity,932ms
+webkit,238,pass,[webkit] › tests/e2e/sprite-placement.spec.mjs:673:1 › erases a placement preview and a freshly saved sprite on Sluice Walk @platform-parity,1.5s
+webkit,239,pass,[webkit] › tests/e2e/sprite-placement.spec.mjs:736:1 › Place ignores drags that start on empty canvas @platform-parity,614ms
+webkit,240,pass,[webkit] › tests/e2e/sprite-placement.spec.mjs:764:1 › keeps Place active and saves repeated copies together @platform-parity,825ms
+webkit,241,pass,[webkit] › tests/e2e/sprite-tools.spec.mjs:32:1 › copies scaled sprites and rejects missing assets in batch restores @platform-parity,1.0s
+webkit,242,pass,"[webkit] › tests/e2e/sprite-tools.spec.mjs:122:1 › keeps a legacy sprite through Erase, Save, Undo, Move, and Save @platform-parity",941ms
+webkit,243,pass,[webkit] › tests/e2e/sprite-tools.spec.mjs:158:1 › Cell info explains why actor properties are locked during sprite edits @platform-parity,932ms
+webkit,244,pass,[webkit] › tests/e2e/sprite-tools.spec.mjs:204:1 › stages sprite edits like Blockout and matches MCP batch edits on Save @platform-parity,2.7s
+webkit,245,pass,[webkit] › tests/e2e/terrain-rendering.spec.mjs:31:3 › renders tapered terrain from coverage at 1440px @platform-parity,707ms
+webkit,246,pass,[webkit] › tests/e2e/terrain-rendering.spec.mjs:31:3 › renders tapered terrain from coverage at 1024px @platform-parity,683ms
+webkit,247,pass,[webkit] › tests/e2e/terrain-rendering.spec.mjs:31:3 › renders tapered terrain from coverage at 390px @platform-parity,462ms
+webkit,248,pass,[webkit] › tests/e2e/terrain-rendering.spec.mjs:109:1 › keeps thin outlines and single-tile terrain across preview sizes @platform-parity,576ms
+webkit,249,pass,[webkit] › tests/e2e/terrain-rendering.spec.mjs:162:1 › keeps terrain borders one display pixel wide in a large playtest @platform-parity,671ms
+webkit,250,pass,[webkit] › tests/e2e/toolbar-keys.spec.mjs:20:3 › three stops each way and all editing commands at 1024 @platform-parity,1.5s
+webkit,251,pass,[webkit] › tests/e2e/toolbar-keys.spec.mjs:20:3 › three stops each way and all editing commands at 1280 @platform-parity,1.7s
+webkit,252,pass,[webkit] › tests/e2e/toolbar-keys.spec.mjs:20:3 › three stops each way and all editing commands at 1440 @platform-parity,1.6s
+webkit,253,pass,[webkit] › tests/e2e/toolbar-keys.spec.mjs:20:3 › three stops each way and all editing commands at 1920 @platform-parity,1.7s
+webkit,254,pass,"[webkit] › tests/e2e/toolbar-keys.spec.mjs:93:1 › selection overflow, keyboard reasons, resize and removal preserve focus @platform-parity",1.8s
+webkit,255,pass,"[webkit] › tests/e2e/toolbar-keys.spec.mjs:144:1 › keyboard-only terrain editing, history and save with an open popover @platform-parity",884ms
+webkit,256,pass,[webkit] › tests/e2e/toolbar-keys.spec.mjs:204:1 › leaving compact selection releases canvas shortcuts @platform-parity,450ms
+webkit,257,pass,[webkit] › tests/e2e/toolbar-keys.spec.mjs:222:1 › World and Scene toolbars leave native popovers and zoom limits operable @platform-parity,695ms
+webkit,258,pass,[webkit] › tests/e2e/toolbar-keys.spec.mjs:271:1 › a command appearing and disappearing on Artwork keeps the toolbar entry @platform-parity,540ms
+webkit,259,pass,[webkit] › tests/e2e/toolbar-keys.spec.mjs:310:3 › keyboard authoring and scoped save in Artwork @platform-parity,972ms
+webkit,260,pass,[webkit] › tests/e2e/toolbar-keys.spec.mjs:310:3 › keyboard authoring and scoped save in Sprites @platform-parity,776ms
+webkit,261,pass,[webkit] › tests/e2e/toolbar-keys.spec.mjs:355:1 › suspended command popovers return to their visible launcher @platform-parity,991ms
+webkit,262,pass,[webkit] › tests/e2e/toolbar-keys.spec.mjs:401:1 › World toolbar Backspace stays in the current desk @platform-parity,478ms
+webkit,263,pass,[webkit] › tests/e2e/toolbar-keys.spec.mjs:417:1 › expanded commands retain focus across a direct suspension @platform-parity,538ms
+webkit,264,pass,[webkit] › tests/e2e/toolbar-keys.spec.mjs:434:1 › sprite commands distinguish saving from an unconfirmed write @platform-parity,716ms
+webkit,265,pass,[webkit] › tests/e2e/world-connections.spec.mjs:306:3 › leaves the World inspector in its normal state after canceling the guided entrance @platform-parity,782ms
+webkit,266,pass,[webkit] › tests/e2e/world-connections.spec.mjs:306:3 › leaves the World inspector in its normal state after canceling the guided exit @platform-parity,896ms
+webkit,267,pass,[webkit] › tests/e2e/world-connections.spec.mjs:306:3 › leaves the World inspector in its normal state after canceling the guided preview @platform-parity,907ms
+webkit,268,pass,[webkit] › tests/e2e/world-connections.spec.mjs:542:1 › removes saved connections and scenes without breaking incoming links @platform-parity,1.7s
+webkit,269,pass,[webkit] › tests/e2e/world-export.spec.mjs:14:1 › export two saved rooms across searches with a retained draft @platform-parity,1.6s
+webkit,270,pass,[webkit] › tests/e2e/world-export.spec.mjs:139:3 › World export on touch screens › bulk selection is scoped to matches while the footer stays visible @platform-parity,1.5s
+webkit,271,pass,[webkit] › tests/e2e/world-export.spec.mjs:194:1 › two saved scenes keep the direct checklist @platform-parity,1.3s
+webkit,272,pass,"[webkit] › tests/e2e/world-export.spec.mjs:206:1 › a stale export keeps the subset, error and keyboard focus in the dialog @platform-parity",1.3s
+webkit,273,pass,[webkit] › tests/e2e/world-map.spec.mjs:65:1 › scene context menus target the clicked card or list entry @platform-parity,754ms
+webkit,274,pass,[webkit] › tests/e2e/world-settings.spec.mjs:19:3 › high-density controls › centers the New scene icon and label together @platform-parity,444ms
+webkit,275,pass,"[webkit] › tests/e2e/world-settings.spec.mjs:32:3 › authors named World entry, filters and checks by keyboard at 1440px @platform-parity",2.4s
+webkit,276,pass,"[webkit] › tests/e2e/world-settings.spec.mjs:32:3 › authors named World entry, filters and checks by keyboard at 390px @platform-parity",2.4s
+perf,1,pass,tests/e2e/rendering-performance.spec.mjs:333:1 › measures World and Scene interactions on artwork-heavy projects,2.8s
+perf-wk,1,pass,[webkit] › tests/e2e/rendering-performance.spec.mjs:333:1 › measures World and Scene interactions on artwork-heavy projects,2.0s

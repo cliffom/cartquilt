@@ -1,0 +1,87 @@
+{
+  "engine": "webkit",
+  "version": "27.2",
+  "errors": [],
+  "world": {
+    "height": 32,
+    "inset": 8,
+    "focus": {
+      "focus": "World view",
+      "outline": "2px"
+    }
+  },
+  "filtersGap": 8,
+  "pack": "import-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "mcp": [
+    {
+      "cell": {
+        "x": 0,
+        "y": 0
+      },
+      "scenes": [
+        {
+          "id": "pump-33",
+          "name": "Pump House Annex"
+        },
+        {
+          "id": "pump-34",
+          "name": "Pump House Annex"
+        }
+      ],
+      "tileId": "tile:asset-ccb42c84a3bae7c36278789ee5f4554d"
+    }
+  ],
+  "cell": {
+    "height": 32,
+    "inset": 8,
+    "focus": {
+      "focus": "Cell info",
+      "outline": "2px"
+    }
+  },
+  "artFields": [
+    8,
+    8
+  ],
+  "manager": "Asset library\nManage imports\nClose\nRungs\n2 assets · Used in 2 scenes\nRungs\n2 assets · Used in 2 scenes\nPump House Annex\n2 painted cells\nOpen scene\nPump House Annex\n2 painted cells\nOpen scene\n\nRemove these placements to delete this import.\n\n\nDelete import",
+  "before": "763eec62abefb22d81e70e611a1c4fb1f47cea98126a880352fc87f39a421717",
+  "changes": "Update Rungs from PNG\nReplacement PNG\nCell 1, 1 · Pump House Annex, Pump House Annex\nCancel\nApply update",
+  "afterReview": "763eec62abefb22d81e70e611a1c4fb1f47cea98126a880352fc87f39a421717",
+  "afterCancel": "763eec62abefb22d81e70e611a1c4fb1f47cea98126a880352fc87f39a421717",
+  "spriteGap": 8,
+  "actorGap": 8,
+  "fieldFocus": {
+    "focus": "X (px)",
+    "outline": "2px"
+  },
+  "selection": [
+    {
+      "bg": "bright",
+      "box": {
+        "x": 347,
+        "y": 282.5,
+        "width": 48,
+        "height": 64
+      },
+      "focus": {
+        "focus": "Y (px)",
+        "outline": "2px"
+      },
+      "selected": "true"
+    },
+    {
+      "bg": "dark",
+      "box": {
+        "x": 139,
+        "y": 282.5,
+        "width": 48,
+        "height": 64
+      },
+      "focus": {
+        "focus": "Y (px)",
+        "outline": "2px"
+      },
+      "selected": "true"
+    }
+  ]
+}

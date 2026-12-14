@@ -1,0 +1,16 @@
+{
+  "engine": "webkit",
+  "version": "27.2",
+  "errors": [],
+  "before": "2b7e88c4306855a9b5ac08831570eee3ae7814ad01b684b5532bc4685f81c234",
+  "captions": [
+    "Tile 1, 6 · Blocked · Solid ground",
+    "Tile 3, 6 · Blocked · overrides open terrain",
+    "Tile 4, 6 · Landing only · from above",
+    "Tile 5, 6 · Open · overrides One-way platform",
+    "Tile 6, 6 · Open · Climb region",
+    "Tile 2, 6 · Open · overrides Solid ground"
+  ],
+  "cell": "Cell info\nTile\n2, 6\nSelection\n-\n\nTerrain\nSolid ground\nCollision\nOpen · by override\nOverride\nForce open\nActors\n-\nMarkers and guides\n-\nEntrances\n-\nArtwork\n-",
+  "after": "2b7e88c4306855a9b5ac08831570eee3ae7814ad01b684b5532bc4685f81c234"
+}

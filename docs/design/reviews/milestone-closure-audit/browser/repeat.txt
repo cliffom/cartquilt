@@ -1,0 +1,53 @@
+
+Running 10 tests using 1 worker
+
+chromium persisted e4fb80b2c1f05302088013949caad7e0e991438e68f708d4e47c53fa4daae579 [["Millrace",{"x":203,"y":250},{"profile":"top-down","terrain":[{"kind":"blocked","x":2,"y":3,"width":8,"height":1}],"elements":[{"id":"element-20dd63e2-36ed-42d3-a436-a77cb419fde3","kind":"player-spawn","x":5,"y":4,"width":1,"height":1}]}],["Millrace East",{"x":406,"y":474},null]]
+  ✓   1 [chromium] › walk.spec.mjs:13:1 › from blank to saved start (1.1s)
+chromium partial eb425970e4e3df19ed40e0cf136510adc4d26496d09d96101da68b30110ee1bb final b54d4fc82ef56a432b94ac23137431c9780657489c545fb706dbcc67b77cc1b2
+  ✓   2 [chromium] › walk.spec.mjs:56:1 › cross-target readback (1.4s)
+chromium 287a92c78cfcd89ecd98a66459e87c12e50fccfa6b48bc5590b7ff69c2192a52 dcc8e3edeaa7ad20c67c11e4197dc6852d1a2fbc3b26d951fb6bca6e9ba761d3 return { header: 'Blockout, Artwork unsaved', review: false, alerts: [] }
+chromium resolution 1246ab6bf5d87e0e1487f8259ebd2da5bd9ffc253c8a625c202500a8011218a0 [{"height":1,"kind":"blocked","width":1,"x":4,"y":1},{"height":1,"kind":"water","width":1,"x":5,"y":1},{"height":1,"kind":"blocked","width":1,"x":6,"y":1},{"height":1,"kind":"water","width":2,"x":7,"y":1}] {
+  header: 'Blockout saved · Artwork unsaved',
+  review: false,
+  alerts: []
+}
+chromium handoff cc9e61891568e2e81d73aeb0cbcb5c79bc8136cca14b5157c185bf7fd52c511e
+  ✓   3 [chromium] › walk.spec.mjs:92:1 › resume deferred conflict via World (1.3s)
+chromium first tile { x: 789, y: 497, width: 48.5, height: 44 }
+rows 2
+chromium saved World
+·
+2 drafts
+Willow Bank
+·
+Sprites saved · Blockout, Artwork unsaved
+  ✓   4 [chromium] › walk.spec.mjs:138:1 › matched capture (752ms)
+chromium focus after failure [ 'BUTTON', 'Save artwork', true ] alerts [ 'Could not save artwork. Try again' ]
+chromium retry focus on Enter true
+  ✓   5 [chromium] › walk.spec.mjs:160:1 › focus after failed save (413ms)
+webkit persisted bd597edbfc09e23cfa34e263eec81205cf9d4087f4c40f79c2be240d2eec779f [["Millrace",{"x":203,"y":250},{"profile":"top-down","terrain":[{"kind":"blocked","x":2,"y":3,"width":8,"height":1}],"elements":[{"id":"element-f1cbe695-e4f1-4dbf-89a1-fda3f9404702","kind":"player-spawn","x":5,"y":4,"width":1,"height":1}]}],["Millrace East",{"x":406,"y":474},null]]
+  ✓   6 [webkit] › walk.spec.mjs:13:1 › from blank to saved start (1.4s)
+webkit partial 8f7d41def197c8d5124fb484e18fa46ab53e15082419f00a01c9bab38fae27fe final 83535fb36bcf01af7dfad70a07410b54a027aa96e1f135ce259b3d4c33190c8f
+  ✓   7 [webkit] › walk.spec.mjs:56:1 › cross-target readback (1.7s)
+webkit 287a92c78cfcd89ecd98a66459e87c12e50fccfa6b48bc5590b7ff69c2192a52 dcc8e3edeaa7ad20c67c11e4197dc6852d1a2fbc3b26d951fb6bca6e9ba761d3 return { header: 'Blockout, Artwork unsaved', review: false, alerts: [] }
+webkit resolution 9149b4f36c050e9e1458685a3cd9ba08543fbbae3054e1512378ef5364a27803 [{"height":1,"kind":"blocked","width":1,"x":4,"y":1},{"height":1,"kind":"water","width":1,"x":5,"y":1},{"height":1,"kind":"blocked","width":1,"x":6,"y":1},{"height":1,"kind":"water","width":2,"x":7,"y":1}] {
+  header: 'Blockout saved · Artwork unsaved',
+  review: false,
+  alerts: []
+}
+webkit handoff 0852aace5237e38e8f78a7244c5ffebfed485470c766ce5fca2a23d6d130b353
+  ✓   8 [webkit] › walk.spec.mjs:92:1 › resume deferred conflict via World (1.4s)
+webkit first tile { x: 789, y: 497, width: 52.25, height: 44 }
+rows 2
+webkit saved World
+·
+2 drafts
+Willow Bank
+·
+Sprites saved · Blockout, Artwork unsaved
+  ✓   9 [webkit] › walk.spec.mjs:138:1 › matched capture (991ms)
+webkit focus after failure [ 'BUTTON', 'Save artwork', true ] alerts [ 'Could not save artwork. Try again' ]
+webkit retry focus on Enter true
+  ✓  10 [webkit] › walk.spec.mjs:160:1 › focus after failed save (605ms)
+
+  10 passed (11.9s)

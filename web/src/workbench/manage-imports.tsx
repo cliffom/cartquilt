@@ -7,7 +7,7 @@ import {
   type ArtworkImportSummary,
 } from "../artwork-model.js";
 import { ConfirmationDialog } from "./confirmation-dialog.js";
-import { ActionButton, Button, WorkbenchDialog } from "./ui/controls.js";
+import { ActionButton, WorkbenchDialog } from "./ui/controls.js";
 import { Fieldset } from "./ui/fields.js";
 import { useDialogTrigger } from "./ui/use-dialog-trigger.js";
 import { useNativeDialog } from "./ui/use-native-dialog.js";
@@ -120,9 +120,10 @@ export function ManageImports({
       {catalog && !pack && <p role="status">No artwork imports.</p>}
       {pack && (
         <div className="manage-imports-columns">
-          <Fieldset className="import-pack-list" aria-label="Imported packs">
+          <Fieldset className="import-pack-list ui-preview-list" aria-label="Imported packs">
             {packs.map((item) => (
-              <Button
+              <ActionButton
+                variant="plain"
                 key={item.packId}
                 type="button"
                 ref={pack.packId === item.packId ? selection : undefined}
@@ -132,15 +133,14 @@ export function ManageImports({
                   setDeleted(false);
                   setSelected(item.packId);
                 }}
+                fullWidth
+                icon={thumbnail(preview(item.packId))}
               >
-                {thumbnail(preview(item.packId))}
-                <span>
-                  {item.name}
-                  <small>
-                    {countLabel(item.assetCount, "asset")} · {usageLabel(item)}
-                  </small>
-                </span>
-              </Button>
+                {item.name}
+                <small>
+                  {countLabel(item.assetCount, "asset")} · {usageLabel(item)}
+                </small>
+              </ActionButton>
             ))}
           </Fieldset>
           <section className="import-pack-details" aria-label="Selected import">

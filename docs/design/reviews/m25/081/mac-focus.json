@@ -1,0 +1,114 @@
+{
+  "before": {
+    "samples": [
+      {
+        "minimised": false,
+        "visible": true,
+        "focused": true
+      },
+      {
+        "command": "update",
+        "focus": true,
+        "trigger": true,
+        "target": "plain-button",
+        "active": "",
+        "restored": false,
+        "dialog": "Update Rungs from PNG"
+      },
+      {
+        "command": "escape",
+        "focus": true,
+        "trigger": true,
+        "target": "plain-button",
+        "active": "Update from PNG",
+        "restored": true,
+        "dialog": null
+      },
+      {
+        "minimised": false,
+        "visible": true,
+        "focused": true
+      },
+      {
+        "command": "update",
+        "focus": true,
+        "trigger": true,
+        "target": "plain-button",
+        "active": "",
+        "restored": false,
+        "dialog": "Update Rungs from PNG"
+      },
+      {
+        "command": "cancel",
+        "focus": true,
+        "trigger": true,
+        "target": "plain-button",
+        "active": "Update from PNG",
+        "restored": true,
+        "dialog": null
+      },
+      {
+        "minimised": false,
+        "visible": true,
+        "focused": true
+      }
+    ],
+    "manifestUnchanged": true
+  },
+  "after": {
+    "samples": [
+      {
+        "minimised": false,
+        "visible": true,
+        "focused": true
+      },
+      {
+        "command": "update",
+        "focus": true,
+        "trigger": true,
+        "target": "secondary",
+        "active": "",
+        "restored": false,
+        "dialog": "Update Rungs from PNG"
+      },
+      {
+        "command": "escape",
+        "focus": true,
+        "trigger": true,
+        "target": "secondary",
+        "active": "Update from PNG",
+        "restored": true,
+        "dialog": null
+      },
+      {
+        "minimised": false,
+        "visible": true,
+        "focused": true
+      },
+      {
+        "command": "update",
+        "focus": true,
+        "trigger": true,
+        "target": "secondary",
+        "active": "",
+        "restored": false,
+        "dialog": "Update Rungs from PNG"
+      },
+      {
+        "command": "cancel",
+        "focus": true,
+        "trigger": true,
+        "target": "secondary",
+        "active": "Update from PNG",
+        "restored": true,
+        "dialog": null
+      },
+      {
+        "minimised": false,
+        "visible": true,
+        "focused": true
+      }
+    ],
+    "manifestUnchanged": true
+  }
+}

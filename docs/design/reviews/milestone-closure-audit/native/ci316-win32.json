@@ -1,0 +1,620 @@
+{
+  "build": "aad21ae9d50ceaaf88f2ded526333bd5ab7839d6",
+  "host": "win32",
+  "arch": "x64",
+  "os": "10.0.26100",
+  "testHost": "livereviewtest",
+  "steps": [
+    {
+      "step": "start",
+      "window": {
+        "minimised": false,
+        "visible": true,
+        "focused": true
+      },
+      "webFocus": true,
+      "visible": true,
+      "width": 1028,
+      "height": 729,
+      "scale": 1,
+      "activeMode": "Blockout",
+      "canvasFocused": false,
+      "sceneCamera": [
+        0,
+        0,
+        480
+      ],
+      "artworkDraft": false,
+      "selectedActors": [],
+      "sha256": "ab45f579a4551b1eeb1d242d0170b7a78ebc8161f4e188825d3dbb34f6e2eef3",
+      "revision": "ab45f579a4551b1eeb1d242d0170b7a78ebc8161f4e188825d3dbb34f6e2eef3"
+    },
+    {
+      "step": "conflict",
+      "window": {
+        "minimised": false,
+        "visible": true,
+        "focused": true
+      },
+      "webFocus": true,
+      "visible": true,
+      "width": 1028,
+      "height": 729,
+      "scale": 1,
+      "activeMode": "Blockout",
+      "canvasFocused": false,
+      "sceneCamera": [
+        0,
+        0,
+        480
+      ],
+      "undoTarget": "Undo paint terrain · Blockout",
+      "artworkDraft": true,
+      "selectedActors": [],
+      "sha256": "583f29fd9395dccaa53e1b16a1813d051c123368002d2e75041ade623d75692b",
+      "revision": "583f29fd9395dccaa53e1b16a1813d051c123368002d2e75041ade623d75692b"
+    },
+    {
+      "step": "resolved",
+      "window": {
+        "minimised": false,
+        "visible": true,
+        "focused": true
+      },
+      "webFocus": true,
+      "visible": true,
+      "width": 1028,
+      "height": 729,
+      "scale": 1,
+      "activeMode": "Blockout",
+      "canvasFocused": false,
+      "sceneCamera": [
+        0,
+        0,
+        480
+      ],
+      "undoTarget": "Undo resolve cells · Blockout",
+      "artworkDraft": true,
+      "selectedActors": [],
+      "sha256": "b39085f6bba7931d98bb86e222255ef1406cf7047817547811cd6fa71252b5aa"
+    },
+    {
+      "step": "minimised",
+      "window": {
+        "minimised": true,
+        "visible": true,
+        "focused": false,
+        "image": ""
+      },
+      "retired": "V4OISS5P2WOGZLCWMYMIFB2MJ4",
+      "pending": "ECNYHWUS76BNH7RFKKNRIQNFTH",
+      "sha256": "b39085f6bba7931d98bb86e222255ef1406cf7047817547811cd6fa71252b5aa"
+    },
+    {
+      "step": "draft-blocked",
+      "window": {
+        "minimised": false,
+        "visible": true,
+        "focused": true
+      },
+      "webFocus": true,
+      "visible": true,
+      "width": 1028,
+      "height": 729,
+      "scale": 1,
+      "activeMode": "Blockout",
+      "canvasFocused": false,
+      "sceneCamera": [
+        0,
+        0,
+        480
+      ],
+      "artworkDraft": true,
+      "reviewId": "ECNYHWUS76BNH7RFKKNRIQNFTH",
+      "selectedActors": [],
+      "sha256": "b39085f6bba7931d98bb86e222255ef1406cf7047817547811cd6fa71252b5aa",
+      "base": "b39085f6bba7931d98bb86e222255ef1406cf7047817547811cd6fa71252b5aa"
+    },
+    {
+      "step": "stale",
+      "window": {
+        "minimised": false,
+        "visible": true,
+        "focused": true
+      },
+      "webFocus": true,
+      "visible": true,
+      "width": 1028,
+      "height": 729,
+      "scale": 1,
+      "activeMode": "Blockout",
+      "canvasFocused": false,
+      "sceneCamera": [
+        0,
+        0,
+        480
+      ],
+      "undoTarget": "Undo resolve cells · Blockout",
+      "artworkDraft": true,
+      "selectedActors": [],
+      "sha256": "7bb41b4474da3847c471071cc13c79b50f7c9bbd7277c2b77570c420b502217d",
+      "retired": "ECNYHWUS76BNH7RFKKNRIQNFTH",
+      "revision": "7bb41b4474da3847c471071cc13c79b50f7c9bbd7277c2b77570c420b502217d"
+    },
+    {
+      "step": "scoped-save",
+      "window": {
+        "minimised": false,
+        "visible": true,
+        "focused": true
+      },
+      "webFocus": true,
+      "visible": true,
+      "width": 1028,
+      "height": 729,
+      "scale": 1,
+      "activeMode": "Artwork",
+      "canvasFocused": false,
+      "sceneCamera": [
+        0,
+        0,
+        480
+      ],
+      "undoTarget": "Undo resolve cells · Blockout",
+      "artworkDraft": false,
+      "selectedActors": [],
+      "sha256": "e9c349dd6e48640605ee30a5110db1ea0f3efcbf7efdcc7826040fd4010e03e9"
+    },
+    {
+      "step": "minimised-after-display",
+      "window": {
+        "minimised": true,
+        "visible": true,
+        "focused": false,
+        "image": ""
+      },
+      "proposalId": "KPZDKKQZVXVVAH3RFKL5L5VEAQ",
+      "base": "e9c349dd6e48640605ee30a5110db1ea0f3efcbf7efdcc7826040fd4010e03e9",
+      "sha256": "e9c349dd6e48640605ee30a5110db1ea0f3efcbf7efdcc7826040fd4010e03e9"
+    },
+    {
+      "step": "compare",
+      "window": {
+        "minimised": false,
+        "visible": true,
+        "focused": true
+      },
+      "webFocus": true,
+      "visible": true,
+      "width": 1028,
+      "height": 729,
+      "scale": 1,
+      "activeMode": "Blockout",
+      "canvasFocused": false,
+      "sceneCamera": [
+        0,
+        0,
+        480
+      ],
+      "artworkDraft": false,
+      "reviewId": "KPZDKKQZVXVVAH3RFKL5L5VEAQ",
+      "selectedActors": [],
+      "sha256": "e9c349dd6e48640605ee30a5110db1ea0f3efcbf7efdcc7826040fd4010e03e9",
+      "base": "e9c349dd6e48640605ee30a5110db1ea0f3efcbf7efdcc7826040fd4010e03e9"
+    },
+    {
+      "step": "candidate",
+      "window": {
+        "minimised": false,
+        "visible": true,
+        "focused": true
+      },
+      "webFocus": true,
+      "visible": true,
+      "width": 1028,
+      "height": 729,
+      "scale": 1,
+      "activeMode": "Blockout",
+      "canvasFocused": false,
+      "sceneCamera": [
+        0,
+        0,
+        480
+      ],
+      "artworkDraft": false,
+      "reviewId": "KPZDKKQZVXVVAH3RFKL5L5VEAQ",
+      "selectedActors": [],
+      "sha256": "e9c349dd6e48640605ee30a5110db1ea0f3efcbf7efdcc7826040fd4010e03e9",
+      "base": "e9c349dd6e48640605ee30a5110db1ea0f3efcbf7efdcc7826040fd4010e03e9",
+      "proposalId": "KPZDKKQZVXVVAH3RFKL5L5VEAQ",
+      "terrain": [
+        {
+          "height": 1,
+          "kind": "blocked",
+          "width": 4,
+          "x": 4,
+          "y": 1
+        },
+        {
+          "height": 1,
+          "kind": "water",
+          "width": 1,
+          "x": 2,
+          "y": 2
+        },
+        {
+          "height": 1,
+          "kind": "water",
+          "width": 1,
+          "x": 8,
+          "y": 1
+        },
+        {
+          "height": 1,
+          "kind": "water",
+          "width": 1,
+          "x": 12,
+          "y": 4
+        }
+      ]
+    },
+    {
+      "step": "accepted",
+      "window": {
+        "minimised": false,
+        "visible": true,
+        "focused": true
+      },
+      "webFocus": true,
+      "visible": true,
+      "width": 1028,
+      "height": 729,
+      "scale": 1,
+      "activeMode": "Blockout",
+      "canvasFocused": false,
+      "sceneCamera": [
+        0,
+        0,
+        480
+      ],
+      "undoTarget": "Undo resolve cells · Blockout",
+      "artworkDraft": false,
+      "selectedActors": [],
+      "sha256": "57c83f82429ad3d1127009613c60ef798a5fe5a7335e99e90b61511fdfb91406",
+      "proposalId": "KPZDKKQZVXVVAH3RFKL5L5VEAQ",
+      "decision": "accept",
+      "revision": "57c83f82429ad3d1127009613c60ef798a5fe5a7335e99e90b61511fdfb91406"
+    },
+    {
+      "step": "dismissed",
+      "window": {
+        "minimised": false,
+        "visible": true,
+        "focused": true
+      },
+      "webFocus": true,
+      "visible": true,
+      "width": 1028,
+      "height": 729,
+      "scale": 1,
+      "activeMode": "Blockout",
+      "canvasFocused": true,
+      "sceneCamera": [
+        0,
+        0,
+        480
+      ],
+      "undoTarget": "Undo resolve cells · Blockout",
+      "artworkDraft": false,
+      "selectedActors": [],
+      "sha256": "57c83f82429ad3d1127009613c60ef798a5fe5a7335e99e90b61511fdfb91406",
+      "dismissed": "TAIG7AERRZKTTRUQ6X47FAYV5B"
+    },
+    {
+      "step": "keyboard",
+      "window": {
+        "minimised": false,
+        "visible": true,
+        "focused": true
+      },
+      "webFocus": true,
+      "visible": true,
+      "width": 1028,
+      "height": 729,
+      "scale": 1,
+      "activeMode": "Blockout",
+      "canvasFocused": true,
+      "sceneCamera": [
+        0,
+        0,
+        480
+      ],
+      "undoTarget": "Undo paint terrain · Blockout",
+      "artworkDraft": false,
+      "selectedActors": [],
+      "sha256": "71fbaa59af35b684f79aeb652f19f9b5ba477f4acc13f4c3d18f625fa8bcac31"
+    },
+    {
+      "step": "shared",
+      "window": {
+        "minimised": false,
+        "visible": true,
+        "focused": true
+      },
+      "webFocus": true,
+      "visible": true,
+      "width": 1028,
+      "height": 729,
+      "scale": 1,
+      "activeMode": "Sprites",
+      "canvasFocused": true,
+      "sceneCamera": [
+        0,
+        0,
+        480
+      ],
+      "undoTarget": "Undo paint terrain · Blockout",
+      "artworkDraft": false,
+      "selectedActors": [
+        "courier",
+        "courier-east"
+      ],
+      "sha256": "44ed4478dd7c1891dc2a3c1ffc03c3337675cce8615165e5d3359b3a91af6b70"
+    },
+    {
+      "step": "staged",
+      "window": {
+        "minimised": false,
+        "visible": true,
+        "focused": true
+      },
+      "webFocus": true,
+      "visible": true,
+      "width": 1028,
+      "height": 729,
+      "scale": 1,
+      "activeMode": "Sprites",
+      "canvasFocused": true,
+      "sceneCamera": [
+        0,
+        0,
+        480
+      ],
+      "undoTarget": "Undo move · Sprites",
+      "artworkDraft": false,
+      "selectedActors": [
+        "courier",
+        "courier-east"
+      ],
+      "sha256": "44ed4478dd7c1891dc2a3c1ffc03c3337675cce8615165e5d3359b3a91af6b70"
+    },
+    {
+      "step": "direct",
+      "window": {
+        "minimised": false,
+        "visible": true,
+        "focused": true
+      },
+      "webFocus": true,
+      "visible": true,
+      "width": 1028,
+      "height": 729,
+      "scale": 1,
+      "activeMode": "Sprites",
+      "canvasFocused": true,
+      "sceneCamera": [
+        0,
+        0,
+        480
+      ],
+      "undoTarget": "Undo paint terrain · Blockout",
+      "artworkDraft": false,
+      "selectedActors": [
+        "courier",
+        "courier-east"
+      ],
+      "sha256": "6dec45ad1d535bde7b2c5ab4ebcb1beb912945b6dbd4c8ece205160e6f8d65d7",
+      "receiptId": "change-20edc25721602e98658baa1e39104f04",
+      "base": "44ed4478dd7c1891dc2a3c1ffc03c3337675cce8615165e5d3359b3a91af6b70"
+    },
+    {
+      "step": "receipt",
+      "window": {
+        "minimised": false,
+        "visible": true,
+        "focused": true
+      },
+      "webFocus": true,
+      "visible": true,
+      "width": 1028,
+      "height": 729,
+      "scale": 1,
+      "activeMode": "Artwork",
+      "canvasFocused": false,
+      "sceneCamera": [
+        0,
+        0,
+        480
+      ],
+      "undoTarget": "Undo add layer · Artwork · Artwork 2",
+      "artworkDraft": true,
+      "selectedActors": [],
+      "sha256": "ca90465bc33577de816e83ca172a631bfb96db34dc7b0d680d5f278df8985d60",
+      "receiptId": "change-20edc25721602e98658baa1e39104f04",
+      "base": "ca90465bc33577de816e83ca172a631bfb96db34dc7b0d680d5f278df8985d60"
+    },
+    {
+      "step": "reversed",
+      "window": {
+        "minimised": false,
+        "visible": true,
+        "focused": true
+      },
+      "webFocus": true,
+      "visible": true,
+      "width": 1028,
+      "height": 729,
+      "scale": 1,
+      "activeMode": "Artwork",
+      "canvasFocused": false,
+      "sceneCamera": [
+        0,
+        0,
+        480
+      ],
+      "undoTarget": "Undo add layer · Artwork · Artwork 2",
+      "artworkDraft": true,
+      "selectedActors": [],
+      "sha256": "794e71647e9c79e4b764cbaee16a0416cdfd805e2169a5304720256dfd15f34f",
+      "baseRevision": "ca90465bc33577de816e83ca172a631bfb96db34dc7b0d680d5f278df8985d60",
+      "sceneId": "scene-02737d51c7218301f1ff213b6a2f5451",
+      "receiptId": "change-20edc25721602e98658baa1e39104f04"
+    },
+    {
+      "step": "conflicting",
+      "window": {
+        "minimised": false,
+        "visible": true,
+        "focused": true
+      },
+      "webFocus": true,
+      "visible": true,
+      "width": 1028,
+      "height": 729,
+      "scale": 1,
+      "activeMode": "Artwork",
+      "canvasFocused": false,
+      "sceneCamera": [
+        0,
+        0,
+        480
+      ],
+      "undoTarget": "Undo paint terrain · Blockout",
+      "artworkDraft": false,
+      "selectedActors": [],
+      "sha256": "73467104fcd6cae6ecbd798841e6928aa91536f4f7a0aff1ca23208fa68d2da3",
+      "refused": "change-fc103a2414beb7f3578a99cec671f91a"
+    },
+    {
+      "step": "final",
+      "window": {
+        "minimised": false,
+        "visible": true,
+        "focused": true
+      },
+      "webFocus": true,
+      "visible": true,
+      "width": 1028,
+      "height": 729,
+      "scale": 1,
+      "activeMode": "Blockout",
+      "canvasFocused": true,
+      "sceneCamera": [
+        0,
+        0,
+        480
+      ],
+      "undoTarget": "Undo paint terrain · Blockout",
+      "artworkDraft": false,
+      "selectedActors": [],
+      "sha256": "cebc71a8356995f40598c3962bf276dc1809654cf1c53d43d3010db0e3902a69"
+    },
+    {
+      "step": "reopened-export",
+      "window": {
+        "minimised": false,
+        "visible": true,
+        "focused": true
+      },
+      "webFocus": true,
+      "visible": true,
+      "width": 1028,
+      "height": 729,
+      "scale": 1,
+      "activeMode": "Blockout",
+      "canvasFocused": true,
+      "sceneCamera": [
+        0,
+        0,
+        480
+      ],
+      "undoTarget": "Undo paint terrain · Blockout",
+      "artworkDraft": false,
+      "selectedActors": [],
+      "sha256": "cebc71a8356995f40598c3962bf276dc1809654cf1c53d43d3010db0e3902a69",
+      "revision": "cebc71a8356995f40598c3962bf276dc1809654cf1c53d43d3010db0e3902a69",
+      "tiledMap": "scene-02737d51c7218301f1ff213b6a2f5451.tmj",
+      "actors": [
+        {
+          "height": 16,
+          "id": "courier",
+          "name": "Courier",
+          "sprite": "starter:courier",
+          "width": 12,
+          "x": 41,
+          "y": 8
+        },
+        {
+          "footprint": {
+            "height": 8,
+            "width": 8,
+            "x": 1,
+            "y": 8
+          },
+          "height": 16,
+          "id": "courier-east",
+          "name": "Courier",
+          "sprite": "starter:courier",
+          "width": 12,
+          "x": 61,
+          "y": 8
+        }
+      ],
+      "terrain": [
+        {
+          "height": 1,
+          "kind": "blocked",
+          "width": 4,
+          "x": 4,
+          "y": 1
+        },
+        {
+          "height": 1,
+          "kind": "water",
+          "width": 1,
+          "x": 2,
+          "y": 2
+        },
+        {
+          "height": 2,
+          "kind": "water",
+          "width": 1,
+          "x": 8,
+          "y": 1
+        },
+        {
+          "height": 1,
+          "kind": "water",
+          "width": 1,
+          "x": 12,
+          "y": 4
+        },
+        {
+          "height": 1,
+          "kind": "blocked",
+          "width": 1,
+          "x": 7,
+          "y": 2
+        },
+        {
+          "height": 1,
+          "kind": "water",
+          "width": 1,
+          "x": 9,
+          "y": 2
+        }
+      ]
+    }
+  ],
+  "webview": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0"
+}

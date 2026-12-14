@@ -13,7 +13,7 @@ import { PopoverChoice } from "./ui/popover-choice.js";
 import {
   CommandPopover,
   ControlLabel,
-  Button,
+  TabButton,
   ActionButton,
   DisclosureSurface,
   InspectorHeading,
@@ -320,6 +320,7 @@ export function SceneDesk({
   const [terrain, setTerrain] = useState<TerrainKind>("blocked");
   const [cellInfoHost, setCellInfoHost] = useState<HTMLElement | null>(null);
   const cancelCanvasInteraction = useRef<() => boolean>(null);
+  const cancelSheetSelection = useRef<() => boolean>(null);
   const resizeTrigger = useRef<HTMLElement>(null);
   const [resizeOpen, setResizeOpen] = useState(false);
   const [grid, setGrid] = useState(true);
@@ -2059,7 +2060,7 @@ export function SceneDesk({
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: Desk shortcuts are delegated from its focusable controls.
     <div
-      className="world-detail scene-desk"
+      className="world-detail scene-desk ui-toggles"
       data-inspector-open={inspectorOpen}
       hidden={!editingAvailable}
       onPointerDownCapture={(e) => {
@@ -2088,7 +2089,7 @@ export function SceneDesk({
           exportMenu.current?.matches(":popover-open") ||
           (e.target instanceof HTMLElement &&
             e.target.closest(
-              "dialog, [role=menu], .scene-title:has(.scene-header-picker), .artwork-layer-menu[open], .scene-override-picker, .artwork-import-menu, .artwork-terrain-picker",
+              "dialog, [role=menu], .scene-title:has(.scene-header-picker), .artwork-layer-menu[open], .scene-override-picker, .artwork-import-menu, .ui-choice-picker",
             ))
         )
           return;
@@ -2114,6 +2115,11 @@ export function SceneDesk({
         if (viewMenu.current?.open || e.currentTarget.querySelector(":popover-open")) return;
         if (key === "escape") {
           if (e.repeat) return;
+          // Tabbing out of the sheet doesn't end a drag or a two-corner selection.
+          if (cancelSheetSelection.current?.()) {
+            e.preventDefault();
+            return;
+          }
           if (finishSpawnPlacement) {
             e.preventDefault();
             cancelMarkerPick();
@@ -2178,16 +2184,9 @@ export function SceneDesk({
         }}
       >
         <div className="scene-header-leading">
-          <Button
-            type="button"
-            className="scene-back"
-            aria-label="World map"
-            title="World map"
-            onClick={back}
-            disabled={saving}
-          >
+          <TooltipButton className="scene-back" label="World map" onClick={back} disabled={saving}>
             <ArrowLeft size={16} />
-          </Button>
+          </TooltipButton>
           <SceneHeaderNavigation
             scene={displayedScene}
             scenes={project.scenes}
@@ -2211,12 +2210,13 @@ export function SceneDesk({
           <CommandPopover
             id={exportPickerId}
             ref={exportMenu}
-            className="world-title-menu-items scene-export-menu"
+            className="ui-menu scene-export-menu"
             aria-label="Export scene"
           >
             <small id={`${exportPickerId}-note`}>{exportNote}</small>
             {(["tiled", "gbdk"] as const).map((format) => (
-              <Button
+              <ActionButton
+                variant="plain"
                 key={format}
                 aria-label={`Export to ${sceneExportFormats[format]}`}
                 aria-describedby={`${exportPickerId}-note`}
@@ -2231,7 +2231,7 @@ export function SceneDesk({
                 }}
               >
                 {exporting === format ? "Exporting…" : `Export to ${sceneExportFormats[format]}`}
-              </Button>
+              </ActionButton>
             ))}
           </CommandPopover>
           <SettingsPlayActions
@@ -2261,7 +2261,7 @@ export function SceneDesk({
                 <CommandPopover
                   id={entrancePickerId}
                   ref={entrancePicker}
-                  className="world-title-menu-items scene-play-entrances"
+                  className="ui-menu scene-play-entrances"
                   aria-label="Play from entrance"
                 >
                   {doc.scene.entrances.map(({ id, name }) => (
@@ -2363,40 +2363,17 @@ export function SceneDesk({
         }}
       >
         <div className="scene-mode-tabs" role="tablist" aria-label="Editing mode">
-          {sceneModes.map(({ id, label }, index) => (
-            <Button
+          {sceneModes.map(({ id, label }) => (
+            <TabButton
               key={id}
               id={`${canvasPanelId}-${id}`}
               type="button"
-              role="tab"
               aria-selected={target === id}
               aria-controls={canvasPanelId}
               aria-description={dirtyModes.has(id) ? "Unsaved changes" : undefined}
               data-dirty={dirtyModes.has(id) || undefined}
-              tabIndex={target === id ? 0 : -1}
               disabled={saving || !!proposal}
-              onKeyDown={(event) => {
-                const count = sceneModes.length;
-                const next =
-                  event.key === "ArrowLeft"
-                    ? (index + count - 1) % count
-                    : event.key === "ArrowRight"
-                      ? (index + 1) % count
-                      : event.key === "Home"
-                        ? 0
-                        : event.key === "End"
-                          ? count - 1
-                          : undefined;
-                if (next === undefined) return;
-                event.preventDefault();
-                if (activeStroke.current || next === index) return;
-                const tab =
-                  event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>(
-                    '[role="tab"]',
-                  )[next];
-                tab?.focus({ preventScroll: true });
-                tab?.click();
-              }}
+              canNavigate={() => !activeStroke.current}
               onClick={() => {
                 if (activeStroke.current || target === id) return;
                 setInspectorScope("editing");
@@ -2406,9 +2383,9 @@ export function SceneDesk({
                 setToolFeedback("");
               }}
             >
-              <ControlLabel>{label}</ControlLabel>
+              {label}
               {dirtyModes.has(id) && <span className="scene-draft-mark" aria-hidden="true" />}
-            </Button>
+            </TabButton>
           ))}
         </div>
         <Toolbar
@@ -2466,7 +2443,8 @@ export function SceneDesk({
                 options={
                   target === "tileLayers" &&
                   selecting && (
-                    <Button
+                    <ActionButton
+                      variant="plain"
                       type="button"
                       data-toolbar-command="include-terrain"
                       aria-pressed={includeTerrain}
@@ -2478,7 +2456,7 @@ export function SceneDesk({
                       }}
                     >
                       Include terrain
-                    </Button>
+                    </ActionButton>
                   )
                 }
                 disabledReason={(id) => selectionDisabledReason(id, selection)}
@@ -2611,7 +2589,7 @@ export function SceneDesk({
           gbcPeak={highlightPeak ? gbcEstimate : undefined}
           changeGbcOrigin={changeGbcOrigin}
           viewMenu={
-            <div className="scene-view-buttons">
+            <div className="scene-view-buttons ui-joined">
               <DisclosureSurface
                 summary={
                   <>
@@ -3012,24 +2990,32 @@ export function SceneDesk({
                     </>
                   )}
                 </p>
-                <Fieldset className="scene-brush-palette" aria-label="Terrain palette">
+                <Fieldset
+                  className="scene-brush-palette ui-swatch-list"
+                  aria-label="Terrain palette"
+                >
                   {Object.entries(terrainKinds).map(
                     ([kind, name]) =>
                       isKeyOf(terrainColors, kind) && (
-                        <Button
+                        <ActionButton
+                          variant="plain"
                           type="button"
                           key={kind}
                           aria-pressed={!override && terrain === kind}
                           disabled={saving}
                           onClick={() => chooseTerrain(kind)}
+                          icon={
+                            <span
+                              className="scene-terrain-swatch"
+                              style={{ backgroundColor: terrainColors[kind] }}
+                            />
+                          }
+                          trailing={
+                            !override && terrain === kind && <Check size={14} aria-hidden="true" />
+                          }
                         >
-                          <span
-                            className="scene-terrain-swatch"
-                            style={{ backgroundColor: terrainColors[kind] }}
-                          />
-                          <ControlLabel>{name}</ControlLabel>
-                          {!override && terrain === kind && <Check size={14} aria-hidden="true" />}
-                        </Button>
+                          {name}
+                        </ActionButton>
                       ),
                   )}
                 </Fieldset>
@@ -3071,6 +3057,7 @@ export function SceneDesk({
                 remove={(id) => editLayer(id, "remove-layer")}
               />
               <ArtworkTiles
+                cancelSheetSelection={cancelSheetSelection}
                 requestedBy={tileRequest}
                 endRequest={() => setTileRequest(undefined)}
                 strokeSizeControl={
@@ -3359,15 +3346,17 @@ function ViewToggle({
 }) {
   const Icon = visible ? Eye : EyeOff;
   return (
-    <Button
+    <ActionButton
+      variant="plain"
       type="button"
+      fullWidth
       className="scene-reference-toggle"
       aria-label={accessibleLabel}
       aria-pressed={visible}
       onClick={toggle}
+      icon={<Icon size={15} aria-hidden="true" />}
     >
-      <Icon size={15} aria-hidden="true" />
-      <span>{label}</span>
-    </Button>
+      {label}
+    </ActionButton>
   );
 }

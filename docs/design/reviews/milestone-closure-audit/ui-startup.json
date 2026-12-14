@@ -1,0 +1,310 @@
+[
+  {
+    "rev": "e4c3fd0",
+    "status": "locator.click: Timeout 10000ms exceeded.",
+    "fixture": "tests/fixtures/lockkeepers-crossing",
+    "viewport": {
+      "width": 1200,
+      "height": 800
+    },
+    "browser": "156.0.8078.4",
+    "node": "v24.22.1",
+    "platform": "darwin arm64 27.2.0",
+    "summary": {
+      "launcher": {
+        "median": 42.321542000000136,
+        "min": 39.145082999999886,
+        "max": 60.778666000000044
+      },
+      "project": {
+        "median": 84.81024999999994,
+        "min": 83.43966699999964,
+        "max": 87.33320800000001
+      },
+      "play": {
+        "median": 54.03204199999982,
+        "min": 36.153499999999894,
+        "max": 61.83749999999998
+      }
+    },
+    "timings": [
+      {
+        "launcher": 60.778666000000044,
+        "project": 84.81024999999994,
+        "play": 61.83749999999998
+      },
+      {
+        "launcher": 42.321542000000136,
+        "project": 85.71108300000014,
+        "play": 54.91716700000006
+      },
+      {
+        "launcher": 39.145082999999886,
+        "project": 87.33320800000001,
+        "play": 54.03204199999982
+      },
+      {
+        "launcher": 42.837167000000136,
+        "project": 83.8742500000003,
+        "play": 51.232708
+      },
+      {
+        "launcher": 40.30941699999994,
+        "project": 83.43966699999964,
+        "play": 36.153499999999894
+      }
+    ],
+    "paths": [
+      [
+        "launcher",
+        "/",
+        200
+      ],
+      [
+        "launcher",
+        "/bundles/index-C1SFNArq.js",
+        200
+      ],
+      [
+        "launcher",
+        "/bundles/index-BYs5ghnk.css",
+        200
+      ],
+      [
+        "launcher",
+        "/cartquilt-64.png",
+        200
+      ],
+      [
+        "launcher",
+        "/bundles/inter-latin-wght-normal-Dx4kXJAl.woff2",
+        200
+      ],
+      [
+        "launcher",
+        "/api/project",
+        204
+      ],
+      [
+        "project",
+        "/api/project-open",
+        200
+      ],
+      [
+        "project",
+        "/projects/lockkeeper-s-crossing/",
+        200
+      ],
+      [
+        "project",
+        "/bundles/index-C1SFNArq.js",
+        200
+      ],
+      [
+        "project",
+        "/bundles/index-BYs5ghnk.css",
+        200
+      ],
+      [
+        "project",
+        "/cartquilt-64.png",
+        200
+      ],
+      [
+        "project",
+        "/projects/lockkeeper-s-crossing/api/project",
+        200
+      ],
+      [
+        "project",
+        "/bundles/inter-latin-wght-normal-Dx4kXJAl.woff2",
+        200
+      ],
+      [
+        "project",
+        "/cartquilt-32.png",
+        200
+      ],
+      [
+        "scene",
+        "/projects/lockkeeper-s-crossing/api/artwork-assets",
+        200
+      ],
+      [
+        "play",
+        "/starter/floor.png",
+        200
+      ],
+      [
+        "play",
+        "/starter/wall.png",
+        200
+      ],
+      [
+        "play",
+        "/starter/doorway.png",
+        200
+      ],
+      [
+        "play",
+        "/starter/rug.png",
+        200
+      ]
+    ],
+    "runsWithScriptOrCssAtSceneOrPlay": 0
+  },
+  {
+    "rev": "0918591",
+    "status": "locator.click: Timeout 10000ms exceeded.",
+    "fixture": "tests/fixtures/lockkeepers-crossing",
+    "viewport": {
+      "width": 1200,
+      "height": 800
+    },
+    "browser": "156.0.8078.4",
+    "node": "v24.22.1",
+    "platform": "darwin arm64 27.2.0",
+    "summary": {
+      "launcher": {
+        "median": 61.958957999999996,
+        "min": 43.08012499999995,
+        "max": 91.22933299999977
+      },
+      "project": {
+        "median": 88.30354199999965,
+        "min": 82.01183300000002,
+        "max": 108.28549999999996
+      },
+      "play": {
+        "median": 53.997915999999805,
+        "min": 38.88741600000003,
+        "max": 65.64104099999997
+      }
+    },
+    "timings": [
+      {
+        "launcher": 61.958957999999996,
+        "project": 82.83341700000005,
+        "play": 65.64104099999997
+      },
+      {
+        "launcher": 47.68949999999995,
+        "project": 88.93833299999983,
+        "play": 52.290707999999995
+      },
+      {
+        "launcher": 43.08012499999995,
+        "project": 88.30354199999965,
+        "play": 53.997915999999805
+      },
+      {
+        "launcher": 89.49737500000037,
+        "project": 82.01183300000002,
+        "play": 38.88741600000003
+      },
+      {
+        "launcher": 91.22933299999977,
+        "project": 108.28549999999996,
+        "play": 54.6123749999997
+      }
+    ],
+    "paths": [
+      [
+        "launcher",
+        "/",
+        200
+      ],
+      [
+        "launcher",
+        "/bundles/index-e0CBHStl.js",
+        200
+      ],
+      [
+        "launcher",
+        "/bundles/index-eo0VzMhG.css",
+        200
+      ],
+      [
+        "launcher",
+        "/cartquilt-64.png",
+        200
+      ],
+      [
+        "launcher",
+        "/bundles/inter-latin-wght-normal-Dx4kXJAl.woff2",
+        200
+      ],
+      [
+        "launcher",
+        "/api/project",
+        204
+      ],
+      [
+        "project",
+        "/api/project-open",
+        200
+      ],
+      [
+        "project",
+        "/projects/lockkeeper-s-crossing/",
+        200
+      ],
+      [
+        "project",
+        "/bundles/index-e0CBHStl.js",
+        200
+      ],
+      [
+        "project",
+        "/bundles/index-eo0VzMhG.css",
+        200
+      ],
+      [
+        "project",
+        "/cartquilt-64.png",
+        200
+      ],
+      [
+        "project",
+        "/projects/lockkeeper-s-crossing/api/project",
+        200
+      ],
+      [
+        "project",
+        "/bundles/inter-latin-wght-normal-Dx4kXJAl.woff2",
+        200
+      ],
+      [
+        "project",
+        "/cartquilt-32.png",
+        200
+      ],
+      [
+        "scene",
+        "/projects/lockkeeper-s-crossing/api/artwork-assets",
+        200
+      ],
+      [
+        "play",
+        "/starter/floor.png",
+        200
+      ],
+      [
+        "play",
+        "/starter/wall.png",
+        200
+      ],
+      [
+        "play",
+        "/starter/doorway.png",
+        200
+      ],
+      [
+        "play",
+        "/starter/rug.png",
+        200
+      ]
+    ],
+    "runsWithScriptOrCssAtSceneOrPlay": 0
+  }
+]

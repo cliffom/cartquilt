@@ -1,0 +1,135 @@
+
+-- ui --
+UI controls checked against 164 existing occurrences.
+
+-- clean --
+Checked 243 files in 204ms. No fixes applied.
+Checked 243 files in 248ms. No fixes applied.
+Found 137 infos.
+UI controls checked against 164 existing occurrences.
+?   	cartquilt/cmd/cartquilt	[no test files]
+ok  	cartquilt/internal/editor	3.758s
+ok  	cartquilt/internal/mcpserver	0.745s
+ok  	cartquilt/internal/project	2.094s
+?   	cartquilt/internal/testutil	[no test files]
+ok  	cartquilt/web	0.059s
+ℹ tests 108
+ℹ suites 0
+ℹ pass 108
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 687.728292
+Median refresh 15.3 ms, 0 scene clones, Node v24.22.1 (darwin/arm64).
+
+-- race --
+?   	cartquilt/cmd/cartquilt	[no test files]
+ok  	cartquilt/internal/editor	67.778s
+ok  	cartquilt/internal/mcpserver	6.953s
+ok  	cartquilt/internal/project	8.805s
+?   	cartquilt/internal/testutil	[no test files]
+ok  	cartquilt/web	1.129s
+
+-- chrome --
+Running 528 tests using 3 workers
+  1 skipped
+  527 passed (4.0m)
+
+-- webkit --
+Running 276 tests using 1 worker
+  276 passed (7.6m)
+
+-- perf --
+Running 1 test using 1 worker
+{"benchmark":"world","browser":"156.0.8078.4","rooms":8,"size":64,"worldOpenMs":448.32258399999995,"firstArtworkMs":469.06870899999996,"nodesAtOpen":102,"nodesAfterGestures":102,"frames":{"median":16.699999999999932,"p95":16.799999999999955,"p99":16.80000000000001,"worst":16.80000000000001,"missed":0,"frames":22}}
+{"benchmark":"scene","browser":"156.0.8078.4","size":64,"frames":{"median":16.699999999999818,"p95":16.799999999999955,"p99":16.799999999999955,"worst":16.799999999999955,"missed":0,"frames":71},"inputToFrame":{"median":0.10000002384185791,"p95":0.20000004768371582,"p99":12.200000047683716,"worst":12.200000047683716,"missed":0,"frames":72}}
+  ✓  1 tests/e2e/rendering-performance.spec.mjs:333:1 › measures World and Scene interactions on artwork-heavy projects (2.8s)
+  1 passed (3.5s)
+
+-- perf-wk --
+Running 1 test using 1 worker
+{"benchmark":"world","browser":"27.2","rooms":8,"size":64,"worldOpenMs":250.89529099999993,"firstArtworkMs":302.56887500000005,"nodesAtOpen":102,"nodesAfterGestures":102,"frames":{"median":16,"p95":18,"p99":18,"worst":18,"missed":0,"frames":15}}
+{"benchmark":"scene","browser":"27.2","size":64,"frames":{"median":17,"p95":23,"p99":23,"worst":23,"missed":0,"frames":39},"inputToFrame":{"median":11,"p95":20,"p99":23,"worst":23,"missed":0,"frames":67}}
+  ✓  1 [webkit] › tests/e2e/rendering-performance.spec.mjs:333:1 › measures World and Scene interactions on artwork-heavy projects (2.0s)
+  1 passed (2.7s)
+
+-- walk-c --
+Running 2 tests using 1 worker
+chromium persisted 071ecef23cfb355efdc7a2debf0cb6999fd7b7c09ce701e69f263ac64feafc96 [["Millrace",{"x":203,"y":250},{"profile":"top-down","terrain":[{"kind":"blocked","x":2,"y":3,"width":8,"height":1}],"elements":[{"id":"element-aac067d1-3e47-4ce6-ac84-39b780244fe1","kind":"player-spawn","x":5,"y":4,"width":1,"height":1}]}],["Millrace East",{"x":406,"y":474},null]]
+  ✓  1 [chromium] › walk.spec.mjs:13:1 › from blank to saved start (1.2s)
+chromium partial 741fc4c91475ec9bc7653c7d80c9df06698d0eb37639f9daddc9b58f76e5d2cc final 6c7dd9ec50748697b6dbe9910a266a31a59810383766e970d2eae8bd9463c8cc
+  ✓  2 [chromium] › walk.spec.mjs:56:1 › cross-target readback (1.6s)
+  2 passed (3.2s)
+
+-- walk --
+Running 2 tests using 1 worker
+webkit persisted 1b6f4b523f63a0e141242076b10c881093e933eaf4ffb0032100c27a59f33fc6 [["Millrace",{"x":203,"y":250},{"profile":"top-down","terrain":[{"kind":"blocked","x":2,"y":3,"width":8,"height":1}],"elements":[{"id":"element-c46ac197-c0c0-41d8-9146-b3984c844247","kind":"player-spawn","x":5,"y":4,"width":1,"height":1}]}],["Millrace East",{"x":406,"y":474},null]]
+  ✓  1 [webkit] › walk.spec.mjs:13:1 › from blank to saved start (1.5s)
+webkit partial a35727605f386774362dbf1693431b131d3fe314b841b0976e0061c8671a5fd2 final 1258388aa767cac7db431491a199cf20cd04de6ca67c0272aa14c778e816f62d
+  ✓  2 [webkit] › walk.spec.mjs:56:1 › cross-target readback (2.2s)
+  2 passed (4.4s)
+
+-- before --
+Running 2 tests using 1 worker
+chromium first tile { x: 789, y: 830, width: 48.5, height: 44 }
+rows 2
+chromium saved World
+·
+Unsaved changes
+Willow Bank
+·
+Unsaved changes
+  ✓  1 [chromium] › walk.spec.mjs:138:1 › matched capture (914ms)
+webkit first tile { x: 789, y: 830, width: 52.25, height: 44 }
+rows 2
+webkit saved World
+·
+Unsaved changes
+Willow Bank
+·
+Unsaved changes
+  ✓  2 [webkit] › walk.spec.mjs:138:1 › matched capture (1.2s)
+  2 passed (3.0s)
+
+-- after --
+Running 2 tests using 1 worker
+chromium first tile { x: 789, y: 497, width: 48.5, height: 44 }
+rows 2
+chromium saved World
+·
+2 drafts
+Willow Bank
+·
+Sprites saved · Blockout, Artwork unsaved
+  ✓  1 [chromium] › walk.spec.mjs:138:1 › matched capture (729ms)
+webkit first tile { x: 789, y: 497, width: 52.25, height: 44 }
+rows 2
+webkit saved World
+·
+2 drafts
+Willow Bank
+·
+Sprites saved · Blockout, Artwork unsaved
+  ✓  2 [webkit] › walk.spec.mjs:138:1 › matched capture (1.1s)
+  2 passed (2.6s)
+
+-- resume --
+Running 2 tests using 1 worker
+chromium 287a92c78cfcd89ecd98a66459e87c12e50fccfa6b48bc5590b7ff69c2192a52 dcc8e3edeaa7ad20c67c11e4197dc6852d1a2fbc3b26d951fb6bca6e9ba761d3 return { header: 'Blockout, Artwork unsaved', review: false, alerts: [] }
+chromium resolution eee137d2208c3a36ab9d3f3551dcce093c1c69ace6a0802cd485e9b6d34c944b [{"height":1,"kind":"blocked","width":1,"x":4,"y":1},{"height":1,"kind":"water","width":1,"x":5,"y":1},{"height":1,"kind":"blocked","width":1,"x":6,"y":1},{"height":1,"kind":"water","width":2,"x":7,"y":1}] {
+  header: 'Blockout saved · Artwork unsaved',
+  review: false,
+  alerts: []
+}
+chromium handoff 6ee7e96798d3ef0cf16ebb9fd6fd2545805069677d64350b09c1f19678392911
+  ✓  1 [chromium] › walk.spec.mjs:92:1 › resume deferred conflict via World (1.4s)
+webkit 287a92c78cfcd89ecd98a66459e87c12e50fccfa6b48bc5590b7ff69c2192a52 dcc8e3edeaa7ad20c67c11e4197dc6852d1a2fbc3b26d951fb6bca6e9ba761d3 return { header: 'Blockout, Artwork unsaved', review: false, alerts: [] }
+webkit resolution 6c4ca6ce9af7862226bf090a01ad9a3ab9ccf6f9b740a700c3233c1be89135c6 [{"height":1,"kind":"blocked","width":1,"x":4,"y":1},{"height":1,"kind":"water","width":1,"x":5,"y":1},{"height":1,"kind":"blocked","width":1,"x":6,"y":1},{"height":1,"kind":"water","width":2,"x":7,"y":1}] {
+  header: 'Blockout saved · Artwork unsaved',
+  review: false,
+  alerts: []
+}
+webkit handoff 862fe4ef35e78105f85b0f8d2ca67de2ef95235410b7ec2cef4b5ebcd2db3a7a
+  ✓  2 [webkit] › walk.spec.mjs:92:1 › resume deferred conflict via World (1.7s)
+  2 passed (4.0s)

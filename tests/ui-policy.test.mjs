@@ -131,3 +131,36 @@ test("check the target of each selector independently of ancestors and relationa
   assert.equal(css("button:not([aria-pressed=true]) {border-color:transparent}").length, 1);
   assert.equal(css(".ui-action { @media (width > 800px) { padding:4px } }").length, 1);
 });
+
+test("static nested labels distinguish keyed commands without depending on callbacks", () => {
+  const command = (content, handler = "run") =>
+    tsx(`import {Button} from "./ui/controls.js";
+    function Row(){return <Button key={id} onClick={${handler}}><span>${content}</span></Button>}`);
+  const baseline = command("Inspect").map(({ key }) => key);
+  assert.deepEqual(violations(command("Inspect", "other"), baseline), []);
+  for (const label of ["Remove", "<strong>Remove</strong>", '{"Remove"}']) {
+    assert.equal(violations(command(label), baseline).length, 2);
+  }
+});
+
+test("quoted content and URL fragments are distinct from painted colors", () => {
+  assert.deepEqual(css('.item::before {content: "#123 rgb(1 2 3)"}'), []);
+  assert.equal(css('.item {background: url("#abc") #123}').length, 1);
+  assert.equal(css(".item {box-shadow: 0 0 2px red}").length, 1);
+});
+
+test("checked, current and summary appearance is owned by shared controls", () => {
+  for (const target of [
+    "button[aria-checked=true]",
+    "button[aria-current]",
+    "input:checked",
+    "summary:hover",
+    "summary:focus-visible",
+    ".ui-menu-danger:hover",
+    ".ui-menu-trigger[aria-expanded=true]",
+  ]) {
+    assert.equal(css(target + " { color: var(--editor-text) }").length, 1, target);
+    assert.deepEqual(css(target + " { grid-area: status }"), []);
+    assert.deepEqual(css(".pane:has(" + target + ") { padding: 2px }"), []);
+  }
+});

@@ -1,0 +1,22 @@
+  await delay(1700);
+  execFileSync("../ax",[String(child.pid)]); await delay(500);
+  for (const [w,h] of [[1024,768],[1280,800],[1440,900],[1920,1080],[1023,768],[1024,768]]) {
+    const sizes=JSON.parse(execFileSync("../ax",[String(child.pid),String(w-1),String(h)],{encoding:"utf8"}));
+    const row={w,h,sizes};
+    const result = await tool("capture_desktop", { path }, { raw: true,allowError:true });
+    if(result.isError) row.refusal=result.content[0].text;
+    else {
+      const png=Buffer.from(result.content.find(v=>v.type==="image").data,"base64");
+      const {width,height,desk,mode,dirty,revision}=result.structuredContent;
+      Object.assign(row,{width,height,desk,mode,dirty,revision,sha:createHash("sha256").update(png).digest("hex")});
+      await writeFile("../native-"+w+".png",png);
+    }
+    assert.equal(await sha(start.path),before);
+    if (w===1023) {
+      try {row.narrowAccepted=await call("review_proposal",decision);}
+      catch(e) {row.narrowRefusal=e.message;}
+    }
+    console.log(JSON.stringify(row));
+    assert.equal(await sha(start.path),before);
+  }
+  let accepted;

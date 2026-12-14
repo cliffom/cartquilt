@@ -63,7 +63,7 @@ export function SceneSelectionToolbar({
 
   return (
     <>
-      <div className="scene-selection-trigger">
+      <div className="scene-selection-trigger ui-menu-anchor">
         <TooltipButton ref={trigger} label="Selection options" popoverTarget={menuId}>
           <Ellipsis size={16} aria-hidden="true" />
         </TooltipButton>
@@ -71,7 +71,7 @@ export function SceneSelectionToolbar({
       <Fieldset
         ref={menu}
         id={menuId}
-        className="world-title-menu-items scene-selection-menu"
+        className="ui-menu scene-selection-menu"
         popover="auto"
         aria-label="Selection actions"
       >

@@ -11,6 +11,13 @@ import {
 import { snapshot } from "./helpers/project.mjs";
 import { chooseCollisionBrush, sceneCommands } from "./helpers/scene-controls.mjs";
 
+// Advance play explicitly so slow browser actions cannot trigger the frame-gap pause.
+async function controlPlayClock(page) {
+  const setupTime = new Date();
+  await page.clock.install({ time: setupTime });
+  await page.clock.pauseAt(new Date(setupTime.getTime() + 1000));
+}
+
 test("plays Forest Path with solid ground, walls, and one-way landings", {
   tag: "@platform-parity",
 }, async ({ page, workspace }) => {
@@ -27,10 +34,7 @@ test("plays Forest Path with solid ground, walls, and one-way landings", {
   const player = dialog.getByRole("img", { name: "Player" });
   const viewport = dialog.getByRole("region", { name: "Playtest view" });
 
-  // Advance play explicitly so slow browser actions cannot trigger the frame-gap pause.
-  const setupTime = new Date();
-  await page.clock.install({ time: setupTime });
-  await page.clock.pauseAt(new Date(setupTime.getTime() + 1000));
+  await controlPlayClock(page);
   await play.press("Enter");
   await expect(viewport).toBeFocused();
   await expect(viewport).toHaveCSS("outline-style", "none");
@@ -274,6 +278,11 @@ for (const launcher of ["World", "Scene"]) {
     await expect(info).toBeHidden();
 
     const close = dialog.getByRole("button", { name: "Close playtest", exact: true });
+    // Focus starts the 350 ms reveal. Keep browser round trips out of the timing check.
+    const tooltip = close.locator("..").locator('[role="tooltip"]');
+    await tooltip.evaluate((node) => {
+      node.style.animationPlayState = "paused";
+    });
     await dialog.getByRole("button", { name: "Move left", exact: true }).focus();
     await page.keyboard.press("Shift+Tab");
     await expect(close).toBeFocused();
@@ -284,7 +293,15 @@ for (const launcher of ["World", "Scene"]) {
     expect(await close.evaluate((button) => getComputedStyle(button, "::before").inset)).toBe(
       "4px",
     );
+    const reveal = await tooltip.evaluateHandle((node) => node.getAnimations()[0]);
+    await reveal.evaluate((animation) => {
+      animation.currentTime = 349;
+    });
     await expect(dialog.getByRole("tooltip", { name: "Close playtest" })).toHaveCount(0);
+    await reveal.evaluate((animation) => {
+      animation.currentTime = 350;
+    });
+    await expect(dialog.getByRole("tooltip", { name: "Close playtest" })).toBeVisible();
     await close.press("Enter");
     await expect(dialog).toBeHidden();
     await expect(
@@ -802,4 +819,57 @@ test.describe("simultaneous platformer touch controls", () => {
     await expect(dialog).toBeHidden();
     await expect(button("Play scene")).toBeFocused();
   });
+});
+
+test("held face and system keys keep distinct feedback across device sizes @platform-parity", async ({
+  page,
+  workspace,
+}, info) => {
+  const gamepad = await mockStandardGamepad(page);
+  await openWorld(page, workspace, undefined, "forest-path");
+  await controlPlayClock(page);
+  await page.getByRole("button", { name: "Play World", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: /Playtest Forest/ });
+  const key = (id) => dialog.locator('[data-gameplay-input="' + id + '"]');
+  const a = key("a"),
+    b = key("b"),
+    select = key("select");
+  await expect(b).toBeDisabled();
+  await expect(select).toBeDisabled();
+  const cap = () => select.evaluate((node) => getComputedStyle(node, "::before").backgroundColor);
+  const idle = await cap();
+  const resting = await b.evaluate((node) => [
+    getComputedStyle(node).backgroundColor,
+    getComputedStyle(node).borderColor,
+  ]);
+  for (const [width, arm, diameter] of [
+    [1024, 32, 46],
+    [390, 28, 38],
+    [350, 24, 31],
+  ]) {
+    await page.setViewportSize({ width, height: 768 });
+    await expect(a).toHaveCSS("width", diameter + "px");
+    await expect(key("up")).toHaveCSS("width", arm + "px");
+    await gamepad({ held: [0, 1, 8] });
+    await page.clock.runFor(50);
+    await expect(a).toBeEnabled();
+    for (const target of [a, b, select])
+      await expect(target).toHaveAttribute("data-input-pressed", "true");
+    await expect(a).toHaveCSS("background-color", "rgb(196, 223, 160)");
+    await expect(a).toHaveCSS("color", "rgb(20, 26, 27)");
+    await expect(b).toHaveCSS("border-color", "rgb(196, 223, 160)");
+    await expect(b).toHaveCSS("background-color", resting[0]);
+    await expect.poll(cap).toBe("rgb(196, 223, 160)");
+    await expect(dialog.getByRole("button", { name: "Start (Pause)", exact: true })).toBeVisible();
+    const controls = dialog.locator(".scene-playtest-controls");
+    await controls.screenshot({ path: info.outputPath("held-" + width + ".png") });
+    await gamepad({});
+    await page.clock.runFor(50);
+    await expect(a).toBeEnabled();
+    for (const target of [a, b, select])
+      await expect(target).not.toHaveAttribute("data-input-pressed");
+    await expect(b).toHaveCSS("border-color", resting[1]);
+    await expect.poll(cap).toBe(idle);
+    await controls.screenshot({ path: info.outputPath("idle-" + width + ".png") });
+  }
 });

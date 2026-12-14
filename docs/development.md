@@ -1,12 +1,18 @@
 # Development
 
-Install Go 1.27.4 or later and Node.js 20.19+ on the Node 20 line, or Node.js 22.12+ with npm. Run `npm ci` from the repository root.
+Install Go 1.27.4 or later and the [supported Node.js LTS version](#nodejs-version) with npm. Run `npm ci` from the repository root.
 
 For native macOS development, run `npm run dev:desktop` from the repository root. It opens a development app with its own **Recent projects**, serves the frontend through Vite on loopback port 5174, and watches the desktop and shared Go code with Air. Go edits rebuild the app and return you to the launcher. A failed rebuild closes the app. Correcting the error relaunches it automatically. Save scene edits before a page reload or rebuild because drafts and undo history live in memory. Press Ctrl+C in the terminal to stop the app and both watchers.
 
 For browser development, run `npm run dev` from the repository root and open [the Vite editor](http://127.0.0.1:5173). It starts Air and Vite in the same terminal. Press Ctrl+C to stop both. The first run downloads the pinned Air version and may fetch its Go toolchain.
 
 Both development modes use React Fast Refresh. Editing a label or JSX layout in a component-only module preserves compatible component state, including an open scene draft. Changing a component’s hook order can remount it. Changes to the HTML entry, or to a module whose update reaches the entry without a refresh boundary, can reload the page. Save in-memory edits before those changes. CSS updates apply in place.
+
+## Node.js version
+
+Use the latest patch of **Node.js 24 LTS** with npm. [Node 24.11.0](https://nodejs.org/en/blog/release/v24.11.0) was the first LTS release in this line. The [project manifest](../package.json) sets the supported range in `engines.node`. The [npm configuration](../.npmrc) enforces it during installation. Pull requests, desktop builds and publishing read the same range.
+
+Before the [supported line reaches end of life](https://github.com/nodejs/Release#release-schedule), test the next LTS in a separate change. Update `engines.node` to a caret range starting at the chosen LTS release, switch to that runtime, run `npm install --package-lock-only` and review the lockfile diff. Update this section and verify `npm ci`, `npm run check`, browser tests and both desktop builds.
 
 ## Tests
 

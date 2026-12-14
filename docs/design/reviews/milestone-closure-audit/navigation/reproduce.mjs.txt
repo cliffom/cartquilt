@@ -1,0 +1,510 @@
+import { spawn } from "node:child_process";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createRequire } from "node:module";
+import { createHash } from "node:crypto";
+import assert from "node:assert/strict";
+const root = process.cwd(),
+  load = (path) => import(join(root, "tests", path));
+const require = createRequire(join(root, "package.json"));
+const pw = require("playwright"),
+  { unzipSync, strFromU8 } = require("fflate");
+const { openWorld, expect } = await load("e2e/fixtures.mjs");
+const { pumpHouses } = await load("fixtures/pump-houses.mjs");
+const { chooseWorkbenchOption } = await load("e2e/helpers/scene-controls.mjs");
+const { stroke } = await load("e2e/helpers/canvas.mjs");
+const { withMCP } = await load("e2e/helpers/mcp.mjs");
+const { snapshot } = await load("e2e/helpers/project.mjs");
+const { controlTab, desktopSizes } = await load("e2e/helpers/workbench-layout.mjs");
+const binary = join(root, ".local/cartquilt-e2e.exe");
+const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
+for (const trial of ["route", "inspector", "mono"])
+  for (const name of ["chromium", "webkit"]) {
+    const folder = await mkdtemp(join(tmpdir(), "nav-"));
+    const project = join(folder, "threadvale"),
+      file = join(project, "project.json");
+    const app = spawn(binary, ["-port", "0", "-project", ""], { cwd: root });
+    app.stderr.on("data", (b) => console.error(b.toString()));
+    const originP = new Promise((resolve, reject) => {
+      app.stderr.on("data", (b) => {
+        const url = b.toString().match(/http:\/\/127\.0\.0\.1:\d+/);
+        if (url) resolve(url[0]);
+      });
+      app.on("close", reject);
+    });
+    const browser = await pw[name].launch();
+    const page = await browser.newPage({ viewport: desktopSizes[0] });
+    page.setDefaultTimeout(4500);
+    const out = (base) => join(process.env.OUT ?? tmpdir(), name + "-" + base);
+    const shot = async (base) => await page.screenshot({ path: out(base + ".png") });
+    const log = { engine: name, version: browser.version(), errors: [] };
+    page.on("pageerror", (err) => log.errors.push(err.message));
+    const btn = (name, context = page) => context.getByRole("button", { name, exact: true });
+    const press = (k) => page.keyboard.press(k);
+    const tab = controlTab(name);
+    const back = async () => btn("World map").press("Enter");
+    const find = page.getByRole("searchbox", { name: "Search scenes" });
+    const card = (num) => page.locator('.map-card[data-scene="pump-' + num + '"]');
+    const focus = () =>
+      page.evaluate(() => ({
+        focus:
+          document.activeElement.getAttribute("aria-label") ||
+          document.activeElement.textContent.slice(0, 60),
+        outline: getComputedStyle(document.activeElement).outlineWidth,
+      }));
+    const dimensions = () => page.locator(".blockout-plane").boundingBox();
+    const hash = async () => digest(await readFile(file));
+    try {
+      const origin = await originP;
+      if (trial === "route") {
+        await openWorld(page, { origin, folder }, (data) => {
+          pumpHouses(data);
+          for (const s of data.scenes.slice(32))
+            s.entrances = [{ id: "north", name: "North door", x: 2, y: 3 }];
+          data.scenes[21].blockout = {
+            profile: "top-down",
+            elements: [{ id: "start", kind: "player-spawn", x: 2, y: 4, width: 1, height: 1 }],
+            terrain: [],
+          };
+        });
+        log.initial = await hash();
+        log.dpr = await page.evaluate(() => devicePixelRatio);
+        log.viewport = [];
+        const worldCam = await card(1).boundingBox();
+        await find.fill("pump 32");
+        await press("Escape");
+        log.escape = {
+          focus: await focus(),
+          sameCamera: JSON.stringify(worldCam) === JSON.stringify(await card(1).boundingBox()),
+        };
+        await find.fill("pump 32");
+        await shot("found");
+        await press("Enter");
+        const canvas = page.getByLabel("Blockout canvas");
+        await expect(canvas).toBeVisible();
+        await expect(page).toHaveURL(/pump-32\/#blockout/);
+        for (const viewport of desktopSizes) {
+          await page.setViewportSize(viewport);
+          await page.waitForTimeout(150);
+          const flight = [await page.locator(".scene-options").boundingBox(), await dimensions()];
+          const mode = page.getByRole("tab", { name: "Blockout" });
+          await mode.focus();
+          for (const key of [tab, tab, tab, "Shift+" + tab, "Shift+" + tab, "Shift+" + tab]) {
+            await press(key);
+            flight.push(await focus());
+          }
+          log.viewport.push({ viewport, flight });
+        }
+        await page.setViewportSize(desktopSizes[0]);
+        await page.waitForTimeout(150);
+        await btn("Selection options").press("Enter");
+        await press("ArrowDown");
+        log.disabled = await focus();
+        await press("Escape");
+        log.menuReturn = await focus();
+        await stroke(page, 4, 5, 8, 5);
+        await page.mouse.up();
+        await expect(btn("Save blockout")).toBeEnabled();
+        await page.getByRole("tab", { name: "Sprites" }).click();
+        await btn("Zoom in").click();
+        await page.waitForTimeout(100);
+        log.firstCamera = await dimensions();
+        await back();
+        await find.fill("annex");
+        await press("ArrowDown");
+        await press("ArrowDown");
+        await press("Enter");
+        await expect(page).toHaveURL(/pump-34\/#blockout/);
+        await page.getByRole("tab", { name: "Artwork" }).click();
+        await page.getByRole("button", { name: /^Switch scene/ }).click();
+        await find.fill("pump 32");
+        await press("Enter");
+        await expect(page).toHaveURL(/pump-32\/#sprites/);
+        await expect(page.getByLabel("Sprite canvas", { exact: true })).toBeVisible();
+        log.returnCamera = await dimensions();
+        await shot("resumed");
+        await back();
+        await btn("Export World to Tiled").press("Enter");
+        const modal = page.getByRole("dialog");
+        const search = modal.getByRole("textbox");
+        await btn("Clear all").press("Enter");
+        await expect(btn("Export Tiled archive")).toBeDisabled();
+        await search.fill("pump 22");
+        await press("Enter");
+        await press("Space");
+        await search.fill("annex");
+        await modal.getByRole("checkbox", { name: "Pump House Annex · pump-34" }).check();
+        log.selection = await modal.getByRole("status").innerText();
+        await shot("two");
+        const download = page.waitForEvent("download");
+        await btn("Export Tiled archive").click();
+        const bytes = await readFile(await (await download).path());
+        const files = unzipSync(bytes);
+        const manifest = JSON.parse(strFromU8(files["manifest.json"]));
+        log.export = {
+          files: Object.keys(files),
+          ids: manifest.scenes.map((s) => s.id),
+          revision: manifest.revision,
+          digest: digest(bytes),
+        };
+        assert.deepEqual(log.export.ids, ["pump-22", "pump-34"]);
+        await withMCP(binary, folder, ["-mcp"], async (call) => {
+          const res = await call("export_world", {
+            path: project,
+            baseRevision: manifest.revision,
+            sceneIds: log.export.ids,
+          });
+          log.export.mcpDigest = digest(Buffer.from(res.zip, "base64"));
+          assert.equal(log.export.digest, log.export.mcpDigest);
+        });
+        await btn("Open scene").click();
+        await page.getByRole("tab", { name: "Blockout" }).click();
+        await expect(btn("Save blockout")).toBeEnabled();
+        log.afterExport = await hash();
+        await back();
+        await find.fill("pump 22");
+        await btn("Pump House 22", page.locator(".world-sidebar")).click();
+        await btn("Add exit").click();
+        const select = modal.getByLabel("Destination entrance");
+        log.destinationOptions = await select
+          .locator("option")
+          .evaluateAll((nodes) => nodes.map((n) => ({ label: n.label, value: n.value })));
+        await select.selectOption({ index: 1 });
+        await shot("first");
+        await select.selectOption({ index: 2 });
+        await shot("second");
+        await press("Escape");
+        await chooseWorkbenchOption(btn("Destination scene"), "pump-34");
+        await btn("Connect rooms").click();
+        for (const [key, value] of Object.entries({
+          "connection-label": "Bridge",
+          entranceName: "South door",
+          x: 4,
+          y: 4,
+          entryx: 19,
+          entryy: 5,
+        }))
+          await modal.locator('input[name="' + key + '"]').fill(String(value));
+        await modal.getByLabel("Create return route").check();
+        await modal.getByLabel("Return arrival Y").fill("6");
+        await modal.getByLabel("Return exit X").fill("19");
+        await modal.getByLabel("Return exit Y").fill("5");
+        await btn("Preview connection").click();
+        log.invalid = await modal.getByRole("alert").innerText();
+        log.afterInvalid = await hash();
+        await modal.getByLabel("Return exit X").fill("17");
+        await btn("Preview connection").click();
+        await expect(btn("Apply connection")).toBeVisible();
+        log.review = await modal.innerText();
+        await shot("pair");
+        await press("Escape");
+        await expect(modal).toBeHidden();
+        log.afterCancel = await hash();
+        await btn("Connect rooms").click();
+        for (const [key, value] of Object.entries({
+          "connection-label": "Bridge",
+          entranceName: "South door",
+          x: 4,
+          y: 4,
+          entryx: 19,
+          entryy: 5,
+        }))
+          await modal.locator('input[name="' + key + '"]').fill(String(value));
+        await modal.getByLabel("Create return route").check();
+        await modal.getByLabel("Return arrival Y").fill("6");
+        await modal.getByLabel("Return exit X").fill("17");
+        await modal.getByLabel("Return exit Y").fill("5");
+        await btn("Preview connection").click();
+        await btn("Apply connection").click();
+        await expect(modal).toBeHidden();
+        log.afterPair = await hash();
+        const after = await snapshot(page);
+        log.links = after.project.scenes.filter((s) => s.exits?.length).map((s) => [s.id, s.exits]);
+        await withMCP(binary, folder, ["-mcp"], async (call) => {
+          const result = await call("playtest", {
+            path: project,
+            sceneId: "pump-22",
+            baseRevision: after.revision,
+            replay: true,
+            inputs: [
+              { ticks: 60, direction: "right" },
+              { ticks: 60, direction: "left" },
+            ],
+          });
+          log.replay = result.events.filter((e) => e.kind === "arrival");
+        });
+        await find.fill("pump 32");
+        await press("Enter");
+        await expect(btn("Save blockout")).toBeEnabled();
+        await btn("Save blockout").click();
+        await expect(btn("Save blockout")).toBeDisabled();
+        await expect.poll(hash).not.toBe(log.afterPair);
+        const final = await snapshot(page);
+        log.terrain = final.project.scenes[31].blockout.terrain;
+        log.final = await hash();
+        log.keptLinks = final.project.scenes
+          .filter((s) => s.exits?.length)
+          .map((s) => [s.id, s.exits]);
+        assert.deepEqual(log.links, log.keptLinks);
+        await back();
+        await find.fill("pump 22");
+        await btn("Pump House 22", page.locator(".world-sidebar")).click();
+        for (const i of [1, 2]) {
+          await btn("Add exit").click();
+          await modal.getByLabel("Name", { exact: true }).fill("North " + i);
+          await modal.getByLabel("X (tiles)", { exact: true }).fill(String(i));
+          await select.selectOption({ index: i });
+          await btn("Create exit").click();
+          await expect(modal).toBeHidden();
+        }
+        log.destinations = (await snapshot(page)).project.scenes[21].exits;
+        log.savedLabels = await page.getByRole("region", { name: "Exits" }).innerText();
+        await page.getByRole("region", { name: "Exits" }).scrollIntoViewIfNeeded();
+        await shot("saved");
+      }
+      if (trial === "inspector") {
+        const { openTileImportAction, chooseEditingMode, chooseSourceSheet, sceneInspector } =
+          await load("e2e/helpers/scene-controls.mjs");
+        const { originalSheet, replacementSheet } = await load("e2e/helpers/tileset.mjs");
+        const { checkControlLabel } = await load("e2e/helpers/control-label.mjs");
+        await openWorld(page, { origin, folder }, pumpHouses);
+        const gap = async (a, b, side = false) => {
+          const f = await a.boundingBox(),
+            s = await b.boundingBox();
+          return side ? s.x - f.x - f.width : s.y - f.y - f.height;
+        };
+        const summary = async (locator) => {
+          await locator.press("Enter");
+          await checkControlLabel(locator);
+          const f = await locator.boundingBox(),
+            s = await locator.locator("> svg").boundingBox();
+          return { height: f.height, inset: f.x + f.width - s.x - s.width, focus: await focus() };
+        };
+        await page.getByRole("radio", { name: "World overview" }).check();
+        log.world = await summary(page.locator("summary").filter({ hasText: "World view" }));
+        log.filtersGap = await gap(btn("Filter by region"), btn("Filter by floor").locator(".."));
+        const rev = await hash();
+        await withMCP(binary, folder, ["-mcp"], async (call) => {
+          const pack = await call("import_artwork", {
+            path: project,
+            baseRevision: rev,
+            importId: "import-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            kind: "tiles",
+            pngName: "Rungs.png",
+            png: originalSheet,
+          });
+          const data = pack.project.artworkImports[0];
+          log.pack = data.id;
+          let baseRevision = pack.revision;
+          for (const sceneId of ["pump-33", "pump-34"]) {
+            const add = await call("edit_scene", {
+              path: project,
+              sceneId,
+              baseRevision,
+              action: "artwork",
+              artwork: { op: "add-layer", name: "Rungs" },
+            });
+            const layerId = add.project.scenes.find((s) => s.id === sceneId).tileLayers.at(-1).id;
+            const next = await call("edit_scene", {
+              path: project,
+              sceneId,
+              baseRevision: add.revision,
+              action: "artwork",
+              artwork: {
+                op: "paint",
+                layerId,
+                tile: data.assets[0].id,
+                area: { x: 2, y: 2, width: 2, height: 1 },
+              },
+            });
+            baseRevision = next.revision;
+          }
+          const changes = await call("preview_tileset_update", {
+            path: project,
+            baseRevision,
+            packId: data.id,
+            png: replacementSheet,
+          });
+          log.mcp = changes.changes;
+        });
+        await page.reload();
+        await find.fill("pump 33");
+        await press("Enter");
+        await expect(page).toHaveURL(/pump-33\/#blockout/);
+        const panel = sceneInspector(page);
+        log.cell = await summary(panel.locator(".scene-cell-info summary"));
+        const mode = page.getByRole("tablist", { name: "Editing mode" });
+        const modeStyle = () =>
+          mode.getByRole("tab").evaluateAll((nodes) =>
+            nodes.map((n) => {
+              const s = getComputedStyle(n);
+              return {
+                label: n.getAttribute("aria-label"),
+                selected: n.getAttribute("aria-selected"),
+                color: s.color,
+                bg: s.backgroundColor,
+                shadow: s.boxShadow,
+                border: s.borderBottom,
+                outline: s.outline,
+                font: s.fontWeight,
+              };
+            }),
+          );
+        if (name === "chromium") {
+          await page.emulateMedia({ forcedColors: "active" });
+          await page
+            .getByRole("toolbar", { name: "Edit history and saving" })
+            .getByRole("button")
+            .first()
+            .press("Home");
+          await page.waitForTimeout(415);
+          log.pending = await modeStyle();
+          log.tabBox = await mode.boundingBox();
+          await shot("contrast-blockout");
+          await chooseEditingMode(page, "Artwork", "keyboard");
+          await press(tab);
+          await page.waitForTimeout(415);
+          log.art = await modeStyle();
+          await shot("contrast-art");
+          await chooseEditingMode(page, "Sprites", "keyboard");
+          await press(tab);
+          await page.waitForTimeout(415);
+          log.sprites = await modeStyle();
+          await shot("contrast-sprites");
+          await page.emulateMedia({ forcedColors: "none" });
+          await chooseEditingMode(page, "Artwork", "keyboard");
+        } else await chooseEditingMode(page, "Artwork", "keyboard");
+        const search = panel.getByRole("searchbox", { name: "Search tiles by name or pack" });
+        await expect(search).toBeVisible();
+        log.artFields = [
+          await gap(btn("Pack"), search),
+          await gap(search, btn("Brush size").locator("..")),
+        ];
+        await openTileImportAction(page, "Manage imports", "keyboard");
+        const dialog = page.getByRole("dialog");
+        await expect(dialog.getByText("Open scene").first()).toBeVisible();
+        log.manager = await dialog.innerText();
+        await shot("manager");
+        await press("Escape");
+        await page.getByText("Sheet pattern", { exact: true }).click();
+        await chooseSourceSheet(page, log.pack);
+        await btn("Update from PNG").press("Enter");
+        await dialog
+          .getByLabel("Replacement PNG")
+          .setInputFiles({
+            name: "replacement.png",
+            mimeType: "image/png",
+            buffer: Buffer.from(replacementSheet, "base64"),
+          });
+        log.before = await hash();
+        await btn("Review changes").press("Enter");
+        await expect(btn("Apply update")).toBeVisible();
+        log.changes = await dialog.innerText();
+        log.afterReview = await hash();
+        await shot("review-tiles");
+        await press("Escape");
+        log.afterCancel = await hash();
+        await chooseEditingMode(page, "Sprites", "keyboard");
+        const spriteSearch = panel.getByRole("searchbox", {
+          name: "Search sprites by name or pack",
+        });
+        await expect(spriteSearch).toBeVisible();
+        log.spriteGap = await gap(
+          spriteSearch,
+          panel.getByRole("group", { name: "Sprite palette" }),
+        );
+        const actor = panel.locator(".scene-actor").first();
+        await actor.press("Enter");
+        const x = panel.getByRole("spinbutton", { name: "X (px)" }),
+          y = panel.getByRole("spinbutton", { name: "Y (px)" });
+        log.actorGap = await gap(x, y, true);
+        await x.fill("999");
+        await press("Escape");
+        log.fieldFocus = await focus();
+        await shot("actor");
+        log.selection = [];
+        for (const [bg, h, v] of [
+          ["bright", 70, 21],
+          ["dark", 18, 21],
+        ]) {
+          for (const [a, b] of [
+            [x, h],
+            [y, v],
+          ]) {
+            await a.fill(String(b));
+            await a.press("Enter");
+          }
+          await expect(actor).toContainText("(" + h + ", " + v + ") px");
+          const sel = page.locator(".scene-actor-selection");
+          await expect(sel).toBeVisible();
+          const box = await sel.boundingBox();
+          log.selection.push({
+            bg,
+            box,
+            focus: await focus(),
+            selected: await actor.getAttribute("aria-pressed"),
+          });
+          await shot(bg);
+        }
+      }
+      if (trial === "mono") {
+        const { openCellInfo, chooseEditingMode, toggleCollisionOverlay } = await load(
+          "e2e/helpers/scene-controls.mjs",
+        );
+        const { tilePoint } = await load("e2e/helpers/canvas.mjs");
+        const area = (kind, x, y, width = 1) => ({ kind, x, y, width, height: 1 });
+        await openWorld(
+          page,
+          { origin, folder },
+          (p) =>
+            (p.scenes[0].blockout = {
+              profile: "platformer",
+              terrain: [
+                area("blocked", 1, 6, 2),
+                area("walkable", 3, 6),
+                area("one-way", 4, 6, 2),
+                area("climb", 6, 6),
+                area("blocked", 7, 6, 12),
+                area("blocked", 0, 8, 20),
+              ],
+              collisionOverrides: [area("open", 2, 6), area("blocked", 3, 6), area("open", 5, 6)],
+              elements: [{ ...area("player-spawn", 4, 7), id: "spawn" }],
+            }),
+        );
+        log.before = await hash();
+        await btn("Open scene").press("Enter");
+        await chooseEditingMode(page, "Artwork", "keyboard");
+        await openCellInfo(page);
+        await toggleCollisionOverlay(page);
+        await page.addStyleTag({ content: "html { filter: grayscale(1); }" });
+        const caption = page.locator(".scene-collision-context");
+        const cell = page.getByRole("region", { name: "Cell info" });
+        log.captions = [];
+        for (const x of [1, 3, 4, 5, 6, 2]) {
+          const p = await tilePoint(page, x, 6);
+          await page.mouse.move(p.x, p.y);
+          await expect(caption).toContainText("Tile " + x + ", 6");
+          log.captions.push(await caption.innerText());
+        }
+        const fit = await dimensions();
+        await page.mouse.move(fit.x + fit.width + 1, fit.y + fit.height / 2);
+        await cell.locator("summary").hover();
+        log.cell = await cell.innerText();
+        await shot("mono");
+        log.after = await hash();
+      }
+    } catch (e) {
+      console.error(e);
+      console.error((await page.locator("body").innerText()).slice(-1000));
+      await shot("error-" + trial);
+      process.exitCode = 1;
+    } finally {
+      await writeFile(
+        out((trial === "route" ? "trace" : trial) + ".json"),
+        JSON.stringify(log, null, 2),
+      );
+      await browser.close();
+      app.kill();
+    }
+  }

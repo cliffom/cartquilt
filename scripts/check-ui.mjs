@@ -30,6 +30,24 @@ function referencesImport(checker, node, binding) {
 // Identify the control rather than its line number or position in a list.
 // Keep callbacks and unrelated surrounding JSX out of the exception.
 const identityProps = new Set(["className", "aria-label", "aria-labelledby", "key", "role", "id"]);
+// A completely static caption is part of a command's identity even through
+// markup. Leave data-driven compositions to review, just like dynamic labels.
+function nestedCaption(children) {
+  const text = [];
+  for (const child of children) {
+    if (ts.isJsxText(child)) text.push(child.text);
+    else if (ts.isJsxElement(child) || ts.isJsxFragment(child)) {
+      const caption = nestedCaption(child.children);
+      if (caption === undefined) return;
+      text.push(caption);
+    } else if (ts.isJsxExpression(child) && child.expression) {
+      if (!ts.isStringLiteralLike(child.expression)) return;
+      text.push(child.expression.text);
+    }
+  }
+  return text.join("").trim();
+}
+
 function usage(node) {
   const element = node.parent;
   if (!ts.isJsxOpeningElement(element) && !ts.isJsxSelfClosingElement(element))
@@ -37,6 +55,9 @@ function usage(node) {
   const attrs = element.attributes.properties.filter(ts.isJsxAttribute);
   const parts = attrs.filter((a) => identityProps.has(a.name.getText())).map((a) => a.getText());
   if (ts.isJsxOpeningElement(element)) {
+    const caption = parts.length && nestedCaption(element.parent.children);
+    if (caption && element.parent.children.some((child) => !ts.isJsxText(child)))
+      parts.push(caption);
     for (const child of element.parent.children)
       if (ts.isJsxText(child) && child.text.trim()) parts.push(child.text.trim());
   }
@@ -127,6 +148,20 @@ function inspectCode(file, text, report) {
 }
 
 const literal = /#[\da-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|oklch|oklab|lab|lch|color)\(/i;
+// CSS strings hold text, not paint. Skip escaped quotes and keep colors
+// following a URL or string in the same declaration visible to the checker.
+function hasLiteralColor(decl) {
+  const value = decl.value.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|url\([^)]*\)/gi, " ");
+  return (
+    literal.test(value) ||
+    (/^(?:color|background|border|outline|box-shadow|text-shadow|fill|stroke)(?:-|$)/i.test(
+      decl.prop,
+    ) &&
+      /(?<![\w-])(?:aqua|black|blue|fuchsia|gray|green|lime|maroon|navy|olive|purple|red|silver|teal|white|yellow)(?![\w-])/i.test(
+        value,
+      ))
+  );
+}
 const controls = new Set([
   "ui-action",
   "ui-field",
@@ -135,18 +170,34 @@ const controls = new Set([
   "ui-segmented-choice",
   "ui-disclosure",
   "tooltip-control",
+  "ui-command-popover",
+  "ui-menu",
+  "ui-menu-danger",
+  "ui-menu-summary",
+  "ui-menu-trigger",
+  "ui-choice-picker",
+  "ui-radio-menu",
+  "ui-dismiss",
 ]);
-const tags = new Set(["button", "input", "select", "textarea"]);
+const tags = new Set(["button", "input", "select", "textarea", "summary"]);
 const states = new Set([
   ":hover",
   ":active",
+  ":checked",
   ":focus",
   ":focus-visible",
   ":focus-within",
   ":disabled",
   ":enabled",
 ]);
-const ariaStates = new Set(["aria-pressed", "aria-disabled", "aria-selected", "aria-expanded"]);
+const ariaStates = new Set([
+  "aria-checked",
+  "aria-current",
+  "aria-pressed",
+  "aria-disabled",
+  "aria-selected",
+  "aria-expanded",
+]);
 const appearance =
   /^(?:background|color|opacity|outline|box-shadow|border|font|padding|text-shadow|appearance)(?:-|$)/i;
 
@@ -203,7 +254,7 @@ function inspectCSS(file, text, report) {
     const scope = parents.join(" ").replace(/\s+/g, " ");
     const key =
       scope + " / " + decl.prop + ": " + decl.value + (decl.important ? " !important" : "");
-    if (literal.test(decl.value.replace(/url\([^)]*\)/gi, ""))) {
+    if (hasLiteralColor(decl)) {
       report(decl.source.start.line, key, "Use a semantic token from ui/controls.css.");
     } else if (
       appearance.test(decl.prop) &&

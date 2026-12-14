@@ -37,6 +37,7 @@ import {
   type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
+  type Ref,
 } from "react";
 import {
   artworkImage,
@@ -114,16 +115,29 @@ export function ArtworkLayers({
     if (!list || !active || activeIndex < 0 || dragged) return;
     // Opening below the editing minimum mounts a hidden list. Wait for its first
     // usable layout, then keep the active row visible even if the stack changed.
-    const reveal = () => {
+    const reveal = (resizing: boolean) => {
       if (!list.clientHeight) return;
       if (restoreScroll.current !== undefined) {
         list.scrollTop = restoreScroll.current;
         restoreScroll.current = undefined;
       }
-      list.children[activeIndex]?.scrollIntoView({ block: "nearest" });
+      const row = list.children[activeIndex];
+      if (!row) return;
+      if (!resizing) {
+        row.scrollIntoView({ block: "nearest" });
+        return;
+      }
+      // On resume, scrolling the whole inspector can hide the restored sheet focus.
+      // Keep the active layer visible within its own scroll area only.
+      const bounds = list.getBoundingClientRect();
+      const target = row.getBoundingClientRect();
+      const inset = Number.parseFloat(getComputedStyle(list).scrollPaddingTop) || 0;
+      if (target.top < bounds.top + inset) list.scrollTop += target.top - bounds.top - inset;
+      else if (target.bottom > bounds.bottom - inset)
+        list.scrollTop += target.bottom - bounds.bottom + inset;
     };
-    reveal();
-    const observer = new ResizeObserver(reveal);
+    reveal(false);
+    const observer = new ResizeObserver(() => reveal(true));
     observer.observe(list);
     return () => observer.disconnect();
   }, [active, activeIndex, dragged]);
@@ -294,8 +308,11 @@ export function ArtworkLayers({
                   <GripVertical size={14} />
                 </span>
               )}
-              <Button
+              <ActionButton
+                variant="plain"
                 type="button"
+                fullWidth
+                truncate
                 className="artwork-layer-select"
                 aria-pressed={active === layer.id}
                 aria-label={`Select layer ${layer.name}`}
@@ -306,11 +323,12 @@ export function ArtworkLayers({
                 title={layer.name}
                 disabled={disabled}
                 onClick={() => select(layer.id)}
+                trailing={
+                  layer.locked ? <small>Locked</small> : layer.hidden ? <small>Hidden</small> : null
+                }
               >
-                <span>{layer.name}</span>
-                {layer.hidden && !layer.locked && <small>Hidden</small>}
-                {layer.locked && <small>Locked</small>}
-              </Button>
+                {layer.name}
+              </ActionButton>
               <TooltipButton
                 label={`${layer.hidden ? "Show" : "Hide"} ${layer.name}`}
                 disabled={disabled}
@@ -332,7 +350,7 @@ export function ArtworkLayers({
               <CommandPopover
                 id={`${menuId}-${index}`}
                 aria-label={`Layer actions for ${layer.name}`}
-                className="world-title-menu-items"
+                className="ui-menu"
               >
                 <ActionButton
                   variant="plain"
@@ -375,7 +393,7 @@ export function ArtworkLayers({
                   variant="plain"
                   icon={<Trash2 size={14} aria-hidden="true" />}
                   type="button"
-                  className="world-danger"
+                  className="ui-menu-danger"
                   aria-haspopup="dialog"
                   disabled={disabled || layer.locked}
                   onClick={(event) => runAction(event, () => setDeleting(layer))}
@@ -553,7 +571,7 @@ function ArtworkImportActions({
       <Fieldset
         ref={menu}
         id={id}
-        className="artwork-import-menu world-title-menu-items"
+        className="artwork-import-menu ui-menu"
         aria-label={kind === "tile" ? "Tile imports" : "Sprite imports"}
         popover="auto"
       >
@@ -565,6 +583,7 @@ function ArtworkImportActions({
 }
 
 export function ArtworkTiles({
+  cancelSheetSelection,
   requestedBy,
   endRequest,
   strokeSizeControl,
@@ -589,6 +608,7 @@ export function ArtworkTiles({
   versions,
   update,
 }: {
+  cancelSheetSelection: Ref<() => boolean>;
   requestedBy?: HTMLElement;
   endRequest: () => void;
   strokeSizeControl?: ReactNode;
@@ -724,7 +744,7 @@ export function ArtworkTiles({
             </small>
           )}
           <Fieldset
-            className="scene-palette"
+            className="scene-palette ui-thumbnail-list"
             aria-label="Tile palette"
             aria-describedby={requestedBy ? helpId : undefined}
             onKeyDown={handleRequestKey}
@@ -795,6 +815,7 @@ export function ArtworkTiles({
             />
           )}
           <SheetPalette
+            cancelSelection={cancelSheetSelection}
             tiles={tiles}
             choose={choosePattern}
             versions={versions}

@@ -1,0 +1,284 @@
+{
+  "initial": 179,
+  "starting": 164,
+  "unique": 164,
+  "removed": 15,
+  "added": 0,
+  "errors": [],
+  "sourceTotal": 164,
+  "grouped": {
+    "artwork-inspector.tsx": {
+      "Button": 3
+    },
+    "blockout-elements.tsx": {
+      "Button": 1
+    },
+    "connection-tile-picker.tsx": {
+      "Button": 1
+    },
+    "gbc-diagnostics-panel.tsx": {
+      "Button": 1
+    },
+    "gbc-viewport-control.tsx": {
+      "DialogSurface": 1
+    },
+    "gbc-viewport-guide.tsx": {
+      "Button": 1
+    },
+    "manage-imports.css": {
+      "appearance": 2
+    },
+    "manage-imports.tsx": {
+      "Button": 1
+    },
+    "object-position.tsx": {
+      "Button": 1
+    },
+    "playtest-view-menu.tsx": {
+      "Button": 2
+    },
+    "project-picker.tsx": {
+      "Button": 1
+    },
+    "scene-desk.tsx": {
+      "Button": 6,
+      "DisclosureSurface": 1
+    },
+    "scene-header-navigation.tsx": {
+      "Button": 1
+    },
+    "scene-playtest.tsx": {
+      "DialogSurface": 1,
+      "Button": 2
+    },
+    "scene.css": {
+      "appearance": 24,
+      "literal": 30
+    },
+    "sheet-palette.tsx": {
+      "Button": 2
+    },
+    "terrain-picker.tsx": {
+      "Button": 2
+    },
+    "tile-browser.css": {
+      "appearance": 2
+    },
+    "tile-browser.tsx": {
+      "Button": 1
+    },
+    "tooltip-button.tsx": {
+      "Button": 1
+    },
+    "viewport-zoom.tsx": {
+      "Button": 2
+    },
+    "workbench.css": {
+      "literal": 19,
+      "appearance": 2
+    },
+    "world-controls.tsx": {
+      "Button": 1
+    },
+    "world-map.tsx": {
+      "Button": 1
+    },
+    "world.css": {
+      "literal": 32,
+      "appearance": 12
+    },
+    "world.tsx": {
+      "Button": 6,
+      "DisclosureSurface": 1
+    }
+  },
+  "delta": {
+    "unmatched": [],
+    "remaining": []
+  },
+  "cases": [
+    {
+      "source": "import {ActionButton} from \"./ui/controls.js\"; const x=<ActionButton>Save</ActionButton>",
+      "review": false,
+      "messages": []
+    },
+    {
+      "source": "import {Button as B} from \"./ui/controls.js\"; const x=<B>Save</B>",
+      "review": true,
+      "messages": [
+        "web/src/workbench/probe.tsx:1 Use ActionButton, AddActionButton or TooltipButton. (module / Button / Save)"
+      ]
+    },
+    {
+      "source": "import * as UI from \"./ui/controls.js\"; const x=<UI.Button>Save</UI.Button>",
+      "review": true,
+      "messages": [
+        "web/src/workbench/probe.tsx:1 Import public controls by name. (indirect controls)"
+      ]
+    },
+    {
+      "source": "import {Button} from \"./ui/controls.js\"; function F(Button){return <Button/>}",
+      "review": false,
+      "messages": []
+    },
+    {
+      "source": "export { ActionButton } from \"./ui/controls.js\"",
+      "review": false,
+      "messages": [
+        "web/src/workbench/probe.tsx:1 Import public controls by name. (indirect controls)"
+      ]
+    },
+    {
+      "source": "const x=<span role={\"button\"}/>;",
+      "review": true,
+      "messages": [
+        "web/src/workbench/probe.tsx:1 Use a shared native button. (role=button)"
+      ]
+    },
+    {
+      "source": "const x=<div role={(\"button\" as const)}/>;",
+      "review": true,
+      "messages": [
+        "web/src/workbench/probe.tsx:1 Use a shared native button. (role=button)"
+      ]
+    },
+    {
+      "source": "const x=<div role=\"button \" />;",
+      "review": true,
+      "messages": [
+        "web/src/workbench/probe.tsx:1 Use a shared native button. (role=button)"
+      ]
+    },
+    {
+      "source": "const x=<section role=\"button\" />;",
+      "review": true,
+      "messages": []
+    },
+    {
+      "source": "const role=\"button\"; const x=<span role={role}/>;",
+      "review": true,
+      "messages": []
+    },
+    {
+      "source": "import {ActionButton} from \"./ui/controls.js\"; const x=<ActionButton style={{color:\"#f00\"}}>Save</ActionButton>",
+      "review": true,
+      "messages": []
+    },
+    {
+      "source": "const c=await import(\"./ui/controls.js\"); const x=<c.Button>Save</c.Button>",
+      "review": true,
+      "messages": []
+    },
+    {
+      "source": ".row:has(.ui-action) { padding: 8px }",
+      "review": false,
+      "messages": []
+    },
+    {
+      "source": ".row > .ui-action { grid-column: 2; margin-top: auto }",
+      "review": false,
+      "messages": []
+    },
+    {
+      "source": "button:focus-visible { outline: none }",
+      "review": true,
+      "messages": [
+        "web/src/workbench/probe.css:1 Move control appearance into the shared component. (button:focus-visible / outline: none)"
+      ]
+    },
+    {
+      "source": ".pane:has(button:hover) { padding: 10px }",
+      "review": false,
+      "messages": []
+    },
+    {
+      "source": "button { &:hover { color: var(--editor-muted) }}",
+      "review": true,
+      "messages": [
+        "web/src/workbench/probe.css:1 Move control appearance into the shared component. (button &:hover / color: var(--editor-muted))"
+      ]
+    },
+    {
+      "source": ".pane > :is(input,button):disabled { opacity:.4 }",
+      "review": true,
+      "messages": [
+        "web/src/workbench/probe.css:1 Move control appearance into the shared component. (.pane > :is(input,button):disabled / opacity: .4)"
+      ]
+    },
+    {
+      "source": "button[aria-current=true] { color: var(--editor-leaf) }",
+      "review": true,
+      "messages": []
+    },
+    {
+      "source": "button[aria-checked=true] { color: var(--editor-leaf) }",
+      "review": true,
+      "messages": []
+    },
+    {
+      "source": "summary:hover { background: var(--editor-raised) }",
+      "review": true,
+      "messages": []
+    },
+    {
+      "source": "input:checked { border-color: var(--editor-leaf) }",
+      "review": true,
+      "messages": []
+    },
+    {
+      "source": "button:focus-visible { outline:none !important }",
+      "review": true,
+      "messages": [
+        "web/src/workbench/probe.css:1 Move control appearance into the shared component. (button:focus-visible / outline: none !important)"
+      ]
+    },
+    {
+      "source": ".list .ui-action { padding: 2px }",
+      "review": true,
+      "messages": [
+        "web/src/workbench/probe.css:1 Move control appearance into the shared component. (.list .ui-action / padding: 2px)"
+      ]
+    },
+    {
+      "source": ".item {color: oklch(65% .3 120)}",
+      "review": true,
+      "messages": [
+        "web/src/workbench/probe.css:1 Use a semantic token from ui/controls.css. (.item / color: oklch(65% .3 120))"
+      ]
+    },
+    {
+      "source": ".item {color: red}",
+      "review": true,
+      "messages": []
+    },
+    {
+      "source": ".item::after {content: '#123'}",
+      "review": false,
+      "messages": [
+        "web/src/workbench/probe.css:1 Use a semantic token from ui/controls.css. (.item::after / content: '#123')"
+      ]
+    },
+    {
+      "source": ".item {clip-path: url(#abc)}",
+      "review": false,
+      "messages": []
+    },
+    {
+      "source": ".item:hover {background:var(--editor-panel)}",
+      "review": false,
+      "messages": []
+    }
+  ],
+  "guard": {
+    "allow": [
+      "web/src/workbench/probe.tsx | Row / Button / key={id}"
+    ],
+    "duplicate": [
+      "web/src/workbench/probe.tsx:1 Use ActionButton, AddActionButton or TooltipButton. (Row / Button / key={id})"
+    ],
+    "stale": [
+      "Remove unused UI exception: web/src/workbench/probe.tsx | Row / Button / key={id}"
+    ],
+    "changedNestedLabel": []
+  }
+}

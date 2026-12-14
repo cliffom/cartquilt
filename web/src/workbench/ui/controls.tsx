@@ -19,15 +19,21 @@ export function ControlLabel({ children }: { children: ReactNode }) {
 export function ActionButton({
   variant = "secondary",
   fullWidth = false,
+  compact = false,
+  truncate = false,
   className = "",
   type = "button",
   icon,
+  trailing,
   children,
   ...props
 }: ComponentPropsWithRef<"button"> & {
   variant?: "primary" | "secondary" | "danger" | "plain";
   fullWidth?: boolean;
+  compact?: boolean;
+  truncate?: boolean;
   icon?: ReactNode;
+  trailing?: ReactNode;
 }) {
   return (
     <Button
@@ -35,10 +41,13 @@ export function ActionButton({
       type={type}
       className={`ui-action ${className}`}
       data-variant={variant}
+      data-compact={compact || undefined}
+      data-truncate={truncate || undefined}
       data-full-width={fullWidth || undefined}
     >
       {icon}
       <ControlLabel>{children}</ControlLabel>
+      {trailing}
     </Button>
   );
 }
@@ -171,4 +180,44 @@ export function CommandPopover({
   ...props
 }: Omit<ComponentPropsWithRef<"fieldset">, "popover"> & { id: string; "aria-label": string }) {
   return <Fieldset {...props} popover="auto" className={`ui-command-popover ${className}`} />;
+}
+
+/** Automatic activation for a horizontal tablist. A pending gesture may veto navigation. */
+export function TabButton({
+  canNavigate,
+  ...props
+}: Omit<ComponentPropsWithRef<"button">, "role" | "onKeyDown" | "tabIndex"> & {
+  canNavigate?: () => boolean;
+  "aria-selected": boolean;
+}) {
+  return (
+    <ActionButton
+      {...props}
+      variant="plain"
+      role="tab"
+      tabIndex={props["aria-selected"] ? 0 : -1}
+      onKeyDown={(event) => {
+        if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+        event.preventDefault();
+        if (canNavigate && !canNavigate()) return;
+        const current = event.currentTarget;
+        if (!current.parentElement) return;
+        const tabs = Array.from(
+          current.parentElement.querySelectorAll<HTMLButtonElement>(
+            ':scope > [role="tab"]:enabled',
+          ),
+        );
+        const offset = event.key === "ArrowLeft" ? -1 : 1;
+        const next =
+          event.key === "Home"
+            ? tabs[0]
+            : event.key === "End"
+              ? tabs.at(-1)
+              : tabs[(tabs.indexOf(current) + offset + tabs.length) % tabs.length];
+        if (!next || next === current) return;
+        next.focus({ preventScroll: true });
+        next.click();
+      }}
+    />
+  );
 }

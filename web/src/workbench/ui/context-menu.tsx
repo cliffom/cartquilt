@@ -144,7 +144,7 @@ function ContextMenuFlyout({
       role="menu"
       tabIndex={-1}
       aria-label={label}
-      className="world-title-menu-items world-context-menu context-menu-flyout"
+      className="ui-menu ui-context-menu context-menu-flyout"
       data-menu-depth={depth}
       style={{ zIndex: depth }}
       onPointerEnter={cancelHover}
@@ -375,7 +375,7 @@ export function ContextMenu({
           role="menu"
           aria-label={label}
           data-menu-depth="0"
-          className="world-title-menu-items world-context-menu"
+          className="ui-menu ui-context-menu"
         >
           {children}
         </div>

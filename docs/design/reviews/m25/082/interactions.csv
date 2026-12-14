@@ -1,0 +1,9 @@
+engine,variant,drag_and_keyboard_save,focus_before_suspend,visible_ratio_before,focus_after_suspend,visible_ratio_after,restored_x,restored_y,restored_width,restored_height,same_size_return_ratio,held_escape_focus,pressed_after_escape,brush_before,brush_after_release
+chromium,baseline,pass,True,1,True,0,987,853.1875,26,26,0.3389423191547394,BUTTON,0,"Current brush, No tile selected","Current brush, No tile selected"
+chromium,secondary,pass,True,1,True,0,987,849.1875,26,32,0.400390625,BUTTON,0,"Current brush, No tile selected","Current brush, No tile selected"
+chromium,plain,pass,True,1,True,0,987,855.1875,26,26,0.26201921701431274,BUTTON,0,"Current brush, No tile selected","Current brush, No tile selected"
+chromium,icon,pass,True,1,True,0,987,855.1875,26,26,0.26201921701431274,BUTTON,0,"Current brush, No tile selected","Current brush, No tile selected"
+webkit,baseline,pass,True,1,True,0,1002,841.1875,26,26,0.8004807829856873,BODY,4,"Current brush, No tile selected","Current brush, Sheet pattern"
+webkit,secondary,pass,True,1,True,0,1002,837.1875,26,32,0.775390625,BODY,4,"Current brush, No tile selected","Current brush, Sheet pattern"
+webkit,plain,pass,True,1,True,0,1002,843.1875,26,26,0.723557710647583,BODY,4,"Current brush, No tile selected","Current brush, Sheet pattern"
+webkit,icon,pass,True,1,True,0,1002,843.1875,26,26,0.723557710647583,BODY,4,"Current brush, No tile selected","Current brush, Sheet pattern"

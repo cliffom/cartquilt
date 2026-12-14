@@ -1,0 +1,90 @@
+diff --git a/web/src/workbench/artwork-inspector.tsx b/web/src/workbench/artwork-inspector.tsx
+index 790c828..0a6e2d1 100644
+--- a/web/src/workbench/artwork-inspector.tsx
++++ b/web/src/workbench/artwork-inspector.tsx
+@@ -114,16 +114,29 @@ export function ArtworkLayers({
+     if (!list || !active || activeIndex < 0 || dragged) return;
+     // Opening below the editing minimum mounts a hidden list. Wait for its first
+     // usable layout, then keep the active row visible even if the stack changed.
+-    const reveal = () => {
++    const reveal = (resizing: boolean) => {
+       if (!list.clientHeight) return;
+       if (restoreScroll.current !== undefined) {
+         list.scrollTop = restoreScroll.current;
+         restoreScroll.current = undefined;
+       }
+-      list.children[activeIndex]?.scrollIntoView({ block: "nearest" });
++      const row = list.children[activeIndex];
++      if (!row) return;
++      if (!resizing) {
++        row.scrollIntoView({ block: "nearest" });
++        return;
++      }
++      // On resume, scrolling the whole inspector can hide the restored sheet focus.
++      // Keep the active layer visible within its own scroll area only.
++      const bounds = list.getBoundingClientRect();
++      const target = row.getBoundingClientRect();
++      const inset = Number.parseFloat(getComputedStyle(list).scrollPaddingTop) || 0;
++      if (target.top < bounds.top + inset) list.scrollTop += target.top - bounds.top - inset;
++      else if (target.bottom > bounds.bottom - inset)
++        list.scrollTop += target.bottom - bounds.bottom + inset;
+     };
+-    reveal();
+-    const observer = new ResizeObserver(reveal);
++    reveal(false);
++    const observer = new ResizeObserver(() => reveal(true));
+     observer.observe(list);
+     return () => observer.disconnect();
+   }, [active, activeIndex, dragged]);
+diff --git a/web/src/workbench/scene.css b/web/src/workbench/scene.css
+index 3202f7c..7685b62 100644
+--- a/web/src/workbench/scene.css
++++ b/web/src/workbench/scene.css
+@@ -1288,7 +1288,8 @@
+
+ .sheet-scroll { overflow: auto; max-height: 15rem; }
+ .sheet-grid { display: grid; width: max-content; grid-auto-columns: 2rem; grid-auto-rows: 2rem; touch-action: none; }
+-.sheet-grid button { padding: 0; }
++.sheet-grid button { padding: 0; scroll-margin: 4px; }
++.sheet-grid button:focus-visible { z-index: 1; }
+ .sheet-grid img { width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; }
+ .sheet-grid [aria-pressed=true] { outline: 2px solid currentColor; outline-offset: -2px; }
+ .sheet-palette { margin-block: 0.4rem; }
+diff --git a/web/src/workbench/sheet-palette.tsx b/web/src/workbench/sheet-palette.tsx
+index e67f4d5..9cd2c24 100644
+--- a/web/src/workbench/sheet-palette.tsx
++++ b/web/src/workbench/sheet-palette.tsx
+@@ -124,10 +124,22 @@ export function SheetPalette({
+                           aria-label={`${name} at ${p.x}, ${p.y}`}
+                           aria-pressed={!!bounds && containsTile(bounds, p.x, p.y)}
+                           style={{ gridColumn: p.x + 1, gridRow: p.y + 1 }}
++                          onFocus={(e) => {
++                            // Scene restores focus without scrolling. Reveal the cell in both
++                            // the sheet and inspector, but keep a pointer's target stationary.
++                            if (pointer.current === undefined)
++                              e.currentTarget.scrollIntoView({
++                                block: "nearest",
++                                inline: "nearest",
++                              });
++                          }}
+                           onPointerDown={(e) => {
+                             if (e.button !== 0) return;
++                            // WebKit's default mouse down can leave Escape targeting the page.
++                            e.preventDefault();
+                             pointer.current = e.pointerId;
+                             e.currentTarget.setPointerCapture(e.pointerId);
++                            e.currentTarget.focus({ preventScroll: true });
+                             setAnchor(p);
+                             setEnd(p);
+                           }}
+@@ -141,7 +153,9 @@ export function SheetPalette({
+                             }
+                           }}
+                           onKeyDown={(e) => {
+-                            if (e.key === "Escape") {
++                            if (e.key === "Escape" && anchor) {
++                              // The desk's Escape shortcut would also clear the current brush.
++                              e.preventDefault();
+                               pointer.current = undefined;
+                               setAnchor(undefined);
+                               setEnd(undefined);

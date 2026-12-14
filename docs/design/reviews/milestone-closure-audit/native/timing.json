@@ -1,0 +1,1 @@
+{"benchmark":"packaged-play","platform":"darwin","room":"Lock chamber 2","arrival":"East gate → Lock chamber 2 · West gate","mode":"complete","ticks":592,"paused":false,"position":[136,64],"surface":[232,176],"pixelRatio":2,"result":{"steady":{"median":17,"p95":18,"p99":18,"worst":18,"missed":0},"transitions":{"median":16,"p95":17,"p99":17,"worst":17,"missed":0},"pauses":0}}

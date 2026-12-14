@@ -1,6 +1,8 @@
 import { historyButton } from "./helpers/history.mjs";
 import {
   chooseEditingMode,
+  chooseCollisionBrush,
+  openCellInfo,
   chooseWorkbenchOption,
   sceneTypeField,
   sceneCommands,
@@ -11,7 +13,13 @@ import {
 } from "./helpers/scene-controls.mjs";
 import { readFile } from "node:fs/promises";
 import { expect, openWorld, test } from "./fixtures.mjs";
-import { blockoutPixel, stroke, terrainPreviewAlpha, tilePoint } from "./helpers/canvas.mjs";
+import {
+  blockoutPixel,
+  scenePixel,
+  stroke,
+  terrainPreviewAlpha,
+  tilePoint,
+} from "./helpers/canvas.mjs";
 import { confirmAction, save } from "./helpers/dialogs.mjs";
 import { projectURL, reopenWorld, snapshot } from "./helpers/project.mjs";
 
@@ -668,3 +676,82 @@ test("identifies a scene type conflict on an empty grid @platform-parity", async
   await page.keyboard.press("Escape");
   expect(await snapshot(page)).toEqual(saved);
 });
+
+for (const enlarged of [false, true]) {
+  test(`conflict override edges and translucent fills at ${enlarged ? "enlarged" : "fitted"} zoom @platform-parity`, async ({
+    page,
+    context,
+    workspace,
+  }, info) => {
+    await openWorld(page, workspace, ({ scenes: [room] }) => {
+      room.blockout = {
+        profile: "top-down",
+        terrain: [{ kind: "blocked", x: 8, y: 6, width: 1, height: 2 }],
+      };
+    });
+    const other = await context.newPage();
+    await other.goto(page.url());
+    for (const [tab, y] of [
+      [page, 6],
+      [other, 7],
+    ]) {
+      await tab.setViewportSize({ width: 1024, height: 768 });
+      await tab.getByRole("button", { name: "Open scene", exact: true }).click();
+      await openCellInfo(tab);
+      for (const [x, kind] of [
+        [8, "open"],
+        [9, "blocked"],
+      ]) {
+        await chooseCollisionBrush(tab, "Force " + kind);
+        const point = await tilePoint(tab, x, y);
+        await tab.mouse.click(point.x, point.y);
+      }
+    }
+    if (enlarged)
+      for (let i = 0; i < 4; i++)
+        await other.getByRole("button", { name: "Zoom in", exact: true }).click();
+    const tile = (await other.locator(".blockout-plane").boundingBox()).width / 20;
+    const save = (tab) => tab.getByRole("button", { name: "Save blockout", exact: true }).click();
+    await save(page);
+    await expect(sceneSaveState(page)).toHaveText("Saved");
+    await save(other);
+    await other.getByRole("button", { name: "Review blockout conflict" }).click();
+    const view = other.getByRole("group", { name: "Comparison canvas" });
+    await expect(view).toBeVisible();
+    if (enlarged) await view.evaluate((node) => node.scrollBy(18, 12));
+    const offset = await view.evaluate((node) => [node.scrollLeft, node.scrollTop]);
+    if (enlarged) expect(offset[0] + offset[1]).toBeGreaterThan(0);
+    for (const [name, y] of [
+      ["Saved", 6],
+      ["Draft", 7],
+      ["Saved", 6],
+    ]) {
+      await other.getByRole("radio", { name, exact: true }).click();
+      const plane = view.locator(".scene-comparison-plane");
+      await expect(plane.locator(".blockout-override")).toHaveCount(2);
+      expect(await view.evaluate((node) => [node.scrollLeft, node.scrollTop])).toEqual(offset);
+      const origin = await plane.boundingBox();
+      for (const [kind, x, rgb] of [
+        ["open", 8, [99, 218, 197]],
+        ["blocked", 9, [255, 145, 105]],
+      ]) {
+        const cell = plane.locator('[data-override="' + kind + '"]');
+        await expect(cell).toHaveCSS("border-top-width", "1px");
+        await expect(cell).toHaveCSS("border-top-color", "rgb(" + rgb.join(", ") + ")");
+        await expect(cell).toHaveCSS("background-color", "rgba(" + rgb.join(", ") + ", 0.376)");
+        const box = await cell.boundingBox();
+        expect([box.x - origin.x, box.y - origin.y, box.width, box.height]).toEqual([
+          x * tile,
+          y * tile,
+          tile,
+          tile,
+        ]);
+        const middle = box.x + tile / 2;
+        expect(await scenePixel(other, { x: middle, y: Math.round(box.y) })).toEqual([...rgb, 255]);
+        const inside = await scenePixel(other, { x: middle, y: box.y + tile / 2 });
+        expect(inside).not.toEqual([...rgb, 255]);
+      }
+      await view.screenshot({ path: info.outputPath(name + ".png") });
+    }
+  });
+}
