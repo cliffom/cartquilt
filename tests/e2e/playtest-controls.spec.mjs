@@ -274,6 +274,11 @@ for (const launcher of ["World", "Scene"]) {
     await expect(info).toBeHidden();
 
     const close = dialog.getByRole("button", { name: "Close playtest", exact: true });
+    // Focus starts the 350 ms reveal. Keep browser round trips out of the timing check.
+    const tooltip = close.locator("..").locator('[role="tooltip"]');
+    await tooltip.evaluate((node) => {
+      node.style.animationPlayState = "paused";
+    });
     await dialog.getByRole("button", { name: "Move left", exact: true }).focus();
     await page.keyboard.press("Shift+Tab");
     await expect(close).toBeFocused();
@@ -284,7 +289,15 @@ for (const launcher of ["World", "Scene"]) {
     expect(await close.evaluate((button) => getComputedStyle(button, "::before").inset)).toBe(
       "4px",
     );
+    const reveal = await tooltip.evaluateHandle((node) => node.getAnimations()[0]);
+    await reveal.evaluate((animation) => {
+      animation.currentTime = 349;
+    });
     await expect(dialog.getByRole("tooltip", { name: "Close playtest" })).toHaveCount(0);
+    await reveal.evaluate((animation) => {
+      animation.currentTime = 350;
+    });
+    await expect(dialog.getByRole("tooltip", { name: "Close playtest" })).toBeVisible();
     await close.press("Enter");
     await expect(dialog).toBeHidden();
     await expect(
