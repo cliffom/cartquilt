@@ -1,6 +1,6 @@
 import { type TileLayer, withMatchingTerrainPlacements } from "./artwork-model.js";
 import { maxBlockoutEntries, type Blockout } from "./blockout-model.js";
-import { intersection, subtractArea, type TileArea } from "./grid-geometry.js";
+import { areasOverlap, intersection, subtractArea, type TileArea } from "./grid-geometry.js";
 
 function equal(a: unknown, b: unknown) {
   return JSON.stringify(a) === JSON.stringify(b);
@@ -23,24 +23,29 @@ function regionPatch<T extends TileArea>(before: T[], after: T[], value: keyof T
   if (equal(before, after)) return (history: T[]) => history;
   const added = difference(after, before, value);
   const changed = [...difference(before, after, value), ...added];
-  // Index the shared patch once. Visit only cuts in the historical
-  // rectangle's rows, keeping the original cut order and fragment order.
-  const rows: number[][] = [];
+  // At the first row of a historical rectangle, consider every active
+  // cut. Below it only newly starting cuts can enter the rectangle.
+  // This visits each candidate pair once even for full-height strips.
+  const active: number[][] = [];
+  const starts: number[][] = [];
   for (const [index, area] of changed.entries()) {
+    starts[area.y] ??= [];
+    starts[area.y].push(index);
     for (let y = area.y; y < area.y + area.height; y++) {
-      rows[y] ??= [];
-      rows[y].push(index);
+      active[y] ??= [];
+      active[y].push(index);
     }
   }
   function retain(region: T): T[] {
     const cuts: number[] = [];
     for (let y = region.y; y < region.y + region.height; y++) {
-      for (const index of rows[y] ?? []) {
-        const area = changed[index];
-        // Count each cut on its first shared row.
-        if (y === Math.max(region.y, area.y) && intersection(region, area)) cuts.push(index);
+      const candidates = y === region.y ? active[y] : starts[y];
+      if (!candidates) continue;
+      for (const index of candidates) {
+        if (areasOverlap(region, changed[index])) cuts.push(index);
       }
     }
+    // Restore source order so subtraction produces identical fragments.
     if (region.height > 1 && cuts.length > 1) cuts.sort((a, b) => a - b);
     let pieces = [region];
     for (const index of cuts) {

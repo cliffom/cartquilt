@@ -124,6 +124,7 @@ async function liveFixture(page, workspace, prepare) {
   const origin = "http://wails.localhost";
   let delivered, write, reply, pendingLoss, decision;
   const downloads = [];
+  const downloadReply = Promise.withResolvers();
   const savedSnapshot = Promise.withResolvers();
   let snapshotReads = 0;
   let failedRead = false,
@@ -170,7 +171,7 @@ async function liveFixture(page, workspace, prepare) {
     if (
       url.pathname.endsWith("/api/project") &&
       reply &&
-      pendingLoss === "unavailable" &&
+      (pendingLoss === "unavailable" || pendingLoss === "stalled download") &&
       !decision
     ) {
       snapshotReads++;
@@ -187,6 +188,10 @@ async function liveFixture(page, workspace, prepare) {
     }
     if (url.pathname.startsWith("/desktop/drafts/")) {
       downloads.push(route.request().postDataJSON());
+      if (pendingLoss === "stalled download") {
+        await downloadReply.promise;
+        return route.fulfill({ status: 503, body: "Save panel unavailable" });
+      }
       return route.fulfill({ status: 204 });
     }
     if (url.pathname === "/wails/runtime.js")
@@ -204,6 +209,7 @@ async function liveFixture(page, workspace, prepare) {
     requests,
     revision,
     downloads,
+    finishDownload: downloadReply.resolve,
     async complete(accepted, rapid) {
       savedSnapshot.resolve();
       decision = { proposalId: proposal.id, decision: "accept", revision: accepted };
@@ -781,7 +787,7 @@ for (const [width, height] of [
   );
 }
 
-for (const loss of ["write", "snapshot", "superseded receipt", "unavailable"]) {
+for (const loss of ["write", "snapshot", "superseded receipt", "unavailable", "stalled download"]) {
   test(
     "independent approval recovers " + loss + " @platform-parity",
     async ({ page, workspace }) => {
@@ -822,6 +828,20 @@ for (const loss of ["write", "snapshot", "superseded receipt", "unavailable"]) {
         await page.setViewportSize({ width: 1024, height: 768 });
         await expect(button(page, "Retry reload")).toBeEnabled();
         await expect(button(page, "Retry reload")).toBeFocused();
+      } else if (loss === "stalled download") {
+        const download = button(page, "Download draft");
+        const retry = button(page, "Retry reload");
+        await expect(retry).toBeFocused();
+        expect(live.downloads).toEqual([]);
+        await download.click();
+        await expect.poll(() => live.downloads.length).toBe(1);
+        await expect(download).toBeDisabled();
+        await expect(retry).toBeEnabled();
+        // A second outage must not allow a second native save dialog.
+        await retry.click();
+        await expect.poll(live.snapshotReads).toBe(6);
+        await expect(download).toBeDisabled();
+        await expect(retry).toBeFocused();
       } else if (loss !== "superseded receipt") {
         await expect.poll(live.recoveryPolled).toBe(true);
         expect(await page.locator("html").evaluate((el) => el.inert)).toBe(true);
@@ -837,10 +857,24 @@ for (const loss of ["write", "snapshot", "superseded receipt", "unavailable"]) {
         await live.complete(saved.revision, loss === "superseded receipt");
       });
       if (loss === "unavailable") await button(page, "Retry reload").click();
+      if (loss === "stalled download") await page.keyboard.press("Escape");
       await expect(page.locator("[data-review]")).toHaveCount(0);
       await expect(button(page, "Save artwork")).toBeEnabled();
       await expect(sceneSaveState(page)).toContainText("Artwork unsaved");
       await expect(page.locator("html")).toHaveJSProperty("inert", false);
+      if (loss === "stalled download") {
+        expect(live.downloads).toHaveLength(1);
+        const delivered = page.waitForResponse((response) =>
+          response.url().includes("/desktop/drafts/"),
+        );
+        live.finishDownload();
+        await delivered;
+        await expect(
+          page.getByText("Could not download the draft. Save panel unavailable"),
+        ).toBeVisible();
+        await expect(page.getByRole("alertdialog")).toHaveCount(0);
+        await expect(sceneSaveState(page)).toContainText("Artwork unsaved");
+      }
       expect(live.requests.filter((path) => path.endsWith("/write"))).toHaveLength(1);
       await chooseEditingMode(page, "Blockout");
       await expect.poll(() => blockoutPixel(page, 6, 3)).toBeGreaterThan(0);

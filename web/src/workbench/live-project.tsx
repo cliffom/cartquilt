@@ -153,31 +153,24 @@ type Session = {
 
 type ReloadRecovery = { workspace: Workspace; retry: () => void };
 
-function ReloadProjectDialog({ workspace, retry }: ReloadRecovery) {
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
+function ReloadProjectDialog({
+  retry,
+  download,
+  saving,
+  error,
+}: {
+  retry: () => void;
+  download?: () => void;
+  saving: boolean;
+  error: string;
+}) {
   const focus = useRef<HTMLButtonElement>(null);
-  const { dialogProps } = useNativeDialog(retry, { pending: saving });
+  const { dialogProps } = useNativeDialog(retry);
   // Transfer the hold only after showModal has made the workbench inert.
   useLayoutEffect(() => {
     document.documentElement.inert = false;
+    focus.current?.focus();
   }, []);
-  useLayoutEffect(() => {
-    if (!saving) focus.current?.focus();
-  }, [saving]);
-  const draft = [...workspace.documents.values()].find((doc) => doc.hasUnresolvedEdits);
-  async function download() {
-    if (!draft) return;
-    setSaving(true);
-    setError("");
-    try {
-      await downloadDraft(workspace.snapshot.project.id, draft);
-    } catch (err) {
-      setError("Could not download the draft. " + (err as Error).message);
-    } finally {
-      setSaving(false);
-    }
-  }
   return (
     <WorkbenchDialog
       {...dialogProps}
@@ -191,16 +184,23 @@ function ReloadProjectDialog({ workspace, retry }: ReloadRecovery) {
       <p className="world-confirmation-message" id="live-reload-message">
         The Live edit finished, but Cartquilt couldn't read the saved project. Check that the
         project is available, then retry to resume editing. Retrying only reads the project.
-        {draft && " Your unsaved draft is still here."}
+        {download && " Your unsaved draft is still here."}
       </p>
+      {saving && <p role="status">Draft download pending. You can retry the reload now.</p>}
       {error && <p role="alert">{error}</p>}
       <DialogActions>
-        {draft && (
-          <ActionButton disabled={saving} onClick={download}>
+        {download && (
+          <ActionButton
+            disabled={saving}
+            onClick={() => {
+              focus.current?.focus();
+              download();
+            }}
+          >
             Download draft
           </ActionButton>
         )}
-        <ActionButton ref={focus} variant="primary" disabled={saving} onClick={retry}>
+        <ActionButton ref={focus} variant="primary" onClick={retry}>
           Retry reload
         </ActionButton>
       </DialogActions>
@@ -235,6 +235,10 @@ export function LiveProject({
   const slug = root.split("/")[2] ?? "";
   const [session, setSession] = useState<Session>();
   const [recovery, setRecovery] = useState<ReloadRecovery>();
+  // A native save panel can outlive a reload attempt. Keep its request
+  // separate from the write hold and from the lifetime of the modal.
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState("");
   const [pollError, setPollError] = useState("");
   const [unacknowledgedId, setUnacknowledgedId] = useState<string>();
   const change = useRef("");
@@ -603,7 +607,14 @@ export function LiveProject({
     acknowledgementId && unacknowledgedId === acknowledgementId
       ? "Could not acknowledge the preview. Retrying…"
       : "";
-  const error = acknowledgementError || pollError;
+  // A delayed failure can arrive after editing resumes. Surface it without
+  // reopening the modal or changing the result of the Live write.
+  useEffect(() => {
+    if (recovery || !downloadError) return;
+    const timer = window.setTimeout(() => setDownloadError(""), 5000);
+    return () => window.clearTimeout(timer);
+  }, [downloadError, recovery]);
+  const error = acknowledgementError || pollError || downloadError;
 
   const canAcknowledge = useEffectEvent(() => {
     return (
@@ -646,7 +657,30 @@ export function LiveProject({
       clearTimeout(timer);
     };
   }, [slug, acknowledgementId, acknowledged]);
-  if (recovery) return <ReloadProjectDialog {...recovery} />;
+  if (recovery) {
+    const { workspace, retry } = recovery;
+    const draft = [...workspace.documents.values()].find((doc) => doc.hasUnresolvedEdits);
+    async function download() {
+      if (!draft || downloading) return;
+      setDownloading(true);
+      setDownloadError("");
+      try {
+        await downloadDraft(workspace.snapshot.project.id, draft);
+      } catch (err) {
+        setDownloadError("Could not download the draft. " + (err as Error).message);
+      } finally {
+        setDownloading(false);
+      }
+    }
+    return (
+      <ReloadProjectDialog
+        retry={retry}
+        download={draft ? download : undefined}
+        saving={downloading}
+        error={downloadError}
+      />
+    );
+  }
   const pendingOpen =
     session?.openId &&
     session.openId !== sessionStorage.getItem("cartquilt.live.open") &&

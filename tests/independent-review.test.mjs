@@ -226,3 +226,40 @@ test("dense disjoint history stays inside the Live authorization window", () => 
   for (let i = 0; i < 50; i++) doc.restoreDraft("undo");
   assert.deepEqual(doc.scene.blockout, proposal);
 });
+
+test("tall strips stay inside the Live window and preserve all 50 history steps", () => {
+  const { scene } = fixture();
+  const size = 1024;
+  scene.width = scene.height = size;
+  scene.blockout.terrain = Array.from({ length: size / 2 }, (_, i) => ({
+    kind: "blocked",
+    x: 2 * i,
+    y: 0,
+    width: 1,
+    height: size - 1,
+  }));
+  const w = new Workspace({ revision: "base", project: { id: "river", scenes: [scene] } });
+  const doc = w.active;
+  const last = size * size - 1;
+  doc.paintTiles("ground", "rug", new Set([last]));
+  for (let i = 0; i < 50; i++) doc.paintBlockout(new Set([last - 1]), i % 2 ? "erase" : "water");
+  for (let i = 0; i < 50; i++) doc.restoreDraft("undo");
+  const proposal = { ...scene.blockout, terrain: [] };
+  const start = performance.now();
+  assert.equal(blockoutReview(w, scene, proposal)(w), "independent");
+  const elapsed = performance.now() - start;
+  assert.ok(elapsed < 4000, "tall strip preflight took " + elapsed + " ms");
+  w.refreshSceneSnapshot({
+    revision: "accepted",
+    project: { id: "river", scenes: [{ ...scene, blockout: proposal }] },
+  });
+  const water = [{ kind: "water", x: size - 2, y: size - 1, width: 1, height: 1 }];
+  for (const direction of ["redo", "undo"]) {
+    for (let i = 0; i < 50; i++) {
+      doc.restoreDraft(direction);
+      assert.deepEqual(doc.scene.blockout.terrain, i % 2 ? [] : water);
+    }
+  }
+  assert.deepEqual(doc.draftTargets, ["tileLayers"]);
+  assert.equal(doc.sampleTile("ground", { x: size - 1, y: size - 1 }), "rug");
+});
