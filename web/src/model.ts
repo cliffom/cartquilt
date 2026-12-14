@@ -749,9 +749,9 @@ export class SceneDocument {
   pendingActorRemovals = new Map<string, Extract<ActorHistoryEdit, { op: "remove-actor" }>>();
   pendingActorGeometry = new Map<string, ActorGeometryEdit>();
   confirmedActorGeometryWrites = new Set<string>();
-  // Keep the import hashes used to author each working stack across refresh
-  // and Undo/Redo. History already owns the stacks and bounds their lifetime.
-  private readonly tileOrigins = new WeakMap<TileLayer[], Snapshot["tileImageVersions"]>();
+  // Only IDs present in this working stack have origins. An unknown or
+  // mixed origin stays unverifiable until the ID leaves the stack.
+  private readonly tileOrigins = new WeakMap<TileLayer[], Map<string, string | undefined>>();
   constructor(
     scene: Scene,
     private tileVersions?: Snapshot["tileImageVersions"],
@@ -1707,10 +1707,26 @@ export class SceneDocument {
     this.recordHistory({ tileLayerDraft: this.scene.tileLayers, operation, layerId, tileMove });
     this.group = undefined;
     const previous = this.scene.tileLayers;
-    this.tileOrigins.set(
-      tileLayers,
-      this.tileOrigins.has(previous) ? this.tileOrigins.get(previous) : this.tileVersions,
-    );
+    const prior = this.tileOrigins.get(previous);
+    const origins = new Map<string, string | undefined>();
+    // A retained draft can span several catalog revisions. Never attach
+    // the first stroke's entire catalog to subsequent paint. If the same
+    // ID spans versions, conservatively refuse even after a catalog revert.
+    // Undo can restore a pre-save stack with no recorded origin.
+    const unknown = new Set<string>();
+    if (!prior && this.layerDirty("tileLayers")) {
+      for (const layer of previous)
+        for (const { tile } of layer.tiles) if (tile.startsWith("tile:")) unknown.add(tile);
+    }
+    for (const layer of tileLayers) {
+      for (const { tile } of layer.tiles) {
+        if (!tile.startsWith("tile:") || origins.has(tile)) continue;
+        const current = this.tileVersions?.get(tile);
+        const uncertain = unknown.has(tile) || (prior?.has(tile) && prior.get(tile) !== current);
+        origins.set(tile, uncertain ? undefined : current);
+      }
+    }
+    this.tileOrigins.set(tileLayers, origins);
     this.scene = { ...this.scene, tileLayers };
   }
   paintBlockout(stroke: ReadonlySet<number>, brush: TerrainBrush) {

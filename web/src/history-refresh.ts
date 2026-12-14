@@ -23,11 +23,33 @@ function regionPatch<T extends TileArea>(before: T[], after: T[], value: keyof T
   if (equal(before, after)) return (history: T[]) => history;
   const added = difference(after, before, value);
   const changed = [...difference(before, after, value), ...added];
-  return (history: T[]) => {
-    let regions = history;
-    for (const area of changed) regions = regions.flatMap((region) => subtractArea(region, area));
-    return regions.concat(added);
-  };
+  // Index the shared patch once. Visit only cuts in the historical
+  // rectangle's rows, keeping the original cut order and fragment order.
+  const rows: number[][] = [];
+  for (const [index, area] of changed.entries()) {
+    for (let y = area.y; y < area.y + area.height; y++) {
+      rows[y] ??= [];
+      rows[y].push(index);
+    }
+  }
+  function retain(region: T): T[] {
+    const cuts: number[] = [];
+    for (let y = region.y; y < region.y + region.height; y++) {
+      for (const index of rows[y] ?? []) {
+        const area = changed[index];
+        // Count each cut on its first shared row.
+        if (y === Math.max(region.y, area.y) && intersection(region, area)) cuts.push(index);
+      }
+    }
+    if (region.height > 1 && cuts.length > 1) cuts.sort((a, b) => a - b);
+    let pieces = [region];
+    for (const index of cuts) {
+      pieces = pieces.flatMap((piece) => subtractArea(piece, changed[index]));
+      if (!pieces.length) break;
+    }
+    return pieces;
+  }
+  return (history: T[]) => history.flatMap(retain).concat(added);
 }
 
 // Insert missing IDs next to their nearest surviving neighbor in the incoming order.

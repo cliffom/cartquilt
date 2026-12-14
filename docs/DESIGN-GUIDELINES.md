@@ -12,6 +12,8 @@ Keep the picker in place during a slow create or open. Dim it behind a centered 
 
 World refreshes saved scenes and routes in place, preserving the camera and the selected scene while it exists. When the workbench has a draft, **Review external changes** lists changed fields and overlaps in a native dialog. **Defer** returns to editing. Resolve an overlapping card position explicitly. A retained local position gets its own Save action.
 
+If a settled Live write cannot reload the saved project, use WorkbenchDialog with **Retry reload** focused and **Download draft** available for unsaved work. Keep this project-level dialog open at narrow widths. Escape retries the read. Keep the underlying workbench unavailable until the saved project is reconciled.
+
 For a rejected layer save, **Review artwork conflict** or **Review blockout conflict** opens WorkbenchDialog. Switch Saved and Draft with SegmentedChoice and the arrow keys. Keep the same scale, scroll position and layer filter. Name the saved version as the snapshot captured at conflict. Use DialogActions for **Defer** and **Download draft**. Escape defers and returns focus to Review. Leave the draft, editing camera and saved project intact.
 
 For a Blockout conflict, refresh the saved view before offering resolution. Outline disputed terrain tiles at the shared scale. Label each SegmentedChoice with the tile coordinates and original value. Leave both sides unselected until the creator chooses one. Keep the count in a status region, and **Save resolution** in DialogActions. Return focus to the editing tab on success. A stale save clears choices and moves focus to the comparison canvas.

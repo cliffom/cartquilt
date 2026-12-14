@@ -1,5 +1,8 @@
 import { blockoutReview } from "../independent-review.js";
 import { displayed } from "./proposal-review.js";
+import { downloadDraft } from "./draft-download.js";
+import { ActionButton, DialogActions, WorkbenchDialog } from "./ui/controls.js";
+import { useNativeDialog } from "./ui/use-native-dialog.js";
 import { ToastRegion } from "./ui/toast-region.js";
 import { useEffect, useRef, useState, useEffectEvent, useLayoutEffect } from "react";
 import { projectDestination } from "../project-access.js";
@@ -148,6 +151,63 @@ type Session = {
   command?: DesktopCommand;
 };
 
+type ReloadRecovery = { workspace: Workspace; retry: () => void };
+
+function ReloadProjectDialog({ workspace, retry }: ReloadRecovery) {
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const focus = useRef<HTMLButtonElement>(null);
+  const { dialogProps } = useNativeDialog(retry, { pending: saving });
+  // Transfer the hold only after showModal has made the workbench inert.
+  useLayoutEffect(() => {
+    document.documentElement.inert = false;
+  }, []);
+  useLayoutEffect(() => {
+    if (!saving) focus.current?.focus();
+  }, [saving]);
+  const draft = [...workspace.documents.values()].find((doc) => doc.hasUnresolvedEdits);
+  async function download() {
+    if (!draft) return;
+    setSaving(true);
+    setError("");
+    try {
+      await downloadDraft(workspace.snapshot.project.id, draft);
+    } catch (err) {
+      setError("Could not download the draft. " + (err as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+  return (
+    <WorkbenchDialog
+      {...dialogProps}
+      className="world-dialog"
+      data-live-recovery=""
+      role="alertdialog"
+      aria-labelledby="live-reload-title"
+      aria-describedby="live-reload-message"
+    >
+      <h2 id="live-reload-title">Reload the saved project</h2>
+      <p className="world-confirmation-message" id="live-reload-message">
+        The Live edit finished, but Cartquilt couldn't read the saved project. Check that the
+        project is available, then retry to resume editing. Retrying only reads the project.
+        {draft && " Your unsaved draft is still here."}
+      </p>
+      {error && <p role="alert">{error}</p>}
+      <DialogActions>
+        {draft && (
+          <ActionButton disabled={saving} onClick={download}>
+            Download draft
+          </ActionButton>
+        )}
+        <ActionButton ref={focus} variant="primary" disabled={saving} onClick={retry}>
+          Retry reload
+        </ActionButton>
+      </DialogActions>
+    </WorkbenchDialog>
+  );
+}
+
 export function LiveProject({
   workspace,
   loading,
@@ -174,6 +234,7 @@ export function LiveProject({
   const root = projectRoot(location.pathname);
   const slug = root.split("/")[2] ?? "";
   const [session, setSession] = useState<Session>();
+  const [recovery, setRecovery] = useState<ReloadRecovery>();
   const [pollError, setPollError] = useState("");
   const [unacknowledgedId, setUnacknowledgedId] = useState<string>();
   const change = useRef("");
@@ -203,7 +264,16 @@ export function LiveProject({
     let independentId: string | undefined;
     // Only Go can tell us when an interrupted authorization has settled.
     // Never resend the authorization or start another edit while recovering.
-    let hold: { id: string; workspace: Workspace; focused: Element | null } | undefined;
+    let paused = false;
+    let hold:
+      | {
+          id: string;
+          workspace: Workspace;
+          focused: Element | null;
+          settled: boolean;
+          failures: number;
+        }
+      | undefined;
     function releaseHold() {
       if (!hold) return;
       const { focused } = hold;
@@ -219,8 +289,10 @@ export function LiveProject({
     }
     async function refreshHeld(signal: AbortSignal) {
       if (!hold) return;
+      hold.settled = true;
       const latest = await readProjectSnapshot(undefined, signal);
-      if (!latest) throw Error("The open project is unavailable.");
+      if (!latest || latest.project.id !== hold.workspace.snapshot.project.id)
+        throw Error("The open project is unavailable.");
       if (controller.signal.aborted) return;
       if (
         current().workspace === hold.workspace &&
@@ -244,6 +316,12 @@ export function LiveProject({
       controller.signal.addEventListener("abort", cancel, { once: true });
       const deadline = window.setTimeout(cancel, 12000);
       try {
+        // Once Go has settled, retries are snapshot reads only.
+        if (hold?.settled) {
+          await refreshHeld(attempt.signal);
+          state = undefined;
+          return;
+        }
         const query = new URLSearchParams({ slug, version: hold ? "" : (state?.version ?? "") });
         if (presented) query.set("presented", presented);
         const response = await fetch(`/desktop/live?${query}`, {
@@ -343,7 +421,13 @@ export function LiveProject({
             state: readyToWrite ? (independent ? "independent" : "clean") : (blocker ?? "busy"),
           });
           if (readyToWrite) {
-            hold = { id: writeId, workspace: view.workspace, focused: document.activeElement };
+            hold = {
+              id: writeId,
+              workspace: view.workspace,
+              focused: document.activeElement,
+              settled: false,
+              failures: 0,
+            };
             document.documentElement.inert = true;
           }
           const reply = await editorWrite(`/desktop/live/${slug}/${writeId}/write?${answer}`, {
@@ -475,16 +559,32 @@ export function LiveProject({
         }
         if (!controller.signal.aborted) setPollError("");
       } catch (err) {
-        if (!controller.signal.aborted)
-          setPollError(
-            hold
-              ? "Checking the Live edit before resuming input. Retrying…"
-              : (err as Error).message,
-          );
+        if (controller.signal.aborted) return;
+        if (hold?.settled && ++hold.failures >= 3) {
+          // The native modal takes over input protection while automatic
+          // retries are paused. Keep the old workspace private and read-only.
+          paused = true;
+          setPollError("");
+          setRecovery({
+            workspace: hold.workspace,
+            retry: () => {
+              if (!paused || !hold || controller.signal.aborted) return;
+              paused = false;
+              hold.failures = 0;
+              document.documentElement.inert = true;
+              setRecovery(undefined);
+              void poll();
+            },
+          });
+          return;
+        }
+        setPollError(
+          hold ? "Checking the Live edit before resuming input. Retrying…" : (err as Error).message,
+        );
       } finally {
         window.clearTimeout(deadline);
         controller.signal.removeEventListener("abort", cancel);
-        if (!controller.signal.aborted) timer = window.setTimeout(poll, 500);
+        if (!controller.signal.aborted && !paused) timer = window.setTimeout(poll, 500);
       }
     }
     void poll();
@@ -546,6 +646,7 @@ export function LiveProject({
       clearTimeout(timer);
     };
   }, [slug, acknowledgementId, acknowledged]);
+  if (recovery) return <ReloadProjectDialog {...recovery} />;
   const pendingOpen =
     session?.openId &&
     session.openId !== sessionStorage.getItem("cartquilt.live.open") &&

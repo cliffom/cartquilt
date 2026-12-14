@@ -161,3 +161,68 @@ test("unchanged missing tile coverage can remain while another cell changes", ()
   w.active.paintTiles("ground", "rug", new Set([1]));
   assert.equal(blockoutReview(w, scene, proposal)(w), "independent");
 });
+
+test("new private coverage uses the catalog at paint time across replacement and Undo", () => {
+  const { scene, proposal } = fixture();
+  const tile = "tile:asset-" + "1".repeat(32);
+  const snapshot = (revision, image) => ({
+    revision,
+    project: { id: "river", scenes: [scene] },
+    tileImageVersions: new Map([[tile, image.repeat(64)]]),
+  });
+  const w = new Workspace(snapshot("start", "a"));
+  const doc = w.active;
+  const check = () => blockoutReview(w, scene, proposal)(w);
+  doc.paintTiles("ground", "rug", new Set([0]));
+  w.refreshSceneSnapshot(snapshot("replaced", "b"));
+  doc.paintTiles("ground", tile, new Set([1]));
+  const fresh = check();
+  w.refreshSceneSnapshot(snapshot("reverted", "a"));
+  assert.equal(check(), "assets");
+  assert.equal(fresh, "independent");
+  doc.restoreDraft("undo");
+  assert.equal(check(), "independent");
+  doc.restoreDraft("redo");
+  assert.equal(check(), "assets");
+  doc.paintTiles("ground", tile, new Set([2]));
+  assert.equal(check(), "assets");
+  w.refreshSceneSnapshot(snapshot("again", "b"));
+  assert.equal(check(), "assets");
+  doc.restoreDraft("undo");
+  assert.equal(check(), "independent");
+});
+
+test("dense disjoint history stays inside the Live authorization window", () => {
+  const { scene } = fixture();
+  scene.width = scene.height = 128;
+  const terrain = Array.from({ length: 4096 }, (_, i) => ({
+    kind: "blocked",
+    x: 2 * (i % 64),
+    y: 2 * Math.floor(i / 64),
+    width: 1,
+    height: 1,
+  }));
+  scene.blockout.terrain = terrain;
+  const w = new Workspace({ revision: "base", project: { id: "river", scenes: [scene] } });
+  const doc = w.active;
+  doc.paintTiles("ground", "rug", new Set([128]));
+  doc.paintBlockout(new Set(terrain.map((t) => t.y * 128 + t.x)), "erase");
+  doc.paintBlockout(new Set(terrain.map((t) => t.y * 128 + t.x + 1)), "blocked");
+  for (let i = 0; i < 48; i++) doc.paintBlockout(new Set([1]), i % 2 ? "blocked" : "erase");
+  const expected = doc.scene.blockout;
+  for (let i = 0; i < 50; i++) doc.restoreDraft("undo");
+  const proposal = { ...scene.blockout, terrain: [] };
+  const start = performance.now();
+  assert.equal(blockoutReview(w, scene, proposal)(w), "independent");
+  const elapsed = performance.now() - start;
+  // Go allows eight seconds including polling, transport and display checks.
+  assert.ok(elapsed < 4000, "history preflight took " + elapsed + " ms");
+  w.refreshSceneSnapshot({
+    revision: "accepted",
+    project: { id: "river", scenes: [{ ...scene, blockout: proposal }] },
+  });
+  for (let i = 0; i < 50; i++) doc.restoreDraft("redo");
+  assert.deepEqual(doc.scene.blockout, expected);
+  for (let i = 0; i < 50; i++) doc.restoreDraft("undo");
+  assert.deepEqual(doc.scene.blockout, proposal);
+});

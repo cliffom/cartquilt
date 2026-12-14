@@ -950,10 +950,11 @@ export function WorldWorkbench() {
         prune();
         return () => observer.disconnect();
       }
-      // Close the native modal surface while keeping its form and draft mounted.
+      // Suspend scene forms only. Project switching and Live recovery must
+      // remain available at any width, with their modal protection intact.
       const dialogs = Array.from(
         workbench.current?.querySelectorAll<HTMLDialogElement>(
-          "dialog[open]:not(.project-switch-dialog)",
+          "dialog[open]:not(.project-switch-dialog, [data-live-recovery])",
         ) ?? [],
       );
       const focus = suspendToolbarPopover(workbench.current) ?? document.activeElement;

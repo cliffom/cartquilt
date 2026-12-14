@@ -123,6 +123,9 @@ async function liveFixture(page, workspace, prepare) {
   const { revision } = await snapshot(page);
   const origin = "http://wails.localhost";
   let delivered, write, reply, pendingLoss, decision;
+  const downloads = [];
+  const savedSnapshot = Promise.withResolvers();
+  let snapshotReads = 0;
   let failedRead = false,
     recoveryPolled = false;
   let proposal,
@@ -134,7 +137,7 @@ async function liveFixture(page, workspace, prepare) {
     const url = new URL(route.request().url());
     if (url.pathname === "/desktop/live") {
       polled = version;
-      if (reply && (failedRead || pendingLoss === "write")) recoveryPolled = true;
+      if (reply && pendingLoss === "write") recoveryPolled = true;
       if (url.searchParams.get("version") === String(version)) delivered = version;
       return route.fulfill({
         json: {
@@ -164,9 +167,27 @@ async function liveFixture(page, workspace, prepare) {
         return route.fulfill({ status: 409, body: "Unsaved local draft" });
       return route.fulfill({ status: 204 });
     }
+    if (
+      url.pathname.endsWith("/api/project") &&
+      reply &&
+      pendingLoss === "unavailable" &&
+      !decision
+    ) {
+      snapshotReads++;
+      return route.fulfill({ status: 404 });
+    }
     if (url.pathname.endsWith("/api/project") && reply && pendingLoss === "snapshot" && !decision) {
-      failedRead = true;
-      return route.abort("failed");
+      if (!failedRead) {
+        failedRead = true;
+        return route.abort("failed");
+      }
+      // Go already settled. Hold the retry until the real saved revision exists.
+      recoveryPolled = true;
+      await savedSnapshot.promise;
+    }
+    if (url.pathname.startsWith("/desktop/drafts/")) {
+      downloads.push(route.request().postDataJSON());
+      return route.fulfill({ status: 204 });
     }
     if (url.pathname === "/wails/runtime.js")
       return route.fulfill({
@@ -182,7 +203,9 @@ async function liveFixture(page, workspace, prepare) {
   return {
     requests,
     revision,
+    downloads,
     async complete(accepted, rapid) {
+      savedSnapshot.resolve();
       decision = { proposalId: proposal.id, decision: "accept", revision: accepted };
       lastDecision = rapid
         ? { proposalId: "next", decision: "dismiss", revision: accepted }
@@ -190,6 +213,7 @@ async function liveFixture(page, workspace, prepare) {
       proposal = write = undefined;
       version++;
     },
+    snapshotReads: () => snapshotReads,
     recoveryPolled: () => recoveryPolled,
     async guard(loss) {
       pendingLoss = loss;
@@ -757,7 +781,7 @@ for (const [width, height] of [
   );
 }
 
-for (const loss of ["write", "snapshot", "superseded receipt"]) {
+for (const loss of ["write", "snapshot", "superseded receipt", "unavailable"]) {
   test(
     "independent approval recovers " + loss + " @platform-parity",
     async ({ page, workspace }) => {
@@ -775,7 +799,30 @@ for (const loss of ["write", "snapshot", "superseded receipt"]) {
       await live.show("Blockout", paintAt(6, 3));
       const answer = await live.guard(loss);
       expect(answer.query.state).toBe("independent");
-      if (loss !== "superseded receipt") {
+      if (loss === "unavailable") {
+        const recovery = page.getByRole("alertdialog", { name: "Reload the saved project" });
+        await expect(recovery).toBeVisible();
+        await expect(page.locator("html")).toHaveJSProperty("inert", false);
+        await expect(button(page, "Retry reload")).toBeFocused();
+        await expect(button(page, "Download draft")).toBeEnabled();
+        expect(live.snapshotReads()).toBe(3);
+        expect(live.downloads).toEqual([]);
+        await page.keyboard.press("Enter");
+        await expect.poll(live.snapshotReads).toBe(6);
+        await expect(button(page, "Retry reload")).toBeFocused();
+        await expect(recovery).toBeVisible();
+        await page.setViewportSize({ width: 400, height: 650 });
+        await expect(button(page, "Retry reload")).toBeInViewport();
+        await expect(button(page, "Download draft")).toBeInViewport();
+        await button(page, "Download draft").click();
+        await expect.poll(() => live.downloads.length).toBe(1);
+        expect(live.downloads[0].tileLayers[0].tiles).toEqual([
+          { x: 2, y: 3, width: 1, height: 1, tile: "rug" },
+        ]);
+        await page.setViewportSize({ width: 1024, height: 768 });
+        await expect(button(page, "Retry reload")).toBeEnabled();
+        await expect(button(page, "Retry reload")).toBeFocused();
+      } else if (loss !== "superseded receipt") {
         await expect.poll(live.recoveryPolled).toBe(true);
         expect(await page.locator("html").evaluate((el) => el.inert)).toBe(true);
       }
@@ -789,6 +836,7 @@ for (const loss of ["write", "snapshot", "superseded receipt"]) {
         });
         await live.complete(saved.revision, loss === "superseded receipt");
       });
+      if (loss === "unavailable") await button(page, "Retry reload").click();
       await expect(page.locator("[data-review]")).toHaveCount(0);
       await expect(button(page, "Save artwork")).toBeEnabled();
       await expect(sceneSaveState(page)).toContainText("Artwork unsaved");
