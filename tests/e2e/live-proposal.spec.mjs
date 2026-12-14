@@ -157,6 +157,8 @@ async function liveFixture(page, workspace, prepare) {
   await page.goto(page.url().replace(workspace.origin, origin));
   await expect(button(page, "Open scene")).toBeVisible();
   return {
+    requests,
+    revision,
     async queue(kind, candidate) {
       const target = ++version;
       proposal = { kind, candidate, id: "review-" + version, revision };
@@ -344,7 +346,7 @@ test("sparse Terrain erasures cannot be approved between stamps @platform-parity
       },
     ];
   });
-  await live.show("Terrain", {
+  await live.queue("Terrain", {
     sceneId,
     layerId: "base",
     changed: true,
@@ -352,6 +354,9 @@ test("sparse Terrain erasures cannot be approved between stamps @platform-parity
     bounds: { x: 2, y: 2, width: 209, height: 1 },
     focus: { x: 2, y: 2 },
   });
+  const inspect = page.getByRole("button", { name: /Inspect.*210, 2/ });
+  await inspect.click();
+  await expect(button(page, "Accept proposal")).toBeEnabled();
   const view = page.locator(".blockout-viewport");
   await view.evaluate((el) => el.scrollTo((el.scrollWidth - el.clientWidth) / 2, 0));
   await expect.poll(() => view.evaluate((el) => el.scrollLeft)).toBeGreaterThan(400);
@@ -516,3 +521,90 @@ test("wide transition names wrap without hiding arrival settings @platform-parit
   expect(await label.evaluate(order)).toBeGreaterThan(await selected.evaluate(order));
   expect(await label.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
+
+for (const kind of ["Blockout", "Terrain"]) {
+  test(`sparse ${kind} requires inspection of the distant change @platform-parity`, async ({
+    page,
+    workspace,
+    browserName,
+  }) => {
+    const live = await liveFixture(page, workspace, ({ scenes: [room] }) => {
+      delete room.art;
+      room.width = 192;
+      room.height = 120;
+      room.blockout = { profile: "top-down", elements: [], terrain: [] };
+      room.tileLayers = [
+        {
+          id: "base",
+          name: "Base",
+          tiles: [
+            { x: 2, y: 2 },
+            { x: 189, y: 117 },
+          ].map((point) => ({ ...point, width: 1, height: 1, tile: "wall" })),
+        },
+      ];
+    });
+    const blockout = paintAt(2, 2);
+    blockout.blockout.terrain.push({ x: 189, y: 117, width: 1, height: 1, kind: "blocked" });
+    await live.queue(
+      kind,
+      kind === "Blockout"
+        ? blockout
+        : {
+            sceneId,
+            layerId: "base",
+            changed: true,
+            patch: { tiles: [{ at: 0, delete: 2 }] },
+            bounds: { x: 2, y: 2, width: 188, height: 116 },
+            focus: { x: 2, y: 2 },
+          },
+    );
+    const panel = page.getByRole("region", { name: "Agent proposal" });
+    await expect(panel).toBeVisible();
+    const accept = button(page, "Accept proposal");
+    await expect(page.locator("canvas[data-live-proposal]")).toHaveAttribute(
+      kind === "Terrain" ? "data-terrain-painted" : "data-blockout-painted",
+      "review-1",
+    );
+    await accept.evaluate((el) => el.click());
+    expect(live.requests.filter((r) => r.endsWith("/accept"))).toEqual([]);
+    await expect(accept).toBeDisabled();
+    await expect(panel).toContainText("2 changed cells");
+    const next = panel.getByRole("button", { name: /Inspect.*189, 117/ });
+    await expect(next).toBeVisible();
+    const areas = panel.getByText("2 changed areas");
+    await areas.click();
+    await panel.getByRole("button", { name: "Next", exact: true }).click();
+    await expect(panel).toContainText("Area 2 of 2 · (189, 117)");
+    await areas.click();
+    for (const [width, height] of [
+      [1440, 900],
+      [1280, 800],
+      [1920, 1080],
+      [1024, 768],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await expect(accept).toBeInViewport({ ratio: 1 });
+      await expect(panel).toBeInViewport({ ratio: 1 });
+    }
+    await expect(next).toBeVisible();
+    if (process.env.CQ_SCOPE_CAPTURES)
+      await page.screenshot({
+        path: join(process.env.CQ_SCOPE_CAPTURES, browserName + kind + ".png"),
+      });
+    await next.focus();
+    if (kind === "Terrain") await next.click();
+    else await next.press("Enter");
+    await expect(panel.getByText(/0 still to inspect/)).toBeFocused();
+    await expect(accept).toBeEnabled();
+    await accept.click();
+    await expect(page.getByRole("alert")).toContainText("Unsaved local draft");
+    expect(
+      (
+        await (
+          await workspace.request.get(workspace.origin + "/projects/threadvale/api/project")
+        ).json()
+      ).revision,
+    ).toBe(live.revision);
+  });
+}

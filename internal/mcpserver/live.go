@@ -171,7 +171,7 @@ type decisionResult struct {
 
 var errDesktopReview = errors.New("use review_proposal in chat with the displayed proposalId")
 var errProposalChanged = errors.New("proposal changed. Review the current preview")
-var errNotDisplayed = errors.New("open the matching project and wait for the desktop preview to be displayed")
+var errNotDisplayed = errors.New("open the matching project and wait for the desktop preview to be displayed; for Blockout or Terrain, use Inspect until all changed cells have been reviewed")
 
 func (l *Live) acknowledge(path, id string) error {
 	l.mu.Lock()
@@ -257,7 +257,7 @@ type decisionInput struct {
 }
 
 func (l *Live) addReviewTool(server *mcp.Server) {
-	addTool(server, &mcp.Tool{Name: "review_proposal", Description: "Accept or dismiss the exact desktop preview by proposalId. Acceptance requires the candidate still displayed on the matching desktop and rechecks its base revision. Retry the same decision and ID for the receipt."}, func(ctx context.Context, _ *mcp.CallToolRequest, in decisionInput) (*mcp.CallToolResult, decisionResult, error) {
+	addTool(server, &mcp.Tool{Name: "review_proposal", Description: "Accept or dismiss the exact desktop preview by proposalId. For Blockout and Terrain use Inspect in the desktop preview to review all changed cells first. Acceptance requires the candidate still displayed on the matching desktop and rechecks its base revision. Retry the same decision and ID for the receipt."}, func(ctx context.Context, _ *mcp.CallToolRequest, in decisionInput) (*mcp.CallToolResult, decisionResult, error) {
 		saved, err := project.Open(in.OpenInput)
 		if err != nil {
 			return nil, decisionResult{}, err

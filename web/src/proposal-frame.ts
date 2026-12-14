@@ -1,6 +1,6 @@
 import { type TileLayer, terrainPlacementArea } from "./artwork-model.js";
 import type { Blockout } from "./blockout-model.js";
-import type { TileArea } from "./grid-geometry.js";
+import type { TileArea, TileSelection } from "./grid-geometry.js";
 import type { Scene } from "./model.js";
 import { withCollisionOverrides } from "./terrain-collision.js";
 import { terrainForRendering } from "./terrain-rendering.js";
@@ -43,7 +43,7 @@ export function blockoutFrame(saved: Scene, proposed: Blockout) {
     }
   }
 
-  return frame(width, height, changed);
+  return frame(width, changed);
 }
 
 // Compare the resolved cells, not the storage rectangles. A stamp may split
@@ -54,8 +54,9 @@ export function terrainFrame(saved: Scene, layer: TileLayer) {
   if (!baseline) return;
   const changed = new Uint8Array(width * height);
   const values = new Map<string, number>();
-  const cells = new Uint32Array(changed.length);
-  function mark(area: TileArea, value: string, compare: boolean) {
+  const before = new Uint32Array(changed.length);
+  const after = new Uint32Array(changed.length);
+  function mark(cells: Uint32Array, area: TileArea, value: string) {
     let code = values.get(value);
     if (!code) {
       code = values.size + 1;
@@ -63,30 +64,28 @@ export function terrainFrame(saved: Scene, layer: TileLayer) {
     }
     for (let y = area.y; y < area.y + area.height; y++) {
       const start = y * width + area.x;
-      if (!compare) cells.fill(code, start, start + area.width);
-      else
-        for (let i = start; i < start + area.width; i++) {
-          if (cells[i] !== code) changed[i] = 1;
-          cells[i] = 0;
-        }
+      cells.fill(code, start, start + area.width);
+    }
+  }
+  function render(entry: TileLayer, cells: Uint32Array, placements: boolean) {
+    if (placements) {
+      for (const p of entry.terrainPlacements ?? [])
+        mark(cells, terrainPlacementArea(p), JSON.stringify([p.setId, p.cells]));
+    } else {
+      for (const tile of entry.tiles) mark(cells, tile, tile.tile);
     }
   }
   for (const placements of [false, true]) {
-    for (const entry of [baseline, layer]) {
-      if (placements) {
-        for (const p of entry.terrainPlacements ?? [])
-          mark(terrainPlacementArea(p), JSON.stringify([p.setId, p.cells]), entry === layer);
-      } else {
-        for (const tile of entry.tiles) mark(tile, tile.tile, entry === layer);
-      }
-    }
-    for (let i = 0; i < cells.length; i++) if (cells[i]) changed[i] = 1;
-    cells.fill(0);
+    render(baseline, before, placements);
+    render(layer, after, placements);
+    for (let i = 0; i < changed.length; i++) if (before[i] !== after[i]) changed[i] = 1;
+    before.fill(0);
+    after.fill(0);
   }
-  return frame(width, height, changed);
+  return frame(width, changed);
 }
 
-function frame(width: number, height: number, changed: Uint8Array) {
+function frame(width: number, changed: Uint8Array) {
   let left = width,
     right = 0,
     bottom = 0;
@@ -99,30 +98,86 @@ function frame(width: number, height: number, changed: Uint8Array) {
   const first = changed.indexOf(1);
   if (first < 0) return;
   const focus = { x: first % width, y: Math.floor(first / width) };
-  return {
-    focus,
-    bounds: { x: left, y: focus.y, width: right - left, height: bottom - focus.y },
-    visible(area: TileArea, covered?: TileArea) {
-      const start = Math.max(0, Math.ceil(area.x));
-      const end = Math.min(width, Math.floor(area.x + area.width));
-      for (
-        let row = Math.max(0, Math.ceil(area.y));
-        row < Math.min(height, Math.floor(area.y + area.height));
-        row++
-      ) {
-        for (let x = start; x < end; x++) {
-          if (!changed[row * width + x]) continue;
+  const parts: TileArea[] = [];
+  let count = 0;
+  const active = new Map<string, TileArea>();
+  for (let row = focus.y; row < bottom; row++) {
+    for (let x = left; x < right; ) {
+      if (!changed[row * width + x]) {
+        x++;
+        continue;
+      }
+      const start = x++;
+      while (x < right && changed[row * width + x]) x++;
+      count += x - start;
+      const key = start + "," + x;
+      const prior = active.get(key);
+      if (prior && prior.y + prior.height === row - focus.y) prior.height++;
+      else {
+        const rect = { x: start - left, y: row - focus.y, width: x - start, height: 1 };
+        parts.push(rect);
+        active.set(key, rect);
+      }
+    }
+  }
+  const bounds: TileSelection = {
+    x: left,
+    y: focus.y,
+    width: right - left,
+    height: bottom - focus.y,
+    parts,
+  };
+  // A cell becomes reviewed only when Inspect advances from a qualified paint.
+  // The final page always has to pass a fresh geometry check at decision time.
+  let lastSample:
+    | {
+        key: string;
+        result: { remaining: number; visible: number; next: typeof focus | undefined };
+      }
+    | undefined;
+  function inspect(area?: TileArea, covered?: TileArea, remember = false) {
+    const key = [
+      area?.x,
+      area?.y,
+      area?.width,
+      area?.height,
+      covered?.x,
+      covered?.y,
+      covered?.width,
+      covered?.height,
+    ].join(",");
+    if (!remember && lastSample?.key === key) return lastSample.result;
+    let remaining = 0,
+      visible = 0,
+      next: typeof focus | undefined;
+    for (const part of parts) {
+      for (let y = part.y + bounds.y; y < part.y + bounds.y + part.height; y++) {
+        for (let x = part.x + bounds.x; x < part.x + bounds.x + part.width; x++) {
+          const index = y * width + x;
           if (
-            !covered ||
-            x + 1 <= covered.x ||
-            x >= covered.x + covered.width ||
-            row + 1 <= covered.y ||
-            row >= covered.y + covered.height
-          )
-            return true;
+            area &&
+            x >= area.x &&
+            y >= area.y &&
+            x + 1 <= area.x + area.width &&
+            y + 1 <= area.y + area.height &&
+            (!covered ||
+              x + 1 <= covered.x ||
+              y + 1 <= covered.y ||
+              x >= covered.x + covered.width ||
+              y >= covered.y + covered.height)
+          ) {
+            visible++;
+            if (remember) changed[index] = 2;
+          } else if (changed[index] === 1) {
+            remaining++;
+            next ??= { x, y };
+          }
         }
       }
-      return false;
-    },
-  };
+    }
+    const result = { remaining, visible, next };
+    lastSample = { key, result };
+    return result;
+  }
+  return { focus, bounds, count, inspect };
 }

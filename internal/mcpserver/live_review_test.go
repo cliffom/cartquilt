@@ -11,12 +11,17 @@ import (
 )
 
 func TestLiveReviewGuardAndRetry(t *testing.T) {
+	for _, kind := range []string{"Blockout", "Terrain"} {
+		t.Run(kind, func(t *testing.T) { testReviewGuardAndRetry(t, kind) })
+	}
+}
+func testReviewGuardAndRetry(t *testing.T, kind string) {
 	const path = "/isolated/project.json"
 	l := NewLive(nil)
 	handler := l.Handler(func(slug string) (string, bool) { return path, slug == "room" })
 	var writes atomic.Int32
 	stage := func() string {
-		return l.preview(path, "Blockout", "initial", nil, func() (string, error) { writes.Add(1); return "committed", nil })
+		return l.preview(path, kind, "initial", nil, func() (string, error) { writes.Add(1); return "committed", nil })
 	}
 	post := func(id, action string) int {
 		w := httptest.NewRecorder()
@@ -53,6 +58,11 @@ func TestLiveReviewGuardAndRetry(t *testing.T) {
 		return "", nil
 	}
 	w, done := start(current)
+	post(w, "write?state=clean&displayed=")
+	if !errors.Is(<-done, errNotDisplayed) || writes.Load() != 0 {
+		t.Fatal("prior acknowledgement authorized incomplete scope")
+	}
+	w, done = start(current)
 	post(w, "write?state=clean&displayed="+first)
 	if !errors.Is(<-done, errNotDisplayed) || writes.Load() != 0 {
 		t.Fatal("accepted a hidden candidate")

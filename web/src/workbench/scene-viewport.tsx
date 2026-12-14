@@ -848,7 +848,21 @@ export function SceneViewport({
         lastPaint.current = stroke ? undefined : paint;
       }
       if (proposalId) {
-        const onCanvas = paintedChange(node, view, surface, proposalId, tile, reviewFrame);
+        const onCanvas = paintedChange(
+          node,
+          view,
+          surface,
+          proposalId,
+          tile,
+          reviewFrame,
+          (point) => {
+            camera.freePan = true;
+            camera.x = size.outerWidth + (point.x + 0.5) * tile - view.clientWidth / 3;
+            camera.y = size.outerHeight + (point.y + 0.5) * tile - view.clientHeight / 3;
+            if (freePan) view.scrollTo(camera.x, camera.y);
+            redraw((n) => n + 1);
+          },
+        );
         if (target === "blockout" && onCanvas) node.dataset.blockoutPainted = proposalId;
         else delete node.dataset.blockoutPainted;
         if (terrainReview) {

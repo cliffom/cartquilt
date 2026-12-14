@@ -137,6 +137,8 @@ Only terrain paints with up to 128 disputed cells qualify. When the comparison e
 
 In Live, a proposed Blockout or Terrain edit appears on the Scene canvas. A proposed connection appears on the World map. The **Agent proposal** panel identifies the target. **Compare** shows the saved version at the same camera. Choose it again to return to the proposal. In Artwork you can also check the covering layers. Return to the proposed layer before accepting.
 
+In development builds after v0.13.0, the panel counts changed cells. Expand **changed areas** to browse their locations and choose **Locate** to view one. **Inspect** records the changes visible on the proposal canvas and jumps to the next location. Continue until the panel reports zero still to inspect. Keep the final changed area visible for approval. A fully visible edit is ready immediately after the desktop acknowledges it.
+
 **Accept** saves only the displayed proposal. A pending local edit blocks acceptance. Choose **Dismiss** to return to your work, save your edits and ask for a fresh proposal. Escape in the review controls also dismisses. **Save** and Ctrl/⌘+S never approve a proposal. The header and tab indicators continue to describe your own drafts.
 
 For agent-assisted authoring, use `cartquilt -mcp` headlessly or open the desktop app and use `cartquilt -mcp -live`. A project created in the live session opens in the workbench, where you can edit it and review proposals. [Plugin setup, examples and tool inventory](codex-plugin.md)

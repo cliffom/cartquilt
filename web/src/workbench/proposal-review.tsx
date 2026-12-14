@@ -1,9 +1,11 @@
-import { useState, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useState, useLayoutEffect, useEffect, useRef, type ReactNode } from "react";
 import { intersection, type TileArea } from "../grid-geometry.js";
 import { editorWrite } from "../desktop.js";
 import { projectRoot } from "../editor-route.js";
+import type { blockoutFrame } from "../proposal-frame.js";
+import type { Point } from "../model.js";
 import type { Proposal } from "./live-project.js";
-import { ActionButton } from "./ui/controls.js";
+import { ActionButton, Disclosure } from "./ui/controls.js";
 import { ToastRegion } from "./ui/toast-region.js";
 
 function visible(element: Element | null) {
@@ -24,25 +26,32 @@ function visible(element: Element | null) {
 
 // Free panning can clip a stationary bitmap. Recheck its actual screen
 // position at decision time, even before the next React scroll update.
-const checks = new WeakMap<HTMLCanvasElement, () => boolean>();
+type Frame = NonNullable<ReturnType<typeof blockoutFrame>>;
+type Sample = ReturnType<Frame["inspect"]>;
+type PaintedReview = {
+  sample: (remember?: boolean) => Sample | undefined;
+  reveal: (point: Point) => void;
+};
+const checks = new WeakMap<HTMLCanvasElement, PaintedReview>();
 export function paintedChange(
   canvas: HTMLCanvasElement,
   view: HTMLElement,
   plane: HTMLElement,
   id: string,
   tile: number,
-  frame: { visible: (area: TileArea, covered?: TileArea) => boolean } | undefined,
+  frame: Frame | undefined,
+  reveal: (point: Point) => void,
 ) {
   const origin = plane.getBoundingClientRect();
   const bitmap = canvas.getBoundingClientRect();
-  const check = () => {
+  const sample = (remember = false) => {
     const drawn = canvas.getBoundingClientRect();
     const current = plane.getBoundingClientRect();
     if (
       drawn.left - current.left !== bitmap.left - origin.left ||
       drawn.top - current.top !== bitmap.top - origin.top
     )
-      return false;
+      return;
     const clip = view.getBoundingClientRect();
     const area = intersection(drawn, {
       x: clip.x,
@@ -50,7 +59,9 @@ export function paintedChange(
       width: view.clientWidth,
       height: view.clientHeight,
     });
-    if (!area) return false;
+    const onscreen =
+      area && intersection(area, { x: 0, y: 0, width: innerWidth, height: innerHeight });
+    if (!onscreen) return;
     const panel = document
       .querySelector(`[data-review="${CSS.escape(id)}"]`)
       ?.getBoundingClientRect();
@@ -60,11 +71,17 @@ export function paintedChange(
       width: part.width / tile,
       height: part.height / tile,
     });
-    const cover = panel && intersection(area, panel);
-    return !frame || frame.visible(cells(area), cover && cells(cover));
+    const cover = panel && intersection(onscreen, panel);
+    return (
+      frame?.inspect(cells(onscreen), cover && cells(cover), remember) ?? {
+        visible: 1,
+        remaining: 0,
+        next: undefined,
+      }
+    );
   };
-  checks.set(canvas, check);
-  return check();
+  checks.set(canvas, { sample, reveal });
+  return !!sample()?.visible;
 }
 
 type DisplayTarget = Pick<Proposal, "kind" | "id"> & { candidate: object };
@@ -87,15 +104,106 @@ export function displayed(target: DisplayTarget) {
       )
     );
   }
+  const sample = canvasReview(target)?.sample();
+  return !!sample?.visible && sample.remaining === 0;
+}
+
+function canvasReview(target: DisplayTarget) {
+  if (
+    document.hidden ||
+    document.querySelector("dialog[open], :popover-open, .scene-view-menu[open]")
+  )
+    return;
+  const id = CSS.escape(target.id);
+  if (!visible(document.querySelector(`[data-review="${id}"]`))) return;
   const canvas = document.querySelector<HTMLCanvasElement>(`canvas[data-live-proposal="${id}"]`);
-  return (
-    !!canvas &&
-    canvas.width > 0 &&
-    canvas.height > 0 &&
+  if (
+    canvas?.width &&
+    canvas.height &&
     visible(canvas) &&
-    checks.get(canvas)?.() === true &&
     (target.kind === "Terrain" ? canvas.dataset.terrainPainted : canvas.dataset.blockoutPainted) ===
       target.id
+  )
+    return checks.get(canvas);
+}
+function ScopeInspection({ frame, proposal }: { frame: Frame; proposal: Proposal }) {
+  const [region, setRegion] = useState(0);
+  const part = frame.bounds.parts?.[region];
+  const heading = useRef<HTMLSpanElement>(null);
+  const advanced = useRef(false);
+  const [status, setStatus] = useState(() => frame.inspect());
+  useEffect(() => {
+    function refresh() {
+      const sample = canvasReview(proposal)?.sample() ?? frame.inspect();
+      setStatus((old) =>
+        old.remaining === sample.remaining &&
+        old.visible === sample.visible &&
+        old.next?.x === sample.next?.x &&
+        old.next?.y === sample.next?.y
+          ? old
+          : sample,
+      );
+    }
+    refresh();
+    const timer = window.setInterval(refresh, 150);
+    return () => clearInterval(timer);
+  }, [frame, proposal]);
+  useLayoutEffect(() => {
+    if (advanced.current && !status.next) {
+      heading.current?.focus({ preventScroll: true });
+      advanced.current = false;
+    }
+  }, [status]);
+  function reveal(point: Point) {
+    const canvas = document.querySelector<HTMLCanvasElement>(
+      `canvas[data-live-proposal="${CSS.escape(proposal.id)}"]`,
+    );
+    if (canvas) checks.get(canvas)?.reveal(point);
+  }
+  function advance() {
+    const review = canvasReview(proposal);
+    const sample = review?.sample() ?? frame.inspect();
+    if (!sample.next) return;
+    review?.sample(true);
+    advanced.current = true;
+    reveal(sample.next);
+  }
+  return (
+    <>
+      <span role="status" ref={heading} tabIndex={-1}>
+        {frame.count} changed {frame.count === 1 ? "cell" : "cells"} · First at ({frame.focus.x},{" "}
+        {frame.focus.y}) · {status.remaining} still to inspect
+      </span>
+      {part && frame.bounds.parts && frame.bounds.parts.length > 1 && (
+        <Disclosure label={`${frame.bounds.parts.length} changed areas`}>
+          <span>
+            Area {region + 1} of {frame.bounds.parts.length} · ({part.x + frame.bounds.x},{" "}
+            {part.y + frame.bounds.y}) · {part.width} × {part.height}
+          </span>
+          <div className="proposal-actions">
+            <ActionButton disabled={region === 0} onClick={() => setRegion(region - 1)}>
+              Previous
+            </ActionButton>
+            <ActionButton
+              disabled={region + 1 === frame.bounds.parts.length}
+              onClick={() => setRegion(region + 1)}
+            >
+              Next
+            </ActionButton>
+            <ActionButton
+              onClick={() => reveal({ x: part.x + frame.bounds.x, y: part.y + frame.bounds.y })}
+            >
+              Locate
+            </ActionButton>
+          </div>
+        </Disclosure>
+      )}
+      {status.next && (
+        <ActionButton onClick={advance}>
+          Inspect ({status.next.x}, {status.next.y})
+        </ActionButton>
+      )}
+    </>
   );
 }
 
@@ -105,6 +213,8 @@ export function ProposalReview({
   compare,
   toggle,
   children,
+  frame,
+  coveringArtwork = false,
   disabled = false,
 }: {
   proposal: Proposal;
@@ -112,6 +222,8 @@ export function ProposalReview({
   compare: boolean;
   toggle: () => void;
   children?: ReactNode;
+  frame?: Frame;
+  coveringArtwork?: boolean;
   disabled?: boolean;
 }) {
   const [error, setError] = useState("");
@@ -123,7 +235,11 @@ export function ProposalReview({
   async function decide(action: "accept" | "dismiss") {
     if (pending) return;
     if (action === "accept" && !displayed(proposal)) {
-      setError("Show the proposed change on the canvas before accepting.");
+      setError(
+        frame
+          ? "Show the proposed change on the canvas. Use Inspect to visit the remaining cells."
+          : "Show the proposed change on the canvas before accepting.",
+      );
       return;
     }
     setPending(true);
@@ -165,6 +281,12 @@ export function ProposalReview({
         <span>
           {compare ? "Showing saved version" : "Showing proposal"} · Save is for your edits only.
         </span>
+        {!frame && (proposal.kind === "Blockout" || proposal.kind === "Terrain") && (
+          <span>0 changed cells</span>
+        )}
+        {frame && !compare && !coveringArtwork && (
+          <ScopeInspection frame={frame} proposal={proposal} />
+        )}
         {children}
         <div className="proposal-actions">
           <ActionButton

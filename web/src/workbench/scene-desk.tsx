@@ -2521,6 +2521,8 @@ export function SceneDesk({
       {proposal && editingAvailable && (
         <ProposalReview
           key={proposal.id}
+          frame={reviewFrame}
+          coveringArtwork={showingUpperArtwork}
           proposal={proposal}
           scope={
             terrainProposal

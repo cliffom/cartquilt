@@ -42,6 +42,7 @@ async function observe(command) {
   }
   if (command === "finish-marker-pick") document.querySelector(".marker-placement-grid")?.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}));
   if (command === "save-shortcut") document.querySelector(".blockout-plane canvas")?.dispatchEvent(new KeyboardEvent("keydown",{key:"s",ctrlKey:true,bubbles:true}));
+  if (command === "inspect-next") buttons.find(b => b.textContent.startsWith("Inspect ("))?.click();
   if (command === "accept-review") named("Accept proposal")?.click();
   if (command === "dismiss-review") named("Dismiss")?.click();
   if (command === "compare-review") named("Compare")?.click();
@@ -380,6 +381,7 @@ async function observe(command) {
     proposal: links.map(el=>el.innerText).join(" "),
     terrain, waterSample,
     roadPixels,
+    blockoutPainted: canvas?.dataset.blockoutPainted,
     terrainPainted: canvas?.dataset.terrainPainted,
     pendingTerrainImages: window.pendingTerrainImages?.length,
     contextTerrain: named("Show artwork layers above")?.getAttribute("aria-pressed") === "true",
