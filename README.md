@@ -6,18 +6,18 @@ Cartquilt is a local-first Game Boy Color world and scene editor. Use its Codex 
 
 ## Install the Codex plugin
 
-Choose the marketplace command for your platform, then install Cartquilt. The v0.12.0 plugin includes its own MCP executable. If you already use Cartquilt, follow the [upgrade instructions](docs/codex-plugin.md#install-from-github).
+Choose the marketplace command for your platform, then install Cartquilt. The v0.13.0 plugin includes its own MCP executable. If you already use Cartquilt, follow the [upgrade instructions](docs/codex-plugin.md#install-from-github).
 
 **macOS · Apple silicon**
 
 ```sh
-codex plugin marketplace add cliffom/cartquilt --ref plugin-v0.12.0-macos-arm64
+codex plugin marketplace add cliffom/cartquilt --ref plugin-v0.13.0-macos-arm64
 ```
 
 **Windows · x64**
 
 ```powershell
-codex plugin marketplace add cliffom/cartquilt --ref plugin-v0.12.0-windows-x64
+codex plugin marketplace add cliffom/cartquilt --ref plugin-v0.13.0-windows-x64
 ```
 
 **Both platforms**
@@ -36,11 +36,13 @@ Ask to save the preview, then reopen the project by its folder or `cartquilt.jso
 
 ### Work live in the editor
 
-Download the matching v0.12.0 desktop archive for your platform, extract it, and open **Cartquilt**. Start a fresh local chat with the same plugin installed. [Desktop downloads](https://github.com/cliffom/cartquilt/releases/tag/v0.12.0) · [macOS setup](docs/macos-preview.md#test-the-download-on-a-second-mac) · [Windows setup](docs/windows-preview.md#install-and-test)
+Download the matching v0.13.0 desktop archive for your platform, extract it, and open **Cartquilt**. Start a fresh local chat with the same plugin installed. [Desktop downloads](https://github.com/cliffom/cartquilt/releases/tag/v0.13.0) · [macOS setup](docs/macos-preview.md#test-the-download-on-a-second-mac) · [Windows setup](docs/windows-preview.md#install-and-test)
+
+**Upgrading from v0.12.0?** Update the desktop app and plugin together. In v0.12.0, Save could accept a pending Blockout proposal. In v0.13.0, Save (⌘S or Ctrl+S) is reserved for your edits. Use **Accept** to apply a proposal.
 
 > Use @cartquilt live to open River Market from its saved folder. Tell me which project is visible, then preview a bridge across the river in Ferry Landing.
 
-Review the proposed blockout on the canvas. Ask Codex to accept, revise or dismiss it, or use **Compare**, **Accept** and **Dismiss** in the editor. [Live tools](docs/codex-plugin.md#control-and-inspect-the-live-desktop) · [Editor guide](docs/editor-guide.md)
+Review the proposed blockout on the canvas. A proposal can include changes outside the visible area. Ask for separate previews of distant edits so you can inspect each one before approval. Ask Codex to accept, revise or dismiss it, or use **Compare**, **Accept** and **Dismiss** in the editor. [Live tools](docs/codex-plugin.md#control-and-inspect-the-live-desktop) · [Editor guide](docs/editor-guide.md)
 
 ## Development mode
 
