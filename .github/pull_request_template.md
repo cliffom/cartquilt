@@ -14,6 +14,8 @@ What changed for creators or maintainers?
 
 <!-- Keep CI links and review updates here. Record significant outcomes on the issue. No tracker commit is needed. -->
 
+<!-- For a documentation-only PR, follow docs/development.md#documentation-only-pull-requests and list local checks. Run normal CI for mixed changes, even if the latest commit edits only docs. -->
+
 ## MCP parity
 
 For feature changes, link the workflow inventory entry and editor/MCP test evidence. For proposals, include desktop review, stale revision and draft preservation coverage. For presentation-only changes, explain why the underlying project capability is unchanged. See the [feature parity requirements](https://github.com/cliffom/cartquilt/blob/main/docs/codex-plugin.md#feature-parity-requirements).

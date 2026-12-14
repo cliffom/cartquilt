@@ -19,6 +19,14 @@ Use [GitHub milestones](https://github.com/cliffom/cartquilt/milestones) for obj
 
 Keep strategic direction in the [roadmap](ROADMAP.md), design decisions in the [decision log](decisions/README.md), and published changes in [GitHub Releases](https://github.com/cliffom/cartquilt/releases). Maintain reproducible tests, contracts, user and tool guidance, and reviewed exceptions alongside the code. Historical audits, evidence and prompts are snapshots. When an older instruction points to the archived audit tracker for results, post them on the corresponding GitHub issue instead. No tracking-only commit is needed after opening a PR, running CI or closing an issue.
 
+## Documentation-only pull requests
+
+Use `[skip ci]` at the end of each commit subject when the entire PR changes only prose, static documentation images or Markdown issue and PR templates. For example, `Clarify the editor guide [skip ci]`. Keep the marker in the squash or merge commit title. This is a contributor convention. GitHub reads the [skip instruction](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/skip-workflow-runs) from the PR head commit, so adding it only at merge time is too late for PR checks.
+
+Before pushing, fetch the target branch and review the complete diff, including both sides of renames. For `main`, use `git diff --name-status origin/main...HEAD` and inspect the patch. Recheck before merging. Run `git diff --check origin/main...HEAD`, check links and validate any template front matter locally. Report the checks in the PR.
+
+Use normal CI if any change affects code, tests, fixtures, generated or shipped inputs, enforcement baselines, dependencies, configuration, automation or release behavior, even under `docs/`. A documentation follow-up on a feature PR still needs CI. When scope changes, push a new head without a skip instruction and verify checks run. Keep skip instructions out of mixed PR commit messages, including the merge body. If required checks would be left pending or the diff is uncertain, run CI.
+
 ## Node.js version
 
 Use the latest patch of **Node.js 24 LTS** with npm. [Node 24.11.0](https://nodejs.org/en/blog/release/v24.11.0) was the first LTS release in this line. The [project manifest](../package.json) sets the supported range in `engines.node`. The [npm configuration](../.npmrc) enforces it during installation. Pull requests, desktop builds and publishing read the same range.
