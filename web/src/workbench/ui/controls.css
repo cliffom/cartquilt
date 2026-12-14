@@ -71,6 +71,13 @@
 }
 /* Center the visible letters independently of the system font's extra leading. */
 .ui-control-label { display: block; text-box: trim-both cap alphabetic; }
+/* Overflow clips to the label box. Leave room for accents and descenders. */
+.ui-action[data-truncate] > .ui-control-label {
+  text-box: normal;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 /* Plain actions inherit their surface from the toolbar, list or dialog. */
 :where(.ui-action[data-variant="plain"]) { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .ui-action[data-variant]:where(:not([data-variant="plain"])) {

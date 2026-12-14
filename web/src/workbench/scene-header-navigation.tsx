@@ -58,6 +58,7 @@ export function SceneHeaderNavigation({
           <ActionButton
             variant="plain"
             type="button"
+            truncate
             className="scene-title-picker ui-menu-trigger"
             ref={pickerButton}
             aria-label={`Switch scene, current scene ${scene.name}`}

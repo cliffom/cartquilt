@@ -312,6 +312,7 @@ export function ArtworkLayers({
                 variant="plain"
                 type="button"
                 fullWidth
+                truncate
                 className="artwork-layer-select"
                 aria-pressed={active === layer.id}
                 aria-label={`Select layer ${layer.name}`}

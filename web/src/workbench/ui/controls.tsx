@@ -20,6 +20,7 @@ export function ActionButton({
   variant = "secondary",
   fullWidth = false,
   compact = false,
+  truncate = false,
   className = "",
   type = "button",
   icon,
@@ -30,6 +31,7 @@ export function ActionButton({
   variant?: "primary" | "secondary" | "danger" | "plain";
   fullWidth?: boolean;
   compact?: boolean;
+  truncate?: boolean;
   icon?: ReactNode;
   trailing?: ReactNode;
 }) {
@@ -40,6 +42,7 @@ export function ActionButton({
       className={`ui-action ${className}`}
       data-variant={variant}
       data-compact={compact || undefined}
+      data-truncate={truncate || undefined}
       data-full-width={fullWidth || undefined}
     >
       {icon}

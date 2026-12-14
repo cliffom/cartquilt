@@ -126,3 +126,32 @@ test("editing mode has a persistent edge apart from keyboard focus in forced col
     expect(await plane.boundingBox()).toEqual(bounds);
   }
 });
+
+test("ellipsizing scene and layer names leave descenders intact @platform-parity", async ({
+  page,
+  workspace,
+}, info) => {
+  await page.setViewportSize(desktopSizes[0]);
+  await openWorld(page, workspace, ({ scenes: [scene] }) => {
+    scene.name = "Upper Rigging";
+    scene.tileLayers = [{ id: "rope", name: "Rungs", tiles: [] }];
+  });
+  await button(page, "Open scene").press("Enter");
+  await chooseEditingMode(page, "Artwork");
+  await page.evaluate(() => document.fonts.ready);
+  for (const name of ["Select layer Rungs", "Switch scene, current scene Upper Rigging"]) {
+    const action = button(page, name);
+    const label = action.locator("span").first();
+    await expect(label).toHaveCSS("text-overflow", "ellipsis");
+    // Short names must paint the same with and without the ellipsis clip.
+    const shown = await action.screenshot({ path: info.outputPath(name + ".png") });
+    await label.evaluate((node) => {
+      node.style.overflow = "visible";
+    });
+    const unclipped = await action.screenshot({ path: info.outputPath(name + "-reference.png") });
+    await label.evaluate((node) => {
+      node.style.removeProperty("overflow");
+    });
+    expect.soft(shown.equals(unclipped), name).toBe(true);
+  }
+});
