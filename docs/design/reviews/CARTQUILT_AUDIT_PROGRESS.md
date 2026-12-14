@@ -1,6 +1,6 @@
 # Cartquilt audit progress
 
-**Status** · #320 at `a196b52` · 148 removed, 1 approved retention and 15 pending. [Batch evidence](m25/review.md#batch-320). Next reconcile the integrated audit. Keep #317 open for approval and host verification. [081](#m25-081-approval) and [082](#m25-082-approval) remain approved.
+**Status** · Hold M25 acceptance. Implementation through `24bd85f` · 148 removed, 1 approved retention and 15 pending. [All 17 verdicts](m25/integrated.md#acceptance) · 10 VERIFIED, 7 PARTIAL. Next record [owner decisions](m25/integrated.md#owner-approval-package) and finish [native checks](m25/integrated.md#native-hosts). Reconcile and retest before closure. [081](#m25-081-approval) and [082](#m25-082-approval) remain approved.
 
 **Release decision** · Hold broader preview, public beta and 1.0. Controlled creator trials can proceed. Milestone 25 covers reusable components and styling. Release qualification has [separate gates](milestone-closure-audit/desktop.md#release-gate-ledger).
 
@@ -16,10 +16,10 @@ After each reviewed change, update the affected rows and append a dated entry be
 
 | Issue | GitHub at last check | Latest evidence by criterion | Next proof |
 |---|---|---|---|
-| [#317](https://github.com/cliffom/cartquilt/issues/317) · Inventory | Open | 317.1 and 317.3 VERIFIED for inventory and policy, 317.2 PARTIAL, 317.4 UNVERIFIED | Collect change and approval evidence against the [approved plan](#inventory-approval), then reconcile at closeout. |
-| [#318](https://github.com/cliffom/cartquilt/issues/318) · Components | Open | 318.1 VERIFIED, 318.2–318.5 PARTIAL. [M25-082 retention approved](#m25-082-approval). | [Review 13 recommendations](m25/review.md#component-decisions-awaiting-owner-review) and verify packaged input on both hosts. |
-| [#319](https://github.com/cliffom/cartquilt/issues/319) · Interaction styles | Open | 319.1 and 319.3 VERIFIED, 319.2 and 319.4 PARTIAL | [Interaction evidence](m25/review.md#batch-319). Review 085–086 and verify Windows contrast themes. |
-| [#320](https://github.com/cliffom/cartquilt/issues/320) · Tokens | Open | 320.1–320.2 VERIFIED, 320.3–320.4 PARTIAL | [Rendering evidence](m25/review.md#batch-320). Complete integrated and native verification. |
+| [#317](https://github.com/cliffom/cartquilt/issues/317) · Inventory | Open | 317.1 and 317.3 VERIFIED, 317.2 and 317.4 PARTIAL | [Reconciled](m25/integrated.md#reconciliation). Resolve Pending rows and record decisions. |
+| [#318](https://github.com/cliffom/cartquilt/issues/318) · Components | Open | 318.1 and 318.5 VERIFIED, 318.2–318.4 PARTIAL | Review 11 Buttons and two disclosures. Complete native input checks. |
+| [#319](https://github.com/cliffom/cartquilt/issues/319) · Interaction styles | Open | 319.1 and 319.3–319.4 VERIFIED, 319.2 PARTIAL | Review 085–086 and verify Windows contrast themes. |
+| [#320](https://github.com/cliffom/cartquilt/issues/320) · Tokens | Open | 320.1–320.2 and 320.4 VERIFIED, 320.3 PARTIAL | Complete native rendering checks. See [palette evidence](m25/review.md#batch-320). |
 
 ### Exception accounting
 
@@ -186,7 +186,7 @@ Use disposable grid and Tiled projects in Chromium and WebKit. Compare [grid rep
 | Finding | Current disposition | Next evidence or destination |
 |---|---|---|
 | [S1](milestone-closure-audit/system.md#s1--the-checker-misses-real-control-states-and-can-reuse-a-changed-control-identity) · Checker gaps | [Regression checks passed](m25/review.md#batch-319) | Inspect mixed dynamic labels manually. |
-| [S2](milestone-closure-audit/system.md#s2--maintenance-needs-a-review-record-and-shared-ownership-of-recurring-appearance) · Reuse and ownership | [M25-081 removed](#m25-081-approval), [M25-082 retained](#m25-082-approval), [Component results](m25/review.md#batch-318) | See current checkpoint above. |
+| [S2](milestone-closure-audit/system.md#s2--maintenance-needs-a-review-record-and-shared-ownership-of-recurring-appearance) · Reuse and ownership | [M25-081 removed](#m25-081-approval), [M25-082 retained](#m25-082-approval), [Integrated review](m25/integrated.md) | Review the remaining 15 exceptions and host results. |
 | [N2](milestone-closure-audit/navigation.md#n2--keep-the-active-editing-tab-visible-when-forced-colors-remove-shadows) · Active tab | Corrected in [Chromium emulation](m25/review.md#batch-319) | Windows remains unverified. |
 | [D1](milestone-closure-audit/desktop.md#d1--disclose-all-changed-regions-before-live-approval) · Offscreen proposal scope | Reproduced | Require complete review on both approval paths. |
 | [D2](milestone-closure-audit/desktop.md#d2--accept-a-disjoint-proposal-without-forcing-an-unrelated-draft-to-disk) · Independent drafts | Reproduced refusal | Prove scoped acceptance and continued overlap protection. |
@@ -219,3 +219,5 @@ The release work outside M25 remains proposed. No new GitHub milestone or issue 
 | 2026-12-13 · `eab1a3fdab6100800cc18c599bec7d24f07d9f43` | #318 at `eab1a3f` · 27 removed, 1 approved retention and 136 pending. [Batch evidence](m25/review.md#batch-318). No PR. | Next review S1, S2, N2 and interaction styles. Stock Mac and Windows input remain open. |
 | 2026-12-13 · `a68a65785fcf175fbf0428669f0157c9217d4fe9` | #319 at `a68a657` · 74 removed, 1 approved retention and 89 pending. [Batch evidence](m25/review.md#batch-319). No PR. | Next verify semantic tokens and rendering. Stock Mac and Windows input remain open. |
 | 2026-12-13 · `a196b52b970f95af66b0a1ce7e3e07548f6212f3` | #320 at `a196b52` · 148 removed, 1 approved retention and 15 pending. [Batch evidence](m25/review.md#batch-320). No PR. | Next reconcile the integrated audit. Stock Mac and Windows input remain open. |
+| 2026-12-13 · `24bd85fa5182ce234701b4d9a1a742d6dea45d25` | #318 · 318.1 and 318.4–318.5 · S2 · [001 and 023 label correction](m25/review.md#integration-correction-for-001-and-023). No PR or allowance change. | Both engines passed the pixel regression. Verified both names in stock macOS. |
+| 2026-12-13 · `24bd85fa5182ce234701b4d9a1a742d6dea45d25` | #317–320 · S1, S2, N2 · [17 verdicts](m25/integrated.md#acceptance) and [integrated checks](m25/integrated.md#integrated-checks). No PR. | 164 reconciled, 148 removed, 1 approved retention, 15 pending. Hold for owner and host evidence. |
