@@ -74,6 +74,9 @@
 /* Overflow clips to the label box. Leave room for accents and descenders. */
 .ui-action[data-truncate] > .ui-control-label {
   text-box: normal;
+  /* Let the last glyph overhang its advance without moving adjacent controls. */
+  padding-inline-end: 2px;
+  margin-inline-end: -2px;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
