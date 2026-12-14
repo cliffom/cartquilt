@@ -37,3 +37,15 @@ After captures on the untouched initial camera: [Chromium Blockout](chromiumBloc
 - `node tests/desktop-live.mjs` passed the sparse matrix and the complete existing recovery and desktop suite. The recovery trace recorded refusal while minimized and successful return, exact commit, dismissal, keyboard paint and history.
 
 [All three PR checks](https://github.com/cliffom/cartquilt/actions/runs/49225261413) passed at `486e628`. Linux reported 545 Chromium and 293 WebKit passes. The macOS arm64 and Windows x64 jobs exercised their packaged hosts. The subsequent audit-only commit records these results.
+
+## PR review corrections
+
+Reproduced all three findings on `51d85b3` and tested the corrections at [`4c81a84`](https://github.com/cliffom/cartquilt/commit/4c81a84de4b4d01b742c6d145ec043987ccb2896).
+
+| Finding | Before | Verified correction |
+|---|---|---|
+| Profile-only Blockout proposal | The frame reported zero changed cells when distant one-way terrain acquired platformer collision. | Scope now compares effective movement, including landing surfaces, climbing, actor footprints and overrides. In the real editor and chat matrix, switching profiles required inspecting the second cell before acceptance. |
+| Terrain obscured by an actor | A sprite remained over an erased artwork tile while approval was available. | Both browser engines exercised the enabled Actors reference, the candidate, Compare and dismissal. The sprite disappeared for both review views and returned on dismissal. |
+| Fragmented outline redraw | Changing 512 horizontal stripes to 512 vertical stripes drew 1,048,576 strokes on a 64 × 64-pixel canvas. | The same canvas draws 64 strokes. The frame retains all 524,288 changed cells and indexes rectangles by row for painting. |
+
+On macOS arm64, formatting, UI policy, the full check (Go and 116 Node tests) and 140 original audit checksums passed. Chromium and WebKit each passed 19 release-backed proposal scenarios and six real editor/MCP approvals against the Go handler. Every approved file matched a separate headless apply. The 23,040-cell probe again required eight views in each engine and refused approval while a modal covered the final view.
