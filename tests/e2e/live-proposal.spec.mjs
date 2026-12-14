@@ -1,3 +1,5 @@
+import { chooseEditingMode, sceneSaveState } from "./helpers/scene-controls.mjs";
+import { artworkTile } from "./helpers/artwork-layers.mjs";
 import { tilePoint, blockoutPixel } from "./helpers/canvas.mjs";
 import { withMCP } from "./helpers/mcp.mjs";
 import { join } from "node:path";
@@ -120,7 +122,7 @@ async function liveFixture(page, workspace, prepare) {
   await openWorld(page, workspace, prepare);
   const { revision } = await snapshot(page);
   const origin = "http://wails.localhost";
-  let delivered;
+  let delivered, write, reply;
   let proposal,
     lastDecision,
     version = 0,
@@ -135,12 +137,21 @@ async function liveFixture(page, workspace, prepare) {
         json: {
           version: String(version),
           openId: "",
-          project: { proposal, lastDecision, change: String(version) },
+          project: { proposal, lastDecision, change: String(version), ...write },
         },
       });
     }
     if (url.pathname.startsWith("/desktop/live/")) {
       requests.push(url.pathname);
+      if (url.pathname.endsWith("/write")) {
+        reply = {
+          query: Object.fromEntries(url.searchParams),
+          body: route.request().postData(),
+          held: await page.locator("html").evaluate((el) => el.inert),
+        };
+        write = undefined;
+        version++;
+      }
       if (url.pathname.endsWith("/accept"))
         return route.fulfill({ status: 409, body: "Unsaved local draft" });
       return route.fulfill({ status: 204 });
@@ -159,6 +170,12 @@ async function liveFixture(page, workspace, prepare) {
   return {
     requests,
     revision,
+    async guard() {
+      reply = undefined;
+      write = { writeId: "write-" + ++version, reviewId: proposal.id };
+      await expect.poll(() => reply).toBeTruthy();
+      return reply;
+    },
     async queue(kind, candidate) {
       const target = ++version;
       proposal = { kind, candidate, id: "review-" + version, revision };
@@ -673,3 +690,47 @@ test("Blockout review hides connection markers through Compare and restores them
   await expect(entrance).toBeVisible();
   await expect(exit).toBeVisible();
 });
+
+for (const [width, height] of [
+  [1024, 768],
+  [1440, 900],
+]) {
+  test(
+    "Live input hold excludes private tile data at " + width + " @platform-parity",
+    async ({ page, workspace }) => {
+      const live = await liveFixture(page, workspace, ({ scenes: [scene] }) => {
+        scene.blockout = { profile: "top-down", terrain: [], elements: [] };
+        scene.actors = [];
+        scene.tileLayers = [{ id: "ground", name: "Ground", tiles: [] }];
+      });
+      await page.setViewportSize({ width, height });
+      await button(page, "Open scene").click();
+      await chooseEditingMode(page, "Artwork", "keyboard");
+      await artworkTile(page, "rug").click();
+      const point = await tilePoint(page, 2, 3);
+      await page.mouse.click(point.x, point.y);
+      await expect(sceneSaveState(page)).toContainText("Artwork unsaved");
+      await live.show("Blockout", paintAt(2, 3));
+      expect((await live.guard()).query.state).toContain("unsaved changes");
+      await live.dismiss();
+      await live.show("Blockout", paintAt(6, 3));
+      const canvas = page.locator("canvas[data-live-proposal]");
+      await expect(canvas).toHaveCSS("image-rendering", "pixelated");
+      const accept = button(page, "Accept proposal");
+      await expect(accept).toBeInViewport({ ratio: 1 });
+      await accept.focus();
+      const displayed = await canvas.getAttribute("data-live-proposal");
+      expect(await live.guard()).toEqual({
+        query: { displayed, state: "independent" },
+        body: null,
+        held: true,
+      });
+      await expect(accept).toBeFocused();
+      await accept.press("Escape");
+      await expect.poll(() => live.requests.some((path) => path.endsWith("/dismiss"))).toBe(true);
+      await live.dismiss();
+      await expect(sceneSaveState(page)).toContainText("Artwork unsaved");
+      await expect(button(page, "Save artwork")).toBeEnabled();
+    },
+  );
+}

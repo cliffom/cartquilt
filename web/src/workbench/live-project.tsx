@@ -1,3 +1,4 @@
+import { blockoutReview } from "../independent-review.js";
 import { displayed } from "./proposal-review.js";
 import { ToastRegion } from "./ui/toast-region.js";
 import { useEffect, useRef, useState, useEffectEvent, useLayoutEffect } from "react";
@@ -159,11 +160,11 @@ export function LiveProject({
 }: {
   workspace?: Workspace;
   loading: boolean;
-  canSwitch: () => boolean;
+  canSwitch: (independent?: boolean) => boolean;
   canRefresh: () => boolean;
   refresh: (s: Snapshot) => void;
   showProposal: (p?: Proposal, restore?: boolean, replacing?: boolean) => void;
-  desktopState: () => DesktopState;
+  desktopState: (includeDrafts?: boolean) => DesktopState;
   runCommand: (command: DesktopCommand) => void;
   captureView: string;
   acknowledged: (id: string) => void;
@@ -196,6 +197,8 @@ export function LiveProject({
     let timer: number;
     let state: Session | undefined;
     let presented: string | undefined;
+    let checkDraft: ReturnType<typeof blockoutReview> | undefined;
+    let independentId: string | undefined;
     let commandReply: { id: string; body: string; delivered: boolean } | undefined;
     const documentId = crypto.randomUUID();
     const invalidateView = () => {
@@ -225,7 +228,8 @@ export function LiveProject({
             current().showProposal(
               undefined,
               current().canRefresh() &&
-                ((decision?.proposalId === presented && decision.decision === "dismiss") ||
+                ((decision?.proposalId === presented &&
+                  (decision.decision === "dismiss" || independentId === presented)) ||
                   (decision?.proposalId !== presented &&
                     updated.project?.proposal?.kind === "Tileset" &&
                     !updated.project.proposal.stale)),
@@ -236,6 +240,8 @@ export function LiveProject({
                 !updated.project.proposal.stale,
             );
             presented = undefined;
+            checkDraft = undefined;
+            independentId = undefined;
           }
         }
         if (controller.signal.aborted) return;
@@ -258,7 +264,7 @@ export function LiveProject({
         if (writeId && view.workspace) {
           const review = state.project?.reviewId;
           const candidate = state.project?.proposal;
-          const blocker = view.desktopState().blockers[0];
+
           const confirmed =
             review &&
             candidate?.id === review &&
@@ -267,21 +273,38 @@ export function LiveProject({
             displayed(candidate)
               ? review
               : "";
-          const clean = !blocker && !view.loading && view.canSwitch() && view.canRefresh();
+          const draft =
+            confirmed && confirmed === presented && candidate?.kind === "Blockout"
+              ? checkDraft?.(view.workspace)
+              : undefined;
+          const independent = draft === "independent";
+          const desktop = view.desktopState(!independent);
+          let blocker = desktop.blockers[0];
+          if (draft === "changed")
+            blocker = "The local draft changed during review. Dismiss and request a fresh preview.";
+          if (draft === "blocked")
+            blocker =
+              "The desktop has unsaved changes that may overlap or depend on this proposal. Dismiss it, resolve the draft and preview again.";
+          if (independent && desktop.externalRevision)
+            blocker = "Resolve the external changes and request a fresh preview.";
+          const readyToWrite =
+            !blocker && !view.loading && view.canSwitch(independent) && view.canRefresh();
+          if (readyToWrite && independent) independentId = confirmed;
+          const answer = new URLSearchParams({
+            displayed: confirmed,
+            state: readyToWrite ? (independent ? "independent" : "clean") : (blocker ?? "busy"),
+          });
           const rootElement = document.documentElement;
           const focused = document.activeElement;
-          if (clean) rootElement.inert = true;
+          if (readyToWrite) rootElement.inert = true;
           try {
-            const reply = await editorWrite(
-              `/desktop/live/${slug}/${writeId}/write?displayed=${encodeURIComponent(confirmed)}&state=${encodeURIComponent(clean ? "clean" : (blocker ?? "busy"))}`,
-              {
-                method: "POST",
-                signal: controller.signal,
-              },
-            );
+            const reply = await editorWrite(`/desktop/live/${slug}/${writeId}/write?${answer}`, {
+              method: "POST",
+              signal: controller.signal,
+            });
             if (!reply.ok && reply.status !== 409)
               throw Error("Could not synchronize the live edit.");
-            if (reply.ok && clean) {
+            if (reply.ok && readyToWrite) {
               const latest = await readProjectSnapshot();
               if (
                 latest &&
@@ -292,7 +315,7 @@ export function LiveProject({
                 current().refresh(latest);
             }
           } finally {
-            if (clean) {
+            if (readyToWrite) {
               rootElement.inert = false;
               if (
                 !controller.signal.aborted &&
@@ -365,6 +388,7 @@ export function LiveProject({
                   scene.width,
                   scene.height,
                 );
+                checkDraft = blockoutReview(ready.workspace, scene, blockout);
                 ready.showProposal({ ...pending, candidate: { sceneId: scene.id, blockout } });
               }
               presented = pending.id;

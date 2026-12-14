@@ -257,7 +257,7 @@ type decisionInput struct {
 }
 
 func (l *Live) addReviewTool(server *mcp.Server) {
-	addTool(server, &mcp.Tool{Name: "review_proposal", Description: "Accept or dismiss the exact desktop preview by proposalId. For Blockout and Terrain use Inspect in the desktop preview to review all changed cells first. Acceptance requires the candidate still displayed on the matching desktop and rechecks its base revision. Retry the same decision and ID for the receipt."}, func(ctx context.Context, _ *mcp.CallToolRequest, in decisionInput) (*mcp.CallToolResult, decisionResult, error) {
+	addTool(server, &mcp.Tool{Name: "review_proposal", Description: "Accept or dismiss the exact desktop preview by proposalId. For Blockout and Terrain use Inspect in the desktop preview to review all changed cells first. Acceptance requires the candidate still displayed on the matching desktop and rechecks its base revision. Only disjoint paint on an existing Artwork layer may remain unsaved during Blockout terrain approval. Retry the same decision and ID for the receipt."}, func(ctx context.Context, _ *mcp.CallToolRequest, in decisionInput) (*mcp.CallToolResult, decisionResult, error) {
 		saved, err := project.Open(in.OpenInput)
 		if err != nil {
 			return nil, decisionResult{}, err
@@ -325,6 +325,12 @@ func (l *Live) Handler(resolve func(string) (string, bool)) http.Handler {
 		state := r.URL.Query().Get("state")
 		var blocker error
 		switch state {
+		case "independent":
+			if p.ReviewID == "" || p.Proposal == nil || p.Proposal.ID != p.ReviewID || p.Proposal.Kind != "Blockout" {
+				blocker = errProposalChanged
+				break
+			}
+			fallthrough
 		case "clean":
 			if p.ReviewID != "" && r.URL.Query().Get("displayed") != p.ReviewID {
 				blocker = errNotDisplayed

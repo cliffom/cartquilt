@@ -1025,7 +1025,7 @@ export function WorldWorkbench() {
     return blockers;
   }
 
-  function desktopState() {
+  function desktopState(includeDrafts = true) {
     const actorSelection = w?.actorHandoff.current(w);
     return {
       actorSelection,
@@ -1042,7 +1042,7 @@ export function WorldWorkbench() {
       playtest: !!play,
       playtestSceneId: play?.scene.id,
       playtestBlockoutOnly: play && blockoutOnly,
-      blockers: desktopBlockers(),
+      blockers: desktopBlockers(includeDrafts),
     };
   }
 
@@ -1226,9 +1226,9 @@ export function WorldWorkbench() {
             !!play,
             editingAvailable,
           ])}
-          canSwitch={() =>
+          canSwitch={(independent = false) =>
             !play &&
-            !hasDraft &&
+            (independent || !hasDraft) &&
             !w?.layoutDirty &&
             !switchUnavailable &&
             !activeStroke.current &&

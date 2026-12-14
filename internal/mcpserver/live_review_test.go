@@ -12,10 +12,13 @@ import (
 
 func TestLiveReviewGuardAndRetry(t *testing.T) {
 	for _, kind := range []string{"Blockout", "Terrain"} {
-		t.Run(kind, func(t *testing.T) { testReviewGuardAndRetry(t, kind) })
+		t.Run(kind, func(t *testing.T) { testReviewGuardAndRetry(t, kind, "clean") })
 	}
 }
-func testReviewGuardAndRetry(t *testing.T, kind string) {
+func TestIndependentReviewGuardAndRetry(t *testing.T) {
+	testReviewGuardAndRetry(t, "Blockout", "independent")
+}
+func testReviewGuardAndRetry(t *testing.T, kind, state string) {
 	const path = "/isolated/project.json"
 	l := NewLive(nil)
 	handler := l.Handler(func(slug string) (string, bool) { return path, slug == "room" })
@@ -58,6 +61,18 @@ func testReviewGuardAndRetry(t *testing.T, kind string) {
 		return "", nil
 	}
 	w, done := start(current)
+	post(w, "write?state=independent&displayed=")
+	if err := <-done; err == nil || writes.Load() != 0 {
+		t.Fatal("draft exception bypassed display")
+	}
+	if kind == "Terrain" {
+		w, done = start(current)
+		post(w, "write?state=independent&displayed="+current)
+		if !errors.Is(<-done, errProposalChanged) || writes.Load() != 0 {
+			t.Fatal("draft exception authorized Terrain")
+		}
+	}
+	w, done = start(current)
 	post(w, "write?state=clean&displayed=")
 	if !errors.Is(<-done, errNotDisplayed) || writes.Load() != 0 {
 		t.Fatal("prior acknowledgement authorized incomplete scope")
@@ -83,7 +98,7 @@ func testReviewGuardAndRetry(t *testing.T, kind string) {
 	if post(next, "accept") != 409 {
 		t.Fatal("competing acceptance was not rejected")
 	}
-	post(w, "write?state=clean&displayed="+next)
+	post(w, "write?state="+state+"&displayed="+next)
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}

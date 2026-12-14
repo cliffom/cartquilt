@@ -13,6 +13,11 @@ async function observe(command) {
     window.fetch = async function(url,...args) {
       const response = await fetch.call(window,url,...args);
       if (response.ok && String(url).endsWith("/seen")) window.lastSeen = String(url);
+      if (response.ok && window.dropAcceptance && String(url).endsWith("/accept")) {
+        window.dropAcceptance = false;
+        window.lostAcceptance = true;
+        throw new TypeError("Lost acceptance reply");
+      }
       return response;
     };
   }
@@ -43,6 +48,7 @@ async function observe(command) {
   if (command === "finish-marker-pick") document.querySelector(".marker-placement-grid")?.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}));
   if (command === "save-shortcut") document.querySelector(".blockout-plane canvas")?.dispatchEvent(new KeyboardEvent("keydown",{key:"s",ctrlKey:true,bubbles:true}));
   if (command === "inspect-next") buttons.find(b => b.textContent.startsWith("Inspect ("))?.click();
+  if (command === "lose-acceptance") window.dropAcceptance = true;
   if (command === "accept-review") named("Accept proposal")?.click();
   if (command === "dismiss-review") named("Dismiss")?.click();
   if (command === "compare-review") named("Compare")?.click();
@@ -308,7 +314,8 @@ async function observe(command) {
     ? sceneType.selectedOptions[0]?.textContent
     : sceneType?.textContent;
   const status = {
-    ...(document.querySelector(".project-name")?.textContent === "Brook recovery" && {
+    ...(["Brook recovery", "Private paint"].includes(document.querySelector(".project-name")?.textContent) && {
+      lostAcceptance: window.lostAcceptance,
       lastKeys: window.lastKeys,
       webview: navigator.userAgent,
       height: innerHeight,
