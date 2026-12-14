@@ -11,6 +11,13 @@ import {
 import { snapshot } from "./helpers/project.mjs";
 import { chooseCollisionBrush, sceneCommands } from "./helpers/scene-controls.mjs";
 
+// Advance play explicitly so slow browser actions cannot trigger the frame-gap pause.
+async function controlPlayClock(page) {
+  const setupTime = new Date();
+  await page.clock.install({ time: setupTime });
+  await page.clock.pauseAt(new Date(setupTime.getTime() + 1000));
+}
+
 test("plays Forest Path with solid ground, walls, and one-way landings", {
   tag: "@platform-parity",
 }, async ({ page, workspace }) => {
@@ -27,10 +34,7 @@ test("plays Forest Path with solid ground, walls, and one-way landings", {
   const player = dialog.getByRole("img", { name: "Player" });
   const viewport = dialog.getByRole("region", { name: "Playtest view" });
 
-  // Advance play explicitly so slow browser actions cannot trigger the frame-gap pause.
-  const setupTime = new Date();
-  await page.clock.install({ time: setupTime });
-  await page.clock.pauseAt(new Date(setupTime.getTime() + 1000));
+  await controlPlayClock(page);
   await play.press("Enter");
   await expect(viewport).toBeFocused();
   await expect(viewport).toHaveCSS("outline-style", "none");
@@ -823,6 +827,7 @@ test("held face and system keys keep distinct feedback across device sizes @plat
 }, info) => {
   const gamepad = await mockStandardGamepad(page);
   await openWorld(page, workspace, undefined, "forest-path");
+  await controlPlayClock(page);
   await page.getByRole("button", { name: "Play World", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: /Playtest Forest/ });
   const key = (id) => dialog.locator('[data-gameplay-input="' + id + '"]');
@@ -846,6 +851,8 @@ test("held face and system keys keep distinct feedback across device sizes @plat
     await expect(a).toHaveCSS("width", diameter + "px");
     await expect(key("up")).toHaveCSS("width", arm + "px");
     await gamepad({ held: [0, 1, 8] });
+    await page.clock.runFor(50);
+    await expect(a).toBeEnabled();
     for (const target of [a, b, select])
       await expect(target).toHaveAttribute("data-input-pressed", "true");
     await expect(a).toHaveCSS("background-color", "rgb(196, 223, 160)");
@@ -857,6 +864,8 @@ test("held face and system keys keep distinct feedback across device sizes @plat
     const controls = dialog.locator(".scene-playtest-controls");
     await controls.screenshot({ path: info.outputPath("held-" + width + ".png") });
     await gamepad({});
+    await page.clock.runFor(50);
+    await expect(a).toBeEnabled();
     for (const target of [a, b, select])
       await expect(target).not.toHaveAttribute("data-input-pressed");
     await expect(b).toHaveCSS("border-color", resting[1]);
