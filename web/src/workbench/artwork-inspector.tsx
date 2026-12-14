@@ -349,7 +349,7 @@ export function ArtworkLayers({
               <CommandPopover
                 id={`${menuId}-${index}`}
                 aria-label={`Layer actions for ${layer.name}`}
-                className="world-title-menu-items"
+                className="ui-menu"
               >
                 <ActionButton
                   variant="plain"
@@ -392,7 +392,7 @@ export function ArtworkLayers({
                   variant="plain"
                   icon={<Trash2 size={14} aria-hidden="true" />}
                   type="button"
-                  className="world-danger"
+                  className="ui-menu-danger"
                   aria-haspopup="dialog"
                   disabled={disabled || layer.locked}
                   onClick={(event) => runAction(event, () => setDeleting(layer))}
@@ -570,7 +570,7 @@ function ArtworkImportActions({
       <Fieldset
         ref={menu}
         id={id}
-        className="artwork-import-menu world-title-menu-items"
+        className="artwork-import-menu ui-menu"
         aria-label={kind === "tile" ? "Tile imports" : "Sprite imports"}
         popover="auto"
       >
@@ -743,7 +743,7 @@ export function ArtworkTiles({
             </small>
           )}
           <Fieldset
-            className="scene-palette"
+            className="scene-palette ui-thumbnail-list"
             aria-label="Tile palette"
             aria-describedby={requestedBy ? helpId : undefined}
             onKeyDown={handleRequestKey}

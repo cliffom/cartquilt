@@ -103,6 +103,11 @@ test("selection overflow, keyboard reasons, resize and removal preserve focus @p
   await expectKeyboardFocus(options);
   await page.keyboard.press("Space");
   const menu = page.getByRole("toolbar", { name: "Selection commands" });
+  await options.hover();
+  await expect(options.locator("..").getByRole("tooltip", { includeHidden: true })).toHaveCSS(
+    "display",
+    "none",
+  );
   for (const name of selection) {
     const action = button(menu, name);
     await expectKeyboardFocus(action);

@@ -5,12 +5,6 @@
 body { margin: 0; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; border: 1px solid transparent; background: transparent; border-radius: 4px; padding: 6px 9px; }
-button:hover { background: #343a45; }
-button:disabled { opacity: .4; cursor: not-allowed; }
-:where(html:not([data-pointer-input])) button:focus-visible,
-:where(html:not([data-pointer-input])) input:focus-visible,
-:where(html:not([data-pointer-input])) [tabindex]:focus-visible,
-:where(html:not([data-pointer-input])) a:focus-visible { outline: 2px solid #a6d6d8; outline-offset: 2px; }
 .workbench { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
 .app-header { display: flex; align-items: center; gap: 16px; padding: 0 16px; border-bottom: 1px solid var(--border); background: #22262e; min-height: 43px; }
 .brand { display: flex; align-items: center; gap: 8px; font-size: 20px; font-weight: 720; letter-spacing: -.8px; }

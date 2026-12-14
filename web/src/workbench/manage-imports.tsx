@@ -120,7 +120,7 @@ export function ManageImports({
       {catalog && !pack && <p role="status">No artwork imports.</p>}
       {pack && (
         <div className="manage-imports-columns">
-          <Fieldset className="import-pack-list" aria-label="Imported packs">
+          <Fieldset className="import-pack-list ui-preview-list" aria-label="Imported packs">
             {packs.map((item) => (
               <ActionButton
                 variant="plain"

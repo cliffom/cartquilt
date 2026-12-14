@@ -193,11 +193,7 @@ function Gallery() {
           <TooltipButton label="Layer actions" popoverTarget="layer-actions">
             <MoreHorizontal size={16} aria-hidden="true" />
           </TooltipButton>
-          <CommandPopover
-            id="layer-actions"
-            aria-label="Layer actions"
-            className="world-title-menu-items"
-          >
+          <CommandPopover id="layer-actions" aria-label="Layer actions" className="ui-menu">
             <ActionButton
               variant="plain"
               popoverTarget="layer-actions"

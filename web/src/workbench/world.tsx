@@ -1605,7 +1605,7 @@ export function WorldWorkbench() {
                           <ActionButton
                             variant="primary"
                             type="button"
-                            className="world-open"
+                            compact
                             aria-label="Open scene"
                             onClick={() => open(scene.id)}
                             trailing={<ChevronRight size={14} aria-hidden="true" />}
@@ -1618,7 +1618,11 @@ export function WorldWorkbench() {
                                 <Ellipsis size={16} aria-hidden="true" />
                               </>
                             }
-                            summaryProps={{ "aria-label": "Scene actions", title: "Scene actions" }}
+                            summaryProps={{
+                              className: "ui-menu-summary",
+                              "aria-label": "Scene actions",
+                              title: "Scene actions",
+                            }}
                             className="world-title-menu"
                             key={scene.id}
                             onKeyDown={(event) => {
@@ -1628,7 +1632,7 @@ export function WorldWorkbench() {
                               event.currentTarget.querySelector("summary")?.focus();
                             }}
                           >
-                            <div className="world-title-menu-items">
+                            <div className="ui-menu">
                               <SceneActionItems
                                 choose={(action, button) => {
                                   if (action === "move")
@@ -1662,7 +1666,7 @@ export function WorldWorkbench() {
                     <section className="world-connections" aria-label="Scene connections">
                       <InspectorHeading label="Connections" />
                       <section className="world-connection-group" aria-label="Entrances">
-                        <div className="world-group-heading">
+                        <div className="world-group-heading ui-add-tools">
                           <h4>
                             <ArrowDownLeft size={14} aria-hidden="true" /> Entrances
                           </h4>
@@ -1727,7 +1731,7 @@ export function WorldWorkbench() {
                           scene.exits.length === 0
                         }
                       >
-                        <div className="world-group-heading">
+                        <div className="world-group-heading ui-add-tools">
                           <h4>
                             <ArrowUpRight size={14} aria-hidden="true" /> Exits
                           </h4>

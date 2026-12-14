@@ -2060,7 +2060,7 @@ export function SceneDesk({
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: Desk shortcuts are delegated from its focusable controls.
     <div
-      className="world-detail scene-desk"
+      className="world-detail scene-desk ui-toggles"
       data-inspector-open={inspectorOpen}
       hidden={!editingAvailable}
       onPointerDownCapture={(e) => {
@@ -2089,7 +2089,7 @@ export function SceneDesk({
           exportMenu.current?.matches(":popover-open") ||
           (e.target instanceof HTMLElement &&
             e.target.closest(
-              "dialog, [role=menu], .scene-title:has(.scene-header-picker), .artwork-layer-menu[open], .scene-override-picker, .artwork-import-menu, .artwork-terrain-picker",
+              "dialog, [role=menu], .scene-title:has(.scene-header-picker), .artwork-layer-menu[open], .scene-override-picker, .artwork-import-menu, .ui-choice-picker",
             ))
         )
           return;
@@ -2210,7 +2210,7 @@ export function SceneDesk({
           <CommandPopover
             id={exportPickerId}
             ref={exportMenu}
-            className="world-title-menu-items scene-export-menu"
+            className="ui-menu scene-export-menu"
             aria-label="Export scene"
           >
             <small id={`${exportPickerId}-note`}>{exportNote}</small>
@@ -2261,7 +2261,7 @@ export function SceneDesk({
                 <CommandPopover
                   id={entrancePickerId}
                   ref={entrancePicker}
-                  className="world-title-menu-items scene-play-entrances"
+                  className="ui-menu scene-play-entrances"
                   aria-label="Play from entrance"
                 >
                   {doc.scene.entrances.map(({ id, name }) => (
@@ -2589,7 +2589,7 @@ export function SceneDesk({
           gbcPeak={highlightPeak ? gbcEstimate : undefined}
           changeGbcOrigin={changeGbcOrigin}
           viewMenu={
-            <div className="scene-view-buttons">
+            <div className="scene-view-buttons ui-joined">
               <DisclosureSurface
                 summary={
                   <>
@@ -2990,7 +2990,10 @@ export function SceneDesk({
                     </>
                   )}
                 </p>
-                <Fieldset className="scene-brush-palette" aria-label="Terrain palette">
+                <Fieldset
+                  className="scene-brush-palette ui-swatch-list"
+                  aria-label="Terrain palette"
+                >
                   {Object.entries(terrainKinds).map(
                     ([kind, name]) =>
                       isKeyOf(terrainColors, kind) && (

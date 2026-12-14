@@ -1,4 +1,4 @@
-.editor-theme {
+:root, .editor-theme {
   color-scheme: dark;
   --canvas: #1c2429;
   --draft: #dec085;
@@ -10,6 +10,9 @@
   --editor-text: #e1e9e5;
   --editor-muted: #a1b1ac;
   --editor-leaf: #c4dfa0;
+  --editor-accent-edge: #657e56;
+  --editor-danger-tint: #3a3031;
+  --menu-shadow: 0 4px 16px #0007;
   --editor-active: #344634;
   --editor-control-edge: #536460;
   --editor-field-edge: #748983;
@@ -41,6 +44,12 @@
   background: var(--editor-raised);
   color: var(--editor-text);
   font: inherit;
+}
+.ui-action[data-variant][data-compact] {
+  min-height: 27px;
+  gap: 2px;
+  padding: 4px 5px 4px 7px;
+  font-size: 12px;
 }
 .ui-action[data-full-width] { width: 100%; justify-content: flex-start; text-align: start; }
 .ui-action svg, .ui-disclosure summary svg { flex: none; }
@@ -304,3 +313,187 @@
 .ui-command-search [data-command] { scroll-margin-block: 4px; }
 .ui-command-search .ui-action:focus-visible { outline-offset: -2px; }
 .tooltip-control:has(button[aria-expanded="true"]) .control-tooltip { display: none; }
+
+/* One keyboard ring independent of selection and input capability. */
+button:disabled { opacity: .4; cursor: not-allowed; }
+button:where(:enabled:not([aria-disabled="true"])):hover { background: var(--editor-active); }
+:where(html:not([data-pointer-input])) :is(button, input, select, textarea, summary, [tabindex], a):focus-visible {
+  outline: 2px solid var(--editor-leaf);
+  outline-offset: 2px;
+}
+:where(html:not([data-pointer-input])) .ui-joined > button:focus-visible { outline-offset: -3px; }
+.ui-toggles button[aria-pressed="true"] {
+  background: var(--editor-active);
+  border-color: var(--editor-accent-edge);
+  color: var(--editor-leaf);
+}
+.ui-toggles .ui-swatch-list button:not([aria-pressed="true"]) { border-color: transparent; }
+.ui-toggles .ui-thumbnail-list button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--editor-leaf); }
+.ui-link-actions :is(.ui-action, .tooltip-control button) { color: var(--editor-leaf); }
+.ui-command-popover .ui-action[aria-disabled="true"] { opacity: .6; }
+.ui-menu-trigger[aria-expanded="true"] { background: var(--editor-active); }
+
+.ui-menu-anchor:has(+ :popover-open) .control-tooltip { display: none; }
+
+.ui-preview-list button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: start;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 7px;
+}
+.ui-preview-list button[aria-pressed="true"] {
+  background: var(--editor-active);
+  border-color: var(--editor-control-edge);
+}
+
+.ui-action[role="tab"] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 0;
+  box-shadow: inset 0 -2px transparent;
+  color: var(--editor-muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ui-action[role="tab"][aria-selected="true"] {
+  background: var(--editor-active);
+  color: var(--editor-leaf);
+  box-shadow: inset 0 -2px var(--editor-leaf);
+}
+.ui-action[role="tab"][data-dirty] { color: var(--draft); }
+:where(html:not([data-pointer-input])) .ui-action[role="tab"]:focus-visible { outline-offset: -3px; }
+@media (forced-colors: active) {
+  .ui-action[role="tab"][aria-selected="true"] {
+    border-block-end: 3px solid Highlight;
+    padding-block-end: 1px;
+  }
+}
+
+summary.ui-menu-summary:hover, details[open] > summary.ui-menu-summary { background: var(--editor-raised); }
+.ui-menu {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-start: calc(100% + 5px);
+  z-index: 2;
+  padding: 4px;
+  background: var(--editor-raised);
+  border: 1px solid var(--editor-edge);
+  border-radius: 5px;
+  box-shadow: var(--menu-shadow);
+}
+.context-menu-host {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  background: transparent;
+  pointer-events: none;
+}
+.ui-context-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  color: var(--editor-text);
+  max-width: calc(100dvw - 8px);
+  max-height: calc(100dvh - 8px);
+  overflow-y: auto;
+  pointer-events: auto;
+}
+.context-menu-flyout { width: max-content; }
+.context-menu-group { margin: 0; padding: 0; min-width: 0; border: 0; }
+.context-menu-group + .context-menu-group { border-top: 1px solid var(--editor-edge); margin-top: 3px; padding-top: 3px; }
+.context-menu-group-label { padding: 3px 8px; font-size: 11px; color: var(--editor-muted); font-weight: 600; }
+.context-submenu-chevron { margin-inline-start: auto; }
+.ui-menu button {
+  display: flex;
+  width: 100%;
+  border: 0;
+  color: var(--editor-text);
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  white-space: nowrap;
+}
+.ui-menu button:enabled:hover { background: var(--editor-active); }
+.ui-context-menu button { white-space: normal; overflow-wrap: anywhere; text-align: start; }
+.ui-context-menu button > svg { flex: none; }
+.ui-context-menu button[aria-expanded="true"] { background: var(--editor-active); }
+:where(html:not([data-pointer-input])) .ui-menu button:focus-visible { outline-offset: -2px; }
+.ui-menu .ui-menu-danger { color: var(--editor-error); }
+.ui-menu button.ui-menu-danger:enabled:hover { background: var(--editor-danger-tint); }
+.ui-menu button:is([aria-current="true"], [aria-checked="true"]) { color: var(--editor-leaf); }
+
+.ui-choice-picker button > span { min-width: 0; overflow-wrap: anywhere; }
+.ui-choice-picker svg { flex: none; }
+.ui-choice-picker {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.ui-choice-picker:not(:popover-open) { display: none; }
+.ui-choice-picker:not([data-positioned]) { visibility: hidden; }
+.ui-choice-picker > button:first-child { margin-block-end: 4px; }
+.ui-choice-group { min-width: 0; margin: 0; padding: 0; border: 0; }
+.ui-choice-group + .ui-choice-group { margin-block-start: 4px; }
+.ui-choice-picker legend {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 5px 8px 3px;
+  border-block-start: 1px solid var(--editor-edge);
+  color: var(--editor-muted);
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.ui-choice-picker button { justify-content: space-between; min-height: 32px; text-align: start; white-space: normal; }
+.ui-choice-picker button[aria-pressed="true"] { color: var(--editor-leaf); }
+
+.ui-radio-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 5px 7px;
+  border-color: transparent;
+  background: transparent;
+}
+.ui-radio-menu button:is(:hover, :focus-visible) { background: var(--editor-active); }
+.ui-radio-menu button[aria-checked="true"] { color: var(--editor-leaf); }
+.ui-radio-menu button[aria-checked="false"] svg { visibility: hidden; }
+
+.ui-add-tools button { display: grid; place-items: center; padding: 4px; border-color: var(--editor-edge); }
+.ui-add-tools button:not(:disabled):hover { background: var(--editor-active); color: var(--editor-leaf); }
+
+.ui-launchers button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; background: var(--editor-panel); border-color: var(--editor-edge); font-weight: 600; }
+.ui-launchers button:enabled:hover { background: var(--editor-active); }
+/* Feedback for command strips and held inputs. The caller supplies shape and position. */
+.ui-command-strip button:enabled:hover, .tooltip-control .ui-dismiss:enabled:hover {
+  background: var(--editor-raised);
+  color: var(--editor-text);
+}
+.ui-command-strip button:enabled:active, .tooltip-control .ui-dismiss:enabled:active {
+  background: var(--editor-active);
+  color: var(--editor-leaf);
+}
+.ui-gamepad button:is(:active, [data-input-pressed="true"]):enabled {
+  background: var(--editor-leaf);
+  border-color: var(--editor-leaf);
+  color: var(--editor-ink);
+}
+.ui-gamepad button[data-input-pressed="true"]:disabled { border-color: var(--editor-leaf); }
+.ui-system-keys > button:is(:active:enabled, [data-paused], [data-input-pressed="true"])::before { background: var(--editor-leaf); }

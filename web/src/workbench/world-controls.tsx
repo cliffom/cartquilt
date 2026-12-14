@@ -187,7 +187,7 @@ export function WorldControls({
                   aria-labelledby={`${traversalId}-unreachable`}
                 >
                   <h3 id={`${traversalId}-unreachable`}>Unreachable scenes</h3>
-                  <ul className="world-traversal-findings">
+                  <ul className="world-traversal-findings ui-link-actions">
                     {unreachableScenes.map(({ id, name }) => (
                       <li key={id}>
                         <span className="world-traversal-message">{name}</span>
@@ -210,7 +210,7 @@ export function WorldControls({
                   aria-labelledby={`${traversalId}-blocked`}
                 >
                   <h3 id={`${traversalId}-blocked`}>Blocked entrances</h3>
-                  <ul className="world-traversal-findings">
+                  <ul className="world-traversal-findings ui-link-actions">
                     {blockedEntrances.map(({ sceneId, entranceId, message }) => (
                       <li key={`${sceneId}/${entranceId}`}>
                         <span className="world-traversal-message">{message}</span>

@@ -77,7 +77,7 @@ Use the shared workbench choice popover for non-modal Inspector dropdowns. A cli
 | Need | Use | Behavior |
 | --- | --- | --- |
 | Open settings or play from a desk | `SettingsPlayActions` | Use the desk’s settings and play launchers as a pair. Both have named icons, delayed tooltips and keyboard focus restoration. |
-| Run a command or open a dialog | `ActionButton` | An outlined secondary button by default. Use `fullWidth` for a left-aligned inspector action. Set `aria-haspopup="dialog"` on a dialog launcher. |
+| Run a command or open a dialog | `ActionButton` | An outlined secondary button by default. Use `fullWidth` for a left-aligned inspector action. Use `compact` for a dense header action beside a short disclosure. Set `aria-haspopup="dialog"` on a dialog launcher. |
 | Switch tab panels | `TabButton` in a horizontal tablist | Supply the selected state and controlled panel ID. The tab owns roving focus, arrows and Home/End. Use `canNavigate` to guard a gesture. |
 | Choose a value from labeled groups | `GroupedChoice` | Supply stable item and group IDs. The picker keeps native fieldset legends, pressed buttons, typeahead across groups and a select with optgroups on hosts without popovers. |
 | Add an item | `AddActionButton` | Centers the visible plus and label together. Pass the action name as its label. |
@@ -123,6 +123,12 @@ Mount modal forms while open and spread `useNativeDialog`’s `dialogProps` on `
 - Put a small solid green dot for saved scenes and a larger solid yellow dot for unsaved scenes beside the dimensions on each World card. Pair the larger dot with **Unsaved changes** in the World toolbar while local edits remain. Give each card its own accessible save description while preserving its scene name and keyboard behavior.
 - Let action rows wrap and long labels flow. At phone widths the World inspector follows the map and can scroll into view. Scene editing requires 1024 CSS pixels. Keep the return to World available below that width. Preserve nearest-neighbor sampling for scene artwork at every zoom.
 
+### Interaction styling
+
+Use `ui-menu` for floating command surfaces. Position the surface at its caller. Use `ui-menu-danger` for a destructive row and keep disabled commands inert on hover. Use `ui-menu-anchor` for a positioning wrapper immediately before a popover. Direct CommandPopover launchers already suppress their hints. Use `ui-radio-menu` for radio actions with a reserved check column. Use `ui-preview-list` for selectable preview rows. Inside `ui-toggles`, pressed controls share the active fill. Add `ui-swatch-list` or `ui-thumbnail-list` for resting or selected artwork edges. Keep the tab selection edge visible in contrast themes even when the keyboard ring leaves the tablist.
+
+Combine `ui-command-strip` with compact toolbar commands, `ui-gamepad` with held directional and face buttons and `ui-system-keys` with system keycaps. Only system keycaps persist through pause. A held unavailable gamepad input highlights its border and stays unavailable. Keep spatial hit areas, transforms, art sampling and device shapes at their renderers.
+
 ## Automated component checks
 
 Run `npm run check:ui` or the full `npm run check`. Biome restricts raw HTML control tags. The additional check detects direct uses of low-level Button, DialogSurface and DisclosureSurface imports outside the UI library, including aliases. Use named imports for public actions. It also checks literal button roles on div and span elements, common color literals in workbench CSS and appearance rules targeting standard control states. Place semantic colors in ui/controls.css. Keep container layout in feature CSS.
@@ -131,7 +137,7 @@ The reviewed starting inventory in [ui-exceptions.json](../scripts/ui-exceptions
 
 A second use requires its own entry. Delete matching entries during migration. Do not regenerate the list. Any addition requires an explanation of the exact caller, a test, a removal condition and explicit review. Reviewers should check the diff for changed entries even when the count stays flat.
 
-This is a structural check. It cannot infer component intent, computed CSS, generated markup, equivalent selectors, inline overrides or every import path. Review the rendered workflow and reject one-off styling even when these checks pass.
+Static nested captions contribute to keyed control identity. Checked and current states and summary controls participate in the appearance checks. Quoted CSS strings and URL fragments are excluded from color detection. Basic named paint colors are checked alongside numeric colors. Review mixed dynamic labels and other named colors manually. This is a structural check. It cannot infer component intent, computed CSS, generated markup, equivalent selectors, inline overrides or every import path. Review the rendered workflow and reject one-off styling even when these checks pass.
 
 ## Verify in the workbench
 

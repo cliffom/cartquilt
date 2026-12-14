@@ -367,7 +367,7 @@ export function ProjectPicker({
         </h1>
       )}
       {!action ? (
-        <div className="launcher-actions">
+        <div className="launcher-actions ui-launchers">
           <ActionButton
             variant="plain"
             icon={<FolderOpen size={17} aria-hidden="true" />}

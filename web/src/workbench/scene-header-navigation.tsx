@@ -58,7 +58,7 @@ export function SceneHeaderNavigation({
           <ActionButton
             variant="plain"
             type="button"
-            className="scene-title-picker"
+            className="scene-title-picker ui-menu-trigger"
             ref={pickerButton}
             aria-label={`Switch scene, current scene ${scene.name}`}
             aria-description={title !== scene.name ? scene.id : undefined}
@@ -74,7 +74,7 @@ export function SceneHeaderNavigation({
         )}
       </h2>
       {open && (
-        <div className="world-title-menu-items scene-header-picker">
+        <div className="ui-menu scene-header-picker">
           <CommandSearch
             label="Scenes"
             current={scene.id}

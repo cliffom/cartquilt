@@ -64,7 +64,7 @@ export function PopoverChoice({
           triggerProps.ref.current = control;
           if (controlRef) controlRef.current = control;
         }}
-        className="artwork-terrain-trigger artwork-choice-trigger"
+        className="ui-choice-trigger artwork-choice-trigger"
         aria-label={label}
         aria-describedby={description}
         data-choice-value={current?.id ?? ""}
@@ -78,7 +78,7 @@ export function PopoverChoice({
       </Button>
       <div
         {...menuProps}
-        className="artwork-terrain-picker artwork-choice-menu world-title-menu-items"
+        className="ui-choice-picker artwork-choice-menu ui-menu"
         role="menu"
         aria-label={menuLabel}
         onFocus={(event) => event.target.scrollIntoView({ block: "nearest" })}

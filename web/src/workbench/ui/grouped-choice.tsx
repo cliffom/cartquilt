@@ -119,7 +119,7 @@ export function GroupedChoice({
       <span id={`${id}-label`}>{label}</span>
       <Button
         ref={trigger}
-        className="artwork-terrain-trigger"
+        className="ui-choice-trigger"
         aria-labelledby={`${id}-label ${id}-value`}
         popoverTarget={id}
         disabled={disabled}
@@ -132,7 +132,7 @@ export function GroupedChoice({
         id={id}
         aria-labelledby={`${id}-label`}
         disabled={disabled}
-        className="artwork-terrain-picker world-title-menu-items"
+        className="ui-choice-picker ui-menu"
         popover="auto"
         onToggle={(event) => {
           typeahead.current.text = "";
@@ -152,7 +152,7 @@ export function GroupedChoice({
       >
         {choice("", empty)}
         {groups.map((group) => (
-          <Fieldset key={group.id} className="artwork-terrain-group">
+          <Fieldset key={group.id} className="ui-choice-group">
             <legend>{group.label}</legend>
             {group.items.map((item) => choice(item.id, item.name))}
           </Fieldset>

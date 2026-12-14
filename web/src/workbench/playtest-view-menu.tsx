@@ -34,7 +34,7 @@ export function PlaytestViewMenu({
         {...menuProps}
         role="menu"
         aria-label="Playtest view"
-        className="scene-playtest-view-menu"
+        className="scene-playtest-view-menu ui-radio-menu"
       >
         {views.map((view, index) => (
           <ActionButton

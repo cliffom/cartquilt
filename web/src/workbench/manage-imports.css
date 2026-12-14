@@ -17,19 +17,6 @@
   overflow-wrap: anywhere;
 }
 .import-pack-list { display: grid; gap: 5px; align-content: start; border: 0; padding: 0; margin: 0; min-width: 0; }
-.import-pack-list button {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  text-align: start;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  padding: 7px;
-}
-.import-pack-list button[aria-pressed="true"] {
-  background: var(--editor-active);
-  border-color: var(--editor-control-edge);
-}
 .manage-imports img, .import-thumbnail-placeholder {
   display: block;
   flex: none;

@@ -9,7 +9,6 @@
 .real-world h2 { font-size: 16px; }
 .real-world h3 { margin: 22px 0 8px; font-size: 13px; }
 .real-world button, .real-world select { font: inherit; }
-.real-world [aria-pressed="true"] { background: var(--selected); color: #deefee; }
 .world-layout { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(140px, 15%) minmax(0, 1fr) minmax(220px, 22%); }
 .world-sidebar, .world-inspector { padding: 16px; overflow: auto; background: var(--panel); }
 .world-sidebar { border-right: 1px solid var(--border); }
@@ -111,8 +110,6 @@
 .launcher-brand { display: flex; align-items: center; gap: 12px; font-size: 28px; letter-spacing: -.04em; }
 .launcher-brand img { image-rendering: pixelated; }
 .launcher-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 144px), 1fr)); gap: 12px; margin-top: 24px; }
-.launcher-actions button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; background: var(--panel); border-color: var(--border); font-weight: 600; }
-.launcher-actions button:hover { background: var(--selected); }
 .world-picker section { margin-top: 30px; }
 .world-picker h2 { font-size: 14px; }
 .project-recents li + li { border-top: 1px solid var(--border); }
@@ -237,10 +234,6 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 .world-desk {
   grid-template-columns: minmax(160px, 15%) minmax(0, 1fr) var(--inspector-width);
   color: var(--editor-text);
-}
-:where(html:not([data-pointer-input])) .world-desk :is(button, summary):focus-visible {
-  outline: 2px solid var(--editor-leaf);
-  outline-offset: 2px;
 }
 .world-desk :is(.world-sidebar, .world-inspector) {
   min-width: 0;
@@ -374,18 +367,6 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 :where(html:not([data-pointer-input])) .world-desk .map-card:focus-visible { outline: 2px solid var(--editor-leaf); outline-offset: 3px; }
 .world-scene-header { padding-bottom: 6px; overflow-wrap: anywhere; }
 .world-scene-header h2 { font-size: 17px; letter-spacing: -.02em; }
-.world-title-actions .world-open {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  min-height: 27px;
-  padding: 4px 5px 4px 7px;
-  background: var(--editor-leaf);
-  color: var(--editor-on-leaf);
-  font-size: 12px;
-  font-weight: 650;
-}
-.world-title-actions .world-open:hover { background: var(--editor-leaf-hover); }
 .world-scene-meta {
   display: grid;
   gap: 8px;
@@ -402,7 +383,6 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 }
 .world-scene-title h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .world-title-actions { display: flex; flex: none; gap: 4px; }
-.world-title-menu-items .world-danger { color: #ffb9ad; }
 .world-connections { border-top: 1px solid var(--editor-edge); margin-top: 6px; }
 .world-connections > .ui-inspector-heading { margin-block-start: 14px; }
 .world-connection-group {
@@ -414,9 +394,6 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 }
 .world-group-heading h4 { display: flex; align-items: center; gap: 6px; margin: 3px 0; font-size: 12px; }
 .world-group-heading h4 svg { color: var(--editor-muted); }
-.world-group-heading button { display: grid; place-items: center; padding: 4px; border-color: var(--editor-edge); }
-.world-group-heading button:not(:disabled):hover { background: var(--editor-active); color: var(--editor-leaf); }
-.world-group-heading button:disabled:hover { background: transparent; }
 .world-connection-group p { margin: 5px 0; font-size: 12px; }
 .world-map-holder { position: relative; }
 .toast-region {
@@ -482,62 +459,7 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   color: var(--editor-muted);
 }
 .world-title-menu summary::-webkit-details-marker { display: none; }
-.world-title-menu summary:hover, .world-title-menu[open] summary { background: var(--editor-raised); }
-.world-title-menu-items {
-  position: absolute;
-  inset-inline-end: 0;
-  inset-block-start: calc(100% + 5px);
-  z-index: 2;
-  padding: 4px;
-  background: var(--editor-raised);
-  border: 1px solid var(--editor-edge);
-  border-radius: 5px;
-  box-shadow: 0 4px 16px #0007;
-}
 :where(html:not([data-pointer-input])) .real-world-map:focus-visible { outline: 2px solid var(--editor-leaf); outline-offset: -2px; }
-.context-menu-host {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  overflow: visible;
-  background: transparent;
-  pointer-events: none;
-}
-.world-context-menu {
-  position: fixed;
-  inset: auto;
-  margin: 0;
-  color: var(--editor-text);
-  max-width: calc(100dvw - 8px);
-  max-height: calc(100dvh - 8px);
-  overflow-y: auto;
-  pointer-events: auto;
-}
-.context-menu-flyout { width: max-content; }
-.context-menu-group { margin: 0; padding: 0; min-width: 0; border: 0; }
-.context-menu-group + .context-menu-group { border-top: 1px solid var(--editor-edge); margin-top: 3px; padding-top: 3px; }
-.context-menu-group-label { padding: 3px 8px; font-size: 11px; color: var(--editor-muted); font-weight: 600; }
-.context-submenu-chevron { margin-inline-start: auto; }
-.world-title-menu-items button {
-  display: flex;
-  width: 100%;
-  border: 0;
-  color: var(--editor-text);
-  align-items: center;
-  gap: 6px;
-  padding: 6px 8px;
-  white-space: nowrap;
-}
-.world-title-menu-items button:enabled:hover { background: var(--editor-active); }
-.world-context-menu button { white-space: normal; overflow-wrap: anywhere; text-align: start; }
-.world-context-menu button > svg { flex: none; }
-.world-context-menu button[aria-expanded="true"] { background: var(--editor-active); }
-:where(html:not([data-pointer-input])) .world-title-menu-items button:focus-visible { outline-offset: -2px; }
-.world-title-menu-items .world-danger:hover { background: #3a3031; }
 .world-move-hint {
   position: absolute;
   inset-block-start: 8px;
@@ -609,10 +531,6 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
   border: 1px solid var(--editor-edge);
   border-radius: 4px;
 }
-:where(html:not([data-pointer-input])) .world-exit-setup select:focus-visible { outline: 2px solid var(--editor-leaf); outline-offset: 2px; }
-
-
-
 .project-drafts { display:grid; list-style:none; padding:0; gap:12px; }
 .project-drafts li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px; }
 .project-switch-dialog { overflow-wrap: anywhere; }
@@ -729,7 +647,6 @@ fieldset.real-world-map { margin: 0; padding: 0; border: 0; min-inline-size: 0; 
 }
 .world-traversal-message { flex: 1 1 8em; overflow-wrap: anywhere; }
 .world-traversal-findings li > :is(.ui-action, .tooltip-control) { margin-inline-start: auto; }
-.world-traversal-findings :is(.ui-action, .world-show-scene) { color: var(--editor-leaf); }
 .world-traversal-findings .world-show-scene {
   display: grid;
   place-items: center;

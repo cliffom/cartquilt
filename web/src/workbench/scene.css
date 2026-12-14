@@ -23,12 +23,6 @@
 .scene-width-header h2 { min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .scene-width-gate p { max-width: 40ch; margin: 32px auto; padding: 0 16px; line-height: 1.5; }
 .scene-workspace .modal { max-height: calc(100dvh - clamp(48px, 7vh, 80px) - 12px); overflow-y: auto; }
-:where(html:not([data-pointer-input])) .scene-desk :is(button, select, summary):focus-visible { outline: 2px solid var(--editor-leaf); outline-offset: 2px; }
-.scene-desk button[aria-pressed="true"] {
-  background: var(--editor-active);
-  border-color: #657e56;
-  color: var(--editor-leaf);
-}
 .scene-desk :is(label, summary) { cursor: pointer; }
 .scene-desk .scene-heading-bar {
   grid-column: 1;
@@ -58,8 +52,7 @@
   letter-spacing: inherit;
 }
 .scene-title-picker svg, .scene-header-picker svg { flex: none; }
-.scene-title button[aria-expanded="true"] { background: var(--editor-active); }
-.scene-title .world-title-menu-items {
+.scene-title .ui-menu {
   z-index: 4;
   inset-inline-end: auto;
 }
@@ -81,7 +74,6 @@
   overflow: auto;
 }
 .scene-header-picker button { justify-content: space-between; text-align: start; }
-.scene-header-picker button[aria-current="true"] { color: var(--editor-leaf); }
 .scene-type-setting { display: grid; gap: 8px; }
 .scene-type-setting label, .scene-detail-size { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .scene-type-setting label { white-space: nowrap; }
@@ -111,33 +103,11 @@
   align-self: stretch;
   border-inline-end: 1px solid var(--editor-edge);
 }
-.scene-desk .scene-mode-tabs button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-  padding: 4px 12px;
-  border: 0;
-  border-radius: 0;
-  box-shadow: inset 0 -2px transparent;
-  color: var(--editor-muted);
-  font-weight: 600;
-  white-space: nowrap;
-}
-.scene-desk .scene-mode-tabs button[aria-selected="true"] {
-  background: var(--editor-active);
-  color: var(--editor-leaf);
-  box-shadow: inset 0 -2px var(--editor-leaf);
-}
 .scene-draft-mark { position: absolute; inset-inline-end: 3px; }
 .scene-draft-mark::before { content: "*"; }
-.scene-desk .scene-mode-tabs button[data-dirty] { color: var(--draft); }
-:where(html:not([data-pointer-input])) .scene-desk .scene-mode-tabs button:focus-visible { outline-offset: -3px; }
 .scene-export-menu { width: 204px; }
 .scene-play-entrances { width: 160px; }
 .scene-export-menu small { padding: 5px; color: var(--editor-muted); }
-.scene-export-menu button[aria-disabled="true"] { opacity: .6; }
-
 .scene-editor > .toast-region { grid-row: 1 / 2; z-index: 1; }
 .scene-editor {
   position: relative;
@@ -303,7 +273,6 @@
   text-align: start;
   padding: 5px 7px;
 }
-.scene-brush-palette button:not([aria-pressed="true"]) { border-color: transparent; }
 .scene-brush-palette .scene-terrain-swatch { width: 15px; height: 15px; }
 .override-tile { flex: none; width: 13px; height: 13px; border: 1.5px solid currentColor; border-radius: 2px; }
 .override-tile[data-brush="blocked"] { background: currentColor; }
@@ -503,7 +472,6 @@
 .artwork-layer-select small { flex: none; letter-spacing: 0; }
 .artwork-layer-stack .tooltip-control button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-color: transparent; }
 .artwork-tiles > .scene-palette { margin-block-end: 8px; }
-.artwork-tiles .scene-palette button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--editor-leaf); }
 .artwork-tiles .scene-palette img { width: 32px; height: 32px; }
 .artwork-tiles p { color: var(--editor-muted); font-size: 12px; margin: 6px 0 0; }
 .artwork-pack-field { margin-block-end: 8px; }
@@ -527,33 +495,6 @@
 }
 .artwork-import-menu:not(:popover-open) { display: none; }
 .artwork-import-menu button { justify-content: flex-start; text-align: start; min-height: 32px; }
-.artwork-terrain-picker button > span { min-width: 0; overflow-wrap: anywhere; }
-.artwork-terrain-picker svg { flex: none; }
-.artwork-terrain-picker {
-  position: fixed;
-  inset: auto;
-  margin: 0;
-  min-width: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-}
-.artwork-terrain-picker:not(:popover-open) { display: none; }
-.artwork-terrain-picker:not([data-positioned]) { visibility: hidden; }
-.artwork-terrain-picker > button:first-child { margin-block-end: 4px; }
-.artwork-terrain-group { min-width: 0; margin: 0; padding: 0; border: 0; }
-.artwork-terrain-group + .artwork-terrain-group { margin-block-start: 4px; }
-.artwork-terrain-picker legend {
-  box-sizing: border-box;
-  width: 100%;
-  padding: 5px 8px 3px;
-  border-block-start: 1px solid var(--editor-edge);
-  color: var(--editor-muted);
-  font-size: 12px;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.artwork-terrain-picker button { justify-content: space-between; min-height: 32px; text-align: start; white-space: normal; }
-.artwork-terrain-picker button[aria-pressed="true"] { color: var(--editor-leaf); }
 .artwork-current-brush { margin-block-start: 8px; }
 .artwork-current-brush > summary .ui-control-label { flex: 1; min-inline-size: 0; }
 .artwork-brush-heading {
@@ -663,19 +604,6 @@
   background: var(--editor-panel);
   box-shadow: 0 4px 12px #0005;
 }
-.scene-playtest-view-menu button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 32px;
-  padding: 5px 7px;
-  border-color: transparent;
-  background: transparent;
-}
-.scene-playtest-view-menu button:is(:hover, :focus-visible) { background: var(--editor-active); }
-.scene-playtest-view-menu button[aria-checked="true"] { color: var(--editor-leaf); }
-.scene-playtest-view-menu button[aria-checked="false"] svg { visibility: hidden; }
 @media (pointer: coarse) {
   .scene-playtest-title .scene-playtest-view-trigger,
   .scene-playtest-view-menu button { min-height: 44px; }
@@ -699,16 +627,6 @@
   border-color: transparent;
   background: transparent;
   white-space: nowrap;
-}
-.scene-playtest .scene-playtest-toolbar button:not(:disabled):hover,
-.scene-playtest > header .scene-playtest-close:hover {
-  background: var(--editor-raised);
-  color: var(--editor-text);
-}
-.scene-playtest .scene-playtest-toolbar button:not(:disabled):active,
-.scene-playtest > header .scene-playtest-close:active {
-  background: var(--editor-active);
-  color: var(--editor-leaf);
 }
 .scene-playtest .scene-playtest-close { width: 44px; padding: 0; color: var(--editor-muted); }
 .scene-playtest .scene-playtest-shell .scene-playtest-close {
@@ -954,7 +872,6 @@
 }
 .scene-playtest-system > [data-gameplay-input="select"] { grid-area: select; }
 .scene-playtest-system > .ui-action { grid-area: start; }
-.scene-playtest-system > button:is(:active:enabled, [data-paused], [data-input-pressed="true"])::before { background: var(--editor-leaf); }
 .scene-playtest-system > .tooltip-control:has(.scene-playtest-info-trigger) { grid-area: info; justify-self: center; }
 .scene-playtest-system > .tooltip-control:has(.scene-playtest-help-trigger) { position: absolute; inset: auto 0 0 auto; }
 .scene-playtest-system :is(.scene-playtest-info-trigger, .scene-playtest-help-trigger) {
@@ -1053,12 +970,6 @@
 .scene-playtest-controls .scene-playtest-face { padding-block: 8px; }
 .scene-playtest-face button[data-gameplay-input="b"] { transform: translateY(8px); }
 .scene-playtest-face button[data-gameplay-input="a"] { transform: translateY(-8px); }
-.scene-playtest :is(.scene-playtest-directions, .scene-playtest-face) button:is(:active, [data-input-pressed="true"]):enabled {
-  background: var(--editor-leaf);
-  border-color: var(--editor-leaf);
-  color: var(--editor-ink);
-}
-.scene-playtest :is(.scene-playtest-directions, .scene-playtest-face) button[data-input-pressed="true"]:disabled { border-color: var(--editor-leaf); }
 @media (max-width: 430px) {
   .scene-playtest-directions { --pad-arm: 28px; }
   .scene-playtest-face button { width: 38px; height: 38px; }
@@ -1251,7 +1162,6 @@
   border-start-start-radius: 0;
   border-end-start-radius: 0;
 }
-:where(html:not([data-pointer-input])) .scene-view-buttons > button:focus-visible { outline-offset: -3px; }
 .scene-gbc-trigger[aria-expanded="true"] {
   background: var(--editor-active);
   color: var(--editor-leaf);
@@ -1342,7 +1252,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.artwork-choice-menu [aria-checked="true"] { color: var(--editor-leaf); }
 .artwork-random-columns,
 .artwork-random-row {
   grid-template-columns: minmax(0, 1fr) var(--random-weight-width) var(--random-icon-width);
