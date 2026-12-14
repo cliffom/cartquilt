@@ -1,33 +1,84 @@
 import { type TileLayer, withMatchingTerrainPlacements } from "./artwork-model.js";
 import { maxBlockoutEntries, type Blockout } from "./blockout-model.js";
-import { intersection, subtractArea, type TileArea } from "./grid-geometry.js";
+import { areasOverlap, subtractArea, type TileArea } from "./grid-geometry.js";
 
 function equal(a: unknown, b: unknown) {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-function difference<T extends TileArea>(from: T[], other: T[], value: keyof T) {
-  return from.flatMap((region) => {
-    let pieces = [region];
-    for (const match of other) {
-      if (match[value] === region[value] && intersection(region, match)) {
-        pieces = pieces.flatMap((piece) => subtractArea(piece, match));
-        if (!pieces.length) break;
-      }
+// Subtract in source order without rebuilding the entire fragment list
+// after every cut. Each child resumes at the next cut. Reverse the push
+// order so the result matches sequential flatMap, even for nested splits.
+function subtractCuts<T extends TileArea>(region: T, cuts: readonly TileArea[]) {
+  if (!cuts.length) return [region];
+  if (cuts.length === 1) return subtractArea(region, cuts[0]);
+  const result: T[] = [];
+  const pending = [{ piece: region, start: 0 }];
+  for (let next = pending.pop(); next; next = pending.pop()) {
+    const { piece, start } = next;
+    let i = start;
+    while (i < cuts.length && !areasOverlap(piece, cuts[i])) i++;
+    if (i === cuts.length) {
+      result.push(piece);
+      continue;
     }
-    return pieces;
-  });
+    const children = subtractArea(piece, cuts[i]);
+    for (let j = children.length - 1; j >= 0; j--)
+      pending.push({ piece: children[j], start: i + 1 });
+  }
+  return result;
+}
+
+function difference<T extends TileArea>(from: T[], other: T[], value: keyof T) {
+  return from.flatMap((region) =>
+    subtractCuts(
+      region,
+      other.filter((match) => match[value] === region[value] && areasOverlap(region, match)),
+    ),
+  );
 }
 
 function regionPatch<T extends TileArea>(before: T[], after: T[], value: keyof T) {
   if (equal(before, after)) return (history: T[]) => history;
   const added = difference(after, before, value);
   const changed = [...difference(before, after, value), ...added];
-  return (history: T[]) => {
-    let regions = history;
-    for (const area of changed) regions = regions.flatMap((region) => subtractArea(region, area));
-    return regions.concat(added);
-  };
+  // At the first row of a historical rectangle, consider every active
+  // cut. Below it only newly starting cuts can enter the rectangle.
+  // This visits each candidate pair once even for full-height strips.
+  const active: number[][] = [];
+  const starts: number[][] = [];
+  for (const [index, area] of changed.entries()) {
+    starts[area.y] ??= [];
+    starts[area.y].push(index);
+    for (let y = area.y; y < area.y + area.height; y++) {
+      active[y] ??= [];
+      active[y].push(index);
+    }
+  }
+  // Unchanged rectangles are shared across history entries. Reuse their
+  // fragments only for this exact patch.
+  const retained = new WeakMap<T, T[]>();
+  function retain(region: T): T[] {
+    const cached = retained.get(region);
+    if (cached) return cached;
+    const cuts: number[] = [];
+    for (let y = region.y; y < region.y + region.height; y++) {
+      const candidates = y === region.y ? active[y] : starts[y];
+      if (!candidates) continue;
+      for (const index of candidates) {
+        if (areasOverlap(region, changed[index])) cuts.push(index);
+      }
+    }
+    // Restore source order so subtraction produces identical fragments.
+    if (region.height > 1 && cuts.length > 1) cuts.sort((a, b) => a - b);
+    const pieces = subtractCuts(
+      region,
+      cuts.map((index) => changed[index]),
+    );
+    retained.set(region, pieces);
+    return pieces;
+  }
+  return (history: T[]) => history.flatMap(retain).concat(added);
 }
 
 // Insert missing IDs next to their nearest surviving neighbor in the incoming order.

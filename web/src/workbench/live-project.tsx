@@ -1,4 +1,8 @@
+import { blockoutReview } from "../independent-review.js";
 import { displayed } from "./proposal-review.js";
+import { downloadDraft } from "./draft-download.js";
+import { ActionButton, DialogActions, WorkbenchDialog } from "./ui/controls.js";
+import { useNativeDialog } from "./ui/use-native-dialog.js";
 import { ToastRegion } from "./ui/toast-region.js";
 import { useEffect, useRef, useState, useEffectEvent, useLayoutEffect } from "react";
 import { projectDestination } from "../project-access.js";
@@ -129,7 +133,9 @@ function waitForDesktopRender() {
   });
 }
 
+type Decision = { proposalId: string; decision: "accept" | "dismiss"; revision: string };
 type Session = {
+  reviewDecision?: Decision;
   version: string;
   url: string;
   openId: string;
@@ -138,12 +144,69 @@ type Session = {
   project?: {
     writeId?: string;
     reviewId?: string;
-    lastDecision?: { proposalId: string; decision: "accept" | "dismiss"; revision: string };
+    lastDecision?: Decision;
     change: string;
     proposal?: Exclude<Proposal, { kind: "Terrain" }> | TerrainWireProposal;
   } | null;
   command?: DesktopCommand;
 };
+
+type ReloadRecovery = { workspace: Workspace; retry: () => void };
+
+function ReloadProjectDialog({
+  retry,
+  download,
+  saving,
+  error,
+}: {
+  retry: () => void;
+  download?: () => void;
+  saving: boolean;
+  error: string;
+}) {
+  const focus = useRef<HTMLButtonElement>(null);
+  const { dialogProps } = useNativeDialog(retry);
+  // Transfer the hold only after showModal has made the workbench inert.
+  useLayoutEffect(() => {
+    document.documentElement.inert = false;
+    focus.current?.focus();
+  }, []);
+  return (
+    <WorkbenchDialog
+      {...dialogProps}
+      className="world-dialog"
+      data-live-recovery=""
+      role="alertdialog"
+      aria-labelledby="live-reload-title"
+      aria-describedby="live-reload-message"
+    >
+      <h2 id="live-reload-title">Reload the saved project</h2>
+      <p className="world-confirmation-message" id="live-reload-message">
+        The Live edit finished, but Cartquilt couldn't read the saved project. Check that the
+        project is available, then retry to resume editing. Retrying only reads the project.
+        {download && " Your unsaved draft is still here."}
+      </p>
+      {saving && <p role="status">Draft download pending. You can retry the reload now.</p>}
+      {error && <p role="alert">{error}</p>}
+      <DialogActions>
+        {download && (
+          <ActionButton
+            disabled={saving}
+            onClick={() => {
+              focus.current?.focus();
+              download();
+            }}
+          >
+            Download draft
+          </ActionButton>
+        )}
+        <ActionButton ref={focus} variant="primary" onClick={retry}>
+          Retry reload
+        </ActionButton>
+      </DialogActions>
+    </WorkbenchDialog>
+  );
+}
 
 export function LiveProject({
   workspace,
@@ -159,11 +222,11 @@ export function LiveProject({
 }: {
   workspace?: Workspace;
   loading: boolean;
-  canSwitch: () => boolean;
+  canSwitch: (independent?: boolean) => boolean;
   canRefresh: () => boolean;
   refresh: (s: Snapshot) => void;
   showProposal: (p?: Proposal, restore?: boolean, replacing?: boolean) => void;
-  desktopState: () => DesktopState;
+  desktopState: (includeDrafts?: boolean) => DesktopState;
   runCommand: (command: DesktopCommand) => void;
   captureView: string;
   acknowledged: (id: string) => void;
@@ -171,6 +234,11 @@ export function LiveProject({
   const root = projectRoot(location.pathname);
   const slug = root.split("/")[2] ?? "";
   const [session, setSession] = useState<Session>();
+  const [recovery, setRecovery] = useState<ReloadRecovery>();
+  // A native save panel can outlive a reload attempt. Keep its request
+  // separate from the write hold and from the lifetime of the modal.
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState("");
   const [pollError, setPollError] = useState("");
   const [unacknowledgedId, setUnacknowledgedId] = useState<string>();
   const change = useRef("");
@@ -196,6 +264,47 @@ export function LiveProject({
     let timer: number;
     let state: Session | undefined;
     let presented: string | undefined;
+    let checkDraft: ReturnType<typeof blockoutReview> | undefined;
+    let independentId: string | undefined;
+    // Only Go can tell us when an interrupted authorization has settled.
+    // Never resend the authorization or start another edit while recovering.
+    let paused = false;
+    let hold:
+      | {
+          id: string;
+          workspace: Workspace;
+          focused: Element | null;
+          settled: boolean;
+          failures: number;
+        }
+      | undefined;
+    function releaseHold() {
+      if (!hold) return;
+      const { focused } = hold;
+      hold = undefined;
+      document.documentElement.inert = false;
+      if (
+        !controller.signal.aborted &&
+        focused instanceof HTMLElement &&
+        focused.isConnected &&
+        document.activeElement === document.body
+      )
+        focused.focus({ preventScroll: true });
+    }
+    async function refreshHeld(signal: AbortSignal) {
+      if (!hold) return;
+      hold.settled = true;
+      const latest = await readProjectSnapshot(undefined, signal);
+      if (!latest || latest.project.id !== hold.workspace.snapshot.project.id)
+        throw Error("The open project is unavailable.");
+      if (controller.signal.aborted) return;
+      if (
+        current().workspace === hold.workspace &&
+        latest.revision !== hold.workspace.snapshot.revision
+      )
+        current().refresh(latest);
+      releaseHold();
+    }
     let commandReply: { id: string; body: string; delivered: boolean } | undefined;
     const documentId = crypto.randomUUID();
     const invalidateView = () => {
@@ -205,27 +314,46 @@ export function LiveProject({
     window.addEventListener("resize", invalidateView, { signal: controller.signal });
     document.addEventListener("visibilitychange", invalidateView, { signal: controller.signal });
     async function poll() {
+      // Bound each request even if the transport stalls without rejecting.
+      const attempt = new AbortController();
+      const cancel = () => attempt.abort();
+      controller.signal.addEventListener("abort", cancel, { once: true });
+      const deadline = window.setTimeout(cancel, 12000);
       try {
-        const query = new URLSearchParams({ slug, version: state?.version ?? "" });
+        // Once Go has settled, retries are snapshot reads only.
+        if (hold?.settled) {
+          await refreshHeld(attempt.signal);
+          state = undefined;
+          return;
+        }
+        const query = new URLSearchParams({ slug, version: hold ? "" : (state?.version ?? "") });
+        if (presented) query.set("presented", presented);
         const response = await fetch(`/desktop/live?${query}`, {
           cache: "no-store",
-          signal: controller.signal,
+          signal: attempt.signal,
         });
         if (!response.ok) throw Error("Could not read the live session.");
+        if (hold && response.status === 204) return;
         if (response.status !== 204) {
           const updated: Session = await response.json();
           if (controller.signal.aborted) return;
+          if (hold) {
+            if (updated.project?.writeId === hold.id) return;
+            await refreshHeld(attempt.signal);
+            if (controller.signal.aborted) return;
+          }
           state = updated;
           setSession(updated);
           if (
             presented &&
             (presented !== updated.project?.proposal?.id || updated.project?.proposal?.stale)
           ) {
-            const decision = updated.project?.lastDecision;
+            const decision = updated.reviewDecision ?? updated.project?.lastDecision;
             current().showProposal(
               undefined,
               current().canRefresh() &&
-                ((decision?.proposalId === presented && decision.decision === "dismiss") ||
+                ((decision?.proposalId === presented &&
+                  (decision.decision === "dismiss" || independentId === presented)) ||
                   (decision?.proposalId !== presented &&
                     updated.project?.proposal?.kind === "Tileset" &&
                     !updated.project.proposal.stale)),
@@ -236,6 +364,8 @@ export function LiveProject({
                 !updated.project.proposal.stale,
             );
             presented = undefined;
+            checkDraft = undefined;
+            independentId = undefined;
           }
         }
         if (controller.signal.aborted) return;
@@ -258,7 +388,7 @@ export function LiveProject({
         if (writeId && view.workspace) {
           const review = state.project?.reviewId;
           const candidate = state.project?.proposal;
-          const blocker = view.desktopState().blockers[0];
+
           const confirmed =
             review &&
             candidate?.id === review &&
@@ -267,42 +397,50 @@ export function LiveProject({
             displayed(candidate)
               ? review
               : "";
-          const clean = !blocker && !view.loading && view.canSwitch() && view.canRefresh();
-          const rootElement = document.documentElement;
-          const focused = document.activeElement;
-          if (clean) rootElement.inert = true;
-          try {
-            const reply = await editorWrite(
-              `/desktop/live/${slug}/${writeId}/write?displayed=${encodeURIComponent(confirmed)}&state=${encodeURIComponent(clean ? "clean" : (blocker ?? "busy"))}`,
-              {
-                method: "POST",
-                signal: controller.signal,
-              },
-            );
-            if (!reply.ok && reply.status !== 409)
-              throw Error("Could not synchronize the live edit.");
-            if (reply.ok && clean) {
-              const latest = await readProjectSnapshot();
-              if (
-                latest &&
-                !controller.signal.aborted &&
-                current().workspace === view.workspace &&
-                latest.revision !== view.workspace.snapshot.revision
-              )
-                current().refresh(latest);
-            }
-          } finally {
-            if (clean) {
-              rootElement.inert = false;
-              if (
-                !controller.signal.aborted &&
-                focused instanceof HTMLElement &&
-                focused.isConnected &&
-                document.activeElement === document.body
-              )
-                focused.focus({ preventScroll: true });
-            }
+          const draft =
+            confirmed && confirmed === presented && candidate?.kind === "Blockout"
+              ? checkDraft?.(view.workspace)
+              : undefined;
+          const independent = draft === "independent";
+          const desktop = view.desktopState(!independent);
+          let blocker = desktop.blockers[0];
+          if (draft === "changed")
+            blocker = "The local draft changed during review. Dismiss and request a fresh preview.";
+          if (draft === "blocked")
+            blocker =
+              "The desktop has unsaved changes that may overlap or depend on this proposal. Dismiss it, resolve the draft and preview again.";
+          if (draft === "history")
+            blocker =
+              "This change would remove Undo or Redo steps. Dismiss it and request a smaller change.";
+          if (draft === "assets")
+            blocker =
+              "An artwork tile changed or cannot be verified. Dismiss the proposal and check the affected tiles before saving.";
+          if (independent && desktop.externalRevision)
+            blocker = "Resolve the external changes and request a fresh preview.";
+          const readyToWrite =
+            !blocker && !view.loading && view.canSwitch(independent) && view.canRefresh();
+          if (readyToWrite && independent) independentId = confirmed;
+          const answer = new URLSearchParams({
+            displayed: confirmed,
+            state: readyToWrite ? (independent ? "independent" : "clean") : (blocker ?? "busy"),
+          });
+          if (readyToWrite) {
+            hold = {
+              id: writeId,
+              workspace: view.workspace,
+              focused: document.activeElement,
+              settled: false,
+              failures: 0,
+            };
+            document.documentElement.inert = true;
           }
+          const reply = await editorWrite(`/desktop/live/${slug}/${writeId}/write?${answer}`, {
+            method: "POST",
+            signal: attempt.signal,
+          });
+          if (!reply.ok && reply.status !== 409)
+            throw Error("Could not synchronize the live edit.");
+          if (readyToWrite) await refreshHeld(attempt.signal);
           // The write changed the session while the request was in flight.
           state = undefined;
           return;
@@ -365,6 +503,7 @@ export function LiveProject({
                   scene.width,
                   scene.height,
                 );
+                checkDraft = blockoutReview(ready.workspace, scene, blockout);
                 ready.showProposal({ ...pending, candidate: { sceneId: scene.id, blockout } });
               }
               presented = pending.id;
@@ -424,14 +563,38 @@ export function LiveProject({
         }
         if (!controller.signal.aborted) setPollError("");
       } catch (err) {
-        if (!controller.signal.aborted) setPollError((err as Error).message);
+        if (controller.signal.aborted) return;
+        if (hold?.settled && ++hold.failures >= 3) {
+          // The native modal takes over input protection while automatic
+          // retries are paused. Keep the old workspace private and read-only.
+          paused = true;
+          setPollError("");
+          setRecovery({
+            workspace: hold.workspace,
+            retry: () => {
+              if (!paused || !hold || controller.signal.aborted) return;
+              paused = false;
+              hold.failures = 0;
+              document.documentElement.inert = true;
+              setRecovery(undefined);
+              void poll();
+            },
+          });
+          return;
+        }
+        setPollError(
+          hold ? "Checking the Live edit before resuming input. Retrying…" : (err as Error).message,
+        );
       } finally {
-        if (!controller.signal.aborted) timer = window.setTimeout(poll, 500);
+        window.clearTimeout(deadline);
+        controller.signal.removeEventListener("abort", cancel);
+        if (!controller.signal.aborted && !paused) timer = window.setTimeout(poll, 500);
       }
     }
     void poll();
     return () => {
       controller.abort();
+      releaseHold();
       clearTimeout(timer);
     };
   }, [root, slug]);
@@ -444,7 +607,14 @@ export function LiveProject({
     acknowledgementId && unacknowledgedId === acknowledgementId
       ? "Could not acknowledge the preview. Retrying…"
       : "";
-  const error = acknowledgementError || pollError;
+  // A delayed failure can arrive after editing resumes. Surface it without
+  // reopening the modal or changing the result of the Live write.
+  useEffect(() => {
+    if (recovery || !downloadError) return;
+    const timer = window.setTimeout(() => setDownloadError(""), 5000);
+    return () => window.clearTimeout(timer);
+  }, [downloadError, recovery]);
+  const error = acknowledgementError || pollError || downloadError;
 
   const canAcknowledge = useEffectEvent(() => {
     return (
@@ -487,6 +657,30 @@ export function LiveProject({
       clearTimeout(timer);
     };
   }, [slug, acknowledgementId, acknowledged]);
+  if (recovery) {
+    const { workspace, retry } = recovery;
+    const draft = [...workspace.documents.values()].find((doc) => doc.hasUnresolvedEdits);
+    async function download() {
+      if (!draft || downloading) return;
+      setDownloading(true);
+      setDownloadError("");
+      try {
+        await downloadDraft(workspace.snapshot.project.id, draft);
+      } catch (err) {
+        setDownloadError("Could not download the draft. " + (err as Error).message);
+      } finally {
+        setDownloading(false);
+      }
+    }
+    return (
+      <ReloadProjectDialog
+        retry={retry}
+        download={draft ? download : undefined}
+        saving={downloading}
+        error={downloadError}
+      />
+    );
+  }
   const pendingOpen =
     session?.openId &&
     session.openId !== sessionStorage.getItem("cartquilt.live.open") &&

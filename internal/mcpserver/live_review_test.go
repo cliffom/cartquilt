@@ -2,6 +2,7 @@ package mcpserver
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http/httptest"
 	"runtime"
@@ -12,10 +13,13 @@ import (
 
 func TestLiveReviewGuardAndRetry(t *testing.T) {
 	for _, kind := range []string{"Blockout", "Terrain"} {
-		t.Run(kind, func(t *testing.T) { testReviewGuardAndRetry(t, kind) })
+		t.Run(kind, func(t *testing.T) { testReviewGuardAndRetry(t, kind, "clean") })
 	}
 }
-func testReviewGuardAndRetry(t *testing.T, kind string) {
+func TestIndependentReviewGuardAndRetry(t *testing.T) {
+	testReviewGuardAndRetry(t, "Blockout", "independent")
+}
+func testReviewGuardAndRetry(t *testing.T, kind, state string) {
 	const path = "/isolated/project.json"
 	l := NewLive(nil)
 	handler := l.Handler(func(slug string) (string, bool) { return path, slug == "room" })
@@ -58,6 +62,18 @@ func testReviewGuardAndRetry(t *testing.T, kind string) {
 		return "", nil
 	}
 	w, done := start(current)
+	post(w, "write?state=independent&displayed=")
+	if err := <-done; err == nil || writes.Load() != 0 {
+		t.Fatal("draft exception bypassed display")
+	}
+	if kind == "Terrain" {
+		w, done = start(current)
+		post(w, "write?state=independent&displayed="+current)
+		if !errors.Is(<-done, errProposalChanged) || writes.Load() != 0 {
+			t.Fatal("draft exception authorized Terrain")
+		}
+	}
+	w, done = start(current)
 	post(w, "write?state=clean&displayed=")
 	if !errors.Is(<-done, errNotDisplayed) || writes.Load() != 0 {
 		t.Fatal("prior acknowledgement authorized incomplete scope")
@@ -83,13 +99,26 @@ func testReviewGuardAndRetry(t *testing.T, kind string) {
 	if post(next, "accept") != 409 {
 		t.Fatal("competing acceptance was not rejected")
 	}
-	post(w, "write?state=clean&displayed="+next)
+	post(w, "write?state="+state+"&displayed="+next)
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
 	// Lose the first reply, then deliver another decision before retrying.
 	if post(stage(), "dismiss") != 200 {
 		t.Fatal("failed to dismiss subsequent preview")
+	}
+	// A later dismissal must not hide the accepted review from the next poll.
+	poll := httptest.NewRecorder()
+	handler.ServeHTTP(poll, httptest.NewRequest("GET", "/desktop/live?slug=room&presented="+next, nil))
+	var session struct {
+		ReviewDecision *decisionResult `json:"reviewDecision"`
+		Project        liveProject     `json:"project"`
+	}
+	if err := json.Unmarshal(poll.Body.Bytes(), &session); err != nil {
+		t.Fatal(err)
+	}
+	if session.ReviewDecision == nil || *session.ReviewDecision != (decisionResult{next, "accept", "committed"}) || session.Project.Last == nil || session.Project.Last.Decision != "dismiss" {
+		t.Fatalf("missing exact decision after rapid review: %s", poll.Body)
 	}
 	receipt, err := l.review(ctx, path, next, "accept")
 	if err != nil || receipt != (decisionResult{next, "accept", "committed"}) || writes.Load() != 1 || post(next, "dismiss") != 409 {

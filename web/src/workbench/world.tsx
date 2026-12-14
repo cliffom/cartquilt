@@ -950,10 +950,11 @@ export function WorldWorkbench() {
         prune();
         return () => observer.disconnect();
       }
-      // Close the native modal surface while keeping its form and draft mounted.
+      // Suspend scene forms only. Project switching and Live recovery must
+      // remain available at any width, with their modal protection intact.
       const dialogs = Array.from(
         workbench.current?.querySelectorAll<HTMLDialogElement>(
-          "dialog[open]:not(.project-switch-dialog)",
+          "dialog[open]:not(.project-switch-dialog, [data-live-recovery])",
         ) ?? [],
       );
       const focus = suspendToolbarPopover(workbench.current) ?? document.activeElement;
@@ -1025,7 +1026,7 @@ export function WorldWorkbench() {
     return blockers;
   }
 
-  function desktopState() {
+  function desktopState(includeDrafts = true) {
     const actorSelection = w?.actorHandoff.current(w);
     return {
       actorSelection,
@@ -1042,7 +1043,7 @@ export function WorldWorkbench() {
       playtest: !!play,
       playtestSceneId: play?.scene.id,
       playtestBlockoutOnly: play && blockoutOnly,
-      blockers: desktopBlockers(),
+      blockers: desktopBlockers(includeDrafts),
     };
   }
 
@@ -1226,9 +1227,9 @@ export function WorldWorkbench() {
             !!play,
             editingAvailable,
           ])}
-          canSwitch={() =>
+          canSwitch={(independent = false) =>
             !play &&
-            !hasDraft &&
+            (independent || !hasDraft) &&
             !w?.layoutDirty &&
             !switchUnavailable &&
             !activeStroke.current &&

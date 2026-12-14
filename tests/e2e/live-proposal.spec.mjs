@@ -1,3 +1,5 @@
+import { chooseEditingMode, sceneSaveState } from "./helpers/scene-controls.mjs";
+import { artworkTile } from "./helpers/artwork-layers.mjs";
 import { tilePoint, blockoutPixel } from "./helpers/canvas.mjs";
 import { withMCP } from "./helpers/mcp.mjs";
 import { join } from "node:path";
@@ -120,7 +122,13 @@ async function liveFixture(page, workspace, prepare) {
   await openWorld(page, workspace, prepare);
   const { revision } = await snapshot(page);
   const origin = "http://wails.localhost";
-  let delivered;
+  let delivered, write, reply, pendingLoss, decision;
+  const downloads = [];
+  const downloadReply = Promise.withResolvers();
+  const savedSnapshot = Promise.withResolvers();
+  let snapshotReads = 0;
+  let failedRead = false,
+    recoveryPolled = false;
   let proposal,
     lastDecision,
     version = 0,
@@ -130,19 +138,60 @@ async function liveFixture(page, workspace, prepare) {
     const url = new URL(route.request().url());
     if (url.pathname === "/desktop/live") {
       polled = version;
+      if (reply && pendingLoss === "write") recoveryPolled = true;
       if (url.searchParams.get("version") === String(version)) delivered = version;
       return route.fulfill({
         json: {
           version: String(version),
           openId: "",
-          project: { proposal, lastDecision, change: String(version) },
+          project: { proposal, lastDecision, change: String(version), ...write },
+          reviewDecision:
+            decision && url.searchParams.get("presented") === decision.proposalId
+              ? decision
+              : undefined,
         },
       });
     }
     if (url.pathname.startsWith("/desktop/live/")) {
       requests.push(url.pathname);
+      if (url.pathname.endsWith("/write")) {
+        reply = {
+          query: Object.fromEntries(url.searchParams),
+          body: route.request().postData(),
+          held: await page.locator("html").evaluate((el) => el.inert),
+        };
+        if (pendingLoss === "write") return route.abort("failed");
+        write = undefined;
+        version++;
+      }
       if (url.pathname.endsWith("/accept"))
         return route.fulfill({ status: 409, body: "Unsaved local draft" });
+      return route.fulfill({ status: 204 });
+    }
+    if (
+      url.pathname.endsWith("/api/project") &&
+      reply &&
+      (pendingLoss === "unavailable" || pendingLoss === "stalled download") &&
+      !decision
+    ) {
+      snapshotReads++;
+      return route.fulfill({ status: 404 });
+    }
+    if (url.pathname.endsWith("/api/project") && reply && pendingLoss === "snapshot" && !decision) {
+      if (!failedRead) {
+        failedRead = true;
+        return route.abort("failed");
+      }
+      // Go already settled. Hold the retry until the real saved revision exists.
+      recoveryPolled = true;
+      await savedSnapshot.promise;
+    }
+    if (url.pathname.startsWith("/desktop/drafts/")) {
+      downloads.push(route.request().postDataJSON());
+      if (pendingLoss === "stalled download") {
+        await downloadReply.promise;
+        return route.fulfill({ status: 503, body: "Save panel unavailable" });
+      }
       return route.fulfill({ status: 204 });
     }
     if (url.pathname === "/wails/runtime.js")
@@ -159,6 +208,26 @@ async function liveFixture(page, workspace, prepare) {
   return {
     requests,
     revision,
+    downloads,
+    finishDownload: downloadReply.resolve,
+    async complete(accepted, rapid) {
+      savedSnapshot.resolve();
+      decision = { proposalId: proposal.id, decision: "accept", revision: accepted };
+      lastDecision = rapid
+        ? { proposalId: "next", decision: "dismiss", revision: accepted }
+        : decision;
+      proposal = write = undefined;
+      version++;
+    },
+    snapshotReads: () => snapshotReads,
+    recoveryPolled: () => recoveryPolled,
+    async guard(loss) {
+      pendingLoss = loss;
+      reply = undefined;
+      write = { writeId: "write-" + ++version, reviewId: proposal.id };
+      await expect.poll(() => reply).toBeTruthy();
+      return reply;
+    },
     async queue(kind, candidate) {
       const target = ++version;
       proposal = { kind, candidate, id: "review-" + version, revision };
@@ -673,3 +742,142 @@ test("Blockout review hides connection markers through Compare and restores them
   await expect(entrance).toBeVisible();
   await expect(exit).toBeVisible();
 });
+
+for (const [width, height] of [
+  [1024, 768],
+  [1440, 900],
+]) {
+  test(
+    "Live input hold excludes private tile data at " + width + " @platform-parity",
+    async ({ page, workspace }) => {
+      const live = await liveFixture(page, workspace, ({ scenes: [scene] }) => {
+        scene.blockout = { profile: "top-down", terrain: [], elements: [] };
+        scene.actors = [];
+        scene.tileLayers = [{ id: "ground", name: "Ground", tiles: [] }];
+      });
+      await page.setViewportSize({ width, height });
+      await button(page, "Open scene").click();
+      await chooseEditingMode(page, "Artwork", "keyboard");
+      await artworkTile(page, "rug").click();
+      const point = await tilePoint(page, 2, 3);
+      await page.mouse.click(point.x, point.y);
+      await expect(sceneSaveState(page)).toContainText("Artwork unsaved");
+      await live.show("Blockout", paintAt(2, 3));
+      expect((await live.guard()).query.state).toContain("unsaved changes");
+      await live.dismiss();
+      await live.show("Blockout", paintAt(6, 3));
+      const canvas = page.locator("canvas[data-live-proposal]");
+      await expect(canvas).toHaveCSS("image-rendering", "pixelated");
+      const accept = button(page, "Accept proposal");
+      await expect(accept).toBeInViewport({ ratio: 1 });
+      await accept.focus();
+      const displayed = await canvas.getAttribute("data-live-proposal");
+      expect(await live.guard()).toEqual({
+        query: { displayed, state: "independent" },
+        body: null,
+        held: true,
+      });
+      await expect(accept).toBeFocused();
+      await accept.press("Escape");
+      await expect.poll(() => live.requests.some((path) => path.endsWith("/dismiss"))).toBe(true);
+      await live.dismiss();
+      await expect(sceneSaveState(page)).toContainText("Artwork unsaved");
+      await expect(button(page, "Save artwork")).toBeEnabled();
+    },
+  );
+}
+
+for (const loss of ["write", "snapshot", "superseded receipt", "unavailable", "stalled download"]) {
+  test(
+    "independent approval recovers " + loss + " @platform-parity",
+    async ({ page, workspace }) => {
+      const live = await liveFixture(page, workspace, ({ scenes: [scene] }) => {
+        scene.blockout = { profile: "top-down", terrain: [], elements: [] };
+        scene.actors = [];
+        scene.tileLayers = [{ id: "ground", name: "Ground", tiles: [] }];
+      });
+      await button(page, "Open scene").click();
+      await chooseEditingMode(page, "Artwork");
+      await artworkTile(page, "rug").click();
+      const point = await tilePoint(page, 2, 3);
+      await page.mouse.click(point.x, point.y);
+      await expect(sceneSaveState(page)).toContainText("Artwork unsaved");
+      await live.show("Blockout", paintAt(6, 3));
+      const answer = await live.guard(loss);
+      expect(answer.query.state).toBe("independent");
+      if (loss === "unavailable") {
+        const recovery = page.getByRole("alertdialog", { name: "Reload the saved project" });
+        await expect(recovery).toBeVisible();
+        await expect(page.locator("html")).toHaveJSProperty("inert", false);
+        await expect(button(page, "Retry reload")).toBeFocused();
+        await expect(button(page, "Download draft")).toBeEnabled();
+        expect(live.snapshotReads()).toBe(3);
+        expect(live.downloads).toEqual([]);
+        await page.keyboard.press("Enter");
+        await expect.poll(live.snapshotReads).toBe(6);
+        await expect(button(page, "Retry reload")).toBeFocused();
+        await expect(recovery).toBeVisible();
+        await page.setViewportSize({ width: 400, height: 650 });
+        await expect(button(page, "Retry reload")).toBeInViewport();
+        await expect(button(page, "Download draft")).toBeInViewport();
+        await button(page, "Download draft").click();
+        await expect.poll(() => live.downloads.length).toBe(1);
+        expect(live.downloads[0].tileLayers[0].tiles).toEqual([
+          { x: 2, y: 3, width: 1, height: 1, tile: "rug" },
+        ]);
+        await page.setViewportSize({ width: 1024, height: 768 });
+        await expect(button(page, "Retry reload")).toBeEnabled();
+        await expect(button(page, "Retry reload")).toBeFocused();
+      } else if (loss === "stalled download") {
+        const download = button(page, "Download draft");
+        const retry = button(page, "Retry reload");
+        await expect(retry).toBeFocused();
+        expect(live.downloads).toEqual([]);
+        await download.click();
+        await expect.poll(() => live.downloads.length).toBe(1);
+        await expect(download).toBeDisabled();
+        await expect(retry).toBeEnabled();
+        // A second outage must not allow a second native save dialog.
+        await retry.click();
+        await expect.poll(live.snapshotReads).toBe(6);
+        await expect(download).toBeDisabled();
+        await expect(retry).toBeFocused();
+      } else if (loss !== "superseded receipt") {
+        await expect.poll(live.recoveryPolled).toBe(true);
+        expect(await page.locator("html").evaluate((el) => el.inert)).toBe(true);
+      }
+      await withMCP(workspace.executable, workspace.folder, ["-mcp"], async (call) => {
+        const path = join(workspace.folder, "threadvale");
+        const saved = await call("apply_blockout", {
+          path,
+          sceneId,
+          baseRevision: live.revision,
+          edits: [{ op: "paint", kind: "water", area: { x: 6, y: 3, width: 1, height: 1 } }],
+        });
+        await live.complete(saved.revision, loss === "superseded receipt");
+      });
+      if (loss === "unavailable") await button(page, "Retry reload").click();
+      if (loss === "stalled download") await page.keyboard.press("Escape");
+      await expect(page.locator("[data-review]")).toHaveCount(0);
+      await expect(button(page, "Save artwork")).toBeEnabled();
+      await expect(sceneSaveState(page)).toContainText("Artwork unsaved");
+      await expect(page.locator("html")).toHaveJSProperty("inert", false);
+      if (loss === "stalled download") {
+        expect(live.downloads).toHaveLength(1);
+        const delivered = page.waitForResponse((response) =>
+          response.url().includes("/desktop/drafts/"),
+        );
+        live.finishDownload();
+        await delivered;
+        await expect(
+          page.getByText("Could not download the draft. Save panel unavailable"),
+        ).toBeVisible();
+        await expect(page.getByRole("alertdialog")).toHaveCount(0);
+        await expect(sceneSaveState(page)).toContainText("Artwork unsaved");
+      }
+      expect(live.requests.filter((path) => path.endsWith("/write"))).toHaveLength(1);
+      await chooseEditingMode(page, "Blockout");
+      await expect.poll(() => blockoutPixel(page, 6, 3)).toBeGreaterThan(0);
+    },
+  );
+}
