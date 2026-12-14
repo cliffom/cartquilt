@@ -1,6 +1,6 @@
 # Milestone 25 integrated review
 
-**2026-12-13 · Hold acceptance.** Implementation and browser verification are complete. Ten criteria are VERIFIED and seven are PARTIAL. The owner still needs to decide 15 proposed retentions. Native input and rendering checks remain open. Keep [#317–320](https://github.com/cliffom/cartquilt/milestone/25) open. All four were open when checked read-only. No PR, publication or release decision.
+**2026-12-13 · Hold acceptance.** Implementation and browser verification are complete. Thirteen criteria are VERIFIED and four are PARTIAL. The owner [approved all 15 proposals](../CARTQUILT_AUDIT_PROGRESS.md#consolidated-retention-approval). Native input and rendering checks remain open. Keep [#317–320](https://github.com/cliffom/cartquilt/milestone/25) open. All four were open when checked read-only. No PR, publication or release decision.
 
 ## Acceptance
 
@@ -9,16 +9,16 @@ Reassessment of the [17 original criteria](../milestone-closure-audit/acceptance
 | Criterion | Verdict | Evidence and remaining proof |
 |---|---|---|
 | 317.1 | VERIFIED | All 164 original keys, locations and caller groups reconciled. No additional allowance. |
-| 317.2 | PARTIAL | Each removal has a verified change link. The 15 proposed exceptions have owners, limitations, tests and revisit conditions. Only 082 has retention approval. |
+| 317.2 | VERIFIED | Each removal has a verified change link. All 16 retentions have owners, limitations, tests, revisit conditions and linked owner approval. |
 | 317.3 | VERIFIED | [Inventory](../../WORKBENCH.md#inventory), [register](exceptions.csv), [policy tests](../../../../tests/ui-policy.test.mjs) and [independent probes rerun](policy.json). Duplicate, changed and obsolete occurrences still fail. |
-| 317.4 | PARTIAL | Counts published and checker clean. The [closeout rule](../CARTQUILT_AUDIT_PROGRESS.md#exception-accounting) requires zero Pending decisions. |
+| 317.4 | VERIFIED | Counts published, zero pending decisions and 16 explained occurrences. The checker passed against the unchanged allowance file. |
 | 318.1 | VERIFIED | Routine actions migrated, including Zoom, Add, Open, [PNG](081/README.md) and Export. Shared tabs and grouped terrain choices preserve keyboard and fallback behavior. |
-| 318.2 | PARTIAL | All specialized controls evaluated. [082](082/README.md) approved. Eleven other Button uses await review. |
-| 318.3 | PARTIAL | GBC and Play Info use WorkbenchDialog. View, Scene actions, Escape, focus, backdrop and menu handoff exercised. Two specialized disclosure uses await approval and Windows handoff checks. |
+| 318.2 | VERIFIED | The owner approved all specialized Button uses, including [082](082/README.md) and the [eleven remaining callers](#owner-approval-package). |
+| 318.3 | PARTIAL | GBC and Play Info use WorkbenchDialog. View, Scene actions, Escape, focus, backdrop and menu handoff exercised. Both disclosure uses are approved. Windows handoff checks remain open. |
 | 318.4 | PARTIAL | Desktop and narrow World, suspension and return, pointer, keyboard, scrolling and cancellation passed in browsers. Stock package verification incomplete. |
 | 318.5 | VERIFIED | 27 matched removals including 081. Integrated checks and both browser runs passed. Package gaps recorded below. |
 | 319.1 | VERIFIED | Shared menu surfaces, command states, disabled reasons, tab focus, swatches, previews and held inputs. Reversed destructive feedback and overlapping compact hint corrected. |
-| 319.2 | PARTIAL | Two local rings await review. [N2](../../../../tests/e2e/workbench-maintenance.spec.mjs#L97) passed Chromium forced colors. Verify Windows contrast themes and held inputs on native hosts. |
+| 319.2 | PARTIAL | Both tile browser rings are approved. [N2](../../../../tests/e2e/workbench-maintenance.spec.mjs#L97) passed Chromium forced colors. Verify Windows contrast themes and held inputs on native hosts. |
 | 319.3 | VERIFIED | [Gallery](../../../../tests/e2e/control-gallery.spec.mjs), inspectors, menus, tile search and sheet focus after scrolling and resizing passed across the four desktop sizes. |
 | 319.4 | VERIFIED | 40 matched appearance removals. Seven overlapping literals counted only under #320. Checks, comparisons and presentation scope recorded. |
 | 320.1 | VERIFIED | Theme roles cover repeated surfaces, borders, shadows, status and error ink. Retired unused modal defaults. |
@@ -30,17 +30,17 @@ Reassessment of the [17 original criteria](../milestone-closure-audit/acceptance
 
 | Category or issue | Original | Pending | Removed | Approved retained |
 |---|---:|---:|---:|---:|
-| Button | 37 | 11 | 25 | 1 |
+| Button | 37 | 0 | 25 | 12 |
 | DialogSurface | 2 | 0 | 2 | 0 |
-| DisclosureSurface | 2 | 2 | 0 | 0 |
-| Control appearance | 42 | 2 | 40 | 0 |
+| DisclosureSurface | 2 | 0 | 0 | 2 |
+| Control appearance | 42 | 0 | 40 | 2 |
 | Literal color | 81 | 0 | 81 | 0 |
-| #318 | 41 | 13 | 27 | 1 |
-| #319 | 42 | 2 | 40 | 0 |
+| #318 | 41 | 0 | 27 | 14 |
+| #319 | 42 | 0 | 40 | 2 |
 | #320 | 81 | 0 | 81 | 0 |
-| **#317 aggregate** | **164** | **15** | **148** | **1** |
+| **#317 aggregate** | **164** | **0** | **148** | **16** |
 
-The issue rows regroup the same entries. Opening checker and source were read from a Git archive of `0918591`. Compared the multiset of full key and source line pairs from workbenchFindings with the CSV and the ordered keys with the original JSON array. Compared all seven identity fields with `3874175`. Verified each change against its parent by subtracting allowance multisets in both directions. Each removed key occurs in the linked deletion group and there are no additions. The current checker, allowance file and Pending plus Retained rows match by full key and multiplicity. Sixteen distinct occurrences, zero surplus or missing. The historical script starts at 179, including 15 earlier retirements outside this milestone.
+The issue rows regroup the same entries. Opening checker and source were read from a Git archive of `0918591`. Compared the multiset of full key and source line pairs from workbenchFindings with the CSV and the ordered keys with the original JSON array. Compared all seven identity fields with `3874175`. Verified each change against its parent by subtracting allowance multisets in both directions. Each removed key occurs in the linked deletion group and there are no additions. The current checker, allowance file and Retained rows match by full key and multiplicity. Sixteen distinct occurrences, zero surplus or missing. The historical script starts at 179, including 15 earlier retirements outside this milestone.
 
 | Local implementation | Allowances removed | Evidence |
 |---|---:|---|
@@ -55,7 +55,7 @@ The original audit, matrix of 123 rows, screenshots, manifests, instructions and
 
 ## Owner approval package
 
-Recommend retaining these **15 Pending occurrences**. The project owner is the reviewing role. Links point to the integrated callers. [Component measurements and regression links](review.md#component-decisions-awaiting-owner-review) cover #318. [Art ring comparisons](review.md#batch-319) cover #319. The [register](exceptions.csv) preserves each exact key, accountable role and reassessment trigger. Approval applies only to reviewed IDs. Keep [082](../../../../web/src/workbench/sheet-palette.tsx#L150) separate.
+The project owner [approved these 15 retentions](../CARTQUILT_AUDIT_PROGRESS.md#consolidated-retention-approval) on 2026-12-13. Links point to the integrated callers. [Component measurements and regression links](review.md#component-decisions-awaiting-owner-review) cover #318. [Art ring comparisons](review.md#batch-319) cover #319. The [register](exceptions.csv) preserves each exact key, accountable role and reassessment trigger. The [separate approval for 082](../CARTQUILT_AUDIT_PROGRESS.md#m25-082-approval) brings the total to 16.
 
 | M25 ID | Maintainer and caller | Constraint and evidence |
 |---|---|---|
@@ -98,4 +98,4 @@ Tested production source `24bd85fa5182ce234701b4d9a1a742d6dea45d25` on macOS 27.
 
 ## Next checkpoint
 
-Record explicit decisions on the 15 IDs above in the tracker and register. Address any rejected proposal with its own regression evidence. Attach the outstanding host results, rerun the checker and exact reconciliation, and reassess the seven partial criteria before considering closure. No need to revisit approved 081 or 082 absent new regression evidence.
+Attach Windows WebView2, Windows contrast theme and physical touch results. Reassess 318.3, 318.4, 319.2 and 320.3, then repeat the checker and exact reconciliation before considering closure.

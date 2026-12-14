@@ -2,6 +2,8 @@
 
 2026-12-13 · Local branch `codex/m25-318-update-from-png`, clean start `3874175` (only CONTINUE.md since `ff974a3`). GitHub read only. Milestone 25 and #317–320 open. No PR. Commit URLs in the [register](exceptions.csv) identify local changes until publication. Original line numbers, opening test references and questions describe the baseline. Use this record for actual scope and results. All batches are presentation, enforcement and regression work. Saved data, operations, plugin surface, compatibility and editor/MCP semantics are unchanged.
 
+The batch counts and Pending labels below reflect each review date. The [subsequent owner approval](../CARTQUILT_AUDIT_PROGRESS.md#consolidated-retention-approval) resolves all 15 proposals. See the [current verdicts](integrated.md#acceptance).
+
 ## Batch 318
 
 `eab1a3f` · 001, 007, 011, 013–020, 022–025, 083–084, 089–090, 112 and 158–163 removed. With 081–082 that leaves 27 removed, 1 approved retention and 136 pending. No other allowance touched. [Control catalog](../../../DESIGN-GUIDELINES.md#choose-a-component) and [zoom regression](../../../../tests/e2e/workbench-maintenance.spec.mjs). Next address S1/S2, destructive hover, compact tooltip and N2.

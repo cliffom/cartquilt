@@ -1,6 +1,6 @@
 # Cartquilt audit progress
 
-**Status** · Hold M25 acceptance. Implementation through `24bd85f` · 148 removed, 1 approved retention and 15 pending. [All 17 verdicts](m25/integrated.md#acceptance) · 10 VERIFIED, 7 PARTIAL. Next record [owner decisions](m25/integrated.md#owner-approval-package) and finish [native checks](m25/integrated.md#native-hosts). Reconcile and retest before closure. [081](#m25-081-approval) and [082](#m25-082-approval) remain approved.
+**Status** · Hold M25 acceptance for [native checks](m25/integrated.md#native-hosts). Implementation through `24bd85f` · 148 removed, 16 approved retentions and zero pending. [All 17 verdicts](m25/integrated.md#acceptance) · 13 VERIFIED, 4 PARTIAL. [Consolidated approval](#consolidated-retention-approval) · [081](#m25-081-approval) · [082](#m25-082-approval).
 
 **Release decision** · Hold broader preview, public beta and 1.0. Controlled creator trials can proceed. Milestone 25 covers reusable components and styling. Release qualification has [separate gates](milestone-closure-audit/desktop.md#release-gate-ledger).
 
@@ -16,21 +16,21 @@ After each reviewed change, update the affected rows and append a dated entry be
 
 | Issue | GitHub at last check | Latest evidence by criterion | Next proof |
 |---|---|---|---|
-| [#317](https://github.com/cliffom/cartquilt/issues/317) · Inventory | Open | 317.1 and 317.3 VERIFIED, 317.2 and 317.4 PARTIAL | [Reconciled](m25/integrated.md#reconciliation). Resolve Pending rows and record decisions. |
-| [#318](https://github.com/cliffom/cartquilt/issues/318) · Components | Open | 318.1 and 318.5 VERIFIED, 318.2–318.4 PARTIAL | Review 11 Buttons and two disclosures. Complete native input checks. |
-| [#319](https://github.com/cliffom/cartquilt/issues/319) · Interaction styles | Open | 319.1 and 319.3–319.4 VERIFIED, 319.2 PARTIAL | Review 085–086 and verify Windows contrast themes. |
+| [#317](https://github.com/cliffom/cartquilt/issues/317) · Inventory | Open | 317.1–317.4 VERIFIED | [Reconciled](m25/integrated.md#reconciliation). Repeat the checker at closure. |
+| [#318](https://github.com/cliffom/cartquilt/issues/318) · Components | Open | 318.1–318.2 and 318.5 VERIFIED, 318.3–318.4 PARTIAL | Verify Windows handoff, native input and touch cancellation. |
+| [#319](https://github.com/cliffom/cartquilt/issues/319) · Interaction styles | Open | 319.1 and 319.3–319.4 VERIFIED, 319.2 PARTIAL | Verify Windows contrast themes and native held inputs. |
 | [#320](https://github.com/cliffom/cartquilt/issues/320) · Tokens | Open | 320.1–320.2 and 320.4 VERIFIED, 320.3 PARTIAL | Complete native rendering checks. See [palette evidence](m25/review.md#batch-320). |
 
 ### Exception accounting
 
 | Original category | Starting | Pending | Removed | Retained with approval |
 |---|---:|---:|---:|---:|
-| Button | 37 | 11 | 25 | 1 |
+| Button | 37 | 0 | 25 | 12 |
 | DialogSurface | 2 | 0 | 2 | 0 |
-| DisclosureSurface | 2 | 2 | 0 | 0 |
-| Control appearance | 42 | 2 | 40 | 0 |
+| DisclosureSurface | 2 | 0 | 0 | 2 |
+| Control appearance | 42 | 0 | 40 | 2 |
 | Literal color | 81 | 0 | 81 | 0 |
-| **Total** | **164** | **15** | **148** | **1** |
+| **Total** | **164** | **0** | **148** | **16** |
 
 In [exceptions.csv](m25/exceptions.csv), each ID follows the original one-based array position. Preserve IDs, keys, original categories and source locations. Group related rows by file and caller or selector. For shared decisions, link each applicable row to the same supporting record. Blank fields mean evidence has yet to be recorded.
 
@@ -39,6 +39,15 @@ In [exceptions.csv](m25/exceptions.csv), each ID follows the original one-based 
 - **Retained** requires an accountable owner, a specific limitation of the shared control, regression coverage, a reassessment condition and explicit review evidence.
 
 Reconcile starting = pending + removed + retained in each category. Report newly discovered cases separately. Closing #317 requires zero pending rows, all 17 criteria reassessed, and a passing checker on the integrated tree. List any unmet criteria explicitly before recommending milestone closure.
+
+### Consolidated retention approval
+
+**2026-12-13 · Project owner · #317–319 · S2** — The owner replied “approved” to the consolidated request for all 15 retentions in the [review package](m25/integrated.md#owner-approval-package) at `17d4fc1`. This covers the following original occurrences and their documented reassessment conditions.
+
+- #318 · Eleven Buttons (M25-002–006, 008, 012, 026, 087–088 and 113) and two DisclosureSurface uses (021 and 164). See the [component comparisons](m25/review.md#component-decisions-awaiting-owner-review).
+- #319 · Both tile browser appearance rules (M25-085–086). See the [selection and hover evidence](m25/review.md#batch-319).
+
+Together with [082](#m25-082-approval), all 16 live occurrences have explicit approval. The [register](m25/exceptions.csv) records each decision. The approval covers these occurrences only. Windows and physical touch verification remain open.
 
 ### Sheet pattern cells
 
@@ -186,7 +195,7 @@ Use disposable grid and Tiled projects in Chromium and WebKit. Compare [grid rep
 | Finding | Current disposition | Next evidence or destination |
 |---|---|---|
 | [S1](milestone-closure-audit/system.md#s1--the-checker-misses-real-control-states-and-can-reuse-a-changed-control-identity) · Checker gaps | [Regression checks passed](m25/review.md#batch-319) | Inspect mixed dynamic labels manually. |
-| [S2](milestone-closure-audit/system.md#s2--maintenance-needs-a-review-record-and-shared-ownership-of-recurring-appearance) · Reuse and ownership | [M25-081 removed](#m25-081-approval), [M25-082 retained](#m25-082-approval), [Integrated review](m25/integrated.md) | Review the remaining 15 exceptions and host results. |
+| [S2](milestone-closure-audit/system.md#s2--maintenance-needs-a-review-record-and-shared-ownership-of-recurring-appearance) · Reuse and ownership | [M25-081 removed](#m25-081-approval), [M25-082 retained](#m25-082-approval), [Integrated review](m25/integrated.md) | All retentions approved. Complete native verification. |
 | [N2](milestone-closure-audit/navigation.md#n2--keep-the-active-editing-tab-visible-when-forced-colors-remove-shadows) · Active tab | Corrected in [Chromium emulation](m25/review.md#batch-319) | Windows remains unverified. |
 | [D1](milestone-closure-audit/desktop.md#d1--disclose-all-changed-regions-before-live-approval) · Offscreen proposal scope | Reproduced | Require complete review on both approval paths. |
 | [D2](milestone-closure-audit/desktop.md#d2--accept-a-disjoint-proposal-without-forcing-an-unrelated-draft-to-disk) · Independent drafts | Reproduced refusal | Prove scoped acceptance and continued overlap protection. |
@@ -221,3 +230,4 @@ The release work outside M25 remains proposed. No new GitHub milestone or issue 
 | 2026-12-13 · `a196b52b970f95af66b0a1ce7e3e07548f6212f3` | #320 at `a196b52` · 148 removed, 1 approved retention and 15 pending. [Batch evidence](m25/review.md#batch-320). No PR. | Next reconcile the integrated audit. Stock Mac and Windows input remain open. |
 | 2026-12-13 · `24bd85fa5182ce234701b4d9a1a742d6dea45d25` | #318 · 318.1 and 318.4–318.5 · S2 · [001 and 023 label correction](m25/review.md#integration-correction-for-001-and-023). No PR or allowance change. | Both engines passed the pixel regression. Verified both names in stock macOS. |
 | 2026-12-13 · `24bd85fa5182ce234701b4d9a1a742d6dea45d25` | #317–320 · S1, S2, N2 · [17 verdicts](m25/integrated.md#acceptance) and [integrated checks](m25/integrated.md#integrated-checks). No PR. | 164 reconciled, 148 removed, 1 approved retention, 15 pending. Hold for owner and host evidence. |
+| 2026-12-13 · `17d4fc1b162f11ee2f4e7ccf467a6e26aa9e5b8b` plus approval records | #317–319 · S2 · [Owner approval](#consolidated-retention-approval) · 317.2, 317.4 and 318.2 now VERIFIED. No PR. | macOS arm64, Node 24.22.1. UI check passed with 16 exact matches, policy 12/12 and full check passed with Go and 111 Node tests. 148 removed, 16 retained, zero pending. [318.3, 318.4, 319.2 and 320.3](m25/integrated.md#acceptance) still need native evidence. |
