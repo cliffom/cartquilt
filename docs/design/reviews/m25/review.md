@@ -63,3 +63,11 @@ macOS arm64, Node 24.22.1. Before at 3874175, broad 217-case sample per engine i
 | Scene | ![Original title](title-original.png) | ![Clipped title](title-clipped.png) | ![Corrected title](title-corrected.png) |
 
 The clip changed 22 layer pixels and 140 title pixels in Chromium and 24 and 152 in WebKit. After correction, zero differences from the unclipped reference in either engine. Original 28px and 30px heights restored, with the shared selected-layer stripe visible. Verified both names on the rebuilt Mac package. No allowance or approval changed. See the [final runs](integrated.md#integrated-checks).
+
+## Release regression for 001 and 023
+
+`c05830a` · #318 · 2026-12-13. On `c2620cd`, [Linux Chromium in PR #321](https://github.com/cliffom/cartquilt/actions/runs/49205210692) failed both exact comparisons. The trace shows a difference at the trailing edge of the s in Rungs and the final g in Upper Rigging. A full line box protects descenders but a glyph can extend beyond its advance width.
+
+Reproduced on macOS at 1024 × 768 using the [same two buttons](../../../../tests/e2e/workbench-maintenance.spec.mjs#L130) and temporarily setting the label's letter spacing to −1px. In Chromium the clip changed 6 and 11 pixels respectively. The shared truncated label now has 2px of trailing padding with an equal negative margin. Chromium and WebKit both matched the unclipped reference at normal and tighter spacing. Chromium button bounds stayed unchanged, including the 136 × 28 layer button and the 149.25 × 29 scene button at normal spacing. Appending “ Long Label” twenty times still overflowed both labels with ellipsis enabled.
+
+The committed comparison still requires identical PNGs. No changes to the test, exception register or allowances. [PR checks](https://github.com/cliffom/cartquilt/pull/321/checks) cover the original Linux case.

@@ -1,6 +1,6 @@
 # Milestone 25 integrated review
 
-**2026-12-13 · Hold acceptance.** Implementation and browser verification are complete. Thirteen criteria are VERIFIED and four are PARTIAL. The owner [approved all 15 proposals](../CARTQUILT_AUDIT_PROGRESS.md#consolidated-retention-approval). The [macOS foreground pass](macos/README.md#foreground-verification) is recorded. Windows and physical touch remain open. Keep [#317–320](https://github.com/cliffom/cartquilt/milestone/25) open. All four were open when checked read-only. No PR, publication or release decision.
+**2026-12-13 · Hold acceptance.** Implementation and browser verification are complete. Thirteen criteria are VERIFIED and four are PARTIAL. The owner [approved all 15 proposals](../CARTQUILT_AUDIT_PROGRESS.md#consolidated-retention-approval). The [macOS foreground pass](macos/README.md#foreground-verification) is recorded. Windows and physical touch remain open. Keep [#317–320](https://github.com/cliffom/cartquilt/milestone/25) open. All four were open when checked read-only. The owner separately authorized a full v0.13.0 release via [PR #321](https://github.com/cliffom/cartquilt/pull/321). See the [release regression](review.md#release-regression-for-001-and-023) for follow-up label checks.
 
 ## Acceptance
 
@@ -50,6 +50,7 @@ The issue rows regroup the same entries. Opening checker and source were read fr
 | `a68a657` · Interaction states, focus, policy and overlapping colors | 47 | `688cbff` · [#319](review.md#batch-319) |
 | `a196b52` · Semantic palette and overlay checks | 74 | `f7d57a2` · [#320](review.md#batch-320) |
 | `24bd85f` · Scene and layer label correction | 0 | [Regression and captures](review.md#integration-correction-for-001-and-023) |
+| `c05830a` · Final glyph overhang | 0 | [Release regression](review.md#release-regression-for-001-and-023) |
 
 The original audit, matrix of 123 rows, screenshots, manifests, instructions and 081–082 evidence match the starting tree. All 140 entries in [SHA256SUMS](../milestone-closure-audit/SHA256SUMS) verified. The historical proposal table remains the opening estimate. The counts above are the measured outcomes.
 
