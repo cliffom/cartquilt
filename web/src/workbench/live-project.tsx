@@ -130,7 +130,9 @@ function waitForDesktopRender() {
   });
 }
 
+type Decision = { proposalId: string; decision: "accept" | "dismiss"; revision: string };
 type Session = {
+  reviewDecision?: Decision;
   version: string;
   url: string;
   openId: string;
@@ -139,7 +141,7 @@ type Session = {
   project?: {
     writeId?: string;
     reviewId?: string;
-    lastDecision?: { proposalId: string; decision: "accept" | "dismiss"; revision: string };
+    lastDecision?: Decision;
     change: string;
     proposal?: Exclude<Proposal, { kind: "Terrain" }> | TerrainWireProposal;
   } | null;
@@ -199,6 +201,34 @@ export function LiveProject({
     let presented: string | undefined;
     let checkDraft: ReturnType<typeof blockoutReview> | undefined;
     let independentId: string | undefined;
+    // Only Go can tell us when an interrupted authorization has settled.
+    // Never resend the authorization or start another edit while recovering.
+    let hold: { id: string; workspace: Workspace; focused: Element | null } | undefined;
+    function releaseHold() {
+      if (!hold) return;
+      const { focused } = hold;
+      hold = undefined;
+      document.documentElement.inert = false;
+      if (
+        !controller.signal.aborted &&
+        focused instanceof HTMLElement &&
+        focused.isConnected &&
+        document.activeElement === document.body
+      )
+        focused.focus({ preventScroll: true });
+    }
+    async function refreshHeld(signal: AbortSignal) {
+      if (!hold) return;
+      const latest = await readProjectSnapshot(undefined, signal);
+      if (!latest) throw Error("The open project is unavailable.");
+      if (controller.signal.aborted) return;
+      if (
+        current().workspace === hold.workspace &&
+        latest.revision !== hold.workspace.snapshot.revision
+      )
+        current().refresh(latest);
+      releaseHold();
+    }
     let commandReply: { id: string; body: string; delivered: boolean } | undefined;
     const documentId = crypto.randomUUID();
     const invalidateView = () => {
@@ -208,23 +238,35 @@ export function LiveProject({
     window.addEventListener("resize", invalidateView, { signal: controller.signal });
     document.addEventListener("visibilitychange", invalidateView, { signal: controller.signal });
     async function poll() {
+      // Bound each request even if the transport stalls without rejecting.
+      const attempt = new AbortController();
+      const cancel = () => attempt.abort();
+      controller.signal.addEventListener("abort", cancel, { once: true });
+      const deadline = window.setTimeout(cancel, 12000);
       try {
-        const query = new URLSearchParams({ slug, version: state?.version ?? "" });
+        const query = new URLSearchParams({ slug, version: hold ? "" : (state?.version ?? "") });
+        if (presented) query.set("presented", presented);
         const response = await fetch(`/desktop/live?${query}`, {
           cache: "no-store",
-          signal: controller.signal,
+          signal: attempt.signal,
         });
         if (!response.ok) throw Error("Could not read the live session.");
+        if (hold && response.status === 204) return;
         if (response.status !== 204) {
           const updated: Session = await response.json();
           if (controller.signal.aborted) return;
+          if (hold) {
+            if (updated.project?.writeId === hold.id) return;
+            await refreshHeld(attempt.signal);
+            if (controller.signal.aborted) return;
+          }
           state = updated;
           setSession(updated);
           if (
             presented &&
             (presented !== updated.project?.proposal?.id || updated.project?.proposal?.stale)
           ) {
-            const decision = updated.project?.lastDecision;
+            const decision = updated.reviewDecision ?? updated.project?.lastDecision;
             current().showProposal(
               undefined,
               current().canRefresh() &&
@@ -285,6 +327,12 @@ export function LiveProject({
           if (draft === "blocked")
             blocker =
               "The desktop has unsaved changes that may overlap or depend on this proposal. Dismiss it, resolve the draft and preview again.";
+          if (draft === "history")
+            blocker =
+              "This change would remove Undo or Redo steps. Dismiss it and request a smaller change.";
+          if (draft === "assets")
+            blocker =
+              "An artwork tile changed or cannot be verified. Dismiss the proposal and check the affected tiles before saving.";
           if (independent && desktop.externalRevision)
             blocker = "Resolve the external changes and request a fresh preview.";
           const readyToWrite =
@@ -294,38 +342,17 @@ export function LiveProject({
             displayed: confirmed,
             state: readyToWrite ? (independent ? "independent" : "clean") : (blocker ?? "busy"),
           });
-          const rootElement = document.documentElement;
-          const focused = document.activeElement;
-          if (readyToWrite) rootElement.inert = true;
-          try {
-            const reply = await editorWrite(`/desktop/live/${slug}/${writeId}/write?${answer}`, {
-              method: "POST",
-              signal: controller.signal,
-            });
-            if (!reply.ok && reply.status !== 409)
-              throw Error("Could not synchronize the live edit.");
-            if (reply.ok && readyToWrite) {
-              const latest = await readProjectSnapshot();
-              if (
-                latest &&
-                !controller.signal.aborted &&
-                current().workspace === view.workspace &&
-                latest.revision !== view.workspace.snapshot.revision
-              )
-                current().refresh(latest);
-            }
-          } finally {
-            if (readyToWrite) {
-              rootElement.inert = false;
-              if (
-                !controller.signal.aborted &&
-                focused instanceof HTMLElement &&
-                focused.isConnected &&
-                document.activeElement === document.body
-              )
-                focused.focus({ preventScroll: true });
-            }
+          if (readyToWrite) {
+            hold = { id: writeId, workspace: view.workspace, focused: document.activeElement };
+            document.documentElement.inert = true;
           }
+          const reply = await editorWrite(`/desktop/live/${slug}/${writeId}/write?${answer}`, {
+            method: "POST",
+            signal: attempt.signal,
+          });
+          if (!reply.ok && reply.status !== 409)
+            throw Error("Could not synchronize the live edit.");
+          if (readyToWrite) await refreshHeld(attempt.signal);
           // The write changed the session while the request was in flight.
           state = undefined;
           return;
@@ -448,14 +475,22 @@ export function LiveProject({
         }
         if (!controller.signal.aborted) setPollError("");
       } catch (err) {
-        if (!controller.signal.aborted) setPollError((err as Error).message);
+        if (!controller.signal.aborted)
+          setPollError(
+            hold
+              ? "Checking the Live edit before resuming input. Retrying…"
+              : (err as Error).message,
+          );
       } finally {
+        window.clearTimeout(deadline);
+        controller.signal.removeEventListener("abort", cancel);
         if (!controller.signal.aborted) timer = window.setTimeout(poll, 500);
       }
     }
     void poll();
     return () => {
       controller.abort();
+      releaseHold();
       clearTimeout(timer);
     };
   }, [root, slug]);

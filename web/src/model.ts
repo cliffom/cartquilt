@@ -749,7 +749,13 @@ export class SceneDocument {
   pendingActorRemovals = new Map<string, Extract<ActorHistoryEdit, { op: "remove-actor" }>>();
   pendingActorGeometry = new Map<string, ActorGeometryEdit>();
   confirmedActorGeometryWrites = new Set<string>();
-  constructor(scene: Scene) {
+  // Keep the import hashes used to author each working stack across refresh
+  // and Undo/Redo. History already owns the stacks and bounds their lifetime.
+  private readonly tileOrigins = new WeakMap<TileLayer[], Snapshot["tileImageVersions"]>();
+  constructor(
+    scene: Scene,
+    private tileVersions?: Snapshot["tileImageVersions"],
+  ) {
     this.saved = structuredClone(scene);
     this.scene = structuredClone(scene);
   }
@@ -772,6 +778,13 @@ export class SceneDocument {
       this.branchHistory();
       this.recordHistory(inverse);
     }
+  }
+  updateTileCatalog(versions: Snapshot["tileImageVersions"]) {
+    this.tileVersions = versions;
+  }
+  hasCurrentTileImage(id: string) {
+    const version = this.tileVersions?.get(id);
+    return !!version && this.tileOrigins.get(this.scene.tileLayers)?.get(id) === version;
   }
   get baseline() {
     return this.saved;
@@ -1239,6 +1252,28 @@ export class SceneDocument {
     if (!sameSceneLayer(previous.blockout, merged.blockout))
       this.changeBlockout("resolve cells", merged.blockout);
   }
+  canRebaseBlockoutHistory(incoming: Blockout) {
+    return this.rebaseBlockoutHistory(incoming, false);
+  }
+  private rebaseBlockoutHistory(incoming: Blockout, apply: boolean) {
+    let patch: ReturnType<typeof blockoutHistoryPatch> | undefined;
+    const update = (entry: SceneHistory) => {
+      if (!("blockoutDraft" in entry || "selectionMove" in entry)) return true;
+      patch ??= blockoutHistoryPatch(this.saved.blockout, incoming);
+      const value = patch(
+        "selectionMove" in entry ? entry.selectionMove.blockout : entry.blockoutDraft,
+      );
+      if (!value) return false;
+      if (!apply) return true;
+      if ("selectionMove" in entry) entry.selectionMove.blockout = value;
+      else entry.blockoutDraft = value;
+      return true;
+    };
+    if (!apply) return this.past.every(update) && this.future.every(update);
+    this.past = this.past.filter(update);
+    this.future = this.future.filter(update);
+    return true;
+  }
   refreshSceneLayers(saved: Scene, accepted?: SceneLayer | "both") {
     const accepts = (layer: SceneLayer) => accepted === "both" || accepted === layer;
     const retain = (layer: SceneLayer) =>
@@ -1276,20 +1311,7 @@ export class SceneDocument {
       !accepts("blockout") &&
       !sameSceneLayer(this.saved.blockout, saved.blockout)
     ) {
-      let patch: ReturnType<typeof blockoutHistoryPatch> | undefined;
-      const update = (entry: SceneHistory) => {
-        if (!("blockoutDraft" in entry || "selectionMove" in entry)) return true;
-        patch ??= blockoutHistoryPatch(this.saved.blockout, saved.blockout);
-        const value = patch(
-          "selectionMove" in entry ? entry.selectionMove.blockout : entry.blockoutDraft,
-        );
-        if (!value) return false;
-        if ("selectionMove" in entry) entry.selectionMove.blockout = value;
-        else entry.blockoutDraft = value;
-        return true;
-      };
-      this.past = this.past.filter(update);
-      this.future = this.future.filter(update);
+      this.rebaseBlockoutHistory(saved.blockout, true);
     }
     if (
       !keepTiles &&
@@ -1684,6 +1706,11 @@ export class SceneDocument {
     this.branchHistory();
     this.recordHistory({ tileLayerDraft: this.scene.tileLayers, operation, layerId, tileMove });
     this.group = undefined;
+    const previous = this.scene.tileLayers;
+    this.tileOrigins.set(
+      tileLayers,
+      this.tileOrigins.has(previous) ? this.tileOrigins.get(previous) : this.tileVersions,
+    );
     this.scene = { ...this.scene, tileLayers };
   }
   paintBlockout(stroke: ReadonlySet<number>, brush: TerrainBrush) {
@@ -2030,7 +2057,7 @@ export class Workspace {
     const snapshot = this.saved;
     this.selected = snapshot.project.scenes[0]?.id;
     for (const scene of snapshot.project.scenes) {
-      this.documents.set(scene.id, new SceneDocument(scene));
+      this.documents.set(scene.id, new SceneDocument(scene, snapshot.tileImageVersions));
       this.positions.set(scene.id, { ...scene.world });
     }
   }
@@ -2047,6 +2074,8 @@ export class Workspace {
   private setSnapshot(next: Snapshot) {
     if (next.revision !== this.saved.revision) this.actorHandoff.clear();
     const catalogChanged = next.artworkCatalogKey !== this.saved.artworkCatalogKey;
+    if (next.tileImageVersions !== this.saved.tileImageVersions)
+      for (const doc of this.documents.values()) doc.updateTileCatalog(next.tileImageVersions);
     this.saved = next;
     if (!catalogChanged) return;
     for (const [sceneId, selection] of this.artworkPacks) {
@@ -2155,7 +2184,7 @@ export class Workspace {
       );
     }
     for (const scene of scenes.slice(current.scenes.length)) {
-      this.documents.set(scene.id, new SceneDocument(scene));
+      this.documents.set(scene.id, new SceneDocument(scene, next.tileImageVersions));
       this.positions.set(scene.id, { ...scene.world });
     }
     this.setSnapshot(next);
@@ -2307,7 +2336,7 @@ export class Workspace {
         document.refreshSceneLayers(scene, scene.id === target ? accepted : undefined);
         this.reconcileSelection(document);
         documents.set(scene.id, document);
-      } else documents.set(scene.id, new SceneDocument(scene));
+      } else documents.set(scene.id, new SceneDocument(scene, next.tileImageVersions));
       positions.set(scene.id, { ...(hasPositionDraft ? position : scene.world) });
     }
     for (const [id, document] of this.documents) {

@@ -99,3 +99,65 @@ test("overlap, uncertain dependencies, structure and pending edits block approva
     assert.equal(f.review()(f.w), "blocked", String(change));
   }
 });
+
+test("a reviewed change cannot evict an unrepresentable Blockout Undo or Redo", () => {
+  const { scene, proposal } = fixture();
+  scene.width = scene.height = 128;
+  const w = new Workspace({ project: { id: "river", scenes: [scene] }, revision: "before" });
+  const doc = w.active;
+  doc.paintTiles("ground", "rug", new Set([1]));
+  const cells = new Set(
+    Array.from({ length: 4096 }, (_, i) => 2 * (i % 64) + 256 * Math.floor(i / 64)),
+  );
+  doc.paintBlockout(cells, "blocked");
+  const dense = doc.scene.blockout;
+  assert.equal(dense.terrain.length, 4096);
+  doc.restoreDraft("undo");
+  proposal.terrain[0].x = 3;
+  proposal.terrain[0].width = 1;
+  assert.equal(blockoutReview(w, scene, proposal)(w), "history");
+  assert.deepEqual(doc.draftTargets, ["tileLayers"]);
+  doc.restoreDraft("redo");
+  assert.deepEqual(doc.scene.blockout, dense);
+  doc.paintBlockout(cells, "erase");
+  assert.equal(blockoutReview(w, scene, proposal)(w), "history");
+  doc.restoreDraft("undo");
+  assert.deepEqual(doc.scene.blockout, dense);
+});
+
+for (const operation of ["delete", "replace", "retain"]) {
+  test("check private imported tile coverage after catalog " + operation, () => {
+    const { scene, proposal } = fixture();
+    const tile = "tile:asset-" + "1".repeat(32);
+    const versions = new Map([[tile, "a".repeat(64)]]);
+    const project = { id: "river", scenes: [scene] };
+    const w = new Workspace({ revision: "base", project, tileImageVersions: versions });
+    const doc = w.active;
+    doc.paintTiles("ground", tile, new Set([0]));
+    const next = new Map(versions);
+    if (operation === "delete") next.delete(tile);
+    if (operation === "replace") next.set(tile, "b".repeat(64));
+    const draft = structuredClone(doc.scene.tileLayers);
+    w.refreshSceneSnapshot({ revision: "current", project, tileImageVersions: next });
+    assert.equal(
+      blockoutReview(w, scene, proposal)(w),
+      operation === "retain" ? "independent" : "assets",
+    );
+    assert.deepEqual(doc.scene.tileLayers, draft);
+    assert.equal(doc.canUndo, true);
+  });
+}
+
+test("unchanged missing tile coverage can remain while another cell changes", () => {
+  const { scene, proposal } = fixture();
+  scene.tileLayers[0].tiles.push({
+    x: 0,
+    y: 0,
+    width: 2,
+    height: 1,
+    tile: "tile:asset-" + "1".repeat(32),
+  });
+  const w = new Workspace({ revision: "base", project: { id: "river", scenes: [scene] } });
+  w.active.paintTiles("ground", "rug", new Set([1]));
+  assert.equal(blockoutReview(w, scene, proposal)(w), "independent");
+});

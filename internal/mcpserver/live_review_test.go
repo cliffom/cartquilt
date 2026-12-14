@@ -2,6 +2,7 @@ package mcpserver
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http/httptest"
 	"runtime"
@@ -105,6 +106,19 @@ func testReviewGuardAndRetry(t *testing.T, kind, state string) {
 	// Lose the first reply, then deliver another decision before retrying.
 	if post(stage(), "dismiss") != 200 {
 		t.Fatal("failed to dismiss subsequent preview")
+	}
+	// A later dismissal must not hide the accepted review from the next poll.
+	poll := httptest.NewRecorder()
+	handler.ServeHTTP(poll, httptest.NewRequest("GET", "/desktop/live?slug=room&presented="+next, nil))
+	var session struct {
+		ReviewDecision *decisionResult `json:"reviewDecision"`
+		Project        liveProject     `json:"project"`
+	}
+	if err := json.Unmarshal(poll.Body.Bytes(), &session); err != nil {
+		t.Fatal(err)
+	}
+	if session.ReviewDecision == nil || *session.ReviewDecision != (decisionResult{next, "accept", "committed"}) || session.Project.Last == nil || session.Project.Last.Decision != "dismiss" {
+		t.Fatalf("missing exact decision after rapid review: %s", poll.Body)
 	}
 	receipt, err := l.review(ctx, path, next, "accept")
 	if err != nil || receipt != (decisionResult{next, "accept", "committed"}) || writes.Load() != 1 || post(next, "dismiss") != 409 {

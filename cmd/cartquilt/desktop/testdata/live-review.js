@@ -78,7 +78,7 @@ async function observe(command) {
   if (command.startsWith("benchmark-room ")) named(command.slice("benchmark-room ".length))?.click();
   if (command === "benchmark-zoom-in") document.querySelector('.scene-viewbar [aria-label="Zoom in"]')?.click();
   if (command === "benchmark-zoom-out") document.querySelector('.scene-viewbar [aria-label="Zoom out"]')?.click();
-  if (/^dense-paint-(floor|rug|wall)$/.test(command)) {
+  if (/^dense-paint-(floor|rug|wall|tile:asset-[a-z0-9-]+)$/.test(command)) {
     document.querySelector('[data-layer-id="ground"] .artwork-layer-select, [data-layer-id="layer-1"] .artwork-layer-select')?.click();
     document.querySelector(`.artwork-tiles [data-tile-id="${command.slice(12)}"]`)?.click();
     await new Promise(resolve=>setTimeout(resolve,50));

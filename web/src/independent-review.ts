@@ -1,5 +1,5 @@
 import type { Blockout } from "./blockout-model.js";
-import type { Scene, Workspace } from "./model.js";
+import type { Scene, Workspace, SceneDocument } from "./model.js";
 import { blockoutFrame, terrainFrame } from "./proposal-frame.js";
 
 // A gesture (including Undo or Redo) replaces the working scene. Keep only
@@ -22,7 +22,7 @@ export function blockoutReview(workspace: Workspace, saved: Scene, proposed: Blo
       return "changed";
     const ids = current.dirtySceneIds;
     if (ids.size !== dirty.size || [...dirty].some((id) => !ids.has(id))) return "changed";
-    if (!ids.size) return "clean";
+    if (!ids.size) return document.canRebaseBlockoutHistory(proposed) ? "clean" : "history";
     if (
       ids.size !== 1 ||
       !ids.has(saved.id) ||
@@ -35,16 +35,18 @@ export function blockoutReview(workspace: Workspace, saved: Scene, proposed: Blo
       document.hasLayerChanges("blockout") ||
       document.hasActorChanges ||
       document.actorPositionInput ||
-      !document.layerDirty("tileLayers") ||
-      !independentTiles(saved, working, document.baseline, proposed)
+      !document.layerDirty("tileLayers")
     )
       return "blocked";
-    return "independent";
+    const result = independentTiles(saved, document, proposed);
+    if (result !== "independent") return result;
+    return document.canRebaseBlockoutHistory(proposed) ? "independent" : "history";
   };
 }
 
-function independentTiles(saved: Scene, working: Scene, baseline: Scene, proposed: Blockout) {
+function independentTiles(saved: Scene, document: SceneDocument, proposed: Blockout) {
   const { blockout, tileLayers } = saved;
+  const { scene: working, baseline } = document;
   // Reject a retained ancestor after an external save and any movement
   // dependencies outside the terrain-only subset.
   if (
@@ -60,9 +62,9 @@ function independentTiles(saved: Scene, working: Scene, baseline: Scene, propose
     saved.actors.some((actor) => actor.footprint) ||
     working.tileLayers.length !== tileLayers.length
   )
-    return false;
+    return "blocked";
   const effects = blockoutFrame(saved, proposed);
-  if (!effects) return false;
+  if (!effects) return "blocked";
   let changed = false;
   for (const [index, layer] of working.tileLayers.entries()) {
     const original = tileLayers[index];
@@ -74,7 +76,7 @@ function independentTiles(saved: Scene, working: Scene, baseline: Scene, propose
       layer.terrainPlacements?.length ||
       original.terrainPlacements?.length
     )
-      return false;
+      return "blocked";
     const art = terrainFrame(saved, layer);
     if (!art) continue;
     if (
@@ -83,8 +85,18 @@ function independentTiles(saved: Scene, working: Scene, baseline: Scene, propose
       layer.locked ||
       art.regions.some((region) => effects.visibleParts(region).length)
     )
-      return false;
+      return "blocked";
+    // Only new coverage needs a live asset, just as in validateNewTileCoverage.
+    // A loose file has no revision-bound hash. Leave that case guarded.
+    for (const tile of layer.tiles) {
+      if (
+        tile.tile.startsWith("tile:") &&
+        !document.hasCurrentTileImage(tile.tile) &&
+        art.visibleParts(tile).length
+      )
+        return "assets";
+    }
     changed = true;
   }
-  return changed;
+  return changed ? "independent" : "blocked";
 }

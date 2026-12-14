@@ -278,8 +278,19 @@ func (l *Live) Handler(resolve func(string) (string, bool)) http.Handler {
 		defer l.mu.Unlock()
 		w.Header().Set("Cache-Control", "no-store")
 		p := l.projects[path]
+		// A later decision can supersede Last between desktop polls.
+		// Use only this project's existing bounded receipt cache.
+		var reviewed *decisionResult
 		version := l.openID + "/"
 		if p != nil {
+			if id := r.URL.Query().Get("presented"); id != "" {
+				for i := range p.receipts {
+					if p.receipts[i].ID == id {
+						reviewed = &p.receipts[i]
+						break
+					}
+				}
+			}
 			version += p.Change + p.WriteID
 			if p.Proposal != nil {
 				version += p.Proposal.ID
@@ -303,14 +314,15 @@ func (l *Live) Handler(resolve func(string) (string, bool)) http.Handler {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(struct {
-			Version string          `json:"version"`
-			URL     string          `json:"url"`
-			Path    string          `json:"path"`
-			Name    string          `json:"name"`
-			OpenID  string          `json:"openId"`
-			Project *liveProject    `json:"project"`
-			Command *desktopCommand `json:"command,omitempty"`
-		}{version, l.openURL, l.openPath, l.openName, l.openID, p, command})
+			Version        string          `json:"version"`
+			URL            string          `json:"url"`
+			Path           string          `json:"path"`
+			Name           string          `json:"name"`
+			OpenID         string          `json:"openId"`
+			Project        *liveProject    `json:"project"`
+			Command        *desktopCommand `json:"command,omitempty"`
+			ReviewDecision *decisionResult `json:"reviewDecision,omitempty"`
+		}{version, l.openURL, l.openPath, l.openName, l.openID, p, command, reviewed})
 	})
 	mux.HandleFunc("POST /desktop/live/{slug}/{id}/write", func(w http.ResponseWriter, r *http.Request) {
 		path, ok := resolve(r.PathValue("slug"))

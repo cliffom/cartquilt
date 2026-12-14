@@ -3,6 +3,7 @@ import { cp, readFile, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { unzipSync } from "fflate";
+import { originalSheet, replacementSheet } from "./e2e/helpers/tileset.mjs";
 import { withMCP } from "./e2e/helpers/mcp.mjs";
 
 export async function exerciseIndependent({ cli, folder, tool, gesture, until, native }) {
@@ -49,6 +50,8 @@ export async function exerciseIndependent({ cli, folder, tool, gesture, until, n
       (s) =>
         s.project === "Private paint" && s.recent?.path.includes("private-" + entry) && !s.draft,
     );
+    gesture("foreground");
+    await until("visible private room", (s) => s.visible);
     await tool("navigate_desktop", { ...target, action: "scene", mode: "tileLayers" });
     await until("Artwork", (s) => s.activeMode === "Artwork" && s.tilePickerIDs.includes("rug"));
     gesture("dense-paint-rug");
@@ -127,5 +130,63 @@ export async function exerciseIndependent({ cli, folder, tool, gesture, until, n
     const tiles = saved.scene.tileLayers[0].tiles;
     assert.deepEqual(tiles, [{ x: 0, y: 0, width: 1, height: 1, tile: "rug" }]);
     console.log("Independent", entry, baseRevision, receipt.revision, saved.revision, tiles);
+
+    // Only the private layer references the tile, so another process can
+    // legally delete the pack or replace its pixels under the same ID.
+    const imported = await tool("import_artwork", {
+      path,
+      baseRevision: saved.revision,
+      importId: "import-" + "c".repeat(32),
+      kind: "tiled",
+      pngName: "Rungs.png",
+      png: originalSheet,
+      manifestName: "rungs.tsx",
+      manifest: Buffer.from(
+        '<tileset name="Rungs" tilewidth="8" tileheight="8" tilecount="2" columns="2"><image source="Rungs.png"/></tileset>',
+      ).toString("base64"),
+    });
+    const { id: packId, assets } = imported.project.artworkImports[0];
+    // The replacement sheet changes only the first tile.
+    const tileId = assets[0].id;
+    await until("import ready", (s) => s.tilePickerIDs.includes(tileId));
+    gesture("dense-paint-" + tileId);
+    await until("private imported tile", (s) => s.artworkDraft && s.undo);
+    await withMCP(cli, folder, ["-mcp"], async (writer) => {
+      const args = { path, packId, baseRevision: imported.revision };
+      if (entry === "editor") await writer("delete_artwork_import", args);
+      else {
+        const update = { ...args, png: replacementSheet };
+        const { reviewToken } = await writer("preview_tileset_update", update);
+        await writer("preview_tileset_update", { ...update, reviewToken });
+      }
+    });
+    const external = await digest();
+    assert.notEqual(external, imported.revision);
+    const next = await tool("preview_blockout", {
+      ...target,
+      baseRevision: external,
+      edits: [{ ...edits[0], kind: "blocked" }],
+    });
+    await until("review after external catalog change", (s) =>
+      s.lastSeen?.includes(next.proposalId),
+    );
+    gesture("accept-review");
+    await until("editor rejects uncertain tile", (s) => s.reviewAlert?.includes("artwork tile"));
+    const request = { path, proposalId: next.proposalId };
+    await assert.rejects(
+      tool("review_proposal", { ...request, decision: "accept" }),
+      /artwork tile/,
+    );
+    assert.equal(await digest(), external);
+    await tool("review_proposal", { ...request, decision: "dismiss" });
+    await until("retained imported draft", (s) => !s.reviewId && s.artworkDraft && s.undo);
+    gesture("undo");
+    await until("undo imported tile", (s) => !s.draft);
+    assert.equal(await digest(), external);
+    console.log(
+      "Guarded private Artwork",
+      entry === "editor" ? "deletion" : "replacement",
+      external,
+    );
   }
 }

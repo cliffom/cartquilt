@@ -122,7 +122,9 @@ async function liveFixture(page, workspace, prepare) {
   await openWorld(page, workspace, prepare);
   const { revision } = await snapshot(page);
   const origin = "http://wails.localhost";
-  let delivered, write, reply;
+  let delivered, write, reply, pendingLoss, decision;
+  let failedRead = false,
+    recoveryPolled = false;
   let proposal,
     lastDecision,
     version = 0,
@@ -132,12 +134,17 @@ async function liveFixture(page, workspace, prepare) {
     const url = new URL(route.request().url());
     if (url.pathname === "/desktop/live") {
       polled = version;
+      if (reply && (failedRead || pendingLoss === "write")) recoveryPolled = true;
       if (url.searchParams.get("version") === String(version)) delivered = version;
       return route.fulfill({
         json: {
           version: String(version),
           openId: "",
           project: { proposal, lastDecision, change: String(version), ...write },
+          reviewDecision:
+            decision && url.searchParams.get("presented") === decision.proposalId
+              ? decision
+              : undefined,
         },
       });
     }
@@ -149,12 +156,17 @@ async function liveFixture(page, workspace, prepare) {
           body: route.request().postData(),
           held: await page.locator("html").evaluate((el) => el.inert),
         };
+        if (pendingLoss === "write") return route.abort("failed");
         write = undefined;
         version++;
       }
       if (url.pathname.endsWith("/accept"))
         return route.fulfill({ status: 409, body: "Unsaved local draft" });
       return route.fulfill({ status: 204 });
+    }
+    if (url.pathname.endsWith("/api/project") && reply && pendingLoss === "snapshot" && !decision) {
+      failedRead = true;
+      return route.abort("failed");
     }
     if (url.pathname === "/wails/runtime.js")
       return route.fulfill({
@@ -170,7 +182,17 @@ async function liveFixture(page, workspace, prepare) {
   return {
     requests,
     revision,
-    async guard() {
+    async complete(accepted, rapid) {
+      decision = { proposalId: proposal.id, decision: "accept", revision: accepted };
+      lastDecision = rapid
+        ? { proposalId: "next", decision: "dismiss", revision: accepted }
+        : decision;
+      proposal = write = undefined;
+      version++;
+    },
+    recoveryPolled: () => recoveryPolled,
+    async guard(loss) {
+      pendingLoss = loss;
       reply = undefined;
       write = { writeId: "write-" + ++version, reviewId: proposal.id };
       await expect.poll(() => reply).toBeTruthy();
@@ -731,6 +753,49 @@ for (const [width, height] of [
       await live.dismiss();
       await expect(sceneSaveState(page)).toContainText("Artwork unsaved");
       await expect(button(page, "Save artwork")).toBeEnabled();
+    },
+  );
+}
+
+for (const loss of ["write", "snapshot", "superseded receipt"]) {
+  test(
+    "independent approval recovers " + loss + " @platform-parity",
+    async ({ page, workspace }) => {
+      const live = await liveFixture(page, workspace, ({ scenes: [scene] }) => {
+        scene.blockout = { profile: "top-down", terrain: [], elements: [] };
+        scene.actors = [];
+        scene.tileLayers = [{ id: "ground", name: "Ground", tiles: [] }];
+      });
+      await button(page, "Open scene").click();
+      await chooseEditingMode(page, "Artwork");
+      await artworkTile(page, "rug").click();
+      const point = await tilePoint(page, 2, 3);
+      await page.mouse.click(point.x, point.y);
+      await expect(sceneSaveState(page)).toContainText("Artwork unsaved");
+      await live.show("Blockout", paintAt(6, 3));
+      const answer = await live.guard(loss);
+      expect(answer.query.state).toBe("independent");
+      if (loss !== "superseded receipt") {
+        await expect.poll(live.recoveryPolled).toBe(true);
+        expect(await page.locator("html").evaluate((el) => el.inert)).toBe(true);
+      }
+      await withMCP(workspace.executable, workspace.folder, ["-mcp"], async (call) => {
+        const path = join(workspace.folder, "threadvale");
+        const saved = await call("apply_blockout", {
+          path,
+          sceneId,
+          baseRevision: live.revision,
+          edits: [{ op: "paint", kind: "water", area: { x: 6, y: 3, width: 1, height: 1 } }],
+        });
+        await live.complete(saved.revision, loss === "superseded receipt");
+      });
+      await expect(page.locator("[data-review]")).toHaveCount(0);
+      await expect(button(page, "Save artwork")).toBeEnabled();
+      await expect(sceneSaveState(page)).toContainText("Artwork unsaved");
+      await expect(page.locator("html")).toHaveJSProperty("inert", false);
+      expect(live.requests.filter((path) => path.endsWith("/write"))).toHaveLength(1);
+      await chooseEditingMode(page, "Blockout");
+      await expect.poll(() => blockoutPixel(page, 6, 3)).toBeGreaterThan(0);
     },
   );
 }
