@@ -9,6 +9,7 @@ export function blockoutReview(workspace: Workspace, saved: Scene, proposed: Blo
   const document = workspace.documents.get(saved.id);
   const working = document?.scene;
   const dirty = workspace.dirtySceneIds;
+  const history = document?.prepareBlockoutHistory(proposed);
   return (current: Workspace) => {
     if (
       current !== workspace ||
@@ -17,12 +18,13 @@ export function blockoutReview(workspace: Workspace, saved: Scene, proposed: Blo
       !document ||
       !working ||
       current.documents.get(saved.id) !== document ||
-      document.scene !== working
+      document.scene !== working ||
+      !history?.current()
     )
       return "changed";
     const ids = current.dirtySceneIds;
     if (ids.size !== dirty.size || [...dirty].some((id) => !ids.has(id))) return "changed";
-    if (!ids.size) return document.canRebaseBlockoutHistory(proposed) ? "clean" : "history";
+    if (!ids.size) return history.preserved ? "clean" : "history";
     if (
       ids.size !== 1 ||
       !ids.has(saved.id) ||
@@ -40,7 +42,7 @@ export function blockoutReview(workspace: Workspace, saved: Scene, proposed: Blo
       return "blocked";
     const result = independentTiles(saved, document, proposed);
     if (result !== "independent") return result;
-    return document.canRebaseBlockoutHistory(proposed) ? "independent" : "history";
+    return history.preserved ? "independent" : "history";
   };
 }
 

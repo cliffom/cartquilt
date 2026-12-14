@@ -1,22 +1,41 @@
 import { type TileLayer, withMatchingTerrainPlacements } from "./artwork-model.js";
 import { maxBlockoutEntries, type Blockout } from "./blockout-model.js";
-import { areasOverlap, intersection, subtractArea, type TileArea } from "./grid-geometry.js";
+import { areasOverlap, subtractArea, type TileArea } from "./grid-geometry.js";
 
 function equal(a: unknown, b: unknown) {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-function difference<T extends TileArea>(from: T[], other: T[], value: keyof T) {
-  return from.flatMap((region) => {
-    let pieces = [region];
-    for (const match of other) {
-      if (match[value] === region[value] && intersection(region, match)) {
-        pieces = pieces.flatMap((piece) => subtractArea(piece, match));
-        if (!pieces.length) break;
-      }
+// Subtract in source order without rebuilding the entire fragment list
+// after every cut. Each child resumes at the next cut. Reverse the push
+// order so the result matches sequential flatMap, even for nested splits.
+function subtractCuts<T extends TileArea>(region: T, cuts: readonly TileArea[]) {
+  if (!cuts.length) return [region];
+  if (cuts.length === 1) return subtractArea(region, cuts[0]);
+  const result: T[] = [];
+  const pending = [{ piece: region, start: 0 }];
+  for (let next = pending.pop(); next; next = pending.pop()) {
+    const { piece, start } = next;
+    let i = start;
+    while (i < cuts.length && !areasOverlap(piece, cuts[i])) i++;
+    if (i === cuts.length) {
+      result.push(piece);
+      continue;
     }
-    return pieces;
-  });
+    const children = subtractArea(piece, cuts[i]);
+    for (let j = children.length - 1; j >= 0; j--)
+      pending.push({ piece: children[j], start: i + 1 });
+  }
+  return result;
+}
+
+function difference<T extends TileArea>(from: T[], other: T[], value: keyof T) {
+  return from.flatMap((region) =>
+    subtractCuts(
+      region,
+      other.filter((match) => match[value] === region[value] && areasOverlap(region, match)),
+    ),
+  );
 }
 
 function regionPatch<T extends TileArea>(before: T[], after: T[], value: keyof T) {
@@ -36,7 +55,12 @@ function regionPatch<T extends TileArea>(before: T[], after: T[], value: keyof T
       active[y].push(index);
     }
   }
+  // Unchanged rectangles are shared across history entries. Reuse their
+  // fragments only for this exact patch.
+  const retained = new WeakMap<T, T[]>();
   function retain(region: T): T[] {
+    const cached = retained.get(region);
+    if (cached) return cached;
     const cuts: number[] = [];
     for (let y = region.y; y < region.y + region.height; y++) {
       const candidates = y === region.y ? active[y] : starts[y];
@@ -47,11 +71,11 @@ function regionPatch<T extends TileArea>(before: T[], after: T[], value: keyof T
     }
     // Restore source order so subtraction produces identical fragments.
     if (region.height > 1 && cuts.length > 1) cuts.sort((a, b) => a - b);
-    let pieces = [region];
-    for (const index of cuts) {
-      pieces = pieces.flatMap((piece) => subtractArea(piece, changed[index]));
-      if (!pieces.length) break;
-    }
+    const pieces = subtractCuts(
+      region,
+      cuts.map((index) => changed[index]),
+    );
+    retained.set(region, pieces);
     return pieces;
   }
   return (history: T[]) => history.flatMap(retain).concat(added);

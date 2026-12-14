@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { blockoutHistoryPatch } from "../.local/test-js/history-refresh.js";
+import { subtractArea } from "../.local/test-js/grid-geometry.js";
 import { Workspace } from "../.local/test-js/model.js";
 import { blockoutReview } from "../.local/test-js/independent-review.js";
 
@@ -262,4 +264,117 @@ test("tall strips stay inside the Live window and preserve all 50 history steps"
   }
   assert.deepEqual(doc.draftTargets, ["tileLayers"]);
   assert.equal(doc.sampleTile("ground", { x: size - 1, y: size - 1 }), "rug");
+});
+
+test("crossing strips prepare before approval and retain every Redo after refresh", () => {
+  const { scene } = fixture();
+  const width = 512,
+    height = 320;
+  scene.width = width;
+  scene.height = height + 1;
+  // Paint the even columns first. A left-to-right cut order would hide
+  // the growth in intermediate fragments that occurs with alternating cuts.
+  scene.blockout.terrain = Array.from({ length: width }, (_, i) => ({
+    kind: i < width / 2 ? "blocked" : "water",
+    x: 2 * (i % (width / 2)) + Math.floor(i / (width / 2)),
+    y: 0,
+    width: 1,
+    height,
+  }));
+  const w = new Workspace({ revision: "base", project: { id: "river", scenes: [scene] } });
+  const doc = w.active;
+  const bottom = width * height;
+  doc.paintTiles("ground", "rug", new Set([bottom + 1]));
+  doc.paintBlockout(new Set(Array.from({ length: bottom }, (_, i) => i)), "erase");
+  for (let row = 0; row < 2; row++) {
+    const cells = Array.from(
+      { length: bottom / 2 },
+      (_, i) => (2 * Math.floor(i / width) + row) * width + (i % width),
+    );
+    doc.paintBlockout(new Set(cells), row ? "hazard" : "pit");
+  }
+  for (let i = 0; i < 47; i++) doc.paintBlockout(new Set([bottom]), i % 2 ? "erase" : "water");
+  for (let i = 0; i < 50; i++) doc.restoreDraft("undo");
+  const proposal = { ...scene.blockout, terrain: [] };
+  const start = performance.now();
+  const review = blockoutReview(w, scene, proposal);
+  const prepared = performance.now();
+  assert.equal(review(w), "independent");
+  const checked = performance.now();
+  assert.ok(
+    checked - prepared < 1000,
+    "crossing strip authorization took " + (checked - prepared) + " ms",
+  );
+  assert.ok(
+    prepared - start < 4000,
+    "crossing strip preparation took " + (prepared - start) + " ms",
+  );
+  assert.deepEqual(doc.scene.blockout, scene.blockout);
+  w.refreshSceneSnapshot({
+    revision: "accepted",
+    project: { id: "river", scenes: [{ ...scene, blockout: proposal }] },
+  });
+  assert.ok(performance.now() - checked < 4000, "crossing strip refresh exceeded budget");
+  const water = [{ kind: "water", x: 0, y: height, width: 1, height: 1 }];
+  for (const direction of ["redo", "undo"]) {
+    for (let i = 0; i < 50; i++) {
+      assert.equal(direction === "redo" ? doc.canRedo : doc.canUndo, true);
+      doc.restoreDraft(direction);
+      const step = direction === "redo" ? i + 1 : 49 - i;
+      assert.deepEqual(doc.scene.blockout.terrain, step >= 4 && step % 2 === 0 ? water : []);
+    }
+  }
+  assert.deepEqual(doc.draftTargets, ["tileLayers"]);
+  assert.equal(doc.sampleTile("ground", { x: 1, y: height }), "rug");
+});
+
+test("a pending history entry invalidates preflight even before the scene changes", () => {
+  const { w, doc, paint, review } = fixture();
+  paint(1);
+  const check = review();
+  const working = doc.scene;
+  const finish = doc.beginBlockoutEdit();
+  assert.equal(doc.scene, working);
+  assert.equal(check(w), "changed");
+  finish();
+  assert.equal(review()(w), "independent");
+});
+
+test("partial crossing cuts retain sequential fragment order across repeated history entries", () => {
+  const { scene } = fixture();
+  const before = {
+    ...scene.blockout,
+    terrain: [
+      { kind: "water", x: 5, y: 3, width: 2, height: 6 },
+      { kind: "water", x: 1, y: 0, width: 2, height: 6 },
+      { kind: "water", x: 9, y: 1, width: 1, height: 5 },
+    ],
+  };
+  const after = {
+    ...scene.blockout,
+    terrain: [
+      { kind: "pit", x: 2, y: 4, width: 9, height: 1 },
+      { kind: "water", x: 5, y: 5, width: 2, height: 1 },
+    ],
+  };
+  const previous = {
+    ...scene.blockout,
+    terrain: [
+      { kind: "blocked", x: 0, y: 1, width: 12, height: 6 },
+      { kind: "hazard", x: 1, y: 8, width: 10, height: 2 },
+    ],
+  };
+  // The retained water cell range splits the first removal into two cuts.
+  const [first, ...others] = before.terrain;
+  const cuts = [...subtractArea(first, after.terrain[1]), ...others, after.terrain[0]];
+  let expected = previous.terrain;
+  for (const area of cuts) expected = expected.flatMap((piece) => subtractArea(piece, area));
+  const patch = blockoutHistoryPatch(before, after);
+  for (const history of [
+    previous,
+    { ...previous, terrain: previous.terrain.slice() },
+    structuredClone(previous),
+  ]) {
+    assert.deepEqual(patch(history).terrain, [...expected, after.terrain[0]]);
+  }
 });

@@ -716,6 +716,11 @@ type HistoryChange =
     };
 type SceneHistory = HistoryChange & { order: number };
 
+function historyBlockout(entry: SceneHistory) {
+  if ("selectionMove" in entry) return entry.selectionMove.blockout;
+  if ("blockoutDraft" in entry) return entry.blockoutDraft;
+}
+
 type ActorMoveEdit = Extract<ArtworkMove, { op: "move-actor" }>;
 
 export class SceneDocument {
@@ -1252,21 +1257,34 @@ export class SceneDocument {
     if (!sameSceneLayer(previous.blockout, merged.blockout))
       this.changeBlockout("resolve cells", merged.blockout);
   }
-  canRebaseBlockoutHistory(incoming: Blockout) {
-    return this.rebaseBlockoutHistory(incoming, false);
+  prepareBlockoutHistory(incoming: Blockout) {
+    // The proposal isn't acknowledged yet. Dry-run the same patch used
+    // by refresh, then only compare immutable inputs during authorization.
+    const baseline = this.saved.blockout;
+    const past = this.past.map(historyBlockout);
+    const future = this.future.map(historyBlockout);
+    const unchanged = (stack: SceneHistory[], inputs: (Blockout | undefined)[]) =>
+      stack.length === inputs.length &&
+      stack.every((entry, index) => historyBlockout(entry) === inputs[index]);
+    return {
+      preserved: this.rebaseBlockoutHistory(incoming, false),
+      current: () =>
+        this.saved.blockout === baseline &&
+        unchanged(this.past, past) &&
+        unchanged(this.future, future),
+    };
   }
   private rebaseBlockoutHistory(incoming: Blockout, apply: boolean) {
     let patch: ReturnType<typeof blockoutHistoryPatch> | undefined;
     const update = (entry: SceneHistory) => {
-      if (!("blockoutDraft" in entry || "selectionMove" in entry)) return true;
+      const blockout = historyBlockout(entry);
+      if (!blockout) return true;
       patch ??= blockoutHistoryPatch(this.saved.blockout, incoming);
-      const value = patch(
-        "selectionMove" in entry ? entry.selectionMove.blockout : entry.blockoutDraft,
-      );
+      const value = patch(blockout);
       if (!value) return false;
       if (!apply) return true;
       if ("selectionMove" in entry) entry.selectionMove.blockout = value;
-      else entry.blockoutDraft = value;
+      else if ("blockoutDraft" in entry) entry.blockoutDraft = value;
       return true;
     };
     if (!apply) return this.past.every(update) && this.future.every(update);
