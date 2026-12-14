@@ -8,7 +8,7 @@ export async function exerciseProposalScope({ cli, folder, tool, gesture, until 
     { x: 2, y: 2 },
     { x: 189, y: 117 },
   ];
-  for (const kind of ["Terrain", "Blockout"]) {
+  for (const kind of ["Terrain", "Blockout", "Profile"]) {
     for (const entry of ["chat", "editor"]) {
       const path = join(folder, kind + "-" + entry);
       const live = (name, args = {}) => tool(name, { path, ...args });
@@ -64,6 +64,19 @@ export async function exerciseProposalScope({ cli, folder, tool, gesture, until 
         preview = "preview_terrain";
         apply = "edit_scene";
         mutation = { action: "artwork", artwork: { op: "paint-terrain", ...args } };
+      }
+      if (kind === "Profile") {
+        const seeded = await live("apply_blockout", {
+          baseRevision,
+          sceneId,
+          edits: [
+            { op: "profile", profile: "top-down" },
+            ...edits.map((edit) => ({ ...edit, kind: "one-way" })),
+          ],
+        });
+        baseRevision = seeded.revision;
+        args = { edits: [{ op: "profile", profile: "platformer" }] };
+        mutation = args;
       }
       const reference = path + "-reference";
       await cp(path, reference, { recursive: true });

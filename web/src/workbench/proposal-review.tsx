@@ -128,7 +128,7 @@ function canvasReview(target: DisplayTarget) {
 }
 function ScopeInspection({ frame, proposal }: { frame: Frame; proposal: Proposal }) {
   const [region, setRegion] = useState(0);
-  const part = frame.bounds.parts?.[region];
+  const part = frame.regions[region];
   const heading = useRef<HTMLSpanElement>(null);
   const advanced = useRef(false);
   const [status, setStatus] = useState(() => frame.inspect());
@@ -174,27 +174,23 @@ function ScopeInspection({ frame, proposal }: { frame: Frame; proposal: Proposal
         {frame.count} changed {frame.count === 1 ? "cell" : "cells"} · First at ({frame.focus.x},{" "}
         {frame.focus.y}) · {status.remaining} still to inspect
       </span>
-      {part && frame.bounds.parts && frame.bounds.parts.length > 1 && (
-        <Disclosure label={`${frame.bounds.parts.length} changed areas`}>
+      {part && frame.regions.length > 1 && (
+        <Disclosure label={`${frame.regions.length} changed areas`}>
           <span>
-            Area {region + 1} of {frame.bounds.parts.length} · ({part.x + frame.bounds.x},{" "}
-            {part.y + frame.bounds.y}) · {part.width} × {part.height}
+            Area {region + 1} of {frame.regions.length} · ({part.x}, {part.y}) · {part.width} ×{" "}
+            {part.height}
           </span>
           <div className="proposal-actions">
             <ActionButton disabled={region === 0} onClick={() => setRegion(region - 1)}>
               Previous
             </ActionButton>
             <ActionButton
-              disabled={region + 1 === frame.bounds.parts.length}
+              disabled={region + 1 === frame.regions.length}
               onClick={() => setRegion(region + 1)}
             >
               Next
             </ActionButton>
-            <ActionButton
-              onClick={() => reveal({ x: part.x + frame.bounds.x, y: part.y + frame.bounds.y })}
-            >
-              Locate
-            </ActionButton>
+            <ActionButton onClick={() => reveal({ x: part.x, y: part.y })}>Locate</ActionButton>
           </div>
         </Disclosure>
       )}

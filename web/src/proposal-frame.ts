@@ -1,9 +1,18 @@
 import { type TileLayer, terrainPlacementArea } from "./artwork-model.js";
 import type { Blockout } from "./blockout-model.js";
-import type { TileArea, TileSelection } from "./grid-geometry.js";
+import type { TileArea } from "./grid-geometry.js";
 import type { Scene } from "./model.js";
-import { withCollisionOverrides } from "./terrain-collision.js";
+import { blockoutCollision } from "./blockout-collision.js";
+import { isLandingOnly, withCollisionOverrides, type SceneCollision } from "./terrain-collision.js";
 import { terrainForRendering } from "./terrain-rendering.js";
+
+// Effective movement at a cell, after actor footprints and overrides are applied.
+function movementAt(cell: ReturnType<SceneCollision>) {
+  if (cell?.blocked) return "blocked";
+  if (isLandingOnly(cell)) return "one-way";
+  if (cell?.terrain === "climb") return "climb";
+  return "open";
+}
 
 // A matching canvas ID alone can't certify that an edit was painted. Include
 // erasures and both ends of moved markers, and exclude gaps between edits.
@@ -30,13 +39,22 @@ export function blockoutFrame(saved: Scene, proposed: Blockout) {
   const oldOverride = overrides(blockout);
   const newOverride = overrides(proposed);
 
+  const profileChanged = blockout.profile !== proposed.profile;
+  const collision = (layer: Blockout) =>
+    profileChanged && layer.profile !== "logo"
+      ? blockoutCollision(width, height, layer, saved.actors)
+      : undefined;
+  const oldCollision = collision(blockout);
+  const newCollision = collision(proposed);
+
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const index = y * width + x;
       if (
         !changed[index] &&
         before(x, y) === after(x, y) &&
-        oldOverride?.(x, y)?.override === newOverride?.(x, y)?.override
+        oldOverride?.(x, y)?.override === newOverride?.(x, y)?.override &&
+        (!profileChanged || movementAt(oldCollision?.(x, y)) === movementAt(newCollision?.(x, y)))
       )
         continue;
       changed[index] = 1;
@@ -98,35 +116,51 @@ function frame(width: number, changed: Uint8Array) {
   const first = changed.indexOf(1);
   if (first < 0) return;
   const focus = { x: first % width, y: Math.floor(first / width) };
-  const parts: TileArea[] = [];
+  const regions: TileArea[] = [];
+  const rows: TileArea[][] = [];
   let count = 0;
   const active = new Map<string, TileArea>();
-  for (let row = focus.y; row < bottom; row++) {
+  for (let y = focus.y; y < bottom; y++) {
+    const row: TileArea[] = [];
+    rows.push(row);
     for (let x = left; x < right; ) {
-      if (!changed[row * width + x]) {
+      if (!changed[y * width + x]) {
         x++;
         continue;
       }
       const start = x++;
-      while (x < right && changed[row * width + x]) x++;
+      while (x < right && changed[y * width + x]) x++;
       count += x - start;
       const key = start + "," + x;
-      const prior = active.get(key);
-      if (prior && prior.y + prior.height === row - focus.y) prior.height++;
+      let region = active.get(key);
+      if (region && region.y + region.height === y) region.height++;
       else {
-        const rect = { x: start - left, y: row - focus.y, width: x - start, height: 1 };
-        parts.push(rect);
-        active.set(key, rect);
+        region = { x: start, y, width: x - start, height: 1 };
+        regions.push(region);
+        active.set(key, region);
       }
+      row.push(region);
     }
   }
-  const bounds: TileSelection = {
-    x: left,
-    y: focus.y,
-    width: right - left,
-    height: bottom - focus.y,
-    parts,
-  };
+  const bounds = { x: left, y: focus.y, width: right - left, height: bottom - focus.y };
+  // Rows are ordered by x. Return original rectangles so the canvas clips
+  // their true edges instead of drawing an artificial edge at the viewport.
+  function visibleParts(view: TileArea) {
+    const visible = new Set<TileArea>();
+    const endY = Math.min(bottom, Math.ceil(view.y + view.height));
+    for (let y = Math.max(focus.y, Math.floor(view.y)); y < endY; y++) {
+      const row = rows[y - focus.y];
+      let lo = 0,
+        hi = row.length;
+      while (lo < hi) {
+        const mid = Math.floor((lo + hi) / 2);
+        if (row[mid].x + row[mid].width <= view.x) lo = mid + 1;
+        else hi = mid;
+      }
+      for (let i = lo; i < row.length && row[i].x < view.x + view.width; i++) visible.add(row[i]);
+    }
+    return [...visible];
+  }
   // A cell becomes reviewed only when Inspect advances from a qualified paint.
   // The final page always has to pass a fresh geometry check at decision time.
   let lastSample:
@@ -150,9 +184,9 @@ function frame(width: number, changed: Uint8Array) {
     let remaining = 0,
       visible = 0,
       next: typeof focus | undefined;
-    for (const part of parts) {
-      for (let y = part.y + bounds.y; y < part.y + bounds.y + part.height; y++) {
-        for (let x = part.x + bounds.x; x < part.x + bounds.x + part.width; x++) {
+    for (const part of regions) {
+      for (let y = part.y; y < part.y + part.height; y++) {
+        for (let x = part.x; x < part.x + part.width; x++) {
           const index = y * width + x;
           if (
             area &&
@@ -179,5 +213,5 @@ function frame(width: number, changed: Uint8Array) {
     lastSample = { key, result };
     return result;
   }
-  return { focus, bounds, count, inspect };
+  return { focus, bounds, regions, count, inspect, visibleParts };
 }

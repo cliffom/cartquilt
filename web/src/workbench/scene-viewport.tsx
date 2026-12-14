@@ -57,8 +57,8 @@ import {
   traceTiles,
 } from "../grid-geometry.js";
 import type { Actor, Point, Scene, SceneCamera } from "../model.js";
-import { withCollisionOverrides, type SceneCollision } from "../terrain-collision.js";
-import { resolvePlatformerCollision } from "../platformer-collision.js";
+import type { SceneCollision } from "../terrain-collision.js";
+import { blockoutCollision } from "../blockout-collision.js";
 import { pixelsPerTile } from "../project-constants.js";
 import {
   terrainStrokeCells,
@@ -67,7 +67,7 @@ import {
 } from "../terrain-brush.js";
 import { previewTerrainStroke, type StrokeState } from "../scene-edit-lifecycle.js";
 import { terrainColors, terrainForRendering } from "../terrain-rendering.js";
-import { previewActorFootprints, resolveTopDownCollision } from "../top-down-collision.js";
+import { previewActorFootprints } from "../top-down-collision.js";
 import {
   drawCollisionOverlay,
   drawSceneViewport,
@@ -443,9 +443,11 @@ export function SceneViewport({
     () => ({
       ...artwork,
       actors: showActors ? visibleSprites : [],
+      entrances: proposalId || terrainReview ? [] : artwork.entrances,
+      exits: proposalId || terrainReview ? [] : artwork.exits,
       blockout: { ...artwork.blockout, elements: visibility.blockout ? elements : [] },
     }),
-    [artwork, visibleSprites, elements, showActors, visibility.blockout],
+    [artwork, visibleSprites, elements, showActors, visibility.blockout, proposalId, terrainReview],
   );
   const fit = Math.max(
     1,
@@ -563,12 +565,8 @@ export function SceneViewport({
   );
   const draftCollision = useMemo(() => {
     if (!inspectCollision) return;
-    if (profile === "logo")
-      return withCollisionOverrides(columns, rows, collisionOverrides, () => undefined);
-    return profile === "platformer"
-      ? resolvePlatformerCollision(columns, rows, terrain, collisionOverrides).cellAt
-      : resolveTopDownCollision(columns, rows, terrain, actors, collisionOverrides);
-  }, [inspectCollision, profile, columns, rows, terrain, actors, collisionOverrides]);
+    return blockoutCollision(columns, rows, scene.blockout, actors);
+  }, [inspectCollision, columns, rows, scene.blockout, actors]);
   const stampStroke = active?.kind === "stamp" ? active : undefined;
   let stampError = "";
   if (stamp && (stampStroke || hoverCell !== undefined)) {
@@ -900,7 +898,7 @@ export function SceneViewport({
             ? { cell: cursorCell, blocked: spriteBlocked }
             : undefined,
           reviewFrame
-            ? { area: reviewFrame.bounds, blocked: false }
+            ? { area: reviewFrame.bounds, blocked: false, visibleParts: reviewFrame.visibleParts }
             : marquee
               ? inspectedSelection && { area: inspectedSelection, blocked: false }
               : area && { area, blocked },

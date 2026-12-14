@@ -608,3 +608,37 @@ for (const kind of ["Blockout", "Terrain"]) {
     ).toBe(live.revision);
   });
 }
+
+test("Terrain review isolates artwork from the Sprites reference @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  const live = await liveFixture(page, workspace, ({ scenes: [room] }) => {
+    room.actors[0].x = 16;
+    room.actors[0].y = 16;
+    room.tileLayers = [
+      { id: "base", name: "Base", tiles: [{ tile: "wall", x: 2, y: 2, width: 1, height: 1 }] },
+    ];
+  });
+  await button(page, "Open scene").click();
+  await page.getByRole("tab", { name: "Artwork" }).click();
+  const view = page.locator(".scene-view-menu summary");
+  await view.click();
+  await page.getByLabel("Actors reference").click();
+  await view.click();
+  const sprite = page.locator(".blockout-overlays .world-sprite");
+  await expect(sprite).toBeVisible();
+  await live.show("Terrain", {
+    sceneId,
+    layerId: "base",
+    changed: true,
+    patch: { tiles: [{ at: 0, delete: 1 }] },
+    bounds: { x: 2, y: 2, width: 1, height: 1 },
+    focus: { x: 2, y: 2 },
+  });
+  await expect(sprite).toHaveCount(0);
+  await button(page, "Compare").click();
+  await expect(sprite).toHaveCount(0);
+  await live.dismiss();
+  await expect(sprite).toBeVisible();
+});

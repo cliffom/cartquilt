@@ -53,7 +53,62 @@ test("dense changes can be reviewed across clipped pages", () => {
     { ...blockout, terrain: [{ kind: "water", ...area(0, 0, 192, 120) }] },
   );
   assert.equal(frame.count, 192 * 120);
-  assert.equal(frame.bounds.parts.length, 1);
+  assert.equal(frame.regions.length, 1);
   assert.equal(frame.inspect(area(0, 0, 96.5, 120), undefined, true).remaining, 96 * 120);
   assert.equal(frame.inspect(area(96, 0, 96, 120)).remaining, 0);
+});
+
+test("profile-only preview reviews effective landing, climb and footprint changes", () => {
+  const blockout = {
+    profile: "top-down",
+    elements: [],
+    terrain: [
+      { kind: "one-way", ...area(189, 117) },
+      { kind: "climb", ...area(2, 2) },
+      { kind: "blocked", ...area(3, 2) },
+      { kind: "one-way", ...area(4, 2) },
+    ],
+    collisionOverrides: [{ kind: "open", ...area(4, 2) }],
+  };
+  const scene = {
+    width: 192,
+    height: 120,
+    blockout,
+    actors: [{ id: "gate", name: "Gate", x: 48, y: 48, footprint: area(0, 0, 8, 8) }],
+  };
+  const frame = blockoutFrame(scene, { ...blockout, profile: "platformer" });
+  assert.equal(frame?.count, 3);
+  assert.deepEqual(frame.inspect(area(0, 0, 16, 16), undefined, true).next, { x: 189, y: 117 });
+  assert.equal(frame.inspect(area(189, 117)).remaining, 0);
+});
+
+test("fragmented proposal strokes only rectangles overlapping the bitmap", async () => {
+  const { drawSceneSelection } = await import("../.local/test-js/workbench/blockout-renderer.js");
+  const stripes = (vertical) => ({
+    profile: "top-down",
+    elements: [],
+    terrain: Array.from({ length: 512 }, (_, i) => ({
+      kind: "water",
+      ...area(vertical ? 2 * i : 0, vertical ? 0 : 2 * i, vertical ? 1 : 1024, vertical ? 1024 : 1),
+    })),
+  });
+  const frame = blockoutFrame(
+    { width: 1024, height: 1024, blockout: stripes(false) },
+    stripes(true),
+  );
+  assert.equal(frame.count, 524288);
+  let strokes = 0;
+  const ctx = {
+    clearRect() {},
+    strokeRect() {
+      strokes++;
+    },
+  };
+  const canvas = { width: 64, height: 64, getContext: () => ctx };
+  drawSceneSelection(canvas, 1024, { x: 1024, y: 1024 }, 1, undefined, {
+    area: frame.bounds,
+    blocked: false,
+    visibleParts: frame.visibleParts,
+  });
+  assert.equal(strokes, 64);
 });

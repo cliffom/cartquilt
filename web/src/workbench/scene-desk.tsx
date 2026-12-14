@@ -2576,18 +2576,20 @@ export function SceneDesk({
               ? {
                   ...view,
                   blockout: true,
+                  actors: false,
                   collision:
                     view.collision ||
+                    savedBlockout?.blockout.profile !== proposal.candidate.blockout.profile ||
                     !!savedBlockout?.blockout.collisionOverrides?.length ||
                     !!proposal.candidate.blockout.collisionOverrides?.length,
                 }
               : terrainProposal
-                ? { ...view, artwork: true }
+                ? { artwork: true, blockout: false, actors: false, collision: false }
                 : target === "tileLayers" && moving && includeTerrain
                   ? { ...view, artwork: true, blockout: true }
                   : view
           }
-          gbcFrame={showGbcViewport ? gbcCamera : undefined}
+          gbcFrame={!proposal && showGbcViewport ? gbcCamera : undefined}
           gbcPeak={highlightPeak ? gbcEstimate : undefined}
           changeGbcOrigin={changeGbcOrigin}
           viewMenu={
