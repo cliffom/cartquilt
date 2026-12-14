@@ -1,0 +1,8 @@
+chromium Blockout [ 0, 0, 774, 579, 1536, 960 ]
+chromium Blockout accept request reached stub
+chromium Terrain [ 0, 0, 774, 579, 1536, 960 ]
+chromium Terrain accept request reached stub
+webkit Blockout [ 0, 0, 774, 579, 1536, 960 ]
+webkit Blockout accept request reached stub
+webkit Terrain [ 0, 0, 774, 579, 1536, 960 ]
+webkit Terrain accept request reached stub
