@@ -1,10 +1,10 @@
 # Cartquilt audit progress
 
-**Status** · Hold M25 acceptance for [native checks](m25/integrated.md#native-hosts). Implementation through [`c05830a`](m25/review.md#release-regression-for-001-and-023) · 148 removed, 16 approved retentions and zero pending. [All 17 verdicts](m25/integrated.md#acceptance) · 13 VERIFIED, 4 PARTIAL. [Consolidated approval](#consolidated-retention-approval) · [081](#m25-081-approval) · [082](#m25-082-approval).
+**Milestone 25 closed on 2026-12-13.** The [closure decision](#closure-decision) transferred Windows verification to [#322](https://github.com/cliffom/cartquilt/issues/322) and physical touch to [#323](https://github.com/cliffom/cartquilt/issues/323). Of 164 original exceptions, 148 were removed and 16 retained with approval. None await review. The [17 original verdicts](m25/integrated.md#acceptance) remain 13 VERIFIED and 4 PARTIAL.
 
-**macOS checkpoint** · [Foreground verification](m25/macos/README.md#foreground-verification) passed after unlock. Stock checks covered sheet focus, World return, Play release and field errors. Two overlapping gestures used the instrumented host. Windows and physical touch are deferred.
+**macOS checkpoint** · [Foreground verification](m25/macos/README.md#foreground-verification) passed after unlock. Stock checks covered sheet focus, World return, Play release and field errors. Two overlapping gestures used the instrumented host. See [#322](https://github.com/cliffom/cartquilt/issues/322) and [#323](https://github.com/cliffom/cartquilt/issues/323) for the remaining hardware checks.
 
-**Release decision** · The owner authorized [v0.13.0 as a full release eligible for Latest](https://github.com/cliffom/cartquilt/pull/321) with the known Live review limitations and outstanding native checks disclosed. Public beta and 1.0 remain on hold. Milestone 25 covers reusable components and styling. Release qualification has [separate gates](milestone-closure-audit/desktop.md#release-gate-ledger).
+**Release decision** · [v0.13.0](https://github.com/cliffom/cartquilt/releases/tag/v0.13.0) shipped with the known Live review limitations and outstanding native checks disclosed. Public beta and 1.0 remain on hold. Milestone 25 covers reusable components and styling. Release qualification has [separate gates](milestone-closure-audit/desktop.md#release-gate-ledger).
 
 ## Baseline and update rules
 
@@ -18,10 +18,16 @@ After each reviewed change, update the affected rows and append a dated entry be
 
 | Issue | GitHub at last check | Latest evidence by criterion | Next proof |
 |---|---|---|---|
-| [#317](https://github.com/cliffom/cartquilt/issues/317) · Inventory | Open | 317.1–317.4 VERIFIED | [Reconciled](m25/integrated.md#reconciliation). Repeat the checker at closure. |
-| [#318](https://github.com/cliffom/cartquilt/issues/318) · Components | Open | 318.1–318.2 and 318.5 VERIFIED, 318.3–318.4 PARTIAL | [Label regression](m25/review.md#release-regression-for-001-and-023) corrected. Verify Windows handoff, sheet input and physical touch cancellation. |
-| [#319](https://github.com/cliffom/cartquilt/issues/319) · Interaction styles | Open | 319.1 and 319.3–319.4 VERIFIED, 319.2 PARTIAL | Verify Windows input and contrast themes. |
-| [#320](https://github.com/cliffom/cartquilt/issues/320) · Tokens | Open | 320.1–320.2 and 320.4 VERIFIED, 320.3 PARTIAL | Compare Windows rendering and feedback. See [palette evidence](m25/review.md#batch-320). |
+| [#317](https://github.com/cliffom/cartquilt/issues/317) · Inventory | Closed | 317.1–317.4 VERIFIED | [Reconciled](m25/integrated.md#reconciliation) at closure. UI checker passed with 16 approved occurrences. |
+| [#318](https://github.com/cliffom/cartquilt/issues/318) · Components | Closed | 318.1–318.2 and 318.5 VERIFIED, 318.3–318.4 PARTIAL | [#322](https://github.com/cliffom/cartquilt/issues/322) for Windows handoff and sheet input. 318.4 also requires [#323](https://github.com/cliffom/cartquilt/issues/323) for touch cancellation. |
+| [#319](https://github.com/cliffom/cartquilt/issues/319) · Interaction styles | Closed | 319.1 and 319.3–319.4 VERIFIED, 319.2 PARTIAL | [#322](https://github.com/cliffom/cartquilt/issues/322) for Windows input and contrast themes, including N2. |
+| [#320](https://github.com/cliffom/cartquilt/issues/320) · Tokens | Closed | 320.1–320.2 and 320.4 VERIFIED, 320.3 PARTIAL | [#322](https://github.com/cliffom/cartquilt/issues/322) for Windows artwork and feedback comparisons against the [palette evidence](m25/review.md#batch-320). |
+
+### Closure decision
+
+On 2026-12-13 the project owner approved closing #317–320 and Milestone 25 after transferring the remaining checks to two issues outside the milestone. The [owner-approved scope change](https://github.com/cliffom/cartquilt/issues/317#issuecomment-7688102731) covers workbench maintenance only. The [retention approvals](#consolidated-retention-approval), original acceptance criteria and release qualification requirements stand.
+
+[Windows WebView2 #322](https://github.com/cliffom/cartquilt/issues/322) covers 318.3, 318.4, 319.2 and 320.3. [Physical touch #323](https://github.com/cliffom/cartquilt/issues/323) covers the hardware portion of 318.4. Record the tested build, host, inputs and results here before changing any verdict. Reassess 318.4 against evidence from both issues.
 
 ### Exception accounting
 
@@ -197,8 +203,8 @@ Use disposable grid and Tiled projects in Chromium and WebKit. Compare [grid rep
 | Finding | Current disposition | Next evidence or destination |
 |---|---|---|
 | [S1](milestone-closure-audit/system.md#s1--the-checker-misses-real-control-states-and-can-reuse-a-changed-control-identity) · Checker gaps | [Regression checks passed](m25/review.md#batch-319) | Inspect mixed dynamic labels manually. |
-| [S2](milestone-closure-audit/system.md#s2--maintenance-needs-a-review-record-and-shared-ownership-of-recurring-appearance) · Reuse and ownership | [M25-081 removed](#m25-081-approval), [M25-082 retained](#m25-082-approval), [Integrated review](m25/integrated.md) | All retentions approved. Complete native verification. |
-| [N2](milestone-closure-audit/navigation.md#n2--keep-the-active-editing-tab-visible-when-forced-colors-remove-shadows) · Active tab | Corrected in [Chromium emulation](m25/review.md#batch-319) | Windows remains unverified. |
+| [S2](milestone-closure-audit/system.md#s2--maintenance-needs-a-review-record-and-shared-ownership-of-recurring-appearance) · Reuse and ownership | [M25-081 removed](#m25-081-approval), [M25-082 retained](#m25-082-approval), [Integrated review](m25/integrated.md) | All retentions approved. Follow [#322](https://github.com/cliffom/cartquilt/issues/322) and [#323](https://github.com/cliffom/cartquilt/issues/323) for native verification. |
+| [N2](milestone-closure-audit/navigation.md#n2--keep-the-active-editing-tab-visible-when-forced-colors-remove-shadows) · Active tab | Corrected in [Chromium emulation](m25/review.md#batch-319) | Verify Windows contrast themes in [#322](https://github.com/cliffom/cartquilt/issues/322). |
 | [D1](milestone-closure-audit/desktop.md#d1--disclose-all-changed-regions-before-live-approval) · Offscreen proposal scope | Reproduced | Require complete review on both approval paths. |
 | [D2](milestone-closure-audit/desktop.md#d2--accept-a-disjoint-proposal-without-forcing-an-unrelated-draft-to-disk) · Independent drafts | Reproduced refusal | Prove scoped acceptance and continued overlap protection. |
 | [D3](milestone-closure-audit/desktop.md#creator-sessions--d3) · Creator trials | Unverified | Obtain unaided first attempts and retests. |
@@ -208,7 +214,7 @@ Use disposable grid and Tiled projects in Chromium and WebKit. Compare [grid rep
 | [R1](milestone-closure-audit/validation.md#r1--keep-a-deferred-conflict-reachable-when-returning-through-world) · Deferred conflict | Reproduced | Verify recovery after navigation without retrying Save. |
 | [S3](milestone-closure-audit/system.md#s3--the-published-startup-procedure-no-longer-reaches-artwork) · Startup procedure | Reproduced | Include the benchmark repair in proposed D4 work. |
 
-The release work outside M25 remains proposed. No new GitHub milestone or issue is assumed.
+The two verification issues [#322](https://github.com/cliffom/cartquilt/issues/322) and [#323](https://github.com/cliffom/cartquilt/issues/323) are outside M25. Separate Live and release qualification findings retain their own evidence requirements.
 
 ## Evidence log
 
@@ -238,3 +244,4 @@ The release work outside M25 remains proposed. No new GitHub milestone or issue 
 | 2026-12-13 · `c05830a83adc3ecffd50c314da72373948c34985` | #318 · S2 · 318.1 and 318.5 VERIFIED, 318.4 PARTIAL · [#321](https://github.com/cliffom/cartquilt/pull/321) · [001 and 023](m25/review.md#release-regression-for-001-and-023) | Linux Chromium failed the short label check on `c2620cd`. After correction on macOS arm64, Chromium and WebKit each passed 23 parity and 2 narrow scenarios. Formatting, full check, policy 12/12, packaged Mac and Live, 140 checksums and 123 matrix rows passed. Still 148 removed, 16 approved, zero pending. Require green PR checks before tagging. Windows and physical touch evidence remain open for M25. |
 | 2026-12-13 · `81da9856c9d1c456de46c2e7271629c566e45e99` | #318 · 318.3 PARTIAL · [PR #321](https://github.com/cliffom/cartquilt/pull/321) · [Play tooltip test](../../../tests/e2e/playtest-controls.spec.mjs#L276) | [Linux Chromium](https://github.com/cliffom/cartquilt/actions/runs/49207145902) passed the label check, then checked for a hidden tooltip 380 ms after Shift+Tab despite a 350 ms reveal. The test pauses the real CSS animation before focus and checks hidden at 349 ms and visible at 350 ms. On macOS both launchers passed three times per engine in Chromium and WebKit. Formatting, full check and audit reconciliation passed. No product, exception or verdict changes. Rerun the complete PR suite. |
 | 2026-12-13 · `318e6c65e0ab07e2265599ca8b9ebd6cb1246e8d` | #319 and #318 · 026 · [PR #321](https://github.com/cliffom/cartquilt/pull/321) · [Gamepad feedback](../../../tests/e2e/playtest-controls.spec.mjs#L824) | [Linux](https://github.com/cliffom/cartquilt/actions/runs/49208934637) passed 543 Chromium cases with one skip. WebKit passed 290/291. A 357 ms gap during the 390px capture coincided with Resume appearing before the 350px input. The frame limit is 250 ms. Reused the Forest Path clock and asserted that A stays enabled after press and release. Both scenarios passed three times each in Chromium and WebKit on macOS. Full check and audit passed. No app, exception or verdict changes. Repeat PR checks before release. |
+| 2026-12-13 · [`061a11be603a726b279764e59c26d49c3bbb3e15`](https://github.com/cliffom/cartquilt/commit/061a11be603a726b279764e59c26d49c3bbb3e15) · [#321](https://github.com/cliffom/cartquilt/pull/321) | #317–320 closed · S1, S2, N2 · [Closure decision](#closure-decision) | [CI](https://github.com/cliffom/cartquilt/actions/runs/49211663009) passed both desktop jobs, 543 Chromium tests with one skip and all 291 WebKit parity tests. On macOS arm64 the closure check matched all 16 retained keys, 12/12 policy tests passed, and exact reconciliation verified 164 original occurrences, 140 checksums and 123 matrix rows. 318.3, 318.4, 319.2 and 320.3 remain PARTIAL under [#322](https://github.com/cliffom/cartquilt/issues/322) and [#323](https://github.com/cliffom/cartquilt/issues/323). |
