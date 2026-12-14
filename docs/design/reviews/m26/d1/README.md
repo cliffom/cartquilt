@@ -49,3 +49,7 @@ Reproduced all three findings on `51d85b3` and tested the corrections at [`4c81a
 | Fragmented outline redraw | Changing 512 horizontal stripes to 512 vertical stripes drew 1,048,576 strokes on a 64 × 64-pixel canvas. | The same canvas draws 64 strokes. The frame retains all 524,288 changed cells and indexes rectangles by row for painting. |
 
 On macOS arm64, formatting, UI policy, the full check (Go and 116 Node tests) and 140 original audit checksums passed. Chromium and WebKit each passed 19 release-backed proposal scenarios and six real editor/MCP approvals against the Go handler. Every approved file matched a separate headless apply. The 23,040-cell probe again required eight views in each engine and refused approval while a modal covered the final view.
+
+### Connection markers during Blockout comparison
+
+At `c25c2b1`, Chromium showed the saved entrance again after Compare on a terrain-only Blockout proposal. The viewport now keeps entrance and exit markers hidden for the entire review. The regression starts with both markers visible, checks both the candidate and saved views, clicks Dismiss, delivers the dismissal through the Live fixture and verifies that both markers return. Chromium and WebKit each passed all 20 proposal scenarios and six real editor/MCP decisions. The full repository check passed, including Go and 116 Node tests.

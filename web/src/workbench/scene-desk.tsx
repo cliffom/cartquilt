@@ -2566,6 +2566,7 @@ export function SceneDesk({
           toolContext={brushHelp || toolContext}
           resolveBrush={brushHelp ? revealBrushControls : undefined}
           proposalId={showingSaved || showingUpperArtwork ? undefined : proposal?.id}
+          showConnectionMarkers={!proposal}
           reviewFrame={reviewFrame}
           terrainReview={terrainProposal?.candidate}
           scene={displayedScene}

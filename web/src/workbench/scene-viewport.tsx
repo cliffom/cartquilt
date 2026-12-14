@@ -113,6 +113,7 @@ type SpriteGesture = { pointer: number; start: Point; end: Point } & (
 
 export function SceneViewport({
   proposalId,
+  showConnectionMarkers,
   reviewFrame,
   terrainReview,
   scene,
@@ -163,6 +164,7 @@ export function SceneViewport({
   resolveBrush,
 }: {
   proposalId?: string;
+  showConnectionMarkers: boolean;
   reviewFrame?: ReturnType<typeof import("../proposal-frame.js").blockoutFrame>;
   terrainReview?: {
     bounds: TileArea;
@@ -443,11 +445,11 @@ export function SceneViewport({
     () => ({
       ...artwork,
       actors: showActors ? visibleSprites : [],
-      entrances: proposalId || terrainReview ? [] : artwork.entrances,
-      exits: proposalId || terrainReview ? [] : artwork.exits,
+      entrances: showConnectionMarkers ? artwork.entrances : [],
+      exits: showConnectionMarkers ? artwork.exits : [],
       blockout: { ...artwork.blockout, elements: visibility.blockout ? elements : [] },
     }),
-    [artwork, visibleSprites, elements, showActors, visibility.blockout, proposalId, terrainReview],
+    [artwork, visibleSprites, elements, showActors, visibility.blockout, showConnectionMarkers],
   );
   const fit = Math.max(
     1,

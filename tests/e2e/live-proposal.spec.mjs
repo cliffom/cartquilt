@@ -642,3 +642,34 @@ test("Terrain review isolates artwork from the Sprites reference @platform-parit
   await live.dismiss();
   await expect(sprite).toBeVisible();
 });
+
+test("Blockout review hides connection markers through Compare and restores them on dismissal @platform-parity", async ({
+  page,
+  workspace,
+}) => {
+  const live = await liveFixture(page, workspace, ({ scenes: [room, other] }) => {
+    room.entrances = [{ id: "entry", name: "Entry", x: 1, y: 1 }];
+    room.exits = [connection.exit];
+    other.entrances = [connection.entrance];
+  });
+  await button(page, "Open scene").click();
+  const overlay = page.locator(".blockout-overlays");
+  const entrance = overlay.locator(".scene-marker-entrance");
+  const exit = overlay.locator(".scene-marker-exit");
+  await expect(entrance).toBeVisible();
+  await expect(exit).toBeVisible();
+
+  await live.show("Blockout", paintAt(2, 2));
+  await expect(entrance).toHaveCount(0);
+  await expect(exit).toHaveCount(0);
+  await button(page, "Compare").click();
+  await expect(page.getByText("Showing saved version", { exact: false })).toBeVisible();
+  await expect(entrance).toHaveCount(0);
+  await expect(exit).toHaveCount(0);
+
+  await button(page, "Dismiss").click();
+  await expect.poll(() => live.requests.some((path) => path.endsWith("/dismiss"))).toBe(true);
+  await live.dismiss();
+  await expect(entrance).toBeVisible();
+  await expect(exit).toBeVisible();
+});
