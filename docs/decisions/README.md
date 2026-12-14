@@ -587,3 +587,7 @@ Migrate touched workflows incrementally to keep unrelated behavior stable. Verif
 ### Identify outstanding scene targets
 
 **Proposed for review · Interaction · [#262](https://github.com/cliffom/cartquilt/issues/262).** Derive editing targets from SceneDocument layer and actor checks, including pending submissions. Use the same IDs for navigation, indicators and switch guards. A partial save receipt describes the completed write only while the working version matches. World layout, detached drafts and Live previews retain their separate protections. Project switching opens the existing scene route and leaves the document and camera intact.
+
+### Inspect all changed cells before a Live decision
+
+**Proposed for review · Interaction · 2026-12-13 · M26 D1.** The first visible edit in a large room can be far from the last. Use the saved-to-candidate difference for the outline, area list, count and approval check. A fully visible proposal retains one-step approval. For a larger proposal, Inspect records the unobscured changed cells on the current painted view and moves the independent preview camera. Locate lets creators revisit an area without recording progress. Coverage lives with the candidate in the editor. The existing Go write handshake samples the final view under the input hold for both editor and chat decisions. Revisit this interaction if attended trials find dense changes hard to inspect. [Decision matrix and evidence](../design/reviews/m26/d1/README.md)

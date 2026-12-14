@@ -1,6 +1,6 @@
 import { artworkInArea } from "../artwork-regions.js";
 import type { TerrainBrush, CollisionOverrideBrush } from "../blockout-paint.js";
-import { selectionParts, type TileSelection } from "../grid-geometry.js";
+import { selectionParts, type TileArea, type TileSelection } from "../grid-geometry.js";
 import type { SceneMode } from "../editor-route.js";
 import type { Point, Scene } from "../model.js";
 import { pixelsPerTile } from "../project-constants.js";
@@ -167,7 +167,11 @@ export function drawSceneSelection(
   offset: Point,
   zoom: number,
   cursor?: { cell: number; blocked: boolean },
-  selection?: { area: TileSelection; blocked: boolean },
+  selection?: {
+    area: TileSelection;
+    blocked: boolean;
+    visibleParts?: (view: TileArea) => TileArea[];
+  },
 ) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
@@ -181,7 +185,14 @@ export function drawSceneSelection(
   }
   if (selection) {
     // Keep both strokes inside the selection. Either ink alone can match the artwork.
-    const parts = selectionParts(selection.area);
+    const parts = selection.visibleParts
+      ? selection.visibleParts({
+          x: offset.x / tile,
+          y: offset.y / tile,
+          width: canvas.width / tile,
+          height: canvas.height / tile,
+        })
+      : selectionParts(selection.area);
     const accent = selection.blocked ? terrainColors.blocked : "#f6e6a0";
     for (const inset of [0.5, 1.5]) {
       ctx.strokeStyle = inset === 0.5 ? "#151c26" : accent;

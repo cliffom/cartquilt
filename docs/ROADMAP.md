@@ -18,6 +18,8 @@ Start with the [control inventory and review contracts](design/WORKBENCH.md). Ve
 
 **Milestone 25 closed on 2026-12-13.** The [approved scope change](design/reviews/CARTQUILT_AUDIT_PROGRESS.md#closure-decision) closed #317–320 and transferred the four partial criteria to [Windows WebView2 #322](https://github.com/cliffom/cartquilt/issues/322) and [physical touch #323](https://github.com/cliffom/cartquilt/issues/323). Release qualification remains separate.
 
+**Proposed Milestone 26 · Editing trust and creator workflow refinement.** Start with [D1 · Complete Live proposal review](design/reviews/m26/START.md). The [opening evidence](design/reviews/m26/baseline/README.md) covers separated Blockout and Terrain changes. The [D1 result](design/reviews/m26/d1/README.md) records real editor and chat writes plus stock and instrumented host coverage. The [review corrections](design/reviews/m26/d1/README.md#pr-review-corrections) cover profile-only collision changes, obscuring references and fragmented outlines. Track [individual outcomes](design/reviews/CARTQUILT_AUDIT_PROGRESS.md#milestone-26-proposal) separately from desktop qualification.
+
 [Packaged Live recovery · #285](design/reviews/m24-285/) separates the shipped CLI and application check from instrumented native review. Follow the [attended protocol](design/reviews/m24-285/attended.md) to verify foreground decisions and return to manual editing on both hosts.
 
 [Live proposal review · #282](design/reviews/live-proposal/) covers [render and keyboard checks](../tests/e2e/live-proposal.spec.mjs), [serialized decisions](../internal/mcpserver/live_review_test.go) and [packaged Scene and World review](../tests/desktop-live.mjs).

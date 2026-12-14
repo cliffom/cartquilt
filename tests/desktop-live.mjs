@@ -1,3 +1,4 @@
+import { exerciseProposalScope } from "./desktop-proposal-scope.mjs";
 import { exerciseRecovery } from "./desktop-recovery.mjs";
 import assert from "node:assert/strict";
 import { spawn, execFileSync } from "node:child_process";
@@ -69,6 +70,7 @@ try {
   gesture("foreground");
   await until("visible desktop window", (s) => s.visible);
   await withMCP(cli, folder, ["-mcp", "-live"], async (tool) => {
+    await exerciseProposalScope({ cli, folder, tool, gesture, until });
     await withMCP(cli, folder, ["-mcp"], async (writer) => {
       await exerciseRecovery({ folder, tool, writer, gesture, until, native });
     });
